@@ -412,6 +412,80 @@ public class SearchFragmentTest {
         hint.getText().toString());
   }
 
+  @Test
+  public void swipingTheSearchScreenMovesToTheNextAndPreviousFileTypeTab() {
+    TestSearchFragment fragment = launch(Collections.emptyList());
+    com.frostwire.android.gui.views.SwipeLayout swipe =
+        fragment.requireView().findViewById(R.id.fragment_search_swipe);
+    input(fragment).selectTabByMediaType(Constants.FILE_TYPE_AUDIO);
+
+    swipe.getOnSwipeListener().onSwipeLeft();
+    assertEquals(Constants.FILE_TYPE_VIDEOS, input(fragment).getSelectedFileType());
+
+    swipe.getOnSwipeListener().onSwipeRight();
+    assertEquals(Constants.FILE_TYPE_AUDIO, input(fragment).getSelectedFileType());
+
+    // the tabs wrap around
+    swipe.getOnSwipeListener().onSwipeRight();
+    assertEquals(Constants.FILE_TYPE_TORRENTS, input(fragment).getSelectedFileType());
+  }
+
+  private static android.widget.AbsListView.OnScrollListener scrollListener(ListView list)
+      throws Exception {
+    java.lang.reflect.Field field =
+        android.widget.AbsListView.class.getDeclaredField("mOnScrollListener");
+    field.setAccessible(true);
+    return (android.widget.AbsListView.OnScrollListener) field.get(list);
+  }
+
+  private static void setFirstVisiblePosition(ListView list, int position) throws Exception {
+    java.lang.reflect.Field field =
+        android.widget.AdapterView.class.getDeclaredField("mFirstPosition");
+    field.setAccessible(true);
+    field.setInt(list, position);
+  }
+
+  @Test
+  public void withDistractionFreeSearchScrollingDownHidesTheSearchBoxAndScrollingUpShowsIt()
+      throws Exception {
+    when(configuration.getBoolean(Constants.PREF_KEY_GUI_DISTRACTION_FREE_SEARCH)).thenReturn(true);
+    TestSearchFragment fragment = launch(Collections.emptyList());
+    ArgumentCaptor<SearchListener> listener = ArgumentCaptor.forClass(SearchListener.class);
+    verify(mediator, atLeastOnce()).setSearchListener(listener.capture());
+    search(fragment, "creative commons");
+    List<FileSearchResult> results = new ArrayList<>();
+    for (int i = 0; i < 20; i++) {
+      results.add(fileResult("creative commons song " + i + ".mp3"));
+    }
+    listener.getValue().onResults(1, results);
+    FragmentTestHost.settleUntil(() -> list(fragment).getAdapter().getCount() == 20);
+
+    ListView list = list(fragment);
+    View box = input(fragment).findViewById(R.id.view_search_input_text_input);
+    android.widget.AbsListView.OnScrollListener scroll = scrollListener(list);
+    assertNotNull(scroll);
+
+    // the user scrolls down through the results
+    for (int first = 1; first <= 5; first++) {
+      setFirstVisiblePosition(list, first);
+      scroll.onScroll(list, first, 5, 20);
+    }
+    assertEquals(View.GONE, box.getVisibility());
+
+    // and back up
+    for (int first = 4; first >= 1; first--) {
+      setFirstVisiblePosition(list, first);
+      scroll.onScroll(list, first, 5, 20);
+    }
+    assertEquals(View.VISIBLE, box.getVisibility());
+
+    // back at the top the box stays
+    input(fragment).hideTextInput();
+    setFirstVisiblePosition(list, 0);
+    scroll.onScroll(list, 0, 5, 20);
+    assertEquals(View.VISIBLE, box.getVisibility());
+  }
+
   /** Promotions come from here instead of the server. */
   public static class TestSearchFragment extends SearchFragment {
     static volatile List<Slide> slidesFromServer = Collections.emptyList();
