@@ -302,4 +302,34 @@ public class TransferDetailFilesFragmentTest {
     assertTrue("only the first page was loaded", count(fragment) > 500);
     assertTrue(count(fragment) <= 1200);
   }
+
+  /**
+   * The list used to be wrap_content inside a NestedScrollView: a layout pass bound every row, the
+   * rows near the end of the page asked for the next one, and a large torrent loaded all of its
+   * pages at once. With a real layout pass the list now binds only the rows on screen and stays at
+   * its first page until the user scrolls.
+   */
+  @Test
+  public void aLayoutPassOfAHugeTorrentDoesNotLoadTheRestOfItsPages() throws Exception {
+    List<TransferItem> items = new ArrayList<>();
+    for (int i = 0; i < 1200; i++) {
+      items.add(item("file" + i + ".txt", i % 100, false));
+    }
+    TransferDetailFilesFragment fragment = launch();
+    fragment.bindToTransfer(download(HASH, items));
+    FragmentTestHost.settleUntil(() -> count(fragment) >= 500);
+    View root = fragment.requireView();
+    for (int pass = 0; pass < 30; pass++) {
+      root.measure(
+          View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+      root.layout(0, 0, 1080, 1920);
+      shadowOf(Looper.getMainLooper()).idle();
+      Thread.sleep(10);
+    }
+    assertEquals(500, count(fragment));
+    assertTrue(
+        "only the rows on screen are bound",
+        recycler(fragment).getChildCount() < 100 && recycler(fragment).getChildCount() > 0);
+  }
 }
