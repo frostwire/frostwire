@@ -335,6 +335,74 @@ public class AudioPlayerActivityTest {
         activity.onOptionsItemSelected(new RoboMenuItem(R.id.menu_player_audio_player_share)));
   }
 
+  private static void shareTrackNow(AudioPlayerActivity activity) throws Exception {
+    java.lang.reflect.Method task =
+        AudioPlayerActivity.class.getDeclaredMethod(
+            "shareTrackScreenshotTask", AudioPlayerActivity.class);
+    task.setAccessible(true);
+    task.invoke(null, activity);
+  }
+
+  /**
+   * The screenshot is a real file; the test's temp folder is not one the app's FileProvider shares,
+   * so the content URI it would get is made up.
+   */
+  private static Intent shareWithAMadeUpScreenshotUri(AudioPlayerActivity activity)
+      throws Exception {
+    try (MockedStatic<com.frostwire.android.gui.util.UIUtils> ui =
+        Mockito.mockStatic(
+            com.frostwire.android.gui.util.UIUtils.class, Mockito.CALLS_REAL_METHODS)) {
+      ui.when(
+              () ->
+                  com.frostwire.android.gui.util.UIUtils.getFileUri(
+                      Mockito.any(android.content.Context.class), Mockito.anyString()))
+          .thenReturn(Uri.parse("content://fw/screenshot"));
+      shareTrackNow(activity);
+      return shadowOf(activity).getNextStartedActivity();
+    }
+  }
+
+  @Test
+  public void sharingTheTrackOffersAChooserWithWhatIsPlaying() throws Exception {
+    AudioPlayerActivity activity = launch().get();
+
+    Intent chooser = shareWithAMadeUpScreenshotUri(activity);
+    assertEquals(Intent.ACTION_CHOOSER, chooser.getAction());
+    Intent share = chooser.getParcelableExtra(Intent.EXTRA_INTENT);
+    assertEquals(Intent.ACTION_SEND, share.getAction());
+    assertEquals(
+        activity.getString(R.string.now_listening_to, "Song", "Artist"),
+        share.getStringExtra(Intent.EXTRA_TEXT));
+    assertEquals("image/jpg", share.getType());
+    assertEquals(
+        Uri.parse("content://fw/screenshot"), share.getParcelableExtra(Intent.EXTRA_STREAM));
+  }
+
+  @Test
+  public void sharingATrackWithoutAnArtistLeavesTheArtistOut() throws Exception {
+    music.when(MusicUtils::getArtistName).thenReturn(null);
+    AudioPlayerActivity activity = launch().get();
+
+    Intent share = shareWithAMadeUpScreenshotUri(activity).getParcelableExtra(Intent.EXTRA_INTENT);
+    assertEquals(
+        activity.getString(R.string.now_listening_to_no_artist_available, "Song"),
+        share.getStringExtra(Intent.EXTRA_TEXT));
+  }
+
+  @Test
+  public void nothingIsSharedWhenNothingIsPlaying() throws Exception {
+    AudioPlayerActivity activity = launch().get();
+    music.when(MusicUtils::getCurrentAudioId).thenReturn(-1L);
+
+    shareTrackNow(activity);
+    assertNull(shadowOf(activity).getNextStartedActivity());
+
+    music.when(MusicUtils::getCurrentAudioId).thenReturn(7L);
+    music.when(MusicUtils::getTrackName).thenReturn(null);
+    shareTrackNow(activity);
+    assertNull(shadowOf(activity).getNextStartedActivity());
+  }
+
   @Test
   public void theEqualizerItemIsHandled() {
     AudioPlayerActivity activity = launch().get();
