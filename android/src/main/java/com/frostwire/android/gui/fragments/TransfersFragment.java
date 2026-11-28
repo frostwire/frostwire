@@ -341,7 +341,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     tryTimerServiceUnsubscribe();
   }
 
-  private static class TransfersHolder {
+  static class TransfersHolder {
     final List<Transfer> allTransfers;
     final List<Transfer> sortedSelectedStatusTransfers;
 
