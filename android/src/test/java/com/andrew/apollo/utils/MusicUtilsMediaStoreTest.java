@@ -495,6 +495,34 @@ public class MusicUtilsMediaStoreTest {
             context, Uri.parse("content://other/document/1")));
   }
 
+  @Test
+  public void aMediaStoreUriIsResolvedToTheDataPathOfItsRow() {
+    FakeMediaStore.onQuery =
+        (u, p, s, a, o) -> cursor(p, row("_data", "/storage/emulated/0/Music/a.mp3"));
+    Uri media = Uri.parse("content://media/external_primary/audio/media/42");
+
+    assertEquals(
+        "/storage/emulated/0/Music/a.mp3",
+        MusicUtils.getDataPathFromMediaStoreContentURI(context, media));
+    assertEquals(
+        "/storage/emulated/0/Music/a.mp3",
+        MusicUtils.getFilePathFromComAndroidProvidersDownloadsDocumentsPath(
+            context, media.toString()));
+  }
+
+  @Test
+  public void aMediaStoreUriWithoutARowHasNoDataPath() {
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> cursor(p);
+
+    assertNull(
+        MusicUtils.getDataPathFromMediaStoreContentURI(
+            context, Uri.parse("content://media/external_primary/audio/media/42")));
+    assertNull(
+        MusicUtils.getDataPathFromMediaStoreContentURI(
+            null, Uri.parse("content://media/external_primary/audio/media/42")));
+    assertNull(MusicUtils.getDataPathFromMediaStoreContentURI(context, null));
+  }
+
   // --- labels and playback helpers that need no service ---
 
   @Test
