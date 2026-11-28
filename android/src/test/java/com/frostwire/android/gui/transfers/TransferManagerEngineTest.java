@@ -152,12 +152,16 @@ public class TransferManagerEngineTest {
         },
         "the whole album arrived");
     TestEngine.Events.next(local.events.finished, "album");
-    ui.resume();
-    // libtorrent moves a finished transfer to seeding on its own thread: wait for it, and say what
-    // the state was when a slow runner doesn't get there.
+    // The finished listener pauses the transfer from libtorrent's thread (the mocked settings
+    // above don't reach it, and the real ones don't seed), and on a slow runner that pause lands
+    // after the first resume: resume until it has run and the resume sticks. libtorrent also moves
+    // a finished transfer to seeding on its own thread; the failure says what state it was in.
     awaitWithState(
         ui,
         () -> {
+          if (ui.getDl().wasPaused() || ui.isPaused()) {
+            ui.resume();
+          }
           ui.getDl().refreshStatusCache();
           ui.updateCachedState();
           return !ui.isPaused() && ui.getState() == TransferState.SEEDING;
