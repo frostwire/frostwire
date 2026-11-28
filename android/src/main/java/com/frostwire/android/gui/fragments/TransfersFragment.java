@@ -31,8 +31,6 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.AdapterView;
-import android.widget.AdapterView.OnItemClickListener;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
@@ -62,7 +60,6 @@ import com.frostwire.android.gui.util.TransferUpdateExecutor;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractFragment;
 import com.frostwire.android.gui.views.ClearableEditTextView;
-import com.frostwire.android.gui.views.ClearableEditTextView.OnActionListener;
 import com.frostwire.android.gui.views.ClickAdapter;
 import com.frostwire.android.gui.views.SwipeLayout;
 import com.frostwire.android.gui.views.TimerObserver;
@@ -1272,8 +1269,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     f.toggleAddTransferControls();
   }
 
-  private static final class AddTransferTextListener extends ClickAdapter<TransfersFragment>
-      implements OnItemClickListener, OnActionListener {
+  private static final class AddTransferTextListener extends ClickAdapter<TransfersFragment> {
 
     AddTransferTextListener(TransfersFragment owner) {
       super(owner);
@@ -1286,23 +1282,6 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
         return true;
       }
       return false;
-    }
-
-    @Override
-    public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-      if (Ref.alive(ownerRef)) {
-        TransfersFragment owner = ownerRef.get();
-        owner.startTransferFromURL();
-      }
-    }
-
-    @Override
-    public void onClear(View v) {
-      if (Ref.alive(ownerRef)) {
-        // TransfersFragment owner = ownerRef.get();
-        // might clear.
-        LOG.debug("onClear");
-      }
     }
   }
 }
