@@ -153,8 +153,16 @@ public class TransferManagerEngineTest {
         "the whole album arrived");
     TestEngine.Events.next(local.events.finished, "album");
     ui.resume();
-    ui.getDl().refreshStatusCache();
-    ui.updateCachedState();
+    // libtorrent moves a finished transfer to seeding on its own thread: wait for it, and say what
+    // the state was when a slow runner doesn't get there.
+    awaitWithState(
+        ui,
+        () -> {
+          ui.getDl().refreshStatusCache();
+          ui.updateCachedState();
+          return !ui.isPaused() && ui.getState() == TransferState.SEEDING;
+        },
+        "the transfer is seeding");
   }
 
   private UIBittorrentDownload awaitTransfer() throws Exception {
@@ -445,9 +453,30 @@ public class TransferManagerEngineTest {
     verify(observed).forceReannounce(0, -1, TorrentHandle.IGNORE_MIN_INTERVAL);
   }
 
+  /** TestEngine.await that adds the transfer's state to the failure, to read a CI log. */
+  private static void awaitWithState(
+      UIBittorrentDownload ui, java.util.function.BooleanSupplier condition, String what) {
+    try {
+      TestEngine.await(condition, what);
+    } catch (AssertionError e) {
+      throw new AssertionError(e.getMessage() + " [" + describe(ui) + "]", e);
+    }
+  }
+
+  private static String describe(UIBittorrentDownload ui) {
+    return ui.getState()
+        + " paused="
+        + ui.isPaused()
+        + " wasPaused="
+        + ui.getDl().wasPaused()
+        + " complete="
+        + ui.isComplete();
+  }
+
   /** A resume is posted to libtorrent's thread: refresh until the state shows it (slow runners). */
   private static void awaitPaused(UIBittorrentDownload ui) throws Exception {
-    TestEngine.await(
+    awaitWithState(
+        ui,
         () -> {
           ui.getDl().refreshStatusCache();
           ui.updateCachedState();
@@ -457,7 +486,8 @@ public class TransferManagerEngineTest {
   }
 
   private static void awaitResumed(UIBittorrentDownload ui) throws Exception {
-    TestEngine.await(
+    awaitWithState(
+        ui,
         () -> {
           ui.getDl().refreshStatusCache();
           ui.updateCachedState();
