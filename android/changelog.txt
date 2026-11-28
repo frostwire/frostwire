@@ -4,6 +4,7 @@ FrostWire 3.2.6 build 782 UNRELEASED
   - fix:a torrent you picked only some files of no longer shows an infinite time remaining for the rest of the download; the estimate counts only the data you asked for (#1671)
   - fix:transfers paused by the Wi-Fi-only, data-saver or battery policy announce themselves to their trackers again when they resume, so they find peers sooner (#1672)
   - fix:the Transfers screen no longer fails with an error when a torrent has just left the BitTorrent engine (removed or finished) while its row is being drawn (#1673)
+  - fix:creating the FrostWire folder on an external SD card no longer fails when the card does not have that folder yet
   - fix:the music player no longer hangs or crashes the app when it starts before its service is ready; it waits at most 10 seconds and continues
   - fix:tapping a magnet link, a .torrent link or an empty address in a download dialog no longer crashes FrostWire with an error when the link has no scheme
   - fix:the SoundCloud download confirmation no longer crashes when it restores its list of results after the screen is rotated or the app is restored
