@@ -1,4 +1,5 @@
 FrostWire 3.2.6 build 782 UNRELEASED
+  - update:libtorrent 2.1.3 with the security fixes made since 2.1.2 (jlibtorrent 2.1.3.0): IP filter applied to WebRTC peers, a use-after-free in the disk cache, safer handling of peer, tracker, DHT, web seed and i2p input, and a metadata check that pauses a torrent whose metadata doesn't match its info-hash; the DHT lookup of an item that doesn't exist now answers nothing instead of an empty value, and numbers stored in DHT items are sent as numbers (shared code)
   - fix:unpacking a zip file with a crafted entry name can no longer write files outside the folder it is unpacked into (shared code)
   - fix:a torrent you picked only some files of no longer shows an infinite time remaining for the rest of the download; the estimate counts only the data you asked for (#1671)
   - fix:transfers paused by the Wi-Fi-only, data-saver or battery policy announce themselves to their trackers again when they resume, so they find peers sooner (#1672)
