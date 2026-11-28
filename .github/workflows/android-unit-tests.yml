@@ -65,14 +65,14 @@ jobs:
 
       # Coverage may only go up; raise the minimum as tests are added. The gate counts the Android
       # app and Apollo only (the report also carries common/, which the desktop suite tests):
-      # 19.3% of 28,902 lines on 2026-11-26 (14.5% of the whole report), goal: 90%.
+      # 89.6% of the app and Apollo lines on 2026-11-28 (floor 89), goal: 95%.
       - name: Coverage summary
         if: always() && hashFiles('android/build/reports/coverage/test/plus1/debug/report.xml') != ''
         run: |
           python3 -I .github/scripts/coverage_summary.py "Android coverage (app + Apollo)" \
             android/build/reports/coverage/test/plus1/debug/report.xml \
             --only com/frostwire/android com/andrew/apollo com/devspark \
-            --fail-under-line 87 >> "$GITHUB_STEP_SUMMARY"
+            --fail-under-line 89 >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage report
         if: always() && hashFiles('android/build/reports/coverage/test/plus1/debug/report.xml') != ''
