@@ -82,6 +82,15 @@ jobs:
           path: android/build/reports/coverage/test/plus1/debug/
           retention-days: 14
 
+      # The test result XML holds each failure's full message, which the console log leaves out.
+      - name: Upload failed test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-results
+          path: android/build/test-results/
+          retention-days: 7
+
       # Release builds shrink and rename classes with R8, which debug builds and the tests above
       # don't: a missing keep rule (for jlibtorrent, its AAR's consumer rules) only showed up when
       # building a release. Shrinks the release build; nothing is signed.
