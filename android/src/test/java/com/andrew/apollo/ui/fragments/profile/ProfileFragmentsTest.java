@@ -241,6 +241,22 @@ public class ProfileFragmentsTest {
   }
 
   @Test
+  public void aPlaylistChosenFromTheMenuReceivesTheSelectedSongOffTheMainThread() {
+    ProfileActivity activity = launch(MediaStore.Audio.Artists.CONTENT_TYPE, "The Beatles");
+    ArtistSongFragment songs = fragment(activity, ArtistSongFragment.class);
+    rows(songs, 2);
+    Menu menu = contextMenuFor(songs, FIRST);
+    MenuItem chosen = ownItem(menu, FragmentMenuItems.PLAYLIST_SELECTED);
+    chosen.setIntent(new Intent().putExtra("playlist", 55L));
+
+    assertTrue(songs.onContextItemSelected(chosen));
+
+    ApolloUiTestSupport.waitUntil(
+        "the playlist's members are read",
+        () -> FakeMediaProvider.QUERIES.stream().anyMatch(q -> q.contains("playlists/55/members")));
+  }
+
+  @Test
   public void aNewPlaylistFromTheSelectionAsksForItsName() {
     ProfileActivity activity = launch(MediaStore.Audio.Artists.CONTENT_TYPE, "The Beatles");
     ArtistSongFragment songs = fragment(activity, ArtistSongFragment.class);
