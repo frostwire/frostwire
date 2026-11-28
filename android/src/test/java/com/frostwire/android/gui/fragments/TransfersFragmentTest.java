@@ -16,6 +16,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -45,6 +46,7 @@ import com.frostwire.android.gui.activities.SettingsActivity;
 import com.frostwire.android.gui.activities.VPNStatusDetailActivity;
 import com.frostwire.android.gui.fragments.preference.TorrentPreferenceFragment;
 import com.frostwire.android.gui.services.Engine;
+import com.frostwire.android.gui.tasks.AsyncDownloadSoundcloudFromUrl;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.gui.util.TransferUpdateExecutor;
 import com.frostwire.android.gui.views.ClearableEditTextView;
@@ -58,6 +60,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
@@ -394,6 +397,46 @@ public class TransfersFragmentTest {
     box.setText("https://example.com/video");
     enter(box);
     assertEquals(View.GONE, box.getVisibility());
+  }
+
+  @Test
+  public void aSoundcloudLinkIsHandedToTheCloudDownloader() {
+    TestTransfersFragment fragment = launch();
+    ClearableEditTextView box = urlBox(fragment);
+    box.setVisibility(View.VISIBLE);
+    box.setText("https://soundcloud.com/artist/track");
+
+    try (MockedConstruction<AsyncDownloadSoundcloudFromUrl> downloads =
+        mockConstruction(AsyncDownloadSoundcloudFromUrl.class)) {
+      enter(box);
+
+      assertEquals(1, downloads.constructed().size());
+    }
+    verify(transferManager, never()).downloadTorrent(anyString(), any());
+    assertEquals(View.GONE, box.getVisibility());
+    assertEquals("", box.getText());
+  }
+
+  @Test
+  public void aWebPageLinkSwitchesToTheSearchScreenForATellurideSearch() throws Exception {
+    MainActivity main = mock(MainActivity.class);
+    SearchFragment search = mock(SearchFragment.class);
+    setStatic(MainActivity.class, "lastInstance", main);
+    setStatic(SearchFragment.class, "lastInstance", search);
+    try {
+      TestTransfersFragment fragment = launch();
+      ClearableEditTextView box = urlBox(fragment);
+      box.setVisibility(View.VISIBLE);
+      box.setText("https://example.com/video");
+
+      enter(box);
+
+      verify(main).switchContent(search);
+      verify(search).performTellurideSearch("https://example.com/video");
+    } finally {
+      setStatic(MainActivity.class, "lastInstance", null);
+      setStatic(SearchFragment.class, "lastInstance", null);
+    }
   }
 
   private static void enter(ClearableEditTextView box) {
