@@ -187,8 +187,11 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
 
   private AndroidLocalIndex(Context context, String dbName) {
     this.helper = new DbHelper(context.getApplicationContext(), dbName);
+    // Asked for before the first open: the file stays in WAL mode between runs, and an open that
+    // did not ask for it first tried to switch it back to TRUNCATE, failed on the locked database
+    // and logged a warning every time.
+    this.helper.setWriteAheadLoggingEnabled(true);
     this.db = helper.getWritableDatabase();
-    this.db.enableWriteAheadLogging();
     this.open = true;
     this.fts5Available = checkFts5Available();
     synchronized (db) {
@@ -897,7 +900,9 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
         db.execSQL(CREATE_TRIGGER_AU_SQL);
         db.execSQL(CREATE_FILES_FTS_SQL);
       } catch (Throwable t) {
-        LOG.warn("FTS5 not available, falling back to LIKE-based search", t);
+        // Android's built-in SQLite has no FTS5 on many releases: this is the expected fallback,
+        // not a failure, so no stack trace; the message says why when it is something else.
+        LOG.info("FTS5 not available (" + t.getMessage() + "), falling back to LIKE-based search");
       }
       ContentValues cv = new ContentValues(2);
       cv.put("key", "version");

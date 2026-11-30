@@ -90,6 +90,22 @@ public class AndroidLocalIndexLifecycleTest {
   }
 
   @Test
+  public void theIndexStaysInWriteAheadLogModeAcrossReopens() {
+    index.close();
+    index = AndroidLocalIndex.open(context, DB);
+    index.close();
+
+    try (SQLiteDatabase raw =
+            SQLiteDatabase.openDatabase(
+                context.getDatabasePath(DB).getPath(), null, SQLiteDatabase.OPEN_READONLY);
+        android.database.Cursor c = raw.rawQuery("PRAGMA journal_mode", null)) {
+      assertTrue(c.moveToFirst());
+      assertEquals("wal", c.getString(0).toLowerCase(java.util.Locale.ROOT));
+    }
+    index = AndroidLocalIndex.open(context, DB);
+  }
+
+  @Test
   public void reopeningKeepsTheIndexedTorrents() {
     LocalSharedTorrent t = torrent("persisted", "[]");
     index.upsert(t);
