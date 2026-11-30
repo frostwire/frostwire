@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.transfers.TransferState;
+import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -31,12 +32,28 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class TellurideDownloadTest {
   private static final String PAGE = "https://example.test/videos/v";
+
+  private boolean previousAutoSeed;
+
+  @BeforeEach
+  void keepSeedingOffUnlessATestAsksForIt() {
+    previousAutoSeed = SharingSettings.SEED_FINISHED_TORRENTS.getValue();
+    SharingSettings.SEED_FINISHED_TORRENTS.setValue(false);
+  }
+
+  @AfterEach
+  void restoreSeedingSetting() {
+    SharingSettings.SEED_FINISHED_TORRENTS.setValue(previousAutoSeed);
+  }
 
   private static File script(File dir, String body) throws IOException {
     Assumptions.assumeTrue(
@@ -205,5 +222,40 @@ class TellurideDownloadTest {
     assertEquals(3629, TellurideDownload.parseEta("1:00:29"));
     assertEquals(-1, TellurideDownload.parseEta("Unknown"));
     assertEquals(-1, TellurideDownload.parseEta(null));
+  }
+
+  private static int runAndCountSeeds(File tmp, boolean autoSeed, String body) throws Exception {
+    SharingSettings.SEED_FINISHED_TORRENTS.setValue(autoSeed);
+    AtomicInteger seeds = new AtomicInteger();
+    TellurideDownload download =
+        new TellurideDownload(
+            script(tmp, body),
+            PAGE,
+            false,
+            "A title",
+            "expected.mp4",
+            tmp,
+            m -> {},
+            dl -> seeds.incrementAndGet());
+    awaitState(download, TransferState.FINISHED, TransferState.ERROR);
+    Thread.sleep(200);
+    return seeds.get();
+  }
+
+  @Test
+  void aFinishedFileIsSeededWhenFinishedDownloadsAreSeeded(@TempDir File tmp) throws Exception {
+    String ok = "echo \"[download] Destination: video.mp4\"\necho hello > video.mp4\nexit 0\n";
+    assertEquals(1, runAndCountSeeds(tmp, true, ok));
+  }
+
+  @Test
+  void aFinishedFileIsNotSeededWhenTheSettingIsOff(@TempDir File tmp) throws Exception {
+    String ok = "echo \"[download] Destination: video.mp4\"\necho hello > video.mp4\nexit 0\n";
+    assertEquals(0, runAndCountSeeds(tmp, false, ok));
+  }
+
+  @Test
+  void aFailedRunIsNeverSeeded(@TempDir File tmp) throws Exception {
+    assertEquals(0, runAndCountSeeds(tmp, true, "echo 'ERROR: it broke'\nexit 1\n"));
   }
 }

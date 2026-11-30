@@ -24,6 +24,7 @@ import com.frostwire.search.telluride.TellurideAbstractListener;
 import com.frostwire.search.telluride.TellurideLauncher;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Logger;
+import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.util.Date;
 import java.util.function.Consumer;
@@ -42,6 +43,7 @@ public class TellurideDownload implements BTDownload {
   private final File saveDirectory;
   private final Date dateCreated = new Date();
   private final Consumer<String> errorSink;
+  private final Consumer<TellurideDownload> seedTransfer;
 
   private volatile TransferState state = TransferState.WAITING;
   private volatile File saveFile;
@@ -69,6 +71,31 @@ public class TellurideDownload implements BTDownload {
       String saveAs,
       File saveDirectory,
       Consumer<String> errorSink) {
+    this(
+        executable,
+        pageUrl,
+        audioOnly,
+        title,
+        saveAs,
+        saveDirectory,
+        errorSink,
+        dl -> BittorrentDownload.RendererHelper.onSeedTransfer(dl, false));
+  }
+
+  /**
+   * @param seedTransfer told when the file is finished and the user wants finished downloads
+   *     seeded, like {@link HttpDownload}'s
+   */
+  TellurideDownload(
+      File executable,
+      String pageUrl,
+      boolean audioOnly,
+      String title,
+      String saveAs,
+      File saveDirectory,
+      Consumer<String> errorSink,
+      Consumer<TellurideDownload> seedTransfer) {
+    this.seedTransfer = seedTransfer;
     this.pageUrl = pageUrl;
     this.audioOnly = audioOnly;
     this.title = title;
@@ -140,6 +167,9 @@ public class TellurideDownload implements BTDownload {
         percentage = 100;
         speedKBps = 0;
         state = TransferState.FINISHED;
+        if (SharingSettings.SEED_FINISHED_TORRENTS.getValue()) {
+          seedTransfer.accept(TellurideDownload.this);
+        }
         return;
       }
       String reason =

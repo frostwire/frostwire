@@ -533,7 +533,9 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
                     new com.frostwire.gui.bittorrent.BTDownload[] {dl})
                 && showShareTorrentDialog) {
               ShareTorrentOpener.open((BittorrentDownload) dl);
-            } else if (dl instanceof SoundcloudDownload || dl instanceof HttpDownload) {
+            } else if (dl instanceof SoundcloudDownload
+                || dl instanceof HttpDownload
+                || dl instanceof TellurideDownload) {
               if (TorrentUtil.askForPermissionToSeedAndSeedDownloads(null)) {
                 BackgroundQueuedExecutorService.schedule(
                     () -> {
