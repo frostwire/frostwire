@@ -1,0 +1,168 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package com.frostwire.android.core;
+
+import android.app.ActivityManager;
+import android.content.Context;
+import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
+import com.frostwire.android.util.SystemUtils;
+import com.frostwire.search.telluride.TellurideSearchPerformer;
+import com.frostwire.search.telluride.TellurideSearchResult;
+import com.frostwire.util.Logger;
+import com.google.gson.Gson;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Telluride, FrostWire's media extractor, as three blocking functions. Every call may take seconds
+ * (network, and for YouTube a JavaScript engine): call from a background thread.
+ *
+ * <p>Nothing here throws. A page Telluride can't read, a failed native call and malformed JSON all
+ * come back as an empty list, logged.
+ */
+public final class Telluride {
+  private static final Logger LOG = Logger.getLogger(Telluride.class);
+  private static final Gson GSON = new Gson();
+  private static final String UNAVAILABLE = "<unavailable>";
+
+  // YouTube's player does not fit in less than 128 MB; the library's own default is 256 MB.
+  private static final long MIN_JS_HEAP_MB = 128;
+  private static final long MAX_JS_HEAP_MB = 256;
+
+  private Telluride() {}
+
+  /** The seam to the native library; a fake in tests. */
+  @VisibleForTesting
+  interface Backend {
+    String queryVideo(String url);
+
+    String queryPlaylist(String url);
+
+    String version();
+  }
+
+  /**
+   * The native library. Its class initializer runs {@link TellurideNative#init} exactly once,
+   * before the first query, so no flag or lock is needed. Without the cache directory every YouTube
+   * query would download and solve the player again (about 4 s and 200 MB instead of under 1 s).
+   */
+  private static final class Native implements Backend {
+    static final Native INSTANCE = new Native();
+
+    private Native() {
+      try {
+        Context context = SystemUtils.getApplicationContext();
+        ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        long heapMb = jsHeapLimitMb(am != null ? am.getMemoryClass() : 0);
+        TellurideNative.init(new File(context.getCacheDir(), "telluride").getPath(), heapMb);
+      } catch (Throwable t) {
+        LOG.warn("Telluride: could not initialize the native library: " + t);
+      }
+    }
+
+    @Override
+    public String queryVideo(String url) {
+      return TellurideNative.queryVideo(url);
+    }
+
+    @Override
+    public String queryPlaylist(String url) {
+      return TellurideNative.queryPlaylist(url);
+    }
+
+    @Override
+    public String version() {
+      return TellurideNative.version();
+    }
+  }
+
+  private static volatile Backend override;
+  private static volatile String version;
+
+  /** Replaces the native library with {@code fake}; null restores it. Forgets the version. */
+  @VisibleForTesting
+  static void setBackend(Backend fake) {
+    override = fake;
+    version = null;
+  }
+
+  private static Backend backend() {
+    Backend fake = override;
+    return fake != null ? fake : Native.INSTANCE;
+  }
+
+  /**
+   * The JavaScript heap cap for a device whose per-app Java heap is {@code memoryClassMb}: half of
+   * it, between {@value #MIN_JS_HEAP_MB} and {@value #MAX_JS_HEAP_MB} MB.
+   */
+  @VisibleForTesting
+  static long jsHeapLimitMb(int memoryClassMb) {
+    return Math.max(MIN_JS_HEAP_MB, Math.min(MAX_JS_HEAP_MB, memoryClassMb / 2L));
+  }
+
+  /** The media behind a video page, best formats first; empty when there are none. */
+  @NonNull
+  public static List<TellurideSearchResult> video(String url) {
+    return query(url, false);
+  }
+
+  /** The entries of a playlist or channel page; empty when there are none. */
+  @NonNull
+  public static List<TellurideSearchResult> playlist(String url) {
+    return query(url, true);
+  }
+
+  private static List<TellurideSearchResult> query(String url, boolean playlist) {
+    try {
+      Backend b = backend();
+      String json = playlist ? b.queryPlaylist(url) : b.queryVideo(url);
+      if (json == null) {
+        LOG.warn("Telluride: nothing found at " + url);
+        return new ArrayList<>();
+      }
+      return playlist
+          ? TellurideSearchPerformer.getValidPlaylistResults(json, GSON, null, -1, url)
+          : TellurideSearchPerformer.getValidResults(json, GSON, null, -1, url);
+    } catch (Throwable t) {
+      LOG.error("Telluride: " + (playlist ? "playlist" : "video") + " query failed for " + url, t);
+      return new ArrayList<>();
+    }
+  }
+
+  /** Telluride's version, e.g. {@code telluride-rs 49.0.0 (build 49)}, or "&lt;unavailable&gt;". */
+  @NonNull
+  public static String version() {
+    String known = version;
+    if (known != null) {
+      return known;
+    }
+    try {
+      known = backend().version();
+    } catch (Throwable t) {
+      LOG.error("Telluride: could not ask the native library for its version", t);
+    }
+    if (known == null) {
+      return UNAVAILABLE;
+    }
+    version = known;
+    return known;
+  }
+}

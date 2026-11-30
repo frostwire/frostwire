@@ -26,7 +26,7 @@ import com.frostwire.android.BuildConfig;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
-import com.frostwire.android.core.TellurideCourier;
+import com.frostwire.android.core.Telluride;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.views.AbstractActivity;
 import com.frostwire.android.util.FWImageLoader;
@@ -152,9 +152,12 @@ public class MainApplication extends Application {
         SystemUtils.HandlerThreadName.SEARCH_PERFORMER, SearchMediator::instance);
 
     // Pre-warm Telluride's version, on its own thread, so Settings > About shows it instantly.
-    TellurideCourier.ytDlpVersion(
-        version ->
-            LOG.info("MainApplication::initializeInBackground -> Telluride version: " + version));
+    SystemUtils.postToHandler(
+        SystemUtils.HandlerThreadName.MISC,
+        () ->
+            LOG.info(
+                "MainApplication::initializeInBackground -> Telluride version: "
+                    + Telluride.version()));
 
     // Clean temp directory
     SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, MainApplication::cleanTemp);

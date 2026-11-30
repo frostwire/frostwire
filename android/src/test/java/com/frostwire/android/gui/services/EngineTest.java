@@ -25,7 +25,6 @@ import static org.mockito.Mockito.when;
 import android.app.Application;
 import android.content.Intent;
 import androidx.test.core.app.ApplicationProvider;
-import com.frostwire.android.core.TellurideCourier;
 import com.frostwire.android.gui.AndroidSearchEngines;
 import com.frostwire.android.gui.MainApplication;
 import com.frostwire.android.search.AndroidRelayStack;
@@ -63,7 +62,6 @@ public class EngineTest {
         MockedStatic<SystemUtils> system = mockStatic(SystemUtils.class);
         MockedStatic<AndroidRelayStack> relay = mockStatic(AndroidRelayStack.class);
         MockedStatic<EngineForegroundService> services = mockStatic(EngineForegroundService.class);
-        MockedStatic<TellurideCourier> telluride = mockStatic(TellurideCourier.class);
         MockedStatic<AndroidSearchEngines> engines = mockStatic(AndroidSearchEngines.class)) {
       main.when(MainApplication::context).thenReturn(app);
       system.when(() -> SystemUtils.isAppInForeground(any())).thenReturn(true);
@@ -181,7 +179,6 @@ public class EngineTest {
 
       // an explicit stop reaches the service, remembers the shutdown, and stops the service
       engine.stopServices(true);
-      telluride.verify(TellurideCourier::abortCurrentQuery);
       verify(service).stopServices(true);
       assertTrue(engine.wasShutdown());
       assertNotNull(Shadows.shadowOf(app).getNextStoppedService());

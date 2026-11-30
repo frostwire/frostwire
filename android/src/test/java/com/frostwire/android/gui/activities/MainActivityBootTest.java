@@ -314,9 +314,7 @@ public class MainActivityBootTest {
         MockedStatic<com.andrew.apollo.utils.MusicUtils> music =
             mockStatic(com.andrew.apollo.utils.MusicUtils.class);
         MockedStatic<com.frostwire.util.http.OkHttpClientWrapper> http =
-            mockStatic(com.frostwire.util.http.OkHttpClientWrapper.class);
-        MockedStatic<com.frostwire.android.core.TellurideCourier> telluride =
-            mockStatic(com.frostwire.android.core.TellurideCourier.class)) {
+            mockStatic(com.frostwire.util.http.OkHttpClientWrapper.class)) {
       com.frostwire.android.gui.SearchMediator mediator =
           mock(com.frostwire.android.gui.SearchMediator.class);
       search.when(com.frostwire.android.gui.SearchMediator::instance).thenReturn(mediator);
@@ -331,7 +329,6 @@ public class MainActivityBootTest {
       music.verify(
           () -> com.andrew.apollo.utils.MusicUtils.requestMusicPlaybackServiceShutdown(activity));
       http.verify(com.frostwire.util.http.OkHttpClientWrapper::cancelAllRequests);
-      telluride.verify(com.frostwire.android.core.TellurideCourier::abortCurrentQuery);
       assertTrue(activity.isFinishing());
     }
   }
@@ -343,9 +340,7 @@ public class MainActivityBootTest {
         MockedStatic<com.andrew.apollo.utils.MusicUtils> music =
             mockStatic(com.andrew.apollo.utils.MusicUtils.class);
         MockedStatic<com.frostwire.util.http.OkHttpClientWrapper> http =
-            mockStatic(com.frostwire.util.http.OkHttpClientWrapper.class);
-        MockedStatic<com.frostwire.android.core.TellurideCourier> telluride =
-            mockStatic(com.frostwire.android.core.TellurideCourier.class)) {
+            mockStatic(com.frostwire.util.http.OkHttpClientWrapper.class)) {
       search
           .when(com.frostwire.android.gui.SearchMediator::instance)
           .thenReturn(mock(com.frostwire.android.gui.SearchMediator.class));
@@ -361,7 +356,6 @@ public class MainActivityBootTest {
               com.andrew.apollo.utils.MusicUtils.requestMusicPlaybackServiceShutdown(
                   org.mockito.ArgumentMatchers.any(android.content.Context.class)));
       http.verify(com.frostwire.util.http.OkHttpClientWrapper::cancelAllRequests);
-      telluride.verify(com.frostwire.android.core.TellurideCourier::abortCurrentQuery);
     }
   }
 

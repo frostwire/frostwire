@@ -28,7 +28,6 @@ import android.telephony.TelephonyManager;
 import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import com.frostwire.android.core.Constants;
-import com.frostwire.android.core.TellurideCourier;
 import com.frostwire.android.core.player.CoreMediaPlayer;
 import com.frostwire.android.gui.AndroidSearchEngines;
 import com.frostwire.android.gui.MainApplication;
@@ -253,7 +252,6 @@ public final class Engine implements IEngineService {
     // A later connectivity broadcast must not turn an explicit stop into auto-resume.
     if (disconnected && wasShutdown && !this.disconnected) return;
     LOG.info("Stopping Engine services...");
-    TellurideCourier.abortCurrentQuery();
     this.disconnected = disconnected;
     stopEngineService(disconnected);
   }

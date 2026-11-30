@@ -51,7 +51,6 @@ import com.andrew.apollo.utils.MusicUtils;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
-import com.frostwire.android.core.TellurideCourier;
 import com.frostwire.android.gui.NetworkManager;
 import com.frostwire.android.gui.SearchMediator;
 import com.frostwire.android.gui.SoftwareUpdater;
@@ -188,7 +187,6 @@ public class MainActivity extends AbstractActivity
     MusicUtils.requestMusicPlaybackServiceShutdown(this);
     finishForShutdown();
     OkHttpClientWrapper.cancelAllRequests();
-    TellurideCourier.abortCurrentQuery();
     SystemUtils.stopAllHandlerThreads();
     Engine.instance().shutdown();
   }

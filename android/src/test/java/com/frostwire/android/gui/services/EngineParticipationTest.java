@@ -19,7 +19,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Application;
-import com.frostwire.android.core.TellurideCourier;
 import com.frostwire.android.gui.AndroidSearchEngines;
 import com.frostwire.android.search.AndroidRelayStack;
 import com.frostwire.search.engines.SearchEngineID;
@@ -65,8 +64,7 @@ public class EngineParticipationTest {
     when(old.acceptsStarts()).thenReturn(true);
     try (MockedStatic<EngineForegroundService> services =
             mockStatic(EngineForegroundService.class);
-        MockedStatic<AndroidRelayStack> relay = mockStatic(AndroidRelayStack.class);
-        MockedStatic<TellurideCourier> courier = mockStatic(TellurideCourier.class)) {
+        MockedStatic<AndroidRelayStack> relay = mockStatic(AndroidRelayStack.class)) {
       services.when(EngineForegroundService::getInstance).thenReturn(old);
       relay.when(AndroidRelayStack::isNetworkAllowed).thenReturn(true);
       engine.stopServices(true);

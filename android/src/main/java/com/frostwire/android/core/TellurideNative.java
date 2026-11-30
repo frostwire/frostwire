@@ -42,8 +42,10 @@ public final class TellurideNative {
   public static native String version();
 
   /**
-   * Caps the heap of the embedded JavaScript engine that solves YouTube's challenges. 0 restores
-   * the library's default (256 MB). Exceeding the cap makes {@link #queryVideo} answer null.
+   * Call once before the first query. {@code cacheDir} is where Telluride keeps the YouTube
+   * challenges it has solved (an app has no {@code HOME}); {@code jsMemoryLimitMb} caps the heap of
+   * the embedded JavaScript engine, 0 for the library's default (256 MB). Exceeding the cap makes
+   * {@link #queryVideo} answer null.
    */
-  public static native void setJsMemoryLimitMb(long megabytes);
+  public static native void init(String cacheDir, long jsMemoryLimitMb);
 }

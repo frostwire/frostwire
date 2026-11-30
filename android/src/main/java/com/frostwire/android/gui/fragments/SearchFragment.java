@@ -46,14 +46,12 @@ import com.frostwire.android.BuildConfig;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
-import com.frostwire.android.core.TellurideCourier;
+import com.frostwire.android.core.Telluride;
 import com.frostwire.android.gui.AndroidSearchEngines;
 import com.frostwire.android.gui.SearchMediator;
 import com.frostwire.android.gui.adapters.PromotionDownloader;
 import com.frostwire.android.gui.adapters.SearchResultListAdapter;
 import com.frostwire.android.gui.adapters.SearchResultListAdapter.FilteredSearchResults;
-import com.frostwire.android.gui.dialogs.AbstractConfirmListDialog;
-import com.frostwire.android.gui.dialogs.ConfirmListDialogDefaultAdapter;
 import com.frostwire.android.gui.dialogs.HandpickedTorrentDownloadDialogOnFetch;
 import com.frostwire.android.gui.dialogs.NewTransferDialog;
 import com.frostwire.android.gui.dialogs.TellurideSearchResultDownloadDialog;
@@ -535,7 +533,6 @@ public class SearchFragment extends AbstractFragment
     adapter.clear();
     fileTypeCounter.clear();
     postInBackground(SEARCH_PERFORMER, () -> SearchMediator.instance().cancelSearch());
-    postInBackground(SEARCH_PERFORMER, TellurideCourier::abortCurrentQuery);
     searchInput.setFileTypeCountersVisible(false);
     hideSupportBanner();
     currentQuery = null;
@@ -727,18 +724,7 @@ public class SearchFragment extends AbstractFragment
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.DOWNLOADER,
         () -> {
-          TellurideSearchResultDownloadDialog.TellurideSearchResultDownloadDialogAdapter
-              tellurideSearchResultDownloadDialogAdapter =
-                  new TellurideSearchResultDownloadDialog
-                      .TellurideSearchResultDownloadDialogAdapter(
-                      getContext(),
-                      new ArrayList<>(),
-                      AbstractConfirmListDialog.SelectionMode.SINGLE_SELECTION);
-          TellurideCourier.SearchPerformer<ConfirmListDialogDefaultAdapter<TellurideSearchResult>>
-              searchPerformer =
-                  new TellurideCourier.SearchPerformer<>(
-                      1, sr.getDetailsUrl(), tellurideSearchResultDownloadDialogAdapter);
-          searchPerformer.perform();
+          List<TellurideSearchResult> formats = Telluride.video(sr.getDetailsUrl());
 
           // Return to the UI thread to display the dialog
           SystemUtils.postToUIThread(
@@ -751,8 +737,7 @@ public class SearchFragment extends AbstractFragment
                 }
                 Context ctx = getContext() != null ? getContext() : getApplicationContext();
                 TellurideSearchResultDownloadDialog dlg =
-                    TellurideSearchResultDownloadDialog.newInstance(
-                        ctx, tellurideSearchResultDownloadDialogAdapter.getFullList());
+                    TellurideSearchResultDownloadDialog.newInstance(ctx, formats);
 
                 FragmentManager fragmentManager = null;
                 try {

@@ -32,7 +32,7 @@ import android.widget.TextView;
 import com.frostwire.android.BuildConfig;
 import com.frostwire.android.R;
 import com.frostwire.android.core.Constants;
-import com.frostwire.android.core.TellurideCourier;
+import com.frostwire.android.core.Telluride;
 import com.frostwire.android.gui.MainApplication;
 import com.frostwire.android.gui.views.AbstractFragment;
 import com.frostwire.android.gui.views.SafeLinkMovementMethod;
@@ -73,32 +73,22 @@ public final class AboutFragment extends AbstractFragment {
     TextView jlibtorrentVersion = findView(rootView, R.id.fragment_about_jlibtorrent_version);
     jlibtorrentVersion.setText(jlibtorrentVersion());
 
-    // Show the cached Telluride version instantly if pre-warmed at startup
-    TextView ytDlpVersionView = findView(rootView, R.id.fragment_about_yt_dlp_version);
-    String cached = TellurideCourier.getCachedYtDlpVersion();
-    if (cached != null && ytDlpVersionView != null) {
-      ytDlpVersionView.setText(cached);
-    }
-
-    // Ensure version is loaded (no-op if already cached)
+    // The version is cached after the first lookup (MainApplication pre-warms it at startup), but
+    // the first lookup loads the native library, so it never runs on the UI thread.
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.MISC,
-        () ->
-            TellurideCourier.ytDlpVersion(
-                (version) ->
-                    SystemUtils.postToUIThread(
-                        () -> {
-                          View v = getView();
-                          if (v != null) {
-                            TextView ytDlpVersion =
-                                v.findViewById(R.id.fragment_about_yt_dlp_version);
-                            if (ytDlpVersion != null) {
-                              ytDlpVersion.setText(version);
-                              ytDlpVersion.invalidate();
-                              ytDlpVersion.requestLayout();
-                            }
-                          }
-                        })));
+        () -> {
+          String version = Telluride.version();
+          SystemUtils.postToUIThread(
+              () -> {
+                View v = getView();
+                TextView ytDlpVersion =
+                    v != null ? v.findViewById(R.id.fragment_about_yt_dlp_version) : null;
+                if (ytDlpVersion != null) {
+                  ytDlpVersion.setText(version);
+                }
+              });
+        });
 
     TextView changelog = findView(rootView, R.id.fragment_about_changelog);
     setupClickUrl(changelog, Constants.CHANGELOG_URL);

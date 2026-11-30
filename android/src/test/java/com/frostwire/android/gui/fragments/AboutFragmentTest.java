@@ -24,7 +24,7 @@ import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.BuildConfig;
 import com.frostwire.android.R;
 import com.frostwire.android.core.Constants;
-import com.frostwire.android.core.TellurideCourier;
+import com.frostwire.android.core.Telluride;
 import com.frostwire.android.gui.MainApplication;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.jlibtorrent.LibTorrent;
@@ -112,18 +112,10 @@ public class AboutFragmentTest {
   }
 
   @Test
-  public void theYtDlpVersionShowsTheCachedOneThenTheLookedUpOne() {
-    try (MockedStatic<TellurideCourier> courier = mockStatic(TellurideCourier.class);
+  public void theTellurideVersionIsLookedUpOffTheUiThreadAndShown() {
+    try (MockedStatic<Telluride> telluride = mockStatic(Telluride.class);
         MockedStatic<SystemUtils> utils = mockStatic(SystemUtils.class, CALLS_REAL_METHODS)) {
-      courier.when(TellurideCourier::getCachedYtDlpVersion).thenReturn("2025.10.22");
-      courier
-          .when(() -> TellurideCourier.ytDlpVersion(any()))
-          .thenAnswer(
-              invocation -> {
-                ((TellurideCourier.OnYtDlpVersionCallback) invocation.getArgument(0))
-                    .onVersion("2025.11.01");
-                return null;
-              });
+      telluride.when(Telluride::version).thenReturn("telluride-rs 49.0.0 (build 49)");
       // the lookup runs where the mocks are
       utils
           .when(() -> SystemUtils.postToHandler(any(), any()))
@@ -136,7 +128,7 @@ public class AboutFragmentTest {
       FragmentTestHost.launch(fragment);
       shadowOf(Looper.getMainLooper()).idle();
       assertEquals(
-          "2025.11.01",
+          "telluride-rs 49.0.0 (build 49)",
           ((TextView) fragment.requireView().findViewById(R.id.fragment_about_yt_dlp_version))
               .getText()
               .toString());
