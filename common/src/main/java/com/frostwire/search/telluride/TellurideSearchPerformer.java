@@ -162,6 +162,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       if (format.url.contains(".m3u8") || "mhtml".equals(format.ext)) {
         continue;
       }
+      inferUnknownCodecs(format);
       if (originalResultCount > 1
           && format.height != 0
           && format.width > format.height
@@ -196,7 +197,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       } else if (!noCodec(format.vcodec)) {
         if (bestVideo == null
             || format.height > bestVideo.height
-            || (format.height == bestVideo.height && format.filesize > bestVideo.filesize)) {
+            || (format.height == bestVideo.height && format.filesize >= bestVideo.filesize)) {
           bestVideo = format;
         }
       }
@@ -454,6 +455,30 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       }
     } catch (Throwable e) {
       LOG.warn("Error sending results to listener: " + e.getMessage());
+    }
+  }
+
+  private static final Set<String> VIDEO_CONTAINERS =
+      Set.of("mp4", "m4v", "webm", "mkv", "mov", "flv", "3gp", "avi", "ts");
+  private static final Set<String> AUDIO_CONTAINERS =
+      Set.of("mp3", "m4a", "aac", "ogg", "opus", "flac", "wav");
+
+  /**
+   * Sites that list plain files (XVideos' low and high MP4, a bare og:video) give no codecs: yt-dlp
+   * leaves them null, which means "unknown", not "none". Judge such a format by its container, as a
+   * muxed video or as audio, instead of dropping it for having no streams.
+   */
+  private static void inferUnknownCodecs(TellurideJSONMediaFormat format) {
+    if (format.vcodec != null || format.acodec != null || format.ext == null) {
+      return;
+    }
+    String ext = format.ext.toLowerCase(Locale.ROOT);
+    if (VIDEO_CONTAINERS.contains(ext)) {
+      format.vcodec = "unknown";
+      format.acodec = "unknown";
+    } else if (AUDIO_CONTAINERS.contains(ext)) {
+      format.vcodec = "none";
+      format.acodec = "unknown";
     }
   }
 

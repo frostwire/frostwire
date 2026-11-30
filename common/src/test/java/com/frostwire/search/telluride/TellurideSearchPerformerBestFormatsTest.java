@@ -205,4 +205,43 @@ class TellurideSearchPerformerBestFormatsTest {
     assertTrue(video.getMuxAudioUrl().contains("audio-opus.webm"));
     assertEquals("webm", video.getMuxAudioExt());
   }
+
+  /** XVideos' plain MP4s come with null codecs (unknown, as in yt-dlp), and HLS is not offered. */
+  @Test
+  void plainFilesWithUnknownCodecsAreOfferedAndTheLaterOneWins() {
+    String json =
+        "{"
+            + "\"id\":\"x\",\"title\":\"A title\",\"extractor\":\"XVideos\","
+            + "\"webpage_url\":\"https://www.xvideos.com/video.x/a\","
+            + "\"formats\":["
+            + "{\"format_id\":\"mp4-low\",\"url\":\"https://cdn.example.com/low.mp4\","
+            + "\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null},"
+            + "{\"format_id\":\"mp4-high\",\"url\":\"https://cdn.example.com/high.mp4\","
+            + "\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null},"
+            + "{\"format_id\":\"hls-1080p\",\"url\":\"https://cdn.example.com/master.m3u8\","
+            + "\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null,\"height\":1080,\"width\":1920}"
+            + "]}";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://www.xvideos.com/video.x/a");
+
+    assertTrue(results.size() >= 1);
+    assertTrue(results.get(0).getDownloadUrl().contains("high.mp4"));
+  }
+
+  @Test
+  void anAudioFileWithUnknownCodecsIsAnAudioResult() {
+    String json =
+        "{"
+            + "\"id\":\"a\",\"title\":\"Song\",\"extractor\":\"generic\","
+            + "\"webpage_url\":\"https://example.com/p\","
+            + "\"formats\":[{\"format_id\":\"generic-0\",\"url\":\"https://example.com/s.mp3\","
+            + "\"ext\":\"mp3\",\"acodec\":null,\"vcodec\":null}]}";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://example.com/p");
+
+    assertEquals(1, results.size());
+    assertTrue(results.get(0).getFilename().contains("(audio)"));
+  }
 }
