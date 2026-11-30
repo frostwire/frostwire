@@ -75,12 +75,13 @@ public class EngineForegroundPromotionScopeTest {
     String onTimeout = blockStartingAt(source, "public void onTimeout(int startId, int fgsType)");
     assertTrue("EngineForegroundService must implement onTimeout(int, int)", !onTimeout.isEmpty());
     assertTrue(
-        "the engine is paused so the transfers resume when the user comes back",
-        onTimeout.contains("Engine.instance().stopServices(true)"));
-    int finallyAt = onTimeout.indexOf("finally");
-    assertTrue(
-        "stopSelf() must run even when pausing the engine throws",
-        finallyAt > 0 && onTimeout.indexOf("stopSelf();", finallyAt) > finallyAt);
+        "the service leaves the foreground and stops before anything that can wait",
+        onTimeout.indexOf("stopForeground(") > 0
+            && onTimeout.indexOf("stopSelf();") > onTimeout.indexOf("stopForeground(")
+            && onTimeout.indexOf("stopSelf();") > onTimeout.indexOf("stopServices(true)"));
+    assertFalse(
+        "the engine's lock is never waited on from the main thread",
+        onTimeout.substring(0, onTimeout.indexOf("stopSelf();")).contains("Engine.instance()"));
   }
 
   private static String blockStartingAt(String source, String marker) {

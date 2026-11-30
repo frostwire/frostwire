@@ -212,17 +212,25 @@ public class EngineForegroundServiceLifecycleTest {
   }
 
   @Test
-  public void aTimedOutForegroundServicePausesTheEngineAndStops() {
+  public void aTimedOutForegroundServiceStopsAtOnceAndQueuesTheEnginePause() {
+    int queuedBefore = engineWork.size();
     service.onTimeout(1, 1);
+    assertTrue("the service stops itself", Shadows.shadowOf(service).isStoppedBySelf());
+    assertTrue("and leaves the foreground", Shadows.shadowOf(service).isForegroundStopped());
+    assertTrue(service.isStopping());
+    // nothing waited on the engine: its pause and its flags are queued work
+    verify(engine, never()).stopServices(anyBoolean());
+    assertEquals("the engine pause and the engine flags", 2, engineWork.size() - queuedBefore);
+    engineWork.get(engineWork.size() - 1).run();
     verify(engine).stopServices(true);
-    assertTrue(Shadows.shadowOf(service).isStoppedBySelf());
   }
 
   @Test
-  public void aTimeoutStopsTheServiceEvenWhenPausingFails() {
+  public void aTimeoutStopsTheServiceEvenWhenTheEngineIsStuckOrFails() {
     doThrow(new IllegalStateException("engine gone")).when(engine).stopServices(anyBoolean());
     service.onTimeout(1, 1);
     assertTrue(Shadows.shadowOf(service).isStoppedBySelf());
+    engineWork.get(engineWork.size() - 1).run(); // a failing flag update must not escape
   }
 
   @Test
