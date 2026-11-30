@@ -27,7 +27,6 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        maven { url = "https://chaquo.com/maven" }
         maven { url = "https://plugins.gradle.org/m2/" }
     }
     dependencies {
@@ -43,7 +42,6 @@ plugins {
     id 'com.android.application' version '9.5.3'
     id 'com.google.gms.google-services' version '4.6.0'
     id 'com.google.firebase.crashlytics' version '3.0.8'
-    id 'com.chaquo.python' version '17.2.0'
     id 'com.diffplug.spotless' version '8.12.0'
     // org.jetbrains.kotlin.android is no longer needed: AGP 9.0+ has built-in Kotlin support.
 }
@@ -133,6 +131,17 @@ if (isRootAssembleRelease && !androidSigningEnvKeyPassword) {
     }
 }
 
+def tellurideAbis = ["arm64-v8a", "x86_64"]
+def tellurideNdkVersion = "27.2.12479018"
+def tellurideJniOut = layout.buildDirectory.dir("telluride-jni")
+
+def tellurideNdkDir = {
+    def fromEnv = System.getenv("ANDROID_NDK_HOME")
+    if (fromEnv) return fromEnv
+    def sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "${System.getProperty('user.home')}/Library/Android/sdk"
+    return "${sdk}/ndk/${tellurideNdkVersion}"
+}
+
 android {
     namespace = "com.frostwire.android"
 
@@ -147,23 +156,6 @@ android {
 
         ndk {
             abiFilters "arm64-v8a", "x86_64"
-        }
-
-        python {
-            def brewPython = "/opt/homebrew/bin/python3.13"
-            if (new File(brewPython).exists()) {
-                buildPython brewPython
-            }
-            chaquopy {
-                defaultConfig {
-                    version = "3.13"
-                }
-            }
-            pip {
-                install "yt_dlp[default]==2026.8.19"
-                // helps a lot with debugging
-                //options "--verbose"
-            }
         }
     }
 
@@ -203,10 +195,8 @@ android {
                 srcDir '../common/src/main/resources'
             }
             jniLibs.srcDirs = ['libs']
-            // Ensure Chaquopy packages our Python code from src/main/python
-            python {
-                srcDir 'src/main/python'
-            }
+            // libtelluride_jni.so, built by buildTellurideNative (see below)
+            jniLibs.srcDir(files(tellurideJniOut) { builtBy "buildTellurideNative" })
         }
         test {
             java.srcDirs = ['src/test/java']
@@ -461,30 +451,53 @@ afterEvaluate {
     }
 }
 
-def pythonProguardRulesFile = layout.buildDirectory.file("python/proguard-rules.pro")
-
-def ensurePythonProguardRules = tasks.register("ensurePythonProguardRules") {
-    outputs.file(pythonProguardRulesFile)
+// Telluride, FrostWire's media extractor, is a Rust library (the ../telluride submodule, crate
+// rs/jni) that TellurideNative loads as libtelluride_jni.so. It is built here with cargo-ndk, or,
+// with -PtellurideLibsDir=/path, taken prebuilt from a directory laid out as <abi>/libtelluride_jni.so
+// (the libtelluride-android artifact of the telluride-rs release workflow, unzipped).
+tasks.register("buildTellurideNative") {
+    group = "build"
+    description = "Builds libtelluride_jni.so for ${tellurideAbis.join(', ')} (or copies -PtellurideLibsDir)."
+    def prebuilt = project.findProperty("tellurideLibsDir")
+    def crate = file("../telluride/rs")
+    inputs.files(fileTree(crate) {
+        include "src/**", "jni/src/**", "Cargo.toml", "Cargo.lock", "build.rs", "jni/Cargo.toml", "jni/Cargo.lock"
+    }).withPropertyName("tellurideSources").optional()
+    if (prebuilt) {
+        inputs.dir(prebuilt).withPropertyName("tellurideLibsDir")
+    }
+    outputs.dir(tellurideJniOut)
     doLast {
-        File proguardFile = pythonProguardRulesFile.get().asFile
-        if (!proguardFile.parentFile.exists()) {
-            proguardFile.parentFile.mkdirs()
+        def out = tellurideJniOut.get().asFile
+        delete(out)
+        if (prebuilt) {
+            copy {
+                from prebuilt
+                into out
+                include tellurideAbis.collect { "${it}/libtelluride_jni.so" }
+            }
+        } else {
+            if (!file("${crate}/jni/Cargo.toml").exists()) {
+                throw new GradleException("The telluride submodule is empty: run 'git submodule update --init telluride'")
+            }
+            def ndk = tellurideNdkDir()
+            if (!file(ndk).isDirectory()) {
+                throw new GradleException("Android NDK ${tellurideNdkVersion} not found at ${ndk}: install it or set ANDROID_NDK_HOME")
+            }
+            def cmd = ["cargo", "ndk"]
+            tellurideAbis.each { cmd += ["-t", it] }
+            cmd += ["-P", "26", "-o", out.absolutePath, "build", "--release", "--locked", "--manifest-path", "${crate}/jni/Cargo.toml"]
+            exec {
+                environment "ANDROID_NDK_HOME", ndk
+                commandLine cmd
+            }
         }
-        if (!proguardFile.exists()) {
-            proguardFile.text = "# Placeholder file for Chaquopy/R8 integration on release builds.\n"
+        tellurideAbis.each { abi ->
+            if (!file("${out}/${abi}/libtelluride_jni.so").exists()) {
+                throw new GradleException("libtelluride_jni.so for ${abi} was not produced")
+            }
         }
     }
-}
-
-ensurePythonProguardRules.configure {
-    mustRunAfter(tasks.named("clean"))
-}
-
-tasks.matching {
-    it.name == "minifyPlus1ReleaseWithR8" ||
-            (it.name.contains("Plus1Release") && it.name.toLowerCase().contains("lint"))
-}.configureEach {
-    dependsOn(ensurePythonProguardRules)
 }
 
 // MethodHandles.findStatic is not a direct call: a successful R8 build can still
