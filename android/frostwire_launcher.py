@@ -12,12 +12,14 @@ Requirements:
     - Python 3.7+
     - rich (pip install rich)
     - adb in PATH
-    - emulator in PATH (for AVD launching)
+    - emulator in PATH (optional: only for AVD launching; a phone connected over adb is enough)
     - Android SDK at ANDROID_HOME or ANDROID_SDK_ROOT
 """
 
+import functools
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -56,6 +58,9 @@ def run(cmd, capture=True, check=True, env=None):
         return result
     except FileNotFoundError as e:
         console.print(f"[red]Error: '{cmd[0]}' not found in PATH. Is the Android SDK installed?[/red]")
+        sys.exit(1)
+    except OSError as e:
+        console.print(f"[red]Error: '{cmd[0]}' cannot run on this machine: {e}[/red]")
         sys.exit(1)
     except subprocess.CalledProcessError as e:
         return e
@@ -111,8 +116,42 @@ def _get_prop(serial: str, key: str) -> str:
     return "?"
 
 
+def _sdk_roots() -> list[str]:
+    roots = [os.environ.get("ANDROID_SDK_ROOT", ""), os.environ.get("ANDROID_HOME", ""),
+             os.path.expanduser("~/Library/Android/sdk"), os.path.expanduser("~/Android/Sdk")]
+    return [r for r in roots if r]
+
+
+def _runs(path: str) -> bool:
+    """True when `path` is an executable this machine can run (a legacy x86-64 emulator in
+    sdk/tools, for one, fails with 'Bad CPU type' on Apple silicon without Rosetta)."""
+    try:
+        subprocess.run([path, "-version"], capture_output=True, timeout=20)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+@functools.lru_cache(maxsize=1)
+def find_emulator() -> Optional[str]:
+    """The emulator binary to use, or None when this machine has none that runs.
+
+    A developer may only use real hardware connected over adb: no emulator is then not an error."""
+    candidates = [os.path.join(root, "emulator", "emulator") for root in _sdk_roots()]
+    on_path = shutil.which("emulator")
+    if on_path:
+        candidates.append(on_path)
+    for candidate in candidates:
+        if os.path.isfile(candidate) and _runs(candidate):
+            return candidate
+    return None
+
+
 def get_avds() -> list[str]:
-    result = run(["emulator", "-list-avds"], capture=True, check=False)
+    emulator = find_emulator()
+    if emulator is None:
+        return []
+    result = run([emulator, "-list-avds"], capture=True, check=False)
     if result.returncode != 0:
         return []
     return [line.strip() for line in result.stdout.strip().split("\n") if line.strip()]
@@ -291,11 +330,10 @@ def rebuild_and_relaunch(serial: str) -> bool:
 def run_emulator(avd: str, wipe_data: bool = False) -> Optional[str]:
     console.print(f"[dim]Booting emulator: {avd}[/dim]")
     
-    # Find emulator path - the one in sdk/tools is a wrapper, we need the actual binary
-    sdk_emulator = os.path.expanduser("~/Library/Android/sdk/emulator/emulator")
-    if not os.path.exists(sdk_emulator):
-        # Fall back to PATH
-        sdk_emulator = "emulator"
+    sdk_emulator = find_emulator()
+    if sdk_emulator is None:
+        console.print("[red]No runnable emulator on this machine; use a device connected over adb.[/red]")
+        return None
     
     cmd = [sdk_emulator, "-avd", avd, "-no-snapshot-load", "-no-snapshot-save", "-gpu", "swiftshader_indirect"]
     if wipe_data:
@@ -368,8 +406,8 @@ def print_devices_table(devices: list[Device], avds: list[str], sdk_images: list
             options.append(("logcat", d.serial))
             idx += 1
 
-    # AVD creation option
-    if sdk_images:
+    # AVD creation option (only where an emulator can run)
+    if sdk_images and find_emulator():
         table.add_row(str(idx), "+new", "[bold green]create AVD[/bold green]", "[dim]--[/dim]",
                      "Create a new emulator from SDK system images")
         options.append(("create_avd", ""))
@@ -602,6 +640,13 @@ def main():
     if sdk_images:
         apis = sorted(set(img.api for img in sdk_images), reverse=True)
         console.print(f"[dim]Available SDK images: API {apis}[/dim]")
+    console.print()
+
+    if find_emulator() is None:
+        console.print("[dim]No emulator installed here: only devices connected over adb are listed.[/dim]")
+    if not devices:
+        console.print("[yellow]No device connected. Plug in a phone over USB, enable USB debugging "
+                      "and accept the prompt on the phone, then run this again.[/yellow]")
     console.print()
 
     table, options = print_devices_table(devices, avds, sdk_images)
