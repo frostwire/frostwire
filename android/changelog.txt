@@ -1,5 +1,9 @@
-FrostWire 3.2.6 build 782 UNRELEASED
+FrostWire 3.3.0 build 782 UNRELEASED
   - update:Telluride, the video and audio extractor behind pasted links, is rewritten in Rust and replaces the embedded Python runtime: the app is about 38 MB smaller, starts faster because it no longer unpacks Python on first use, and a YouTube link resolves in about a second with much less memory
+  - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok, Pornhub, RedTube, YouPorn, Eporner, XVideos, XNXX and xHamster, plus sites built on the KVS video player, next to YouTube, SoundCloud and the rest (pages whose only working video is a stream still need the desktop app)
+  - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
+  - fix:links to sites whose files don't say what codecs they hold (XVideos, Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
+  - fix:titles with characters like ? or & no longer show as &quest; or &amp; (shared code)
   - update:libtorrent 2.1.3 with the security fixes made since 2.1.2 (jlibtorrent 2.1.3.0): IP filter applied to WebRTC peers, a use-after-free in the disk cache, safer handling of peer, tracker, DHT, web seed and i2p input, and a metadata check that pauses a torrent whose metadata doesn't match its info-hash; the DHT lookup of an item that doesn't exist now answers nothing instead of an empty value, and numbers stored in DHT items are sent as numbers (shared code)
   - fix:unpacking a zip file with a crafted entry name can no longer write files outside the folder it is unpacked into (shared code)
   - fix:a torrent you picked only some files of no longer shows an infinite time remaining for the rest of the download; the estimate counts only the data you asked for (#1671)
