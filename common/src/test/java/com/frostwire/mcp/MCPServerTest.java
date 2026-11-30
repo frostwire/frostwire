@@ -284,6 +284,78 @@ class MCPServerTest {
     assertFalse(transport.isRunning());
   }
 
+  /** frostwire/frostwire#1675: a model sent query and limit to a tool that wants keywords. */
+  @Test
+  void toolsCallExplainsMissingAndMistypedParametersBeforeTheToolRuns() {
+    MCPServer server = initializedServer();
+    FakeTool search = new FakeTool("frostwire_search", searchSchema());
+    server.registerTool(search);
+
+    JsonObject wrongName = new JsonObject();
+    wrongName.addProperty("query", "somethinghere");
+    wrongName.addProperty("limit", 10);
+    JsonObject response = server.handleRequest(toolCall(1, "frostwire_search", wrongName));
+    assertToolError(
+        response,
+        "Invalid arguments for frostwire_search: missing required parameter 'keywords' (string)."
+            + " The call had: limit, query. Accepted parameters: keywords (string, required),"
+            + " engines (array).");
+    assertNull(search.lastArguments, "the tool never ran");
+
+    JsonObject wrongType = new JsonObject();
+    wrongType.addProperty("keywords", 42);
+    wrongType.addProperty("engines", "all");
+    JsonObject typed = server.handleRequest(toolCall(2, "frostwire_search", wrongType));
+    String text =
+        typed
+            .getAsJsonObject("result")
+            .getAsJsonArray("content")
+            .get(0)
+            .getAsJsonObject()
+            .get("text")
+            .getAsString();
+    assertTrue(text.contains("parameter 'keywords' must be string but is a number"), text);
+    assertTrue(text.contains("parameter 'engines' must be array but is a string"), text);
+
+    JsonObject nothing = server.handleRequest(toolCall(3, "frostwire_search", null));
+    assertTrue(
+        nothing
+            .getAsJsonObject("result")
+            .getAsJsonArray("content")
+            .get(0)
+            .getAsJsonObject()
+            .get("text")
+            .getAsString()
+            .contains("The call had: no parameters"));
+  }
+
+  @Test
+  void toolsCallRunsTheToolWhenTheArgumentsFitItsSchema() {
+    MCPServer server = initializedServer();
+    FakeTool search = new FakeTool("frostwire_search", searchSchema());
+    server.registerTool(search);
+    JsonObject arguments = new JsonObject();
+    arguments.addProperty("keywords", "x");
+    arguments.add("engines", new JsonArray());
+    arguments.addProperty("unknownExtra", true);
+
+    JsonObject response = server.handleRequest(toolCall(4, "frostwire_search", arguments));
+
+    assertFalse(response.getAsJsonObject("result").has("isError"));
+    assertSame(arguments, search.lastArguments);
+  }
+
+  private static JsonObject searchSchema() {
+    JsonObject schema = schema("keywords");
+    JsonObject engines = new JsonObject();
+    engines.addProperty("type", "array");
+    schema.getAsJsonObject("properties").add("engines", engines);
+    JsonArray required = new JsonArray();
+    required.add("keywords");
+    schema.add("required", required);
+    return schema;
+  }
+
   private static MCPServer initializedServer() {
     MCPServer server = new MCPServer("test");
     server.handleRequest(request(0, "initialize", null));

@@ -3,6 +3,7 @@ FrostWire 7.2.0 UNRELEASED
    - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok, Pornhub, RedTube, YouPorn, Eporner, XVideos, XNXX and xHamster, plus sites built on the KVS video player (justporn and others), next to YouTube, SoundCloud, Vimeo and the rest
    - update:when a page's only working video is a stream (HLS), Telluride downloads it itself: it shows in Transfers with progress and Cancel, and the finished file seeds like any other download
    - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
+   - fix:the MCP server answers a tool call with a missing or mistyped parameter by naming it and listing the parameters the tool accepts, instead of a Java error about a null element (#1675)
    - fix:the "(audio)" result of a page that only has one video file now downloads just the audio, as an mp3, instead of the whole video
    - fix:links to sites whose files don't say what codecs they hold (XVideos, Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
    - fix:a SoundCloud track, which only exists as streamed audio, can be downloaded as an mp3

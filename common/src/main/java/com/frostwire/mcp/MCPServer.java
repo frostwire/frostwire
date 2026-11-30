@@ -204,6 +204,11 @@ public class MCPServer implements MCPRequestHandler {
     JsonObject arguments =
         params.has("arguments") ? params.getAsJsonObject("arguments") : new JsonObject();
 
+    String problem = MCPArguments.problem(toolName, tool.inputSchema(), arguments);
+    if (problem != null) {
+      return MCPJsonRpc.response(id, buildToolError(problem));
+    }
+
     try {
       JsonObject toolResult = tool.execute(arguments);
       JsonArray contentArray = new JsonArray();
