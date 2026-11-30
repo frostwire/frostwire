@@ -8,6 +8,7 @@
 package com.frostwire.search.telluride;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
@@ -243,5 +244,66 @@ class TellurideSearchPerformerBestFormatsTest {
 
     assertEquals(1, results.size());
     assertTrue(results.get(0).getFilename().contains("(audio)"));
+  }
+
+  private static final String PAGE = "https://xhamster.com/videos/a-b-xh1";
+
+  private static String hlsOnlyPage() {
+    return "{"
+        + "\"id\":\"xh1\",\"title\":\"A title\",\"extractor\":\"XHamster\","
+        + "\"webpage_url\":\""
+        + PAGE
+        + "\","
+        + "\"formats\":["
+        + "{\"format_id\":\"hls-720\",\"url\":\"https://cdn.example.com/m/720/index\","
+        + "\"protocol\":\"m3u8_native\",\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null,"
+        + "\"height\":720,\"width\":1280},"
+        + "{\"format_id\":\"hls-1080\",\"url\":\"https://cdn.example.com/m/1080.m3u8\","
+        + "\"protocol\":\"m3u8_native\",\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null,"
+        + "\"height\":1080,\"width\":1920}"
+        + "]}";
+  }
+
+  /** HLS needs Telluride's own downloader: the row is the page, labelled with the best height. */
+  @Test
+  void hlsOnlyPageIsDownloadedByTelluride() {
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            hlsOnlyPage(), new GsonBuilder().create(), null, -1, PAGE, true);
+
+    assertEquals(1, results.size());
+    TellurideSearchResult row = results.get(0);
+    assertTrue(row.isDownloadedByTelluride());
+    assertEquals(PAGE, row.getDownloadUrl());
+    assertTrue(row.getFilename().contains("(1080p)"));
+    assertTrue(row.getDisplayName().contains("(1080p)"));
+  }
+
+  /** Android calls the five argument version, which must not start offering pages. */
+  @Test
+  void hlsOnlyPageGivesNothingWithoutTheTellurideFallback() {
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            hlsOnlyPage(), new GsonBuilder().create(), null, -1, PAGE);
+
+    assertTrue(results.isEmpty());
+  }
+
+  /** A working direct video wins, so YouTube and the like keep downloading over HTTP. */
+  @Test
+  void aDirectVideoBeatsHls() {
+    String json =
+        hlsOnlyPage()
+            .replace(
+                "\"formats\":[",
+                "\"formats\":[{\"format_id\":\"mp4\",\"url\":\"https://cdn.example.com/v.mp4\","
+                    + "\"ext\":\"mp4\",\"acodec\":\"mp4a\",\"vcodec\":\"avc1\","
+                    + "\"height\":480,\"width\":854},");
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, PAGE, true);
+
+    assertFalse(results.get(0).isDownloadedByTelluride());
+    assertTrue(results.get(0).getDownloadUrl().endsWith("v.mp4"));
   }
 }

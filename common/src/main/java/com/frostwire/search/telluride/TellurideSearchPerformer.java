@@ -132,6 +132,22 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       TellurideSearchPerformerListener performerListener,
       long token,
       String debugUrl) {
+    return getValidResults(jsonMeta, gson, performerListener, token, debugUrl, false);
+  }
+
+  /**
+   * Like the five argument version. With {@code tellurideDownloadsHls}, a page whose only video is
+   * HLS (a playlist of segments an HTTP client can't save as one file) gets one result flagged
+   * {@link TellurideSearchResult#isDownloadedByTelluride()}: downloading it runs Telluride itself
+   * on the page, which fetches the segments. Pages with a direct video behave as before.
+   */
+  public static List<TellurideSearchResult> getValidResults(
+      String jsonMeta,
+      Gson gson,
+      TellurideSearchPerformerListener performerListener,
+      long token,
+      String debugUrl,
+      boolean tellurideDownloadsHls) {
     TellurideJSONResult result = gson.fromJson(jsonMeta, TellurideJSONResult.class);
     if (result == null) {
       LOG.info("getValidResults no metadata, no valid search results for " + debugUrl);
@@ -155,14 +171,23 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     TellurideJSONMediaFormat bestAudio = null;
     TellurideJSONMediaFormat bestM4aAudio = null;
     TellurideJSONMediaFormat bestWebmAudio = null;
+    TellurideJSONMediaFormat bestHls = null;
     for (TellurideJSONMediaFormat format : result.formats) {
       if (format == null || format.url == null || format.url.isEmpty()) {
         continue;
       }
-      if (format.url.contains(".m3u8") || "mhtml".equals(format.ext)) {
+      inferUnknownCodecs(format);
+      if (isHls(format)) {
+        if (tellurideDownloadsHls
+            && !"none".equals(format.vcodec)
+            && (bestHls == null || format.height >= bestHls.height)) {
+          bestHls = format;
+        }
         continue;
       }
-      inferUnknownCodecs(format);
+      if ("mhtml".equals(format.ext)) {
+        continue;
+      }
       if (originalResultCount > 1
           && format.height != 0
           && format.width > format.height
@@ -201,6 +226,10 @@ public class TellurideSearchPerformer implements ISearchPerformer {
           bestVideo = format;
         }
       }
+    }
+    if (bestVideo == null && bestHls != null) {
+      results.add(toTellurideDownloadResult(result, bestHls));
+      return results;
     }
     if (bestVideo != null) {
       TellurideSearchResult videoResult = toSearchResult(result, bestVideo);
@@ -269,6 +298,31 @@ public class TellurideSearchPerformer implements ISearchPerformer {
         format.filesize,
         uploadDateToTimestamp(result.upload_date),
         withFullRange(format.http_headers));
+  }
+
+  /** The row for a page Telluride downloads itself: the page is the download "URL". */
+  private static TellurideSearchResult toTellurideDownloadResult(
+      TellurideJSONResult result, TellurideJSONMediaFormat hls) {
+    String label = hls.height > 0 ? "(" + hls.height + "p)" : "";
+    TellurideSearchResult row =
+        new TellurideSearchResult(
+            result.id,
+            label + " " + result.title,
+            result.title + " " + label + ".mp4",
+            "Cloud:" + result.extractor,
+            result.webpage_url,
+            result.webpage_url,
+            result.thumbnail,
+            hls.filesize,
+            uploadDateToTimestamp(result.upload_date),
+            null);
+    row.setDownloadedByTelluride(true);
+    return row;
+  }
+
+  private static boolean isHls(TellurideJSONMediaFormat format) {
+    return format.url.contains(".m3u8")
+        || (format.protocol != null && format.protocol.startsWith("m3u8"));
   }
 
   private static TellurideSearchResult toAudioLabeledResult(
@@ -378,7 +432,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
 
   private void onMeta(String json) {
     List<TellurideSearchResult> results =
-        getValidResults(json, gson, performerListener, getToken(), url);
+        getValidResults(json, gson, performerListener, getToken(), url, true);
     onResults(results);
 
     if (performerListener != null) {
@@ -541,6 +595,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     public String acodec;
     public long filesize;
     public String vcodec;
+    public String protocol;
     public int height;
     public int width;
     public Map<String, String> http_headers;
