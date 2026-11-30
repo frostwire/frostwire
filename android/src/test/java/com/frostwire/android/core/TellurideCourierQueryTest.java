@@ -201,6 +201,23 @@ public class TellurideCourierQueryTest {
         });
   }
 
+  /**
+   * The real backend in a JVM: there is no application context to take the cache directory from and
+   * no libtelluride_jni.so to load. Neither may crash a search.
+   */
+  @Test
+  public void theRealBackendWithoutItsLibraryEndsTheSearchEmpty() throws Exception {
+    withBackend(
+        new FakeBackend(),
+        backend -> {
+          TellurideCourier.setBackend(null);
+          RecordingListener listener = new RecordingListener();
+          performer(listener, false).perform();
+          assertTrue(listener.results.isEmpty());
+          assertEquals(List.of(5L), listener.stopped);
+        });
+  }
+
   @Test
   public void aNullVideoAnswerEndsTheSearchEmpty() throws Exception {
     withBackend(

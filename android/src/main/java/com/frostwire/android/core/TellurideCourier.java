@@ -20,6 +20,7 @@ package com.frostwire.android.core;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.system.Os;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 import com.frostwire.android.gui.views.AbstractListAdapter;
@@ -32,6 +33,7 @@ import com.frostwire.search.telluride.TellurideSearchResult;
 import com.frostwire.util.Logger;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -58,34 +60,38 @@ public final class TellurideCourier {
   }
 
   private static final class NativeBackend implements Backend {
-    private boolean jsHeapCapped;
+    private boolean prepared;
 
-    // The first call sets the JavaScript heap cap, before any query can start the engine.
-    private synchronized void capJsHeapOnce() {
-      if (jsHeapCapped) {
+    // The first call points Telluride's cache at the app's cache directory and sets the JavaScript
+    // heap cap, before any query can start the engine. Without a cache, every YouTube query would
+    // download and solve the player again (about 4 s and 200 MB instead of under 1 s).
+    private synchronized void prepareOnce() {
+      if (prepared) {
         return;
       }
-      jsHeapCapped = true;
+      prepared = true;
       try {
         Context context = SystemUtils.getApplicationContext();
+        Os.setenv(
+            "TELLURIDE_CACHE_DIR", new File(context.getCacheDir(), "telluride").getPath(), true);
         ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
         if (am != null) {
           TellurideNative.setJsMemoryLimitMb(jsHeapLimitMb(am.getMemoryClass()));
         }
       } catch (Throwable t) {
-        LOG.warn("TellurideCourier: could not cap the JavaScript heap: " + t.getMessage());
+        LOG.warn("TellurideCourier: could not prepare the native library: " + t.getMessage());
       }
     }
 
     @Override
     public String queryVideo(String url) {
-      capJsHeapOnce();
+      prepareOnce();
       return TellurideNative.queryVideo(url);
     }
 
     @Override
     public String queryPlaylist(String url) {
-      capJsHeapOnce();
+      prepareOnce();
       return TellurideNative.queryPlaylist(url);
     }
 
