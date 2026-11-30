@@ -173,16 +173,21 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     TellurideJSONMediaFormat bestM4aAudio = null;
     TellurideJSONMediaFormat bestWebmAudio = null;
     TellurideJSONMediaFormat bestHls = null;
+    TellurideJSONMediaFormat bestHlsAudio = null;
     for (TellurideJSONMediaFormat format : result.formats) {
       if (format == null || format.url == null || format.url.isEmpty()) {
         continue;
       }
       inferUnknownCodecs(format);
       if (isHls(format)) {
-        if (tellurideDownloads
-            && !"none".equals(format.vcodec)
-            && (bestHls == null || format.height >= bestHls.height)) {
-          bestHls = format;
+        if (tellurideDownloads) {
+          if (!"none".equals(format.vcodec)) {
+            if (bestHls == null || format.height >= bestHls.height) {
+              bestHls = format;
+            }
+          } else if (!noCodec(format.acodec)) {
+            bestHlsAudio = format; // listed worst to best: the later one wins
+          }
         }
         continue;
       }
@@ -230,6 +235,12 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     }
     if (bestVideo == null && bestHls != null) {
       results.add(toTellurideDownloadResult(result, bestHls));
+      return results;
+    }
+    // SoundCloud and the like: audio that only exists as HLS segments. Telluride downloads the
+    // page and keeps the mp3.
+    if (bestVideo == null && bestAudio == null && bestHlsAudio != null) {
+      results.add(toTellurideAudioResult(result, bestHlsAudio));
       return results;
     }
     if (bestVideo != null) {

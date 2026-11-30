@@ -399,4 +399,34 @@ class TellurideSearchPerformerBestFormatsTest {
     assertTrue(results.get(0).getDownloadUrl().contains("v.mp4"));
     assertTrue(results.get(1).getFilename().contains("(audio)"));
   }
+
+  /** SoundCloud: the only audio is HLS. Desktop has Telluride download the page as an mp3. */
+  @Test
+  void hlsOnlyAudioIsATellurideAudioDownloadOnDesktopAndNothingOnAndroid() {
+    String json =
+        "{"
+            + "\"id\":\"s\",\"title\":\"A track\",\"extractor\":\"Soundcloud\","
+            + "\"webpage_url\":\"https://soundcloud.com/a/b\","
+            + "\"formats\":["
+            + "{\"format_id\":\"hls_aac_96k\",\"url\":\"https://cdn.example.com/96.m3u8\","
+            + "\"protocol\":\"m3u8_native\",\"ext\":\"m4a\",\"vcodec\":\"none\","
+            + "\"acodec\":\"mp4a.40.2\"},"
+            + "{\"format_id\":\"hls_aac_160k\",\"url\":\"https://cdn.example.com/160.m3u8\","
+            + "\"protocol\":\"m3u8_native\",\"ext\":\"m4a\",\"vcodec\":\"none\","
+            + "\"acodec\":\"mp4a.40.2\"}"
+            + "]}";
+    Gson gson = new GsonBuilder().create();
+    List<TellurideSearchResult> desktop =
+        TellurideSearchPerformer.getValidResults(
+            json, gson, null, -1, "https://soundcloud.com/a/b", true);
+    assertEquals(1, desktop.size());
+    assertTrue(desktop.get(0).isDownloadedByTelluride());
+    assertTrue(desktop.get(0).isTellurideAudioOnly());
+    assertEquals("https://soundcloud.com/a/b", desktop.get(0).getDownloadUrl());
+
+    assertEquals(
+        0,
+        TellurideSearchPerformer.getValidResults(json, gson, null, -1, "https://soundcloud.com/a/b")
+            .size());
+  }
 }
