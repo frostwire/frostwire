@@ -131,17 +131,6 @@ if (isRootAssembleRelease && !androidSigningEnvKeyPassword) {
     }
 }
 
-def tellurideAbis = ["arm64-v8a", "x86_64"]
-def tellurideNdkVersion = "27.2.12479018"
-def tellurideJniOut = layout.buildDirectory.dir("telluride-jni")
-
-def tellurideNdkDir = {
-    def fromEnv = System.getenv("ANDROID_NDK_HOME")
-    if (fromEnv) return fromEnv
-    def sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "${System.getProperty('user.home')}/Library/Android/sdk"
-    return "${sdk}/ndk/${tellurideNdkVersion}"
-}
-
 android {
     namespace = "com.frostwire.android"
 
@@ -195,8 +184,6 @@ android {
                 srcDir '../common/src/main/resources'
             }
             jniLibs.srcDirs = ['libs']
-            // libtelluride_jni.so, built by buildTellurideNative (see below)
-            jniLibs.srcDir(files(tellurideJniOut) { builtBy "buildTellurideNative" })
         }
         test {
             java.srcDirs = ['src/test/java']
@@ -451,54 +438,8 @@ afterEvaluate {
     }
 }
 
-// Telluride, FrostWire's media extractor, is a Rust library (the ../telluride submodule, crate
-// rs/jni) that TellurideNative loads as libtelluride_jni.so. It is built here with cargo-ndk, or,
-// with -PtellurideLibsDir=/path, taken prebuilt from a directory laid out as <abi>/libtelluride_jni.so
-// (the libtelluride-android artifact of the telluride-rs release workflow, unzipped).
-tasks.register("buildTellurideNative") {
-    group = "build"
-    description = "Builds libtelluride_jni.so for ${tellurideAbis.join(', ')} (or copies -PtellurideLibsDir)."
-    def prebuilt = project.findProperty("tellurideLibsDir")
-    def crate = file("../telluride/rs")
-    inputs.files(fileTree(crate) {
-        include "src/**", "jni/src/**", "Cargo.toml", "Cargo.lock", "build.rs", "jni/Cargo.toml", "jni/Cargo.lock"
-    }).withPropertyName("tellurideSources").optional()
-    if (prebuilt) {
-        inputs.dir(prebuilt).withPropertyName("tellurideLibsDir")
-    }
-    outputs.dir(tellurideJniOut)
-    doLast {
-        def out = tellurideJniOut.get().asFile
-        delete(out)
-        if (prebuilt) {
-            copy {
-                from prebuilt
-                into out
-                include tellurideAbis.collect { "${it}/libtelluride_jni.so" }
-            }
-        } else {
-            if (!file("${crate}/jni/Cargo.toml").exists()) {
-                throw new GradleException("The telluride submodule is empty: run 'git submodule update --init telluride'")
-            }
-            def ndk = tellurideNdkDir()
-            if (!file(ndk).isDirectory()) {
-                throw new GradleException("Android NDK ${tellurideNdkVersion} not found at ${ndk}: install it or set ANDROID_NDK_HOME")
-            }
-            def cmd = ["cargo", "ndk"]
-            tellurideAbis.each { cmd += ["-t", it] }
-            cmd += ["-P", "26", "-o", out.absolutePath, "build", "--release", "--locked", "--manifest-path", "${crate}/jni/Cargo.toml"]
-            exec {
-                environment "ANDROID_NDK_HOME", ndk
-                commandLine cmd
-            }
-        }
-        tellurideAbis.each { abi ->
-            if (!file("${out}/${abi}/libtelluride_jni.so").exists()) {
-                throw new GradleException("libtelluride_jni.so for ${abi} was not produced")
-            }
-        }
-    }
-}
+// libtelluride_jni.so (Telluride, FrostWire's Rust media extractor): see telluride-native.gradle
+apply from: 'telluride-native.gradle'
 
 // MethodHandles.findStatic is not a direct call: a successful R8 build can still
 // remove Netty's Android fence fallback and break its allocator at runtime.
