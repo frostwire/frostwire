@@ -48,4 +48,11 @@ public final class TellurideNative {
    * {@link #queryVideo} answer null.
    */
   public static native void init(String cacheDir, long jsMemoryLimitMb);
+
+  /**
+   * Solves YouTube's current player once and keeps it on disk, so the first YouTube query finds it
+   * ready (a cold query costs seconds of CPU on a phone). Blocks while it works: call it from a
+   * background thread. Answers the player id, or null when YouTube was not reachable.
+   */
+  public static native String warmUp();
 }

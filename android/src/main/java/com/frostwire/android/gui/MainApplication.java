@@ -159,6 +159,23 @@ public class MainApplication extends Application {
                 "MainApplication::initializeInBackground -> Telluride version: "
                     + Telluride.version()));
 
+    // Solve YouTube's player ahead of the first paste (seconds of CPU on a phone, once per player
+    // version): on its own low-priority thread, after the app has settled.
+    Thread warmUp =
+        new Thread(
+            () -> {
+              try {
+                Thread.sleep(8_000);
+              } catch (InterruptedException e) {
+                return;
+              }
+              Telluride.warmUp();
+            },
+            "Telluride-warm-up");
+    warmUp.setDaemon(true);
+    warmUp.setPriority(Thread.MIN_PRIORITY);
+    warmUp.start();
+
     // Clean temp directory
     SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, MainApplication::cleanTemp);
 

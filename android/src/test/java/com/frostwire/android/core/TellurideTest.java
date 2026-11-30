@@ -43,6 +43,7 @@ public class TellurideTest {
     String versionAnswer = "telluride-rs 49.0.0 (build 49)";
     RuntimeException failure;
     int versionCalls;
+    int warmUpCalls;
     final List<String> asked = new ArrayList<>();
 
     @Override
@@ -64,6 +65,13 @@ public class TellurideTest {
       versionCalls++;
       if (failure != null) throw failure;
       return versionAnswer;
+    }
+
+    @Override
+    public String warmUp() {
+      warmUpCalls++;
+      if (failure != null) throw failure;
+      return "b485e332";
     }
   }
 
@@ -161,6 +169,25 @@ public class TellurideTest {
     assertTrue(Telluride.video(URL).isEmpty());
     assertTrue(Telluride.playlist(URL).isEmpty());
     assertEquals("<unavailable>", Telluride.version());
+  }
+
+  @Test
+  public void warmUpAsksTheLibraryToPrepareYouTube() {
+    FakeBackend backend = fake();
+
+    Telluride.warmUp();
+
+    assertEquals(1, backend.warmUpCalls);
+  }
+
+  @Test
+  public void warmUpNeverThrowsWhenTheLibraryIsMissing() {
+    FakeBackend backend = fake();
+    backend.failure = new IllegalStateException("no library");
+
+    Telluride.warmUp();
+
+    assertEquals(1, backend.warmUpCalls);
   }
 
   @Test

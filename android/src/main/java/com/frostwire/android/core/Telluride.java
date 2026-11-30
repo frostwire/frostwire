@@ -57,6 +57,11 @@ public final class Telluride {
     String queryPlaylist(String url);
 
     String version();
+
+    /** Solves YouTube's current player ahead of the first query; the player id or null. */
+    default String warmUp() {
+      return null;
+    }
   }
 
   /**
@@ -91,6 +96,11 @@ public final class Telluride {
     @Override
     public String version() {
       return TellurideNative.version();
+    }
+
+    @Override
+    public String warmUp() {
+      return TellurideNative.warmUp();
     }
   }
 
@@ -153,6 +163,26 @@ public final class Telluride {
     } catch (Throwable t) {
       LOG.error("Telluride: " + (playlist ? "playlist" : "video") + " query failed for " + url, t);
       return new ArrayList<>();
+    }
+  }
+
+  /**
+   * Gets YouTube ready before the user pastes a link: the first query for a new player version
+   * spends seconds of CPU on it, this spends them in the background instead. Blocks; call it from
+   * a low-priority background thread. Never throws.
+   */
+  public static void warmUp() {
+    try {
+      long started = System.nanoTime();
+      String player = backend().warmUp();
+      LOG.info(
+          "Telluride: YouTube warm-up "
+              + (player == null ? "found nothing" : "ready (player " + player + ")")
+              + " in "
+              + (System.nanoTime() - started) / 1_000_000
+              + " ms");
+    } catch (Throwable t) {
+      LOG.error("Telluride: the YouTube warm-up failed", t);
     }
   }
 
