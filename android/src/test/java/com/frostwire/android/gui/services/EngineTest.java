@@ -14,7 +14,6 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -203,36 +202,6 @@ public class EngineTest {
       engine.startServices();
       assertNotNull(Shadows.shadowOf(app).getNextStartedService());
       engine.onForegroundServiceDestroyed(service);
-    }
-  }
-
-  @Test
-  public void aPythonRuntimeThatCannotStartIsRetriedLater() {
-    List<Runnable> misc = new ArrayList<>();
-    List<Long> delays = new ArrayList<>();
-    try (MockedStatic<SystemUtils> system = mockStatic(SystemUtils.class)) {
-      system
-          .when(() -> SystemUtils.postToHandler(any(), any(Runnable.class)))
-          .thenAnswer(
-              call -> {
-                misc.add(call.getArgument(1));
-                return null;
-              });
-      system
-          .when(() -> SystemUtils.postToHandlerDelayed(any(), any(Runnable.class), anyLong()))
-          .thenAnswer(
-              call -> {
-                delays.add(call.getArgument(2));
-                return null;
-              });
-      // on the UI thread the start hops to a background handler
-      system.when(SystemUtils::isUIThread).thenReturn(true);
-      Engine.startPython();
-      assertEquals(1, misc.size());
-      // there the Python runtime cannot be created in a unit test: the start is retried in 10s
-      system.when(SystemUtils::isUIThread).thenReturn(false);
-      Engine.startPython();
-      assertEquals(List.of(10000L), delays);
     }
   }
 }

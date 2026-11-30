@@ -26,7 +26,7 @@ public final class AndroidSearchEngines {
     static final SearchEngines REGISTRY = create();
 
     private static SearchEngines create() {
-      // Telluride runs in the embedded Python runtime and reports like any engine.
+      // Telluride runs as a native library and reports like any engine.
       ADAPTER.telluride(TellurideCourierSearchPerformer::new);
       SearchEngines registry = new SearchEngines(ADAPTER);
       registry.startTpbMirrorProbe(

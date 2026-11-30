@@ -64,9 +64,8 @@
 
 -keep class libcore.io.Memory { *; }
 
-# chaquopy
--keep class com.chaquo.python.** { *; }
--dontwarn com.chaquo.python.**
+# Telluride: libtelluride_jni.so binds to these native method names
+-keep class com.frostwire.android.core.TellurideNative { *; }
 
 # coil3 - PlatformContext is not needed at runtime
 -dontwarn coil3.PlatformContext

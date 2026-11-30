@@ -14,9 +14,9 @@ import com.frostwire.search.SearchListener;
 import com.frostwire.util.Logger;
 
 /**
- * Asks Telluride, through the embedded Python runtime, for the media behind a page URL, and reports
- * what it finds to its search listener like any search engine (frostwire/frostwire#1002). Android's
- * {@code TellurideSearchFactory} makes these; desktop's runs the Telluride launcher instead.
+ * Asks Telluride, through its native library, for the media behind a page URL, and reports what it
+ * finds to its search listener like any search engine (frostwire/frostwire#1002). Android's {@code
+ * TellurideSearchFactory} makes these; desktop's runs the Telluride launcher instead.
  */
 public final class TellurideCourierSearchPerformer implements ISearchPerformer {
   private static final Logger LOG = Logger.getLogger(TellurideCourierSearchPerformer.class);

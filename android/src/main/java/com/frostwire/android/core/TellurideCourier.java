@@ -18,10 +18,11 @@
 
 package com.frostwire.android.core;
 
+import android.app.ActivityManager;
+import android.content.Context;
+import android.system.Os;
 import androidx.annotation.NonNull;
-import com.chaquo.python.PyObject;
-import com.chaquo.python.Python;
-import com.frostwire.android.gui.services.Engine;
+import androidx.annotation.VisibleForTesting;
 import com.frostwire.android.gui.views.AbstractListAdapter;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.search.CrawlableSearchResult;
@@ -32,6 +33,7 @@ import com.frostwire.search.telluride.TellurideSearchResult;
 import com.frostwire.util.Logger;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,11 +42,91 @@ public final class TellurideCourier {
   private static final Logger LOG = Logger.getLogger(TellurideCourier.class);
   private static volatile Gson gson = null;
   private static volatile TellurideCourierCallback<?> lastKnownCallback = null;
-  private static volatile String cachedYtDlpVersion = null;
+  private static volatile String cachedVersion = null;
 
-  /** Returns the cached yt_dlp version if available, otherwise null. */
+  private static final long MIN_JS_HEAP_MB = 128;
+  private static final long MAX_JS_HEAP_MB = 256;
+
+  /** What the courier asks Telluride: {@link TellurideNative} in the app, a fake in tests. */
+  @VisibleForTesting
+  interface Backend {
+    /** The video JSON for {@code url}, or null when Telluride found nothing. */
+    String queryVideo(String url);
+
+    /** The playlist JSON for {@code url}, or null when Telluride could not answer at all. */
+    String queryPlaylist(String url);
+
+    String version();
+  }
+
+  private static final class NativeBackend implements Backend {
+    private boolean prepared;
+
+    // The first call points Telluride's cache at the app's cache directory and sets the JavaScript
+    // heap cap, before any query can start the engine. Without a cache, every YouTube query would
+    // download and solve the player again (about 4 s and 200 MB instead of under 1 s).
+    private synchronized void prepareOnce() {
+      if (prepared) {
+        return;
+      }
+      prepared = true;
+      try {
+        Context context = SystemUtils.getApplicationContext();
+        Os.setenv(
+            "TELLURIDE_CACHE_DIR", new File(context.getCacheDir(), "telluride").getPath(), true);
+        ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (am != null) {
+          TellurideNative.setJsMemoryLimitMb(jsHeapLimitMb(am.getMemoryClass()));
+        }
+      } catch (Throwable t) {
+        LOG.warn("TellurideCourier: could not prepare the native library: " + t.getMessage());
+      }
+    }
+
+    @Override
+    public String queryVideo(String url) {
+      prepareOnce();
+      return TellurideNative.queryVideo(url);
+    }
+
+    @Override
+    public String queryPlaylist(String url) {
+      prepareOnce();
+      return TellurideNative.queryPlaylist(url);
+    }
+
+    @Override
+    public String version() {
+      return TellurideNative.version();
+    }
+  }
+
+  private static volatile Backend backend = new NativeBackend();
+
+  /** Replaces the native library with {@code replacement}; null restores it. */
+  @VisibleForTesting
+  static void setBackend(Backend replacement) {
+    backend = replacement != null ? replacement : new NativeBackend();
+  }
+
+  /**
+   * The JavaScript heap cap for a device whose per-app Java heap is {@code memoryClassMb}: half of
+   * it, kept between 128 MB (YouTube's player does not fit in less) and the library's own 256 MB.
+   */
+  @VisibleForTesting
+  static long jsHeapLimitMb(int memoryClassMb) {
+    return Math.max(MIN_JS_HEAP_MB, Math.min(MAX_JS_HEAP_MB, memoryClassMb / 2L));
+  }
+
+  /** Forgets the cached version, so the next lookup asks the backend again. */
+  @VisibleForTesting
+  static void forgetCachedVersion() {
+    cachedVersion = null;
+  }
+
+  /** Returns Telluride's cached version if available, otherwise null. */
   public static String getCachedYtDlpVersion() {
-    return cachedYtDlpVersion;
+    return cachedVersion;
   }
 
   public static void abortCurrentQuery() {
@@ -68,41 +150,25 @@ public final class TellurideCourier {
     }
     SystemUtils.ensureBackgroundThreadOrCrash("TellurideCourier::queryPage");
     boolean error = false;
-    long a = System.currentTimeMillis();
-    if (!Python.isStarted()) {
-      Engine.startPython();
-    }
-    Python python = Engine.getPythonInstance();
-    long b = System.currentTimeMillis();
-    long pythonInstanceFetchTime = b - a;
     if (callback != null && callback.aborted()) {
       lastKnownCallback = null;
       LOG.info("TellurideCourier::queryPage aborted by TellurideCourierCallback (stage 1)");
       return;
     }
-    LOG.info(
-        "TellurideCourier::queryPage - Got Python instance in " + pythonInstanceFetchTime + " ms");
-    if (python == null) {
-      LOG.error("TellurideCourier::queryPage could not get Python instance");
-      if (callback != null) {
-        callback.onResults((List<TellurideSearchResult>) null, true);
-      }
-      return;
-    }
-    PyObject telluride_module = null;
+    String jsonQueryVideoResult;
     try {
-      telluride_module = python.getModule("telluride");
+      jsonQueryVideoResult = backend.queryVideo(url);
     } catch (Throwable t) {
-      LOG.error("TellurideCourier::queryPage failed to get telluride module", t);
+      LOG.error("TellurideCourier::queryPage failed to call queryVideo", t);
       if (callback != null) {
         callback.onResults((List<TellurideSearchResult>) null, true);
       }
       return;
     }
-    if (telluride_module == null) {
-      LOG.error("TellurideCourier::queryPage telluride module is null");
+    if (jsonQueryVideoResult == null) {
       if (callback != null) {
         callback.onResults((List<TellurideSearchResult>) null, true);
+        lastKnownCallback = null;
       }
       return;
     }
@@ -111,37 +177,13 @@ public final class TellurideCourier {
       LOG.info("TellurideCourier::queryPage aborted by TellurideCourierCallback (stage 2)");
       return;
     }
-    PyObject query_video_result = null;
-    try {
-      query_video_result = telluride_module.callAttr("query_video", url);
-    } catch (Throwable t) {
-      LOG.error("TellurideCourier::queryPage failed to call query_video", t);
-      if (callback != null) {
-        callback.onResults((List<TellurideSearchResult>) null, true);
-      }
-      return;
-    }
-    if (query_video_result == null && callback != null) {
-      callback.onResults((List<TellurideSearchResult>) null, true);
-      lastKnownCallback = null;
-      return;
-    }
-    if (query_video_result == null) {
-      return;
-    }
-    String json_query_video_result = query_video_result.toString();
-    if (callback != null && callback.aborted()) {
-      lastKnownCallback = null;
-      LOG.info("TellurideCourier::queryPage aborted by TellurideCourierCallback (stage 3)");
-      return;
-    }
 
     if (gson == null) {
       gson = new GsonBuilder().create();
     }
 
     List<TellurideSearchResult> validResults =
-        TellurideSearchPerformer.getValidResults(json_query_video_result, gson, null, -1, url);
+        TellurideSearchPerformer.getValidResults(jsonQueryVideoResult, gson, null, -1, url);
     LOG.info(
         "TellurideCourier::queryPage: TellurideSearchPerformer.getValidResults() -> "
             + validResults.size());
@@ -163,53 +205,24 @@ public final class TellurideCourier {
       lastKnownCallback = callback;
     }
     SystemUtils.ensureBackgroundThreadOrCrash("TellurideCourier::queryPlaylist");
-    if (!Python.isStarted()) {
-      Engine.startPython();
-    }
-    Python python = Engine.getPythonInstance();
-    if (python == null) {
-      LOG.error("TellurideCourier::queryPlaylist could not get Python instance");
-      if (callback != null) {
-        callback.onResults((List<TellurideSearchResult>) null, true);
-      }
-      return;
-    }
-    PyObject telluride_module = null;
+    String result;
     try {
-      telluride_module = python.getModule("telluride");
+      result = backend.queryPlaylist(url);
     } catch (Throwable t) {
-      LOG.error("TellurideCourier::queryPlaylist failed to get telluride module", t);
+      LOG.error("TellurideCourier::queryPlaylist failed to call queryPlaylist", t);
       if (callback != null) {
         callback.onResults((List<TellurideSearchResult>) null, true);
       }
       return;
     }
-    if (telluride_module == null) {
-      LOG.error("TellurideCourier::queryPlaylist telluride module is null");
+    // The library answers null only when it could not even run
+    if (result == null) {
+      LOG.error("TellurideCourier::queryPlaylist the native library returned nothing");
       if (callback != null) {
         callback.onResults((List<TellurideSearchResult>) null, true);
       }
       return;
     }
-    PyObject query_playlist_result = null;
-    try {
-      query_playlist_result = telluride_module.callAttr("query_playlist", url);
-    } catch (Throwable t) {
-      LOG.error("TellurideCourier::queryPlaylist failed to call query_playlist", t);
-      if (callback != null) {
-        callback.onResults((List<TellurideSearchResult>) null, true);
-      }
-      return;
-    }
-    // Chaquopy hands back null when the Python function returned None
-    if (query_playlist_result == null) {
-      LOG.error("TellurideCourier::queryPlaylist query_playlist returned nothing");
-      if (callback != null) {
-        callback.onResults((List<TellurideSearchResult>) null, true);
-      }
-      return;
-    }
-    String result = query_playlist_result.toString();
     if (callback != null && !callback.aborted()) {
       callback.onResults(result, true);
       lastKnownCallback = null;
@@ -221,84 +234,52 @@ public final class TellurideCourier {
   }
 
   /**
-   * The single thread that looks yt-dlp's version up. The lookup waits up to 30 s for the Python
-   * runtime; done on the shared MISC thread at start-up, it held music commands, network-change
-   * handling and everything else on MISC behind it. One thread, so a second request finds the
-   * version the first one cached.
+   * The single thread that looks the version up, so the first call never holds a shared handler
+   * thread while the native library loads. One thread, so a second request finds the version the
+   * first one cached.
    */
   private static final ExecutorService VERSION_LOOKUP =
       Executors.newSingleThreadExecutor(
           runnable -> {
-            Thread thread = new Thread(runnable, "TellurideCourier-ytDlpVersion");
+            Thread thread = new Thread(runnable, "TellurideCourier-version");
             thread.setDaemon(true);
             return thread;
           });
 
   /**
-   * Calls {@code callback} with yt-dlp's version: right away when it is cached, else from a
-   * background thread once Python answers ("&lt;unavailable&gt;" if it can't). Never blocks the
-   * calling thread.
+   * Calls {@code callback} with Telluride's version: right away when it is cached, else from a
+   * background thread ("&lt;unavailable&gt;" if the native library can't answer). Never blocks the
+   * calling thread. (The name dates from when this was yt-dlp's version.)
    */
   public static void ytDlpVersion(@NonNull OnYtDlpVersionCallback callback) {
-    final String cached = cachedYtDlpVersion;
+    final String cached = cachedVersion;
     if (cached != null) {
       callback.onVersion(cached);
       return;
     }
-    VERSION_LOOKUP.execute(() -> lookUpYtDlpVersion(callback));
+    VERSION_LOOKUP.execute(() -> lookUpVersion(callback));
   }
 
-  private static void lookUpYtDlpVersion(@NonNull OnYtDlpVersionCallback callback) {
+  private static void lookUpVersion(@NonNull OnYtDlpVersionCallback callback) {
     // Cached by an earlier lookup while this one waited its turn.
-    if (cachedYtDlpVersion != null) {
-      callback.onVersion(cachedYtDlpVersion);
+    if (cachedVersion != null) {
+      callback.onVersion(cachedVersion);
       return;
     }
-
+    String version;
     try {
-      if (!Python.isStarted()) {
-        Engine.startPython();
-      }
+      version = backend.version();
     } catch (Throwable t) {
-      LOG.error("TellurideCourier::ytDlpVersion failed to start Python", t);
+      LOG.error("TellurideCourier::ytDlpVersion failed to ask the native library", t);
       callback.onVersion("<unavailable>");
       return;
     }
-    Python python = Engine.getPythonInstance();
-    if (python == null) {
-      LOG.error("TellurideCourier::ytDlpVersion could not get Python instance");
+    if (version == null) {
+      LOG.error("TellurideCourier::ytDlpVersion got a null version from the native library");
       callback.onVersion("<unavailable>");
       return;
     }
-    PyObject telluride_module = null;
-    try {
-      telluride_module = python.getModule("telluride");
-    } catch (Throwable t) {
-      LOG.error("TellurideCourier::ytDlpVersion failed to get telluride module", t);
-      callback.onVersion("<unavailable>");
-      return;
-    }
-    if (telluride_module == null) {
-      LOG.error("TellurideCourier::ytDlpVersion telluride module is null");
-      callback.onVersion("<unavailable>");
-      return;
-    }
-    PyObject ytDlpVersionString = null;
-    try {
-      ytDlpVersionString = telluride_module.callAttr("yt_dlp_version");
-    } catch (Throwable t) {
-      LOG.error("TellurideCourier::ytDlpVersion failed to call yt_dlp_version", t);
-      callback.onVersion("<unavailable>");
-      return;
-    }
-    if (ytDlpVersionString == null) {
-      LOG.error(
-          "TellurideCourier::ytDlpVersion could got a null result when invoking telluride.yt_dlp_version() in Pythonland");
-      callback.onVersion("<unavailable>");
-      return;
-    }
-    String version = ytDlpVersionString.toString();
-    cachedYtDlpVersion = version; // cache for future calls
+    cachedVersion = version; // cache for future calls
     callback.onVersion(version);
   }
 

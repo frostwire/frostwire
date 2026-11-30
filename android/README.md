@@ -38,7 +38,8 @@ Pre-requisites:
 * **JDK 17 or later** ([OpenJDK](http://openjdk.java.net/) or [Oracle JDK](http://www.oracle.com/technetwork/java/index.html))
 * **Python 3.7+** with `rich` (`pip install rich`) — for the launcher tool
 * **Android SDK** - Minimum API 26 (Android 8.0 Oreo), Target API 34 (Android 14)
-* **Android NDK** (for native library compilation if building from source)
+* **Android NDK 27.2.12479018** (set `ANDROID_NDK_HOME`, or install it under your SDK's `ndk/` folder)
+* **Rust** (`rustup target add aarch64-linux-android x86_64-linux-android`) and **cargo-ndk** (`cargo install cargo-ndk`): the `telluride` git submodule (`git submodule update --init telluride`) is built into `libtelluride_jni.so` by the `buildTellurideNative` Gradle task. Without Rust, pass `-PtellurideLibsDir=/path` with a prebuilt `<abi>/libtelluride_jni.so` tree (the `libtelluride-android` artifact of the telluride release workflow)
 * **Gradle** (included with the `gradlew` Gradle Wrapper script)
 * **Git** to clone and version control the project
 
@@ -180,9 +181,9 @@ Increase Gradle heap size in `gradle.properties`:
 org.gradle.jvmargs=-Xmx2560m -XX:+UseParallelGC --enable-native-access=ALL-UNNAMED
 ```
 
-### Python/Chaquopy build errors
+### Telluride native library build errors
 
-FrostWire Android uses Chaquopy for Python integration. Ensure you have Python 3 installed on your system.
+`buildTellurideNative` needs the `telluride` submodule checked out, `cargo` and `cargo-ndk` on the PATH, and NDK 27.2.12479018. The unit tests do not need any of them.
 
 # Running Tests
 

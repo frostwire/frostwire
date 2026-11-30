@@ -27,8 +27,6 @@ import android.os.Build;
 import android.telephony.TelephonyManager;
 import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
-import com.chaquo.python.Python;
-import com.chaquo.python.android.AndroidPlatform;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.TellurideCourier;
 import com.frostwire.android.core.player.CoreMediaPlayer;
@@ -53,10 +51,6 @@ public final class Engine implements IEngineService {
   private static final ExecutorService MAIN_THREAD_POOL = new EngineThreadPool();
 
   private EngineBroadcastReceiver receiver;
-
-  private static final Object pythonStarterLock = new Object();
-  private static final CountDownLatch pythonStarterLatch = new CountDownLatch(1);
-  private static Python pythonInstance;
 
   // the startServices call is a special call that can be made
   // to early (relatively speaking) during the application startup
@@ -253,61 +247,6 @@ public final class Engine implements IEngineService {
 
   public synchronized void resumeServicesIfDisconnected() {
     if (disconnected) startServices();
-  }
-
-  public static void startPython() {
-    if (Python.isStarted()) {
-      LOG.info("Engine::startPython aborted, already started.");
-      return;
-    }
-    if (SystemUtils.isUIThread()) {
-      SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, Engine::startPython);
-      return;
-    }
-    try {
-
-      long a = System.currentTimeMillis();
-      AndroidPlatform androidPlatform = new AndroidPlatform(SystemUtils.getApplicationContext());
-      synchronized (pythonStarterLock) {
-        LOG.info("Engine::startPython Python runtime first instantiation in synchronized space...");
-        Python.start(androidPlatform);
-        pythonInstance = Python.getInstance();
-        if (pythonStarterLatch.getCount() > 0) {
-          pythonStarterLatch.countDown();
-        }
-        if (pythonInstance != null) {
-          LOG.info("Engine::startPython Python runtime first instantiated in synchronized space.");
-        } else {
-          LOG.warn(
-              "Engine::startPython Python runtime first instantiation in synchronized space FAILED.");
-        }
-      }
-      long b = System.currentTimeMillis();
-      LOG.info("Engine::startPython Python runtime first instantiated in " + (b - a) + " ms");
-    } catch (Throwable t) {
-      LOG.error("Engine::startPython Python runtime first instantiation FAILED.", t);
-      // keep trying every 10 seconds until Python is started
-      if (!Python.isStarted()) {
-        LOG.info(
-            "Engine::startPython Python runtime first instantiation FAILED, retrying in 10 seconds...");
-        SystemUtils.postToHandlerDelayed(
-            SystemUtils.HandlerThreadName.MISC, Engine::startPython, 10000);
-      }
-    }
-  }
-
-  public static Python getPythonInstance() {
-    try {
-      if (!pythonStarterLatch.await(30, java.util.concurrent.TimeUnit.SECONDS)) {
-        LOG.error("Engine::getPythonInstance() timed out after 30s waiting for Python startup");
-        return null;
-      }
-    } catch (InterruptedException e) {
-      LOG.error("Engine::getPythonInstance() interrupted", e);
-      Thread.currentThread().interrupt();
-      return null;
-    }
-    return pythonInstance;
   }
 
   public synchronized void stopServices(boolean disconnected) {

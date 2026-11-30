@@ -73,11 +73,11 @@ public final class AboutFragment extends AbstractFragment {
     TextView jlibtorrentVersion = findView(rootView, R.id.fragment_about_jlibtorrent_version);
     jlibtorrentVersion.setText(jlibtorrentVersion());
 
-    // Show cached yt_dlp version instantly if pre-warmed at startup
+    // Show the cached Telluride version instantly if pre-warmed at startup
     TextView ytDlpVersionView = findView(rootView, R.id.fragment_about_yt_dlp_version);
     String cached = TellurideCourier.getCachedYtDlpVersion();
     if (cached != null && ytDlpVersionView != null) {
-      ytDlpVersionView.setText(String.format("yt_dlp %s", cached));
+      ytDlpVersionView.setText(cached);
     }
 
     // Ensure version is loaded (no-op if already cached)
@@ -93,7 +93,7 @@ public final class AboutFragment extends AbstractFragment {
                             TextView ytDlpVersion =
                                 v.findViewById(R.id.fragment_about_yt_dlp_version);
                             if (ytDlpVersion != null) {
-                              ytDlpVersion.setText(String.format("yt_dlp %s", version));
+                              ytDlpVersion.setText(version);
                               ytDlpVersion.invalidate();
                               ytDlpVersion.requestLayout();
                             }

@@ -27,7 +27,6 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        maven { url = "https://chaquo.com/maven" }
         maven { url = "https://plugins.gradle.org/m2/" }
     }
     dependencies {
@@ -43,7 +42,6 @@ plugins {
     id 'com.android.application' version '9.5.3'
     id 'com.google.gms.google-services' version '4.6.0'
     id 'com.google.firebase.crashlytics' version '3.0.8'
-    id 'com.chaquo.python' version '17.2.0'
     id 'com.diffplug.spotless' version '8.12.0'
     // org.jetbrains.kotlin.android is no longer needed: AGP 9.0+ has built-in Kotlin support.
 }
@@ -148,23 +146,6 @@ android {
         ndk {
             abiFilters "arm64-v8a", "x86_64"
         }
-
-        python {
-            def brewPython = "/opt/homebrew/bin/python3.13"
-            if (new File(brewPython).exists()) {
-                buildPython brewPython
-            }
-            chaquopy {
-                defaultConfig {
-                    version = "3.13"
-                }
-            }
-            pip {
-                install "yt_dlp[default]==2026.8.19"
-                // helps a lot with debugging
-                //options "--verbose"
-            }
-        }
     }
 
     compileOptions {
@@ -203,10 +184,6 @@ android {
                 srcDir '../common/src/main/resources'
             }
             jniLibs.srcDirs = ['libs']
-            // Ensure Chaquopy packages our Python code from src/main/python
-            python {
-                srcDir 'src/main/python'
-            }
         }
         test {
             java.srcDirs = ['src/test/java']
@@ -461,31 +438,8 @@ afterEvaluate {
     }
 }
 
-def pythonProguardRulesFile = layout.buildDirectory.file("python/proguard-rules.pro")
-
-def ensurePythonProguardRules = tasks.register("ensurePythonProguardRules") {
-    outputs.file(pythonProguardRulesFile)
-    doLast {
-        File proguardFile = pythonProguardRulesFile.get().asFile
-        if (!proguardFile.parentFile.exists()) {
-            proguardFile.parentFile.mkdirs()
-        }
-        if (!proguardFile.exists()) {
-            proguardFile.text = "# Placeholder file for Chaquopy/R8 integration on release builds.\n"
-        }
-    }
-}
-
-ensurePythonProguardRules.configure {
-    mustRunAfter(tasks.named("clean"))
-}
-
-tasks.matching {
-    it.name == "minifyPlus1ReleaseWithR8" ||
-            (it.name.contains("Plus1Release") && it.name.toLowerCase().contains("lint"))
-}.configureEach {
-    dependsOn(ensurePythonProguardRules)
-}
+// libtelluride_jni.so (Telluride, FrostWire's Rust media extractor): see telluride-native.gradle
+apply from: 'telluride-native.gradle'
 
 // MethodHandles.findStatic is not a direct call: a successful R8 build can still
 // remove Netty's Android fence fallback and break its allocator at runtime.
