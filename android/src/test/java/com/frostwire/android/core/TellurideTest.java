@@ -212,11 +212,12 @@ public class TellurideTest {
   }
 
   @Test
-  public void theJavaScriptHeapIsHalfTheMemoryClassBetween128And256Mb() {
-    assertEquals(128, Telluride.jsHeapLimitMb(0));
-    assertEquals(128, Telluride.jsHeapLimitMb(192));
-    assertEquals(160, Telluride.jsHeapLimitMb(320));
-    assertEquals(256, Telluride.jsHeapLimitMb(512));
-    assertEquals(256, Telluride.jsHeapLimitMb(1024));
+  public void theJavaScriptHeapIsASixteenthOfTheRamBetween192And256Mb() {
+    // a raw YouTube player needs about 140 MB: 128 MB failed on every query (a 256 MB-heap phone)
+    assertEquals(192, Telluride.jsHeapLimitMb(0));
+    assertEquals(192, Telluride.jsHeapLimitMb(2048));
+    assertEquals(200, Telluride.jsHeapLimitMb(3200));
+    assertEquals(256, Telluride.jsHeapLimitMb(4096));
+    assertEquals(256, Telluride.jsHeapLimitMb(15109));
   }
 }

@@ -43,9 +43,12 @@ public final class Telluride {
   private static final Gson GSON = new Gson();
   private static final String UNAVAILABLE = "<unavailable>";
 
-  // YouTube's player does not fit in less than 128 MB; the library's own default is 256 MB.
-  private static final long MIN_JS_HEAP_MB = 128;
+  // Solving a raw YouTube player peaks near 140 MB of the engine's own (native, not Java) heap, and
+  // fails for good below that: 128 MB made every YouTube query re-download the player, fail, and
+  // take 6 s. The library's own default is 256 MB.
+  private static final long MIN_JS_HEAP_MB = 192;
   private static final long MAX_JS_HEAP_MB = 256;
+  private static final long TOTAL_RAM_PER_JS_HEAP = 16;
 
   private Telluride() {}
 
@@ -76,7 +79,11 @@ public final class Telluride {
       try {
         Context context = SystemUtils.getApplicationContext();
         ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-        long heapMb = jsHeapLimitMb(am != null ? am.getMemoryClass() : 0);
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        if (am != null) {
+          am.getMemoryInfo(memory);
+        }
+        long heapMb = jsHeapLimitMb(memory.totalMem / (1024 * 1024));
         TellurideNative.init(new File(context.getCacheDir(), "telluride").getPath(), heapMb);
       } catch (Throwable t) {
         LOG.warn("Telluride: could not initialize the native library: " + t);
@@ -120,12 +127,14 @@ public final class Telluride {
   }
 
   /**
-   * The JavaScript heap cap for a device whose per-app Java heap is {@code memoryClassMb}: half of
-   * it, between {@value #MIN_JS_HEAP_MB} and {@value #MAX_JS_HEAP_MB} MB.
+   * The JavaScript heap cap for a device with {@code totalRamMb} of RAM: a sixteenth of it, between
+   * {@value #MIN_JS_HEAP_MB} and {@value #MAX_JS_HEAP_MB} MB. It is not tied to the per-app Java
+   * heap: the engine allocates natively.
    */
   @VisibleForTesting
-  static long jsHeapLimitMb(int memoryClassMb) {
-    return Math.max(MIN_JS_HEAP_MB, Math.min(MAX_JS_HEAP_MB, memoryClassMb / 2L));
+  static long jsHeapLimitMb(long totalRamMb) {
+    return Math.max(
+        MIN_JS_HEAP_MB, Math.min(MAX_JS_HEAP_MB, totalRamMb / TOTAL_RAM_PER_JS_HEAP));
   }
 
   /** The media behind a video page, best formats first; empty when there are none. */
