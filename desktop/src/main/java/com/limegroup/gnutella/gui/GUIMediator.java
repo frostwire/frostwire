@@ -1382,10 +1382,11 @@ public final class GUIMediator {
         .openHttp(httpUrl, title, saveFileAs, fileSize, extractAudioAndDeleteOriginal, httpHeaders);
   }
 
-  /** Has Telluride download {@code pageUrl} itself, for pages whose video is HLS only. */
-  public void openTelluride(final String pageUrl, final String title, final String saveFileAs) {
+  /** Has Telluride download {@code pageUrl} itself (just its audio when {@code audioOnly}). */
+  public void openTelluride(
+      final String pageUrl, final String title, final String saveFileAs, final boolean audioOnly) {
     showTransfers(TransfersTab.FilterMode.ALL);
-    getBTDownloadMediator().openTelluride(pageUrl, title, saveFileAs);
+    getBTDownloadMediator().openTelluride(pageUrl, title, saveFileAs, audioOnly);
   }
 
   /**

@@ -37,6 +37,7 @@ public class TellurideDownload implements BTDownload {
   private static final Logger LOG = Logger.getLogger(TellurideDownload.class);
 
   private final String pageUrl;
+  private final boolean audioOnly;
   private final String title;
   private final File saveDirectory;
   private final Date dateCreated = new Date();
@@ -56,24 +57,27 @@ public class TellurideDownload implements BTDownload {
   /**
    * Starts {@code executable} (Telluride) on {@code pageUrl} at once.
    *
+   * @param audioOnly run Telluride with {@code -a}: it extracts the page's audio to an mp3
    * @param saveAs the file name expected until Telluride reports the real one
    * @param errorSink told the reason when the transfer fails, e.g. ffmpeg is missing
    */
   public TellurideDownload(
       File executable,
       String pageUrl,
+      boolean audioOnly,
       String title,
       String saveAs,
       File saveDirectory,
       Consumer<String> errorSink) {
     this.pageUrl = pageUrl;
+    this.audioOnly = audioOnly;
     this.title = title;
     this.saveDirectory = saveDirectory;
     this.errorSink = errorSink;
     this.saveFile = new File(saveDirectory, saveAs);
     try {
       TellurideLauncher.launch(
-          executable, pageUrl, saveDirectory, false, false, false, false, new Listener());
+          executable, pageUrl, saveDirectory, audioOnly, false, false, false, new Listener());
     } catch (IllegalArgumentException e) {
       LOG.error("TellurideDownload: cannot run telluride: " + e.getMessage());
       fail("Telluride is not available: " + e.getMessage());

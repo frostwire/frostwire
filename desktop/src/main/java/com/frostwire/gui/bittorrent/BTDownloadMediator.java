@@ -1337,13 +1337,18 @@ public final class BTDownloadMediator
     openHttp(httpUrl, title, saveFileAs, fileSize, extractAudio, null);
   }
 
-  /** Has Telluride download {@code pageUrl} itself: for pages whose video is HLS only. */
-  public void openTelluride(final String pageUrl, final String title, final String saveFileAs) {
+  /**
+   * Has Telluride download {@code pageUrl} itself: for pages whose video is HLS only, and, with
+   * {@code audioOnly}, to keep just the audio of a page that has only muxed files.
+   */
+  public void openTelluride(
+      final String pageUrl, final String title, final String saveFileAs, final boolean audioOnly) {
     addBuiltOffEdt(
         () ->
             new TellurideDownload(
                 FrostWireUtils.getTellurideLauncherFile(),
                 pageUrl,
+                audioOnly,
                 title,
                 saveFileAs,
                 SharingSettings.TORRENT_DATA_DIR_SETTING.getValue(),

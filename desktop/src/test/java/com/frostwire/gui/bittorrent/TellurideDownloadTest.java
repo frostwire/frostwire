@@ -73,7 +73,7 @@ class TellurideDownloadTest {
                 + "exit 0\n");
     List<String> errors = Collections.synchronizedList(new ArrayList<>());
     TellurideDownload download =
-        new TellurideDownload(telluride, PAGE, "A title", "expected.mp4", tmp, errors::add);
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, errors::add);
 
     awaitState(download, TransferState.FINISHED, TransferState.ERROR);
 
@@ -97,7 +97,7 @@ class TellurideDownloadTest {
                 + "exit 1\n");
     List<String> errors = Collections.synchronizedList(new ArrayList<>());
     TellurideDownload download =
-        new TellurideDownload(telluride, PAGE, "A title", "expected.mp4", tmp, errors::add);
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, errors::add);
 
     awaitState(download, TransferState.ERROR, TransferState.FINISHED);
 
@@ -111,7 +111,7 @@ class TellurideDownloadTest {
   void aCleanExitWithoutAFileIsAnError(@TempDir File tmp) throws Exception {
     File telluride = script(tmp, "echo '[download] Destination: missing.mp4'\nexit 0\n");
     TellurideDownload download =
-        new TellurideDownload(telluride, PAGE, "A title", "expected.mp4", tmp, m -> {});
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, m -> {});
 
     awaitState(download, TransferState.ERROR, TransferState.FINISHED);
 
@@ -132,7 +132,7 @@ class TellurideDownloadTest {
                 + "  i=$((i+1))\n"
                 + "done\n");
     TellurideDownload download =
-        new TellurideDownload(telluride, PAGE, "A title", "expected.mp4", tmp, m -> {});
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, m -> {});
     awaitState(download, TransferState.DOWNLOADING);
     assertEquals(10, download.getProgress());
     assertFalse(download.isPausable());
@@ -144,12 +144,52 @@ class TellurideDownloadTest {
     assertFalse(download.isCompleted());
   }
 
+  /** The audio row of a muxed-only page runs `telluride -a <page>` and ends at the mp3. */
+  @Test
+  void anAudioOnlyRunPassesDashAAndEndsAtTheExtractedMp3(@TempDir File tmp) throws Exception {
+    File telluride =
+        script(
+            tmp,
+            "echo \"$*\" > args.txt\n"
+                + "echo '[download] Destination: video.mp4'\n"
+                + "echo video > video.mp4\n"
+                + "echo '[ExtractAudio] Destination: video.mp3'\n"
+                + "echo audio > video.mp3\n"
+                + "rm video.mp4\n"
+                + "exit 0\n");
+    TellurideDownload download =
+        new TellurideDownload(telluride, PAGE, true, "A title", "expected.mp3", tmp, m -> {});
+
+    awaitState(download, TransferState.FINISHED, TransferState.ERROR);
+
+    assertEquals(TransferState.FINISHED, download.getState());
+    assertEquals(new File(tmp, "video.mp3"), download.getSaveLocation());
+    assertEquals("-a " + PAGE, Files.readString(new File(tmp, "args.txt").toPath()).trim());
+  }
+
+  @Test
+  void aVideoRunDoesNotPassDashA(@TempDir File tmp) throws Exception {
+    File telluride =
+        script(
+            tmp,
+            "echo \"$*\" > args.txt\n"
+                + "echo '[download] Destination: video.mp4'\n"
+                + "echo video > video.mp4\n"
+                + "exit 0\n");
+    TellurideDownload download =
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, m -> {});
+
+    awaitState(download, TransferState.FINISHED, TransferState.ERROR);
+
+    assertEquals(PAGE, Files.readString(new File(tmp, "args.txt").toPath()).trim());
+  }
+
   @Test
   void aMissingTelluridePutsTheRowInErrorAtOnce(@TempDir File tmp) {
     List<String> errors = new ArrayList<>();
     TellurideDownload download =
         new TellurideDownload(
-            new File(tmp, "nope"), PAGE, "A title", "expected.mp4", tmp, errors::add);
+            new File(tmp, "nope"), PAGE, false, "A title", "expected.mp4", tmp, errors::add);
 
     assertEquals(TransferState.ERROR, download.getState());
     assertNotNull(download.getErrorMessage());
