@@ -114,6 +114,15 @@ final class TellurideParserLauncherTest {
   }
 
   @Test
+  void theExtractedAudioFileIsReportedAsTheDestination() {
+    Recorder rec = new Recorder();
+    TellurideParser parser = new TellurideParser(rec, false);
+    parser.parse("[download] Destination: video.mp4");
+    parser.parse("[ExtractAudio] Destination: video.mp3");
+    assertEquals(List.of("destination video.mp4", "destination video.mp3"), rec.events);
+  }
+
+  @Test
   void launcherRejectsMissingOrNonExecutableFiles(@TempDir File tmp) throws IOException {
     assertThrows(
         IllegalArgumentException.class,

@@ -306,4 +306,74 @@ class TellurideSearchPerformerBestFormatsTest {
     assertFalse(results.get(0).isDownloadedByTelluride());
     assertTrue(results.get(0).getDownloadUrl().endsWith("v.mp4"));
   }
+
+  private static String muxedOnlyPage() {
+    return "{"
+        + "\"id\":\"ph1\",\"title\":\"A title\",\"extractor\":\"PornHub\","
+        + "\"webpage_url\":\"https://www.pornhub.com/view_video.php?viewkey=ph1\","
+        + "\"formats\":["
+        + "{\"format_id\":\"720p\",\"url\":\"https://cdn.example.com/720.mp4\","
+        + "\"ext\":\"mp4\",\"acodec\":\"mp4a.40.2\",\"vcodec\":\"avc1.64001f\","
+        + "\"height\":720,\"width\":1280,\"filesize\":1000}"
+        + "]}";
+  }
+
+  /**
+   * Saving the muxed URL of an "(audio)" row would keep the video: where Telluride runs, the row is
+   * Telluride's, audio only, on the page.
+   */
+  @Test
+  void theAudioRowOfAMuxedOnlyPageIsExtractedByTelluride() {
+    String page = "https://www.pornhub.com/view_video.php?viewkey=ph1";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            muxedOnlyPage(), new GsonBuilder().create(), null, -1, page, true);
+
+    assertEquals(2, results.size());
+    assertFalse(results.get(0).isDownloadedByTelluride());
+    assertTrue(results.get(0).getDownloadUrl().endsWith("720.mp4"));
+    TellurideSearchResult audio = results.get(1);
+    assertTrue(audio.isDownloadedByTelluride());
+    assertTrue(audio.isTellurideAudioOnly());
+    assertEquals(page, audio.getDownloadUrl());
+    assertTrue(audio.getFilename().endsWith("(audio).mp3"));
+    assertTrue(audio.getDisplayName().startsWith("(audio)"));
+  }
+
+  /** Without Telluride (Android) the row stays what it was. */
+  @Test
+  void theAudioRowStaysAnHttpRowWithoutTheTellurideFlag() {
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            muxedOnlyPage(),
+            new GsonBuilder().create(),
+            null,
+            -1,
+            "https://www.pornhub.com/view_video.php?viewkey=ph1");
+
+    assertEquals(2, results.size());
+    assertFalse(results.get(1).isDownloadedByTelluride());
+    assertTrue(results.get(1).getDownloadUrl().endsWith("720.mp4"));
+  }
+
+  /** A real audio stream (YouTube m4a) is saved over HTTP, flag or not. */
+  @Test
+  void aRealAudioStreamIsNotTellurides() {
+    String json =
+        "{\"id\":\"y\",\"title\":\"T\",\"extractor\":\"youtube\","
+            + "\"webpage_url\":\"https://www.youtube.com/watch?v=y\",\"formats\":["
+            + "{\"format_id\":\"140\",\"url\":\"https://cdn.example.com/a.m4a\","
+            + "\"ext\":\"m4a\",\"acodec\":\"mp4a.40.2\",\"vcodec\":\"none\","
+            + "\"filesize\":100,\"height\":0,\"width\":0},"
+            + "{\"format_id\":\"137\",\"url\":\"https://cdn.example.com/v.mp4\","
+            + "\"ext\":\"mp4\",\"acodec\":\"none\",\"vcodec\":\"avc1\","
+            + "\"filesize\":1000,\"height\":1080,\"width\":1920}]}";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://www.youtube.com/watch?v=y", true);
+
+    assertEquals(2, results.size());
+    assertFalse(results.get(1).isDownloadedByTelluride());
+    assertTrue(results.get(1).getDownloadUrl().endsWith("a.m4a"));
+  }
 }

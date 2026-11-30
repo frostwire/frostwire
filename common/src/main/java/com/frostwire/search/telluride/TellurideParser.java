@@ -63,6 +63,11 @@ public final class TellurideParser {
         processListener.onDestination(line.substring("[download] Destination: ".length()));
         return;
       }
+      // with --audio-only the mp3 replaces the downloaded video
+      if (line.startsWith("[ExtractAudio] Destination: ")) {
+        processListener.onDestination(line.substring("[ExtractAudio] Destination: ".length()));
+        return;
+      }
 
       // reports on progress
       Matcher progressMatcher = downloadPattern.matcher(line);

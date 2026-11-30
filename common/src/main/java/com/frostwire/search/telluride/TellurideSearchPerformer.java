@@ -136,10 +136,11 @@ public class TellurideSearchPerformer implements ISearchPerformer {
   }
 
   /**
-   * Like the five argument version. With {@code tellurideDownloadsHls}, a page whose only video is
-   * HLS (a playlist of segments an HTTP client can't save as one file) gets one result flagged
-   * {@link TellurideSearchResult#isDownloadedByTelluride()}: downloading it runs Telluride itself
-   * on the page, which fetches the segments. Pages with a direct video behave as before.
+   * Like the five argument version. With {@code tellurideDownloads}, results that an HTTP client
+   * can't deliver are flagged {@link TellurideSearchResult#isDownloadedByTelluride()}: downloading
+   * them runs Telluride itself on the page. That is a page whose only video is HLS (segments, not
+   * one file), and the "(audio)" row of a page with only muxed files, which needs the audio
+   * extracted from the video. Pages with a direct video and real audio streams behave as before.
    */
   public static List<TellurideSearchResult> getValidResults(
       String jsonMeta,
@@ -147,7 +148,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       TellurideSearchPerformerListener performerListener,
       long token,
       String debugUrl,
-      boolean tellurideDownloadsHls) {
+      boolean tellurideDownloads) {
     TellurideJSONResult result = gson.fromJson(jsonMeta, TellurideJSONResult.class);
     if (result == null) {
       LOG.info("getValidResults no metadata, no valid search results for " + debugUrl);
@@ -178,7 +179,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       }
       inferUnknownCodecs(format);
       if (isHls(format)) {
-        if (tellurideDownloadsHls
+        if (tellurideDownloads
             && !"none".equals(format.vcodec)
             && (bestHls == null || format.height >= bestHls.height)) {
           bestHls = format;
@@ -254,8 +255,13 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       results.add(toSearchResult(result, bestAudio));
     } else if (bestVideo != null && !noCodec(bestVideo.acodec)) {
       // Progressive muxed MP4 (itag 18): no separate DASH m4a. Still
-      // offer an audio-labeled row so the user can pick audio.
-      results.add(toAudioLabeledResult(result, bestVideo));
+      // offer an audio-labeled row so the user can pick audio. Saving the muxed URL would
+      // keep the video, so where Telluride can run (desktop) it extracts the audio instead.
+      TellurideSearchResult audioRow = toAudioLabeledResult(result, bestVideo);
+      if (tellurideDownloads) {
+        audioRow = toTellurideAudioResult(result, bestVideo);
+      }
+      results.add(audioRow);
     }
     return results;
   }
@@ -317,6 +323,26 @@ public class TellurideSearchPerformer implements ISearchPerformer {
             uploadDateToTimestamp(result.upload_date),
             null);
     row.setDownloadedByTelluride(true);
+    return row;
+  }
+
+  /** The "(audio)" row for a muxed-only page: Telluride downloads the page and keeps the mp3. */
+  private static TellurideSearchResult toTellurideAudioResult(
+      TellurideJSONResult result, TellurideJSONMediaFormat muxed) {
+    TellurideSearchResult row =
+        new TellurideSearchResult(
+            result.id,
+            "(audio) " + result.title,
+            result.title + " (audio).mp3",
+            "Cloud:" + result.extractor,
+            result.webpage_url,
+            result.webpage_url,
+            result.thumbnail,
+            0,
+            uploadDateToTimestamp(result.upload_date),
+            null);
+    row.setDownloadedByTelluride(true);
+    row.setTellurideAudioOnly(true);
     return row;
   }
 
