@@ -133,7 +133,16 @@ public final class Telluride {
   private static List<TellurideSearchResult> query(String url, boolean playlist) {
     try {
       Backend b = backend();
+      long started = System.nanoTime();
       String json = playlist ? b.queryPlaylist(url) : b.queryVideo(url);
+      // `adb logcat -s Telluride` shows how long each page takes on the device
+      LOG.info(
+          "Telluride: "
+              + (playlist ? "playlist" : "video")
+              + " query took "
+              + (System.nanoTime() - started) / 1_000_000
+              + " ms for "
+              + url);
       if (json == null) {
         LOG.warn("Telluride: nothing found at " + url);
         return new ArrayList<>();
