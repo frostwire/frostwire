@@ -39,6 +39,7 @@ public class TellurideCourierSearchPerformerTest {
     final List<SearchResult> results = new ArrayList<>();
     final List<Long> resultTokens = new ArrayList<>();
     final List<Long> stopped = new ArrayList<>();
+    final List<SearchError> errors = new ArrayList<>();
 
     @Override
     public void onResults(long token, List<? extends SearchResult> results) {
@@ -47,7 +48,9 @@ public class TellurideCourierSearchPerformerTest {
     }
 
     @Override
-    public void onError(long token, SearchError error) {}
+    public void onError(long token, SearchError error) {
+      errors.add(error);
+    }
 
     @Override
     public void onStopped(long token) {
@@ -120,6 +123,40 @@ public class TellurideCourierSearchPerformerTest {
     assertEquals(List.of("playlist https://example.com/list"), backend.asked);
     assertEquals(1, listener.results.size());
     assertEquals(List.of(5L), listener.stopped);
+  }
+
+  @Test
+  public void aReasonForNothingIsReportedBeforeTheSearchStops() {
+    FakeBackend backend = fake();
+    backend.videoAnswer =
+        "{\"type\":\"error\",\"message\":\"[Cloudflare] tik.porn is protected by Cloudflare's bot"
+            + " check\"}";
+    TellurideCourierSearchPerformer performer =
+        new TellurideCourierSearchPerformer(9, "https://tik.porn/video/1", false);
+    RecordingListener listener = new RecordingListener();
+    performer.setListener(listener);
+
+    performer.perform();
+
+    assertTrue(listener.results.isEmpty());
+    assertEquals(1, listener.errors.size());
+    assertEquals(TellurideCourierSearchPerformer.ERROR_CODE, listener.errors.get(0).code());
+    assertTrue(listener.errors.get(0).message().contains("Cloudflare"));
+    assertEquals(List.of(9L), listener.stopped);
+  }
+
+  @Test
+  public void aPageWithNothingAndNoReasonReportsNoError() {
+    fake(); // the library answers null
+    TellurideCourierSearchPerformer performer =
+        new TellurideCourierSearchPerformer(8, "https://example.com/v", false);
+    RecordingListener listener = new RecordingListener();
+    performer.setListener(listener);
+
+    performer.perform();
+
+    assertTrue(listener.errors.isEmpty());
+    assertEquals(List.of(8L), listener.stopped);
   }
 
   @Test

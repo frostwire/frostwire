@@ -828,6 +828,7 @@ sourceSets {
             include 'com/frostwire/android/gui/transfers/TorrentDownloadInfo.java'
             include 'com/frostwire/android/gui/transfers/TorrentUrlInfo.java'
             include 'com/frostwire/android/core/IceBridgePortPreferences.java'
+            include 'com/frostwire/android/core/TellurideAnswer.java'
         }
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath

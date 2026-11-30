@@ -9,6 +9,7 @@ package com.frostwire.android.core;
 
 import com.frostwire.search.AbstractSearchPerformer;
 import com.frostwire.search.CrawlableSearchResult;
+import com.frostwire.search.SearchError;
 import com.frostwire.search.SearchListener;
 import com.frostwire.search.telluride.TellurideSearchResult;
 import java.util.List;
@@ -21,6 +22,9 @@ import java.util.List;
  * runs the Telluride launcher instead.
  */
 public final class TellurideCourierSearchPerformer extends AbstractSearchPerformer {
+  /** {@link SearchError#code()} of a Telluride error whose message is meant for the user. */
+  public static final int ERROR_CODE = 7001;
+
   private final String pageUrl;
   private final boolean playlistMode;
 
@@ -32,16 +36,19 @@ public final class TellurideCourierSearchPerformer extends AbstractSearchPerform
 
   @Override
   public void perform() {
-    List<TellurideSearchResult> results =
-        playlistMode ? Telluride.playlist(pageUrl) : Telluride.video(pageUrl);
+    Telluride.Outcome outcome = Telluride.lookup(pageUrl, playlistMode);
     if (stopped) {
       return; // stop() already told the listener
     }
-    if (!results.isEmpty()) {
-      onResults(results);
+    if (!outcome.results.isEmpty()) {
+      onResults(outcome.results);
     }
     SearchListener listener = getListener();
     if (listener != null) {
+      if (outcome.results.isEmpty() && outcome.error != null) {
+        // why there is nothing, e.g. a site that only a browser can open
+        listener.onError(getToken(), new SearchError(ERROR_CODE, outcome.error));
+      }
       listener.onStopped(getToken());
     }
   }

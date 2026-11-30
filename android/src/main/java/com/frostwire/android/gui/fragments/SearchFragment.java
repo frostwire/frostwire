@@ -44,6 +44,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import com.frostwire.android.BuildConfig;
 import com.frostwire.android.R;
+import com.frostwire.android.core.TellurideCourierSearchPerformer;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.Telluride;
@@ -887,6 +888,15 @@ public class SearchFragment extends AbstractFragment
     @Override
     public void onError(long token, SearchError error) {
       LOG.error("Some error in search stream: " + error);
+      // Telluride says why a pasted link found nothing (a site that only a browser can open):
+      // an empty list alone looks like a bug.
+      if (error != null
+          && error.code() == TellurideCourierSearchPerformer.ERROR_CODE
+          && searchFragment.isAdded()
+          && token == SearchMediator.instance().getCurrentSearchToken()) {
+        SystemUtils.postToUIThread(
+            () -> UIUtils.showLongMessage(searchFragment.getActivity(), error.message()));
+      }
     }
 
     @Override

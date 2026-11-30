@@ -137,19 +137,45 @@ public final class Telluride {
         MIN_JS_HEAP_MB, Math.min(MAX_JS_HEAP_MB, totalRamMb / TOTAL_RAM_PER_JS_HEAP));
   }
 
+  /**
+   * What Telluride found at a page: the results, or the reason there are none ({@code error}, null
+   * when the page simply has nothing), e.g. "tik.porn is protected by Cloudflare's bot check ...".
+   */
+  public static final class Outcome {
+    public final List<TellurideSearchResult> results;
+    public final String error;
+
+    Outcome(List<TellurideSearchResult> results, String error) {
+      this.results = results;
+      this.error = error;
+    }
+  }
+
   /** The media behind a video page, best formats first; empty when there are none. */
   @NonNull
   public static List<TellurideSearchResult> video(String url) {
-    return query(url, false);
+    return lookup(url, false).results;
   }
 
   /** The entries of a playlist or channel page; empty when there are none. */
   @NonNull
   public static List<TellurideSearchResult> playlist(String url) {
-    return query(url, true);
+    return lookup(url, true).results;
   }
 
-  private static List<TellurideSearchResult> query(String url, boolean playlist) {
+  /** Like {@link #video} / {@link #playlist}, and says why when there is nothing. */
+  @NonNull
+  public static Outcome lookup(String url, boolean playlist) {
+    return query(url, playlist);
+  }
+
+  /** See {@link TellurideAnswer#errorMessage}. */
+  @VisibleForTesting
+  static String errorMessage(String json) {
+    return TellurideAnswer.errorMessage(json);
+  }
+
+  private static Outcome query(String url, boolean playlist) {
     try {
       Backend b = backend();
       long started = System.nanoTime();
@@ -164,14 +190,21 @@ public final class Telluride {
               + url);
       if (json == null) {
         LOG.warn("Telluride: nothing found at " + url);
-        return new ArrayList<>();
+        return new Outcome(new ArrayList<>(), null);
       }
-      return playlist
-          ? TellurideSearchPerformer.getValidPlaylistResults(json, GSON, null, -1, url)
-          : TellurideSearchPerformer.getValidResults(json, GSON, null, -1, url);
+      String error = errorMessage(json);
+      if (error != null) {
+        LOG.warn("Telluride: " + error + " (" + url + ")");
+        return new Outcome(new ArrayList<>(), error.isEmpty() ? null : error);
+      }
+      List<TellurideSearchResult> results =
+          playlist
+              ? TellurideSearchPerformer.getValidPlaylistResults(json, GSON, null, -1, url)
+              : TellurideSearchPerformer.getValidResults(json, GSON, null, -1, url);
+      return new Outcome(results, null);
     } catch (Throwable t) {
       LOG.error("Telluride: " + (playlist ? "playlist" : "video") + " query failed for " + url, t);
-      return new ArrayList<>();
+      return new Outcome(new ArrayList<>(), null);
     }
   }
 

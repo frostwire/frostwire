@@ -8,6 +8,7 @@
 package com.frostwire.android.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.frostwire.search.telluride.TellurideSearchResult;
@@ -169,6 +170,41 @@ public class TellurideTest {
     assertTrue(Telluride.video(URL).isEmpty());
     assertTrue(Telluride.playlist(URL).isEmpty());
     assertEquals("<unavailable>", Telluride.version());
+  }
+
+  @Test
+  public void errorMessageReadsTellurideErrorObjectsOnly() {
+    assertEquals(
+        "tik.porn is blocked",
+        Telluride.errorMessage("{\"type\":\"error\",\"message\":\"tik.porn is blocked\"}"));
+    assertEquals("", Telluride.errorMessage("{\"type\":\"error\"}"));
+    assertEquals("", Telluride.errorMessage("{\"type\":\"error\",\"message\":{\"a\":1}}"));
+    assertEquals("", Telluride.errorMessage("{\"type\":\"error\",\"message\":"));
+    assertNull(Telluride.errorMessage(null));
+    assertNull(Telluride.errorMessage("{\"id\":\"1\",\"formats\":[]}"));
+    assertNull(Telluride.errorMessage(""));
+  }
+
+  @Test
+  public void lookupSaysWhyThereAreNoResults() {
+    FakeBackend backend = fake();
+    backend.videoAnswer = "{\"type\":\"error\",\"message\":\"blocked by a bot check\"}";
+
+    Telluride.Outcome outcome = Telluride.lookup(URL, false);
+
+    assertTrue(outcome.results.isEmpty());
+    assertEquals("blocked by a bot check", outcome.error);
+    assertTrue(Telluride.video(URL).isEmpty());
+  }
+
+  @Test
+  public void lookupOfAnEmptyPageHasNoReason() {
+    fake();
+
+    Telluride.Outcome outcome = Telluride.lookup(URL, false);
+
+    assertTrue(outcome.results.isEmpty());
+    assertNull(outcome.error);
   }
 
   @Test

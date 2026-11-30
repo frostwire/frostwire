@@ -32,7 +32,11 @@ public final class TellurideNative {
     System.loadLibrary("telluride_jni");
   }
 
-  /** Telluride's JSON for the media behind {@code pageUrl}, or null when it found none. */
+  /**
+   * Telluride's JSON for the media behind {@code pageUrl}; an error object ({@code
+   * {"type":"error","message":...}}, the reason in words) when it failed; null only when the
+   * library itself failed.
+   */
   public static native String queryVideo(String pageUrl);
 
   /** Telluride's playlist JSON for {@code pageUrl}; an error object when it failed. */
