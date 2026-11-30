@@ -376,4 +376,27 @@ class TellurideSearchPerformerBestFormatsTest {
     assertFalse(results.get(1).isDownloadedByTelluride());
     assertTrue(results.get(1).getDownloadUrl().endsWith("a.m4a"));
   }
+
+  /** Coub: the audio says no video and leaves its codec null, the video says no audio likewise. */
+  @Test
+  void aFormatWithOneSideNoneAndTheOtherUnknownIsStillOffered() {
+    String json =
+        "{"
+            + "\"id\":\"c\",\"title\":\"A loop\",\"extractor\":\"Coub\","
+            + "\"webpage_url\":\"https://coub.com/view/c\","
+            + "\"formats\":["
+            + "{\"format_id\":\"audio\",\"url\":\"https://cdn.example.com/a.mp3\","
+            + "\"ext\":\"mp3\",\"acodec\":null,\"vcodec\":\"none\"},"
+            + "{\"format_id\":\"video\",\"url\":\"https://cdn.example.com/v.mp4\","
+            + "\"ext\":\"mp4\",\"acodec\":\"none\",\"vcodec\":null,"
+            + "\"height\":720,\"width\":1280}"
+            + "]}";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://coub.com/view/c");
+
+    assertEquals(2, results.size());
+    assertTrue(results.get(0).getDownloadUrl().contains("v.mp4"));
+    assertTrue(results.get(1).getFilename().contains("(audio)"));
+  }
 }

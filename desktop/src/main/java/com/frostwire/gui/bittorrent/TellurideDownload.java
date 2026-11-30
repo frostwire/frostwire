@@ -157,8 +157,9 @@ public class TellurideDownload implements BTDownload {
     @Override
     public void onFinished(int exitCode) {
       if (cancelRequested) {
-        state = TransferState.CANCELED;
+        // CANCELED means the partial file is gone: clean up before announcing it
         cleanupPartialFiles();
+        state = TransferState.CANCELED;
         return;
       }
       if (exitCode == 0 && saveFile.isFile()) {

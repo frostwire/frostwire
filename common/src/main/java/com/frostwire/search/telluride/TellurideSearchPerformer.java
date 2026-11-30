@@ -549,16 +549,26 @@ public class TellurideSearchPerformer implements ISearchPerformer {
    * muxed video or as audio, instead of dropping it for having no streams.
    */
   private static void inferUnknownCodecs(TellurideJSONMediaFormat format) {
-    if (format.vcodec != null || format.acodec != null || format.ext == null) {
+    if (format.ext == null) {
       return;
     }
     String ext = format.ext.toLowerCase(Locale.ROOT);
-    if (VIDEO_CONTAINERS.contains(ext)) {
+    boolean video = VIDEO_CONTAINERS.contains(ext);
+    boolean audio = AUDIO_CONTAINERS.contains(ext);
+    if (format.vcodec == null && format.acodec == null) {
+      if (video) {
+        format.vcodec = "unknown";
+        format.acodec = "unknown";
+      } else if (audio) {
+        format.vcodec = "none";
+        format.acodec = "unknown";
+      }
+    } else if ("none".equals(format.vcodec) && format.acodec == null) {
+      // no video stream, audio not named: an audio file
+      format.acodec = "unknown";
+    } else if ("none".equals(format.acodec) && format.vcodec == null) {
+      // no audio stream, video not named: a video-only file
       format.vcodec = "unknown";
-      format.acodec = "unknown";
-    } else if (AUDIO_CONTAINERS.contains(ext)) {
-      format.vcodec = "none";
-      format.acodec = "unknown";
     }
   }
 
