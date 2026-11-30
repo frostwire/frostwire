@@ -136,7 +136,7 @@ public class AboutFragmentTest {
       FragmentTestHost.launch(fragment);
       shadowOf(Looper.getMainLooper()).idle();
       assertEquals(
-          "yt_dlp 2025.11.01",
+          "2025.11.01",
           ((TextView) fragment.requireView().findViewById(R.id.fragment_about_yt_dlp_version))
               .getText()
               .toString());

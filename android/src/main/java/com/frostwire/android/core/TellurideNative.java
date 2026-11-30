@@ -1,0 +1,49 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package com.frostwire.android.core;
+
+/**
+ * The entry points of {@code libtelluride_jni.so}, the Rust rewrite of Telluride (the {@code
+ * telluride} submodule, crate {@code rs/jni}). The native names are fixed by that library, so the
+ * package, class name and signatures here must not change.
+ *
+ * <p>All calls block until the answer is ready: call them from a background thread.
+ */
+public final class TellurideNative {
+  private TellurideNative() {}
+
+  static {
+    System.loadLibrary("telluride_jni");
+  }
+
+  /** Telluride's JSON for the media behind {@code pageUrl}, or null when it found none. */
+  public static native String queryVideo(String pageUrl);
+
+  /** Telluride's playlist JSON for {@code pageUrl}; an error object when it failed. */
+  public static native String queryPlaylist(String pageUrl);
+
+  /** Telluride's version, e.g. {@code telluride-rs 49.0.0 (build 49)}. */
+  public static native String version();
+
+  /**
+   * Caps the heap of the embedded JavaScript engine that solves YouTube's challenges. 0 restores
+   * the library's default (256 MB). Exceeding the cap makes {@link #queryVideo} answer null.
+   */
+  public static native void setJsMemoryLimitMb(long megabytes);
+}

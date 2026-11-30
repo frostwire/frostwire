@@ -151,10 +151,10 @@ public class MainApplication extends Application {
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.SEARCH_PERFORMER, SearchMediator::instance);
 
-    // Pre-warm yt_dlp's version, on its own thread, so Settings > About shows it instantly.
+    // Pre-warm Telluride's version, on its own thread, so Settings > About shows it instantly.
     TellurideCourier.ytDlpVersion(
         version ->
-            LOG.info("MainApplication::initializeInBackground -> yt_dlp version: " + version));
+            LOG.info("MainApplication::initializeInBackground -> Telluride version: " + version));
 
     // Clean temp directory
     SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, MainApplication::cleanTemp);

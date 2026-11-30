@@ -15,9 +15,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import android.app.Application;
-import com.chaquo.python.PyObject;
-import com.chaquo.python.Python;
-import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.views.AbstractListAdapter;
 import com.frostwire.platform.Platform;
 import com.frostwire.platform.Platforms;
@@ -28,6 +25,7 @@ import com.frostwire.search.telluride.TellurideSearchResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
@@ -36,15 +34,24 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 /**
- * TellurideCourier drives yt-dlp through the embedded Python runtime. The runtime is replaced by
- * mocks here; the calls run on a plain worker thread because the courier insists on being off the
- * main thread and Mockito's static mocks are per thread.
+ * TellurideCourier asks Telluride's native library (libtelluride_jni.so, which a JVM cannot load)
+ * through {@link TellurideCourier.Backend}; a fake stands in for it here. The calls run on a plain
+ * worker thread because the courier insists on being off the main thread and Mockito's static mocks
+ * are per thread.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
 public class TellurideCourierQueryTest {
 
   private static final String URL = "https://example.com/watch?v=1";
+
+  private static final String ONE_VIDEO =
+      "{\"id\":\"abc\",\"title\":\"Test Video\",\"extractor\":\"Youtube\","
+          + "\"webpage_url\":\"https://example.com/watch?v=1\","
+          + "\"thumbnail\":\"https://example.com/x.jpg\",\"upload_date\":\"20240101\","
+          + "\"formats\":[{\"url\":\"https://ex/itag18.mp4\",\"ext\":\"mp4\","
+          + "\"acodec\":\"mp4a.40.2\",\"vcodec\":\"avc1.42001E\",\"filesize\":4494476,"
+          + "\"height\":360,\"width\":640}]}";
 
   private static final class RecordingListener implements SearchListener {
     final List<SearchResult> results = new ArrayList<>();
@@ -64,37 +71,54 @@ public class TellurideCourierQueryTest {
     }
   }
 
-  /** What the mocked Python runtime does when the courier talks to it. */
-  private static final class FakePython {
-    Python python = mock(Python.class);
-    PyObject module = mock(PyObject.class);
-    boolean started = true;
-    boolean pythonAvailable = true;
+  /** What the native library does when the courier talks to it, and what it was asked. */
+  private static class FakeBackend implements TellurideCourier.Backend {
+    String videoAnswer;
+    String playlistAnswer;
+    RuntimeException failure;
+    final List<String> videoQueries = new ArrayList<>();
+    final List<String> playlistQueries = new ArrayList<>();
 
-    Python instance() {
-      return pythonAvailable ? python : null;
+    @Override
+    public String queryVideo(String url) {
+      videoQueries.add(url);
+      if (failure != null) throw failure;
+      return videoAnswer;
+    }
+
+    @Override
+    public String queryPlaylist(String url) {
+      playlistQueries.add(url);
+      if (failure != null) throw failure;
+      return playlistAnswer;
+    }
+
+    @Override
+    public String version() {
+      return "fake";
     }
   }
 
   private interface Body {
-    void run(MockedStatic<Engine> engine, FakePython fake) throws Exception;
+    void run(FakeBackend backend) throws Exception;
   }
 
-  private static void withPython(FakePython fake, Body body) throws Exception {
+  @After
+  public void restoreTheNativeBackend() {
+    TellurideCourier.setBackend(null);
+  }
+
+  private static void withBackend(FakeBackend backend, Body body) throws Exception {
     AtomicReference<Throwable> failure = new AtomicReference<>();
     Thread worker =
         new Thread(
             () -> {
               Platform platform = mock(Platform.class);
               when(platform.isUIThread()).thenReturn(false);
-              try (MockedStatic<Platforms> platforms = Mockito.mockStatic(Platforms.class);
-                  MockedStatic<Python> py = Mockito.mockStatic(Python.class);
-                  MockedStatic<Engine> engine = Mockito.mockStatic(Engine.class)) {
+              try (MockedStatic<Platforms> platforms = Mockito.mockStatic(Platforms.class)) {
                 platforms.when(Platforms::get).thenReturn(platform);
-                py.when(Python::isStarted).thenAnswer(i -> fake.started);
-                engine.when(Engine::getPythonInstance).thenAnswer(i -> fake.instance());
-                when(fake.python.getModule("telluride")).thenReturn(fake.module);
-                body.run(engine, fake);
+                TellurideCourier.setBackend(backend);
+                body.run(backend);
               } catch (Throwable t) {
                 failure.set(t);
               }
@@ -110,127 +134,130 @@ public class TellurideCourierQueryTest {
     }
   }
 
-  private static TellurideCourierSearchPerformer performer(RecordingListener listener) {
-    TellurideCourierSearchPerformer p = new TellurideCourierSearchPerformer(5, URL, false);
+  private static TellurideCourierSearchPerformer performer(
+      RecordingListener listener, boolean playlist) {
+    TellurideCourierSearchPerformer p = new TellurideCourierSearchPerformer(5, URL, playlist);
     p.setListener(listener);
     return p;
   }
 
   @Test
-  public void pythonThatIsNotStartedYetIsStartedFirst() throws Exception {
-    FakePython fake = new FakePython();
-    fake.started = false;
-    fake.pythonAvailable = false;
-    withPython(
+  public void theVideoJsonTelluridePrintsBecomesSearchResults() throws Exception {
+    FakeBackend fake = new FakeBackend();
+    fake.videoAnswer = ONE_VIDEO;
+    withBackend(
         fake,
-        (engine, f) -> {
-          performer(new RecordingListener()).perform();
-          engine.verify(Engine::startPython);
+        backend -> {
+          RecordingListener listener = new RecordingListener();
+          performer(listener, false).perform();
+          assertEquals(List.of(URL), backend.videoQueries);
+          assertTrue(backend.playlistQueries.isEmpty());
+          assertEquals("one video row and its audio row", 2, listener.results.size());
         });
   }
 
   @Test
-  public void withoutAPythonInstanceTheSearchEndsWithNoResults() throws Exception {
-    FakePython fake = new FakePython();
-    fake.pythonAvailable = false;
-    withPython(
+  public void aFailingNativeCallEndsTheSearchEmpty() throws Exception {
+    FakeBackend fake = new FakeBackend();
+    fake.failure = new IllegalStateException("native crash");
+    withBackend(
         fake,
-        (engine, f) -> {
+        backend -> {
           RecordingListener listener = new RecordingListener();
-          performer(listener).perform();
+          performer(listener, false).perform();
+          assertTrue(listener.results.isEmpty());
+          assertEquals(List.of(5L), listener.stopped);
+        });
+  }
+
+  /** The library that cannot be loaded throws UnsatisfiedLinkError, an Error, not an Exception. */
+  @Test
+  public void aMissingNativeLibraryEndsTheSearchEmpty() throws Exception {
+    withBackend(
+        new FakeBackend(),
+        backend -> {
+          TellurideCourier.setBackend(
+              new TellurideCourier.Backend() {
+                @Override
+                public String queryVideo(String url) {
+                  throw new UnsatisfiedLinkError("libtelluride_jni.so");
+                }
+
+                @Override
+                public String queryPlaylist(String url) {
+                  throw new UnsatisfiedLinkError("libtelluride_jni.so");
+                }
+
+                @Override
+                public String version() {
+                  throw new UnsatisfiedLinkError("libtelluride_jni.so");
+                }
+              });
+          RecordingListener listener = new RecordingListener();
+          performer(listener, false).perform();
+          performer(listener, true).perform();
+          assertTrue(listener.results.isEmpty());
+          assertEquals(List.of(5L, 5L), listener.stopped);
+        });
+  }
+
+  @Test
+  public void aNullVideoAnswerEndsTheSearchEmpty() throws Exception {
+    withBackend(
+        new FakeBackend(),
+        backend -> {
+          RecordingListener listener = new RecordingListener();
+          performer(listener, false).perform();
+          assertEquals(List.of(URL), backend.videoQueries);
           assertTrue(listener.results.isEmpty());
           assertEquals(List.of(5L), listener.stopped);
         });
   }
 
   @Test
-  public void aMissingTellurideModuleEndsTheSearchEmpty() throws Exception {
-    FakePython fake = new FakePython();
-    withPython(
+  public void anAbortedCallbackStopsBeforeCallingTelluride() throws Exception {
+    FakeBackend fake = new FakeBackend();
+    fake.videoAnswer = ONE_VIDEO;
+    withBackend(
         fake,
-        (engine, f) -> {
-          Mockito.doReturn(null).when(f.python).getModule("telluride");
+        backend -> {
           RecordingListener listener = new RecordingListener();
-          performer(listener).perform();
-          assertTrue(listener.results.isEmpty());
-          assertEquals(List.of(5L), listener.stopped);
-        });
-  }
-
-  @Test
-  public void aModuleLoadFailureEndsTheSearchEmpty() throws Exception {
-    FakePython fake = new FakePython();
-    withPython(
-        fake,
-        (engine, f) -> {
-          Mockito.doThrow(new RuntimeException("no module")).when(f.python).getModule("telluride");
-          RecordingListener listener = new RecordingListener();
-          performer(listener).perform();
-          assertTrue(listener.results.isEmpty());
-          assertEquals(List.of(5L), listener.stopped);
-        });
-  }
-
-  @Test
-  public void aFailingYtDlpCallEndsTheSearchEmpty() throws Exception {
-    FakePython fake = new FakePython();
-    withPython(
-        fake,
-        (engine, f) -> {
-          Mockito.doThrow(new RuntimeException("yt-dlp"))
-              .when(f.module)
-              .callAttr("query_video", URL);
-          RecordingListener listener = new RecordingListener();
-          performer(listener).perform();
-          assertTrue(listener.results.isEmpty());
-          assertEquals(List.of(5L), listener.stopped);
-        });
-  }
-
-  @Test
-  public void aNullYtDlpResultEndsTheSearchEmpty() throws Exception {
-    FakePython fake = new FakePython();
-    withPython(
-        fake,
-        (engine, f) -> {
-          when(f.module.callAttr("query_video", URL)).thenReturn(null);
-          RecordingListener listener = new RecordingListener();
-          performer(listener).perform();
-          assertTrue(listener.results.isEmpty());
-          assertEquals(List.of(5L), listener.stopped);
-        });
-  }
-
-  @Test
-  public void anAbortedCallbackStopsBeforeCallingYtDlp() throws Exception {
-    FakePython fake = new FakePython();
-    withPython(
-        fake,
-        (engine, f) -> {
-          RecordingListener listener = new RecordingListener();
-          TellurideCourierSearchPerformer p = performer(listener);
+          TellurideCourierSearchPerformer p = performer(listener, false);
           p.stop();
           listener.stopped.clear();
           p.perform();
-          assertEquals(
-              0,
-              Mockito.mockingDetails(f.module).getInvocations().stream()
-                  .filter(inv -> inv.getMethod().getName().equals("callAttr"))
-                  .count());
+          assertTrue(backend.videoQueries.isEmpty());
           assertTrue(listener.results.isEmpty());
           assertTrue(listener.stopped.isEmpty());
         });
   }
 
   @Test
-  public void abortCurrentQueryAbortsTheCallbackThatWasLeftBehind() throws Exception {
-    FakePython fake = new FakePython();
-    fake.pythonAvailable = false;
-    withPython(
+  public void aSearchAbortedWhileTellurideWorkedDropsTheLateAnswer() throws Exception {
+    FakeBackend fake =
+        new FakeBackend() {
+          @Override
+          public String queryVideo(String url) {
+            TellurideCourier.abortCurrentQuery();
+            return ONE_VIDEO;
+          }
+        };
+    withBackend(
         fake,
-        (engine, f) -> {
+        backend -> {
           RecordingListener listener = new RecordingListener();
-          TellurideCourierSearchPerformer p = performer(listener);
+          performer(listener, false).perform();
+          assertTrue(listener.results.isEmpty());
+        });
+  }
+
+  @Test
+  public void abortCurrentQueryAbortsTheCallbackThatWasLeftBehind() throws Exception {
+    withBackend(
+        new FakeBackend(),
+        backend -> {
+          RecordingListener listener = new RecordingListener();
+          TellurideCourierSearchPerformer p = performer(listener, false);
           p.perform();
           listener.stopped.clear();
           TellurideCourier.abortCurrentQuery();
@@ -242,64 +269,56 @@ public class TellurideCourierQueryTest {
   }
 
   @Test
-  public void playlistFailuresEndTheSearchEmpty() throws Exception {
-    FakePython fake = new FakePython();
-    withPython(
+  public void playlistJsonIsPassedThrough() throws Exception {
+    FakeBackend fake = new FakeBackend();
+    fake.playlistAnswer =
+        "{\"type\":\"playlist\",\"title\":\"P\",\"extractor\":\"Youtube\",\"entries\":[]}";
+    withBackend(
         fake,
-        (engine, f) -> {
+        backend -> {
+          RecordingListener listener = new RecordingListener();
+          performer(listener, true).perform();
+          assertEquals(List.of(URL), backend.playlistQueries);
+          assertTrue(backend.videoQueries.isEmpty());
+        });
+  }
+
+  @Test
+  public void playlistFailuresEndTheSearchEmpty() throws Exception {
+    FakeBackend fake = new FakeBackend();
+    withBackend(
+        fake,
+        backend -> {
           RecordingListener listener = new RecordingListener();
           TellurideCourierSearchPerformer p = new TellurideCourierSearchPerformer(8, URL, true);
           p.setListener(listener);
 
-          f.pythonAvailable = false;
+          // The library answered null: it could not even run.
           p.perform();
-          f.pythonAvailable = true;
-          Mockito.doThrow(new RuntimeException("no module")).when(f.python).getModule("telluride");
-          p.perform();
-          Mockito.doReturn(null).when(f.python).getModule("telluride");
-          p.perform();
-          Mockito.doReturn(f.module).when(f.python).getModule("telluride");
-          Mockito.doThrow(new RuntimeException("yt-dlp"))
-              .when(f.module)
-              .callAttr("query_playlist", URL);
+          backend.failure = new IllegalStateException("native crash");
           p.perform();
 
           assertTrue(listener.results.isEmpty());
-          assertEquals(List.of(8L, 8L, 8L, 8L), listener.stopped);
+          assertEquals(List.of(8L, 8L), listener.stopped);
         });
   }
 
   @Test
   public void aQueryWithoutACallbackAndWithoutAResultJustReturns() throws Exception {
-    FakePython fake = new FakePython();
-    withPython(
-        fake,
-        (engine, f) -> {
+    withBackend(
+        new FakeBackend(),
+        backend -> {
           TellurideCourier.<AbstractListAdapter<TellurideSearchResult>>queryPage(URL, null);
-          assertEquals(
-              1,
-              Mockito.mockingDetails(f.module).getInvocations().stream()
-                  .filter(inv -> inv.getMethod().getName().equals("callAttr"))
-                  .count());
+          assertEquals(List.of(URL), backend.videoQueries);
         });
   }
 
-  /** yt-dlp's playlist query returning None (null from Chaquopy) threw a NullPointerException. */
   @Test
-  public void aNullPlaylistResultEndsTheSearchEmpty() throws Exception {
-    FakePython fake = new FakePython();
-    withPython(
-        fake,
-        (engine, f) -> {
-          when(f.module.callAttr("query_playlist", URL)).thenReturn(null);
-          RecordingListener listener = new RecordingListener();
-          TellurideCourierSearchPerformer p = new TellurideCourierSearchPerformer(8, URL, true);
-          p.setListener(listener);
-
-          p.perform();
-
-          assertTrue(listener.results.isEmpty());
-          assertEquals(List.of(8L), listener.stopped);
-        });
+  public void theJavaScriptHeapIsHalfTheMemoryClassBetween128And256Mb() {
+    assertEquals(128, TellurideCourier.jsHeapLimitMb(64));
+    assertEquals(128, TellurideCourier.jsHeapLimitMb(256));
+    assertEquals(192, TellurideCourier.jsHeapLimitMb(384));
+    assertEquals(256, TellurideCourier.jsHeapLimitMb(512));
+    assertEquals(256, TellurideCourier.jsHeapLimitMb(1024));
   }
 }
