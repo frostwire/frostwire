@@ -282,7 +282,60 @@ application {
     }
 }
 
+// Telluride, FrostWire's media extractor, is a Rust crate (the ../telluride git submodule, rs/).
+// 'run' rebuilds it first, and copies the binary where FrostWireUtils.getTellurideLauncherFile()
+// looks for it when running from gradlew. Needs Rust (https://rustup.rs): without cargo it warns
+// and uses whatever binary is already there. -PskipTelluride skips it.
+def tellurideRs = file("${projectDir}/../telluride/rs")
+def tellurideLauncher = {
+    def os = OperatingSystem.current()
+    def arch = System.getProperty("os.arch") in ["aarch64", "arm64"] ? "arm64" : "x86_64"
+    if (os.isWindows()) return file("${projectDir}/../telluride/telluride.exe")
+    return file("${projectDir}/../telluride/telluride_${os.isMacOsX() ? 'macos' : 'linux'}.${arch}")
+}
+def cargoPath = {
+    def exe = OperatingSystem.current().isWindows() ? "cargo.exe" : "cargo"
+    def candidates = (System.getenv("PATH") ?: "").split(File.pathSeparator).toList() +
+            ["${System.getProperty('user.home')}/.cargo/bin".toString()]
+    return candidates.collect { new File(it, exe) }.find { it.canExecute() }
+}
+
+def tellurideBuildable = {
+    if (project.hasProperty('skipTelluride')) return false
+    if (!new File(tellurideRs, 'Cargo.toml').exists()) {
+        logger.warn("buildTelluride: the telluride submodule is empty (git submodule update --init telluride)")
+        return false
+    }
+    if (cargoPath() == null) {
+        logger.warn("buildTelluride: cargo not found, install Rust from https://rustup.rs. Using the existing Telluride binary.")
+        return false
+    }
+    return true
+}
+def tellurideBuilt = new File(tellurideRs, "target/release/telluride${OperatingSystem.current().isWindows() ? '.exe' : ''}")
+
+tasks.register('cargoBuildTelluride', Exec) {
+    inputs.files(fileTree(tellurideRs) { include 'src/**', 'Cargo.toml', 'Cargo.lock', 'build.rs' })
+    outputs.file(tellurideBuilt)
+    workingDir tellurideRs
+    onlyIf { tellurideBuildable() }
+    doFirst {
+        commandLine cargoPath().absolutePath, 'build', '--release', '--locked'
+    }
+}
+
+tasks.register('buildTelluride', Copy) {
+    group = 'build'
+    description = 'Builds the Telluride Rust binary (../telluride/rs) and installs it for ./gradlew run.'
+    dependsOn 'cargoBuildTelluride'
+    onlyIf { tellurideBuildable() }
+    from(tellurideBuilt)
+    into(provider { tellurideLauncher().parentFile })
+    rename { tellurideLauncher().name }
+}
+
 tasks.named('run') {
+    dependsOn 'buildTelluride'
     // Distributed search spawns the icebridge.jar daemon; without it the app
     // silently disables IceBridge, so 'run' must build the jar like 'test' does.
     dependsOn icebridgeJar
