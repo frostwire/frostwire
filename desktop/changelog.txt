@@ -1,11 +1,11 @@
 FrostWire 7.2.0 UNRELEASED
    - update:Telluride 49, the cloud video and audio downloader, is now a native program rewritten in Rust instead of a bundled Python one: the executable is about 4 MB instead of 17 MB, starts instantly, uses far less memory, and checks the certificates of the sites it downloads from
-   - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok, Pornhub, RedTube, YouPorn, Eporner, XVideos, XNXX and xHamster, plus sites built on the KVS video player (justporn and others), next to YouTube, SoundCloud, Vimeo and the rest
+   - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok and many video sites, including the ones built on common player engines, next to YouTube, SoundCloud, Vimeo and the rest
    - update:when a page's only working video is a stream (HLS), Telluride downloads it itself: it shows in Transfers with progress and Cancel, and the finished file seeds like any other download
    - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
    - fix:the MCP server answers a tool call with a missing or mistyped parameter by naming it and listing the parameters the tool accepts, instead of a Java error about a null element (#1675)
    - fix:the "(audio)" result of a page that only has one video file now downloads just the audio, as an mp3, instead of the whole video
-   - fix:links to sites whose files don't say what codecs they hold (XVideos, Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
+   - fix:links to sites whose files don't say what codecs they hold (Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
    - fix:a SoundCloud track, which only exists as streamed audio, can be downloaded as an mp3
    - fix:titles with characters like ? or & no longer show as &quest; or &amp;
    - update:libtorrent 2.1.3 with the security fixes made since 2.1.2 (jlibtorrent 2.1.3.0): IP filter applied to WebRTC peers, a use-after-free in the disk cache, safer handling of peer, tracker, DHT, web seed and i2p input, and a metadata check that pauses a torrent whose metadata doesn't match its info-hash; the DHT lookup of an item that doesn't exist now answers nothing instead of an empty value, and numbers stored in DHT items are sent as numbers
