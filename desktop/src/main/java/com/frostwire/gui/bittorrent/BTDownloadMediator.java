@@ -61,7 +61,9 @@ import com.limegroup.gnutella.gui.util.CoalescingGate;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.settings.BittorrentSettings;
 import com.limegroup.gnutella.settings.QuestionsHandler;
+import com.limegroup.gnutella.settings.SharingSettings;
 import com.limegroup.gnutella.settings.TablesHandlerSettings;
+import com.limegroup.gnutella.util.FrostWireUtils;
 import java.awt.*;
 import java.io.File;
 import java.io.IOException;
@@ -424,7 +426,9 @@ public final class BTDownloadMediator
     if (download) {
       double httpBandwidth = 0;
       for (BTDownload btDownload : this.getDownloads()) {
-        if (btDownload instanceof HttpDownload || btDownload instanceof SoundcloudDownload) {
+        if (btDownload instanceof HttpDownload
+            || btDownload instanceof SoundcloudDownload
+            || btDownload instanceof TellurideDownload) {
           httpBandwidth += btDownload.getDownloadSpeed();
         }
       }
@@ -542,7 +546,9 @@ public final class BTDownloadMediator
   }
 
   private boolean isHttpTransfer(BTDownload d) {
-    return d instanceof SoundcloudDownload || d instanceof HttpDownload;
+    return d instanceof SoundcloudDownload
+        || d instanceof HttpDownload
+        || d instanceof TellurideDownload;
   }
 
   /** Computes "has media?" flags off the EDT and updates UI if this selection is still current. */
@@ -1329,6 +1335,25 @@ public final class BTDownloadMediator
       final long fileSize,
       boolean extractAudio) {
     openHttp(httpUrl, title, saveFileAs, fileSize, extractAudio, null);
+  }
+
+  /** Has Telluride download {@code pageUrl} itself: for pages whose video is HLS only. */
+  public void openTelluride(final String pageUrl, final String title, final String saveFileAs) {
+    addBuiltOffEdt(
+        () ->
+            new TellurideDownload(
+                FrostWireUtils.getTellurideLauncherFile(),
+                pageUrl,
+                title,
+                saveFileAs,
+                SharingSettings.TORRENT_DATA_DIR_SETTING.getValue(),
+                message ->
+                    GUIMediator.safeInvokeLater(
+                        () ->
+                            GUIMediator.showError(
+                                I18n.tr("Telluride could not download the video:")
+                                    + "\n"
+                                    + message))));
   }
 
   public void openHttp(

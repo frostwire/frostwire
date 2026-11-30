@@ -40,7 +40,10 @@ public class TellurideUISearchResult extends AbstractUISearchResult {
   public void download(boolean partial) {
     TellurideSearchResult sr = (TellurideSearchResult) getSearchResult();
     GUIMediator.instance().showTransfers(TransfersTab.FilterMode.ALL);
-    if (sr.needsAudioMux()) {
+    if (sr.isDownloadedByTelluride()) {
+      GUIMediator.instance()
+          .openTelluride(sr.getDownloadUrl(), sr.getDisplayName(), sr.getFilename());
+    } else if (sr.needsAudioMux()) {
       GUIMediator.instance()
           .openHttpWithMuxAudio(
               sr.getDownloadUrl(),

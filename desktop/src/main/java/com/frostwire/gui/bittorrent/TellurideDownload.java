@@ -1,0 +1,354 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package com.frostwire.gui.bittorrent;
+
+import com.frostwire.bittorrent.CopyrightLicenseBroker;
+import com.frostwire.bittorrent.PaymentOptions;
+import com.frostwire.search.telluride.TellurideAbstractListener;
+import com.frostwire.search.telluride.TellurideLauncher;
+import com.frostwire.transfers.TransferState;
+import com.frostwire.util.Logger;
+import java.io.File;
+import java.util.Date;
+import java.util.function.Consumer;
+
+/**
+ * A page that Telluride downloads itself: the transfer is a {@code telluride <page>} process whose
+ * progress lines drive the row in the Transfers tab. Used when the page's video is HLS only, which
+ * an HTTP client cannot save as one file.
+ */
+public class TellurideDownload implements BTDownload {
+  private static final Logger LOG = Logger.getLogger(TellurideDownload.class);
+
+  private final String pageUrl;
+  private final String title;
+  private final File saveDirectory;
+  private final Date dateCreated = new Date();
+  private final Consumer<String> errorSink;
+
+  private volatile TransferState state = TransferState.WAITING;
+  private volatile File saveFile;
+  private volatile long size;
+  private volatile long bytesReceived;
+  private volatile float percentage = -1;
+  private volatile double speedKBps;
+  private volatile long etaSeconds = -1;
+  private volatile boolean cancelRequested;
+  private volatile boolean deleteDataWhenRemoved;
+  private volatile String errorMessage;
+
+  /**
+   * Starts {@code executable} (Telluride) on {@code pageUrl} at once.
+   *
+   * @param saveAs the file name expected until Telluride reports the real one
+   * @param errorSink told the reason when the transfer fails, e.g. ffmpeg is missing
+   */
+  public TellurideDownload(
+      File executable,
+      String pageUrl,
+      String title,
+      String saveAs,
+      File saveDirectory,
+      Consumer<String> errorSink) {
+    this.pageUrl = pageUrl;
+    this.title = title;
+    this.saveDirectory = saveDirectory;
+    this.errorSink = errorSink;
+    this.saveFile = new File(saveDirectory, saveAs);
+    try {
+      TellurideLauncher.launch(
+          executable, pageUrl, saveDirectory, false, false, false, false, new Listener());
+    } catch (IllegalArgumentException e) {
+      LOG.error("TellurideDownload: cannot run telluride: " + e.getMessage());
+      fail("Telluride is not available: " + e.getMessage());
+    }
+  }
+
+  /** The reason the transfer failed, or null. */
+  public String getErrorMessage() {
+    return errorMessage;
+  }
+
+  private void fail(String message) {
+    errorMessage = message;
+    state = TransferState.ERROR;
+    errorSink.accept(message);
+  }
+
+  private final class Listener extends TellurideAbstractListener {
+    @Override
+    public void onDestination(String outputFilename) {
+      File file = new File(outputFilename);
+      saveFile = file.isAbsolute() ? file : new File(saveDirectory, outputFilename);
+    }
+
+    @Override
+    public void onProgress(
+        float completionPercentage,
+        float fileSize,
+        String fileSizeUnits,
+        float downloadSpeed,
+        String downloadSpeedUnits,
+        String eta) {
+      if (cancelRequested) {
+        return;
+      }
+      state = TransferState.DOWNLOADING;
+      percentage = completionPercentage;
+      size = (long) (fileSize * unitBytes(fileSizeUnits));
+      bytesReceived = (long) (size * (completionPercentage / 100f));
+      speedKBps = downloadSpeed * unitBytes(downloadSpeedUnits.replace("/s", "")) / 1000d;
+      etaSeconds = parseEta(eta);
+    }
+
+    @Override
+    public void onError(String errorMessage) {
+      // Telluride words it "ERROR: ..."; the last one is the reason the process exits non-zero.
+      TellurideDownload.this.errorMessage = errorMessage.replaceFirst("^.*?ERROR:\\s*", "");
+    }
+
+    @Override
+    public void onFinished(int exitCode) {
+      if (cancelRequested) {
+        state = TransferState.CANCELED;
+        cleanupPartialFiles();
+        return;
+      }
+      if (exitCode == 0 && saveFile.isFile()) {
+        size = saveFile.length();
+        bytesReceived = size;
+        percentage = 100;
+        speedKBps = 0;
+        state = TransferState.FINISHED;
+        return;
+      }
+      String reason =
+          errorMessage != null ? errorMessage : "Telluride exited with code " + exitCode;
+      LOG.error("TellurideDownload: " + pageUrl + ": " + reason);
+      fail(reason);
+    }
+
+    @Override
+    public boolean aborted() {
+      return cancelRequested;
+    }
+  }
+
+  private void cleanupPartialFiles() {
+    File file = saveFile;
+    new File(file.getPath() + ".part").delete();
+    if (deleteDataWhenRemoved) {
+      file.delete();
+    }
+  }
+
+  static double unitBytes(String unit) {
+    switch (unit.charAt(0)) {
+      case 'K':
+        return 1024d;
+      case 'M':
+        return 1024d * 1024;
+      case 'G':
+        return 1024d * 1024 * 1024;
+      case 'T':
+        return 1024d * 1024 * 1024 * 1024;
+      default:
+        return 1d;
+    }
+  }
+
+  /** "06:29" is 389 seconds; unparseable text is unknown (-1). */
+  static long parseEta(String eta) {
+    if (eta == null) {
+      return -1;
+    }
+    String[] parts = eta.split(":");
+    try {
+      long seconds = 0;
+      for (String part : parts) {
+        seconds = seconds * 60 + Long.parseLong(part.trim());
+      }
+      return seconds;
+    } catch (NumberFormatException e) {
+      return -1;
+    }
+  }
+
+  @Override
+  public long getSize() {
+    return size;
+  }
+
+  @Override
+  public String getName() {
+    return saveFile.getName();
+  }
+
+  @Override
+  public String getDisplayName() {
+    return title;
+  }
+
+  @Override
+  public boolean isResumable() {
+    return false;
+  }
+
+  @Override
+  public boolean isPausable() {
+    return false;
+  }
+
+  @Override
+  public boolean isCompleted() {
+    return state == TransferState.FINISHED;
+  }
+
+  @Override
+  public TransferState getState() {
+    return state;
+  }
+
+  @Override
+  public void remove() {
+    if (state != TransferState.FINISHED && state != TransferState.ERROR) {
+      cancel();
+    }
+    if (deleteDataWhenRemoved) {
+      saveFile.delete();
+    }
+  }
+
+  /** A process can't be paused: pausing cancels, like any non resumable transfer. */
+  @Override
+  public void pause() {
+    if (state != TransferState.FINISHED) {
+      cancel();
+    }
+  }
+
+  private void cancel() {
+    cancelRequested = true;
+    state = TransferState.CANCELING;
+  }
+
+  @Override
+  public File getSaveLocation() {
+    return saveFile;
+  }
+
+  @Override
+  public void resume() {}
+
+  @Override
+  public int getProgress() {
+    if (state == TransferState.FINISHED) {
+      return 100;
+    }
+    return percentage < 0 ? -1 : Math.min(100, (int) percentage);
+  }
+
+  @Override
+  public long getBytesReceived() {
+    return bytesReceived;
+  }
+
+  @Override
+  public long getBytesSent() {
+    return 0;
+  }
+
+  @Override
+  public double getDownloadSpeed() {
+    return state == TransferState.DOWNLOADING ? speedKBps : 0;
+  }
+
+  @Override
+  public double getUploadSpeed() {
+    return 0;
+  }
+
+  @Override
+  public long getETA() {
+    return etaSeconds;
+  }
+
+  @Override
+  public String getPeersString() {
+    return "";
+  }
+
+  @Override
+  public String getSeedsString() {
+    return "";
+  }
+
+  @Override
+  public void setDeleteTorrentWhenRemove(boolean deleteTorrentWhenRemove) {}
+
+  @Override
+  public void setDeleteDataWhenRemove(boolean deleteDataWhenRemove) {
+    deleteDataWhenRemoved = deleteDataWhenRemove;
+  }
+
+  @Override
+  public String getHash() {
+    return null;
+  }
+
+  @Override
+  public String getSeedToPeerRatio() {
+    return "";
+  }
+
+  @Override
+  public String getShareRatio() {
+    return "";
+  }
+
+  @Override
+  public boolean isPartialDownload() {
+    return false;
+  }
+
+  @Override
+  public Date getDateCreated() {
+    return dateCreated;
+  }
+
+  @Override
+  public PaymentOptions getPaymentOptions() {
+    return null;
+  }
+
+  @Override
+  public CopyrightLicenseBroker getCopyrightLicenseBroker() {
+    return null;
+  }
+
+  @Override
+  public boolean canPreview() {
+    return false;
+  }
+
+  @Override
+  public File getPreviewFile() {
+    return null;
+  }
+}
