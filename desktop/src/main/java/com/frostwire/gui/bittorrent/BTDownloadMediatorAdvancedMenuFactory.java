@@ -264,16 +264,7 @@ final class BTDownloadMediatorAdvancedMenuFactory {
     menuDownSpeed.add(itemCurrentDownSpeed);
     menuDownSpeed.addSeparator();
     final SkinMenuItem[] itemsDownSpeed = new SkinMenuItem[menuEntries];
-    ActionListener itemsDownSpeedListener =
-        e -> {
-          if (e.getSource() != null && e.getSource() instanceof SkinMenuItem item) {
-            int speed =
-                item.getClientProperty("maxdl") == null
-                    ? 0
-                    : (Integer) item.getClientProperty("maxdl");
-            adapter.setDownSpeed(speed);
-          }
-        };
+    ActionListener itemsDownSpeedListener = new SpeedItemListener(adapter, true);
     itemsDownSpeed[1] = new SkinMenuItem();
     itemsDownSpeed[1].setText(I18n.tr("No limit"));
     itemsDownSpeed[1].putClientProperty("maxdl", 0);
@@ -322,16 +313,7 @@ final class BTDownloadMediatorAdvancedMenuFactory {
     menuUpSpeed.add(itemCurrentUpSpeed);
     menuUpSpeed.addSeparator();
     final SkinMenuItem[] itemsUpSpeed = new SkinMenuItem[menuEntries];
-    ActionListener itemsUpSpeedListener =
-        e -> {
-          if (e.getSource() != null && e.getSource() instanceof SkinMenuItem item) {
-            int speed =
-                item.getClientProperty("maxul") == null
-                    ? 0
-                    : (Integer) item.getClientProperty("maxul");
-            adapter.setUpSpeed(speed);
-          }
-        };
+    ActionListener itemsUpSpeedListener = new SpeedItemListener(adapter, false);
     itemsUpSpeed[1] = new SkinMenuItem();
     itemsUpSpeed[1].setText(I18n.tr("No limit"));
     itemsUpSpeed[1].putClientProperty("maxul", 0);
@@ -362,6 +344,38 @@ final class BTDownloadMediatorAdvancedMenuFactory {
     void setUpSpeed(int val);
 
     void setDownSpeed(int val);
+  }
+
+  /**
+   * A speed item's click: applies the limit stored in the item's client property ({@code maxdl} or
+   * {@code maxul}, none meaning no limit).
+   *
+   * <p>A named class, not a lambda: the first lambda a JVM links spins up a hidden class, which on
+   * a slow computer froze the window for seconds the first time the Advanced menu was built on the
+   * EDT (Icebase #bd07755e8c59 and #60b2f574c3ee, both in the lambda metafactory).
+   */
+  static final class SpeedItemListener implements ActionListener {
+    private final SpeedAdapter adapter;
+    private final boolean download;
+
+    SpeedItemListener(SpeedAdapter adapter, boolean download) {
+      this.adapter = adapter;
+      this.download = download;
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+      if (!(e.getSource() instanceof JMenuItem item)) {
+        return;
+      }
+      Object limit = item.getClientProperty(download ? "maxdl" : "maxul");
+      int speed = limit instanceof Integer value ? value : 0;
+      if (download) {
+        adapter.setDownSpeed(speed);
+      } else {
+        adapter.setUpSpeed(speed);
+      }
+    }
   }
 
   static class AddTrackerAction extends AbstractAction {
