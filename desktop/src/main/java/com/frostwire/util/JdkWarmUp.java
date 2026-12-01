@@ -548,6 +548,28 @@ public final class JdkWarmUp {
           "com.limegroup.gnutella.gui.search",
           // The search engines both clients share (frostwire/frostwire#1002).
           "com.frostwire.search.engines",
+          // What SearchEngines' constructor and the first results name: the shared performer base
+          // (PerformersHelper, which SearchResultDataLine ranks results with) and the web engines'
+          // own packages (YTSearchPattern...). Only the engines.engines package was listed, so on
+          // a slow disk the EDT read these from the jar when the Search tab was first shown
+          // (Icebase
+          // #c8c6c219d279, #438732e6a1f0, #6034b4c025f0).
+          "com.frostwire.search",
+          "com.frostwire.search.yt",
+          "com.frostwire.search.soundcloud",
+          "com.frostwire.search.internetarchive",
+          "com.frostwire.search.apibay",
+          "com.frostwire.search.one337x",
+          "com.frostwire.search.tpb",
+          "com.frostwire.search.torrentz2",
+          "com.frostwire.search.torrent",
+          "com.frostwire.search.torrentscsv",
+          "com.frostwire.search.telluride",
+          "com.frostwire.search.knaben",
+          "com.frostwire.search.bitsearch",
+          "com.frostwire.search.nyaa",
+          "com.frostwire.search.frostclick",
+          "com.frostwire.search.filter",
           // Transfers tab, built just after the main window (BTDownloadMediator,
           // TransferActionsRenderer), and its detail panes.
           "com.frostwire.gui.bittorrent",

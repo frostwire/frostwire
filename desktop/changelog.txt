@@ -35,6 +35,7 @@ FrostWire 7.2.0 UNRELEASED
    - change:freeze reports caused by the system's input method (a key press waiting on the Windows text input service, or macOS listing the installed input methods on the first mouse move) are no longer sent, since FrostWire does not run in them
    - change:FrostWire's own sources are compiled as UTF-8 instead of Latin-1, so names with accents are no longer garbled in the program
    - fix:right-clicking a transfer for the first time no longer freezes the window for seconds on slow computers while the Advanced menu's speed items are prepared
+   - fix:opening the Search tab or showing the first results no longer freezes the window for seconds on slow computers while the search engines' code is read from disk: it is loaded in the background at startup like the rest of the window
 
 FrostWire 7.1.6 NOV/26/2026
    - fix:the first search suggestion painted after starting FrostWire no longer freezes the window while Java links its record comparison code (#1563)

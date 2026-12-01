@@ -1138,6 +1138,27 @@ class JdkWarmUpTest {
     }
   }
 
+  /**
+   * SearchEngines' constructor names each web engine (YTSearchPattern...) and the first results are
+   * ranked with PerformersHelper; none of their packages was listed, so a slow disk made the EDT
+   * read them from the jar (Icebase #c8c6c219d279, #438732e6a1f0, #6034b4c025f0).
+   */
+  @Test
+  void theSearchEnginesAndTheirPerformerBaseAreInAPreloadedPackage() throws Exception {
+    for (String className :
+        List.of(
+            "com.frostwire.search.PerformersHelper",
+            "com.frostwire.search.yt.YTSearchPattern",
+            "com.frostwire.search.soundcloud.SoundcloudSearchPattern",
+            "com.frostwire.search.internetarchive.InternetArchiveSearchPattern",
+            "com.frostwire.search.torrentscsv.TorrentsCSVSearchPattern")) {
+      Class<?> c = Class.forName(className, false, getClass().getClassLoader());
+      assertTrue(
+          JdkWarmUp.APP_PACKAGES_TO_LOAD.contains(c.getPackageName()),
+          className + " is not preloaded");
+    }
+  }
+
   @Test
   void theAppClassesTheEdtLoadedOnFirstUseAreInAPreloadedPackage() throws Exception {
     List<String> packages = new ArrayList<>(JdkWarmUp.APP_PACKAGES_TO_LOAD);
