@@ -106,7 +106,7 @@ def tellurideNdkDir = {
 def buildTelluride = tasks.register("buildTellurideNative", BuildTellurideNative) {
     group = "build"
     description = "Builds libtelluride_jni.so with cargo-ndk, or copies it from -PtellurideLibsDir."
-    def crate = layout.projectDirectory.dir("../telluride/rs")
+    def crate = layout.projectDirectory.dir("../telluride")
     rustSources.from(fileTree(crate) {
         include "src/**", "jni/src/**", "Cargo.toml", "Cargo.lock", "build.rs", "jni/Cargo.toml", "jni/Cargo.lock"
     })

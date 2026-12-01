@@ -286,7 +286,7 @@ application {
 // 'run' rebuilds it first, and copies the binary where FrostWireUtils.getTellurideLauncherFile()
 // looks for it when running from gradlew. Needs Rust (https://rustup.rs): without cargo it warns
 // and uses whatever binary is already there. -PskipTelluride skips it.
-def tellurideRs = file("${projectDir}/../telluride/rs")
+def tellurideRs = file("${projectDir}/../telluride")
 def tellurideLauncher = {
     def os = OperatingSystem.current()
     def arch = System.getProperty("os.arch") in ["aarch64", "arm64"] ? "arm64" : "x86_64"
@@ -326,7 +326,7 @@ tasks.register('cargoBuildTelluride', Exec) {
 
 tasks.register('buildTelluride', Copy) {
     group = 'build'
-    description = 'Builds the Telluride Rust binary (../telluride/rs) and installs it for ./gradlew run.'
+    description = 'Builds the Telluride Rust binary (../telluride) and installs it for ./gradlew run.'
     dependsOn 'cargoBuildTelluride'
     onlyIf { tellurideBuildable() }
     from(tellurideBuilt)
