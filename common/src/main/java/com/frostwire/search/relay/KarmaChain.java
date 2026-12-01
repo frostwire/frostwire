@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 
 /**
  * In-memory representation of a node's karma chain with energy tracking and budget enforcement.
@@ -656,6 +657,7 @@ public final class KarmaChain {
     } catch (Throwable t) {
       tip = -1;
     }
+    abortIfInterrupted();
     if (tip >= 0) {
       for (KarmaChainEntry e : entries) {
         if (e.blockHeight() > tip + KarmaConstants.EPOCH_TOLERANCE_BLOCKS) {
@@ -675,6 +677,7 @@ public final class KarmaChain {
         } catch (Throwable t) {
           real = null;
         }
+        abortIfInterrupted();
         resolved.put(height, real);
       }
       if (real != null) {
@@ -686,5 +689,19 @@ public final class KarmaChain {
       }
     }
     return true;
+  }
+
+  /**
+   * An interrupted thread was cancelled (timeout, eviction, shutdown): the block source could not
+   * answer because of that, not because Bitcoin disagrees or is offline. Falling back to the
+   * structural checks would accept a chain no block was checked for, and answering false would call
+   * it invalid, so the verification is abandoned instead, with the interrupt flag left set.
+   *
+   * @throws CancellationException if this thread is interrupted
+   */
+  private static void abortIfInterrupted() {
+    if (Thread.currentThread().isInterrupted()) {
+      throw new CancellationException("Karma chain verification interrupted");
+    }
   }
 }

@@ -12,6 +12,7 @@ FrostWire 7.2.0 UNRELEASED
    - fix:unpacking a zip file with a crafted entry name can no longer write files outside the folder it is unpacked into
    - fix:a torrent you picked only some files of no longer shows an infinite time remaining; the estimate counts only the data you asked for, and transfers sort by time remaining correctly even when two ETAs are far apart (#1671)
    - fix:search results whose search engine is missing are hidden instead of failing with an error
+   - fix:a peer's karma lookup that is cancelled or times out while its Bitcoin block is being checked is dropped, instead of being accepted without the check
    - fix:Tools > Options no longer fails when a page of the dialog is chosen after the dialog closed, or when its tree has a page more than one level down (#1594)
    - fix:Windows: when Windows Application Control (Smart App Control, WDAC or AppLocker) blocks one of Java's own libraries, FrostWire now says what was blocked and how to allow it instead of failing in silence (#1620)
    - fix:the first Library tree paint no longer loads its media-type and Torrent Data icons on the window's thread (#1616)
