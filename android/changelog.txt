@@ -2,6 +2,7 @@ FrostWire 3.3.0 build 782 UNRELEASED
   - update:Telluride, the video and audio extractor behind pasted links, is rewritten in Rust and replaces the embedded Python runtime: the app is about 38 MB smaller, starts faster because it no longer unpacks Python on first use, and a YouTube link resolves in about a second with much less memory
   - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok and many video sites, including the ones built on common player engines, next to YouTube, SoundCloud and the rest (pages whose only working video is a stream still need the desktop app)
   - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
+  - fix:Telluride recognises Bluesky at:// links with a DID, Streamable links with www., and links with percent-escapes in them; tries the next Audius server when one is down
   - fix:Android 16 no longer kills FrostWire in the background after its data-sync foreground service reaches its time limit: the service now leaves the foreground and stops first, and pauses the transfers afterwards (#1676)
   - fix:links to sites whose files don't say what codecs they hold (Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
   - fix:titles with characters like ? or & no longer show as &quest; or &amp; (shared code)
