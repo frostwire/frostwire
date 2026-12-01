@@ -7331,3 +7331,7 @@ msgid ""
 "control > Smart App Control settings), or ask the administrator of this "
 "computer to allow FrostWire's program folder, then start FrostWire again."
 msgstr "Düzeltmek için Smart App Control'ü kapatın (Windows Güvenliği > Uygulama ve tarayıcı denetimi > Smart App Control ayarları) veya bu bilgisayarın yöneticisinden FrostWire'ın program klasörüne izin vermesini isteyin, ardından FrostWire'ı yeniden başlatın."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
+msgid "Telluride could not download the video:"
+msgstr "Telluride videoyu indiremedi:"

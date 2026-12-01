@@ -7447,3 +7447,7 @@ msgid ""
 "control > Smart App Control settings), or ask the administrator of this "
 "computer to allow FrostWire's program folder, then start FrostWire again."
 msgstr "Para corrigir, desative o Smart App Control (Segurança do Windows > Controle de aplicativos e navegador > Configurações do Smart App Control) ou peça ao administrador deste computador para permitir a pasta do programa FrostWire e inicie o FrostWire novamente."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
+msgid "Telluride could not download the video:"
+msgstr "O Telluride não conseguiu baixar o vídeo:"

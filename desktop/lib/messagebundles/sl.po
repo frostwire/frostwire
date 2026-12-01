@@ -7332,3 +7332,7 @@ msgid ""
 "control > Smart App Control settings), or ask the administrator of this "
 "computer to allow FrostWire's program folder, then start FrostWire again."
 msgstr "Če želite to popraviti, izklopite Smart App Control (Windows Security > App & browser control > Smart App Control settings) ali prosite skrbnika tega računalnika, naj dovoli programsko mapo FrostWire, nato pa znova zaženite FrostWire."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
+msgid "Telluride could not download the video:"
+msgstr "Telluride ni mogel prenesti videoposnetka:"
