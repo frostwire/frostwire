@@ -156,18 +156,34 @@ public class TransferManagerEngineTest {
     // above don't reach it, and the real ones don't seed), and on a slow runner that pause lands
     // after the first resume: resume until it has run and the resume sticks. libtorrent also moves
     // a finished transfer to seeding on its own thread; the failure says what state it was in.
+    // The pause can also land just after the transfer was seen seeding (a CI run failed the policy
+    // test that way: wasPaused, so the policy rightly kept its hands off): the transfer has to stay
+    // seeding for a settle window, and every pause that lands inside it is resumed and restarts it.
+    final long[] seedingSince = {0};
     awaitWithState(
         ui,
         () -> {
           if (ui.getDl().wasPaused() || ui.isPaused()) {
             ui.resume();
+            seedingSince[0] = 0;
           }
           ui.getDl().refreshStatusCache();
           ui.updateCachedState();
-          return !ui.isPaused() && ui.getState() == TransferState.SEEDING;
+          boolean seeding = !ui.isPaused() && ui.getState() == TransferState.SEEDING;
+          if (!seeding) {
+            seedingSince[0] = 0;
+            return false;
+          }
+          if (seedingSince[0] == 0) {
+            seedingSince[0] = System.nanoTime();
+          }
+          return System.nanoTime() - seedingSince[0] >= SETTLE_NANOS;
         },
         "the transfer is seeding");
   }
+
+  /** How long a seeding transfer must stay unpaused before the finished listener is trusted. */
+  private static final long SETTLE_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
 
   private UIBittorrentDownload awaitTransfer() throws Exception {
     String hash = torrent.album.infoHashV1().toHex();
