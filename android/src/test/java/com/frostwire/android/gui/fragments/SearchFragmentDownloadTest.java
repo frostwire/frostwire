@@ -35,9 +35,11 @@ import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.search.AndroidRelayStack;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.frostclick.Slide;
+import com.frostwire.search.FileSearchResult;
 import com.frostwire.search.SearchResult;
 import com.frostwire.search.engines.SearchEngine;
 import com.frostwire.search.engines.SearchEngineID;
+import java.lang.ref.WeakReference;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -161,6 +163,43 @@ public class SearchFragmentDownloadTest {
 
     verify(transferManager).download(any(HttpSlideSearchResult.class));
     verify(mediator).markOpened(any(HttpSlideSearchResult.class), any());
+  }
+
+  /**
+   * The result is only weakly held while the dialog is open, and the garbage collector can clear it
+   * at any time. onDialogClick used to check it and then read it twice, so a clear in between
+   * started the download, or marked as opened, a null (a flaky failure of the test above on CI). It
+   * reads the reference once now: this reference hands the result out one time and then behaves as
+   * if it was cleared.
+   */
+  @Test
+  public void aWeaklyHeldResultIsReadOnceWhenTheNewTransferDialogIsConfirmed() {
+    when(configuration.getBoolean(Constants.PREF_KEY_GUI_SHOW_NEW_TRANSFER_DIALOG))
+        .thenReturn(true);
+    SearchFragmentTest.TestSearchFragment fragment = launch();
+    fragment.startPromotionDownload(httpSlide());
+    shadowOf(Looper.getMainLooper()).idle();
+    final FileSearchResult result = NewTransferDialog.srRef.get();
+    assertNotNull(result);
+    NewTransferDialog.srRef =
+        new WeakReference<FileSearchResult>(result) {
+          private boolean handedOut;
+
+          @Override
+          public FileSearchResult get() {
+            if (handedOut) {
+              return null;
+            }
+            handedOut = true;
+            return result;
+          }
+        };
+
+    fragment.onDialogClick(NewTransferDialog.TAG, Dialog.BUTTON_POSITIVE);
+    shadowOf(Looper.getMainLooper()).idle();
+
+    verify(transferManager).download(result);
+    verify(mediator).markOpened(eq(result), any());
   }
 
   @Test

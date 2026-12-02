@@ -610,18 +610,16 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
 
                 adapterActivity.runOnUiThread(
                     () -> {
-                      if (!Ref.alive(contextRef)) {
+                      TransfersFragment target = Ref.get(contextRef);
+                      if (target == null) {
                         Ref.free(contextRef);
                         return;
                       }
                       try {
-                        if (contextRef.get().adapter == null && contextRef.get().list != null) {
-                          contextRef
-                              .get()
-                              .list
-                              .setLayoutManager(contextRef.get().recyclerViewLayoutManager);
-                          contextRef.get().list.setAdapter(newAdapter);
-                          contextRef.get().adapter = newAdapter;
+                        if (target.adapter == null && target.list != null) {
+                          target.list.setLayoutManager(target.recyclerViewLayoutManager);
+                          target.list.setAdapter(newAdapter);
+                          target.adapter = newAdapter;
                         }
                       } catch (Throwable t) {
                         LOG.error("Failed to setup adapter: " + t.getMessage(), t);
@@ -662,18 +660,16 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
 
                 adapterActivity.runOnUiThread(
                     () -> {
-                      if (!Ref.alive(contextRef)) {
+                      TransfersFragment target = Ref.get(contextRef);
+                      if (target == null) {
                         Ref.free(contextRef);
                         return;
                       }
                       try {
-                        if (contextRef.get().adapter == null && contextRef.get().list != null) {
-                          contextRef
-                              .get()
-                              .list
-                              .setLayoutManager(contextRef.get().recyclerViewLayoutManager);
-                          contextRef.get().list.setAdapter(newAdapter);
-                          contextRef.get().adapter = newAdapter;
+                        if (target.adapter == null && target.list != null) {
+                          target.list.setLayoutManager(target.recyclerViewLayoutManager);
+                          target.list.setAdapter(newAdapter);
+                          target.adapter = newAdapter;
                         }
                       } catch (Throwable t) {
                         LOG.error("Failed to setup adapter: " + t.getMessage(), t);

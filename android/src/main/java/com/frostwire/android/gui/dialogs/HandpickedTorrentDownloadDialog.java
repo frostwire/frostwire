@@ -353,16 +353,16 @@ public final class HandpickedTorrentDownloadDialog
     }
 
     private void startTorrentPartialDownload(List<TorrentFileEntry> results) {
+      AbstractConfirmListDialog<?> dialog = Ref.get(dlgRef);
       if (!Ref.alive(ctxRef)
-          || !Ref.alive(dlgRef)
+          || dialog == null
           || results == null
-          || dlgRef.get().getList() == null
-          || results.size() > dlgRef.get().getList().size()) {
+          || dialog.getList() == null
+          || results.size() > dialog.getList().size()) {
         return;
       }
 
-      final boolean[] selection =
-          new boolean[((HandpickedTorrentDownloadDialog) dlgRef.get()).getList().size()];
+      final boolean[] selection = new boolean[dialog.getList().size()];
       for (TorrentFileEntry selectedFileEntry : results) {
         selection[selectedFileEntry.getIndex()] = true;
       }
@@ -413,13 +413,13 @@ public final class HandpickedTorrentDownloadDialog
 
     @Override
     public void onCancel(DialogInterface dialogInterface) {
-      if (Ref.alive(dlgRef)) {
-        HandpickedTorrentDownloadDialog handpickedTorrentDownloadDialog = dlgRef.get();
+      HandpickedTorrentDownloadDialog handpickedTorrentDownloadDialog = Ref.get(dlgRef);
+      if (handpickedTorrentDownloadDialog != null) {
         handpickedTorrentDownloadDialog.removeTorrentFetcherDownloadFromTransfers();
-        // can't use dlgRef.get().getContext() since that call exists only for API >= 23
-        if (dlgRef.get().openTransfersOnCancel) {
+        // can't use getContext() since that call exists only for API >= 23
+        if (handpickedTorrentDownloadDialog.openTransfersOnCancel) {
           MainActivity.refreshTransfers(
-              Objects.requireNonNull(dlgRef.get().getDialog()).getContext());
+              Objects.requireNonNull(handpickedTorrentDownloadDialog.getDialog()).getContext());
         }
       }
     }

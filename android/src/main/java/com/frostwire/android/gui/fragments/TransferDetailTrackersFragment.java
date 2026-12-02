@@ -209,13 +209,8 @@ public class TransferDetailTrackersFragment extends AbstractTransferDetailFragme
     }
 
     public FragmentManager getFragmentManager() {
-      if (!Ref.alive(adapterRef)) {
-        return null;
-      }
-      if (!Ref.alive(adapterRef.get().fragmentManagerRef)) {
-        return null;
-      }
-      return adapterRef.get().fragmentManagerRef.get();
+      TrackerListAdapter adapter = Ref.get(adapterRef);
+      return adapter != null ? Ref.get(adapter.fragmentManagerRef) : null;
     }
 
     private static final class OnEditTrackerClicked
@@ -297,11 +292,11 @@ public class TransferDetailTrackersFragment extends AbstractTransferDetailFragme
 
       @Override
       public void onClick(View v) {
-        FragmentManager fm;
-        if (!Ref.alive(vhRef) || (fm = vhRef.get().getFragmentManager()) == null) {
+        TrackerItemViewHolder viewHolder = Ref.get(vhRef);
+        FragmentManager fm = viewHolder != null ? viewHolder.getFragmentManager() : null;
+        if (fm == null) {
           return;
         }
-        TrackerItemViewHolder viewHolder = vhRef.get();
         final String url = viewHolder.trackerUrl;
         final int offset = viewHolder.trackerOffset;
         if (url != null) {

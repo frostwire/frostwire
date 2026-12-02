@@ -43,6 +43,7 @@ FrostWire 3.3.0 build 782 UNRELEASED
   - fix:shared code: text replacement no longer misses overlapping matches or loops on an empty search text
   - fix:shared code: HTML links keep their line breaks when turned into plain text
   - change:the engine's old background intent service and unused debug helpers are removed
+  - fix:confirming a download from the search results, the preview player or the torrent file picker can no longer start with nothing, or fail with an error, when Android has just freed the item in the background
 
 FrostWire 3.2.5 build 781 NOV/26/2026
   - new:Pieces tab: tap a piece to see its details (state, size, byte range, peers, SHA-1, files) and change its download priority; Don't Download pieces are drawn red and High ones orange, like on desktop; torrents with more than 1,200 pieces now show all of them (#1566)

@@ -44,32 +44,37 @@ public abstract class ClickAdapter<T>
 
   @Override
   public final void onClick(View v) {
-    if (Ref.alive(ownerRef)) {
-      onClick(ownerRef.get(), v);
+    T owner = Ref.get(ownerRef);
+    if (owner != null) {
+      onClick(owner, v);
     }
   }
 
   @Override
   public final boolean onLongClick(View v) {
-    return Ref.alive(ownerRef) && onLongClick(ownerRef.get(), v);
+    T owner = Ref.get(ownerRef);
+    return owner != null && onLongClick(owner, v);
   }
 
   @Override
   public final boolean onKey(View v, int keyCode, KeyEvent event) {
-    return Ref.alive(ownerRef) && onKey(ownerRef.get(), v, keyCode, event);
+    T owner = Ref.get(ownerRef);
+    return owner != null && onKey(owner, v, keyCode, event);
   }
 
   @Override
   public final void onClick(DialogInterface dialog, int which) {
-    if (Ref.alive(ownerRef)) {
-      onClick(ownerRef.get(), dialog, which);
+    T owner = Ref.get(ownerRef);
+    if (owner != null) {
+      onClick(owner, dialog, which);
     }
   }
 
   @Override
   public final void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-    if (Ref.alive(ownerRef)) {
-      onCheckedChanged(ownerRef.get(), buttonView, isChecked);
+    T owner = Ref.get(ownerRef);
+    if (owner != null) {
+      onCheckedChanged(owner, buttonView, isChecked);
     }
   }
 

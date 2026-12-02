@@ -75,6 +75,7 @@ import com.frostwire.android.gui.views.TimerSubscription;
 import com.frostwire.android.offers.Offers;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.platform.Platforms;
+import com.frostwire.search.FileSearchResult;
 import com.frostwire.util.Logger;
 import com.frostwire.util.Ref;
 import com.frostwire.util.StringUtils;
@@ -303,9 +304,10 @@ public class MainActivity extends AbstractActivity
           openTorrentUrl(intent);
           break;
         case Constants.ACTION_START_TRANSFER_FROM_PREVIEW:
-          if (Ref.alive(NewTransferDialog.srRef)) {
+          FileSearchResult previewed = Ref.get(NewTransferDialog.srRef);
+          if (previewed != null) {
             SearchFragment.startDownload(
-                this, NewTransferDialog.srRef.get(), getString(R.string.download_added_to_queue));
+                this, previewed, getString(R.string.download_added_to_queue));
           }
           break;
         case Constants.ACTION_REQUEST_SHUTDOWN:

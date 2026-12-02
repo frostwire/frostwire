@@ -43,6 +43,17 @@ public final class Ref {
     return new PhantomReference<T>(obj, q);
   }
 
+  /**
+   * The referent, read once. {@code Ref.alive(ref)} followed by {@code ref.get()} reads twice, and
+   * the garbage collector can clear a weak reference in between (a null where the check promised an
+   * object); read once into a local instead.
+   *
+   * @return the referent, or null when the reference is null or was cleared
+   */
+  public static <T> T get(Reference<T> ref) {
+    return ref != null ? ref.get() : null;
+  }
+
   public static <T> boolean alive(Reference<T> ref) {
     return ref != null && ref.get() != null;
   }

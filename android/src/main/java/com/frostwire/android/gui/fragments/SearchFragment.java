@@ -44,10 +44,10 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import com.frostwire.android.BuildConfig;
 import com.frostwire.android.R;
-import com.frostwire.android.core.TellurideCourierSearchPerformer;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.Telluride;
+import com.frostwire.android.core.TellurideCourierSearchPerformer;
 import com.frostwire.android.gui.AndroidSearchEngines;
 import com.frostwire.android.gui.SearchMediator;
 import com.frostwire.android.gui.adapters.PromotionDownloader;
@@ -701,12 +701,11 @@ public class SearchFragment extends AbstractFragment
   @Override
   public void onDialogClick(String tag, int which) {
     if (tag.equals(NewTransferDialog.TAG) && which == Dialog.BUTTON_POSITIVE) {
-      if (Ref.alive(NewTransferDialog.srRef)) {
-        startDownload(
-            this.getActivity(),
-            NewTransferDialog.srRef.get(),
-            getString(R.string.download_added_to_queue));
-        SearchMediator.instance().markOpened(NewTransferDialog.srRef.get(), adapter);
+      // read once: the result is only weakly held while the dialog is open
+      FileSearchResult sr = Ref.get(NewTransferDialog.srRef);
+      if (sr != null) {
+        startDownload(this.getActivity(), sr, getString(R.string.download_added_to_queue));
+        SearchMediator.instance().markOpened(sr, adapter);
       }
     }
   }
