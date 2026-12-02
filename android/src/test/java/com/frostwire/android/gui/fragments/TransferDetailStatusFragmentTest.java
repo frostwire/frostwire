@@ -8,7 +8,10 @@
 package com.frostwire.android.gui.fragments;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import android.app.Application;
@@ -18,9 +21,13 @@ import android.widget.TextView;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
+import com.frostwire.android.util.SystemUtils;
 import com.frostwire.transfers.TransferState;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
@@ -33,6 +40,40 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
 public class TransferDetailStatusFragmentTest {
+
+  private MockedStatic<SystemUtils> system;
+
+  /**
+   * The tab hands its work to SystemUtils' handler threads, which ask Platforms for the UI thread,
+   * and Platforms is a global that only another test happened to set: run alone these tests threw
+   * "Platform can't be null", and after other tests the background refresh raced the assertions
+   * (the header's progress was 0 or 42 depending on the order and the machine). Everything runs
+   * inline here, where the mocks are.
+   */
+  @Before
+  public void runTheTabsBackgroundWorkInline() {
+    system = mockStatic(SystemUtils.class, CALLS_REAL_METHODS);
+    system.when(SystemUtils::isUIThread).thenReturn(true);
+    system
+        .when(() -> SystemUtils.postToHandler(any(), any(Runnable.class)))
+        .thenAnswer(
+            i -> {
+              ((Runnable) i.getArgument(1)).run();
+              return null;
+            });
+    system
+        .when(() -> SystemUtils.postToUIThread(any(Runnable.class)))
+        .thenAnswer(
+            i -> {
+              ((Runnable) i.getArgument(0)).run();
+              return null;
+            });
+  }
+
+  @After
+  public void closeTheStaticMocks() {
+    system.close();
+  }
 
   private static UIBittorrentDownload download(TransferState state) {
     UIBittorrentDownload d = mock(UIBittorrentDownload.class);
@@ -75,7 +116,7 @@ public class TransferDetailStatusFragmentTest {
         text(fragment, R.id.view_transfer_detail_progress_status));
     ProgressBar progress =
         fragment.requireView().findViewById(R.id.view_transfer_detail_progress_progress);
-    assertEquals(0, progress.getProgress());
+    assertEquals(42, progress.getProgress());
   }
 
   @Test
