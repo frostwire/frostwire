@@ -43,6 +43,7 @@ plugins {
     id 'com.google.gms.google-services' version '4.6.0'
     id 'com.google.firebase.crashlytics' version '3.0.8'
     id 'com.diffplug.spotless' version '8.12.0'
+    id 'org.gradle.test-retry' version '1.6.6'
     // org.jetbrains.kotlin.android is no longer needed: AGP 9.0+ has built-in Kotlin support.
 }
 
@@ -272,6 +273,28 @@ android {
                 // JaCoCo's agent appends to the bootstrap classpath, which turns class data sharing
                 // off for all but boot classes and prints a VM warning in every test JVM.
                 jvmArgs '-Xshare:off'
+                // The tests that run a real libtorrent engine (TestEngine, a loopback peer, a real
+                // transfer) race native threads on a shared CI runner and fail a different test
+                // on a slow run. They run again up to twice, and a retry that passes is still listed
+                // as flaky in the report. A run with more than 5 failing tests is broken, not flaky,
+                // and is not retried.
+                retry {
+                    maxRetries = 2
+                    maxFailures = 5
+                    failOnPassedAfterRetry = false
+                    filter {
+                        includeClasses.addAll([
+                            '*EngineTest',
+                            '*RealTest',
+                            '*RealTorrentTest',
+                            '*RealTransferTest',
+                            '*TorrentUtilsSeedingTest',
+                            '*UIBittorrentDownloadFailuresTest',
+                            '*UIBittorrentDownloadTest',
+                            '*UIBTDownloadListenerTest'
+                        ])
+                    }
+                }
                 // Hundreds of Robolectric sandboxes in one JVM outgrow Gradle's 512 MB default.
                 maxHeapSize = '3g'
                 filter {

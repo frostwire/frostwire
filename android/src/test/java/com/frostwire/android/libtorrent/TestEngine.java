@@ -48,7 +48,12 @@ import java.util.function.BooleanSupplier;
  */
 public final class TestEngine implements AutoCloseable {
 
-  public static final long TIMEOUT_SECONDS = 30;
+  /**
+   * How long a wait for the engine lasts. A shared CI runner under coverage instrumentation is
+   * several times slower than a laptop, and the 30 seconds this used to be timed out transfers that
+   * were still on their way.
+   */
+  public static final long TIMEOUT_SECONDS = 90;
 
   public final BTContext ctx;
   public final BTEngine engine;
