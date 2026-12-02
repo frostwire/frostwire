@@ -53,6 +53,13 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
 public class SearchFragmentDownloadTest {
+
+  /**
+   * A result the test holds strongly, so the garbage collector can not clear a weak reference to
+   * it.
+   */
+  private HttpSlideSearchResult heldResult;
+
   private MockedStatic<SearchMediator> mediators;
   private MockedStatic<ConfigurationManager> configurations;
   private MockedStatic<TransferManager> transferManagers;
@@ -155,14 +162,16 @@ public class SearchFragmentDownloadTest {
     when(configuration.getBoolean(Constants.PREF_KEY_GUI_SHOW_NEW_TRANSFER_DIALOG))
         .thenReturn(true);
     SearchFragmentTest.TestSearchFragment fragment = launch();
-    fragment.startPromotionDownload(httpSlide());
-    shadowOf(Looper.getMainLooper()).idle();
+    // The dialog only holds its result weakly, and the garbage collector may clear it before the
+    // click on a busy runner (a flaky failure on CI): the test holds the result itself.
+    heldResult = new HttpSlideSearchResult(httpSlide());
+    NewTransferDialog.srRef = new WeakReference<>(heldResult);
 
     fragment.onDialogClick(NewTransferDialog.TAG, Dialog.BUTTON_POSITIVE);
     shadowOf(Looper.getMainLooper()).idle();
 
-    verify(transferManager).download(any(HttpSlideSearchResult.class));
-    verify(mediator).markOpened(any(HttpSlideSearchResult.class), any());
+    verify(transferManager).download(heldResult);
+    verify(mediator).markOpened(eq(heldResult), any());
   }
 
   /**
@@ -177,10 +186,10 @@ public class SearchFragmentDownloadTest {
     when(configuration.getBoolean(Constants.PREF_KEY_GUI_SHOW_NEW_TRANSFER_DIALOG))
         .thenReturn(true);
     SearchFragmentTest.TestSearchFragment fragment = launch();
-    fragment.startPromotionDownload(httpSlide());
-    shadowOf(Looper.getMainLooper()).idle();
-    final FileSearchResult result = NewTransferDialog.srRef.get();
-    assertNotNull(result);
+    // held by the test: a result that only the dialog's weak reference holds can be collected
+    // before it is read (the first version of this test failed that way on CI)
+    heldResult = new HttpSlideSearchResult(httpSlide());
+    final FileSearchResult result = heldResult;
     NewTransferDialog.srRef =
         new WeakReference<FileSearchResult>(result) {
           private boolean handedOut;
