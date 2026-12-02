@@ -9,6 +9,7 @@ package com.limegroup.gnutella.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Dimension;
@@ -47,6 +48,27 @@ class WindowBoundTooltipsTest {
   void aTooltipLargerThanTheWindowGoesToItsCorner() {
     assertEquals(
         new Point(100, 100), WindowBoundTooltips.clamp(500, 500, new Dimension(900, 700), WINDOW));
+  }
+
+  @Test
+  void popupContentsMarkedToStayInsideAreKeptInsideTheWindow() {
+    javax.swing.JPanel card = new javax.swing.JPanel();
+    assertFalse(WindowBoundTooltips.keepsInsideItsWindow(card));
+    assertSame(card, WindowBoundTooltips.keepInsideWindow(card));
+    assertTrue(WindowBoundTooltips.keepsInsideItsWindow(card));
+  }
+
+  /**
+   * The transfers' hex hover card hung outside the window and became a medium-weight popup, which
+   * creates a native peer on the EDT (Icebase #587e45d1014f).
+   */
+  @Test
+  void theHexHoverCardIsMarkedToStayInsideTheWindow() throws Exception {
+    String src =
+        Files.readString(
+                Path.of("src/main/java/com/frostwire/gui/components/transfers/HexHivePanel.java"))
+            .replaceAll("\\s+", "");
+    assertTrue(src.contains("WindowBoundTooltips.keepInsideWindow(createInfoCard())"));
   }
 
   @Test

@@ -20,6 +20,7 @@ package com.frostwire.gui.components.transfers;
 
 import com.frostwire.bittorrent.PiecePriorities;
 import com.frostwire.util.Logger;
+import com.limegroup.gnutella.gui.WindowBoundTooltips;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Container;
@@ -416,7 +417,9 @@ public class HexHivePanel extends JPanel implements Scrollable {
       return;
     }
     if (hoverCard == null) {
-      hoverCard = createInfoCard();
+      // kept inside the window: a card that hangs outside it becomes a medium-weight popup, whose
+      // native peer is created on the EDT (Icebase #587e45d1014f)
+      hoverCard = WindowBoundTooltips.keepInsideWindow(createInfoCard());
     }
     Dimension previousSize = hoverPopup != null ? hoverCard.getPreferredSize() : null;
     fillInfoCard(hoverCard, details);
