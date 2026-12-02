@@ -31,11 +31,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 public class FrostclickSearchPerformerTest {
   private static final Logger LOG = Logger.getLogger(FrostclickSearchPerformerTest.class);
 
+  /**
+   * Searches the live site, so it runs only with {@code ./gradlew test -Plive}: whenever the site
+   * is slow, moves or answers a CI runner differently it fails every push to master for a reason
+   * unrelated to the push (GitHub #1440, #1533).
+   */
+  @Tag("live")
   @Test
   public void testFrostClickSearchPerformer() {
     String youtubeUrl = "https://www.youtube.com/watch?v=OtMYSeRrF8M";

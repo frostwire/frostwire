@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -59,7 +60,12 @@ public final class TPBSearchPatternTest {
    *
    * <p>NOTE: This test gracefully skips if TPB mirrors are unreachable (common in test
    * environments) The unit tests verify all parsing logic works correctly
+   *
+   * <p>It searches the live site, so it runs only with {@code ./gradlew test -Plive}: whenever the
+   * site is slow, moves or answers a CI runner differently it fails every push to master for a
+   * reason unrelated to the push (GitHub #1440, #1533).
    */
+  @Tag("live")
   @Test
   public void testTPBV2SearchPatternIntegration() {
     LOG.info("[TPBSearchPatternTest] Starting TPB V2 integration test...");

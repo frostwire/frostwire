@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -47,6 +48,12 @@ import org.junit.jupiter.api.Test;
 public final class InternetArchiveSearchPatternTest {
   private static final Logger LOG = Logger.getLogger(InternetArchiveSearchPatternTest.class);
 
+  /**
+   * Searches the live site, so it runs only with {@code ./gradlew test -Plive}: whenever the site
+   * is slow, moves or answers a CI runner differently it fails every push to master for a reason
+   * unrelated to the push (GitHub #1440, #1533).
+   */
+  @Tag("live")
   @Test
   public void internetarchiveSearchTest() {
     String searchTerm = "ubuntu";
