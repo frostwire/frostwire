@@ -297,6 +297,25 @@ class Release:
     def tag(self):
         return f"frostwire-android-{self.version}-build-{self.build}"
 
+    def release_commit(self):
+        """The commit the release is made of: the one that dated the changelog. Later commits (the
+        desktop's, say) do not change what was built, so the APK, the CI check and the tag all refer
+        to this one and not to whatever HEAD is by then."""
+        recorded = self.state / "release-commit.txt"
+        if recorded.exists():
+            return recorded.read_text().strip()
+        subject = f"[android] Release FrostWire {self.version} build {self.build} changelog"
+        found = run(["git", "log", "-1", "--format=%H", "--fixed-strings", f"--grep={subject}"], cwd=ROOT).stdout.strip()
+        return found or self.head()
+
+    def remember_release_commit_if_missing(self):
+        self.state.mkdir(parents=True, exist_ok=True)
+        (self.state / "release-commit.txt").write_text(self.release_commit() + "\n")
+
+    def remember_release_commit(self):
+        self.state.mkdir(parents=True, exist_ok=True)
+        (self.state / "release-commit.txt").write_text(self.head() + "\n")
+
     def push_both(self, repo=ROOT, ref="HEAD"):
         run(["git", "push", "origin", ref], cwd=repo)
         if repo == ROOT:
@@ -373,11 +392,14 @@ class Release:
         dated = dated_changelog(text, self.version, self.build, self.today)
         if dated == text:
             self.log("changelog already dated")
+            if not (self.state / "release-commit.txt").exists():
+                self.remember_release_commit_if_missing()
             return
         path.write_text(dated)
         run(["git", "add", "android/changelog.txt"], cwd=ROOT)
         run(["git", "commit", "-q", "-m", f"[android] Release FrostWire {self.version} build {self.build} changelog"], cwd=ROOT)
         self.push_both()
+        self.remember_release_commit()
         self.log(f"changelog dated and pushed: {self.head()[:9]}")
 
     def phase_build(self):
@@ -393,7 +415,7 @@ class Release:
             (self.state / "build.json").write_text(json.dumps({"source": "local", "path": str(src)}))
             self.log(f"using the APK you built: {src}")
             return
-        sha = self.head()
+        sha = self.release_commit()
         tag = (ROOT / "android/release/telluride-tag.txt").read_text().strip()
         started = datetime.datetime.now(datetime.timezone.utc)
         self.log(f"dispatching {WORKFLOW} for frostwire {sha[:9]} with Telluride {tag}")
@@ -430,10 +452,10 @@ class Release:
         problems = check_facts(facts, self.version, self.build)
         info = json.loads((self.state / "build.json").read_text())
         if info["source"] == "ci":
-            if info["frostwire_ref"] != self.head():
-                problems.append(f"the CI APK was built from {info['frostwire_ref'][:9]}, HEAD is {self.head()[:9]}")
+            if info["frostwire_ref"] != self.release_commit():
+                problems.append(f"the CI APK was built from {info['frostwire_ref'][:9]}, the release commit is {self.release_commit()[:9]}")
         else:
-            commit_time = int(run(["git", "log", "-1", "--format=%ct"], cwd=ROOT).stdout.strip())
+            commit_time = int(run(["git", "log", "-1", "--format=%ct", self.release_commit()], cwd=ROOT).stdout.strip())
             if os.path.getmtime(apk) < commit_time:
                 problems.append("the APK is older than the last commit: it is stale")
             newer = run(["find", "android/src", "common/src", "android/res", "android/AndroidManifest.xml", "-newer", str(apk), "-type", "f"], cwd=ROOT).stdout.split()
@@ -445,14 +467,16 @@ class Release:
         self.log(f"APK verified: {apk.name} {facts['size'] // 1048576} MB sha256 {facts['sha256']}")
 
     def phase_tag(self):
-        sha = self.head()
+        sha = self.release_commit()
+        if run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=ROOT, check=False).returncode != 0:
+            raise ReleaseError(f"the release commit {sha[:9]} is not in this branch's history")
         self.wait_ci_green(sha)
         tag = self.tag()
         existing = run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}"], cwd=ROOT, check=False).stdout.strip()
         if existing and existing != sha:
             raise ReleaseError(f"{tag} already exists at {existing[:9]}, HEAD is {sha[:9]}: tags are never moved by this tool")
         if not existing:
-            run(["git", "tag", "-a", tag, "-m", f"FrostWire for Android {self.version} build {self.build}"], cwd=ROOT)
+            run(["git", "tag", "-a", tag, sha, "-m", f"FrostWire for Android {self.version} build {self.build}"], cwd=ROOT)
         run(["git", "push", "origin", tag], cwd=ROOT)
         run(["git", "push", "gubatron", tag], cwd=ROOT)
         self.log(f"tagged {tag} at {sha[:9]}")
@@ -548,9 +572,12 @@ class Release:
         code = run(["curl", "-sIL", "-o", "/dev/null", "-w", "%{http_code}", apk_url(self.version, self.build)]).stdout.strip()
         if code != "200":
             raise ReleaseError(f"the APK's download URL answers {code}")
-        rev = {r: run(["git", "rev-parse", f"{r}^{{commit}}"], cwd=ROOT).stdout.strip() for r in (tag, "origin/master", "gubatron/master")}
-        if len(set(rev.values())) != 1:
-            raise ReleaseError(f"tag and masters differ: {rev}")
+        tagged = run(["git", "rev-parse", f"{tag}^{{commit}}"], cwd=ROOT).stdout.strip()
+        if tagged != self.release_commit():
+            raise ReleaseError(f"{tag} is at {tagged[:9]}, the release commit is {self.release_commit()[:9]}")
+        for remote in ("origin/master", "gubatron/master"):
+            if run(["git", "merge-base", "--is-ancestor", tagged, remote], cwd=ROOT, check=False).returncode != 0:
+                raise ReleaseError(f"{tag} is not in the history of {remote}")
         page = run(["curl", "-s", "https://update.frostwire.com/android.php"]).stdout
         data = json.loads(page[page.index("{"):])
         if data["v"] != self.version:

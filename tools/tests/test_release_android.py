@@ -286,6 +286,43 @@ class Blog(unittest.TestCase):
         self.assertEqual("https://blog.frostwire.com/x\n", (r.state / "blog-url.txt").read_text())
 
 
+class ReleaseCommit(unittest.TestCase):
+    """The release is the commit that dated the changelog, not whatever HEAD is later."""
+
+    def test_it_is_found_by_its_subject_even_after_other_commits(self):
+        import types
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "android").mkdir()
+            (d / "android/AndroidManifest.xml").write_text(MANIFEST)
+            git = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True, text=True).stdout.strip()
+            git("init", "-q", "-b", "master")
+            git("config", "user.email", "t@example.com")
+            git("config", "user.name", "t")
+            git("add", ".")
+            git("commit", "-q", "-m", "first")
+            (d / "x").write_text("1")
+            git("add", ".")
+            git("commit", "-q", "-m", "[android] Release FrostWire 3.3.0 build 782 changelog")
+            release = git("rev-parse", "HEAD")
+            (d / "y").write_text("2")
+            git("add", ".")
+            git("commit", "-q", "-m", "[desktop] something later")
+            real = ra.ROOT
+            ra.ROOT = d
+            try:
+                r = ra.Release(types.SimpleNamespace(go=True, apk=None, from_phase=None, only=None, blog_url=None, skip_blog=False))
+                r.state = d / "state"
+                self.assertEqual(release, r.release_commit())
+                self.assertNotEqual(release, r.head())
+                r.state.mkdir()
+                (r.state / "release-commit.txt").write_text("abc123\n")
+                self.assertEqual("abc123", r.release_commit())  # a recorded one wins
+            finally:
+                ra.ROOT = real
+
+
 class DryRun(unittest.TestCase):
     def test_the_default_is_a_dry_run_that_changes_nothing(self):
         before = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
