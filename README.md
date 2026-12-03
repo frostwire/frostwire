@@ -76,6 +76,16 @@ be part of the development team._
 
 # How to build
 
+The root `Makefile` is the short way to everything below: run `make` to list the commands.
+
+```bash
+make check                # formatting and compiling, desktop and Android: what a commit must pass
+make test                 # desktop, Android and the tools' tests
+make desktop-run          # run FrostWire Desktop from the sources
+make android-release      # release FrostWire for Android in one step: shows the plan and asks once
+make desktop-release      # release FrostWire Desktop (the installers and their release live in frostwire-tools)
+```
+
 To build you will need the [Java Developer Kit 19](https://jdk.java.net/19/)
 
 ### Desktop

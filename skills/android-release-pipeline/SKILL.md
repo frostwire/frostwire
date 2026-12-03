@@ -14,6 +14,13 @@ triggers:
 ## One command
 
 ```bash
+make android-release                     # from the repo root: shows the plan and asks once, then releases
+make android-release-status              # where it stands
+```
+
+Which runs the script below (`FROM=phase`, `APK=file` and `BLOG_URL=url` are passed through):
+
+```bash
 tools/release_android.py                 # dry run: the plan and the state of each phase
 tools/release_android.py --go            # everything, from the first phase not done yet
 tools/release_android.py --go --from build      # restart from a phase
