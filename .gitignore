@@ -125,3 +125,4 @@ icebridge.log
 **/icebridge.log
 icebridge.pid
 **/icebridge.pid
+.release-android/
