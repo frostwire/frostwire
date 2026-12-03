@@ -1,3 +1,88 @@
+FrostWire 7.2.0 DEC/03/2026
+   - update:Telluride 49, the cloud video and audio downloader, is now a native program rewritten in Rust instead of a bundled Python one: the executable is about 4 MB instead of 17 MB, starts instantly, uses far less memory, and checks the certificates of the sites it downloads from
+   - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok and many video sites, including the ones built on common player engines, next to YouTube, SoundCloud, Vimeo and the rest
+   - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
+   - update:when a page's only working video is a stream (HLS), Telluride downloads it itself: it shows in Transfers with progress and Cancel, and the finished file seeds like any other download
+   - fix:a SoundCloud track, which only exists as streamed audio, can be downloaded as an mp3
+   - fix:the "(audio)" result of a page that only has one video file now downloads just the audio, as an mp3, instead of the whole video
+   - fix:links to sites whose files don't say what codecs they hold (Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
+   - fix:Telluride recognises Bluesky at:// links with a DID, Streamable links with www., and links with percent-escapes in them; tries the next Audius server when one is down; and no longer lists an OK.ru link that cannot be downloaded
+   - fix:titles with characters like ? or & no longer show as &quest; or &amp;
+   - new:choose the network of each torrent: Mixed (as always), I2P only (no regular internet peers or web seeds, and it never runs while I2P is off or unreachable) or Clearnet only (best effort), from the dialog that opens when you add a torrent and from the torrent's Transfer Details, where I2P peers are marked in the Peers table
+   - update:libtorrent 2.1.3 with the security fixes made since 2.1.2 (jlibtorrent 2.1.3.0): IP filter applied to WebRTC peers, a use-after-free in the disk cache, safer handling of peer, tracker, DHT, web seed and i2p input, and a metadata check that pauses a torrent whose metadata doesn't match its info-hash; the DHT lookup of an item that doesn't exist now answers nothing instead of an empty value, and numbers stored in DHT items are sent as numbers
+   - fix:unpacking a zip file with a crafted entry name can no longer write files outside the folder it is unpacked into
+   - fix:Windows: when Windows Application Control (Smart App Control, WDAC or AppLocker) blocks one of Java's own libraries, FrostWire now says what was blocked and how to allow it instead of failing in silence (#1620)
+   - fix:a torrent you picked only some files of no longer shows an infinite time remaining; the estimate counts only the data you asked for, and transfers sort by time remaining correctly even when two ETAs are far apart (#1671)
+   - fix:the tray choice falls back to an immediate shutdown when it cannot be offered, instead of leaving FrostWire open
+   - fix:search results whose search engine is missing are hidden instead of failing with an error
+   - fix:a peer's karma lookup that is cancelled or times out while its Bitcoin block is being checked is dropped, instead of being accepted without the check
+   - fix:right-clicking a transfer for the first time no longer freezes the window for seconds on slow computers while the Advanced menu's speed items are prepared
+   - fix:opening the Search tab or showing the first results no longer freezes the window for seconds on slow computers while the search engines' code is read from disk: it is loaded in the background at startup like the rest of the window
+   - fix:the first search no longer freezes the window for a moment on slow computers while the file type icons (audio, video, images...) are read from the program: they are loaded first thing at startup now
+   - fix:hovering a piece in the Transfers' pieces view near the edge of the window no longer freezes the window for a moment on Windows while the info card is created
+   - fix:the first Library tree paint no longer loads its media-type and Torrent Data icons on the window's thread (#1616)
+   - fix:the first menu, text, HTML label, text layout and skinned gradient painted after starting FrostWire no longer freeze the window while Java loads their classes; they are prepared in the background at startup (#1617, #1619)
+   - fix:the first text in a font Java has not seen no longer freezes the window while it registers the installed font files (#1618)
+   - fix:dropping an https .torrent link on FrostWire starts the download, and dropped addresses with spaces or non-English characters are encoded correctly
+   - fix:an update installer that was only partly downloaded is kept and resumed instead of started over; the file name is right when the update has no name or points at a torrent, and the progress no longer divides by zero
+   - fix:a custom network interface you chose is kept when the computer cannot list its network interfaces for a moment
+   - fix:Tools > Options no longer fails when a page of the dialog is chosen after the dialog closed, or when its tree has a page more than one level down (#1594)
+   - fix:the MCP server answers a tool call with a missing or mistyped parameter by naming it and listing the parameters the tool accepts, instead of a Java error about a null element (#1675)
+   - fix:eMule .dat IP filter files are recognized and read
+   - fix:Belarusian, Galician and Sinhala show their own country's flag
+   - fix:the Options page for Auto-search URLs knows when its checkbox changed, so the change can be saved
+   - fix:a crypto address with spaces around it is checked after the spaces are removed
+   - fix:no more debug text printed to the console from the interface
+   - fix:copying a file no longer fails for missing sources, and files over 2 GiB are copied whole
+   - fix:JPEG images are read with the right number of color components
+   - fix:update announcements that do not name a language reach users of every language, one for a build that is not yours is no longer shown, and an https .torrent link in an announcement opens
+   - fix:the word dictionary behind the search suggestions no longer hangs when it is counted, no longer loses words it was given, and no longer fails when the last word of a prefix is removed
+   - fix:common: form posts encode their keys and values, downloads over HTTP send the right referrer and compression headers, ISO times ending in Z are read as UTC, and video and music files with unusual MP4 headers or JPEG headers are read correctly
+   - fix:common: Telluride's progress sizes and speeds of 1000 or more are read correctly, and HTML links keep their line breaks
+   - fix:common: MP4 files with a compact sample-size table or optional fragment header fields are read with the right sizes, and Apple music tags with track and disc numbers of 1 to 3 bytes are read correctly
+   - change:freeze reports caused by the system's input method (a key press waiting on the Windows text input service, or macOS listing the installed input methods on the first mouse move) are no longer sent, since FrostWire does not run in them
+   - change:FrostWire's own sources are compiled as UTF-8 instead of Latin-1, so names with accents are no longer garbled in the program
+
+FrostWire 7.1.6 NOV/26/2026
+   - fix:the first search suggestion painted after starting FrostWire no longer freezes the window while Java links its record comparison code (#1563)
+   - fix:when Java's own files are damaged and FrostWire can't start (a Java class missing right after launch), it now says so in the system's own dialog and offers the download page instead of closing without a word (#1541)
+   - fix:on computers where FrostWire runs in Lite mode, the first text in a language the interface font lacks no longer freezes the window while Java reads the installed fonts; the list is read in the background after the window shows (#1562)
+   - change:Automatic performance mode now picks Lite on computers with 4 or fewer processors and the 512 MB memory limit, which ran slowly in Full mode (#1512)
+   - update:re2j 1.9, Spotless 8.12.0
+   - change:reports of the Windows input method opening its candidate list, which FrostWire cannot change, are no longer sent (#1351)
+   - fix:opening the Library tab right after starting FrostWire no longer fails with a "duplicate setting key" error when two parts of the program ask for the Library table at once
+   - fix:the first progress bar or skinned control painted after starting FrostWire no longer freezes the window while Java loads its smooth-edge drawing code (#1563)
+   - fix:dragging a finished download with a big folder out of FrostWire (to Finder, for example) no longer freezes the window while its files are listed; the list is prepared in the background as the drag starts (#1511)
+   - fix:opening Tools > Options no longer freezes the window while FrostWire reads its saved answers file from a busy disk (#1563)
+   - new:Linux: the tar.gz installer now installs FrostWire into /opt/frostwire for every user (or into ~/.local/share/frostwire with --user, no administrator rights), and running the install.sh of a newer package updates that installation in place, replacing the old files and keeping your settings, library and transfers; uninstall.sh removes it
+   - fix:starting FrostWire on Windows no longer freezes the splash while FlatLaf's native library is copied to the temp folder, and the first menu no longer builds the tooltip manager on the interface thread (#1330, #1563)
+   - fix:clicking the Library tab for the first time right after starting FrostWire no longer fails with an error (#1586)
+   - fix:pressing the tab-switch shortcut when no search is open no longer fails with an error (#1588)
+   - fix:text no longer fails to draw for the rest of the session on a computer where the JDK's text shaper cannot start; FrostWire switches to the older shaper at startup and says so in its crash reports (#1587)
+   - fix:search: MagnetDL's dead proxy is replaced by ApiBay (apibay.org), a search engine that works
+   - fix:pasting on the Library tree or into the Library file table no longer logs a "Not a drop" error
+   - fix:starting FrostWire no longer waits on the computer while it creates the IceBridge identity; it is created in the background once FrostWire has started (#1534)
+   - fix:if the chosen theme cannot be loaded, FrostWire starts with the default theme and tells you once in the status bar, instead of failing to start
+   - fix:Browse and the other folder choosers no longer freeze the window while the disk answers whether the last folder you used still exists; that is checked in the background at startup (#1411)
+   - fix:the update popup can be resized and its text wraps to the window
+   - fix:tooltips are plain text, so hovering them no longer parses HTML on the window's thread
+   - fix:the Pieces tab refreshes without waiting for its animation to finish drawing
+   - fix:the first date cell no longer freezes the window while the date format for your language is built; it is built in the background at startup (#1563)
+   - fix:freeze reports tell apart the stalls that come from the Windows window system (cursor lookups, showing windows, popup menus) from stalls caused by FrostWire (#1552)
+   - fix:when FrostWire's own files are missing or unreadable at startup (an interrupted install or update, a security program), it says so and offers the download page instead of closing without a word (#1541)
+   - fix:crash and freeze reports include the first failure of the JDK parts that have failed to start on some Windows computers (networking, files, JPEG, text), so the cause can be told apart (#1587)
+   - fix:the first text on screen no longer freezes the window on slow computers while Windows loads fonts: the fonts, bold and larger sizes, the setup wizard's language names and the characters outside Latin text are prepared in the background at startup (#1562)
+   - fix:Lite mode no longer skips preparing the characters of other languages' scripts: file names and search results in Arabic, Hebrew, Thai, Korean, Japanese or Chinese no longer freeze the window the first time they are drawn (#1562)
+   - fix:more of Swing's menus, sliders, progress bars, table headers and FrostWire's own screens are prepared in the background at startup, so opening them the first time no longer waits on the disk (#1563)
+   - fix:tooltips near the edge of the window stay inside it, so Windows doesn't have to create a separate window for them (#1552)
+   - fix:the window's icon is prepared at every size Windows asks for, so moving FrostWire to another screen no longer stalls while the icon is resized (#1552)
+   - fix:when a finishing download is selected again with its details open, the window is no longer laid out again (#1563)
+   - fix:typing in the search field with a Windows input method (IME) no longer crashes when the input method asks where the text is before the field has a size (#1591)
+   - fix:when FrostWire has to report a crash, the window no longer freezes while it checks the Telluride version (#1592)
+   - fix:crash reports now say the first error that caused the crash, so failures that look the same can be told apart
+   - update:FrostWire no longer links to reddit.com; find us on Discord, X, Facebook and Instagram
+   - update:newer versions of the libraries FrostWire uses: sqlite, FlatLaf, Netty and Bouncy Castle
+
 FrostWire 7.1.5 NOV/19/2026
    - update:The Windows, macOS and Linux installers bundle the OpenJDK 27.0.1.1 security update.
    - fix:right-clicking files in the Library no longer freezes the window while the disk answers — the menu no longer checks every selected file on disk
