@@ -3,20 +3,22 @@ FrostWire 3.3.0 build 782 UNRELEASED
   - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok and many video sites, including the ones built on common player engines, next to YouTube, SoundCloud and the rest (pages whose only working video is a stream still need the desktop app)
   - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
   - fix:Telluride recognises Bluesky at:// links with a DID, Streamable links with www., and links with percent-escapes in them; tries the next Audius server when one is down
-  - fix:Android 16 no longer kills FrostWire in the background after its data-sync foreground service reaches its time limit: the service now leaves the foreground and stops first, and pauses the transfers afterwards (#1676)
   - fix:links to sites whose files don't say what codecs they hold (Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
-  - fix:titles with characters like ? or & no longer show as &quest; or &amp; (shared code)
+  - fix:Android 16 no longer kills FrostWire in the background after its data-sync foreground service reaches its time limit: the service now leaves the foreground and stops first, and pauses the transfers afterwards (#1676)
   - update:libtorrent 2.1.3 with the security fixes made since 2.1.2 (jlibtorrent 2.1.3.0): IP filter applied to WebRTC peers, a use-after-free in the disk cache, safer handling of peer, tracker, DHT, web seed and i2p input, and a metadata check that pauses a torrent whose metadata doesn't match its info-hash; the DHT lookup of an item that doesn't exist now answers nothing instead of an empty value, and numbers stored in DHT items are sent as numbers (shared code)
   - fix:unpacking a zip file with a crafted entry name can no longer write files outside the folder it is unpacked into (shared code)
   - fix:a torrent you picked only some files of no longer shows an infinite time remaining for the rest of the download; the estimate counts only the data you asked for (#1671)
   - fix:transfers paused by the Wi-Fi-only, data-saver or battery policy announce themselves to their trackers again when they resume, so they find peers sooner (#1672)
   - fix:the Transfers screen no longer fails with an error when a torrent has just left the BitTorrent engine (removed or finished) while its row is being drawn (#1673)
   - fix:the Files tab of a transfer with thousands of files only draws the files on screen, so opening it no longer freezes the app while it builds a row for every file
+  - fix:very large torrents list their files in pages as you scroll, so the file list opens quickly and keeps your place when it refreshes
   - fix:creating the FrostWire folder on an external SD card no longer fails when the card does not have that folder yet
   - fix:the music player no longer hangs or crashes the app when it starts before its service is ready; it waits at most 10 seconds and continues
   - fix:tapping a magnet link, a .torrent link or an empty address in a download dialog no longer crashes FrostWire with an error when the link has no scheme
   - fix:the SoundCloud download confirmation no longer crashes when it restores its list of results after the screen is rotated or the app is restored
+  - fix:confirming a download from the search results, the preview player or the torrent file picker can no longer start with nothing, or fail with an error, when Android has just freed the item in the background
   - fix:the DHT switch in the BitTorrent settings is saved under the right name now, so turning DHT off or on takes effect
+  - fix:the disk cache stores its entries again (it was opened with the wrong number of values per entry, so puts were never committed)
   - fix:setting a song as your ringtone sets the song you chose, also when the permission is granted after you ask, instead of the last one picked
   - fix:the "ringtone not set" message no longer crashes the app when it is shown from a background thread
   - fix:dropping a song outside of the play queue no longer crashes the music player
@@ -24,14 +26,13 @@ FrostWire 3.3.0 build 782 UNRELEASED
   - fix:letting go of a song you were dragging in a list no longer fails with an error when its picture was already released
   - fix:AAC (.aac) and Matroska audio (.mka) files are recognized as audio
   - fix:the genre list shows each song's real artist and album instead of the wrong columns
-  - fix:very large torrents list their files in pages as you scroll, so the file list opens quickly and keeps your place when it refreshes
   - fix:opening an artist or an album from a search result closes the search only after the profile has opened, so you land on the profile instead of the previous screen
   - fix:the "no data, check your connection" message is shown while the screen is on, not when it is paused, so it no longer pops up in the background
   - fix:removing a file or peer from a transfer's detail tabs animates the row that was removed instead of a neighbour
-  - fix:the disk cache stores its entries again (it was opened with the wrong number of values per entry, so puts were never committed)
   - fix:the playlist search ends with no results when the video site returns nothing, instead of failing with an error
   - fix:a message shown while no screen is open is dropped instead of crashing the app
   - fix:the confirmation dialogs (delete, SoundCloud and others) open only once when tapped twice quickly
+  - fix:titles with characters like ? or & no longer show as &quest; or &amp; (shared code)
   - fix:shared code: form posts encode their keys and values, so values with &, = or accents arrive intact
   - fix:shared code: downloads over HTTP send the referrer and extra headers they were given and say when the answer was compressed
   - fix:shared code: dates ending in Z (UTC) are read as UTC instead of the phone's time zone
@@ -43,7 +44,6 @@ FrostWire 3.3.0 build 782 UNRELEASED
   - fix:shared code: text replacement no longer misses overlapping matches or loops on an empty search text
   - fix:shared code: HTML links keep their line breaks when turned into plain text
   - change:the engine's old background intent service and unused debug helpers are removed
-  - fix:confirming a download from the search results, the preview player or the torrent file picker can no longer start with nothing, or fail with an error, when Android has just freed the item in the background
 
 FrostWire 3.2.5 build 781 NOV/26/2026
   - new:Pieces tab: tap a piece to see its details (state, size, byte range, peers, SHA-1, files) and change its download priority; Don't Download pieces are drawn red and High ones orange, like on desktop; torrents with more than 1,200 pieces now show all of them (#1566)
