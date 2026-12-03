@@ -187,6 +187,75 @@ class BlogHtml(unittest.TestCase):
         self.assertIn("<ul><li>one <strong>bold</strong></li><li>two</li></ul>", html)
 
 
+class Deploy(unittest.TestCase):
+    """deploy_cloud against a throwaway remote: it commits the edit, pushes it and pulls on the server."""
+
+    def test_the_edit_is_committed_pushed_and_the_server_asked_to_pull(self):
+        import types
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            bare, work = d / "origin.git", d / "cloud"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(bare)], check=True)
+            subprocess.run(["git", "clone", "-q", str(bare), str(work)], check=True, capture_output=True)
+            for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+                subprocess.run(["git", "config", k, v], cwd=work, check=True)
+            (work / "a.php").write_text("<?php $x = 1;\n")
+            subprocess.run(["git", "add", "."], cwd=work, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "first"], cwd=work, check=True)
+            subprocess.run(["git", "push", "-q", "origin", "HEAD:master"], cwd=work, check=True, capture_output=True)
+
+            args = types.SimpleNamespace(go=True, apk=None, from_phase=None, only=None, blog_url=None)
+            release = ra.Release(args)
+            asked = []
+            real_run, real_cloud = ra.run, ra.CLOUD
+
+            def fake_run(cmd, *a, **kw):
+                if cmd[0] == "ssh":
+                    asked.append(cmd[-1])
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                return real_run(cmd, *a, **kw)
+
+            ra.run, ra.CLOUD = fake_run, work
+            try:
+                release.deploy_cloud("[www] test", [("a.php", "<?php $x = 2;\n")])
+                release.deploy_cloud("[www] test", [("a.php", "<?php $x = 2;\n")])  # a second run changes nothing
+            finally:
+                ra.run, ra.CLOUD = real_run, real_cloud
+            remote = subprocess.run(["git", "--git-dir", str(bare), "show", "master:a.php"], capture_output=True, text=True).stdout
+            self.assertEqual("<?php $x = 2;\n", remote)
+            count = subprocess.run(["git", "--git-dir", str(bare), "rev-list", "--count", "master"], capture_output=True, text=True).stdout.strip()
+            self.assertEqual("2", count)
+            self.assertEqual(2, len(asked))
+            self.assertIn("merge --ff-only origin/master", asked[0])
+
+    def test_a_php_syntax_error_is_not_pushed(self):
+        import types
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            bare, work = d / "origin.git", d / "cloud"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(bare)], check=True)
+            subprocess.run(["git", "clone", "-q", str(bare), str(work)], check=True, capture_output=True)
+            for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+                subprocess.run(["git", "config", k, v], cwd=work, check=True)
+            (work / "a.php").write_text("<?php $x = 1;\n")
+            subprocess.run(["git", "add", "."], cwd=work, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "first"], cwd=work, check=True)
+            subprocess.run(["git", "push", "-q", "origin", "HEAD:master"], cwd=work, check=True, capture_output=True)
+            release = ra.Release(types.SimpleNamespace(go=True, apk=None, from_phase=None, only=None, blog_url=None))
+            real = ra.CLOUD
+            ra.CLOUD = work
+            try:
+                with self.assertRaises(ra.ReleaseError):
+                    release.deploy_cloud("[www] bad", [("a.php", "<?php $x = ;\n")])
+            finally:
+                ra.CLOUD = real
+            count = subprocess.run(["git", "--git-dir", str(bare), "rev-list", "--count", "master"], capture_output=True, text=True).stdout.strip()
+            self.assertEqual("1", count)
+            self.assertEqual("", subprocess.run(["git", "status", "--porcelain"], cwd=work, capture_output=True, text=True).stdout)
+
+
 class DryRun(unittest.TestCase):
     def test_the_default_is_a_dry_run_that_changes_nothing(self):
         before = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout

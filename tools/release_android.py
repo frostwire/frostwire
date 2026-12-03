@@ -482,9 +482,13 @@ class Release:
         run(["git", "pull", "-q", "--ff-only", "origin", "master"], cwd=CLOUD)
         for rel, new in files:
             (CLOUD / rel).write_text(new)
-        for rel, _ in files:
-            if rel.endswith(".php"):
-                run(["php", "-l", rel], cwd=CLOUD)
+        try:
+            for rel, _ in files:
+                if rel.endswith(".php"):
+                    run(["php", "-l", rel], cwd=CLOUD)
+        except ReleaseError:
+            run(["git", "checkout", "--"] + [rel for rel, _ in files], cwd=CLOUD)  # leave the checkout as it was
+            raise
         if not run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=CLOUD).stdout.strip():
             self.log("already deployed")
         else:
