@@ -133,8 +133,7 @@ public final class Telluride {
    */
   @VisibleForTesting
   static long jsHeapLimitMb(long totalRamMb) {
-    return Math.max(
-        MIN_JS_HEAP_MB, Math.min(MAX_JS_HEAP_MB, totalRamMb / TOTAL_RAM_PER_JS_HEAP));
+    return Math.max(MIN_JS_HEAP_MB, Math.min(MAX_JS_HEAP_MB, totalRamMb / TOTAL_RAM_PER_JS_HEAP));
   }
 
   /**
@@ -210,8 +209,8 @@ public final class Telluride {
 
   /**
    * Gets YouTube ready before the user pastes a link: the first query for a new player version
-   * spends seconds of CPU on it, this spends them in the background instead. Blocks; call it from
-   * a low-priority background thread. Never throws.
+   * spends seconds of CPU on it, this spends them in the background instead. Blocks; call it from a
+   * low-priority background thread. Never throws.
    */
   public static void warmUp() {
     try {

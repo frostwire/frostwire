@@ -11,8 +11,6 @@ import com.frostwire.search.AbstractSearchPerformer;
 import com.frostwire.search.CrawlableSearchResult;
 import com.frostwire.search.SearchError;
 import com.frostwire.search.SearchListener;
-import com.frostwire.search.telluride.TellurideSearchResult;
-import java.util.List;
 
 /**
  * Asks Telluride for the media behind a page URL and reports what it finds to its search listener
