@@ -7,6 +7,7 @@
     tools/release_android.py --go --only ota          run one phase
     tools/release_android.py --go --apk PATH          use an APK built by hand instead of the CI build
     tools/release_android.py --go --blog-url URL      record the blog post once it is published
+    tools/release_android.py --go --skip-blog         an unattended run: do not stop for the blog post
     tools/release_android.py status
 
 What it does, in order (the version comes from android/AndroidManifest.xml):
@@ -530,6 +531,9 @@ class Release:
             (self.state / "blog-url.txt").write_text(self.args.blog_url + "\n")
             self.log(f"blog post recorded: {self.args.blog_url}")
             return
+        if self.args.skip_blog:
+            self.log(f"blog post NOT posted (--skip-blog): post {self.state / 'blog-post.html'} when you can")
+            return
         if (self.state / "blog-url.txt").exists():
             return
         raise ReleaseError(
@@ -589,6 +593,7 @@ def main(argv=None):
     ap.add_argument("--only", choices=PHASES, help="run only this phase")
     ap.add_argument("--apk", help="an APK built by hand, instead of the CI build")
     ap.add_argument("--blog-url", help="the published blog post, to record it")
+    ap.add_argument("--skip-blog", action="store_true", help="do not stop for the blog post (an unattended run): the HTML is written, post it later")
     args = ap.parse_args(argv)
     release = Release(args)
     try:

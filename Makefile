@@ -4,7 +4,8 @@
 # Android, and the frostwire-tools repo (the desktop installers for macOS, Windows and Linux, and
 # their release) for the desktop. Telluride has its own Makefile in its own repo.
 #
-# The release targets show what they are about to do and ask once. Pass YES=1 to skip the question.
+# The release targets show what they are about to do and ask once. YES=1 skips the question (and, for
+# the desktop, the script's own publish and deploy questions): that is the unattended form.
 .PHONY: help tasks default format check test run \
 	desktop-format desktop-check desktop-test desktop-jar desktop-run desktop-release desktop-release-status desktop-release-preflight \
 	android-format android-check android-test android-apk android-release android-release-status \
@@ -66,7 +67,7 @@ desktop-release-status: ## Where the desktop release stands, phase by phase
 
 desktop-release: ## Release FrostWire Desktop: CI builds it, you sign it (this Mac and the DigiCert token), then publish, website and deploy. Lives in frostwire-tools and asks before publish and deploy
 	$(call CONFIRM,Release FrostWire Desktop $(DESKTOP_VERSION) build $(DESKTOP_BUILD): build in CI and sign on this Mac - the DigiCert token must be plugged in - then it asks before publishing and deploying.)
-	cd $(DESKTOP_RELEASE_DIR) && ./release --ask
+	cd $(DESKTOP_RELEASE_DIR) && ./release $(if $(YES),,--ask)
 
 # ----------------------------------------------------------------------------------------------
 # Android
@@ -87,10 +88,10 @@ android-apk: ## Build a signed release APK on this machine (needs the keystore a
 android-release-status: ## Where the Android release stands, phase by phase
 	tools/release_android.py status
 
-android-release: ## Release FrostWire for Android: signed CI build, verify, tag, GitHub, website, OTA, blog. Shows the plan and asks once. FROM=phase restarts, APK=file uses your own APK, BLOG_URL=url records the blog post
+android-release: ## Release FrostWire for Android: signed CI build, verify, tag, GitHub, website, OTA, blog. Shows the plan and asks once. FROM=phase restarts, APK=file uses your own APK, BLOG_URL=url records the blog post, SKIP_BLOG=1 does not stop for it
 	tools/release_android.py
 	$(call CONFIRM,Release FrostWire for Android $(ANDROID_VERSION) build $(ANDROID_BUILD): tag it - publish the GitHub release - update frostwire.com and the OTA page that every installed app reads.)
-	tools/release_android.py --go $(if $(FROM),--from $(FROM)) $(if $(APK),--apk $(APK)) $(if $(BLOG_URL),--blog-url $(BLOG_URL))
+	tools/release_android.py --go $(if $(FROM),--from $(FROM)) $(if $(APK),--apk $(APK)) $(if $(BLOG_URL),--blog-url $(BLOG_URL)) $(if $(SKIP_BLOG),--skip-blog)
 
 # ----------------------------------------------------------------------------------------------
 # Tools and Telluride

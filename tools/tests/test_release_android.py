@@ -256,6 +256,36 @@ class Deploy(unittest.TestCase):
             self.assertEqual("", subprocess.run(["git", "status", "--porcelain"], cwd=work, capture_output=True, text=True).stdout)
 
 
+class Blog(unittest.TestCase):
+    def release(self, **kw):
+        import types
+
+        args = types.SimpleNamespace(go=True, apk=None, from_phase=None, only=None, blog_url=None, skip_blog=False)
+        for k, v in kw.items():
+            setattr(args, k, v)
+        r = ra.Release(args)
+        r.state = Path(tempfile.mkdtemp())
+        return r
+
+    def test_without_a_url_the_blog_phase_stops_for_a_person(self):
+        r = self.release()
+        with self.assertRaises(ra.ReleaseError) as cm:
+            r.phase_blog()
+        self.assertIn("HUMAN STEP", str(cm.exception))
+        self.assertTrue((r.state / "blog-post.html").exists())
+
+    def test_skip_blog_writes_the_html_and_does_not_stop(self):
+        r = self.release(skip_blog=True)
+        r.phase_blog()
+        self.assertTrue((r.state / "blog-post.html").exists())
+        self.assertFalse((r.state / "blog-url.txt").exists())
+
+    def test_a_blog_url_is_recorded(self):
+        r = self.release(blog_url="https://blog.frostwire.com/x")
+        r.phase_blog()
+        self.assertEqual("https://blog.frostwire.com/x\n", (r.state / "blog-url.txt").read_text())
+
+
 class DryRun(unittest.TestCase):
     def test_the_default_is_a_dry_run_that_changes_nothing(self):
         before = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
