@@ -113,3 +113,10 @@ telluride-release: ## Release a Telluride build (its own one-step release in its
 help tasks: ## Show this help
 	@echo "FrostWire make targets (desktop $(DESKTOP_VERSION) build $(DESKTOP_BUILD), Android $(ANDROID_VERSION) build $(ANDROID_BUILD)):"
 	@grep -E '^[a-zA-Z_-]+( [a-zA-Z_-]+)*:.*##' $(MAKEFILE_LIST) | sed 's/:[^#]*##/:##/' | awk 'BEGIN {FS = ":## "}; {printf "\033[36m%-26s\033[0m %s\n", $$1, $$2}'
+	@echo ""
+	@echo "Unattended (no question asked: for a scheduled run):"
+	@echo "  make android-release YES=1 SKIP_BLOG=1    the whole Android release; the blog post is posted afterwards"
+	@echo "  make desktop-release YES=1                the whole desktop release (needs the DigiCert token plugged in)"
+	@echo "After a failure, run the same command again: finished phases are remembered. To redo from one:"
+	@echo "  make android-release FROM=build           (phases: preflight changelog build verify tag github website ota blog final)"
+	@echo "Blog post published by hand:  make android-release BLOG_URL=https://blog.frostwire.com/..."
