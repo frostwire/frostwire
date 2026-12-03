@@ -1,43 +1,46 @@
-FrostWire 7.2.0 UNRELEASED
+FrostWire 7.2.0 DEC/03/2026
    - update:Telluride 49, the cloud video and audio downloader, is now a native program rewritten in Rust instead of a bundled Python one: the executable is about 4 MB instead of 17 MB, starts instantly, uses far less memory, and checks the certificates of the sites it downloads from
    - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok and many video sites, including the ones built on common player engines, next to YouTube, SoundCloud, Vimeo and the rest
-   - update:when a page's only working video is a stream (HLS), Telluride downloads it itself: it shows in Transfers with progress and Cancel, and the finished file seeds like any other download
    - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
-   - fix:Telluride recognises Bluesky at:// links with a DID, Streamable links with www., and links with percent-escapes in them; tries the next Audius server when one is down; and no longer lists an OK.ru link that cannot be downloaded
-   - fix:the MCP server answers a tool call with a missing or mistyped parameter by naming it and listing the parameters the tool accepts, instead of a Java error about a null element (#1675)
+   - update:when a page's only working video is a stream (HLS), Telluride downloads it itself: it shows in Transfers with progress and Cancel, and the finished file seeds like any other download
+   - fix:a SoundCloud track, which only exists as streamed audio, can be downloaded as an mp3
    - fix:the "(audio)" result of a page that only has one video file now downloads just the audio, as an mp3, instead of the whole video
    - fix:links to sites whose files don't say what codecs they hold (Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
-   - fix:a SoundCloud track, which only exists as streamed audio, can be downloaded as an mp3
+   - fix:Telluride recognises Bluesky at:// links with a DID, Streamable links with www., and links with percent-escapes in them; tries the next Audius server when one is down; and no longer lists an OK.ru link that cannot be downloaded
    - fix:titles with characters like ? or & no longer show as &quest; or &amp;
    - update:libtorrent 2.1.3 with the security fixes made since 2.1.2 (jlibtorrent 2.1.3.0): IP filter applied to WebRTC peers, a use-after-free in the disk cache, safer handling of peer, tracker, DHT, web seed and i2p input, and a metadata check that pauses a torrent whose metadata doesn't match its info-hash; the DHT lookup of an item that doesn't exist now answers nothing instead of an empty value, and numbers stored in DHT items are sent as numbers
    - fix:unpacking a zip file with a crafted entry name can no longer write files outside the folder it is unpacked into
+   - fix:Windows: when Windows Application Control (Smart App Control, WDAC or AppLocker) blocks one of Java's own libraries, FrostWire now says what was blocked and how to allow it instead of failing in silence (#1620)
    - fix:a torrent you picked only some files of no longer shows an infinite time remaining; the estimate counts only the data you asked for, and transfers sort by time remaining correctly even when two ETAs are far apart (#1671)
+   - fix:the tray choice falls back to an immediate shutdown when it cannot be offered, instead of leaving FrostWire open
    - fix:search results whose search engine is missing are hidden instead of failing with an error
    - fix:a peer's karma lookup that is cancelled or times out while its Bitcoin block is being checked is dropped, instead of being accepted without the check
-   - fix:Tools > Options no longer fails when a page of the dialog is chosen after the dialog closed, or when its tree has a page more than one level down (#1594)
-   - fix:Windows: when Windows Application Control (Smart App Control, WDAC or AppLocker) blocks one of Java's own libraries, FrostWire now says what was blocked and how to allow it instead of failing in silence (#1620)
+   - fix:right-clicking a transfer for the first time no longer freezes the window for seconds on slow computers while the Advanced menu's speed items are prepared
+   - fix:opening the Search tab or showing the first results no longer freezes the window for seconds on slow computers while the search engines' code is read from disk: it is loaded in the background at startup like the rest of the window
+   - fix:the first search no longer freezes the window for a moment on slow computers while the file type icons (audio, video, images...) are read from the program: they are loaded first thing at startup now
+   - fix:hovering a piece in the Transfers' pieces view near the edge of the window no longer freezes the window for a moment on Windows while the info card is created
    - fix:the first Library tree paint no longer loads its media-type and Torrent Data icons on the window's thread (#1616)
    - fix:the first menu, text, HTML label, text layout and skinned gradient painted after starting FrostWire no longer freeze the window while Java loads their classes; they are prepared in the background at startup (#1617, #1619)
    - fix:the first text in a font Java has not seen no longer freezes the window while it registers the installed font files (#1618)
    - fix:dropping an https .torrent link on FrostWire starts the download, and dropped addresses with spaces or non-English characters are encoded correctly
    - fix:an update installer that was only partly downloaded is kept and resumed instead of started over; the file name is right when the update has no name or points at a torrent, and the progress no longer divides by zero
    - fix:a custom network interface you chose is kept when the computer cannot list its network interfaces for a moment
-   - fix:the tray choice falls back to an immediate shutdown when it cannot be offered, instead of leaving FrostWire open
+   - fix:Tools > Options no longer fails when a page of the dialog is chosen after the dialog closed, or when its tree has a page more than one level down (#1594)
+   - fix:the MCP server answers a tool call with a missing or mistyped parameter by naming it and listing the parameters the tool accepts, instead of a Java error about a null element (#1675)
    - fix:eMule .dat IP filter files are recognized and read
    - fix:Belarusian, Galician and Sinhala show their own country's flag
    - fix:the Options page for Auto-search URLs knows when its checkbox changed, so the change can be saved
    - fix:a crypto address with spaces around it is checked after the spaces are removed
    - fix:no more debug text printed to the console from the interface
    - fix:copying a file no longer fails for missing sources, and files over 2 GiB are copied whole
+   - fix:JPEG images are read with the right number of color components
+   - fix:update announcements that do not name a language reach users of every language, one for a build that is not yours is no longer shown, and an https .torrent link in an announcement opens
+   - fix:the word dictionary behind the search suggestions no longer hangs when it is counted, no longer loses words it was given, and no longer fails when the last word of a prefix is removed
    - fix:common: form posts encode their keys and values, downloads over HTTP send the right referrer and compression headers, ISO times ending in Z are read as UTC, and video and music files with unusual MP4 headers or JPEG headers are read correctly
    - fix:common: Telluride's progress sizes and speeds of 1000 or more are read correctly, and HTML links keep their line breaks
-   - fix:JPEG images are read with the right number of color components
+   - fix:common: MP4 files with a compact sample-size table or optional fragment header fields are read with the right sizes, and Apple music tags with track and disc numbers of 1 to 3 bytes are read correctly
    - change:freeze reports caused by the system's input method (a key press waiting on the Windows text input service, or macOS listing the installed input methods on the first mouse move) are no longer sent, since FrostWire does not run in them
    - change:FrostWire's own sources are compiled as UTF-8 instead of Latin-1, so names with accents are no longer garbled in the program
-   - fix:right-clicking a transfer for the first time no longer freezes the window for seconds on slow computers while the Advanced menu's speed items are prepared
-   - fix:opening the Search tab or showing the first results no longer freezes the window for seconds on slow computers while the search engines' code is read from disk: it is loaded in the background at startup like the rest of the window
-   - fix:hovering a piece in the Transfers' pieces view near the edge of the window no longer freezes the window for a moment on Windows while the info card is created
-   - fix:the first search no longer freezes the window for a moment on slow computers while the file type icons (audio, video, images...) are read from the program: they are loaded first thing at startup now
 
 FrostWire 7.1.6 NOV/26/2026
    - fix:the first search suggestion painted after starting FrostWire no longer freezes the window while Java links its record comparison code (#1563)
