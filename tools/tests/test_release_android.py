@@ -229,6 +229,42 @@ class Deploy(unittest.TestCase):
             self.assertEqual(2, len(asked))
             self.assertIn("merge --ff-only origin/master", asked[0])
 
+    def test_a_path_through_a_symlinked_directory_is_deployed_by_its_real_path(self):
+        import types
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            bare, work = d / "origin.git", d / "cloud"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(bare)], check=True)
+            subprocess.run(["git", "clone", "-q", str(bare), str(work)], check=True, capture_output=True)
+            for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+                subprocess.run(["git", "config", k, v], cwd=work, check=True)
+            (work / "sub").mkdir()
+            (work / "sub" / "a.php").write_text("<?php $x = 1;\n")
+            (work / "link").symlink_to("sub")
+            subprocess.run(["git", "add", "."], cwd=work, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "first"], cwd=work, check=True)
+            subprocess.run(["git", "push", "-q", "origin", "HEAD:master"], cwd=work, check=True, capture_output=True)
+
+            release = ra.Release(types.SimpleNamespace(go=True, apk=None, from_phase=None, only=None, blog_url=None))
+            real_run, real_cloud = ra.run, ra.CLOUD
+
+            def fake_run(cmd, *a, **kw):
+                if cmd[0] == "ssh":
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                return real_run(cmd, *a, **kw)
+
+            ra.run, ra.CLOUD = fake_run, work
+            try:
+                release.deploy_cloud("[www] test", [("link/a.php", "<?php $x = 2;\n")])
+                with self.assertRaises(ra.ReleaseError):  # a syntax error leaves the checkout as it was
+                    release.deploy_cloud("[www] bad", [("link/a.php", "<?php $x = ;\n")])
+            finally:
+                ra.run, ra.CLOUD = real_run, real_cloud
+            remote = subprocess.run(["git", "--git-dir", str(bare), "show", "master:sub/a.php"], capture_output=True, text=True).stdout
+            self.assertEqual("<?php $x = 2;\n", remote)
+            self.assertEqual("<?php $x = 2;\n", (work / "sub" / "a.php").read_text())
+
     def test_a_php_syntax_error_is_not_pushed(self):
         import types
 

@@ -212,6 +212,11 @@ def run(cmd, cwd=None, check=True, env=None, capture=True):
     return r
 
 
+def real_rel(rel):
+    """rel as a path inside the cloud checkout with symlinks resolved (git will not add through one)."""
+    return os.path.relpath((CLOUD / rel).resolve(), CLOUD.resolve())
+
+
 def sha256_file(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -505,21 +510,25 @@ class Release:
 
     def deploy_cloud(self, message, files):
         run(["git", "pull", "-q", "--ff-only", "origin", "master"], cwd=CLOUD)
+        # git refuses paths through a symlink (update.frostwire.com -> com/frostwire/update): use the real ones
+        files = [(real_rel(rel), new) for rel, new in files]
+        rels = [rel for rel, _ in files]
         for rel, new in files:
             (CLOUD / rel).write_text(new)
         try:
-            for rel, _ in files:
+            for rel in rels:
                 if rel.endswith(".php"):
                     run(["php", "-l", rel], cwd=CLOUD)
+            if not run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=CLOUD).stdout.strip():
+                self.log("already deployed")
+            else:
+                run(["git", "add"] + rels, cwd=CLOUD)
+                run(["git", "commit", "-q", "-m", message, "-m", "Done by frostwire/tools/release_android.py"], cwd=CLOUD)
         except ReleaseError:
-            run(["git", "checkout", "--"] + [rel for rel, _ in files], cwd=CLOUD)  # leave the checkout as it was
+            run(["git", "reset", "-q", "HEAD", "--"] + rels, cwd=CLOUD, check=False)
+            run(["git", "checkout", "--"] + rels, cwd=CLOUD)  # leave the checkout as it was
             raise
-        if not run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=CLOUD).stdout.strip():
-            self.log("already deployed")
-        else:
-            run(["git", "add"] + [rel for rel, _ in files], cwd=CLOUD)
-            run(["git", "commit", "-q", "-m", message, "-m", "Done by frostwire/tools/release_android.py"], cwd=CLOUD)
-            run(["git", "push", "-q", "origin", "master"], cwd=CLOUD)
+        run(["git", "push", "-q", "origin", "master"], cwd=CLOUD)
         run(["ssh", "-o", "BatchMode=yes", SERVER, f"cd {SERVER_CHECKOUT} && git fetch -q origin && git merge --ff-only origin/master"])
 
     def phase_website(self):
@@ -531,7 +540,7 @@ class Release:
         self.log("frostwire.com serves " + apk_url(self.version, self.build))
 
     def phase_ota(self):
-        rel = "update.frostwire.com/android.php"
+        rel = "com/frostwire/update/android.php"  # update.frostwire.com is a symlink to com/frostwire/update
         ota = json.loads((ROOT / "android/release/ota.json").read_text())
         new = edit_ota_php((CLOUD / rel).read_text(), ota, date_label(self.today))
         self.deploy_cloud(f"[www] OTA: FrostWire {self.version} build {self.build} for Android", [(rel, new)])
