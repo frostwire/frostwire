@@ -110,4 +110,22 @@ class GridToolTipTest {
           assertTrue(tip.getTipText().contains("1.2 MB/s"), "tip text kept for accessibility");
         });
   }
+
+  /** Icebase #58599dc42611: text() ran a lambda, and linking it took seconds on the EDT. */
+  @Test
+  void textJoinsRowsAndCellsWithoutLinkingALambdaOrStream() throws Exception {
+    assertEquals(
+        "a" + GridToolTip.CELL + "b" + GridToolTip.ROW + "c",
+        GridToolTip.text(new String[] {"a", "b"}, new String[] {"c"}));
+    assertEquals("", GridToolTip.text());
+    assertEquals("", GridToolTip.text(new String[] {}));
+
+    byte[] bytes;
+    try (java.io.InputStream in = GridToolTip.class.getResourceAsStream("GridToolTip.class")) {
+      bytes = in.readAllBytes();
+    }
+    String constants = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
+    assertFalse(constants.contains("lambda$text"), "text() must not use a lambda");
+    assertFalse(constants.contains("java/util/stream"), "text() must not use a stream");
+  }
 }

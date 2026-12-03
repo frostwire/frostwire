@@ -12,8 +12,6 @@ import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.util.Arrays;
-import java.util.stream.Collectors;
 import javax.swing.JLabel;
 import javax.swing.JToolTip;
 import javax.swing.SwingConstants;
@@ -53,11 +51,25 @@ public class GridToolTip extends JToolTip {
     setLayout(new GridBagLayout());
   }
 
-  /** Joins rows of cells into tip text for this tooltip. */
+  /**
+   * Joins rows of cells into tip text for this tooltip. A plain loop: this runs on the EDT when the
+   * tip first shows, and a lambda or stream would link its call site there (Icebase #58599dc42611,
+   * seconds on a slow machine).
+   */
   public static String text(String[]... rows) {
-    return Arrays.stream(rows)
-        .map(cells -> String.join(CELL, cells))
-        .collect(Collectors.joining(ROW));
+    StringBuilder tip = new StringBuilder();
+    for (int r = 0; r < rows.length; r++) {
+      if (r > 0) {
+        tip.append(ROW);
+      }
+      for (int c = 0; c < rows[r].length; c++) {
+        if (c > 0) {
+          tip.append(CELL);
+        }
+        tip.append(rows[r][c]);
+      }
+    }
+    return tip.toString();
   }
 
   @Override
