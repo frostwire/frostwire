@@ -587,9 +587,14 @@ class Release:
         for remote in ("origin/master", "gubatron/master"):
             if run(["git", "merge-base", "--is-ancestor", tagged, remote], cwd=ROOT, check=False).returncode != 0:
                 raise ReleaseError(f"{tag} is not in the history of {remote}")
-        page = run(["curl", "-s", "https://update.frostwire.com/android.php"]).stdout
-        data = json.loads(page[page.index("{"):])
-        if data["v"] != self.version:
+        for attempt in range(6):  # the server may take a moment to serve the new page
+            page = run(["curl", "-s", f"https://update.frostwire.com/android.php?t={int(time.time())}"]).stdout
+            data = json.loads(page[page.index("{"):])
+            if data["v"] == self.version:
+                break
+            if attempt < 5:
+                time.sleep(10)
+        else:
             raise ReleaseError(f"update.frostwire.com answers {data['v']}")
         self.log(f"released {self.version} build {self.build}: APK sha256 {facts['sha256']} {apk_url(self.version, self.build)}")
 
