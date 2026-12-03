@@ -71,7 +71,8 @@ public class PieceDetailsRealTest {
           }
           return true;
         },
-        "the peer's pieces arrived");
+        "the peer's pieces arrived",
+        () -> TestEngine.describe(handle));
     return handle;
   }
 

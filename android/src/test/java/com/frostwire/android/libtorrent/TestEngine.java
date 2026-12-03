@@ -21,7 +21,9 @@ import com.frostwire.jlibtorrent.SessionManager;
 import com.frostwire.jlibtorrent.SessionParams;
 import com.frostwire.jlibtorrent.SettingsPack;
 import com.frostwire.jlibtorrent.TorrentBuilder;
+import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.jlibtorrent.TorrentStatus;
 import com.frostwire.jlibtorrent.Vectors;
 import com.frostwire.jlibtorrent.swig.create_flags_t;
 import com.frostwire.jlibtorrent.swig.entry;
@@ -39,6 +41,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * A running {@link BTEngine} of its own, not the application's singleton, with its context in a
@@ -189,6 +192,42 @@ public final class TestEngine implements AutoCloseable {
       builder.flags(flags);
     }
     return TorrentInfo.bdecode(builder.generate().entry().bencode());
+  }
+
+  /**
+   * Like {@link #await(BooleanSupplier, String)}, and a timeout also says what {@code state}
+   * reports (a CI log has no debugger: a transfer whose peer never connected must say so).
+   */
+  public static void await(BooleanSupplier condition, String what, Supplier<String> state) {
+    try {
+      await(condition, what);
+    } catch (AssertionError e) {
+      throw new AssertionError(e.getMessage() + " [" + state.get() + "]", e);
+    }
+  }
+
+  /** What a failure message says about a torrent: its state, progress, peers and connections. */
+  public static String describe(TorrentHandle handle) {
+    try {
+      if (handle == null || !handle.isValid()) {
+        return "the torrent handle is gone";
+      }
+      TorrentStatus s = handle.status();
+      return "state="
+          + s.state()
+          + " progress="
+          + Math.round(s.progress() * 100)
+          + "% peers="
+          + s.numPeers()
+          + " (list "
+          + s.listPeers()
+          + ") connections="
+          + s.numConnections()
+          + " seeds="
+          + s.numSeeds();
+    } catch (Throwable unreadable) {
+      return "the torrent could not be read: " + unreadable;
+    }
   }
 
   /** Waits for {@code condition}, failing the test after {@link #TIMEOUT_SECONDS}. */
