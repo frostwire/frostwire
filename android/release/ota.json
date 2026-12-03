@@ -1,0 +1,25 @@
+{
+  "version": "3.3.0",
+  "build": "782",
+  "highlights": [
+    "FrostWire {version} BUILD {build} {date} is out. Highlights since 3.2.5:",
+    "New: Telluride, the engine that finds the video and audio behind the links you paste, is rewritten as a native program: cloud video search and link resolution are much faster (a YouTube link in about a second), it uses less memory and battery, and the app is about 38 MB smaller.",
+    "New: it understands many more sites by itself: Facebook, Instagram, Threads, X, TikTok and many video sites, next to YouTube and SoundCloud, and only lists the links the site really answers.",
+    "Android 16 no longer kills FrostWire in the background after a long download or seeding session.",
+    "Safer: libtorrent 2.1.3 with the security fixes since 2.1.2, and a crafted zip file can no longer write outside its folder.",
+    "Transfers: a torrent you picked only some files of shows the right time remaining, paused transfers find peers sooner when they resume, and the Files tab opens quickly with thousands of files.",
+    "Fewer crashes in the Transfers screen, the music player and the magnet and download dialogs."
+  ],
+  "updateMessages": {
+    "en": "FrostWire {version} is ready: the new Telluride engine finds the videos behind links much faster (a YouTube link in about a second), with less memory and battery use and an app 38 MB smaller. Many more sites work, Android 16 no longer closes long downloads, and libtorrent 2.1.3 brings security fixes.",
+    "es": "FrostWire {version} está listo: el nuevo motor Telluride encuentra los videos detrás de los enlaces mucho más rápido (un enlace de YouTube en cerca de un segundo), con menos memoria y batería y una app 38 MB más pequeña. Funcionan muchos más sitios, Android 16 ya no cierra las descargas largas y libtorrent 2.1.3 trae correcciones de seguridad.",
+    "pt": "O FrostWire {version} está pronto: o novo motor Telluride encontra os vídeos por trás dos links muito mais rápido (um link do YouTube em cerca de um segundo), com menos memória e bateria e um app 38 MB menor. Muito mais sites funcionam, o Android 16 não encerra mais downloads longos e o libtorrent 2.1.3 traz correções de segurança.",
+    "fr": "FrostWire {version} est prêt : le nouveau moteur Telluride trouve les vidéos derrière les liens bien plus vite (un lien YouTube en environ une seconde), avec moins de mémoire et de batterie et une appli plus légère de 38 Mo. Beaucoup plus de sites fonctionnent, Android 16 ne ferme plus les longs téléchargements et libtorrent 2.1.3 apporte des correctifs de sécurité."
+  },
+  "marketMessages": {
+    "en": "FrostWire {version} is available, with the new Telluride engine: videos behind links are found much faster, with less memory and battery use, in an app 38 MB smaller, plus many more supported sites and a fix for Android 16 closing long downloads.",
+    "es": "FrostWire {version} está disponible, con el nuevo motor Telluride: los videos detrás de los enlaces se encuentran mucho más rápido, con menos memoria y batería, en una app 38 MB más pequeña, además de muchos más sitios y una corrección para que Android 16 no cierre las descargas largas.",
+    "pt": "O FrostWire {version} está disponível, com o novo motor Telluride: os vídeos por trás dos links são encontrados muito mais rápido, com menos memória e bateria, em um app 38 MB menor, além de muito mais sites e uma correção para o Android 16 não encerrar downloads longos.",
+    "fr": "FrostWire {version} est disponible, avec le nouveau moteur Telluride : les vidéos derrière les liens sont trouvées bien plus vite, avec moins de mémoire et de batterie, dans une appli plus légère de 38 Mo, plus beaucoup plus de sites et un correctif pour qu'Android 16 ne ferme plus les longs téléchargements."
+  }
+}
