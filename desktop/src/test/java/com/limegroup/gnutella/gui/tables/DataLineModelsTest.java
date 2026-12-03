@@ -104,6 +104,21 @@ class DataLineModelsTest {
       setRows(lines);
     }
 
+    /**
+     * False for a test that drives the resort itself with {@link #sortNow()}: the model's
+     * background resort captures the sort direction when it starts, so one that was started by an
+     * earlier sort(col) can finish after a later sort(col) and sortNow() and write the old order
+     * over the new one (it corrects itself on its next pass, after the assertion has run).
+     */
+    boolean backgroundResort = true;
+
+    @Override
+    public void resort() {
+      if (backgroundResort) {
+        super.resort();
+      }
+    }
+
     void sortNow() {
       doResort();
     }
@@ -290,6 +305,7 @@ class DataLineModelsTest {
   @Test
   void resortOrdersRowsByTheActiveColumnInBothDirections() {
     BasicModel m = new BasicModel();
+    m.backgroundResort = false;
     for (String s : new String[] {"pear", "fig", "banana", "kiwi"}) {
       m.add(s, m.getRowCount());
     }
