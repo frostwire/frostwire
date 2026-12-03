@@ -30,7 +30,7 @@ The main software architecture (how things are organized) depends on the late
 layout has been simplified enourmously for FrostWire 6.
 
 - The BitTorrent power comes from the [frostwire-jlibtorrent](https://github.com/frostwire/frostwire-jlibtorrent) library.
-- Video downloading from hundreds of websites comes from [Telluride](/telluride) a [yt_dlp](https://github.com/yt-dlp/yt-dlp/) wrapper.
+- Video downloading from hundreds of websites comes from [Telluride](/telluride), a small native (Rust) downloader with its own extractors for the most popular video and audio sites, ported from [yt-dlp](https://github.com/yt-dlp/yt-dlp/) and built into one executable with no Python runtime.
 - Media playback comes from the [MPlayer](http://www.mplayerhq.hu/design7/news.html) project
 - The good looks and skinning system comes from the Substance skinning project (which we've had to maintain on our repo to make it fit FrostWire needs)
 - HTTP interaction comes from the [Apache Commons](http://commons.apache.org/) project
@@ -224,7 +224,6 @@ Frostwire Desktop is offered under the [GNU General Public License Version 3 (GP
 ### Official FrostWire sites
 
 [Main Website Frostwire.com](https://www.frostwire.com) |
-[FrostWire SubReddit](https://reddit.com/frostwire) |
 [FrostWire Discord Chatrooms](https://www.frostwire.com/chat) |
 [Facebook](http://www.facebook.com/FrostWireOfficial) |
 [Twitter @frostwire](https://twitter.com/frostwire) |

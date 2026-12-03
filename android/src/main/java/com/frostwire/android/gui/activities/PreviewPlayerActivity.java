@@ -236,8 +236,8 @@ public final class PreviewPlayerActivity extends AbstractActivity
   }
 
   private void onDownloadButtonClick() {
-    if (Ref.alive(srRef)) {
-      final FileSearchResult fileSearchResult = srRef.get();
+    final FileSearchResult fileSearchResult = Ref.get(srRef);
+    if (fileSearchResult != null) {
       NewTransferDialog dlg = NewTransferDialog.newInstance(fileSearchResult, false, this);
       dlg.show(
           getSupportFragmentManager(), AbstractDialog.getSuggestedTAG(NewTransferDialog.class));
@@ -432,9 +432,10 @@ public final class PreviewPlayerActivity extends AbstractActivity
       final WeakReference<PreviewPlayerActivity> contextRef) {
     SystemUtils.postToUIThread(
         () -> {
-          if (Ref.alive(contextRef)) {
-            contextRef.get().finish();
-            UIUtils.showLongMessage(contextRef.get(), R.string.check_internet_connection);
+          PreviewPlayerActivity activity = Ref.get(contextRef);
+          if (activity != null) {
+            activity.finish();
+            UIUtils.showLongMessage(activity, R.string.check_internet_connection);
           }
         });
   }

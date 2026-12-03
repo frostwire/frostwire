@@ -46,14 +46,13 @@ import com.frostwire.android.BuildConfig;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
-import com.frostwire.android.core.TellurideCourier;
+import com.frostwire.android.core.Telluride;
+import com.frostwire.android.core.TellurideCourierSearchPerformer;
 import com.frostwire.android.gui.AndroidSearchEngines;
 import com.frostwire.android.gui.SearchMediator;
 import com.frostwire.android.gui.adapters.PromotionDownloader;
 import com.frostwire.android.gui.adapters.SearchResultListAdapter;
 import com.frostwire.android.gui.adapters.SearchResultListAdapter.FilteredSearchResults;
-import com.frostwire.android.gui.dialogs.AbstractConfirmListDialog;
-import com.frostwire.android.gui.dialogs.ConfirmListDialogDefaultAdapter;
 import com.frostwire.android.gui.dialogs.HandpickedTorrentDownloadDialogOnFetch;
 import com.frostwire.android.gui.dialogs.NewTransferDialog;
 import com.frostwire.android.gui.dialogs.TellurideSearchResultDownloadDialog;
@@ -104,7 +103,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * @author gubatron
  * @author aldenml
  */
-public final class SearchFragment extends AbstractFragment
+public class SearchFragment extends AbstractFragment
     implements MainFragment,
         OnDialogClickListener,
         SearchProgressView.CurrentQueryReporter,
@@ -148,6 +147,11 @@ public final class SearchFragment extends AbstractFragment
     lastInstance = this;
   }
 
+  /** Runs {@code task} on one of the app's background threads, a test runs it on its own. */
+  void postInBackground(SystemUtils.HandlerThreadName thread, Runnable task) {
+    postToHandler(thread, task);
+  }
+
   private void setupPromoSlides() {
     if (slides != null) {
       promotions.setSlides(slides);
@@ -162,7 +166,8 @@ public final class SearchFragment extends AbstractFragment
     }
   }
 
-  private List<Slide> loadSlidesInBackground() {
+  /** Reads the promotions from the server, off the main thread; a test returns its own. */
+  List<Slide> loadSlidesInBackground() {
     SystemUtils.ensureBackgroundThreadOrCrash("SearchFragment::loadSlidesInBackground");
     try {
       HttpClient http = HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH);
@@ -367,7 +372,7 @@ public final class SearchFragment extends AbstractFragment
 
     showSupportBanner();
 
-    postToHandler(
+    postInBackground(
         SEARCH_PERFORMER, () -> SearchMediator.instance().performTellurideSearch(pageUrl));
     searchInput.setText(" "); // an empty space so the 'x' button is shown.
     switchView(view, R.id.fragment_search_list);
@@ -528,8 +533,7 @@ public final class SearchFragment extends AbstractFragment
     SystemUtils.ensureUIThreadOrCrash("SearchFragment::cancelSearch");
     adapter.clear();
     fileTypeCounter.clear();
-    postToHandler(SEARCH_PERFORMER, () -> SearchMediator.instance().cancelSearch());
-    postToHandler(SEARCH_PERFORMER, TellurideCourier::abortCurrentQuery);
+    postInBackground(SEARCH_PERFORMER, () -> SearchMediator.instance().cancelSearch());
     searchInput.setFileTypeCountersVisible(false);
     hideSupportBanner();
     currentQuery = null;
@@ -697,12 +701,11 @@ public final class SearchFragment extends AbstractFragment
   @Override
   public void onDialogClick(String tag, int which) {
     if (tag.equals(NewTransferDialog.TAG) && which == Dialog.BUTTON_POSITIVE) {
-      if (Ref.alive(NewTransferDialog.srRef)) {
-        startDownload(
-            this.getActivity(),
-            NewTransferDialog.srRef.get(),
-            getString(R.string.download_added_to_queue));
-        SearchMediator.instance().markOpened(NewTransferDialog.srRef.get(), adapter);
+      // read once: the result is only weakly held while the dialog is open
+      FileSearchResult sr = Ref.get(NewTransferDialog.srRef);
+      if (sr != null) {
+        startDownload(this.getActivity(), sr, getString(R.string.download_added_to_queue));
+        SearchMediator.instance().markOpened(sr, adapter);
       }
     }
   }
@@ -721,18 +724,7 @@ public final class SearchFragment extends AbstractFragment
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.DOWNLOADER,
         () -> {
-          TellurideSearchResultDownloadDialog.TellurideSearchResultDownloadDialogAdapter
-              tellurideSearchResultDownloadDialogAdapter =
-                  new TellurideSearchResultDownloadDialog
-                      .TellurideSearchResultDownloadDialogAdapter(
-                      getContext(),
-                      new ArrayList<>(),
-                      AbstractConfirmListDialog.SelectionMode.SINGLE_SELECTION);
-          TellurideCourier.SearchPerformer<ConfirmListDialogDefaultAdapter<TellurideSearchResult>>
-              searchPerformer =
-                  new TellurideCourier.SearchPerformer<>(
-                      1, sr.getDetailsUrl(), tellurideSearchResultDownloadDialogAdapter);
-          searchPerformer.perform();
+          List<TellurideSearchResult> formats = Telluride.video(sr.getDetailsUrl());
 
           // Return to the UI thread to display the dialog
           SystemUtils.postToUIThread(
@@ -745,8 +737,7 @@ public final class SearchFragment extends AbstractFragment
                 }
                 Context ctx = getContext() != null ? getContext() : getApplicationContext();
                 TellurideSearchResultDownloadDialog dlg =
-                    TellurideSearchResultDownloadDialog.newInstance(
-                        ctx, tellurideSearchResultDownloadDialogAdapter.getFullList());
+                    TellurideSearchResultDownloadDialog.newInstance(ctx, formats);
 
                 FragmentManager fragmentManager = null;
                 try {
@@ -896,6 +887,15 @@ public final class SearchFragment extends AbstractFragment
     @Override
     public void onError(long token, SearchError error) {
       LOG.error("Some error in search stream: " + error);
+      // Telluride says why a pasted link found nothing (a site that only a browser can open):
+      // an empty list alone looks like a bug.
+      if (error != null
+          && error.code() == TellurideCourierSearchPerformer.ERROR_CODE
+          && searchFragment.isAdded()
+          && token == SearchMediator.instance().getCurrentSearchToken()) {
+        SystemUtils.postToUIThread(
+            () -> UIUtils.showLongMessage(searchFragment.getActivity(), error.message()));
+      }
     }
 
     @Override
@@ -969,7 +969,8 @@ public final class SearchFragment extends AbstractFragment
         // UI first so promotions disappear and the spinner shows immediately;
         // Distributed / mesh results can take many seconds.
         fragment.prepareUIForSearch(mediaTypeId);
-        postToHandler(SEARCH_PERFORMER, () -> SearchMediator.instance().performSearch(query));
+        fragment.postInBackground(
+            SEARCH_PERFORMER, () -> SearchMediator.instance().performSearch(query));
       }
     }
 
@@ -982,7 +983,7 @@ public final class SearchFragment extends AbstractFragment
       // field — tapping a tab should restore the query box for clear / re-search.
       fragment.showSearchBox();
       if (fragment.adapter.getFileType() != mediaTypeId) {
-        postToHandler(
+        fragment.postInBackground(
             SystemUtils.HandlerThreadName.CONFIG_MANAGER,
             () -> ConfigurationManager.instance().setLastMediaTypeFilter(mediaTypeId));
         fragment.adapter.setFileType(
@@ -1074,7 +1075,8 @@ public final class SearchFragment extends AbstractFragment
           return;
         }
         searchFragment.prepareUIForSearch(adapter.getFileType());
-        postToHandler(SEARCH_PERFORMER, () -> SearchMediator.instance().performSearch(query));
+        searchFragment.postInBackground(
+            SEARCH_PERFORMER, () -> SearchMediator.instance().performSearch(query));
       }
       // cancel
       else {

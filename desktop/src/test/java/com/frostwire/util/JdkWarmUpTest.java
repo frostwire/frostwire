@@ -248,18 +248,31 @@ class JdkWarmUpTest {
   }
 
   /**
-   * Lite skips the font sweep (frostwire/frostwire#1555): the warm-up then has one thread fewer, so
-   * it still reports itself done; Full sweeps.
+   * Lite runs a cheap subset of the font sweep (frostwire/frostwire#1555, #1562): the warm-up has
+   * the same three threads in both modes, and finishes when all three are done.
    */
   @Test
-  void liteSkipsTheFontSweepAndStillFinishes() throws Exception {
-    assertEquals(3, JdkWarmUp.warmUpThreads(true));
-    assertEquals(2, JdkWarmUp.warmUpThreads(false));
+  void liteRunsTheCheapFontSweepAndStillFinishes() throws Exception {
+    assertEquals(3, JdkWarmUp.warmUpThreads());
     WarmUpProgress progress = new WarmUpProgress();
-    progress.start(JdkWarmUp.warmUpThreads(false), 0);
+    progress.start(JdkWarmUp.warmUpThreads(), 0);
     progress.stepFinished(1);
     progress.stepFinished(2);
-    assertTrue(progress.snapshot(3).done(), "without the sweep the warm-up never finishes");
+    assertFalse(progress.snapshot(3).done(), "the Lite sweep is a step too");
+    progress.stepFinished(3);
+    assertTrue(progress.snapshot(4).done());
+    String start = methodSource("public static void startInBackground(").replaceAll("\\s+", "");
+    assertTrue(
+        start.contains("}else{")
+            && start.contains(
+                "startFallbackFontSweep(MAIN_WINDOW_SHOWN,MAIN_WINDOW_WAIT_MS,tracked(JdkWarmUp::sweepFallbackFontsLite));"),
+        "Lite doesn't start its cheap sweep");
+    assertTrue(JdkWarmUp.LITE_SWEEP_FONTS >= 1 && JdkWarmUp.LITE_SWEEP_FONTS <= 3);
+    String liteSweep =
+        methodSource("private static void sweepFallbackFontsLite() {").replaceAll("\\s+", "");
+    assertTrue(liteSweep.contains("rasterizeGlyphs(font,desktopHints,SCRIPT_GLYPH_SAMPLE)"));
+    assertFalse(liteSweep.contains("initializeAllSlots"), "Lite loads every slot");
+    assertFalse(liteSweep.contains("createSlotStrikes"), "Lite creates every slot's strike");
     String initializer =
         Files.readString(
                 Path.of(System.getProperty("user.dir"))
@@ -647,6 +660,47 @@ class JdkWarmUpTest {
   }
 
   /**
+   * The menus' and the search field's UI classes, the HTML text views of the update popup and
+   * TextLayout were first initialized on the EDT (frostwire/frostwire#1617).
+   */
+  @Test
+  void theMenuTextFieldHtmlAndTextLayoutClassesAreInitializedOffTheEdt() {
+    for (String className :
+        List.of(
+            "javax.swing.plaf.basic.BasicMenuUI",
+            "javax.swing.plaf.synth.SynthMenuUI",
+            "javax.swing.plaf.basic.BasicMenuBarUI",
+            "javax.swing.plaf.synth.SynthMenuBarUI",
+            "javax.swing.text.JTextComponent",
+            "javax.swing.JTextField",
+            "javax.swing.text.DefaultCaret",
+            "javax.swing.plaf.synth.SynthTextFieldUI",
+            "javax.swing.plaf.basic.BasicHTML",
+            "javax.swing.text.html.StyleSheet",
+            "javax.swing.text.html.BlockView",
+            "java.awt.font.TextLayout")) {
+      assertTrue(
+          JdkWarmUp.MAIN_WINDOW_CLASSES_TO_INITIALIZE.contains(className),
+          className + " is not initialized by the startup thread");
+      assertDoesNotThrow(() -> Class.forName(className), className);
+    }
+  }
+
+  /**
+   * Path2D.getPathIterator constructs an iterator nested in Path2D.Double/Float: a skin painting a
+   * gradient loaded it on the EDT (Icebase #c984d7010b0f, frostwire/frostwire#1619).
+   */
+  @Test
+  void thePathIteratorClassesOfPath2DAreInitializedOffTheEdt() {
+    for (String className : List.of("java.awt.geom.Path2D$Double", "java.awt.geom.Path2D$Float")) {
+      assertTrue(
+          JdkWarmUp.MAIN_WINDOW_CLASSES_TO_INITIALIZE.contains(className),
+          className + " is not initialized by the startup thread");
+      assertDoesNotThrow(() -> Class.forName(className), className);
+    }
+  }
+
+  /**
    * The search field's suggestions list was the first JList: BasicListUI's static initializer ran
    * on the EDT as the first suggestions popped up (Icebase #c0e323953897,
    * frostwire/frostwire#1501).
@@ -855,6 +909,159 @@ class JdkWarmUpTest {
     assertDoesNotThrow(JdkWarmUp::initializeSplashClasses);
   }
 
+  /** Icebase #ef148312442a: Lite reads the installed font list once, off the EDT. */
+  @Test
+  public void liteSweepReadsTheInstalledFontList() throws IOException {
+    String source =
+        Files.readString(
+                Path.of(System.getProperty("user.dir"))
+                    .resolve("src/main/java/com/frostwire/util/JdkWarmUp.java"))
+            .replaceAll("\\s+", "");
+    String lite = source.substring(source.indexOf("privatestaticvoidsweepFallbackFontsLite(){"));
+    lite = lite.substring(0, lite.indexOf("staticvoidreadInstalledFontList"));
+    assertTrue(lite.contains("readInstalledFontList();"), "Lite doesn't read the font list");
+    int priority = Thread.currentThread().getPriority();
+    assertDoesNotThrow(JdkWarmUp::readInstalledFontList);
+    assertEquals(priority, Thread.currentThread().getPriority(), "the priority was not restored");
+  }
+
+  /**
+   * After the installed font list is read, the JDK has registered every font file: a later
+   * Font.canDisplay does not read them on the EDT (Icebase #8e12d60730cc).
+   */
+  @Test
+  void readingTheInstalledFontListRegistersEveryFontFile() throws Exception {
+    Process probe =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djava.awt.headless=true",
+                "--add-opens",
+                "java.desktop/sun.font=ALL-UNNAMED",
+                "-cp",
+                System.getProperty("java.class.path"),
+                FontFilesProbe.class.getName())
+            .redirectErrorStream(true)
+            .start();
+    String log = new String(probe.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    assertTrue(probe.waitFor(120, TimeUnit.SECONDS), "probe timed out");
+    assertEquals(0, probe.exitValue(), log);
+    assertTrue(log.contains("registered=true"), log);
+  }
+
+  /** Runs in a fresh JVM: reads the font list the way the Lite warm-up does. */
+  static final class FontFilesProbe {
+    public static void main(String[] args) throws Exception {
+      Object manager =
+          Class.forName("sun.font.FontManagerFactory").getMethod("getInstance").invoke(null);
+      Field registered = null;
+      for (Class<?> c = manager.getClass();
+          c != null && registered == null;
+          c = c.getSuperclass()) {
+        try {
+          registered = c.getDeclaredField("loadedAllFontFiles");
+        } catch (NoSuchFieldException ignored) {
+        }
+      }
+      registered.setAccessible(true);
+      JdkWarmUp.readInstalledFontList();
+      System.out.println("registered=" + registered.getBoolean(manager));
+    }
+  }
+
+  /** Icebase #163e75738185, #fff67e91c0fb, #ac1856c09d92: the AA shape pipeline's first use. */
+  @Test
+  public void startupInitializesTheAntiAliasedShapePipeline() {
+    for (String name :
+        List.of(
+            "sun.java2d.pipe.PixelToParallelogramConverter",
+            "sun.java2d.pipe.AAShapePipe",
+            "sun.java2d.pipe.AlphaPaintPipe",
+            "sun.java2d.loops.MaskBlit")) {
+      assertTrue(
+          JdkWarmUp.OPTIONAL_JDK_CLASSES_TO_INITIALIZE.contains(name), name + " is not warmed up");
+    }
+    assertDoesNotThrow(
+        () -> JdkWarmUp.initializeOptionalClasses(JdkWarmUp.OPTIONAL_JDK_CLASSES_TO_INITIALIZE));
+  }
+
+  /** Icebase #692d1188f8b1: QuestionsHandler read its properties file on the EDT. */
+  @Test
+  public void mainWindowWarmUpInitializesTheSettingsGroupsThatReadFiles() throws IOException {
+    for (String group :
+        List.of("LimeProps", "InstallSettings", "QuestionsHandler", "TablesHandlerSettings")) {
+      assertTrue(
+          JdkWarmUp.SETTINGS_GROUPS_TO_INITIALIZE.contains(
+              "com.limegroup.gnutella.settings." + group),
+          group + " is not initialized off the EDT");
+    }
+    String source =
+        Files.readString(
+                Path.of(System.getProperty("user.dir"))
+                    .resolve("src/main/java/com/frostwire/util/JdkWarmUp.java"))
+            .replaceAll("\\s+", "");
+    assertTrue(
+        source.contains("warmUpToolTipManager();initializeClasses(SETTINGS_GROUPS_TO_INITIALIZE);"),
+        "the main-window warm-up skips the settings groups");
+    // Every class that builds a settings file in its static initializer is listed.
+    try (var files = Files.walk(Path.of("src/main/java/com/limegroup/gnutella/settings"))) {
+      for (Path file :
+          (Iterable<Path>) files.filter(f -> f.toString().endsWith(".java"))::iterator) {
+        String text = Files.readString(file);
+        if (text.contains("extends LimeWireSettings")) {
+          String name = file.getFileName().toString().replace(".java", "");
+          assertTrue(
+              JdkWarmUp.SETTINGS_GROUPS_TO_INITIALIZE.contains(
+                  "com.limegroup.gnutella.settings." + name),
+              name + " reads a file in its static initializer and is not warmed up");
+        }
+      }
+    }
+  }
+
+  /** Icebase #4c2a010a8600: the shared ToolTipManager was first built on the EDT by a menu. */
+  @Test
+  public void mainWindowWarmUpBuildsTheSharedToolTipManager() throws IOException {
+    String source =
+        Files.readString(
+                Path.of(System.getProperty("user.dir"))
+                    .resolve("src/main/java/com/frostwire/util/JdkWarmUp.java"))
+            .replaceAll("\\s+", "");
+    String step =
+        source.substring(source.indexOf("initializeClasses(MAIN_WINDOW_CLASSES_TO_INITIALIZE);"));
+    step = step.substring(0, step.indexOf("rasterizeGlyphs"));
+    assertTrue(step.contains("warmUpToolTipManager();"), "the main-window step skips the tooltips");
+    assertDoesNotThrow(JdkWarmUp::warmUpToolTipManager);
+    assertNotNull(javax.swing.ToolTipManager.sharedInstance());
+  }
+
+  /**
+   * Icebase #33dcf3f555cc: with FlatLaf installed on Windows the splash's root pane asked
+   * FlatNativeWindowBorder whether native borders are supported, which extracted and loaded
+   * FlatLaf's DLL on the EDT. The splash pre-step does that off the EDT.
+   */
+  @Test
+  public void splashPreStepLoadsFlatLafNativeWindowBorderOffTheEdt() throws IOException {
+    String source =
+        Files.readString(
+                Path.of(System.getProperty("user.dir"))
+                    .resolve("src/main/java/com/frostwire/util/JdkWarmUp.java"))
+            .replaceAll("\\s+", "");
+    String splash = source.substring(source.indexOf("publicstaticvoidinitializeSplashClasses(){"));
+    splash = splash.substring(0, splash.indexOf("staticvoidwarmFlatLafNativeWindowBorder"));
+    assertTrue(
+        splash.contains("warmFlatLafNativeWindowBorder(UIManager.getLookAndFeel())"),
+        "the splash pre-step doesn't warm FlatLaf's native window border");
+    assertTrue(
+        source.contains("FlatNativeWindowBorder.isSupported();"),
+        "the warm-up doesn't ask FlatNativeWindowBorder");
+    assertDoesNotThrow(() -> JdkWarmUp.warmFlatLafNativeWindowBorder(null));
+    assertDoesNotThrow(
+        () ->
+            JdkWarmUp.warmFlatLafNativeWindowBorder(new javax.swing.plaf.metal.MetalLookAndFeel()));
+    assertDoesNotThrow(
+        () -> JdkWarmUp.warmFlatLafNativeWindowBorder(new com.formdev.flatlaf.FlatLightLaf()));
+  }
+
   /**
    * The splash is FrostWire's first native window, and creating its screen surface registered
    * Java2D's rendering loops (GraphicsPrimitiveMgr) and, on Windows, the GDI blit loops
@@ -874,6 +1081,130 @@ class JdkWarmUpTest {
     assertTrue(windows.contains("sun.java2d.windows.GDIWindowSurfaceData"), windows.toString());
     assertEquals(classes, windows.subList(0, classes.size()));
     assertFalse(classes.contains("sun.java2d.windows.GDIWindowSurfaceData"));
+  }
+
+  /** First-use Swing/JDK class init folded into frostwire/frostwire#1563 (many Icebase ids). */
+  @Test
+  void theFirstUseSwingAndJdkClassesAreInitializedAfterTheSplash() {
+    for (String className :
+        List.of(
+            "javax.swing.plaf.basic.BasicTableHeaderUI",
+            "javax.swing.plaf.basic.BasicSliderUI",
+            "javax.swing.plaf.synth.SynthSliderUI",
+            "javax.swing.plaf.synth.SynthCheckBoxUI",
+            "javax.swing.ClientPropertyKey",
+            "javax.swing.JMenuBar",
+            "javax.swing.JMenu",
+            "javax.swing.JPopupMenu",
+            "javax.swing.JMenuItem",
+            "javax.swing.JCheckBoxMenuItem",
+            "javax.swing.plaf.basic.BasicPopupMenuUI",
+            "javax.swing.ToolTipManager",
+            "java.util.concurrent.DelayQueue",
+            "javax.swing.JSlider",
+            "java.awt.MultipleGradientPaint",
+            "java.awt.LinearGradientPaint",
+            "java.awt.geom.Area",
+            "com.frostwire.search.PerformersHelper")) {
+      assertTrue(
+          JdkWarmUp.MAIN_WINDOW_CLASSES_TO_INITIALIZE.contains(className),
+          className + " is not initialized by the startup thread");
+    }
+  }
+
+  @Test
+  void theSplashProgressBarClassesAreInitializedBeforeTheSplash() {
+    for (String className :
+        List.of(
+            "javax.swing.JProgressBar",
+            "javax.swing.plaf.basic.BasicProgressBarUI",
+            "javax.swing.plaf.synth.SynthProgressBarUI",
+            "javax.swing.DefaultBoundedRangeModel",
+            "javax.swing.Box")) {
+      assertTrue(
+          JdkWarmUp.SPLASH_CLASSES_TO_INITIALIZE.contains(className),
+          className + " is not initialized before the splash");
+    }
+  }
+
+  @Test
+  void theSearchTabsSlideshowAndTheGuiPackageAreLoadedWithTheAppClasses() {
+    for (String pkg :
+        List.of(
+            "com.frostwire.gui",
+            "com.frostwire.gui.components.slides",
+            "com.frostwire.gui.filters")) {
+      assertTrue(JdkWarmUp.APP_PACKAGES_TO_LOAD.contains(pkg), pkg + " is not preloaded");
+    }
+  }
+
+  /**
+   * SearchEngines' constructor names each web engine (YTSearchPattern...) and the first results are
+   * ranked with PerformersHelper; none of their packages was listed, so a slow disk made the EDT
+   * read them from the jar (Icebase #c8c6c219d279, #438732e6a1f0, #6034b4c025f0).
+   */
+  @Test
+  void theSearchEnginesAndTheirPerformerBaseAreInAPreloadedPackage() throws Exception {
+    for (String className :
+        List.of(
+            "com.frostwire.search.PerformersHelper",
+            "com.frostwire.search.yt.YTSearchPattern",
+            "com.frostwire.search.soundcloud.SoundcloudSearchPattern",
+            "com.frostwire.search.internetarchive.InternetArchiveSearchPattern",
+            "com.frostwire.search.torrentscsv.TorrentsCSVSearchPattern")) {
+      Class<?> c = Class.forName(className, false, getClass().getClassLoader());
+      assertTrue(
+          JdkWarmUp.APP_PACKAGES_TO_LOAD.contains(c.getPackageName()),
+          className + " is not preloaded");
+    }
+  }
+
+  @Test
+  void theAppClassesTheEdtLoadedOnFirstUseAreInAPreloadedPackage() throws Exception {
+    List<String> packages = new ArrayList<>(JdkWarmUp.APP_PACKAGES_TO_LOAD);
+    packages.addAll(JdkWarmUp.SPLASH_PACKAGES_TO_LOAD);
+    for (String className :
+        List.of(
+            "com.limegroup.gnutella.gui.search.SearchMediator",
+            "com.limegroup.gnutella.gui.search.SearchResultDisplayer",
+            "com.limegroup.gnutella.gui.search.SearchResultDataLine",
+            "com.limegroup.gnutella.gui.ResourceManager",
+            "org.limewire.collection.FixedsizeForgetfulHashMap",
+            "com.frostwire.gui.theme.DisabledIcons",
+            "com.frostwire.gui.components.slides.MultimediaSlideshowPanel",
+            "com.frostwire.gui.library.LibraryExplorer",
+            "com.frostwire.gui.updates.UpdateManager",
+            "com.frostwire.gui.searchfield.SearchField",
+            "com.frostwire.gui.searchfield.MatchHighlightingCellRenderer",
+            "com.limegroup.gnutella.gui.StatusLine")) {
+      Class<?> c = Class.forName(className, false, getClass().getClassLoader());
+      assertTrue(packages.contains(c.getPackageName()), className + " is not preloaded");
+    }
+  }
+
+  @Test
+  void everyListedFirstUseClassExistsOrIsOptional() {
+    for (String className : JdkWarmUp.SPLASH_CLASSES_TO_INITIALIZE) {
+      assertDoesNotThrow(() -> Class.forName(className), className);
+    }
+    // Optional JDK-internal classes are skipped safely, present or not, and never throw.
+    assertDoesNotThrow(
+        () ->
+            JdkWarmUp.initializeOptionalClasses(
+                List.of("no.such.Clazz", "sun.java2d.marlin.RendererContext")));
+    assertDoesNotThrow(
+        () -> JdkWarmUp.initializeOptionalClasses(JdkWarmUp.OPTIONAL_JDK_CLASSES_TO_INITIALIZE));
+    assertTrue(
+        JdkWarmUp.OPTIONAL_JDK_CLASSES_TO_INITIALIZE.contains("sun.java2d.marlin.RendererContext"));
+  }
+
+  @Test
+  void theOptionalJdkClassesAreInitializedRightAfterTheMainWindowClasses() throws Exception {
+    String source = methodSource("private static void warmUp(").replaceAll("\\s+", "");
+    assertTrue(
+        source.contains(
+            "initializeClasses(MAIN_WINDOW_CLASSES_TO_INITIALIZE);"
+                + "initializeOptionalClasses(OPTIONAL_JDK_CLASSES_TO_INITIALIZE);"));
   }
 
   @Test
@@ -1976,5 +2307,16 @@ class JdkWarmUpTest {
         JdkWarmUp.loadLookAndFeelPackages(UIManager.getLookAndFeel());
       }
     }
+  }
+
+  @Test
+  void theOptionalListHasTheShutdownHelperAndTheD3DPaints() {
+    assertTrue(
+        JdkWarmUp.OPTIONAL_JDK_CLASSES_TO_INITIALIZE.contains("sun.reflect.misc.MethodUtil"));
+    assertTrue(JdkWarmUp.OPTIONAL_JDK_CLASSES_TO_INITIALIZE.contains("sun.java2d.d3d.D3DPaints"));
+    assertDoesNotThrow(
+        () ->
+            JdkWarmUp.initializeOptionalClasses(
+                List.of("sun.java2d.d3d.D3DPaints", "sun.no.Such.Class")));
   }
 }

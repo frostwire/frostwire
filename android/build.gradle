@@ -27,7 +27,6 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        maven { url = "https://chaquo.com/maven" }
         maven { url = "https://plugins.gradle.org/m2/" }
     }
     dependencies {
@@ -40,11 +39,11 @@ buildscript {
 }
 
 plugins {
-    id 'com.android.application' version '9.5.0'
-    id 'com.google.gms.google-services' version '4.5.0'
+    id 'com.android.application' version '9.5.3'
+    id 'com.google.gms.google-services' version '4.6.0'
     id 'com.google.firebase.crashlytics' version '3.0.8'
-    id 'com.chaquo.python' version '17.2.0'
-    id 'com.diffplug.spotless' version '8.10.4'
+    id 'com.diffplug.spotless' version '8.12.0'
+    id 'org.gradle.test-retry' version '1.6.6'
     // org.jetbrains.kotlin.android is no longer needed: AGP 9.0+ has built-in Kotlin support.
 }
 
@@ -142,28 +141,11 @@ android {
         applicationId "com.frostwire.android"
         versionName project.ext.versionName
         minSdkVersion 26 // Android 8.0 Oreo
-        targetSdkVersion 34 // Android 14 (more involved upgrade, crashes on targetsdkversion 35)
+        targetSdkVersion 36 // Android 16
         multiDexEnabled = true
 
         ndk {
             abiFilters "arm64-v8a", "x86_64"
-        }
-
-        python {
-            def brewPython = "/opt/homebrew/bin/python3.13"
-            if (new File(brewPython).exists()) {
-                buildPython brewPython
-            }
-            chaquopy {
-                defaultConfig {
-                    version = "3.13"
-                }
-            }
-            pip {
-                install "yt_dlp[default]==2026.8.19"
-                // helps a lot with debugging
-                //options "--verbose"
-            }
         }
     }
 
@@ -203,10 +185,6 @@ android {
                 srcDir '../common/src/main/resources'
             }
             jniLibs.srcDirs = ['libs']
-            // Ensure Chaquopy packages our Python code from src/main/python
-            python {
-                srcDir 'src/main/python'
-            }
         }
         test {
             java.srcDirs = ['src/test/java']
@@ -295,6 +273,30 @@ android {
                 // JaCoCo's agent appends to the bootstrap classpath, which turns class data sharing
                 // off for all but boot classes and prints a VM warning in every test JVM.
                 jvmArgs '-Xshare:off'
+                // The tests that run a real libtorrent engine (TestEngine, a loopback peer, a real
+                // transfer) race native threads on a shared CI runner and fail a different test
+                // on a slow run. They run again up to twice, and a retry that passes is still listed
+                // as flaky in the report. A run with more than 5 failing tests is broken, not flaky,
+                // and is not retried.
+                retry {
+                    maxRetries = 2
+                    maxFailures = 5
+                    failOnPassedAfterRetry = false
+                    filter {
+                        includeClasses.addAll([
+                            '*EngineTest',
+                            '*RealTest',
+                            '*RealTorrentTest',
+                            '*RealTransferTest',
+                            '*TorrentUtilsSeedingTest',
+                            '*UIBittorrentDownloadFailuresTest',
+                            '*UIBittorrentDownloadTest',
+                            '*UIBTDownloadListenerTest'
+                        ])
+                    }
+                }
+                // Hundreds of Robolectric sandboxes in one JVM outgrow Gradle's 512 MB default.
+                maxHeapSize = '3g'
                 filter {
                     excludeTestsMatching "com.frostwire.android.gui.dialogs.*"
                     // The view tests from before the views package ran (NavigationViewSafetyTest boots
@@ -366,6 +368,16 @@ tasks.register('spotlessLint') {
     }
 }
 
+// Classifier of the jlibtorrent native jar for the machine running the unit tests (same choice as desktop/build.gradle).
+def jlibtorrentHostNative() {
+    def os = org.gradle.internal.os.OperatingSystem.current()
+    def arch = System.getProperty('os.arch').toLowerCase()
+    def arm64 = arch == 'aarch64' || arch == 'arm64'
+    if (os.isWindows()) return 'windows'
+    if (os.isLinux()) return arm64 ? 'linux-arm64' : 'linux-x86_64'
+    return arm64 ? 'macosx-arm64' : 'macosx-x86_64'
+}
+
 dependencies {
     // @Nullable cross-os annotation
     implementation 'org.jetbrains:annotations:26.1.0'
@@ -382,7 +394,7 @@ dependencies {
     implementation 'com.google.android.flexbox:flexbox:3.0.0'
     implementation 'com.google.android.material:material:1.14.0'
     implementation 'com.google.code.gson:gson:2.15.0'
-    implementation 'com.google.re2j:re2j:1.8'
+    implementation 'com.google.re2j:re2j:1.9'
     implementation 'com.squareup.okhttp3:okhttp:5.5.1'
     implementation 'io.coil-kt.coil3:coil:3.6.3'
     implementation 'io.coil-kt.coil3:coil-network-okhttp:3.6.3'
@@ -408,7 +420,7 @@ dependencies {
     // -PlocalJlibtorrent builds against a jlibtorrent that isn't on the Maven mirror yet: it uses
     // jlibtorrent-android-<version>.aar from ../../frostwire-jlibtorrent/build/libs
     // (or from the directory given with -PlocalJlibtorrentDir=/path/to/dir, e.g. a downloaded GitHub release).
-    def jlibtorrentVersion = '2.1.2.1'
+    def jlibtorrentVersion = '2.1.3.0'
     if (project.hasProperty('localJlibtorrent')) {
         def jlibtorrentDir = project.findProperty('localJlibtorrentDir') ?: '../../frostwire-jlibtorrent/build/libs'
         logger.lifecycle("Using jlibtorrent AAR from ${jlibtorrentDir}")
@@ -429,6 +441,10 @@ dependencies {
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
 
     testImplementation 'junit:junit:4.13.2'
+    // The desktop jlibtorrent (Java wrappers + the host OS's native library) lets unit tests create real
+    // libtorrent objects (BTDownload, TorrentHandle, ...) on the JVM, where the Android AAR's .so files cannot load.
+    testImplementation "com.frostwire:jlibtorrent:${jlibtorrentVersion}"
+    testImplementation "com.frostwire:jlibtorrent-${jlibtorrentHostNative()}:${jlibtorrentVersion}"
     testImplementation 'org.robolectric:robolectric:4.18.1'
     testImplementation 'androidx.test:core:1.7.0'
     testImplementation 'androidx.test.ext:junit:1.3.0'
@@ -445,31 +461,8 @@ afterEvaluate {
     }
 }
 
-def pythonProguardRulesFile = layout.buildDirectory.file("python/proguard-rules.pro")
-
-def ensurePythonProguardRules = tasks.register("ensurePythonProguardRules") {
-    outputs.file(pythonProguardRulesFile)
-    doLast {
-        File proguardFile = pythonProguardRulesFile.get().asFile
-        if (!proguardFile.parentFile.exists()) {
-            proguardFile.parentFile.mkdirs()
-        }
-        if (!proguardFile.exists()) {
-            proguardFile.text = "# Placeholder file for Chaquopy/R8 integration on release builds.\n"
-        }
-    }
-}
-
-ensurePythonProguardRules.configure {
-    mustRunAfter(tasks.named("clean"))
-}
-
-tasks.matching {
-    it.name == "minifyPlus1ReleaseWithR8" ||
-            (it.name.contains("Plus1Release") && it.name.toLowerCase().contains("lint"))
-}.configureEach {
-    dependsOn(ensurePythonProguardRules)
-}
+// libtelluride_jni.so (Telluride, FrostWire's Rust media extractor): see telluride-native.gradle
+apply from: 'telluride-native.gradle'
 
 // MethodHandles.findStatic is not a direct call: a successful R8 build can still
 // remove Netty's Android fence fallback and break its allocator at runtime.

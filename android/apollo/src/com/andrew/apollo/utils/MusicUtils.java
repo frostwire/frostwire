@@ -36,7 +36,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.os.Looper;
 import android.provider.BaseColumns;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
@@ -1183,32 +1182,25 @@ public final class MusicUtils {
    * content://com.frostwire.android.fileprovider/external_files/emulated/0/Android/data/com.frostwire.android/files/FrostWire/TorrentsData/looklikeyou-soundcloud.mp3
    */
   public static String getDataPathFromMediaStoreContentURI(Context context, Uri contentUri) {
-    if (!contentUri.getPath().startsWith("content://media/")) {
+    // Uri.getPath() never carries the scheme, the whole address has to be compared
+    if (context == null
+        || contentUri == null
+        || !contentUri.toString().startsWith("content://media/")) {
       return null;
     }
-    if (Looper.myLooper() == null) {
-      // The cursor loader can only be created in a Looper Thread.
-      Looper.prepare();
+    try (Cursor cursor =
+        context
+            .getContentResolver()
+            .query(contentUri, new String[] {MediaColumns.DATA}, null, null, null)) {
+      if (cursor == null || !cursor.moveToFirst()) {
+        return null;
+      }
+      int column = cursor.getColumnIndex(MediaColumns.DATA);
+      return column < 0 ? null : cursor.getString(column);
+    } catch (Throwable t) {
+      LOG.error("getDataPathFromMediaStoreContentURI: " + t.getMessage(), t);
+      return null;
     }
-
-    String fileIdString = DocumentsContract.getDocumentId(contentUri).split(":")[1];
-    String selection = "_id = ?";
-    String[] selectionArgs = {fileIdString};
-    String[] projection = {MediaStore.Downloads.DATA};
-    Uri uri = Uri.parse("content://media/external_primary/audio/media/");
-    CursorLoader loader =
-        new CursorLoader(context, uri, projection, selection, selectionArgs, null);
-    Cursor cursor = loader.loadInBackground();
-    int column_index;
-    if (cursor != null) {
-      column_index = cursor.getColumnIndexOrThrow(MediaColumns.DATA);
-      cursor.moveToFirst();
-      String result = cursor.getString(column_index);
-      cursor.close();
-
-      return result;
-    }
-    return null;
   }
 
   // content://com.android.providers.downloads.documents/document/raw -> /storage/emulated/...
@@ -2123,6 +2115,11 @@ public final class MusicUtils {
     }
   }
 
+  /** setRingtone runs on a worker thread; a Toast may only be shown from the UI thread. */
+  private static void showRingtoneNotSet(Context context) {
+    SystemUtils.postToUIThread(() -> UIUtils.showLongMessage(context, R.string.ringtone_not_set));
+  }
+
   /**
    * @param context The {@link Context} to use
    * @param id The song ID.
@@ -2167,10 +2164,10 @@ public final class MusicUtils {
         final String message = context.getString(R.string.set_as_ringtone, cursor.getString(2));
         AppMsg.makeText(context, message, AppMsg.STYLE_CONFIRM).show();
       } else {
-        UIUtils.showLongMessage(context, R.string.ringtone_not_set);
+        showRingtoneNotSet(context);
       }
     } catch (Throwable ignored) {
-      UIUtils.showLongMessage(context, R.string.ringtone_not_set);
+      showRingtoneNotSet(context);
     }
   }
 

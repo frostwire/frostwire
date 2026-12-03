@@ -45,6 +45,7 @@ public class MusicUtilsFixPlaylistsOwnershipTest {
   public static final class FakeMediaProvider extends ContentProvider {
     static final List<String> created = new CopyOnWriteArrayList<>();
     static final List<Long> deleted = new CopyOnWriteArrayList<>();
+    static final List<String> migrated = new CopyOnWriteArrayList<>();
 
     @Override
     public boolean onCreate() {
@@ -54,6 +55,12 @@ public class MusicUtilsFixPlaylistsOwnershipTest {
     @Override
     public Cursor query(
         Uri uri, String[] projection, String selection, String[] args, String sortOrder) {
+      if (uri.getPath().endsWith("/playlists/3/members")) {
+        MatrixCursor members = new MatrixCursor(new String[] {"audio_id"});
+        members.addRow(new Object[] {11L});
+        members.addRow(new Object[] {12L});
+        return members;
+      }
       MatrixCursor cursor = new MatrixCursor(projection);
       if (!uri.getPath().endsWith("/playlists")) {
         return cursor;
@@ -95,6 +102,15 @@ public class MusicUtilsFixPlaylistsOwnershipTest {
     }
 
     @Override
+    public int bulkInsert(Uri uri, ContentValues[] values) {
+      for (ContentValues row : values) {
+        migrated.add(
+            uri.getPath() + ":" + row.getAsLong("audio_id") + "@" + row.getAsInteger("play_order"));
+      }
+      return values.length;
+    }
+
+    @Override
     public int delete(Uri uri, String selection, String[] args) {
       if (uri.getPath().endsWith("/playlists") && args != null) {
         deleted.add(Long.parseLong(args[0]));
@@ -117,6 +133,7 @@ public class MusicUtilsFixPlaylistsOwnershipTest {
   public void setUp() {
     FakeMediaProvider.created.clear();
     FakeMediaProvider.deleted.clear();
+    FakeMediaProvider.migrated.clear();
     Robolectric.setupContentProvider(FakeMediaProvider.class, MediaStore.AUTHORITY);
     Platforms.set(
         (Platform)
@@ -153,5 +170,17 @@ public class MusicUtilsFixPlaylistsOwnershipTest {
 
     assertEquals(List.of("Orphan "), FakeMediaProvider.created);
     assertEquals(List.of(3L), FakeMediaProvider.deleted);
+  }
+
+  @Test
+  @Config(sdk = 34)
+  public void theSongsOfATakenOverPlaylistMoveToItsReplacement() throws Exception {
+    fixOnAWorker();
+
+    assertEquals(
+        List.of(
+            "/external/audio/playlists/101/members:11@0",
+            "/external/audio/playlists/101/members:12@1"),
+        FakeMediaProvider.migrated);
   }
 }

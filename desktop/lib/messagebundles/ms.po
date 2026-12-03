@@ -2986,11 +2986,11 @@ msgstr ""
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMessages.java:34
 #, java-format
 msgid ""
-"<h2>Join the FrostWire Community</h2><ul><li><a href=\"{0}\">Discord Chat</"
-"a></li><li><a href=\"{1}\">Reddit</a></li></ul>"
+"<h2>Join the FrostWire Community</h2><ul><li><a href=\"{0}\">Discord C"
+"hat</a></li></ul>"
 msgstr ""
-"<h2>Sertai Komuniti FrostWire</h2><ul><li><a href=\"{0}\">Sembang Discord</"
-"a></li><li><a href=\"{1}\">Reddit</a></li></ul>"
+"<h2>Sertai Komuniti FrostWire</h2><ul><li><a href=\"{0}\">Sembang Disc"
+"ord</a></li></ul>"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMessages.java:35
 msgid ""
@@ -4050,14 +4050,6 @@ msgid "Talk to other users, get help and help others, talk to developers"
 msgstr ""
 "Berbual dengan pengguna lain, dapatkan bantuan dan bantu orang lain, berbual "
 "dengan pembangun"
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:69
-msgid "Reddit"
-msgstr "Reddit"
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:69
-msgid "Access the FrostWire Subreddit"
-msgstr "Mengakses Forum pengguna FrostWire"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:70
 msgid "Follow us on Twitter"
@@ -7382,6 +7374,28 @@ msgid ""
 "FrostWire started with the default theme because your theme {0} could not be "
 "loaded. Logs and error reports are in {1}"
 msgstr "FrostWire bermula dengan tema lalai kerana tema anda {0} tidak dapat dimuatkan. Log dan laporan ralat berada dalam {1}"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/DamagedInstallation.java
+msgid "Windows blocked a file FrostWire needs, so it can't start."
+msgstr "Windows menyekat fail yang diperlukan oleh FrostWire, jadi FrostWire tidak dapat dimulakan."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/DamagedInstallation.java
+msgid ""
+"An Application Control policy on this computer (Smart App Control, Windows "
+"Defender Application Control or AppLocker) refused to load it. FrostWire's "
+"files are not damaged."
+msgstr "Dasar Application Control pada komputer ini (Smart App Control, Windows Defender Application Control atau AppLocker) enggan memuatkannya. Fail FrostWire tidak rosak."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/DamagedInstallation.java
+msgid ""
+"To fix it, turn off Smart App Control (Windows Security > App & browser "
+"control > Smart App Control settings), or ask the administrator of this "
+"computer to allow FrostWire's program folder, then start FrostWire again."
+msgstr "Untuk membetulkannya, matikan Smart App Control (Windows Security > App & browser control > Smart App Control settings), atau minta pentadbir komputer ini membenarkan folder program FrostWire, kemudian mulakan FrostWire semula."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
+msgid "Telluride could not download the video:"
+msgstr "Telluride tidak dapat memuat turun video:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/components/transfers/TransferDetailGeneral.java
 msgid "Network"

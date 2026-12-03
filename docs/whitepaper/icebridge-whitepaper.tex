@@ -224,7 +224,7 @@ Bit & Value & Name & Meaning\\
 7 & 128 & \code{PUBLIC\_CATALOG} & answers catalog listing requests\\
 \midrule
 \multicolumn{4}{l}{Presets: \code{FORWARDER} = 17 (0x11), \code{CLIENT} = 54 (0x36), \code{BOTH} = 55 (0x37).}\\
-\multicolumn{4}{l}{\code{fromRole} upper-cases with \code{Locale.ROOT}; unknown or null roles map to 55.}\\
+\multicolumn{4}{l}{\code{fromRole} upper-cases with \code{Locale.ROOT}; unknown, null or empty roles map to 55.}\\
 \bottomrule
 \end{tabular}
 \caption{Capability bits (\code{NodeCapabilities}).}
@@ -256,15 +256,22 @@ Every node has a long-lived identity:
 \paragraph{Proof of work.} When FrostWire creates a new identity it draws random seeds until
 \code{SHA-1(ed25519\_pub)} has at least 20 leading zero bits, counted from the most
 significant bit of byte~0 (\code{KarmaConstants.IDENTITY\_DIFFICULTY = 20}). This costs about
-$2^{20}$ key generations. The check is \emph{not} enforced on remote peers, on imported
-identities, or on identities restored from a seed phrase. Today it is informational, shown in
-the Identity settings as ``identity difficulty''.
+$2^{20}$ key generations. The check is enforced on \emph{remote} keys
+(\code{IdentityKeys.meetsIdentityDifficulty}): a key below 20 bits is refused at the rUDP
+\code{HELLO} and \code{HELLO\_ACK} (Section~\ref{sec:handshake}), is never registered as a verified
+peer in the peer directory, cannot \code{/register}, and its karma endorsements are ignored.
+It is \emph{not} enforced when loading, importing or restoring \emph{our own} identity, and
+the identity record parser does not check it. Such an identity works locally, but other
+FrostWire nodes will not talk to it. The Identity settings show the bit count as
+``identity difficulty''.
 
 \paragraph{Seed phrase.} The 32-byte Ed25519 seed is shown to the user as a 24-word BIP39
 English mnemonic. The seed itself is the BIP39 entropy: 256 bits plus an 8-bit SHA-256
 checksum. No PBKDF2 stretching, passphrase or derivation path is applied. Input is
 normalized with NFKC, lower-cased with \code{Locale.ROOT}, and split on runs of commas,
-semicolons and white space. Exactly 24 words are required and the checksum is checked.
+semicolons and white space. The identity code requires exactly 24 words and checks the checksum (the lower-level
+\code{Bip39Mnemonic} codec also accepts 12, 15, 18 and 21 words). A phrase that starts with a
+comma or semicolon is rejected, because the leading separator yields an empty first word.
 Restoring from the phrase recreates the Ed25519 key and generates a \emph{new} X25519 key.
 
 \paragraph{Storage.} The identity lives in \code{<settings>/libtorrent/identity.dat}. The file
@@ -272,7 +279,9 @@ is four records, each a 4-byte big-endian length followed by DER bytes: Ed25519 
 private key, Ed25519 X.509 public key, X25519 PKCS\#8 private key, X25519 X.509 public key.
 There is no magic number, version or encryption. The Ed25519 seed is at bytes 16--47 of the
 PKCS\#8 record; the JDK prefix is \code{30 2e 02 01 00 30 05 06 03 2b 65 70 04 22 04 20}.
-Importing or restoring an identity keeps one backup, \code{identity.dat.bak}. There is no
+Importing, restoring or regenerating an identity keeps one backup, \code{identity.dat.bak},
+if a non-empty file existed. The loader takes the public keys from the stored X.509 records and
+does not re-derive them from the seed. There is no
 signed key rotation or revocation.
 
 \paragraph{Raw key wrapping.} Java verifies raw 32-byte Ed25519 keys by prefixing the X.509
@@ -285,8 +294,11 @@ A node describes itself in a signed \emph{identity record}. The record is a benc
 dictionary. Its canonical form follows BEP~3 bencoding with these extra rules, which the Java
 decoder (\code{util/Bencode}) enforces on every signed structure:
 keys sorted by their raw bytes, unique; integers in shortest form, no \code{-0}, no
-\code{Long.MIN\_VALUE}; no trailing bytes; nesting depth at most 32; strings at most 1~MiB;
-at most 65{,}536 items.
+\code{Long.MIN\_VALUE} (integers lie within $\pm(2^{63}-1)$); string length prefixes in
+shortest form, never negative; dictionary keys valid UTF-8; no trailing bytes; the top-level
+value of a record is a dictionary; nesting depth at most 32; strings at most 1~MiB; at most
+65{,}536 items, counting containers, keys and values together. String values are read as UTF-8
+with invalid bytes replaced by U+FFFD, and the signature is checked over the replaced text.
 
 \begin{table}[ht]
 \centering\small
@@ -301,9 +313,9 @@ Key & Type & Since & Value\\
 \code{last\_seen} & int & v1 & Unix seconds, $\ge$ \code{first\_seen}\\
 \code{node\_id} & str & v1 & lowercase hex of the 20-byte node ID (40 chars)\\
 \code{role} & str & v2 & \code{CLIENT}, \code{FORWARDER} or \code{BOTH}\\
-\code{rudp\_port} & int & v2 & rUDP port\\
+\code{rudp\_port} & int & v2 & rUDP port; any int32 on read, writers emit 0--65535\\
 \code{sig} & str & v1 & standard Base64 of the 64-byte signature, no padding (86 chars)\\
-\code{utp\_port} & int & v1 & legacy port; set to the rUDP port by current writers\\
+\code{utp\_port} & int & v1 & legacy port, required in every version; any int32 on read. Desktop and Android set it to the rUDP port, the standalone daemon to its relay port (default 6888)\\
 \code{v} & int & v1 & record version, 1--4; writers emit 4\\
 \code{x25519\_pub} & str & v1 & standard Base64 of the X25519 key, no padding\\
 \bottomrule
@@ -321,7 +333,9 @@ A verifier must:
 \item check \code{1 <= v <= 4}, before narrowing it to a 32-bit integer;
 \item read the fields for that version: v1 has no \code{rudp\_port}, \code{role},
   \code{caps} or \code{ib\_ver}; missing optional fields default to role \code{BOTH}, port~0,
-  caps from the role, and version \code{""};
+  caps from the role (55 for v1), and version \code{""}. Every other field is required in
+  every version. Because the record is re-encoded with the defaults, a signer must include
+  every field of its version or the signature fails;
 \item check lengths: node ID 20, keys 32, signature 64; \code{first\_seen > 0};
   \code{last\_seen >= first\_seen};
 \item \emph{re-encode} the parsed fields in canonical form and verify the signature over
@@ -329,11 +343,21 @@ A verifier must:
 \item when the record came from the DHT, check that \code{ed25519\_pub} equals the DHT item key.
 \end{enumerate}
 Because the signature covers re-encoded fields rather than the received bytes, unknown keys
-are ignored and unsigned. A new field therefore needs a new version number. Upper-case hex,
-padded Base64 or URL-safe Base64 in a record make verification fail.
+are ignored and unsigned. A new field therefore needs a new version number. Java decodes with
+the standard Base64 decoder and \code{Hex.decode}, so padded Base64 and upper-case hex are
+accepted on input and then re-encoded canonically (lowercase hex, unpadded Base64) before the
+signature check. URL-safe Base64 characters (\code{-}, \code{\_}) are rejected. A signer that
+signs non-canonical text produces a signature that fails, so writers must sign and emit the
+canonical form.
 
-The record has no expiry. Receivers do not check the node ID, the proof of work, the role
-string or the capability mask. The publisher re-signs the record on every publication with
+When a record is fetched for a known key, it is accepted only if its \code{ed25519\_pub}
+equals that key, and any parse or verification failure yields no record. After a probe, the
+record is looked up only if the key is not yet in the peer directory and the pass deadline has
+not passed. It is best effort and never blocks registration.
+
+The record has no expiry. The record parser checks neither the node ID nor the proof of work;
+the proof of work is enforced on the key itself (Section~\ref{sec:identity}). Receivers do not
+check the node ID, the role string or the capability mask. The publisher re-signs the record on every publication with
 \code{first\_seen = last\_seen = now}.
 
 %=====================================================================
@@ -424,6 +448,8 @@ Section~\ref{sec:protect}.}
 
 The initiator picks a random CID that is not 0, not $-1$, and not already in use. Both sides
 use the same CID for the association. Handshake packets have sequence 0 and ack-through 0.
+Only the initiator applies the CID rule; a responder adopts the CID of an accepted
+\code{HELLO} as it is.
 
 \paragraph{Handshake signature input.} \code{HELLO} and \code{HELLO\_ACK} carry a body
 followed by a 64-byte Ed25519 signature over:
@@ -457,25 +483,34 @@ Off & Len & Field & Off & Len & Field\\
 \paragraph{Responder rules.} The responder accepts a \code{HELLO} only if: the payload is
 exactly 168 bytes; the timestamp is within $\pm 60$ seconds of its clock; the signature
 verifies under the embedded initiator key; the intended-responder field is all zeros or equals
-its own key; and the initiator is not itself. A zero intended-responder field is
+its own key; the initiator is not itself; and the initiator's key carries the identity proof
+of work, that is SHA-1 of the 32-byte public key has at least 20 leading zero bits. A
+\code{HELLO} that fails any check is dropped silently. A zero intended-responder field is
 \emph{identity discovery}: the initiator only knows an \code{ip:port} and learns the
 responder's key from the answer. This proves that the endpoint holds the key. It does not
 prove that the endpoint is a particular trusted node. If the same initiator retransmits an
 identical \code{HELLO} from the same address, the responder resends its stored
-\code{HELLO\_ACK}.
+\code{HELLO\_ACK}. Any other \code{HELLO} for a CID that is already known, including one from
+a different address, is ignored.
 
 \paragraph{Initiator rules.} The initiator accepts a \code{HELLO\_ACK} only if it is exactly
 192 bytes, bytes 32--63 equal its own key, bytes 64--95 equal SHA-256 of the \code{HELLO} it
-sent, the responder key satisfies the intended-responder field, the signature verifies, and
-the packet comes from the address it dialled.
+sent, the responder key satisfies the intended-responder field, the responder key carries the
+same 20-bit proof of work, the signature verifies, and the packet comes from the address it
+dialled. The session must be an initiator session that is not yet authenticated. Once a
+\code{HELLO\_ACK} has been accepted, a later one with different bytes is ignored.
 
 \paragraph{Transcript and confirmation.} Both sides compute the transcript hash
 \[ T = \mathrm{SHA256}(\text{HELLO payload} \,\Vert\, \text{HELLO\_ACK payload}) \]
 over the complete payloads, signatures included. The initiator sends an empty protected
 \code{HELLO\_FINISH}. The responder marks the association authenticated and answers with an
 empty protected \code{HELLO\_READY}. The initiator then marks it authenticated. Data packets
-(sequence $\ge 1$) are only sent after authentication. Both nodes record the peer's observed
-address in their peer registry.
+(sequence $\ge 1$) are only sent after authentication. \code{HELLO\_FINISH} and
+\code{HELLO\_READY} must have sequence 0, ack-through 0, an empty body (header payload length
+64, the signature alone) and come from the session's address; they are signed as in
+Section~\ref{sec:protect} with $T$ and body length 0. The responder answers a repeated
+\code{HELLO\_FINISH} with another \code{HELLO\_READY}; it does not otherwise retransmit it.
+Both nodes record the peer's observed address in their peer registry.
 
 \paragraph{Simultaneous open.} If both nodes dial each other at once, each has an outbound
 initiator session when the other's \code{HELLO} arrives. The node with the numerically
@@ -483,7 +518,11 @@ initiator session when the other's \code{HELLO} arrives. The node with the numer
 stays the initiator. The other node drops its own attempt, becomes the responder, and moves
 its queued data into the new association. A fresh, valid \code{HELLO} from a peer that already
 has an authenticated association, or whose earlier handshake stalled, replaces the old
-association. This is how a restarted peer reconnects.
+association. A handshake has stalled once the node's own \code{HELLO} has been retransmitted
+at least once. A \code{HELLO} from an address that has a session bound to a different key is
+ignored. The new association also replaces any other session bound to the same key, and the
+sequenced packets still pending in the old one are renumbered into it. This is how a
+restarted peer reconnects.
 
 \subsection{Packet protection}
 \label{sec:protect}
@@ -551,7 +590,8 @@ would wrap past $2^{32}-1$ to 0, the association must be re-established.
 \item \textbf{Retransmission.} A timer runs every 500~ms. A packet is resent when
   $500 \cdot 2^{\min(r,3)}$~ms have passed since it was last sent, where $r$ is its retry
   count. The schedule is 500, 1000, 2000, 4000, 4000~ms. If any pending packet reaches 5
-  retries, or 15~s since it was first sent, the \emph{whole association} is dropped. The
+  retries, or 15~s since it was queued (not since it was first transmitted), the
+  \emph{whole association} is dropped. The
   application must retry at its own level.
 \item \textbf{Idle timeout.} An authenticated association is dropped after 120~s without
   activity; an unauthenticated one after 15~s.
@@ -574,7 +614,11 @@ Offset & Size & Field\\
 \end{center}
 Fragments $0..k-2$ have type \code{DATA\_FRAG} and the last has type \code{DATA\_END}.
 The receiver requires fragments in index order and allows no other data type while a group is
-open. Limits: $k \le 256$; assembled size at most 256~KiB (262{,}144 bytes); at most 64
+open. Every fragment carries at least one byte of data, and all fragments of a group state the
+same $k$. A fragment is rejected if its type does not match its position (\code{DATA\_END}
+exactly when the index is $k-1$) or if it repeats an index with different bytes. A payload of
+1024 bytes or less is sent as one \code{DATA}. The group ID is scoped to the association.
+Limits: $k \le 256$; assembled size at most 256~KiB (262{,}144 bytes); at most 64
 groups pending per node; a group older than 30~s ends the association. With the 12-byte
 header and the 64-byte signature, the largest protected payload is 1100 bytes, and the largest
 datagram is 1122 bytes, well under a 1500-byte MTU.
@@ -584,20 +628,23 @@ When an authenticated packet with a valid signature arrives from a new address (
 after a NAT rebinding on a phone), the receiver does not process it. Instead it sends a
 protected \code{PATH\_CHALLENGE} with 32 random bytes to the new address. If a protected
 \code{PATH\_RESPONSE} with the same bytes comes back from that address within 5~s, the
-association moves to the new address. At most one challenge is outstanding per association
-every 5~s. A replayed packet therefore can never move an association by itself.
+association moves to the new address. \code{PATH\_CHALLENGE} and \code{PATH\_RESPONSE} have
+sequence 0, ack-through 0 and a body of exactly 32 bytes. Only an authenticated association is
+challenged. No challenge is sent, and the move is refused, if the new address already belongs
+to another association or would exceed the per-/24 or per-/64 limit. At most one challenge is
+outstanding per association every 5~s. A replayed packet therefore can never move an association by itself.
 
 \subsection{Admission control}
 Checks are ordered so that cheap checks come before signature verification:
 \begin{itemize}
 \item \code{HELLO}/\code{HELLO\_ACK}: a global token bucket (burst 200, 50/s) and then a
-  per-source-IP bucket (burst 10, 2/s, at most 4096 IP buckets). Outbound dials share the
-  global bucket.
+  per-source-IP bucket (burst 10, 2/s, at most 4096 IP buckets). Outbound dials use a second,
+  separate bucket with the same parameters (burst 200, 50/s).
 \item Other packets: a global bucket of 2000/s (burst 2000) before signature verification.
 \item Associations: at most $\min(\text{maxSessions}, 4096)$ in total, where
   \code{maxSessions} defaults to 1024. At most 256 per IPv4 /24 or IPv6 /64.
 \item Retained data: per association 512 packets and 1~MiB; per node 16{,}384 packets and
-  16~MiB. Received datagrams pass through one FIFO worker with a 4096-entry queue. When the
+  16~MiB. Each pending packet is charged twice (plaintext and cached signed copy). Received datagrams pass through one FIFO worker with a 4096-entry queue. When the
   queue is full, the newest datagram is dropped and rUDP retransmission recovers it.
 \end{itemize}
 
@@ -642,12 +689,17 @@ Relay frames are never fragmented, so a relayed payload is at most 959 bytes inc
   local poll queue, over a live association, or by dialling the target's registered address.
 \item If that fails and the payload is at most 959 bytes, the sender \emph{floods}: it sends
   a \code{RELAY} frame with TTL = \code{meshHopTtl} (3) to up to \code{meshBroadcastFanout}
-  forwarders from its registry. The forwarders are shuffled, with at most 2 per IPv4 /24.
+  forwarders from its registry. Only peers with role \code{FORWARDER} or \code{BOTH} qualify.
+  They are shuffled, with a best-effort cap of 2 per IPv4 /24 that is relaxed if it would leave
+  fewer than that many; a forwarder skips itself and the hop the frame came from.
 \item A forwarder accepts a frame only if its source pub equals the authenticated key of the
   association it arrived on, and its TTL is at most 6.
 \item If the target is the forwarder itself, it delivers locally. If the target is in its
   registry, it sends a \code{RELAY\_RESPONSE} to the target, with body
-  \code{source pub (32) || payload}, over an existing or newly dialled association.
+  \code{source pub (32) || payload}, over an existing or newly dialled association. Here
+  \code{source pub} is the frame's source, the previous hop's key, not the original sender's. A
+  \code{RELAY\_RESPONSE} body must be longer than 32 bytes, with at most 959 bytes after them.
+  A relay frame is at least 66 bytes, and a receiver rejects a TTL above 6.
 \item Otherwise, if TTL $> 0$, it forwards a new frame with the TTL reduced by 1 to its own forwarders,
   excluding the hop it came from. The new frame carries the forwarder's own key as source.
 \end{enumerate}
@@ -739,7 +791,7 @@ A topic's info-hash is $\mathrm{SHA1}$ of the topic's US-ASCII bytes.
 \toprule
 Topic string & Who announces\\
 \midrule
-\code{frostwire-bootstrap-v1} & dedicated servers started with \code{-{}-bootstrap} (default for \code{FORWARDER} via environment). Looked up first.\\
+\code{frostwire-bootstrap-v1} & standalone daemons with bootstrap on: \code{ICEBRIDGE\_BOOTSTRAP} defaults to true for a daemon started from the environment, \code{-{}-bootstrap} and \code{-{}-no-bootstrap} override it, and the desktop and Android stacks never announce it. Looked up first.\\
 \code{frostwire-relays-v1} & role \code{FORWARDER} or \code{BOTH}; a \code{CLIENT} only if marked connectable (no code marks it today)\\
 \code{frostwire-peers-v1} & every desktop, Android nodes with an embedded server, and standalone daemons whose role is not \code{FORWARDER}\\
 \code{frostwire-heartbeat-v1-<h>} & every node; $h = \lfloor \mathrm{epochMillis} / 3\,600\,000 \rfloor$ in decimal (the hour number). Used by crawlers to count presence.\\
@@ -751,7 +803,7 @@ Topic string & Who announces\\
 
 Announces use \code{dht\_announce} with flags 0: no \code{implied\_port}, not a seed. The
 announced port is the node's \emph{rUDP} port, or the legacy port if the rUDP port is
-unknown. A node must not announce port~0. Desktop nodes announce every 30~s, Android every
+unknown. Implementations should not announce port~0; Java does not enforce this. Desktop nodes announce every 30~s, Android every
 300~s, standalone daemons every 60~s.
 
 The desktop child process runs with \code{-{}-no-dht}, and the parent announces through its
@@ -776,7 +828,9 @@ A discovery pass runs every 30~s on desktop and every 300~s on Android. It gathe
 \item \textbf{LAN beacon} (preferred). Private IPv4 senders heard on the multicast group.
 \item \textbf{DHT}, with a 5~s budget: \code{frostwire-bootstrap-v1} for up to 2~s (results
   preferred), then \code{frostwire-relays-v1} for up to 3~s, then \code{frostwire-peers-v1}
-  for what remains. Deduplicated by \code{host:port}, at most 64 candidates.
+  for what remains (whole seconds, rounded down, so the peers lookup is often skipped when the
+  first two use the full budget). The relays and peers lookups are skipped once 64 candidates
+  exist. Deduplicated by \code{host:port}, at most 64 candidates.
 \end{enumerate}
 The pass drops loopback, link-local, multicast and own-interface addresses, our own public
 address on our own rUDP port, and endpoints in back-off. It orders preferred candidates
@@ -788,7 +842,10 @@ exposes it as \code{POST /probe} and the caller polls it every 100~ms. When the 
 completes, the prober fetches the key's identity record from the DHT to learn its
 capabilities and version, then registers the peer as verified. If our own key answers, that
 endpoint is muted for 10~minutes. Failed endpoints back off from 30~s, doubling up to
-10~minutes. Preferred endpoints back off from 5~s, doubling up to 60~s.
+10~minutes. Preferred endpoints back off from 5~s, doubling up to 60~s. All host-cache entries and seeds
+are preferred, including entries that never answered; a hostname among them is resolved with
+\code{InetAddress.getByName} before the probe, and peers are registered by IP address. A key
+below the 20-bit proof of work is not registered as verified (Section~\ref{sec:identity}).
 
 \subsection{Host cache}
 \label{sec:hostcache}
@@ -797,7 +854,9 @@ The host cache is a UTF-8 text file at \code{\~{}/.frostwire/icebridge\_host\_ca
 comment line, and each further line is
 \code{host:port,ROLE,lastSuccessfulPingMs,consecutiveFailures}. The port is the rUDP
 port. The host is everything before the last colon, so IPv6 addresses are stored without
-brackets. Ultrapeers that answer a probe are added. An entry is removed after 5 consecutive
+brackets. A peer is added when a probe succeeds and its identity record says \code{FORWARDER} or
+\code{BOTH}; a successful probe of any other peer only refreshes an existing entry, and a failed
+probe counts only against an existing entry. An entry is removed after 5 consecutive
 failures. There is no size cap. Writes go to a temporary file that is then renamed, and
 happen at most once every 5~minutes, plus at shutdown.
 
@@ -807,7 +866,7 @@ Every 10~s a node sends the ASCII text \code{"FWIB1 <rudpPort>"} to
 \code{239.255.70.88:6890} on each active, multicast-capable, non-loopback,
 non-point-to-point IPv4 interface. It listens on \code{0.0.0.0:6890} with
 \code{SO\_REUSEADDR}. A receiver accepts a datagram only if: it is at most 64 bytes; it is
-\code{FWIB1}, a space, and 1--5 digits forming a port from 1 to 65535; and the sender
+\code{FWIB1}, a space, and 1--5 digits forming a port from 1 to 65535 (leading zeros are allowed, \code{FWIB1 06888} is accepted); and the sender
 is an RFC~1918 private IPv4 address. Candidates expire after 120~s, with at most 128 kept.
 The beacon is not signed. It only produces candidates, and the rUDP handshake authenticates
 them.
@@ -825,7 +884,11 @@ Rows are sorted by most recently seen. They are added while the bencoded manifes
 within 950 bytes, so the manifest holds only the first few torrents. The full catalog is
 available through mesh browsing (Section~\ref{sec:catalog}). The manifest has no signature
 of its own. Only the BEP~44 item signature protects it. When the user stops sharing the
-catalog, or nothing is public, an empty \code{rows} list replaces the previous manifest.
+catalog, or nothing is public, an empty \code{rows} list replaces the previous manifest. A node
+that has never published sends an empty manifest on its first tick, and a first row larger than
+950 bytes also yields an empty manifest. The Java reader ignores \code{v}, \code{pub} and
+\code{ts}, does not check that \code{pub} matches the item key, requires all four of
+\code{fc}, \code{ih}, \code{n} and \code{s} in every row, and has no row cap.
 
 %=====================================================================
 \section{Relay mesh, topology and control API}
@@ -849,7 +912,10 @@ Offset & Size & Field\\
 When wrapping, protocol ID~0 is changed to 1. When unwrapping, the raw ID is returned. A
 received ID~0 is treated as \code{SEARCH} by the application. Unknown IDs are delivered and
 logged, never rejected. This makes the transport independent of content: a new service only
-needs a new ID.
+needs a new ID. Wrapping rejects an empty payload and an ID outside 0..65535 (after the
+0-to-1 change); unwrapping rejects a wire shorter than 7 bytes, a missing magic and an empty
+payload. A payload that does not unwrap is not dropped by the control API's inbound queue:
+it delivers the raw bytes as protocol~1.
 
 \begin{table}[ht]
 \centering\small
@@ -882,7 +948,12 @@ below are what runs: \code{IceBridgeConfig.fromEnv} applies a per-role profile o
 compiled defaults. Environment variables \code{ICEBRIDGE\_MESH\_FANOUT},
 \code{ICEBRIDGE\_SEARCH\_PEER\_FANOUT}, \code{ICEBRIDGE\_MESH\_HOP\_TTL},
 \code{ICEBRIDGE\_SEARCH\_TTL}, \code{ICEBRIDGE\_SOFT\_MAX} and
-\code{ICEBRIDGE\_LEAF\_UP\_CONNECTIONS} override them.
+\code{ICEBRIDGE\_LEAF\_UP\_CONNECTIONS} override them. Each override is clamped to
+$[1, \text{hard max}]$ (leaf uplinks to $[1, 16]$), and a value that is not an integer is
+ignored. The standalone daemon defaults to role \code{FORWARDER}, rUDP port 6889, control
+port 8081, tokens file \code{icebridge-tokens.txt}, at most 10{,}000 registry peers and a
+300~s peer TTL (an unknown role makes it fail at start). Android builds its server in code
+with 500 peers and a 180~s TTL.
 
 \begin{table}[ht]
 \centering\small
@@ -931,6 +1002,17 @@ forwarders choose likely holders first. A false positive costs one extra query, 
 negative cannot happen for indexed tokens. Note that the tokenizer is ASCII-only, so names in
 non-Latin scripts produce no tokens and gain nothing from digests.
 
+The stop words are: \code{the and for with from that this you not mp3 mp4 m4a m4v flac ogg wav
+aac wma mkv avi wmv webm mov mpg mpeg jpg jpeg png gif pdf zip rar 720 1080 2160 480 1440 x264
+x265 h264 h265 uhd hdr}. Each input text is cut to 16{,}384 characters, and tokens are
+deduplicated across all texts before the cap of 2048 is applied. A received digest is accepted
+only if it is \code{0x01} followed by a power-of-two number of bytes between 64 and 16{,}384;
+anything else is ignored. A \code{CLUSTER\_DIGEST} is always 16{,}384 bytes. A smaller filter of
+$s$ bits is merged into it with factor $f = 131072 / s$: set bit $i$ of the small filter sets
+bits $i f$ through $i f + f - 1$ of the cluster filter, and a part whose size does not divide
+evenly is skipped. A \code{NODE\_META} payload is decoded only if it is exactly 9 bytes with
+first byte \code{0x01}.
+
 \subsection{Control API}
 \label{sec:control}
 The application talks to its IceBridge daemon over HTTP/1.1 on \code{127.0.0.1}. The desktop
@@ -939,31 +1021,47 @@ launches the child with \code{-{}-control-http-port 0}. The child prints a line
 no announcement file. Every endpoint except \code{/health} requires the header
 \code{X-IceBridge-Token}. The parent generates the token as 32 random bytes in lowercase hex
 and hands it over in an owner-only file (\code{-{}-auth-tokens-file}), never on the command
-line. Tokens are compared in constant time. Request bodies are JSON and at most 64~KiB.
-Responses are \code{\{"ok":true,"data":...\}} or \code{\{"ok":false,"error":"..."\}}. Binary
-values are Base64url without padding. Unknown endpoints return HTTP 400; there is no 404.
+line. The file is mode \code{rw-------} on POSIX and carries an ACL granting only the owner on
+Windows. The daemon accepts several tokens, one per line, with \code{\#} comments: at most 128
+tokens, each 1 to 256 printable ASCII characters, in a file of at most 64~KiB. It reloads the
+file when its modification time changes, and makes its own random 32-byte hex runtime token when
+the file has no entries. Each token comparison is constant time; the daemon stops at the first
+match. Request bodies are JSON and at most 64~KiB.
+Responses are \code{\{"ok":true,"data":...\}} or \code{\{"ok":false,"error":"..."\}}. Status
+codes: 200 on success; 401 for a missing or wrong token; 413 for a body over 64~KiB; 400 for
+every other \code{ok:false} result, including unknown endpoints (there is no 404) and
+malformed JSON or paths; 500 for an internal error. Binary values are sent as Base64url without
+padding. On input the Java decoder accepts padded or unpadded Base64url and rejects \code{+}
+and \code{/}.
 
 \begin{longtable}{p{0.24\textwidth}p{0.70\textwidth}}
 \toprule
 Endpoint & Purpose\\
 \midrule\endhead
 \code{GET /health} & liveness; no token\\
-\code{POST /register} & signed self-registration: \code{\{pub, host, rudpPort, role, timestamp, icebridgeVersion, signature\}}. The signature is Ed25519 over the UTF-8 bytes of \code{len(pub):pub|len(host):host|rudpPort|ROLE|timestamp} plus \code{|len(v):v} if a version is given, where \code{len} counts UTF-16 units and \code{pub} is the Base64url string. Timestamp within $\pm 60$~s.\\
-\code{POST /route} & unsigned route hint \code{\{pub, host, rudpPort, role, ifAbsent\}}\\
-\code{POST /consumer} & subscribe or unsubscribe a per-identity inbound queue\\
-\code{POST /probe} & rUDP identity discovery of \code{\{host, port, cancel\}}; returns \code{none}, \code{pending} or \code{established} with \code{pub}\\
-\code{GET /lookup} & up to 100 registry entries \code{\{pub, host, rudpPort, role, lastSeenMs, icebridgeVersion\}}\\
-\code{POST /send} & \code{\{targetPub, payload, protocolId\}}: wrap in IBP1 and deliver\\
-\code{GET /poll} & drain up to 256 messages (256~KiB) \code{\{sourcePub, payload, receivedMs, protocolId\}}; not long-polling; messages are removed when returned\\
-\code{GET /metrics} & cumulative counters (packets, bytes, rejections, registry size)\\
-\code{GET /events} & recent event log (ring buffer of 5000)\\
-\code{GET /catalog} & browse a peer's catalog (timeout 100--30{,}000~ms, default 5000)\\
-\code{GET /torrent} & \code{TORRENT\_FETCH} by info-hash from a holder (default 15{,}000~ms)\\
+\code{POST /register} & signed self-registration: \code{\{pub, host, rudpPort, role, timestamp, icebridgeVersion, signature\}}. The signature is Ed25519 over the UTF-8 bytes of \code{len(pub):pub|len(host):host|rudpPort|ROLE|timestamp} plus \code{|len(v):v} if a version is given, where \code{len} counts UTF-16 units and \code{pub} is the Base64url string. \code{ROLE} is the enum name (\code{FORWARDER}, \code{CLIENT}, \code{BOTH}), or the text \code{null} if no valid role is sent (the stored role is then \code{CLIENT}). The version suffix is added only if the version is non-blank, and then it is the trimmed text. Checks run in this order: \code{pub} and \code{signature} present, key of 32 bytes, signature of 64 bytes, signature valid, identity proof of work (error \code{identity below the 20-bit proof of work}), then timestamp within $\pm 60$~s. The rUDP port is not range-checked, and a missing \code{host} ends in HTTP 500. Success data is \code{"registered"}; a full or rate-limited registry answers \code{rate limited or at capacity}.\\
+\code{POST /route} & unsigned route hint \code{\{pub, host, rudpPort, role, ifAbsent\}}. \code{pub} (32 bytes) and \code{host} are required and \code{rudpPort} must be in 1..65535. A missing role defaults to \code{BOTH} (unlike \code{/register}, which defaults to \code{CLIENT}). With \code{ifAbsent:true} a key already in the registry returns \code{"known"} and is not touched; success data is \code{"routed"}.\\
+\code{POST /consumer} & \code{\{pub, enabled\}}, both required: subscribe (\code{true}) or unsubscribe a per-identity inbound queue; at most 256 consumers. Unsubscribing fails while that queue still holds messages. Error: \code{invalid identity, capacity, or pending work}. Inbound delivery depends on it (see below).\\
+\code{POST /probe} & rUDP identity discovery of \code{\{host, port, cancel\}}; \code{host} is required and \code{port} must be in 1..65535. Returns \code{\{state, pub\}}, with \code{state} one of \code{none}, \code{pending} or \code{established}, and \code{pub} (Base64url) once established\\
+\code{GET /lookup} & \code{?count=N} (default 10, clamped to 1..100) and \code{forwarders=1} or \code{true} (forward-capable peers only; by default all registered peers). Entries are \code{\{pub, host, rudpPort, role, lastSeenMs, icebridgeVersion\}}\\
+\code{POST /send} & \code{\{targetPub, payload, protocolId\}}: \code{targetPub} (32 bytes) and a non-empty \code{payload} are Base64url. \code{protocolId} is optional and defaults to 1; 0 becomes 1; a value outside 0..65535 gives \code{invalid envelope}. The daemon wraps the payload in IBP1 and queues it: success data is \code{"queued"}, failure is \code{target queue full or no route}\\
+\code{GET /poll} & \code{?count=N\&pub=<Base64url, 32 bytes>}: \code{count} defaults to 64 and is clamped to 1..256; \code{pub} selects the queue of an identity registered with \code{/consumer}, and without it the shared queue is drained. A response stops after 256~KiB of cumulative payload bytes. Entries are \code{\{sourcePub, payload, receivedMs, protocolId\}}: \code{payload} has the IBP1 header removed and \code{protocolId} is the raw ID, which can be 0. Not long-polling; messages are removed when returned, so delivery is at most once (a lost response loses the batch)\\
+\code{GET /metrics} & cumulative counters (packets, bytes, rejections, registry size) and \code{rudpPort}, the bound UDP port (a gauge)\\
+\code{GET /events} & recent event log, newest first (ring buffer of 5000); parameters \code{level}, \code{category}, \code{q}, \code{peer}, \code{since}, \code{limit} (default 100, max 1000)\\
+\code{GET /catalog} & \code{?pub=<Base64url, 32 bytes>\&timeoutMs=N}: browse a peer's catalog (timeout clamped to 100--30{,}000~ms, default 5000)\\
+\code{GET /torrent} & \code{?ih=<40 hex digits>\&pub=<Base64url, 32 bytes>\&timeoutMs=N}: \code{TORRENT\_FETCH} by info-hash from a holder (timeout clamped to 100--30{,}000~ms, default 15{,}000)\\
 \bottomrule
 \end{longtable}
 
 Inbound queues hold at most 512 messages each, 256 consumers, 4096 messages and 16~MiB in
-total. The desktop polls every 300~ms. The parent supervises the child: it checks
+total. An inbound message is queued only if its target identity was registered with
+\code{/consumer}, or, for the shared queue, if the daemon enabled a shared consumer (a
+non-\code{CLIENT} standalone daemon with a relay port and its search application on). The
+desktop child runs without one, so a client of such a daemon must \code{POST /consumer}
+\code{\{pub, enabled:true\}} for its identity and poll with \code{?pub=}. A message is
+refused silently, with no error to the sender, if its payload is empty or over 256~KiB, its
+source key has a length other than 0 or 32, or a queue limit is reached; retained bytes
+count the payload and the source key. The desktop polls every 300~ms. The parent supervises the child: it checks
 \code{/health} every 10~s, restarts the child on failure, and keeps the same rUDP port across
 restarts. The child exits when the parent's PID disappears (checked every 3~s).
 
@@ -1000,14 +1098,19 @@ $\mathit{ttl} \le \mathit{maxTtl} - |\mathit{path}|$. Keywords are sent as typed
 responder normalizes them for its own index.
 
 \paragraph{Originating a search.} The searcher picks peers from its directory: verified
-peers ranked by trust, nodes with \code{SEARCH} capability preferred (ultrapeers when the
-searcher is a leaf), then ranked by XOR distance between
+peers ranked by trust, restricted to nodes with the \code{SEARCH} capability (ultrapeers when
+the searcher is a leaf) with a fallback to any verified peer if there are none, plus
+ultrapeers, then ranked by XOR distance between
 $\mathrm{SHA1}(\mathrm{UTF8}(\mathrm{lowercase}(\mathrm{trim}(\mathit{keywords}))))$ and the first
 20 bytes of each peer's key, then nodes whose digest matches are moved first. It keeps at
-most $M$ peers, with at least one ultrapeer. It sends each peer its own request with a fresh
-32-byte nonce, \code{lim = 25}, $\mathit{ttl} = \min(7, \mathit{searchTtl})$,
+most $M$ peers, and if the cut would drop every ultrapeer the last slot is given to one. It
+sends each peer its own request with a fresh
+32-byte nonce, \code{lim = 25}, $\mathit{ttl} = \min(7, \mathit{searchTtl}, \mathit{softMax})$
+(defaults: \code{searchTtl} 2, \code{softMax} 3),
 $\mathit{maxTtl} = \mathit{ttl}+1$ and \code{path = [own pub]}. The desktop waits up to 10~s
-and stops early once it has 200 rows. The code also contains a phased ``dynamic query''
+and stops early once it has 200 rows (the row budget is $\min(1000, M \cdot \mathit{lim})$).
+With $\mathit{ttl} \le 1$ a complete final answer from the dialed peer ends the wait for that
+peer; with a larger \code{ttl} the wait lasts until the timeout or the row budget. The code also contains a phased ``dynamic query''
 mode, used only by callers that ask for it: up to 3 phases with 4, 12, then all peers, TTL 1,
 2, then full, and timeouts of 3, 6 and 10~s, stopping at 10 unique results.
 
@@ -1015,19 +1118,26 @@ mode, used only by callers that ask for it: up to 3 phases with 4, 12, then all 
 and it is not in the path; the requester is not marked as spam; the timestamp; a global
 ingress limit (burst 100, 100/s); the signature; replay of \code{(requester, nonce)} (4096
 entries, 601~s); a per-requester limit (burst 5, 5/s). It then searches its local index for
-$\min(\mathit{lim}, 100)$ rows. The index is SQLite FTS with the \code{porter unicode61}
-tokenizer and bm25 ranking. The query is lower-cased with \code{Locale.ROOT}, characters
+$\min(\mathit{lim}, 100)$ rows (it fetches up to $\min(4\,\mathit{lim}, \max(\mathit{lim}, 200))$
+and filters afterwards). The index is SQLite FTS with the \code{porter unicode61}
+tokenizer and bm25 ranking. The search has two phases: torrent-name matches first (no
+\code{mf}), then, if fewer than \code{lim} rows were found, file-path matches, which set
+\code{mf}. The query is lower-cased with \code{Locale.ROOT}, characters
 other than letters and digits become spaces, and tokens are quoted and joined with AND.
 Results are filtered by the share-visibility policy (Section~\ref{sec:seeding}). A node
 with a local index answers even when it has no matches, with a signed empty final response.
 A pure forwarder (no index) never sends an empty response, because an empty final would end
 the requester's wait for that peer before the holders behind it answer. If any row loses
-visibility while the answer is built, the node sends nothing.
+visibility while the answer is built, a single-frame answer is not sent at all; a streamed
+answer stops there, so the chunks already sent stay sent and the final chunk never follows.
 
 \paragraph{Forwarding.} If $\mathit{ttl} > 1$ and the node is not a \code{CLIENT}, it
 forwards the request at most once per request. It does not re-sign: it appends its own key
-to \code{path} and sets $\mathit{ttl'} = \mathrm{clamp}(|\mathit{path}|, \mathit{ttl}-1)$,
-which limits hops plus remaining TTL to the soft maximum. Targets, up to $M$ in total:
+to \code{path} and sets $\mathit{ttl'} = \mathrm{clamp}(n, \mathit{ttl}-1)$, where $n$ is the
+path length \emph{before} appending. The clamp returns the requested value if $n + \mathit{req}
+\le \mathit{softMax}$, else $\max(0, \mathit{softMax} - n)$, which limits hops plus remaining
+TTL to the soft maximum. Nothing is forwarded if $\mathit{ttl'} \le 0$, or if
+$\mathit{ttl'} + |\mathit{path}| + 1 > \mathit{maxTtl}$. Targets, up to $M$ in total:
 $\max(1, M/4)$ peers whose digest matches, then ultrapeers whose cluster digest allows the
 query, then any verified peer. Path members, the source, the requester and itself are
 excluded. Responses go directly to the requester's key, not back along the path.
@@ -1059,6 +1169,18 @@ the key it sent the request to, or else under the single holder key shared by al
 Results become magnet links extended with \code{x.pe} (the \code{bt} endpoints),
 \code{x.hp} (the holder's key, Base64url) and \code{x.hc=1} (the result can be browsed).
 
+Details an implementer needs. A frame is dropped if it is larger than 256~KiB. A holder's
+collector accepts at most \code{lim} rows (25 by default); a search accepts at most 32 holders
+and 2~MiB in total. A signed \emph{empty} final answer can only be verified when it comes from
+the dialed peer, because the fallback key is taken from the rows; an empty answer from a
+deeper holder is dropped. Readers accept response versions 2, 3 and 4: \code{pc} enters the
+\code{rowsBlob} only for $v \ge 4$. On the wire \code{bt} is a JSON array of strings and
+\code{pc} a JSON boolean (a number or string also decodes), while the signed blob uses the
+string \code{"1"}. Decode bounds: nonce at most 64 bytes, at most 100 rows per frame, \code{ih}
+and \code{nid} exactly 40 hex characters, \code{n} at most 2048 characters, \code{mf} at most
+8192, each \code{bt} entry at most 256 characters (at most 8 are kept). A row outside these
+bounds makes the whole frame invalid.
+
 \subsection{Catalog browsing (protocol 11)}
 \label{sec:catalog}
 A user can list everything a peer shares, if that peer allows it.
@@ -1066,12 +1188,19 @@ A user can list everything a peer shares, if that peer allows it.
 \code{i32 v | lp(pub) | lp(target) | lp(nonce) | i64 ts} (120 bytes). The holder answers only
 if catalog sharing is enabled, \code{target} is its own key, the nonce is 32 bytes, the
 timestamp is fresh, the ingress and per-requester limits allow it (burst 30, 0.5/s, shared
-with metadata requests), and the request is not a replay.
+with metadata requests), and the request is not a replay. Catalog and metadata requests
+share one replay cache (4096 entries, 601~s, keyed by protocol, requester and nonce) and one
+per-requester limiter, both separate from search's, and one ingress limiter (burst 100,
+100/s). If catalog sharing was off at startup the handler does not reply at all. The signed
+bytes always use version~1: the decoder does not read \code{v} from the wire.
 
 \paragraph{Pages} (\code{CatalogManifestPages}, version 2): the holder lists at most 100
-torrents, most recently seen first, that pass the catalog visibility policy. Names longer than
+torrents, most recently seen first, that pass both the catalog visibility policy and the
+active-share (search) policy; the 100 counts only accepted rows. Names longer than
 180 UTF-16 units are cut to 179 and \code{…} is appended. It splits them into at most 64
-pages of at most 937 bytes of rows each, so that each page fits one relay frame:
+pages, each whole JSON page (envelope, \code{pub}, nonce and signature included) at most 937
+bytes (959 minus the 6-byte mesh header minus 16 spare), so that each page fits one relay
+frame; a row that cannot fit alone is skipped:
 \begin{lstlisting}
 {"v":2, "pub":<std b64>, "nonce":<std b64 WITH padding>, "page":i, "pages":n,
  "rows":[{"ih","n","s","fc"}, ...], "ts", "sig"}
@@ -1085,20 +1214,30 @@ i32 2 | lp(ASCII of the pub Base64 text) | i64 ts
 The signature covers the \code{pub} Base64 text exactly as sent. Current holders write it
 without padding; the test fixtures pad it. Verify over the received text, do not re-encode it.
 The browser checks that \code{pub} equals the target, that the nonce matches, and the
-signature. It returns what it has when the timeout expires (8~s in the UI). It does not check
-the timestamp. When mesh browsing fails, the UI falls back to the DHT index manifest
+signature, and that every page reports the same \code{pages}. It accepts at most 100 rows and
+256~KiB per frame. It returns what it has when the timeout expires (8~s in the UI). It does
+not check the timestamp. For old holders it also accepts a version~1 single-page manifest
+without \code{nonce}, \code{page} and \code{pages}, signed over
+\code{i32 v | lp(pub) | i64 ts | SHA-256(rows)} (same row hash, no nonce or paging); a version~2
+page without a nonce is rejected. When mesh browsing fails, the UI falls back to the DHT index manifest
 (Section~\ref{sec:dht-index}).
 
 \subsection{\texorpdfstring{Torrent metadata fetch (protocol 3, \code{TORRENT\_FETCH})}{Torrent metadata fetch (protocol 3, TORRENT\textunderscore FETCH)}}
 \label{sec:fetch}
 A searcher that has a result but cannot get the torrent's metadata from the swarm can fetch the
 \code{.torrent} file from the holder.
-\paragraph{Request:} \code{\{"v":1, "ih":<hex 20>, "nonce", "pub", "ts", "sig"\}}, signed over
-\code{i32 v | i32 20 | ih | lp(nonce) | lp(pub) | i64 ts}.
+\paragraph{Request:} \code{\{"v":1, "ih":<hex 20>, "nonce", "pub", "ts", "sig", "have"?\}}, signed over
+\code{i32 v | i32 20 | ih | lp(nonce) | lp(pub) | i64 ts}. The holder requires a 32-byte nonce
+and signs the received \code{v}. The optional \code{have} (standard Base64, at most 74 bytes)
+is a bitmap of chunks the requester already holds, bit $i$ being
+\code{have[i>>>3] \& (1<<(i\&7))}; it is \emph{not} signed, and the holder skips those chunks.
 \paragraph{Holder:} it checks the nonce, timestamp, limits, signature and replay, as for
 catalog requests. If the torrent is not public under the search policy, it replies with a
 signed \code{NOT\_FOUND}. Otherwise it charges a global work budget (burst 1~MiB,
-256~KiB/s) and drops the request silently if the budget is exhausted. It replies with
+256~KiB/s) and drops the request silently if the budget is exhausted; a cache hit costs no
+budget, and a miss in the provider is answered with a signed \code{NOT\_FOUND}. Every
+outgoing frame also passes a global outbound limiter (burst 2~MiB, 1~MiB/s) and is silently
+dropped when it is empty. It replies with
 \code{TOO\_LARGE} above 256~KiB. Otherwise it splits the \code{.torrent} bytes into chunks
 of 448 bytes, signs each, and caches the signed chunks (32 torrents, 5~minutes).
 \paragraph{Chunk} (\code{TorrentMetadataResponse}, version 3):
@@ -1112,7 +1251,21 @@ Data chunks do not sign the nonce or timestamp, so the holder can cache and rese
 \code{pd} binds every chunk to the whole file. The requester checks the nonce and info-hash,
 verifies each chunk under the holder's key, reassembles, checks \code{pd}, and libtorrent
 checks the info-hash. At most 8 fetches run at once (2 per holder); the default timeout is
-15~s.
+15~s, capped at 60~s.
+
+\paragraph{Encodings and errors.} \code{pd} and \code{data} are standard Base64 without
+padding (not hex); \code{data} is 1 to 448 bytes; \code{ih} is 40 hex characters; \code{ci} is
+below 586; \code{v} must be 3 or the frame is rejected. A frame carries exactly one of
+\code{data} and \code{err}. An error frame has \code{err} \code{"NOT\_FOUND"} or
+\code{"TOO\_LARGE"}, \code{ci = 0}, \code{fin = true}, and \code{pd} equal to the SHA-256 of
+the UTF-8 error string; the text itself is not signed, \code{pd} binds it. Error frames are
+signed per request, so the requester also checks their timestamp ($\pm 300$~s).
+
+\paragraph{Re-requests.} If no frame arrives for 1.5~s (doubling each time, at most 3
+re-requests), the requester sends a freshly signed request with a new 32-byte nonce and a
+\code{have} bitmap of the chunks it holds. The holder restamps its cached signed chunks with the
+new nonce and timestamp, which are outside the data-chunk signature. The requester accepts
+frames bound to any nonce it issued.
 
 %=====================================================================
 \section{Seeding is publishing: the consent model}
@@ -1187,8 +1340,8 @@ not signed.
 
 \paragraph{Energy.} The first \code{EC} has energy 5. Each following \code{EC} carries
 $R = \max(0, E_{\mathrm{prev}} - \mathit{endorsements\ in\ previous\ epoch})$. In chain
-format~1 (FrostWire up to 7.1.3 and 3.2.3) its energy is $5 + 0.5 R$, applied once however
-many epochs were skipped. In format~2, written since then, it is $5 + 0.5^{\Delta} R$, where
+format~1 (written by desktop up to 7.1.2 and Android up to 3.2.3) its energy is $5 + 0.5 R$, applied once however
+many epochs were skipped. In format~2, written by desktop 7.1.3 and later and Android 3.2.4 and later, it is $5 + 0.5^{\Delta} R$, where
 $\Delta$ is the number of epochs since the previous \code{EC}; a format~2 \code{EC} signs
 \code{fv = 2} in its canonical bytes (format~1 has no \code{fv}). Each \code{EC} is checked
 against its own format's rule, and a chain never goes back from format~2 to format~1. Energy is
@@ -1198,16 +1351,24 @@ capped at 10. An epoch allows $\lfloor E \rfloor$ endorsements.
 \code{seq} equals the index; block heights never decrease; \code{ep = bh/144} and epochs
 strictly increase; energy within $[0, 10.01]$ and within 0.01 of the expected value; no
 self-endorsement; endorsements per epoch at most $\lfloor E \rfloor$. With a known Bitcoin tip
-(cached for 60~s), it also rejects heights above tip + 2 and checks each \code{EC} block hash
-against the real hash at that height.
+(the agreed tip of the next subsection), it also rejects heights above tip + 2 and checks each
+entry's block hash against the real hash at that height. An \code{EC} whose block cannot be
+resolved is skipped; an \code{EN} at or below the tip whose hash cannot be confirmed makes the
+chain not valid yet. A remote chain must also start at or after block 951,840
+(\code{FIRST\_KARMA\_BLOCK\_HEIGHT}), and its \code{head} and \code{len} must match the entries it
+carries.
 
 \subsection{Bitcoin anchoring}
-The writer anchors each entry to the current Bitcoin tip. It reads the height and block hash
-over HTTPS from \code{blockstream.info} and falls back to \code{mempool.space}
-(\code{/api/blocks/tip/height}, \code{/api/block-height/<h>}), with a 5~s timeout. Hashes are
+The writer anchors each entry to the block 6 below the Bitcoin tip, never the tip itself. It
+reads the tip height and block hashes over HTTPS from both \code{blockstream.info} and
+\code{mempool.space} (\code{/api/blocks/tip/height}, \code{/api/block-height/<h>}), with a 5~s
+timeout, and uses a value only when both answer and agree: the two tips may differ by at most 2
+blocks (the lower is used) and the hashes must be equal. There is no fallback to a single source.
+Blocks at least 6 deep are cached on disk. Hashes are
 kept in the byte order the APIs display. Headers are not downloaded and proof of work is not
-checked: the anchor trusts these two APIs. When they cannot be reached, the writer does not
-write, and the verifier skips the block checks.
+checked: the anchor trusts these two APIs. When they cannot be reached or disagree, the writer
+does not write, and the verifier skips the block checks for an \code{EC} and for heights above
+the tip (but not for an \code{EN} at or below a known tip).
 
 \subsection{Publication}
 Every 1800~s, and right after each endorsement, the node commits an epoch if needed and
@@ -1228,7 +1389,7 @@ hash), within the lookup's 5~s deadline. It verifies the result from its first \
 tail, or as the whole chain from the genesis, and falls back to the head alone if older pages
 don't verify. A head without \code{v:2} is a version~1 manifest
 (\code{\{base?, entries, head, len, pub, ts, v:1\}}, with hex and Base64url fields), which
-released clients still publish and readers still accept. Released clients read only the head
+desktop up to 7.1.2 and Android up to 3.2.3 still publish and readers still accept. Those clients read only the head
 item and treat a version~2 head as no chain. Readers accept at most 64~KiB and 256 entries.
 
 \subsection{Use in ranking}
@@ -1267,10 +1428,11 @@ copy them by accident.
 \item A reader sees at most the head and 7 older pages, about 30 endorsements of a chain.
 \item The transitive web-of-trust code (\code{PeerDirectory.addEndorser}) has no production
   caller, so the transitive term is always 1.
-\item Proof of work on identities is not checked for remote keys, so the Sybil cost is low.
-\item Nothing bounds a chain's starting height from below, so a new identity can create a
-  chain that looks old. \code{EN} block hashes are not checked. An owner can fork or reset its
-  own chain, because \code{head} and \code{len} are not checked.
+\item The 20-bit identity proof of work is enforced on remote keys (Section~\ref{sec:identity}),
+  so each Sybil identity costs about $2^{20}$ key generations. That is cheap for an attacker.
+\item A chain may start at any height from block 951,840 on, so a new identity can create a
+  chain that looks up to about six weeks old; the age that counts is witnessed
+  (Section~\ref{sec:karma}). An owner can still fork or reset its own chain under a new key.
 \end{itemize}
 
 %=====================================================================
@@ -1313,7 +1475,7 @@ on the same machine.
   requester's IP address and key.
 \item[Traffic analysis and deanonymization.] Endpoints are public on the DHT. Results carry
   the holder's BitTorrent endpoints.
-\item[Sybil attacks.] Identities cost nothing for remote verifiers. Karma can be inflated
+\item[Sybil attacks.] An identity costs about $2^{20}$ key generations, which is cheap. Karma can be inflated
   (Section~\ref{sec:karma}). An attacker with many identities can fill DHT topics with
   endpoints and fill peer directories.
 \item[Malicious content.] A signature proves who shared a torrent, not that the torrent is
@@ -1324,7 +1486,7 @@ on the same machine.
   create candidates or routes that the rUDP handshake must still confirm, but a peer imported
   through \code{/lookup} is marked verified without a local handshake.
 \item[Clock dependence.] Nodes with skewed clocks fail handshakes and requests.
-\item[Bitcoin anchoring trust.] Anchors trust two HTTPS APIs and do not handle reorganizations.
+\item[Bitcoin anchoring trust.] Anchors trust two HTTPS APIs. Entries sit 6 blocks deep, which makes a reorganization unlikely to replace them, but this is not checked against proof of work.
 \end{description}
 
 %=====================================================================
@@ -1417,8 +1579,9 @@ Android must:
 \label{sec:future}
 %=====================================================================
 
-IceBridge shipped in FrostWire 7.1.0 for desktop, hardened in 7.1.1--7.1.3, and in FrostWire
-3.2.0 for Android, hardened in 3.2.1--3.2.3. Desktops, phones and standalone forwarders run the
+IceBridge shipped in FrostWire 7.1.0 for desktop, hardened through 7.1.6, and in FrostWire
+3.2.0 for Android, hardened through 3.2.5. Received karma shipped in desktop 7.1.3 and Android
+3.2.4; it covers only chains this node has fetched. Desktops, phones and standalone forwarders run the
 same protocol and interoperate. Work that the code or documents identify as open:
 \begin{itemize}
 \item \textbf{Confidentiality.} End-to-end encryption of application payloads with the X25519
@@ -1556,7 +1719,7 @@ desktop poll / supervision & 300 ms / 10 s\\
 blocks per epoch / energy per epoch / decay / max & 144 / 5 / 0.5 / 10\\
 commit and publish interval & 1800 s\\
 remote manifest cap & 64 KiB, 256 entries\\
-tip cache / HTTP timeout & 60 s / 5 s\\
+HTTP timeout / anchor depth / tip spread & 5 s / 6 blocks / 2 blocks\\
 \bottomrule
 \end{longtable}
 
@@ -1589,8 +1752,9 @@ b3c0b48c52553c67db5d54fec8eb0f696e60110bf61780c1d4b4113e672f4ec1
 \end{lstlisting}
 The signature verifies
 over the same dictionary without the \code{sig} entry. The \code{node\_id} is \emph{not}
-SHA-1 of the key, and the key has no proof of work; Java accepts the record anyway, which
-shows that neither is checked.
+SHA-1 of the key, and the key has no proof of work; \code{IdentityRecord.fromBencode} accepts
+the record anyway, so the parser checks neither. A running node still refuses this key at the
+rUDP handshake and in the peer directory.
 \begin{lstlisting}
 d4:capsi7e11:ed25519_pub43:s8C0jFJVPGfbXVT+yOsPaW5gEQv2F4DB1LQRPmcvTsE10
 :first_seeni1767225600e6:ib_ver5:1.1.09:last_seeni1767229200e7:node_id40
@@ -1607,7 +1771,8 @@ version \code{1.1.0}, the signed UTF-8 string is
 
 \paragraph{LAN beacon.} Accepted: \code{FWIB1 6888}, \code{FWIB1 65535}. Rejected:
 \code{FWIB1 70000}, \code{FWIB1 0}, \code{FWIB1 12a}, \code{FWIB1 -5},
-\code{fwib1 6888}, \code{FWIB2 6888}, \code{FWIB1 6888 extra}, and anything over 64 bytes.
+\code{fwib1 6888}, \code{FWIB2 6888}, \code{FWIB1 6888 extra}, \code{FWIB1 065535}
+(six digits), and anything over 64 bytes. Also accepted: \code{FWIB1 06888}.
 
 \subsection{Discrepancies between documents and code}
 The code is authoritative. Earlier documents and comments say otherwise in these places:
@@ -1626,8 +1791,10 @@ The code is authoritative. Earlier documents and comments say otherwise in these
 \item The topology compiled defaults ($M = 8$, search TTL 2) are replaced at run time by the
   role profile ($M = 32$ or 6, search TTL 7).
 \item \code{-{}-rudp-port 0} binds an automatic port; the help text says it disables rUDP.
-\item The \code{SPEC\_KARMA\_CHAIN} document says entry timestamps are signed, lists a third
-  block-hash source, and reverses hash bytes. The code does none of these.
+\item The \code{SPEC\_KARMA\_CHAIN} document lists \code{blockchain.info} as a third source,
+  reverses the hash bytes and puts \code{ts} in the entry; the code uses two explorers that must
+  agree, the displayed byte order, and does not sign the timestamp. It also predates anchor
+  depth 6, format~2, paged publication and received karma.
 \item \code{ICEBRIDGE.md} and \code{desktop/ICEBRIDGE\_REVISION\_PLAN.md} say multi-hop search
   forwarding is disabled (\code{ttl=0}). It is enabled
   (\code{IncomingSearchRequestHandler.MULTI\_HOP\_FORWARDING\_ENABLED = true}); forwarders keep

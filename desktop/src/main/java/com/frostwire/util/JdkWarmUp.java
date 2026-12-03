@@ -8,6 +8,7 @@
 package com.frostwire.util;
 
 import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.ui.FlatNativeWindowBorder;
 import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.gui.theme.SkinMenu;
 import java.awt.Font;
@@ -220,7 +221,111 @@ public final class JdkWarmUp {
       List.of(
           "javax.swing.plaf.basic.BasicTableUI",
           "com.limegroup.gnutella.gui.tables.TableSettings",
-          "sun.java2d.pipe.ShapeSpanIterator");
+          "sun.java2d.pipe.ShapeSpanIterator",
+          // First table header, slider, checkbox, panel and option pane UIs: their static
+          // initializers and nested handlers ran on the EDT as LimeJTable, the range sliders and
+          // the first skin-painted components were built (Icebase #038ff4bbd94a, #5ee5baad9fef,
+          // #c138dc2807da, #0fe9d0c88973, #5c9893e5c9b2, frostwire/frostwire#1563).
+          "javax.swing.plaf.basic.BasicTableHeaderUI",
+          "javax.swing.plaf.synth.SynthTableUI",
+          "javax.swing.plaf.basic.BasicSliderUI",
+          "javax.swing.plaf.synth.SynthSliderUI",
+          "javax.swing.plaf.synth.SynthCheckBoxUI",
+          "javax.swing.plaf.synth.SynthPanelUI",
+          "javax.swing.plaf.synth.SynthOptionPaneUI",
+          // LimeJTable and LimeTextField construction put the first client property, whose key
+          // enum is initialized on first use (Icebase #e250f20360df, #37b7cd4d814c).
+          "javax.swing.ClientPropertyKey",
+          // The menus: AbstractMenu subclasses (File, Tools...) build the first menu items, check
+          // box items and popup listeners, and the menu bar asks for its UI class (Icebase
+          // #44c8a7f53248, #60e1d151c7b1, #34282a047132, #e9a42b3db5e5, #7a620bcd7ff9,
+          // #1ac3727ce86b, #ecaed150006d, #863ff8e60cce). BasicPopupMenuUI's nested
+          // MenuKeyboardHelper is loaded with it (initializeClasses loads nested classes).
+          "javax.swing.JMenuBar",
+          // SkinMenu extends JMenu: the first menu of a session (Icebase #c873deaa7142, build 338).
+          "javax.swing.JMenu",
+          "javax.swing.JPopupMenu",
+          "javax.swing.JMenuItem",
+          "javax.swing.JCheckBoxMenuItem",
+          "javax.swing.plaf.basic.BasicPopupMenuUI",
+          "javax.swing.ToolTipManager",
+          // LanguagePanel's first viewport and the tool tip manager's delay queue (Icebase
+          // #ce64a2783f63, #cb5a61cb7e48).
+          "java.util.concurrent.DelayQueue",
+          "javax.swing.JViewport",
+          // The range slider (JSlider's change listener) and the skin's gradients (Icebase
+          // #411e1dbc4e52, #9801898b03f2, build 338).
+          "javax.swing.JSlider",
+          "java.awt.MultipleGradientPaint",
+          "java.awt.LinearGradientPaint",
+          // Borders, tree selection, Swing timers and the HTML text views a first dialog lays out
+          // (Icebase #c9c36d0281fb, #ac2423d55bd3, #29498b835d5d, #0fc77957dde0, #12548d75e971,
+          // #337810905345).
+          "javax.swing.border.MatteBorder",
+          "javax.swing.tree.DefaultTreeSelectionModel",
+          "javax.swing.Timer",
+          "javax.swing.text.GlyphView",
+          "javax.swing.text.AbstractDocument",
+          // Java2D shapes the skins paint: area flattening and Path2D bounds (Icebase
+          // #e620bd61432a, #0ee55ff55bd4).
+          "java.awt.geom.Area",
+          "java.awt.geom.Path2D",
+          // Path2D.getPathIterator builds a CopyIterator nested in Double/Float, one level below
+          // what initializeClasses reaches from Path2D (Icebase #c984d7010b0f,
+          // frostwire/frostwire#1619).
+          "java.awt.geom.Path2D$Double",
+          "java.awt.geom.Path2D$Float",
+          // The menus' and the search field's UI classes and handlers, the HTML text views of the
+          // update popup, and TextLayout (which Lite's font sweep doesn't warm): all first used on
+          // the EDT, mostly on starved machines (Icebase #ef5bcb24c864, #e77acf74329a,
+          // #4ba4eb805cab, #1c9bf877f2ea, #62f51f1f3ecc, #173285143d80, #a90e52b8470e,
+          // frostwire/frostwire#1617).
+          "javax.swing.plaf.basic.BasicMenuUI",
+          "javax.swing.plaf.synth.SynthMenuUI",
+          "javax.swing.plaf.basic.BasicMenuBarUI",
+          "javax.swing.plaf.synth.SynthMenuBarUI",
+          "javax.swing.text.JTextComponent",
+          "javax.swing.JTextField",
+          "javax.swing.text.DefaultCaret",
+          "javax.swing.plaf.synth.SynthTextFieldUI",
+          "javax.swing.plaf.basic.BasicHTML",
+          "javax.swing.text.html.StyleSheet",
+          "javax.swing.text.html.BlockView",
+          "java.awt.font.TextLayout",
+          // The ranking of the first search result batch loaded PerformersHelper (common's jar)
+          // on the EDT (Icebase #b3732fb24421). Its static state is a stopword set and a pattern.
+          "com.frostwire.search.PerformersHelper");
+
+  /**
+   * JDK-internal classes whose names change between JDK releases, initialized after {@link
+   * #MAIN_WINDOW_CLASSES_TO_INITIALIZE} and skipped without a warning when this JDK lacks them.
+   * Marlin's RendererContext is created per thread the first time the thread paints an antialiased
+   * shape (Icebase #9bbf9bfe7c49, frostwire/frostwire#1563): the instance is a per-thread context
+   * and can't be warmed from this thread, but its classes and the rendering engine's can.
+   */
+  static final List<String> OPTIONAL_JDK_CLASSES_TO_INITIALIZE =
+      List.of(
+          "sun.java2d.pipe.RenderingEngine",
+          "sun.java2d.marlin.MarlinProperties",
+          "sun.java2d.marlin.RendererContext",
+          "sun.java2d.marlin.DMarlinRenderingEngine",
+          "sun.java2d.marlin.MarlinRenderingEngine",
+          // The reflection helper behind the shutdown window's first dialog (Icebase
+          // #b2975f5ce266, ShutdownWindow.new -> MethodUtil.invoke); not exported, skipped if
+          // absent.
+          "sun.reflect.misc.MethodUtil",
+          // Direct3D's paint registry, initialized the first time the EDT paints a gradient with
+          // the D3D pipeline (Icebase #8a8c42b77f5a, ProgressBarPainter -> D3DPaints.<clinit>);
+          // Windows only, skipped on other systems.
+          "sun.java2d.d3d.D3DPaints",
+          // The anti-aliased shape pipeline Nimbus's and the skins' painters fill and draw
+          // through: its classes and the native MaskBlit lookup ran on the EDT the first time a
+          // progress bar painted (Icebase #163e75738185 AlphaPaintPipe.startSequence, #fff67e91c0fb
+          // MaskBlit, #ac1856c09d92 PixelToParallelogramConverter.draw).
+          "sun.java2d.pipe.PixelToParallelogramConverter",
+          "sun.java2d.pipe.AAShapePipe",
+          "sun.java2d.pipe.AlphaPaintPipe",
+          "sun.java2d.loops.MaskBlit");
 
   /**
    * Windows-only JDK classes initialized like {@link #CLASSES_TO_INITIALIZE}. The first right-click
@@ -268,7 +373,16 @@ public final class JdkWarmUp {
           // SortingFocusTraversalPolicy's static initializer on the EDT, waiting on the disk with
           // the system idle (Icebase #1aefbe184b7d, #4961cab0e5c8, frostwire/frostwire#1563).
           // Initializing the subclass initializes its superclass too.
-          "javax.swing.LayoutFocusTraversalPolicy");
+          "javax.swing.LayoutFocusTraversalPolicy",
+          // The splash's StatusComponent builds a JProgressBar (its Synth UI, the Basic handler
+          // and the range model) and its layout a Box.Filler, on the EDT, with the warm-up not
+          // finished on slow machines (Icebase #ff8c88492d2e, #feaa3907753f, #1969053f78dd,
+          // frostwire/frostwire#1563). Needed by the splash anyway, so this adds no work before it.
+          "javax.swing.DefaultBoundedRangeModel",
+          "javax.swing.JProgressBar",
+          "javax.swing.plaf.basic.BasicProgressBarUI",
+          "javax.swing.plaf.synth.SynthProgressBarUI",
+          "javax.swing.Box");
 
   /**
    * Windows-only splash classes, initialized after {@link #SPLASH_CLASSES_TO_INITIALIZE}: the first
@@ -277,6 +391,32 @@ public final class JdkWarmUp {
    */
   static final List<String> WINDOWS_SPLASH_CLASSES_TO_INITIALIZE =
       List.of("sun.java2d.windows.GDIWindowSurfaceData");
+
+  /**
+   * The settings groups that read their properties file in a static initializer, on whichever
+   * thread touches them first. QuestionsHandler's was the Options window's Associations pane on the
+   * EDT, where the read waited on the disk (Icebase #692d1188f8b1); the others are built the same
+   * way.
+   */
+  static final List<String> SETTINGS_GROUPS_TO_INITIALIZE =
+      List.of(
+          "com.limegroup.gnutella.settings.LimeProps",
+          "com.limegroup.gnutella.settings.InstallSettings",
+          "com.limegroup.gnutella.settings.QuestionsHandler",
+          "com.limegroup.gnutella.settings.TablesHandlerSettings");
+
+  /** Initializes {@code classNames} in order, silently skipping those this JDK doesn't have. */
+  static void initializeOptionalClasses(List<String> classNames) {
+    for (String className : classNames) {
+      try {
+        Class.forName(className).getDeclaredClasses();
+      } catch (ClassNotFoundException | LinkageError e) {
+        // Not in this JDK release.
+      } catch (Throwable t) {
+        LOG.warn("Warm-up of " + className + " failed: " + t.getMessage(), t);
+      }
+    }
+  }
 
   /** The classes {@link #initializeSplashClasses} initializes: Windows-only ones too if asked. */
   static List<String> splashClassesToInitialize(boolean windows) {
@@ -288,9 +428,43 @@ public final class JdkWarmUp {
     return classes;
   }
 
+  /**
+   * Builds the shared ToolTipManager (its timers) off the EDT: the main window's first menu item
+   * with a tooltip created it in AbstractMenu's constructor on the EDT (Icebase #4c2a010a8600).
+   */
+  static void warmUpToolTipManager() {
+    try {
+      javax.swing.ToolTipManager.sharedInstance();
+    } catch (Throwable t) {
+      LOG.warn("Tooltip manager warm-up failed: " + t.getMessage(), t);
+    }
+  }
+
   /** Initializes the splash's classes in order; call off the EDT before the splash. */
   public static void initializeSplashClasses() {
     initializeClasses(splashClassesToInitialize(OSUtils.isWindows()));
+    if (OSUtils.isWindows()) {
+      warmFlatLafNativeWindowBorder(UIManager.getLookAndFeel());
+    }
+  }
+
+  /**
+   * With FlatLaf installed on Windows, the first JRootPane's UI asks FlatNativeWindowBorder whether
+   * native window borders are supported, and that extracts FlatLaf's native DLL from the jar to the
+   * temp directory and loads it. The splash is the first JRootPane, so that I/O ran on the EDT
+   * while it was built, and antivirus scanning of the new DLL stalled it (Icebase #33dcf3f555cc, 4
+   * reports, 0 ms EDT CPU, frostwire/frostwire#1330 was the same extraction on a theme switch). Ask
+   * here, off the EDT, so the splash finds the answer cached. Nimbus loads no native code.
+   */
+  static void warmFlatLafNativeWindowBorder(LookAndFeel lookAndFeel) {
+    if (!(lookAndFeel instanceof FlatLaf)) {
+      return;
+    }
+    try {
+      FlatNativeWindowBorder.isSupported();
+    } catch (Throwable t) {
+      LOG.warn("Warm-up of FlatLaf's native window border failed: " + t.getMessage(), t);
+    }
   }
 
   /**
@@ -374,6 +548,28 @@ public final class JdkWarmUp {
           "com.limegroup.gnutella.gui.search",
           // The search engines both clients share (frostwire/frostwire#1002).
           "com.frostwire.search.engines",
+          // What SearchEngines' constructor and the first results name: the shared performer base
+          // (PerformersHelper, which SearchResultDataLine ranks results with) and the web engines'
+          // own packages (YTSearchPattern...). Only the engines.engines package was listed, so on
+          // a slow disk the EDT read these from the jar when the Search tab was first shown
+          // (Icebase
+          // #c8c6c219d279, #438732e6a1f0, #6034b4c025f0).
+          "com.frostwire.search",
+          "com.frostwire.search.yt",
+          "com.frostwire.search.soundcloud",
+          "com.frostwire.search.internetarchive",
+          "com.frostwire.search.apibay",
+          "com.frostwire.search.one337x",
+          "com.frostwire.search.tpb",
+          "com.frostwire.search.torrentz2",
+          "com.frostwire.search.torrent",
+          "com.frostwire.search.torrentscsv",
+          "com.frostwire.search.telluride",
+          "com.frostwire.search.knaben",
+          "com.frostwire.search.bitsearch",
+          "com.frostwire.search.nyaa",
+          "com.frostwire.search.frostclick",
+          "com.frostwire.search.filter",
           // Transfers tab, built just after the main window (BTDownloadMediator,
           // TransferActionsRenderer), and its detail panes.
           "com.frostwire.gui.bittorrent",
@@ -394,7 +590,17 @@ public final class JdkWarmUp {
           "com.limegroup.gnutella.gui.options.panes",
           // Their subpackages: the options tree's model and the IP filter pane.
           "com.limegroup.gnutella.gui.trees",
-          "com.limegroup.gnutella.gui.options.panes.ipfilter");
+          "com.limegroup.gnutella.gui.options.panes.ipfilter",
+          // Last, after everything the first windows need: classes directly in com.frostwire.gui
+          // (LocaleLabel, AlphaIcon...), components.slides (MultimediaSlideshowPanel, built by the
+          // Search tab) and filters, which no listed package covers (Icebase #29498b835d5d,
+          // #ceec9dce6d9e, frostwire/frostwire#1563). SearchMediator, SearchResultDisplayer,
+          // LibraryExplorer, UpdateManager, SearchField, DisabledIcons (gui.theme, a splash
+          // package) and FixedsizeForgetfulHashMap (org.limewire.collection) are already in
+          // packages above.
+          "com.frostwire.gui",
+          "com.frostwire.gui.components.slides",
+          "com.frostwire.gui.filters");
 
   /** Synth-based looks (Nimbus) map every delegate key to this class, which creates "Synth"+key. */
   private static final String SYNTH_LOOK_AND_FEEL = "javax.swing.plaf.synth.SynthLookAndFeel";
@@ -490,7 +696,7 @@ public final class JdkWarmUp {
   public static void startInBackground(
       Supplier<String> earlyWindowText, LongConsumer jdkStepsDone, boolean fontSweep) {
     // The JDK steps, the app class preload and, unless skipped, the fallback font sweep.
-    PROGRESS.start(warmUpThreads(fontSweep), System.nanoTime());
+    PROGRESS.start(warmUpThreads(), System.nanoTime());
     Thread warmUp =
         new Thread(tracked(timed(() -> warmUp(earlyWindowText), jdkStepsDone)), "JdkWarmUp");
     warmUp.setDaemon(true);
@@ -499,12 +705,18 @@ public final class JdkWarmUp {
     if (fontSweep) {
       startFallbackFontSweep(
           MAIN_WINDOW_SHOWN, MAIN_WINDOW_WAIT_MS, tracked(JdkWarmUp::sweepFallbackFonts));
+    } else {
+      // Lite: not the whole sweep, but the glyphs of the scripts the tables and labels show
+      startFallbackFontSweep(
+          MAIN_WINDOW_SHOWN, MAIN_WINDOW_WAIT_MS, tracked(JdkWarmUp::sweepFallbackFontsLite));
     }
   }
 
-  /** The warm-up's threads: the font sweep's only when it runs. */
-  static int warmUpThreads(boolean fontSweep) {
-    return fontSweep ? 3 : 2;
+  /**
+   * The warm-up's threads: the JDK steps, the app class preload and a font sweep (full or Lite).
+   */
+  static int warmUpThreads() {
+    return 3;
   }
 
   /**
@@ -617,13 +829,20 @@ public final class JdkWarmUp {
       step.run();
     } catch (Throwable t) {
       LOG.warn("Text warm-up failed: " + t.getMessage(), t);
-      try {
-        FIRST_TEXT_FAILURE.compareAndSet(
-            null,
-            describeFailure(t, System.getProperty("user.home"), System.getProperty("user.name")));
-      } catch (Throwable ignored) {
-        // Recording the failure must never change the warm-up's behavior.
-      }
+      recordTextFailure(t);
+    }
+  }
+
+  /**
+   * Keeps the first text failure of this run for {@link #firstTextWarmUpFailure()}; never throws.
+   */
+  static void recordTextFailure(Throwable t) {
+    try {
+      FIRST_TEXT_FAILURE.compareAndSet(
+          null,
+          describeFailure(t, System.getProperty("user.home"), System.getProperty("user.name")));
+    } catch (Throwable ignored) {
+      // Recording the failure must never change the caller's behavior.
     }
   }
 
@@ -721,6 +940,12 @@ public final class JdkWarmUp {
       LOG.warn("Glyph warm-up failed: " + t.getMessage(), t);
     }
     try {
+      // Derived fonts (bold captions, the splash status label, the slide overlay) and their faces.
+      FontWarmUps.loadDerivedFaces(UIManager.getDefaults());
+    } catch (Throwable t) {
+      LOG.warn("Derived font warm-up failed: " + t.getMessage(), t);
+    }
+    try {
       warmUpNumberFormat(formatLocale());
     } catch (Throwable t) {
       LOG.warn("Number format warm-up failed: " + t.getMessage(), t);
@@ -800,6 +1025,9 @@ public final class JdkWarmUp {
       LOG.warn("Popup menu warm-up failed: " + t.getMessage(), t);
     }
     initializeClasses(MAIN_WINDOW_CLASSES_TO_INITIALIZE);
+    initializeOptionalClasses(OPTIONAL_JDK_CLASSES_TO_INITIALIZE);
+    warmUpToolTipManager();
+    initializeClasses(SETTINGS_GROUPS_TO_INITIALIZE);
     try {
       Map<?, ?> desktopHints = desktopFontHints();
       for (Font font : mainWindowPlatformFonts()) {
@@ -815,6 +1043,18 @@ public final class JdkWarmUp {
       }
     } catch (Throwable t) {
       LOG.warn("Text font glyph warm-up failed: " + t.getMessage(), t);
+    }
+    try {
+      Map<?, ?> desktopHints = desktopFontHints();
+      FontWarmUps.rasterizeVariants(UIManager.getDefaults(), desktopHints);
+      // The setup wizard's language list, on a first run only.
+      List<String> names = FontWarmUps.languageNamesOnFirstRun();
+      if (!names.isEmpty()) {
+        FontWarmUps.warmUpLanguageNames(
+            names, FontWarmUps.languageListFonts(UIManager.getDefaults()), desktopHints);
+      }
+    } catch (Throwable t) {
+      LOG.warn("Derived font glyph warm-up failed: " + t.getMessage(), t);
     }
     try {
       warmUpDateFormatAndCollation(formatLocale(), Locale.getDefault());
@@ -918,7 +1158,74 @@ public final class JdkWarmUp {
     } catch (Throwable t) {
       LOG.warn("Text layout warm-up failed: " + t.getMessage(), t);
     }
+    try {
+      FontWarmUps.warmUpClipping(UIManager.getDefaults());
+    } catch (Throwable t) {
+      LOG.warn("Clipping warm-up failed: " + t.getMessage(), t);
+    }
   }
+
+  /**
+   * What Lite does instead of {@link #sweepFallbackFonts()} (frostwire/frostwire#1562, #1555):
+   * rasterizes {@link #SCRIPT_GLYPH_SAMPLE} for the table and label fonts only, so the first glyph
+   * of each script the Library table and the labels show (file names, search results) no longer
+   * reads that script's font file on the EDT. It leaves out the slot-by-slot loading with pauses,
+   * the strikes of every slot and the text layout, the costly parts of the full sweep.
+   */
+  private static void sweepFallbackFontsLite() {
+    try {
+      Map<?, ?> desktopHints = desktopFontHints();
+      int fonts = 0;
+      for (Font font : textFonts(UIManager.getDefaults())) {
+        if (fonts++ >= LITE_SWEEP_FONTS) {
+          break;
+        }
+        rasterizeGlyphs(font, desktopHints, SCRIPT_GLYPH_SAMPLE);
+        releaseFontLock();
+      }
+    } catch (Throwable t) {
+      LOG.warn("Lite script glyph warm-up failed: " + t.getMessage(), t);
+    }
+    readInstalledFontList();
+  }
+
+  /**
+   * Reads the list of every installed font once, at the lowest priority, so the first text that
+   * needs a font the label font lacks does not do it on the EDT: FontResolver.getAllFonts opened
+   * and read every TrueType file there (Icebase #ef148312442a, frostwire/frostwire#1562). Full
+   * mode's slot sweep loads the same list; Lite now reads it too, but only this, after the main
+   * window is showing.
+   */
+  static void readInstalledFontList() {
+    Thread thread = Thread.currentThread();
+    int priority = thread.getPriority();
+    try {
+      thread.setPriority(Thread.MIN_PRIORITY);
+      java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAllFonts();
+      // The JDK registers the font *files* on the first lookup of a font it does not know by name
+      // (SunFontManager.findFont2D → loadFontFiles), and on Windows the list above does not always
+      // do it: a Library table paint read every font file on the EDT 97 minutes into a session
+      // whose warm-up had finished (Icebase #8e12d60730cc, frostwire/frostwire#1562). Ask for one
+      // that does not exist, here, at the lowest priority.
+      new Font(unknownFontName(), Font.PLAIN, 12).canDisplay('a');
+    } catch (Throwable t) {
+      LOG.warn("Installed font list warm-up failed: " + t.getMessage(), t);
+    } finally {
+      thread.setPriority(priority);
+    }
+  }
+
+  /**
+   * A font name nothing has: looking it up makes the JDK register every installed font file. A
+   * method, not a constant: PhysicalFontFamilyNamesTest rejects a family name passed to new Font,
+   * and this one is deliberately not a family.
+   */
+  static String unknownFontName() {
+    return "FrostWire Warm-Up No Such Font";
+  }
+
+  /** How many of the text fonts (the table and label ones come first) Lite rasterizes. */
+  static final int LITE_SWEEP_FONTS = 2;
 
   /**
    * One letter of each script of {@link #SCRIPT_GLYPH_SAMPLE}, in its order, then {@link

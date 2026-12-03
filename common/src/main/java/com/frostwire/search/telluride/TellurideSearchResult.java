@@ -46,6 +46,15 @@ public class TellurideSearchResult implements HttpSearchResult {
    */
   private String muxAudioUrl;
 
+  /**
+   * True for a page whose video is HLS only: {@link #getDownloadUrl()} is then the page, and
+   * downloading it means running Telluride on the page, not saving a file over HTTP.
+   */
+  private boolean downloadedByTelluride;
+
+  /** With {@link #isDownloadedByTelluride()}: Telluride keeps only the audio of the page. */
+  private boolean tellurideAudioOnly;
+
   private String muxAudioExt;
   private long muxAudioFilesize;
   private Map<String, String> muxAudioHeaders;
@@ -143,6 +152,22 @@ public class TellurideSearchResult implements HttpSearchResult {
 
   public Map<String, String> getHttpHeaders() {
     return httpHeaders;
+  }
+
+  public boolean isDownloadedByTelluride() {
+    return downloadedByTelluride;
+  }
+
+  public void setDownloadedByTelluride(boolean value) {
+    downloadedByTelluride = value;
+  }
+
+  public boolean isTellurideAudioOnly() {
+    return tellurideAudioOnly;
+  }
+
+  public void setTellurideAudioOnly(boolean value) {
+    tellurideAudioOnly = value;
   }
 
   /** Hidden mux sibling setter, called once by the performer for DASH video rows. */

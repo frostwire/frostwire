@@ -2,7 +2,6 @@ pluginManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = "https://chaquo.com/maven" }
         gradlePluginPortal()
     }
 }

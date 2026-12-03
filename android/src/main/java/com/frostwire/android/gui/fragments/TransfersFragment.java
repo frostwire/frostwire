@@ -31,8 +31,6 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.AdapterView;
-import android.widget.AdapterView.OnItemClickListener;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
@@ -62,7 +60,6 @@ import com.frostwire.android.gui.util.TransferUpdateExecutor;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractFragment;
 import com.frostwire.android.gui.views.ClearableEditTextView;
-import com.frostwire.android.gui.views.ClearableEditTextView.OnActionListener;
 import com.frostwire.android.gui.views.ClickAdapter;
 import com.frostwire.android.gui.views.SwipeLayout;
 import com.frostwire.android.gui.views.TimerObserver;
@@ -159,7 +156,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
   @Override
   public void onViewCreated(View view, Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    transferUpdateExecutor = new TransferUpdateExecutor();
+    transferUpdateExecutor = createTransferUpdateExecutor();
     transferUpdateExecutor.initialize();
     initTimerServiceSubscription();
     requireActivity()
@@ -227,6 +224,11 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
               }
             },
             getViewLifecycleOwner());
+  }
+
+  /** The executor the list's refreshes run on, a test makes them run on its own thread. */
+  TransferUpdateExecutor createTransferUpdateExecutor() {
+    return new TransferUpdateExecutor();
   }
 
   private void tryTimerServiceUnsubscribe() {
@@ -336,7 +338,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     tryTimerServiceUnsubscribe();
   }
 
-  private static class TransfersHolder {
+  static class TransfersHolder {
     final List<Transfer> allTransfers;
     final List<Transfer> sortedSelectedStatusTransfers;
 
@@ -608,18 +610,16 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
 
                 adapterActivity.runOnUiThread(
                     () -> {
-                      if (!Ref.alive(contextRef)) {
+                      TransfersFragment target = Ref.get(contextRef);
+                      if (target == null) {
                         Ref.free(contextRef);
                         return;
                       }
                       try {
-                        if (contextRef.get().adapter == null && contextRef.get().list != null) {
-                          contextRef
-                              .get()
-                              .list
-                              .setLayoutManager(contextRef.get().recyclerViewLayoutManager);
-                          contextRef.get().list.setAdapter(newAdapter);
-                          contextRef.get().adapter = newAdapter;
+                        if (target.adapter == null && target.list != null) {
+                          target.list.setLayoutManager(target.recyclerViewLayoutManager);
+                          target.list.setAdapter(newAdapter);
+                          target.adapter = newAdapter;
                         }
                       } catch (Throwable t) {
                         LOG.error("Failed to setup adapter: " + t.getMessage(), t);
@@ -660,18 +660,16 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
 
                 adapterActivity.runOnUiThread(
                     () -> {
-                      if (!Ref.alive(contextRef)) {
+                      TransfersFragment target = Ref.get(contextRef);
+                      if (target == null) {
                         Ref.free(contextRef);
                         return;
                       }
                       try {
-                        if (contextRef.get().adapter == null && contextRef.get().list != null) {
-                          contextRef
-                              .get()
-                              .list
-                              .setLayoutManager(contextRef.get().recyclerViewLayoutManager);
-                          contextRef.get().list.setAdapter(newAdapter);
-                          contextRef.get().adapter = newAdapter;
+                        if (target.adapter == null && target.list != null) {
+                          target.list.setLayoutManager(target.recyclerViewLayoutManager);
+                          target.list.setAdapter(newAdapter);
+                          target.adapter = newAdapter;
                         }
                       } catch (Throwable t) {
                         LOG.error("Failed to setup adapter: " + t.getMessage(), t);
@@ -723,7 +721,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     if (getActivity() != null && isVisible()) {
       getActivity().invalidateOptionsMenu();
     }
-    if (BTEngine.ctx != null) {
+    if (isBittorrentEngineStarted()) {
       if (TaskThrottle.isReadyToSubmitTask(
           "TransfersFragment::getStatusBarDataBackground",
           TRANSFERS_FRAGMENT_SUBSCRIPTION_INTERVAL_IN_SECS * 1000)) {
@@ -765,6 +763,14 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
       // Update UI with cached DHT state
       onCheckDHT();
     }
+  }
+
+  /**
+   * Whether libtorrent's session has a context to run in: touching BTEngine loads libtorrent's
+   * native library, which a unit test can't, so a test overrides this.
+   */
+  boolean isBittorrentEngineStarted() {
+    return BTEngine.ctx != null;
   }
 
   private static class StatusBarData {
@@ -816,7 +822,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
    */
   private void updateDHTCache() {
     try {
-      if (BTEngine.ctx == null) {
+      if (!isBittorrentEngineStarted()) {
         cachedDhtEnabled = false;
         cachedDhtPeers = 0;
         return;
@@ -832,7 +838,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
   }
 
   private void onCheckDHT() {
-    if (textDHTPeers == null || !TransfersFragment.this.isAdded() || BTEngine.ctx == null) {
+    if (textDHTPeers == null || !TransfersFragment.this.isAdded() || !isBittorrentEngineStarted()) {
       return;
     }
     textDHTPeers.setVisibility(View.VISIBLE);
@@ -1259,8 +1265,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     f.toggleAddTransferControls();
   }
 
-  private static final class AddTransferTextListener extends ClickAdapter<TransfersFragment>
-      implements OnItemClickListener, OnActionListener {
+  private static final class AddTransferTextListener extends ClickAdapter<TransfersFragment> {
 
     AddTransferTextListener(TransfersFragment owner) {
       super(owner);
@@ -1273,23 +1278,6 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
         return true;
       }
       return false;
-    }
-
-    @Override
-    public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-      if (Ref.alive(ownerRef)) {
-        TransfersFragment owner = ownerRef.get();
-        owner.startTransferFromURL();
-      }
-    }
-
-    @Override
-    public void onClear(View v) {
-      if (Ref.alive(ownerRef)) {
-        // TransfersFragment owner = ownerRef.get();
-        // might clear.
-        LOG.debug("onClear");
-      }
     }
   }
 }

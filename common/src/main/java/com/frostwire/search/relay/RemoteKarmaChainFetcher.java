@@ -235,7 +235,7 @@ public final class RemoteKarmaChainFetcher implements AutoCloseable {
           && !state.task.isCancelled()
           && System.nanoTime() - state.lookupDeadline < 0)
         entries = parseAndVerify(manifest, pub, blocks, page -> olderPage(pub, page, state));
-      if (entries != null) {
+      if (entries != null && !state.task.isCancelled()) {
         for (BiConsumer<byte[], List<KarmaChainEntry>> listener : verifiedChainListeners) {
           try {
             listener.accept(pub.clone(), entries);

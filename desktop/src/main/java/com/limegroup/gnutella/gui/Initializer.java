@@ -76,6 +76,7 @@ import com.limegroup.gnutella.gui.notify.NotifyUserProxy;
 import com.limegroup.gnutella.gui.search.DistributedSearchEngineWire;
 import com.limegroup.gnutella.gui.search.IceBridgeUrlHandler;
 import com.limegroup.gnutella.gui.search.LocalSearchEngineWire;
+import com.limegroup.gnutella.gui.search.NamedMediaType;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.settings.*;
 import com.limegroup.gnutella.util.FrostWireUtils;
@@ -388,6 +389,12 @@ final class Initializer {
 
   /** Initializes any early UI tasks, such as HTML loading and the Bug Manager. */
   private void initializeEarlyUI() {
+    // The six media-type icons first: PNGs decoded from the jar, off the EDT (#1616). The Library
+    // tree and the search panel's SchemaBox (built with the first search tab) ask for the same six,
+    // and this thread used to get to them only after the locales and the flag of every one of them:
+    // on a 2-CPU machine the EDT reached the SchemaBox first and decoded the PNGs itself (Icebase
+    // #7e027a9f130e and #e623f2f7e124, build 339).
+    NamedMediaType.preloadLibraryIcons();
     // Pre-load locales to avoid EDT violations when locales are later accessed on the EDT.
     // This must be done before SetupManager creates the LanguagePanel
     LanguageUtils.preloadLocales();
@@ -485,6 +492,10 @@ final class Initializer {
     IconManager.instance();
     // The search tab's media-type buttons filter their icons; do it before the first search tab.
     DesktopParallelExecutor.execute(com.limegroup.gnutella.gui.search.SchemaBox::prepareIcons);
+    // The first date cell builds the date format for the app's language; do that off the EDT.
+    DesktopParallelExecutor.execute(GUIUtils::warmUpDateTimeFormat);
+    // The file choosers start in the last directory; find out off the EDT that it still exists.
+    DesktopParallelExecutor.execute(FileChooserHandler::getLastInputDirectory);
     GUIMediator.safeInvokeAndWait(
         () -> {
           GUIMediator.setSplashScreenString(I18n.tr("Loading Internationalization Support..."));

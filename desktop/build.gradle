@@ -13,7 +13,7 @@ plugins {
     id 'java'
     id 'application'
     id 'jacoco'
-    id 'com.diffplug.spotless' version '8.10.4'
+    id 'com.diffplug.spotless' version '8.12.0'
 }
 
 group = 'com.frostwire'
@@ -97,9 +97,14 @@ jacoco {
 }
 
 // Coverage may only go up. CI runs the verification after the tests. Raise the minimums as coverage
-// grows; the goal is 100%. Baseline 2026-11-01: 30.9% of lines, 26.2% of branches.
-def minimumLineCoverage = 0.30
-def minimumBranchCoverage = 0.25
+// grows; the goal is 95%. Baseline 2026-11-01: 30.9% of lines, 26.2% of branches; 2026-11-27 (vendored
+// libraries left out): 45.5% of lines, 42.4% of branches; 49.5% / 46.0% after the common/util tests, 53.8% / 48.5% after the settings tests, 60.5% / 53.0% after the GUI logic tests.
+def minimumLineCoverage = 0.60
+def minimumBranchCoverage = 0.52
+
+// Third-party sources vendored into this source set (Apache commons-lang3 and commons-io, MigLayout,
+// Apple's LAF stubs) aren't ours to test: they are left out of the report and the verification.
+def vendoredClassExcludes = ['org/apache/commons/**', 'net/miginfocom/**', 'com/apple/laf/**']
 
 // "lines 31.2% (12345/39567), branches ..." from the totals of a JaCoCo XML report, or null when
 // the report is missing. The report's DTD is not fetched.
@@ -126,6 +131,9 @@ def coverageTotals = { File xml ->
 
 tasks.named('jacocoTestReport') {
     dependsOn tasks.named('test')
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(it) { exclude vendoredClassExcludes }
+    }))
     reports {
         xml.required = true
         html.required = true
@@ -144,6 +152,9 @@ tasks.named('jacocoTestReport') {
 }
 tasks.named('jacocoTestCoverageVerification') {
     dependsOn tasks.named('test')
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(it) { exclude vendoredClassExcludes }
+    }))
     violationRules {
         rule {
             limit {
@@ -183,8 +194,16 @@ java {
 }
 
 compileJava {
-    options.encoding = '8859_1'
     options.fork = true
+}
+
+// Every source file (desktop/ and common/) is UTF-8 on disk. This used to be ISO-8859-1 for
+// compileJava only, which turned every non-ASCII literal into mojibake at runtime (#1644).
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
 }
 
 // Every javac lint check, and warnings fail the build so new ones can't creep back in. Three
@@ -263,7 +282,60 @@ application {
     }
 }
 
+// Telluride, FrostWire's media extractor, is a Rust crate (the ../telluride git submodule, rs/).
+// 'run' rebuilds it first, and copies the binary where FrostWireUtils.getTellurideLauncherFile()
+// looks for it when running from gradlew. Needs Rust (https://rustup.rs): without cargo it warns
+// and uses whatever binary is already there. -PskipTelluride skips it.
+def tellurideRs = file("${projectDir}/../telluride")
+def tellurideLauncher = {
+    def os = OperatingSystem.current()
+    def arch = System.getProperty("os.arch") in ["aarch64", "arm64"] ? "arm64" : "x86_64"
+    if (os.isWindows()) return file("${projectDir}/../telluride/telluride.exe")
+    return file("${projectDir}/../telluride/telluride_${os.isMacOsX() ? 'macos' : 'linux'}.${arch}")
+}
+def cargoPath = {
+    def exe = OperatingSystem.current().isWindows() ? "cargo.exe" : "cargo"
+    def candidates = (System.getenv("PATH") ?: "").split(File.pathSeparator).toList() +
+            ["${System.getProperty('user.home')}/.cargo/bin".toString()]
+    return candidates.collect { new File(it, exe) }.find { it.canExecute() }
+}
+
+def tellurideBuildable = {
+    if (project.hasProperty('skipTelluride')) return false
+    if (!new File(tellurideRs, 'Cargo.toml').exists()) {
+        logger.warn("buildTelluride: the telluride submodule is empty (git submodule update --init telluride)")
+        return false
+    }
+    if (cargoPath() == null) {
+        logger.warn("buildTelluride: cargo not found, install Rust from https://rustup.rs. Using the existing Telluride binary.")
+        return false
+    }
+    return true
+}
+def tellurideBuilt = new File(tellurideRs, "target/release/telluride${OperatingSystem.current().isWindows() ? '.exe' : ''}")
+
+tasks.register('cargoBuildTelluride', Exec) {
+    inputs.files(fileTree(tellurideRs) { include 'src/**', 'Cargo.toml', 'Cargo.lock', 'build.rs' })
+    outputs.file(tellurideBuilt)
+    workingDir tellurideRs
+    onlyIf { tellurideBuildable() }
+    doFirst {
+        commandLine cargoPath().absolutePath, 'build', '--release', '--locked'
+    }
+}
+
+tasks.register('buildTelluride', Copy) {
+    group = 'build'
+    description = 'Builds the Telluride Rust binary (../telluride) and installs it for ./gradlew run.'
+    dependsOn 'cargoBuildTelluride'
+    onlyIf { tellurideBuildable() }
+    from(tellurideBuilt)
+    into(provider { tellurideLauncher().parentFile })
+    rename { tellurideLauncher().name }
+}
+
 tasks.named('run') {
+    dependsOn 'buildTelluride'
     // Distributed search spawns the icebridge.jar daemon; without it the app
     // silently disables IceBridge, so 'run' must build the jar like 'test' does.
     dependsOn icebridgeJar
@@ -317,7 +389,7 @@ dependencies {
     // @Nullable cross-os annotation
     implementation 'org.jetbrains:annotations:26.1.0'
 
-    implementation 'com.google.re2j:re2j:1.8'
+    implementation 'com.google.re2j:re2j:1.9'
     implementation 'com.google.code.gson:gson:2.15.0'
     implementation 'com.squareup.okhttp3:okhttp:5.5.1'
     implementation 'com.googlecode.gettext-commons:gettext-commons:0.9.8'
@@ -328,7 +400,7 @@ dependencies {
     implementation 'io.netty:netty-all:4.2.21.Final'
 
     // Also used by icebridgeCloudNatives / icebridgeJar multi-arch packaging below.
-    ext.jlibtorrent_version = '2.1.2.1'
+    ext.jlibtorrent_version = '2.1.3.0'
     def jlibtorrent_version = ext.jlibtorrent_version
 
     def os = OperatingSystem.current()
@@ -756,6 +828,7 @@ sourceSets {
             include 'com/frostwire/android/gui/transfers/TorrentDownloadInfo.java'
             include 'com/frostwire/android/gui/transfers/TorrentUrlInfo.java'
             include 'com/frostwire/android/core/IceBridgePortPreferences.java'
+            include 'com/frostwire/android/core/TellurideAnswer.java'
         }
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
@@ -1099,10 +1172,13 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.EarlyWindowTextTest"
         includeTestsMatching "com.limegroup.gnutella.gui.TipOfTheDayHtmlFontTest"
         includeTestsMatching "com.limegroup.gnutella.gui.StatusLineEngineNotReadyTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.options.*"
+        includeTestsMatching "com.frostwire.gui.updates.*"
         includeTestsMatching "com.limegroup.gnutella.gui.options.panes.TorrentSaveFolderPaneItemTest"
         includeTestsMatching "com.limegroup.gnutella.gui.options.panes.TorrentFilesFolderPaneItemTest"
         includeTestsMatching "com.limegroup.gnutella.gui.options.panes.KarmaDatabasePathTest"
         includeTestsMatching "com.limegroup.gnutella.gui.options.panes.IdentityLocalKarmaTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.options.OptionsMediatorTest"
         includeTestsMatching "com.limegroup.gnutella.gui.options.panes.TorrentOptionsApplyOffEdtTest"
         includeTestsMatching "com.limegroup.gnutella.gui.options.panes.OptionsEngineApplyOffEdtTest"
         includeTestsMatching "com.limegroup.gnutella.gui.options.panes.IcebaseReportsPaneItemTest"
@@ -1124,6 +1200,19 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.DesktopRelayLifecycleTest"
         includeTestsMatching "com.limegroup.gnutella.gui.RelayParticipationSettingsTest"
         includeTestsMatching "com.frostwire.gui.bittorrent.*"
+        includeTestsMatching "com.limegroup.gnutella.gui.tables.*"
+        includeTestsMatching "com.frostwire.gui.library.*"
+        includeTestsMatching "com.limegroup.gnutella.gui.dnd.*"
+        includeTestsMatching "com.limegroup.gnutella.util.URIUtilsTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.actions.*"
+        includeTestsMatching "com.limegroup.gnutella.gui.menu.*"
+        includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailDataLinesTest"
+        includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailComponentTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.GUIUtilsFormattingTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.CheckBoxListTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.ButtonRowTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.LabeledComponentTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.LanguageFlagFactoryTest"
         includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailFilesShareTest"
         includeTestsMatching "com.frostwire.gui.components.transfers.KeyedRowSyncTest"
         includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailHeaderTest"
@@ -1153,8 +1242,10 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.tables.LimeJTableTooltipOutsideCellsTest"
         includeTestsMatching "com.limegroup.gnutella.gui.tables.LimeJTablePreviewTooltipTest"
         includeTestsMatching "com.frostwire.gui.tabs.TransfersTabDividerTest"
+        includeTestsMatching "com.frostwire.gui.tabs.TransfersTabSelectionValidatesOnlyOnOpenTest"
         includeTestsMatching "com.frostwire.gui.library.OnceReadyTest"
         includeTestsMatching "com.frostwire.gui.updates.UpdateMessageDialogTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.options.panes.SharedTorrentsDatabasePaneItemEncodingTest"
         includeTestsMatching "com.frostwire.gui.library.LibrarySelectBeforeTreeTest"
         includeTestsMatching "com.frostwire.gui.library.LibrarySearchBeforeFieldTest"
         includeTestsMatching "com.frostwire.gui.library.LibraryActionsHolderTest"
@@ -1199,6 +1290,9 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.GUIMediatorClipboardTest"
         includeTestsMatching "com.limegroup.gnutella.gui.ClipboardOffEdtStructureTest"
         includeTestsMatching "com.limegroup.gnutella.gui.TooltipsAreNotHtmlStructureTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.NoRedditLinksTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.GUIUtilsDateFormatWarmUpTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.FileChooserLastDirectoryTest"
         includeTestsMatching "com.limegroup.gnutella.gui.StatusLineSeedingToolTipTest"
         includeTestsMatching "com.limegroup.gnutella.gui.actions.OpenUrlSearchActionTest"
         includeTestsMatching "com.limegroup.gnutella.gui.SplashWindowFailedInitializeTest"
@@ -1211,9 +1305,13 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.MainFrameDeferredTabsTest"
         includeTestsMatching "com.limegroup.gnutella.gui.MainFrameLazyTabsTest"
         includeTestsMatching "com.limegroup.gnutella.gui.LimeJFramePlatformIconTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.WindowBoundTooltipsTest"
         includeTestsMatching "com.limegroup.gnutella.gui.URLLabelTest"
         includeTestsMatching "com.limegroup.gnutella.gui.LinkLabelTest"
-        includeTestsMatching "org.limewire.util.FileUtilsListFilesTest"
+        includeTestsMatching "org.limewire.util.*"
+        includeTestsMatching "org.limewire.collection.*"
+        includeTestsMatching "com.frostwire.jpeg.*"
+        includeTestsMatching "org.limewire.setting.*"
     }
 
     testLogging {

@@ -125,3 +125,6 @@ icebridge.log
 **/icebridge.log
 icebridge.pid
 **/icebridge.pid
+.release-android/
+# the release copy (post, OTA messages, Telluride tag) is reviewed in git; Release/ above would match it on macOS
+!/android/release/

@@ -138,7 +138,9 @@ class InstallerUpdater implements Runnable {
     if (!forceUpdate && !UpdateSettings.AUTOMATIC_INSTALLER_DOWNLOAD.getValue()) {
       return;
     }
-    cleanupInvalidUpdates();
+    // An incomplete download of the announced installer is kept: the HTTP download resumes it
+    // (a server that cannot resume makes it start over) and libtorrent rechecks it.
+    cleanupInvalidUpdates(true);
     if (checkIfDownloaded()) {
       showUpdateMessage();
     } else {
@@ -172,15 +174,44 @@ class InstallerUpdater implements Runnable {
     }
   }
 
-  private String getFileNameFromHttpUrl() {
-    int index = updateMessage.getInstallerUrl().lastIndexOf('/');
-    return updateMessage.getInstallerUrl().substring(index + 1);
+  /**
+   * The Content-Length of the response; header names are case-insensitive (HTTP/2 sends them in
+   * lower case). 0 when it is absent or not a number.
+   */
+  static long contentLength(Map<String, List<String>> headerFields) {
+    if (headerFields == null) {
+      return 0;
+    }
+    for (Map.Entry<String, List<String>> header : headerFields.entrySet()) {
+      List<String> values = header.getValue();
+      if ("Content-Length".equalsIgnoreCase(header.getKey())
+          && values != null
+          && !values.isEmpty()) {
+        try {
+          return Math.max(0, Long.parseLong(values.get(0).trim()));
+        } catch (NumberFormatException e) {
+          return 0;
+        }
+      }
+    }
+    return 0;
+  }
+
+  /** Percentage downloaded, 0 to 100; 0 while the total size is unknown. */
+  static int progressPercent(long downloaded, long contentLength) {
+    if (contentLength <= 0) {
+      return 0;
+    }
+    return (int) Math.min(100, downloaded * 100 / contentLength);
   }
 
   private void handleHttpDownload() {
     File updateFolder = UpdateSettings.UPDATES_DIR;
-    String fileName =
-        updateMessage.getSaveAs() != null ? updateMessage.getSaveAs() : getFileNameFromHttpUrl();
+    String fileName = UpdateMediator.getInstallerFilename(updateMessage);
+    if (fileName == null) {
+      isDownloadingUpdate = false;
+      return;
+    }
     File installerFileLocation = new File(updateFolder, fileName);
     if (!updateFolder.exists()) {
       updateFolder.mkdir();
@@ -201,7 +232,7 @@ class InstallerUpdater implements Runnable {
             @Override
             public void onData(HttpClient client, byte[] buffer, int offset, int length) {
               downloaded += length;
-              downloadProgress = (int) ((float) downloaded / contentLength * 100.0);
+              downloadProgress = progressPercent(downloaded, contentLength);
             }
 
             @Override
@@ -212,9 +243,7 @@ class InstallerUpdater implements Runnable {
 
             @Override
             public void onHeaders(HttpClient httpClient, Map<String, List<String>> headerFields) {
-              if (headerFields.containsKey("Content-Length")) {
-                contentLength = Long.parseLong(headerFields.get("Content-Length").get(0));
-              }
+              contentLength = contentLength(headerFields);
             }
           });
       try {
@@ -432,13 +461,22 @@ class InstallerUpdater implements Runnable {
   private void downloadComplete() {
     System.out.println("InstallerUpdater.downloadComplete()!!!!");
     printTorrentHandleStatus(torrentHandle);
-    cleanupInvalidUpdates();
+    // The download is over: whatever is left under the installer's name is complete, and wrong.
+    cleanupInvalidUpdates(false);
     if (checkIfDownloaded()) {
       showUpdateMessage();
     }
   }
 
-  private void cleanupInvalidUpdates() {
+  /**
+   * Deletes the files of the updates folder that are not the announced installer: older installers
+   * and files with another MD5.
+   *
+   * @param keepPartialInstaller keep the file named as the announced installer even if its MD5 does
+   *     not match: before a download it is most likely the part of the installer already
+   *     downloaded, and deleting it would make resuming impossible.
+   */
+  void cleanupInvalidUpdates(boolean keepPartialInstaller) {
     if (!UpdateSettings.UPDATES_DIR.exists() || !UpdateSettings.UPDATES_DIR.isDirectory()) {
       return;
     }
@@ -447,8 +485,12 @@ class InstallerUpdater implements Runnable {
       return;
     }
     String currentMD5 = updateMessage.getRemoteMD5();
+    String installerFilename = UpdateMediator.getInstallerFilename(updateMessage);
     for (File file : files) {
       try {
+        if (keepPartialInstaller && file.getName().equals(installerFilename)) {
+          continue;
+        }
         String fileMD5 = DigestUtils.getMD5(file);
         if (!DigestUtils.compareMD5(currentMD5, fileMD5)) {
           System.out.println(
@@ -457,7 +499,8 @@ class InstallerUpdater implements Runnable {
                   + " (file size: "
                   + file.length()
                   + " bytes)");
-          if (updateMessage.getInstallerUrl() != null && updateMessage.getInstallerUrl() != "") {
+          if (updateMessage.getInstallerUrl() != null
+              && !updateMessage.getInstallerUrl().isEmpty()) {
             System.out.println(
                 "InstallerUpdater.cleanupInvalidUpdates() -> downloaded from "
                     + updateMessage.getInstallerUrl());

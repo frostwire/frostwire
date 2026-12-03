@@ -47,12 +47,22 @@ public final class TellurideBuild {
     if (cached != null) {
       return cached;
     }
-    Integer build = readFromPythonSource(executable);
-    if (build == null) {
-      build = readFromProcess(executable);
-    }
+    Integer build = detectUncached(executable);
     if (build != null) {
       cached = build;
+    }
+    return build;
+  }
+
+  /**
+   * The executable's own banner is the truth: the Rust build prints it in a few milliseconds, and a
+   * telluride.py left next to it by the old Python build can be a different build. The source file
+   * is only the fallback for when the executable can't be run.
+   */
+  static Integer detectUncached(File executable) {
+    Integer build = readFromProcess(executable);
+    if (build == null) {
+      build = readFromPythonSource(executable);
     }
     return build;
   }

@@ -1,0 +1,128 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// Telluride, FrostWire's media extractor, is a Rust library (the ../telluride git submodule, crate
+// rs/jni) that TellurideNative loads as libtelluride_jni.so.
+//
+// buildTellurideNative builds it with cargo-ndk, or, with -PtellurideLibsDir=/path, copies it from
+// a prebuilt directory laid out as <abi>/libtelluride_jni.so (the libtelluride-android artifact of
+// the telluride release workflow, unzipped). The result goes into every variant's jniLibs, so only
+// APK/AAB builds need Rust and the NDK: the unit tests and lint do not.
+
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+abstract class BuildTellurideNative extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getRustSources()
+
+    @Input
+    @Optional
+    abstract Property<String> getPrebuiltDir()
+
+    @Input
+    abstract ListProperty<String> getAbis()
+
+    @Input
+    abstract Property<String> getNdkDir()
+
+    @Input
+    abstract Property<String> getMinApi()
+
+    @Internal
+    abstract DirectoryProperty getCrateDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @Inject
+    abstract ExecOperations getExecOps()
+
+    @Inject
+    abstract FileSystemOperations getFileOps()
+
+    @TaskAction
+    void build() {
+        File out = outputDir.get().asFile
+        fileOps.delete { it.delete(out) }
+        if (prebuiltDir.isPresent()) {
+            fileOps.copy {
+                it.from(prebuiltDir.get())
+                it.into(out)
+                it.include(abis.get().collect { "${it}/libtelluride_jni.so".toString() })
+            }
+        } else {
+            File manifest = new File(crateDir.get().asFile, "jni/Cargo.toml")
+            if (!manifest.exists()) {
+                throw new GradleException("The telluride submodule is empty: run 'git submodule update --init telluride'")
+            }
+            File ndk = new File(ndkDir.get())
+            if (!ndk.isDirectory()) {
+                throw new GradleException("Android NDK not found at ${ndk}: install it or set ANDROID_NDK_HOME")
+            }
+            List<String> cmd = ["cargo", "ndk"]
+            abis.get().each { cmd.addAll(["-t", it]) }
+            cmd.addAll(["-P", minApi.get(), "-o", out.absolutePath, "build", "--release", "--locked"])
+            execOps.exec {
+                // cargo-ndk reads the crate's metadata from the working directory
+                it.workingDir(manifest.parentFile)
+                it.environment("ANDROID_NDK_HOME", ndk.absolutePath)
+                it.commandLine(cmd)
+            }
+        }
+        abis.get().each { abi ->
+            if (!new File(out, "${abi}/libtelluride_jni.so").exists()) {
+                throw new GradleException("libtelluride_jni.so for ${abi} was not produced")
+            }
+        }
+    }
+}
+
+def tellurideNdkVersion = "27.2.12479018"
+def tellurideNdkDir = {
+    def fromEnv = System.getenv("ANDROID_NDK_HOME")
+    if (fromEnv) return fromEnv
+    def sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?:
+            "${System.getProperty('user.home')}/Library/Android/sdk"
+    return "${sdk}/ndk/${tellurideNdkVersion}".toString()
+}
+
+def buildTelluride = tasks.register("buildTellurideNative", BuildTellurideNative) {
+    group = "build"
+    description = "Builds libtelluride_jni.so with cargo-ndk, or copies it from -PtellurideLibsDir."
+    def crate = layout.projectDirectory.dir("../telluride")
+    rustSources.from(fileTree(crate) {
+        include "src/**", "jni/src/**", "Cargo.toml", "Cargo.lock", "build.rs", "jni/Cargo.toml", "jni/Cargo.lock"
+    })
+    crateDir.set(crate)
+    abis.set(["arm64-v8a", "x86_64"])
+    minApi.set("26")
+    ndkDir.set(providers.provider { tellurideNdkDir() })
+    if (project.hasProperty("tellurideLibsDir")) {
+        prebuiltDir.set(project.property("tellurideLibsDir").toString())
+        rustSources.from(project.property("tellurideLibsDir").toString())
+    }
+    outputDir.set(layout.buildDirectory.dir("telluride-jni"))
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.jniLibs.addGeneratedSourceDirectory(buildTelluride, BuildTellurideNative::getOutputDir)
+    }
+}

@@ -130,7 +130,7 @@ public final class AndroidSearchEngineAdapter implements SearchEngineAdapter {
     return telluride;
   }
 
-  /** How searches reach Telluride (the embedded Python runtime); set once it can. */
+  /** How searches reach Telluride (its native library); set once it can. */
   public void telluride(TellurideSearchFactory factory) {
     this.telluride = factory;
   }

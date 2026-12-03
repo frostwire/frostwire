@@ -487,6 +487,7 @@ The desktop app does NOT read the `.po` files at runtime. It reads compiled `Mes
 3. Write the **smallest possible fix**. One line is better than ten.
 4. Add a regression test that would have caught the original bug.
 5. Update `changelog.txt` for user-facing fixes (Desktop and Android have separate changelogs).
+   - **Commit titles and changelog lines never name adult sites** (maintainer rule, 2026-11-30): describe the kind or the mechanism ("a site that shares another's media endpoints", "video sites built on common player engines"). Names stay fine in code, tests, ledgers and file names; mainstream sites (YouTube, Instagram, X...) may be named. Check the title and every changelog line before committing; rewriting a pushed title needs the maintainer's OK for the force-push.
 6. Verify the build passes on **all targets** the change touches.
 
 ### Compile Before Commit

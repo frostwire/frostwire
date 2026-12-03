@@ -250,6 +250,49 @@ public class EngineForegroundService extends Service implements IEngineService {
     return START_STICKY;
   }
 
+  /**
+   * Android 15+ lets a dataSync foreground service run 6 hours in a 24 hour window (the user
+   * bringing the app to the foreground resets it). When the time is up the system calls this on the
+   * main thread and the service must stop within a few seconds, or the process is killed with a
+   * RemoteServiceException ("A foreground service of type dataSync did not stop within its
+   * timeout", frostwire/frostwire#1676).
+   *
+   * <p>So nothing here may wait: the service leaves the foreground and stops first. The engine
+   * pause (transfers are paused as for a lost connection, so they resume when the user returns to
+   * the app) is queued on the downloader thread by {@link #stopServices(boolean)}, and the engine's
+   * own flags, which keep the service from being started again, are set from a background thread,
+   * because {@link Engine#stopServices(boolean)} waits for the engine's lock.
+   */
+  @Override
+  public void onTimeout(int startId, int fgsType) {
+    LOG.warn(
+        "EngineForegroundService::onTimeout() - foreground service type "
+            + fgsType
+            + " reached its time limit, stopping startId="
+            + startId);
+    try {
+      stopForeground(Service.STOP_FOREGROUND_REMOVE);
+    } catch (Throwable t) {
+      LOG.error("EngineForegroundService::onTimeout() - could not leave the foreground", t);
+    }
+    try {
+      stopServices(true);
+    } catch (Throwable t) {
+      LOG.error("EngineForegroundService::onTimeout() - could not queue the engine pause", t);
+    }
+    // Whatever happened above: stopping is what the system waits for.
+    stopSelf();
+    SystemUtils.postToHandler(
+        SystemUtils.HandlerThreadName.MISC,
+        () -> {
+          try {
+            Engine.instance().stopServices(true);
+          } catch (Throwable t) {
+            LOG.error("EngineForegroundService::onTimeout() - could not flag the engine", t);
+          }
+        });
+  }
+
   private boolean tryShowPersistentNotification(
       Notification notification, boolean isNullIntentRestart, boolean isAppInForeground) {
     try {

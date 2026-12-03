@@ -132,6 +132,23 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       TellurideSearchPerformerListener performerListener,
       long token,
       String debugUrl) {
+    return getValidResults(jsonMeta, gson, performerListener, token, debugUrl, false);
+  }
+
+  /**
+   * Like the five argument version. With {@code tellurideDownloads}, results that an HTTP client
+   * can't deliver are flagged {@link TellurideSearchResult#isDownloadedByTelluride()}: downloading
+   * them runs Telluride itself on the page. That is a page whose only video is HLS (segments, not
+   * one file), and the "(audio)" row of a page with only muxed files, which needs the audio
+   * extracted from the video. Pages with a direct video and real audio streams behave as before.
+   */
+  public static List<TellurideSearchResult> getValidResults(
+      String jsonMeta,
+      Gson gson,
+      TellurideSearchPerformerListener performerListener,
+      long token,
+      String debugUrl,
+      boolean tellurideDownloads) {
     TellurideJSONResult result = gson.fromJson(jsonMeta, TellurideJSONResult.class);
     if (result == null) {
       LOG.info("getValidResults no metadata, no valid search results for " + debugUrl);
@@ -155,11 +172,26 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     TellurideJSONMediaFormat bestAudio = null;
     TellurideJSONMediaFormat bestM4aAudio = null;
     TellurideJSONMediaFormat bestWebmAudio = null;
+    TellurideJSONMediaFormat bestHls = null;
+    TellurideJSONMediaFormat bestHlsAudio = null;
     for (TellurideJSONMediaFormat format : result.formats) {
       if (format == null || format.url == null || format.url.isEmpty()) {
         continue;
       }
-      if (format.url.contains(".m3u8") || "mhtml".equals(format.ext)) {
+      inferUnknownCodecs(format);
+      if (isHls(format)) {
+        if (tellurideDownloads) {
+          if (!"none".equals(format.vcodec)) {
+            if (bestHls == null || format.height >= bestHls.height) {
+              bestHls = format;
+            }
+          } else if (!noCodec(format.acodec)) {
+            bestHlsAudio = format; // listed worst to best: the later one wins
+          }
+        }
+        continue;
+      }
+      if ("mhtml".equals(format.ext)) {
         continue;
       }
       if (originalResultCount > 1
@@ -196,10 +228,20 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       } else if (!noCodec(format.vcodec)) {
         if (bestVideo == null
             || format.height > bestVideo.height
-            || (format.height == bestVideo.height && format.filesize > bestVideo.filesize)) {
+            || (format.height == bestVideo.height && format.filesize >= bestVideo.filesize)) {
           bestVideo = format;
         }
       }
+    }
+    if (bestVideo == null && bestHls != null) {
+      results.add(toTellurideDownloadResult(result, bestHls));
+      return results;
+    }
+    // SoundCloud and the like: audio that only exists as HLS segments. Telluride downloads the
+    // page and keeps the mp3.
+    if (bestVideo == null && bestAudio == null && bestHlsAudio != null) {
+      results.add(toTellurideAudioResult(result, bestHlsAudio));
+      return results;
     }
     if (bestVideo != null) {
       TellurideSearchResult videoResult = toSearchResult(result, bestVideo);
@@ -224,8 +266,13 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       results.add(toSearchResult(result, bestAudio));
     } else if (bestVideo != null && !noCodec(bestVideo.acodec)) {
       // Progressive muxed MP4 (itag 18): no separate DASH m4a. Still
-      // offer an audio-labeled row so the user can pick audio.
-      results.add(toAudioLabeledResult(result, bestVideo));
+      // offer an audio-labeled row so the user can pick audio. Saving the muxed URL would
+      // keep the video, so where Telluride can run (desktop) it extracts the audio instead.
+      TellurideSearchResult audioRow = toAudioLabeledResult(result, bestVideo);
+      if (tellurideDownloads) {
+        audioRow = toTellurideAudioResult(result, bestVideo);
+      }
+      results.add(audioRow);
     }
     return results;
   }
@@ -268,6 +315,51 @@ public class TellurideSearchPerformer implements ISearchPerformer {
         format.filesize,
         uploadDateToTimestamp(result.upload_date),
         withFullRange(format.http_headers));
+  }
+
+  /** The row for a page Telluride downloads itself: the page is the download "URL". */
+  private static TellurideSearchResult toTellurideDownloadResult(
+      TellurideJSONResult result, TellurideJSONMediaFormat hls) {
+    String label = hls.height > 0 ? "(" + hls.height + "p)" : "";
+    TellurideSearchResult row =
+        new TellurideSearchResult(
+            result.id,
+            label + " " + result.title,
+            result.title + " " + label + ".mp4",
+            "Cloud:" + result.extractor,
+            result.webpage_url,
+            result.webpage_url,
+            result.thumbnail,
+            hls.filesize,
+            uploadDateToTimestamp(result.upload_date),
+            null);
+    row.setDownloadedByTelluride(true);
+    return row;
+  }
+
+  /** The "(audio)" row for a muxed-only page: Telluride downloads the page and keeps the mp3. */
+  private static TellurideSearchResult toTellurideAudioResult(
+      TellurideJSONResult result, TellurideJSONMediaFormat muxed) {
+    TellurideSearchResult row =
+        new TellurideSearchResult(
+            result.id,
+            "(audio) " + result.title,
+            result.title + " (audio).mp3",
+            "Cloud:" + result.extractor,
+            result.webpage_url,
+            result.webpage_url,
+            result.thumbnail,
+            0,
+            uploadDateToTimestamp(result.upload_date),
+            null);
+    row.setDownloadedByTelluride(true);
+    row.setTellurideAudioOnly(true);
+    return row;
+  }
+
+  private static boolean isHls(TellurideJSONMediaFormat format) {
+    return format.url.contains(".m3u8")
+        || (format.protocol != null && format.protocol.startsWith("m3u8"));
   }
 
   private static TellurideSearchResult toAudioLabeledResult(
@@ -377,7 +469,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
 
   private void onMeta(String json) {
     List<TellurideSearchResult> results =
-        getValidResults(json, gson, performerListener, getToken(), url);
+        getValidResults(json, gson, performerListener, getToken(), url, true);
     onResults(results);
 
     if (performerListener != null) {
@@ -457,6 +549,40 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     }
   }
 
+  private static final Set<String> VIDEO_CONTAINERS =
+      Set.of("mp4", "m4v", "webm", "mkv", "mov", "flv", "3gp", "avi", "ts");
+  private static final Set<String> AUDIO_CONTAINERS =
+      Set.of("mp3", "m4a", "aac", "ogg", "opus", "flac", "wav");
+
+  /**
+   * Sites that list plain files (XVideos' low and high MP4, a bare og:video) give no codecs: yt-dlp
+   * leaves them null, which means "unknown", not "none". Judge such a format by its container, as a
+   * muxed video or as audio, instead of dropping it for having no streams.
+   */
+  private static void inferUnknownCodecs(TellurideJSONMediaFormat format) {
+    if (format.ext == null) {
+      return;
+    }
+    String ext = format.ext.toLowerCase(Locale.ROOT);
+    boolean video = VIDEO_CONTAINERS.contains(ext);
+    boolean audio = AUDIO_CONTAINERS.contains(ext);
+    if (format.vcodec == null && format.acodec == null) {
+      if (video) {
+        format.vcodec = "unknown";
+        format.acodec = "unknown";
+      } else if (audio) {
+        format.vcodec = "none";
+        format.acodec = "unknown";
+      }
+    } else if ("none".equals(format.vcodec) && format.acodec == null) {
+      // no video stream, audio not named: an audio file
+      format.acodec = "unknown";
+    } else if ("none".equals(format.acodec) && format.vcodec == null) {
+      // no audio stream, video not named: a video-only file
+      format.vcodec = "unknown";
+    }
+  }
+
   private static boolean noCodec(String codec) {
     return codec == null || "none".equals(codec);
   }
@@ -516,6 +642,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     public String acodec;
     public long filesize;
     public String vcodec;
+    public String protocol;
     public int height;
     public int width;
     public Map<String, String> http_headers;

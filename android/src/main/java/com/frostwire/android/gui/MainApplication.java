@@ -26,7 +26,7 @@ import com.frostwire.android.BuildConfig;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
-import com.frostwire.android.core.TellurideCourier;
+import com.frostwire.android.core.Telluride;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.views.AbstractActivity;
 import com.frostwire.android.util.FWImageLoader;
@@ -151,10 +151,30 @@ public class MainApplication extends Application {
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.SEARCH_PERFORMER, SearchMediator::instance);
 
-    // Pre-warm yt_dlp's version, on its own thread, so Settings > About shows it instantly.
-    TellurideCourier.ytDlpVersion(
-        version ->
-            LOG.info("MainApplication::initializeInBackground -> yt_dlp version: " + version));
+    // Pre-warm Telluride's version, on its own thread, so Settings > About shows it instantly.
+    SystemUtils.postToHandler(
+        SystemUtils.HandlerThreadName.MISC,
+        () ->
+            LOG.info(
+                "MainApplication::initializeInBackground -> Telluride version: "
+                    + Telluride.version()));
+
+    // Solve YouTube's player ahead of the first paste (seconds of CPU on a phone, once per player
+    // version): on its own low-priority thread, after the app has settled.
+    Thread warmUp =
+        new Thread(
+            () -> {
+              try {
+                Thread.sleep(8_000);
+              } catch (InterruptedException e) {
+                return;
+              }
+              Telluride.warmUp();
+            },
+            "Telluride-warm-up");
+    warmUp.setDaemon(true);
+    warmUp.setPriority(Thread.MIN_PRIORITY);
+    warmUp.start();
 
     // Clean temp directory
     SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, MainApplication::cleanTemp);
@@ -207,7 +227,7 @@ public class MainApplication extends Application {
 
   // don't try to refactor this into an async call since this guy runs on a thread
   // outside the Engine thread pool
-  private static class BTEngineInitializer implements Runnable {
+  static class BTEngineInitializer implements Runnable {
     BTEngineInitializer() {}
 
     public void run() {
@@ -328,8 +348,7 @@ public class MainApplication extends Application {
    * Lifecycle callbacks to handle FWImageLoader health during app transitions. This helps prevent
    * crashes when the app is backgrounded and foregrounded.
    */
-  private static class ImageLoaderLifecycleCallbacks
-      implements Application.ActivityLifecycleCallbacks {
+  static class ImageLoaderLifecycleCallbacks implements Application.ActivityLifecycleCallbacks {
     private int activityCount = 0;
 
     private static final androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks

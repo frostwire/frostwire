@@ -562,11 +562,15 @@ public final class StrictEdtMode {
    *   <li>{@code WCanvasPeer.create}, the native window of a medium-weight popup's panel (Icebase
    *       #2bb3702e758c);
    *   <li>{@code WPopupMenuPeer.createMenu}, creating the tray icon's menu (Icebase #8ac10f3d3031),
-   *       and {@code WMenuPeer.createMenu}/{@code createSubMenu}, creating a menu or submenu.
+   *       and {@code WMenuPeer.createMenu}/{@code createSubMenu}, creating a menu or submenu;
+   *   <li>{@code WComponentPeer.pShow}, showing a window or dialog (Icebase #dc79ef979b03,
+   *       #a1f9553d4623), {@code WWindowPeer.getScreenImOn} (#bcf919f0e79e) and {@code
+   *       WComponentPeer.addNativeDropTarget}, registering a frame's native drop target
+   *       (#bdcd85ffe9a8), added on the maintainer's OK of 2026-11-22.
    * </ul>
    *
-   * Deliberately absent: {@code WComponentPeer.pShow}, {@code WWindowPeer.setFocusableWindow} and
-   * {@code WDialogPeer.createAwtDialog} (not part of the maintainer's decision).
+   * Deliberately absent: {@code WWindowPeer.setFocusableWindow} and {@code
+   * WDialogPeer.createAwtDialog} (not part of the maintainer's decision).
    */
   private static final String[][] NATIVE_WINDOW_CALLS = {
     {"sun.awt.windows.WPopupMenuPeer", "_show"},
@@ -578,6 +582,9 @@ public final class StrictEdtMode {
     {"sun.awt.windows.WPopupMenuPeer", "createMenu"},
     {"sun.awt.windows.WMenuPeer", "createMenu"},
     {"sun.awt.windows.WMenuPeer", "createSubMenu"},
+    {"sun.awt.windows.WComponentPeer", "pShow"},
+    {"sun.awt.windows.WWindowPeer", "getScreenImOn"},
+    {"sun.awt.windows.WComponentPeer", "addNativeDropTarget"},
   };
 
   /**
@@ -860,6 +867,58 @@ public final class StrictEdtMode {
       "java.awt.DefaultKeyboardFocusManager.dispatchEvent",
       "java.awt.Component.dispatchEventImpl",
       "java.awt.Container.dispatchEventImpl",
+      "java.awt.Component.dispatchEvent"
+    },
+    // The toolkit's own request to open the Windows input method's candidate list while the user
+    // types with an IME: posted by WInputMethod itself, with no FrostWire frame (Icebase
+    // #cd014524ede8, GitHub #1351; 4 reports in 11 days, builds 337 and 338).
+    {"sun.awt.windows.WInputMethod.openCandidateWindow", "sun.awt.windows.WInputMethod$1.run"},
+    // The Windows input method handling a key event: the key goes to the IME before any key
+    // listener, and the native call waits on Windows' text input service (Icebase
+    // #04da2e144187, 15 ms of EDT CPU in the stall window). Not Windows-only in name: the macOS
+    // signature below is the same kind of stall and shares this list.
+    {
+      ANY_JDK_FRAMES,
+      "sun.awt.windows.WInputMethod.handleNativeIMEEvent",
+      "sun.awt.windows.WInputMethod.dispatchEvent",
+      "sun.awt.im.InputContext.dispatchEvent",
+      "sun.awt.im.InputMethodContext.dispatchEvent",
+      "java.awt.Component.dispatchEventImpl",
+      "java.awt.Container.dispatchEventImpl",
+      "java.awt.Component.dispatchEvent",
+      "java.awt.KeyboardFocusManager.redispatchEvent",
+      "java.awt.DefaultKeyboardFocusManager.dispatchKeyEvent",
+      "java.awt.DefaultKeyboardFocusManager.preDispatchKeyEvent",
+      "java.awt.DefaultKeyboardFocusManager.typeAheadAssertions",
+      "java.awt.DefaultKeyboardFocusManager.dispatchEvent",
+      "java.awt.Component.dispatchEventImpl",
+      "java.awt.Container.dispatchEventImpl",
+      "java.awt.Window.dispatchEventImpl",
+      "java.awt.Component.dispatchEvent"
+    },
+    // macOS: the first mouse event over a window makes the input context ask the system for the
+    // installed input methods, a native call into AppKit that FrostWire does not make (Icebase
+    // #f78543105350, 0 ms of EDT CPU in the stall window).
+    {
+      ANY_JDK_FRAMES,
+      "sun.lwawt.macosx.CInputMethodDescriptor.nativeGetAvailableLocales",
+      "sun.lwawt.macosx.CInputMethodDescriptor.getAvailableLocalesInternal",
+      "sun.lwawt.macosx.CInputMethod.setLocale",
+      "sun.lwawt.macosx.CInputMethod.setLocale",
+      "sun.awt.im.InputContext.getInputMethodInstance",
+      "sun.awt.im.InputContext.getInputMethod",
+      "sun.awt.im.InputContext.dispatchEvent",
+      "sun.awt.im.InputMethodContext.dispatchEvent",
+      "java.awt.Component.dispatchEventImpl",
+      "java.awt.Container.dispatchEventImpl",
+      "java.awt.Component.dispatchEvent",
+      "java.awt.LightweightDispatcher.retargetMouseEvent",
+      "java.awt.LightweightDispatcher.retargetMouseEnterExit",
+      "java.awt.LightweightDispatcher.trackMouseEnterExit",
+      "java.awt.LightweightDispatcher.processMouseEvent",
+      "java.awt.LightweightDispatcher.dispatchEvent",
+      "java.awt.Container.dispatchEventImpl",
+      "java.awt.Window.dispatchEventImpl",
       "java.awt.Component.dispatchEvent"
     }
   };

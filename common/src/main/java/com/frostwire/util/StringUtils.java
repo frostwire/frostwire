@@ -261,9 +261,13 @@ public class StringUtils {
    * @return the modified str.
    */
   public static String replace(String str, String old_str, String new_str) {
+    if (old_str.isEmpty()) {
+      return str;
+    }
     int o = 0;
     StringBuilder buf = new StringBuilder();
-    for (int i = str.indexOf(old_str); i > -1; i = str.indexOf(old_str, i + 1)) {
+    // the next search starts after the previous match: matches never overlap
+    for (int i = str.indexOf(old_str); i > -1; i = str.indexOf(old_str, o)) {
       if (i > o) {
         buf.append(str.substring(o, i));
       }
@@ -464,6 +468,8 @@ public class StringUtils {
     private static final Pattern STRONG = Pattern.compile("(?i)<(strong|b)>(.*?)</\\1>");
     private static final Pattern ANY_TAG = Pattern.compile("<.*?>", Pattern.DOTALL);
     private static final Pattern MULTI_SPACE = Pattern.compile("\\s+");
+    private static final Pattern REPEATED_SPACES = Pattern.compile(" {2,}");
+    private static final Pattern SPACES_AROUND_BREAK = Pattern.compile(" ?\n ?");
   }
 
   public static String fromHtml(String html) {
@@ -487,14 +493,17 @@ public class StringUtils {
             .replace("&apos;", "'");
 
     // --- small regexes that need capturing groups ----------------------------------
-    html = HtmlPatterns.BR_TAG.matcher(html).replaceAll(System.lineSeparator());
+    // Source whitespace (including its newlines) is collapsed first: only BR tags are line breaks.
+    html = HtmlPatterns.MULTI_SPACE.matcher(html).replaceAll(" ");
+    html = HtmlPatterns.BR_TAG.matcher(html).replaceAll("\n");
     html = HtmlPatterns.EMPHASIS.matcher(html).replaceAll("_$2_");
     html = HtmlPatterns.STRONG.matcher(html).replaceAll("*$2*");
 
     // --- final cleanup --------------------------------------------------------------
     html = HtmlPatterns.ANY_TAG.matcher(html).replaceAll("");
-    html = HtmlPatterns.MULTI_SPACE.matcher(html).replaceAll(" ");
-
-    return html.trim();
+    html = HtmlPatterns.REPEATED_SPACES.matcher(html).replaceAll(" ");
+    html = HtmlPatterns.SPACES_AROUND_BREAK.matcher(html).replaceAll("\n");
+    html = html.trim();
+    return "\n".equals(System.lineSeparator()) ? html : html.replace("\n", System.lineSeparator());
   }
 }

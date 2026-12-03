@@ -96,6 +96,12 @@ public class Main {
           "FrostWire requires a graphical desktop session; no display is available. Exiting.");
       System.exit(1);
     }
+    // First of all, before any AWT or Swing text: HBShaper must be known to work before the first
+    // layout, or the JDK is switched to its JNI shaper (frostwire/frostwire#1587).
+    com.frostwire.util.TextShapingGuard.install();
+    // The JDK classes that have failed on some Windows machines, initialized here so the first
+    // failure is kept instead of only the late NoClassDefFoundError (frostwire/frostwire#1587).
+    com.frostwire.util.JdkClassProbe.install();
     System.setProperty("sun.awt.noerasebackground", "true");
     // On Linux/KDE, set the AWT application class name to "FrostWire" so that
     // KDE Plasma shows "FrostWire" instead of "JavaEmbeddedFrame" in the system tray.
@@ -135,6 +141,9 @@ public class Main {
     // Popups and tooltips are lightweight (Swing's default): they used to be forced heavyweight to
     // stay above the SWT Browser and the MPlayer canvas, both gone; as native windows, every
     // tooltip and menu waited on Windows' toolkit thread (frostwire/frostwire#1552).
+    // Tooltips near the window's edge are moved inside it: Swing makes a tooltip that does not fit
+    // a medium-weight popup, which creates a native Panel peer (Icebase #2bb3702e758c).
+    WindowBoundTooltips.install();
 
     // System.out.println("1: Main.main("+args+")");
     // make sure jlibtorrent is statically loaded on time to avoid jni symbols not found issues.
@@ -156,8 +165,9 @@ public class Main {
     } catch (Throwable e) {
       CrashReportSpooler.recordSync(e);
       e.printStackTrace();
-      if (DamagedInstallation.isDamaged(e)) {
-        DamagedInstallation.show();
+      if (DamagedInstallation.isDamaged(e)
+          || DamagedInstallation.isBlockedByApplicationControl(e)) {
+        DamagedInstallation.show(e);
       }
       System.exit(1);
     }

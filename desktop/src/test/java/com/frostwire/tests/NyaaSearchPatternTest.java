@@ -31,6 +31,7 @@ import com.frostwire.util.Logger;
 import com.frostwire.util.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -42,6 +43,12 @@ import org.junit.jupiter.api.Test;
 public final class NyaaSearchPatternTest {
   private static final Logger LOG = Logger.getLogger(NyaaSearchPatternTest.class);
 
+  /**
+   * Searches the live site, so it runs only with {@code ./gradlew test -Plive}: whenever the site
+   * is slow, moves or answers a CI runner differently it fails every push to master for a reason
+   * unrelated to the push (GitHub #1440, #1533).
+   */
+  @Tag("live")
   @Test
   public void nyaaSearchTest() {
     String searchTerm = "one punch man";

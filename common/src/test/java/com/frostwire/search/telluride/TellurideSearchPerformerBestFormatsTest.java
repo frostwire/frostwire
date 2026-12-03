@@ -8,6 +8,7 @@
 package com.frostwire.search.telluride;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
@@ -204,5 +205,228 @@ class TellurideSearchPerformerBestFormatsTest {
     assertTrue(video.needsAudioMux());
     assertTrue(video.getMuxAudioUrl().contains("audio-opus.webm"));
     assertEquals("webm", video.getMuxAudioExt());
+  }
+
+  /** XVideos' plain MP4s come with null codecs (unknown, as in yt-dlp), and HLS is not offered. */
+  @Test
+  void plainFilesWithUnknownCodecsAreOfferedAndTheLaterOneWins() {
+    String json =
+        "{"
+            + "\"id\":\"x\",\"title\":\"A title\",\"extractor\":\"XVideos\","
+            + "\"webpage_url\":\"https://www.xvideos.com/video.x/a\","
+            + "\"formats\":["
+            + "{\"format_id\":\"mp4-low\",\"url\":\"https://cdn.example.com/low.mp4\","
+            + "\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null},"
+            + "{\"format_id\":\"mp4-high\",\"url\":\"https://cdn.example.com/high.mp4\","
+            + "\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null},"
+            + "{\"format_id\":\"hls-1080p\",\"url\":\"https://cdn.example.com/master.m3u8\","
+            + "\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null,\"height\":1080,\"width\":1920}"
+            + "]}";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://www.xvideos.com/video.x/a");
+
+    assertTrue(results.size() >= 1);
+    assertTrue(results.get(0).getDownloadUrl().contains("high.mp4"));
+  }
+
+  @Test
+  void anAudioFileWithUnknownCodecsIsAnAudioResult() {
+    String json =
+        "{"
+            + "\"id\":\"a\",\"title\":\"Song\",\"extractor\":\"generic\","
+            + "\"webpage_url\":\"https://example.com/p\","
+            + "\"formats\":[{\"format_id\":\"generic-0\",\"url\":\"https://example.com/s.mp3\","
+            + "\"ext\":\"mp3\",\"acodec\":null,\"vcodec\":null}]}";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://example.com/p");
+
+    assertEquals(1, results.size());
+    assertTrue(results.get(0).getFilename().contains("(audio)"));
+  }
+
+  private static final String PAGE = "https://xhamster.com/videos/a-b-xh1";
+
+  private static String hlsOnlyPage() {
+    return "{"
+        + "\"id\":\"xh1\",\"title\":\"A title\",\"extractor\":\"XHamster\","
+        + "\"webpage_url\":\""
+        + PAGE
+        + "\","
+        + "\"formats\":["
+        + "{\"format_id\":\"hls-720\",\"url\":\"https://cdn.example.com/m/720/index\","
+        + "\"protocol\":\"m3u8_native\",\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null,"
+        + "\"height\":720,\"width\":1280},"
+        + "{\"format_id\":\"hls-1080\",\"url\":\"https://cdn.example.com/m/1080.m3u8\","
+        + "\"protocol\":\"m3u8_native\",\"ext\":\"mp4\",\"acodec\":null,\"vcodec\":null,"
+        + "\"height\":1080,\"width\":1920}"
+        + "]}";
+  }
+
+  /** HLS needs Telluride's own downloader: the row is the page, labelled with the best height. */
+  @Test
+  void hlsOnlyPageIsDownloadedByTelluride() {
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            hlsOnlyPage(), new GsonBuilder().create(), null, -1, PAGE, true);
+
+    assertEquals(1, results.size());
+    TellurideSearchResult row = results.get(0);
+    assertTrue(row.isDownloadedByTelluride());
+    assertEquals(PAGE, row.getDownloadUrl());
+    assertTrue(row.getFilename().contains("(1080p)"));
+    assertTrue(row.getDisplayName().contains("(1080p)"));
+  }
+
+  /** Android calls the five argument version, which must not start offering pages. */
+  @Test
+  void hlsOnlyPageGivesNothingWithoutTheTellurideFallback() {
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            hlsOnlyPage(), new GsonBuilder().create(), null, -1, PAGE);
+
+    assertTrue(results.isEmpty());
+  }
+
+  /** A working direct video wins, so YouTube and the like keep downloading over HTTP. */
+  @Test
+  void aDirectVideoBeatsHls() {
+    String json =
+        hlsOnlyPage()
+            .replace(
+                "\"formats\":[",
+                "\"formats\":[{\"format_id\":\"mp4\",\"url\":\"https://cdn.example.com/v.mp4\","
+                    + "\"ext\":\"mp4\",\"acodec\":\"mp4a\",\"vcodec\":\"avc1\","
+                    + "\"height\":480,\"width\":854},");
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, PAGE, true);
+
+    assertFalse(results.get(0).isDownloadedByTelluride());
+    assertTrue(results.get(0).getDownloadUrl().endsWith("v.mp4"));
+  }
+
+  private static String muxedOnlyPage() {
+    return "{"
+        + "\"id\":\"ph1\",\"title\":\"A title\",\"extractor\":\"PornHub\","
+        + "\"webpage_url\":\"https://www.pornhub.com/view_video.php?viewkey=ph1\","
+        + "\"formats\":["
+        + "{\"format_id\":\"720p\",\"url\":\"https://cdn.example.com/720.mp4\","
+        + "\"ext\":\"mp4\",\"acodec\":\"mp4a.40.2\",\"vcodec\":\"avc1.64001f\","
+        + "\"height\":720,\"width\":1280,\"filesize\":1000}"
+        + "]}";
+  }
+
+  /**
+   * Saving the muxed URL of an "(audio)" row would keep the video: where Telluride runs, the row is
+   * Telluride's, audio only, on the page.
+   */
+  @Test
+  void theAudioRowOfAMuxedOnlyPageIsExtractedByTelluride() {
+    String page = "https://www.pornhub.com/view_video.php?viewkey=ph1";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            muxedOnlyPage(), new GsonBuilder().create(), null, -1, page, true);
+
+    assertEquals(2, results.size());
+    assertFalse(results.get(0).isDownloadedByTelluride());
+    assertTrue(results.get(0).getDownloadUrl().endsWith("720.mp4"));
+    TellurideSearchResult audio = results.get(1);
+    assertTrue(audio.isDownloadedByTelluride());
+    assertTrue(audio.isTellurideAudioOnly());
+    assertEquals(page, audio.getDownloadUrl());
+    assertTrue(audio.getFilename().endsWith("(audio).mp3"));
+    assertTrue(audio.getDisplayName().startsWith("(audio)"));
+  }
+
+  /** Without Telluride (Android) the row stays what it was. */
+  @Test
+  void theAudioRowStaysAnHttpRowWithoutTheTellurideFlag() {
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            muxedOnlyPage(),
+            new GsonBuilder().create(),
+            null,
+            -1,
+            "https://www.pornhub.com/view_video.php?viewkey=ph1");
+
+    assertEquals(2, results.size());
+    assertFalse(results.get(1).isDownloadedByTelluride());
+    assertTrue(results.get(1).getDownloadUrl().endsWith("720.mp4"));
+  }
+
+  /** A real audio stream (YouTube m4a) is saved over HTTP, flag or not. */
+  @Test
+  void aRealAudioStreamIsNotTellurides() {
+    String json =
+        "{\"id\":\"y\",\"title\":\"T\",\"extractor\":\"youtube\","
+            + "\"webpage_url\":\"https://www.youtube.com/watch?v=y\",\"formats\":["
+            + "{\"format_id\":\"140\",\"url\":\"https://cdn.example.com/a.m4a\","
+            + "\"ext\":\"m4a\",\"acodec\":\"mp4a.40.2\",\"vcodec\":\"none\","
+            + "\"filesize\":100,\"height\":0,\"width\":0},"
+            + "{\"format_id\":\"137\",\"url\":\"https://cdn.example.com/v.mp4\","
+            + "\"ext\":\"mp4\",\"acodec\":\"none\",\"vcodec\":\"avc1\","
+            + "\"filesize\":1000,\"height\":1080,\"width\":1920}]}";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://www.youtube.com/watch?v=y", true);
+
+    assertEquals(2, results.size());
+    assertFalse(results.get(1).isDownloadedByTelluride());
+    assertTrue(results.get(1).getDownloadUrl().endsWith("a.m4a"));
+  }
+
+  /** Coub: the audio says no video and leaves its codec null, the video says no audio likewise. */
+  @Test
+  void aFormatWithOneSideNoneAndTheOtherUnknownIsStillOffered() {
+    String json =
+        "{"
+            + "\"id\":\"c\",\"title\":\"A loop\",\"extractor\":\"Coub\","
+            + "\"webpage_url\":\"https://coub.com/view/c\","
+            + "\"formats\":["
+            + "{\"format_id\":\"audio\",\"url\":\"https://cdn.example.com/a.mp3\","
+            + "\"ext\":\"mp3\",\"acodec\":null,\"vcodec\":\"none\"},"
+            + "{\"format_id\":\"video\",\"url\":\"https://cdn.example.com/v.mp4\","
+            + "\"ext\":\"mp4\",\"acodec\":\"none\",\"vcodec\":null,"
+            + "\"height\":720,\"width\":1280}"
+            + "]}";
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://coub.com/view/c");
+
+    assertEquals(2, results.size());
+    assertTrue(results.get(0).getDownloadUrl().contains("v.mp4"));
+    assertTrue(results.get(1).getFilename().contains("(audio)"));
+  }
+
+  /** SoundCloud: the only audio is HLS. Desktop has Telluride download the page as an mp3. */
+  @Test
+  void hlsOnlyAudioIsATellurideAudioDownloadOnDesktopAndNothingOnAndroid() {
+    String json =
+        "{"
+            + "\"id\":\"s\",\"title\":\"A track\",\"extractor\":\"Soundcloud\","
+            + "\"webpage_url\":\"https://soundcloud.com/a/b\","
+            + "\"formats\":["
+            + "{\"format_id\":\"hls_aac_96k\",\"url\":\"https://cdn.example.com/96.m3u8\","
+            + "\"protocol\":\"m3u8_native\",\"ext\":\"m4a\",\"vcodec\":\"none\","
+            + "\"acodec\":\"mp4a.40.2\"},"
+            + "{\"format_id\":\"hls_aac_160k\",\"url\":\"https://cdn.example.com/160.m3u8\","
+            + "\"protocol\":\"m3u8_native\",\"ext\":\"m4a\",\"vcodec\":\"none\","
+            + "\"acodec\":\"mp4a.40.2\"}"
+            + "]}";
+    Gson gson = new GsonBuilder().create();
+    List<TellurideSearchResult> desktop =
+        TellurideSearchPerformer.getValidResults(
+            json, gson, null, -1, "https://soundcloud.com/a/b", true);
+    assertEquals(1, desktop.size());
+    assertTrue(desktop.get(0).isDownloadedByTelluride());
+    assertTrue(desktop.get(0).isTellurideAudioOnly());
+    assertEquals("https://soundcloud.com/a/b", desktop.get(0).getDownloadUrl());
+
+    assertEquals(
+        0,
+        TellurideSearchPerformer.getValidResults(json, gson, null, -1, "https://soundcloud.com/a/b")
+            .size());
   }
 }

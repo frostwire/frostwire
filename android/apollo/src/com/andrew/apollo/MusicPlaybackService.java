@@ -157,8 +157,6 @@ public class MusicPlaybackService extends MediaSessionService {
 
   private static MusicPlaybackService INSTANCE = null;
 
-  private static final CountDownLatch initLatch = new CountDownLatch(1);
-
   private static final LocalBinder binder = new LocalBinder();
 
   /** Indicates that the music has paused or resumed */
@@ -308,7 +306,7 @@ public class MusicPlaybackService extends MediaSessionService {
   private volatile boolean mIsSupposedToBePlaying = false;
   private boolean mQueueIsSaveable = true;
   private boolean mPausedByTransientLossOfFocus = false;
-  private boolean musicPlaybackActivityInForeground = false;
+  private volatile boolean musicPlaybackActivityInForeground = false;
   MediaSession mMediaSession;
   private int mCardId;
   private int mFailedSongsInARow = 0; // player thread
@@ -392,9 +390,8 @@ public class MusicPlaybackService extends MediaSessionService {
     return INSTANCE != null && initServiceLatch.getCount() == 0;
   }
 
-  private static CountDownLatch getInitLatch() {
-    return initLatch;
-  }
+  /** How long {@link #onCreateSafe()} waits for the service instance before giving up. */
+  private static final long ON_CREATE_SAFE_WAIT_SECONDS = 10;
 
   /**
    * If we are on the UI thread, we go to a background service and wait for the MusicPlaybackService
@@ -403,24 +400,29 @@ public class MusicPlaybackService extends MediaSessionService {
   public static void onCreateSafe() {
     if (SystemUtils.isUIThread()) {
       SystemUtils.postToHandler(
-          SystemUtils.HandlerThreadName.MISC,
-          () -> {
-            try {
-              MusicPlaybackService.getInitLatch().await();
-              assert MusicPlaybackService.getInstance() != null;
-              MusicPlaybackService.getInstance().onCreate();
-            } catch (InterruptedException e) {
-              throw new RuntimeException(e);
-            }
-          });
+          SystemUtils.HandlerThreadName.MISC, MusicPlaybackService::onCreateWhenInstanceReady);
     } else {
-      try {
-        MusicPlaybackService.getInitLatch().await();
-        assert MusicPlaybackService.getInstance() != null;
-        MusicPlaybackService.getInstance().onCreate();
-      } catch (InterruptedException e) {
-        throw new RuntimeException(e);
+      onCreateWhenInstanceReady();
+    }
+  }
+
+  /**
+   * Waits for the service the system creates (initServiceLatch), a bounded time: this runs on the
+   * shared MISC thread, and waiting for ever there holds every other task queued behind it.
+   */
+  private static void onCreateWhenInstanceReady() {
+    try {
+      if (!initServiceLatch.await(ON_CREATE_SAFE_WAIT_SECONDS, TimeUnit.SECONDS)) {
+        LOG.warn("onCreateSafe: the service was not created in time, not calling onCreate()");
+        return;
       }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return;
+    }
+    final MusicPlaybackService service = getInstance();
+    if (service != null) {
+      service.onCreate();
     }
   }
 
@@ -517,14 +519,8 @@ public class MusicPlaybackService extends MediaSessionService {
     if (intent != null) {
       final String action = intent.getAction();
 
-      if (intent.hasExtra(NOW_IN_FOREGROUND)) {
-        musicPlaybackActivityInForeground = intent.getBooleanExtra(NOW_IN_FOREGROUND, false);
-        updateNotification();
-      }
-
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        handleCommandIntent(intent);
-      }
+      // Not only on Android 12+: before, commands delivered by startService() were dropped on 8-11.
+      handleCommandIntent(intent);
 
       if (SHUTDOWN_ACTION.equals(action)) {
         return START_NOT_STICKY;
@@ -749,8 +745,25 @@ public class MusicPlaybackService extends MediaSessionService {
     SystemUtils.exceptionSafePost(handler, () -> handleCommand(intent));
   }
 
+  /**
+   * Records whether a music screen is in the foreground, when the intent says so ({@code
+   * NOW_IN_FOREGROUND}), and refreshes the notification. MusicUtils sends it through
+   * handleCommandIntent(), which used to ignore it, so the flag never left false.
+   */
+  void applyForegroundState(Intent intent) {
+    if (intent.hasExtra(NOW_IN_FOREGROUND)) {
+      musicPlaybackActivityInForeground = intent.getBooleanExtra(NOW_IN_FOREGROUND, false);
+      updateNotification();
+    }
+  }
+
+  boolean isMusicActivityInForeground() {
+    return musicPlaybackActivityInForeground;
+  }
+
   /** {@link #handleCommandIntent(Intent)}'s work; on the player thread, after initService. */
   private void handleCommand(Intent intent) {
+    applyForegroundState(intent);
     final String action = intent.getAction();
     final String command = SERVICECMD.equals(action) ? intent.getStringExtra(CMDNAME) : null;
 
@@ -2181,37 +2194,6 @@ public class MusicPlaybackService extends MediaSessionService {
   }
 
   @SuppressWarnings("unused")
-  /**
-   * Use this to print all the _id and _data of the files in Downloads as stored by the Media Store
-   * Useful for debugging
-   */
-  private void debugPrintAllFilesInDownloads() {
-    ContentResolver contentResolver = getContentResolver();
-    Uri downloadsExternalUri = Uri.parse("content://media/external/downloads");
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      downloadsExternalUri = MediaStore.Downloads.getContentUri("external");
-    }
-    Cursor query =
-        contentResolver.query(
-            downloadsExternalUri,
-            SIMPLE_PROJECTION,
-            "_data LIKE ?",
-            new String[] {"%/Download/%"},
-            null,
-            null);
-    if (query != null && query.moveToFirst()) {
-      do {
-        LOG.info(
-            "MusicPlaybackService::debugPrintAllFilesInDownloads _id: "
-                + query.getLong(0)
-                + " _data:"
-                + query.getString(1));
-      } while (query.moveToNext());
-      query.close();
-    }
-  }
-
   /**
    * Seeks the current track to a specific time
    *

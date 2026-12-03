@@ -1,6 +1,6 @@
 ---
 name: android-release-pipeline
-description: "FrostWire for Android release pipeline - dated, importance-sorted changelog, tag frostwire-android-<version>-build-<build>, GitHub release with a plain-language post and the signed APK, then the frostwire.com config.php update and pull on virginia1. Includes the artifact-verification gates that stop a stale or contaminated APK from shipping. Use when asked to tag, release, or publish a FrostWire Android build."
+description: "FrostWire for Android release in ONE command, tools/release_android.py: dated changelog, signed APK built by the frostwire-tools CI (the keystore never leaves GitHub), verification gates, tag frostwire-android-<version>-build-<build>, GitHub release with the plain-language post, frostwire.com config.php, the OTA page update.frostwire.com/android.php (en/es/pt/fr), and the blog post on blog.frostwire.com, phased and restartable. Use when asked to tag, release, or publish a FrostWire Android build, or to prepare the release copy."
 triggers:
   - android release
   - release android
@@ -11,13 +11,59 @@ triggers:
 
 # Android release pipeline
 
-First proven on 3.2.1 build 777 (Oct/06/2026). The order below includes the
-corrections made during that release.
+## One command
+
+```bash
+make android-release                     # from the repo root: shows the plan and asks once, then releases
+make android-release-status              # where it stands
+```
+
+Which runs the script below (`FROM=phase`, `APK=file` and `BLOG_URL=url` are passed through):
+
+```bash
+tools/release_android.py                 # dry run: the plan and the state of each phase
+tools/release_android.py --go            # everything, from the first phase not done yet
+tools/release_android.py --go --from build      # restart from a phase
+tools/release_android.py --go --apk PATH        # use an APK built by hand (cd android && ./gradlew assembleRelease)
+tools/release_android.py --go --blog-url URL    # record the blog post once it is published
+```
+
+Phases: `preflight, changelog, build, verify, tag, github, website, ota, blog, final`; the state
+is in `.release-android/<build>/done` (git-ignored), so a failed run restarts where it stopped.
+The sections below are what each phase does and why; read them when a phase fails.
+
+**Before the first `--go`, prepare the copy (in git, so it is reviewed like code):**
+
+1. `android/changelog.txt`: the top section sorted by importance (below), still `UNRELEASED`;
+   the script dates it.
+2. `android/release/post.md`: the plain-language post. It is the GitHub release body (the full
+   changelog is appended) and the blog post.
+3. `android/release/ota.json`: `highlights` (the lines of the update dialog's changelog; the first
+   one carries `{version}`, `{build}` and `{date}`), and `updateMessages` and `marketMessages` in
+   en, es, pt and fr. Same style as the previous release's lines in android.php.
+4. `android/release/telluride-tag.txt`: the Telluride release whose `libtelluride-android.zip` goes
+   into the APK (the CI build takes it as `-PtellurideLibsDir`; no Rust or NDK in CI).
+
+**The signed APK is built by GitHub, not here.** The `Build Android` workflow of
+`frostwire/frostwire-tools` holds the keystore as secrets (set up in installer_builders/CI.md);
+the script dispatches it for the exact commit and downloads the artifact. The coordinator still
+never sees a keystore or a password. `--apk` is the fallback when you build by hand.
+
+**The blog post is posted in the browser** (frostwire.wordpress.com, with the Claude in Chrome
+tools): the `blog` phase writes `blog-post.html` and stops with the title to use; post it (a draft
+first, the featured image optional), then rerun with `--blog-url`.
+
+**What a person must still do:** a smoke test on a real device before `--go` (the script cannot
+install an APK): paste a YouTube link, a SoundCloud link and a page whose only video is HLS, and
+see each download; read the dry-run plan; publish the blog post.
+
+First proven by hand on 3.2.1 build 777 (Oct/06/2026); the script automates the order below,
+which includes the corrections made during that release.
 
 ## Hard rules
 
-- The coordinator (you) never has the signing credentials. The user runs
-  `cd android && ./gradlew assembleRelease`. Never ask for or look for keystores.
+- The coordinator (you) never has the signing credentials: the CI build of frostwire-tools signs
+  (or the user runs `cd android && ./gradlew assembleRelease`). Never ask for or look for keystores.
 - The shipped APK must be built from a clean working tree at exactly the commit
   being tagged. A signed APK built from a dirty tree ships code that is not in git.
 - Never publish an APK you have not verified (see "Verify the APK").

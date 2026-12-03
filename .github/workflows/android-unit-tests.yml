@@ -63,14 +63,16 @@ jobs:
         working-directory: android
         run: ./gradlew createPlus1DebugUnitTestCoverageReport --no-daemon --continue
 
-      # Coverage may only go up; raise the minimum as tests are added (goal: 100%). Baseline
-      # 2026-11-01: 9.1% of lines (the report also counts common/, which the desktop suite tests).
+      # Coverage may only go up; raise the minimum as tests are added. The gate counts the Android
+      # app and Apollo only (the report also carries common/, which the desktop suite tests):
+      # 90.7% of the app and Apollo lines on 2026-11-28 (floor 90), goal: 95%.
       - name: Coverage summary
         if: always() && hashFiles('android/build/reports/coverage/test/plus1/debug/report.xml') != ''
         run: |
-          python3 -I .github/scripts/coverage_summary.py "Android coverage" \
+          python3 -I .github/scripts/coverage_summary.py "Android coverage (app + Apollo)" \
             android/build/reports/coverage/test/plus1/debug/report.xml \
-            --fail-under-line 9 >> "$GITHUB_STEP_SUMMARY"
+            --only com/frostwire/android com/andrew/apollo com/devspark \
+            --fail-under-line 90 >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage report
         if: always() && hashFiles('android/build/reports/coverage/test/plus1/debug/report.xml') != ''
@@ -79,6 +81,15 @@ jobs:
           name: android-coverage-report
           path: android/build/reports/coverage/test/plus1/debug/
           retention-days: 14
+
+      # The test result XML holds each failure's full message, which the console log leaves out.
+      - name: Upload failed test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-results
+          path: android/build/test-results/
+          retention-days: 7
 
       # Release builds shrink and rename classes with R8, which debug builds and the tests above
       # don't: a missing keep rule (for jlibtorrent, its AAR's consumer rules) only showed up when

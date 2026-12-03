@@ -1526,6 +1526,10 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
     public void remove() {
       // If the current entry we're removing is the subtree
       // then we need to find a new subtree parent.
+      if (subtree == null) { // view already empty; super throws IllegalStateException
+        super.remove();
+        return;
+      }
       boolean needsFixing = false;
       int bitIdx = subtree.bitIndex;
       if (current == subtree) needsFixing = true;
@@ -1533,6 +1537,12 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
       // If the subtree changed its bitIndex or we
       // removed the old subtree, get a new one.
       if (bitIdx != subtree.bitIndex || needsFixing) subtree = subtree(prefix, offset, length);
+      // No subtree left: the last element of the prefix view was removed.
+      if (subtree == null) {
+        lastOne = true;
+        next = null;
+        return;
+      }
       // If the subtree's bitIndex is less than the
       // length of our prefix, it's the last item
       // in the prefix tree.
@@ -1571,9 +1581,11 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
     }
 
     public boolean remove(Object o) {
-      int size = size();
-      PatriciaTrie.this.remove(o);
-      return size != size();
+      if (!(o instanceof Map.Entry)) return false;
+      TrieEntry<K, V> candidate = getEntry(((Map.Entry<?, ?>) o).getKey());
+      if (candidate == null || !candidate.equals(o)) return false;
+      PatriciaTrie.this.removeEntry(candidate);
+      return true;
     }
 
     public int size() {
@@ -1659,7 +1671,7 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
       fixup();
       TrieEntry<K, V> e;
       if (fromKey == null) {
-        e = (TrieEntry<K, V>) firstEntry();
+        e = PatriciaTrie.this.firstEntry();
       } else {
         e = higherEntry(fromKey);
       }
@@ -1673,7 +1685,7 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
       fixup();
       TrieEntry<K, V> e;
       if (toKey == null) {
-        e = (TrieEntry<K, V>) lastEntry();
+        e = PatriciaTrie.this.lastEntry();
       } else {
         e = lowerEntry(toKey);
       }
@@ -1822,7 +1834,7 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
     public K firstKey() {
       TrieEntry<K, V> e;
       if (fromKey == null) {
-        e = (TrieEntry<K, V>) firstEntry();
+        e = PatriciaTrie.this.firstEntry();
       } else {
         if (fromInclusive) e = ceilingEntry(fromKey);
         else e = higherEntry(fromKey);
@@ -1836,7 +1848,7 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
     public K lastKey() {
       TrieEntry<K, V> e;
       if (toKey == null) {
-        e = (TrieEntry<K, V>) lastEntry();
+        e = PatriciaTrie.this.lastEntry();
       } else {
         if (toInclusive) e = floorEntry(toKey);
         else e = lowerEntry(toKey);
@@ -1939,7 +1951,7 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
 
       public Iterator<Map.Entry<K, V>> iterator() {
         return new SubMapEntryIterator(
-            (fromKey == null ? (TrieEntry<K, V>) firstEntry() : ceilingEntry(fromKey)),
+            (fromKey == null ? PatriciaTrie.this.firstEntry() : ceilingEntry(fromKey)),
             (toKey == null ? null : ceilingEntry(toKey)));
       }
     }

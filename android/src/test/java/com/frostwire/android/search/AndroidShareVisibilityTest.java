@@ -283,4 +283,162 @@ public class AndroidShareVisibilityTest {
             "abcd", null, hash -> lookups.getAndIncrement() == 0 ? first : second));
     assertFalse(AndroidShareVisibility.isLiveTransfer("abcd", null, hash -> first));
   }
+
+  /** A UI row whose torrent is valid, public and running, with every handle mocked. */
+  private static final class LiveRow {
+    final UIBittorrentDownload ui =
+        mock(UIBittorrentDownload.class, withSettings().stubOnly().strictness(Strictness.LENIENT));
+    final com.frostwire.bittorrent.BTDownload download =
+        mock(
+            com.frostwire.bittorrent.BTDownload.class,
+            withSettings().stubOnly().strictness(Strictness.LENIENT));
+    final com.frostwire.jlibtorrent.TorrentHandle handle =
+        mock(
+            com.frostwire.jlibtorrent.TorrentHandle.class,
+            withSettings().stubOnly().strictness(Strictness.LENIENT));
+    final com.frostwire.jlibtorrent.TorrentInfo info =
+        mock(
+            com.frostwire.jlibtorrent.TorrentInfo.class,
+            withSettings().stubOnly().strictness(Strictness.LENIENT));
+
+    LiveRow() {
+      when(ui.getDl()).thenReturn(download);
+      when(download.getTorrentHandle()).thenReturn(handle);
+      when(handle.isValid()).thenReturn(true);
+      when(handle.torrentFile()).thenReturn(info);
+      when(info.isValid()).thenReturn(true);
+    }
+
+    boolean live() {
+      return AndroidShareVisibility.isLiveTransfer("abcd", null, hash -> ui);
+    }
+  }
+
+  @Test
+  public void aRunningPublicTorrentIsLive() {
+    assertTrue(new LiveRow().live());
+  }
+
+  @Test
+  public void everyWayOfStoppingSharingMakesTheTorrentInvisible() {
+    LiveRow removed = new LiveRow();
+    when(removed.ui.isRemovedFromSharing()).thenReturn(true);
+    assertFalse("removed from sharing", removed.live());
+
+    LiveRow sharingPaused = new LiveRow();
+    when(sharingPaused.ui.isSharingPaused()).thenReturn(true);
+    assertFalse("sharing paused", sharingPaused.live());
+
+    LiveRow wasPaused = new LiveRow();
+    when(wasPaused.download.wasPaused()).thenReturn(true);
+    assertFalse("was paused", wasPaused.live());
+
+    LiveRow paused = new LiveRow();
+    when(paused.download.isPaused()).thenReturn(true);
+    assertFalse("paused", paused.live());
+  }
+
+  @Test
+  public void missingInvalidOrPrivateTorrentsAreNeverShared() {
+    LiveRow noHandle = new LiveRow();
+    when(noHandle.download.getTorrentHandle()).thenReturn(null);
+    assertFalse(noHandle.live());
+
+    LiveRow invalidHandle = new LiveRow();
+    when(invalidHandle.handle.isValid()).thenReturn(false);
+    assertFalse(invalidHandle.live());
+
+    LiveRow noInfo = new LiveRow();
+    when(noInfo.handle.torrentFile()).thenReturn(null);
+    assertFalse(noInfo.live());
+
+    LiveRow invalidInfo = new LiveRow();
+    when(invalidInfo.info.isValid()).thenReturn(false);
+    assertFalse(invalidInfo.live());
+
+    LiveRow privateTorrent = new LiveRow();
+    when(privateTorrent.info.isPrivate()).thenReturn(true);
+    assertFalse("private torrents are never advertised", privateTorrent.live());
+  }
+
+  @Test
+  public void anExpectedDownloadMustBeTheSameNativeTorrent() {
+    LiveRow row = new LiveRow();
+    com.frostwire.bittorrent.BTDownload sameWrapper = row.download;
+    assertTrue(AndroidShareVisibility.isLiveTransfer("abcd", sameWrapper, hash -> row.ui));
+    com.frostwire.bittorrent.BTDownload other =
+        mock(
+            com.frostwire.bittorrent.BTDownload.class,
+            withSettings().stubOnly().strictness(Strictness.LENIENT));
+    assertFalse(
+        "a wrapper without a native handle cannot be proven to be the same torrent",
+        AndroidShareVisibility.isLiveTransfer("abcd", other, hash -> row.ui));
+  }
+
+  @Test
+  public void aReplacedRowDuringTheRecheckRevokesTheTransfer() {
+    LiveRow first = new LiveRow();
+    LiveRow second = new LiveRow();
+    AtomicInteger lookups = new AtomicInteger();
+    assertFalse(
+        AndroidShareVisibility.isLiveTransfer(
+            "abcd", null, hash -> lookups.getAndIncrement() == 0 ? first.ui : second.ui));
+  }
+
+  @Test
+  public void hybridTorrentsAreResolvedByTheirV1HashFromTheTransferList() {
+    LiveRow row = new LiveRow();
+    String v1 = "512e9d91e069d560df9225017543f17e29973cd0";
+    com.frostwire.jlibtorrent.Sha1Hash hash = mock(com.frostwire.jlibtorrent.Sha1Hash.class);
+    when(hash.toHex()).thenReturn(v1);
+    when(row.info.infoHashV1()).thenReturn(hash);
+    assertTrue(
+        AndroidShareVisibility.isLiveTransfer(
+            v1.toUpperCase(), null, key -> null, () -> List.of(row.ui)));
+    assertFalse(
+        "an unrelated hash is not found",
+        AndroidShareVisibility.isLiveTransfer(
+            "0000000000000000000000000000000000000000", null, key -> null, () -> List.of(row.ui)));
+    when(row.info.infoHashV1()).thenReturn(null);
+    assertFalse(
+        "no v1 hash cannot match",
+        AndroidShareVisibility.isLiveTransfer(v1, null, key -> null, () -> List.of(row.ui)));
+  }
+
+  @Test
+  public void v1HashLookupFailsClosedWhenTheNativeTorrentIsGone() {
+    java.util.function.Supplier<List<UIBittorrentDownload>> none = () -> List.of();
+    assertFalse(AndroidShareVisibility.isLiveTransfer("abcd", null, key -> null, none));
+    for (int variant = 0; variant < 5; variant++) {
+      LiveRow row = new LiveRow();
+      switch (variant) {
+        case 0:
+          when(row.ui.getDl()).thenReturn(null);
+          break;
+        case 1:
+          when(row.download.getTorrentHandle()).thenReturn(null);
+          break;
+        case 2:
+          when(row.handle.isValid()).thenReturn(false);
+          break;
+        case 3:
+          when(row.handle.torrentFile()).thenReturn(null);
+          break;
+        default:
+          when(row.handle.torrentFile()).thenThrow(new IllegalStateException("handle removed"));
+          break;
+      }
+      assertFalse(
+          "variant " + variant,
+          AndroidShareVisibility.isLiveTransfer("abcd", null, key -> null, () -> List.of(row.ui)));
+    }
+  }
+
+  @Test
+  public void defaultPolicyAsksTheTransferManagerAndFailsClosedWithoutOne() {
+    AndroidShareVisibility policy = new AndroidShareVisibility(() -> true);
+    // No TransferManager exists in a plain unit test: the lookup throws and the policy denies.
+    assertFalse(policy.isVisible("abcd"));
+    assertFalse(AndroidShareVisibility.catalogPolicy(() -> true, () -> true).isVisible("abcd"));
+  }
 }

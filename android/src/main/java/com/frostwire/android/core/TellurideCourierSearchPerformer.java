@@ -7,86 +7,53 @@
 
 package com.frostwire.android.core;
 
-import com.frostwire.android.util.SystemUtils;
+import com.frostwire.search.AbstractSearchPerformer;
 import com.frostwire.search.CrawlableSearchResult;
-import com.frostwire.search.ISearchPerformer;
+import com.frostwire.search.SearchError;
 import com.frostwire.search.SearchListener;
-import com.frostwire.util.Logger;
 
 /**
- * Asks Telluride, through the embedded Python runtime, for the media behind a page URL, and reports
- * what it finds to its search listener like any search engine (frostwire/frostwire#1002). Android's
- * {@code TellurideSearchFactory} makes these; desktop's runs the Telluride launcher instead.
+ * Asks Telluride for the media behind a page URL and reports what it finds to its search listener
+ * like any search engine (frostwire/frostwire#1002). {@code SearchManager} runs {@link #perform} on
+ * its own background thread, and the search screen's listener moves the results to the UI thread,
+ * so nothing here threads or posts. Android's {@code TellurideSearchFactory} makes these; desktop's
+ * runs the Telluride launcher instead.
  */
-public final class TellurideCourierSearchPerformer implements ISearchPerformer {
-  private static final Logger LOG = Logger.getLogger(TellurideCourierSearchPerformer.class);
+public final class TellurideCourierSearchPerformer extends AbstractSearchPerformer {
+  /** {@link SearchError#code()} of a Telluride error whose message is meant for the user. */
+  public static final int ERROR_CODE = 7001;
 
-  private final long token;
   private final String pageUrl;
   private final boolean playlistMode;
-  private final TellurideCourierCallback<?> callback;
-  private volatile boolean stopped;
-  private volatile SearchListener listener;
 
   public TellurideCourierSearchPerformer(long token, String pageUrl, boolean playlistMode) {
-    this.token = token;
+    super(token);
     this.pageUrl = pageUrl;
     this.playlistMode = playlistMode;
-    this.callback = new TellurideCourierCallback<>(this, pageUrl);
   }
 
   @Override
   public void perform() {
-    SystemUtils.ensureBackgroundThreadOrCrash("TellurideCourierSearchPerformer.perform");
-    if (playlistMode) {
-      TellurideCourier.queryPlaylist(pageUrl, callback);
-    } else {
-      TellurideCourier.queryPage(pageUrl, callback);
+    Telluride.Outcome outcome = Telluride.lookup(pageUrl, playlistMode);
+    if (stopped) {
+      return; // stop() already told the listener
+    }
+    if (!outcome.results.isEmpty()) {
+      onResults(outcome.results);
+    }
+    SearchListener listener = getListener();
+    if (listener != null) {
+      if (outcome.results.isEmpty() && outcome.error != null) {
+        // why there is nothing, e.g. a site that only a browser can open
+        listener.onError(getToken(), new SearchError(ERROR_CODE, outcome.error));
+      }
+      listener.onStopped(getToken());
     }
   }
 
   @Override
   public void crawl(CrawlableSearchResult sr) {
     // nothing to crawl
-  }
-
-  @Override
-  public long getToken() {
-    return token;
-  }
-
-  @Override
-  public void stop() {
-    stopped = true;
-    callback.abort();
-    SearchListener l = listener;
-    if (l != null) {
-      try {
-        l.onStopped(token);
-      } catch (Throwable e) {
-        LOG.warn("Error sending stopped signal to listener: " + e.getMessage());
-      }
-    }
-  }
-
-  @Override
-  public boolean isStopped() {
-    return stopped;
-  }
-
-  @Override
-  public SearchListener getListener() {
-    return listener;
-  }
-
-  @Override
-  public void setListener(SearchListener listener) {
-    this.listener = listener;
-  }
-
-  @Override
-  public boolean isDDOSProtectionActive() {
-    return false;
   }
 
   @Override

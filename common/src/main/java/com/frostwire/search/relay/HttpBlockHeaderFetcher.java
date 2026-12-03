@@ -108,6 +108,9 @@ public final class HttpBlockHeaderFetcher implements BlockHeaderSource {
         parsedHash = api.parseBlockHash(urlReader.get(api.blockUrl(height)));
       } catch (Throwable t) {
         parsedHash = null;
+        if (restoreIfInterrupt(t)) {
+          return null;
+        }
         LOG.debug(
             "Block header source " + api + " failed for height " + height + ": " + t.getMessage());
       }
@@ -138,6 +141,9 @@ public final class HttpBlockHeaderFetcher implements BlockHeaderSource {
         tip = parseTip(urlReader.get(api.tipUrl));
       } catch (Throwable t) {
         tip = -1;
+        if (restoreIfInterrupt(t)) {
+          return -1;
+        }
         LOG.debug("Chain tip source " + api + " failed: " + t.getMessage());
       }
       if (tip < 0) {
@@ -154,6 +160,25 @@ public final class HttpBlockHeaderFetcher implements BlockHeaderSource {
     }
     highestTip.accumulateAndGet(agreed, Math::max);
     return agreed;
+  }
+
+  /**
+   * True, with this thread's interrupt flag set again, when {@code t} is the thread being
+   * interrupted (OkHttp reports that as an {@code InterruptedIOException} and clears the flag),
+   * which is a cancellation and not a source failing. A socket timeout is an {@code
+   * InterruptedIOException} too, but it is a failure, not this.
+   */
+  static boolean restoreIfInterrupt(Throwable t) {
+    for (Throwable c = t; c != null; c = c.getCause()) {
+      if (c instanceof InterruptedException
+          || (c instanceof java.io.InterruptedIOException
+              && !(c instanceof java.net.SocketTimeoutException))) {
+        Thread.currentThread().interrupt();
+        return true;
+      }
+      if (c.getCause() == c) break;
+    }
+    return Thread.currentThread().isInterrupted();
   }
 
   /** A tip response: a non-negative decimal height, or -1 if the response isn't one. */

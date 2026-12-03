@@ -51,7 +51,6 @@ import com.andrew.apollo.utils.MusicUtils;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
-import com.frostwire.android.core.TellurideCourier;
 import com.frostwire.android.gui.NetworkManager;
 import com.frostwire.android.gui.SearchMediator;
 import com.frostwire.android.gui.SoftwareUpdater;
@@ -76,6 +75,7 @@ import com.frostwire.android.gui.views.TimerSubscription;
 import com.frostwire.android.offers.Offers;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.platform.Platforms;
+import com.frostwire.search.FileSearchResult;
 import com.frostwire.util.Logger;
 import com.frostwire.util.Ref;
 import com.frostwire.util.StringUtils;
@@ -188,7 +188,6 @@ public class MainActivity extends AbstractActivity
     MusicUtils.requestMusicPlaybackServiceShutdown(this);
     finishForShutdown();
     OkHttpClientWrapper.cancelAllRequests();
-    TellurideCourier.abortCurrentQuery();
     SystemUtils.stopAllHandlerThreads();
     Engine.instance().shutdown();
   }
@@ -222,6 +221,15 @@ public class MainActivity extends AbstractActivity
       intent = getIntent();
     }
     return intent != null && intent.getBooleanExtra("gohome-frostwire", false);
+  }
+
+  /**
+   * The navigation drawer sits beside the content and the NavigationView applies the system bar
+   * insets to itself, so only the content column is padded here.
+   */
+  @Override
+  protected View getInsetsTarget() {
+    return findView(R.id.activity_main_parent_layout);
   }
 
   @Override
@@ -296,9 +304,10 @@ public class MainActivity extends AbstractActivity
           openTorrentUrl(intent);
           break;
         case Constants.ACTION_START_TRANSFER_FROM_PREVIEW:
-          if (Ref.alive(NewTransferDialog.srRef)) {
+          FileSearchResult previewed = Ref.get(NewTransferDialog.srRef);
+          if (previewed != null) {
             SearchFragment.startDownload(
-                this, NewTransferDialog.srRef.get(), getString(R.string.download_added_to_queue));
+                this, previewed, getString(R.string.download_added_to_queue));
           }
           break;
         case Constants.ACTION_REQUEST_SHUTDOWN:
@@ -887,7 +896,7 @@ public class MainActivity extends AbstractActivity
       }
       if (Constants.ACTION_NOTIFY_DATA_INTERNET_CONNECTION.equals(action)) {
         boolean isDataUp = intent.getBooleanExtra("isDataUp", true);
-        if (!isDataUp && !!MainActivity.this.isPaused() && !MainActivity.this.isFinishing()) {
+        if (!isDataUp && !MainActivity.this.isPaused() && !MainActivity.this.isFinishing()) {
           UIUtils.showDismissableMessage(
               findView(android.R.id.content), R.string.no_data_check_internet_connection);
         }

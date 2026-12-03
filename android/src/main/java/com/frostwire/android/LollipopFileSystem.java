@@ -349,10 +349,10 @@ public final class LollipopFileSystem implements FileSystem {
         if (baseFolder.endsWith("/FrostWire") && !f.exists()) {
           baseFolder = baseFolder.substring(0, baseFolder.length() - 10);
           rootUri = getDocumentUri(context, new File(baseFolder));
-          f = DocumentFile.fromTreeUri(context, rootUri);
-          f = f.findFile("FrostWire");
+          DocumentFile parent = DocumentFile.fromTreeUri(context, rootUri);
+          f = parent.findFile("FrostWire");
           if (f == null) {
-            f = f.createDirectory("FrostWire");
+            f = parent.createDirectory("FrostWire");
             if (f == null) {
               return null;
             }

@@ -64,6 +64,26 @@ public class EngineForegroundPromotionScopeTest {
     assertFalse("WorkManager is no longer used", source.contains("androidx.work"));
   }
 
+  @Test
+  public void dataSyncTimeoutAlwaysStopsTheService() throws Exception {
+    // Android 15+: after 6 hours a dataSync foreground service gets onTimeout() and must stop
+    // within seconds, or the process dies with "A foreground service of type dataSync did not
+    // stop within its timeout".
+    String source =
+        readProjectFile(
+            "src/main/java/com/frostwire/android/gui/services/EngineForegroundService.java");
+    String onTimeout = blockStartingAt(source, "public void onTimeout(int startId, int fgsType)");
+    assertTrue("EngineForegroundService must implement onTimeout(int, int)", !onTimeout.isEmpty());
+    assertTrue(
+        "the service leaves the foreground and stops before anything that can wait",
+        onTimeout.indexOf("stopForeground(") > 0
+            && onTimeout.indexOf("stopSelf();") > onTimeout.indexOf("stopForeground(")
+            && onTimeout.indexOf("stopSelf();") > onTimeout.indexOf("stopServices(true)"));
+    assertFalse(
+        "the engine's lock is never waited on from the main thread",
+        onTimeout.substring(0, onTimeout.indexOf("stopSelf();")).contains("Engine.instance()"));
+  }
+
   private static String blockStartingAt(String source, String marker) {
     int start = source.indexOf(marker);
     if (start < 0) {
