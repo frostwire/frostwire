@@ -37,6 +37,7 @@ FrostWire 7.2.0 UNRELEASED
    - fix:right-clicking a transfer for the first time no longer freezes the window for seconds on slow computers while the Advanced menu's speed items are prepared
    - fix:opening the Search tab or showing the first results no longer freezes the window for seconds on slow computers while the search engines' code is read from disk: it is loaded in the background at startup like the rest of the window
    - fix:hovering a piece in the Transfers' pieces view near the edge of the window no longer freezes the window for a moment on Windows while the info card is created
+   - fix:the first search no longer freezes the window for a moment on slow computers while the file type icons (audio, video, images...) are read from the program: they are loaded first thing at startup now
 
 FrostWire 7.1.6 NOV/26/2026
    - fix:the first search suggestion painted after starting FrostWire no longer freezes the window while Java links its record comparison code (#1563)

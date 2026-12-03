@@ -41,6 +41,32 @@ class NamedMediaTypeIconPreloadTest {
     assertTrue(initializer.contains("NamedMediaType.preloadLibraryIcons();"));
   }
 
+  /**
+   * The search panel's SchemaBox builds its six buttons from the same icons as the Library tree.
+   * The preload came after the locales and every locale's flag image, so on a 2-CPU machine the EDT
+   * got to the SchemaBox first and decoded the PNGs itself (Icebase #7e027a9f130e, #e623f2f7e124).
+   */
+  @Test
+  void theIconsLoadBeforeTheSlowerEarlyPreloads() throws Exception {
+    String initializer =
+        Files.readString(
+            Path.of("src/main/java/com/limegroup/gnutella/gui/Initializer.java"),
+            StandardCharsets.UTF_8);
+    int early = initializer.indexOf("private void initializeEarlyUI()");
+    int icons = initializer.indexOf("NamedMediaType.preloadLibraryIcons();", early);
+    assertTrue(early >= 0 && icons > early);
+    for (String slower :
+        new String[] {
+          "LanguageUtils.preloadLocales();",
+          "LanguageFlagFactory.preloadFlags(",
+          "ApplicationHeader.preloadImages();",
+          "ResourceManager.preloadStartupThemeImages();"
+        }) {
+      int at = initializer.indexOf(slower, early);
+      assertTrue(at > icons, slower + " must come after the media-type icons");
+    }
+  }
+
   @Test
   void thePreloadCoversTheMediaTypesTheLibraryTreeShows() throws Exception {
     String explorer =

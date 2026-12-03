@@ -389,6 +389,12 @@ final class Initializer {
 
   /** Initializes any early UI tasks, such as HTML loading and the Bug Manager. */
   private void initializeEarlyUI() {
+    // The six media-type icons first: PNGs decoded from the jar, off the EDT (#1616). The Library
+    // tree and the search panel's SchemaBox (built with the first search tab) ask for the same six,
+    // and this thread used to get to them only after the locales and the flag of every one of them:
+    // on a 2-CPU machine the EDT reached the SchemaBox first and decoded the PNGs itself (Icebase
+    // #7e027a9f130e and #e623f2f7e124, build 339).
+    NamedMediaType.preloadLibraryIcons();
     // Pre-load locales to avoid EDT violations when locales are later accessed on the EDT.
     // This must be done before SetupManager creates the LanguagePanel
     LanguageUtils.preloadLocales();
@@ -401,8 +407,6 @@ final class Initializer {
     // spinner, the search tab's spinner), and the status bar's icons are first set from refreshes
     // on the EDT.
     ResourceManager.preloadStartupThemeImages();
-    // The Library tree's media-type icons: PNGs decoded from the jar, off the EDT (#1616)
-    NamedMediaType.preloadLibraryIcons();
     // The first folder chooser's shell setup, and the warm-up's worker thread, start here rather
     // than when the first component with a Browse button is built on the EDT (#1411).
     ShellFolderWarmUp.warmUpForDirectoryChooser();
