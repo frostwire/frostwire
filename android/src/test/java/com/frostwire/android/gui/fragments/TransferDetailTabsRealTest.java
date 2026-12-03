@@ -28,6 +28,7 @@ import com.frostwire.android.gui.transfers.RealTransfer;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
 import com.frostwire.android.libtorrent.TestEngine;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.junit.After;
 import org.junit.Rule;
@@ -402,7 +403,11 @@ public class TransferDetailTabsRealTest {
     hive.layout(0, 0, 800, 800);
     tickUntil(tab, hive::ready);
     android.graphics.Point center = new android.graphics.Point();
-    assertTrue(hive.pieceCenter(total - 1, center));
+    // a piece of one.mp3 alone, the file the partial peer has (which file is last in the torrent
+    // depends on the file system's listing order)
+    List<Integer> mp3Pieces = transfer.torrent.piecesOnlyIn("one.mp3");
+    int tapped = mp3Pieces.get(mp3Pieces.size() - 1);
+    assertTrue(hive.pieceCenter(tapped, center));
 
     long now = android.os.SystemClock.uptimeMillis();
     hive.dispatchTouchEvent(
@@ -415,7 +420,7 @@ public class TransferDetailTabsRealTest {
     View panel = tab.requireView().findViewById(R.id.view_transfer_detail_piece_panel);
     tickUntil(tab, () -> panel.getVisibility() == View.VISIBLE);
     String title = text(tab, R.id.view_transfer_detail_piece_panel_title);
-    assertTrue(title, title.contains(String.valueOf(total - 1)));
+    assertTrue(title, title.contains(String.valueOf(tapped)));
     String details = text(tab, R.id.view_transfer_detail_piece_panel_details);
     assertTrue(details, details.contains("one.mp3"));
     // closing the card clears the selection

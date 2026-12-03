@@ -86,6 +86,38 @@ public final class LoopbackTorrent implements AutoCloseable {
     return Files.readAllBytes(mp3.toPath())[0];
   }
 
+  /**
+   * The pieces that hold bytes of {@code name} only. Which file comes first in the torrent depends
+   * on the order the file system lists the album's folder in (it differs between a developer's Mac
+   * and a CI runner's Linux), so a test must never assume one.
+   */
+  public List<Integer> piecesOnlyIn(String name) {
+    int file = fileIndex(name);
+    long start = album.files().fileOffset(file);
+    long end = start + album.files().fileSize(file);
+    List<Integer> pieces = new ArrayList<>();
+    for (int piece = 0; piece < album.numPieces(); piece++) {
+      long first = (long) piece * album.pieceLength();
+      if (first >= start && first + album.pieceSize(piece) <= end) {
+        pieces.add(piece);
+      }
+    }
+    return pieces;
+  }
+
+  /** The piece that holds the end of the album's first file and the start of its second. */
+  public int spanningPiece() {
+    int second = fileIndex("one.mp3") == 0 ? fileIndex("two.txt") : fileIndex("one.mp3");
+    return (int) (album.files().fileOffset(second) / album.pieceLength());
+  }
+
+  /** The file name that comes first in the torrent, and the one that comes second. */
+  public String[] namesInOrder() {
+    return fileIndex("one.mp3") == 0
+        ? new String[] {"one.mp3", "two.txt"}
+        : new String[] {"two.txt", "one.mp3"};
+  }
+
   /** The index of the file whose path ends with {@code name}. */
   public int fileIndex(String name) {
     for (int i = 0; i < album.numFiles(); i++) {

@@ -19,6 +19,7 @@ import com.frostwire.android.libtorrent.TestEngine;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
+import java.util.List;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -58,13 +59,10 @@ public class PieceDetailsRealTest {
       }
     }
     TorrentHandle handle = transfer.dl.getTorrentHandle();
-    int pieceLength = transfer.torrent.album.pieceLength();
-    // two.txt (20000 bytes) comes first in the torrent, so the pieces that hold only one.mp3 are
-    // the ones after it
-    int firstMp3Piece = (20_000 + pieceLength - 1) / pieceLength;
+    List<Integer> mp3Pieces = transfer.torrent.piecesOnlyIn("one.mp3");
     TestEngine.await(
         () -> {
-          for (int piece = firstMp3Piece; piece < transfer.torrent.album.numPieces(); piece++) {
+          for (int piece : mp3Pieces) {
             if (!handle.havePiece(piece)) {
               return false;
             }
@@ -82,7 +80,7 @@ public class PieceDetailsRealTest {
     TorrentInfo info = transfer.torrent.album;
 
     // the first piece that holds only one.mp3
-    int piece = (20_000 + info.pieceLength() - 1) / info.pieceLength();
+    int piece = transfer.torrent.piecesOnlyIn("one.mp3").get(0);
 
     PieceDetails details = PieceDetails.read(transfer.ui.getInfoHash(), handle, info, piece);
 
@@ -104,8 +102,9 @@ public class PieceDetailsRealTest {
   public void aPieceThatSpansTwoFilesListsBothAndOneTheTransferLacksIsMissing() throws Exception {
     TorrentHandle handle = open(false);
     TorrentInfo info = transfer.torrent.album;
-    // the piece that holds the end of two.txt and the start of one.mp3
-    int spanning = 20_000 / info.pieceLength();
+    // the piece that holds the end of the first file and the start of the second
+    int spanning = transfer.torrent.spanningPiece();
+    String[] names = transfer.torrent.namesInOrder();
 
     PieceDetails details = PieceDetails.read(transfer.ui.getInfoHash(), handle, info, spanning);
 
@@ -114,16 +113,17 @@ public class PieceDetailsRealTest {
     assertFalse(details.downloaded());
     assertEquals(2, details.files.size());
     assertEquals(spanning * (long) info.pieceLength(), details.firstByte);
-    assertEquals("two.txt", details.files.get(0).name);
-    assertEquals("one.mp3", details.files.get(1).name);
+    assertEquals(names[0], details.files.get(0).name);
+    assertEquals(names[1], details.files.get(1).name);
   }
 
   @Test
   public void aPieceOfAFileTheUserDoesNotWantIsNotDownloading() throws Exception {
     TorrentHandle handle = open(true);
     TorrentInfo info = transfer.torrent.album;
-    // the first piece is two.txt's alone
-    PieceDetails details = PieceDetails.read(transfer.ui.getInfoHash(), handle, info, 0);
+    // a piece that is two.txt's alone
+    int piece = transfer.torrent.piecesOnlyIn("two.txt").get(0);
+    PieceDetails details = PieceDetails.read(transfer.ui.getInfoHash(), handle, info, piece);
 
     assertNotNull(details);
     assertEquals(PieceDetails.State.NOT_DOWNLOADING, details.state);
