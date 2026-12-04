@@ -31,6 +31,10 @@ import java.util.Map;
  */
 public final class CatalogManifestPages {
 
+  /**
+   * Manifest format version carried in the {@code v} field of every page JSON and mixed into the
+   * signed bytes. Version 1 was the single-datagram manifest; 2 adds paging.
+   */
   public static final int VERSION = 2;
 
   /** Wire budget per page: one relayed datagram, minus the mesh envelope, minus slack. */
@@ -68,6 +72,18 @@ public final class CatalogManifestPages {
         .array();
   }
 
+  /**
+   * Serializes one signed catalog page to its JSON wire form (UTF-8 bytes), including the {@code
+   * v}, page position, nonce and signature fields alongside the rows.
+   *
+   * @param pubB64 publisher Ed25519 public key, Base64
+   * @param timestamp manifest timestamp, as used in the signed bytes
+   * @param rows this page's catalog entries
+   * @param nonce the 32-byte nonce of the request being answered
+   * @param page 0-based index of this page
+   * @param pages total number of pages in the catalog
+   * @param signature the 64-byte signature over {@link #canonicalBytes}
+   */
   public static byte[] buildJson(
       String pubB64,
       long timestamp,

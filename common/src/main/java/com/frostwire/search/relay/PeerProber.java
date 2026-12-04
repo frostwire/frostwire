@@ -22,7 +22,12 @@ import java.util.Optional;
 public interface PeerProber {
 
   /**
+   * Probes one endpoint with the rUDP identity handshake.
+   *
+   * @param host IP address or host name of the endpoint
+   * @param port UDP port of the endpoint
    * @param deadlineNanos {@link System#nanoTime()} value the probe must not outlive
+   * @return the authenticated peer, or empty when nothing answers or the handshake fails
    */
   Optional<ProbedPeer> probe(String host, int port, long deadlineNanos);
 }

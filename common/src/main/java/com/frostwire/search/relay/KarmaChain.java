@@ -38,6 +38,12 @@ public final class KarmaChain {
   private double currentEnergy = 0.0;
   private int endorsementsThisEpoch = 0;
 
+  /**
+   * Creates an empty chain for a peer. Use {@link #load} to restore a persisted chain.
+   *
+   * @param ownerPub raw 32-byte Ed25519 public key of the chain's owner
+   * @throws IllegalArgumentException if the key is not 32 bytes
+   */
   public KarmaChain(byte[] ownerPub) {
     if (ownerPub == null || ownerPub.length != 32) {
       throw new IllegalArgumentException("ownerPub must be 32 bytes");
@@ -279,6 +285,10 @@ public final class KarmaChain {
     return (int) Math.floor(currentEnergy) - endorsementsThisEpoch;
   }
 
+  /**
+   * Returns the epoch of the latest epoch commitment in the chain, or -1 when the chain has none
+   * yet. Thread-safe.
+   */
   public synchronized long currentEpoch() {
     return currentEpoch;
   }

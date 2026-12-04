@@ -47,10 +47,22 @@ public final class IdentityRecord {
    */
   public static final int VERSION = 4;
 
+  /** Length of the node ID in bytes (20, a SHA-1 sized DHT-style ID). */
   public static final int NODE_ID_LENGTH = 20;
+
+  /** Length in bytes of a raw Ed25519 public key. */
   public static final int ED25519_PUB_LENGTH = 32;
+
+  /** Length in bytes of a raw X25519 public key. */
   public static final int X25519_PUB_LENGTH = 32;
+
+  /** Length in bytes of an Ed25519 signature. */
   public static final int SIGNATURE_LENGTH = 64;
+
+  /**
+   * Salt under which the record is published as a BEP 46 mutable DHT item, next to the publisher's
+   * Ed25519 key.
+   */
   public static final String BEP46_SALT = "frostwire-identity-v1";
 
   private static final byte[] ED25519_X509_PREFIX =
@@ -102,30 +114,46 @@ public final class IdentityRecord {
     this.signature = signature.clone();
   }
 
+  /** Returns a copy of the 20-byte node ID. */
   public byte[] nodeId() {
     return nodeId.clone();
   }
 
+  /**
+   * Returns a copy of the raw 32-byte Ed25519 public key that signs this record and identifies the
+   * peer.
+   */
   public byte[] ed25519Pub() {
     return ed25519Pub.clone();
   }
 
+  /** Returns a copy of the raw 32-byte X25519 public key used for key agreement. */
   public byte[] x25519Pub() {
     return x25519Pub.clone();
   }
 
+  /** Returns the uTP port the peer listens on, as announced. */
   public int utpPort() {
     return utpPort;
   }
 
+  /** Returns the rUDP port the peer listens on; 0 for v1 records and when unknown. */
   public int rudpPort() {
     return rudpPort;
   }
 
+  /**
+   * Returns the announced mesh role: {@code CLIENT}, {@code FORWARDER} or {@code BOTH} (the default
+   * for v1 records).
+   */
   public String role() {
     return role;
   }
 
+  /**
+   * Returns the announced {@link NodeCapabilities} bitmask (derived from the role for records older
+   * than v3).
+   */
   public long capabilities() {
     return capabilities;
   }
@@ -138,22 +166,33 @@ public final class IdentityRecord {
     return icebridgeVersion;
   }
 
+  /** Returns the wire schema version this record was signed with, 1 to {@link #VERSION}. */
   public int version() {
     return wireVersion;
   }
 
+  /**
+   * Returns the Unix time in seconds at which this identity was first created; kept across
+   * re-signing.
+   */
   public long firstSeen() {
     return firstSeen;
   }
 
+  /** Returns the Unix time in seconds of the most recent signing of this record. */
   public long lastSeen() {
     return lastSeen;
   }
 
+  /** Returns a copy of the 64-byte Ed25519 signature over {@link #canonicalBytes()}. */
   public byte[] signature() {
     return signature.clone();
   }
 
+  /**
+   * Returns the full record, signature included, as a libtorrent entry ready to be published as a
+   * BEP 46 mutable item.
+   */
   public Entry toEntry() {
     Map<String, Object> map = canonicalMap();
     map.put("sig", b64(signature));
@@ -169,6 +208,10 @@ public final class IdentityRecord {
     return Bencode.encode(map);
   }
 
+  /**
+   * Returns the record without its signature as a libtorrent entry; its bencoding is the signed
+   * payload.
+   */
   public Entry toCanonicalEntry() {
     return toLibtorrentEntry(canonicalMap());
   }
@@ -189,10 +232,18 @@ public final class IdentityRecord {
     return Entry.fromMap(entries);
   }
 
+  /**
+   * Returns the bytes the signature covers: the bencoded dictionary of every field of the record's
+   * wire version except {@code sig}, with keys in byte order.
+   */
   public byte[] canonicalBytes() {
     return Bencode.encode(canonicalMap());
   }
 
+  /**
+   * Verifies the Ed25519 signature against {@link #ed25519Pub()} over {@link #canonicalBytes()}.
+   * Returns false on any failure instead of throwing.
+   */
   public boolean verifySignature() {
     try {
       Signature verifier = IdentityKeys.softwareSignature("Ed25519");
@@ -204,6 +255,15 @@ public final class IdentityRecord {
     }
   }
 
+  /**
+   * Returns a freshly signed copy with a new {@code last_seen}, written at the current {@link
+   * #VERSION}; all other fields are kept.
+   *
+   * @param ts new last-seen Unix time in seconds; must not be before {@link #firstSeen()}
+   * @param privateKey Ed25519 private key matching {@link #ed25519Pub()}
+   * @throws IllegalArgumentException if {@code ts} precedes {@code firstSeen}
+   * @throws IllegalStateException if signing fails
+   */
   public IdentityRecord withUpdatedLastSeen(long ts, PrivateKey privateKey) {
     if (ts < firstSeen) {
       throw new IllegalArgumentException("last_seen must be >= first_seen");
@@ -223,17 +283,48 @@ public final class IdentityRecord {
         privateKey);
   }
 
+  /**
+   * Creates a record for a new identity with role {@code BOTH}, no rUDP port and the capabilities
+   * implied by that role.
+   *
+   * @param nodeId 20-byte node ID
+   * @param ed25519 identity key pair; the public half is embedded and the private half signs
+   * @param x25519 raw 32-byte X25519 public key
+   * @param utpPort uTP port to advertise
+   */
   public static IdentityRecord createSigned(
       byte[] nodeId, KeyPair ed25519, byte[] x25519, int utpPort) {
     return createSigned(nodeId, ed25519, x25519, utpPort, 0, "BOTH");
   }
 
+  /**
+   * Creates a record for a new identity with capabilities derived from the role.
+   *
+   * @param nodeId 20-byte node ID
+   * @param ed25519 identity key pair; the public half is embedded and the private half signs
+   * @param x25519 raw 32-byte X25519 public key
+   * @param utpPort uTP port to advertise
+   * @param rudpPort rUDP port to advertise, 0 if none
+   * @param role {@code CLIENT}, {@code FORWARDER} or {@code BOTH}
+   */
   public static IdentityRecord createSigned(
       byte[] nodeId, KeyPair ed25519, byte[] x25519, int utpPort, int rudpPort, String role) {
     return createSigned(
         nodeId, ed25519, x25519, utpPort, rudpPort, role, NodeCapabilities.fromRole(role));
   }
 
+  /**
+   * Creates a record for a new identity with an explicit capability bitmask. {@code first_seen} and
+   * {@code last_seen} are set to the current time and the IceBridge software version is embedded.
+   *
+   * @param nodeId 20-byte node ID
+   * @param ed25519 identity key pair; the public half is embedded and the private half signs
+   * @param x25519 raw 32-byte X25519 public key
+   * @param utpPort uTP port to advertise
+   * @param rudpPort rUDP port to advertise, 0 if none
+   * @param role {@code CLIENT}, {@code FORWARDER} or {@code BOTH}
+   * @param capabilities {@link NodeCapabilities} bitmask to advertise
+   */
   public static IdentityRecord createSigned(
       byte[] nodeId,
       KeyPair ed25519,
@@ -363,6 +454,12 @@ public final class IdentityRecord {
     return map.containsKey(key) ? requiredString(map, key) : fallback;
   }
 
+  /**
+   * Returns the raw 32-byte Ed25519 public key of a Java {@link PublicKey}, stripping the 12-byte
+   * X.509 SubjectPublicKeyInfo prefix when present.
+   *
+   * @throws IllegalArgumentException if the encoding is neither raw nor the standard X.509 form
+   */
   public static byte[] extractRawEd25519(PublicKey ed25519) {
     byte[] encoded = ed25519.getEncoded();
     if (encoded.length == ED25519_PUB_LENGTH) {

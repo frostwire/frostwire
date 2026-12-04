@@ -26,6 +26,12 @@ public final class TipCachingBlockHeaderSource implements BlockHeaderSource {
   private long tip = -1;
   private long tipFetchedAt;
 
+  /**
+   * Creates a caching source that reuses a known tip for {@link #DEFAULT_TIP_TTL_MS}.
+   *
+   * @param delegate the source that is asked for blocks and for fresh tips; must not be null
+   * @throws IllegalArgumentException if {@code delegate} is null
+   */
   public TipCachingBlockHeaderSource(BlockHeaderSource delegate) {
     this(delegate, DEFAULT_TIP_TTL_MS, System::nanoTime);
   }

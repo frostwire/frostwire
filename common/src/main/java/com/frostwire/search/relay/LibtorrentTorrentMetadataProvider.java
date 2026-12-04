@@ -23,10 +23,20 @@ public final class LibtorrentTorrentMetadataProvider implements TorrentMetadataP
   private static final Logger LOG = Logger.getLogger(LibtorrentTorrentMetadataProvider.class);
   private final ShareVisibilityPolicy visibility;
 
+  /**
+   * Creates a provider without a visibility policy, which serves no torrent (public sharing is
+   * opt-in); use {@link #LibtorrentTorrentMetadataProvider(ShareVisibilityPolicy)} to serve any.
+   */
   public LibtorrentTorrentMetadataProvider() {
     this(null);
   }
 
+  /**
+   * Creates a provider restricted by a share-visibility policy.
+   *
+   * @param visibility policy deciding which torrents may be served; null serves none, since public
+   *     sharing is opt-in
+   */
   public LibtorrentTorrentMetadataProvider(ShareVisibilityPolicy visibility) {
     this.visibility = visibility;
   }

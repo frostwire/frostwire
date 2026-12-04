@@ -49,7 +49,16 @@ public final class PeerDiscovery {
   /** BEP 46 lookup timeout for identity records. */
   public static final int DEFAULT_IDENTITY_TIMEOUT_MS = 5000;
 
+  /**
+   * Maximum number of endpoints probed in one discovery pass; extra candidates are left for the
+   * next pass.
+   */
   public static final int MAX_CANDIDATES_PER_PASS = 64;
+
+  /**
+   * Default time budget in milliseconds for one discovery pass; the pass stops probing when it runs
+   * out.
+   */
   public static final int DISCOVERY_PASS_TIMEOUT_MS = 15_000;
 
   /** Identity handshakes in flight at once during a discovery pass. */
@@ -85,14 +94,40 @@ public final class PeerDiscovery {
 
   private volatile int selfRelayPort;
 
+  /**
+   * Creates a discovery without a prober: candidates are registered unverified under a placeholder
+   * key and cannot be used for distributed search.
+   *
+   * @param source supplies candidate endpoints and identity records; must not be null
+   * @param directory directory that receives the peers; must not be null
+   * @throws IllegalArgumentException if an argument is null
+   */
   public PeerDiscovery(PeerDiscoverySource source, PeerDirectory directory) {
     this(source, directory, null, null);
   }
 
+  /**
+   * Creates a discovery that verifies each candidate with the prober before registering it.
+   *
+   * @param source supplies candidate endpoints and identity records; must not be null
+   * @param directory directory that receives the verified peers; must not be null
+   * @param prober handshake used to authenticate a candidate; null disables probing
+   * @throws IllegalArgumentException if the source or directory is null
+   */
   public PeerDiscovery(PeerDiscoverySource source, PeerDirectory directory, PeerProber prober) {
     this(source, directory, prober, null);
   }
 
+  /**
+   * Creates a discovery that also recognizes this node, so it never registers or probes itself.
+   *
+   * @param source supplies candidate endpoints and identity records; must not be null
+   * @param directory directory that receives the verified peers; must not be null
+   * @param prober handshake used to authenticate a candidate; null disables probing
+   * @param ownEd25519Pub this node's raw Ed25519 public key; a probed peer with this key is
+   *     skipped; null disables the check
+   * @throws IllegalArgumentException if the source or directory is null
+   */
   public PeerDiscovery(
       PeerDiscoverySource source,
       PeerDirectory directory,

@@ -68,7 +68,12 @@ public final class RemoteSearchResponse {
    */
   public static final int DEFAULT_STREAM_CHUNK_SIZE = 5;
 
+  /**
+   * Number of chunk indexes a streamed response may use (0 to 127); frames beyond it are rejected.
+   */
   public static final int MAX_STREAM_CHUNKS = 128;
+
+  /** Largest total encoded size, in bytes (256 KiB), of all chunks of one streamed response. */
   public static final int MAX_STREAM_BYTES = 256 * 1024;
 
   private final int version;
@@ -113,18 +118,25 @@ public final class RemoteSearchResponse {
     this.finalChunk = finalChunk;
   }
 
+  /**
+   * Returns the wire version this response was written in, {@link #VERSION_2} to {@link
+   * #VERSION_4}; it is part of the signed bytes.
+   */
   public int version() {
     return version;
   }
 
+  /** Returns a copy of the nonce of the request this response answers, which correlates the two. */
   public byte[] nonce() {
     return nonce.clone();
   }
 
+  /** Returns the time the responder created the response, in Unix seconds. */
   public long timestamp() {
     return timestamp;
   }
 
+  /** Returns a defensive copy of this frame's result rows, in the order they are signed. */
   public List<Row> rows() {
     List<Row> out = new ArrayList<>(rows.size());
     for (Row r : rows) {
@@ -143,18 +155,28 @@ public final class RemoteSearchResponse {
     return out;
   }
 
+  /** Returns a copy of the responder's 64-byte Ed25519 signature over {@link #canonicalBytes()}. */
   public byte[] signature() {
     return signature.clone();
   }
 
+  /**
+   * Returns the 0-based position of this frame in a streamed response; 0 for a single-frame reply.
+   */
   public int chunkIndex() {
     return chunkIndex;
   }
 
+  /** Returns true when this is the last frame for the nonce; true for a single-frame reply. */
   public boolean isFinalChunk() {
     return finalChunk;
   }
 
+  /**
+   * Returns the bytes the responder signs: the version, the nonce with its length, the timestamp,
+   * the SHA-256 of the bencoded rows, the chunk index and the final flag. The last two make stream
+   * frames impossible to reorder or forge.
+   */
   public byte[] canonicalBytes() {
     try {
       byte[] rowsHash = sha256(rowsHashBytes());
@@ -235,6 +257,7 @@ public final class RemoteSearchResponse {
     return java.security.MessageDigest.getInstance("SHA-256").digest(data);
   }
 
+  /** Returns a new builder writing the current {@link #VERSION}. */
   public static Builder builder() {
     return new Builder();
   }
@@ -426,11 +449,22 @@ public final class RemoteSearchResponse {
     /** Max seeder endpoints carried per row (anti-bloat on untrusted wire data). */
     public static final int MAX_SEEDER_ENDPOINTS = 8;
 
+    /** The 20-byte v1 info hash of the torrent. */
     public final byte[] infoHash;
+
+    /** The torrent name, at most 2048 characters. */
     public final String name;
+
+    /** The torrent's total size in bytes. */
     public final long sizeBytes;
+
+    /** The number of files in the torrent. */
     public final int fileCount;
+
+    /** The raw 32-byte Ed25519 public key of the peer that published the torrent. */
     public final byte[] publisherEd25519Pub;
+
+    /** The 20-byte node ID of the publisher, or null when the responder did not include it. */
     public final byte[] publisherNodeId; // nullable
 
     /** File path within the torrent that matched the search, or null if matched on name. */
@@ -442,6 +476,17 @@ public final class RemoteSearchResponse {
     /** Responder's PUBLIC_CATALOG opt-in (v4+): may this holder's catalog be crawled? */
     public final boolean publicCatalog;
 
+    /**
+     * Creates a row without a matched file, seeder endpoints or catalog flag.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name, at most 2048 characters
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     * @param publisherNodeId 20-byte node ID of the publisher, or null
+     * @throws IllegalArgumentException if a field has the wrong length or the name is too long
+     */
     public Row(
         byte[] infoHash,
         String name,
@@ -452,6 +497,19 @@ public final class RemoteSearchResponse {
       this(infoHash, name, sizeBytes, fileCount, publisherEd25519Pub, publisherNodeId, null);
     }
 
+    /**
+     * Creates a row that records which file inside the torrent matched the query.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name, at most 2048 characters
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     * @param publisherNodeId 20-byte node ID of the publisher, or null
+     * @param matchedFile path of the matching file inside the torrent, at most 8192 characters, or
+     *     null when the name matched
+     * @throws IllegalArgumentException if a field has the wrong length or a text is too long
+     */
     public Row(
         byte[] infoHash,
         String name,
@@ -471,6 +529,21 @@ public final class RemoteSearchResponse {
           null);
     }
 
+    /**
+     * Creates a row with the responder's seeder endpoints.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name, at most 2048 characters
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     * @param publisherNodeId 20-byte node ID of the publisher, or null
+     * @param matchedFile path of the matching file inside the torrent, or null when the name
+     *     matched
+     * @param seederEndpoints {@code host:port} BitTorrent listen endpoints of the responder; at
+     *     most {@link #MAX_SEEDER_ENDPOINTS} of at most 256 characters are kept, null for none
+     * @throws IllegalArgumentException if a field has the wrong length or a text is too long
+     */
     public Row(
         byte[] infoHash,
         String name,
@@ -492,6 +565,22 @@ public final class RemoteSearchResponse {
           false);
     }
 
+    /**
+     * Creates a row with every field.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name, at most 2048 characters
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     * @param publisherNodeId 20-byte node ID of the publisher, or null
+     * @param matchedFile path of the matching file inside the torrent, or null when the name
+     *     matched
+     * @param seederEndpoints {@code host:port} BitTorrent listen endpoints of the responder; at
+     *     most {@link #MAX_SEEDER_ENDPOINTS} of at most 256 characters are kept, null for none
+     * @param publicCatalog whether the responder allows its catalog to be crawled (wire v4)
+     * @throws IllegalArgumentException if a field has the wrong length or a text is too long
+     */
     public Row(
         byte[] infoHash,
         String name,
@@ -556,6 +645,13 @@ public final class RemoteSearchResponse {
     private byte[] nonce;
     private boolean failed;
 
+    /**
+     * Creates a collector with a budget for the whole stream.
+     *
+     * @param maxRows maximum rows over all chunks, 1 to {@link RemoteSearchRequest#MAX_LIMIT}
+     * @param maxBytes maximum encoded bytes over all chunks, 1 to {@link #MAX_STREAM_BYTES}
+     * @throws IllegalArgumentException if a budget is out of range
+     */
     public Collector(int maxRows, int maxBytes) {
       if (maxRows <= 0
           || maxRows > RemoteSearchRequest.MAX_LIMIT
@@ -567,6 +663,15 @@ public final class RemoteSearchResponse {
       this.maxBytes = maxBytes;
     }
 
+    /**
+     * Adds one frame of the stream.
+     *
+     * @param response the frame; must already be authenticated and matched to its request
+     * @param encodedBytes size of the frame on the wire, counted against the byte budget
+     * @return true when the frame was accepted or is an identical repeat; false when it is invalid,
+     *     conflicts with an earlier frame or exceeds a budget, in which case the collector is
+     *     failed and drops everything it held
+     */
     public synchronized boolean add(RemoteSearchResponse response, int encodedBytes) {
       if (failed || response == null) {
         return false;
@@ -601,22 +706,30 @@ public final class RemoteSearchResponse {
       return false;
     }
 
+    /**
+     * Returns true when every chunk from index 0 through the final one has arrived and nothing
+     * failed.
+     */
     public synchronized boolean isComplete() {
       return !failed && finalIndex >= 0 && chunks.size() == finalIndex + 1;
     }
 
+    /** Returns true after a frame was rejected; a failed collector accepts nothing more. */
     public synchronized boolean isFailed() {
       return failed;
     }
 
+    /** Returns the encoded bytes of all frames accepted so far. */
     public synchronized int byteCount() {
       return byteCount;
     }
 
+    /** Returns the rows of all frames accepted so far. */
     public synchronized int rowCount() {
       return rowCount;
     }
 
+    /** Returns the frames in chunk order once the stream is complete, otherwise an empty list. */
     public synchronized List<RemoteSearchResponse> responses() {
       if (!isComplete()) {
         return Collections.emptyList();
@@ -639,6 +752,7 @@ public final class RemoteSearchResponse {
     private int chunkIndex = 0;
     private boolean finalChunk = true;
 
+    /** Sets the nonce of the request being answered; required, 1 to 64 bytes. */
     public Builder nonce(byte[] nonce) {
       this.nonce = nonce;
       return this;
@@ -654,26 +768,51 @@ public final class RemoteSearchResponse {
       return this;
     }
 
+    /** Sets the creation time in Unix seconds. */
     public Builder timestamp(long timestamp) {
       this.timestamp = timestamp;
       return this;
     }
 
+    /**
+     * Sets the position of this frame in a streamed response, 0 to {@link #MAX_STREAM_CHUNKS} minus
+     * 1; the default is 0.
+     */
     public Builder chunkIndex(int chunkIndex) {
       this.chunkIndex = chunkIndex;
       return this;
     }
 
+    /** Sets whether this is the last frame for the nonce; the default is true. */
     public Builder finalChunk(boolean finalChunk) {
       this.finalChunk = finalChunk;
       return this;
     }
 
+    /**
+     * Adds a row with only the required fields.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     */
     public Builder addRow(
         byte[] infoHash, String name, long sizeBytes, int fileCount, byte[] publisherEd25519Pub) {
       return addRow(infoHash, name, sizeBytes, fileCount, publisherEd25519Pub, null);
     }
 
+    /**
+     * Adds a row with the publisher's node ID.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name, at most 2048 characters
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     * @param publisherNodeId 20-byte node ID of the publisher, or null
+     */
     public Builder addRow(
         byte[] infoHash,
         String name,
@@ -687,6 +826,17 @@ public final class RemoteSearchResponse {
       return this;
     }
 
+    /**
+     * Adds a row that records which file inside the torrent matched the query.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name, at most 2048 characters
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     * @param publisherNodeId 20-byte node ID of the publisher, or null
+     * @param matchedFile path of the matching file, or null when the name matched
+     */
     public Builder addRow(
         byte[] infoHash,
         String name,
@@ -707,6 +857,18 @@ public final class RemoteSearchResponse {
       return this;
     }
 
+    /**
+     * Adds a row with the responder's seeder endpoints.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name, at most 2048 characters
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     * @param publisherNodeId 20-byte node ID of the publisher, or null
+     * @param matchedFile path of the matching file, or null when the name matched
+     * @param seederEndpoints {@code host:port} BitTorrent endpoints of the responder, null for none
+     */
     public Builder addRow(
         byte[] infoHash,
         String name,
@@ -729,6 +891,19 @@ public final class RemoteSearchResponse {
       return this;
     }
 
+    /**
+     * Adds a row with every field.
+     *
+     * @param infoHash 20-byte v1 info hash
+     * @param name torrent name, at most 2048 characters
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     * @param publisherEd25519Pub raw 32-byte Ed25519 public key of the publisher
+     * @param publisherNodeId 20-byte node ID of the publisher, or null
+     * @param matchedFile path of the matching file, or null when the name matched
+     * @param seederEndpoints {@code host:port} BitTorrent endpoints of the responder, null for none
+     * @param publicCatalog whether the responder allows its catalog to be crawled (wire v4)
+     */
     public Builder addRow(
         byte[] infoHash,
         String name,
@@ -753,11 +928,19 @@ public final class RemoteSearchResponse {
       return this;
     }
 
+    /** Sets the responder's 64-byte Ed25519 signature over the canonical bytes; required. */
     public Builder signature(byte[] signature) {
       this.signature = signature;
       return this;
     }
 
+    /**
+     * Validates the fields and creates the response.
+     *
+     * @throws IllegalStateException if the nonce is missing or longer than 64 bytes, the signature
+     *     is not 64 bytes, the chunk index is out of range, or there are more rows than {@link
+     *     RemoteSearchRequest#MAX_LIMIT}
+     */
     public RemoteSearchResponse build() {
       if (chunkIndex < 0
           || chunkIndex >= MAX_STREAM_CHUNKS

@@ -30,10 +30,24 @@ public final class DhtKarmaChainSource implements KarmaChainSource {
   private final SessionManager session;
   private final int dhtTimeoutMs;
 
+  /**
+   * Creates a source with the default 5 second DHT timeout.
+   *
+   * @param session DHT session to query; must not be null
+   * @throws IllegalArgumentException if {@code session} is null
+   */
   public DhtKarmaChainSource(SessionManager session) {
     this(session, DEFAULT_DHT_TIMEOUT_MS);
   }
 
+  /**
+   * Creates a source with a custom DHT timeout.
+   *
+   * @param session DHT session to query; must not be null
+   * @param dhtTimeoutMs upper bound for one DHT item lookup, in milliseconds; must be positive
+   *     (jlibtorrent waits in whole seconds, so the value is rounded down)
+   * @throws IllegalArgumentException if the session is null or the timeout is not positive
+   */
   public DhtKarmaChainSource(SessionManager session, int dhtTimeoutMs) {
     if (session == null) {
       throw new IllegalArgumentException("session is null");

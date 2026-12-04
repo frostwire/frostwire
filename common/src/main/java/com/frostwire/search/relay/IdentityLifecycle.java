@@ -63,6 +63,12 @@ public final class IdentityLifecycle {
     return formatGroupedHex(Hex.encode(raw));
   }
 
+  /**
+   * Formats a hex string in space-separated groups of 4 characters for display (the last group may
+   * be shorter).
+   *
+   * @param hex hex text; null or empty yields an empty string
+   */
   public static String formatGroupedHex(String hex) {
     if (hex == null || hex.isEmpty()) {
       return "";
@@ -209,6 +215,11 @@ public final class IdentityLifecycle {
     return IdentityKeys.countLeadingZeroBits(identity.nodeId());
   }
 
+  /**
+   * Returns true when the identity's node ID has at least {@link
+   * KarmaConstants#IDENTITY_DIFFICULTY} leading zero bits, the proof-of-work threshold a peer must
+   * meet to be accepted.
+   */
   public static boolean meetsDifficultyRequirement(IdentityKeys identity) {
     return difficultyBits(identity) >= KarmaConstants.IDENTITY_DIFFICULTY;
   }

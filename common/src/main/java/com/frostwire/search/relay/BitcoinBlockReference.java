@@ -21,6 +21,13 @@ public final class BitcoinBlockReference {
   private final long height;
   private final byte[] hash;
 
+  /**
+   * Creates a reference to one Bitcoin block.
+   *
+   * @param height block height, 0 for the genesis block; must be non-negative
+   * @param hash the 32-byte block hash; copied defensively
+   * @throws IllegalArgumentException if the height is negative or the hash is not 32 bytes
+   */
   public BitcoinBlockReference(long height, byte[] hash) {
     if (height < 0) {
       throw new IllegalArgumentException("height must be >= 0");
@@ -32,10 +39,12 @@ public final class BitcoinBlockReference {
     this.hash = hash.clone();
   }
 
+  /** Returns the block height (number of blocks before it in the chain, 0 for genesis). */
   public long height() {
     return height;
   }
 
+  /** Returns a fresh copy of the 32-byte block hash, so callers cannot mutate this reference. */
   public byte[] hash() {
     return hash.clone();
   }

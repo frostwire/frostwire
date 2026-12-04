@@ -40,8 +40,14 @@ import java.util.TreeMap;
  */
 public final class KarmaChainEntry {
 
+  /** What a chain entry records. */
   public enum Kind {
+    /**
+     * Declares the energy budget the owner may spend on endorsements during an epoch; wire code
+     * {@code EC}.
+     */
     EPOCH_COMMITMENT("EC"),
+    /** Credits another peer for a torrent the owner downloaded from it; wire code {@code EN}. */
     ENDORSEMENT("EN");
 
     final String code;
@@ -50,6 +56,7 @@ public final class KarmaChainEntry {
       this.code = code;
     }
 
+    /** Returns the two-letter kind code used in manifests ({@code EC} or {@code EN}). */
     public String code() {
       return code;
     }
@@ -347,6 +354,7 @@ public final class KarmaChainEntry {
     return b.build();
   }
 
+  /** Returns whether this is an epoch commitment or an endorsement. */
   public Kind kind() {
     return kind;
   }
@@ -360,50 +368,76 @@ public final class KarmaChainEntry {
     return formatVersion;
   }
 
+  /**
+   * Returns a copy of the 32-byte SHA-256 of the previous entry's canonical bytes; {@link
+   * #GENESIS_PREV_HASH} for the first entry.
+   */
   public byte[] prevHash() {
     return prevHash.clone();
   }
 
+  /** Returns the 0-based position of this entry in the chain. */
   public long seq() {
     return seq;
   }
 
+  /**
+   * Returns a copy of the 32-byte raw Ed25519 public key of the chain owner, who signed this entry.
+   */
   public byte[] endorserPub() {
     return endorserPub.clone();
   }
 
+  /**
+   * Returns the Unix time in seconds at which the entry was created; 0 for entries rebuilt from a
+   * published manifest, which does not carry it.
+   */
   public long timestamp() {
     return timestamp;
   }
 
+  /** Returns a copy of the 64-byte Ed25519 signature over {@link #canonicalBytes()}. */
   public byte[] signature() {
     return signature.clone();
   }
 
+  /** Returns the height of the Bitcoin block this entry is anchored to. */
   public long blockHeight() {
     return blockHeight;
   }
 
+  /** Returns a copy of the 32-byte hash of the anchoring Bitcoin block. */
   public byte[] blockHash() {
     return blockHash.clone();
   }
 
+  /** Returns the karma epoch of an epoch commitment, or null for an endorsement. */
   public Long epoch() {
     return epoch;
   }
 
+  /** Returns the energy budget declared by an epoch commitment, or null for an endorsement. */
   public Double energy() {
     return energy;
   }
 
+  /**
+   * Returns a copy of the 32-byte Ed25519 key of the endorsed peer, or null for an epoch
+   * commitment.
+   */
   public byte[] peerPub() {
     return peerPub == null ? null : peerPub.clone();
   }
 
+  /**
+   * Returns a copy of the 20-byte info hash of the torrent the endorsement is for, or null for an
+   * epoch commitment.
+   */
   public byte[] infoHash() {
     return infoHash == null ? null : infoHash.clone();
   }
 
+  /** Returns the karma points an endorsement grants the peer, or null for an epoch commitment. */
   public Integer scoreDelta() {
     return scoreDelta;
   }

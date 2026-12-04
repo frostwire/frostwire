@@ -19,42 +19,88 @@ public final class IceBridgeEvents {
 
   private IceBridgeEvents() {}
 
+  /** Returns true when the process-wide log is recording. */
   public static boolean enabled() {
     return IceBridgeEventLog.instance().isEnabled();
   }
 
+  /**
+   * Records an INFO event in the SEARCH category.
+   *
+   * @param peerPub full hex key of the peer concerned, or an empty string
+   * @param message text of the event
+   */
   public static void search(String peerPub, String message) {
     emit(IceBridgeEvent.Level.INFO, IceBridgeEvent.Category.SEARCH, peerPub, message);
   }
 
+  /**
+   * Records an INFO event in the FORWARD category.
+   *
+   * @param peerPub full hex key of the peer concerned, or an empty string
+   * @param message text of the event
+   */
   public static void forward(String peerPub, String message) {
     emit(IceBridgeEvent.Level.INFO, IceBridgeEvent.Category.FORWARD, peerPub, message);
   }
 
+  /**
+   * Records an INFO event in the DIGEST category.
+   *
+   * @param peerPub full hex key of the peer concerned, or an empty string
+   * @param message text of the event
+   */
   public static void digest(String peerPub, String message) {
     emit(IceBridgeEvent.Level.INFO, IceBridgeEvent.Category.DIGEST, peerPub, message);
   }
 
+  /**
+   * Records an INFO event in the PEER category.
+   *
+   * @param peerPub full hex key of the peer concerned, or an empty string
+   * @param message text of the event
+   */
   public static void peer(String peerPub, String message) {
     emit(IceBridgeEvent.Level.INFO, IceBridgeEvent.Category.PEER, peerPub, message);
   }
 
+  /**
+   * Records an INFO event in the REGISTRY category.
+   *
+   * @param peerPub full hex key of the peer concerned, or an empty string
+   * @param message text of the event
+   */
   public static void registry(String peerPub, String message) {
     emit(IceBridgeEvent.Level.INFO, IceBridgeEvent.Category.REGISTRY, peerPub, message);
   }
 
+  /**
+   * Records an INFO event in the RELAY category.
+   *
+   * @param peerPub full hex key of the peer concerned, or an empty string
+   * @param message text of the event
+   */
   public static void relay(String peerPub, String message) {
     emit(IceBridgeEvent.Level.INFO, IceBridgeEvent.Category.RELAY, peerPub, message);
   }
 
+  /** Records an INFO event in the METRICS category, not tied to a peer. */
   public static void metrics(String message) {
     emit(IceBridgeEvent.Level.INFO, IceBridgeEvent.Category.METRICS, "", message);
   }
 
+  /** Records an INFO event in the GENERAL category, not tied to a peer. */
   public static void general(String message) {
     emit(IceBridgeEvent.Level.INFO, IceBridgeEvent.Category.GENERAL, "", message);
   }
 
+  /**
+   * Records a WARN event.
+   *
+   * @param category subsystem the warning belongs to
+   * @param peerPub full hex key of the peer concerned, or an empty string
+   * @param message text of the event
+   */
   public static void warn(IceBridgeEvent.Category category, String peerPub, String message) {
     emit(IceBridgeEvent.Level.WARN, category, peerPub, message);
   }

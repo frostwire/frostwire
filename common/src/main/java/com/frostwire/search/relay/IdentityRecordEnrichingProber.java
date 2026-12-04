@@ -24,6 +24,15 @@ public final class IdentityRecordEnrichingProber implements PeerProber {
   private final PeerDiscoverySource records;
   private final Predicate<byte[]> needsRecord;
 
+  /**
+   * Creates an enriching prober.
+   *
+   * @param delegate the prober that does the actual handshake; must not be null
+   * @param records source the peer's identity record is fetched from (BEP 46); must not be null
+   * @param needsRecord tells, from the peer's public key, whether a lookup is worth doing (for
+   *     example only for peers not yet in the directory); must not be null
+   * @throws IllegalArgumentException if any argument is null
+   */
   public IdentityRecordEnrichingProber(
       PeerProber delegate, PeerDiscoverySource records, Predicate<byte[]> needsRecord) {
     if (delegate == null || records == null || needsRecord == null) {

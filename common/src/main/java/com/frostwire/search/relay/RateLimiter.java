@@ -29,7 +29,11 @@ import java.util.function.LongSupplier;
  */
 public final class RateLimiter {
 
+  /**
+   * Default cap on the number of distinct keys tracked at once; new keys are rejected beyond it.
+   */
   public static final int DEFAULT_MAX_BUCKETS = 4096;
+
   private static final long DEFAULT_IDLE_MS = 10 * 60_000L;
 
   private final double capacity;
@@ -42,10 +46,29 @@ public final class RateLimiter {
   private final AtomicLong totalAllowed = new AtomicLong();
   private final AtomicLong totalRejected = new AtomicLong();
 
+  /**
+   * Creates a limiter with the default bucket cap and a 10 minute idle expiry.
+   *
+   * @param capacity tokens a bucket holds when full, which is also the largest burst; must be
+   *     positive
+   * @param refillPerSec tokens added to each bucket per second; must be positive
+   * @throws IllegalArgumentException if a value is not positive
+   */
   public RateLimiter(double capacity, double refillPerSec) {
     this(capacity, refillPerSec, DEFAULT_MAX_BUCKETS, DEFAULT_IDLE_MS);
   }
 
+  /**
+   * Creates a limiter with an explicit bucket cap and idle expiry.
+   *
+   * @param capacity tokens a bucket holds when full, which is also the largest burst; must be
+   *     positive
+   * @param refillPerSec tokens added to each bucket per second; must be positive
+   * @param maxBuckets maximum number of distinct keys tracked; must be positive
+   * @param idleMs milliseconds without activity after which a key's bucket is dropped; must be
+   *     positive
+   * @throws IllegalArgumentException if a value is not positive
+   */
   public RateLimiter(double capacity, double refillPerSec, int maxBuckets, long idleMs) {
     this(capacity, refillPerSec, maxBuckets, idleMs, System::nanoTime);
   }
@@ -140,14 +163,20 @@ public final class RateLimiter {
     return removed;
   }
 
+  /** Returns the number of keys currently tracked. */
   public synchronized int bucketCount() {
     return buckets.size();
   }
 
+  /** Returns how many acquisitions have been granted since creation. */
   public long totalAllowed() {
     return totalAllowed.get();
   }
 
+  /**
+   * Returns how many acquisitions have been refused since creation, for any reason including a full
+   * bucket table.
+   */
   public long totalRejected() {
     return totalRejected.get();
   }

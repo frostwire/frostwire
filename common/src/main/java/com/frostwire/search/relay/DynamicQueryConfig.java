@@ -58,10 +58,20 @@ public final class DynamicQueryConfig {
     this.maxPhases = maxPhases;
   }
 
+  /**
+   * Returns the default configuration: {@link #DEFAULT_DESIRED_RESULTS} results over up to {@link
+   * #MAX_PHASES} phases.
+   */
   public static DynamicQueryConfig defaults() {
     return new DynamicQueryConfig(DEFAULT_DESIRED_RESULTS, MAX_PHASES);
   }
 
+  /**
+   * Returns a configuration with a custom result target and the full {@link #MAX_PHASES} phases.
+   *
+   * @param desiredResults deduplicated result count at which expansion stops; must be positive
+   * @throws IllegalArgumentException if it is not positive
+   */
   public static DynamicQueryConfig withDesiredResults(int desiredResults) {
     return new DynamicQueryConfig(desiredResults, MAX_PHASES);
   }
@@ -71,6 +81,7 @@ public final class DynamicQueryConfig {
     return desiredResults;
   }
 
+  /** Returns the maximum number of phases the originator may run, 1 to {@link #MAX_PHASES}. */
   public int maxPhases() {
     return maxPhases;
   }

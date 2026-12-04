@@ -43,7 +43,13 @@ import java.util.Map;
  * </ul>
  */
 public final class TorrentMetadataRequest {
+  /** Protocol version carried in the {@code v} field and covered by the signature. */
   public static final int VERSION = 1;
+
+  /**
+   * Largest accepted difference, in seconds (5 minutes), between the request's timestamp and the
+   * holder's clock.
+   */
   public static final long MAX_TIMESTAMP_SKEW_SEC = 5 * 60;
 
   /** Largest {@code have} bitmap: one bit per possible chunk. */
@@ -74,30 +80,43 @@ public final class TorrentMetadataRequest {
     this.have = have == null ? null : have.clone();
   }
 
+  /** Returns the protocol version of this request. */
   public int version() {
     return version;
   }
 
+  /** Returns a copy of the 20-byte v1 info hash of the wanted torrent. */
   public byte[] infoHash() {
     return infoHash.clone();
   }
 
+  /** Returns the info hash as lower-case hex. */
   public String infoHashHex() {
     return Hex.encode(infoHash);
   }
 
+  /**
+   * Returns a copy of the random nonce that makes the request unique and that the holder's response
+   * chunks echo.
+   */
   public byte[] nonce() {
     return nonce.clone();
   }
 
+  /**
+   * Returns a copy of the requester's raw 32-byte Ed25519 public key, the key the signature
+   * verifies against.
+   */
   public byte[] requesterPub() {
     return requesterPub.clone();
   }
 
+  /** Returns the creation time of the request, in Unix seconds. */
   public long timestamp() {
     return timestamp;
   }
 
+  /** Returns a copy of the requester's 64-byte Ed25519 signature over {@link #canonicalBytes()}. */
   public byte[] signature() {
     return signature.clone();
   }
@@ -115,6 +134,11 @@ public final class TorrentMetadataRequest {
         && (have[index >>> 3] & (1 << (index & 7))) != 0;
   }
 
+  /**
+   * Returns the bytes the requester signs: the version, then the info hash, nonce and requester key
+   * each prefixed by a 4-byte big-endian length, then the 8-byte timestamp. The {@code have} bitmap
+   * is not part of it.
+   */
   public byte[] canonicalBytes() {
     ByteBuffer buf =
         ByteBuffer.allocate(
@@ -156,10 +180,15 @@ public final class TorrentMetadataRequest {
     }
   }
 
+  /** Returns a new builder with the current {@link #VERSION}. */
   public static Builder builder() {
     return new Builder();
   }
 
+  /**
+   * Returns the request as a map for the wire codec: {@code v}, {@code ih} (hex), {@code nonce},
+   * {@code pub} and {@code sig} (unpadded Base64), {@code ts} and, when present, {@code have}.
+   */
   public Map<String, Object> toBencodeableMap() {
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("v", version);
@@ -174,6 +203,14 @@ public final class TorrentMetadataRequest {
     return m;
   }
 
+  /**
+   * Rebuilds a request from the map produced by {@link #toBencodeableMap()}. The signature is not
+   * verified here; call {@link #verifySignature()}.
+   *
+   * @param m the decoded wire map, may be null
+   * @return the request, or null when the map is null, a required field is missing or any field is
+   *     malformed
+   */
   public static TorrentMetadataRequest fromBencodeableMap(Map<String, Object> m) {
     if (m == null) {
       return null;
@@ -219,6 +256,7 @@ public final class TorrentMetadataRequest {
         + "}";
   }
 
+  /** Builder for {@link TorrentMetadataRequest}. */
   public static final class Builder {
     private int version = VERSION;
     private byte[] infoHash;
@@ -228,31 +266,39 @@ public final class TorrentMetadataRequest {
     private byte[] signature;
     private byte[] have;
 
+    /** Sets the protocol version; defaults to {@link #VERSION}. */
     public Builder version(int version) {
       this.version = version;
       return this;
     }
 
+    /** Sets the 20-byte v1 info hash of the wanted torrent; required. */
     public Builder infoHash(byte[] infoHash) {
       this.infoHash = infoHash;
       return this;
     }
 
+    /**
+     * Sets the random nonce used for anti-replay and response correlation; required and non-empty.
+     */
     public Builder nonce(byte[] nonce) {
       this.nonce = nonce;
       return this;
     }
 
+    /** Sets the requester's raw 32-byte Ed25519 public key; required. */
     public Builder requesterPub(byte[] requesterPub) {
       this.requesterPub = requesterPub;
       return this;
     }
 
+    /** Sets the creation time in Unix seconds. */
     public Builder timestamp(long timestamp) {
       this.timestamp = timestamp;
       return this;
     }
 
+    /** Sets the requester's 64-byte Ed25519 signature over the canonical bytes; required. */
     public Builder signature(byte[] signature) {
       this.signature = signature;
       return this;
@@ -264,6 +310,12 @@ public final class TorrentMetadataRequest {
       return this;
     }
 
+    /**
+     * Validates the fields and creates the request.
+     *
+     * @throws IllegalStateException if the info hash, nonce, requester key or signature is missing
+     *     or has the wrong length, or the {@code have} bitmap exceeds {@link #MAX_HAVE_BYTES}
+     */
     public TorrentMetadataRequest build() {
       if (infoHash == null || infoHash.length != 20) {
         throw new IllegalStateException("infoHash must be 20 bytes");

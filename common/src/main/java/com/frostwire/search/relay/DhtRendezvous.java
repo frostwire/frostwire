@@ -21,18 +21,37 @@ import java.util.ArrayList;
 public final class DhtRendezvous {
   private DhtRendezvous() {}
 
+  /**
+   * Returns the BEP 5 info-hash under which every FrostWire peer announces ({@code
+   * frostwire-peers-v1}).
+   */
   public static Sha1Hash peerTopic() {
     return topic(RelayConstants.TOPIC_PEERS);
   }
 
+  /**
+   * Returns the info-hash under which forwarder (relay-capable) nodes announce ({@code
+   * frostwire-relays-v1}).
+   */
   public static Sha1Hash relayTopic() {
     return topic(RelayConstants.TOPIC_RELAYS);
   }
 
+  /**
+   * Returns the info-hash under which dedicated bootstrap servers announce ({@code
+   * frostwire-bootstrap-v1}); it is far less crowded than the peer topic.
+   */
   public static Sha1Hash bootstrapTopic() {
     return topic(RelayConstants.TOPIC_BOOTSTRAP);
   }
 
+  /**
+   * Maps a topic name to the 20-byte info-hash used for BEP 5 announces and lookups (see {@link
+   * RelayConstants#topicHash(String)}).
+   *
+   * @param topic non-empty topic name
+   * @throws IllegalArgumentException if the topic is null or empty
+   */
   public static Sha1Hash topic(String topic) {
     if (topic == null || topic.isEmpty()) {
       throw new IllegalArgumentException("topic must be non-empty");
@@ -40,18 +59,45 @@ public final class DhtRendezvous {
     return new Sha1Hash(RelayConstants.topicHash(topic));
   }
 
+  /**
+   * Announces this node on the peer topic.
+   *
+   * @param session DHT session; must not be null
+   * @param port port peers should connect to, 0 to 65535
+   */
   public static void announcePeer(SessionManager session, int port) {
     announce(session, peerTopic(), port);
   }
 
+  /**
+   * Announces this node as a forwarder on the relay topic.
+   *
+   * @param session DHT session; must not be null
+   * @param port port peers should connect to, 0 to 65535
+   */
   public static void announceRelay(SessionManager session, int port) {
     announce(session, relayTopic(), port);
   }
 
+  /**
+   * Announces this node as a bootstrap server on the bootstrap topic.
+   *
+   * @param session DHT session; must not be null
+   * @param port port peers should connect to, 0 to 65535
+   */
   public static void announceBootstrap(SessionManager session, int port) {
     announce(session, bootstrapTopic(), port);
   }
 
+  /**
+   * Announces this node under an arbitrary topic hash by calling the session's DHT announce with
+   * default flags.
+   *
+   * @param session DHT session; must not be null
+   * @param topic info-hash to announce under; must not be null
+   * @param port port to advertise, 0 to 65535
+   * @throws IllegalArgumentException if an argument is null or the port is out of range
+   */
   public static void announce(SessionManager session, Sha1Hash topic, int port) {
     if (session == null) {
       throw new IllegalArgumentException("session is null");
@@ -65,19 +111,54 @@ public final class DhtRendezvous {
     session.dhtAnnounce(topic, port, 0);
   }
 
+  /**
+   * Looks up endpoints announced on the peer topic. Blocks up to the timeout; call from a
+   * background thread.
+   *
+   * @param session DHT session; must not be null
+   * @param timeoutSeconds maximum wait in seconds; must be positive
+   * @return a snapshot of the endpoints found, empty when none
+   */
   public static ArrayList<TcpEndpoint> findPeers(SessionManager session, int timeoutSeconds) {
     return find(session, peerTopic(), timeoutSeconds);
   }
 
+  /**
+   * Looks up forwarder endpoints announced on the relay topic. Blocks up to the timeout; call from
+   * a background thread.
+   *
+   * @param session DHT session; must not be null
+   * @param timeoutSeconds maximum wait in seconds; must be positive
+   * @return a snapshot of the endpoints found, empty when none
+   */
   public static ArrayList<TcpEndpoint> findRelays(SessionManager session, int timeoutSeconds) {
     return find(session, relayTopic(), timeoutSeconds);
   }
 
+  /**
+   * Looks up bootstrap servers announced on the bootstrap topic. Blocks up to the timeout; call
+   * from a background thread.
+   *
+   * @param session DHT session; must not be null
+   * @param timeoutSeconds maximum wait in seconds; must be positive
+   * @return a snapshot of the endpoints found, empty when none
+   */
   public static ArrayList<TcpEndpoint> findBootstrapNodes(
       SessionManager session, int timeoutSeconds) {
     return find(session, bootstrapTopic(), timeoutSeconds);
   }
 
+  /**
+   * Looks up the endpoints announced under a topic hash. Blocks up to the timeout; call from a
+   * background thread. The returned list is a copy with null entries removed, safe to iterate while
+   * jlibtorrent keeps working.
+   *
+   * @param session DHT session; must not be null
+   * @param topic info-hash to look up; must not be null
+   * @param timeoutSeconds maximum wait in seconds; must be positive
+   * @return the endpoints found, empty when none
+   * @throws IllegalArgumentException if an argument is null or the timeout is not positive
+   */
   public static ArrayList<TcpEndpoint> find(
       SessionManager session, Sha1Hash topic, int timeoutSeconds) {
     if (session == null) {

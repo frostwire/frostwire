@@ -72,6 +72,16 @@ public final class SearchRelayApp implements AutoCloseable {
     this.server = server;
   }
 
+  /**
+   * Starts the relay-side search stack on top of a running IceBridge server: a search transport, an
+   * incoming-request handler with an empty local index, the catalog and torrent fetch hooks of the
+   * control API, and a registry-to-directory sync.
+   *
+   * @param server the running server; must have a shared delivery queue
+   * @return the running app; close it to stop the stack
+   * @throws IllegalArgumentException if {@code server} is null
+   * @throws IllegalStateException if the server has no shared delivery queue
+   */
   public static SearchRelayApp start(IceBridgeServer server) {
     if (server == null) {
       throw new IllegalArgumentException("server is null");

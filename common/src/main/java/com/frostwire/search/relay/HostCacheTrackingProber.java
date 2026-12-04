@@ -22,6 +22,13 @@ public final class HostCacheTrackingProber implements PeerProber {
   private final PeerProber delegate;
   private final IceBridgeHostCache cache;
 
+  /**
+   * Creates a tracking prober.
+   *
+   * @param delegate the prober that does the actual handshake; must not be null
+   * @param cache host cache updated after every probe; must not be null
+   * @throws IllegalArgumentException if either argument is null
+   */
   public HostCacheTrackingProber(PeerProber delegate, IceBridgeHostCache cache) {
     if (delegate == null || cache == null) {
       throw new IllegalArgumentException("delegate and cache are required");

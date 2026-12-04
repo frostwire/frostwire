@@ -91,10 +91,23 @@ public final class RelaySearchService {
     this.publicCatalog = publicCatalog;
   }
 
+  /**
+   * Returns true when responses advertise this node's catalog as crawlable (see {@link
+   * #setPublicCatalog(boolean)}).
+   */
   public boolean isPublicCatalog() {
     return publicCatalog;
   }
 
+  /**
+   * Creates a service with the default rate limit ({@link RelayConstants#DEFAULT_MAX_QPS} queries
+   * per second per requester) and no visibility policy. Public sharing is opt-in, so without a
+   * policy no row is ever returned.
+   *
+   * @param index local catalog queried for answers; must not be null
+   * @param identity identity that signs the responses; must not be null
+   * @throws IllegalArgumentException if an argument is null
+   */
   public RelaySearchService(LocalIndex index, IdentityKeys identity) {
     this(
         index,
@@ -103,10 +116,27 @@ public final class RelaySearchService {
         null);
   }
 
+  /**
+   * Creates a service with a custom per-requester rate limiter and no visibility policy (so no row
+   * is returned until one is given).
+   *
+   * @param index local catalog queried for answers; must not be null
+   * @param identity identity that signs the responses; must not be null
+   * @param rateLimiter per-requester quota; must not be null
+   * @throws IllegalArgumentException if an argument is null
+   */
   public RelaySearchService(LocalIndex index, IdentityKeys identity, RateLimiter rateLimiter) {
     this(index, identity, rateLimiter, null);
   }
 
+  /**
+   * Creates a service with the default rate limit and a visibility policy.
+   *
+   * @param index local catalog queried for answers; must not be null
+   * @param identity identity that signs the responses; must not be null
+   * @param visibility decides which rows may be returned to remote peers; null returns none
+   * @throws IllegalArgumentException if the index or identity is null
+   */
   public RelaySearchService(
       LocalIndex index, IdentityKeys identity, ShareVisibilityPolicy visibility) {
     this(
@@ -116,6 +146,15 @@ public final class RelaySearchService {
         visibility);
   }
 
+  /**
+   * Creates a service with every option.
+   *
+   * @param index local catalog queried for answers; must not be null
+   * @param identity identity that signs the responses; must not be null
+   * @param rateLimiter per-requester quota; must not be null
+   * @param visibility decides which rows may be returned to remote peers; null returns none
+   * @throws IllegalArgumentException if the index, identity or rate limiter is null
+   */
   public RelaySearchService(
       LocalIndex index,
       IdentityKeys identity,
@@ -331,6 +370,7 @@ public final class RelaySearchService {
     }
   }
 
+  /** Returns the per-requester rate limiter in use. */
   public RateLimiter rateLimiter() {
     return rateLimiter;
   }

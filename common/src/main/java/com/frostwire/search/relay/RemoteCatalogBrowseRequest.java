@@ -39,7 +39,13 @@ import java.util.Map;
  */
 public final class RemoteCatalogBrowseRequest {
 
+  /** Protocol version written to the {@code v} field and covered by the signature. */
   public static final int VERSION = 1;
+
+  /**
+   * Largest accepted difference, in seconds (5 minutes), between the request's timestamp and the
+   * responder's clock.
+   */
   public static final long MAX_TIMESTAMP_SKEW_SEC = 5 * 60;
 
   private final int version;
@@ -64,26 +70,40 @@ public final class RemoteCatalogBrowseRequest {
     this.signature = signature.clone();
   }
 
+  /** Returns the protocol version of this request. */
   public int version() {
     return version;
   }
 
+  /**
+   * Returns a copy of the requester's raw 32-byte Ed25519 public key, the key the signature
+   * verifies against.
+   */
   public byte[] requesterPub() {
     return requesterPub.clone();
   }
 
+  /**
+   * Returns a copy of the raw 32-byte Ed25519 public key of the peer whose catalog is requested.
+   */
   public byte[] targetPub() {
     return targetPub.clone();
   }
 
+  /**
+   * Returns a copy of the random nonce that makes the request unique; the signed response pages
+   * echo it.
+   */
   public byte[] nonce() {
     return nonce.clone();
   }
 
+  /** Returns the creation time of the request, in Unix seconds. */
   public long timestamp() {
     return timestamp;
   }
 
+  /** Returns a copy of the 64-byte Ed25519 signature over {@link #canonicalBytes()}. */
   public byte[] signature() {
     return signature.clone();
   }
@@ -117,6 +137,7 @@ public final class RemoteCatalogBrowseRequest {
     buf.put(data);
   }
 
+  /** Returns a new builder with the current {@link #VERSION}. */
   public static Builder builder() {
     return new Builder();
   }
@@ -195,31 +216,45 @@ public final class RemoteCatalogBrowseRequest {
     private long timestamp;
     private byte[] signature;
 
+    /** Sets the requester's raw 32-byte Ed25519 public key. */
     public Builder requesterPub(byte[] requesterPub) {
       this.requesterPub = requesterPub;
       return this;
     }
 
+    /** Sets the raw 32-byte Ed25519 public key of the peer whose catalog is requested. */
     public Builder targetPub(byte[] targetPub) {
       this.targetPub = targetPub;
       return this;
     }
 
+    /**
+     * Sets the random anti-replay nonce; must be non-empty (32 bytes when produced by {@link
+     * CatalogBrowser}).
+     */
     public Builder nonce(byte[] nonce) {
       this.nonce = nonce;
       return this;
     }
 
+    /** Sets the creation time in Unix seconds. */
     public Builder timestamp(long timestamp) {
       this.timestamp = timestamp;
       return this;
     }
 
+    /** Sets the 64-byte Ed25519 signature over the canonical bytes. */
     public Builder signature(byte[] signature) {
       this.signature = signature;
       return this;
     }
 
+    /**
+     * Validates the fields and creates the request.
+     *
+     * @throws IllegalStateException if a key is not 32 bytes, the nonce is empty or the signature
+     *     is not 64 bytes
+     */
     public RemoteCatalogBrowseRequest build() {
       if (requesterPub == null || requesterPub.length != 32) {
         throw new IllegalStateException("requesterPub must be 32 bytes");

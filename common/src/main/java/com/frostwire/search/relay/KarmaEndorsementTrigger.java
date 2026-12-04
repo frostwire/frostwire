@@ -64,6 +64,13 @@ public final class KarmaEndorsementTrigger implements BTEngineListener, AutoClos
   private final ExecutorService executor =
       ExecutorsHelper.newFixedSizeUnboundedThreadPool(1, THREAD_NAME_PREFIX);
 
+  /**
+   * Creates a trigger that is never revoked and never endorses the given key.
+   *
+   * @param ownEd25519Pub this node's raw Ed25519 public key; a source with this key is not endorsed
+   * @param sink receives each endorsement to write; must not be null
+   * @throws IllegalArgumentException if a required argument is null or empty
+   */
   public KarmaEndorsementTrigger(byte[] ownEd25519Pub, KarmaEndorsementSink sink) {
     this(ownEd25519Pub, sink, () -> true);
   }

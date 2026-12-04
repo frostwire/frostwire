@@ -39,14 +39,40 @@ public final class IdentityRecordPublisher {
   private long extraCaps;
   private long lastPublishEpochSec;
 
+  /**
+   * Creates a publisher with role {@code BOTH}, no rUDP port and no extra capabilities.
+   *
+   * @param identity local identity whose record is published; must not be null
+   * @param utpPort uTP port to advertise, 0 to 65535
+   * @throws IllegalArgumentException if the identity is null or the port is out of range
+   */
   public IdentityRecordPublisher(IdentityKeys identity, int utpPort) {
     this(identity, utpPort, 0, "BOTH");
   }
 
+  /**
+   * Creates a publisher with no extra capabilities.
+   *
+   * @param identity local identity whose record is published; must not be null
+   * @param utpPort uTP port to advertise, 0 to 65535
+   * @param rudpPort rUDP port to advertise, 0 to 65535 (0 when unknown)
+   * @param role {@code CLIENT}, {@code FORWARDER} or {@code BOTH}; null means {@code BOTH}
+   * @throws IllegalArgumentException if the identity is null or a port is out of range
+   */
   public IdentityRecordPublisher(IdentityKeys identity, int utpPort, int rudpPort, String role) {
     this(identity, utpPort, rudpPort, role, 0L);
   }
 
+  /**
+   * Creates a publisher.
+   *
+   * @param identity local identity whose record is published; must not be null
+   * @param utpPort uTP port to advertise, 0 to 65535
+   * @param rudpPort rUDP port to advertise, 0 to 65535 (0 when unknown)
+   * @param role {@code CLIENT}, {@code FORWARDER} or {@code BOTH}; null means {@code BOTH}
+   * @param extraCaps capability bits ORed on top of those implied by the role
+   * @throws IllegalArgumentException if the identity is null or a port is out of range
+   */
   public IdentityRecordPublisher(
       IdentityKeys identity, int utpPort, int rudpPort, String role, long extraCaps) {
     if (identity == null) {
@@ -75,6 +101,7 @@ public final class IdentityRecordPublisher {
     return this;
   }
 
+  /** Returns the extra capability bits ORed into every published record. */
   public long extraCaps() {
     return extraCaps;
   }
@@ -136,10 +163,12 @@ public final class IdentityRecordPublisher {
     }
   }
 
+  /** Returns the uTP port advertised in the record. */
   public int utpPort() {
     return utpPort;
   }
 
+  /** Returns the rUDP port advertised in the record, 0 when unknown. */
   public int rudpPort() {
     return rudpPort;
   }
@@ -153,10 +182,15 @@ public final class IdentityRecordPublisher {
     return rudpPort > 0 ? rudpPort : utpPort;
   }
 
+  /**
+   * Returns the mesh role advertised in the record: {@code CLIENT}, {@code FORWARDER} or {@code
+   * BOTH}.
+   */
   public String role() {
     return role;
   }
 
+  /** Returns the Unix time in seconds of the last successful publish, 0 if none yet. */
   public long lastPublishEpochSec() {
     return lastPublishEpochSec;
   }

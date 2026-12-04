@@ -39,6 +39,12 @@ public class PeerKarmaCache implements AutoCloseable {
   private Runnable untrackLocalNode;
   private final AtomicLong cacheHits = new AtomicLong();
 
+  /**
+   * Creates a cache over a chain fetcher and registers to index every chain the fetcher verifies.
+   *
+   * @param fetcher fetches and verifies remote karma chains; must not be null
+   * @throws IllegalArgumentException if {@code fetcher} is null
+   */
   public PeerKarmaCache(RemoteKarmaChainFetcher fetcher) {
     if (fetcher == null) {
       throw new IllegalArgumentException("fetcher is null");
@@ -151,6 +157,10 @@ public class PeerKarmaCache implements AutoCloseable {
     return fetches.get();
   }
 
+  /**
+   * Returns how many {@link #participation(byte[])} lookups were answered from an already cached
+   * chain, for diagnostics.
+   */
   public long cacheHitCount() {
     return cacheHits.get();
   }

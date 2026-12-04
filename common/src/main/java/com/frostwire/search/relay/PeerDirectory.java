@@ -81,10 +81,24 @@ public final class PeerDirectory {
   private final int maxEntries;
   private final AtomicLong version = new AtomicLong();
 
+  /**
+   * Creates a directory bounded to {@link #DEFAULT_MAX_ENTRIES} peers.
+   *
+   * @param karmaCache supplies the received karma used in trust scores; must not be null
+   * @throws IllegalArgumentException if {@code karmaCache} is null
+   */
   public PeerDirectory(PeerKarmaCache karmaCache) {
     this(karmaCache, DEFAULT_MAX_ENTRIES);
   }
 
+  /**
+   * Creates a directory with a custom size bound.
+   *
+   * @param karmaCache supplies the received karma used in trust scores; must not be null
+   * @param maxEntries maximum number of peers kept; the stalest are evicted beyond it; must be
+   *     positive
+   * @throws IllegalArgumentException if the cache is null or the bound is not positive
+   */
   public PeerDirectory(PeerKarmaCache karmaCache, int maxEntries) {
     if (karmaCache == null) {
       throw new IllegalArgumentException("karmaCache is null");
@@ -105,14 +119,47 @@ public final class PeerDirectory {
     upsert(peerPub, hostname, utpPort, 0, false);
   }
 
+  /**
+   * Adds or updates an unverified peer, as {@link #upsert(byte[], String, int)} does, with a known
+   * rUDP port. A zero port keeps the one already stored.
+   *
+   * @param peerPub raw 32-byte Ed25519 public key
+   * @param hostname host or IP address of the peer; must not be null
+   * @param utpPort uTP port, 0 to 65535
+   * @param rudpPort rUDP port, or 0 when unknown
+   * @throws IllegalArgumentException if the key is not 32 bytes, the host is null or the port is
+   *     out of range
+   */
   public void upsert(byte[] peerPub, String hostname, int utpPort, int rudpPort) {
     upsert(peerPub, hostname, utpPort, rudpPort, false);
   }
 
+  /**
+   * Adds or updates a peer whose key has been authenticated (for example by an rUDP handshake),
+   * making it queryable by distributed search. The call is ignored when the key does not meet the
+   * identity proof-of-work difficulty.
+   *
+   * @param peerPub raw 32-byte Ed25519 public key
+   * @param hostname host or IP address of the peer; must not be null
+   * @param utpPort uTP port, 0 to 65535
+   * @throws IllegalArgumentException if the key is not 32 bytes, the host is null or the port is
+   *     out of range
+   */
   public void upsertVerified(byte[] peerPub, String hostname, int utpPort) {
     upsert(peerPub, hostname, utpPort, 0, true);
   }
 
+  /**
+   * Adds or updates an authenticated peer, as {@link #upsertVerified(byte[], String, int)} does,
+   * with a known rUDP port. A zero port keeps the one already stored.
+   *
+   * @param peerPub raw 32-byte Ed25519 public key
+   * @param hostname host or IP address of the peer; must not be null
+   * @param utpPort uTP port, 0 to 65535
+   * @param rudpPort rUDP port, or 0 when unknown
+   * @throws IllegalArgumentException if the key is not 32 bytes, the host is null or the port is
+   *     out of range
+   */
   public void upsertVerified(byte[] peerPub, String hostname, int utpPort, int rudpPort) {
     upsert(peerPub, hostname, utpPort, rudpPort, true);
   }
@@ -508,6 +555,7 @@ public final class PeerDirectory {
         e.icebridgeVersion);
   }
 
+  /** Returns the number of peers currently in the directory, verified or not. */
   public int size() {
     return entries.size();
   }
@@ -1120,38 +1168,56 @@ public final class PeerDirectory {
       this.icebridgeVersion = icebridgeVersion != null ? icebridgeVersion : "";
     }
 
+    /** Returns a copy of the peer's raw 32-byte Ed25519 public key. */
     public byte[] peerPub() {
       return peerPub.clone();
     }
 
+    /** Returns the host or IP address the peer was last seen at. */
     public String hostname() {
       return hostname;
     }
 
+    /** Returns the peer's uTP port. */
     public int utpPort() {
       return utpPort;
     }
 
+    /** Returns the peer's rUDP port, 0 when unknown. */
     public int rudpPort() {
       return rudpPort;
     }
 
+    /** Returns the time of the entry's last upsert, in epoch milliseconds. */
     public long lastUpdatedMs() {
       return lastUpdatedMs;
     }
 
+    /** Returns how many peers are recorded as endorsing this one in the trust graph. */
     public int endorserCount() {
       return endorserCount;
     }
 
+    /**
+     * Returns true when this peer was marked as spam locally ({@link
+     * PeerDirectory#markSpam(byte[])}).
+     */
     public boolean isSpam() {
       return spam;
     }
 
+    /**
+     * Returns true when the peer's key was authenticated, which makes it queryable by distributed
+     * search.
+     */
     public boolean isVerified() {
       return verified;
     }
 
+    /**
+     * Returns the peer's advertised {@link NodeCapabilities} bitmask; {@link
+     * NodeCapabilities#DEFAULT_PEER} until it announces one.
+     */
     public long capabilities() {
       return capabilities;
     }

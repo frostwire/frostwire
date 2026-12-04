@@ -27,6 +27,13 @@ public final class BTEngineListenerChain implements BTEngineListener {
 
   private final List<BTEngineListener> delegates;
 
+  /**
+   * Creates a chain that forwards every engine event to each delegate, in the given order. The
+   * array is copied, so later changes to it are not seen.
+   *
+   * @param delegates listeners to notify; must not be null (null elements are skipped at dispatch)
+   * @throws NullPointerException if {@code delegates} is null
+   */
   public BTEngineListenerChain(BTEngineListener... delegates) {
     Objects.requireNonNull(delegates, "delegates");
     this.delegates = Arrays.asList(delegates.clone());
@@ -116,6 +123,13 @@ public final class BTEngineListenerChain implements BTEngineListener {
         : new BTEngineListenerChain(kept.toArray(new BTEngineListener[0]));
   }
 
+  /**
+   * Returns a chain with {@code extra} appended after the current delegates. This instance is not
+   * modified; it is returned itself when {@code extra} is already a delegate (identity comparison).
+   *
+   * @param extra listener to add; must not be null
+   * @throws IllegalArgumentException if {@code extra} is null
+   */
   public BTEngineListenerChain with(BTEngineListener extra) {
     if (extra == null) {
       throw new IllegalArgumentException("extra is null");
@@ -158,6 +172,7 @@ public final class BTEngineListenerChain implements BTEngineListener {
     forEach(d -> d.downloadFinished(engine, dl));
   }
 
+  /** Returns the number of delegates in this chain. */
   public int size() {
     return delegates.size();
   }

@@ -36,10 +36,26 @@ public final class DhtPeerDiscoverySource implements PeerDiscoverySource {
   private final int discoveryTimeoutSec;
   private final int identityTimeoutMs;
 
+  /**
+   * Creates a source with the default timeouts ({@link #DEFAULT_DISCOVERY_TIMEOUT_SEC} and {@link
+   * PeerDiscovery#DEFAULT_IDENTITY_TIMEOUT_MS}).
+   *
+   * @param session DHT session to query; null makes every call return an empty result
+   */
   public DhtPeerDiscoverySource(SessionManager session) {
     this(session, DEFAULT_DISCOVERY_TIMEOUT_SEC, PeerDiscovery.DEFAULT_IDENTITY_TIMEOUT_MS);
   }
 
+  /**
+   * Creates a source with explicit timeouts.
+   *
+   * @param session DHT session to query; null makes every call return an empty result
+   * @param discoveryTimeoutSec total budget in seconds for one {@link #fetchEndpoints()} pass,
+   *     shared by the bootstrap, relay and peer topic lookups; must be positive
+   * @param identityTimeoutMs budget in milliseconds for one BEP 46 identity lookup; must be
+   *     positive
+   * @throws IllegalArgumentException if either timeout is not positive
+   */
   public DhtPeerDiscoverySource(
       SessionManager session, int discoveryTimeoutSec, int identityTimeoutMs) {
     if (discoveryTimeoutSec <= 0) {

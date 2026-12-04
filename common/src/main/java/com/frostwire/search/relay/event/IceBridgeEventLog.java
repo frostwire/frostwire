@@ -52,10 +52,15 @@ public final class IceBridgeEventLog {
     this.capacity = Math.max(1, capacity);
   }
 
+  /** Returns the process-wide log. */
   public static IceBridgeEventLog instance() {
     return INSTANCE;
   }
 
+  /**
+   * Returns true while events are being recorded; emitters check it to skip formatting when nobody
+   * observes.
+   */
   public boolean isEnabled() {
     return enabled;
   }
@@ -65,6 +70,11 @@ public final class IceBridgeEventLog {
     this.enabled = enabled;
   }
 
+  /**
+   * Appends an event, evicting the oldest one when the buffer is full, then notifies the listeners
+   * on the calling thread. Does nothing for a null event or while disabled; a listener that throws
+   * is ignored.
+   */
   public void record(IceBridgeEvent event) {
     if (event == null || !enabled) {
       return;
@@ -120,26 +130,34 @@ public final class IceBridgeEventLog {
     return query(null, null, null, null, 0, n);
   }
 
+  /** Removes every recorded event; listeners are not notified. */
   public void clear() {
     synchronized (this) {
       events.clear();
     }
   }
 
+  /** Returns how many events are currently held, at most {@link #capacity()}. */
   public synchronized int size() {
     return events.size();
   }
 
+  /**
+   * Registers a listener called, on the recording thread, for every event recorded from now on;
+   * null is ignored.
+   */
   public void addListener(Consumer<IceBridgeEvent> listener) {
     if (listener != null) {
       listeners.add(listener);
     }
   }
 
+  /** Unregisters a listener added with {@link #addListener}; unknown listeners are ignored. */
   public void removeListener(Consumer<IceBridgeEvent> listener) {
     listeners.remove(listener);
   }
 
+  /** Returns the ring-buffer capacity of the process-wide log, in events. */
   public static int capacity() {
     return INSTANCE.capacity;
   }

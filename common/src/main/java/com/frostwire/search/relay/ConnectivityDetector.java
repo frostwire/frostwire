@@ -26,20 +26,30 @@ public final class ConnectivityDetector {
 
   private final AtomicBoolean connectable = new AtomicBoolean(false);
 
+  /** Returns the process-wide detector. */
   public static ConnectivityDetector instance() {
     return INSTANCE;
   }
 
   private ConnectivityDetector() {}
 
+  /**
+   * Returns true once an unsolicited inbound packet has been seen this session, meaning the node is
+   * reachable from outside its NAT. Thread-safe.
+   */
   public boolean isConnectable() {
     return connectable.get();
   }
 
+  /** Records that an unsolicited inbound packet arrived. Thread-safe and idempotent. */
   public void markConnectable() {
     connectable.set(true);
   }
 
+  /**
+   * Clears the connectable flag. Not called by production code in this module; used by tests to
+   * isolate the shared singleton.
+   */
   public void reset() {
     connectable.set(false);
   }

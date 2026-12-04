@@ -47,7 +47,12 @@ import java.util.Map;
  * .torrent chunk) and {@code err} (error code) are mutually exclusive.
  */
 public final class TorrentMetadataResponse {
+  /**
+   * Wire version this class reads and writes; other versions are rejected so a response cannot be
+   * downgraded to an older signature domain.
+   */
   public static final int VERSION = 3;
+
   private static final byte[] DOMAIN = "FW-METADATA-3".getBytes(StandardCharsets.US_ASCII);
 
   /**
@@ -60,10 +65,17 @@ public final class TorrentMetadataResponse {
   /** Maximum .torrent size we will relay (anti-amplification). */
   public static final long MAX_TORRENT_BYTES = 256L * 1024;
 
+  /**
+   * Number of chunks a response may have: enough chunks of {@link #CHUNK_DATA_BYTES} to cover
+   * {@link #MAX_TORRENT_BYTES}.
+   */
   public static final int MAX_CHUNKS =
       (int) ((MAX_TORRENT_BYTES + CHUNK_DATA_BYTES - 1) / CHUNK_DATA_BYTES);
 
+  /** Error code sent when the holder does not publicly share the torrent. */
   public static final String ERR_NOT_FOUND = "NOT_FOUND";
+
+  /** Error code sent when the .torrent exceeds {@link #MAX_TORRENT_BYTES}. */
   public static final String ERR_TOO_LARGE = "TOO_LARGE";
 
   private final int version;
@@ -100,14 +112,23 @@ public final class TorrentMetadataResponse {
     this.signature = signature.clone();
   }
 
+  /** Returns the wire version of this response. */
   public int version() {
     return version;
   }
 
+  /**
+   * Returns a copy of the nonce of the request this chunk answers; correlation only, outside the
+   * signature of data chunks.
+   */
   public byte[] nonce() {
     return nonce.clone();
   }
 
+  /**
+   * Returns a copy of the 20-byte v1 info hash of the torrent this chunk belongs to; part of the
+   * signature.
+   */
   public byte[] infoHash() {
     return infoHash.clone();
   }
@@ -117,14 +138,20 @@ public final class TorrentMetadataResponse {
     return payloadDigest.clone();
   }
 
+  /** Returns the 0-based position of this chunk in the payload. */
   public int chunkIndex() {
     return chunkIndex;
   }
 
+  /** Returns true when this is the last chunk of the payload. */
   public boolean isFinalChunk() {
     return finalChunk;
   }
 
+  /**
+   * Returns the time the chunk was created for the request, in Unix seconds; outside the signature
+   * of data chunks.
+   */
   public long timestamp() {
     return timestamp;
   }
@@ -139,10 +166,12 @@ public final class TorrentMetadataResponse {
     return error;
   }
 
+  /** Returns true when this response carries an error code instead of torrent data. */
   public boolean isError() {
     return error != null;
   }
 
+  /** Returns a copy of the holder's 64-byte Ed25519 signature over {@link #canonicalBytes()}. */
   public byte[] signature() {
     return signature.clone();
   }
@@ -224,6 +253,7 @@ public final class TorrentMetadataResponse {
     }
   }
 
+  /** Returns a new builder writing the current {@link #VERSION}. */
   public static Builder builder() {
     return new Builder();
   }
@@ -325,6 +355,11 @@ public final class TorrentMetadataResponse {
         .build();
   }
 
+  /**
+   * Returns the SHA-256 digest of the data.
+   *
+   * @throws IllegalStateException if SHA-256 is unavailable
+   */
   public static byte[] sha256(byte[] data) {
     try {
       return MessageDigest.getInstance("SHA-256").digest(data);
@@ -333,6 +368,10 @@ public final class TorrentMetadataResponse {
     }
   }
 
+  /**
+   * Returns the chunk as a map for the wire codec: {@code v}, {@code nonce}, {@code ih}, {@code
+   * pd}, {@code ci}, {@code fin}, {@code ts}, either {@code data} or {@code err}, and {@code sig}.
+   */
   public Map<String, Object> toBencodeableMap() {
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("v", version);
@@ -351,6 +390,15 @@ public final class TorrentMetadataResponse {
     return m;
   }
 
+  /**
+   * Rebuilds a chunk from the map produced by {@link #toBencodeableMap()}, enforcing the size
+   * bounds. The signature is not verified here; call {@link #verifySignature(byte[])}.
+   *
+   * @param m the decoded wire map, may be null
+   * @return the chunk, or null when the map is null, a field is missing, oversized or malformed,
+   *     the version is not {@link #VERSION}, or not exactly one of {@code data} and {@code err} is
+   *     present
+   */
   public static TorrentMetadataResponse fromBencodeableMap(Map<String, Object> m) {
     if (m == null) {
       return null;
@@ -454,6 +502,7 @@ public final class TorrentMetadataResponse {
         + "B}";
   }
 
+  /** Builder for {@link TorrentMetadataResponse}. */
   public static final class Builder {
     private int version = VERSION;
     private byte[] nonce;
@@ -466,56 +515,78 @@ public final class TorrentMetadataResponse {
     private String error;
     private byte[] signature;
 
+    /** Sets the wire version; only {@link #VERSION} passes {@link #build()}. */
     public Builder version(int version) {
       this.version = version;
       return this;
     }
 
+    /** Sets the nonce of the request being answered; required, 1 to 64 bytes. */
     public Builder nonce(byte[] nonce) {
       this.nonce = nonce;
       return this;
     }
 
+    /** Sets the 20-byte v1 info hash of the torrent; required. */
     public Builder infoHash(byte[] infoHash) {
       this.infoHash = infoHash;
       return this;
     }
 
+    /** Sets the 32-byte SHA-256 of the complete payload (or of the error code); required. */
     public Builder payloadDigest(byte[] payloadDigest) {
       this.payloadDigest = payloadDigest;
       return this;
     }
 
+    /** Sets the 0-based chunk position; the default is 0. */
     public Builder chunkIndex(int chunkIndex) {
       this.chunkIndex = chunkIndex;
       return this;
     }
 
+    /** Sets whether this is the last chunk; the default is true. */
     public Builder finalChunk(boolean finalChunk) {
       this.finalChunk = finalChunk;
       return this;
     }
 
+    /** Sets the creation time in Unix seconds. */
     public Builder timestamp(long timestamp) {
       this.timestamp = timestamp;
       return this;
     }
 
+    /**
+     * Sets the chunk bytes, 1 to {@link #CHUNK_DATA_BYTES}; mutually exclusive with {@link #error}.
+     */
     public Builder data(byte[] data) {
       this.data = data;
       return this;
     }
 
+    /**
+     * Sets an error code ({@link #ERR_NOT_FOUND} or {@link #ERR_TOO_LARGE}); mutually exclusive
+     * with {@link #data}.
+     */
     public Builder error(String error) {
       this.error = error;
       return this;
     }
 
+    /** Sets the holder's 64-byte Ed25519 signature over the canonical bytes; required. */
     public Builder signature(byte[] signature) {
       this.signature = signature;
       return this;
     }
 
+    /**
+     * Validates the fields and creates the chunk.
+     *
+     * @throws IllegalStateException if the version or chunk index is unsupported, a required field
+     *     is missing or the wrong size, not exactly one of data and error is set, or an error
+     *     response is not a single final chunk whose digest is the SHA-256 of its code
+     */
     public TorrentMetadataResponse build() {
       if (version != VERSION || chunkIndex < 0 || chunkIndex >= MAX_CHUNKS) {
         throw new IllegalStateException("unsupported version or chunk index");

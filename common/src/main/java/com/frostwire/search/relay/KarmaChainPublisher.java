@@ -36,6 +36,13 @@ public final class KarmaChainPublisher {
   private final KarmaChainWriter writer;
   private final IdentityKeys identity;
 
+  /**
+   * Creates a publisher for the writer's chain.
+   *
+   * @param writer provides the chain whose entries are published; must not be null
+   * @param identity identity whose Ed25519 key signs the DHT items; must not be null
+   * @throws IllegalArgumentException if either argument is null
+   */
   public KarmaChainPublisher(KarmaChainWriter writer, IdentityKeys identity) {
     if (writer == null) {
       throw new IllegalArgumentException("writer is null");

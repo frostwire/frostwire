@@ -27,8 +27,10 @@ public interface TorrentMetadataProvider {
   }
 
   /**
+   * Returns the complete .torrent serialization of a torrent this node publicly shares.
+   *
    * @param infoHashV1 20-byte v1 info hash of the wanted torrent
-   * @return full .torrent bytes, or null when not held locally
+   * @return full .torrent bytes, or null when not held locally or not publicly shared
    */
   byte[] torrentBytes(byte[] infoHashV1);
 }

@@ -40,7 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * item under {@link RelayConstants#BEP46_SALT_INDEX}) is a JSON object:
  *
  * <pre>
- * { "v": 1, "pub": "base64url", "rows": [{"ih":"hex","n":"name","s":123,"fc":1}], "ts": 1700000000 }
+ * { "v": 1, "pub": "base64url", "rows": [{"ih":"hex","n":"name","s":123,"fc":1}], "ts": 1700000000
+ * }
  * </pre>
  *
  * <p><b>Caching:</b> the first call for a given peer triggers a remote lookup. Subsequent calls
@@ -53,6 +54,7 @@ public final class RemoteIndexFetcher {
 
   private static final Logger LOG = Logger.getLogger(RemoteIndexFetcher.class);
 
+  /** Manifest version (the {@code v} field) this fetcher understands. */
   public static final int MANIFEST_VERSION = 1;
 
   private final IndexSource source;
@@ -60,6 +62,13 @@ public final class RemoteIndexFetcher {
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<String, Boolean> absent = new ConcurrentHashMap<>();
 
+  /**
+   * Creates a fetcher over a manifest source.
+   *
+   * @param source where manifests are fetched from, for example {@link DhtIndexSource}; must not be
+   *     null
+   * @throws IllegalArgumentException if {@code source} is null
+   */
   public RemoteIndexFetcher(IndexSource source) {
     if (source == null) {
       throw new IllegalArgumentException("source is null");
@@ -275,10 +284,24 @@ public final class RemoteIndexFetcher {
     private final SessionManager session;
     private final int dhtTimeoutMs;
 
+    /**
+     * Creates a source with the default 5 second DHT timeout.
+     *
+     * @param session DHT session to query; must not be null
+     * @throws IllegalArgumentException if {@code session} is null
+     */
     public DhtIndexSource(SessionManager session) {
       this(session, DEFAULT_DHT_TIMEOUT_MS);
     }
 
+    /**
+     * Creates a source with a custom DHT timeout.
+     *
+     * @param session DHT session to query; must not be null
+     * @param dhtTimeoutMs upper bound for one lookup, in milliseconds; must be positive
+     *     (jlibtorrent waits in whole seconds, so the value is rounded down)
+     * @throws IllegalArgumentException if the session is null or the timeout is not positive
+     */
     public DhtIndexSource(SessionManager session, int dhtTimeoutMs) {
       if (session == null) {
         throw new IllegalArgumentException("session is null");
@@ -361,6 +384,14 @@ public final class RemoteIndexFetcher {
     private final long sizeBytes;
     private final int fileCount;
 
+    /**
+     * Creates an entry.
+     *
+     * @param infoHashHex info hash in hex
+     * @param name torrent name
+     * @param sizeBytes total size in bytes
+     * @param fileCount number of files
+     */
     public RemoteTorrentEntry(String infoHashHex, String name, long sizeBytes, int fileCount) {
       this.infoHashHex = infoHashHex;
       this.name = name;
@@ -368,18 +399,22 @@ public final class RemoteIndexFetcher {
       this.fileCount = fileCount;
     }
 
+    /** Returns the info hash in hex, as published in the manifest's {@code ih} field. */
     public String infoHashHex() {
       return infoHashHex;
     }
 
+    /** Returns the torrent name ({@code n} field). */
     public String name() {
       return name;
     }
 
+    /** Returns the total content size in bytes ({@code s} field). */
     public long sizeBytes() {
       return sizeBytes;
     }
 
+    /** Returns the number of files in the torrent ({@code fc} field). */
     public int fileCount() {
       return fileCount;
     }

@@ -46,7 +46,12 @@ public final class IndexDigest {
    */
   public static final int CLUSTER_BYTES = 16384;
 
+  /** Smallest accepted bit-array size in bytes; smaller requests are raised to it. */
   public static final int MIN_BYTES = 64;
+
+  /**
+   * Largest accepted bit-array size in bytes (the cluster size); larger requests are lowered to it.
+   */
   public static final int MAX_BYTES = CLUSTER_BYTES;
 
   /** Wire version. Frames without it are rejected so an old hash cannot be misread. */
@@ -126,6 +131,13 @@ public final class IndexDigest {
     return build(texts, DEFAULT_BYTES);
   }
 
+  /**
+   * Builds a digest from raw text fragments with an explicit bit-array size.
+   *
+   * @param texts torrent names, file paths and similar; null is treated as empty
+   * @param bytes bit-array size in bytes, clamped to {@link #MIN_BYTES} to {@link #MAX_BYTES}; use
+   *     a power of two, because {@link #fromBytes} rejects other sizes
+   */
   public static IndexDigest build(Collection<String> texts, int bytes) {
     int size = clampBytes(bytes);
     byte[] out = new byte[size];
@@ -233,6 +245,10 @@ public final class IndexDigest {
     return hits >= need;
   }
 
+  /**
+   * Returns the wire frame: one version byte ({@link #VERSION}) followed by the bit array, so its
+   * length is {@code 1 + byteLength()}.
+   */
   public byte[] toBytes() {
     byte[] out = new byte[1 + bits.length];
     out[0] = (byte) VERSION;
@@ -240,6 +256,7 @@ public final class IndexDigest {
     return out;
   }
 
+  /** Returns the size of the bit array in bytes, excluding the version byte. */
   public int byteLength() {
     return bits.length;
   }

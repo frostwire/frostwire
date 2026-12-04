@@ -50,9 +50,25 @@ public final class RemoteSearchRequest {
   public static final int DEFAULT_TTL =
       com.frostwire.search.relay.icebridge.IceBridgeTopology.DEFAULT_SEARCH_TTL;
 
+  /**
+   * Maximum number of hops in {@link #path()} and the largest hop budget ({@code ttl} or {@code
+   * maxTtl}) a request may carry.
+   */
   public static final int MAX_PATH_LENGTH = 8;
+
+  /**
+   * Largest accepted difference, in seconds (5 minutes), between the request's timestamp and the
+   * responder's clock.
+   */
   public static final long MAX_TIMESTAMP_SKEW_SEC = 5 * 60;
+
+  /** Number of results requested when the builder is not given a limit. */
   public static final int DEFAULT_LIMIT = 25;
+
+  /**
+   * Largest number of results a request may ask for; the builder rejects larger values and
+   * responders cap to it.
+   */
   public static final int MAX_LIMIT = 100;
 
   private final int version;
@@ -89,22 +105,38 @@ public final class RemoteSearchRequest {
     this.signature = signature.clone();
   }
 
+  /**
+   * Returns the protocol version of this request ({@link #VERSION} for requests this class
+   * accepts).
+   */
   public int version() {
     return version;
   }
 
+  /**
+   * Returns the requester's search keywords, at most 1024 bytes in UTF-8; empty when none were set.
+   */
   public String keywords() {
     return keywords;
   }
 
+  /** Returns the maximum number of result rows the requester wants, 1 to {@link #MAX_LIMIT}. */
   public int limit() {
     return limit;
   }
 
+  /**
+   * Returns a copy of the 32 random bytes that make the request unique; responses echo them, which
+   * binds an answer to this request.
+   */
   public byte[] nonce() {
     return nonce.clone();
   }
 
+  /**
+   * Returns the remaining hop budget, which decreases at every forward. It belongs to the unsigned
+   * hop envelope.
+   */
   public int ttl() {
     return ttl;
   }
@@ -114,6 +146,10 @@ public final class RemoteSearchRequest {
     return maxTtl;
   }
 
+  /**
+   * Returns a copy of the requester's raw 32-byte Ed25519 public key, the key the signature
+   * verifies against.
+   */
   public byte[] requesterPub() {
     return requesterPub.clone();
   }
@@ -123,10 +159,15 @@ public final class RemoteSearchRequest {
     return clonePath(path);
   }
 
+  /** Returns the creation time of the request, in Unix seconds. */
   public long timestamp() {
     return timestamp;
   }
 
+  /**
+   * Returns a copy of the requester's 64-byte Ed25519 signature over {@link
+   * #queryCanonicalBytes()}.
+   */
   public byte[] signature() {
     return signature.clone();
   }
@@ -236,6 +277,10 @@ public final class RemoteSearchRequest {
     return false;
   }
 
+  /**
+   * Returns a new builder with the current {@link #VERSION}, an empty query, {@link #DEFAULT_LIMIT}
+   * and {@link #DEFAULT_TTL}.
+   */
   public static Builder builder() {
     return new Builder();
   }
@@ -270,51 +315,77 @@ public final class RemoteSearchRequest {
     private long timestamp;
     private byte[] signature;
 
+    /**
+     * Sets the search keywords; null becomes the empty string. The built request rejects more than
+     * 1024 UTF-8 bytes.
+     */
     public Builder keywords(String keywords) {
       this.keywords = keywords == null ? "" : keywords;
       return this;
     }
 
+    /** Sets the maximum number of result rows, 1 to {@link #MAX_LIMIT}. */
     public Builder limit(int limit) {
       this.limit = limit;
       return this;
     }
 
+    /** Sets the 32 random anti-replay bytes; required. */
     public Builder nonce(byte[] nonce) {
       this.nonce = nonce;
       return this;
     }
 
+    /** Sets the remaining hop budget, 0 to {@link #MAX_PATH_LENGTH}. */
     public Builder ttl(int ttl) {
       this.ttl = ttl;
       return this;
     }
 
+    /**
+     * Sets the signed maximum hop budget the requester commits to, which includes the path already
+     * travelled. The default, -1, means {@code ttl} plus the path length.
+     */
     public Builder maxTtl(int maxTtl) {
       this.maxTtl = maxTtl;
       return this;
     }
 
+    /** Sets the requester's raw 32-byte Ed25519 public key; required. */
     public Builder requesterPub(byte[] requesterPub) {
       this.requesterPub = requesterPub;
       return this;
     }
 
+    /**
+     * Sets the hops already traversed as raw 32-byte public keys, without duplicates; null means
+     * none.
+     */
     public Builder path(byte[][] path) {
       this.path = path == null ? new byte[0][] : path;
       return this;
     }
 
+    /** Sets the creation time in Unix seconds. */
     public Builder timestamp(long timestamp) {
       this.timestamp = timestamp;
       return this;
     }
 
+    /** Sets the requester's 64-byte Ed25519 signature over the query envelope; required. */
     public Builder signature(byte[] signature) {
       this.signature = signature;
       return this;
     }
 
+    /**
+     * Validates the fields and creates the request. When no {@code maxTtl} was set, the signed
+     * budget is taken as {@code ttl} plus the path length.
+     *
+     * @throws IllegalStateException if a field is missing or out of range, the hop budget is
+     *     inconsistent, a path entry is not 32 bytes or repeats, or the keywords exceed 1024 UTF-8
+     *     bytes
+     */
     public RemoteSearchRequest build() {
       if (nonce == null || nonce.length != 32) {
         throw new IllegalStateException("nonce must be 32 bytes");

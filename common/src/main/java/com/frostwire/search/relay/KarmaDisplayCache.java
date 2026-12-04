@@ -51,6 +51,15 @@ public final class KarmaDisplayCache {
   private final CopyOnWriteArraySet<Runnable> listeners = new CopyOnWriteArraySet<>();
   private final AtomicBoolean notifyQueued = new AtomicBoolean();
 
+  /**
+   * Creates a cache with the default {@link #REFRESH_MS} and {@link #MAX_ENTRIES}.
+   *
+   * @param directory supplies the current peer directory, which may be null while the distributed
+   *     search stack is not running; must not be null itself
+   * @param loader executor that loads karma values off the calling thread; must not be null
+   * @param ui executor on which listeners run (for example the UI thread); must not be null
+   * @throws IllegalArgumentException if an argument is null
+   */
   public KarmaDisplayCache(Supplier<PeerDirectory> directory, Executor loader, Executor ui) {
     this(directory, loader, ui, System::currentTimeMillis, REFRESH_MS, MAX_ENTRIES);
   }
@@ -114,6 +123,7 @@ public final class KarmaDisplayCache {
     }
   }
 
+  /** Unregisters a listener added with {@link #addListener}; unknown listeners are ignored. */
   public void removeListener(Runnable listener) {
     listeners.remove(listener);
   }

@@ -18,20 +18,64 @@ import java.util.Optional;
  * implementation or no-op implementation depending on role.
  */
 public interface LocalIndex {
+  /**
+   * Inserts the torrent, or replaces the stored one with the same info hash.
+   *
+   * @param torrent the torrent to store
+   */
   void upsert(LocalSharedTorrent torrent);
 
+  /**
+   * Removes the torrent with the given info hash; does nothing when it is not stored.
+   *
+   * @param infoHashHex info hash in hex
+   */
   void delete(String infoHashHex);
 
+  /**
+   * Looks up one torrent.
+   *
+   * @param infoHashHex info hash in hex
+   * @return the stored torrent, or empty when none has that hash
+   */
   Optional<LocalSharedTorrent> get(String infoHashHex);
 
+  /**
+   * Searches the index by torrent name and by the file paths inside torrents.
+   *
+   * @param query free text typed by the user
+   * @param limit maximum number of results
+   * @return the matches, best first; possibly empty
+   */
   List<LocalSharedTorrent> search(String query, int limit);
 
+  /**
+   * Records that the torrent's announcement was published to the DHT.
+   *
+   * @param infoHashHex info hash in hex
+   * @param timestamp publication time, in Unix seconds
+   */
   void markPublished(String infoHashHex, long timestamp);
 
+  /**
+   * Returns the info hashes whose announcement is due: never published, or last published more than
+   * {@code thresholdSec} before {@code nowSec}.
+   *
+   * @param nowSec current time in Unix seconds
+   * @param thresholdSec maximum age of an announcement in seconds
+   * @return hex info hashes; possibly empty
+   */
   List<String> needsRepublish(long nowSec, long thresholdSec);
 
+  /**
+   * Sets the time at which the torrent was last seen locally, which orders {@link #listAll()}.
+   *
+   * @param infoHashHex info hash in hex
+   * @param ts time in Unix seconds
+   */
   void updateLastSeen(String infoHashHex, long ts);
 
+  /** Returns the number of torrents in the index. */
   int size();
 
   /**

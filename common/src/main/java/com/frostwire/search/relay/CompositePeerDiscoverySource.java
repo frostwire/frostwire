@@ -25,10 +25,22 @@ public final class CompositePeerDiscoverySource implements PeerDiscoverySource {
 
   private final List<PeerDiscoverySource> sources;
 
+  /**
+   * Creates a composite over the given sources, queried in the order given.
+   *
+   * @param sources the sources to combine; must not be null or empty (null elements are skipped at
+   *     query time)
+   */
   public CompositePeerDiscoverySource(PeerDiscoverySource... sources) {
     this(Arrays.asList(sources));
   }
 
+  /**
+   * Creates a composite over a snapshot of the given sources, queried in list order.
+   *
+   * @param sources the sources to combine; must not be null or empty
+   * @throws IllegalArgumentException if {@code sources} is null or empty
+   */
   public CompositePeerDiscoverySource(List<PeerDiscoverySource> sources) {
     if (sources == null || sources.isEmpty()) {
       throw new IllegalArgumentException("sources is empty");

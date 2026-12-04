@@ -34,10 +34,24 @@ public final class HostCachePeerDiscoverySource implements PeerDiscoverySource {
     this(IceBridgeHostCache.getInstance(), RelayConstants.seedHosts());
   }
 
+  /**
+   * Creates a source over a host cache with no built-in seeds.
+   *
+   * @param cache host cache whose entries become candidates; must not be null
+   * @throws IllegalArgumentException if {@code cache} is null
+   */
   public HostCachePeerDiscoverySource(IceBridgeHostCache cache) {
     this(cache, new ArrayList<>());
   }
 
+  /**
+   * Creates a source over a host cache plus explicit seed servers.
+   *
+   * @param cache host cache whose entries become candidates; must not be null
+   * @param seeds {@code host:port} strings added as preferred candidates; null means none, entries
+   *     without a valid port are ignored
+   * @throws IllegalArgumentException if {@code cache} is null
+   */
   public HostCachePeerDiscoverySource(IceBridgeHostCache cache, List<String> seeds) {
     if (cache == null) {
       throw new IllegalArgumentException("cache is null");

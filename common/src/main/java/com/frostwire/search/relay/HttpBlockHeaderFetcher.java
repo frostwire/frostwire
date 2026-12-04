@@ -68,6 +68,14 @@ public final class HttpBlockHeaderFetcher implements BlockHeaderSource {
   /** The highest tip both sources agreed on, or -1; blocks deep below it are cached. */
   private final AtomicLong highestTip = new AtomicLong(-1);
 
+  /**
+   * Creates a fetcher that reads block headers from public block explorers over HTTP using the
+   * shared MISC HTTP client, and caches them in a file.
+   *
+   * @param cacheDir directory holding the header cache file; created if missing
+   * @throws IllegalArgumentException if {@code cacheDir} is null
+   * @throws IllegalStateException if the directory cannot be created
+   */
   public HttpBlockHeaderFetcher(File cacheDir) {
     this(cacheDir, httpReader(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.MISC)));
   }

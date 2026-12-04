@@ -22,19 +22,35 @@ public final class MeshRequestContext {
 
   private MeshRequestContext() {}
 
+  /**
+   * Publishes the relay wiring for later lookups; call it again with the new objects when the relay
+   * stack is restarted, or with nulls to clear it.
+   *
+   * @param searchTransport the mesh transport, or null to clear
+   * @param keys the local identity, or null to clear
+   */
   public static void init(DistributedSearchTransport searchTransport, IdentityKeys keys) {
     transport = searchTransport;
     identity = keys;
   }
 
+  /** Returns the mesh transport, or null when the relay stack is not running. */
   public static DistributedSearchTransport transport() {
     return transport;
   }
 
+  /**
+   * Returns the local identity used to sign mesh requests, or null when the relay stack is not
+   * running.
+   */
   public static IdentityKeys identity() {
     return identity;
   }
 
+  /**
+   * Returns true when both the transport and the identity are available, that is, when a mesh
+   * request can be sent.
+   */
   public static boolean isReady() {
     return transport != null && identity != null;
   }

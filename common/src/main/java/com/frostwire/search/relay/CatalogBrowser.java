@@ -110,6 +110,14 @@ public final class CatalogBrowser {
   private final IdentityKeys identity;
   private final DistributedSearchTransport transport;
 
+  /**
+   * Creates a browser that signs catalog requests with the local identity and sends them over the
+   * mesh transport.
+   *
+   * @param identity local node identity used to sign requests; must not be null
+   * @param transport mesh transport used to reach the peer and receive its pages; must not be null
+   * @throws IllegalArgumentException if either argument is null
+   */
   public CatalogBrowser(IdentityKeys identity, DistributedSearchTransport transport) {
     if (identity == null) {
       throw new IllegalArgumentException("identity is null");

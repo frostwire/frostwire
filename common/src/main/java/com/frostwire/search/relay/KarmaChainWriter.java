@@ -60,6 +60,15 @@ public final class KarmaChainWriter implements KarmaEndorsementSink, AutoCloseab
   private final DhtAdvertiser.Lifecycle lifecycle;
   private final List<Runnable> endorsementListeners = new CopyOnWriteArrayList<>();
 
+  /**
+   * Creates a writer that is never revoked. The persisted chain is loaded from the store; if that
+   * fails the writer stays inert until the next start.
+   *
+   * @param identity identity whose key owns and signs the chain; must not be null
+   * @param blockSource source of Bitcoin block hashes for anchoring; must not be null
+   * @param table store the entries are persisted to; must not be null
+   * @throws IllegalArgumentException if an argument is null
+   */
   public KarmaChainWriter(
       IdentityKeys identity, BlockHeaderSource blockSource, KarmaChainStore table) {
     this(identity, blockSource, table, () -> true);
@@ -251,6 +260,10 @@ public final class KarmaChainWriter implements KarmaEndorsementSink, AutoCloseab
     }
   }
 
+  /**
+   * Unregisters a listener added with {@link #addEndorsementListener}; unknown listeners are
+   * ignored.
+   */
   public void removeEndorsementListener(Runnable listener) {
     endorsementListeners.remove(listener);
   }

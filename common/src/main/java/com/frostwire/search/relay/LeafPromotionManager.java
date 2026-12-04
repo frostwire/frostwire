@@ -37,8 +37,18 @@ public final class LeafPromotionManager {
 
   /** Forwarding endpoints whose fanout can be capped on promotion. */
   public interface ForwardingTarget {
+    /**
+     * Turns search forwarding on or off for this endpoint; called with true on promotion and false
+     * on demotion.
+     */
     void setForwardingEnabled(boolean enabled);
 
+    /**
+     * Caps how many peers this endpoint forwards a search to; called with {@link
+     * #PROMOTED_MAX_FORWARD_TARGETS} on promotion.
+     *
+     * @param maxTargets maximum number of forward targets
+     */
     void setMaxForwardTargets(int maxTargets);
   }
 
@@ -72,6 +82,17 @@ public final class LeafPromotionManager {
   private volatile long lastDemoteMs;
   private ScheduledExecutorService scheduler;
 
+  /**
+   * Creates a manager that decides promotion from the given health signals, which are polled on
+   * each evaluation and must not block.
+   *
+   * @param connectable true when the node accepts unsolicited inbound connections
+   * @param sessionCount number of live mesh sessions
+   * @param uptimeMs how long the node has been up, in milliseconds
+   * @param extraEligible additional gate (for example user settings); promotion needs it to be true
+   *     as well
+   * @throws IllegalArgumentException if any supplier is null
+   */
   public LeafPromotionManager(
       BooleanSupplier connectable,
       IntSupplier sessionCount,
@@ -104,6 +125,7 @@ public final class LeafPromotionManager {
     applyTo(target);
   }
 
+  /** Returns true while this leaf is promoted to a capped forwarder. Thread-safe. */
   public boolean isPromoted() {
     return promoted;
   }
@@ -132,6 +154,10 @@ public final class LeafPromotionManager {
     return promoted;
   }
 
+  /**
+   * Starts a daemon thread that calls {@link #evaluate()} every {@link #CHECK_INTERVAL_MS}, the
+   * first time after one interval. Does nothing if already started.
+   */
   public synchronized void start() {
     if (scheduler != null) {
       return;
@@ -155,6 +181,10 @@ public final class LeafPromotionManager {
         TimeUnit.MILLISECONDS);
   }
 
+  /**
+   * Stops the periodic evaluation started by {@link #start()}; promoted targets keep their current
+   * state. Does nothing if not started.
+   */
   public synchronized void stop() {
     if (scheduler != null) {
       scheduler.shutdownNow();
@@ -162,6 +192,10 @@ public final class LeafPromotionManager {
     }
   }
 
+  /**
+   * Returns false only when the {@value #ENV_TOGGLE} environment variable (or, if unset, the system
+   * property of the same name) is {@code false}, ignoring case; true otherwise.
+   */
   public static boolean promotionEnabledByEnv() {
     String value = System.getenv(ENV_TOGGLE);
     if (value == null || value.isEmpty()) {

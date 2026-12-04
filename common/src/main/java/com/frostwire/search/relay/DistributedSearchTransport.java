@@ -80,6 +80,10 @@ public interface DistributedSearchTransport {
    */
   default void ensureRoute(byte[] peerPub, String host, int rudpPort, long capabilities) {}
 
+  /**
+   * A single-use send created by {@link #createSend} so a caller can run it on its own thread and
+   * cancel it when the search deadline passes.
+   */
   interface SendOperation {
     /** Returns acceptance for delivery, not proof of remote processing. */
     boolean execute();
@@ -88,8 +92,13 @@ public interface DistributedSearchTransport {
     void cancel();
   }
 
+  /**
+   * Registers a listener that receives every inbound payload from the transport's poller thread.
+   * Listeners must filter for the payloads they care about.
+   */
   void addListener(PayloadListener listener);
 
+  /** Unregisters a listener previously added; unknown listeners are ignored. */
   void removeListener(PayloadListener listener);
 
   /**
@@ -101,6 +110,8 @@ public interface DistributedSearchTransport {
   @FunctionalInterface
   interface PayloadListener {
     /**
+     * Called for each inbound payload.
+     *
      * @param sourcePub raw Ed25519 public key of the sender
      * @param payload opaque application payload (envelope demuxed)
      * @param receivedMs epoch millis when the transport received the payload

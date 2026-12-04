@@ -22,6 +22,8 @@ public interface ShareVisibilityPolicy {
   ShareVisibilityPolicy INCLUDE_ALL = infoHashHex -> true;
 
   /**
+   * Tells whether a torrent may be shown in local search results and returned to remote searchers.
+   *
    * @param infoHashHex 40-char hex info-hash (any case)
    * @return true if this torrent may be returned from local/distributed search
    */

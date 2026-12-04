@@ -47,7 +47,10 @@ import java.util.Map;
  */
 public final class LocalSharedTorrentSearchPerformer implements ISearchPerformer {
 
+  /** Source label ({@code "Local"}) put on the results. */
   public static final String SOURCE_NAME = "Local";
+
+  /** Maximum number of rows returned when no limit is given. */
   public static final int DEFAULT_RESULT_LIMIT = 50;
 
   private static final Logger LOG = Logger.getLogger(LocalSharedTorrentSearchPerformer.class);
@@ -62,25 +65,72 @@ public final class LocalSharedTorrentSearchPerformer implements ISearchPerformer
   private boolean stopped;
   private SearchListener listener;
 
+  /**
+   * Creates a performer with the default limit, index ordering and no visibility filter.
+   *
+   * @param token search token echoed to the listener; must be non-negative
+   * @param keywords query text; must not be null
+   * @param index local catalog to query; must not be null
+   * @throws IllegalArgumentException if an argument is null or the token is negative
+   */
   public LocalSharedTorrentSearchPerformer(long token, String keywords, LocalIndex index) {
     this(token, keywords, index, null, null, DEFAULT_RESULT_LIMIT);
   }
 
+  /**
+   * Creates a performer with a custom result limit.
+   *
+   * @param token search token echoed to the listener; must be non-negative
+   * @param keywords query text; must not be null
+   * @param index local catalog to query; must not be null
+   * @param limit maximum number of rows returned; must be positive
+   * @throws IllegalArgumentException if an argument is invalid
+   */
   public LocalSharedTorrentSearchPerformer(
       long token, String keywords, LocalIndex index, int limit) {
     this(token, keywords, index, null, null, limit);
   }
 
+  /**
+   * Creates a performer that sorts results by the publisher's received karma.
+   *
+   * @param token search token echoed to the listener; must be non-negative
+   * @param keywords query text; must not be null
+   * @param index local catalog to query; must not be null
+   * @param karmaCache supplies publisher karma for sorting; null keeps the index order
+   * @throws IllegalArgumentException if an argument is invalid
+   */
   public LocalSharedTorrentSearchPerformer(
       long token, String keywords, LocalIndex index, PeerKarmaCache karmaCache) {
     this(token, keywords, index, karmaCache, null, DEFAULT_RESULT_LIMIT);
   }
 
+  /**
+   * Creates a performer with karma sorting and a custom result limit.
+   *
+   * @param token search token echoed to the listener; must be non-negative
+   * @param keywords query text; must not be null
+   * @param index local catalog to query; must not be null
+   * @param karmaCache supplies publisher karma for sorting; null keeps the index order
+   * @param limit maximum number of rows returned; must be positive
+   * @throws IllegalArgumentException if an argument is invalid
+   */
   public LocalSharedTorrentSearchPerformer(
       long token, String keywords, LocalIndex index, PeerKarmaCache karmaCache, int limit) {
     this(token, keywords, index, karmaCache, null, limit);
   }
 
+  /**
+   * Creates a performer with every option.
+   *
+   * @param token search token echoed to the listener; must be non-negative
+   * @param keywords query text; must not be null
+   * @param index local catalog to query; must not be null
+   * @param karmaCache supplies publisher karma for sorting; null keeps the index order
+   * @param visibility policy deciding which rows may be shown; null shows every row
+   * @param limit maximum number of rows returned; must be positive
+   * @throws IllegalArgumentException if an argument is invalid
+   */
   public LocalSharedTorrentSearchPerformer(
       long token,
       String keywords,
@@ -113,6 +163,7 @@ public final class LocalSharedTorrentSearchPerformer implements ISearchPerformer
     return token;
   }
 
+  /** Returns the query text this performer was created with. */
   public String getKeywords() {
     return keywords;
   }

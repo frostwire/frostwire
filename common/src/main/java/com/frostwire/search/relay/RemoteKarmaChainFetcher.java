@@ -92,6 +92,14 @@ public final class RemoteKarmaChainFetcher implements AutoCloseable {
   private final ThreadPoolExecutor workers;
   private boolean closed;
 
+  /**
+   * Creates a fetcher that caches up to 1024 peers' chains for 60 seconds and verifies them with
+   * offline checks only (no Bitcoin block lookup).
+   *
+   * @param source where a peer's chain manifest and pages are fetched from, for example {@link
+   *     DhtKarmaChainSource}; must not be null
+   * @throws IllegalArgumentException if {@code source} is null
+   */
   public RemoteKarmaChainFetcher(KarmaChainSource source) {
     this(source, 1024, 60_000, System::nanoTime);
   }
@@ -268,6 +276,10 @@ public final class RemoteKarmaChainFetcher implements AutoCloseable {
     }
   }
 
+  /**
+   * Unregisters a listener added with {@link #addVerifiedChainListener}; unknown listeners are
+   * ignored.
+   */
   public void removeVerifiedChainListener(BiConsumer<byte[], List<KarmaChainEntry>> listener) {
     verifiedChainListeners.remove(listener);
   }
@@ -296,6 +308,11 @@ public final class RemoteKarmaChainFetcher implements AutoCloseable {
     return count;
   }
 
+  /**
+   * Returns the number of peers the cache currently holds any state for, including peers whose
+   * lookup has not completed or found no chain, after dropping expired entries. {@link
+   * #cacheSize()} counts only peers with a loaded chain.
+   */
   public synchronized int retainedPeerCount() {
     prune();
     return cache.size();

@@ -63,10 +63,27 @@ public final class IndexAnnouncementPublisher {
   private boolean published;
   private final AtomicLong seq = new AtomicLong(Instant.now().getEpochSecond());
 
+  /**
+   * Creates a publisher with no visibility policy. Public sharing is opt-in, so without a policy no
+   * row is announced; use the three-argument constructor to announce anything.
+   *
+   * @param index local catalog the manifest is built from; must not be null
+   * @param identity identity whose key and salt the item is published under; must not be null
+   * @throws IllegalArgumentException if either argument is null
+   */
   public IndexAnnouncementPublisher(LocalIndex index, IdentityKeys identity) {
     this(index, identity, null);
   }
 
+  /**
+   * Creates a publisher that only announces rows the policy allows to be public (public sharing is
+   * opt-in).
+   *
+   * @param index local catalog the manifest is built from; must not be null
+   * @param identity identity whose key and salt the item is published under; must not be null
+   * @param visibility policy deciding which rows may be announced; null announces none
+   * @throws IllegalArgumentException if the index or identity is null
+   */
   public IndexAnnouncementPublisher(
       LocalIndex index, IdentityKeys identity, ShareVisibilityPolicy visibility) {
     if (index == null) {

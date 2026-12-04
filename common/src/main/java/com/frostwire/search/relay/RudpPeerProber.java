@@ -20,6 +20,15 @@ public final class RudpPeerProber implements PeerProber {
 
   /** What the prober needs from the daemon; {@link IceBridgeClient} is the production one. */
   public interface Daemon {
+    /**
+     * Asks the daemon for the state of the identity handshake with an endpoint, opening it if
+     * needed.
+     *
+     * @param host literal IP address of the endpoint
+     * @param port UDP port of the endpoint
+     * @param cancel true to drop the handshake instead of polling it
+     * @return the handshake state and, once established, the peer's authenticated key
+     */
     IceBridgeClient.ProbeOutcome probe(String host, int port, boolean cancel);
   }
 
@@ -30,10 +39,21 @@ public final class RudpPeerProber implements PeerProber {
 
   private final Daemon daemon;
 
+  /**
+   * Creates a prober that talks to the IceBridge daemon through its control client.
+   *
+   * @param client control client of the daemon; must not be null
+   */
   public RudpPeerProber(IceBridgeClient client) {
     this(client::probe);
   }
 
+  /**
+   * Creates a prober over an arbitrary daemon, mainly for tests.
+   *
+   * @param daemon the handshake backend; must not be null
+   * @throws IllegalArgumentException if {@code daemon} is null
+   */
   public RudpPeerProber(Daemon daemon) {
     if (daemon == null) {
       throw new IllegalArgumentException("daemon is null");

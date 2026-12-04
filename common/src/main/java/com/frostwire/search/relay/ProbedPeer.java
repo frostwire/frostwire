@@ -20,12 +20,23 @@ public final class ProbedPeer {
   private final byte[] pub;
   private final IdentityRecord record;
 
+  /**
+   * Creates a probed peer without an identity record.
+   *
+   * @param pub the authenticated raw 32-byte Ed25519 public key
+   * @throws IllegalArgumentException if the key is not 32 bytes
+   */
   public ProbedPeer(byte[] pub) {
     this(pub, null);
   }
 
   /**
+   * Creates a probed peer with its identity record.
+   *
+   * @param pub the authenticated raw 32-byte Ed25519 public key
    * @param record the peer's signed identity record, or null; its key must be {@code pub}
+   * @throws IllegalArgumentException if the key is not 32 bytes or the record belongs to another
+   *     key
    */
   public ProbedPeer(byte[] pub, IdentityRecord record) {
     if (pub == null || pub.length != 32) {

@@ -57,6 +57,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class DistributedSearchPerformer implements ISearchPerformer {
 
+  /**
+   * Source label ({@code "Distributed"}) put on every result this performer produces, local and
+   * remote alike.
+   */
   public static final String SOURCE_NAME = "Distributed";
 
   private static final Logger LOG = Logger.getLogger(DistributedSearchPerformer.class);
@@ -116,6 +120,19 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
   private final List<DistributedSearchTransport.SendOperation> activeSends =
       new CopyOnWriteArrayList<>();
 
+  /**
+   * Creates a legacy single-shot performer with the default limits: the live search peer fanout
+   * from the topology (see {@link IceBridgeTopology#searchPeerFanout()}), 50 local rows, 25 rows
+   * per peer and a 10 second wait for peers.
+   *
+   * @param token search token echoed to the listener; must be non-negative
+   * @param keywords query text; must not be null
+   * @param localIndex local catalog searched alongside the peers; must not be null
+   * @param peerDirectory directory the target peers are picked from; must not be null
+   * @param identity local identity that signs the requests; must not be null
+   * @param transport mesh transport used to reach the peers; must not be null
+   * @throws IllegalArgumentException if a required argument is null or the token is negative
+   */
   public DistributedSearchPerformer(
       long token,
       String keywords,
@@ -136,6 +153,22 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
         DEFAULT_PEER_TIMEOUT_SEC);
   }
 
+  /**
+   * Creates a legacy single-shot performer with explicit limits.
+   *
+   * @param token search token echoed to the listener; must be non-negative
+   * @param keywords query text; must not be null
+   * @param localIndex local catalog searched alongside the peers; must not be null
+   * @param peerDirectory directory the target peers are picked from; must not be null
+   * @param identity local identity that signs the requests; must not be null
+   * @param transport mesh transport used to reach the peers; must not be null
+   * @param maxPeers maximum number of peers to query, 1 to 64
+   * @param localLimit maximum rows taken from the local index; must be positive
+   * @param peerLimit maximum rows requested from each peer, 1 to {@link
+   *     RemoteSearchRequest#MAX_LIMIT}
+   * @param peerTimeoutSec seconds to wait for peer responses; must be positive
+   * @throws IllegalArgumentException if an argument is null or out of range
+   */
   public DistributedSearchPerformer(
       long token,
       String keywords,
@@ -248,6 +281,8 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
   }
 
   /**
+   * Returns the dynamic querying configuration this performer expands its search with.
+   *
    * @return the dynamic querying config, or {@code null} when this performer uses the legacy
    *     single-shot search.
    */
@@ -260,10 +295,15 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
     return token;
   }
 
+  /** Returns the query text this performer was created with. */
   public String getKeywords() {
     return keywords;
   }
 
+  /**
+   * Returns how many peers a request was sent to so far; grows while the search runs and stays at
+   * its final value afterwards.
+   */
   public int getPeersContacted() {
     return peersContacted.get();
   }

@@ -65,10 +65,24 @@ public final class DhtAdvertiser implements AutoCloseable {
   private ScheduledFuture<?> task;
   private volatile boolean running;
 
+  /**
+   * Creates an advertiser that only publishes the identity record, using the default session.
+   *
+   * @param identityPublisher publishes our identity record; must not be null
+   * @param intervalSec seconds between ticks; must be positive
+   */
   public DhtAdvertiser(IdentityRecordPublisher identityPublisher, long intervalSec) {
     this(identityPublisher, null, intervalSec);
   }
 
+  /**
+   * Creates an advertiser that publishes the identity record and, when given, the index
+   * announcement, with the default session and the peer topic enabled.
+   *
+   * @param identityPublisher publishes our identity record; must not be null
+   * @param indexPublisher publishes our shared-torrent index; null disables index publishing
+   * @param intervalSec seconds between ticks; must be positive
+   */
   public DhtAdvertiser(
       IdentityRecordPublisher identityPublisher,
       IndexAnnouncementPublisher indexPublisher,
@@ -77,6 +91,12 @@ public final class DhtAdvertiser implements AutoCloseable {
   }
 
   /**
+   * Creates an advertiser with explicit session resolution and topic selection. It is never revoked
+   * by a permission predicate (the permission check always allows).
+   *
+   * @param identityPublisher publishes our identity record; must not be null
+   * @param indexPublisher publishes our shared-torrent index; null disables index publishing
+   * @param intervalSec seconds between ticks; must be positive
    * @param sessionSupplier resolves the DHT session each tick; null means {@link
    *     BTEngine#getInstance()} when available
    * @param announcePeerTopic announce under {@code frostwire-peers-v1}
@@ -214,6 +234,7 @@ public final class DhtAdvertiser implements AutoCloseable {
     return lifecycle.awaitStopped(timeout, unit);
   }
 
+  /** Returns true between {@link #start()} and {@link #stop()}, false once stopped or revoked. */
   public boolean isRunning() {
     return running && !lifecycle.isClosed();
   }
@@ -304,18 +325,28 @@ public final class DhtAdvertiser implements AutoCloseable {
     }
   }
 
+  /**
+   * Returns the Unix time in seconds at which the last fully successful tick finished, or 0 if none
+   * has.
+   */
   public long lastTickEpochSec() {
     return lastTickEpochSec.get();
   }
 
+  /**
+   * Returns how many ticks actually published a new identity record (ticks where nothing was due
+   * are not counted).
+   */
   public long identityPublishCount() {
     return identityPublishes.get();
   }
 
+  /** Returns how many ticks published at least one index row. */
   public long indexPublishCount() {
     return indexPublishes.get();
   }
 
+  /** Returns how many ticks completed every enabled stage, including the DHT announces. */
   public long announceCount() {
     return announceCalls.get();
   }

@@ -43,10 +43,24 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
   /** Administratively scoped multicast group (never routed beyond the local network). */
   public static final String GROUP = "239.255.70.88";
 
+  /**
+   * UDP port the beacon listens on and sends its datagrams to, on the multicast group {@link
+   * #GROUP}.
+   */
   public static final int UDP_PORT = 6890;
+
+  /** Milliseconds between two announcements of our own rUDP port. */
   public static final long ANNOUNCE_INTERVAL_MS = 10_000;
+
+  /**
+   * Milliseconds after which a LAN peer that has not been heard from stops being offered by {@link
+   * #fetchEndpoints()}.
+   */
   public static final long ENTRY_TTL_MS = 120_000;
+
+  /** Maximum number of LAN peers remembered; the least recently heard are dropped first. */
   public static final int MAX_ENTRIES = 128;
+
   private static final String MAGIC = "FWIB1";
   private static final int MAX_DATAGRAM = 64;
 
@@ -76,6 +90,9 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
   }
 
   /**
+   * Creates a beacon with explicit networking, mainly so tests can run without multicast.
+   *
+   * @param rudpPort our rUDP port, 1 to 65535, carried in every announcement
    * @param udpPort port the beacon listens on and multicasts to
    * @param unicastTargets peers to announce to directly, for networks that drop multicast
    * @param acceptSender which sender addresses are believed (private LAN addresses in production)

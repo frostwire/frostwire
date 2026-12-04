@@ -40,10 +40,15 @@ public final class DisplayKarma implements Comparable<DisplayKarma> {
     return of(directory.displayKarma(peerPub));
   }
 
+  /** Returns the numeric karma, always finite. */
   public double value() {
     return value;
   }
 
+  /**
+   * Returns the karma formatted with two decimals in the default locale at creation time, the text
+   * every indicator shows.
+   */
   public String text() {
     return text;
   }

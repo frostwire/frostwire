@@ -39,37 +39,61 @@ public final class RelaySearchWiring {
   private volatile ShareVisibilityPolicy visibility;
   private volatile IceBridgeMetrics transportMetrics;
 
+  /** Returns the local shared-torrent index, or null while the relay stack is not wired. */
   public LocalIndex localIndex() {
     return localIndex;
   }
 
+  /**
+   * Sets the local shared-torrent index.
+   *
+   * @return this wiring, for chaining
+   */
   public RelaySearchWiring localIndex(LocalIndex localIndex) {
     this.localIndex = localIndex;
     return this;
   }
 
+  /** Returns the cache of remote peers' karma, or null while the relay stack is not wired. */
   public PeerKarmaCache karmaCache() {
     return karmaCache;
   }
 
+  /**
+   * Sets the cache of remote peers' karma.
+   *
+   * @return this wiring, for chaining
+   */
   public RelaySearchWiring karmaCache(PeerKarmaCache karmaCache) {
     this.karmaCache = karmaCache;
     return this;
   }
 
+  /** Returns the directory of known peers, or null while the relay stack is not wired. */
   public PeerDirectory peerDirectory() {
     return peerDirectory;
   }
 
+  /**
+   * Sets the directory of known peers.
+   *
+   * @return this wiring, for chaining
+   */
   public RelaySearchWiring peerDirectory(PeerDirectory peerDirectory) {
     this.peerDirectory = peerDirectory;
     return this;
   }
 
+  /** Returns the local node identity, or null while the relay stack is not wired. */
   public IdentityKeys identity() {
     return identity;
   }
 
+  /**
+   * Sets the local node identity.
+   *
+   * @return this wiring, for chaining
+   */
   public RelaySearchWiring identity(IdentityKeys identity) {
     this.identity = identity;
     return this;
@@ -94,19 +118,34 @@ public final class RelaySearchWiring {
     return writer == null ? null : PeerKarmaCache.endorsementsGiven(writer.chain().entries());
   }
 
+  /**
+   * Returns the mesh transport used by distributed search, or null while the relay stack is not
+   * running.
+   */
   public DistributedSearchTransport searchTransport() {
     return searchTransport;
   }
 
+  /**
+   * Sets the mesh transport used by distributed search.
+   *
+   * @return this wiring, for chaining
+   */
   public RelaySearchWiring searchTransport(DistributedSearchTransport searchTransport) {
     this.searchTransport = searchTransport;
     return this;
   }
 
+  /** Returns the writer of the local karma chain, or null while the relay stack is not running. */
   public KarmaChainWriter karmaChainWriter() {
     return karmaChainWriter;
   }
 
+  /**
+   * Sets the writer of the local karma chain.
+   *
+   * @return this wiring, for chaining
+   */
   public RelaySearchWiring karmaChainWriter(KarmaChainWriter writer) {
     this.karmaChainWriter = writer;
     return this;
@@ -117,6 +156,12 @@ public final class RelaySearchWiring {
     return visibility;
   }
 
+  /**
+   * Sets the policy that decides which shared transfers a local search may return; null returns
+   * every shared transfer.
+   *
+   * @return this wiring, for chaining
+   */
   public RelaySearchWiring visibility(ShareVisibilityPolicy visibility) {
     this.visibility = visibility;
     return this;
@@ -127,6 +172,11 @@ public final class RelaySearchWiring {
     return transportMetrics;
   }
 
+  /**
+   * Sets the IceBridge transport metrics.
+   *
+   * @return this wiring, for chaining
+   */
   public RelaySearchWiring transportMetrics(IceBridgeMetrics metrics) {
     this.transportMetrics = metrics;
     return this;

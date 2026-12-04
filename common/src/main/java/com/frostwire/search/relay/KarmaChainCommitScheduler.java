@@ -61,6 +61,14 @@ public final class KarmaChainCommitScheduler implements AutoCloseable {
   private ScheduledExecutorService executor;
   private ScheduledFuture<?> task;
 
+  /**
+   * Creates a scheduler that resolves its DHT session from {@code BTEngine} and is never revoked.
+   *
+   * @param writer chain writer whose epoch is committed on each tick; must not be null
+   * @param publisher publishes the chain after each commit; must not be null
+   * @param intervalSec seconds between ticks; must be positive
+   * @throws IllegalArgumentException if an argument is null or the interval is not positive
+   */
   public KarmaChainCommitScheduler(
       KarmaChainWriter writer, KarmaChainPublisher publisher, long intervalSec) {
     this(writer, publisher, intervalSec, () -> true);

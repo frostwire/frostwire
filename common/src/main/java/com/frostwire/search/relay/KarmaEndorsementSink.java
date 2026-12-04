@@ -15,5 +15,12 @@ package com.frostwire.search.relay;
  * thread.
  */
 public interface KarmaEndorsementSink {
+  /**
+   * Called once a download of a torrent published by a peer has completed and that peer should be
+   * credited.
+   *
+   * @param peerEd25519Pub raw 32-byte Ed25519 public key of the publishing peer
+   * @param infoHash the torrent's info hash (20 bytes)
+   */
   void onDownloadCompletedFromPeer(byte[] peerEd25519Pub, byte[] infoHash);
 }

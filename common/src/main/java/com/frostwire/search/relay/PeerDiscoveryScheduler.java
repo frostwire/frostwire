@@ -35,6 +35,13 @@ public final class PeerDiscoveryScheduler {
   private ScheduledFuture<?> task;
   private volatile boolean running;
 
+  /**
+   * Creates a scheduler; call {@link #start()} to begin.
+   *
+   * @param discovery the discovery run on each tick; must not be null
+   * @param intervalSec seconds between ticks; must be positive
+   * @throws IllegalArgumentException if the discovery is null or the interval is not positive
+   */
   public PeerDiscoveryScheduler(PeerDiscovery discovery, long intervalSec) {
     if (discovery == null) {
       throw new IllegalArgumentException("discovery is null");
@@ -46,6 +53,10 @@ public final class PeerDiscoveryScheduler {
     this.intervalSec = intervalSec;
   }
 
+  /**
+   * Starts a daemon thread that runs {@link #tick()} immediately and then every interval, at a
+   * fixed rate. Does nothing if already running.
+   */
   public void start() {
     if (running) {
       return;
@@ -56,6 +67,10 @@ public final class PeerDiscoveryScheduler {
     LOG.info("PeerDiscoveryScheduler started, interval=" + intervalSec + "s");
   }
 
+  /**
+   * Cancels the periodic task and shuts the thread down, waiting up to 2 seconds for a running tick
+   * before interrupting it. Does nothing if not running.
+   */
   public void stop() {
     if (!running) {
       return;
@@ -80,6 +95,7 @@ public final class PeerDiscoveryScheduler {
     LOG.info("PeerDiscoveryScheduler stopped");
   }
 
+  /** Returns true between {@link #start()} and {@link #stop()}. */
   public boolean isRunning() {
     return running;
   }
@@ -100,10 +116,12 @@ public final class PeerDiscoveryScheduler {
     }
   }
 
+  /** Returns how many new endpoints all ticks together have registered since creation. */
   public long totalDiscovered() {
     return totalDiscovered.get();
   }
 
+  /** Returns how many discovery passes have been started since creation, including failed ones. */
   public long totalTicks() {
     return totalTicks.get();
   }

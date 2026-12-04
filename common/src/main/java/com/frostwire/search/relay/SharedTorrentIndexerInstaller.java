@@ -29,6 +29,16 @@ public final class SharedTorrentIndexerInstaller {
     return install(engine, index, identity, null);
   }
 
+  /**
+   * Creates an indexer with a real node identity and chains it into the engine's listeners, keeping
+   * any listener already installed.
+   *
+   * @param engine BitTorrent engine whose downloads are indexed
+   * @param index index that receives the torrents
+   * @param identity node identity recorded as publisher of the indexed torrents
+   * @param indexChangedListener run after the index changes; null for none
+   * @return the installed indexer
+   */
   public static SharedTorrentIndexer install(
       BTEngine engine, LocalIndex index, IdentityKeys identity, Runnable indexChangedListener) {
     SharedTorrentIndexer indexer = new SharedTorrentIndexer(index, identity, indexChangedListener);
