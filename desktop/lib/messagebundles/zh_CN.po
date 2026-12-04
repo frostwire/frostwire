@@ -7300,3 +7300,27 @@ msgstr "要解决此问题，请关闭 Smart App Control（Windows 安全中心 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
 msgid "Telluride could not download the video:"
 msgstr "Telluride 无法下载该视频:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
+msgid "Show I2P Router Switch"
+msgstr "显示 I2P 路由器开关"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: off. Click to turn on."
+msgstr "I2P 路由器：已关闭。点击开启。"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: starting..."
+msgstr "I2P 路由器：正在启动..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: running. Click to turn off."
+msgstr "I2P 路由器：运行中。点击关闭。"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: stopping..."
+msgstr "I2P 路由器：正在停止..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router could not start: {0}"
+msgstr "I2P 路由器无法启动：{0}"

@@ -7092,3 +7092,27 @@ msgstr "Chun é a réiteach, cuir Smart App Control as (Windows Security > App &
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
 msgid "Telluride could not download the video:"
 msgstr "Níor éirigh le Telluride an físeán a íoslódáil:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
+msgid "Show I2P Router Switch"
+msgstr "Taispeáin lasc ródaire I2P"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: off. Click to turn on."
+msgstr "Ródaire I2P: as. Cliceáil chun é a chur air."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: starting..."
+msgstr "Ródaire I2P: ag tosú..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: running. Click to turn off."
+msgstr "Ródaire I2P: ag rith. Cliceáil chun é a chur as."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: stopping..."
+msgstr "Ródaire I2P: ag stopadh..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router could not start: {0}"
+msgstr "Níorbh fhéidir an ródaire I2P a thosú: {0}"

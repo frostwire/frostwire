@@ -6944,3 +6944,27 @@ msgstr "I'w drwsio, diffoddwch Smart App Control (Windows Security > App & brows
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
 msgid "Telluride could not download the video:"
 msgstr "Methodd Telluride â lawrlwytho'r fideo:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
+msgid "Show I2P Router Switch"
+msgstr "Dangos switsh llwybrydd I2P"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: off. Click to turn on."
+msgstr "Llwybrydd I2P: i ffwrdd. Cliciwch i'w droi ymlaen."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: starting..."
+msgstr "Llwybrydd I2P: yn cychwyn..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: running. Click to turn off."
+msgstr "Llwybrydd I2P: yn rhedeg. Cliciwch i'w droi i ffwrdd."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: stopping..."
+msgstr "Llwybrydd I2P: yn stopio..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router could not start: {0}"
+msgstr "Methwyd cychwyn y llwybrydd I2P: {0}"

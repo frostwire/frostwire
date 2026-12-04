@@ -6663,3 +6663,27 @@ msgstr "כדי לפתור זאת, כבו את Smart App Control (Windows Securit
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
 msgid "Telluride could not download the video:"
 msgstr "Telluride לא הצליח להוריד את הסרטון:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
+msgid "Show I2P Router Switch"
+msgstr "הצג את מתג נתב I2P"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: off. Click to turn on."
+msgstr "נתב I2P: כבוי. לחצו כדי להפעיל."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: starting..."
+msgstr "נתב I2P: מתחיל..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: running. Click to turn off."
+msgstr "נתב I2P: פועל. לחצו כדי לכבות."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: stopping..."
+msgstr "נתב I2P: נעצר..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router could not start: {0}"
+msgstr "לא ניתן היה להפעיל את נתב I2P: {0}"

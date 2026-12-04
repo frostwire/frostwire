@@ -6854,3 +6854,27 @@ msgstr "ਇਸਨੂੰ ਠੀਕ ਕਰਨ ਲਈ Smart App Control ਬੰਦ �
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
 msgid "Telluride could not download the video:"
 msgstr "Telluride ਵੀਡੀਓ ਡਾਊਨਲੋਡ ਨਹੀਂ ਕਰ ਸਕਿਆ:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
+msgid "Show I2P Router Switch"
+msgstr "I2P ਰਾਊਟਰ ਸਵਿੱਚ ਦਿਖਾਓ"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: off. Click to turn on."
+msgstr "I2P ਰਾਊਟਰ: ਬੰਦ। ਚਾਲੂ ਕਰਨ ਲਈ ਕਲਿੱਕ ਕਰੋ।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: starting..."
+msgstr "I2P ਰਾਊਟਰ: ਸ਼ੁਰੂ ਹੋ ਰਿਹਾ ਹੈ..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: running. Click to turn off."
+msgstr "I2P ਰਾਊਟਰ: ਚੱਲ ਰਿਹਾ ਹੈ। ਬੰਦ ਕਰਨ ਲਈ ਕਲਿੱਕ ਕਰੋ।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router: stopping..."
+msgstr "I2P ਰਾਊਟਰ: ਬੰਦ ਹੋ ਰਿਹਾ ਹੈ..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
+msgid "I2P router could not start: {0}"
+msgstr "I2P ਰਾਊਟਰ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋ ਸਕਿਆ: {0}"
