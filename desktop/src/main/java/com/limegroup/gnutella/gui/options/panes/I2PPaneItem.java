@@ -18,7 +18,6 @@
 
 package com.limegroup.gnutella.gui.options.panes;
 
-import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
 import com.limegroup.gnutella.settings.ConnectionSettings;
@@ -222,24 +221,17 @@ public final class I2PPaneItem extends AbstractPaneItem {
     ConnectionSettings.I2P_INBOUND_LENGTH.setValue(inboundLen);
     ConnectionSettings.I2P_OUTBOUND_LENGTH.setValue(outboundLen);
     EngineSettings.apply(
-        settings -> {
-          if (i2pEnabled && i2pHost != null && !i2pHost.isEmpty()) {
-            settings.setString(settings_pack.string_types.i2p_hostname.swigValue(), i2pHost);
-            settings.setInteger(settings_pack.int_types.i2p_port.swigValue(), i2pPort);
-            settings.setBoolean(
-                settings_pack.bool_types.allow_i2p_mixed.swigValue(), i2pAllowMixed);
-            settings.setInteger(
-                settings_pack.int_types.i2p_inbound_quantity.swigValue(), inboundQty);
-            settings.setInteger(
-                settings_pack.int_types.i2p_outbound_quantity.swigValue(), outboundQty);
-            settings.setInteger(settings_pack.int_types.i2p_inbound_length.swigValue(), inboundLen);
-            settings.setInteger(
-                settings_pack.int_types.i2p_outbound_length.swigValue(), outboundLen);
-          } else {
-            // Disable I2P by setting empty hostname
-            settings.setString(settings_pack.string_types.i2p_hostname.swigValue(), "");
-          }
-        });
+        settings ->
+            EngineSettings.fillI2p(
+                settings,
+                i2pEnabled,
+                i2pHost,
+                i2pPort,
+                i2pAllowMixed,
+                inboundQty,
+                outboundQty,
+                inboundLen,
+                outboundLen));
   }
 
   public boolean isDirty() {

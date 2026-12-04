@@ -1,0 +1,119 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     Licensed under GPL v3. See LICENSE file.
+ */
+
+package com.frostwire.i2p;
+
+import com.frostwire.i2p.I2pRouterLifecycle.State;
+import com.frostwire.jlibtorrent.SettingsPack;
+import com.limegroup.gnutella.gui.options.panes.EngineSettings;
+import com.limegroup.gnutella.settings.ConnectionSettings;
+import java.io.File;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import org.limewire.util.CommonUtils;
+
+/**
+ * FrostWire's own I2P router, as the desktop uses it: the user turns it on and off (it never starts
+ * by itself), and while it runs libtorrent talks to its SAM bridge. When it is started the engine
+ * is pointed at the built-in bridge (loopback, its own port); when it stops, or is about to, the
+ * engine goes back to what the user saved in Options (an external router, or no I2P).
+ *
+ * <p>The engine calls go through {@code engine}, which hands them to the background queue; this
+ * class never touches libtorrent on the caller's thread.
+ */
+public final class BuiltinI2pRouter {
+
+  private static BuiltinI2pRouter instance;
+
+  private final I2pRouterLifecycle lifecycle;
+  private final Consumer<Consumer<SettingsPack>> engine;
+  private final IntSupplier samPort;
+
+  /** True while the engine points at the built-in bridge. */
+  private boolean engineUsesBuiltin;
+
+  public BuiltinI2pRouter(
+      I2pRouterLifecycle.Runner runner,
+      Consumer<Consumer<SettingsPack>> engine,
+      IntSupplier samPort) {
+    this.engine = engine;
+    this.samPort = samPort;
+    this.lifecycle = new I2pRouterLifecycle(runner);
+    lifecycle.addListener((state, error) -> onState(state));
+  }
+
+  /** The one built-in router of this FrostWire, created on first use (not started). */
+  public static synchronized BuiltinI2pRouter instance() {
+    if (instance == null) {
+      File dir = new File(CommonUtils.getUserSettingsDir(), "i2p");
+      instance =
+          new BuiltinI2pRouter(
+              new EmbeddedI2pRunner(
+                  dir,
+                  ConnectionSettings.I2P_BUILTIN_SAM_PORT.getValue(),
+                  ConnectionSettings.I2P_BUILTIN_I2CP_PORT.getValue()),
+              EngineSettings::apply,
+              ConnectionSettings.I2P_BUILTIN_SAM_PORT::getValue);
+    }
+    return instance;
+  }
+
+  public I2pRouterLifecycle lifecycle() {
+    return lifecycle;
+  }
+
+  /** Turns the router on if it is off. */
+  public boolean turnOn() {
+    return lifecycle.start();
+  }
+
+  /** Turns the router off, and the engine back to the saved I2P settings. */
+  public boolean turnOff() {
+    return lifecycle.stop();
+  }
+
+  private void onState(State state) {
+    switch (state) {
+      case STARTED:
+        synchronized (this) {
+          engineUsesBuiltin = true;
+        }
+        engine.accept(
+            settings ->
+                EngineSettings.fillI2p(
+                    settings,
+                    true,
+                    "127.0.0.1",
+                    samPort.getAsInt(),
+                    ConnectionSettings.I2P_ALLOW_MIXED.getValue(),
+                    ConnectionSettings.I2P_INBOUND_QUANTITY.getValue(),
+                    ConnectionSettings.I2P_OUTBOUND_QUANTITY.getValue(),
+                    ConnectionSettings.I2P_INBOUND_LENGTH.getValue(),
+                    ConnectionSettings.I2P_OUTBOUND_LENGTH.getValue()));
+        break;
+      case STOPPING:
+        restoreSavedSettings();
+        break;
+      case OFF:
+        // a stop already restored them; a start that failed never pointed the engine here
+        restoreSavedSettings();
+        break;
+      default:
+        break;
+    }
+  }
+
+  private void restoreSavedSettings() {
+    synchronized (this) {
+      if (!engineUsesBuiltin) {
+        return;
+      }
+      engineUsesBuiltin = false;
+    }
+    engine.accept(EngineSettings::fillSavedI2p);
+  }
+}

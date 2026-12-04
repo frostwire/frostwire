@@ -88,6 +88,18 @@ public final class ConnectionSettings extends LimeProps {
       FACTORY.createIntSetting("I2P_INBOUND_LENGTH", 3);
   public static final IntSetting I2P_OUTBOUND_LENGTH =
       FACTORY.createIntSetting("I2P_OUTBOUND_LENGTH", 3);
+
+  /**
+   * The port FrostWire's own I2P router offers its SAM bridge on (not 7656, which other routers
+   * use).
+   */
+  public static final IntSetting I2P_BUILTIN_SAM_PORT =
+      FACTORY.createIntSetting("I2P_BUILTIN_SAM_PORT", 17656);
+
+  /** The loopback port the built-in router's I2CP interface listens on. */
+  public static final IntSetting I2P_BUILTIN_I2CP_PORT =
+      FACTORY.createIntSetting("I2P_BUILTIN_I2CP_PORT", 17654);
+
   public static final StringSetting NATPMP_GATEWAY =
       FACTORY.createStringSetting("NATPMP_GATEWAY", "");
   public static final IntSetting NATPMP_LEASE_DURATION =
