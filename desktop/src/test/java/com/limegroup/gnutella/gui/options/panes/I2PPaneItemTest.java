@@ -82,7 +82,7 @@ class I2PPaneItemTest {
   @Test
   void everythingIsDisabledUntilI2PIsEnabled() throws Exception {
     I2PPaneItem pane = open();
-    assertFalse(box(pane, "Enable I2P Support").isSelected());
+    assertFalse(box(pane, "Use my own I2P router instead (external)").isSelected());
     assertFalse(host(pane).isEnabled());
     assertFalse(box(pane, "Allow mixed mode (I2P + regular peers)").isEnabled());
     assertEquals(5, numbers(pane).size());
@@ -91,7 +91,7 @@ class I2PPaneItemTest {
     }
     assertFalse(pane.isDirty());
 
-    box(pane, "Enable I2P Support").setSelected(true);
+    box(pane, "Use my own I2P router instead (external)").setSelected(true);
     assertTrue(host(pane).isEnabled());
     assertTrue(box(pane, "Allow mixed mode (I2P + regular peers)").isEnabled());
     for (WholeNumberField field : numbers(pane)) {
@@ -121,7 +121,7 @@ class I2PPaneItemTest {
   @Test
   void enablingI2PAndApplyingSavesItAndConfiguresTheEngine() throws Exception {
     I2PPaneItem pane = open();
-    box(pane, "Enable I2P Support").setSelected(true);
+    box(pane, "Use my own I2P router instead (external)").setSelected(true);
     host(pane).setText("127.0.0.1");
     numbers(pane).get(0).setValue(7657);
     numbers(pane).get(1).setValue(4);
@@ -147,7 +147,7 @@ class I2PPaneItemTest {
     ConnectionSettings.I2P_ENABLED.setValue(true);
     ConnectionSettings.I2P_HOSTNAME.setValue("127.0.0.1");
     I2PPaneItem pane = open();
-    box(pane, "Enable I2P Support").setSelected(false);
+    box(pane, "Use my own I2P router instead (external)").setSelected(false);
     pane.applyOptions();
     assertFalse(ConnectionSettings.I2P_ENABLED.getValue());
     assertEquals(1, engine.applied.size());
@@ -159,7 +159,7 @@ class I2PPaneItemTest {
   void tunnelQuantitiesOutsideOneToSixteenAreRefused() throws Exception {
     for (int[] bad : new int[][] {{0, 3}, {17, 3}, {3, 0}, {3, 17}}) {
       I2PPaneItem pane = open();
-      box(pane, "Enable I2P Support").setSelected(true);
+      box(pane, "Use my own I2P router instead (external)").setSelected(true);
       host(pane).setText("127.0.0.1");
       numbers(pane).get(1).setValue(bad[0]);
       numbers(pane).get(2).setValue(bad[1]);
@@ -176,7 +176,7 @@ class I2PPaneItemTest {
   void tunnelHopsOutsideZeroToSevenAreRefused() throws Exception {
     for (int[] bad : new int[][] {{8, 3}, {3, 8}}) {
       I2PPaneItem pane = open();
-      box(pane, "Enable I2P Support").setSelected(true);
+      box(pane, "Use my own I2P router instead (external)").setSelected(true);
       host(pane).setText("127.0.0.1");
       numbers(pane).get(3).setValue(bad[0]);
       numbers(pane).get(4).setValue(bad[1]);

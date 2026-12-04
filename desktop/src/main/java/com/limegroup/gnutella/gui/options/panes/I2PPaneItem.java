@@ -31,9 +31,11 @@ import javax.swing.*;
 public final class I2PPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("I2P Options");
   private static final String LABEL =
-      I18n.tr("Configure I2P for anonymous BitTorrent. Requires I2P router running locally.");
+      I18n.tr(
+          "FrostWire has its own I2P router built in: turn it on with the I2P switch in the status bar, there is nothing else to install.");
 
-  private final JCheckBox I2P_ENABLED_CHECKBOX = new JCheckBox(I18n.tr("Enable I2P Support"));
+  private final JCheckBox I2P_ENABLED_CHECKBOX =
+      new JCheckBox(I18n.tr("Use my own I2P router instead (external)"));
   private final JCheckBox I2P_ALLOW_MIXED_CHECKBOX =
       new JCheckBox(I18n.tr("Allow mixed mode (I2P + regular peers)"));
 
@@ -62,7 +64,7 @@ public final class I2PPaneItem extends AbstractPaneItem {
 
     // SAM Bridge settings
     BoxPanel bridgePanel = new BoxPanel(BoxPanel.X_AXIS);
-    String hostLabelKey = I18n.tr("SAM Bridge Host:");
+    String hostLabelKey = I18n.tr("External router address (SAM bridge):");
     LabeledComponent comp =
         new LabeledComponent(
             hostLabelKey, I2P_HOST_FIELD, LabeledComponent.NO_GLUE, LabeledComponent.LEFT);
@@ -75,6 +77,11 @@ public final class I2PPaneItem extends AbstractPaneItem {
             portLabelKey, I2P_PORT_FIELD, LabeledComponent.NO_GLUE, LabeledComponent.LEFT);
     bridgePanel.add(comp.getComponent());
     add(bridgePanel);
+    // What happens when both routers exist (BuiltinI2pRouter: the built-in one wins while it runs)
+    add(
+        TorrentNetworkChoice.plainNote(
+            I18n.tr(
+                "If the built-in router is running, FrostWire uses it. When you turn it off, FrostWire goes back to the external router set here, if there is one.")));
 
     // Mixed mode checkbox
     add(I2P_ALLOW_MIXED_CHECKBOX);

@@ -4415,22 +4415,24 @@ msgid "I2P Options"
 msgstr "I2P অপশন"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
-msgid ""
-"Configure I2P for anonymous BitTorrent. Requires I2P router running locally."
+msgid "FrostWire has its own I2P router built in: turn it on with the I2P switch in the status bar, there is nothing else to install."
 msgstr ""
-"অনামী BitTorrent এর জন্য I2P কনফিগার করুন। স্থানীয়ভাবে চলমান I2P রাউটার প্রয়োজন।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
-msgid "Enable I2P Support"
-msgstr "I2P সাপোর্ট সক্ষম করুন"
+msgid "Use my own I2P router instead (external)"
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:39
 msgid "Allow mixed mode (I2P + regular peers)"
 msgstr "মিশ্র মোড অনুমতি দিন (I2P + নিয়মিত পিয়ার্স)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:63
-msgid "SAM Bridge Host:"
-msgstr "SAM ব্রিজ হোস্ট:"
+msgid "External router address (SAM bridge):"
+msgstr ""
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:65
+msgid "If the built-in router is running, FrostWire uses it. When you turn it off, FrostWire goes back to the external router set here, if there is one."
+msgstr ""
 
 #.
 #. Constant for the key of the locale-specific `String` for the
