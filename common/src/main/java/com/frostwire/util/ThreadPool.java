@@ -44,6 +44,16 @@ public class ThreadPool extends ThreadPoolExecutor {
   private final ThreadLocal<StringBuilder> nameBuilder =
       ThreadLocal.withInitial(() -> new StringBuilder(64));
 
+  /**
+   * Creates a fixed size pool: core and maximum size are both {@code maximumPoolSize}, idle time
+   * out is one second. Its threads have a 512 KB stack and are renamed to {@code
+   * <name>-thread-<n>-...} while they run a task.
+   *
+   * @param name base name used for the pool's threads
+   * @param maximumPoolSize number of threads, also the core size
+   * @param workQueue queue where tasks wait when all threads are busy
+   * @param daemon whether the pool's threads are daemon threads
+   */
   public ThreadPool(
       String name, int maximumPoolSize, BlockingQueue<Runnable> workQueue, boolean daemon) {
     super(
@@ -56,6 +66,19 @@ public class ThreadPool extends ThreadPoolExecutor {
     this.name = name;
   }
 
+  /**
+   * Creates a pool with explicit sizing. Its threads have a 512 KB stack and are renamed to {@code
+   * <name>-thread-<n>-...} while they run a task.
+   *
+   * @param name base name used for the pool's threads
+   * @param corePoolSize number of threads kept in the pool
+   * @param maximumPoolSize maximum number of threads (only reached when the queue is bounded and
+   *     full)
+   * @param keepAliveTimeInSeconds how long threads above the core size stay idle before ending, in
+   *     seconds
+   * @param workQueue queue where tasks wait when all core threads are busy
+   * @param daemon whether the pool's threads are daemon threads
+   */
   public ThreadPool(
       String name,
       int corePoolSize,
@@ -73,20 +96,48 @@ public class ThreadPool extends ThreadPoolExecutor {
     this.name = name;
   }
 
+  /**
+   * Creates a fixed size pool with an unbounded queue, wrapped so that callers cannot reconfigure
+   * it.
+   *
+   * @param name base name used for the pool's threads
+   * @param maxThreads number of threads; tasks beyond that wait in the queue
+   * @param daemon whether the pool's threads are daemon threads
+   */
   public static ExecutorService newThreadPool(String name, int maxThreads, boolean daemon) {
     ThreadPool pool = new ThreadPool(name, maxThreads, new LinkedBlockingQueue<>(), daemon);
     return Executors.unconfigurableExecutorService(pool);
   }
 
+  /**
+   * Creates a pool of non-daemon threads; see {@link #newThreadPool(String, int, boolean)}.
+   *
+   * @param name base name used for the pool's threads
+   * @param maxThreads number of threads; tasks beyond that wait in the queue
+   */
   public static ExecutorService newThreadPool(String name, int maxThreads) {
     return newThreadPool(name, maxThreads, false);
   }
 
+  /**
+   * Creates a pool with no practical thread limit (the size is {@code Integer.MAX_VALUE}, so a new
+   * thread is started for each submitted task and tasks never queue), wrapped so that callers
+   * cannot reconfigure it.
+   *
+   * @param name base name used for the pool's threads
+   * @param daemon whether the pool's threads are daemon threads
+   */
   public static ExecutorService newThreadPool(String name, boolean daemon) {
     ThreadPool pool = new ThreadPool(name, Integer.MAX_VALUE, new LinkedBlockingQueue<>(), daemon);
     return Executors.unconfigurableExecutorService(pool);
   }
 
+  /**
+   * Creates a pool of non-daemon threads with no practical thread limit; see {@link
+   * #newThreadPool(String, boolean)}.
+   *
+   * @param name base name used for the pool's threads
+   */
   public static ExecutorService newThreadPool(String name) {
     return newThreadPool(name, false);
   }

@@ -22,6 +22,11 @@ public record SessionLimits(
     int uploadRateLimit,
     boolean dhtRunning) {
 
+  /**
+   * Returns a copy of these limits with the maximum number of simultaneous connections changed.
+   *
+   * @param value the new maximum number of connections
+   */
   public SessionLimits withMaxConnections(int value) {
     return new SessionLimits(
         value,
@@ -33,6 +38,11 @@ public record SessionLimits(
         dhtRunning);
   }
 
+  /**
+   * Returns a copy of these limits with the maximum size of the peer list changed.
+   *
+   * @param value the new maximum number of known peers
+   */
   public SessionLimits withMaxPeers(int value) {
     return new SessionLimits(
         maxConnections,
@@ -44,6 +54,11 @@ public record SessionLimits(
         dhtRunning);
   }
 
+  /**
+   * Returns a copy of these limits with the number of torrents allowed to download at once changed.
+   *
+   * @param value the new maximum number of active downloads
+   */
   public SessionLimits withMaxActiveDownloads(int value) {
     return new SessionLimits(
         maxConnections,
@@ -55,6 +70,11 @@ public record SessionLimits(
         dhtRunning);
   }
 
+  /**
+   * Returns a copy of these limits with the number of torrents allowed to seed at once changed.
+   *
+   * @param value the new maximum number of active seeds
+   */
   public SessionLimits withMaxActiveSeeds(int value) {
     return new SessionLimits(
         maxConnections,
@@ -66,6 +86,11 @@ public record SessionLimits(
         dhtRunning);
   }
 
+  /**
+   * Returns a copy of these limits with the session-wide download rate limit changed.
+   *
+   * @param value the new limit in bytes per second
+   */
   public SessionLimits withDownloadRateLimit(int value) {
     return new SessionLimits(
         maxConnections,
@@ -77,6 +102,11 @@ public record SessionLimits(
         dhtRunning);
   }
 
+  /**
+   * Returns a copy of these limits with the session-wide upload rate limit changed.
+   *
+   * @param value the new limit in bytes per second
+   */
   public SessionLimits withUploadRateLimit(int value) {
     return new SessionLimits(
         maxConnections,
@@ -88,6 +118,11 @@ public record SessionLimits(
         dhtRunning);
   }
 
+  /**
+   * Returns a copy of these limits with the DHT state changed.
+   *
+   * @param value whether the DHT is running
+   */
   public SessionLimits withDhtRunning(boolean value) {
     return new SessionLimits(
         maxConnections,

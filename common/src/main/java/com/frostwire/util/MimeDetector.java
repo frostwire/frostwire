@@ -22,15 +22,30 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
+ * Looks up the MIME type of a file from its extension, with a built-in table of extensions. The
+ * table is built lazily on first use without synchronization, which is harmless because every
+ * thread builds the same content.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class MimeDetector {
+  /**
+   * MIME type returned for an extension that is not in the table, {@code application/octet-stream}.
+   */
   public static final String UNKNOWN = "application/octet-stream";
+
   private static Map<String, String> map = null;
 
   private MimeDetector() {}
 
+  /**
+   * Returns the MIME type for a file extension.
+   *
+   * @param ext the extension without the dot, in the case used by the table (lowercase), for
+   *     example {@code mp3}
+   * @return the MIME type, or {@link #UNKNOWN} when the extension is not known
+   */
   public static String getMimeType(String ext) {
     ensureMap();
     return map.containsKey(ext) ? map.get(ext) : UNKNOWN;

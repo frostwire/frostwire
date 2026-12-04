@@ -19,6 +19,9 @@
 package com.frostwire.bittorrent;
 
 /**
+ * Convenience base class of {@link BTEngineListener} with empty implementations of the callbacks,
+ * for listeners that care about only some of them.
+ *
  * @author gubatron
  * @author aldenml
  */

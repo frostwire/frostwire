@@ -24,6 +24,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
+ * The payment or donation information a torrent's publisher stores in the {@code paymentOptions}
+ * dictionary of the torrent's info section: a Bitcoin URI and/or a PayPal URL, plus the name of the
+ * item they are for (which is not serialized).
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -43,19 +47,30 @@ public class PaymentOptions implements Mappable<String, Map<String, String>> {
 
   private String itemName;
 
+  /** Creates an empty set of payment options. */
   public PaymentOptions() {
     bitcoin = null;
     paypalUrl = null;
   }
 
+  /**
+   * Creates payment options.
+   *
+   * @param bitcoin a BIP-21 {@code bitcoin:} URI, or {@code null}
+   * @param paypal the PayPal URL, or {@code null}
+   */
   public PaymentOptions(String bitcoin, String paypal) {
     this.bitcoin = bitcoin;
     this.paypalUrl = paypal;
   }
 
   /**
-   * @param paymentOptionsMap a torrent's {@code paymentOptions} dictionary, in the form {@link
-   *     Bencode#decode} returns
+   * Reads payment options from a decoded bencode dictionary. The map is expected to contain a
+   * {@code paymentOptions} key whose value holds {@code bitcoin} and {@code paypalUrl}; when it
+   * does not, both fields are {@code null}.
+   *
+   * @param paymentOptionsMap a map in the form {@link Bencode#decode} returns that holds the {@code
+   *     paymentOptions} dictionary under that key
    */
   public PaymentOptions(Map<String, Object> paymentOptionsMap) {
     // Inner options that aren't a dictionary read as none; a non-string field as null.
@@ -70,6 +85,11 @@ public class PaymentOptions implements Mappable<String, Map<String, String>> {
     }
   }
 
+  /**
+   * Returns the form stored in the torrent: a map with the single key {@code paymentOptions} that
+   * maps to the non-empty {@code bitcoin} and {@code paypalUrl} values, or an empty map when both
+   * are missing.
+   */
   public Map<String, Map<String, String>> asMap() {
     Map<String, String> innerMap = new HashMap<>();
     if (!StringUtils.isNullOrEmpty(bitcoin)) {
@@ -85,20 +105,34 @@ public class PaymentOptions implements Mappable<String, Map<String, String>> {
     return paymentOptions;
   }
 
+  /**
+   * Returns the name of the item these options are for (shown next to the payment buttons), or
+   * {@code null} if none was set.
+   */
   public String getItemName() {
     return itemName;
   }
 
+  /**
+   * Sets the name of the item these options are for. It is kept in memory only and is not written
+   * by {@link #asMap()}.
+   *
+   * @param name the display name, may be {@code null}
+   */
   public void setItemName(String name) {
     itemName = name;
   }
 
+  /** Returns {@code true} when neither a Bitcoin URI nor a PayPal URL is set. */
   public boolean isEmpty() {
     return bitcoin == null && paypalUrl == null;
   }
 
+  /** The payment methods FrostWire can offer for a torrent. */
   public enum PaymentMethod {
+    /** Payment through a {@code bitcoin:} URI (see {@link #bitcoin}). */
     BITCOIN,
+    /** Payment through a PayPal URL (see {@link #paypalUrl}). */
     PAYPAL
   }
 }

@@ -54,7 +54,12 @@ import okio.Okio;
  * @author aldenml
  */
 public class OkHttpClientWrapper extends AbstractHttpClient {
+  /**
+   * Connection pool shared by every OkHttp client of the process (up to 8 idle connections kept for
+   * 30 seconds). {@link #cancelAllRequests()} evicts it.
+   */
   public static final ConnectionPool CONNECTION_POOL = new ConnectionPool(8, 30, TimeUnit.SECONDS);
+
   private static final Logger LOG = Logger.getLogger(OkHttpClientWrapper.class);
 
   /** Maximum response body size for get() (16 MB). Prevents OOM from malicious servers. */
@@ -69,10 +74,21 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
   private final ThreadPool pool;
   private final OkHttpClient sharedClient;
 
+  /**
+   * Creates a client whose requests are dispatched on the given pool, with HTTP/2 allowed.
+   *
+   * @param pool the thread pool used by the OkHttp dispatcher
+   */
   public OkHttpClientWrapper(final ThreadPool pool) {
     this(pool, false);
   }
 
+  /**
+   * Creates a client whose requests are dispatched on the given pool.
+   *
+   * @param pool the thread pool used by the OkHttp dispatcher
+   * @param http1Only {@code true} to restrict the client to HTTP/1.1
+   */
   public OkHttpClientWrapper(final ThreadPool pool, boolean http1Only) {
     this.pool = pool;
     OkHttpClient.Builder builder = newOkHttpClient(pool);
@@ -82,6 +98,11 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
     this.sharedClient = builder.build();
   }
 
+  /**
+   * Evicts every connection of the shared {@link #CONNECTION_POOL} from a new background thread,
+   * which closes the idle ones. Used when searches are canceled and when the app shuts down.
+   * Returns immediately and never throws.
+   */
   public static void cancelAllRequests() {
     try {
       // We're in common so we'll just fire off this one thread here.
@@ -100,6 +121,14 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
     }
   }
 
+  /**
+   * Creates the OkHttp builder shared by all FrostWire clients: dispatcher on {@code pool}, the
+   * shared {@link #CONNECTION_POOL}, redirects followed, a 10 second connect timeout, a 5 second
+   * ping interval and the trust settings of {@link #configNullSsl(OkHttpClient.Builder)}.
+   *
+   * @param pool the thread pool used by the OkHttp dispatcher
+   * @return a configured builder, not yet built
+   */
   public static OkHttpClient.Builder newOkHttpClient(ThreadPool pool) {
     OkHttpClient.Builder searchClient = new OkHttpClient.Builder();
     searchClient.dispatcher(new Dispatcher(pool));
@@ -111,6 +140,16 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
     return searchClient;
   }
 
+  /**
+   * Configures the builder's TLS: certificates are checked by {@link
+   * com.frostwire.util.Ssl#nullTrustManager()} instead of the platform trust store, only host names
+   * accepted by {@link com.frostwire.util.Ssl#fwHostnameVerifier()} are allowed, redirects between
+   * HTTP and HTTPS are followed, and clear text plus all TLS versions and cipher suites are
+   * enabled.
+   *
+   * @param b the builder to configure
+   * @return the same builder
+   */
   public static OkHttpClient.Builder configNullSsl(OkHttpClient.Builder b) {
     b.followSslRedirects(true);
     b.hostnameVerifier(Ssl.fwHostnameVerifier());

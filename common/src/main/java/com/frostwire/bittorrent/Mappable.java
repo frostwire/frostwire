@@ -20,6 +20,14 @@ package com.frostwire.bittorrent;
 
 import java.util.Map;
 
+/**
+ * An object that can describe itself as a map, used to write structured data such as license and
+ * payment options into a torrent's bencoded dictionaries.
+ *
+ * @param <K> the key type of the map
+ * @param <V> the value type of the map
+ */
 public interface Mappable<K, V> {
+  /** Returns the map form of this object, as it is to be serialized. */
   Map<K, V> asMap();
 }

@@ -27,6 +27,10 @@ import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
+ * Creates the {@link HttpClient} implementations FrostWire uses: OkHttp based clients, each {@link
+ * HttpContext} with its own pool of two daemon threads, and a plain JDK client ({@code
+ * JdkHttpClient}) for the cases where OkHttp is not wanted.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -40,10 +44,23 @@ public class HttpClientFactory {
 
   private HttpClientFactory() {}
 
+  /**
+   * Returns a new JDK {@code HttpURLConnection} based client, independent of the OkHttp pools.
+   *
+   * @return a fresh client on every call
+   */
   public static HttpClient newInstance() {
     return new JdkHttpClient();
   }
 
+  /**
+   * Returns the shared OkHttp client of the given context, creating it on first use. The {@link
+   * HttpContext#MISC} client is restricted to HTTP/1.1. On Windows XP a JDK client is returned
+   * instead.
+   *
+   * @param context the kind of traffic the client is for, which selects its thread pool
+   * @return the same instance for every call with the same context (except on Windows XP)
+   */
   public static HttpClient getInstance(HttpContext context) {
     if (FORCE_JDK_HTTP_CLIENT) {
       return new JdkHttpClient();
@@ -65,6 +82,14 @@ public class HttpClientFactory {
     return fwOKHTTPClients.get(context);
   }
 
+  /**
+   * Returns a new OkHttp client that uses the thread pool of the given context; it is not shared
+   * and not cached. The {@link HttpContext#MISC} client is restricted to HTTP/1.1. On Windows XP a
+   * JDK client is returned instead.
+   *
+   * @param context the kind of traffic the client is for, which selects its thread pool
+   * @return a fresh client on every call
+   */
   public static HttpClient newInstance(HttpContext context) {
     if (FORCE_JDK_HTTP_CLIENT || isWindowsXP()) {
       return new JdkHttpClient();
@@ -97,9 +122,16 @@ public class HttpClientFactory {
     return os.contains("windows xp");
   }
 
+  /**
+   * The kinds of HTTP traffic FrostWire separates, each with its own client and its own pool of two
+   * threads.
+   */
   public enum HttpContext {
+    /** Requests made by search engines while the user searches. */
     SEARCH,
+    /** Requests that download content for a transfer. */
     DOWNLOAD,
+    /** Everything else; its clients are restricted to HTTP/1.1. */
     MISC
   }
 }

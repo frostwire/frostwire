@@ -44,26 +44,51 @@ public final class PiecePriorities {
   /** How a piece that isn't downloaded yet is marked on the hive. */
   public static final int MARK_NONE = 0;
 
+  /** Mark of a piece the user chose not to download (priority 0). */
   public static final int MARK_SKIP = 1;
+
+  /** Mark of a piece with a priority above the default level of 4. */
   public static final int MARK_HIGH = 2;
 
   /** What a priority is called in the UI; each app translates these its own way. */
   public enum Label {
+    /** The priority is not known (it is {@code null}). */
     UNKNOWN,
+    /** Level 0 or below: libtorrent never downloads the piece. */
     DONT_DOWNLOAD,
+    /** Levels 1 to 3, below libtorrent's default level. */
     LOW,
+    /** Level 4, libtorrent's default. */
     NORMAL,
+    /** Levels 5 to 7, requested before the normal ones. */
     HIGH
   }
 
   /** The piece operations the Pieces view needs, so tests can stand in for the JNI handle. */
   public interface PieceHandle {
+    /** Returns whether the underlying torrent handle can still be used. */
     boolean isValid();
 
+    /**
+     * Returns whether the piece is already downloaded and verified.
+     *
+     * @param piece 0-based piece index
+     */
     boolean havePiece(int piece);
 
+    /**
+     * Returns the current priority of the piece.
+     *
+     * @param piece 0-based piece index
+     */
     Priority piecePriority(int piece);
 
+    /**
+     * Sets the priority of the piece.
+     *
+     * @param piece 0-based piece index
+     * @param priority the new priority
+     */
     void piecePriority(int piece, Priority priority);
   }
 
@@ -73,6 +98,12 @@ public final class PiecePriorities {
   private final Executor background;
   private final Executor ui;
 
+  /**
+   * Creates the helper.
+   *
+   * @param background runs the libtorrent calls, which block on native code
+   * @param ui runs the callbacks that touch the view, for example the UI thread's executor
+   */
   public PiecePriorities(Executor background, Executor ui) {
     this.background = background;
     this.ui = ui;
@@ -83,6 +114,13 @@ public final class PiecePriorities {
     return CHOICES.clone();
   }
 
+  /**
+   * Adapts a libtorrent handle to {@link PieceHandle}; every call is forwarded to it, so the calls
+   * are native and must be made off the UI thread.
+   *
+   * @param handle the torrent's handle
+   * @return a {@link PieceHandle} backed by {@code handle}
+   */
   public static PieceHandle of(TorrentHandle handle) {
     return new PieceHandle() {
       @Override

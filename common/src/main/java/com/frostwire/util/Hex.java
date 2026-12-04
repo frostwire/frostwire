@@ -61,6 +61,13 @@ public final class Hex {
     return out;
   }
 
+  /**
+   * Decodes a string of hexadecimal digits into bytes, two digits per byte.
+   *
+   * @param data the hex digits, upper or lower case, an even number of them
+   * @return the decoded bytes
+   * @throws IllegalArgumentException if the length is odd or a character is not an ASCII hex digit
+   */
   public static byte[] decode(String data) {
     return decode(data.toCharArray());
   }

@@ -38,6 +38,13 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * FrostWire's view of one torrent in the libtorrent session: wraps a jlibtorrent {@link
+ * TorrentHandle} and exposes the {@link BittorrentDownload} transfer API used by the desktop and
+ * Android UIs. Status getters read a snapshot cached for about one second and refreshed on a shared
+ * background pool, so they never block the caller on native calls (safe for UI threads); the
+ * snapshot can therefore be up to a second stale. The wrapper also persists the torrent's resume
+ * data and per-transfer extras (such as the pause flag) through the engine's resume files.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -93,6 +100,14 @@ public final class BTDownload implements BittorrentDownload {
   private final AtomicBoolean statusRefreshScheduled = new AtomicBoolean(false);
   private final Object statusRefreshLock = new Object();
 
+  /**
+   * Wraps a torrent that is already in the session. Reads the torrent's current status and metadata
+   * (natively, so build it off the UI thread), registers an internal alert listener with the engine
+   * and writes a resume file if none exists yet for the torrent.
+   *
+   * @param engine the engine that owns the session and routes the alerts of {@code th}
+   * @param th the libtorrent handle of the torrent, valid at construction time
+   */
   public BTDownload(BTEngine engine, TorrentHandle th) {
     this.engine = engine;
     this.th = th;
@@ -129,6 +144,11 @@ public final class BTDownload implements BittorrentDownload {
     return s.flags().and_(TorrentFlags.PAUSED).nonZero();
   }
 
+  /**
+   * Returns the live, mutable key/value extras that are saved with this torrent's resume data (for
+   * example the pause flag and the distributed-search source). Callers must treat it as shared
+   * state, not as a copy.
+   */
   public Map<String, String> getExtra() {
     return extra;
   }
@@ -204,29 +224,56 @@ public final class BTDownload implements BittorrentDownload {
     return count != 1 ? th.name() : FilenameUtils.getName(th.torrentFile().files().filePath(index));
   }
 
+  /**
+   * Returns the total size of the torrent's files in bytes, or 0 while the metadata of a magnet
+   * download has not arrived yet.
+   */
   public long getSize() {
     TorrentInfo ti = th.torrentFile();
     return ti != null ? ti.totalSize() : 0;
   }
 
+  /**
+   * Returns the payment options (item name and donation addresses) embedded in the torrent's
+   * additional metadata, or {@code null} when the torrent carries none or they could not be read.
+   */
   public PaymentOptions getPaymentOptions() {
     return paymentOptions;
   }
 
+  /**
+   * Returns whether the torrent is paused: it carries libtorrent's paused flag, or the whole engine
+   * is paused or not running. Uses the cached status.
+   */
   public boolean isPaused() {
     TorrentStatus status = getCachedStatus();
     return status != null && (isPaused(status) || engine.isPausedCached() || !engine.isRunning());
   }
 
+  /**
+   * Returns whether libtorrent reports the torrent as seeding, that is all the wanted data is
+   * complete and it is being uploaded.
+   */
   public boolean isSeeding() {
     TorrentStatus status = getCachedStatus();
     return status != null && status.isSeeding();
   }
 
+  /**
+   * Returns whether all the data the user selected is downloaded, using the cached status.
+   * Equivalent to {@code isFinished(false)}.
+   */
   public boolean isFinished() {
     return isFinished(false);
   }
 
+  /**
+   * Returns whether all the data the user selected is downloaded.
+   *
+   * @param force {@code true} reads a fresh status from libtorrent (a native call, so keep it off
+   *     the UI thread); {@code false} uses the cached snapshot
+   * @return {@code false} when the handle is no longer valid
+   */
   public boolean isFinished(boolean force) {
     if (!th.isValid()) {
       return false;
@@ -238,6 +285,12 @@ public final class BTDownload implements BittorrentDownload {
     return status != null && status.isFinished();
   }
 
+  /**
+   * Maps libtorrent's status to the app's {@link TransferState}. A stopped engine gives {@code
+   * STOPPED} and a paused engine or torrent gives {@code PAUSED}; a torrent whose handle is invalid
+   * gives {@code ERROR}; a completed torrent is reported as {@code SEEDING}. Uses the cached
+   * status.
+   */
   public TransferState getState() {
     if (!engine.isRunning()) {
       return TransferState.STOPPED;
@@ -328,26 +381,46 @@ public final class BTDownload implements BittorrentDownload {
     return getProgress() == 100;
   }
 
+  /**
+   * Returns the number of bytes of the torrent's data that are already downloaded and verified (the
+   * {@code total_done} counter), or 0 when no status is available yet.
+   */
   public long getBytesReceived() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.totalDone() : 0;
   }
 
+  /**
+   * Returns the payload bytes downloaded for this torrent over its whole life, across restarts (the
+   * {@code all_time_download} counter), or 0 when no status is available yet.
+   */
   public long getTotalBytesReceived() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.allTimeDownload() : 0;
   }
 
+  /**
+   * Returns the bytes uploaded to peers for this torrent in the current session (libtorrent's
+   * {@code total_upload}), or 0 when no status is available yet.
+   */
   public long getBytesSent() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.totalUpload() : 0;
   }
 
+  /**
+   * Returns the payload bytes uploaded for this torrent over its whole life, across restarts (the
+   * {@code all_time_upload} counter), or 0 when no status is available yet.
+   */
   public long getTotalBytesSent() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.allTimeUpload() : 0;
   }
 
+  /**
+   * Returns the current payload download rate in bytes per second, or 0 when the torrent is
+   * invalid, finished, paused or seeding.
+   */
   public long getDownloadSpeed() {
     if (!th.isValid() || isFinished() || isPaused() || isSeeding()) {
       return 0;
@@ -356,6 +429,10 @@ public final class BTDownload implements BittorrentDownload {
     return status != null ? status.downloadPayloadRate() : 0;
   }
 
+  /**
+   * Returns the current payload upload rate in bytes per second, or 0 when the torrent is invalid,
+   * paused, or finished without seeding.
+   */
   public long getUploadSpeed() {
     if (!th.isValid() || (isFinished() && !isSeeding()) || isPaused()) {
       return 0;
@@ -438,45 +515,78 @@ public final class BTDownload implements BittorrentDownload {
     statusRefreshScheduled.set(false); // Allow immediate refresh on next access
   }
 
+  /**
+   * Returns the number of peers currently connected, seeds included, or 0 when no status is
+   * available.
+   */
   public int getConnectedPeers() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.numPeers() : 0;
   }
 
+  /**
+   * Returns the underlying jlibtorrent handle. Calls on it go to native code and may block; the
+   * handle can become invalid once the torrent is removed from the session.
+   */
   public TorrentHandle getTorrentHandle() {
     return th;
   }
 
+  /**
+   * Returns the number of peers known to libtorrent for this torrent (its peer list, connected or
+   * not), or 0 when no status is available.
+   */
   public int getTotalPeers() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.listPeers() : 0;
   }
 
+  /**
+   * Returns the number of connected peers that have the complete torrent, or 0 when no status is
+   * available.
+   */
   public int getConnectedSeeds() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.numSeeds() : 0;
   }
 
+  /**
+   * Returns the number of seeds known to libtorrent for this torrent (connected or not, usually
+   * learned from the trackers or the DHT), or 0 when no status is available.
+   */
   public int getTotalSeeds() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.listSeeds() : 0;
   }
 
+  /**
+   * Returns how long the torrent has been active (not paused), in seconds, as counted by libtorrent
+   * and kept across restarts; 0 when no status is available.
+   */
   public long getActiveDuration() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.activeDuration() : 0;
   }
 
+  /**
+   * Returns how long the torrent has been seeding, in seconds, as counted by libtorrent; 0 when no
+   * status is available.
+   */
   public long getSeedingDuration() {
     TorrentStatus status = getCachedStatus();
     return status != null ? status.seedingDuration() : 0;
   }
 
+  /** Returns whether the torrent is currently being announced to the DHT. */
   public boolean isAnnouncingToDht() {
     TorrentStatus status = getCachedStatus();
     return status != null && status.announcingToDht();
   }
 
+  /**
+   * Returns whether the torrent is currently being announced on the local network (Local Service
+   * Discovery).
+   */
   public boolean isAnnouncingToLsd() {
     TorrentStatus status = getCachedStatus();
     return status != null && status.announcingToLsd();
@@ -525,6 +635,10 @@ public final class BTDownload implements BittorrentDownload {
     return engine.getNetworkHold(engine.canonicalInfoHash(th));
   }
 
+  /**
+   * Returns the torrent's info hash as lowercase hex, as reported by libtorrent, or {@code null} if
+   * it cannot be read.
+   */
   public String getInfoHash() {
     try {
       return th.infoHash().toString().toLowerCase();
@@ -564,10 +678,18 @@ public final class BTDownload implements BittorrentDownload {
     return left / rate;
   }
 
+  /**
+   * Pauses the torrent at the user's request: clears libtorrent's auto-managed flag, pauses it,
+   * records the {@link #wasPaused()} extra as {@code true} and saves resume data in the background.
+   */
   public void pause() {
     pause(true);
   }
 
+  /**
+   * Pauses the torrent on behalf of the engine (for example a network policy) without recording the
+   * {@link #wasPaused()} extra, so a later automatic resume does not mistake it for a user pause.
+   */
   public void pauseForPolicy() {
     pause(false);
   }
@@ -586,6 +708,11 @@ public final class BTDownload implements BittorrentDownload {
         () -> doResumeData(true), "BTDownload::pause() saveResumeData");
   }
 
+  /**
+   * Resumes a paused torrent: sets the auto-managed flag, resumes it, records the {@link
+   * #wasPaused()} extra as {@code false} and saves resume data in the background. Does nothing when
+   * the torrent is restricted to I2P and no usable I2P router is available.
+   */
   public void resume() {
     if (!th.isValid()) {
       return;
@@ -602,6 +729,10 @@ public final class BTDownload implements BittorrentDownload {
         () -> doResumeData(true), "BTDownload::resume() saveResumeData");
   }
 
+  /**
+   * Removes the torrent from the session keeping the downloaded data and the torrent file; same as
+   * {@code remove(false, false)}.
+   */
   public void remove() {
     remove(false, false);
   }
@@ -611,6 +742,13 @@ public final class BTDownload implements BittorrentDownload {
     remove(false, deleteData);
   }
 
+  /**
+   * Removes the torrent from the session and deletes its resume and torrent sidecar files, under
+   * the v1 and v2 info hash names.
+   *
+   * @param deleteTorrent also delete the saved {@code .torrent} file
+   * @param deleteData also delete the downloaded files from disk
+   */
   public void remove(boolean deleteTorrent, boolean deleteData) {
     String infoHash = engine.canonicalInfoHash(th);
     incompleteFilesToRemove = getIncompleteFiles();
@@ -713,10 +851,18 @@ public final class BTDownload implements BittorrentDownload {
     return predominantFileExtension;
   }
 
+  /**
+   * Returns the single listener notified when the torrent finishes or is removed, or {@code null}.
+   */
   public BTDownloadListener getListener() {
     return listener;
   }
 
+  /**
+   * Sets the listener notified when the torrent finishes or is removed; replaces the previous one.
+   *
+   * @param listener the new listener, or {@code null} to clear it
+   */
   public void setListener(BTDownloadListener listener) {
     this.listener = listener;
   }
@@ -773,6 +919,10 @@ public final class BTDownload implements BittorrentDownload {
     }
   }
 
+  /**
+   * Returns whether the user excluded at least one file of the torrent from the download (a file
+   * with priority {@code IGNORE}), so that it can never reach 100% of its total size.
+   */
   public boolean isPartial() {
     if (th.isValid()) {
       Priority[] priorities = th.filePriorities();
@@ -790,30 +940,54 @@ public final class BTDownload implements BittorrentDownload {
     return th.makeMagnetUri();
   }
 
+  /**
+   * Returns this torrent's download rate limit in bytes per second; 0 or less means unlimited.
+   * Reads from libtorrent.
+   */
   public int getDownloadRateLimit() {
     return th.getDownloadLimit();
   }
 
+  /**
+   * Sets this torrent's download rate limit.
+   *
+   * @param limit bytes per second; 0 means unlimited (as the UI uses it)
+   */
   public void setDownloadRateLimit(int limit) {
     th.setDownloadLimit(limit);
   }
 
+  /**
+   * Returns this torrent's upload rate limit in bytes per second; 0 or less means unlimited. Reads
+   * from libtorrent.
+   */
   public int getUploadRateLimit() {
     return th.getUploadLimit();
   }
 
+  /**
+   * Sets this torrent's upload rate limit.
+   *
+   * @param limit bytes per second; 0 means unlimited (as the UI uses it)
+   */
   public void setUploadRateLimit(int limit) {
     th.setUploadLimit(limit);
   }
 
+  /** Asks libtorrent to re-announce to all of the torrent's trackers right away. */
   public void requestTrackerAnnounce() {
     th.forceReannounce();
   }
 
+  /** Asks libtorrent to scrape the torrent's tracker for the seed and peer counts. */
   public void requestTrackerScrape() {
     th.scrapeTracker();
   }
 
+  /**
+   * Makes libtorrent re-verify all the torrent's data on disk against the piece hashes; the torrent
+   * goes through the checking state meanwhile. Does nothing for an invalid handle.
+   */
   public void forceRecheck() {
     if (!th.isValid()) {
       return;
@@ -821,6 +995,10 @@ public final class BTDownload implements BittorrentDownload {
     th.forceRecheck();
   }
 
+  /**
+   * Returns the announce URLs of the torrent's trackers as a new set, empty when the handle is
+   * invalid.
+   */
   public Set<String> trackers() {
     if (!th.isValid()) {
       return new HashSet<>();
@@ -833,6 +1011,11 @@ public final class BTDownload implements BittorrentDownload {
     return urls;
   }
 
+  /**
+   * Replaces the torrent's tracker list with the given announce URLs and saves resume data.
+   *
+   * @param trackers the announce URLs that become the whole tracker list
+   */
   public void trackers(Set<String> trackers) {
     List<AnnounceEntry> list = new ArrayList<>(trackers.size());
     for (String url : trackers) {
@@ -879,10 +1062,19 @@ public final class BTDownload implements BittorrentDownload {
     return items;
   }
 
+  /**
+   * Returns the saved {@code .torrent} file of this torrent, or {@code null} when none has been
+   * written.
+   */
   public File getTorrentFile() {
     return engine.readTorrentPath(engine.canonicalInfoHash(th));
   }
 
+  /**
+   * Returns the files on disk that belong to this torrent, are not fully downloaded and were
+   * modified since the torrent was added. Used to clean up partial data when a download is removed.
+   * Reads file progress from libtorrent, so call it off the UI thread.
+   */
   public Set<File> getIncompleteFiles() {
     Set<File> s = new HashSet<>();
     try {
@@ -919,6 +1111,10 @@ public final class BTDownload implements BittorrentDownload {
     return s;
   }
 
+  /**
+   * Returns whether the torrent downloads pieces in order instead of rarest first, using the cached
+   * status.
+   */
   public boolean isSequentialDownload() {
     TorrentStatus status = getCachedStatus();
     return status != null
@@ -928,6 +1124,12 @@ public final class BTDownload implements BittorrentDownload {
             .eq(TorrentFlags.SEQUENTIAL_DOWNLOAD);
   }
 
+  /**
+   * Turns libtorrent's sequential download mode on or off for this torrent (useful to preview media
+   * while downloading). Does nothing when the handle is invalid.
+   *
+   * @param sequential {@code true} to download pieces in order
+   */
   public void setSequentialDownload(boolean sequential) {
     if (!th.isValid()) {
       System.out.println(
@@ -944,6 +1146,11 @@ public final class BTDownload implements BittorrentDownload {
     invalidateStatusCache();
   }
 
+  /**
+   * Returns the path of the hidden {@code .<infohash>.parts} file in the save directory that
+   * belongs to this torrent (deleted when the torrent is removed), or {@code null} while the
+   * torrent's metadata is not available.
+   */
   public File partsFile() {
     return parts;
   }
@@ -1077,6 +1284,10 @@ public final class BTDownload implements BittorrentDownload {
     }
   }
 
+  /**
+   * Returns whether the user paused this torrent by hand ({@link #pause()}) as opposed to the
+   * engine pausing it. The flag is persisted with the resume data so it survives restarts.
+   */
   public boolean wasPaused() {
     boolean flag = false;
     if (extra.containsKey(WAS_PAUSED_EXTRA_KEY)) {

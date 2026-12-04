@@ -12,6 +12,11 @@ import java.util.Map;
 
 /** Encodes verified distributed-search source identity in torrent resume metadata. */
 public final class DistributedSourceAttribution {
+  /**
+   * Key under which the attribution is stored in a transfer's extras map (and so in its resume
+   * data). The value is the 32 byte public key of the distributed-search source peer, Base64 URL
+   * encoded without padding.
+   */
   public static final String EXTRA_KEY = "distributed_source_peer_pub";
 
   private DistributedSourceAttribution() {}

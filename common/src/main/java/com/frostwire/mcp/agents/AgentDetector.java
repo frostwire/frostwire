@@ -16,8 +16,19 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Finds the AI agent applications installed on this computer that can use MCP servers (Claude
+ * Desktop, Cursor, VS Code, Windsurf, Claude Code, GitHub Copilot, OpenAI Codex, OpenCode, Qwen
+ * Code, Grok Build and ChatGPT Desktop) and reports where each keeps its MCP configuration and
+ * whether FrostWire is already registered there. Detection looks at files, app bundles and commands
+ * on the path; it only reads, it never modifies a configuration.
+ */
 public class AgentDetector {
 
+  /**
+   * Probes every supported agent and returns one {@link AgentInfo} per agent, installed or not.
+   * Touches the file system, so call it off the UI thread.
+   */
   public static List<AgentInfo> detectAll() {
     List<AgentInfo> agents = new ArrayList<>();
     agents.add(detectClaudeDesktop());

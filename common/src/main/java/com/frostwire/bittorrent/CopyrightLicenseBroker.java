@@ -28,6 +28,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * The license a torrent's publisher declares in the {@code license} dictionary of the torrent's
+ * info section, together with the attribution (title, author, URL) the license asks for. The
+ * dictionary holds one key naming the category ({@code creative-commons}, {@code open-source} or
+ * {@code public-domain}) whose value carries {@code licenseUrl}, {@code attributionTitle}, {@code
+ * attributionAuthor} and {@code attributionUrl}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -64,11 +70,30 @@ public class CopyrightLicenseBroker implements Mappable<String, Map<String, Stri
   }
 
   private final LicenseCategory licenseCategory;
+
+  /**
+   * The resolved license, or {@code null} when the category is {@code NoLicense} or the declared
+   * URL is unknown.
+   */
   public final License license;
+
   private final String attributionTitle;
   private final String attributionAuthor;
   private final String attributionUrl;
 
+  /**
+   * Builds a Creative Commons 4.0 license from its three modifiers. Combinations that are not valid
+   * are resolved the way {@link #getCreativeCommonsLicenseUrl(boolean, boolean, boolean)} does.
+   *
+   * @param shareAlike whether derivatives must carry the same license (SA)
+   * @param nonCommercial whether commercial use is forbidden (NC)
+   * @param noDerivatives whether derivatives are forbidden (ND)
+   * @param attributionTitle title of the work
+   * @param attributionAuthor author to credit
+   * @param attributionURL URL of the work or of the author
+   * @throws IllegalArgumentException if the resulting license URL is not a known Creative Commons
+   *     4.0 license
+   */
   @SuppressWarnings("unused")
   public CopyrightLicenseBroker(
       boolean shareAlike,
@@ -124,6 +149,15 @@ public class CopyrightLicenseBroker implements Mappable<String, Map<String, Stri
     }
   }
 
+  /**
+   * Builds a broker from an already resolved license.
+   *
+   * @param category the license family
+   * @param license the license, may be {@code null} for {@link LicenseCategory#NoLicense}
+   * @param title title of the work
+   * @param author author to credit
+   * @param attributionUrl URL of the work or of the author
+   */
   public CopyrightLicenseBroker(
       LicenseCategory category,
       License license,
@@ -178,6 +212,12 @@ public class CopyrightLicenseBroker implements Mappable<String, Map<String, Stri
     return "https://creativecommons.org/licenses/" + licenseShortCode + "/" + "4.0" + "/";
   }
 
+  /**
+   * Returns the form stored in the torrent: a one entry map from the category name (for example
+   * {@code creative-commons}) to a map with {@code licenseUrl}, {@code attributionTitle}, {@code
+   * attributionAuthor} and {@code attributionUrl}. Fails with a {@code NullPointerException} when
+   * the broker has no license.
+   */
   public Map<String, Map<String, String>> asMap() {
     Map<String, Map<String, String>> container = new HashMap<String, Map<String, String>>();
     Map<String, String> innerMap = new HashMap<String, String>();
@@ -189,14 +229,26 @@ public class CopyrightLicenseBroker implements Mappable<String, Map<String, Stri
     return container;
   }
 
+  /**
+   * Returns the human readable name of the license, or {@code null} when there is no license or its
+   * URL is not a known one.
+   */
   public String getLicenseName() {
     return license != null ? license.getName() : null;
   }
 
+  /**
+   * The license families a torrent can declare. Each constant's string form is the key used in the
+   * torrent's {@code license} dictionary.
+   */
   public enum LicenseCategory {
+    /** A Creative Commons license (key {@code creative-commons}). */
     CreativeCommons("creative-commons"),
+    /** An open source software license such as Apache, MIT or GPL (key {@code open-source}). */
     OpenSource("open-source"),
+    /** A public domain dedication, the Public Domain Mark or CC0 (key {@code public-domain}). */
     PublicDomain("public-domain"),
+    /** The torrent declares no license (key {@code no-license}). */
     NoLicense("no-license");
     private String name;
 

@@ -383,6 +383,12 @@ public class StringUtils {
     return s == null || (trim ? s.trim().length() == 0 : s.length() == 0);
   }
 
+  /**
+   * Returns whether the string is {@code null} or has length zero. Whitespace counts as content,
+   * unlike {@link #isNullOrEmpty(String, boolean)} with trimming.
+   *
+   * @param s the string to check
+   */
   public static boolean isNullOrEmpty(String s) {
     return isNullOrEmpty(s, false);
   }
@@ -438,6 +444,14 @@ public class StringUtils {
     return sb.toString();
   }
 
+  /**
+   * Picks the text for the user's language from a map keyed by language code.
+   *
+   * @param strMap texts keyed by ISO language code, for example {@code es}
+   * @param defaultStr text returned when the map has no non-blank entry for the language of {@link
+   *     java.util.Locale#getDefault()} ({@code en} when the locale has no language)
+   * @return the entry for that language, or {@code defaultStr}
+   */
   public static String getLocaleString(Map<String, String> strMap, String defaultStr) {
     String localeLanguageCode = Locale.getDefault().getLanguage();
     if (StringUtils.isNullOrEmpty(localeLanguageCode, true)) {
@@ -450,6 +464,14 @@ public class StringUtils {
     return str;
   }
 
+  /**
+   * Computes a cheap, non-cryptographic hash of a string by multiplying the character codes modulo
+   * 2^31 - 1. It is not distributed evenly (a NUL character makes the result 0) and must not be
+   * used for security.
+   *
+   * @param s the text to hash, not {@code null}
+   * @return a non-negative hash for text whose characters are all non-zero
+   */
   public static int quickHash(String s) {
     int hash = 1;
     for (int i = 0; i < s.length(); i++) {
@@ -472,6 +494,16 @@ public class StringUtils {
     private static final Pattern SPACES_AROUND_BREAK = Pattern.compile(" ?\n ?");
   }
 
+  /**
+   * Converts a small HTML fragment into plain text: removes comments, scripts and tags, decodes the
+   * entities {@code &nbsp; &amp; &lt; &gt; &quot; &apos;}, turns {@code <br>} into a line break,
+   * and marks {@code <em>} and {@code <i>} text as {@code _text_} and {@code <strong>} and {@code
+   * <b>} text as {@code *text*}. Whitespace in the source is collapsed and the result is trimmed,
+   * using the platform's line separator.
+   *
+   * @param html the markup, may be {@code null}
+   * @return the plain text; the input is returned as is when it is {@code null} or has no {@code <}
+   */
   public static String fromHtml(String html) {
     if (html == null || html.indexOf('<') < 0) {
       // fast‑path when the string clearly contains no markup

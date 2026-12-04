@@ -105,6 +105,11 @@ public class OSUtils {
     return System.getProperty("os.version");
   }
 
+  /**
+   * Returns the operating system, its version and the CPU architecture joined with dashes, as
+   * reported by the {@code os.name}, {@code os.version} and {@code os.arch} system properties, for
+   * example {@code Mac OS X-14.2-aarch64}.
+   */
   public static String getFullOS() {
     return getOS() + "-" + getOSVersion() + "-" + getArchitecture();
   }
@@ -230,11 +235,21 @@ public class OSUtils {
     return os_arch;
   }
 
+  /**
+   * Returns whether the JVM's data model is 64 bit ({@code sun.arch.data.model} is {@code 64}); a
+   * 32-bit JVM on a 64-bit CPU gives {@code false}.
+   */
   public static boolean isMachineX64() {
     String value = System.getProperty("sun.arch.data.model");
     return value != null && value.equals("64");
   }
 
+  /**
+   * Returns whether this is a Mac whose {@code os.version} has a major number of at least 10 and a
+   * minor number of at least 15. Note that the two numbers are compared independently, so a version
+   * such as 14.2 (minor below 15) gives {@code false}. Throws if the version has no dot or has
+   * non-numeric parts.
+   */
   public static boolean isMacOSCatalina105OrNewer() {
     // iTunes died with Catalina, now it's called "Apple Music", technically "Music.app"
     String osVersion = OSUtils.getOSVersion();

@@ -24,6 +24,9 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
+ * Hands out browser {@code User-Agent} strings (desktop and mobile Chrome, Safari, Edge and Opera
+ * flavors) so that HTTP requests to sites do not all carry the same one.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -55,6 +58,11 @@ public class UserAgentGenerator {
     Collections.shuffle(USER_AGENTS);
   }
 
+  /**
+   * Returns a randomly chosen browser user agent string from the built-in list; thread safe.
+   *
+   * @return a user agent string; consecutive calls may return different values
+   */
   public static String getUserAgent() {
     return USER_AGENTS.get(ThreadLocalRandom.current().nextInt(USER_AGENTS.size()));
   }

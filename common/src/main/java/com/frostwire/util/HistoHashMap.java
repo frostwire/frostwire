@@ -27,6 +27,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map.Entry;
 
+/**
+ * Counts how many times each key was seen and can list the keys by frequency, a histogram. It is
+ * deliberately not synchronized: it is meant for statistics updated from many threads where a
+ * slightly wrong count is cheaper than locking, so concurrent use may lose updates and {@link
+ * #histogram()} may return an empty list while the map is being modified.
+ *
+ * @param <K> the type of the counted keys
+ */
 public final class HistoHashMap<K> {
   // Pre-size for typical usage: ~50 keys at 0.75 load factor = 64 capacity
   private final HashMap<K, Integer> map = new HashMap<>(64);
@@ -62,6 +70,11 @@ public final class HistoHashMap<K> {
     return r;
   }
 
+  /**
+   * Returns how many times {@code key} was counted, 0 if it never was or the map was reset.
+   *
+   * @param key the key to look up
+   */
   public int get(K key) {
     try {
       //noinspection ConstantConditions
@@ -90,10 +103,12 @@ public final class HistoHashMap<K> {
     }
   }
 
+  /** Returns the number of distinct keys counted so far. */
   public int getKeyCount() {
     return map.size();
   }
 
+  /** Forgets every count. */
   public void reset() {
     map.clear();
   }

@@ -38,14 +38,32 @@ public class BTInfoAdditionalMetadataHolder {
   private final CopyrightLicenseBroker license;
   private final PaymentOptions paymentOptions;
 
+  /**
+   * Reads the license and payment options from the bencoded bytes of a {@code .torrent} file.
+   *
+   * @param torrentBytes the complete bencoded torrent
+   * @param paymentOptionsDisplayName item name stored in the resulting {@link PaymentOptions}
+   */
   public BTInfoAdditionalMetadataHolder(byte[] torrentBytes, String paymentOptionsDisplayName) {
     this(TorrentInfo.bdecode(torrentBytes), paymentOptionsDisplayName);
   }
 
+  /**
+   * Reads the license and payment options from a {@code .torrent} file on disk.
+   *
+   * @param torrent the torrent file to parse
+   * @param paymentOptionsDisplayName item name stored in the resulting {@link PaymentOptions}
+   */
   public BTInfoAdditionalMetadataHolder(File torrent, String paymentOptionsDisplayName) {
     this(new TorrentInfo(torrent), paymentOptionsDisplayName);
   }
 
+  /**
+   * Reads the license and payment options from already parsed torrent metadata.
+   *
+   * @param tinfo the torrent metadata
+   * @param paymentOptionsDisplayName item name stored in the resulting {@link PaymentOptions}
+   */
   public BTInfoAdditionalMetadataHolder(TorrentInfo tinfo, String paymentOptionsDisplayName) {
     this(additionalInfo(tinfo), paymentOptionsDisplayName);
   }
@@ -123,10 +141,18 @@ public class BTInfoAdditionalMetadataHolder {
     return null;
   }
 
+  /**
+   * Returns the license declared in the torrent's info dictionary, or {@code null} when the torrent
+   * declares none.
+   */
   public CopyrightLicenseBroker getLicenseBroker() {
     return license;
   }
 
+  /**
+   * Returns the payment options of the torrent; never {@code null}, but {@link
+   * PaymentOptions#isEmpty()} is {@code true} when the torrent declares none.
+   */
   public PaymentOptions getPaymentOptions() {
     return paymentOptions;
   }

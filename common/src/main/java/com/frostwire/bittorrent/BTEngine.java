@@ -41,6 +41,13 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * The process-wide FrostWire BitTorrent engine: a jlibtorrent {@code SessionManager} configured
+ * from the {@link BTContext} the host application publishes in {@link #ctx}. It builds the
+ * libtorrent settings (including I2P, NAT-PMP and memory profile), adds and restores downloads,
+ * persists session state and per-torrent resume data in {@link BTContext#homeDir}, and notifies a
+ * single {@link BTEngineListener}. Obtain the instance with {@code BTEngine.getInstance()} once
+ * {@link #ctx} is set, or {@link #getInstanceIfReady()} when the caller must not wait.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -67,8 +74,15 @@ public final class BTEngine extends SessionManager {
   // time to time, not in every version
   private static final String STATE_VERSION_VALUE = "1.2.0.6";
   private static final CountDownLatch ctxSetupLatch = new CountDownLatch(1);
+
   // volatile: set by the startup thread, read by UI threads through getInstanceIfReady()
+  /**
+   * Start-up configuration. The host application assigns it (and then calls {@link
+   * #onCtxSetupComplete()}) before the engine is used; it is {@code volatile} because UI threads
+   * read it through {@link #getInstanceIfReady()} while the startup thread sets it.
+   */
   public static volatile BTContext ctx;
+
   private final InnerListener innerListener;
 
   /** Routes torrent alerts to their download, through one session listener (GitHub #1441). */
@@ -222,6 +236,11 @@ public final class BTEngine extends SessionManager {
     return ctx != null ? Loader.INSTANCE : null;
   }
 
+  /**
+   * Releases the threads waiting for {@link #ctx} to be ready. The host application calls it right
+   * after it has filled in the context; {@link #stop()} also calls it if the context was never set
+   * so that waiters do not hang.
+   */
   public static void onCtxSetupComplete() {
     ctxSetupLatch.countDown();
   }
@@ -283,6 +302,7 @@ public final class BTEngine extends SessionManager {
     sp.allowMultipleConnectionsPerPid(ctx.allowMultipleConnectionsPerPid);
   }
 
+  /** Returns the listener that receives engine events, or {@code null} when none is set. */
   public BTEngineListener getListener() {
     return listener;
   }
@@ -531,6 +551,10 @@ public final class BTEngine extends SessionManager {
     }
   }
 
+  /**
+   * Applies FrostWire's default libtorrent settings to the running session, discarding changes made
+   * at run time (limits, I2P and so on). Does nothing when the session is not running.
+   */
   public void revertToDefaultConfiguration() {
     if (swig() == null) {
       return;
@@ -628,6 +652,16 @@ public final class BTEngine extends SessionManager {
     return cachedPausedState.get();
   }
 
+  /**
+   * Adds a torrent from a {@code .torrent} file. Does nothing if the session is not running or no
+   * save directory can be set up; if the torrent is already in the session only its file selection
+   * is updated. A copy of the torrent is saved for restoring it after a restart.
+   *
+   * @param torrent the {@code .torrent} file to add
+   * @param saveDir directory to save into, or {@code null} to use {@link BTContext#dataDir}
+   * @param selection one flag per file of the torrent, {@code true} to download it, or {@code null}
+   *     to download every file
+   */
   public void download(File torrent, File saveDir, boolean[] selection) {
     if (swig() == null) {
       return;
@@ -665,10 +699,30 @@ public final class BTEngine extends SessionManager {
     }
   }
 
+  /**
+   * Adds a torrent from its metadata without saving a {@code .torrent} copy; same as the overload
+   * with {@code saveTorrentFile} {@code false}.
+   *
+   * @param ti the torrent metadata
+   * @param saveDir directory to save into, or {@code null} to use {@link BTContext#dataDir}
+   * @param selection one flag per file, {@code true} to download it, or {@code null} for every file
+   * @param peers peers to connect to right away, may be {@code null}
+   */
   public void download(TorrentInfo ti, File saveDir, boolean[] selection, List<TcpEndpoint> peers) {
     download(ti, saveDir, selection, peers, false);
   }
 
+  /**
+   * Adds a torrent from its metadata. If it is already in the session its file priorities are
+   * updated instead.
+   *
+   * @param ti the torrent metadata
+   * @param saveDir directory to save into, or {@code null} to use {@link BTContext#dataDir}
+   * @param selection one flag per file, {@code true} to download it, or {@code null} for every file
+   * @param peers peers to connect to right away, may be {@code null}
+   * @param saveTorrentFile whether to also write the {@code .torrent} file to the torrents
+   *     directory
+   */
   public void download(
       TorrentInfo ti,
       File saveDir,
@@ -786,10 +840,26 @@ public final class BTEngine extends SessionManager {
         flags == null ? null : networkAddFlags(canonicalInfoHash(infoHash), flags));
   }
 
+  /**
+   * Downloads the single file of a crawled torrent that the search result points to, skipping the
+   * others, and saves the torrent file; same as {@code download(sr, saveDir, false)}.
+   *
+   * @param sr search result carrying the torrent info and the index of the wanted file
+   * @param saveDir directory to save into, or {@code null} to use {@link BTContext#dataDir}
+   */
   public void download(TorrentCrawledSearchResult sr, File saveDir) {
     download(sr, saveDir, false);
   }
 
+  /**
+   * Downloads the single file of a crawled torrent that the search result points to, skipping the
+   * others. If the torrent is already in the session the file is un-skipped.
+   *
+   * @param sr search result carrying the torrent info and the index of the wanted file
+   * @param saveDir directory to save into, or {@code null} to use {@link BTContext#dataDir}
+   * @param dontSaveTorrentFile when {@code true} the {@code .torrent} file is not written to the
+   *     torrents directory (a resume copy is still kept)
+   */
   public void download(TorrentCrawledSearchResult sr, File saveDir, boolean dontSaveTorrentFile) {
     if (swig() == null) {
       return;
@@ -822,6 +892,12 @@ public final class BTEngine extends SessionManager {
     }
   }
 
+  /**
+   * Re-adds the torrents of the previous run: for every {@code .torrent} in {@link
+   * BTContext#homeDir} it reads the saved resume data, works out the save path (falling back to
+   * {@link BTContext#dataDir}) and queues the restore task. Does nothing if the session is not
+   * running.
+   */
   public void restoreDownloads() {
     if (swig() == null) {
       return;

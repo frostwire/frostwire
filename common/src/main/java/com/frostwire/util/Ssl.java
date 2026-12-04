@@ -43,6 +43,13 @@ public final class Ssl {
 
   private Ssl() {}
 
+  /**
+   * Adds a host name to the domains {@link #fwHostnameVerifier()} accepts, together with the name
+   * that results from dropping its first label (for {@code a.b.com} also {@code b.com}). Thread
+   * safe.
+   *
+   * @param domain the host name to trust
+   */
   public static void addValidDomain(String domain) {
     FWHostnameVerifier.addValidDomain(domain);
   }

@@ -25,6 +25,10 @@ import com.frostwire.transfers.TransferItem;
 import java.io.File;
 
 /**
+ * One file of a torrent as shown in a transfer's file list: the {@link TransferItem} view over a
+ * file index of a {@link TorrentHandle}. Progress and priority are read from libtorrent on every
+ * call and degrade to 0 / skipped when the handle is invalid.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -36,6 +40,17 @@ public class BTDownloadItem implements TransferItem {
   private final long size;
   private PiecesTracker piecesTracker;
 
+  /**
+   * Creates the view of one file of a torrent.
+   *
+   * @param th the torrent's handle
+   * @param index 0-based index of the file inside the torrent's file storage
+   * @param filePath the file's path relative to the torrent's save path, as stored in the torrent
+   * @param fileSize the file's length in bytes
+   * @param piecesTracker tracker used to compute sequential download progress, may be {@code null}
+   * @param savePath the directory the torrent saves into; the file lives at {@code
+   *     savePath/filePath}
+   */
   public BTDownloadItem(
       TorrentHandle th,
       int index,
@@ -116,12 +131,22 @@ public class BTDownloadItem implements TransferItem {
   }
 
   /**
+   * Returns how many bytes of this file are available contiguously from its start, which is what a
+   * media player can consume while the file is downloaded in sequential mode; 0 when no pieces
+   * tracker is available.
+   *
    * @return
    */
   public long getSequentialDownloaded() {
     return piecesTracker != null ? piecesTracker.getSequentialDownloadedBytes(index) : 0;
   }
 
+  /**
+   * Sets the libtorrent download priority of this file ({@code Priority.IGNORE} skips it). Does
+   * nothing when the handle is invalid or libtorrent rejects the call.
+   *
+   * @param priority the new priority
+   */
   public void setPriority(Priority priority) {
     try {
       if (th != null && th.isValid()) {

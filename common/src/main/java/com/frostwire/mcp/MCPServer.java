@@ -11,6 +11,14 @@ import com.frostwire.mcp.transport.MCPTransport;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
+/**
+ * FrostWire's Model Context Protocol server: a JSON-RPC 2.0 request handler that serves {@code
+ * initialize}, {@code ping}, {@code tools/list}, {@code tools/call}, {@code resources/list} and
+ * {@code resources/read} over a pluggable {@link MCPTransport}. {@code tools/*} and {@code
+ * resources/*} are refused until the client has sent {@code initialize}. Tool calls are validated
+ * against the tool's input schema before they run, and a tool failure is returned to the client as
+ * a result flagged {@code isError} rather than as a protocol error.
+ */
 public class MCPServer implements MCPRequestHandler {
 
   private final MCPToolRegistry registry;
@@ -20,6 +28,10 @@ public class MCPServer implements MCPRequestHandler {
   private final String serverVersion;
 
   /**
+   * Creates a server with an empty tool and resource registry.
+   *
+   * @param serverVersion the application version reported in serverInfo; the app passes its single
+   *     source of truth (desktop: FrostWireUtils.getFrostWireVersion())
    * @param serverVersion the application version reported in serverInfo; the app passes its single
    *     source of truth (desktop: FrostWireUtils.getFrostWireVersion())
    */
@@ -28,18 +40,41 @@ public class MCPServer implements MCPRequestHandler {
     this.serverVersion = serverVersion;
   }
 
+  /**
+   * Makes a tool available to clients. A tool with the same name replaces the previous one.
+   *
+   * @param tool the tool to register, not {@code null}
+   * @throws IllegalArgumentException if {@code tool} is {@code null}
+   */
   public void registerTool(MCPTool tool) {
     registry.registerTool(tool);
   }
 
+  /**
+   * Makes a resource available to clients. A resource with the same URI replaces the previous one.
+   *
+   * @param resource the resource to register, not {@code null}
+   * @throws IllegalArgumentException if {@code resource} is {@code null}
+   */
   public void registerResource(MCPResource resource) {
     registry.registerResource(resource);
   }
 
+  /**
+   * Sets the transport the server listens and sends notifications on. Must be called before {@link
+   * #start()}.
+   *
+   * @param transport the transport to use
+   */
   public void setTransport(MCPTransport transport) {
     this.transport = transport;
   }
 
+  /**
+   * Starts the transport, which delivers incoming requests to this server.
+   *
+   * @throws IllegalStateException if no transport was set
+   */
   public void start() {
     if (transport == null) {
       throw new IllegalStateException("transport not set");
@@ -48,6 +83,10 @@ public class MCPServer implements MCPRequestHandler {
     started = true;
   }
 
+  /**
+   * Stops the transport (if any) and resets the server to the not initialized, not started state,
+   * so a client must send {@code initialize} again after a restart.
+   */
   public void stop() {
     if (transport != null) {
       transport.stop();
@@ -56,14 +95,23 @@ public class MCPServer implements MCPRequestHandler {
     started = false;
   }
 
+  /** Returns whether a client has completed the {@code initialize} request since the last start. */
   public boolean isInitialized() {
     return initialized;
   }
 
+  /** Returns whether {@link #start()} was called and the server was not stopped since. */
   public boolean isStarted() {
     return started;
   }
 
+  /**
+   * Pushes a JSON-RPC notification to the connected client through the transport.
+   *
+   * @param method the notification method name
+   * @param params the parameters, or {@code null} for none
+   * @throws IllegalStateException if no transport was set
+   */
   public void sendNotification(String method, JsonObject params) {
     if (transport == null) {
       throw new IllegalStateException("transport not set");

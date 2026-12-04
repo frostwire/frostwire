@@ -36,6 +36,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 
 /**
+ * Static helpers to build, parse and test URLs and magnet links: encoding and decoding, info hash
+ * extraction, magnet construction and choosing the fastest of several mirror domains.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -112,6 +115,14 @@ public final class UrlUtils {
     return Character.digit(c, 16) >= 0 && c < 128;
   }
 
+  /**
+   * Builds a magnet URI {@code magnet:?xt=urn:btih:<hash>&dn=<name>&<trackers>}.
+   *
+   * @param infoHash the torrent's info hash, as it is to appear after {@code urn:btih:}
+   * @param displayFilename the display name, URL-encoded here
+   * @param trackerParameters ready-made parameters appended after an {@code &}, such as {@link
+   *     com.frostwire.bittorrent.DefaultTrackers#MAGNET_URL_PARAMETERS}
+   */
   public static String buildMagnetUrl(
       String infoHash, String displayFilename, String trackerParameters) {
     return "magnet:?xt=urn:btih:"
@@ -185,6 +196,16 @@ public final class UrlUtils {
     }
   }
 
+  /**
+   * Measures how long a mirror takes to answer an HTTPS {@code HEAD} request.
+   *
+   * @param httpClient the client used for the request
+   * @param url the mirror's domain, without scheme; {@code https://} is prepended
+   * @param maxWaitInMs the connect timeout of the request, in milliseconds
+   * @return the elapsed time in milliseconds; {@code maxWaitInMs * 10} when the server answers with
+   *     an HTTP status outside 100 to 399, so that such a mirror is never preferred (an exception
+   *     is logged and the time spent is returned)
+   */
   public static long testHeadRequestDurationInMs(
       final HttpClient httpClient, String url, final int maxWaitInMs) {
     long t_a = System.currentTimeMillis();
@@ -208,6 +229,18 @@ public final class UrlUtils {
     return System.currentTimeMillis() - t_a;
   }
 
+  /**
+   * Probes mirror domains in parallel with HEAD requests and returns the one that answered fastest.
+   * Blocks until every probe finished, so call it from a background thread. The mirrors are
+   * shuffled and at most {@code maxNumberOfMirrorsToTest} of them are tried.
+   *
+   * @param httpClient the client used for the probes
+   * @param mirrors the candidate domains, without scheme, not empty
+   * @param minResponseTimeInMs despite the name, the connect timeout of each probe in milliseconds
+   * @param maxNumberOfMirrorsToTest how many mirrors to probe at most; zero or less means all
+   * @return the domain with the shortest measured time (a mirror that failed only wins when all of
+   *     them did), or {@code mirrors[0]} when the wait was interrupted
+   */
   public static String getFastestMirrorDomain(
       final HttpClient httpClient,
       final String[] mirrors,
@@ -271,6 +304,12 @@ public final class UrlUtils {
     return fastestMirror;
   }
 
+  /**
+   * Returns the host of a URL.
+   *
+   * @param url the URL to parse
+   * @return the host, or {@code null} if the URL is not a valid URI or has no host
+   */
   public static String extractDomainName(String url) {
     URI uri;
     try {
@@ -392,6 +431,12 @@ public final class UrlUtils {
     return hex.toString();
   }
 
+  /**
+   * Finds the first run of 40 hexadecimal digits (a v1 info hash) in a text such as a URL.
+   *
+   * @param url the text to search
+   * @return the 40 hex digits as written, or {@code null} if there is none
+   */
   public static String extractInfoHash(String url) {
     Matcher matcher = infoHashPattern.matcher(url);
     if (matcher.find()) {

@@ -39,6 +39,7 @@ import java.util.List;
  * for free.
  */
 public final class DefaultTrackers {
+  /** The default UDP tracker announce URLs, bare, in priority order. */
   public static final List<String> ANNOUNCE_URLS =
       List.of(
           // Long-lived / well-known public trackers (confirmed alive 2026-08-10)
@@ -64,6 +65,11 @@ public final class DefaultTrackers {
           "udp://tr4ck3r.duckdns.org:6969/announce",
           "udp://tracker.ducks.party:1984/announce");
 
+  /**
+   * The same trackers as magnet URI parameters, {@code tr=<url>&tr=<url>&...}. Every entry,
+   * including the last, ends with {@code &}, so it can be appended to a magnet URI that already has
+   * parameters.
+   */
   public static final String MAGNET_URL_PARAMETERS = buildMagnetParameters();
 
   private DefaultTrackers() {}

@@ -24,10 +24,26 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Adds and removes FrostWire's MCP server entry in the configuration files of the agents found by
+ * {@link AgentDetector}. JSON files get a {@code frostwire} object under the agent's config key;
+ * TOML files get a {@code [<configKey>.frostwire]} table. Other entries of the file are preserved,
+ * JSON files are rewritten atomically, and failures are reported as {@code false} rather than
+ * thrown.
+ */
 public class AgentConfigWriter {
 
   private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+  /**
+   * Registers FrostWire in the agent's configuration file, creating the file and its parent
+   * directories if needed. Does nothing for an agent that is not installed.
+   *
+   * @param agent the agent to configure; {@code null} gives {@code false}
+   * @param mcpUrl the URL of FrostWire's MCP endpoint that the agent should connect to
+   * @return {@code true} if the entry was written, {@code false} if the agent is {@code null} or
+   *     not installed or the write failed
+   */
   public static boolean configure(AgentInfo agent, String mcpUrl) {
     if (agent == null || !agent.isInstalled()) {
       return false;
@@ -63,6 +79,14 @@ public class AgentConfigWriter {
     }
   }
 
+  /**
+   * Removes FrostWire's entry from the agent's configuration file; other entries are kept, and the
+   * servers object is dropped from a JSON file if it becomes empty.
+   *
+   * @param agent the agent to clean up; {@code null} gives {@code false}
+   * @return {@code true} if the entry is gone (including when the file or entry did not exist),
+   *     {@code false} on failure
+   */
   public static boolean deconfigure(AgentInfo agent) {
     if (agent == null) {
       return false;
@@ -96,6 +120,12 @@ public class AgentConfigWriter {
     }
   }
 
+  /**
+   * Registers FrostWire in every agent that is installed and not yet configured.
+   *
+   * @param mcpUrl the URL of FrostWire's MCP endpoint
+   * @return the number of agents that were configured successfully
+   */
   public static int configureAll(String mcpUrl) {
     List<AgentInfo> agents = AgentDetector.detectAll();
     int count = 0;

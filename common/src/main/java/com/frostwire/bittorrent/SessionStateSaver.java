@@ -39,6 +39,11 @@ public final class SessionStateSaver {
   private boolean stopped;
 
   /**
+   * Creates a saver.
+   *
+   * @param save writes the session state; it runs on {@code executor}, or on the thread that calls
+   *     {@link #saveAndStop()}
+   * @param executor runs queued saves, one at a time
    * @param save writes the session state; it runs on {@code executor}, or on the stopping thread
    * @param executor runs queued saves, one at a time
    */

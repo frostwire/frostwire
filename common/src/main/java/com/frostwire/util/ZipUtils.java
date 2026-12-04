@@ -29,16 +29,37 @@ import java.util.zip.ZipInputStream;
 import org.apache.commons.io.FileUtils;
 
 /**
+ * Unzips archives to a folder, refusing entries that would be written outside the destination
+ * (zip-slip).
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class ZipUtils {
   private static final Logger LOG = Logger.getLogger(ZipUtils.class);
 
+  /**
+   * Unzips an archive into a folder, first deleting the folder if it exists.
+   *
+   * @param zipFile the archive to read
+   * @param outputDir the destination folder, which is replaced
+   * @return {@code true} on success, {@code false} if the archive could not be read or written, or
+   *     an entry points outside {@code outputDir}
+   */
   public static boolean unzip(File zipFile, File outputDir) {
     return unzip(zipFile, outputDir, null);
   }
 
+  /**
+   * Unzips an archive into a folder, first deleting the folder if it exists, and reports progress.
+   * Runs on the calling thread and blocks until done.
+   *
+   * @param zipFile the archive to read
+   * @param outputDir the destination folder, which is replaced
+   * @param listener receives progress and may cancel, or {@code null}
+   * @return {@code true} on success, {@code false} if it failed, was canceled or an entry points
+   *     outside {@code outputDir}
+   */
   public static boolean unzip(File zipFile, File outputDir, ZipListener listener) {
     boolean result = false;
     try {
@@ -120,9 +141,20 @@ public final class ZipUtils {
     return count;
   }
 
+  /** Receives progress of {@link ZipUtils#unzip(File, File, ZipListener)} and can cancel it. */
   public interface ZipListener {
+    /**
+     * Called before each file entry is extracted.
+     *
+     * @param fileName the entry's path inside the archive
+     * @param progress percentage of entries reached so far, 0 to 100
+     */
     void onUnzipping(String fileName, int progress);
 
+    /**
+     * Polled while data is written; returning {@code true} aborts the unzip, which then reports
+     * failure.
+     */
     boolean isCanceled();
   }
 }

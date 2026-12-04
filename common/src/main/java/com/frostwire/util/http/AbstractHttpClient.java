@@ -30,16 +30,43 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * Base class of the {@link HttpClient} implementations: it supplies the default timeout and user
+ * agent, maps the shorter overloads to the full ones, forwards progress events to the listener and
+ * keeps the cancellation flag. Subclasses implement the full-argument HEAD, GET, POST and save
+ * methods.
+ *
  * @author gubatron
  * @author aldenml
  */
 public abstract class AbstractHttpClient implements HttpClient {
+  /** Timeout used by the overloads that take none, in milliseconds (10 seconds). */
   protected static final int DEFAULT_TIMEOUT = 10000;
+
+  /**
+   * User agent used by the overloads that take none. It is chosen once, at class loading, with
+   * {@link com.frostwire.util.UserAgentGenerator#getUserAgent()}, so every client of the process
+   * sends the same one.
+   */
   protected static final String DEFAULT_USER_AGENT = UserAgentGenerator.getUserAgent();
+
   private static final Logger LOG = Logger.getLogger(AbstractHttpClient.class);
+
+  /**
+   * The registered progress listener, {@code null} when none. Not volatile: set it before starting
+   * a request.
+   */
   protected HttpClientListener listener;
+
+  /**
+   * Whether {@link #cancel()} was called; read by the download loops of subclasses, hence volatile.
+   */
   protected volatile boolean canceled = false;
 
+  /**
+   * Closes a resource ignoring {@code null} and {@link IOException}.
+   *
+   * @param closeable the resource to close, may be {@code null}
+   */
   protected static void closeQuietly(Closeable closeable) {
     try {
       if (closeable != null) {
@@ -50,6 +77,13 @@ public abstract class AbstractHttpClient implements HttpClient {
     }
   }
 
+  /**
+   * Copies every entry of one multi-valued map (such as response headers) into another; the value
+   * lists are shared, not copied. Does nothing if either map is {@code null}.
+   *
+   * @param origin the map to read
+   * @param destination the map that receives the entries
+   */
   protected static void copyMultiMap(
       Map<String, List<String>> origin, Map<String, List<String>> destination) {
     if (origin == null || destination == null) {
@@ -222,6 +256,19 @@ public abstract class AbstractHttpClient implements HttpClient {
     return post(url, timeout, userAgent, content, "text/plain", gzip);
   }
 
+  /**
+   * Posts text with the given content type; the form and plain text overloads of {@link HttpClient}
+   * end up here.
+   *
+   * @param url the URL to post to
+   * @param timeout connect, read and write timeout in milliseconds
+   * @param userAgent the {@code User-Agent} header, omitted when {@code null} or empty
+   * @param content the request body, encoded as UTF-8
+   * @param postContentType the {@code Content-Type} of the body
+   * @param gzip whether to compress the request body
+   * @return the response body
+   * @throws IOException if the request fails or the server answers with a status outside 200 to 299
+   */
   public abstract String post(
       String url,
       int timeout,
@@ -246,6 +293,14 @@ public abstract class AbstractHttpClient implements HttpClient {
     return canceled;
   }
 
+  /**
+   * Encodes form fields as {@code key=value} pairs joined by {@code &}, each key and value
+   * URL-encoded as UTF-8; a {@code null} value becomes an empty string.
+   *
+   * @param formData the fields, may be {@code null} or empty
+   * @return the UTF-8 bytes of the encoded form, empty if there are no fields
+   * @throws UnsupportedEncodingException never in practice, declared by the URL encoder
+   */
   protected byte[] getFormDataBytes(Map<String, String> formData)
       throws UnsupportedEncodingException {
     StringBuilder sb = new StringBuilder();

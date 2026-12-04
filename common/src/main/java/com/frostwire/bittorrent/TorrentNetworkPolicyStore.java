@@ -60,6 +60,12 @@ public final class TorrentNetworkPolicyStore {
   private final AtomicBoolean dirty = new AtomicBoolean(false);
   private final Object ioLock = new Object();
 
+  /**
+   * Creates an empty store bound to a policy file. Nothing is read until {@link #load()}.
+   *
+   * @param file the policy file to read and write
+   * @throws IllegalArgumentException if {@code file} is {@code null}
+   */
   public TorrentNetworkPolicyStore(File file) {
     if (file == null) {
       throw new IllegalArgumentException("file");

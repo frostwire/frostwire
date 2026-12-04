@@ -9,6 +9,13 @@ package com.frostwire.mcp.transport;
 
 import com.google.gson.JsonObject;
 
+/** Receives the messages a {@link MCPTransport} decodes from MCP clients. */
 public interface MCPTransportHandler {
+  /**
+   * Handles one decoded message.
+   *
+   * @param request the JSON-RPC message
+   * @return the response to send back, or {@code null} when none is due (notifications)
+   */
   JsonObject handleRequest(JsonObject request);
 }

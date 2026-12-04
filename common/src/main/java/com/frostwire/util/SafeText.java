@@ -20,6 +20,10 @@ package com.frostwire.util;
 
 import java.text.Normalizer;
 
+/**
+ * Cleans text taken from the network (file names, titles) before it is drawn in the UI, removing
+ * characters that cannot be shown safely.
+ */
 public final class SafeText {
 
   private SafeText() {}
