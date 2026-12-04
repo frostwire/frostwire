@@ -7,6 +7,7 @@
 
 package com.limegroup.gnutella.gui;
 
+import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.gui.theme.SkinMenuItem;
 import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.i2p.I2pRouterLifecycle.State;
@@ -77,7 +78,7 @@ public final class I2PStatusButton extends JPanel {
     }
 
     private Font badgeFont() {
-      Font base = getFont() == null ? new Font(Font.SANS_SERIF, Font.PLAIN, 12) : getFont();
+      Font base = getFont() == null ? PlatformFonts.dialog(Font.PLAIN, 12) : getFont();
       return base.deriveFont(Font.BOLD, Math.max(9f, base.getSize2D() - 2f));
     }
 
