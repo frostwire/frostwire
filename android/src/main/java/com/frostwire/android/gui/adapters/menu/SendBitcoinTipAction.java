@@ -36,6 +36,13 @@ public final class SendBitcoinTipAction extends MenuAction {
 
   private final String bitcoinUrl;
 
+  /**
+   * Creates the action that opens a bitcoin wallet app to send a tip.
+   *
+   * @param context context used to start the wallet
+   * @param bitcoinUrl bitcoin address or full {@code bitcoin:} URI; the {@code bitcoin:} prefix is
+   *     added if missing. Must not be null.
+   */
   public SendBitcoinTipAction(Context context, String bitcoinUrl) {
     super(
         context,

@@ -42,6 +42,11 @@ import com.frostwire.util.Logger;
 import java.text.MessageFormat;
 
 /**
+ * Settings screen for general application options: the BitTorrent connect switch, the VPN
+ * requirement, the storage location, mobile data saving (Wi-Fi only), the theme mode and the
+ * support preference. Its preferences are set up again on every resume, after the saved theme mode
+ * has been loaded.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -53,6 +58,10 @@ public final class ApplicationPreferencesFragment extends AbstractPreferenceFrag
   private static final String CONFIRM_STOP_HTTP_IN_PROGRESS_DIALOG_TAG =
       "ApplicationPreferencesFragment.DIALOG.stop.http";
 
+  /**
+   * Creates the fragment with the {@code settings_application} preferences; required by the
+   * FragmentManager.
+   */
   public ApplicationPreferencesFragment() {
     super(R.xml.settings_application);
   }
@@ -111,6 +120,12 @@ public final class ApplicationPreferencesFragment extends AbstractPreferenceFrag
     LOG.info("ApplicationPreferencesFragment.setupDataSaving(): preference change listener set");
   }
 
+  /**
+   * Wires the theme mode list preference: choosing a value saves it asynchronously, applies it
+   * immediately and updates the summary. The currently saved mode is loaded on the CONFIG_MANAGER
+   * handler thread and then shown as the selected value. Logs an error and does nothing if the
+   * preference is missing.
+   */
   public void setupTheme() {
     ListPreference listPreference = findPreference(Constants.PREF_KEY_GUI_THEME_MODE);
     if (listPreference == null) {

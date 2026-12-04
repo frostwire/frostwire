@@ -89,6 +89,13 @@ import java.util.Set;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * RecyclerView list adapter for the Transfers screen, showing downloads, torrents and seeds.
+ * Diffing is delegated to {@code ListAdapter}/DiffUtil (items are identified by info hash, save
+ * path, display name or identity, in that order of preference), rows subscribe to transfer state
+ * callbacks so state and progress changes refresh only the affected row on the main thread, and
+ * transfers removed by the user are remembered so a later {@code updateList} does not bring them
+ * back.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -114,6 +121,12 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
 
   private final Map<String, TransferUiState> lastUiState = new HashMap<>();
 
+  /**
+   * Creates the adapter and submits the initial list.
+   *
+   * @param context context used to inflate rows and build menus; held weakly
+   * @param list initial transfers, copied; null is treated as empty
+   */
   public TransferListAdapter(Context context, List<Transfer> list) {
     super(new TransferItemCallback());
     this.contextRef = new WeakReference<>(context);
@@ -224,10 +237,22 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     return -1;
   }
 
+  /**
+   * Returns a copy of the transfers currently in the list, in display order; changing it does not
+   * affect the adapter.
+   */
   public List<Transfer> getList() {
     return new ArrayList<>(getCurrentList());
   }
 
+  /**
+   * Replaces the shown transfers with a fresh snapshot. Transfers the user removed earlier are
+   * filtered out, listeners of transfers that disappeared are removed, and if the list has the same
+   * transfers in the same order only the rows whose state, progress, speed or seed/peer counts
+   * changed are refreshed; otherwise the list is resubmitted to the diff machinery. Main thread.
+   *
+   * @param newList the new snapshot, copied; null is treated as empty
+   */
   public void updateList(List<Transfer> newList) {
     if (newList == null) {
       newList = Collections.emptyList();
@@ -368,6 +393,7 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     }
   }
 
+  /** Dismisses all dialogs this adapter opened; errors dismissing one are logged and ignored. */
   public void dismissDialogs() {
     for (Dialog dialog : dialogs) {
       try {
@@ -378,6 +404,10 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     }
   }
 
+  /**
+   * Unsubscribes from the state callbacks of every transfer in the list and dismisses tracked
+   * dialogs. Call when the adapter is no longer used, to avoid leaking listeners and windows.
+   */
   public void cleanup() {
     // Unsubscribe from all transfers when adapter is destroyed
     List<Transfer> currentList = getCurrentList();
@@ -527,6 +557,14 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     return title;
   }
 
+  /**
+   * Tells whether the details screen can be opened for a download: it must be a {@code
+   * UIBittorrentDownload} that is past the metadata/torrent fetching states and already has a
+   * non-empty info hash.
+   *
+   * @param download the download to check
+   * @return true if the transfer detail activity can be opened for it
+   */
   public static boolean canOpenTorrentDetails(BittorrentDownload download) {
     if (!(download instanceof UIBittorrentDownload)) {
       return false;
@@ -560,6 +598,10 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     return false;
   }
 
+  /**
+   * Holder for one transfer row; it binds a {@code Transfer} to the row's views and keeps only weak
+   * references to the adapter and resources.
+   */
   public static final class ViewHolder extends RecyclerView.ViewHolder {
     private WeakReference<Resources> resourcesRef;
     private WeakReference<TransferListAdapter> adapterRef;
@@ -586,6 +628,18 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     private ImageButton buttonDetails;
     private ImageView fileTypeIndicatorImageView;
 
+    /**
+     * Creates a holder for an inflated transfer row.
+     *
+     * @param adapter the owning adapter, held weakly
+     * @param context context whose resources and transfer state strings are used
+     * @param itemView the inflated row, a {@code LinearLayout}
+     * @param viewOnClickListener click listener installed on the row
+     * @param viewOnLongClickListener long click listener installed on the row (opens the context
+     *     menu)
+     * @param openOnClickListener click listener for the play/open button
+     * @param transferDetailsClickListener click listener that opens the transfer details
+     */
     public ViewHolder(
         TransferListAdapter adapter,
         Context context,
@@ -604,6 +658,13 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
       this.transferStateStrings = TransferStateStrings.getInstance(context);
     }
 
+    /**
+     * Binds a transfer to the row: installs the click listeners, stores the transfer as the row's
+     * tag and fills the name, progress, state, speed and counters according to the transfer type.
+     * Main thread, called from {@code onBindViewHolder}.
+     *
+     * @param transfer the transfer to show; null is ignored
+     */
     public void updateView(Transfer transfer) {
       if (transfer == null) {
         return;

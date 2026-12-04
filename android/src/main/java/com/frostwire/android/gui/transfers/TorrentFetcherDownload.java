@@ -64,6 +64,11 @@ public class TorrentFetcherDownload implements BittorrentDownload {
   private final String selectedHash;
   private final Date created;
   private final TorrentFetcherListener fetcherListener;
+
+  /**
+   * Random identifier of this fetch, passed to the {@code TorrentFetcherListener} so it can tell
+   * which fetcher produced the metadata.
+   */
   public final long tokenId;
 
   private volatile TransferState state;
@@ -74,6 +79,16 @@ public class TorrentFetcherDownload implements BittorrentDownload {
     this(manager, info, null);
   }
 
+  /**
+   * Creates the placeholder and queues the metadata fetch on a shared single-thread executor
+   * ({@code TorrentFetcher} thread, queue of 64). If the queue is full the placeholder goes
+   * straight to the {@code ERROR} state. Does not block.
+   *
+   * @param manager the transfer manager that owns this placeholder
+   * @param info describes the torrent (URL, hash, name) to fetch
+   * @param listener if not null, receives the fetched metadata instead of this class starting the
+   *     download itself
+   */
   public TorrentFetcherDownload(
       TransferManager manager, TorrentDownloadInfo info, TorrentFetcherListener listener) {
     this(manager, info, listener, FETCHERS);
@@ -107,14 +122,22 @@ public class TorrentFetcherDownload implements BittorrentDownload {
     return info.getTorrentUrl();
   }
 
+  /**
+   * Returns the name from the torrent info; it may be derived from the URL or be null if the source
+   * has none.
+   */
   public String getDisplayName() {
     return info.getDisplayName();
   }
 
+  /** Returns the description of the torrent being fetched, used for example to retry the fetch. */
   public TorrentDownloadInfo getTorrentDownloadInfo() {
     return info;
   }
 
+  /**
+   * Returns the listener given at construction, or null when this class starts the download itself.
+   */
   public TorrentFetcherListener getTorrentFetcherListener() {
     return fetcherListener;
   }
@@ -124,10 +147,12 @@ public class TorrentFetcherDownload implements BittorrentDownload {
     return state;
   }
 
+  /** Returns 0: a metadata fetch has no measurable progress. */
   public int getProgress() {
     return 0;
   }
 
+  /** Returns the size in bytes announced by the torrent info, or -1 when unknown. */
   public long getSize() {
     return info.getSize();
   }
@@ -137,10 +162,12 @@ public class TorrentFetcherDownload implements BittorrentDownload {
     return created;
   }
 
+  /** Returns an empty list: the files are unknown until the metadata arrives. */
   public List<TransferItem> getItems() {
     return Collections.emptyList();
   }
 
+  /** Returns null: there is no save location until the real download starts. */
   public File getSavePath() {
     return null;
   }
@@ -150,26 +177,35 @@ public class TorrentFetcherDownload implements BittorrentDownload {
     return null;
   }
 
+  /** Returns 0, no payload data is transferred while fetching metadata. */
   public long getBytesReceived() {
     return 0;
   }
 
+  /** Returns 0, no payload data is transferred while fetching metadata. */
   public long getBytesSent() {
     return 0;
   }
 
+  /** Returns 0, no payload data is transferred while fetching metadata. */
   public long getDownloadSpeed() {
     return 0;
   }
 
+  /** Returns 0, no payload data is transferred while fetching metadata. */
   public long getUploadSpeed() {
     return 0;
   }
 
+  /** Returns 0: there is no estimate for a metadata fetch. */
   public long getETA() {
     return 0;
   }
 
+  /**
+   * Returns the info hash from the torrent info (40 hex characters) or null when it could not be
+   * determined.
+   */
   public String getInfoHash() {
     return info.getHash();
   }
@@ -199,14 +235,19 @@ public class TorrentFetcherDownload implements BittorrentDownload {
     return info.makeMagnetUri();
   }
 
+  /** Returns an empty string; peer counts are not tracked for a placeholder. */
   public String getPeers() {
     return "";
   }
 
+  /** Returns an empty string; seed counts are not tracked for a placeholder. */
   public String getSeeds() {
     return "";
   }
 
+  /**
+   * Returns false: a placeholder is never complete; it is replaced by the real download or removed.
+   */
   public boolean isComplete() {
     return false;
   }
@@ -251,8 +292,10 @@ public class TorrentFetcherDownload implements BittorrentDownload {
     return "torrent";
   }
 
+  /** Does nothing; a metadata fetch cannot be paused. */
   public void pause() {}
 
+  /** Does nothing; a metadata fetch cannot be paused or resumed. */
   public void resume() {}
 
   @Override

@@ -41,6 +41,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
+ * "Peers" tab of the transfer details screen: shows the number of connected peers and a
+ * RecyclerView with each peer's details. The peer list is read from libtorrent on the DOWNLOADER
+ * handler thread because that call waits on libtorrent's network thread, and applied on the main
+ * thread.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -53,6 +58,10 @@ public class TransferDetailPeersFragment extends AbstractTransferDetailFragment 
   private final OffMainQuery<List<PeerInfo>> peersQuery =
       OffMainQuery.on(SystemUtils.HandlerThreadName.DOWNLOADER);
 
+  /**
+   * Creates the fragment with the {@code fragment_transfer_detail_peers} layout; required by the
+   * FragmentManager.
+   */
   public TransferDetailPeersFragment() {
     super(R.layout.fragment_transfer_detail_peers);
   }

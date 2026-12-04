@@ -54,6 +54,11 @@ import java.util.List;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * "Files" tab of the transfer details screen: lists the files of the torrent with their sizes in a
+ * RecyclerView. Items are read from the cached list on the main thread; when they are not loaded
+ * yet they are fetched and sorted on the HIGH_PRIORITY handler thread, because reading them from
+ * libtorrent can block, and very long lists are paged.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -71,6 +76,10 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
   // Avoid re-sorting the same list reference every timer tick.
   private List<TransferItem> lastSortedItems;
 
+  /**
+   * Creates the fragment with the {@code fragment_transfer_detail_files} layout; required by the
+   * FragmentManager.
+   */
   public TransferDetailFilesFragment() {
     super(R.layout.fragment_transfer_detail_files);
   }

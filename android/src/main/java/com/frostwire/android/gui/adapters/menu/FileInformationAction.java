@@ -33,6 +33,8 @@ import java.util.Calendar;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Menu action that shows a dialog with the name, size, date added and storage path of a file.
+ *
  * @author aldenml
  * @author gubatron
  * @author marcelinkaaa Created on 5/12/17.
@@ -41,6 +43,12 @@ public final class FileInformationAction extends MenuAction {
 
   private final FWFileDescriptor fd;
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry
+   * @param fd the file whose details are shown
+   */
   public FileInformationAction(Context context, FWFileDescriptor fd) {
     super(
         context,
@@ -55,6 +63,10 @@ public final class FileInformationAction extends MenuAction {
     FileInformationDialog.newInstance(fd).show(getFragmentManager());
   }
 
+  /**
+   * Dialog listing a file's name, human readable size, date added and storage path. Its descriptor
+   * is saved to and restored from the saved instance state bundle.
+   */
   public static class FileInformationDialog extends AbstractDialog {
     private TextView fileNameTextView;
     private TextView fileSizeTextView;
@@ -62,10 +74,19 @@ public final class FileInformationAction extends MenuAction {
     private TextView fileStoragePathTextView;
     private FWFileDescriptor FWFileDescriptor;
 
+    /**
+     * Public no-argument constructor required by the FragmentManager; use {@link #newInstance} to
+     * supply the file.
+     */
     public FileInformationDialog() {
       super(R.layout.dialog_file_information);
     }
 
+    /**
+     * Creates the dialog for a file.
+     *
+     * @param FWFileDescriptor the file to describe; must not be null
+     */
     public static FileInformationDialog newInstance(FWFileDescriptor FWFileDescriptor) {
       FileInformationDialog dlg = new FileInformationDialog();
       dlg.FWFileDescriptor = FWFileDescriptor;

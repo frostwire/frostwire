@@ -25,6 +25,10 @@ import com.frostwire.jlibtorrent.swig.info_hash_t;
 import java.io.File;
 
 /**
+ * Menu action that copies a torrent's magnet URI, or its info hash, to the clipboard. The value is
+ * computed lazily when the action is clicked by loading the {@code .torrent} file from a plain file
+ * path, so it does not work for files reached through the Storage Access Framework.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -34,6 +38,17 @@ public final class CopyMagnetMenuAction extends CopyToClipboardMenuAction {
   private final String filePath;
   private final boolean magnet;
 
+  /**
+   * Context context, int drawable, Creates the action.
+   *
+   * @param context context used for the menu entry
+   * @param drawable icon resource id
+   * @param actionNameId string resource id of the menu label
+   * @param messageId string resource id of the message toast shown after copying
+   * @param filePath path of the {@code .torrent} file; null makes the copied text empty
+   * @param magnet true to copy a magnet URI (with the engine's peer hints appended), false to copy
+   *     only the info hash: v2 if the torrent has one, else v1
+   */
   public CopyMagnetMenuAction(
       Context context,
       int drawable,
@@ -46,6 +61,17 @@ public final class CopyMagnetMenuAction extends CopyToClipboardMenuAction {
     this.magnet = magnet;
   }
 
+  /**
+   * Context context, int drawable, int actionNameId, int messageId, String filePath) { Creates an
+   * action that copies the magnet URI of the torrent at {@code filePath}; see the six-argument
+   * constructor for the parameters.
+   *
+   * @param context context used for the menu entry
+   * @param drawable icon resource id
+   * @param actionNameId string resource id of the menu label
+   * @param messageId string resource id of the toast shown after copying
+   * @param filePath path of the {@code .torrent} file
+   */
   public CopyMagnetMenuAction(
       Context context, int drawable, int actionNameId, int messageId, String filePath) {
     this(context, drawable, actionNameId, messageId, filePath, true);

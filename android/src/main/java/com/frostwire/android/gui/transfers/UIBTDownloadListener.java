@@ -45,8 +45,17 @@ import java.io.IOException;
 import java.util.Set;
 import org.apache.commons.io.FilenameUtils;
 
+/**
+ * Listener that reacts to libtorrent download lifecycle events for the Android UI. When a torrent
+ * finishes it pauses seeding if settings forbid it, refreshes the cached UI state, increments the
+ * downloads-to-review counter, notifies the user, deletes leftover incomplete files, fixes {@code
+ * .bin} suffixed file names, and (Android 10+) moves or scans the finished files into the public
+ * Downloads folder through the media store. State changes are handed to the DOWNLOADER handler
+ * thread so libtorrent's alert thread never touches UI state.
+ */
 public final class UIBTDownloadListener implements BTDownloadListener {
 
+  /** Logger of this class. It is public and not final, but should be treated as a constant. */
   public static Logger LOG = Logger.getLogger(UIBTDownloadListener.class);
 
   @Override

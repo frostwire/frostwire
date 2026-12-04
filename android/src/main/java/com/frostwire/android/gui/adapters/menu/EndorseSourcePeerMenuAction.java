@@ -26,6 +26,12 @@ import com.frostwire.util.Hex;
 public final class EndorseSourcePeerMenuAction extends MenuAction {
   private final BittorrentDownload download;
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry
+   * @param download the completed, seeding download whose source peer would be endorsed
+   */
   public EndorseSourcePeerMenuAction(Context context, BittorrentDownload download) {
     super(context, R.drawable.contextmenu_icon_copy, R.string.endorse_source_peer, 0);
     this.download = download;

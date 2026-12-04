@@ -25,6 +25,17 @@ package com.frostwire.android.gui.transfers;
  * @author aldenml
  */
 public interface TorrentFetcherListener {
+  /**
+   * Called once the metadata of a torrent has been fetched for a {@code TorrentFetcherDownload}
+   * that was given this listener; the listener, not the fetcher, then decides whether and how to
+   * start the transfer. Called from the fetcher's callback thread, not the main thread, and at most
+   * once per fetcher.
+   *
+   * @param torrentInfoData the bencoded torrent info bytes
+   * @param magnetUri the magnet URI the metadata was fetched for
+   * @param torrentFetcherDownloadTokenId identifier of the fetcher download that produced the data,
+   *     matching the id it was created with
+   */
   void onTorrentInfoFetched(
       byte[] torrentInfoData, String magnetUri, long torrentFetcherDownloadTokenId);
 }

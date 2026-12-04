@@ -54,6 +54,12 @@ public class CreateNewPlaylistMenuAction extends MenuAction {
 
   private final long[] fileDescriptors;
 
+  /**
+   * Creates the action that asks for a name and creates a new playlist containing the given files.
+   *
+   * @param context context used for the menu entry
+   * @param fileDescriptors media store ids of the files to put in the new playlist; may be empty
+   */
   public CreateNewPlaylistMenuAction(Context context, long[] fileDescriptors) {
     super(
         context,
@@ -108,12 +114,22 @@ public class CreateNewPlaylistMenuAction extends MenuAction {
     return playlistId;
   }
 
+  /**
+   * Dialog with a text input that asks for the name of a new playlist. On confirmation the playlist
+   * is created and filled on the MISC handler thread, then the playlist fragment, if shown, is
+   * refreshed on the main thread.
+   */
   public static class CreateNewPlaylistDialog extends AbstractDialog {
 
     private long[] fileDescriptors;
 
     private EditText playlistInput;
 
+    /**
+     * Creates the dialog; the files are passed to it as a fragment argument.
+     *
+     * @param fileDescriptors media store ids of the files to add to the new playlist
+     */
     public static CreateNewPlaylistDialog newInstance(long[] fileDescriptors) {
       CreateNewPlaylistDialog dlg = new CreateNewPlaylistDialog();
 
@@ -124,6 +140,10 @@ public class CreateNewPlaylistMenuAction extends MenuAction {
       return dlg;
     }
 
+    /**
+     * Public no-argument constructor required by the FragmentManager; prefer {@link
+     * #newInstance(long[])}.
+     */
     public CreateNewPlaylistDialog() {
       super(R.layout.dialog_default_input);
     }

@@ -49,6 +49,10 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
+ * "Trackers" tab of the transfer details screen: shows the DHT and local service discovery status
+ * and the torrent's trackers, and lets the user add a tracker URL (only {@code http}, {@code https}
+ * and {@code udp} URLs are accepted).
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -56,6 +60,10 @@ import java.util.function.Supplier;
 public class TransferDetailTrackersFragment extends AbstractTransferDetailFragment {
   private static final Logger LOG = Logger.getLogger(TransferDetailTrackersFragment.class);
 
+  /**
+   * Creates the fragment with the {@code fragment_transfer_detail_trackers} layout; required by the
+   * FragmentManager.
+   */
   public TransferDetailTrackersFragment() {
     super(R.layout.fragment_transfer_detail_trackers);
   }

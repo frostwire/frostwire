@@ -55,6 +55,14 @@ public class PromotionsAdapter extends AbstractAdapter<Slide> {
   private FWBannerView fwBannerView;
   private static final double PROMO_HEIGHT_TO_WIDTH_RATIO = 0.52998;
 
+  /**
+   * Creates the adapter for the grid of promotion slides.
+   *
+   * @param ctx context used to load images and open links
+   * @param slides the promotion slides to show
+   * @param promotionDownloader receives download requests when a promotion's download button is
+   *     tapped
+   */
   public PromotionsAdapter(
       Context ctx, List<Slide> slides, PromotionDownloader promotionDownloader) {
     super(ctx, R.layout.view_promotions_item);
@@ -199,10 +207,19 @@ public class PromotionsAdapter extends AbstractAdapter<Slide> {
     return fwBannerView;
   }
 
+  /**
+   * Opens the "all featured downloads" web page in a browser.
+   *
+   * @param from short tag identifying which UI element was clicked, sent to the site in the {@code
+   *     from} query parameter
+   */
   public void onAllFeaturedDownloadsClick(String from) {
     UIUtils.openURL(getContext(), Constants.ALL_FEATURED_DOWNLOADS_URL + "?from=" + from);
   }
 
+  /**
+   * Releases the banner view held by this adapter, if any; call when the hosting view is destroyed.
+   */
   public void onDestroyView() {
     if (fwBannerView != null) {
       fwBannerView.destroy();

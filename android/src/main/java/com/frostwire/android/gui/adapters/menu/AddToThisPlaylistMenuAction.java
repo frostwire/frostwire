@@ -38,6 +38,16 @@ public final class AddToThisPlaylistMenuAction extends MenuAction {
   private final long playlistId;
   private final long[] fileDescriptors;
 
+  /**
+   * Creates the menu entry that adds files to one specific, already existing playlist. Clicking it
+   * calls {@code MusicUtils.addToPlaylist} directly on the calling thread; failures are only
+   * printed.
+   *
+   * @param context context used for the menu entry and the playlist update
+   * @param playlistId media store id of the target playlist
+   * @param playlistName playlist name, used as the menu entry label
+   * @param fileDescriptors media store ids of the files to add
+   */
   public AddToThisPlaylistMenuAction(
       Context context, long playlistId, String playlistName, long[] fileDescriptors) {
     super(

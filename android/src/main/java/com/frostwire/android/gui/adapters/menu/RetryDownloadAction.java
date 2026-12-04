@@ -29,6 +29,10 @@ import com.frostwire.android.gui.views.MenuAction;
 import com.frostwire.transfers.Transfer;
 
 /**
+ * Menu action that retries a failed transfer: removes it from the transfer manager and starts it
+ * again, either from its search result (invalid transfer) or from its torrent URL (failed torrent
+ * fetch). Other transfer types are only removed.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -37,6 +41,13 @@ public class RetryDownloadAction extends MenuAction {
 
   private final Transfer transfer;
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry
+   * @param transfer the failed transfer to retry, an {@code InvalidTransfer} or {@code
+   *     TorrentFetcherDownload}
+   */
   public RetryDownloadAction(Context context, Transfer transfer) {
     super(
         context,

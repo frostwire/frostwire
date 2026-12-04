@@ -36,6 +36,14 @@ public class BrowseSharedTorrentsMenuAction extends MenuAction {
 
   private final String peerPubBase64Url;
 
+  /**
+   * Creates the action that opens {@code PeerCatalogActivity} for a peer, listing the torrents that
+   * peer shares.
+   *
+   * @param context context used for the menu entry
+   * @param peerPub the peer's 32-byte public key; any other length (or null) yields an action whose
+   *     click does nothing. It is passed to the activity as unpadded URL-safe Base64.
+   */
   public BrowseSharedTorrentsMenuAction(Context context, byte[] peerPub) {
     super(
         context,

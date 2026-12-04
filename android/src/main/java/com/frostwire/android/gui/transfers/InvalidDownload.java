@@ -28,6 +28,10 @@ import java.util.Date;
 import java.util.List;
 
 /**
+ * Placeholder {@code Transfer} shown for a download that could not be started, for example an
+ * unsupported result type. It never makes progress: all numeric values are 0, its state is {@code
+ * UNKNOWN} and name, size paths and items are null or empty.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -36,11 +40,18 @@ public class InvalidDownload implements Transfer, InvalidTransfer {
   private final int reasonResId;
   private final SearchResult sr;
 
+  /**
+   * Creates a placeholder for a result that could not be downloaded.
+   *
+   * @param reasonResId string resource id of the reason shown to the user
+   * @param searchResult the result that failed, kept so it can be retried; may be null
+   */
   public InvalidDownload(int reasonResId, SearchResult searchResult) {
     this.reasonResId = reasonResId;
     this.sr = searchResult;
   }
 
+  /** Creates a placeholder with the "download type not supported" reason and no search result. */
   public InvalidDownload() {
     this.reasonResId = R.string.download_type_not_supported;
     sr = null;

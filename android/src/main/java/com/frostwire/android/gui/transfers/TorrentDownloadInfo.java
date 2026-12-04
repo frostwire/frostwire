@@ -19,25 +19,49 @@
 package com.frostwire.android.gui.transfers;
 
 /**
+ * Describes a torrent that is about to be downloaded, independently of where it came from (a search
+ * result or a plain URL). Any value that is not known for a given source is returned as null (or -1
+ * for the size).
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface TorrentDownloadInfo {
 
+  /** Returns a magnet URI for the torrent, or null when the source does not provide one. */
   String makeMagnetUri();
 
+  /** Returns the URL (a {@code .torrent} file URL or magnet link) the torrent is fetched from. */
   String getTorrentUrl();
 
+  /** Returns the web page that describes the torrent, or null if unknown. */
   String getDetailsUrl();
 
+  /**
+   * Returns the name to show for the transfer; for a plain URL without a name it is the last
+   * segment of the URL.
+   */
   String getDisplayName();
 
+  /** Returns the total size of the torrent's content in bytes, or -1 when unknown. */
   long getSize();
 
+  /**
+   * Returns the torrent's info hash as 40 hexadecimal characters, or null when not known or not a
+   * valid hex hash.
+   */
   String getHash();
 
+  /**
+   * Returns the path of the single file inside the torrent to download (crawled results), or null
+   * to download the whole torrent.
+   */
   String getRelativePath();
 
+  /**
+   * Returns the URL of the page that referred to the torrent, sent as the HTTP referrer when
+   * fetching it, or null.
+   */
   String getReferrerUrl();
 
   /** Verified distributed-search peer whose result initiated this transfer, if applicable. */

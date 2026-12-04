@@ -73,6 +73,13 @@ import java.util.stream.Collectors;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Base adapter for the list of search results. Keeps the full list of results, filters them by file
+ * type (audio, video, ...) on the search performer handler thread into a {@link
+ * FilteredSearchResults} snapshot, and shows the filtered result on the main thread. Rows show the
+ * title, size, source and, for torrents, seeds and age; audio and YouTube rows get a preview play
+ * overlay, and Distributed results that opted in get a long-press "browse shared torrents" menu.
+ * Subclasses decide what a click on a result does.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -85,6 +92,11 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
   private final AtomicInteger fileTypeGeneration = new AtomicInteger();
   private volatile FilteredSearchResults filteredSearchResults;
 
+  /**
+   * Creates the adapter with no file type selected.
+   *
+   * @param context context used to inflate rows and load thumbnails
+   */
   protected SearchResultListAdapter(Context context) {
     super(context, R.layout.view_bittorrent_search_result_list_item);
     this.linkListener = new OnLinkClickListener();
@@ -93,6 +105,10 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     this.thumbLoader = FWImageLoader.getInstance(context);
   }
 
+  /**
+   * Returns the file type currently selected, one of the {@code Constants.FILE_TYPE_*} ids, or -1
+   * before {@code setFileType} was first called.
+   */
   public int getFileType() {
     return fileType;
   }
@@ -144,6 +160,15 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
         });
   }
 
+  /**
+   * Selects a file type with a callback only; the filter starts from scratch (nothing from the
+   * previous filtering is reused). See the three-argument overload.
+   *
+   * @param fileType one of the {@code Constants.FILE_TYPE_*} ids
+   * @param callback called on the main thread with the new filter snapshot once the visible list
+   *     was replaced; may be null; not called if a later {@code setFileType} or {@code clear}
+   *     superseded this call
+   */
   public void setFileType(final int fileType, Consumer<FilteredSearchResults> callback) {
     setFileType(fileType, false, callback);
   }
@@ -155,10 +180,20 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     super.clear();
   }
 
+  /**
+   * Returns the latest filter snapshot built by {@code setFileType}, or null if none was built yet.
+   * The field is volatile and a snapshot is never modified after it is published.
+   */
   public FilteredSearchResults getFilteredSearchResults() {
     return filteredSearchResults;
   }
 
+  /**
+   * Appends results to the full (unfiltered) list in a thread-safe way. It does not refresh what is
+   * displayed; call {@code setFileType} to filter and show them.
+   *
+   * @param allNewResults results to append
+   */
   public void addResults(List<? extends SearchResult> allNewResults) {
     synchronized (listLock) {
       fullList.addAll(allNewResults);
@@ -347,8 +382,20 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     return new MenuAdapter(getContext(), sr.getDisplayName(), items);
   }
 
+  /**
+   * Called when a result row is clicked, on the main thread.
+   *
+   * @param sr the result that was clicked, taken from the row's tag
+   */
   protected abstract void searchResultClicked(SearchResult sr);
 
+  /**
+   * Puts file results into the visible list and notifies the list view. Must be called on the main
+   * thread (it crashes otherwise).
+   *
+   * @param mediaTypeFiltered the results to show
+   * @param clearBeforeAdding true to replace the visible list, false to append to it
+   */
   public void updateVisualListWithAllMediaTypeFilteredSearchResults(
       List<FileSearchResult> mediaTypeFiltered, boolean clearBeforeAdding) {
     ensureUIThreadOrCrash("SearchResultListAdapter::updateVisualListWithFilteredSearchResults");
@@ -365,6 +412,15 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     }
   }
 
+  /**
+   * Filters results by file type from scratch. Must not be called on the main thread (it crashes
+   * otherwise).
+   *
+   * @param allFileSearchResults the results to classify by the media type of their file extension
+   * @param fileType one of the {@code Constants.FILE_TYPE_*} ids; results of this type go in {@code
+   *     mediaTypeFiltered}
+   * @return a new snapshot with per-type counts and the matching results
+   */
   public FilteredSearchResults newFilteredSearchResults(
       List<FileSearchResult> allFileSearchResults, int fileType) {
     ensureBackgroundThreadOrCrash("SearchResultListAdapter::newFilteredResults(results, fileType)");
@@ -372,6 +428,18 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     return appendFilteredSearchResults(fsr, allFileSearchResults, fileType);
   }
 
+  /**
+   * Classifies results by the media type of their file extension and adds them to a snapshot: every
+   * result with a known media type increments its type's total, and those of {@code fileType} are
+   * also added to {@code mediaTypeFiltered} and the filtered counts. Results with unknown
+   * extensions are skipped. Must not be called on the main thread (it crashes otherwise).
+   *
+   * @param fsr the snapshot to update in place
+   * @param allFileSearchResults the results to classify
+   * @param fileType one of the {@code Constants.FILE_TYPE_*} ids selecting which results pass the
+   *     filter
+   * @return {@code fsr}
+   */
   public FilteredSearchResults appendFilteredSearchResults(
       FilteredSearchResults fsr, List<FileSearchResult> allFileSearchResults, int fileType) {
     ensureBackgroundThreadOrCrash(
@@ -427,6 +495,14 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     };
   }
 
+  /**
+   * Reorders the full result list so the results that best match the query come first: more matched
+   * keyword tokens first, ties broken by a smaller Levenshtein distance to the query. The sort runs
+   * on the MISC handler thread and the list is swapped on the main thread. It does nothing for a
+   * null or empty query.
+   *
+   * @param currentQuery the user's search query
+   */
   public void sortByKeywordsRelevance(String currentQuery) {
     if (currentQuery == null || currentQuery.isEmpty()) {
       return;
@@ -518,23 +594,56 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     }
   }
 
+  /**
+   * Snapshot of search results filtered by one file type, with how many results of every type were
+   * seen and how many of them passed the filter.
+   */
   public static class FilteredSearchResults {
+    /** Results whose file type is the selected one, in the order they were classified. */
     public final List<FileSearchResult> mediaTypeFiltered = new ArrayList<>();
+
     // Maybe this comes back in a simpler form
     // public List<SearchResult> keywordFiltered;
 
+    /** Number of results seen with an audio media type, whether or not they passed the filter. */
     public int numAudio;
+
+    /** Number of results seen with a video media type, whether or not they passed the filter. */
     public int numVideo;
+
+    /** Number of results seen with a picture media type, whether or not they passed the filter. */
     public int numPictures;
+
+    /**
+     * Number of results seen with an application media type, whether or not they passed the filter.
+     */
     public int numApplications;
+
+    /** Number of results seen with a document media type, whether or not they passed the filter. */
     public int numDocuments;
+
+    /** Number of results seen with a torrent media type, whether or not they passed the filter. */
     public int numTorrents;
 
+    /** Number of audio results that passed the filter (the selected file type is audio). */
     public int numFilteredAudio;
+
+    /** Number of video results that passed the filter (the selected file type is video). */
     public int numFilteredVideo;
+
+    /** Number of picture results that passed the filter (the selected file type is pictures). */
     public int numFilteredPictures;
+
+    /**
+     * Number of application results that passed the filter (the selected file type is
+     * applications).
+     */
     public int numFilteredApplications;
+
+    /** Number of document results that passed the filter (the selected file type is documents). */
     public int numFilteredDocuments;
+
+    /** Number of torrent results that passed the filter (the selected file type is torrents). */
     public int numFilteredTorrents;
 
     /**
@@ -584,6 +693,7 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
       }
     }
 
+    /** Empties {@code mediaTypeFiltered}; the counters are left untouched. */
     public void clear() {
       mediaTypeFiltered.clear();
     }

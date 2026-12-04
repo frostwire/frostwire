@@ -22,10 +22,19 @@ package com.frostwire.android.gui.adapters;
 import com.frostwire.frostclick.Slide;
 
 /**
+ * Callback through which promotion (featured download) views ask their host, currently {@code
+ * SearchFragment}, to start downloading a promoted item.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
  */
 public interface PromotionDownloader {
+  /**
+   * Starts downloading the item advertised by a promotion slide. Called from a click handler, so on
+   * the main thread.
+   *
+   * @param s the slide that was clicked
+   */
   void startPromotionDownload(Slide s);
 }

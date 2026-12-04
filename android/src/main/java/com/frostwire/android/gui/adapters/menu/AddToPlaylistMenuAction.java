@@ -46,6 +46,12 @@ public final class AddToPlaylistMenuAction extends MenuAction {
 
   private long[] fds;
 
+  /**
+   * Creates the "add to playlist" action for the given files.
+   *
+   * @param context context used to build the menu and look up playlists
+   * @param fds descriptors of the files to add; only their {@code id} (the media store id) is kept
+   */
   public AddToPlaylistMenuAction(Context context, List<FWFileDescriptor> fds) {
     super(
         context,
@@ -55,6 +61,12 @@ public final class AddToPlaylistMenuAction extends MenuAction {
     setFileIdList(fds);
   }
 
+  /**
+   * Creates the "add to playlist" action for the given files.
+   *
+   * @param context context used to build the menu and look up playlists
+   * @param fds media store ids of the files to add; stored as given, not copied
+   */
   public AddToPlaylistMenuAction(Context context, long[] fds) {
     super(
         context,

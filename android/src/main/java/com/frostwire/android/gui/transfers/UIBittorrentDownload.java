@@ -41,12 +41,24 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
+ * Android UI wrapper around a {@code BTDownload}. Because reading libtorrent state from the main
+ * thread can stall, it exposes a cache of the state (progress, speeds, peers, ETA, flags, magnet
+ * URI, rate limits) that {@link #updateCachedState()} refreshes from a background thread; getters
+ * and listeners read the volatile cached values. It also tracks whether the torrent is paused by
+ * the user or by network policy (VPN-only or mobile data savings), and notifies {@code
+ * TransferStateListener}s on state or progress changes.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class UIBittorrentDownload implements BittorrentDownload {
 
   private static final Logger LOG = Logger.getLogger(UIBittorrentDownload.class);
+
+  /**
+   * Global setting mirroring the "sequential download" preference, applied to a torrent by {@link
+   * #checkSequentialDownload()}. Written when preferences are loaded or changed; not synchronized.
+   */
   public static boolean SEQUENTIAL_DOWNLOADS = false;
 
   private final TransferManager manager;
@@ -85,6 +97,15 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   private volatile int cachedDownloadRateLimit;
   private volatile int cachedUploadRateLimit;
 
+  /**
+   * Wraps a torrent download. Installs a {@code UIBTDownloadListener} if the download has no
+   * listener, applies the network policy (paused when VPN-only has no VPN or mobile data savings is
+   * on, otherwise resumed unless it was paused before), checks whether the current mount has room
+   * for the torrent, and fills the cache. Calls into libtorrent, so create it off the main thread.
+   *
+   * @param manager the transfer manager that owns this download
+   * @param dl the underlying torrent download
+   */
   public UIBittorrentDownload(TransferManager manager, BTDownload dl) {
     this.manager = manager;
     this.dl = dl;
@@ -192,6 +213,10 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     }
   }
 
+  /**
+   * Returns the wrapped {@code BTDownload}; touching libtorrent state through it must not happen on
+   * the main thread.
+   */
   public BTDownload getDl() {
     return dl;
   }
@@ -201,26 +226,46 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     return cachedMagnetUri;
   }
 
+  /** Returns the magnet URI cached from the torrent, or null until it was read successfully. */
   public String getCachedMagnetUri() {
     return cachedMagnetUri;
   }
 
+  /**
+   * Returns the number of files in the torrent from the cache, or -1 while the metadata is not
+   * available yet.
+   */
   public int getCachedFileCount() {
     return cachedFileCount;
   }
 
+  /**
+   * Returns whether the torrent was in sequential download mode when the cache was last refreshed.
+   */
   public boolean isSequentialDownloadCached() {
     return cachedSequentialDownload;
   }
 
+  /**
+   * Returns the comment stored in the torrent metadata (empty string if it has none), or null while
+   * the metadata was not read yet.
+   */
   public String getCachedTorrentComment() {
     return cachedTorrentComment;
   }
 
+  /**
+   * Returns the download rate limit cached at the last refresh, as reported by libtorrent (bytes
+   * per second; 0 or less means no limit).
+   */
   public int getCachedDownloadRateLimit() {
     return cachedDownloadRateLimit;
   }
 
+  /**
+   * Returns the upload rate limit cached at the last refresh, as reported by libtorrent (bytes per
+   * second; 0 or less means no limit).
+   */
   public int getCachedUploadRateLimit() {
     return cachedUploadRateLimit;
   }
@@ -273,10 +318,12 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     return cachedFinished;
   }
 
+  /** Returns true if the torrent carries payment (tip) options that are not empty. */
   public boolean hasPaymentOptions() {
     return this.dl.getPaymentOptions() != null && !this.dl.getPaymentOptions().isEmpty();
   }
 
+  /** Returns the payment options embedded in the torrent, or null when it has none. */
   public PaymentOptions getPaymentOptions() {
     return this.dl.getPaymentOptions();
   }
@@ -299,6 +346,11 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     sharingPaused = false;
   }
 
+  /**
+   * Pauses the torrent because of the network policy (VPN-only without VPN, or mobile data savings)
+   * rather than a user choice, so that {@link #resumeFromPolicy()} may resume it later. Does
+   * nothing if it is already paused.
+   */
   public void pauseForPolicy() {
     if (dl.wasPaused()) {
       return;
@@ -309,6 +361,10 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     cachedState = TransferState.PAUSED;
   }
 
+  /**
+   * Resumes the torrent if, and only if, it was paused by {@link #pauseForPolicy()}; user paused
+   * torrents stay paused.
+   */
   public void resumeFromPolicy() {
     if (policyPaused) {
       policyPaused = false;
@@ -346,6 +402,17 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     return cachedPredominantFileExtension;
   }
 
+  /**
+   * Removes the torrent: it is marked as removed from sharing, dropped from the transfer manager
+   * and withdrawn from the relay stack immediately, then the engine removal runs on the
+   * CONFIG_MANAGER handler thread, which also deletes the completed files (media store entries too
+   * on Android 10+) when {@code deleteData} is set and the context is still alive.
+   *
+   * @param contextRef context reference; if it is null or collected, downloaded files of a
+   *     completed torrent are not deleted
+   * @param deleteTorrent true to also delete the {@code .torrent} file
+   * @param deleteData true to delete the downloaded data
+   */
   public void remove(WeakReference<Context> contextRef, boolean deleteTorrent, boolean deleteData) {
     removedFromSharing = true;
     manager.remove(this);
@@ -390,10 +457,15 @@ public final class UIBittorrentDownload implements BittorrentDownload {
         });
   }
 
+  /** Returns true once {@code remove} was called on this download. */
   public boolean isRemovedFromSharing() {
     return removedFromSharing;
   }
 
+  /**
+   * Returns true if the user paused it with {@link #pause()}; false after {@link #resume()} or when
+   * paused only by network policy.
+   */
   public boolean isSharingPaused() {
     return sharingPaused;
   }
@@ -631,12 +703,24 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     return Objects.hashCode(getInfoHash());
   }
 
+  /**
+   * Registers a listener for state and progress changes; duplicates and null are ignored.
+   * Notifications come from whichever thread calls {@link #updateCachedState()}, so listeners must
+   * hop to the main thread themselves.
+   *
+   * @param listener the listener to add
+   */
   public void addListener(TransferStateListener listener) {
     if (listener != null && !listeners.contains(listener)) {
       listeners.add(listener);
     }
   }
 
+  /**
+   * Unregisters a listener; unknown listeners are ignored.
+   *
+   * @param listener the listener to remove
+   */
   public void removeListener(TransferStateListener listener) {
     listeners.remove(listener);
   }

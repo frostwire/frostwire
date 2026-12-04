@@ -34,6 +34,10 @@ import com.frostwire.android.gui.views.MenuAction;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Menu action that renames a library file through a text input dialog. Names containing any of the
+ * characters {@code | \ ? * < " : >} are rejected with a message. On success the descriptor's path
+ * and title are updated after {@code Librarian} renames the file.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -43,10 +47,24 @@ public class RenameFileMenuAction extends MenuAction {
 
   private final AbstractDialog.OnDialogClickListener dialogClickListener;
 
+  /**
+   * Creates the action without a result listener.
+   *
+   * @param context context used for the menu entry
+   * @param fd the file to rename; its path and title are updated in place on success
+   */
   public RenameFileMenuAction(Context context, FWFileDescriptor fd) {
     this(context, fd, null);
   }
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry
+   * @param fd the file to rename; its path and title are updated in place on success
+   * @param clickListener optional listener told the new name and 1 (OK) or 0 (cancel) when the
+   *     dialog is answered; may be null
+   */
   public RenameFileMenuAction(
       Context context, FWFileDescriptor fd, AbstractDialog.OnDialogClickListener clickListener) {
     super(
@@ -92,15 +110,28 @@ public class RenameFileMenuAction extends MenuAction {
     }
   }
 
+  /** Returns the descriptor's current file path, which changes after a successful rename. */
   public String getFilePath() {
     return fd.filePath;
   }
 
+  /**
+   * Dialog with a text input pre-filled with the file's base name. The action that renders it is
+   * kept in a static field, so a dialog re-created after process death can no longer rename (it
+   * dismisses without effect).
+   */
   @SuppressWarnings("WeakerAccess")
   public static class RenameFileMenuActionDialog extends AbstractDialog {
     private static RenameFileMenuAction renameAction;
     private String filePath;
 
+    /**
+     * Creates the dialog.
+     *
+     * @param filePath path of the file being renamed, used to pre-fill the base name
+     * @param onDialogClickListener optional listener notified when the dialog is answered; may be
+     *     null
+     */
     public static RenameFileMenuActionDialog newInstance(
         String filePath, AbstractDialog.OnDialogClickListener onDialogClickListener) {
       RenameFileMenuActionDialog dlg = new RenameFileMenuActionDialog();
@@ -112,6 +143,10 @@ public class RenameFileMenuAction extends MenuAction {
       return dlg;
     }
 
+    /**
+     * Public no-argument constructor required by the FragmentManager; use {@link #newInstance} to
+     * supply the path.
+     */
     public RenameFileMenuActionDialog() {
       super(R.layout.dialog_default_input);
     }
@@ -146,6 +181,12 @@ public class RenameFileMenuAction extends MenuAction {
       noButton.setOnClickListener(new ButtonOnClickListener(this, false));
     }
 
+    /**
+     * Takes the text typed by the user, asks the owning action to rename the file with it, and
+     * dismisses the dialog. Main thread (button handler).
+     *
+     * @return the name the user typed, possibly invalid or unchanged
+     */
     public String rename() {
       EditText input = findView(getDialog(), R.id.dialog_default_input_text);
       String newFileName = input.getText().toString();

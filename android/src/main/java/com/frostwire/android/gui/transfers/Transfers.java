@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
+ * Static helpers that collect, across all BitTorrent transfers in the {@code TransferManager}, the
+ * files that are skipped or still incomplete. Used to find files that other parts of the app should
+ * ignore, such as incomplete data on disk.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -19,6 +23,10 @@ public final class Transfers {
 
   private Transfers() {}
 
+  /**
+   * Returns the files the user skipped (excluded from download) in any current torrent transfer.
+   * The name is misspelled but kept for existing callers.
+   */
   public static Set<File> getSkipedFiles() {
     Set<File> set = new HashSet<>();
     List<Transfer> transfers = TransferManager.instance().getTransfers();
@@ -32,6 +40,12 @@ public final class Transfers {
     return set;
   }
 
+  /**
+   * Returns the files skipped in one torrent download; an item whose state cannot be read is logged
+   * and left out.
+   *
+   * @param dl the download whose items are inspected
+   */
   public static Set<File> getSkippedFiles(BTDownload dl) {
     Set<File> set = new HashSet<>();
     List<TransferItem> items = dl.getItems();
@@ -47,6 +61,7 @@ public final class Transfers {
     return set;
   }
 
+  /** Returns the incomplete files of every current torrent transfer. */
   public static Set<File> getIncompleteFiles() {
     Set<File> set = new HashSet<>();
     List<Transfer> transfers = TransferManager.instance().getTransfers();
@@ -60,6 +75,10 @@ public final class Transfers {
     return set;
   }
 
+  /**
+   * Returns the union of the incomplete and the skipped files of all current torrent transfers,
+   * that is the files that should be ignored.
+   */
   public static Set<File> getIgnorableFiles() {
     Set<File> set = getIncompleteFiles();
     set.addAll(getSkipedFiles());

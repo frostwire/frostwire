@@ -22,6 +22,10 @@ import com.frostwire.frostclick.Slide;
 import com.frostwire.search.AbstractFileSearchResult;
 
 /**
+ * Adapts a promotion {@code Slide} to the search result interface so it can be downloaded over HTTP
+ * like a regular result. Only the display name, size and HTTP URL come from the slide; filename,
+ * source, details URL and creation time are unimplemented and return null or 0.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -29,6 +33,11 @@ public class HttpSlideSearchResult extends AbstractFileSearchResult {
 
   private final Slide slide;
 
+  /**
+   * Creates the adapter.
+   *
+   * @param slide the promotion slide to wrap; must not be null
+   */
   public HttpSlideSearchResult(Slide slide) {
     this.slide = slide;
   }
@@ -43,10 +52,15 @@ public class HttpSlideSearchResult extends AbstractFileSearchResult {
     return slide.size;
   }
 
+  /** Returns the slide's direct HTTP download URL. */
   public String getHttpUrl() {
     return slide.httpDownloadURL;
   }
 
+  /**
+   * Returns true if the downloaded file is an archive that should be uncompressed after the
+   * download (the slide's {@code uncompress} flag).
+   */
   public boolean isCompressed() {
     return slide.uncompress;
   }
@@ -69,6 +83,7 @@ public class HttpSlideSearchResult extends AbstractFileSearchResult {
     return null;
   }
 
+  /** Returns the wrapped promotion slide. */
   public Slide slide() {
     return slide;
   }

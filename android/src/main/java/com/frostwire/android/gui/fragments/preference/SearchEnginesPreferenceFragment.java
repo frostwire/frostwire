@@ -50,12 +50,20 @@ import java.util.Map;
  */
 public final class SearchEnginesPreferenceFragment extends AbstractPreferenceFragment {
 
+  /**
+   * Preference key of the "select all" check box in {@code settings_search_engines.xml}, which
+   * toggles every visible search engine check box at once.
+   */
   public static final String PREF_KEY_SEARCH_SELECT_ALL =
       "frostwire.prefs.search.preference_category.select_all";
 
   private final Map<CheckBoxPreference, SearchEngine> activeSearchEnginePreferences;
   private final Map<String, CheckBoxPreference> visibleSearchEnginePreferences;
 
+  /**
+   * Creates the fragment with the {@code settings_search_engines} preferences; required by the
+   * FragmentManager.
+   */
   public SearchEnginesPreferenceFragment() {
     // See settings_search_engines.xml if you're looking for the layout that has all the checkboxes
     super(R.xml.settings_search_engines);

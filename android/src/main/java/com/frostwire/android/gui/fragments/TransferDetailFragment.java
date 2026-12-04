@@ -44,6 +44,11 @@ import com.frostwire.bittorrent.PaymentOptions;
 import com.frostwire.transfers.TransferState;
 
 /**
+ * Container screen for the details of one torrent. It owns the toolbar menu (pause, resume or seed;
+ * delete; clear; copy magnet; copy info hash; donate through PayPal or bitcoin when the torrent
+ * carries payment options) and delegates each item to the corresponding menu action. The Status,
+ * Files, Peers, Pieces, Trackers and Details tabs are separate fragments.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -53,10 +58,19 @@ public final class TransferDetailFragment extends AbstractFragment {
   private UIBittorrentDownload uiBittorrentDownload;
   private MenuItem pauseResumeMenuItem;
 
+  /**
+   * Creates the fragment with the {@code fragment_transfer_detail} layout; required by the
+   * FragmentManager.
+   */
   public TransferDetailFragment() {
     super(R.layout.fragment_transfer_detail);
   }
 
+  /**
+   * Sets the torrent this screen controls; the menu does nothing until it is set.
+   *
+   * @param uiBittorrentDownload the torrent to show and act on
+   */
   public void setUiBittorrentDownload(UIBittorrentDownload uiBittorrentDownload) {
     this.uiBittorrentDownload = uiBittorrentDownload;
   }
@@ -171,6 +185,11 @@ public final class TransferDetailFragment extends AbstractFragment {
         && uiBittorrentDownload.getState() == TransferState.FINISHED;
   }
 
+  /**
+   * Updates the icon of the combined pause/resume/seed toolbar item to the action a click would
+   * perform now: pause while the torrent is active, resume when paused and allowed by the network
+   * settings, or seed when it is finished. Does nothing before the menu was created. Main thread.
+   */
   public void updatePauseResumeSeedMenuAction() {
     if (pauseResumeMenuItem == null) {
       return;

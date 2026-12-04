@@ -21,11 +21,16 @@ package com.frostwire.android.gui.transfers;
 import com.frostwire.search.SearchResult;
 
 /**
+ * Marker for placeholder transfers that could not be started. They stay in the transfers list
+ * showing the reason, and the retry action uses their search result to try again.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface InvalidTransfer {
+  /** Returns the string resource id of the message explaining why the transfer is invalid. */
   int getReasonResId();
 
+  /** Returns the search result that could not be downloaded, or null if there is none. */
   SearchResult getSearchResult();
 }

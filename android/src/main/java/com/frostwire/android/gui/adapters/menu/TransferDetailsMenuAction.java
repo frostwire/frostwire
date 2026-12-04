@@ -30,6 +30,9 @@ import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 
 /**
+ * Menu action that opens {@code TransferDetailActivity} for a torrent identified by its info hash;
+ * with no info hash it shows a short message on the clicked view, if one was set.
+ *
  * @author gubatron
  * @author aldenml
  * @author votaguz
@@ -40,6 +43,14 @@ public class TransferDetailsMenuAction extends MenuAction {
   private final String infohash;
   private WeakReference<View> clickedViewRef; // used for possible toast message
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry
+   * @param stringId string resource id of the menu label
+   * @param infoHash info hash of the torrent to show; null or empty makes the click show an error
+   *     message
+   */
   public TransferDetailsMenuAction(Context context, int stringId, String infoHash) {
     super(
         context,
@@ -61,6 +72,13 @@ public class TransferDetailsMenuAction extends MenuAction {
     }
   }
 
+  /**
+   * Remembers the view that was clicked (weakly), used to anchor the error message when the info
+   * hash is invalid.
+   *
+   * @param clickedView the view to show the message on
+   * @return this action, for chaining
+   */
   public TransferDetailsMenuAction setClickedView(View clickedView) {
     clickedViewRef = Ref.weak(clickedView);
     return this;

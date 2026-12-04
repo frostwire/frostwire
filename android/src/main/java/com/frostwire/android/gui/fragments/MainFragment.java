@@ -22,12 +22,28 @@ import android.view.View;
 import androidx.fragment.app.FragmentActivity;
 
 /**
+ * Implemented by the top-level screens (Search and Transfers) that {@code MainActivity} switches
+ * between. The activity asks the shown fragment for its toolbar header and tells it when it becomes
+ * the current screen.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface MainFragment {
 
+  /**
+   * Builds the view the activity installs in the toolbar while this fragment is shown. Called on
+   * the main thread each time the header is updated.
+   *
+   * @param activity the host activity, used to inflate the header
+   * @return the header view, or null to leave the toolbar unchanged
+   */
   View getHeader(FragmentActivity activity);
 
+  /**
+   * Called on the main thread by {@code MainActivity} right after this fragment became the current
+   * one and its header was updated. The fragment may still not report {@code isVisible()} at this
+   * point.
+   */
   void onShow();
 }

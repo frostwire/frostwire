@@ -30,6 +30,9 @@ import com.frostwire.transfers.Transfer;
 import com.frostwire.util.Logger;
 
 /**
+ * Menu action that stops seeding a torrent by pausing it, provided the engine still knows the
+ * torrent.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -58,6 +61,12 @@ public class StopSeedingAction extends MenuAction {
     UIUtils.showTransfersOnDownloadStart(getContext());
   }
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry
+   * @param download the seeding download to pause
+   */
   public StopSeedingAction(Context context, BittorrentDownload download) {
     this(context, download, null);
   }

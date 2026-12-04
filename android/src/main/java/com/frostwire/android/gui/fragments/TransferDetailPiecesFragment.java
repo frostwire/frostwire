@@ -41,6 +41,11 @@ import com.frostwire.jlibtorrent.TorrentStatus;
 import com.frostwire.util.Logger;
 
 /**
+ * "Pieces" tab of the transfer details screen: draws the torrent's pieces as a hex grid colored by
+ * state, shows the piece count and piece size, and lets the user tap a piece to see its details and
+ * change its download priority. Pieces are read and priorities written on background handler
+ * threads; the selected piece survives screen recreation together with its transfer's info hash.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -84,6 +89,10 @@ public final class TransferDetailPiecesFragment extends AbstractTransferDetailFr
           task -> SystemUtils.postToHandler(SystemUtils.HandlerThreadName.HIGH_PRIORITY, task),
           SystemUtils::postToUIThread);
 
+  /**
+   * Creates the fragment with the {@code fragment_transfer_detail_pieces} layout; pieces are read
+   * from libtorrent. Required by the FragmentManager.
+   */
   public TransferDetailPiecesFragment() {
     this(null);
   }

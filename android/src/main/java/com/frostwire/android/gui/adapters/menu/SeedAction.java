@@ -45,6 +45,13 @@ import java.io.File;
 import java.lang.ref.WeakReference;
 
 /**
+ * Menu action that starts seeding. Depending on the constructor it seeds a local file (creating a
+ * torrent for it, or loading it if it already is a {@code .torrent}), resumes an existing finished
+ * torrent, or seeds all finished transfers. Before seeding it checks, in order: VPN-only mode
+ * without a VPN, BitTorrent disconnected, seeding allowed only on Wi-Fi without Wi-Fi, mobile data
+ * savings, and whether seeding finished torrents is enabled in settings, asking or informing the
+ * user as needed.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -100,6 +107,12 @@ public class SeedAction extends MenuAction implements AbstractDialog.OnDialogCli
     this(context, null, download, null);
   }
 
+  /**
+   * Creates an action that seeds every finished transfer through {@code
+   * TransferManager.seedFinishedTransfers()}.
+   *
+   * @param context context used for the menu entry
+   */
   public SeedAction(Context context) {
     this(context, null, null, null);
   }
@@ -260,15 +273,24 @@ public class SeedAction extends MenuAction implements AbstractDialog.OnDialogCli
 
   // important to keep class public so it can be instantiated when the dialog is re-created on
   // orientation changes.
+  /**
+   * Information dialog telling the user that seeding is blocked by the Wi-Fi only setting while
+   * Wi-Fi is unavailable. Must stay public so it can be re-created after configuration changes.
+   */
   @SuppressWarnings("WeakerAccess")
   public static final class ShowNoWifiInformationDialog extends AbstractDialog {
 
+    /** Creates the information dialog. */
     public static ShowNoWifiInformationDialog newInstance() {
       return new ShowNoWifiInformationDialog();
     }
 
     // Important to keep this guy 'public', even if IntelliJ thinks you shouldn't.
     // otherwise, the app crashes when you turn the screen and the dialog can't
+    /**
+     * Public no-argument constructor, required so the FragmentManager can re-create the dialog (for
+     * example after a screen rotation); use {@link #newInstance()}.
+     */
     public ShowNoWifiInformationDialog() {
       super(R.layout.dialog_default_info);
     }
@@ -285,14 +307,22 @@ public class SeedAction extends MenuAction implements AbstractDialog.OnDialogCli
     }
   }
 
+  /**
+   * Information dialog telling the user that seeding is blocked because mobile data savings is on.
+   */
   public static final class ShowMobileDataProtectionInformationDialog extends AbstractDialog {
 
+    /** Creates the information dialog. */
     public static ShowMobileDataProtectionInformationDialog newInstance() {
       return new ShowMobileDataProtectionInformationDialog();
     }
 
     // Important to keep this guy 'public', even if IntelliJ thinks you shouldn't.
     // otherwise, the app crashes when you turn the screen and the dialog can't
+    /**
+     * Public no-argument constructor, required so the FragmentManager can re-create the dialog (for
+     * example after a screen rotation); use {@link #newInstance()}.
+     */
     public ShowMobileDataProtectionInformationDialog() {
       super(R.layout.dialog_default_info);
     }

@@ -32,6 +32,11 @@ import com.frostwire.android.gui.views.AbstractDialog;
 import com.frostwire.android.gui.views.MenuAction;
 
 /**
+ * Context-menu action base class that asks the user to confirm deleting files before anything is
+ * removed. Clicking it shows a {@link DeleteFileMenuActionDialog}; only when the user presses the
+ * delete button is {@link #onDeleteClicked()} invoked, and an optional click listener is told the
+ * outcome (1 for delete, 0 for cancel).
+ *
  * @author aldenml
  * @author gubatron
  * @author marcelinkaaa Created on 4/6/18.
@@ -48,6 +53,11 @@ public abstract class AbstractDeleteFilesMenuAction extends MenuAction {
     this.onDialogClickListener = onDialogClickListener;
   }
 
+  /**
+   * Performs the actual deletion. Called from the confirmation dialog's button click handler, that
+   * is on the main thread, only after the user confirmed; subclasses should move slow file work off
+   * the main thread.
+   */
   protected abstract void onDeleteClicked();
 
   @Override
@@ -63,12 +73,24 @@ public abstract class AbstractDeleteFilesMenuAction extends MenuAction {
     DeleteFileMenuActionDialog.newInstance(this, onDialogClickListener).show(getFragmentManager());
   }
 
+  /**
+   * Confirmation dialog ("are you sure you want to delete these files?") shown by {@link
+   * AbstractDeleteFilesMenuAction}. It keeps its action in an instance field, so a copy re-created
+   * by the FragmentManager after process death has no action and dismisses itself.
+   */
   @SuppressWarnings("WeakerAccess")
   public static class DeleteFileMenuActionDialog extends AbstractDialog {
     // Per instance, not static: the FragmentManager re-creates this dialog with the no-arg
     // constructor, and after process death a static is null (frostwire/frostwire#1381).
     private AbstractDeleteFilesMenuAction action;
 
+    /**
+     * Creates the confirmation dialog for the given action.
+     *
+     * @param action the action whose {@code onDeleteClicked()} runs if the user confirms
+     * @param onDialogClickListener optional listener notified with 1 (delete) or 0 (cancel) when
+     *     the dialog is answered; may be null
+     */
     public static DeleteFileMenuActionDialog newInstance(
         AbstractDeleteFilesMenuAction action,
         AbstractDialog.OnDialogClickListener onDialogClickListener) {
@@ -80,6 +102,11 @@ public abstract class AbstractDeleteFilesMenuAction extends MenuAction {
       return deleteFileMenuActionDialog;
     }
 
+    /**
+     * Public no-argument constructor required so the FragmentManager can re-create the dialog;
+     * instances created this way have no action and dismiss themselves. Use {@link #newInstance}
+     * instead.
+     */
     public DeleteFileMenuActionDialog() {
       super(R.layout.dialog_default);
     }

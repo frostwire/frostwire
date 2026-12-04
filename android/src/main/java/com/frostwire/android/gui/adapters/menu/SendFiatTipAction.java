@@ -26,6 +26,8 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.MenuAction;
 
 /**
+ * Menu action that opens a PayPal tip/donation link in a browser or compatible app.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -34,6 +36,12 @@ public final class SendFiatTipAction extends MenuAction {
 
   private final String paypalUrl;
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used to start the viewer
+   * @param paypalUrl URL to open, usually a PayPal donation link
+   */
   public SendFiatTipAction(Context context, String paypalUrl) {
     super(
         context,

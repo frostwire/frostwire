@@ -31,6 +31,9 @@ import com.frostwire.android.gui.views.TimerObserver;
 import com.frostwire.transfers.BittorrentDownload;
 
 /**
+ * Menu action that resumes a paused BitTorrent download. If BitTorrent is disconnected it first
+ * offers to turn it back on, and if there is no internet connection it only shows a message.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -42,6 +45,14 @@ public final class ResumeDownloadMenuAction extends MenuAction
   private final OnBittorrentConnectRunnable onBittorrentConnectRunnable;
   private static final String DLG_TURN_BITTORRENT_BACK_ON = "0";
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry; if it is a {@code TimerObserver} it is
+   *     refreshed after resuming
+   * @param download the paused download to resume
+   * @param stringId string resource id of the menu label
+   */
   public ResumeDownloadMenuAction(Context context, BittorrentDownload download, int stringId) {
     super(
         context,

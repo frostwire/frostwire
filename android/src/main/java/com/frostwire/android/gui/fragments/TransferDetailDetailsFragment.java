@@ -44,6 +44,10 @@ import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 
 /**
+ * "Details" tab of the transfer details screen: shows the storage path, total size, number of
+ * files, sequential download flag, torrent comment and the current download and upload speed
+ * limits. Tapping a limit opens a {@link SpeedLimitDialog} to change it.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -69,6 +73,7 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
   private static final int DOWNLOAD_UNLIMITED_VALUE = 0;
   private static final int UPLOAD_UNLIMITED_VALUE = 0;
 
+  /** Creates the fragment with its tab layout; required by the FragmentManager. */
   public TransferDetailDetailsFragment() {
     super(R.layout.fragment_transfer_detail_details);
   }
@@ -236,6 +241,12 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
     }
   }
 
+  /**
+   * Dialog with a seek bar (1 KiB/s to 5 MiB/s) and an "unlimited" check box that sets the
+   * per-torrent download or upload rate limit. It keeps its target torrent and calling fragment in
+   * fields, so a copy re-created by the system after process death has no torrent and changes
+   * nothing.
+   */
   public static final class SpeedLimitDialog extends DialogFragment {
     private UIBittorrentDownload uiBittorrentDownload;
     private Direction direction;
@@ -267,6 +278,16 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
     private TextView mCurrentValueTextView;
     private TextView mDialogTitle;
 
+    /**
+     * Creates the dialog with the seek bar range and the torrent's current limit passed as fragment
+     * arguments.
+     *
+     * @param uiBittorrentDownload the torrent whose limit is edited; its current limit is read from
+     *     the engine
+     * @param direction which limit is edited
+     * @param fragmentRef the details fragment to refresh when the dialog closes, held weakly
+     * @return the new dialog, not yet shown
+     */
     public static SpeedLimitDialog newInstance(
         UIBittorrentDownload uiBittorrentDownload,
         Direction direction,
@@ -291,8 +312,20 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
       return dialog;
     }
 
+    /**
+     * Public no-argument constructor required by the FragmentManager; use {@link #newInstance} to
+     * supply the torrent and direction.
+     */
     public SpeedLimitDialog() {}
 
+    /**
+     * Sets the torrent, limit direction and fragment this dialog works on.
+     *
+     * @param uiBittorrentDownload the torrent whose limit is edited
+     * @param direction which limit is edited
+     * @param fragmentRef the details fragment to refresh when the dialog closes, held weakly
+     * @return this dialog, for chaining
+     */
     public SpeedLimitDialog init(
         UIBittorrentDownload uiBittorrentDownload,
         Direction direction,
@@ -445,6 +478,13 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
       }
     }
 
+    /**
+     * Applies the chosen limit when the dialog is accepted and refreshes the details fragment. The
+     * limit is the "unlimited" value if that box is checked, otherwise the seek bar position in
+     * bytes per second (never below the 1024 minimum).
+     *
+     * @param positiveResult true if the user accepted, false if cancelled (nothing is changed)
+     */
     public void onDialogClosed(boolean positiveResult) {
       if (positiveResult) {
         seekbarMinValueCheck(mSeekbar, mSeekbar.getProgress());
@@ -467,6 +507,10 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
     }
   }
 
+  /**
+   * Click listener for the speed limit labels and arrows: it opens the {@link SpeedLimitDialog} for
+   * download when a download view was clicked, otherwise for upload.
+   */
   public static final class OnSpeedLimitClickListener implements View.OnClickListener {
     private final UIBittorrentDownload uiBittorrentDownload;
     private final WeakReference<FragmentManager> fragmentManagerRef;

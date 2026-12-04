@@ -43,12 +43,20 @@ import java.nio.charset.StandardCharsets;
 import org.apache.commons.io.IOUtils;
 
 /**
+ * Screen showing the app name and version, build number and SDK level, the jlibtorrent and yt-dlp
+ * (Telluride) versions, a changelog link, the "love FrostWire" donation button and social media
+ * links. The yt-dlp version is read on the MISC handler thread because the first lookup loads a
+ * native library, then set on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
  */
 public final class AboutFragment extends AbstractFragment {
 
+  /**
+   * Creates the fragment with the {@code fragment_about} layout; required by the FragmentManager.
+   */
   public AboutFragment() {
     super(R.layout.fragment_about);
   }

@@ -84,6 +84,12 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
+ * The Transfers screen: tabs (all, downloading, seeding, completed) over a list of the app's
+ * transfers, a text box to add a transfer from a URL (torrent, magnet or SoundCloud link), a
+ * toolbar menu and a hint view for seeding. A timer subscription refreshes the list periodically:
+ * transfers are snapshotted, their cached state updated and sorted in the background, and the
+ * result is applied to the adapter on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -124,6 +130,10 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
   private volatile boolean cachedDhtEnabled;
   private volatile long cachedDhtPeers;
 
+  /**
+   * Creates the fragment with the {@code fragment_transfers} layout and the "all" tab selected;
+   * required by the FragmentManager.
+   */
   public TransfersFragment() {
     super(R.layout.fragment_transfers);
     this.transferComparator = new TransferComparator();
@@ -360,10 +370,25 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     return new TransfersHolder(allTransfers, selectedStatusTransfers);
   }
 
+  /**
+   * Applies a prepared snapshot to the list without forcing; see {@link
+   * #updateTransferList(TransfersHolder, boolean)}.
+   *
+   * @param transfersHolder the sorted, filtered transfers and the complete list
+   */
   public void updateTransferList(TransfersHolder transfersHolder) {
     updateTransferList(transfersHolder, false);
   }
 
+  /**
+   * Gives the sorted transfers of the selected tab to the adapter and, on the seeding tab, updates
+   * the "no seeds" hint view. Does nothing unless the fragment is added and visible. Must be called
+   * on the main thread.
+   *
+   * @param transfersHolder the sorted, filtered transfers and the complete list
+   * @param forceUpdate true when the refresh was requested by a user action; currently only passed
+   *     along by the callers and not used here
+   */
   public void updateTransferList(TransfersHolder transfersHolder, boolean forceUpdate) {
     if (isVisible() && isAdded()) {
       if (adapter != null) {
@@ -889,6 +914,12 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     return header;
   }
 
+  /**
+   * Selects the next tab to the right or left, wrapping around at both ends. Used by swipe
+   * gestures; does nothing if the tab does not exist.
+   *
+   * @param right true for the tab to the right, false for the one to the left
+   */
   public void selectStatusTabToThe(boolean right) {
     int currentTabPosition = tabLayout.getSelectedTabPosition();
     int nextTabPosition =
@@ -902,6 +933,12 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     }
   }
 
+  /**
+   * Switches the shown tab. The current list is filtered immediately on the main thread for instant
+   * feedback, then a refresh is triggered to get the complete, sorted list.
+   *
+   * @param status the transfer category to show
+   */
   public void selectStatusTab(TransferStatus status) {
     selectedStatus = status;
     // Provide instant visual feedback by filtering the current list immediately on main thread
@@ -1254,13 +1291,26 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     }
   }
 
+  /** Category of transfers shown by one of the Transfers tabs. */
   public enum TransferStatus {
+    /** Every transfer, unfiltered. */
     ALL,
+    /**
+     * Transfers still being fetched or processed: checking, downloading, demuxing, fetching
+     * metadata or the torrent, finishing, pausing, and also paused ones.
+     */
     DOWNLOADING,
+    /** Transfers in the finished or complete state. */
     COMPLETED,
+    /** Transfers in the seeding state. */
     SEEDING
   }
 
+  /**
+   * Shows or hides the controls for adding a transfer from a URL.
+   *
+   * @param f the fragment whose controls are toggled
+   */
   public void onClick(TransfersFragment f) {
     f.toggleAddTransferControls();
   }

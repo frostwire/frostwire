@@ -38,8 +38,18 @@ import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.jlibtorrent.SettingsPack;
 
+/**
+ * Settings screen for BitTorrent options: transfer limits and advanced jlibtorrent options,
+ * sequential downloads and seeding (seed finished torrents, Wi-Fi only seeding). Changing seeding
+ * options suspends or resumes seeding torrents through {@code TransferManager} on the MISC handler
+ * thread.
+ */
 public class TorrentPreferenceFragment extends AbstractPreferenceFragment {
 
+  /**
+   * Creates the fragment with the {@code settings_torrent} preferences; required by the
+   * FragmentManager.
+   */
   public TorrentPreferenceFragment() {
     super(R.xml.settings_torrent);
   }

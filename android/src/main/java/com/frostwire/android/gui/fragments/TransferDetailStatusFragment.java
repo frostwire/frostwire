@@ -29,6 +29,10 @@ import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
 import com.frostwire.transfers.TransferState;
 
 /**
+ * "Status" tab of the transfer details screen: shows completion percentage, time left, downloaded
+ * and uploaded amounts, share ratio, peers, seeds, active time and seeding time of the selected
+ * torrent, refreshed by the details screen's timer.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -45,6 +49,10 @@ public class TransferDetailStatusFragment extends AbstractTransferDetailFragment
   private TextView activeTimeTextView;
   private TextView seedingTimeTextView;
 
+  /**
+   * Creates the fragment with the {@code fragment_transfer_detail_status} layout; required by the
+   * FragmentManager.
+   */
   public TransferDetailStatusFragment() {
     super(R.layout.fragment_transfer_detail_status);
   }

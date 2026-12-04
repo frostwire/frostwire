@@ -32,6 +32,11 @@ import java.io.File;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * SoundCloud download wired to the Android UI: on completion it increments the downloads-to-review
+ * counter, notifies the user and seeds the audio file if seeding is enabled; on Android 11+ the
+ * finished file is also media scanned. Removing it also removes it from the {@code
+ * TransferManager}.
+ *
  * @author aldenml
  * @author gubatron
  */
@@ -40,6 +45,12 @@ public class UISoundcloudDownload extends SoundcloudDownload {
   private final TransferManager manager;
   private static final Logger LOG = Logger.getLogger(UISoundcloudDownload.class);
 
+  /**
+   * Creates the download.
+   *
+   * @param manager the transfer manager that owns this download
+   * @param sr the SoundCloud result to download
+   */
   public UISoundcloudDownload(TransferManager manager, SoundcloudSearchResult sr) {
     super(sr);
     this.manager = manager;

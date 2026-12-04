@@ -28,6 +28,9 @@ import com.frostwire.android.gui.views.TimerObserver;
 import com.frostwire.util.Logger;
 
 /**
+ * Menu action that puts the text of an object on the system clipboard and shows a confirmation
+ * message. Subclasses can override {@link #getData()} to compute the value at click time.
+ *
  * @author gubatron
  * @author aldenml
  * @author votaguz
@@ -40,6 +43,16 @@ public class CopyToClipboardMenuAction extends MenuAction {
 
   private static final Logger LOG = Logger.getLogger(CopyToClipboardMenuAction.class);
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry
+   * @param drawable icon resource id
+   * @param actionNameId string resource id of the menu label
+   * @param messageId string resource id of the message shown after copying
+   * @param data object whose {@code toString()} is copied; may be null if a subclass overrides
+   *     {@link #getData()}
+   */
   public CopyToClipboardMenuAction(
       Context context, int drawable, int actionNameId, int messageId, Object data) {
     super(context, drawable, actionNameId, UIUtils.getAppIconPrimaryColor(context));
@@ -67,6 +80,10 @@ public class CopyToClipboardMenuAction extends MenuAction {
     }
   }
 
+  /**
+   * Returns the object whose {@code toString()} is copied when the action is clicked; null means
+   * nothing is copied. Called on the main thread from {@code onClick}, so overrides must be quick.
+   */
   protected Object getData() {
     return data;
   }

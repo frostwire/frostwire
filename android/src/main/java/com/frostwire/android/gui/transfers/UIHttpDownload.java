@@ -36,6 +36,13 @@ import java.util.Map;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * HTTP download wired to the Android UI. When it completes it increments the downloads-to-review
+ * counter, notifies the user, muxes a separate DASH audio track into video-only Telluride results
+ * (up to 3 attempts; the silent video is kept on failure), seeds the file if seeding is enabled,
+ * and asks the media scanner to index the final file on Android 11 and newer. Removing it also
+ * removes it from the {@code TransferManager}. Audio downloads also fetch their thumbnail as a
+ * hidden {@code .art} sidecar file.
+ *
  * @author aldenml
  * @author gubatron
  */
@@ -50,6 +57,14 @@ public class UIHttpDownload extends HttpDownload {
   private String muxAudioExt;
   private java.util.Map<String, String> muxAudioHeaders;
 
+  /**
+   * Creates a download for an HTTP search result. If the result is a Telluride result that needs
+   * its audio muxed in, the audio URL, extension and headers are remembered for completion.
+   *
+   * @param manager the transfer manager that owns this download
+   * @param sr the result to download; its download URL, filename, display name, size, headers and
+   *     thumbnail are used
+   */
   public UIHttpDownload(TransferManager manager, HttpSearchResult sr) {
     super(convert(sr));
     this.manager = manager;
@@ -62,11 +77,25 @@ public class UIHttpDownload extends HttpDownload {
     this.muxAudioHeaders = telluride != null ? telluride.getMuxAudioHeaders() : null;
   }
 
+  /**
+   * Creates a download for a composite search result using its HTTP download URL (the URL is null
+   * if the result has none).
+   *
+   * @param manager the transfer manager that owns this download
+   * @param sr the result to download
+   */
   public UIHttpDownload(TransferManager manager, CompositeFileSearchResult sr) {
     super(convert(sr));
     this.manager = manager;
   }
 
+  /**
+   * Creates a download for a promotion slide, using its HTTP download URL, or its torrent URL when
+   * it has no HTTP one.
+   *
+   * @param manager the transfer manager that owns this download
+   * @param slide the promotion slide to download
+   */
   public UIHttpDownload(TransferManager manager, Slide slide) {
     super(convert(slide));
     this.manager = manager;

@@ -30,11 +30,19 @@ import com.frostwire.android.gui.views.AbstractPreferenceFragment;
 import com.frostwire.android.gui.views.preference.ButtonActionPreference;
 
 /**
+ * Settings screen for miscellaneous options: whether the permanent status notification is enabled
+ * (turning it off cancels the notification right away) and a button that clears the search crawl
+ * cache.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class OtherFragment extends AbstractPreferenceFragment {
 
+  /**
+   * Creates the fragment with the {@code settings_other} preferences; required by the
+   * FragmentManager.
+   */
   public OtherFragment() {
     super(R.xml.settings_other);
   }

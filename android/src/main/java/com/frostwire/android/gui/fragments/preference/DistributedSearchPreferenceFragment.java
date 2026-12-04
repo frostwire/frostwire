@@ -95,6 +95,12 @@ public final class DistributedSearchPreferenceFragment extends AbstractPreferenc
         }
       };
 
+  /**
+   * Creates the fragment with the {@code settings_distributed_search} preferences; required by the
+   * FragmentManager. The screen shows the state of the distributed search stack and the local
+   * identity (node id, fingerprint, public key, karma, difficulty), refreshed every second while
+   * visible, and lets the user start the stack and export or import the identity.
+   */
   public DistributedSearchPreferenceFragment() {
     super(R.xml.settings_distributed_search);
   }

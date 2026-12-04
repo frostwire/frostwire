@@ -30,6 +30,10 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.MenuAction;
 
 /**
+ * Menu action that shares a library file with another app through an {@code ACTION_SEND} chooser.
+ * The stream is the file's media store content URI; file types without a known table fetcher show a
+ * "can't open file" message instead.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -40,6 +44,12 @@ public class SendFileMenuAction extends MenuAction {
 
   private final FWFileDescriptor fd;
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used to start the chooser
+   * @param fd the file to share; its type, MIME type, title and media store id are used
+   */
   public SendFileMenuAction(Context context, FWFileDescriptor fd) {
     super(
         context,

@@ -26,6 +26,9 @@ import com.frostwire.android.gui.views.TimerObserver;
 import com.frostwire.transfers.BittorrentDownload;
 
 /**
+ * Menu action that pauses a BitTorrent download if it is not already paused, then asks a {@code
+ * TimerObserver} context to refresh immediately.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -34,6 +37,13 @@ public final class PauseDownloadMenuAction extends MenuAction {
 
   private final BittorrentDownload download;
 
+  /**
+   * Creates the action.
+   *
+   * @param context context used for the menu entry; if it is a {@code TimerObserver} it is
+   *     refreshed after pausing
+   * @param download the download to pause
+   */
   public PauseDownloadMenuAction(Context context, BittorrentDownload download) {
     super(
         context,

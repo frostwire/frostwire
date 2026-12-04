@@ -30,6 +30,11 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.MenuAction;
 
 /**
+ * Menu action that opens a file with the appropriate handler: ringtones are played directly
+ * (pausing current playback first), audio files start an ephemeral playlist, {@code .torrent} files
+ * start a torrent download dialog (the context must then be a {@code MainActivity}), and anything
+ * else is passed to the system through {@code UIUtils.openFile}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -40,6 +45,15 @@ public class OpenMenuAction extends MenuAction {
   private final FWFileDescriptor fd;
   private final int position;
 
+  /**
+   * Creates an action with a custom label that opens the file at a path with the system handler for
+   * its MIME type.
+   *
+   * @param context context used for the menu entry
+   * @param title menu label text
+   * @param path file path to open
+   * @param mime MIME type of the file
+   */
   public OpenMenuAction(Context context, String title, String path, String mime) {
     super(
         context, R.drawable.contextmenu_icon_open, title, UIUtils.getAppIconPrimaryColor(context));
@@ -50,6 +64,14 @@ public class OpenMenuAction extends MenuAction {
     this.position = -1;
   }
 
+  /**
+   * Creates an "Open" action that opens the file at a path with the system handler for its MIME
+   * type.
+   *
+   * @param context context used for the menu entry
+   * @param path file path to open
+   * @param mime MIME type of the file
+   */
   public OpenMenuAction(Context context, String path, String mime) {
     super(
         context,
@@ -63,6 +85,14 @@ public class OpenMenuAction extends MenuAction {
     this.position = -1;
   }
 
+  /**
+   * Creates an "Open" action for a library file; the way it opens depends on the descriptor's file
+   * type and MIME type.
+   *
+   * @param context context used for the menu entry
+   * @param fwFileDescriptor the file to open, must not be null
+   * @param position position of the file in its list; stored with the action
+   */
   public OpenMenuAction(Context context, FWFileDescriptor fwFileDescriptor, int position) {
     super(
         context,
@@ -76,6 +106,14 @@ public class OpenMenuAction extends MenuAction {
     this.position = position;
   }
 
+  /**
+   * Creates an action with a custom label and a picture icon for a library file, typically an
+   * image.
+   *
+   * @param context context used for the menu entry
+   * @param title menu label text
+   * @param pictureFWFileDescriptor the file to open, must not be null
+   */
   public OpenMenuAction(Context context, String title, FWFileDescriptor pictureFWFileDescriptor) {
     super(
         context,

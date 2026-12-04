@@ -42,6 +42,11 @@ import com.frostwire.util.Logger;
 import com.frostwire.util.Ref;
 
 /**
+ * Context-menu action that cancels (or clears, when complete) a transfer after a confirmation
+ * dialog. On confirmation the transfer is removed from the list adapter immediately on the main
+ * thread for instant feedback, then paused and removed from the transfer manager on the MISC
+ * handler thread, optionally deleting its data and torrent file.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
@@ -53,6 +58,15 @@ public final class CancelMenuAction extends MenuAction {
   private final boolean deleteData;
   private final boolean deleteTorrent;
 
+  /**
+   * Creates a cancel action for any transfer. The label is "clear" for a completed transfer,
+   * otherwise "cancel", or "cancel and delete" when {@code deleteData} is set.
+   *
+   * @param context context used for the menu entry and dialog
+   * @param transfer the transfer to cancel
+   * @param deleteData true to also delete the downloaded data; the torrent file is deleted too in
+   *     that case
+   */
   public CancelMenuAction(Context context, Transfer transfer, boolean deleteData) {
     super(
         context,
@@ -66,6 +80,15 @@ public final class CancelMenuAction extends MenuAction {
     this.deleteTorrent = deleteData;
   }
 
+  /**
+   * Creates a "remove torrent and data" action for a BitTorrent download, with independent control
+   * over what is deleted.
+   *
+   * @param context context used for the menu entry and dialog
+   * @param transfer the torrent download to remove
+   * @param deleteTorrent true to also delete the {@code .torrent} file
+   * @param deleteData true to also delete the downloaded data
+   */
   public CancelMenuAction(
       Context context, BittorrentDownload transfer, boolean deleteTorrent, boolean deleteData) {
     super(
@@ -110,6 +133,10 @@ public final class CancelMenuAction extends MenuAction {
     }
   }
 
+  /**
+   * Confirmation dialog shown by {@link CancelMenuAction}. State is kept in instance fields; a copy
+   * re-created after process death has no transfer and dismisses itself.
+   */
   public static class CancelMenuActionDialog extends AbstractDialog {
     // Per instance, not static: the FragmentManager re-creates this dialog with the no-arg
     // constructor, and after process death statics are null (frostwire/frostwire#1381).
@@ -118,6 +145,14 @@ public final class CancelMenuAction extends MenuAction {
     private boolean deleteTorrent;
     private MenuAction menuAction;
 
+    /**
+     * Creates the confirmation dialog.
+     *
+     * @param t the transfer to cancel
+     * @param delete_data true to delete the downloaded data on confirmation
+     * @param delete_torrent true to delete the torrent file on confirmation
+     * @param action the owning menu action, used to reach the activity and fragment manager
+     */
     public static CancelMenuActionDialog newInstance(
         Transfer t, boolean delete_data, boolean delete_torrent, MenuAction action) {
       CancelMenuActionDialog dialog = new CancelMenuActionDialog();
@@ -128,6 +163,10 @@ public final class CancelMenuAction extends MenuAction {
       return dialog;
     }
 
+    /**
+     * Public no-argument constructor required by the FragmentManager; a dialog created this way has
+     * no transfer and dismisses itself. Use {@link #newInstance} instead.
+     */
     public CancelMenuActionDialog() {
       super(R.layout.dialog_default);
     }

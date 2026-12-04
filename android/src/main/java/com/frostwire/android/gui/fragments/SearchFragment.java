@@ -100,6 +100,12 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
+ * The Search screen: the search box with file type tabs and counters, the promotions grid shown
+ * before any search, the list of results with its progress and cancel controls, and the banners
+ * around it. It starts searches (text queries, or page URLs handed to Telluride), receives results
+ * through a search listener, and starts downloads of results and promotions. Most methods must run
+ * on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -128,6 +134,10 @@ public class SearchFragment extends AbstractFragment
   private final AtomicBoolean cancelling = new AtomicBoolean(false);
   private final Runnable iceBridgeHintTicker = this::onIceBridgeHintTick;
 
+  /**
+   * Creates the fragment with the {@code fragment_search} layout and records it as the instance
+   * returned by {@link #instance()}; required by the FragmentManager.
+   */
   public SearchFragment() {
     super(R.layout.fragment_search);
     fileTypeCounter = new FileTypeCounter();
@@ -135,6 +145,10 @@ public class SearchFragment extends AbstractFragment
     lastInstance = this;
   }
 
+  /**
+   * Returns the most recently created search fragment, or null before one exists or after it was
+   * destroyed. A static reference: use it only from the main thread and do not keep it.
+   */
   public static SearchFragment instance() {
     return lastInstance;
   }
@@ -269,12 +283,17 @@ public class SearchFragment extends AbstractFragment
     lastInstance = null;
   }
 
+  /** Destroys the header banner view, if there is one, releasing its resources. */
   public void destroyHeaderBanner() {
     if (headerBanner != null) {
       headerBanner.onDestroy();
     }
   }
 
+  /**
+   * Destroys the promotions banner and the support banner, if they exist. The support banner
+   * reference is cleared so it is not used again.
+   */
   public void destroyPromotionsBanner() {
     if (promotions != null) {
       promotions.destroyPromotionsBanner();
@@ -325,7 +344,12 @@ public class SearchFragment extends AbstractFragment
     }
   }
 
+  /**
+   * Information dialog telling the user that YouTube downloads are not supported in the Google Play
+   * ("basic") distribution.
+   */
   public static class NotAvailableDialog extends AbstractDialog {
+    /** Public no-argument constructor required by the FragmentManager. */
     public NotAvailableDialog() {
       super(R.layout.dialog_default);
     }
@@ -347,6 +371,15 @@ public class SearchFragment extends AbstractFragment
     }
   }
 
+  /**
+   * Searches a web page URL with Telluride instead of the regular search engines, selecting the
+   * videos tab and showing the results list. In the Google Play distribution (non-debug) YouTube
+   * URLs are rejected with a {@link NotAvailableDialog} and the search is cancelled. The actual
+   * search runs on the SEARCH_PERFORMER handler thread; this method itself prepares the UI and so
+   * must be called on the main thread.
+   *
+   * @param pageUrl URL of the page to extract media from, for example a video page
+   */
   public void performTellurideSearch(String pageUrl) {
     boolean itsYTURL = pageUrl.contains("youtube.com/") || pageUrl.contains("youtu.be/");
     if (itsYTURL && Constants.IS_GOOGLE_PLAY_DISTRIBUTION && !BuildConfig.DEBUG) {
@@ -513,6 +546,14 @@ public class SearchFragment extends AbstractFragment
     }
   }
 
+  /**
+   * Updates the per-type result counters on the search tabs. Throws (crashes the app) if not called
+   * on the main thread.
+   *
+   * @param fileTypeCountersVisible true to show the counters, false to hide them
+   * @param fsr the filter snapshot whose per-type totals ({@code numApplications}, {@code
+   *     numAudio}, ...) are displayed
+   */
   public void refreshFileTypeCounters(boolean fileTypeCountersVisible, FilteredSearchResults fsr) {
     ensureUIThreadOrCrash("SearchFragment::refreshFileTypeCounters");
     searchInput.setFileTypeCountersVisible(fileTypeCountersVisible);
@@ -799,6 +840,16 @@ public class SearchFragment extends AbstractFragment
     }
   }
 
+  /**
+   * Starts downloading a search result in the background, showing a "fetching torrent" toast first
+   * for torrent results. The work runs on the DOWNLOADER handler thread via {@code
+   * AsyncStartDownload}.
+   *
+   * @param ctx context used for toasts and, for torrents, expected to be an {@code
+   *     AppCompatActivity}; held weakly
+   * @param sr the result to download
+   * @param message text toasted when the transfer was added, or null for none
+   */
   public static void startDownload(Context ctx, SearchResult sr, String message) {
     if (sr instanceof AbstractTorrentSearchResult) {
       UIUtils.showShortMessage(ctx, R.string.fetching_torrent_ellipsis);
@@ -806,6 +857,13 @@ public class SearchFragment extends AbstractFragment
     new AsyncStartDownload(ctx, sr, message);
   }
 
+  /**
+   * Starts the download of a clicked promotion: torrent and HTTP slides become the matching search
+   * result and are downloaded; a slide with no supported download method just opens its click URL
+   * in a browser, if it has one. Called from promotion clicks, on the main thread.
+   *
+   * @param slide the promotion that was clicked
+   */
   public void startPromotionDownload(Slide slide) {
     SearchResult sr;
     switch (slide.method) {
@@ -849,6 +907,12 @@ public class SearchFragment extends AbstractFragment
     searchInput.switchToThe(right);
   }
 
+  /**
+   * Tells the search progress view whether data is currently flowing. Throws (crashes the app) if
+   * not called on the main thread.
+   *
+   * @param value true when search data is being received
+   */
   public void setDataUp(boolean value) {
     SystemUtils.ensureUIThreadOrCrash("SearchFragment::setDataUp");
     searchProgress.setDataUp(value);
