@@ -23,12 +23,21 @@ import java.awt.geom.Path2D;
 import javax.swing.*;
 
 /**
+ * Paints a table header cell: a vertical gradient with a border on the bottom and right edges.
+ * Registered under {@code TableHeader:"TableHeader.renderer"[...].backgroundPainter}; MouseOver
+ * deliberately uses the pressed colors, as a code comment explains Nimbus requires.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinTableHeaderPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the header cell state to paint
+   */
   public SkinTableHeaderPainter(State state) {
     this.state = state;
   }
@@ -68,9 +77,13 @@ public final class SkinTableHeaderPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The table header states with a registered painter. */
   public enum State {
+    /** The resting header cell, uses the enabled gradient. */
     Enabled,
+    /** The pointer is over the cell, uses the pressed gradient. */
     MouseOver,
+    /** The cell is pressed, uses the pressed gradient. */
     Pressed
   }
 }

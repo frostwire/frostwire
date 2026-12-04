@@ -25,10 +25,26 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthPopupMenuUI;
 
 /**
+ * Popup menu delegate ({@code PopupMenuUI} key). On macOS a popup that is not a {@link
+ * SkinPopupMenu} gets the Aqua delegate; every other popup gets a plain Synth popup menu UI,
+ * painted by {@link SkinPopupMenuBackgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinPopupMenuUI extends SynthPopupMenuUI {
+  /**
+   * Creates the UI delegate for a popup menu. Not called directly: {@code UIManager} (through
+   * {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * PopupMenuUI} key. Fails with a UI-threading violation exception unless called on the EDT, see
+   * {@code ThemeMediator.testComponentCreationThreadingViolation()}. On macOS it returns the Aqua
+   * delegate ({@code AquaPopupMenuUI}) for any component that is not a {@link SkinPopupMenu};
+   * otherwise a plain {@code SynthPopupMenuUI} (not an instance of this class).
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     if (OSUtils.isMacOSX() && !(comp instanceof SkinPopupMenu)) {

@@ -125,6 +125,16 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
   //
   // ComponentUI Interface Implementation methods
   //
+  /**
+   * Creates the UI delegate for a file chooser. Not called directly: {@code UIManager} (through
+   * {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * FileChooserUI} key. Fails with a UI-threading violation exception unless called on the EDT, see
+   * {@code ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param c the {@code JFileChooser}, cast to it
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent c) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new BaseFileChooserUI((JFileChooser) c);
@@ -146,16 +156,37 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
     }
   }
 
+  /**
+   * Installs the delegate on the chooser; all work is done by {@code BasicFileChooserUI}, which
+   * calls back {@link #installComponents(JFileChooser)}, {@link #installStrings(JFileChooser)} and
+   * {@link #installListeners(JFileChooser)}.
+   *
+   * @param c the file chooser
+   */
   public void installUI(JComponent c) {
     super.installUI(c);
   }
 
+  /**
+   * Removes every child component from the chooser and drops the references to the bottom and
+   * button panels.
+   *
+   * @param fc the chooser being uninstalled
+   */
   public void uninstallComponents(JFileChooser fc) {
     fc.removeAll();
     bottomPanel = null;
     buttonPanel = null;
   }
 
+  /**
+   * Builds the chooser's content: the details/list {@link FilePaneEx}, the directory combo box with
+   * its up, home and new-folder buttons and the list and details view toggles, the file name field
+   * and the filter combo box, the approve and cancel buttons. It also registers the file pane as a
+   * property change listener of the chooser. A copy of the JDK's Metal chooser layout.
+   *
+   * @param fc the chooser to populate
+   */
   public void installComponents(JFileChooser fc) {
     FileSystemView fsv = fc.getFileSystemView();
     fc.setBorder(new EmptyBorder(12, 12, 11, 11));
@@ -378,6 +409,12 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
     return bottomPanel;
   }
 
+  /**
+   * Reads the chooser's localized labels, mnemonics and tool tips from the {@code FileChooser.*}
+   * {@code UIManager} entries for the chooser's locale.
+   *
+   * @param fc the chooser, whose locale selects the strings
+   */
   protected void installStrings(JFileChooser fc) {
     super.installStrings(fc);
     Locale l = fc.getLocale();
@@ -405,6 +442,12 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
         UIManager.getString("FileChooser.detailsViewButtonAccessibleName", l);
   }
 
+  /**
+   * Installs the listeners of the base class and replaces the chooser's UI action map with the file
+   * pane's actions (refresh, new folder, view switching and so on).
+   *
+   * @param fc the chooser
+   */
   protected void installListeners(JFileChooser fc) {
     super.installListeners(fc);
     ActionMap actionMap = getActionMap2();
@@ -439,6 +482,12 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
     return super.createListSelectionListener(fc);
   }
 
+  /**
+   * Removes the property listeners and button action listeners this UI added and uninstalls the
+   * file pane.
+   *
+   * @param c the chooser
+   */
   public void uninstallUI(JComponent c) {
     // Remove listeners
     c.removePropertyChangeListener(filterComboBoxModel);
@@ -625,6 +674,16 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
     }
   }
 
+  /**
+   * Creates the listener that keeps the UI in step with the chooser's bean properties: selected
+   * file(s), directory, filter, selection mode, accessory, approve button text and mnemonic, dialog
+   * type, control button visibility, component orientation, the {@code FileChooser.useShellFolder}
+   * property and the ancestor (which focuses the file name field when the chooser is first shown).
+   * Property events arrive on the EDT.
+   *
+   * @param fc the chooser
+   * @return the listener
+   */
   /*
    * Listen for filechooser property changes, such as
    * the selected file changing, or the type of the dialog changing.
@@ -694,14 +753,31 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
     getBottomPanel().add(getButtonPanel());
   }
 
+  /**
+   * Scrolls the file list and details table so the file's row is visible, if it is in the current
+   * directory.
+   *
+   * @param fc the chooser (unused)
+   * @param f the file to reveal
+   */
   public void ensureFileIsVisible(JFileChooser fc, File f) {
     filePane.ensureFileIsVisible(f);
   }
 
+  /**
+   * Reloads the current directory's listing in the file pane.
+   *
+   * @param fc the chooser (unused)
+   */
   public void rescanCurrentDirectory(JFileChooser fc) {
     filePane.rescanCurrentDirectory();
   }
 
+  /**
+   * Returns the text of the file name field.
+   *
+   * @return the typed or selected name, or null before the components are installed
+   */
   public String getFileName() {
     if (fileNameTextField != null) {
       return fileNameTextField.getText();
@@ -710,6 +786,11 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
     }
   }
 
+  /**
+   * Puts text in the file name field; ignored before the components are installed.
+   *
+   * @param filename the text to show, may be null to clear
+   */
   public void setFileName(String filename) {
     if (fileNameTextField != null) {
       fileNameTextField.setText(filename);
@@ -739,11 +820,21 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
     }
   }
 
+  /**
+   * Not implemented: always returns null (the source keeps the original JDK's PENDING note).
+   *
+   * @return null
+   */
   public String getDirectoryName() {
     // PENDING(jeff) - get the name from the directory combobox
     return null;
   }
 
+  /**
+   * Not implemented: does nothing.
+   *
+   * @param dirname ignored
+   */
   public void setDirectoryName(String dirname) {
     // PENDING(jeff) - set the name in the directory combobox
   }
@@ -773,6 +864,12 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
     return new FilterComboBoxModel();
   }
 
+  /**
+   * Returns the approve (Open/Save) button.
+   *
+   * @param fc the chooser (unused)
+   * @return the button, null before {@code installComponents}
+   */
   protected JButton getApproveButton(JFileChooser fc) {
     return approveButton;
   }
@@ -1122,19 +1219,40 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
       return (depths != null && i >= 0 && i < depths.length) ? depths[i] : 0;
     }
 
+    /**
+     * Returns the directory shown as selected in the combo box.
+     *
+     * @return the selected {@code File}, or null
+     */
     public Object getSelectedItem() {
       return selectedDirectory;
     }
 
+    /**
+     * Selects a directory in the combo box and notifies listeners.
+     *
+     * @param selectedDirectory a {@code File}, or null
+     */
     public void setSelectedItem(Object selectedDirectory) {
       this.selectedDirectory = (File) selectedDirectory;
       fireContentsChanged(this, -1, -1);
     }
 
+    /**
+     * Returns the number of entries: roots, the path to the current directory and its volumes.
+     *
+     * @return the entry count
+     */
     public int getSize() {
       return directories.size();
     }
 
+    /**
+     * Returns the directory at a position.
+     *
+     * @param index 0-based position
+     * @return the {@code File} there
+     */
     public Object getElementAt(int index) {
       return directories.elementAt(index);
     }
@@ -1143,6 +1261,16 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
   /** Render different type sizes and styles. */
   public static class FilterComboBoxRenderer extends DefaultListCellRenderer {
 
+    /**
+     * Renders the file filter's description as the item text.
+     *
+     * @param list the combo box's list
+     * @param value the item, usually a {@code FileFilter}
+     * @param index the row, -1 for the combo box itself
+     * @param isSelected whether the row is selected
+     * @param cellHasFocus whether the row has focus
+     * @return this renderer
+     */
     public Component getListCellRendererComponent(
         JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
       super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
@@ -1163,6 +1291,11 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
       filters = getFileChooser().getChoosableFileFilters();
     }
 
+    /**
+     * Refreshes the combo box when the chooser's choosable filters or its current filter change.
+     *
+     * @param e the chooser property change
+     */
     public void propertyChange(PropertyChangeEvent e) {
       String prop = e.getPropertyName();
       if (Objects.equals(prop, JFileChooser.CHOOSABLE_FILE_FILTER_CHANGED_PROPERTY)) {
@@ -1173,6 +1306,12 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
       }
     }
 
+    /**
+     * Returns the chooser's current file filter, first adding it to the choosable filters if
+     * missing.
+     *
+     * @return the current {@code FileFilter}, may be null
+     */
     public Object getSelectedItem() {
       // Ensure that the current filter is in the list.
       // NOTE: we shouldn't have to do this, since JFileChooser adds
@@ -1195,6 +1334,11 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
       return getFileChooser().getFileFilter();
     }
 
+    /**
+     * Makes the filter the chooser's current filter and notifies listeners; null is ignored.
+     *
+     * @param filter a {@code FileFilter}
+     */
     public void setSelectedItem(Object filter) {
       if (filter != null) {
         getFileChooser().setFileFilter((FileFilter) filter);
@@ -1202,6 +1346,11 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
       }
     }
 
+    /**
+     * Returns the number of choosable filters.
+     *
+     * @return the filter count, 0 if none
+     */
     public int getSize() {
       if (filters != null) {
         return filters.length;
@@ -1210,6 +1359,12 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
       }
     }
 
+    /**
+     * Returns the filter at a position; an out-of-range index falls back to the current filter.
+     *
+     * @param index 0-based position
+     * @return the {@code FileFilter}
+     */
     public Object getElementAt(int index) {
       if (index > getSize() - 1) {
         // This shouldn't happen. Try to recover gracefully.

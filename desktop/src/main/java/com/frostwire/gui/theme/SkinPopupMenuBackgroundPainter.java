@@ -22,10 +22,19 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints a popup menu's background: the light background color filled over the whole popup,
+ * outlined by the general border color. Registered under {@code
+ * PopupMenu[Enabled].backgroundPainter} and {@code PopupMenu[Disabled].backgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinPopupMenuBackgroundPainter extends AbstractSkinPainter {
+  /**
+   * Creates the painter.
+   *
+   * @param state ignored, enabled and disabled popups look the same
+   */
   public SkinPopupMenuBackgroundPainter(State state) {}
 
   @Override
@@ -47,8 +56,11 @@ public final class SkinPopupMenuBackgroundPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The Nimbus states this painter is registered for. */
   public enum State {
+    /** Nimbus state {@code [Disabled]}. */
     Disabled,
+    /** Nimbus state {@code [Enabled]}. */
     Enabled
   }
 }

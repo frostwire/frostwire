@@ -23,6 +23,10 @@ import javax.swing.border.Border;
 import javax.swing.border.TitledBorder;
 
 /**
+ * A titled border with FrostWire's look: the title sits just below the top edge, in a bold version
+ * of the default title font one point smaller (computed once and shared), inside a shared {@link
+ * SkinEtchedBorder} in the general border color.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -31,6 +35,11 @@ public final class SkinTitledBorder extends TitledBorder {
   private static Border BORDER;
   private final Point textLoc = new Point();
 
+  /**
+   * Creates the border.
+   *
+   * @param title the title text; with null or empty text only the etched border is painted
+   */
   public SkinTitledBorder(String title) {
     super(title);
     setTitlePosition(BELOW_TOP);
@@ -71,6 +80,20 @@ public final class SkinTitledBorder extends TitledBorder {
     return BORDER;
   }
 
+  /**
+   * Paints the etched border and, when there is a title, the title text, positioned according to
+   * the title position and justification. For the TOP and BOTTOM positions, where the title sits on
+   * the border line, the border is painted in clipped sections so it does not run through the text.
+   * This is the standard {@code TitledBorder} algorithm, except that the border is a {@link
+   * SkinEtchedBorder} and a missing title paints only the border.
+   *
+   * @param c the bordered component
+   * @param g the graphics to paint on
+   * @param x left of the border area
+   * @param y top of the border area
+   * @param width width of the border area
+   * @param height height of the border area
+   */
   public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
     Border border = getBorder();
     if (getTitle() == null || getTitle().equals("")) {

@@ -19,11 +19,21 @@
 package com.frostwire.gui.theme;
 
 /**
+ * Callback of {@link FrostwireInputDialog}, told how the dialog ended. Exactly one method is
+ * called, after the dialog has been disposed, from the EDT event handler that finished it; closing
+ * the window with the title bar button calls neither.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface DialogFinishedListener {
+  /** The user dismissed the dialog with the Cancel button or the Escape key. */
   void onDialogCancelled();
 
+  /**
+   * The user confirmed with the Ok button or Enter.
+   *
+   * @param inputValue the text in the input field at that moment, possibly empty, never null
+   */
   void onDialogOk(String inputValue);
 }

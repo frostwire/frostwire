@@ -23,12 +23,21 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints a text field's background as a rounded rectangle inset by one pixel, white for enabled and
+ * focused fields and the disabled background color for disabled ones. Registered under {@code
+ * TextField[...].backgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinTextFieldBackgroundPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the text field state to paint
+   */
   public SkinTextFieldBackgroundPainter(State state) {
     this.state = state;
   }
@@ -68,9 +77,13 @@ public final class SkinTextFieldBackgroundPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The text field states with a registered painter. */
   public enum State {
+    /** Nimbus state {@code [Disabled]}, filled with the disabled background color. */
     Disabled,
+    /** Nimbus state {@code [Enabled]}, filled white. */
     Enabled,
+    /** Nimbus state {@code [Focused]}, filled white. */
     Focused
   }
 }

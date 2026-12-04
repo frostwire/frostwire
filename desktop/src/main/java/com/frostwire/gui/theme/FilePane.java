@@ -1066,6 +1066,13 @@ public class FilePane extends JPanel implements PropertyChangeListener {
     }
   }
 
+  /**
+   * Reacts to the chooser's property changes (selected files, directory, filter, selection mode,
+   * multi-selection, cancel, the busy cursor and component orientation). Registered by the chooser
+   * UI with {@code addPropertyChangeListener}; runs on the EDT.
+   *
+   * @param e the property change
+   */
   /*
    * Listen for filechooser property changes, such as
    * the selected file changing, or the type of the dialog changing.
@@ -1138,6 +1145,10 @@ public class FilePane extends JPanel implements PropertyChangeListener {
     getModel().validateFileCache();
   }
 
+  /**
+   * Clears the selection of the file list and details table and resets the lead and anchor to row
+   * 0.
+   */
   public void clearSelection() {
     if (listSelectionModel != null) {
       listSelectionModel.clearSelection();
@@ -1176,6 +1187,12 @@ public class FilePane extends JPanel implements PropertyChangeListener {
     }
   }
 
+  /**
+   * Returns the chooser's own component popup menu if it has one, otherwise a lazily created
+   * context menu with the view menu, Refresh and New Folder actions (when available).
+   *
+   * @return the popup menu to show on right-click
+   */
   public JPopupMenu getComponentPopupMenu() {
     JPopupMenu popupMenu = getFileChooser().getComponentPopupMenu();
     if (popupMenu != null) {
@@ -1274,29 +1291,94 @@ public class FilePane extends JPanel implements PropertyChangeListener {
 
   // This interface is used to access methods in the FileChooserUI
   // that are not public.
+  /**
+   * Access to the file chooser UI's non-public members that the file pane needs; the UI implements
+   * it with a private inner class that forwards to its own methods.
+   */
   public interface FileChooserUIAccessor {
+    /**
+     * Returns the chooser this pane belongs to.
+     *
+     * @return the chooser
+     */
     JFileChooser getFileChooser();
 
+    /**
+     * Returns the model listing the current directory.
+     *
+     * @return the directory model
+     */
     BasicDirectoryModel getModel();
 
+    /**
+     * Creates the list (icons) view panel.
+     *
+     * @return the new panel
+     */
     JPanel createList();
 
+    /**
+     * Creates the details (table) view panel.
+     *
+     * @return the new panel
+     */
     JPanel createDetailsView();
 
+    /**
+     * Returns whether a directory is currently selected in the UI.
+     *
+     * @return {@code true} if a directory is selected
+     */
     boolean isDirectorySelected();
 
+    /**
+     * Returns the directory shown by the chooser.
+     *
+     * @return the current directory
+     */
     File getDirectory();
 
+    /**
+     * Returns the action of the Open/Save button.
+     *
+     * @return the approve action
+     */
     Action getApproveSelectionAction();
 
+    /**
+     * Returns the action that navigates to the parent directory.
+     *
+     * @return the up-folder action
+     */
     Action getChangeToParentDirectoryAction();
 
+    /**
+     * Returns the action that creates a new folder.
+     *
+     * @return the new-folder action
+     */
     Action getNewFolderAction();
 
+    /**
+     * Creates the listener that opens a directory or approves a file on double click.
+     *
+     * @param list the file list
+     * @return the new listener
+     */
     MouseListener createDoubleClickListener(JList<Object> list);
 
+    /**
+     * Creates the listener that mirrors list selection into the chooser.
+     *
+     * @return the new listener
+     */
     ListSelectionListener createListSelectionListener();
 
+    /**
+     * Returns whether the UI uses {@code ShellFolder}s (native file system views).
+     *
+     * @return {@code true} if shell folders are used
+     */
     boolean usesShellFolder();
   }
 
@@ -1746,8 +1828,22 @@ public class FilePane extends JPanel implements PropertyChangeListener {
     }
   }
 
+  /**
+   * List cell renderer of the file list: shows the file's name and system icon from the chooser's
+   * file view, and when there is no icon appends the path separator to directory names.
+   */
   protected class FileRenderer extends DefaultListCellRenderer {
-    /** */
+    /**
+     * Configures the renderer for one file; with the Windows-style list a row is shown unselected
+     * while the list is not the focus owner.
+     *
+     * @param list the file list
+     * @param value the {@code File} to render
+     * @param index the row index
+     * @param isSelected whether the row is selected
+     * @param cellHasFocus whether the row has focus
+     * @return this renderer
+     */
     public Component getListCellRendererComponent(
         JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
       if (listViewWindowsStyle && !list.isFocusOwner()) {

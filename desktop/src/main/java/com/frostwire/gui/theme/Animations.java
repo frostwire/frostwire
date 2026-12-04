@@ -24,6 +24,12 @@ public final class Animations {
 
   private Animations() {}
 
+  /**
+   * Returns whether UI animations (FlatLaf animations and smooth scrolling) are on, which is the
+   * case unless FrostWire runs in Lite performance mode.
+   *
+   * @return {@code true} in Full mode, {@code false} when {@code PerformanceMode.isLite()}
+   */
   public static boolean enabled() {
     return !PerformanceMode.isLite();
   }

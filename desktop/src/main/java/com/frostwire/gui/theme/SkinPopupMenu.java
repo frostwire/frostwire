@@ -3,6 +3,11 @@ package com.frostwire.gui.theme;
 import java.beans.PropertyChangeListener;
 import javax.swing.*;
 
+/**
+ * A popup menu that adds {@link SkinMenuItem} items for actions and {@link Separator} for
+ * separators, so everything in it uses FrostWire's menu delegates. Used for the context menus of
+ * the transfers, library and peers tables, among others.
+ */
 public class SkinPopupMenu extends JPopupMenu {
   /** */
   @Override
@@ -38,7 +43,7 @@ public class SkinPopupMenu extends JPopupMenu {
 
   /** A popup menu-specific separator. */
   public static class Separator extends JSeparator {
-    /** */
+    /** Creates a horizontal separator. */
     public Separator() {
       super(JSeparator.HORIZONTAL);
     }

@@ -22,6 +22,11 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints the bar of a progress bar in the default theme: a vertical gradient rectangle with a
+ * border for determinate bars, or Nimbus's indeterminate pattern filled with a gradient for
+ * indeterminate ones, in blue tones when enabled and gray when disabled. Registered under the
+ * {@code ProgressBar[...].foregroundPainter} keys, with the padding Nimbus declares for the bar.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -29,6 +34,13 @@ public final class SkinProgressBarPainter extends AbstractSkinPainter {
   private final State state;
   private final int padding;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state which look to paint
+   * @param padding Nimbus's {@code progressPadding} for the state, in pixels; determinate bars are
+   *     inset by {@code padding - 1} on each side
+   */
   public SkinProgressBarPainter(State state, int padding) {
     this.state = state;
     this.padding = padding;
@@ -93,10 +105,15 @@ public final class SkinProgressBarPainter extends AbstractSkinPainter {
     return createVerticalGradient(s, colors);
   }
 
+  /** The looks a progress bar painter can have. */
   public enum State {
+    /** A determinate bar (also used for the finished one) of an enabled progress bar. */
     Enabled,
+    /** A determinate bar (also used for the finished one) of a disabled progress bar. */
     Disabled,
+    /** The moving pattern of an enabled indeterminate progress bar. */
     EnabledIndeterminate,
+    /** The pattern of a disabled indeterminate progress bar. */
     DisabledIndeterminate
   }
 }

@@ -23,12 +23,22 @@ import java.awt.geom.Path2D;
 import javax.swing.*;
 
 /**
+ * Paints one tab of a tabbed pane. Selected states (any value ending in {@code Selected}) get the
+ * light background with an open-bottomed border, so the tab merges with the content; every other
+ * state gets a border-colored tab that is four pixels narrower than its region, with the same
+ * border outline. Registered under {@code TabbedPane:TabbedPaneTab[...].backgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinTabbedPaneTabBackgroundPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the tab state to paint
+   */
   public SkinTabbedPaneTabBackgroundPainter(State state) {
     this.state = state;
   }
@@ -84,17 +94,34 @@ public final class SkinTabbedPaneTabBackgroundPainter extends AbstractSkinPainte
     drawShapeNoAA(g, path);
   }
 
+  /** The tab states with a registered painter. */
   public enum State {
+    /** Nimbus state {@code [Disabled+Selected]}: the selected tab of a disabled tabbed pane. */
     DisabledSelected,
+    /** Nimbus state {@code [Disabled]}: an unselected tab of a disabled tabbed pane. */
     Disabled,
+    /** Nimbus state {@code [Enabled+MouseOver]}: an unselected tab under the pointer. */
     EnabledMouseOver,
+    /** Nimbus state {@code [Enabled+Pressed]}: an unselected tab being pressed. */
     EnabledPressed,
+    /** Nimbus state {@code [Enabled]}: a resting unselected tab. */
     Enabled,
+    /**
+     * Nimbus state {@code [Focused+MouseOver+Selected]}: the focused selected tab under the
+     * pointer.
+     */
     FocusedMouseOverSelected,
+    /** Nimbus state {@code [Focused+Pressed+Selected]}: the focused selected tab being pressed. */
     FocusedPressedSelected,
+    /**
+     * Nimbus state {@code [Focused+Selected]}: the selected tab while the tabbed pane has focus.
+     */
     FocusedSelected,
+    /** Nimbus state {@code [MouseOver+Selected]}: the selected tab under the pointer. */
     MouseOverSelected,
+    /** Nimbus state {@code [Pressed+Selected]}: the selected tab being pressed. */
     PressedSelected,
+    /** Nimbus state {@code [Selected]}: the selected tab. */
     Selected
   }
 }

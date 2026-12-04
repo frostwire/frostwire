@@ -3,6 +3,12 @@ package com.frostwire.gui.theme;
 import java.lang.reflect.Field;
 import javax.swing.*;
 
+/**
+ * A menu whose popup is always a {@link SkinPopupMenu}. {@code JMenu} keeps its popup in a private
+ * field, so the constructors replace it reflectively; if the field is not accessible the menu
+ * silently keeps the default popup. On macOS {@link SkinMenuUI} only themes instances of this
+ * class.
+ */
 public class SkinMenu extends JMenu {
   /**
    * JMenu's private popup menu, which every SkinMenu replaces with a {@link SkinPopupMenu}. The JVM
@@ -12,10 +18,16 @@ public class SkinMenu extends JMenu {
    */
   private static final Field POPUP_MENU = popupMenuField();
 
+  /** Creates a menu with no text and a {@link SkinPopupMenu}. */
   public SkinMenu() {
     ensurePopupMenuCreated();
   }
 
+  /**
+   * Creates a menu with a {@link SkinPopupMenu}.
+   *
+   * @param s the menu text
+   */
   public SkinMenu(String s) {
     super(s);
     ensurePopupMenuCreated();

@@ -22,10 +22,18 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints the highlight of a hovered menu item: a rectangle one pixel in from each side, filled with
+ * the selected-row color. Registered under {@code MenuItem[MouseOver].backgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinMenuItemBackgroundPainter extends AbstractSkinPainter {
+  /**
+   * Creates the painter.
+   *
+   * @param state ignored, the highlight is the same for every state
+   */
   public SkinMenuItemBackgroundPainter(State state) {}
 
   @Override
@@ -44,7 +52,9 @@ public final class SkinMenuItemBackgroundPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The Nimbus states this painter is registered for. */
   public enum State {
+    /** The pointer is over the item, Nimbus state {@code [MouseOver]}. */
     MouseOver
   }
 }

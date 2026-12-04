@@ -22,12 +22,20 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints the draggable thumb of a scroll bar: a border-colored rectangle with a vertical gradient
+ * inset by one pixel. Registered under {@code ScrollBar:ScrollBarThumb[...].backgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinScrollBarThumbPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the thumb state to paint
+   */
   public SkinScrollBarThumbPainter(State state) {
     this.state = state;
   }
@@ -59,9 +67,13 @@ public final class SkinScrollBarThumbPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The scroll bar thumb states with a registered painter. */
   public enum State {
+    /** The resting thumb. */
     Enabled,
+    /** The pointer is over the thumb. */
     MouseOver,
+    /** The thumb is being dragged. A code comment notes this look never actually occurs. */
     Pressed
   }
 }

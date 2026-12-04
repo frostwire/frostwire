@@ -25,10 +25,24 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthMenuBarUI;
 
 /**
+ * Menu bar delegate ({@code MenuBarUI} key). On macOS it hands out the Aqua menu bar UI; elsewhere
+ * a plain Synth one.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SkinMenuBarUI extends SynthMenuBarUI {
+  /**
+   * Creates the UI delegate for a menu bar. Not called directly: {@code UIManager} (through {@code
+   * UIDefaults.getUI}) looks this method up reflectively when a component's {@code updateUI()}
+   * runs, using the class name that {@link ThemeMediator} registers under the {@code MenuBarUI}
+   * key. Fails with a UI-threading violation exception unless called on the EDT, see {@code
+   * ThemeMediator.testComponentCreationThreadingViolation()}. It returns the Aqua delegate on macOS
+   * and a plain {@code SynthMenuBarUI} (not an instance of this class) elsewhere.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     if (OSUtils.isMacOSX()) {

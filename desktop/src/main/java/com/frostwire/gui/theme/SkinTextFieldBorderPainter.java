@@ -23,12 +23,21 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints a text field's border as a one-pixel rounded outline inset by one pixel: the general
+ * border color normally, the darker focused border color when focused. Registered under {@code
+ * TextField[...].borderPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinTextFieldBorderPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the text field state to paint
+   */
   public SkinTextFieldBorderPainter(State state) {
     this.state = state;
   }
@@ -68,9 +77,13 @@ public final class SkinTextFieldBorderPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The text field states with a registered painter. */
   public enum State {
+    /** Nimbus state {@code [Disabled]}, outlined with the general border color. */
     Disabled,
+    /** Nimbus state {@code [Enabled]}, outlined with the general border color. */
     Enabled,
+    /** Nimbus state {@code [Focused]}, outlined with the focused border color. */
     Focused
   }
 }

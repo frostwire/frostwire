@@ -57,6 +57,16 @@ public class SkinFileChooserUI extends BaseFileChooserUI {
     super(filechooser);
   }
 
+  /**
+   * Creates the UI delegate for a file chooser. Not called directly: {@code UIManager} (through
+   * {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * FileChooserUI} key. Fails with a UI-threading violation exception unless called on the EDT, see
+   * {@code ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the {@code JFileChooser}, cast to it
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinFileChooserUI((JFileChooser) comp);

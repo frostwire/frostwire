@@ -55,16 +55,39 @@ import javax.swing.text.JTextComponent;
  * @author aldenml
  */
 public final class ThemeMediator {
+  /**
+   * Plain 12-point dialog font, the fallback that {@code fixComponentFont} installs on Windows when
+   * a component's font cannot display its text.
+   */
   public static final Font DIALOG_FONT = PlatformFonts.dialog(Font.PLAIN, 12);
+
+  /** The general light-gray border color (201, 201, 201) used for separators and outlines. */
   public static final Color LIGHT_BORDER_COLOR = SkinColors.GENERAL_BORDER_COLOR;
+
+  /**
+   * The darkest background of the dark theme, the bottom color of the dark application header
+   * gradient; the FlatLaf Dark defaults use it for panels, tables and scroll panes.
+   */
   public static final Color APP_REALLY_DARK_COLOR =
       SkinColors.APPLICATION_HEADER_DARK_MODE_GRADIENT_COLOR_BOTTOM;
+
+  /** Background of the odd rows of tables and trees in the default theme. */
   public static final Color TABLE_ALTERNATE_ROW_COLOR = SkinColors.TABLE_ALTERNATE_ROW_COLOR;
+
+  /** Background of selected table, tree and list rows and of the hovered menu item. */
   public static final Color TABLE_SELECTED_BACKGROUND_ROW_COLOR =
       SkinColors.TABLE_SELECTED_BACKGROUND_ROW_COLOR;
+
+  /** White, the foreground of the application's tab buttons. */
   public static final Color TAB_BUTTON_FOREGROUND_COLOR = new Color(0xFFFFFF);
+
+  /**
+   * Client property key. Set to {@code Boolean.TRUE} on a panel to make {@link SkinPanelUI} paint
+   * it opaque with the dark box background color instead of leaving it transparent.
+   */
   public static final String SKIN_PROPERTY_DARK_BOX_BACKGROUND =
       "skin_property_dark_box_background";
+
   private static final Logger LOG = Logger.getLogger(ThemeMediator.class);
   private static final int TABLE_FONT_SIZE_MIN = 10;
   private static final int TABLE_FONT_SIZE_MAX = 20;
@@ -103,12 +126,12 @@ public final class ThemeMediator {
 
   /** Available UI themes. */
   public enum ThemeEnum {
+    /** The default theme: Nimbus with FrostWire's skin painters and delegates (light). */
     DEFAULT,
-    /// Default theme
+    /** Experimental dark look and feel, FlatLaf Dark with FrostWire's defaults. */
     DARK_FLAT_LAF,
-    /// Experimental dark-flat look and feel
+    /** Experimental light look and feel, FlatLaf Light with FrostWire's defaults. */
     LIGHT_FLAT_LAF
-    /// Experimental light-flat look and feel
   }
 
   /** Currently selected UI theme. */
@@ -137,6 +160,11 @@ public final class ThemeMediator {
     return currentTheme;
   }
 
+  /**
+   * Returns whether the current theme is the FlatLaf dark one.
+   *
+   * @return {@code true} for {@link ThemeEnum#DARK_FLAT_LAF}
+   */
   public static boolean isDarkLafThemeOn() {
     return ThemeMediator.getCurrentTheme() == ThemeEnum.DARK_FLAT_LAF;
   }
@@ -155,10 +183,20 @@ public final class ThemeMediator {
         || ThemeMediator.getCurrentTheme() == ThemeMediator.ThemeEnum.LIGHT_FLAT_LAF;
   }
 
+  /**
+   * Returns whether the current theme is the default Nimbus-based one.
+   *
+   * @return {@code true} for {@link ThemeEnum#DEFAULT}
+   */
   public static boolean isDefaultThemeOn() {
     return ThemeMediator.getCurrentTheme() == ThemeMediator.ThemeEnum.DEFAULT;
   }
 
+  /**
+   * Returns whether the current theme is the FlatLaf light one.
+   *
+   * @return {@code true} for {@link ThemeEnum#LIGHT_FLAT_LAF}
+   */
   public static boolean isLightLafThemeOn() {
     return ThemeMediator.getCurrentTheme() == ThemeMediator.ThemeEnum.LIGHT_FLAT_LAF;
   }
@@ -269,6 +307,14 @@ public final class ThemeMediator {
     currentTheme = theme;
   }
 
+  /**
+   * Installs the default theme: the Nimbus look and feel with FrostWire's skin UI delegates and
+   * defaults, and the global key dispatcher (table font size, search tab shortcuts). Runs the
+   * change on the EDT, waiting for it with {@code invokeAndWait} when called from another thread;
+   * it does not update existing windows or persist the choice.
+   *
+   * @throws RuntimeException if the look and feel cannot be changed
+   */
   public static void loadDefaultTheme() {
     Runnable themeChanger =
         new Runnable() {
@@ -301,6 +347,12 @@ public final class ThemeMediator {
     }
   }
 
+  /**
+   * Installs FlatLaf Light with FrostWire's defaults and refreshes the UI of every open window.
+   * Runs on the EDT, waiting with {@code invokeAndWait} when called from another thread.
+   *
+   * @throws RuntimeException if the EDT task fails
+   */
   public static void loadFlatLightLafTheme() {
     purgeSynthOverrides();
     Runnable task =
@@ -404,6 +456,13 @@ public final class ThemeMediator {
     UIManager.put("SearchField.background", new ColorUIResource(Color.WHITE));
   }
 
+  /**
+   * Makes the label's text displayable on Windows: if the label's font cannot display its current
+   * text, the label gets {@link #DIALOG_FONT}. On other platforms nothing changes.
+   *
+   * @param label the label to fix
+   * @return the label's previous font if it was replaced, otherwise null
+   */
   public static Font fixLabelFont(JLabel label) {
     return fixComponentFont(label, label.getText());
   }
@@ -420,6 +479,12 @@ public final class ThemeMediator {
     return oldFont;
   }
 
+  /**
+   * Creates FrostWire's titled border, see {@link SkinTitledBorder}.
+   *
+   * @param title the title text
+   * @return a new border
+   */
   public static TitledBorder createTitledBorder(String title) {
     return new SkinTitledBorder(title);
   }
@@ -440,6 +505,13 @@ public final class ThemeMediator {
     return createSeparator(color);
   }
 
+  /**
+   * Creates the one-pixel vertical separator used in the application header, painted with the dark
+   * or the default header separator color depending on the current theme. The color is fixed at
+   * creation; it does not follow later theme changes.
+   *
+   * @return a new separator
+   */
   public static JSeparator createAppHeaderSeparator() {
     return createVerticalSeparator(
         currentTheme == ThemeEnum.DARK_FLAT_LAF
@@ -452,11 +524,26 @@ public final class ThemeMediator {
     return defaults.getFont("defaultFont");
   }
 
+  /**
+   * Returns the table font of the active look and feel's defaults, which reflects the user's table
+   * font size setting.
+   *
+   * @return the {@code Table.font} default
+   */
   public static Font getCurrentTableFont() {
     UIDefaults defaults = UIManager.getLookAndFeelDefaults();
     return defaults.getFont("Table.font");
   }
 
+  /**
+   * Changes the persisted table font size and applies it to every {@code LimeJTable} in the open
+   * frames (row height is recomputed from the new font metrics). The new size is the current size
+   * plus the delta, where the current size is the look and feel's default font size when the
+   * setting is unset or the delta is 0; sizes outside 10 to 20 points are ignored. The global key
+   * dispatcher calls it for Ctrl/Cmd plus, minus and 0. Call on the EDT.
+   *
+   * @param delta points to add (negative to shrink); 0 resets to the default size
+   */
   public static void modifyTablesFont(int delta) {
     int currentSize = ApplicationSettings.GUI_TABLES_FONT_SIZE.getValue();
     if (currentSize == 0 || delta == 0) {
@@ -470,6 +557,13 @@ public final class ThemeMediator {
     }
   }
 
+  /**
+   * On macOS only, binds the standard text editing actions to the menu shortcut key (Command):
+   * copy, paste, cut, caret and selection to line begin and end, and select all, in all three input
+   * maps of the component. Does nothing elsewhere.
+   *
+   * @param textField the component to fix
+   */
   public static void fixKeyStrokes(JTextComponent textField) {
     if (OSUtils.isMacOSX()) {
       fixKeyStroke(textField, "copy", KeyEvent.VK_C, 0);

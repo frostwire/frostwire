@@ -25,13 +25,24 @@ import java.awt.geom.Rectangle2D;
 import javax.swing.plaf.nimbus.AbstractRegionPainter;
 
 /**
+ * Base class of FrostWire's Nimbus region painters. Nimbus calls {@code paint(...)} of {@code
+ * AbstractRegionPainter} for a component region and state, which ends in the subclass's {@code
+ * doPaint}; the painters are registered as {@code UIDefaults} entries (keys such as {@code
+ * ScrollBar:ScrollBarThumb[Enabled].backgroundPainter}) by {@code
+ * ThemeMediator.modifyNimbusDefaults}. This class supplies the shared drawing helpers: vertical
+ * gradients, bounds validation, anti-aliasing-free fills and strokes, and loading of the skin PNGs.
+ * Painting always happens on the EDT, inside a component's {@code paint}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public abstract class AbstractSkinPainter extends AbstractRegionPainter {
   private static final String IMAGES_PATH = "org/limewire/gui/images/skin_";
+
+  /** Builds the rectangles, rounded rectangles and arrows the painters fill and stroke. */
   protected final ShapeGenerator shapeGenerator;
 
+  /** Creates the painter with its own {@link ShapeGenerator}. Subclasses call it implicitly. */
   protected AbstractSkinPainter() {
     this.shapeGenerator = new ShapeGenerator();
   }
@@ -79,6 +90,17 @@ public abstract class AbstractSkinPainter extends AbstractRegionPainter {
     return new LinearGradientPaint(x1, y1, x2, y2, midpoints, colors);
   }
 
+  /**
+   * Checks that a region is worth painting. Note the arguments are an origin and an <em>end</em>
+   * measure, not a rectangle: it tests {@code x >= 0 && y >= 0 && (w - x) > 0 && (h - y) > 0}, so
+   * painters pass the size they are about to use for {@code w} and {@code h}.
+   *
+   * @param x left offset in pixels, must be non-negative
+   * @param y top offset in pixels, must be non-negative
+   * @param w width to be painted in pixels, must exceed {@code x}
+   * @param h height to be painted in pixels, must exceed {@code y}
+   * @return {@code true} if the painter can safely build its shape
+   */
   protected final boolean testValid(int x, int y, int w, int h) {
     return x >= 0 && y >= 0 && (w - x) > 0 && (h - y) > 0;
   }

@@ -62,6 +62,18 @@ public final class FrostwireInputDialog extends JDialog {
     initContentPane();
   }
 
+  /**
+   * Shows the dialog centered on the screen and returns immediately: it is not modal, the result
+   * arrives through the listener. Call it on the EDT, as for any Swing window.
+   *
+   * @param parentComponent the owner frame
+   * @param message the prompt text shown above the field
+   * @param title the window title
+   * @param icon shown next to the prompt, may be null
+   * @param initialSelectionValue the initial text of the field, which starts fully selected; may be
+   *     null for an empty field
+   * @param listener told when the user accepts or cancels
+   */
   public static void showInputDialog(
       Frame parentComponent,
       String message,

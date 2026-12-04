@@ -21,18 +21,32 @@ package com.frostwire.gui.theme;
 import javax.swing.*;
 
 /**
+ * A menu item that FrostWire's menu delegates recognize: {@link SkinMenuItemUI} uses the themed
+ * look for it on macOS, where other menu items stay native.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SkinMenuItem extends JMenuItem {
+  /** Creates an item with no text, icon or action. */
   public SkinMenuItem() {
     super();
   }
 
+  /**
+   * Creates a text-only item.
+   *
+   * @param text the label
+   */
   public SkinMenuItem(String text) {
     super(text);
   }
 
+  /**
+   * Creates an item configured from an action (text, icon, enabled state, listener).
+   *
+   * @param a the action the item mirrors
+   */
   public SkinMenuItem(Action a) {
     super(a);
   }

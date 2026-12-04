@@ -22,12 +22,21 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints a scroll bar arrow button: a vertical-gradient box with a border and a small arrow
+ * centered in it, with colors per state. The same left-pointing arrow shape is drawn for every
+ * button. Registered under {@code ScrollBar:"ScrollBar.button"[...].foregroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinScrollBarButtonPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the button state to paint
+   */
   public SkinScrollBarButtonPainter(State state) {
     this.state = state;
   }
@@ -95,10 +104,15 @@ public final class SkinScrollBarButtonPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The scroll bar button states with a registered painter. */
   public enum State {
+    /** The scroll bar cannot scroll any more in this direction, Nimbus state {@code [Disabled]}. */
     Disabled,
+    /** The resting button, Nimbus state {@code [Enabled]}. */
     Enabled,
+    /** The pointer is over the button, Nimbus state {@code [MouseOver]}. */
     MouseOver,
+    /** The button is held down, Nimbus state {@code [Pressed]}. */
     Pressed
   }
 }

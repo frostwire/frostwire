@@ -22,12 +22,21 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Painter registered for the split pane divider ({@code
+ * SplitPane:SplitPaneDivider[Enabled].backgroundPainter}). It deliberately paints nothing, which
+ * removes Nimbus's default divider decoration.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinSplitPaneDividerBackgroundPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the divider state, kept but not used for painting
+   */
   public SkinSplitPaneDividerBackgroundPainter(State state) {
     this.state = state;
   }
@@ -43,8 +52,11 @@ public final class SkinSplitPaneDividerBackgroundPainter extends AbstractSkinPai
     }
   }
 
+  /** The divider states this painter can be created for. */
   public enum State {
+    /** Nimbus state {@code [Enabled]}, the one registered in {@code ThemeMediator}. */
     Enabled,
+    /** Nimbus state {@code [Focused]}; not registered, and would paint nothing anyway. */
     Focused
   }
 }

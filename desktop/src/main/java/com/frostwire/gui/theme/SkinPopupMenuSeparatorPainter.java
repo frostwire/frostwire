@@ -22,10 +22,19 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints a popup menu separator as a one-pixel horizontal line across the top of its region, in
+ * {@code ThemeMediator.LIGHT_BORDER_COLOR}. Registered under {@code
+ * PopupMenuSeparator[Enabled].backgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinPopupMenuSeparatorPainter extends AbstractSkinPainter {
+  /**
+   * Creates the painter.
+   *
+   * @param state ignored, there is a single look
+   */
   public SkinPopupMenuSeparatorPainter(State state) {}
 
   @Override
@@ -35,7 +44,9 @@ public final class SkinPopupMenuSeparatorPainter extends AbstractSkinPainter {
     g.drawLine(0, 0, width, 0);
   }
 
+  /** The Nimbus states this painter is registered for. */
   public enum State {
+    /** Nimbus state {@code [Enabled]}, the only one a separator has. */
     Enabled
   }
 }

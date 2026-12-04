@@ -25,10 +25,26 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthMenuItemUI;
 
 /**
+ * Menu item delegate ({@code MenuItemUI} key). It adds no painting: the hover highlight comes from
+ * {@link SkinMenuItemBackgroundPainter}. On macOS only {@link SkinMenuItem} instances use it, other
+ * menu items keep the Aqua look.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinMenuItemUI extends SynthMenuItemUI {
+  /**
+   * Creates the UI delegate for a menu item. Not called directly: {@code UIManager} (through {@code
+   * UIDefaults.getUI}) looks this method up reflectively when a component's {@code updateUI()}
+   * runs, using the class name that {@link ThemeMediator} registers under the {@code MenuItemUI}
+   * key. Fails with a UI-threading violation exception unless called on the EDT, see {@code
+   * ThemeMediator.testComponentCreationThreadingViolation()}. On macOS it returns the Aqua delegate
+   * ({@code AquaMenuItemUI}) for any component that is not a {@link SkinMenuItem}; otherwise a new
+   * instance of this class.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     if (OSUtils.isMacOSX() && !(comp instanceof SkinMenuItem)) {

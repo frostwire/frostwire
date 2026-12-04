@@ -22,12 +22,20 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints the track a scroll bar thumb slides in: a vertical gradient outlined with the track border
+ * color. Registered under {@code ScrollBar:ScrollBarTrack[...].backgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinScrollBarTrackPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the track state to paint
+   */
   public SkinScrollBarTrackPainter(State state) {
     this.state = state;
   }
@@ -55,8 +63,11 @@ public final class SkinScrollBarTrackPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The scroll bar track states with a registered painter. */
   public enum State {
+    /** The scroll bar has nothing to scroll, Nimbus state {@code [Disabled]}. */
     Disabled,
+    /** The scroll bar is active, Nimbus state {@code [Enabled]}. */
     Enabled
   }
 }

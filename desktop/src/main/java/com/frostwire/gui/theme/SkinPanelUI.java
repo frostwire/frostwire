@@ -25,10 +25,26 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthPanelUI;
 
 /**
+ * Panel delegate ({@code PanelUI} key). Panels are transparent (background set to the transparent
+ * color, not opaque) unless they carry the client property {@link
+ * ThemeMediator#SKIN_PROPERTY_DARK_BOX_BACKGROUND} set to {@code TRUE}; those are opaque and
+ * painted with the dark box color, as a rounded rectangle when their border is a {@link
+ * SkinTitledBorder}. The property is watched, so toggling it updates the panel.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinPanelUI extends SynthPanelUI {
+  /**
+   * Creates the UI delegate for a panel. Not called directly: {@code UIManager} (through {@code
+   * UIDefaults.getUI}) looks this method up reflectively when a component's {@code updateUI()}
+   * runs, using the class name that {@link ThemeMediator} registers under the {@code PanelUI} key.
+   * Fails with a UI-threading violation exception unless called on the EDT, see {@code
+   * ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinPanelUI();

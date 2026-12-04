@@ -22,12 +22,24 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints the slider thumb in the default theme by drawing a pre-rendered skin PNG ({@code
+ * slider_active}, {@code slider_inactive}, {@code slider_pressed}) at the thumb's origin. One
+ * instance per Nimbus state is registered under the {@code
+ * Slider:SliderThumb[...].backgroundPainter} keys.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinSliderThumbPainter extends AbstractSkinPainter {
   private final Image image;
 
+  /**
+   * Creates the painter for one component state, loading its skin PNG right away (resource {@code
+   * org/limewire/gui/images/skin_<name>.png} through the system class loader).
+   *
+   * @param state the state to paint, which selects the image
+   * @throws RuntimeException if the image cannot be loaded
+   */
   public SkinSliderThumbPainter(State state) {
     this.image = getImage(getImageName(state));
   }
@@ -60,13 +72,25 @@ public final class SkinSliderThumbPainter extends AbstractSkinPainter {
     return imageName;
   }
 
+  /**
+   * The Nimbus component states a slider thumb can be painted in; each value is one bracketed state
+   * combination of the key {@code Slider:SliderThumb[...].backgroundPainter}, registered in {@code
+   * ThemeMediator}.
+   */
   public enum State {
+    /** Nimbus state {@code [Disabled]}: paints the {@code slider_inactive} image. */
     Disabled,
+    /** Nimbus state {@code [Enabled]}: paints the {@code slider_active} image. */
     Enabled,
+    /** Nimbus state {@code [Focused+MouseOver]}: paints the {@code slider_pressed} image. */
     FocusedMouseOver,
+    /** Nimbus state {@code [Focused+Pressed]}: paints the {@code slider_pressed} image. */
     FocusedPressed,
+    /** Nimbus state {@code [Focused]}: paints the {@code slider_active} image. */
     Focused,
+    /** Nimbus state {@code [MouseOver]}: paints the {@code slider_pressed} image. */
     MouseOver,
+    /** Nimbus state {@code [Pressed]}: paints the {@code slider_pressed} image. */
     Pressed
   }
 }

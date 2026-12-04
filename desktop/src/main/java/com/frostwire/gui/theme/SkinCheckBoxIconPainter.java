@@ -22,12 +22,24 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints the check box icon in the default theme by drawing a pre-rendered skin PNG ({@code
+ * checkbox_checked_*}, {@code checkbox_unchecked_*}) at the icon's origin. One instance per Nimbus
+ * state is registered under the {@code CheckBox[...].iconPainter} keys. Note that
+ * pressed-but-unselected states reuse the checked image.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinCheckBoxIconPainter extends AbstractSkinPainter {
   private final Image image;
 
+  /**
+   * Creates the painter for one component state, loading its skin PNG right away (resource {@code
+   * org/limewire/gui/images/skin_<name>.png} through the system class loader).
+   *
+   * @param state the state to paint, which selects the image
+   * @throws RuntimeException if the image cannot be loaded
+   */
   public SkinCheckBoxIconPainter(State state) {
     this.image = getImage(getImageName(state));
   }
@@ -69,20 +81,54 @@ public final class SkinCheckBoxIconPainter extends AbstractSkinPainter {
     return imageName;
   }
 
+  /**
+   * The Nimbus component states a check box can be painted in; each value is one bracketed state
+   * combination of the key {@code CheckBox[...].iconPainter}, registered in {@code ThemeMediator}.
+   */
   public enum State {
+    /**
+     * Nimbus state {@code [Disabled+Selected]}: paints the {@code checkbox_checked_disabled} image.
+     */
     DisabledSelected,
+    /** Nimbus state {@code [Disabled]}: paints the {@code checkbox_unchecked_disabled} image. */
     Disabled,
+    /** Nimbus state {@code [Enabled]}: paints the {@code checkbox_unchecked_active} image. */
     Enabled,
+    /**
+     * Nimbus state {@code [Focused+MouseOver+Selected]}: paints the {@code checkbox_checked_active}
+     * image.
+     */
     FocusedMouseOverSelected,
+    /**
+     * Nimbus state {@code [Focused+MouseOver]}: paints the {@code checkbox_unchecked_active} image.
+     */
     FocusedMouseOver,
+    /**
+     * Nimbus state {@code [Focused+Pressed+Selected]}: paints the {@code checkbox_checked_active}
+     * image.
+     */
     FocusedPressedSelected,
+    /** Nimbus state {@code [Focused+Pressed]}: paints the {@code checkbox_checked_active} image. */
     FocusedPressed,
+    /**
+     * Nimbus state {@code [Focused+Selected]}: paints the {@code checkbox_checked_active} image.
+     */
     FocusedSelected,
+    /** Nimbus state {@code [Focused]}: paints the {@code checkbox_unchecked_active} image. */
     Focused,
+    /**
+     * Nimbus state {@code [MouseOver+Selected]}: paints the {@code checkbox_checked_active} image.
+     */
     MouseOverSelected,
+    /** Nimbus state {@code [MouseOver]}: paints the {@code checkbox_unchecked_active} image. */
     MouseOver,
+    /**
+     * Nimbus state {@code [Pressed+Selected]}: paints the {@code checkbox_checked_active} image.
+     */
     PressedSelected,
+    /** Nimbus state {@code [Pressed]}: paints the {@code checkbox_checked_active} image. */
     Pressed,
+    /** Nimbus state {@code [Selected]}: paints the {@code checkbox_checked_active} image. */
     Selected
   }
 }

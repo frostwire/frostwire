@@ -23,10 +23,25 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthRadioButtonUI;
 
 /**
+ * Synth delegate for radio buttons ({@code RadioButtonUI} key). It adds no painting of its own: the
+ * look comes from the Nimbus defaults modified in {@link ThemeMediator}, and the class exists so
+ * those defaults are bound to a FrostWire delegate whose {@code createUI} enforces creation on the
+ * EDT. The icon is drawn by {@link SkinRadioButtonIconPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinRadioButtonUI extends SynthRadioButtonUI {
+  /**
+   * Creates the UI delegate for a radio buttons. Not called directly: {@code UIManager} (through
+   * {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * RadioButtonUI} key. Fails with a UI-threading violation exception unless called on the EDT, see
+   * {@code ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinRadioButtonUI();

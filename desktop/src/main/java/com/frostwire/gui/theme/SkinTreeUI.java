@@ -27,6 +27,11 @@ import javax.swing.plaf.synth.SynthTreeUI;
 import javax.swing.tree.TreePath;
 
 /**
+ * Synth delegate for trees ({@code TreeUI} key). It paints every row with a full-width striped
+ * background (selected-row color, alternate-row color, or white) from its own cell renderer pane,
+ * and selects the row nearest the pointer on mouse press, so clicking blank space beside a node
+ * selects it.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -34,6 +39,16 @@ import javax.swing.tree.TreePath;
 public final class SkinTreeUI extends SynthTreeUI {
   private SkinMouseListener mouseListener;
 
+  /**
+   * Creates the UI delegate for a tree. Not called directly: {@code UIManager} (through {@code
+   * UIDefaults.getUI}) looks this method up reflectively when a component's {@code updateUI()}
+   * runs, using the class name that {@link ThemeMediator} registers under the {@code TreeUI} key.
+   * Fails with a UI-threading violation exception unless called on the EDT, see {@code
+   * ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinTreeUI();

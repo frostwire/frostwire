@@ -26,6 +26,10 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthTableUI;
 
 /**
+ * Synth delegate for tables ({@code TableUI} key). It wraps Synth's mouse listener to remember
+ * where the pointer last moved and to repaint a 100-pixel band around the old and new position, so
+ * row hover highlighting follows the mouse; see {@link #getRowAtMouse()}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -33,13 +37,30 @@ public class SkinTableUI extends SynthTableUI {
   private MouseInputListener mouseListener;
   private Point lastMousePosition;
 
+  /** Creates the delegate; use {@code createUI} through {@code UIManager} instead. */
   public SkinTableUI() {}
 
+  /**
+   * Creates the UI delegate for a table. Not called directly: {@code UIManager} (through {@code
+   * UIDefaults.getUI}) looks this method up reflectively when a component's {@code updateUI()}
+   * runs, using the class name that {@link ThemeMediator} registers under the {@code TableUI} key.
+   * Fails with a UI-threading violation exception unless called on the EDT, see {@code
+   * ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinTableUI();
   }
 
+  /**
+   * Returns the table row under the pointer's last known position, as tracked by mouse-move events.
+   *
+   * @return the 0-based row index, or -1 if the mouse has not moved over this table yet or the
+   *     position is not over a row
+   */
   public int getRowAtMouse() {
     int row = -1;
     if (lastMousePosition != null) {

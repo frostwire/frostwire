@@ -22,6 +22,10 @@ import java.awt.*;
 import javax.swing.border.Border;
 
 /**
+ * A rounded-rectangle border, 16-pixel corner arcs, drawn in a given color with a faint translucent
+ * white line along the bottom edge that gives an etched look. Its insets are 4 pixels on every side
+ * and it reports itself opaque. Used inside {@link SkinTitledBorder}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -29,11 +33,27 @@ public final class SkinEtchedBorder implements Border {
   private final Color color;
   private final Color bottomShadeColor;
 
+  /**
+   * Creates the border.
+   *
+   * @param color the outline color
+   */
   public SkinEtchedBorder(Color color) {
     this.color = color;
     this.bottomShadeColor = new Color(255, 255, 255, 150);
   }
 
+  /**
+   * Paints the anti-aliased rounded outline and the bottom highlight line on a copy of the graphics
+   * context, which is disposed afterwards.
+   *
+   * @param c the bordered component
+   * @param g the graphics to paint on
+   * @param x left of the border area
+   * @param y top of the border area
+   * @param width width of the border area
+   * @param height height of the border area
+   */
   public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
     Graphics2D g2d = (Graphics2D) g.create();
     // float strokeWidth =

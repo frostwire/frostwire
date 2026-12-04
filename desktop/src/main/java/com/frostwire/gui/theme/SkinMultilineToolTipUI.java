@@ -29,6 +29,10 @@ import javax.swing.plaf.synth.SynthContext;
 import javax.swing.plaf.synth.SynthToolTipUI;
 
 /**
+ * Tooltip delegate for multi-line plain text ({@code MultilineToolTipUI} key). It renders the tip
+ * text, run through {@code SafeText.sanitize}, in a word-wrapping non-editable text area 400 pixels
+ * wide, and disables HTML rendering of the tip.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -37,6 +41,11 @@ public final class SkinMultilineToolTipUI extends SynthToolTipUI {
   private final JTextArea textArea;
   private final CellRendererPane rendererPane;
 
+  /**
+   * Creates the delegate with its helper text area, whose UI is a plain {@code BasicTextAreaUI}
+   * from the start so the tooltip does not install and then uninstall the look and feel's text UI
+   * on the EDT each time it is shown.
+   */
   public SkinMultilineToolTipUI() {
     // Install the plain text area UI from the start: a default JTextArea installs the look and
     // feel's UI in its constructor, and replacing it uninstalled that again on the EDT for every
@@ -62,6 +71,17 @@ public final class SkinMultilineToolTipUI extends SynthToolTipUI {
     super.installUI(c);
   }
 
+  /**
+   * Creates the UI delegate for a multi-line tooltip. Not called directly: {@code UIManager}
+   * (through {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * MultilineToolTipUI} key. Fails with a UI-threading violation exception unless called on the
+   * EDT, see {@code ThemeMediator.testComponentCreationThreadingViolation()}. Note that it actually
+   * returns a {@link SkinPanelUI}, not an instance of this class.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinPanelUI();

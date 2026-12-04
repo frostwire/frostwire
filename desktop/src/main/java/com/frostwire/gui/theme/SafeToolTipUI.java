@@ -47,6 +47,14 @@ public final class SafeToolTipUI extends SynthToolTipUI {
   private CellRendererPane rendererPane;
   private String shown;
 
+  /**
+   * Creates the delegate for a tooltip. Not called directly: {@code UIManager} looks this method up
+   * when a {@code JToolTip} runs {@code updateUI()}, using the class name {@link ThemeMediator}
+   * registers under the {@code ToolTipUI} key.
+   *
+   * @param c the tooltip
+   * @return a new delegate, one per tooltip
+   */
   public static ComponentUI createUI(JComponent c) {
     return new SafeToolTipUI();
   }

@@ -2,6 +2,11 @@ package com.frostwire.gui.theme;
 
 import java.awt.*;
 
+/**
+ * Fixed color values from the older skin API: each method returns a new {@link Color} constant (or
+ * the table header color for the two search panel backgrounds). They are not read from the active
+ * look and feel.
+ */
 public class SkinHandler {
   /** Setting for the window 8 Color. */
   public static Color getWindow8Color() {

@@ -22,12 +22,22 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Fills a whole separator region with one flat color. Used for the application header's vertical
+ * separator, installed per component through the {@code Nimbus.Overrides} client property in {@code
+ * ThemeMediator.createAppHeaderSeparator()}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinSeparatorBackgroundPainter extends AbstractSkinPainter {
   private final Color color;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state ignored, there is a single look
+   * @param color the fill color of the separator
+   */
   public SkinSeparatorBackgroundPainter(State state, Color color) {
     this.color = color;
   }
@@ -46,7 +56,9 @@ public final class SkinSeparatorBackgroundPainter extends AbstractSkinPainter {
     }
   }
 
+  /** The Nimbus states this painter is registered for. */
   public enum State {
+    /** Nimbus state {@code [Enabled]}, the only one used. */
     Enabled
   }
 }

@@ -23,12 +23,27 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthTabbedPaneUI;
 
 /**
+ * Synth delegate for tabbed panes ({@code TabbedPaneUI} key). It adds no behavior; tab and tab-area
+ * painting come from {@link SkinTabbedPaneTabBackgroundPainter} and {@link
+ * SkinTabbedPaneTabAreaBackgroundPainter}, margins from {@link ThemeMediator}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SkinTabbedPaneUI extends SynthTabbedPaneUI {
+  /** Creates the delegate; use {@code createUI} through {@code UIManager} instead. */
   public SkinTabbedPaneUI() {}
 
+  /**
+   * Creates the UI delegate for a tabbed pane. Not called directly: {@code UIManager} (through
+   * {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * TabbedPaneUI} key. Fails with a UI-threading violation exception unless called on the EDT, see
+   * {@code ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinTabbedPaneUI();

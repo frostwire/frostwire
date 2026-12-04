@@ -23,6 +23,11 @@ import java.awt.event.ActionEvent;
 import java.util.Locale;
 import javax.swing.*;
 
+/**
+ * A {@link FilePane} whose view menu and right-click context menu are built from FrostWire's {@link
+ * SkinMenu}, {@link SkinRadioButtonMenuItem} and {@link SkinPopupMenu}, so the file chooser's menus
+ * match the rest of the theme. Created by {@code BaseFileChooserUI.installComponents}.
+ */
 public class FilePaneEx extends FilePane {
   private static final int VIEWTYPE_COUNT = 2;
   private SkinPopupMenu contextMenu;

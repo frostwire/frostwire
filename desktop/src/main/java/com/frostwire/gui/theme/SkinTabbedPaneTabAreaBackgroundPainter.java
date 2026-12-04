@@ -22,12 +22,21 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * Paints the strip behind the tabs of a tabbed pane: just a one-pixel line along the bottom edge in
+ * the general border color, in every state. Registered under {@code
+ * TabbedPane:TabbedPaneTabArea[...].backgroundPainter}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinTabbedPaneTabAreaBackgroundPainter extends AbstractSkinPainter {
   private final State state;
 
+  /**
+   * Creates the painter.
+   *
+   * @param state the tab area state to paint
+   */
   public SkinTabbedPaneTabAreaBackgroundPainter(State state) {
     this.state = state;
   }
@@ -51,10 +60,15 @@ public final class SkinTabbedPaneTabAreaBackgroundPainter extends AbstractSkinPa
     g.drawLine(0, y, width, y);
   }
 
+  /** The tab area states with a registered painter. */
   public enum State {
+    /** Nimbus state {@code [Disabled]}. */
     Disabled,
+    /** Nimbus state {@code [Enabled+MouseOver]} (the name misspells Enabled). */
     EnableMouseOver,
+    /** Nimbus state {@code [Enabled+Pressed]} (the name misspells Enabled). */
     EnablePressed,
+    /** Nimbus state {@code [Enabled]} (the name misspells Enabled). */
     Enable
   }
 }

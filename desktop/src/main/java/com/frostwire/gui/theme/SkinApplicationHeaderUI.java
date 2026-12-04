@@ -25,10 +25,25 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicPanelUI;
 
 /**
+ * Panel delegate for the application header ({@code ApplicationHeaderUI} key, registered in {@code
+ * ThemeMediator}'s static initializer and for Synth look and feels). Its {@code update} fills the
+ * component with a top-to-bottom linear gradient, the dark-mode colors when the dark theme is on,
+ * with anti-aliasing off for speed.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinApplicationHeaderUI extends BasicPanelUI {
+  /**
+   * Creates the UI delegate for a application header panel. Not called directly: {@code UIManager}
+   * (through {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * ApplicationHeaderUI} key. Fails with a UI-threading violation exception unless called on the
+   * EDT, see {@code ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinApplicationHeaderUI();

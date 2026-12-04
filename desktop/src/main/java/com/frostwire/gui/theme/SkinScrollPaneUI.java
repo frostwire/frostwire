@@ -24,10 +24,24 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthScrollPaneUI;
 
 /**
+ * Synth delegate for scroll panes ({@code ScrollPaneUI} key). On install it gives the vertical
+ * scroll bar a preferred size of 18 by 100 pixels, matching the 18-pixel buttons of the skinned
+ * scroll bar.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinScrollPaneUI extends SynthScrollPaneUI {
+  /**
+   * Creates the UI delegate for a scroll pane. Not called directly: {@code UIManager} (through
+   * {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * ScrollPaneUI} key. Fails with a UI-threading violation exception unless called on the EDT, see
+   * {@code ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinScrollPaneUI();

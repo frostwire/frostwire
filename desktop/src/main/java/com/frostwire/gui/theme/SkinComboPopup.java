@@ -207,6 +207,11 @@ public class SkinComboPopup extends BasicComboPopup {
   //        // this.list.putClientProperty(SubstanceListUI.ROLLED_OVER_INDEX, null);
   //    }
 
+  /**
+   * Returns the combo box this popup belongs to.
+   *
+   * @return the owning combo box, never null once constructed
+   */
   @SuppressWarnings("unchecked")
   public JComboBox<Object> getCombobox() {
     return this.comboBox;

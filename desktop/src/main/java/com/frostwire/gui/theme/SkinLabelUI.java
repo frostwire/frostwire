@@ -24,12 +24,26 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthLabelUI;
 
 /**
+ * Label delegate ({@code LabelUI} key). When installed on a {@code JLabel} it calls {@code
+ * ThemeMediator.fixLabelFont}, which on Windows swaps in the dialog font if the label's font cannot
+ * display its text, and restores the original font when uninstalled.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SkinLabelUI extends SynthLabelUI {
   private Font oldFont;
 
+  /**
+   * Creates the UI delegate for a label. Not called directly: {@code UIManager} (through {@code
+   * UIDefaults.getUI}) looks this method up reflectively when a component's {@code updateUI()}
+   * runs, using the class name that {@link ThemeMediator} registers under the {@code LabelUI} key.
+   * Fails with a UI-threading violation exception unless called on the EDT, see {@code
+   * ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinLabelUI();

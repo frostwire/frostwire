@@ -73,6 +73,13 @@ public class IconRepainter {
     return new ImageIcon(brighter);
   }
 
+  /**
+   * Renders any icon into a new ARGB image of the icon's size by painting it at (0, 0) with a
+   * {@code null} component.
+   *
+   * @param icon the icon to render, must not be null
+   * @return a new image of {@code icon.getIconWidth()} by {@code icon.getIconHeight()} pixels
+   */
   public static BufferedImage toBufferedImage(Icon icon) {
     BufferedImage bimage =
         new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
@@ -82,6 +89,13 @@ public class IconRepainter {
     return bimage;
   }
 
+  /**
+   * Returns the icon as an {@code ImageIcon}: the same instance if it already is one, otherwise a
+   * new one wrapping a rendering of it, see {@link #toBufferedImage(Icon)}.
+   *
+   * @param icon the icon to convert, must not be null
+   * @return an image icon showing the icon
+   */
   public static ImageIcon toImageIcon(Icon icon) {
     if (icon instanceof ImageIcon) {
       return (ImageIcon) icon;

@@ -25,10 +25,25 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthCheckBoxMenuItemUI;
 
 /**
+ * Check box menu item delegate ({@code CheckBoxMenuItemUI} key). On macOS only {@link
+ * SkinCheckBoxMenuItem} instances use it, other items keep the Aqua look.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SkinCheckBoxMenuItemUI extends SynthCheckBoxMenuItemUI {
+  /**
+   * Creates the UI delegate for a check box menu item. Not called directly: {@code UIManager}
+   * (through {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * CheckBoxMenuItemUI} key. Fails with a UI-threading violation exception unless called on the
+   * EDT, see {@code ThemeMediator.testComponentCreationThreadingViolation()}. On macOS it returns
+   * the Aqua delegate ({@code AquaMenuItemUI}) for any component that is not a {@link
+   * SkinCheckBoxMenuItem}; otherwise a new instance of this class.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent comp) {
     ThemeMediator.testComponentCreationThreadingViolation();
     if (OSUtils.isMacOSX() && !(comp instanceof SkinCheckBoxMenuItem)) {

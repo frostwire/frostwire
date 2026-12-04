@@ -33,6 +33,11 @@ import javax.swing.plaf.synth.SynthSliderUI;
 // adapted from http://www.java2s.com/Code/Java/Swing-Components/ThumbSliderExample2.htm
 
 /**
+ * Synth slider delegate for a multi-thumb {@code RangeSlider} ({@code RangeSliderUI} key), adapted
+ * from the java2s ThumbSlider example. It replaces Synth's single-thumb geometry and mouse tracking
+ * with {@code RangeSliderAdditionalUI}, which lays out one thumb per model and drags them
+ * individually, and also listens to every thumb's model.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -43,10 +48,25 @@ public class SkinRangeSliderUI extends SynthSliderUI {
   private transient boolean mousePressed;
   private transient boolean mouseOver;
 
+  /**
+   * Creates the delegate.
+   *
+   * @param c the slider this delegate will manage
+   */
   public SkinRangeSliderUI(JSlider c) {
     super(c);
   }
 
+  /**
+   * Creates the UI delegate for a range slider. Not called directly: {@code UIManager} (through
+   * {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
+   * updateUI()} runs, using the class name that {@link ThemeMediator} registers under the {@code
+   * RangeSliderUI} key. Fails with a UI-threading violation exception unless called on the EDT, see
+   * {@code ThemeMediator.testComponentCreationThreadingViolation()}.
+   *
+   * @param comp the component the delegate is created for
+   * @return a new delegate, one per component
+   */
   public static ComponentUI createUI(JComponent c) {
     ThemeMediator.testComponentCreationThreadingViolation();
     return new SkinRangeSliderUI((JSlider) c);
@@ -68,10 +88,25 @@ public class SkinRangeSliderUI extends SynthSliderUI {
     thumbTrackListener = null;
   }
 
+  /**
+   * Does nothing: block scrolling is not supported by the multi-thumb slider.
+   *
+   * @param direction ignored
+   */
   public void scrollByBlock(int direction) {}
 
+  /**
+   * Does nothing: unit scrolling is not supported by the multi-thumb slider.
+   *
+   * @param direction ignored
+   */
   public void scrollByUnit(int direction) {}
 
+  /**
+   * Returns Synth's track rectangle, which the additional UI uses to position thumbs.
+   *
+   * @return the live track bounds in slider coordinates, not a copy
+   */
   public Rectangle getTrackRect() {
     return trackRect;
   }
@@ -81,6 +116,13 @@ public class SkinRangeSliderUI extends SynthSliderUI {
     return null;
   }
 
+  /**
+   * Returns the additional UI's change handler instead of Synth's, so model changes reposition all
+   * thumbs (unless one is being dragged).
+   *
+   * @param slider ignored
+   * @return the change handler of the {@code RangeSliderAdditionalUI}
+   */
   protected ChangeListener createChangeListener(JSlider slider) {
     return additonalUi.changeHandler;
   }
