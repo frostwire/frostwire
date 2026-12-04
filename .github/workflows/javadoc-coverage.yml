@@ -1,0 +1,26 @@
+name: Javadoc coverage
+
+# Fails when a public or protected declaration of common/, desktop/ or android/ has no javadoc and is not
+# already in that module's doc-coverage-baseline.txt. The baselines can only shrink.
+# tools/doc-coverage/DocCoverage.java parses the sources (no build, no class path), so this is quick.
+on:
+  push:
+    branches: [master]
+    paths: ['common/src/main/**', 'desktop/src/main/**', 'android/src/main/**', 'android/apollo/src/**',
+            '*/doc-coverage-baseline.txt', 'tools/doc-coverage/**', '.github/workflows/javadoc-coverage.yml']
+  pull_request:
+    paths: ['common/src/main/**', 'desktop/src/main/**', 'android/src/main/**', 'android/apollo/src/**',
+            '*/doc-coverage-baseline.txt', 'tools/doc-coverage/**', '.github/workflows/javadoc-coverage.yml']
+  workflow_dispatch:
+
+jobs:
+  javadoc-coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          # the JDK the other workflows use: JDK 23+ also reads markdown (///) doc comments
+          java-version: '27'
+          distribution: 'temurin'
+      - run: tools/doc-coverage/run.sh
