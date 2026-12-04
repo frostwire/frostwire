@@ -87,7 +87,10 @@ public final class OptionsConstructor {
   private static final String GUI_KEY = "OPTIONS_GUI_MAIN_TITLE";
   private static final String STARTUP_KEY = "OPTIONS_STARTUP_MAIN_TITLE";
   private static final String PROXY_KEY = "OPTIONS_PROXY_MAIN_TITLE";
+
+  /** The key of the Options > I2P page, for opening Options on it. */
   public static final String I2P_KEY = "OPTIONS_I2P_MAIN_TITLE";
+
   private static final String MCP_KEY = "OPTIONS_MCP_MAIN_TITLE";
   private static final String DISTRIBUTED_SEARCH_KEY = "OPTIONS_DISTRIBUTED_SEARCH_MAIN_TITLE";
   private static final String IDENTITY_KEY = "OPTIONS_IDENTITY_MAIN_TITLE";

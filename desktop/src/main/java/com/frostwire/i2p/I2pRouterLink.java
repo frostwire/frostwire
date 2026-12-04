@@ -32,6 +32,8 @@ public final class I2pRouterLink {
   private I2pRouterView shown = I2pRouterView.off();
 
   /**
+   * Creates a link; nothing happens until {@link #attach()}.
+   *
    * @param supplier gives the router; called on a background thread
    * @param background runs work off the EDT
    * @param display shows a view; always called on the EDT
