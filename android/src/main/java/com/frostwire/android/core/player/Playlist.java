@@ -21,12 +21,17 @@ package com.frostwire.android.core.player;
 import java.util.List;
 
 /**
+ * An ordered list of {@link PlaylistItem}s to hand to a {@link CoreMediaPlayer}, with the item that
+ * should play first or is playing.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface Playlist {
 
+  /** Returns the items in playing order. */
   List<PlaylistItem> getItems();
 
+  /** Returns the item to start from or that is playing, or null when none is selected. */
   PlaylistItem getCurrentItem();
 }

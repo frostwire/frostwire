@@ -22,15 +22,21 @@ import android.content.Context;
 import com.frostwire.android.core.FWFileDescriptor;
 
 /**
+ * Player abstraction used by the app to play a {@link Playlist} of local files and to ask what is
+ * playing. The implementation is {@code ApolloMediaPlayer}, backed by the music playback service.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface CoreMediaPlayer {
 
+  /** Starts playing the playlist, beginning at its current item. An empty playlist does nothing. */
   void play(Playlist playlist);
 
+  /** Stops playback if the music playback service is running. */
   void stop();
 
+  /** Returns true while the music player is playing. */
   boolean isPlaying();
 
   /**

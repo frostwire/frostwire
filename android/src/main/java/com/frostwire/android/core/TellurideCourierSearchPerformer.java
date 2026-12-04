@@ -26,6 +26,14 @@ public final class TellurideCourierSearchPerformer extends AbstractSearchPerform
   private final String pageUrl;
   private final boolean playlistMode;
 
+  /**
+   * Creates a performer for one page lookup.
+   *
+   * @param token search token that identifies this search in listener callbacks
+   * @param pageUrl URL of the video or playlist page to ask Telluride about
+   * @param playlistMode true to list the entries of a playlist or channel page, false for the media
+   *     of a single video page
+   */
   public TellurideCourierSearchPerformer(long token, String pageUrl, boolean playlistMode) {
     super(token);
     this.pageUrl = pageUrl;

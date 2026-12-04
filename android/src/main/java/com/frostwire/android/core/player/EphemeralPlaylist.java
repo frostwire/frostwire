@@ -35,6 +35,10 @@ public final class EphemeralPlaylist implements Playlist {
 
   private int currentIndex;
 
+  /**
+   * Builds the playlist from the given files, sorted by date added, newest first. No item is
+   * current until {@link #setNextItem(PlaylistItem)} is called.
+   */
   public EphemeralPlaylist(List<FWFileDescriptor> fds) {
     this.items = new ArrayList<>();
 
@@ -54,6 +58,10 @@ public final class EphemeralPlaylist implements Playlist {
     this.currentIndex = -1;
   }
 
+  /**
+   * Makes the first item equal to {@code playlistItem} the current one; the current item is left
+   * unchanged when none matches.
+   */
   public void setNextItem(PlaylistItem playlistItem) {
     for (int index = 0; index < items.size(); index++) {
       if (items.get(index).equals(playlistItem)) {

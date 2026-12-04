@@ -22,19 +22,49 @@ import android.os.Bundle;
 import com.frostwire.android.gui.util.UIUtils;
 
 /**
+ * Metadata of one local media file as listed from the Android MediaStore (see {@code
+ * TableFetchers}): identity, location, size, timestamps and, for audio, tag information. It carries
+ * over to the music player through {@link #toBundle()}/{@link #fromBundle(Bundle)} and is
+ * cloneable. Fields are public and mutable; the class itself is not synchronized.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class FWFileDescriptor implements Cloneable {
 
+  /** MediaStore row id of the file (0 when unset); also part of {@link #equals(Object)}. */
   public int id;
-  public byte fileType; // As described in Constants.
+
+  /** One of the {@code Constants.FILE_TYPE_*} values. */
+  public byte fileType;
+
+  /**
+   * Absolute path of the file on disk. Must be non-null for the constructors that normalize the
+   * MIME type.
+   */
   public String filePath;
+
+  /** Size of the file in bytes. */
   public long fileSize;
-  public String mime; // MIME Type
+
+  /**
+   * MIME type of the file; recomputed from the path for {@code .torrent} and {@code .apk} files.
+   */
+  public String mime;
+
+  /**
+   * MediaStore {@code DATE_ADDED} of the file (the value the table fetchers read from the cursor).
+   */
   public long dateAdded;
+
+  /**
+   * MediaStore {@code DATE_MODIFIED} of the file (the value the table fetchers read from the
+   * cursor).
+   */
   public long dateModified;
-  public boolean deletable; // as of Android 11+ we won't be able to target
+
+  /** Whether the app may delete the file itself; as of Android 11+ this cannot be assumed. */
+  public boolean deletable;
 
   /** The title of the content. */
   public String title;
@@ -50,11 +80,21 @@ public class FWFileDescriptor implements Cloneable {
   /** The year the media file was recorded, if any */
   public String year;
 
+  /** MediaStore id of the album of an audio file, 0 when unset. */
   public long albumId;
 
   /** Empty constructor. Needed for in the JSON (and Gson) serialization process. */
   public FWFileDescriptor() {}
 
+  /**
+   * Creates a descriptor from all its fields; {@code deleteable} becomes {@link #deletable}. The
+   * MIME type is normalized afterwards: it is looked up from {@code path} when {@code mime} is null
+   * or the file is a {@code .torrent} or {@code .apk}.
+   *
+   * @param fileType one of the {@code Constants.FILE_TYPE_*} values
+   * @param fileSize bytes
+   * @throws NullPointerException if {@code path} is null and {@code mime} is not
+   */
   public FWFileDescriptor(
       int id,
       String artist,
@@ -83,11 +123,19 @@ public class FWFileDescriptor implements Cloneable {
     ensureCorrectMimeType(this);
   }
 
+  /**
+   * Creates a descriptor from a bundle produced by {@link #toBundle()}, then normalizes the MIME
+   * type like the full constructor does.
+   */
   public FWFileDescriptor(Bundle bundle) {
     fromBundle(bundle);
     ensureCorrectMimeType(this);
   }
 
+  /**
+   * Returns a new bundle with every field except {@link #albumId}, under keys named like the
+   * fields; the inverse of {@link #fromBundle(Bundle)}.
+   */
   public Bundle toBundle() {
     Bundle bundle = new Bundle();
     bundle.putInt("id", id);
@@ -105,6 +153,10 @@ public class FWFileDescriptor implements Cloneable {
     return bundle;
   }
 
+  /**
+   * Overwrites this descriptor's fields from a bundle written by {@link #toBundle()}; missing
+   * entries become 0, false or null. A null bundle is ignored. {@link #albumId} is not restored.
+   */
   public void fromBundle(Bundle bundle) {
     if (bundle == null) {
       return;

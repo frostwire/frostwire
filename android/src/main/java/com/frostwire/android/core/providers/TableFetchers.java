@@ -70,6 +70,12 @@ public final class TableFetchers {
   private static final TableFetcher DOCUMENTS_TABLE_FETCHER = new DocumentsTableFetcher();
   private static final TableFetcher RINGTONES_TABLE_FETCHER = new RingtonesTableFetcher();
   private static final TableFetcher TORRENTS_TABLE_FETCHER = new TorrentsTableFetcher();
+
+  /**
+   * Null-object fetcher returned by {@link #getFetcher(byte)} for file types without a table
+   * (applications, generic files, unknown): empty projection, no URI and no rows, {@code
+   * fetchFWFileDescriptor} returns null and its type is 0.
+   */
   public static final TableFetcher UNKNOWN_TABLE_FETCHER = new UnknownTableFetcher();
 
   static void getRecursiveFiles(File parent, byte fileType, List<File> results) {
@@ -93,6 +99,10 @@ public final class TableFetchers {
     }
   }
 
+  /**
+   * Base of the concrete fetchers: by default no selection ({@code where()} is null) and no
+   * selection arguments.
+   */
   public abstract static class AbstractTableFetcher implements TableFetcher {
 
     @Override
@@ -109,28 +119,58 @@ public final class TableFetchers {
   /** Default Table Fetcher for Audio Files. */
   public static class AudioTableFetcher extends AbstractTableFetcher {
 
+    /** Cursor index of the id column, set by {@link #prepareColumnIds(Cursor)}. */
     protected int idCol;
+
+    /** Cursor index of the file path (DATA) column. */
     protected int pathCol;
+
+    /** Cursor index of the MIME type column. */
     protected int mimeCol;
+
+    /** Cursor index of the artist column. */
     protected int artistCol;
+
+    /** Cursor index of the title column. */
     protected int titleCol;
+
+    /** Cursor index of the album column. */
     protected int albumCol;
+
+    /** Cursor index of the year column. */
     protected int yearCol;
+
+    /** Cursor index of the size column. */
     protected int sizeCol;
+
+    /** Cursor index of the date-added column. */
     protected int dateAddedCol;
+
+    /** Cursor index of the date-modified column. */
     protected int dateModifiedCol;
+
+    /** Cursor index of the album id column. */
     protected int albumIdCol;
 
+    /**
+     * Projection: id, artist, title, album, path, year, MIME type, size, date added, date modified
+     * and album id of the audio table.
+     */
     public String[] getColumns() {
       return new String[] {
         _ID, ARTIST, TITLE, ALBUM, DATA, YEAR, MIME_TYPE, SIZE, DATE_ADDED, DATE_MODIFIED, ALBUM_ID
       };
     }
 
+    /** Orders by the MediaStore date-added column, newest first. */
     public String getSortByExpression() {
       return DATE_ADDED + " DESC";
     }
 
+    /**
+     * Returns the audio table of the primary external volume on Android 10 or newer, otherwise the
+     * legacy external audio URI.
+     */
     public Uri getExternalContentUri() {
       if (SystemUtils.hasAndroid10OrNewer()) {
         return MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
@@ -138,6 +178,7 @@ public final class TableFetchers {
       return MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
     }
 
+    /** Caches the cursor indexes of the columns this fetcher projects. */
     public void prepareColumnIds(Cursor cur) {
       idCol = cur.getColumnIndex(_ID);
       pathCol = cur.getColumnIndex(DATA);
@@ -152,6 +193,10 @@ public final class TableFetchers {
       albumIdCol = cur.getColumnIndex(ALBUM_ID);
     }
 
+    /**
+     * Builds an audio descriptor, including its album id; the descriptor is marked deletable only
+     * below Android 11. Note the size is read as an int.
+     */
     public FWFileDescriptor fetchFWFileDescriptor(Cursor cur) {
       int id = cur.getInt(idCol);
       String path = cur.getString(pathCol);
@@ -184,15 +229,18 @@ public final class TableFetchers {
       return fd;
     }
 
+    /** Returns {@code Constants.FILE_TYPE_AUDIO}. */
     public byte getFileType() {
       return Constants.FILE_TYPE_AUDIO;
     }
 
+    /** Returns {@code Constants.FILE_TYPE_AUDIO}. */
     public int getType() {
       return Constants.FILE_TYPE_AUDIO;
     }
   }
 
+  /** Fetcher for pictures from the MediaStore images table, newest first. */
   public static class PicturesTableFetcher extends AbstractTableFetcher {
 
     private int idCol;
@@ -203,6 +251,10 @@ public final class TableFetchers {
     private int dateAddedCol;
     private int dateModifiedCol;
 
+    /**
+     * Builds a picture descriptor (no artist, album or year); deletable only below Android 11. Note
+     * the size is read as an int.
+     */
     public FWFileDescriptor fetchFWFileDescriptor(Cursor cur) {
       int id = cur.getInt(idCol);
       String path = cur.getString(pathCol);
@@ -227,6 +279,10 @@ public final class TableFetchers {
           !SystemUtils.hasAndroid11OrNewer());
     }
 
+    /**
+     * Projection: id, title, path, MIME type, mini-thumb magic, size, date added and date modified
+     * of the images table.
+     */
     public String[] getColumns() {
       return new String[] {
         ImageColumns._ID,
@@ -240,6 +296,10 @@ public final class TableFetchers {
       };
     }
 
+    /**
+     * Returns the images table of the primary external volume on Android 10 or newer, otherwise the
+     * legacy external images URI.
+     */
     public Uri getExternalContentUri() {
       if (SystemUtils.hasAndroid10OrNewer()) {
         return MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
@@ -247,14 +307,17 @@ public final class TableFetchers {
       return MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
     }
 
+    /** Returns {@code Constants.FILE_TYPE_PICTURES}. */
     public byte getFileType() {
       return Constants.FILE_TYPE_PICTURES;
     }
 
+    /** Orders by the MediaStore date-added column, newest first. */
     public String getSortByExpression() {
       return ImageColumns.DATE_ADDED + " DESC";
     }
 
+    /** Caches the cursor indexes of the columns this fetcher projects. */
     public void prepareColumnIds(Cursor cur) {
       idCol = cur.getColumnIndex(ImageColumns._ID);
       titleCol = cur.getColumnIndex(ImageColumns.TITLE);
@@ -265,11 +328,13 @@ public final class TableFetchers {
       dateModifiedCol = cur.getColumnIndex(ImageColumns.DATE_MODIFIED);
     }
 
+    /** Returns {@code Constants.FILE_TYPE_PICTURES}. */
     public int getType() {
       return Constants.FILE_TYPE_PICTURES;
     }
   }
 
+  /** Fetcher for videos from the MediaStore video table, newest first. */
   public static final class VideosTableFetcher extends AbstractTableFetcher {
 
     private int idCol;
@@ -282,6 +347,10 @@ public final class TableFetchers {
     private int dateAddedCol;
     private int dateModifiedCol;
 
+    /**
+     * Builds a video descriptor (artist and album, no year); deletable only below Android 11. Note
+     * the size is read as an int.
+     */
     public FWFileDescriptor fetchFWFileDescriptor(Cursor cur) {
       int id = cur.getInt(idCol);
       String path = cur.getString(pathCol);
@@ -308,6 +377,10 @@ public final class TableFetchers {
           !SystemUtils.hasAndroid11OrNewer());
     }
 
+    /**
+     * Projection: id, artist, title, album, path, MIME type, mini-thumb magic, size, date added and
+     * date modified of the video table.
+     */
     public String[] getColumns() {
       return new String[] {
         VideoColumns._ID,
@@ -323,6 +396,10 @@ public final class TableFetchers {
       };
     }
 
+    /**
+     * Returns the video table of the primary external volume on Android 10 or newer, otherwise the
+     * legacy external video URI.
+     */
     public Uri getExternalContentUri() {
       if (SystemUtils.hasAndroid10OrNewer()) {
         return MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
@@ -330,14 +407,17 @@ public final class TableFetchers {
       return MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
     }
 
+    /** Returns {@code Constants.FILE_TYPE_VIDEOS}. */
     public byte getFileType() {
       return Constants.FILE_TYPE_VIDEOS;
     }
 
+    /** Orders by the MediaStore date-added column, newest first. */
     public String getSortByExpression() {
       return VideoColumns.DATE_ADDED + " DESC";
     }
 
+    /** Caches the cursor indexes of the columns this fetcher projects. */
     public void prepareColumnIds(Cursor cur) {
       idCol = cur.getColumnIndex(VideoColumns._ID);
       pathCol = cur.getColumnIndex(VideoColumns.DATA);
@@ -350,11 +430,16 @@ public final class TableFetchers {
       dateModifiedCol = cur.getColumnIndex(VideoColumns.DATE_MODIFIED);
     }
 
+    /** Returns {@code Constants.FILE_TYPE_VIDEOS}. */
     public int getType() {
       return Constants.FILE_TYPE_VIDEOS;
     }
   }
 
+  /**
+   * Base for fetchers over the generic MediaStore Files table (documents and torrents), which
+   * produce descriptors of type documents; subclasses add the selection.
+   */
   public abstract static class AbstractFilesTableFetcher extends AbstractTableFetcher {
     private int idCol;
     private int pathCol;
@@ -364,6 +449,10 @@ public final class TableFetchers {
     private int dateAddedCol;
     private int dateModifiedCol;
 
+    /**
+     * Builds a descriptor of type documents (no artist, album or year); deletable only below
+     * Android 11. Note the size is read as an int.
+     */
     public FWFileDescriptor fetchFWFileDescriptor(Cursor cur) {
       int id = cur.getInt(idCol);
       String path = cur.getString(pathCol);
@@ -387,6 +476,10 @@ public final class TableFetchers {
           !SystemUtils.hasAndroid11OrNewer());
     }
 
+    /**
+     * Projection: id, path, size, title, MIME type, date added and date modified of the MediaStore
+     * Files table.
+     */
     public String[] getColumns() {
       return new String[] {
         FileColumns._ID,
@@ -399,6 +492,10 @@ public final class TableFetchers {
       };
     }
 
+    /**
+     * Returns the Files table of the primary external volume on Android 10 or newer, otherwise of
+     * the external volume; requires API 29 (Q).
+     */
     @RequiresApi(api = Build.VERSION_CODES.Q)
     public Uri getExternalContentUri() {
       if (SystemUtils.hasAndroid10OrNewer()) {
@@ -407,19 +504,26 @@ public final class TableFetchers {
       return MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
     }
 
+    /** Returns the Files table of the internal volume; requires API 29 (Q). */
     @RequiresApi(api = Build.VERSION_CODES.Q)
     public Uri getInternalContentUri() {
       return MediaStore.Files.getContentUri(MediaStore.VOLUME_INTERNAL);
     }
 
+    /**
+     * Returns {@code Constants.FILE_TYPE_DOCUMENTS}; subclasses that read other kinds, such as
+     * torrents, inherit it.
+     */
     public byte getFileType() {
       return Constants.FILE_TYPE_DOCUMENTS;
     }
 
+    /** Orders by the MediaStore date-added column, newest first. */
     public String getSortByExpression() {
       return FileColumns.DATE_ADDED + " DESC";
     }
 
+    /** Caches the cursor indexes of the columns this fetcher projects. */
     public void prepareColumnIds(Cursor cur) {
       idCol = cur.getColumnIndex(FileColumns._ID);
       pathCol = cur.getColumnIndex(FileColumns.DATA);
@@ -431,6 +535,11 @@ public final class TableFetchers {
     }
   }
 
+  /**
+   * Documents: Files-table rows with a known document extension, no MediaStore media type, a size
+   * above 0 and different from 4096, excluding paths containing cache, hidden folders, libtorrent
+   * and com.google.
+   */
   public static final class DocumentsTableFetcher extends AbstractFilesTableFetcher {
 
     static final String extensionsWhereSubClause = getExtsWhereSubClause();
@@ -480,11 +589,16 @@ public final class TableFetchers {
       return new String[] {"%cache%", "%/.%", "%/libtorrent/%", "%com.google.%"};
     }
 
+    /** Returns {@code Constants.FILE_TYPE_DOCUMENTS}. */
     public int getType() {
       return Constants.FILE_TYPE_DOCUMENTS;
     }
   }
 
+  /**
+   * Torrents: Files-table rows ending in {@code .torrent} with no MediaStore media type and a size
+   * above 0, excluding cache, hidden-folder and libtorrent paths.
+   */
   public static final class TorrentsTableFetcher extends AbstractFilesTableFetcher {
 
     @Override
@@ -510,11 +624,16 @@ public final class TableFetchers {
       return new String[] {"%/cache/%", "%/.%", "%/libtorrent/%", "%.torrent"};
     }
 
+    /**
+     * Returns {@code Constants.FILE_TYPE_TORRENTS}, although the inherited {@link #getFileType()}
+     * still reports documents.
+     */
     public int getType() {
       return Constants.FILE_TYPE_TORRENTS;
     }
   }
 
+  /** Fetcher for ringtones: audio rows of the internal volume only, newest first. */
   public static final class RingtonesTableFetcher extends AbstractTableFetcher {
     private int idCol;
     private int pathCol;
@@ -527,6 +646,10 @@ public final class TableFetchers {
     private int dateAddedCol;
     private int dateModifiedCol;
 
+    /**
+     * Builds a ringtone descriptor with its audio tags; deletable only below Android 11. Note the
+     * size is read as an int.
+     */
     public FWFileDescriptor fetchFWFileDescriptor(Cursor cur) {
       int id = cur.getInt(idCol);
       String path = cur.getString(pathCol);
@@ -554,28 +677,40 @@ public final class TableFetchers {
           !SystemUtils.hasAndroid11OrNewer());
     }
 
+    /**
+     * Projection: id, artist, title, album, path, year, MIME type, size, date added and date
+     * modified of the audio table.
+     */
     public String[] getColumns() {
       return new String[] {
         _ID, ARTIST, TITLE, ALBUM, DATA, YEAR, MIME_TYPE, SIZE, DATE_ADDED, DATE_MODIFIED
       };
     }
 
+    /**
+     * Always null: ringtones are read from the internal volume, see {@link
+     * #getInternalContentUri()}.
+     */
     public Uri getExternalContentUri() {
       return null;
     }
 
+    /** Returns the legacy internal audio URI, where the system ringtones live. */
     public Uri getInternalContentUri() {
       return MediaStore.Audio.Media.INTERNAL_CONTENT_URI;
     }
 
+    /** Returns {@code Constants.FILE_TYPE_RINGTONES}. */
     public byte getFileType() {
       return Constants.FILE_TYPE_RINGTONES;
     }
 
+    /** Orders by the MediaStore date-added column, newest first. */
     public String getSortByExpression() {
       return DATE_ADDED + " DESC";
     }
 
+    /** Caches the cursor indexes of the columns this fetcher projects. */
     public void prepareColumnIds(Cursor cur) {
       idCol = cur.getColumnIndex(_ID);
       pathCol = cur.getColumnIndex(DATA);
@@ -589,10 +724,14 @@ public final class TableFetchers {
       dateModifiedCol = cur.getColumnIndex(DATE_MODIFIED);
     }
 
+    /**
+     * Always returns a new empty list; scanning an external ringtones folder is not implemented.
+     */
     public List<FWFileDescriptor> externalFolderFWFileDescriptors(Context context) {
       return new ArrayList<>();
     }
 
+    /** Returns {@code Constants.FILE_TYPE_RINGTONES}. */
     public int getType() {
       return Constants.FILE_TYPE_RINGTONES;
     }
@@ -643,6 +782,12 @@ public final class TableFetchers {
     }
   }
 
+  /**
+   * Returns the shared fetcher for a file type: audio, pictures, videos, documents, ringtones or
+   * torrents. Any other value yields {@link #UNKNOWN_TABLE_FETCHER}.
+   *
+   * @param fileType one of the {@code Constants.FILE_TYPE_*} values
+   */
   public static TableFetcher getFetcher(byte fileType) {
     switch (fileType) {
       case Constants.FILE_TYPE_AUDIO:

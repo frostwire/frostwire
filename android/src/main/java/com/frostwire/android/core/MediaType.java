@@ -41,22 +41,50 @@ public class MediaType implements Serializable {
 
   // These values should match standard MIME content-type
   // categories and/or XSD schema names.
+  /** Schema of user-defined media types ("custom"); not used by any of the built-in types. */
   public static final String SCHEMA_CUSTOM = "custom";
+
+  /** Schema (MIME category) of the documents type, {@code "document"}. */
   public static final String SCHEMA_DOCUMENTS = "document";
+
+  /** Schema (MIME category) of the applications type, {@code "application"}. */
   public static final String SCHEMA_PROGRAMS = "application";
+
+  /** Schema (MIME category) of the audio type, {@code "audio"}. */
   public static final String SCHEMA_AUDIO = "audio";
+
+  /** Schema (MIME category) of the video type, {@code "video"}. */
   public static final String SCHEMA_VIDEO = "video";
+
+  /** Schema (MIME category) of the pictures type, {@code "image"}. */
   public static final String SCHEMA_IMAGES = "image";
-  public static final String SCHEMA_TORRENTS =
-      "torrent"; // possibly magnet might be added in the future
+
+  /** Schema of the torrents type, {@code "torrent"}; magnet links might be added in the future. */
+  public static final String SCHEMA_TORRENTS = "torrent";
+
+  /**
+   * Schema for anything that is not one of the other categories, {@code "other"}; not used by the
+   * built-in types.
+   */
   public static final String SCHEMA_OTHER = "other";
 
   // These are used as resource keys to retrieve descriptions in the GUI
+  /** String resource id of the localized name of the documents media type (used by the GUI). */
   public static final int DOCUMENTS_STRING_RESOURCE_ID = R.string.media_type_documents;
+
+  /** String resource id of the localized name of the applications media type (used by the GUI). */
   public static final int APPLICATIONS_STRING_RESOURCE_ID = R.string.media_type_applications;
+
+  /** String resource id of the localized name of the audio media type (used by the GUI). */
   public static final int AUDIO_STRING_RESOURCE_ID = R.string.media_type_audio;
+
+  /** String resource id of the localized name of the video media type (used by the GUI). */
   public static final int VIDEO_STRING_RESOURCE_ID = R.string.media_type_video;
+
+  /** String resource id of the localized name of the pictures media type (used by the GUI). */
   public static final int IMAGES_STRING_RESOURCE_ID = R.string.media_type_images;
+
+  /** String resource id of the localized name of the torrents media type (used by the GUI). */
   public static final int TORRENTS_STRING_RESOURCE_ID = R.string.media_type_torrents;
 
   /** Type for 'documents' */
@@ -84,12 +112,6 @@ public class MediaType implements Serializable {
           SCHEMA_PROGRAMS,
           APPLICATIONS_STRING_RESOURCE_ID,
           new String[] {"apk"});
-
-  /**
-   * desktop world "zip", "jar", "cab", "msi", "msp", "arj", "rar", "ace", "lzh", "lha", "bin",
-   * "nrg", "cue", "iso", "jnlp", "bin", "mdb", "sh", "csh", "awk", "pl", "rpm", "deb", "gz",
-   * "gzip", "z", "bz2", "zoo", "tar", "tgz", "taz", "shar", "hqx", "sit", "dmg", "7z", "jar", "zip"
-   */
 
   /** Type for 'audio' */
   private static final MediaType TYPE_AUDIO =
@@ -138,6 +160,11 @@ public class MediaType implements Serializable {
           TORRENTS_STRING_RESOURCE_ID,
           new String[] {"torrent"});
 
+  /**
+   * Sentinel returned when no known type matches (for example for an unknown or null extension).
+   * Its id is {@code Constants.FILE_TYPE_UNKNOWN}, its schema {@code "unknown://"}, its description
+   * resource {@code -1} and it has no extensions.
+   */
   public static final MediaType TYPE_UNKNOWN =
       new MediaType(Constants.FILE_TYPE_UNKNOWN, "unknown://", -1, null);
 
@@ -162,6 +189,9 @@ public class MediaType implements Serializable {
   private final boolean isDefault;
 
   /**
+   * Creates a media type; it always counts as a default type ({@link #isDefault()}).
+   *
+   * @param id one of the {@code Constants.FILE_TYPE_*} values
    * @param schema a MIME compliant non-localizable identifier, that matches file categories (and
    *     XSD schema names).
    * @param descriptionKeyResourceId a media identifier that can be used to retreive a localizable
@@ -186,6 +216,7 @@ public class MediaType implements Serializable {
     }
   }
 
+  /** Returns the {@code Constants.FILE_TYPE_*} value this media type represents. */
   public int getId() {
     return id;
   }
@@ -275,6 +306,10 @@ public class MediaType implements Serializable {
     return false;
   }
 
+  /**
+   * Hash code derived from the id and the extension set. Note that {@link #equals(Object)} compares
+   * the schema, extensions and default flag instead of the id.
+   */
   public int hashCode() {
     return 31 * (1 + this.id) * (11 * getExtensions().hashCode());
   }
@@ -326,11 +361,16 @@ public class MediaType implements Serializable {
   public static final class CaseInsensitiveStringComparator
       implements Comparator<String>, Serializable {
 
+    /** Orders two strings with {@link String#compareToIgnoreCase(String)}. */
     public int compare(String o1, String o2) {
       return o1.compareToIgnoreCase(o2);
     }
   }
 
+  /**
+   * Returns the drawable resource id of the My Files icon for a file extension, or the question
+   * mark icon when the extension is null or unknown. Matching is case-insensitive.
+   */
   public static int getFileTypeIconId(String ext) {
     MediaType mt = MediaType.getMediaTypeForExtension(ext);
     if (mt == MediaType.TYPE_UNKNOWN) {

@@ -141,7 +141,10 @@ public final class Telluride {
    * when the page simply has nothing), e.g. "tik.porn is protected by Cloudflare's bot check ...".
    */
   public static final class Outcome {
+    /** The media found; empty (never null) when there is none. */
     public final List<TellurideSearchResult> results;
+
+    /** Reason why {@link #results} is empty, or null when the page simply has nothing. */
     public final String error;
 
     Outcome(List<TellurideSearchResult> results, String error) {

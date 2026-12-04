@@ -21,6 +21,9 @@ package com.frostwire.android.core.player;
 import com.frostwire.android.core.FWFileDescriptor;
 
 /**
+ * One entry of a {@link Playlist}: wraps the {@link FWFileDescriptor} of the file to play. Two
+ * items are equal when their file descriptors are equal.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -28,10 +31,12 @@ public class PlaylistItem {
 
   private final FWFileDescriptor fd;
 
+  /** Wraps {@code fd}, the file to play. */
   public PlaylistItem(FWFileDescriptor fd) {
     this.fd = fd;
   }
 
+  /** Returns the descriptor of the file this item plays. */
   public FWFileDescriptor getFD() {
     return fd;
   }

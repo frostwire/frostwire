@@ -24,6 +24,14 @@ public final class IceBridgePortPreferences {
     }
   }
 
+  /**
+   * Parses {@code value} like {@link #parsePort(Object, boolean)} and returns {@code fallback} when
+   * it is invalid.
+   *
+   * @param value the raw preference value (usually a string); may be null
+   * @param rudp true for the rUDP data plane port, where 0 (automatic) is valid
+   * @param fallback port returned for invalid input
+   */
   public static int configuredPort(Object value, boolean rudp, int fallback) {
     int port = parsePort(value, rudp);
     return port >= 0 ? port : fallback;

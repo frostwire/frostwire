@@ -45,6 +45,15 @@ public final class ConfigurationManager {
     creationLatch = new CountDownLatch(1);
   }
 
+  /**
+   * Starts the asynchronous creation of the singleton: a max-priority thread initializes {@link
+   * ConfigurationRepository} (loading the DataStore into memory) and then publishes the instance.
+   * Must be called exactly once, early in application startup; {@link #instance()} waits for the
+   * creation to finish.
+   *
+   * @param context used to initialize the underlying repository
+   * @throws RuntimeException if called a second time after the instance exists
+   */
   public static void create(@NonNull Context context) {
     if (instance != null) {
       throw new RuntimeException(
@@ -62,6 +71,13 @@ public final class ConfigurationManager {
     creatorThread.start();
   }
 
+  /**
+   * Returns the singleton, blocking the caller for up to 4 seconds on the creation latch and then
+   * up to 5 more seconds joining the creator thread if it is still running.
+   *
+   * @throws RuntimeException if the instance still does not exist after waiting, or if {@link
+   *     #create(Context)} was never called
+   */
   public static ConfigurationManager instance() {
     if (instance == null) {
       try {
@@ -93,15 +109,26 @@ public final class ConfigurationManager {
 
   private ConfigurationManager() {}
 
+  /**
+   * Returns the string stored under {@code key}. When nothing is stored, {@code defValue} is
+   * returned if it is non-null, otherwise the repository default of that key, otherwise null.
+   *
+   * @param defValue fallback for an unset key; may be null
+   */
   public String getString(String key, String defValue) {
     String result = ConfigurationRepository.getString(key, defValue);
     return result != null ? result : defValue;
   }
 
+  /** Returns the string stored under {@code key}, falling back to its default, or null. */
   public String getString(String key) {
     return getString(key, null);
   }
 
+  /**
+   * Stores a string preference and notifies the preference change listeners. A failure is logged as
+   * a warning and swallowed.
+   */
   public void setString(String key, String value) {
     try {
       ConfigurationRepository.setString(key, value);
@@ -110,14 +137,21 @@ public final class ConfigurationManager {
     }
   }
 
+  /**
+   * Returns the int stored under {@code key}. A stored string that is not an integer gives {@code
+   * defValue}; when nothing is stored the repository default of the key is used if it has one,
+   * otherwise {@code defValue}.
+   */
   public int getInt(String key, int defValue) {
     return ConfigurationRepository.getInt(key, defValue);
   }
 
+  /** Same as {@link #getInt(String, int)} with a fallback of 0. */
   public int getInt(String key) {
     return getInt(key, 0);
   }
 
+  /** Stores an int preference; a failure is logged as a warning and swallowed. */
   public void setInt(String key, int value) {
     try {
       ConfigurationRepository.setInt(key, value);
@@ -126,14 +160,20 @@ public final class ConfigurationManager {
     }
   }
 
+  /**
+   * Returns the long stored under {@code key}; when nothing is stored the repository default of the
+   * key is used if it has one, otherwise {@code defValue}.
+   */
   public long getLong(String key, long defValue) {
     return ConfigurationRepository.getLong(key, defValue);
   }
 
+  /** Same as {@link #getLong(String, long)} with a fallback of 0. */
   public long getLong(String key) {
     return getLong(key, 0);
   }
 
+  /** Stores a long preference; a failure is logged as a warning and swallowed. */
   public void setLong(String key, long value) {
     try {
       ConfigurationRepository.setLong(key, value);
@@ -142,10 +182,15 @@ public final class ConfigurationManager {
     }
   }
 
+  /**
+   * Returns the boolean stored under {@code key}; when nothing is stored, the repository default of
+   * the key, or false if it has none.
+   */
   public boolean getBoolean(String key) {
     return ConfigurationRepository.getBoolean(key, false);
   }
 
+  /** Stores a boolean preference; a failure is logged as a warning and swallowed. */
   public void setBoolean(String key, boolean value) {
     try {
       ConfigurationRepository.setBoolean(key, value);
@@ -154,30 +199,54 @@ public final class ConfigurationManager {
     }
   }
 
+  /**
+   * Overwrites every preference that has a default in {@code ConfigurationRepository} with that
+   * default (the values documented on the {@code PREF_KEY_*} constants of {@link Constants}) and
+   * persists them. Unlike the setters it does not notify the preference change listeners.
+   */
   public void resetToDefaults() {
     ConfigurationRepository.resetToDefaults();
   }
 
+  /**
+   * Returns this installation's random UUID as 32 hex digits, generated the first time the app runs
+   * ({@link Constants#PREF_KEY_CORE_UUID}).
+   */
   public String getUUIDString() {
     return getString(Constants.PREF_KEY_CORE_UUID);
   }
 
+  /**
+   * Returns the id of the media type last chosen in the search filter ({@link
+   * Constants#PREF_KEY_GUI_LAST_MEDIA_TYPE_FILTER}); the default is {@link
+   * Constants#FILE_TYPE_TORRENTS}.
+   */
   public int getLastMediaTypeFilter() {
     return getInt(Constants.PREF_KEY_GUI_LAST_MEDIA_TYPE_FILTER);
   }
 
+  /** Remembers {@code mediaTypeId} as the last media type used in the search filter. */
   public void setLastMediaTypeFilter(int mediaTypeId) {
     setInt(Constants.PREF_KEY_GUI_LAST_MEDIA_TYPE_FILTER, mediaTypeId);
   }
 
+  /** Returns true (the default) when the device should vibrate as a download finishes. */
   public boolean vibrateOnFinishedDownload() {
     return getBoolean(Constants.PREF_KEY_GUI_VIBRATE_ON_FINISHED_DOWNLOAD);
   }
 
+  /**
+   * Returns the string array stored under {@code key} (kept as a JSON string), or null when it is
+   * unset or cannot be parsed.
+   */
   public String[] getStringArray(String key) {
     return ConfigurationRepository.getStringArray(key);
   }
 
+  /**
+   * Stores a string array preference, serialized as a JSON array in a string preference; a failure
+   * is logged as a warning and swallowed.
+   */
   public void setStringArray(String key, String[] values) {
     try {
       ConfigurationRepository.setStringArray(key, values);
@@ -187,38 +256,55 @@ public final class ConfigurationManager {
     }
   }
 
+  /**
+   * Returns true (the default) when the app should switch to the transfers screen as soon as a
+   * download starts.
+   */
   public boolean showTransfersOnDownloadStart() {
     return getBoolean(Constants.PREF_KEY_GUI_SHOW_TRANSFERS_ON_DOWNLOAD_START);
   }
 
+  /**
+   * Registers a listener that is told the key of every preference that changes. It stays registered
+   * until {@link #unregisterOnPreferenceChange} is called with the same instance.
+   */
   public void registerOnPreferenceChange(
       ConfigurationRepository.OnPreferenceChangeListener listener) {
     ConfigurationRepository.addListener(listener);
   }
 
+  /** Removes a listener added with {@link #registerOnPreferenceChange}. */
   public void unregisterOnPreferenceChange(
       ConfigurationRepository.OnPreferenceChangeListener listener) {
     ConfigurationRepository.removeListener(listener);
   }
 
+  /**
+   * Returns the absolute path of the folder where downloads are stored; by default the root of the
+   * external storage.
+   */
   public String getStoragePath() {
     return getString(Constants.PREF_KEY_STORAGE_PATH);
   }
 
+  /** Sets the download folder; null or empty paths are ignored. */
   public void setStoragePath(String path) {
     if (path != null && path.length() > 0) {
       setString(Constants.PREF_KEY_STORAGE_PATH, path);
     }
   }
 
+  /** Returns true when finished torrents keep seeding; false by default. */
   public boolean isSeedFinishedTorrents() {
     return getBoolean(Constants.PREF_KEY_TORRENT_SEED_FINISHED_TORRENTS);
   }
 
+  /** Sets whether finished torrents keep seeding. */
   public void setSeedFinishedTorrents(boolean value) {
     setBoolean(Constants.PREF_KEY_TORRENT_SEED_FINISHED_TORRENTS, value);
   }
 
+  /** Returns true (the default) when finished torrents may only seed over Wi-Fi. */
   public boolean isSeedingEnabledOnlyForWifi() {
     return getBoolean(Constants.PREF_KEY_TORRENT_SEED_FINISHED_TORRENTS_WIFI_ONLY);
   }
