@@ -1134,6 +1134,7 @@ test {
         includeTestsMatching "com.frostwire.database.*"
         includeTestsMatching "com.frostwire.bittorrent.*"
         includeTestsMatching "com.frostwire.concurrent.*"
+        includeTestsMatching "com.frostwire.i2p.*"
         includeTestsMatching "com.frostwire.mcp.*"
         includeTestsMatching "com.limegroup.gnutella.gui.search.*"
         includeTestsMatching "com.limegroup.gnutella.gui.icebridge.*"
