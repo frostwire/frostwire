@@ -25,6 +25,9 @@ import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.settings.SharingSettings;
 
 /**
+ * Options page with the checkbox that decides whether finished torrents keep seeding ({@code
+ * SharingSettings.SEED_FINISHED_TORRENTS}).
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -35,6 +38,7 @@ public class TorrentSeedingSettingPaneItem extends AbstractPaneItem {
           "Seeding is the process of connecting to a torrent when you have a complete file(s). Pieces of the seeded file(s) will be available to everybody. While downloading pieces are always available to other peers in the swarm.");
   private final TorrentSeedingSettingComponent COMPONENT;
 
+  /** Builds the page with the seeding component. */
   public TorrentSeedingSettingPaneItem() {
     super(TITLE, LABEL);
     COMPONENT = new TorrentSeedingSettingComponent(true, false);

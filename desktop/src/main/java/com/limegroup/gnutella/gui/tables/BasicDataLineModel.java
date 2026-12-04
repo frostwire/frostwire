@@ -93,9 +93,13 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
    */
   private Object[][] lastRefreshSnapshot;
 
-  /*
-   * Constructor -- creates the model, tying it to
-   * a specific DataLine class.
+  /**
+   * Creates the model and one internal data line, used only to answer column questions (count,
+   * names, classes, tooltip support).
+   *
+   * @param dataLineClass the {@link DataLine} class instantiated for each row; it needs a
+   *     no-argument constructor, which may be non-public
+   * @throws RuntimeException if the class cannot be instantiated
    */
   protected BasicDataLineModel(Class<? extends T> dataLineClass) {
     _dataLineClass = dataLineClass;
@@ -103,12 +107,25 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   // Implements DataLineModel interface
+  /**
+   * Returns the tooltip lines the row's data line wants for a column.
+   *
+   * @param row the 0-based model row index
+   * @param col the model column index
+   */
   public String[] getToolTipArray(int row, int col) {
     synchronized (_listLock) {
       return _list.get(row).getToolTipArray(col);
     }
   }
 
+  /**
+   * Returns whether the row's data line needs a tooltip for the column regardless of the table's
+   * tooltip setting.
+   *
+   * @param row the 0-based model row index
+   * @param col the model column index
+   */
   public boolean isTooltipRequired(int row, int col) {
     synchronized (_listLock) {
       return _list.get(row).isTooltipRequired(col);
@@ -116,21 +133,34 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   // Implements DataLineModel interface.
+  /**
+   * Returns true when the current sort order is ascending, which is also the value before any sort
+   * was chosen.
+   */
   public boolean isSortAscending() {
     return _ascending == ASCENDING;
   }
 
   // Implements DataLineModel interface.
+  /** Returns the model index of the column the rows are sorted by, or -1 when not sorted. */
   public int getSortColumn() {
     return _activeColumn;
   }
 
   // Implements DataLineModel interface.
+  /** Returns whether a sort has been requested and not cancelled by {@link #unsort()}. */
   public boolean isSorted() {
     return _isSorted;
   }
 
   // Implements DataLineModel interface.
+  /**
+   * Applies the table-header sort cycle for a column: the first request sorts ascending, a second
+   * request on the same column sorts descending, and a third removes the sort. Re-sorting happens
+   * in the background through {@link #resort()}.
+   *
+   * @param col the model column index that was clicked
+   */
   public void sort(int col) {
     if (col == _activeColumn) {
       if (_ascending == DESCENDING) {
@@ -148,6 +178,11 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   // Re-sort the list to provide real-time sorting
+  /**
+   * Re-sorts the rows by the current column and direction on a background thread, then fires a
+   * table-data-changed event on the EDT. Does nothing when not sorted. Calls made while a sort is
+   * running are coalesced into one more pass.
+   */
   public void resort() {
     if (!_isSorted) {
       return;
@@ -285,15 +320,19 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   /** A line and its sort key, read once per sort. */
   private record SortEntry<T>(T line, Object key) {}
 
-  /*
-   * Determines whether or not the active column is dynamic
-   * and needs resorting.
+  /**
+   * Returns whether the rows are sorted by a column whose values change over time (a dynamic
+   * column), so the order must be recomputed periodically.
    */
   public boolean needsResort() {
     return _isSorted && _internalDataLine.isDynamic(_activeColumn);
   }
 
   // Implements DataLineModel interface
+  /**
+   * Cleans up and removes every row, then fires one table-data-changed event. Fires on the calling
+   * thread, so call it on the EDT.
+   */
   public void clear() {
     synchronized (_listLock) {
       cleanup();
@@ -303,6 +342,7 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   // Cleans up all the data lines.
+  /** Calls {@code cleanup()} on every data line, under the list lock, without removing them. */
   protected void cleanup() {
     synchronized (_listLock) {
       for (T t : _list) {
@@ -559,6 +599,13 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   // Implements the DataLineModel interface.
+  /**
+   * Returns the data line at a row.
+   *
+   * @param row the 0-based model row index, or -1
+   * @return the line, or null when {@code row} is -1
+   * @throws IndexOutOfBoundsException if the row is otherwise out of range
+   */
   public T get(int row) {
     if (row == -1) return null;
     else {
@@ -639,6 +686,12 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   // Implements the TableModel method
+  /**
+   * Returns the value a row's data line displays in a column, read under the list lock.
+   *
+   * @param row the 0-based model row index
+   * @param col the model column index
+   */
   public Object getValueAt(int row, int col) {
     synchronized (_listLock) {
       return _list.get(row).getValueAt(col);
@@ -647,6 +700,14 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
 
   // Implements the TableModel method
   // Ignores the update if the row doesn't exist.
+  /**
+   * Sets a cell value through the row's data line and fires a row-updated event. Ignores rows that
+   * do not exist. Fires on the calling thread, so call it on the EDT.
+   *
+   * @param o the new value
+   * @param row the 0-based model row index
+   * @param col the model column index
+   */
   public void setValueAt(Object o, int row, int col) {
     synchronized (_listLock) {
       if (row >= 0 && row < _list.size()) {
@@ -659,9 +720,13 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   /**
-   * @return true if List contains the Object o in column col. if a particular column is searched
-   *     frequently, using a HashMap. The add(Object, int) and sort function should be overriden to
-   *     initialize the HashMap.
+   * Returns whether any row's value in the given column equals {@code o}, by a linear scan under
+   * the list lock.
+   *
+   * @param o the value to look for
+   * @param col the model column index
+   * @return true if a row matches
+   * @throws NullPointerException if a scanned row's value in that column is null
    */
   public boolean contains(Object o, int col) {
     synchronized (_listLock) {
@@ -673,9 +738,11 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   /**
-   * @return true if the List contains a DataLine that was initialized by Object o. if searching is
-   *     done frequently, using a HashMap. The add(Object, int) and sort function should be
-   *     overriden to initialize the HashMap.
+   * Returns whether some row was initialised from an object equal to {@code o}, by a linear scan
+   * under the list lock.
+   *
+   * @param o the object the rows were initialised with
+   * @return true if a row matches
    */
   public boolean contains(Object o) {
     synchronized (_listLock) {
@@ -687,6 +754,10 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   /**
+   * Returns the row of the given data line, compared by {@code equals}.
+   *
+   * @param dl the data line
+   * @return the 0-based row index, or -1 if it is not in the model
    * @return the index of the matching DataLine.
    */
   public int getRow(T dl) {
@@ -696,9 +767,13 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   /**
-   * @return the index of the first DataLine that contains Object o in column col. if a particular
-   *     column is searched frequently, using a HashMap. The add(Object, int) and sort function
-   *     should be overriden to initialize the HashMap.
+   * Returns the first row whose value in the given column equals {@code o}, by a linear scan under
+   * the list lock.
+   *
+   * @param o the value to look for
+   * @param col the model column index
+   * @return the 0-based row index, or -1 if none matches
+   * @throws NullPointerException if a scanned row's value in that column is null
    */
   public int getRow(Object o, int col) {
     synchronized (_listLock) {
@@ -711,9 +786,11 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
   }
 
   /**
-   * @return the index of the first DataLine that was initialized by Object o. if searching is done
-   *     frequently, using a HashMap. The add(Object, int) and sort function should be overriden to
-   *     initialize the HashMap.
+   * Returns the first row initialised from an object equal to {@code o}, by a linear scan under the
+   * list lock.
+   *
+   * @param o the object the row was initialised with
+   * @return the 0-based row index, or -1 if none matches
    */
   public int getRow(E o) {
     synchronized (_listLock) {
@@ -786,6 +863,10 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
     else return _internalDataLine.isClippable(col);
   }
 
+  /**
+   * Returns the column used for type-ahead selection, as given by the data line, or -1 when the
+   * model has no data line class.
+   */
   public int getTypeAheadColumn() {
     if (_internalDataLine == null) return -1;
     else return _internalDataLine.getTypeAheadColumn();

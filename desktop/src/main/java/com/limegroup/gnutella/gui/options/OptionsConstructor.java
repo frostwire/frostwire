@@ -53,10 +53,27 @@ import org.limewire.util.CommonUtils;
  * {@link OptionsPaneFactory#createOptionsPane(OptionsTreeNode)}.
  */
 public final class OptionsConstructor {
+  /**
+   * Tree node key of the legacy "Shared" options page. No {@code addOption} call in this class
+   * registers it, so it is only a name for callers such as the library popup menu.
+   */
   public static final String SHARED_KEY = "OPTIONS_SHARED_MAIN_TITLE";
+
+  /**
+   * Tree node key of BitTorrent &gt; Basic (save folder, torrent files folder, seeding). It is the
+   * default {@code OPTIONS_LAST_SELECTED_KEY} and the page opened from the status bar's BitTorrent
+   * items.
+   */
   public static final String BITTORRENT_BASIC_KEY = "OPTIONS_BITTORRENT_BASIC_TITLE";
+
   private static final String BITTORRENT_ADVANCED_KEY = "OPTIONS_BITTORRENT_ADVANCED_TITLE";
+
+  /**
+   * Tree node key of the Library page (included folders). Opened when a drop into the library needs
+   * the folders changed, and re-initialised after the default save folder changes.
+   */
   public static final String LIBRARY_KEY = "OPTIONS_LIBRARY_MAIN_TITLE";
+
   private static final String BITTORRENT_KEY = "OPTIONS_BITTORRENT_MAIN_TITLE";
   private static final String SHUTDOWN_KEY = "OPTIONS_SHUTDOWN_MAIN_TITLE";
   private static final String STATUS_BAR_KEY = "OPTIONS_STATUS_BAR_MAIN_TITLE";
@@ -77,9 +94,21 @@ public final class OptionsConstructor {
   private static final String KARMA_KEY = "OPTIONS_KARMA_MAIN_TITLE";
   private static final String PEER_DIRECTORY_KEY = "OPTIONS_PEER_DIRECTORY_MAIN_TITLE";
   private static final String SHARED_TORRENTS_DB_KEY = "OPTIONS_SHARED_TORRENTS_DB_MAIN_TITLE";
+
+  /**
+   * Tree node key of Distributed Search &gt; IceBridge, the page that configures the local or
+   * remote IceBridge relay.
+   */
   public static final String ICEBRIDGE_KEY = "OPTIONS_ICEBRIDGE_MAIN_TITLE";
+
   private static final String NETWORK_INTERFACE_KEY = "OPTIONS_NETWORK_INTERFACE_MAIN_TITLE";
+
+  /**
+   * Tree node key of Advanced &gt; Performance (Automatic, Full or Lite mode), opened from the
+   * status bar's Lite indicator.
+   */
   public static final String PERFORMANCE_KEY = "OPTIONS_PERFORMANCE_MAIN_TITLE";
+
   private static final String ASSOCIATIONS_KEY = "OPTIONS_ASSOCIATIONS_MAIN_TITLE";
 
   /** Handle to the top-level `JDialog</tt window that contains all of the other GUI components. */

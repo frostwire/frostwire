@@ -134,6 +134,10 @@ public final class ProxyLoginPaneItem extends AbstractPaneItem {
     EngineSettings.apply(ProxyPaneItem::fillProxySettings);
   }
 
+  /**
+   * Returns whether the user name, password or authenticate checkbox differs from the saved {@code
+   * ConnectionSettings} proxy values.
+   */
   public boolean isDirty() {
     return !ConnectionSettings.PROXY_USERNAME.getValue().equals(PROXY_USERNAME_FIELD.getText())
         || !ConnectionSettings.PROXY_PASS.getValue().equals(PROXY_PASSWORD_FIELD.getText())

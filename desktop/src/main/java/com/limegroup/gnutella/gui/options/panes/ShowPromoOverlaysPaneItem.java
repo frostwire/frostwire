@@ -25,7 +25,10 @@ import javax.swing.*;
 
 /** Pane to let the user decide wether or not to see the FrostClick promotions. */
 public final class ShowPromoOverlaysPaneItem extends AbstractPaneItem {
+  /** Title of the page's titled border. */
   public static final String TITLE = I18n.tr("FrostClick Promotions");
+
+  /** Explanatory text shown at the top of the page. */
   public static final String LABEL =
       I18n.tr(
           "You can enable or disable the FrostClick Promotion on the welcome screen. FrostClick promotions help artists and content creators distribute their content legally and freely to hundreds of thousands of people via FrostWire, BitTorrent and Gnutella. Keep this option on to support file sharing and the future of content distribution.");
@@ -75,6 +78,10 @@ public final class ShowPromoOverlaysPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the checkbox differs from the saved {@code
+   * UpdateManagerSettings.SHOW_PROMOTION_OVERLAYS}.
+   */
   public boolean isDirty() {
     return UpdateManagerSettings.SHOW_PROMOTION_OVERLAYS.getValue() != CHECK_BOX.isSelected();
   }

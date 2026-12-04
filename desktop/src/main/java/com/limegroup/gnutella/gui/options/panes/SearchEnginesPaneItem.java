@@ -34,6 +34,11 @@ import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 import org.limewire.setting.BooleanSetting;
 
+/**
+ * Options page that lets the user pick which search engines FrostWire queries: the distributed
+ * search engine plus every engine in {@code DesktopSearchEngines.all()}, each as a checkbox bound
+ * to that engine's boolean setting, and a toggle-all checkbox.
+ */
 public final class SearchEnginesPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("Search Engines");
   private static final String LABEL =
@@ -43,6 +48,10 @@ public final class SearchEnginesPaneItem extends AbstractPaneItem {
   private final SearchEngineCheckboxListener searchEnginesCheckboxListener;
   private JCheckBox allCheckbox;
 
+  /**
+   * Builds the page: one checkbox per search engine bound to that engine's boolean setting, and a
+   * toggle-all checkbox.
+   */
   public SearchEnginesPaneItem() {
     super(TITLE, LABEL);
     searchEngineCheckboxes = new LinkedList<>();
@@ -61,10 +70,18 @@ public final class SearchEnginesPaneItem extends AbstractPaneItem {
    */
   public void initOptions() {}
 
+  /**
+   * Does nothing and returns false; the engine checkboxes save their settings as they are clicked
+   * through their listener.
+   */
   public boolean applyOptions() {
     return false;
   }
 
+  /**
+   * Always returns false, because the engine checkboxes save themselves when clicked and nothing is
+   * left pending.
+   */
   public boolean isDirty() {
     return false;
   }

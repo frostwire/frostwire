@@ -28,6 +28,10 @@ import com.limegroup.gnutella.settings.SharingSettings;
 import java.util.function.Consumer;
 import javax.swing.*;
 
+/**
+ * Options page for BitTorrent connection limits: maximum active downloads, global connections,
+ * peers and active seeds, plus the DHT, VPN-drop protection and same-peer-id connection checkboxes.
+ */
 public final class TorrentConnectionPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("BitTorrent Connection Settings");
   private static final String TEXT =
@@ -51,6 +55,10 @@ public final class TorrentConnectionPaneItem extends AbstractPaneItem {
   private final WholeNumberField MAX_PEERS_FIELD = new SizedWholeNumberField(4);
   private final WholeNumberField MAX_ACTIVE_SEEDS_FIELD = new SizedWholeNumberField(4);
 
+  /**
+   * Builds the page with its numeric fields and checkboxes. The VPN-drop protection checkbox is
+   * only added when {@code GUIConstants.Feature.VPN_DROP_GUARD} is enabled.
+   */
   public TorrentConnectionPaneItem() {
     super(TITLE, TEXT);
     BoxPanel panel = new BoxPanel();

@@ -25,7 +25,10 @@ import javax.swing.*;
 
 /** Pane to let the user decide wether or not to see the FrostWire recommended software. */
 public final class ShowFrostWireRecommendationsPaneItem extends AbstractPaneItem {
+  /** Title of the page's titled border. */
   public static final String TITLE = I18n.tr("FrostWire Recommendations");
+
+  /** Explanatory text shown at the top of the page. */
   public static final String LABEL =
       I18n.tr(
           "By enabling this feature you become eligible to receive FrostWire sponsored offers and software recommendations to complement your experience.");
@@ -75,6 +78,10 @@ public final class ShowFrostWireRecommendationsPaneItem extends AbstractPaneItem
     return false;
   }
 
+  /**
+   * Returns whether the checkbox differs from the saved {@code
+   * UpdateManagerSettings.SHOW_FROSTWIRE_RECOMMENDATIONS}.
+   */
   public boolean isDirty() {
     return UpdateManagerSettings.SHOW_FROSTWIRE_RECOMMENDATIONS.getValue()
         != CHECK_BOX.isSelected();

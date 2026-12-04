@@ -15,14 +15,26 @@ public class AquaSortArrowIcon extends SortArrowIcon {
     super(direction);
   }
 
+  /** Returns the shared icon that points up, for an ascending sort. */
   public static Icon getAscendingIcon() {
     return ASCENDING_ICON;
   }
 
+  /** Returns the shared icon that points down, for a descending sort. */
   public static Icon getDescendingIcon() {
     return DESCENDING_ICON;
   }
 
+  /**
+   * Paints a small gray filled triangle near the right edge of the header, using the header's
+   * height to center it. Falls back to the plain {@link SortArrowIcon} drawing when the current
+   * look and feel is not the native one.
+   *
+   * @param c the header component being painted; its size positions the arrow
+   * @param g the graphics context
+   * @param x ignored by the native drawing
+   * @param y ignored by the native drawing
+   */
   public void paintIcon(Component c, Graphics g, int x, int y) {
     if (direction == NONE) return;
     LookAndFeel lf = UIManager.getLookAndFeel();

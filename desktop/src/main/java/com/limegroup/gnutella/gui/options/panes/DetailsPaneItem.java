@@ -25,6 +25,9 @@ import com.limegroup.gnutella.settings.SearchSettings;
 import javax.swing.*;
 
 /**
+ * Options page with a checkbox for opening a result's details web page when a download starts
+ * ({@code SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START}).
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -33,6 +36,7 @@ public class DetailsPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("Details Page");
   private static final String DETAILS = I18n.tr("Show details web page after a download starts.");
 
+  /** Builds the page with its checkbox; the value is loaded by {@link #initOptions()}. */
   public DetailsPaneItem() {
     super(TITLE, "");
     BoxPanel panel = new BoxPanel();

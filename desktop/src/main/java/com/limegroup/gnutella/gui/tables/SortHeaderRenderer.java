@@ -26,6 +26,11 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 
+/**
+ * Table header renderer that adds a sort-direction arrow to the sorted column's header and
+ * simulates a pressed border for the column being clicked. It borrows the look of the header's own
+ * default renderer when that renderer is a label, and uses the macOS arrow icons on macOS.
+ */
 public final class SortHeaderRenderer extends DefaultTableCellRenderer {
   private static Icon ASCENDING;
   private static Icon DESCENDING;
@@ -67,6 +72,18 @@ public final class SortHeaderRenderer extends DefaultTableCellRenderer {
     allowIcon = false;
   }
 
+  /**
+   * Configures and returns the header label: the text (or the icon if {@code value} is an {@code
+   * Icon}), the arrow if this is the sorted column of a {@code JSortTable}, and the pressed or
+   * normal border.
+   *
+   * @param table the table whose header is painted; may be null
+   * @param value the column name or an {@code Icon}
+   * @param isSelected passed to the header's default renderer
+   * @param hasFocus passed to the header's default renderer
+   * @param row passed to the header's default renderer
+   * @param col the view column index being painted
+   */
   public Component getTableCellRendererComponent(
       JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
     int index = -1;

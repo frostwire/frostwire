@@ -48,6 +48,12 @@ public class NetworkInterfacePaneItem extends AbstractPaneItem {
   private final JCheckBox CUSTOM;
   private final List<JRadioButton> activeButtons = new ArrayList<>();
 
+  /**
+   * Builds the page: a checkbox for using a specific network interface and one radio button per
+   * usable local address. Loopback, multicast, unspecified and link-local addresses are not
+   * offered. The interface list is read while the page is built, and a failure to enumerate them is
+   * caught instead of preventing the options window from opening.
+   */
   public NetworkInterfacePaneItem() {
     super(TITLE, LABEL);
     CUSTOM = new JCheckBox(I18n.tr("Use a specific network interface."));
@@ -187,6 +193,10 @@ public class NetworkInterfacePaneItem extends AbstractPaneItem {
     return null;
   }
 
+  /**
+   * Returns whether the custom-interface checkbox or the selected address differs from the saved
+   * settings.
+   */
   public boolean isDirty() {
     return changed(CUSTOM.isSelected(), selectedAddress());
   }

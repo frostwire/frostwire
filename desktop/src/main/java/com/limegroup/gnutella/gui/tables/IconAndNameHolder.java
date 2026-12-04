@@ -22,7 +22,9 @@ import javax.swing.*;
 
 /** Interface for a class that stores an icon and a name. */
 public interface IconAndNameHolder {
+  /** Returns the icon shown to the left of the name, or null for none. */
   Icon getIcon();
 
+  /** Returns the text shown next to the icon. */
   String getName();
 }

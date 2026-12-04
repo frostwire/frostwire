@@ -10,6 +10,10 @@ public class TableSettings {
   /** The SettingsFactory settings will be added/read to/from. */
   private static final SettingsFactory FACTORY = TablesHandlerSettings.instance().getFactory();
 
+  /**
+   * Default height of a table row in pixels, saved as {@code TABLE_ROW_HEIGHT} with a default of
+   * 22.
+   */
   public static final IntSetting DEFAULT_TABLE_ROW_HEIGHT =
       FACTORY.createIntSetting("TABLE_ROW_HEIGHT", 22);
 

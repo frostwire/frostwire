@@ -179,6 +179,10 @@ public final class ProxyPaneItem extends AbstractPaneItem {
         ConnectionSettings.PROXY_PASS.getValue());
   }
 
+  /**
+   * Returns whether the proxy host, port or selected connection method (none, SOCKS4, SOCKS5, HTTP)
+   * differs from the saved {@code ConnectionSettings}.
+   */
   public boolean isDirty() {
     if (ConnectionSettings.PROXY_PORT.getValue() != PROXY_PORT_FIELD.getValue()) return true;
     if (!ConnectionSettings.PROXY_HOST.getValue().equals(PROXY_HOST_FIELD.getText())) return true;

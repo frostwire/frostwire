@@ -29,6 +29,11 @@ import com.limegroup.gnutella.gui.tables.*;
 import java.awt.event.ActionEvent;
 import javax.swing.*;
 
+/**
+ * Table of the blocked IP ranges shown on the IP filter options page, with Description, Start and
+ * End columns and an Edit/Remove popup menu. It is a process-wide singleton wired to its {@link
+ * IPFilterPaneItem} through {@link #setPaneItem(IPFilterPaneItem)}.
+ */
 public class IPFilterTableMediator
     extends AbstractTableMediator<
         IPFilterTableMediator.IPFilterModel, IPFilterTableMediator.IPFilterDataLine, IPRange> {
@@ -40,6 +45,10 @@ public class IPFilterTableMediator
     super("IP_FILTER_TABLE_MEDIATOR_ID");
   }
 
+  /**
+   * Returns the single mediator, creating it on first use. Synchronized, but the first call builds
+   * Swing components, so make it on the EDT.
+   */
   public static synchronized IPFilterTableMediator getInstance() {
     if (INSTANCE == null) {
       INSTANCE = new IPFilterTableMediator();
@@ -47,6 +56,12 @@ public class IPFilterTableMediator
     return INSTANCE;
   }
 
+  /**
+   * Sets the pane that the popup menu's Edit and Remove actions call back into. Until it is set the
+   * popup menu is not offered.
+   *
+   * @param paneItem the owning options pane
+   */
   public void setPaneItem(IPFilterPaneItem paneItem) {
     this.paneItem = paneItem;
   }
@@ -108,6 +123,10 @@ public class IPFilterTableMediator
     return menu;
   }
 
+  /**
+   * One row of the table, backed by an {@link IPRange}; the three columns show its description,
+   * start address and end address.
+   */
   public static class IPFilterDataLine extends AbstractDataLine<IPRange> {
     private static final int DESCRIPTION_ID = 0;
     private static final int START = 1;

@@ -28,6 +28,11 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 
+/**
+ * Options page for the embedded MCP (Model Context Protocol) server: enable and auto-start
+ * checkboxes, start/stop/restart buttons with a status label, bind host, port and TLS, and a table
+ * of connected agents.
+ */
 public final class MCPSettingsPaneItem extends AbstractPaneItem {
 
   private static final Logger LOG = Logger.getLogger(MCPSettingsPaneItem.class);
@@ -54,6 +59,7 @@ public final class MCPSettingsPaneItem extends AbstractPaneItem {
   private final JTable AGENTS_TABLE = new JTable(agentsTableModel);
   private final JButton REFRESH_BUTTON = new JButton(I18n.tr("Refresh"));
 
+  /** Builds the page and its controls; the values are loaded later by {@link #initOptions()}. */
   public MCPSettingsPaneItem() {
     super(TITLE, LABEL);
 
@@ -130,6 +136,7 @@ public final class MCPSettingsPaneItem extends AbstractPaneItem {
     refreshAgents();
   }
 
+  /** Loads the controls from {@code MCPSettings} and refreshes the server status label. */
   public void initOptions() {
     ENABLED_CHECKBOX.setSelected(MCPSettings.MCP_SERVER_ENABLED.getValue());
     AUTO_START_CHECKBOX.setSelected(MCPSettings.MCP_SERVER_AUTO_START.getValue());
@@ -140,6 +147,15 @@ public final class MCPSettingsPaneItem extends AbstractPaneItem {
     updateState();
   }
 
+  /**
+   * Validates and saves the MCP settings, then starts, stops or restarts the server when the
+   * enabled flag or any setting changed.
+   *
+   * <p>An invalid port (outside 1-65535) or an empty host is reported to the user and nothing is
+   * saved.
+   *
+   * @return false in every case
+   */
   public boolean applyOptions() {
     int port = PORT_FIELD.getValue();
     if (port < 1 || port > 65535) {
@@ -173,6 +189,10 @@ public final class MCPSettingsPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether enabled, auto-start, host, port or TLS differs from the saved {@code
+   * MCPSettings} value.
+   */
   public boolean isDirty() {
     if (MCPSettings.MCP_SERVER_ENABLED.getValue() != ENABLED_CHECKBOX.isSelected()) return true;
     if (MCPSettings.MCP_SERVER_AUTO_START.getValue() != AUTO_START_CHECKBOX.isSelected())

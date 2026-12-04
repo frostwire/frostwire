@@ -19,6 +19,10 @@ public final class IcebaseReportsPaneItem extends AbstractPaneItem {
   private final JCheckBox checkbox;
   private boolean isDirty = false;
 
+  /**
+   * Builds the page with the checkbox that lets the user opt in or out of sending crash and freeze
+   * reports to Icebase.
+   */
   public IcebaseReportsPaneItem() {
     super(IcebaseReportsText.paneTitle(), IcebaseReportsText.note());
     checkbox = new JCheckBox(IcebaseReportsText.label());

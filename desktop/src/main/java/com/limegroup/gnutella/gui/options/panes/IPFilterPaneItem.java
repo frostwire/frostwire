@@ -62,6 +62,16 @@ import net.miginfocom.swing.MigLayout;
 import org.apache.commons.io.IOUtils;
 import org.limewire.util.CommonUtils;
 
+/**
+ * Options page for the IP filter: a table of blocked ranges, manual add, edit and remove, bulk
+ * import of a block list from a local file or an HTTP(S) URL, and a clear button. Imported lists
+ * may be plain text or compressed as gzip or zip, in P2P, DAT, CIDR or hosts format.
+ *
+ * <p>The ranges are kept in {@code ip_filter.db} in the user settings directory and are applied to
+ * the BitTorrent engine's IP filter as blocked rules. Applying and dirty checking are no-ops,
+ * because every change is saved as soon as it is made. The controls are built lazily by {@link
+ * #initOptions()}.
+ */
 public class IPFilterPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("IP Filter");
   private static final String LABEL =
@@ -270,6 +280,17 @@ public class IPFilterPaneItem extends AbstractPaneItem {
         });
   }
 
+  /**
+   * Imports a block-list file on a background thread: decompresses it when it starts with the gzip
+   * or zip magic bytes, detects its format, appends each range to the table and to {@code
+   * ip_filter.db} (via a temporary file renamed over the database only on success), and adds each
+   * range to the engine's IP filter as blocked. Progress and the re-enabling of the import controls
+   * are posted to the EDT, and errors are reported to the user.
+   *
+   * @param potentialGunzipFile the downloaded or user-chosen file, plain or gzip or zip compressed
+   * @param removeInputFileWhenDone true to delete {@code potentialGunzipFile} once it was read,
+   *     used for the temporary file of a URL download
+   */
   public void importFromIPBlockFileAsync(
       final File potentialGunzipFile, boolean removeInputFileWhenDone) {
     // decompress if zip file
@@ -427,6 +448,15 @@ public class IPFilterPaneItem extends AbstractPaneItem {
         });
   }
 
+  /**
+   * Guesses the block-list format of a decompressed file from its first 4096 bytes, trying in order
+   * P2P, CIDR, eMule DAT and hosts. P2P needs three matching lines and the other formats at least
+   * three matching lines each; DAT is tried before hosts because the hosts pattern also matches the
+   * leading address of a DAT line.
+   *
+   * @param decompressedFile the plain-text block list
+   * @return the detected format, or null if none matched or the file could not be read
+   */
   public static IPFilterFormat getIPFilterFileFormat(File decompressedFile) {
     byte[] sample = new byte[4096];
     try (FileInputStream fis = new FileInputStream(decompressedFile)) {
@@ -507,6 +537,14 @@ public class IPFilterPaneItem extends AbstractPaneItem {
     }
   }
 
+  /**
+   * Updates the import progress bar. Calls are dropped when the percentage did not change, or when
+   * the last update was less than a second ago unless the progress is already 99% or more. The
+   * Swing update itself is posted to the EDT, so any thread may call it.
+   *
+   * @param percentage the progress from 0 to 100
+   * @param status the text shown before the ellipsis, such as "Importing"
+   */
   public void updateProgressBar(int percentage, String status) {
     if (percentage == lastPercentage) {
       return;
@@ -529,6 +567,13 @@ public class IPFilterPaneItem extends AbstractPaneItem {
     updateProgressBar(percentage, decompressingString);
   }
 
+  /**
+   * Enables or disables the URL field, file chooser, import, clear and add-range controls, and
+   * shows the progress bar while disabled. While disabled the import button reads "Importing...".
+   * The change is posted to the EDT, so any thread may call it.
+   *
+   * @param enable true when no import is running
+   */
   public void enableImportControls(boolean enable) {
     GUIMediator.safeInvokeLater(
         () -> {
@@ -659,6 +704,13 @@ public class IPFilterPaneItem extends AbstractPaneItem {
     return new File(unzipped.getAbsolutePath());
   }
 
+  /**
+   * Appends a range created in {@link
+   * com.limegroup.gnutella.gui.options.panes.ipfilter.AddRangeManuallyDialog} to the table and
+   * rebuilds the saved filter in the background. Called on the EDT by the dialog.
+   *
+   * @param ipRange the new range
+   */
   public void onRangeManuallyAdded(IPRange ipRange) {
     LOG.info("onRangeManuallyAdded() - " + ipRange);
     ipFilterTable.getDataModel().add(ipRange, ipFilterTable.getDataModel().getRowCount());
@@ -666,6 +718,14 @@ public class IPFilterPaneItem extends AbstractPaneItem {
     rebuildIPFilter();
   }
 
+  /**
+   * Replaces an edited range in the table, keeping its row, and rebuilds the saved filter in the
+   * background. If the old range is no longer in the table the new one is appended. Called on the
+   * EDT by the dialog.
+   *
+   * @param oldRange the range as it was before the edit
+   * @param newRange the range after the edit
+   */
   public void onRangeEdited(IPRange oldRange, IPRange newRange) {
     int row = ipFilterTable.getDataModel().getRow(oldRange);
     LOG.info("onRangeEdited() - row=" + row + ", oldRange=" + oldRange + ", newRange=" + newRange);
@@ -680,6 +740,12 @@ public class IPFilterPaneItem extends AbstractPaneItem {
     rebuildIPFilter();
   }
 
+  /**
+   * Removes a range from the table (the table popup's Remove action, on the EDT) and rebuilds the
+   * saved filter in the background.
+   *
+   * @param range the range to remove
+   */
   public void onRangeRemoved(IPRange range) {
     LOG.info("onRangeRemoved() - " + range);
     ipFilterTable.getDataModel().remove(range);

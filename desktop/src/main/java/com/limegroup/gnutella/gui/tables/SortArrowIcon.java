@@ -22,13 +22,20 @@ import javax.swing.*;
 
 /** Draws icons that are ascending or descending. */
 public class SortArrowIcon implements Icon {
+  /** Direction value meaning no arrow: {@link #paintIcon} draws nothing. */
   public static final int NONE = 0;
+
   static final int DESCENDING = 1;
   static final int ASCENDING = 2;
   private static final Icon DESCENDING_ICON = new SortArrowIcon(DESCENDING);
   private static final Icon ASCENDING_ICON = new SortArrowIcon(ASCENDING);
+
+  /** Width of the icon in pixels, always 8. */
   protected final int width = 8;
+
+  /** Height of the icon in pixels, always 8. */
   protected final int height = 8;
+
   final int direction;
 
   SortArrowIcon(int direction) {
@@ -43,14 +50,26 @@ public class SortArrowIcon implements Icon {
     return DESCENDING_ICON;
   }
 
+  /** Returns the icon width in pixels, 8. */
   public int getIconWidth() {
     return width;
   }
 
+  /** Returns the icon height in pixels, 8. */
   public int getIconHeight() {
     return height;
   }
 
+  /**
+   * Draws the arrow with its top-left corner at the given point, using two shades computed from the
+   * component's background (darker and lighter, or brighter for near-black and near-white
+   * backgrounds, so the arrow stays visible).
+   *
+   * @param c the header component; its background provides the colors
+   * @param g the graphics context
+   * @param x the left edge in pixels
+   * @param y the top edge in pixels
+   */
   public void paintIcon(Component c, Graphics g, int x, int y) {
     if (direction == NONE) return;
     Color bg = c.getBackground();

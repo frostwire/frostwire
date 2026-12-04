@@ -32,6 +32,10 @@ import java.io.IOException;
 import java.util.function.Consumer;
 
 /**
+ * Options page for the default folder where downloads are saved ({@code
+ * SharingSettings.TORRENT_DATA_DIR_SETTING}). Applying a changed folder also updates the library's
+ * included folders.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -39,6 +43,7 @@ public final class TorrentSaveFolderPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("Default Save Folder");
   private final TorrentSaveFolderComponent COMPONENT;
 
+  /** Builds the page with the folder chooser component. */
   public TorrentSaveFolderPaneItem() {
     super(TITLE, I18n.tr("Choose the folder where downloads will be saved to"));
     COMPONENT = new TorrentSaveFolderComponent(false);

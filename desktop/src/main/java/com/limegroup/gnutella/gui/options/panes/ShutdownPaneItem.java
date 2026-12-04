@@ -30,7 +30,10 @@ import javax.swing.*;
  * shutdown behavior.
  */
 public class ShutdownPaneItem extends AbstractPaneItem {
+  /** Title of the page's titled border. */
   public static final String TITLE = I18n.tr("Shutdown Behavior");
+
+  /** Explanatory text shown at the top of the page. */
   public static final String LABEL = I18n.tr("You can choose the default shutdown behavior.");
 
   /** RadioButton for selecting immediate shutdown */
@@ -90,6 +93,10 @@ public class ShutdownPaneItem extends AbstractPaneItem {
     _checkBoxShowHideExitDialog.setSelected(ApplicationSettings.SHOW_HIDE_EXIT_DIALOG.getValue());
   }
 
+  /**
+   * Returns whether the minimize-to-tray or exit-immediately radio, or the show-exit-dialog
+   * checkbox, differs from the saved {@code ApplicationSettings}.
+   */
   public boolean isDirty() {
     boolean minimized = effectiveMinimizeToTray();
     return minimizeToTray.isSelected() != minimized

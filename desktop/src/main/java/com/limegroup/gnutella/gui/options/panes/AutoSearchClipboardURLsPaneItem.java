@@ -27,6 +27,9 @@ import com.limegroup.gnutella.settings.SearchSettings;
 import javax.swing.*;
 
 /**
+ * Options page with a single checkbox that makes FrostWire start a search when the system clipboard
+ * holds a URL or magnet link ({@code SearchSettings.AUTO_SEARCH_CLIPBOARD_URL}).
+ *
  * @author gubatron
  */
 public class AutoSearchClipboardURLsPaneItem extends AbstractPaneItem {
@@ -36,6 +39,7 @@ public class AutoSearchClipboardURLsPaneItem extends AbstractPaneItem {
           "If there is an URL or magnet URL in your system's clipboard FrostWire will automatically paste and start a search with it");
   private final JCheckBox AUTO_SEARCH_CHECK_BOX = new JCheckBox();
 
+  /** Builds the page with its checkbox; the value is loaded by {@link #initOptions()}. */
   public AutoSearchClipboardURLsPaneItem() {
     super(TITLE, "");
     BoxPanel panel = new BoxPanel();

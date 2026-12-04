@@ -29,12 +29,25 @@ import java.net.InetAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Reads CIDR block lists, one {@code a.b.c.d/prefix} IPv4 entry per line, converting each into the
+ * first and last address of its network. Blank lines, lines starting with {@code #} or {@code ;},
+ * IPv6 entries and malformed lines are skipped. Each range's description is the original {@code
+ * address/prefix} text.
+ */
 public class CidrFilterInputStreamReader implements IPFilterInputStreamReader {
   private final BufferedReader br;
   private final InputStream is;
   private int bytesRead;
   private IPRange nextRange;
 
+  /**
+   * Opens the file for reading as UTF-8.
+   *
+   * @param uncompressedFile the plain-text block list, already gunzipped or unzipped
+   * @throws RuntimeException wrapping the {@code FileNotFoundException} when the file cannot be
+   *     opened
+   */
   public CidrFilterInputStreamReader(File uncompressedFile) {
     try {
       this.is = new FileInputStream(uncompressedFile);

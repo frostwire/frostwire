@@ -62,6 +62,7 @@ public final class StartupPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /** Returns whether the checkbox differs from the saved {@code StartupSettings.RUN_ON_STARTUP}. */
   public boolean isDirty() {
     return StartupSettings.RUN_ON_STARTUP.getValue() != CHECK_BOX.isSelected();
   }

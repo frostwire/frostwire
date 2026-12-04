@@ -55,6 +55,11 @@ public final class IceBridgeSettingsPaneItem extends AbstractPaneItem {
   private JLabel remoteUrlExampleLabel;
   private BoxPanel remoteTokenPanel;
 
+  /**
+   * Builds the page: network-join and public-catalog checkboxes, a local-daemon or remote-relay
+   * choice with the matching fields (bind host, RUDP port, role, remote URL and token), and a table
+   * of discovered relays with a refresh button. Only the fields of the selected mode are shown.
+   */
   public IceBridgeSettingsPaneItem() {
     super(TITLE, LABEL);
 

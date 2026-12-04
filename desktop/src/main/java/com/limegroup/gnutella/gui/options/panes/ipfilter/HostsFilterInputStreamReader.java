@@ -26,11 +26,22 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 
+/**
+ * Reads hosts-file style block lists ({@code 0.0.0.0 domain.example}). Each line yields a
+ * single-address range whose description is the domain; blank lines, lines starting with {@code #}
+ * or {@code ;}, lines with fewer than two tokens, and entries for 127.0.0.1, ::1 or localhost are
+ * skipped.
+ */
 public class HostsFilterInputStreamReader implements IPFilterInputStreamReader {
   private final BufferedReader br;
   private final InputStream is;
   private int bytesRead;
 
+  /**
+   * Opens the file for reading with the platform default charset.
+   *
+   * @param uncompressedFile the plain-text block list, already gunzipped or unzipped
+   */
   public HostsFilterInputStreamReader(File uncompressedFile) {
     InputStream tempIs = null;
     try {

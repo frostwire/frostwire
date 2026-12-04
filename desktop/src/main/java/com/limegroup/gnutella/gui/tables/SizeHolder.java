@@ -21,21 +21,22 @@ package com.limegroup.gnutella.gui.tables;
 import com.limegroup.gnutella.gui.GUIUtils;
 
 /**
- * Wrapper class that holds on to the size integer for a file so that we don't have to read it from
- * disk every time while sorting.
+ * Wrapper class that holds on to the size of a file, in bytes, so that we don't have to read it
+ * from disk every time while sorting.
  */
 public final class SizeHolder implements Comparable<SizeHolder> {
   /** Variable for the string representation of the file size. */
   private final String _string;
 
-  /** Variable for the size of the file in kilobytes. */
+  /** Variable for the size of the file in bytes, or -1 when unknown. */
   private final double _size;
 
   /**
-   * The constructor sets the size and string variables, creating a formatted string in kilobytes
-   * from the size value.
+   * The constructor sets the size and string variables, creating a human-readable string with
+   * {@code GUIUtils.getBytesInHuman}, followed by {@code moreInfo}.
    *
-   * @param size the size of the file in kilobytes
+   * @param size the size in bytes; a negative value means unknown and displays as "--"
+   * @param moreInfo text appended to the formatted size, such as a note that the size is partial
    */
   public SizeHolder(double size, String moreInfo) {
     if (size >= 0) {
@@ -47,10 +48,16 @@ public final class SizeHolder implements Comparable<SizeHolder> {
     }
   }
 
+  /**
+   * Creates a holder for a size with no extra text.
+   *
+   * @param size the size in bytes, or a negative value for unknown, which displays as "--"
+   */
   public SizeHolder(double size) {
     this(size, "");
   }
 
+  /** Orders holders by numeric size, so an unknown (negative) size sorts before any known size. */
   public int compareTo(SizeHolder o) {
     double otherSize = o.getSize();
     if (_size > otherSize) return 1;
@@ -78,7 +85,8 @@ public final class SizeHolder implements Comparable<SizeHolder> {
   }
 
   /**
-   * Returns the string value of this size, formatted with commas and "KB" appended to the end.
+   * Returns the size in human-readable units (KB, MB, GB, TB) followed by the extra text given at
+   * construction, or "--" when unknown.
    *
    * @return the formatted string representing the size
    */
@@ -87,9 +95,9 @@ public final class SizeHolder implements Comparable<SizeHolder> {
   }
 
   /**
-   * Returns the size of the file in kilobytes.
+   * Returns the size of the file in bytes.
    *
-   * @return the size of the file in kilobytes
+   * @return the size in bytes, or -1 when unknown
    */
   public double getSize() {
     return _size;

@@ -61,6 +61,10 @@ public final class PopupsPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns true while the "revert" checkbox is ticked. The box is never initialised as ticked, and
+   * applying with it ticked resets every saved dialog answer to its default.
+   */
   public boolean isDirty() {
     return CHECK_BOX.isSelected();
   }

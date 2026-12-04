@@ -191,6 +191,9 @@ public class LimeJTable extends JTable implements JSortTable {
   }
 
   /**
+   * Returns the sorted column's index in the view, which is what header renderers need.
+   *
+   * @return the view index, or -1 when no column is sorted or the sorted column is hidden
    * @return the VIEW index of the sorted column.
    */
   public int getSortedColumnIndex() {
@@ -427,6 +430,10 @@ public class LimeJTable extends JTable implements JSortTable {
   }
 
   /**
+   * Creates a multi-line tooltip filled with the lines {@link #getToolTipText(MouseEvent)} stored
+   * for the cell under the mouse, then clears them so they are used once.
+   *
+   * @return a {@code MultilineToolTip}
    * @return The JToolTip returned is actually a JMultilineToolTip
    */
   public JToolTip createToolTip() {
@@ -495,9 +502,11 @@ public class LimeJTable extends JTable implements JSortTable {
     return -1;
   }
 
-  /*
-   * Stretch JTable to JViewport height so that the space
-   * underneath the rows fires mouse events as well
+  /**
+   * Makes the table at least as tall as its scroll pane's viewport, so the empty area under the
+   * last row still receives mouse events (for example to open the popup menu).
+   *
+   * @return true when the viewport is taller than the table's preferred height
    */
   public boolean getScrollableTracksViewportHeight() {
     Component parent = getParent();
@@ -543,6 +552,12 @@ public class LimeJTable extends JTable implements JSortTable {
     }
   }
 
+  /**
+   * Hook for subclasses: return true for a row that paints its own background color. The base class
+   * always returns false and nothing in this class calls it.
+   *
+   * @param row the view row index
+   */
   @SuppressWarnings("unused")
   protected boolean isOverrideRowColor(int row) {
     return false;

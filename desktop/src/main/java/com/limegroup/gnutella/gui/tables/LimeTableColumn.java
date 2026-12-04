@@ -56,6 +56,18 @@ public class LimeTableColumn extends TableColumn {
     this(model, id, name, null, width, vis, clazz);
   }
 
+  /**
+   * Creates a fixed or resizable column that shows its name in the header.
+   *
+   * @param model the index of the column in the data line, which is also its default order
+   * @param id the column identifier, used as the settings key and returned by {@link #toString()}
+   * @param name the header text
+   * @param width the default width in pixels
+   * @param vis whether the column is visible by default
+   * @param visName whether the name is shown in the header
+   * @param resizable false pins both the minimum and maximum width to {@code width}
+   * @param clazz the class of the cell values
+   */
   public LimeTableColumn(
       int model,
       final String id,
@@ -73,6 +85,17 @@ public class LimeTableColumn extends TableColumn {
     }
   }
 
+  /**
+   * Creates a resizable column.
+   *
+   * @param model the index of the column in the data line, which is also its default order
+   * @param id the column identifier, used as the settings key and returned by {@link #toString()}
+   * @param name the header text
+   * @param width the default width in pixels
+   * @param vis whether the column is visible by default
+   * @param visName whether the name is shown in the header
+   * @param clazz the class of the cell values
+   */
   public LimeTableColumn(
       int model,
       final String id,
@@ -108,6 +131,17 @@ public class LimeTableColumn extends TableColumn {
     setHeaderVisible(true);
   }
 
+  /**
+   * Creates a column whose header shows an icon next to its name.
+   *
+   * @param model the index of the column in the data line, which is also its default order
+   * @param id the column identifier, used as the settings key and returned by {@link #toString()}
+   * @param name the header text
+   * @param icon the header icon
+   * @param width the default width in pixels
+   * @param vis whether the column is visible by default
+   * @param clazz the class of the cell values
+   */
   public LimeTableColumn(
       int model,
       final String id,
@@ -119,6 +153,7 @@ public class LimeTableColumn extends TableColumn {
     this(model, id, name, icon, width, vis, true, clazz);
   }
 
+  /** Returns the column identifier, the same string used as its settings key. */
   public String toString() {
     return messageId;
   }

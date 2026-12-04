@@ -18,12 +18,32 @@
 
 package com.limegroup.gnutella.gui.options.panes.ipfilter;
 
+/**
+ * Streams the ranges of one block-list file, one entry at a time, while exposing enough progress
+ * information to drive an import progress bar. Implementations are not thread-safe; the import
+ * reads from a single background thread.
+ */
 public interface IPFilterInputStreamReader {
+  /**
+   * Returns the next range in the file, skipping lines the format does not recognise.
+   *
+   * @return the next range, or null at the end of the file
+   */
   IPRange readLine();
 
+  /**
+   * Returns how many characters of the file have been consumed so far, which the import compares
+   * with the file size to estimate progress. Implementations differ on whether they count the line
+   * terminators, so it is only approximate.
+   */
   int bytesRead();
 
+  /**
+   * Returns the number of bytes the underlying stream can still deliver without blocking, or -1 on
+   * an I/O error. The import loops while this is greater than zero.
+   */
   int available();
 
+  /** Releases the underlying file. Failures are printed, not thrown. */
   void close();
 }

@@ -29,11 +29,19 @@ import com.limegroup.gnutella.settings.SearchSettings;
 import java.awt.*;
 import javax.swing.*;
 
+/**
+ * Options page for the Smart Search database: an enable checkbox, the number of torrents the
+ * database has learned about, and a button that erases that data.
+ */
 public final class SmartSearchDBPaneItem extends AbstractPaneItem {
+  /** Title of the page's titled border. */
   public static final String TITLE = I18n.tr("Smart Search");
+
+  /** Explanatory text shown at the top of the page. */
   public static final String LABEL =
       I18n.tr(
           "The Smart Search database is used to speed up individual file searches, it's how FrostWire remembers information about .torrent contents.");
+
   private final JLabel _numTorrentsLabel;
   private final JCheckBox smartSearchEnabled;
   private long _numTorrents = 0;
@@ -65,6 +73,11 @@ public final class SmartSearchDBPaneItem extends AbstractPaneItem {
     add(resetButton);
   }
 
+  /**
+   * Asks the user to confirm and, only on YES, clears the search cache through {@code
+   * SearchMediator.clearCache()}. Shows a modal confirmation dialog, so it runs on the EDT from the
+   * button.
+   */
   protected void resetSmartSearchDB() {
     DialogOption showConfirmDialog =
         GUIMediator.showYesNoMessage(
@@ -111,6 +124,10 @@ public final class SmartSearchDBPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the checkbox differs from the saved {@code
+   * SearchSettings.SMART_SEARCH_ENABLED}.
+   */
   public boolean isDirty() {
     return SearchSettings.SMART_SEARCH_ENABLED.getValue() != smartSearchEnabled.isSelected();
   }

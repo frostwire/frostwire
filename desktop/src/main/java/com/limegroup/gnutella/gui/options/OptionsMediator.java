@@ -193,6 +193,15 @@ public final class OptionsMediator {
     _constructor = new OptionsConstructor(_treeManager, _paneManager);
   }
 
+  /**
+   * Reloads the controls of one options pane from the saved settings, discarding unsaved edits in
+   * it.
+   *
+   * <p>Does nothing when the options window's panes have not been built yet or no pane has the key.
+   *
+   * @param paneKey the options tree node key of the pane, such as {@link
+   *     OptionsConstructor#LIBRARY_KEY}
+   */
   public void reinitPane(String paneKey) {
     OptionsPaneManager paneManager = _paneManager;
     if (paneManager == null) {

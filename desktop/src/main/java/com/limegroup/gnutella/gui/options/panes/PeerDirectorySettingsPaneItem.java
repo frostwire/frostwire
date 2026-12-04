@@ -29,6 +29,10 @@ import java.util.List;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 
+/**
+ * Options page listing the peers discovered on the distributed search network, ordered by trust
+ * score, with a context menu to copy a key, block, remove or browse a peer's shared torrents.
+ */
 public final class PeerDirectorySettingsPaneItem extends AbstractPaneItem {
 
   private static final Logger LOG = Logger.getLogger(PeerDirectorySettingsPaneItem.class);
@@ -56,6 +60,7 @@ public final class PeerDirectorySettingsPaneItem extends AbstractPaneItem {
   private final JLabel COUNT_LABEL = new JLabel(I18n.tr("Showing 0 of 0 peers"));
   private final JButton REFRESH_BUTTON = new JButton(I18n.tr("Refresh"));
 
+  /** Builds the page: the peers table with its count label and a Refresh button. */
   public PeerDirectorySettingsPaneItem() {
     super(TITLE, LABEL);
 

@@ -28,6 +28,12 @@ import javax.swing.*;
 import javax.swing.table.TableCellEditor;
 
 /**
+ * Cell editor that turns the icon part of an {@code ActionIconAndNameHolder} cell into a button. It
+ * renders the cell as usual and, when the left mouse button is released inside the action region,
+ * runs the holder's {@code ActionListener}. A double click outside the region is forwarded to the
+ * table as a click, and a right click is re-posted to the table as a popup trigger so the table's
+ * popup menu still opens. Errors thrown by the action are logged, not propagated.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -44,10 +50,22 @@ public class ActionIconAndNameEditor extends AbstractCellEditor implements Table
     this(null);
   }
 
+  /** Returns null: the editor never changes the cell's value. */
   public Object getCellEditorValue() {
     return null;
   }
 
+  /**
+   * Returns the renderer component for the cell with a mouse listener attached and remembers the
+   * holder's action.
+   *
+   * @param table the table being edited
+   * @param value the cell value, which must be an {@code ActionIconAndNameHolder}
+   * @param isSelected whether the row is selected
+   * @param row the view row index
+   * @param column the view column index
+   * @throws ClassCastException if {@code value} is not an {@code ActionIconAndNameHolder}
+   */
   public Component getTableCellEditorComponent(
       final JTable table, Object value, boolean isSelected, int row, int column) {
     ActionIconAndNameHolder in = (ActionIconAndNameHolder) value;

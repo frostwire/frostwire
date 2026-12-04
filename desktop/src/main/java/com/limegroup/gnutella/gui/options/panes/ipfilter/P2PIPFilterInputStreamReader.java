@@ -28,6 +28,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 
+/**
+ * Reads PeerGuardian P2P block lists, where each line is {@code
+ * description:startAddress-endAddress}. Blank lines and lines starting with {@code #} are skipped.
+ */
 public class P2PIPFilterInputStreamReader implements IPFilterInputStreamReader {
   private static final Pattern P2P_LINE_PATTERN =
       Pattern.compile("(.*)\\:(.*)\\-(.*)$", java.util.regex.Pattern.COMMENTS);
@@ -35,6 +39,11 @@ public class P2PIPFilterInputStreamReader implements IPFilterInputStreamReader {
   private InputStream is;
   private int bytesRead;
 
+  /**
+   * Opens the file for reading with the platform default charset.
+   *
+   * @param uncompressedFile the plain-text block list, already gunzipped or unzipped
+   */
   public P2PIPFilterInputStreamReader(File uncompressedFile) {
     try {
       this.is = new FileInputStream(uncompressedFile);

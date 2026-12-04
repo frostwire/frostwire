@@ -40,6 +40,13 @@ public class TableActionLabel extends JLabel {
   private final AlphaIcon disabledTransparent;
   private boolean actionEnabled;
 
+  /**
+   * Creates the label and prepares a solid and a semi-transparent (85% opaque) version of each
+   * icon.
+   *
+   * @param enabledSolidIcon the icon shown while the action is enabled
+   * @param disabledSolidIcon the icon shown while the action is disabled
+   */
   public TableActionLabel(ImageIcon enabledSolidIcon, ImageIcon disabledSolidIcon) {
     enabledSolid = enabledSolidIcon;
     enabledTransparent = new AlphaIcon(enabledSolid, BUTTONS_TRANSPARENCY);
@@ -47,6 +54,13 @@ public class TableActionLabel extends JLabel {
     disabledTransparent = new AlphaIcon(disabledSolid, BUTTONS_TRANSPARENCY);
   }
 
+  /**
+   * Records the action's enabled state and shows the matching icon.
+   *
+   * @param enableAction whether the action can be performed
+   * @param showSolid true for the solid icon (mouse over the row), false for the semi-transparent
+   *     one
+   */
   public void updateActionIcon(boolean enableAction, boolean showSolid) {
     actionEnabled = enableAction;
     Icon icon = null;
@@ -66,6 +80,10 @@ public class TableActionLabel extends JLabel {
     setIcon(icon);
   }
 
+  /**
+   * Returns the enabled state last given to {@link #updateActionIcon(boolean, boolean)}. Mouse
+   * listeners must use this, not {@code isEnabled()}, to decide whether to act.
+   */
   public boolean isActionEnabled() {
     return actionEnabled;
   }

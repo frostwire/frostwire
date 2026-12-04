@@ -17,9 +17,17 @@
  */
 package com.limegroup.gnutella.gui.options.panes.ipfilter;
 
+/**
+ * The block-list file formats the IP filter import understands. {@code
+ * IPFilterPaneItem.getIPFilterFileFormat(File)} detects one from the first 4 KiB of a file.
+ */
 public enum IPFilterFormat {
+  /** PeerGuardian text format: {@code description:startAddress-endAddress} per line. */
   P2P,
+  /** eMule {@code ipfilter.dat}: {@code start - end , level , description} per line. */
   DAT,
+  /** One IPv4 network in CIDR notation ({@code a.b.c.d/prefix}) per line. */
   CIDR,
+  /** Hosts-file format: an address followed by a domain name per line. */
   HOSTS
 }

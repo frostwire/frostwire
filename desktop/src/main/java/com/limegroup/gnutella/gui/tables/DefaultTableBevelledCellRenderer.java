@@ -24,6 +24,11 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 
+/**
+ * Default cell renderer of the tables: strings are sanitized with {@code SafeText.sanitize} before
+ * display, and each cell gets a 3-pixel empty border. Exceptions thrown by the superclass while
+ * painting the border are swallowed.
+ */
 public class DefaultTableBevelledCellRenderer extends DefaultTableCellRenderer {
 
   @Override

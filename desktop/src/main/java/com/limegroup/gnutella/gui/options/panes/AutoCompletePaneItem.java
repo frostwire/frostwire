@@ -51,6 +51,10 @@ public final class AutoCompletePaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the auto-complete checkbox differs from the saved {@code
+   * UISettings.AUTOCOMPLETE_ENABLED}.
+   */
   public boolean isDirty() {
     return UISettings.AUTOCOMPLETE_ENABLED.getValue() != CHECK_BOX.isSelected();
   }

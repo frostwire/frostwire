@@ -22,6 +22,10 @@ import com.frostwire.gui.LocaleLabel.LocaleString;
 import javax.swing.Icon;
 
 /**
+ * Table cell value for a name: it holds the display text as a {@link LocaleString} so the renderer
+ * can lay it out for the text's locale, and sorts by that text. Subclasses may add an icon by
+ * overriding {@link #getIcon()}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -29,15 +33,25 @@ public class NameHolder implements Comparable<NameHolder> {
   private final String displayName;
   private final LocaleString localeString;
 
+  /**
+   * Creates a holder.
+   *
+   * @param str the text to display
+   */
   public NameHolder(String str) {
     this.displayName = str;
     this.localeString = new LocaleString(str);
   }
 
+  /**
+   * Orders holders by their text through {@link AbstractTableMediator#compare(Object, Object)},
+   * which ignores case and accents.
+   */
   public int compareTo(NameHolder o) {
     return AbstractTableMediator.compare(displayName, o.displayName);
   }
 
+  /** Returns the text wrapped for display by a {@code LocaleLabel}. */
   public LocaleString getLocaleString() {
     return localeString;
   }
@@ -47,6 +61,7 @@ public class NameHolder implements Comparable<NameHolder> {
     return null;
   }
 
+  /** Returns the plain display text. */
   public String toString() {
     return displayName;
   }

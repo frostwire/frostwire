@@ -28,6 +28,12 @@ import java.io.FileOutputStream;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Receives the progress of an HTTP block-list download: streams the body into a local file, updates
+ * the pane's progress bar from the {@code Content-Length} header, and on completion hands the file
+ * to the pane for import (deleting it afterwards). Callbacks arrive on the HTTP client's thread,
+ * not the EDT; the pane methods it calls marshal to the EDT themselves.
+ */
 public class IPFilterHttpListener implements HttpClient.HttpClientListener {
   private static final Logger LOG = Logger.getLogger(IPFilterHttpListener.class);
   private final IPFilterPaneItem ipFilterPaneItem;
@@ -37,6 +43,13 @@ public class IPFilterHttpListener implements HttpClient.HttpClientListener {
   private int totalRead = 0;
   private long contentLength = -1;
 
+  /**
+   * Opens the destination file for writing, truncating it.
+   *
+   * @param ipFilterPaneItem the pane whose progress bar and import controls are driven
+   * @param downloadedFile where the downloaded bytes are written
+   * @throws FileNotFoundException if the file cannot be created or opened for writing
+   */
   public IPFilterHttpListener(IPFilterPaneItem ipFilterPaneItem, File downloadedFile)
       throws FileNotFoundException {
     this.downloadedFile = downloadedFile;

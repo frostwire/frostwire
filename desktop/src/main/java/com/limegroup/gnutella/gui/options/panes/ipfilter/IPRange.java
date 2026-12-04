@@ -26,11 +26,27 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * One inclusive range of blocked IP addresses (IPv4 or IPv6, kept as text) with a human-readable
+ * description, as shown in the IP filter table and stored in {@code ip_filter.db}.
+ *
+ * <p>Equality uses only the start and end addresses, not the description.
+ */
 public class IPRange {
   private String description;
   private String startAddress;
   private String endAddress;
 
+  /**
+   * Creates a range.
+   *
+   * @param description a label for the range; empty is allowed
+   * @param startAddress the first blocked address
+   * @param endAddress the last blocked address; null or empty means a single-address range equal to
+   *     {@code startAddress}
+   * @throws IllegalArgumentException if the description is null or the start address is null or
+   *     empty
+   */
   public IPRange(String description, String startAddress, String endAddress) {
     if (description == null) {
       throw new IllegalArgumentException("IPRange description can't be null (use empty string)");
@@ -65,6 +81,20 @@ public class IPRange {
     }
   }
 
+  /**
+   * Reads one record of the {@code ip_filter.db} binary format written by {@link
+   * #writeObjectTo(OutputStream)}.
+   *
+   * <p>The record is: one byte of description length, that many UTF-8 bytes of description, then
+   * the start and end addresses, each as one byte for the IP version (4 or 6) followed by 4 or 16
+   * address bytes.
+   *
+   * @param is the stream positioned at the start of a record
+   * @return the decoded range
+   * @throws EOFException if the stream ends inside a record or an IP version byte is neither 4 nor
+   *     6
+   * @throws IOException if reading fails
+   */
   public static IPRange readObjectFrom(InputStream is) throws IOException {
     int descriptionLength = readByteOrEof(is);
     byte[] descBuffer = new byte[descriptionLength];
@@ -103,18 +133,35 @@ public class IPRange {
     return new IPRange(description, startAddress, endAddress);
   }
 
+  /** Returns the range's label, never null, possibly empty. */
   public String description() {
     return description;
   }
 
+  /** Returns the first blocked address as text, never null or empty. */
   public String startAddress() {
     return startAddress;
   }
 
+  /**
+   * Returns the last blocked address as text; equals {@link #startAddress()} for a single-address
+   * range.
+   */
   public String endAddress() {
     return endAddress;
   }
 
+  /**
+   * Writes this range in the {@code ip_filter.db} record format read back by {@link
+   * #readObjectFrom(InputStream)} (description length byte, UTF-8 description, then start and end
+   * as version byte plus raw address bytes) and flushes the stream. The description is cut to 255
+   * characters first, so a description whose UTF-8 form is longer than 255 bytes would corrupt the
+   * length byte.
+   *
+   * @param os the destination stream
+   * @throws IOException if writing fails; an address text that {@code InetAddress.getByName} cannot
+   *     resolve surfaces as an {@code UnknownHostException}
+   */
   public void writeObjectTo(OutputStream os) throws IOException {
     String safeDesc = description.length() > 255 ? description.substring(0, 255) : description;
     os.write(safeDesc.length()); // DESCRIPTION LENGTH (max 255)

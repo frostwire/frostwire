@@ -5,6 +5,10 @@ import java.awt.*;
 import java.util.Date;
 import javax.swing.*;
 
+/**
+ * Renders {@link java.util.Date} values and numbers as a full localized date and time. A {@code
+ * Number} is read as epoch milliseconds; any other value is rendered as the superclass would.
+ */
 public class DateRenderer extends DefaultTableBevelledCellRenderer {
 
   @Override

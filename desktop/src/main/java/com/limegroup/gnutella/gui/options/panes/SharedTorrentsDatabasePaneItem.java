@@ -28,6 +28,11 @@ import java.util.List;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 
+/**
+ * Options page that browses the local shared-torrents index (LocalIndex): totals, database size, a
+ * name or path search and a table of torrents with magnet-link copying. A checkbox also controls
+ * whether inactive or historical shares appear in Local search.
+ */
 public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
 
   private static final Logger LOG = Logger.getLogger(SharedTorrentsDatabasePaneItem.class);
@@ -49,6 +54,10 @@ public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
   private final TorrentTableModel TABLE_MODEL = new TorrentTableModel();
   private final JTable TABLE = new JTable(TABLE_MODEL);
 
+  /**
+   * Builds the page: statistics, the include-inactive checkbox, the search box and the results
+   * table.
+   */
   public SharedTorrentsDatabasePaneItem() {
     super(TITLE, LABEL);
 

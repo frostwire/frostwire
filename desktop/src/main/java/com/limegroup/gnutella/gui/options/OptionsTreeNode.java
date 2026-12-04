@@ -77,6 +77,12 @@ public class OptionsTreeNode extends DefaultMutableTreeNode {
     return clazzes;
   }
 
+  /**
+   * Sets the pane items this node shows.
+   *
+   * @param clazzes the {@link AbstractPaneItem} subclasses in display order, or null for a node
+   *     without a pane (a group)
+   */
   public void setClasses(List<Class<? extends AbstractPaneItem>> clazzes) {
     this.clazzes = clazzes;
   }

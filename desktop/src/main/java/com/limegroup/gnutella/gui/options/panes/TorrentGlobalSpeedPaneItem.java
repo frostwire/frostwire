@@ -30,6 +30,10 @@ import java.util.Hashtable;
 import java.util.function.Consumer;
 import javax.swing.*;
 
+/**
+ * Options page with two sliders for the global BitTorrent download and upload speed limits, in
+ * KB/s, where the top of the range means unlimited.
+ */
 public final class TorrentGlobalSpeedPaneItem extends AbstractPaneItem {
   private static final String TITLE_DOWNLOAD_SPEED = I18n.tr("BitTorrent Global Tranfer Speeds");
   private static final String DESCRIPTION_DOWNLOAD_SPEED =
@@ -52,6 +56,7 @@ public final class TorrentGlobalSpeedPaneItem extends AbstractPaneItem {
   /** Speeds in Kilobytes/sec From 1Kb to 100Mb - 101 == Unlimited. */
   private final JSlider UPLOAD_SLIDER = new JSlider(1, MAX_SLIDER_VALUE);
 
+  /** Builds the page with the download and upload sliders and their labels. */
   public TorrentGlobalSpeedPaneItem() {
     super(TITLE_DOWNLOAD_SPEED, DESCRIPTION_DOWNLOAD_SPEED);
     DOWNLOAD_SLIDER.setMajorTickSpacing(1024);

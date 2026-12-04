@@ -99,6 +99,12 @@ public final class IdentitySettingsPaneItem extends AbstractPaneItem {
   // EDT only: drops a karma load that a later refresh superseded.
   private int karmaGeneration;
 
+  /**
+   * Builds the page: the identity's fingerprint, node id, public key and karma figures, with
+   * buttons to initialise the identity, show or restore the seed phrase, export or import the
+   * identity file and copy the fingerprint. Warms up the file chooser first so export and import do
+   * not stall the EDT on Windows.
+   */
   public IdentitySettingsPaneItem() {
     super(TITLE, LABEL);
     // Exporting and importing the identity open a JFileChooser, which waits on the Windows shell on

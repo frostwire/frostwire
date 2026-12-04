@@ -225,6 +225,10 @@ public final class RouterConfigurationPaneItem extends AbstractPaneItem {
     }
   }
 
+  /**
+   * Returns whether the random/manual port choice, the NAT-PMP gateway or lease duration, or (only
+   * when manual ports are chosen) the port range differs from the saved {@code ConnectionSettings}.
+   */
   public boolean isDirty() {
     if (ConnectionSettings.MANUAL_PORT_RANGE.getValue() != MANUAL_PORT.isSelected()) {
       return true;

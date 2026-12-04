@@ -88,6 +88,10 @@ public class DownloadLicenseWarningPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the checkbox disagrees with the saved first-download warning answer ({@code
+   * SKIP_FIRST_DOWNLOAD_WARNING}). The checkbox is selected while that answer is not YES.
+   */
   @SuppressWarnings("unused")
   public boolean isDirty() {
     final boolean skip = !CHECK_BOX.isSelected();

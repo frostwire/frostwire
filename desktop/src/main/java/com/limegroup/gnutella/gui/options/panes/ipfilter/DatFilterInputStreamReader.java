@@ -28,6 +28,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 
+/**
+ * Reads eMule {@code ipfilter.dat} lists, where a line looks like {@code 001.002.003.004 -
+ * 001.002.003.255 , 000 , description}, falling back to the P2P {@code name:start-end} form.
+ * Leading zeros in the addresses are stripped. Blank lines and lines starting with {@code #} are
+ * skipped.
+ */
 public class DatFilterInputStreamReader implements IPFilterInputStreamReader {
   private static final Pattern P2P_LINE_PATTERN =
       Pattern.compile("(.*)\\:(.*)\\-(.*)$", java.util.regex.Pattern.COMMENTS);
@@ -41,6 +47,11 @@ public class DatFilterInputStreamReader implements IPFilterInputStreamReader {
   private InputStream is;
   private int bytesRead;
 
+  /**
+   * Opens the file for reading with the platform default charset.
+   *
+   * @param uncompressedFile the plain-text block list, already gunzipped or unzipped
+   */
   public DatFilterInputStreamReader(File uncompressedFile) {
     try {
       this.is = new FileInputStream(uncompressedFile);

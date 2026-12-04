@@ -30,6 +30,10 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import org.limewire.util.CommonUtils;
 
+/**
+ * Options page that shows the local node's karma (epoch, energy, endorsements, score) and a table
+ * of peers ranked by karma, with buttons to endorse a peer and refresh.
+ */
 public final class KarmaSettingsPaneItem extends AbstractPaneItem {
 
   private static final Logger LOG = Logger.getLogger(KarmaSettingsPaneItem.class);
@@ -73,6 +77,7 @@ public final class KarmaSettingsPaneItem extends AbstractPaneItem {
   private final JButton ENDORSE_BUTTON = new JButton(I18n.tr("Endorse Peer"));
   private final JButton REFRESH_BUTTON = new JButton(I18n.tr("Refresh"));
 
+  /** Builds the page: status labels, the peers table and the Endorse Peer and Refresh buttons. */
   public KarmaSettingsPaneItem() {
     super(TITLE, LABEL);
 

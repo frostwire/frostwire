@@ -47,15 +47,18 @@ public final class PartialFileSharingPaneItem extends AbstractPaneItem {
     add(comp.getComponent());
   }
 
+  /** Loads the checkbox from {@code SharingSettings.ALLOW_PARTIAL_SHARING}. */
   public void initOptions() {
     CHECK_BOX.setSelected(SharingSettings.ALLOW_PARTIAL_SHARING.getValue());
   }
 
+  /** Saves the checkbox to {@code SharingSettings.ALLOW_PARTIAL_SHARING}. Always returns false. */
   public boolean applyOptions() {
     SharingSettings.ALLOW_PARTIAL_SHARING.setValue(CHECK_BOX.isSelected());
     return false;
   }
 
+  /** Returns whether the checkbox differs from the saved {@code ALLOW_PARTIAL_SHARING}. */
   public boolean isDirty() {
     return SharingSettings.ALLOW_PARTIAL_SHARING.getValue() != CHECK_BOX.isSelected();
   }

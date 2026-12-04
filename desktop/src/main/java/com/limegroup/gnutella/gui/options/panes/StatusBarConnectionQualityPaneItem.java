@@ -57,6 +57,10 @@ public final class StatusBarConnectionQualityPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the checkbox differs from the saved {@code
+   * StatusBarSettings.CONNECTION_QUALITY_DISPLAY_ENABLED}.
+   */
   public boolean isDirty() {
     return StatusBarSettings.CONNECTION_QUALITY_DISPLAY_ENABLED.getValue()
         != CHECK_BOX.isSelected();

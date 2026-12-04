@@ -344,38 +344,87 @@ public class DefaultColumnPreferenceHandler
     return (LimeTableColumn) table.getColumnModel().getColumn(e.getFromIndex());
   }
 
+  /**
+   * Stores whether the column is shown. The file is written later by {@link #save()}.
+   *
+   * @param col the column
+   * @param vis true if shown
+   */
   protected void setVisibility(LimeTableColumn col, boolean vis) {
     TablesHandlerSettings.getVisibility(col.getId(), col.getDefaultVisibility()).setValue(vis);
   }
 
+  /**
+   * Stores the column's position in the settings. The file is written later by {@link #save()}.
+   *
+   * @param col the column
+   * @param order the 0-based position among the columns
+   */
   protected void setOrder(LimeTableColumn col, int order) {
     TablesHandlerSettings.getOrder(col.getId(), col.getDefaultOrder()).setValue(order);
   }
 
+  /**
+   * Stores the column's width in the settings. The file is written later by {@link #save()}.
+   *
+   * @param col the column
+   * @param width the width in pixels
+   */
   protected void setWidth(LimeTableColumn col, int width) {
     TablesHandlerSettings.getWidth(col.getId(), col.getDefaultWidth()).setValue(width);
   }
 
+  /**
+   * Returns whether the user wants the column shown, defaulting to the column's default visibility.
+   *
+   * @param col the column
+   */
   protected boolean getVisibility(LimeTableColumn col) {
     return TablesHandlerSettings.getVisibility(col.getId(), col.getDefaultVisibility()).getValue();
   }
 
+  /**
+   * Returns the saved position of the column, or its default order (its model index) if nothing was
+   * saved.
+   *
+   * @param col the column
+   */
   protected int getOrder(LimeTableColumn col) {
     return TablesHandlerSettings.getOrder(col.getId(), col.getDefaultOrder()).getValue();
   }
 
+  /**
+   * Returns the saved width of the column in pixels, defaulting to the column's default width.
+   *
+   * @param col the column
+   */
   protected int getWidth(LimeTableColumn col) {
     return TablesHandlerSettings.getWidth(col.getId(), col.getDefaultWidth()).getValue();
   }
 
+  /**
+   * Returns whether the column's saved visibility is still the default.
+   *
+   * @param col the column
+   */
   protected boolean isDefaultVisibility(LimeTableColumn col) {
     return TablesHandlerSettings.getVisibility(col.getId(), col.getDefaultVisibility()).isDefault();
   }
 
+  /**
+   * Returns whether the column's saved position is still the default.
+   *
+   * @param col the column
+   */
   protected boolean isDefaultOrder(LimeTableColumn col) {
     return TablesHandlerSettings.getOrder(col.getId(), col.getDefaultOrder()).isDefault();
   }
 
+  /**
+   * Returns whether the column's saved width is still the default.
+   *
+   * @param col the column
+   */
   protected boolean isDefaultWidth(LimeTableColumn col) {
     return TablesHandlerSettings.getWidth(col.getId(), col.getDefaultWidth()).isDefault();
   }

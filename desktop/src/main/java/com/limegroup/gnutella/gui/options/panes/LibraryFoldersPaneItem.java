@@ -50,6 +50,11 @@ public final class LibraryFoldersPaneItem extends AbstractPaneItem {
   private Set<File> initialFoldersToInclude;
   private Set<File> initialFoldersToExclude;
 
+  /**
+   * Builds the page: a recursive folder tree with Add and Remove buttons for the library's included
+   * folders. The tree starts with the default save folder not removable, unless FrostWire runs in
+   * portable mode.
+   */
   public LibraryFoldersPaneItem() {
     super(TITLE, LABEL);
     boolean isPortable = CommonUtils.isPortable();
@@ -143,6 +148,10 @@ public final class LibraryFoldersPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the included or excluded folder sets in the tree differ from the ones captured
+   * when the page was last initialised.
+   */
   public boolean isDirty() {
     return !initialFoldersToInclude.equals(directoryPanel.getRootsToInclude())
         || !initialFoldersToExclude.equals(directoryPanel.getFoldersToExclude());

@@ -57,6 +57,10 @@ public final class StatusBarFirewallPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the checkbox differs from the saved {@code
+   * StatusBarSettings.FIREWALL_DISPLAY_ENABLED}.
+   */
   public boolean isDirty() {
     return StatusBarSettings.FIREWALL_DISPLAY_ENABLED.getValue() != CHECK_BOX.isSelected();
   }

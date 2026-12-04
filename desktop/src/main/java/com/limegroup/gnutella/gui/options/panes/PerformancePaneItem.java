@@ -23,7 +23,10 @@ import javax.swing.JRadioButton;
  * and Lite apply right away; Automatic decides when FrostWire starts.
  */
 public final class PerformancePaneItem extends AbstractPaneItem {
+  /** Title of the page's titled border. */
   public static final String TITLE = I18n.tr("Performance Mode");
+
+  /** Explanatory text shown at the top of the page, describing what Lite mode turns off. */
   public static final String LABEL =
       I18n.tr(
           "Lite turns off animations, cover art, live sorting and other visual extras to keep FrostWire responsive. Downloads, seeding and searches are never slowed down.");
@@ -33,6 +36,10 @@ public final class PerformancePaneItem extends AbstractPaneItem {
   final JRadioButton lite = new JRadioButton(I18n.tr("Lite"));
   final JLabel current = new JLabel();
 
+  /**
+   * Builds the page: Automatic, Full and Lite radio buttons and a label with the mode currently in
+   * effect.
+   */
   public PerformancePaneItem() {
     super(TITLE, LABEL);
     ButtonGroup group = new ButtonGroup();

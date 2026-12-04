@@ -29,10 +29,20 @@ import org.limewire.util.CommonUtils;
 public final class TimeRemainingHolder implements Comparable<TimeRemainingHolder> {
   private final long _timeRemaining;
 
+  /**
+   * Creates a holder.
+   *
+   * @param intValue the time remaining in seconds; negative means unknown (shown as the infinity
+   *     sign) and 0 shows as empty text
+   */
   public TimeRemainingHolder(long intValue) {
     _timeRemaining = intValue;
   }
 
+  /**
+   * Orders holders so that a smaller time remaining compares as greater, which makes an ascending
+   * sort put the transfers that finish last first.
+   */
   public int compareTo(TimeRemainingHolder o) {
     return Long.compare(o._timeRemaining, _timeRemaining);
   }
@@ -53,6 +63,10 @@ public final class TimeRemainingHolder implements Comparable<TimeRemainingHolder
     return Long.hashCode(_timeRemaining);
   }
 
+  /**
+   * Returns the infinity sign for a negative value, an empty string for 0, and otherwise the
+   * duration formatted by {@code CommonUtils.seconds2time}.
+   */
   public String toString() {
     if (_timeRemaining < 0) {
       return "\u221E";

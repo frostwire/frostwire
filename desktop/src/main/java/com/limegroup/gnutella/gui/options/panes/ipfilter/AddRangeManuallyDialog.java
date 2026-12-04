@@ -29,6 +29,15 @@ import java.awt.*;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * Modal dialog, owned by the Options window, to add or edit one IP range of the filter: a
+ * description plus a starting and an ending address (IPv4 or IPv6). Leaving the end blank, or
+ * repeating the start, blocks a single address.
+ *
+ * <p>On confirmation it disposes itself and reports through {@link
+ * IPFilterPaneItem#onRangeManuallyAdded(IPRange)} or {@link IPFilterPaneItem#onRangeEdited(IPRange,
+ * IPRange)}. Swing code: create and show it on the EDT.
+ */
 public class AddRangeManuallyDialog extends JDialog {
   private static final Logger LOG = Logger.getLogger(AddRangeManuallyDialog.class);
   private static final Pattern IPV4_PATTERN =
@@ -44,10 +53,22 @@ public class AddRangeManuallyDialog extends JDialog {
   private final JTextField rangeEndTextField;
   private final IPRange editOldRange;
 
+  /**
+   * Creates the dialog in "add" mode with empty fields.
+   *
+   * @param dialogListener the pane that receives the new range and whose window owns this dialog
+   */
   public AddRangeManuallyDialog(IPFilterPaneItem dialogListener) {
     this(dialogListener, null);
   }
 
+  /**
+   * Creates the dialog in "edit" mode when {@code existingRange} is not null, pre-filling the
+   * fields with it.
+   *
+   * @param dialogListener the pane that receives the result and whose window owns this dialog
+   * @param existingRange the range being edited, or null to add a new one
+   */
   public AddRangeManuallyDialog(IPFilterPaneItem dialogListener, IPRange existingRange) {
     super(getParentDialog(dialogListener), true);
     this.editOldRange = existingRange;

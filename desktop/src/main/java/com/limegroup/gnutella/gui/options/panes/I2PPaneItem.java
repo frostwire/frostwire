@@ -238,6 +238,10 @@ public final class I2PPaneItem extends AbstractPaneItem {
                 outboundLen));
   }
 
+  /**
+   * Returns whether any I2P control (enabled, host, port, allow-mixed, tunnel quantities and
+   * lengths) differs from its saved {@code ConnectionSettings} value.
+   */
   public boolean isDirty() {
     if (ConnectionSettings.I2P_ENABLED.getValue() != I2P_ENABLED_CHECKBOX.isSelected()) return true;
     if (!ConnectionSettings.I2P_HOSTNAME.getValue().equals(I2P_HOST_FIELD.getText())) return true;

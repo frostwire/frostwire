@@ -27,6 +27,9 @@ import java.io.IOException;
 import java.util.function.Consumer;
 
 /**
+ * Options page for the folder where {@code .torrent} files are saved ({@code
+ * SharingSettings.TORRENTS_DIR_SETTING}).
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -34,6 +37,7 @@ public final class TorrentFilesFolderPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("Torrent Files Folder");
   private final TorrentFilesFolderComponent COMPONENT;
 
+  /** Builds the page with the folder chooser component. */
   public TorrentFilesFolderPaneItem() {
     super(TITLE, I18n.tr("Choose the folder where .torrent files will be saved to"));
     COMPONENT = new TorrentFilesFolderComponent(false);

@@ -25,6 +25,9 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
 /**
+ * Cell renderer for {@link NameHolder} values: the holder's text and optional icon in a padded
+ * label, with the font size kept in sync with the table. Swing renderer, used on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */

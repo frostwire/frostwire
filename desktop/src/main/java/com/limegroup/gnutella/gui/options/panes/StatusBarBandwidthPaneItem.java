@@ -74,6 +74,10 @@ public final class StatusBarBandwidthPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the checkbox differs from the saved {@code
+   * StatusBarSettings.BANDWIDTH_DISPLAY_ENABLED}.
+   */
   public boolean isDirty() {
     return StatusBarSettings.BANDWIDTH_DISPLAY_ENABLED.getValue() != CHECK_BOX.isSelected();
   }

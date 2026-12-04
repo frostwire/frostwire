@@ -350,6 +350,10 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     }
   }
 
+  /**
+   * Returns the renderer for {@link AbstractActionsHolder} cells, or null (the default) when the
+   * table has none, in which case no renderer is registered for that class.
+   */
   protected TableCellRenderer getAbstractActionsRenderer() {
     return null;
   }
@@ -417,6 +421,7 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return tablePane;
   }
 
+  /** Returns the table's data model, which holds the rows. */
   public T getDataModel() {
     return DATA_MODEL;
   }
@@ -527,6 +532,12 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     }
   }
 
+  /**
+   * Adds a row to the selection and scrolls it into view. Out-of-range indexes are ignored. Call on
+   * the EDT.
+   *
+   * @param i the 0-based model row index
+   */
   public void selectRow(int i) {
     if (i >= 0 && i < DATA_MODEL.getRowCount()) {
       TABLE.addRowSelectionInterval(i, i);
@@ -534,6 +545,11 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     }
   }
 
+  /**
+   * Makes the given row the only selected row, delegating to the table. Call on the EDT.
+   *
+   * @param i the row index to select
+   */
   public void setSelectedRow(int i) {
     TABLE.setSelectedRow(i);
   }
@@ -615,6 +631,9 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
   }
 
   /**
+   * Returns the main panel that holds the table and its surrounding components, to be added to a
+   * window or tab.
+   *
    * @return The main component which has all components
    */
   public JComponent getComponent() {
@@ -649,6 +668,10 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return (new ColumnSelectionMenu(TABLE)).getComponent();
   }
 
+  /**
+   * Handles a plain single left click on the table. Does nothing by default; subclasses override it
+   * for per-cell click behaviour.
+   */
   public void handleMouseClick(MouseEvent e) {}
 
   /** Forwards a double click to the 'action key'. */
@@ -822,6 +845,10 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return ICON_AND_NAME_RENDERER;
   }
 
+  /**
+   * Returns the renderer for {@code SourceHolder} cells, creating and caching it on first use. Call
+   * on the EDT.
+   */
   protected TableCellRenderer getSourceRenderer() {
     if (SOURCE_RENDERER == null) {
       SOURCE_RENDERER = new SourceRenderer();
@@ -836,6 +863,10 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return ACTION_ICON_AND_NAME_RENDERER;
   }
 
+  /**
+   * Returns the renderer for search-result action cells, creating and caching it on first use. Call
+   * on the EDT.
+   */
   protected TableCellRenderer getSearchResultsActionsRenderer() {
     if (SEARCH_RESULT_ACTIONS_RENDERER == null) {
       SEARCH_RESULT_ACTIONS_RENDERER = new SearchResultActionsRenderer();
@@ -864,6 +895,10 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return DATE_RENDERER;
   }
 
+  /**
+   * Returns the renderer for {@link NameHolder} cells, creating and caching it on first use. Call
+   * on the EDT.
+   */
   protected TableCellRenderer getNameHolderRenderer() {
     if (NAME_HOLDER_RENDERER == null) {
       NAME_HOLDER_RENDERER = new NameHolderRenderer();
@@ -871,6 +906,10 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return NAME_HOLDER_RENDERER;
   }
 
+  /**
+   * Returns the shared renderer for a transfer's action buttons, creating it on first use. Call on
+   * the EDT.
+   */
   protected TransferActionsRenderer getTransferActionsRenderer() {
     if (TRANSFER_ACTIONS_RENDERER == null) {
       TRANSFER_ACTIONS_RENDERER = new TransferActionsRenderer();
@@ -878,6 +917,10 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return TRANSFER_ACTIONS_RENDERER;
   }
 
+  /**
+   * Returns the shared renderer for a transfer's seeding cell, creating it on first use. Call on
+   * the EDT.
+   */
   protected TransferSeedingRenderer getSeedingRenderer() {
     if (TRANSFER_SEEDING_RENDERER == null) {
       TRANSFER_SEEDING_RENDERER = new TransferSeedingRenderer();
@@ -885,6 +928,9 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return TRANSFER_SEEDING_RENDERER;
   }
 
+  /**
+   * Returns the shared payment-options cell renderer, creating it on first use. Call on the EDT.
+   */
   protected PaymentOptionsRenderer getPaymentOptionsRenderer() {
     if (PAYMENT_OPTIONS_RENDERER == null) {
       PAYMENT_OPTIONS_RENDERER = new PaymentOptionsRenderer();
@@ -892,6 +938,10 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return PAYMENT_OPTIONS_RENDERER;
   }
 
+  /**
+   * Returns the shared renderer for the action buttons of a transfer's file rows, creating it on
+   * first use. Call on the EDT.
+   */
   protected TransferDetailFilesActionsRenderer getTransferDetailFileActionsRenderer() {
     if (TRANSFER_DETAIL_FILE_ACTIONS_RENDERER == null) {
       TRANSFER_DETAIL_FILE_ACTIONS_RENDERER = new TransferDetailFilesActionsRenderer();
@@ -899,6 +949,11 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     return TRANSFER_DETAIL_FILE_ACTIONS_RENDERER;
   }
 
+  /**
+   * Runnable that re-sorts the table on the EDT when real-time sorting is on and the sorted column
+   * is dynamic, keeping the selection and skipping the work while a cell is being edited. Requests
+   * are coalesced: only one run is queued at a time.
+   */
   protected final class Resorter implements Runnable {
     private boolean active = false;
     private boolean force = false;

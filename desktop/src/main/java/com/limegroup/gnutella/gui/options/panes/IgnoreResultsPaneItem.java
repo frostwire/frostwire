@@ -80,6 +80,10 @@ public final class IgnoreResultsPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the banned-words list or the adult-filter checkbox differs from the saved
+   * {@code FilterSettings} values.
+   */
   public boolean isDirty() {
     List<?> model = Arrays.asList(FilterSettings.BANNED_WORDS.getValue());
     return !model.equals(RESULTS_LIST.getModel())

@@ -144,6 +144,14 @@ public final class AssociationPreferencePaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether a file-association checkbox differs from what the operating system currently
+   * reports as registered to FrostWire, or the always/ask/never choice differs from the saved
+   * {@code GRAB_ASSOCIATIONS} answer.
+   *
+   * <p>Associations whose registered state has not been read back yet (see {@link #initOptions()})
+   * are ignored.
+   */
   public boolean isDirty() {
     for (Map.Entry<JCheckBox, LimeAssociationOption> option : associations.entrySet()) {
       Boolean ours = registered.get(option.getValue());

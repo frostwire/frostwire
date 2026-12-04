@@ -31,6 +31,12 @@ import java.awt.event.MouseEvent;
 import javax.swing.*;
 
 /**
+ * Cell renderer that paints Play, Download and Share icons for an {@link AbstractActionsHolder}
+ * value. The icons are drawn semi-transparent and turn solid while the mouse is over the row; icons
+ * that do not apply to the row are blanked, not hidden. Mouse releases with the left button on an
+ * icon run {@link #onPlayAction()}, {@link #onDownloadAction()} or start sharing the holder's file
+ * as a torrent. Swing code, used on the EDT; the icons are loaded lazily on first construction.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -70,17 +76,33 @@ public abstract class AbstractActionsRenderer extends FWAbstractJPanelTableCellR
     }
   }
 
+  /**
+   * The holder of the row painted most recently, which the click handlers act on. Null until the
+   * first cell has been rendered.
+   */
   protected AbstractActionsHolder actionsHolder;
+
   private JLabel labelPlay;
   private JLabel labelDownload;
   private boolean showSolid;
 
+  /**
+   * Builds the three icon labels and loads the shared icons the first time any renderer is created.
+   */
   protected AbstractActionsRenderer() {
     setupUI();
   }
 
+  /**
+   * Starts playing or previewing the row in {@link #actionsHolder}. Called on the EDT when Play is
+   * clicked, only if the row is playable and not already playing.
+   */
   protected abstract void onPlayAction();
 
+  /**
+   * Starts downloading the row in {@link #actionsHolder}. Called on the EDT when Download is
+   * clicked, only if the row is downloadable.
+   */
   protected abstract void onDownloadAction();
 
   @Override

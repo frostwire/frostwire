@@ -13,11 +13,21 @@ public final class IconAndNameHolderImpl
   private final Icon _icon;
   private final String _name;
 
+  /**
+   * Creates a holder.
+   *
+   * @param icon the icon shown before the name; may be null
+   * @param name the text; may be null
+   */
   public IconAndNameHolderImpl(Icon icon, String name) {
     _icon = icon;
     _name = name;
   }
 
+  /**
+   * Orders holders by name using {@link AbstractTableMediator#compare(Object, Object)}, so the
+   * comparison ignores case and accents and sorts nulls first.
+   */
   public int compareTo(IconAndNameHolderImpl o) {
     return AbstractTableMediator.compare(_name, o._name);
   }
@@ -42,14 +52,17 @@ public final class IconAndNameHolderImpl
     return result;
   }
 
+  /** Returns the icon given at construction, possibly null. */
   public Icon getIcon() {
     return _icon;
   }
 
+  /** Returns the name given at construction, possibly null. */
   public String getName() {
     return _name;
   }
 
+  /** Returns the name, so the holder prints as its text. */
   public String toString() {
     return _name;
   }

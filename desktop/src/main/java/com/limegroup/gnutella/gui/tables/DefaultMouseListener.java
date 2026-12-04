@@ -8,6 +8,12 @@ import javax.swing.*;
 public final class DefaultMouseListener implements MouseListener {
   private final MouseObserver cm;
 
+  /**
+   * Creates a listener that translates raw mouse events into {@link MouseObserver} callbacks.
+   *
+   * @param mo the observer that receives popup triggers, right clicks, double clicks and single
+   *     clicks
+   */
   public DefaultMouseListener(MouseObserver mo) {
     this.cm = mo;
   }

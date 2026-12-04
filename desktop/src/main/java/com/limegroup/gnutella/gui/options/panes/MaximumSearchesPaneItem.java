@@ -102,6 +102,9 @@ public final class MaximumSearchesPaneItem extends AbstractPaneItem {
     return false;
   }
 
+  /**
+   * Returns whether the field differs from the saved {@code SearchSettings.PARALLEL_SEARCH} limit.
+   */
   public boolean isDirty() {
     return SearchSettings.PARALLEL_SEARCH.getValue() != _maxSearchesField.getValue();
   }
