@@ -6793,7 +6793,7 @@ msgstr "Naudoti įprasto interneto ir I2P bendraamžius, kaip FrostWire visada d
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr ""
+msgstr "Naudoti tik I2P bendrininkus. Reikia veikiančio I2P maršrutizatoriaus (būsenos juosta arba Parinktys > I2P), o žiniatinklio šaltiniai nenaudojami. Kol bet kuris torentas yra tik I2P, mišrusis režimas išjungtas visiems torentams."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -6801,7 +6801,7 @@ msgstr "Naudoti tik įprasto interneto bendraamžius. Geriausiomis pastangomis: 
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr ""
+msgstr "Sulaikyta: I2P maršrutizatorius išjungtas. Paleiskite jį iš būsenos juostos I2P ženklelio arba Parinktys > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."

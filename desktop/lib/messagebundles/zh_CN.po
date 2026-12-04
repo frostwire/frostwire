@@ -7350,7 +7350,7 @@ msgstr "同时使用普通互联网和 I2P 的对等节点，就像 FrostWire �
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr ""
+msgstr "仅使用 I2P 对等点。需要 I2P 路由器正在运行（状态栏或选项 > I2P），且不使用网络种子。只要有任何 torrent 为仅 I2P，所有 torrent 的混合模式都会关闭。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7358,7 +7358,7 @@ msgstr "仅使用普通互联网的对等节点。尽力而为：FrostWire 目�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr ""
+msgstr "已搁置：I2P 路由器已关闭。请从状态栏的 I2P 徽标或选项 > I2P 启动它。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."

@@ -7296,7 +7296,7 @@ msgstr "FrostWire가 항상 해온 대로 일반 인터넷과 I2P 피어를 사�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr ""
+msgstr "I2P 피어만 사용합니다. I2P 라우터가 실행 중이어야 하며(상태 표시줄 또는 옵션 > I2P) 웹 시드는 사용되지 않습니다. I2P 전용 토렌트가 하나라도 있으면 모든 토렌트에서 혼합 모드가 꺼집니다."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7304,7 +7304,7 @@ msgstr "일반 인터넷 피어만 사용합니다. 최선 노력: FrostWire는 
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr ""
+msgstr "대기 중: I2P 라우터가 꺼져 있습니다. 상태 표시줄의 I2P 배지나 옵션 > I2P에서 시작하세요."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."

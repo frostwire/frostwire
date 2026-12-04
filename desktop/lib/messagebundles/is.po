@@ -6999,7 +6999,7 @@ msgstr "Nota jafningja á venjulegu interneti og I2P, eins og FrostWire hefur al
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr ""
+msgstr "Nota aðeins I2P jafningja. Krefst þess að I2P beinirinn sé í gangi (stöðustika eða Valkostir > I2P) og vefsáðir eru ekki notaðir. Meðan einhver torrent er aðeins I2P er blönduð stilling óvirk fyrir öll torrent."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7007,7 +7007,7 @@ msgstr "Nota aðeins jafningja á venjulegu interneti. Eftir bestu getu: FrostWi
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr ""
+msgstr "Í bið: I2P beinirinn er slökktur. Ræstu hann af I2P merkinu á stöðustikunni eða í Valkostir > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."

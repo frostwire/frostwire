@@ -7411,7 +7411,7 @@ msgstr "Χρήση ομότιμων του κανονικού διαδικτύο
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr ""
+msgstr "Χρήση μόνο ομότιμων I2P. Απαιτεί δρομολογητή I2P σε λειτουργία (γραμμή κατάστασης ή Επιλογές > I2P) και δεν χρησιμοποιούνται web seeds. Όσο ένα torrent είναι μόνο I2P, η μικτή λειτουργία είναι απενεργοποιημένη για όλα τα torrent."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7419,7 +7419,7 @@ msgstr "Χρήση μόνο ομότιμων του κανονικού διαδ�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr ""
+msgstr "Σε αναμονή: ο δρομολογητής I2P είναι ανενεργός. Ξεκινήστε τον από το εικονίδιο I2P στη γραμμή κατάστασης ή από τις Επιλογές > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."

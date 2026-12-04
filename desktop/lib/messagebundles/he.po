@@ -6713,7 +6713,7 @@ msgstr "שימוש בעמיתים מהאינטרנט הרגיל וגם מ-I2P, �
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr ""
+msgstr "שימוש בעמיתי I2P בלבד. נדרש נתב I2P פועל (שורת המצב או אפשרויות > I2P), ומקורות רשת לא בשימוש. כל עוד טורנט כלשהו הוא I2P בלבד, המצב המעורב כבוי לכל הטורנטים."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -6721,7 +6721,7 @@ msgstr "שימוש בעמיתי האינטרנט הרגיל בלבד. במאמץ
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr ""
+msgstr "מושהה: נתב I2P כבוי. הפעילו אותו מתג I2P בשורת המצב או באפשרויות > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."
