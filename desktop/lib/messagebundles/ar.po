@@ -4389,7 +4389,7 @@ msgstr "خيارات"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
 msgid "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install."
-msgstr ""
+msgstr "يحتوي FrostWire على موجّه I2P خاص به مدمج: شغّله من شارة I2P في شريط الحالة أو من هنا، ولا حاجة لتثبيت أي شيء آخر."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
@@ -7264,32 +7264,32 @@ msgstr "التورنت المضبوط على الإنترنت العادي فق�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"
-msgstr ""
+msgstr "موجّه I2P المدمج"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "External I2P router"
-msgstr ""
+msgstr "موجّه I2P الخارجي"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr ""
+msgstr "يبدأ ويتوقف فورًا؛ لا حاجة للضغط على تطبيق."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
-msgstr ""
+msgstr "موجّه I2P: يعمل"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: off"
-msgstr ""
+msgstr "موجّه I2P: متوقف"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Start I2P router"
-msgstr ""
+msgstr "تشغيل موجّه I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Stop I2P router"
-msgstr ""
+msgstr "إيقاف موجّه I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr ""
+msgstr "خيارات I2P..."

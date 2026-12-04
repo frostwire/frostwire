@@ -4480,7 +4480,7 @@ msgstr "Opções de I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
 msgid "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install."
-msgstr ""
+msgstr "O FrostWire tem seu próprio roteador I2P embutido: inicie-o pelo selo I2P na barra de status ou daqui, não há mais nada para instalar."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
@@ -7523,32 +7523,32 @@ msgstr "Um torrent definido como somente internet comum funciona com o melhor es
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"
-msgstr ""
+msgstr "Roteador I2P embutido"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "External I2P router"
-msgstr ""
+msgstr "Roteador I2P externo"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr ""
+msgstr "Ele inicia e para na hora; você não precisa clicar em Aplicar."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
-msgstr ""
+msgstr "Roteador I2P: em execução"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: off"
-msgstr ""
+msgstr "Roteador I2P: desligado"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Start I2P router"
-msgstr ""
+msgstr "Iniciar o roteador I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Stop I2P router"
-msgstr ""
+msgstr "Parar o roteador I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr ""
+msgstr "Opções do I2P..."

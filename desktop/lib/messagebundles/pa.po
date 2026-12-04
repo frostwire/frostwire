@@ -4438,7 +4438,7 @@ msgstr "I2P Options"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
 msgid "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install."
-msgstr ""
+msgstr "FrostWire ਵਿੱਚ ਆਪਣਾ I2P ਰਾਊਟਰ ਪਹਿਲਾਂ ਤੋਂ ਸ਼ਾਮਲ ਹੈ: ਇਸਨੂੰ ਸਟੇਟਸ ਬਾਰ ਦੇ I2P ਬੈਜ ਤੋਂ ਜਾਂ ਇੱਥੋਂ ਸ਼ੁਰੂ ਕਰੋ, ਹੋਰ ਕੁਝ ਇੰਸਟਾਲ ਕਰਨ ਦੀ ਲੋੜ ਨਹੀਂ।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
@@ -6927,32 +6927,32 @@ msgstr "ਸਿਰਫ਼ ਆਮ ਇੰਟਰਨੈੱਟ ਉੱਤੇ ਸੈੱ�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"
-msgstr ""
+msgstr "ਬਿਲਟ-ਇਨ I2P ਰਾਊਟਰ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "External I2P router"
-msgstr ""
+msgstr "ਬਾਹਰੀ I2P ਰਾਊਟਰ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr ""
+msgstr "ਇਹ ਤੁਰੰਤ ਸ਼ੁਰੂ ਅਤੇ ਬੰਦ ਹੁੰਦਾ ਹੈ; ਲਾਗੂ ਕਰੋ ਦਬਾਉਣ ਦੀ ਲੋੜ ਨਹੀਂ।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
-msgstr ""
+msgstr "I2P ਰਾਊਟਰ: ਚੱਲ ਰਿਹਾ ਹੈ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: off"
-msgstr ""
+msgstr "I2P ਰਾਊਟਰ: ਬੰਦ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Start I2P router"
-msgstr ""
+msgstr "I2P ਰਾਊਟਰ ਸ਼ੁਰੂ ਕਰੋ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Stop I2P router"
-msgstr ""
+msgstr "I2P ਰਾਊਟਰ ਬੰਦ ਕਰੋ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr ""
+msgstr "I2P ਵਿਕਲਪ..."
