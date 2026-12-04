@@ -38,23 +38,40 @@ import java.io.Serializable;
 import java.lang.ref.WeakReference;
 
 /**
+ * Asks the user to confirm starting a download, showing the result's name and size, with a checkbox
+ * that controls the {@code PREF_KEY_GUI_SHOW_NEW_TRANSFER_DIALOG} preference. Pressing yes reports
+ * {@code BUTTON_POSITIVE} to the dialog click listener under {@link #TAG}.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
  */
 public class NewTransferDialog extends AbstractDialog {
 
+  /** Fragment tag, also the tag reported to the click listener. */
   public static final String TAG = getSuggestedTAG(NewTransferDialog.class);
 
   private static final String SEARCH_RESULT_DATA_KEY = "search_result_data";
   private static final String HIDE_CHECK_SHOW_KEY = "hide_check_show";
 
+  /** Fragment constructor; use {@link #newInstance} to build a usable dialog. */
   public NewTransferDialog() {
     super(R.layout.dialog_default_checkbox);
   }
 
+  /**
+   * Weak reference to the search result being confirmed, set by {@link #newInstance} so the click
+   * handler can retrieve it. May be cleared by the garbage collector.
+   */
   public static WeakReference<FileSearchResult> srRef;
 
+  /**
+   * Builds the dialog.
+   *
+   * @param sr the result about to be downloaded; its name and size are copied into the arguments
+   * @param hideCheckShow true to hide the "show this dialog" checkbox
+   * @param dialogClickListener receives the yes click
+   */
   public static NewTransferDialog newInstance(
       FileSearchResult sr, boolean hideCheckShow, OnDialogClickListener dialogClickListener) {
     NewTransferDialog f = new NewTransferDialog();

@@ -22,11 +22,15 @@ import com.frostwire.android.R;
 import com.frostwire.android.gui.views.AbstractActivity;
 
 /**
+ * Static About screen (layout {@code activity_about}), opened by tapping the title, version or
+ * build in the navigation drawer header. It has no logic of its own.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class AboutActivity extends AbstractActivity {
 
+  /** Creates the activity bound to the {@code activity_about} layout. */
   public AboutActivity() {
     super(R.layout.activity_about);
   }

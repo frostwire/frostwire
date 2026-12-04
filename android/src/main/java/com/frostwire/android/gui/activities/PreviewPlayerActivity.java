@@ -69,6 +69,12 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
+ * Streams a preview of a search result with ExoPlayer before it is downloaded, either audio (with
+ * the video surface shrunk to 1x1) or video with optional full screen. It is configured through
+ * intent extras ({@code displayName}, {@code source}, {@code thumbnailUrl}, {@code streamUrl},
+ * {@code hasVideo}, {@code audio}, {@code isFullScreen}) and {@link #srRef}, and it stops any other
+ * player and takes audio focus when it opens.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -79,7 +85,14 @@ public final class PreviewPlayerActivity extends AbstractActivity
         AudioManager.OnAudioFocusChangeListener {
 
   private static final Logger LOG = Logger.getLogger(PreviewPlayerActivity.class);
+
+  /**
+   * Weak reference to the search result being previewed, set by the caller before starting the
+   * activity. It can be cleared at any time by the garbage collector, so readers must handle a dead
+   * reference.
+   */
   public static WeakReference<FileSearchResult> srRef;
+
   private static String definitiveStreamUrl;
 
   private ExoPlayer exoPlayer;
@@ -97,6 +110,7 @@ public final class PreviewPlayerActivity extends AbstractActivity
   private boolean isVertical;
   private android.media.AudioFocusRequest mAudioFocusRequest;
 
+  /** Creates the activity bound to the {@code activity_preview_player} layout. */
   public PreviewPlayerActivity() {
     super(R.layout.activity_preview_player);
   }
@@ -558,6 +572,11 @@ public final class PreviewPlayerActivity extends AbstractActivity
     finish();
   }
 
+  /**
+   * Stops the in-app media player if it is playing and asks other music apps to pause with a {@code
+   * com.android.music.musicservicecommand} broadcast when one is active, so the preview is the only
+   * sound.
+   */
   public void stopAnyOtherPlayers() {
     try {
       final CoreMediaPlayer mediaPlayer = Engine.instance().getMediaPlayer();

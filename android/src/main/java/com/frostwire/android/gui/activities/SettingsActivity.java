@@ -31,6 +31,10 @@ import com.frostwire.android.gui.fragments.preference.ApplicationPreferencesFrag
 import com.frostwire.android.gui.views.AbstractActivity;
 
 /**
+ * Hosts the preference screens. It shows the fragment named by {@link #EXTRA_SHOW_FRAGMENT} (the
+ * application preferences fragment when absent); opening a nested preference screen starts a new
+ * instance of this activity with that fragment, since only the single-pane layout is implemented.
+ *
  * @author gubatron
  * @author aldenml
  * @author grzesiekrzaca
@@ -64,6 +68,7 @@ public final class SettingsActivity extends AbstractActivity
   // see PreferenceFragment source code
   private final boolean singlePane;
 
+  /** Creates the activity bound to the {@code activity_settings} layout, in single-pane mode. */
   public SettingsActivity() {
     super(R.layout.activity_settings);
     singlePane = true;

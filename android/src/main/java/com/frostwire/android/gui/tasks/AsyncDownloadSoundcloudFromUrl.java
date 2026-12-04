@@ -34,6 +34,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
+ * Resolves a pasted SoundCloud URL into downloadable tracks and offers them in a confirmation
+ * dialog. The work starts from the constructor: the URL is resolved over HTTP on the DOWNLOADER
+ * handler thread (10 s timeout, a {@code ?in=} playlist suffix is dropped) and the result is
+ * handled on the UI thread, which shows an error message when nothing was found. The context must
+ * be a {@code MainActivity}.
+ *
  * @author aldenml
  * @author gubatron
  */
@@ -41,6 +47,13 @@ public final class AsyncDownloadSoundcloudFromUrl {
   @SuppressWarnings("unused")
   private static final Logger LOG = Logger.getLogger(AsyncDownloadSoundcloudFromUrl.class);
 
+  /**
+   * Starts the asynchronous resolution at once.
+   *
+   * @param ctx the {@code MainActivity} that will show the dialog; it is cast to that type when the
+   *     results arrive
+   * @param soundcloudUrl a SoundCloud track or playlist URL
+   */
   public AsyncDownloadSoundcloudFromUrl(Context ctx, String soundcloudUrl) {
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.DOWNLOADER,

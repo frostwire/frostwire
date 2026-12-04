@@ -83,11 +83,21 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
   /** TODOS: 1. Add an optional text filter control that will be connected to the adapter. */
   private CompoundButton.OnCheckedChangeListener selectAllCheckboxOnCheckedChangeListener;
 
+  /** How the user picks items in the list; also decides the layout of each row. */
   public enum SelectionMode {
+    /** No selection controls: every item is taken as accepted when the user confirms. */
     NO_SELECTION,
+    /** One item at a time, picked with radio buttons. */
     SINGLE_SELECTION,
+    /** Any number of items, picked with checkboxes, with a select-all checkbox. */
     MULTIPLE_SELECTION;
 
+    /**
+     * Converts an enum ordinal, as stored in the dialog arguments, back to the mode.
+     *
+     * @param n a {@code SelectionMode} ordinal
+     * @return the matching mode, {@code NO_SELECTION} for any other value
+     */
     public static SelectionMode fromInt(int n) {
       SelectionMode selectionMode = SelectionMode.NO_SELECTION;
       if (n == SelectionMode.MULTIPLE_SELECTION.ordinal()) {
@@ -99,23 +109,47 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
     }
   }
 
+  /** Fragment tag used when showing a confirm-list dialog. */
   protected static final String TAG = "confirm_list_dialog";
 
   private SelectionMode selectionMode;
   private Dialog dlg;
   private OnCancelListener onCancelListener;
+
+  /**
+   * Listener of the positive button, created by {@link #createOnYesListener()} when the dialog is
+   * initialized or set with {@code setOnYesListener}.
+   */
   protected OnClickListener onYesListener;
+
   private ConfirmListDialogDefaultAdapter<T> adapter;
 
+  /**
+   * Creates the listener of the positive (yes) button. It is called while the dialog's components
+   * are initialized, and the button is only wired if the result is not null.
+   *
+   * @return the click listener, or null to leave the button without an action
+   */
   protected abstract OnClickListener createOnYesListener();
 
   /** rebuilds list of objects from json and does listView.setAdapter(YourAdapter(theObjectList)) */
   public abstract List<T> deserializeData(String listDataInJSON);
 
+  /**
+   * Creates the dialog bound to the {@code dialog_confirm_list} layout. As with every fragment,
+   * subclasses need a public no-argument constructor; their data goes in through {@link
+   * #prepareArguments}.
+   */
   public AbstractConfirmListDialog() {
     super(R.layout.dialog_confirm_list);
   }
 
+  /**
+   * Shows the dialog, catching and logging the failure that Android throws when the activity's
+   * state was already saved ({@code IllegalStateException}), so the caller never crashes.
+   *
+   * @param manager the fragment manager of the host activity
+   */
   public void show(FragmentManager manager) {
     try {
       super.show(manager);
@@ -217,6 +251,9 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
     selectAllCheckbox.setOnCheckedChangeListener(selectAllCheckboxOnCheckedChangeListener);
   }
 
+  /**
+   * Returns the title passed to {@code prepareArguments}, or null if the arguments are not set yet.
+   */
   public String getDialogTitle() {
     Bundle bundle = getArguments();
     if (bundle != null) {
@@ -225,6 +262,15 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
     return null;
   }
 
+  /**
+   * Creates the adapter that renders the deserialized items.
+   *
+   * @param context the hosting activity
+   * @param listData the items rebuilt by {@link #deserializeData}
+   * @param selectionMode how the user may select items
+   * @param bundle the dialog arguments, including any restored selection state
+   * @return the adapter that the list view will use
+   */
   public abstract ConfirmListDialogDefaultAdapter<T> createAdapter(
       Context context, List<T> listData, SelectionMode selectionMode, Bundle bundle);
 
@@ -322,12 +368,19 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
     onYesListener = listener;
   }
 
-  @SuppressWarnings("unused")
   /** In case we want to do something before dismissing the dialog. (Unused at the moment) */
+  @SuppressWarnings("unused")
   void setOnCancelListener(OnCancelListener l) {
     onCancelListener = l;
   }
 
+  /**
+   * Returns the items the user chose, according to the selection mode: the checked items for
+   * multiple selection, the one selected item for single selection, and all the items for no
+   * selection. Empty when the adapter has not been created yet.
+   *
+   * @return a new set the caller can modify
+   */
   public Set<T> getChecked() {
     Set<T> result = new HashSet<>();
     if (adapter != null) {
@@ -342,6 +395,10 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
     return result;
   }
 
+  /**
+   * Returns every item shown, in the adapter's order, or an empty list when the adapter has not
+   * been created yet.
+   */
   @SuppressWarnings("unchecked")
   public List<T> getList() {
     List<T> result = (List<T>) Collections.EMPTY_LIST;
@@ -351,6 +408,11 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
     return result;
   }
 
+  /**
+   * Returns which items are checked, as one flag per adapter item in list order. The result is
+   * empty when nothing is checked or the adapter is missing. Checked items must implement {@code
+   * equals} and {@code hashCode}, otherwise they are logged and left out.
+   */
   public boolean[] getSelected() {
     boolean[] result = new boolean[0];
     if (adapter != null) {
@@ -375,6 +437,10 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
     return result;
   }
 
+  /**
+   * Returns the item picked in single-selection mode, or null when the adapter does not exist or
+   * nothing is selected.
+   */
   public T getSelectedItem() {
     if (adapter == null) {
       return null;
@@ -462,6 +528,10 @@ public abstract class AbstractConfirmListDialog<T> extends AbstractDialog
     updateSelectedInBundle();
   }
 
+  /**
+   * Returns the adapter backing the list, or null before the dialog's components are initialized or
+   * when there were no items to show.
+   */
   public ConfirmListDialogDefaultAdapter<T> getAdapter() {
     return adapter;
   }

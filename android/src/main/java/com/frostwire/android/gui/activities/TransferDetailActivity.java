@@ -50,6 +50,12 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 import java.util.List;
 
+/**
+ * Detail screen of one BitTorrent transfer: a header plus a tabbed pager of detail fragments (the
+ * last selected tab is remembered in the configuration). The transfer is looked up by the {@code
+ * infoHash} string extra of the intent; if it cannot be found the activity shows a message and
+ * finishes. It refreshes through a {@code TimerService} subscription every 2 seconds.
+ */
 public class TransferDetailActivity extends AbstractActivity implements TimerObserver {
   private static final int TRANSFER_DETAIL_ACTIVITY_TIMER_INTERVAL_IN_SECS = 2;
   private static TimerSubscription subscription;
@@ -61,6 +67,7 @@ public class TransferDetailActivity extends AbstractActivity implements TimerObs
   private HeaderBanner headerBanner;
   private TabLayoutMediator tabLayoutMediator;
 
+  /** Creates the activity bound to the {@code activity_transfer_detail} layout. */
   public TransferDetailActivity() {
     super(R.layout.activity_transfer_detail);
   }

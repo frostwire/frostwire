@@ -27,6 +27,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
+ * Localized, user-visible text for each {@code TransferState}, loaded once from the string
+ * resources of the first context it was created with.
+ *
  * @author aldenml
  * @author gubatron
  * @author marcelinkaaa
@@ -42,6 +45,11 @@ public final class TransferStateStrings {
     stringsMap = initTransferStateStringMap(ctx);
   }
 
+  /**
+   * Returns the singleton, building it on first use. Thread-safe.
+   *
+   * @param context any context; its string resources are read on the first call only
+   */
   public static TransferStateStrings getInstance(@NonNull Context context) {
     synchronized (singletonLock) {
       if (INSTANCE == null) {
@@ -51,6 +59,11 @@ public final class TransferStateStrings {
     }
   }
 
+  /**
+   * Returns the localized label of a state.
+   *
+   * @return the text, an empty string for {@code UNKNOWN}, or null for a state without a label
+   */
   public String get(TransferState stateEnum) {
     return stringsMap.get(stateEnum);
   }

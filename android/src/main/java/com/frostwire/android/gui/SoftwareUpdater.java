@@ -36,6 +36,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * Checks the FrostWire update server for a newer build and applies the remote configuration it
+ * carries: which search engines are active, the VPN-support threshold and the SoundCloud
+ * credentials. When a newer build exists it tells the navigation menu and shows the update dialog.
+ * The check is throttled to once every 10 minutes.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -60,10 +65,18 @@ public final class SoftwareUpdater {
     static final SoftwareUpdater INSTANCE = new SoftwareUpdater();
   }
 
+  /** Returns the singleton instance. */
   public static SoftwareUpdater getInstance() {
     return Loader.INSTANCE;
   }
 
+  /**
+   * Downloads the update description on the MISC handler thread, then back on the UI thread
+   * broadcasts {@code ACTION_NOTIFY_UPDATE_AVAILABLE} and, if the running build is older, shows the
+   * update dialog. Calls made less than 10 minutes after the previous one do nothing.
+   *
+   * @param activity the activity that hosts the dialog
+   */
   public void checkForUpdate(final MainActivity activity) {
     long now = System.currentTimeMillis();
     if (now - updateTimestamp < UPDATE_MESSAGE_TIMEOUT) {
@@ -86,6 +99,13 @@ public final class SoftwareUpdater {
     return oldVersion && update != null && update.u != null;
   }
 
+  /**
+   * Updates the navigation menu and shows {@link SoftwareUpdaterDialog} with the APK URL, update
+   * messages and changelog of the last downloaded description. Must run on the main thread. On
+   * failure it logs and resets the throttle so the next resume tries again.
+   *
+   * @param activity the host activity
+   */
   public void notifyUserAboutUpdate(final MainActivity activity) {
     try {
       activity.updateNavigationMenu(true);

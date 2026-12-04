@@ -89,13 +89,26 @@ import java.util.Stack;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.commons.io.IOUtils;
 
+/**
+ * The app's single main screen: a navigation drawer with the Search and Transfers fragments shown
+ * and hidden in place, a mini player, the permission flows and the shutdown logic. It also handles
+ * the intents that arrive in {@code onNewIntent} (show transfers, request shutdown, go home, music
+ * player requests, download-finished notifications). The most recently created instance is
+ * available through {@link #instance()}.
+ */
 public class MainActivity extends AbstractActivity
     implements OnDialogClickListener,
         ServiceConnection,
         ActivityCompat.OnRequestPermissionsResultCallback {
 
   private static final Logger LOG = Logger.getLogger(MainActivity.class);
+
+  /**
+   * Legacy request code for the promo video preview; it is no longer read, since the preview is
+   * launched through the Activity Result API (see {@link #launchPromoVideoPreview}).
+   */
   public static final int PROMO_VIDEO_PREVIEW_RESULT_CODE = 100;
+
   private static final String FRAGMENTS_STACK_KEY = "fragments_stack";
   private static final String CURRENT_FRAGMENT_KEY = "current_fragment";
   private static final String LAST_BACK_DIALOG_ID = "last_back_dialog";
@@ -122,6 +135,10 @@ public class MainActivity extends AbstractActivity
   // Launcher registered in onCreate() for promo video preview (replaces startActivityForResult)
   private ActivityResultLauncher<Intent> promoVideoPreviewLauncher;
 
+  /**
+   * Creates the controller, the back stack of fragment ids and the permission checkers, and records
+   * this as the instance returned by {@link #instance()}.
+   */
   public MainActivity() {
     super(R.layout.activity_main);
     controller = new MainController(this);
@@ -131,10 +148,15 @@ public class MainActivity extends AbstractActivity
     lastInstance = this;
   }
 
+  /**
+   * Returns the most recently constructed or created MainActivity, which can be a finished one, or
+   * null if none was ever created. Not cleared when the activity is destroyed.
+   */
   public static MainActivity instance() {
     return lastInstance;
   }
 
+  /** Shows the Transfers fragment with the status tab for all transfers selected. */
   public void switchToTransfers() {
     controller.showTransfers(TransfersFragment.TransferStatus.ALL);
   }
@@ -157,6 +179,11 @@ public class MainActivity extends AbstractActivity
     return true;
   }
 
+  /**
+   * Back-button handling: closes the navigation drawer if open; otherwise pops the fragment back
+   * stack and shows the previous fragment; with nothing left to pop it asks the user to confirm
+   * leaving. Called from the activity's back-pressed callback on the main thread.
+   */
   public void handleOnBackPressed() {
     if (navigationMenu.isOpen()) {
       navigationMenu.hide();
@@ -179,6 +206,11 @@ public class MainActivity extends AbstractActivity
     updateHeader(getCurrentFragment());
   }
 
+  /**
+   * Shuts the whole app down once (repeated calls are ignored): cancels the search, asks the music
+   * playback service to stop, finishes this activity, cancels all pending HTTP requests, stops
+   * every handler thread and shuts the {@link com.frostwire.android.gui.services.Engine} down.
+   */
   public void shutdown() {
     if (shuttingDown.get()) {
       return;
@@ -258,6 +290,13 @@ public class MainActivity extends AbstractActivity
     setupActionBar();
   }
 
+  /**
+   * Creates the navigation menu if needed and, when an update exists, flags it in the intent and
+   * shows the update button in the drawer header. Must run on the main thread (it crashes
+   * otherwise).
+   *
+   * @param updateAvailable true when a newer FrostWire build was found
+   */
   public void updateNavigationMenu(boolean updateAvailable) {
     SystemUtils.ensureUIThreadOrCrash("MainActivity::onAdsPausedAsyncFinished");
     LOG.info("updateNavigationMenu(" + updateAvailable + ")");
@@ -561,6 +600,10 @@ public class MainActivity extends AbstractActivity
     dlg.show(getSupportFragmentManager());
   }
 
+  /**
+   * Shows the confirmation dialog that ends in {@link #shutdown()}. Does nothing if the fragment
+   * manager already saved its state, since showing a dialog would then throw.
+   */
   public void showShutdownDialog() {
     if (getSupportFragmentManager().isStateSaved()) {
       LOG.warn("showShutdownDialog() aborted: FragmentManager state is already saved.");
@@ -575,6 +618,14 @@ public class MainActivity extends AbstractActivity
     dlg.show(getSupportFragmentManager());
   }
 
+  /**
+   * Handles the positive button of this activity's own dialogs: the last-back dialog sends the task
+   * to the background, the shutdown dialog calls {@link #shutdown()}. Other tags and negative
+   * buttons are ignored.
+   *
+   * @param tag the dialog's tag
+   * @param which the {@code Dialog.BUTTON_*} constant that was clicked
+   */
   public void onDialogClick(String tag, int which) {
     String[] mainActivityDialogTags = {LAST_BACK_DIALOG_ID, SHUTDOWN_DIALOG_ID};
     boolean mainActivityShouldHandleThisClick = Arrays.asList(mainActivityDialogTags).contains(tag);
@@ -597,6 +648,10 @@ public class MainActivity extends AbstractActivity
     shutdown();
   }
 
+  /**
+   * Invalidates the options menu and checks the drawer item that corresponds to the fragment
+   * currently shown. Must run on the main thread.
+   */
   public void syncNavigationMenu() {
     invalidateOptionsMenu();
     navigationMenu.updateCheckedItem(getNavMenuIdByFragment(getCurrentFragment()));
@@ -713,6 +768,12 @@ public class MainActivity extends AbstractActivity
     }
   }
 
+  /**
+   * Maps a navigation menu item to the fragment it shows.
+   *
+   * @param id {@code R.id.menu_main_search} or {@code R.id.menu_main_transfers}
+   * @return the Search or Transfers fragment, null for any other id
+   */
   public Fragment getFragmentByNavMenuId(int id) {
     if (id == R.id.menu_main_search) {
       return search;
@@ -732,10 +793,15 @@ public class MainActivity extends AbstractActivity
     return menuId;
   }
 
+  /**
+   * Shows the given fragment, hiding the others, and pushes it on the back stack. Does nothing for
+   * null or the fragment already shown.
+   */
   public void switchContent(Fragment fragment) {
     switchContent(fragment, true);
   }
 
+  /** Returns the fragment currently shown, or null before the initial fragment is set up. */
   public Fragment getCurrentFragment() {
     return currentFragment;
   }
@@ -784,8 +850,10 @@ public class MainActivity extends AbstractActivity
     navigationMenu = new NavigationMenu(controller, drawerLayout, toolbar);
   }
 
+  /** Required by {@link ServiceConnection}; intentionally does nothing. */
   public void onServiceConnected(final ComponentName name, final IBinder service) {}
 
+  /** Required by {@link ServiceConnection}; intentionally does nothing. */
   public void onServiceDisconnected(final ComponentName name) {}
 
   @Override
@@ -799,6 +867,12 @@ public class MainActivity extends AbstractActivity
     super.onRequestPermissionsResult(requestCode, permissions, grantResults);
   }
 
+  /**
+   * Brings {@code MainActivity} to the front with {@code ACTION_SHOW_TRANSFERS}, clearing the
+   * activities above it, so the Transfers screen shows the latest state. Failures are logged.
+   *
+   * @param context a context able to start activities
+   */
   public static void refreshTransfers(Context context) {
     Intent intent =
         new Intent(context, MainActivity.class)

@@ -56,6 +56,10 @@ import java.util.List;
  */
 public class PeerCatalogActivity extends AbstractActivity {
 
+  /**
+   * Intent extra holding the browsed peer's 32-byte public key, encoded as unpadded or padded
+   * URL-safe Base64. Without a valid value the screen shows its empty state.
+   */
   public static final String EXTRA_PEER_PUB = "peer_pub";
 
   private static final Logger LOG = Logger.getLogger(PeerCatalogActivity.class);
@@ -65,6 +69,7 @@ public class PeerCatalogActivity extends AbstractActivity {
   private TextView emptyView;
   private ProgressBar progress;
 
+  /** Creates the activity bound to the {@code activity_peer_catalog} layout. */
   public PeerCatalogActivity() {
     super(R.layout.activity_peer_catalog);
   }

@@ -29,9 +29,18 @@ import android.widget.AbsListView;
  */
 public final class ScrollListeners {
 
+  /**
+   * Forwards every scroll event to several listeners in order; a listener that throws is skipped
+   * and does not stop the others.
+   */
   public static final class ComposedOnScrollListener implements AbsListView.OnScrollListener {
     private final AbsListView.OnScrollListener[] listeners;
 
+    /**
+     * Creates the composition.
+     *
+     * @param listeners the listeners to notify, in order
+     */
     public ComposedOnScrollListener(AbsListView.OnScrollListener... listeners) {
       this.listeners = listeners;
     }
@@ -61,6 +70,10 @@ public final class ScrollListeners {
     }
   }
 
+  /**
+   * Enables the list's fast-scroll handle only while the list is moving, so it is hidden when the
+   * list is idle.
+   */
   public static class FastScrollDisabledWhenIdleOnScrollListener
       implements AbsListView.OnScrollListener {
 

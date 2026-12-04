@@ -35,14 +35,25 @@ public final class AndroidSearchEngines {
     }
   }
 
+  /**
+   * Returns the process-wide search engine registry, created lazily on first access (thread-safe
+   * through class initialization).
+   */
   public static SearchEngines registry() {
     return Holder.REGISTRY;
   }
 
+  /** Returns the Android adapter the registry was built from, the same instance on every call. */
   public static AndroidSearchEngineAdapter adapter() {
     return Holder.ADAPTER;
   }
 
+  /**
+   * Looks up an engine in the shared registry.
+   *
+   * @param id the engine identifier
+   * @return the engine registered for {@code id}, as returned by {@link SearchEngines#byId}
+   */
   public static SearchEngine byId(SearchEngineID id) {
     return registry().byId(id);
   }

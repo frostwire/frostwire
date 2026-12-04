@@ -32,11 +32,22 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/**
+ * Dialog that lets the user pick one format or quality among the downloadable options found for a
+ * page (single selection); yes starts the chosen download.
+ */
 public class TellurideSearchResultDownloadDialog
     extends AbstractConfirmListDialog<TellurideSearchResult> {
 
   private static final Logger LOG = Logger.getLogger(TellurideSearchResultDownloadDialog.class);
 
+  /**
+   * Shows the dialog unless one is already on screen.
+   *
+   * @param ctx used to read the dialog texts
+   * @param fragmentManager the host's fragment manager
+   * @param listData the options to offer
+   */
   public static void show(
       Context ctx, FragmentManager fragmentManager, List<TellurideSearchResult> listData) {
     String dialogTag = "TELLURIDE_SEARCH_RESULT_DOWNLOAD_DIALOG";
@@ -51,6 +62,12 @@ public class TellurideSearchResultDownloadDialog
     dlg.show(fragmentManager, dialogTag);
   }
 
+  /**
+   * Builds the dialog in single-selection mode, serializing the options to JSON in its arguments.
+   *
+   * @param ctx used to read the dialog texts
+   * @param listData the options to offer
+   */
   public static TellurideSearchResultDownloadDialog newInstance(
       Context ctx, List<TellurideSearchResult> listData) {
     TellurideSearchResultDownloadDialog dlg = new TellurideSearchResultDownloadDialog();
@@ -103,8 +120,19 @@ public class TellurideSearchResultDownloadDialog
     List<TellurideSearchResult> listData;
   }
 
+  /**
+   * Row adapter showing each option's name, size and thumbnail, with an audio or video icon chosen
+   * from whether the name contains "audio".
+   */
   public static class TellurideSearchResultDownloadDialogAdapter
       extends ConfirmListDialogDefaultAdapter<TellurideSearchResult> {
+    /**
+     * Creates the adapter.
+     *
+     * @param context the hosting context
+     * @param list the options to show
+     * @param selectionMode the dialog's selection mode
+     */
     public TellurideSearchResultDownloadDialogAdapter(
         Context context, List<TellurideSearchResult> list, SelectionMode selectionMode) {
       super(context, list, selectionMode);

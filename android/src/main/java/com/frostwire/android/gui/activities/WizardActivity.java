@@ -33,6 +33,11 @@ import com.frostwire.android.gui.views.WizardPageView;
 import com.frostwire.android.gui.views.WizardPageView.OnCompleteListener;
 
 /**
+ * First-run wizard that pages through a {@code ViewFlipper} of {@code WizardPageView}s. The Next
+ * button is enabled only when the current page reports it is complete; finishing the last page
+ * marks the terms as accepted and the initial settings as complete and stores the installation
+ * time. Pressing back on the first page shuts the app down.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -43,6 +48,7 @@ public class WizardActivity extends AbstractActivity {
   private ViewFlipper viewFlipper;
   private View currentPageView;
 
+  /** Creates the activity bound to the {@code activity_wizard} layout. */
   public WizardActivity() {
     super(R.layout.activity_wizard);
     completeListener =

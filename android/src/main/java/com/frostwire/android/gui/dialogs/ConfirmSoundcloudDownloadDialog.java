@@ -34,9 +34,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Confirmation dialog for downloading tracks of a SoundCloud playlist: lists the tracks with
+ * checkboxes and, on yes, starts a download for each checked one and shows the transfers.
+ */
 public class ConfirmSoundcloudDownloadDialog
     extends AbstractConfirmListDialog<SoundcloudSearchResult> {
 
+  /**
+   * Builds the dialog in multiple-selection mode. The tracks are kept in a static map keyed by a
+   * random id (the last 8 dialogs are remembered), because the live results cannot be serialized.
+   *
+   * @param ctx used for starting the downloads
+   * @param dialogTitle the dialog title
+   * @param dialogText the explanatory text under the title
+   * @param listData the tracks to offer
+   */
   public static ConfirmSoundcloudDownloadDialog newInstance(
       Context ctx, String dialogTitle, String dialogText, List<SoundcloudSearchResult> listData) {
     ConfirmSoundcloudDownloadDialog dlg = new ConfirmSoundcloudDownloadDialog();

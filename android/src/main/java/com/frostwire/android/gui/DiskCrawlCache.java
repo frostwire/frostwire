@@ -28,6 +28,10 @@ import java.io.File;
 import org.apache.commons.io.IOUtils;
 
 /**
+ * On-disk {@link CrawlCache} that stores torrent-crawl results as raw bytes under the app cache
+ * directory {@code search/}, capped at 50 MB. Every operation swallows failures: if the underlying
+ * disk cache cannot be created, all calls become no-ops ({@code get} returns null, sizes are 0).
+ *
  * @author gubatron
  * @author aldenml
  */

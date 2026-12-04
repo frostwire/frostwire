@@ -30,6 +30,12 @@ import com.frostwire.jlibtorrent.swig.byte_vector;
 import com.frostwire.jlibtorrent.swig.sha1_hash;
 import com.frostwire.util.Hex;
 
+/**
+ * Remembers which torrents already produced a "download finished" notification, so a restart or
+ * re-announce does not notify again. The info-hashes live in a 256-bit bloom filter persisted as
+ * hex in a DataStore preference, which makes lookups probabilistic: a false positive suppresses a
+ * notification, a false negative cannot happen. If native setup fails the storage disables itself.
+ */
 public final class NotifiedStorage {
 
   private static final com.frostwire.util.Logger LOG =
@@ -59,6 +65,13 @@ public final class NotifiedStorage {
     }
   }
 
+  /**
+   * Tells whether the info-hash was recorded.
+   *
+   * @param infoHash 40-character hex SHA-1 info-hash
+   * @return true if it was probably added before; false if not, if the argument is null or not 40
+   *     characters, or if the storage is disabled
+   */
   public boolean contains(String infoHash) {
     if (hashes == null || infoHash == null || infoHash.length() != 40) {
       return false;
@@ -77,6 +90,12 @@ public final class NotifiedStorage {
     return false;
   }
 
+  /**
+   * Records an info-hash and writes the whole filter to the preferences. Ignores null, wrong-length
+   * values and a disabled storage.
+   *
+   * @param infoHash 40-character hex SHA-1 info-hash
+   */
   public void add(String infoHash) {
     if (hashes == null || infoHash == null || infoHash.length() != 40) {
       return;

@@ -37,15 +37,28 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * Dialog that announces a new FrostWire version with the localized update message and the changelog
+ * as a bulleted list. Yes opens the APK URL when there is one, otherwise the Google Play or
+ * download page.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SoftwareUpdaterDialog extends AbstractDialog {
 
+  /** Fragment constructor; use {@link #newInstance} to build a usable dialog. */
   public SoftwareUpdaterDialog() {
     super(R.layout.dialog_default_update);
   }
 
+  /**
+   * Builds the dialog.
+   *
+   * @param apkDownloadURL direct download link of the new APK, or null to use the store or download
+   *     page
+   * @param updateMessages update message by locale; the one matching the device locale is shown
+   * @param changelog the changelog lines, which may contain HTML; must not be null
+   */
   public static SoftwareUpdaterDialog newInstance(
       final String apkDownloadURL,
       final Map<String, String> updateMessages,

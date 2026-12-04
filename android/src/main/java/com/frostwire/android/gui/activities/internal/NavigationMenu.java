@@ -48,6 +48,10 @@ import com.frostwire.util.Logger;
 import com.google.android.material.navigation.NavigationView;
 
 /**
+ * The main navigation drawer: wires the {@code NavigationView} to {@link MainController}, fills the
+ * header (app name, version, build, update button) and keeps the ad item in sync. Its public
+ * methods must run on the main thread and crash otherwise.
+ *
  * @author aldenml
  * @author gubatron
  * @author marcelinkaaa
@@ -62,6 +66,13 @@ public final class NavigationMenu {
   private final AdMenuItemView menuRemoveAdsItem;
   private int checkedNavViewMenuItemId = -1;
 
+  /**
+   * Builds the drawer on the main thread and registers its toggle with the layout.
+   *
+   * @param controller used to reach the activity and perform the menu actions
+   * @param drawerLayout the layout that holds the drawer
+   * @param toolbar the toolbar the drawer toggle is attached to
+   */
   public NavigationMenu(MainController controller, DrawerLayout drawerLayout, Toolbar toolbar) {
     this.controller = controller;
     this.drawerLayout = drawerLayout;
@@ -73,31 +84,45 @@ public final class NavigationMenu {
     refreshMenuRemoveAdsItem();
   }
 
+  /** Returns true when the drawer is currently open. */
   public boolean isOpen() {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::isOpen");
     return drawerLayout.isDrawerOpen(navView);
   }
 
+  /** Opens the drawer. */
   public void show() {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::show");
     drawerLayout.openDrawer(navView);
   }
 
+  /** Closes the drawer. */
   public void hide() {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::hide");
     drawerLayout.closeDrawer(navView);
   }
 
+  /**
+   * Forwards a configuration change to the drawer toggle so the icon matches the new orientation.
+   *
+   * @param newConfig the new configuration
+   */
   public void onConfigurationChanged(Configuration newConfig) {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::onConfigurationChanged");
     drawerToggle.onConfigurationChanged(newConfig);
   }
 
+  /** Synchronizes the drawer toggle icon with the drawer state; call from {@code onPostCreate}. */
   public void syncState() {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::syncState");
     drawerToggle.syncState();
   }
 
+  /**
+   * Marks a menu item as checked.
+   *
+   * @param menuItemId the id of the menu item to check
+   */
   public void updateCheckedItem(int menuItemId) {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::updateCheckedItem");
     navView.setCheckedItem(menuItemId);
@@ -224,6 +249,7 @@ public final class NavigationMenu {
         });
   }
 
+  /** Makes the update button of the drawer header visible. */
   public void onUpdateAvailable() {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::onUpdateAvailable");
     View navViewHeader = navView.getHeaderView(0);
@@ -231,6 +257,7 @@ public final class NavigationMenu {
     updateButton.setVisibility(View.VISIBLE);
   }
 
+  /** Returns the menu item last selected, or the Search item if none was selected yet. */
   public MenuItem getCheckedItem() {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::getCheckedItem");
     return navView
@@ -239,6 +266,11 @@ public final class NavigationMenu {
             checkedNavViewMenuItemId != -1 ? checkedNavViewMenuItemId : R.id.menu_main_search);
   }
 
+  /**
+   * Lets the drawer toggle handle an action bar item, e.g. the home button that opens the drawer.
+   *
+   * @param item the selected item
+   */
   public void onOptionsItemSelected(MenuItem item) {
     SystemUtils.ensureUIThreadOrCrash("NavigationMenu::onOptionsItemSelected");
     drawerToggle.onOptionsItemSelected(item);

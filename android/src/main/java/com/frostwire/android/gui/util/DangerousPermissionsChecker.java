@@ -38,6 +38,14 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 
 /**
+ * Requests and checks one group of runtime permissions for an activity, chosen by the request code:
+ * media/storage access ({@code EXTERNAL_STORAGE_PERMISSIONS_REQUEST_CODE}, whose permission set
+ * depends on the Android version: granular {@code READ_MEDIA_*} on 13+, {@code
+ * READ_EXTERNAL_STORAGE} on 11+, read and write below) or {@code POST_NOTIFICATIONS}. The activity
+ * is held weakly. As the result callback it starts follow-up work: fixing playlist ownership once
+ * storage is granted, creating the music playback service once notifications are granted. It also
+ * tracks the write-settings permission needed to set a ringtone.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -50,6 +58,7 @@ public final class DangerousPermissionsChecker<
   /** Asks for both READ_EXTERNAL_STORAGE and WRITE_EXTERNAL_STORAGE */
   public static final int EXTERNAL_STORAGE_PERMISSIONS_REQUEST_CODE = 0x000A; // 10
 
+  /** Request code (11) of the {@code POST_NOTIFICATIONS} permission request. */
   public static final int POST_NOTIFICATIONS_PERMISSIONS_REQUEST_CODE = 0x000B; // 11
 
   // HACK: just couldn't find another way, and this saved a lot of overcomplicated logic in the
@@ -60,6 +69,14 @@ public final class DangerousPermissionsChecker<
   private final WeakReference<Activity> activityRef;
   private final int requestCode;
 
+  /**
+   * Creates a checker.
+   *
+   * @param activity the activity that receives the permission result; held weakly
+   * @param requestCode {@code EXTERNAL_STORAGE_PERMISSIONS_REQUEST_CODE} or {@code
+   *     POST_NOTIFICATIONS_PERMISSIONS_REQUEST_CODE}
+   * @throws IllegalArgumentException if {@code activity} is null
+   */
   public DangerousPermissionsChecker(T activity, int requestCode) {
     if (activity != null) {
       this.requestCode = requestCode;
@@ -70,6 +87,7 @@ public final class DangerousPermissionsChecker<
     }
   }
 
+  /** Returns the activity this checker works for, or null if it was garbage collected. */
   public Activity getActivity() {
     if (Ref.alive(activityRef)) {
       return activityRef.get();
@@ -77,6 +95,11 @@ public final class DangerousPermissionsChecker<
     return null;
   }
 
+  /**
+   * Shows the system permission dialog for this checker's permission group. Does nothing when the
+   * activity is gone, finishing or destroyed, or when the request code is unknown. Call on the main
+   * thread.
+   */
   public void requestPermissions() {
     if (!Ref.alive(activityRef)) {
       return;
@@ -129,12 +152,22 @@ public final class DangerousPermissionsChecker<
 
   // EXTERNAL STORAGE PERMISSIONS
 
+  /**
+   * Returns true when this is a storage checker and at least one of the storage permissions for the
+   * running Android version is denied, or the activity is gone. Always false for other request
+   * codes.
+   */
   public boolean noExternalStorageAccess() {
     // simplified until otherwise necessary.
     return requestCode == EXTERNAL_STORAGE_PERMISSIONS_REQUEST_CODE
         && noExternalStorageAccessInternal();
   }
 
+  /**
+   * Returns true when this is a storage checker and Android says the user should be shown an
+   * explanation for at least one of the storage permissions, because it was denied before without
+   * "don't ask again".
+   */
   public boolean shouldShowExternalStorageAccessRationale() {
     if (requestCode != EXTERNAL_STORAGE_PERMISSIONS_REQUEST_CODE || !Ref.alive(activityRef)) {
       return false;
@@ -173,6 +206,15 @@ public final class DangerousPermissionsChecker<
     return false;
   }
 
+  /**
+   * Continues a ringtone change after the user returns from the system write-settings screen: if
+   * the permission is now granted and a pending audio id was recorded, sets the ringtone on the
+   * MISC handler thread. The pending audio id and file type are always cleared.
+   *
+   * @param handlerActivity the activity used to set the ringtone
+   * @return true if the ringtone task was posted, false if the permission is still missing or no
+   *     request was pending
+   */
   public static boolean handleOnWriteSettingsActivityResult(Activity handlerActivity) {
     boolean hasWriteSettings =
         DangerousPermissionsChecker.hasPermissionToWriteSettings(handlerActivity);
@@ -201,6 +243,12 @@ public final class DangerousPermissionsChecker<
     return true;
   }
 
+  /**
+   * Tells whether the app may write system settings ({@code Settings.System.canWrite}, called by
+   * reflection).
+   *
+   * @return true if allowed; false if not or if the call fails
+   */
   public static boolean hasPermissionToWriteSettings(Context context) {
     return DangerousPermissionsChecker.canWriteSettingsAPILevel24andUp(context);
   }

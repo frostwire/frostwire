@@ -69,6 +69,10 @@ public final class Librarian {
   private static Librarian instance;
   private Handler handler;
 
+  /**
+   * Returns the singleton, created on first use with double-checked locking. Creating it starts the
+   * background {@code Librarian::handler} thread.
+   */
   public static Librarian instance() {
     if (instance != null) { // quick check to avoid lock
       return instance;
@@ -86,12 +90,25 @@ public final class Librarian {
     initHandler();
   }
 
+  /**
+   * Drops every callback and message still queued on the Librarian handler thread. The thread
+   * itself keeps running.
+   */
   public void shutdownHandler() {
     if (handler != null) {
       handler.removeCallbacksAndMessages(null);
     }
   }
 
+  /**
+   * Queries the MediaStore table of {@code fileType} with a custom selection and no paging, so
+   * every match is returned. Blocks on a ContentResolver query; call from a background thread.
+   *
+   * @param fileType one of the {@code Constants.FILE_TYPE_*} values
+   * @param where SQL selection, or null to use the fetcher's default selection
+   * @param whereArgs values for the {@code ?} placeholders of {@code where}
+   * @return the matching descriptors, empty when the type is unknown or the query fails
+   */
   public List<FWFileDescriptor> getFilesInAndroidMediaStore(
       final Context context, byte fileType, String where, String[] whereArgs) {
     return getFilesInAndroidMediaStore(
@@ -99,8 +116,11 @@ public final class Librarian {
   }
 
   /**
-   * @param fileType the file type
-   * @return the number of files registered in the providers
+   * Counts the files the MediaStore holds for a file type, using the type's default selection.
+   * Blocks on a ContentResolver query; call from a background thread.
+   *
+   * @param fileType one of the {@code Constants.FILE_TYPE_*} values
+   * @return the number of rows, 0 for an unknown type or when the query fails
    */
   public int getNumFiles(Context context, byte fileType) {
     TableFetcher fetcher = TableFetchers.getFetcher(fileType);
@@ -139,6 +159,14 @@ public final class Librarian {
     return numFiles;
   }
 
+  /**
+   * Fetches a single file descriptor by its MediaStore {@code _ID}. Blocks on a ContentResolver
+   * query; call from a background thread.
+   *
+   * @param fileType the file type, which selects the MediaStore table
+   * @param fileId the MediaStore row id
+   * @return the descriptor, or null when no such row exists
+   */
   public FWFileDescriptor getFileDescriptor(final Context context, byte fileType, int fileId) {
     List<FWFileDescriptor> fds =
         getFilesInAndroidMediaStore(
@@ -155,6 +183,16 @@ public final class Librarian {
     }
   }
 
+  /**
+   * Renames a media file on disk and updates its MediaStore row (data path, display name and
+   * title). The extension of the old file is kept and appended to {@code newFileName}. When called
+   * on the UI thread it re-posts itself to the MISC handler thread and returns null immediately.
+   *
+   * @param fd the file to rename
+   * @param newFileName the new name without extension
+   * @return the new absolute path, or null if the rename was deferred to a background thread or
+   *     failed
+   */
   public String renameFile(final Context context, FWFileDescriptor fd, String newFileName) {
     if (SystemUtils.isUIThread()) {
       SystemUtils.postToHandler(
@@ -195,6 +233,14 @@ public final class Librarian {
     return null;
   }
 
+  /**
+   * Builds a playlist to play {@code fd}. For a non-deletable file (a file in a shared folder) the
+   * playlist holds all audio files in the same folder and starts at {@code fd}; otherwise it holds
+   * only {@code fd}. Blocks on a MediaStore query; call from a background thread.
+   *
+   * @param fd the file the playlist starts at
+   * @return a playlist whose next item is {@code fd}
+   */
   public EphemeralPlaylist createEphemeralPlaylist(final Context context, FWFileDescriptor fd) {
     if (!fd.deletable) {
       List<FWFileDescriptor> fds =
@@ -226,12 +272,16 @@ public final class Librarian {
   }
 
   /**
-   * Returns a list of FWFileDescriptors.
+   * Returns one page of files from the MediaStore table described by {@code fetcher}. Blocks on a
+   * ContentResolver query; call from a background thread. Failures are logged and an empty or
+   * partial list is returned.
    *
-   * @param offset - from where (starting at 0)
-   * @param pageSize - how many results
-   * @param fetcher - An implementation of TableFetcher
-   * @return List<FileDescriptor>
+   * @param offset index of the first row to return, 0-based
+   * @param pageSize maximum number of rows to return
+   * @param fetcher the table to query; null or the unknown fetcher gives an empty list
+   * @param where SQL selection, or null to use the fetcher's default selection and arguments
+   * @param whereArgs values for the {@code ?} placeholders of {@code where}
+   * @return the descriptors in the fetcher's sort order
    */
   public List<FWFileDescriptor> getFilesInAndroidMediaStore(
       final Context context,
@@ -280,6 +330,15 @@ public final class Librarian {
     return result;
   }
 
+  /**
+   * Runs the query against one MediaStore volume URI and appends the rows from {@code offset} on,
+   * at most {@code pageSize} of them, to {@code result}. Errors are logged, not thrown.
+   *
+   * @param volumeUri the content URI to query; null returns without doing anything
+   * @param offset cursor position of the first row to read, 0-based
+   * @param pageSize maximum number of rows to append
+   * @param result list that receives the descriptors built by {@code fetcher}
+   */
   public void getFilesInVolume(
       final ContentResolver cr,
       final Uri volumeUri,
@@ -311,6 +370,13 @@ public final class Librarian {
     }
   }
 
+  /**
+   * Returns the MediaStore files whose path matches {@code filepath}; the file type is derived from
+   * the path's extension. Blocks on a ContentResolver query; call from a background thread.
+   *
+   * @param filepath full path, or a path prefix when {@code exactPathMatch} is false
+   * @param exactPathMatch true to match the path exactly, false to match it as a substring
+   */
   public List<FWFileDescriptor> getFilesInAndroidMediaStore(
       final Context context, String filepath, boolean exactPathMatch) {
     return getFilesInAndroidMediaStore(
@@ -318,8 +384,12 @@ public final class Librarian {
   }
 
   /**
-   * @param exactPathMatch - set it to false and pass an incomplete filepath prefix to get files in
-   *     a folder for example.
+   * Returns the MediaStore files of {@code fileType} whose {@code _data} column matches {@code
+   * filepath} with a SQL {@code LIKE}. The app data directory prefix is stripped from the path
+   * first. Blocks on a ContentResolver query; call from a background thread.
+   *
+   * @param exactPathMatch set it to false and pass an incomplete filepath prefix to get files in a
+   *     folder for example
    */
   public List<FWFileDescriptor> getFilesInAndroidMediaStore(
       final Context context, byte fileType, String filepath, boolean exactPathMatch) {
@@ -329,10 +399,18 @@ public final class Librarian {
     return getFilesInAndroidMediaStore(context, fileType, where, whereArgs);
   }
 
+  /** Returns the background thread that runs the Librarian handler. */
   public Thread getHandlerThread() {
     return handler.getLooper().getThread();
   }
 
+  /**
+   * Creates a symbolic link with {@code Os.symlink}.
+   *
+   * @param originalFilePath the link target
+   * @param symLinkFilePath where the link is created
+   * @return true if the link was created, false if the call threw
+   */
   public static boolean createSymLink(String originalFilePath, String symLinkFilePath) {
     try {
       Os.symlink(originalFilePath, symLinkFilePath);
@@ -357,6 +435,20 @@ public final class Librarian {
     return mediaStoreSaveToDownloads(src, destInDownloads, copyBytesToMediaStore, null);
   }
 
+  /**
+   * Inserts a MediaStore row for {@code src} in the public Downloads collection and, optionally,
+   * copies the bytes into it. Requires Android 10 (Q). Fails, filling {@code error}, when no
+   * application context is available, when the destination already exists in the MediaStore, or
+   * when the insert or the copy fails. Blocks on disk and ContentResolver I/O; call from a
+   * background thread.
+   *
+   * @param src the file to publish
+   * @param destInDownloads the desired final location, used to derive the relative folder and name
+   * @param copyBytesToMediaStore true to mark the row pending, stream the bytes into it and then
+   *     clear the pending flag; false to only register the row
+   * @param error if not null, receives the cause of a failure
+   * @return true on success
+   */
   @RequiresApi(api = Build.VERSION_CODES.Q)
   public static boolean mediaStoreSaveToDownloads(
       File src,
@@ -400,6 +492,13 @@ public final class Librarian {
     }
   }
 
+  /**
+   * Tells whether the MediaStore Downloads collection already has a row with the display name of
+   * {@code destInDownloads} under its relative folder. Requires Android 10 (Q) and an application
+   * context; blocks on a ContentResolver query.
+   *
+   * @return true if at least one row matches
+   */
   @RequiresApi(api = Build.VERSION_CODES.Q)
   public static boolean mediaStoreFileExists(File destInDownloads) {
     String relativePath = AndroidPaths.getRelativeFolderPathFromFileInDownloads(destInDownloads);
@@ -541,6 +640,13 @@ public final class Librarian {
     return true;
   }
 
+  /**
+   * Deletes the MediaStore Downloads row that corresponds to an internal transfer file, found by
+   * its display name and the relative folder of its Android 10 destination. Logs and does nothing
+   * when no row matches. Blocks on a ContentResolver query; call from a background thread.
+   *
+   * @param fileBittorrentTransferItem the transfer's internal file, not the public Downloads copy
+   */
   @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.Q)
   public static void mediaStoreDeleteFromDownloads(File fileBittorrentTransferItem) {
     File destinationFileInDownloads =
@@ -588,6 +694,10 @@ public final class Librarian {
     handler = new Handler(handlerThread.getLooper());
   }
 
+  /**
+   * Returns the {@code Librarian::handler} handler, bound to a background-priority looper thread,
+   * for posting asynchronous library work.
+   */
   public Handler getHandler() {
     return handler;
   }

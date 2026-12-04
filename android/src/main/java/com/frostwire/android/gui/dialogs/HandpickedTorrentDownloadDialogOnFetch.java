@@ -39,6 +39,14 @@ public class HandpickedTorrentDownloadDialogOnFetch implements TorrentFetcherLis
   private static final Logger LOG = Logger.getLogger(HandpickedTorrentDownloadDialogOnFetch.class);
   private final boolean openTransfersOnCancel;
 
+  /**
+   * Creates the listener; the activity and its fragment manager are held weakly, so a fetch that
+   * finishes after the activity is gone shows nothing.
+   *
+   * @param activity the activity that will host the dialog
+   * @param _openTransfersOnCancel passed on to the dialog: open the Transfers screen if the user
+   *     cancels
+   */
   public HandpickedTorrentDownloadDialogOnFetch(
       AppCompatActivity activity, boolean _openTransfersOnCancel) {
     contextRef = Ref.weak(activity);

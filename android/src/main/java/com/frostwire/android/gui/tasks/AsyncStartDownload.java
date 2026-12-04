@@ -45,6 +45,13 @@ import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 
 /**
+ * Starts the download of a search result without blocking the UI. The constructor posts the work to
+ * the DOWNLOADER handler thread; torrents go through the torrent fetcher (showing the file picker
+ * dialog when the metadata arrives, except for direct mesh magnets) and other results through the
+ * transfer manager. Back on the UI thread it reports the outcome: mobile-data warnings, the
+ * optional message, or the reason a transfer is invalid. The context is held weakly, and nothing
+ * happens if it is gone.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -52,6 +59,13 @@ public class AsyncStartDownload {
 
   private static final Logger LOG = Logger.getLogger(AsyncStartDownload.class);
 
+  /**
+   * Starts the download asynchronously.
+   *
+   * @param ctx the host context; for torrents it must be an {@code AppCompatActivity}
+   * @param sr the result to download
+   * @param message text to toast when the transfer was added, or null for none
+   */
   public AsyncStartDownload(final Context ctx, final SearchResult sr, final String message) {
     // async(ctx, AsyncStartDownload::doInBackground, sr, message,
     // AsyncStartDownload::onPostExecute);
@@ -90,6 +104,12 @@ public class AsyncStartDownload {
     }
   }
 
+  /**
+   * Starts the download asynchronously with no confirmation message.
+   *
+   * @param ctx the host context
+   * @param sr the result to download
+   */
   public AsyncStartDownload(final Context ctx, final SearchResult sr) {
     this(ctx, sr, null);
   }

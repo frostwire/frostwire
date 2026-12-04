@@ -49,6 +49,10 @@ public class EngineBroadcastReceiver extends BroadcastReceiver {
 
   private static final Logger LOG = Logger.getLogger(EngineBroadcastReceiver.class);
 
+  /**
+   * Creates the receiver; {@link Engine} registers it for media mount, audio, telephony and local
+   * network-change broadcasts.
+   */
   public EngineBroadcastReceiver() {}
 
   @Override

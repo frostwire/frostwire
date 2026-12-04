@@ -12,10 +12,18 @@ import com.frostwire.android.gui.Librarian;
 import java.io.File;
 import java.util.List;
 
+/**
+ * {@code CoreMediaPlayer} implementation that delegates to the Apollo music player through {@code
+ * MusicUtils}. Playlists are played by their MediaStore ids, except a single file that is not in
+ * the MediaStore ({@code id <= 0}), which is played from its path.
+ */
 public class ApolloMediaPlayer implements CoreMediaPlayer {
 
   private final LongSparseArray<FWFileDescriptor> idMap = new LongSparseArray<>();
 
+  /**
+   * Creates the player; it holds no state besides the id-to-descriptor map filled by {@code play}.
+   */
   public ApolloMediaPlayer() {}
 
   @Override

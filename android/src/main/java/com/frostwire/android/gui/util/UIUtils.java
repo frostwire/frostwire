@@ -77,6 +77,10 @@ import java.util.Random;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Static helpers shared by the Android screens: toasts and snackbars, dialogs, opening files and
+ * URLs, the soft keyboard, size and speed formatting, and the support pitches. Methods that show
+ * toasts must run on the main thread; those that post to a handler thread are noted.
+ *
  * @author gubatron
  * @author aldenml
  * @author votaguz
@@ -128,18 +132,43 @@ public final class UIUtils {
     }
   }
 
+  /**
+   * Shows a short snackbar anchored to a view.
+   *
+   * @param view any view in the screen that shows the message
+   * @param resourceId string resource of the message
+   */
   public static void showShortMessage(View view, int resourceId) {
     Snackbar.make(view, resourceId, Snackbar.LENGTH_SHORT).show();
   }
 
+  /**
+   * Shows a long snackbar anchored to a view.
+   *
+   * @param view any view in the screen that shows the message
+   * @param resourceId string resource of the message
+   */
   public static void showLongMessage(View view, int resourceId) {
     Snackbar.make(view, resourceId, Snackbar.LENGTH_LONG).show();
   }
 
+  /**
+   * Shows a long toast with a formatted string resource. Must run on the main thread.
+   *
+   * @param resourceId string resource with format placeholders
+   * @param formatArgs values for the placeholders
+   */
   public static void showLongMessage(Context context, int resourceId, Object... formatArgs) {
     showLongMessage(context, context.getResources().getString(resourceId, formatArgs));
   }
 
+  /**
+   * Shows a snackbar that stays until the user taps Dismiss. It posts to the UI thread itself, so
+   * it is safe to call from any thread.
+   *
+   * @param view any view in the screen that shows the message
+   * @param resourceId string resource of the message
+   */
   public static void showDismissableMessage(View view, int resourceId) {
     SystemUtils.postToUIThread(
         () -> {
@@ -148,6 +177,12 @@ public final class UIUtils {
         });
   }
 
+  /**
+   * Asks {@code MainActivity} to shut the whole app down, by starting it with the {@code
+   * shutdown-frostwire} extra and clearing the task above it.
+   *
+   * @param ctx a context able to start activities
+   */
   public static void sendShutdownIntent(Context ctx) {
     Intent i = new Intent(ctx, MainActivity.class);
     i.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -155,6 +190,12 @@ public final class UIUtils {
     ctx.startActivity(i);
   }
 
+  /**
+   * Asks {@code MainActivity} to finish itself so the user lands on the home screen, by starting it
+   * with the {@code gohome-frostwire} extra.
+   *
+   * @param ctx a context able to start activities
+   */
   public static void sendGoHomeIntent(Context ctx) {
     Intent i = new Intent(ctx, MainActivity.class);
     i.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -162,30 +203,54 @@ public final class UIUtils {
     ctx.startActivity(i);
   }
 
+  /**
+   * Shows a toast at the bottom center. Must run on the main thread (it crashes otherwise); a null
+   * context or message is ignored.
+   *
+   * @param duration {@code Toast.LENGTH_SHORT} or {@code Toast.LENGTH_LONG}
+   */
   public static void showToastMessage(Context context, String message, int duration) {
     showToastMessage(context, message, duration, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0);
   }
 
+  /** Shows a short toast. Must run on the main thread; a null context or message is ignored. */
   public static void showShortMessage(Context context, String message) {
     showToastMessage(context, message, Toast.LENGTH_SHORT);
   }
 
+  /** Shows a long toast. Must run on the main thread; a null context or message is ignored. */
   public static void showLongMessage(Context context, String message) {
     showToastMessage(context, message, Toast.LENGTH_LONG);
   }
 
+  /** Shows a short toast with a string resource. Must run on the main thread. */
   public static void showShortMessage(Context context, int resId) {
     showShortMessage(context, context.getString(resId));
   }
 
+  /** Shows a long toast with a string resource. Must run on the main thread. */
   public static void showLongMessage(Context context, @StringRes int resId) {
     showLongMessage(context, context.getString(resId));
   }
 
+  /**
+   * Shows a short toast with a formatted string resource. Must run on the main thread.
+   *
+   * @param resId string resource with format placeholders
+   * @param formatArgs values for the placeholders
+   */
   public static void showShortMessage(Context context, int resId, Object... formatArgs) {
     showShortMessage(context, context.getString(resId, formatArgs));
   }
 
+  /**
+   * Shows a yes/no dialog whose negative button simply dismisses it.
+   *
+   * @param fragmentManager the host's fragment manager
+   * @param message the text shown
+   * @param titleId string resource of the title
+   * @param positiveListener called when the user answers yes
+   */
   public static void showYesNoDialog(
       FragmentManager fragmentManager,
       String message,
@@ -195,6 +260,15 @@ public final class UIUtils {
         fragmentManager, message, titleId, positiveListener, (dialog, which) -> dialog.dismiss());
   }
 
+  /**
+   * Shows a yes/no dialog and routes each answer to its listener, then dismisses the dialog.
+   *
+   * @param fragmentManager the host's fragment manager
+   * @param message the text shown
+   * @param titleId string resource of the title
+   * @param positiveListener called on yes; may be null
+   * @param negativeListener called on no; may be null
+   */
   public static void showYesNoDialog(
       FragmentManager fragmentManager,
       String message,
@@ -214,6 +288,18 @@ public final class UIUtils {
     yesNoDialog.show(fragmentManager);
   }
 
+  /**
+   * Shows a dialog with a text field and reports the text the user confirms.
+   *
+   * @param fragmentManager the host's fragment manager
+   * @param messageStringId string resource of the message
+   * @param titleStringId string resource of the title
+   * @param positiveButtonStringId string resource of the confirm button
+   * @param cancelable whether the user may dismiss the dialog without confirming
+   * @param multilineInput whether the field accepts several lines
+   * @param optionalEditTextValue initial text of the field, or null
+   * @param callback receives the entered text
+   */
   public static void showEditTextDialog(
       FragmentManager fragmentManager,
       int messageStringId,
@@ -235,6 +321,13 @@ public final class UIUtils {
         .show(fragmentManager);
   }
 
+  /**
+   * Formats a byte count with two decimals and a unit that is chosen by dividing by 1024 while the
+   * value is above 1024. The unit labels are {@code b}, {@code KB}, {@code Mb}, {@code Gb} and
+   * {@code Tb}, and the decimal separator is always a dot.
+   *
+   * @param size the size in bytes
+   */
   public static String getBytesInHuman(double size) {
     int i;
     float sizeFloat = (float) size;
@@ -249,6 +342,10 @@ public final class UIUtils {
     return NUMBER_FORMAT0.format(rate) + " " + GENERAL_UNIT_KBPSEC;
   }
 
+  /**
+   * Opens a file with the default FileProvider choice for the Android version. See {@link
+   * #openFile(Context, String, String, boolean)}.
+   */
   public static boolean openFile(Context context, String filePath, String mime) {
     return openFile(context, filePath, mime, SystemUtils.hasNougatOrNewer());
   }
@@ -374,24 +471,45 @@ public final class UIUtils {
     return screenshotFile;
   }
 
+  /**
+   * Returns the URI to share the file at {@code filePath}, using a FileProvider on Android 7
+   * (Nougat) and newer.
+   */
   public static Uri getFileUri(Context context, String filePath) {
     return getFileUri(context, new File(filePath));
   }
 
+  /** Returns the URI to share a file, using a FileProvider on Android 7 (Nougat) and newer. */
   public static Uri getFileUri(Context context, File file) {
     return getFileUri(context, file, SystemUtils.hasNougatOrNewer());
   }
 
+  /**
+   * Returns the URI to share a file.
+   *
+   * @param useFileProvider true for a {@code content://} URI from the app's {@code .fileprovider},
+   *     false for a plain {@code file://} URI, which recent Android versions refuse to share
+   */
   public static Uri getFileUri(Context context, File file, boolean useFileProvider) {
     return useFileProvider
         ? FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileprovider", file)
         : Uri.fromFile(file);
   }
 
+  /**
+   * Returns the URI to share the file at {@code filePath}; see {@link #getFileUri(Context, File,
+   * boolean)}.
+   */
   public static Uri getFileUri(Context context, String filePath, boolean useFileProvider) {
     return getFileUri(context, new File(filePath), useFileProvider);
   }
 
+  /**
+   * Opens a file, deducing its MIME type from the extension. The work is posted to the
+   * HIGH_PRIORITY handler thread.
+   *
+   * @return always true, since the open is asynchronous
+   */
   public static boolean openFile(Context context, File file) {
     return openFile(
         context,
@@ -400,10 +518,22 @@ public final class UIUtils {
         SystemUtils.hasNougatOrNewer());
   }
 
+  /**
+   * Opens a file, deducing its MIME type from the extension, and choosing between a FileProvider
+   * and a plain file URI. The work is posted to the HIGH_PRIORITY handler thread.
+   */
   public static void openFile(Context context, File file, boolean useFileProvider) {
     openFile(context, file.getAbsolutePath(), getMimeType(file.getAbsolutePath()), useFileProvider);
   }
 
+  /**
+   * Opens a link in the browser, from the HIGH_PRIORITY handler thread. Shows a toast when no
+   * browser is installed. A null context, or a null or blank URL, is ignored with a warning.
+   *
+   * @param context any context; an {@code Activity} is found by unwrapping, and otherwise the
+   *     new-task flag is used
+   * @param url the link, trimmed before use
+   */
   public static void openURL(Context context, String url) {
     if (context == null || url == null) {
       LOG.warn("openURL: invalid context or url");
@@ -451,10 +581,22 @@ public final class UIUtils {
     return current instanceof Activity ? (Activity) current : null;
   }
 
+  /**
+   * Makes a view open a link in the browser when clicked.
+   *
+   * @param v the view to make clickable
+   * @param url the link to open
+   */
   public static void setupClickUrl(View v, final String url) {
     v.setOnClickListener(view -> UIUtils.openURL(view.getContext(), url));
   }
 
+  /**
+   * Returns the MIME type for a file extension.
+   *
+   * @param filePath a path or file name, from which only the extension is used
+   * @return the MIME type, or {@code MimeDetector.UNKNOWN} when it cannot be determined
+   */
   public static String getMimeType(String filePath) {
     try {
       return MimeDetector.getMimeType(FilenameUtils.getExtension(filePath));
@@ -514,6 +656,13 @@ public final class UIUtils {
     return false;
   }
 
+  /**
+   * Tells whether a path is audio that the in-app music player should handle: its MIME type starts
+   * with {@code audio/} or its extension is a known audio one. Containers that may also hold video,
+   * like webm, mp4 and 3gp, deliberately do not count.
+   *
+   * @param filePath the file path; null returns false
+   */
   public static boolean isAudioFile(String filePath) {
     if (filePath == null) return false;
     String mime = getMimeType(filePath);
@@ -543,8 +692,11 @@ public final class UIUtils {
   }
 
   /**
-   * Checks setting to show or not the transfers window right after a download has started. This
-   * should probably be moved elsewhere (similar to GUIMediator on the desktop)
+   * Brings the Transfers screen up after a download starts, but only if the user's preference to
+   * show transfers on download start is on. It uses the live {@code MainActivity} when there is
+   * one, otherwise it starts the activity.
+   *
+   * @param context a context used to start the activity; null does nothing
    */
   public static void showTransfersOnDownloadStart(Context context) {
     if (context == null || !ConfigurationManager.instance().showTransfersOnDownloadStart()) {
@@ -561,6 +713,12 @@ public final class UIUtils {
     context.getApplicationContext().startActivity(i);
   }
 
+  /**
+   * Forces the soft keyboard up: on the focused view of the activity if there is one, else through
+   * the window insets controller (Android 11+) or the legacy toggle.
+   *
+   * @param context preferably an {@code Activity}
+   */
   @SuppressWarnings("deprecation") // toggleSoftInput fallback for no-focus case on API < 30
   public static void forceShowKeyboard(Context context) {
     InputMethodManager imm =
@@ -589,6 +747,11 @@ public final class UIUtils {
 
   // SHOW_IMPLICIT is deprecated only on the newest API; it still matters on the API 26+ devices
   // the app supports.
+  /**
+   * Gives the view focus and asks for the soft keyboard to be shown implicitly.
+   *
+   * @param view the view that should receive the typing
+   */
   @SuppressWarnings("deprecation")
   public static void showKeyboard(Context context, View view) {
     view.requestFocus();
@@ -599,6 +762,10 @@ public final class UIUtils {
     }
   }
 
+  /**
+   * Hides the soft keyboard of the activity's window, using its currently focused view's token when
+   * there is one.
+   */
   public static void hideKeyboardFromActivity(Activity activity) {
     InputMethodManager inputMethodManager =
         (InputMethodManager) activity.getSystemService(Activity.INPUT_METHOD_SERVICE);
@@ -611,6 +778,10 @@ public final class UIUtils {
     }
   }
 
+  /**
+   * Restarts {@code MainActivity} on a clear task without animation and finishes the given
+   * activity.
+   */
   @SuppressWarnings("deprecation") // overridePendingTransition fallback for API < 34
   public static void goToFrostWireMainActivity(Activity activity) {
     final Intent intent = new Intent(activity, MainActivity.class);
@@ -629,12 +800,15 @@ public final class UIUtils {
   }
 
   /**
-   * @param context - containing Context.
-   * @param showInstallationCompleteSection - true if you want to display "Your installation is now
-   *     complete. Thank You" section
-   * @param dismissListener - what happens when the dialog is dismissed.
-   * @param referrerContextSuffix - string appended at the end of social pages click urls's
-   *     ?ref=_android_ parameter.
+   * Shows a dialog with the Facebook and Twitter page buttons, which open the pages with a {@code
+   * ?ref=android_} suffix for tracking where the click came from.
+   *
+   * @param context containing Context.
+   * @param showInstallationCompleteSection true to display the "Your installation is now complete.
+   *     Thank You" section
+   * @param dismissListener what happens when the dialog is dismissed
+   * @param referrerContextSuffix string appended after {@code ?ref=android_} in the social page
+   *     URLs
    */
   public static void showSocialLinksDialog(
       final Context context,
@@ -670,16 +844,37 @@ public final class UIUtils {
 
   // tried playing around with <T> but at the moment I only need ByteExtra's, no need to over
   // engineer.
+  /**
+   * A name and byte value pair to be put as an extra on a broadcast intent; see {@link
+   * #broadcastAction}.
+   */
   public static class IntentByteExtra {
+    /** The key of the extra. */
     public final String name;
+
+    /** The byte value of the extra. */
     public final byte value;
 
+    /**
+     * Creates the pair.
+     *
+     * @param name the extra's key
+     * @param value the extra's byte value
+     */
     public IntentByteExtra(String name, byte value) {
       this.name = name;
       this.value = value;
     }
   }
 
+  /**
+   * Sends a broadcast with the given action and byte extras. Does nothing when the context or the
+   * action is null.
+   *
+   * @param ctx the context that sends the broadcast
+   * @param actionCode the intent action
+   * @param extras byte extras to attach; may be empty or null
+   */
   public static void broadcastAction(Context ctx, String actionCode, IntentByteExtra... extras) {
     if (ctx == null || actionCode == null) {
       return;
@@ -693,6 +888,14 @@ public final class UIUtils {
     ctx.sendBroadcast(intent);
   }
 
+  /**
+   * Picks a random fundraising pitch string. On builds that are not Google Play distributions (or
+   * debug builds of the basic flavor) the price-comparison pitches are replaced by the free-trial
+   * one.
+   *
+   * @param avoidSupportPitches true to skip the first four pitches (the plain "support" ones)
+   * @return a string resource id
+   */
   public static int randomPitchResId(boolean avoidSupportPitches) {
     if ((!Constants.IS_GOOGLE_PLAY_DISTRIBUTION || Constants.IS_BASIC_AND_DEBUG)
         && PITCHES[5] != R.string.try_it_free_for_a_half_hour) {
@@ -708,6 +911,12 @@ public final class UIUtils {
     return PITCHES[offset + new Random().nextInt(PITCHES.length - offset)];
   }
 
+  /**
+   * Computes the diagonal of the screen in inches from the window size in pixels and the physical
+   * dots per inch on each axis.
+   *
+   * @param activity the activity whose window and display are measured
+   */
   @SuppressWarnings("deprecation") // Display.getMetrics fallback for API < 30
   public static double getScreenInches(Activity activity) {
     DisplayMetrics dm = new DisplayMetrics();
@@ -729,8 +938,14 @@ public final class UIUtils {
   }
 
   /**
-   * @param thresholdPreferenceKey - preference key for an int threshold
-   * @return true if the threshold is >= 100, otherwise true if the dice roll is below the threshold
+   * Decides by chance whether to show something, given a percentage kept in the preferences: a
+   * threshold of 0 or less never passes, 100 or more always passes, and in between a roll of 1 to
+   * 100 passes when it is at most the threshold.
+   *
+   * @param cm the configuration manager
+   * @param thresholdPreferenceKey preference key of an int threshold
+   * @return true if the threshold is at least 100, otherwise true if the dice roll is within the
+   *     threshold
    */
   public static boolean diceRollPassesThreshold(
       ConfigurationManager cm, String thresholdPreferenceKey) {
@@ -818,6 +1033,10 @@ public final class UIUtils {
     }
   }
 
+  /**
+   * Returns true when the keyguard is locked. A null context, or a missing keyguard service, also
+   * returns true.
+   */
   public static boolean isScreenLocked(final Context context) {
     if (context == null) {
       return true;
@@ -829,6 +1048,12 @@ public final class UIUtils {
     return km.isKeyguardLocked();
   }
 
+  /**
+   * Pastes the first clipboard item into the field when it is text that starts with {@code http} or
+   * is a magnet link, after trimming it. Anything else leaves the field unchanged.
+   *
+   * @param targetTextView the field to fill
+   */
   public static void autoPasteMagnetOrURL(Context context, ClearableEditTextView targetTextView) {
     ClipboardManager clipboard =
         (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -858,6 +1083,10 @@ public final class UIUtils {
     }
   }
 
+  /**
+   * Returns the app icon's primary color ({@code R.color.app_icon_primary}) resolved for the
+   * context's theme, as an ARGB int.
+   */
   public static int getAppIconPrimaryColor(Context context) {
     return ContextCompat.getColor(context, R.color.app_icon_primary);
   }

@@ -40,6 +40,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
+ * Process-wide facade over {@link EngineForegroundService}. It starts and stops the foreground
+ * service on request, remembers a start asked for before the service exists and replays it once the
+ * service is created, tracks whether the user shut the app down or the network was lost ({@code
+ * disconnected}), and exposes the shared thread pool and media player. Most methods are
+ * synchronized.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -71,6 +77,10 @@ public final class Engine implements IEngineService {
 
   private Engine() {}
 
+  /**
+   * Returns true after the engine was stopped by {@link #shutdown()} or an explicit stop, until a
+   * later start clears the flag. Volatile, readable from any thread.
+   */
   public boolean wasShutdown() {
     return wasShutdown;
   }
@@ -79,6 +89,7 @@ public final class Engine implements IEngineService {
     static final Engine INSTANCE = new Engine();
   }
 
+  /** Returns the singleton, created lazily by class initialization. */
   public static Engine instance() {
     return Engine.Loader.INSTANCE;
   }
@@ -134,31 +145,43 @@ public final class Engine implements IEngineService {
     }
   }
 
+  /**
+   * Returns the state of the foreground service, one of the {@code IEngineService.STATE_*}
+   * constants, or {@code STATE_INVALID} when no usable service exists.
+   */
   public byte getState() {
     EngineForegroundService service = getForegroundService();
     return service != null ? service.getState() : IEngineService.STATE_INVALID;
   }
 
+  /** Returns true if the foreground service exists and its state is {@code STATE_STARTED}. */
   public boolean isStarted() {
     EngineForegroundService service = getForegroundService();
     return service != null && service.isStarted();
   }
 
+  /** Returns true if the foreground service exists and its state is {@code STATE_STARTING}. */
   public boolean isStarting() {
     EngineForegroundService service = getForegroundService();
     return service != null && service.isStarting();
   }
 
+  /** Returns true if the foreground service exists and its state is {@code STATE_STOPPED}. */
   public boolean isStopped() {
     EngineForegroundService service = getForegroundService();
     return service != null && service.isStopped();
   }
 
+  /** Returns true if the foreground service exists and its state is {@code STATE_STOPPING}. */
   public boolean isStopping() {
     EngineForegroundService service = getForegroundService();
     return service != null && service.isStopping();
   }
 
+  /**
+   * Returns true when services were stopped because the network is not allowed (no connection, or
+   * Wi-Fi-only and VPN-only rules), as opposed to a user stop.
+   */
   public boolean isDisconnected() {
     EngineForegroundService service = getForegroundService();
     return disconnected || (service != null && service.isDisconnected());
@@ -244,10 +267,22 @@ public final class Engine implements IEngineService {
     if (!wasShutdown) startServices();
   }
 
+  /**
+   * Starts the services again if they were stopped because the network was not allowed; does
+   * nothing otherwise.
+   */
   public synchronized void resumeServicesIfDisconnected() {
     if (disconnected) startServices();
   }
 
+  /**
+   * Stops the BitTorrent and relay services and marks the engine as shut down. An automatic stop
+   * caused by the network ({@code disconnected} true) is ignored after an explicit shutdown, so a
+   * late connectivity broadcast cannot revive it.
+   *
+   * @param disconnected true when stopping because the network is not allowed, which makes the
+   *     engine start again when the network returns
+   */
   public synchronized void stopServices(boolean disconnected) {
     // A later connectivity broadcast must not turn an explicit stop into auto-resume.
     if (disconnected && wasShutdown && !this.disconnected) return;
@@ -311,6 +346,15 @@ public final class Engine implements IEngineService {
     return MAIN_THREAD_POOL;
   }
 
+  /**
+   * Posts the "download finished" notification through the foreground service, if it is running.
+   * The same info-hash is notified only once, tracked in persistent storage.
+   *
+   * @param displayName the name shown for the download
+   * @param file the finished file, whose path travels in the notification intent
+   * @param optionalInfoHash 40-character hex info-hash used to avoid repeating the notification, or
+   *     null to notify unconditionally
+   */
   public void notifyDownloadFinished(String displayName, File file, String optionalInfoHash) {
     EngineForegroundService service = getForegroundService();
     if (service != null) {
@@ -318,6 +362,10 @@ public final class Engine implements IEngineService {
     }
   }
 
+  /**
+   * Posts the "download finished" notification without an info-hash, so it is never deduplicated.
+   * See {@link #notifyDownloadFinished(String, File, String)}.
+   */
   public void notifyDownloadFinished(String displayName, File file) {
     notifyDownloadFinished(displayName, file, null);
   }

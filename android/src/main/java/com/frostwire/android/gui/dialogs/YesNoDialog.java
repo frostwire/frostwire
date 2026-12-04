@@ -26,12 +26,21 @@ import com.frostwire.android.R;
 import com.frostwire.android.gui.views.AbstractDialog;
 
 /**
+ * Simple confirmation dialog with a title, a message and yes and no buttons. Clicks are reported to
+ * the host's dialog click listener with the id given at creation and {@code Dialog.BUTTON_POSITIVE}
+ * or {@code BUTTON_NEGATIVE}.
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
  */
 public class YesNoDialog extends AbstractDialog {
+  /**
+   * Flag bit for the {@code dialogFlags} argument: dismiss the dialog before reporting the yes
+   * click instead of after, so the handler can start long work with the dialog already gone.
+   */
   public static final byte FLAG_DISMISS_ON_OK_BEFORE_PERFORM_DIALOG_CLICK = 0x1;
+
   private static final String ID_KEY = "id";
   private static final String TITLE_KEY = "title";
   private static final String MESSAGE_ID_KEY = "messageId";
@@ -39,14 +48,30 @@ public class YesNoDialog extends AbstractDialog {
   private static final String YES_NO_DIALOG_FLAGS = "yesnodialog_flags";
   private String id;
 
+  /** Fragment constructor; use {@link #newInstance} to build a usable dialog. */
   public YesNoDialog() {
     super(R.layout.dialog_default);
   }
 
+  /**
+   * Builds a dialog whose message is a string resource and that has no flags.
+   *
+   * @param id reported to the click listener as the dialog tag
+   * @param titleId string resource of the title
+   * @param messageId string resource of the message
+   */
   public static YesNoDialog newInstance(String id, int titleId, int messageId) {
     return newInstance(id, titleId, messageId, (byte) 0x0);
   }
 
+  /**
+   * Builds a dialog whose message is a string resource.
+   *
+   * @param id reported to the click listener as the dialog tag
+   * @param titleId string resource of the title
+   * @param messageId string resource of the message
+   * @param dialogFlags a combination of the {@code FLAG_*} constants
+   */
   public static YesNoDialog newInstance(String id, int titleId, int messageId, byte dialogFlags) {
     YesNoDialog f = new YesNoDialog();
     Bundle args = new Bundle();
@@ -59,6 +84,14 @@ public class YesNoDialog extends AbstractDialog {
     return f;
   }
 
+  /**
+   * Builds a dialog with a literal message.
+   *
+   * @param id reported to the click listener as the dialog tag
+   * @param titleId string resource of the title
+   * @param message the message text
+   * @param dialogFlags a combination of the {@code FLAG_*} constants
+   */
   public static YesNoDialog newInstance(String id, int titleId, String message, byte dialogFlags) {
     YesNoDialog f = new YesNoDialog();
     Bundle args = new Bundle();

@@ -102,6 +102,14 @@ public abstract class ConfirmListDialogDefaultAdapter<T> extends AbstractListAda
         .put(ITEM_ART, R.id.confirmation_dialog_multiple_selection_list_item_art);
   }
 
+  /**
+   * Creates the adapter with the row layout of the selection mode: radio buttons for single
+   * selection, checkboxes for multiple selection and plain rows for no selection.
+   *
+   * @param context the hosting context
+   * @param list the items to show
+   * @param selectionMode decides the row layout and whether the checkboxes are visible
+   */
   protected ConfirmListDialogDefaultAdapter(
       Context context, List<T> list, SelectionMode selectionMode) {
     //noinspection ConstantConditions
@@ -137,12 +145,35 @@ public abstract class ConfirmListDialogDefaultAdapter<T> extends AbstractListAda
     return view;
   }
 
+  /**
+   * Returns the main text of an item's row.
+   *
+   * @param data the item
+   */
   public abstract CharSequence getItemTitle(T data);
 
+  /**
+   * Returns the size shown next to the title, formatted in human readable bytes.
+   *
+   * @param data the item
+   * @return the size in bytes, or -1 to hide the size
+   */
   public abstract long getItemSize(T data);
 
+  /**
+   * Returns the URL of the artwork to load into the row's image.
+   *
+   * @param data the item
+   * @return the image URL as a String, or null or empty for none
+   */
   public abstract CharSequence getItemThumbnailUrl(T data);
 
+  /**
+   * Returns a local drawable to show in the row's image, applied after any thumbnail URL.
+   *
+   * @param data the item
+   * @return a drawable resource id, or -1 for none
+   */
   public abstract int getItemThumbnailResourceId(T data);
 
   @Override

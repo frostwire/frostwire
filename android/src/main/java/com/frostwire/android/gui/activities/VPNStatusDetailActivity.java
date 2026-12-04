@@ -36,11 +36,17 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractActivity;
 
 /**
+ * Explains the VPN status to the user. The intent action decides the page: with {@code
+ * ACTION_SHOW_VPN_STATUS_PROTECTED} it shows the protected-connection text, anything else the
+ * unprotected one. Back returns to {@link MainActivity}, showing the transfers screen when the
+ * intent extra {@code from} is {@code transfers}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class VPNStatusDetailActivity extends AbstractActivity {
 
+  /** Creates the activity bound to the {@code view_vpn_status_detail} layout. */
   public VPNStatusDetailActivity() {
     super(R.layout.view_vpn_status_detail);
   }

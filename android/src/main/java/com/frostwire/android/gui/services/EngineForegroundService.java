@@ -47,6 +47,13 @@ import com.frostwire.util.Logger;
 import java.io.File;
 import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * Android foreground service that keeps the BitTorrent engine and the relay (IceBridge) stack alive
+ * while the app is in the background, shows the permanent status notification and posts
+ * download-finished notifications. It publishes its lifecycle as one of the {@code
+ * IEngineService.STATE_*} constants. {@link Engine} is the entry point other code should use; only
+ * one instance is current at a time and it is reachable through {@link #getInstance()}.
+ */
 public class EngineForegroundService extends Service implements IEngineService {
   private static final Logger LOG = Logger.getLogger(EngineForegroundService.class);
 
@@ -75,7 +82,13 @@ public class EngineForegroundService extends Service implements IEngineService {
           ensureRelayStack(true, null);
         }
       };
+
+  /**
+   * Instance field with the same value (14) as {@link IEngineService#STATE_DISCONNECTED}; it hides
+   * the interface constant and is not used to read the state.
+   */
   public byte STATE_DISCONNECTED = 14;
+
   private NotificationUpdateDaemon notificationUpdateDaemon;
   private NotifiedStorage notifiedStorage;
   private volatile AndroidRelayStack relayStack;
@@ -110,10 +123,18 @@ public class EngineForegroundService extends Service implements IEngineService {
         }
       };
 
+  /**
+   * Returns an immutable snapshot of the relay (IceBridge) startup progress: its state and retry
+   * timing.
+   */
   public com.frostwire.android.search.RelayStartupTracker.Snapshot getRelayStartupStatus() {
     return relayStartup.snapshot();
   }
 
+  /**
+   * Returns the live service instance, or null when the service is not created or was destroyed.
+   * Volatile, safe from any thread.
+   */
   public static EngineForegroundService getInstance() {
     return instance;
   }
@@ -580,6 +601,10 @@ public class EngineForegroundService extends Service implements IEngineService {
         .build();
   }
 
+  /**
+   * Stops the permanent notification daemon, shuts the {@link Engine} down, removes the foreground
+   * notification and stops the service itself.
+   */
   public void shutdown() {
     LOG.info("EngineForegroundService::shutdown() - Performing shutdown");
     if (notificationUpdateDaemon != null) {
@@ -641,22 +666,30 @@ public class EngineForegroundService extends Service implements IEngineService {
     return state;
   }
 
+  /** Returns true when the state is {@code STATE_STARTED}. */
   public boolean isStarted() {
     return getState() == STATE_STARTED;
   }
 
+  /** Returns true when the state is {@code STATE_STARTING}. */
   public boolean isStarting() {
     return getState() == STATE_STARTING;
   }
 
+  /** Returns true when the state is {@code STATE_STOPPED}. */
   public boolean isStopped() {
     return getState() == STATE_STOPPED;
   }
 
+  /** Returns true when the state is {@code STATE_STOPPING}. */
   public boolean isStopping() {
     return getState() == STATE_STOPPING;
   }
 
+  /**
+   * Returns true when the state is {@code STATE_DISCONNECTED}: stopped because the network is not
+   * allowed.
+   */
   public boolean isDisconnected() {
     return getState() == STATE_DISCONNECTED;
   }
@@ -666,6 +699,16 @@ public class EngineForegroundService extends Service implements IEngineService {
     startServices(false);
   }
 
+  /**
+   * Starts the BitTorrent engine, restores the transfers and brings the relay stack up, on the
+   * DOWNLOADER handler thread. Does nothing if the service is no longer current, the user shut the
+   * app down, the network is not allowed, the terms of service were not accepted, external storage
+   * is not mounted or it is already starting. If already started with the relay stack down, only
+   * the relay stack is restarted.
+   *
+   * @param wasShutdown true when restarting after a shutdown, which restarts the BitTorrent engine
+   *     and resets the transfer manager
+   */
   public synchronized void startServices(boolean wasShutdown) {
     LOG.info("startServices(wasShutdown=" + wasShutdown + ")", true);
     final long generation = engineGeneration.current();
@@ -707,6 +750,13 @@ public class EngineForegroundService extends Service implements IEngineService {
         () -> resumeBTEngineTask(this, wasShutdown, generation));
   }
 
+  /**
+   * Retires the current start generation, stops the relay stack and pauses the BitTorrent engine on
+   * the DOWNLOADER handler thread. Does nothing further if already stopped or stopping.
+   *
+   * @param disconnected true to end in {@code STATE_DISCONNECTED} (network not allowed) instead of
+   *     {@code STATE_STOPPED}
+   */
   public synchronized void stopServices(boolean disconnected) {
     engineGeneration.retire();
     relayGeneration.retire();
@@ -726,6 +776,15 @@ public class EngineForegroundService extends Service implements IEngineService {
         });
   }
 
+  /**
+   * Posts the "download finished" notification, whose tap opens {@code MainActivity} on the
+   * Completed tab. A non-null info-hash already notified before is skipped, otherwise it is
+   * recorded; the channel's vibration follows the user's preference.
+   *
+   * @param displayName the name of the download
+   * @param file the finished file, whose path travels in the intent
+   * @param infoHash 40-character hex info-hash used to avoid duplicates, or null to always notify
+   */
   public void notifyDownloadFinished(String displayName, File file, String infoHash) {
     try {
       NotifiedStorage storage = notifiedStorage;

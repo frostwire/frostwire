@@ -35,7 +35,13 @@ public class ThemeManager {
 
   private static final Object theme_int_mode_to_entry_map_lock = new Object();
 
+  /** Callback for {@link #loadSavedThemeModeAsync}; it is always invoked on the UI thread. */
   public interface OnThemeLoadedUIThreadCallback {
+    /**
+     * Delivers the saved theme.
+     *
+     * @param themeMode an {@code AppCompatDelegate.MODE_NIGHT_*} constant
+     */
     void onThemeLoaded(int themeMode);
   }
 
@@ -63,15 +69,34 @@ public class ThemeManager {
     SystemUtils.postToUIThreadAtFront(() -> uiThreadCallback.onThemeLoaded(themeMode));
   }
 
+  /**
+   * Applies a night mode process-wide through {@code AppCompatDelegate.setDefaultNightMode}, which
+   * recreates running activities when the mode changes. Call on the main thread.
+   *
+   * @param themeMode an {@code AppCompatDelegate.MODE_NIGHT_*} constant
+   */
   public static void applyThemeMode(int themeMode) {
     AppCompatDelegate.setDefaultNightMode(themeMode);
   }
 
+  /**
+   * Applies the night mode named by a preference entry: {@code light}, {@code dark} or {@code
+   * system} (unknown values fall back to following the system). Call on the main thread.
+   *
+   * @param themeEntry the stored preference value, case-insensitive
+   */
   public static void applyThemeMode(String themeEntry) {
     int themeMode = getThemeModeFromEntry(themeEntry);
     applyThemeMode(themeMode);
   }
 
+  /**
+   * Stores the theme preference lower-cased under {@code PREF_KEY_GUI_THEME_MODE}. When called on
+   * the UI thread it re-posts itself to the MISC handler thread; on any other thread it must be a
+   * background thread.
+   *
+   * @param themeEntry {@code light}, {@code dark} or {@code system}
+   */
   public static void saveThemeModeAsync(@NonNull String themeEntry) {
     if (SystemUtils.isUIThread()) {
       SystemUtils.postToHandler(
@@ -84,6 +109,12 @@ public class ThemeManager {
   }
 
   // Get the theme mode from the theme entry
+  /**
+   * Maps a preference entry to an {@code AppCompatDelegate.MODE_NIGHT_*} constant.
+   *
+   * @param themeEntry {@code light}, {@code dark} or {@code system}, case-insensitive
+   * @return the matching mode, {@code MODE_NIGHT_FOLLOW_SYSTEM} for any other value
+   */
   public static int getThemeModeFromEntry(@NonNull String themeEntry) {
     initThemeEntryToIntModeMap();
     Integer themeMode = theme_entry_to_int_mode_map.get(themeEntry.toLowerCase());
@@ -94,6 +125,11 @@ public class ThemeManager {
   }
 
   // Get the theme entry from the theme mode
+  /**
+   * Maps an {@code AppCompatDelegate.MODE_NIGHT_*} constant to its preference entry.
+   *
+   * @return {@code light}, {@code dark} or {@code system}, or null for any other mode
+   */
   public static String getThemeEntryFromMode(int themeMode) {
     initThemeModeToEntryMap();
     return theme_int_mode_to_entry_map.get(themeMode);

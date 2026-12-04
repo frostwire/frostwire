@@ -41,6 +41,12 @@ public final class OffMainQuery<T> {
   private final Executor ui;
   private final AtomicBoolean inFlight = new AtomicBoolean();
 
+  /**
+   * Creates a query runner.
+   *
+   * @param background executor on which queries run
+   * @param ui executor that delivers results on the main thread
+   */
   public OffMainQuery(Executor background, Executor ui) {
     this.background = background;
     this.ui = ui;

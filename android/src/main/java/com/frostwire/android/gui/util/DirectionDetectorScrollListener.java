@@ -50,6 +50,12 @@ public final class DirectionDetectorScrollListener implements AbsListView.OnScro
   private final Runnable enableScrollUp = () -> enabledScrollUp.set(true);
   private final Runnable enableScrollDown = () -> enabledScrollDown.set(true);
 
+  /**
+   * Creates the detector.
+   *
+   * @param scrollDirectionListener receives the detected direction; when null the detector does
+   *     nothing
+   */
   public DirectionDetectorScrollListener(final ScrollDirectionListener scrollDirectionListener) {
     this.scrollDirectionListener = scrollDirectionListener;
   }
@@ -150,9 +156,15 @@ public final class DirectionDetectorScrollListener implements AbsListView.OnScro
     }
   }
 
+  /**
+   * Receives the direction of a sustained scroll, used to hide or show chrome such as the search
+   * box. It is called on the main thread, from the list's scroll callbacks.
+   */
   public interface ScrollDirectionListener {
+    /** The user is scrolling towards the top of the list, or the list is back at its first item. */
     void onScrollUp();
 
+    /** The user is scrolling towards the end of the list. */
     void onScrollDown();
   }
 

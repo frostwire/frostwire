@@ -49,6 +49,12 @@ import java.util.Objects;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Lets the user pick which files of a torrent to download, with every file checked at the start.
+ * The torrent's bencoded metadata travels in a static cache keyed by info-hash, so the dialog
+ * survives being created before it is attached. Accepting starts the download on the DOWNLOADER
+ * handler thread with only the chosen files; cancelling removes the pending fetcher transfer when
+ * there is one.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -70,10 +76,22 @@ public final class HandpickedTorrentDownloadDialog
   private static final String BUNDLE_KEY_OPEN_TRANSFERS_ON_CANCEL = "openTransfersOnCancel";
 
   // non-void constructors must be avoided when creating dialogs. use setArguments instead
+  /** Fragment constructor; use {@link #newInstance} to build a usable dialog. */
   public HandpickedTorrentDownloadDialog() {
     super();
   }
 
+  /**
+   * Builds the dialog for a fetched torrent: lists its files (name, path, size) and stores the
+   * metadata in the cache under the torrent's info-hash (v2 when the torrent has one, else v1).
+   *
+   * @param ctx used to read the dialog texts
+   * @param tinfo the torrent whose files are offered
+   * @param magnetUri the magnet the metadata was fetched for, used to read peer hints; may be null
+   * @param torrentFetcherDownloadTokenId id of the pending fetcher transfer to remove on accept or
+   *     cancel, or -1 if there is none
+   * @param openTransfersOnCancel whether the Transfers screen should open when the user cancels
+   */
   public static HandpickedTorrentDownloadDialog newInstance(
       Context ctx,
       TorrentInfo tinfo,
@@ -221,6 +239,10 @@ public final class HandpickedTorrentDownloadDialog
     return torrentInfo;
   }
 
+  /**
+   * Returns the magnet link the metadata was fetched for, or null if it was not given or the dialog
+   * was not initialized yet.
+   */
   public String getMagnetUri() {
     return magnetUri;
   }
@@ -233,6 +255,9 @@ public final class HandpickedTorrentDownloadDialog
     }
   }
 
+  /**
+   * One file of the torrent as shown in the list; it is serialized to JSON in the dialog arguments.
+   */
   public static class TorrentFileEntry {
     private final int index;
     private final String name;
@@ -246,18 +271,28 @@ public final class HandpickedTorrentDownloadDialog
       this.size = size;
     }
 
+    /**
+     * Returns the file's position in the torrent's file storage, 0-based; it is the index into the
+     * selection array passed to the download.
+     */
     public int getIndex() {
       return index;
     }
 
+    /** Returns the file's name, without its folder, as shown in the list. */
     public String getDisplayName() {
       return name;
     }
 
+    /**
+     * Returns the file's path inside the torrent, which also supplies the extension used to pick
+     * the row's icon.
+     */
     public String getPath() {
       return path;
     }
 
+    /** Returns the file's length in bytes. */
     public long getSize() {
       return size;
     }

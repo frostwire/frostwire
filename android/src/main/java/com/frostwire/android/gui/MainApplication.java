@@ -49,6 +49,12 @@ import java.util.Random;
 import org.apache.commons.io.FileUtils;
 
 /**
+ * The {@link Application} subclass. {@code onCreate} runs on the main thread and does only the
+ * critical-path work (StrictMode in debug builds, platform and application context, the {@link
+ * NetworkManager} singleton); everything else is deferred to a MISC handler thread, including the
+ * configuration, the {@link Engine}, the BitTorrent engine thread, theme loading, the image loader
+ * and the search components.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -182,14 +188,28 @@ public class MainApplication extends Application {
     LOG.info("MainApplication::initializeInBackground complete");
   }
 
+  /**
+   * Returns the application context captured in {@code onCreate}, or null before the application
+   * has been created.
+   */
   public static Context context() {
     return appContext;
   }
 
+  /**
+   * Tells whether starting the BitTorrent engine failed during startup, as recorded by {@link
+   * #recordBTEngineInitializationFailure}.
+   */
   public static boolean hasBTEngineInitializationFailure() {
     return btEngineInitializationFailure != null;
   }
 
+  /**
+   * Remembers and logs the first failure to start the BitTorrent engine. Later calls are ignored,
+   * and so is a null failure. Callable from any thread: the stored reference is volatile.
+   *
+   * @param failure what went wrong, or null (ignored)
+   */
   public static void recordBTEngineInitializationFailure(Throwable failure) {
     if (failure == null || btEngineInitializationFailure != null) {
       return;

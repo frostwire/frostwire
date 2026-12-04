@@ -65,6 +65,11 @@ public final class NetworkManager {
   @SuppressLint("StaticFieldLeak")
   private static NetworkManager instance;
 
+  /**
+   * Creates the singleton, registering the network callback, unless it already exists.
+   *
+   * @param context any context; its application context is retained
+   */
   public static synchronized void create(Context context) {
     if (instance != null) {
       return;
@@ -72,6 +77,11 @@ public final class NetworkManager {
     instance = new NetworkManager(context);
   }
 
+  /**
+   * Returns the singleton, creating it from {@link MainApplication#context()} if needed.
+   *
+   * @throws RuntimeException if it was never created and the application context is not available
+   */
   public static NetworkManager instance() {
     NetworkManager networkManager = instance;
     if (networkManager != null) {
@@ -238,22 +248,42 @@ public final class NetworkManager {
     }
   }
 
+  /**
+   * Returns true when the active network uses the Wi-Fi or the cellular transport. A VPN-only
+   * network does not count.
+   */
   public boolean isInternetDataConnectionUp() {
     return isWifiConnected || isMobileConnected;
   }
 
+  /**
+   * Returns true when the active network has the cellular transport, as of the last network
+   * callback or refresh.
+   */
   public boolean isDataMobileUp() {
     return isMobileConnected;
   }
 
+  /**
+   * Returns true when the active network has the Wi-Fi transport, as of the last network callback
+   * or refresh.
+   */
   public boolean isDataWIFIUp() {
     return isWifiConnected;
   }
 
+  /**
+   * Returns true when the active network has the VPN transport. Compare {@link #isTunnelUp()},
+   * which looks at interface names.
+   */
   public boolean isVpnConnected() {
     return isVpnConnected;
   }
 
+  /**
+   * Returns true when the Wi-Fi or the cellular state differs from the state seen before the last
+   * update, meaning the device switched or lost a link.
+   */
   public boolean hasNetworkStateTransitioned() {
     return wasWifiConnected != isWifiConnected || wasMobileConnected != isMobileConnected;
   }
@@ -267,6 +297,10 @@ public final class NetworkManager {
     return connManRef.get();
   }
 
+  /**
+   * Returns true when a {@code tun0}, {@code tun1}, {@code tap0} or {@code tap1} network interface
+   * existed at the last check, which indicates a VPN tunnel.
+   */
   public boolean isTunnelUp() {
     return tunnelUp;
   }
@@ -311,6 +345,14 @@ public final class NetworkManager {
     return names;
   }
 
+  /**
+   * Broadcasts the current connectivity state locally with {@code
+   * Constants.ACTION_NOTIFY_DATA_INTERNET_CONNECTION} and an {@code isDataUp} boolean extra, after
+   * re-detecting the VPN tunnel. Scans network interfaces, so MainApplication posts it to a
+   * background handler.
+   *
+   * @param manager the manager to query
+   */
   public static void queryNetworkStatusBackground(NetworkManager manager) {
     boolean isDataUp = manager.isInternetDataConnectionUp();
     manager.detectTunnel();

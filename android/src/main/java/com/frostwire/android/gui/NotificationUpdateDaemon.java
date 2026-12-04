@@ -61,11 +61,24 @@ public final class NotificationUpdateDaemon {
   private Handler handler;
   private boolean running;
 
+  /**
+   * Builds the status notification (when the permanent status notification preference is on) but
+   * does not post it; call {@link #start()} for that. Reads {@code ConfigurationManager}, so it
+   * must already be created.
+   *
+   * @param parentContext any context; its application context is retained
+   */
   public NotificationUpdateDaemon(Context parentContext) {
     mParentContext = parentContext.getApplicationContext();
     setupNotification();
   }
 
+  /**
+   * Starts refreshing the notification on a dedicated {@code NotificationUpdateDaemon} handler
+   * thread: every second while there are active transfers, every 15 seconds otherwise. Does nothing
+   * if the permanent status notification preference is off or the daemon is already running.
+   * Thread-safe (guarded by an internal lock).
+   */
   public void start() {
     if (!ensureNotificationEnabled()) {
       LOG.info("NotificationUpdateDaemon start aborted - permanent notification disabled");
@@ -84,6 +97,11 @@ public final class NotificationUpdateDaemon {
     }
   }
 
+  /**
+   * Stops the refresh loop, quits the handler thread safely and cancels the status notification.
+   * Does nothing if neither running nor holding a thread. Thread-safe (guarded by an internal
+   * lock).
+   */
   public void stop() {
     LOG.info("Stopping NotificationUpdateDaemon");
     HandlerThread threadToQuit = null;
@@ -119,6 +137,14 @@ public final class NotificationUpdateDaemon {
     }
   }
 
+  /**
+   * Puts the music playback service in the foreground right away with a placeholder "Player
+   * starting..." notification, as Android requires shortly after the service is started. On Android
+   * 10+ the foreground service type is media playback. A failure to start foreground is logged, not
+   * thrown.
+   *
+   * @param service the playback service that gets {@code startForeground} called
+   */
   public static void showTempNotification(MusicPlaybackService service) {
     // Prepare a temporary notification for startForeground
     NotificationCompat.Builder builder =
@@ -213,14 +239,23 @@ public final class NotificationUpdateDaemon {
         PendingIntent.FLAG_IMMUTABLE);
   }
 
+  /**
+   * Returns the notification last built, or null when the permanent status notification is disabled
+   * or creating it failed.
+   */
   public Notification getNotificationObject() {
     return notificationObject;
   }
 
+  /**
+   * Returns the custom content view of the notification so callers can update its texts, or null
+   * while the plain (non-RemoteViews) notification is in use.
+   */
   public RemoteViews getNotificationViews() {
     return notificationViews;
   }
 
+  /** Returns the application context this daemon was created with. */
   public Context getParentContext() {
     return mParentContext;
   }

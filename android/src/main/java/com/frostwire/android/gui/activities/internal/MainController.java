@@ -35,6 +35,9 @@ import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 
 /**
+ * Navigation helper of {@link MainActivity}, used by the navigation drawer. It holds the activity
+ * weakly, so every operation silently does nothing once the activity is gone.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -42,10 +45,16 @@ public final class MainController {
   private static final Logger LOG = Logger.getLogger(MainController.class);
   private final WeakReference<MainActivity> activityRef;
 
+  /**
+   * Creates a controller for the activity.
+   *
+   * @param activity held through a weak reference
+   */
   public MainController(MainActivity activity) {
     activityRef = Ref.weak(activity);
   }
 
+  /** Returns the activity, or null if it was already garbage collected. */
   public MainActivity getActivity() {
     if (!Ref.alive(activityRef)) {
       return null;
@@ -53,6 +62,11 @@ public final class MainController {
     return activityRef.get();
   }
 
+  /**
+   * Shows the fragment bound to a navigation menu item; ignores items that have no fragment.
+   *
+   * @param itemId a navigation menu item id such as {@code R.id.menu_main_search}
+   */
   public void switchFragment(int itemId) {
     if (!Ref.alive(activityRef)) {
       return;
@@ -83,6 +97,13 @@ public final class MainController {
     activity.startActivity(i);
   }
 
+  /**
+   * Selects the given status tab and switches to the Transfers fragment, unless it is already the
+   * current fragment. The switch is run on the UI thread; in debug builds a failure in it is
+   * rethrown, otherwise it is logged.
+   *
+   * @param status the transfer status tab to select
+   */
   public void showTransfers(TransferStatus status) {
     if (!Ref.alive(activityRef)) {
       return;
@@ -128,6 +149,10 @@ public final class MainController {
     }
   }
 
+  /**
+   * Resets the configuration to its defaults and starts the first-run wizard in a new task,
+   * clearing the activities above it.
+   */
   public void startWizardActivity() {
     if (!Ref.alive(activityRef)) {
       return;
@@ -155,6 +180,11 @@ public final class MainController {
     activity.syncNavigationMenu();
   }
 
+  /**
+   * Sets the activity's title.
+   *
+   * @param title the new title
+   */
   public void setTitle(CharSequence title) {
     if (!Ref.alive(activityRef)) {
       return;
