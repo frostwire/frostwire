@@ -36,7 +36,24 @@ class TransferDetailPeersI2pTest {
     assertEquals(
         "i2p://destination-not-available",
         TransferDetailPeersDataLine.addressOf(
-            PeerInfo.ConnectionType.STANDARD_BITTORRENT, I2P_SOCKET, "0.0.0.0:0"));
+            PeerInfo.ConnectionType.STANDARD_BITTORRENT, I2P_SOCKET, "0.0.0.0:0", null));
+  }
+
+  @Test
+  void anI2pPeerShowsItsB32AddressWhenLibtorrentGaveIt() {
+    String b32 = "aaaqeayeaudaocajbifqydiob4ibceqtcqkrmfyydenbwha5dypq.b32.i2p";
+    assertEquals(
+        "i2p://" + b32,
+        TransferDetailPeersDataLine.addressOf(
+            PeerInfo.ConnectionType.STANDARD_BITTORRENT, I2P_SOCKET, "0.0.0.0:0", b32));
+  }
+
+  @Test
+  void aNonI2pPeerIgnoresAnyI2pAddress() {
+    assertEquals(
+        "bt://1.2.3.4:6881",
+        TransferDetailPeersDataLine.addressOf(
+            PeerInfo.ConnectionType.STANDARD_BITTORRENT, 0, "1.2.3.4:6881", "x.b32.i2p"));
   }
 
   @Test
@@ -44,10 +61,10 @@ class TransferDetailPeersI2pTest {
     assertEquals(
         "bt://1.2.3.4:6881",
         TransferDetailPeersDataLine.addressOf(
-            PeerInfo.ConnectionType.STANDARD_BITTORRENT, 0, "1.2.3.4:6881"));
+            PeerInfo.ConnectionType.STANDARD_BITTORRENT, 0, "1.2.3.4:6881", null));
     assertEquals(
         "uTP://1.2.3.4:6881",
         TransferDetailPeersDataLine.addressOf(
-            PeerInfo.ConnectionType.STANDARD_BITTORRENT, UTP_SOCKET, "1.2.3.4:6881"));
+            PeerInfo.ConnectionType.STANDARD_BITTORRENT, UTP_SOCKET, "1.2.3.4:6881", null));
   }
 }

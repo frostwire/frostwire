@@ -61,7 +61,8 @@ public final class TransferDetailPeersDataLine
   // private static final int upload_only = 1 << 13;
   // private static final int endgame_mode = 1 << 14;
   // private static final int holepunched = 1 << 15;
-  private static final int i2p_socket = 1 << 16;
+  static final int I2P_SOCKET_FLAG = 1 << 16;
+  private static final int i2p_socket = I2P_SOCKET_FLAG;
   private static final int utp_socket = 1 << 17;
   private static final int ssl_socket = 1 << 18;
   private static final int rc4_encrypted = 1 << 19;
@@ -287,8 +288,7 @@ public final class TransferDetailPeersDataLine
     if ((flags & utp_socket) == utp_socket) {
       sb.append("P");
     }
-    // i = Peer is on the I2P network (its destination is not bound in jlibtorrent yet, so the
-    // address column shows no address for it)
+    // i = Peer is on the I2P network (the address column shows its b32 address)
     if ((flags & i2p_socket) == i2p_socket) {
       sb.append("i");
     }
@@ -320,13 +320,18 @@ public final class TransferDetailPeersDataLine
   }
 
   public static String getBittorrentAddress(PeerInfo peer) {
-    return addressOf(peer.connectionType(), peer.flags(), peer.ip());
+    String i2pAddress =
+        peer instanceof I2pAwarePeerInfo ? ((I2pAwarePeerInfo) peer).i2pAddress() : null;
+    return addressOf(peer.connectionType(), peer.flags(), peer.ip(), i2pAddress);
   }
 
-  /** The address column text: scheme and endpoint; an I2P peer has no IP endpoint to show. */
-  static String addressOf(PeerInfo.ConnectionType type, int flags, String ip) {
+  /**
+   * The address column text: scheme and endpoint. An I2P peer has no IP endpoint: it shows its b32
+   * address when libtorrent gave it, "i2p://destination-not-available" otherwise.
+   */
+  static String addressOf(PeerInfo.ConnectionType type, int flags, String ip, String i2pAddress) {
     if ((flags & i2p_socket) == i2p_socket) {
-      return "i2p://destination-not-available";
+      return i2pAddress != null ? "i2p://" + i2pAddress : "i2p://destination-not-available";
     }
     return connectionTypeAsString(type, flags) + "://" + ip;
   }

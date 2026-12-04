@@ -55,7 +55,7 @@ public final class TransferDetailPeers extends JPanel
     this.btDownload = btDownload;
     try {
       // Gather JNI data off EDT
-      List<PeerInfo> items = btDownload.getDl().getTorrentHandle().peerInfo();
+      List<PeerInfo> items = I2pAwarePeerInfo.peersOf(btDownload.getDl().getTorrentHandle());
       // Copy data to plain holders off EDT; an empty list must still reach the table so peers
       // that disconnected are removed.
       List<PeerItemHolder> holders = new ArrayList<>();
