@@ -44,6 +44,9 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
   private SAMBridge sam;
   private Thread samThread;
 
+  /** Stops the router if FrostWire exits while it runs; removed when the router stops. */
+  private Thread exitHook;
+
   public EmbeddedI2pRunner(File baseDir, int samPort, int i2cpPort) {
     this.baseDir = baseDir;
     this.samPort = samPort;
@@ -79,10 +82,20 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     samThread.setDaemon(true);
     samThread.start();
     waitForPort(samPort, 30_000);
+    exitHook = new Thread(this::stop, "I2P-router-exit");
+    Runtime.getRuntime().addShutdownHook(exitHook);
   }
 
   @Override
   public synchronized void stop() {
+    if (exitHook != null) {
+      try {
+        Runtime.getRuntime().removeShutdownHook(exitHook);
+      } catch (IllegalStateException alreadyExiting) {
+        // the JVM is exiting and this is the hook itself
+      }
+      exitHook = null;
+    }
     if (sam != null) {
       try {
         sam.shutdown(null);
