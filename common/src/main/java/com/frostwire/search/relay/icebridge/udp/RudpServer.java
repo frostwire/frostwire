@@ -68,11 +68,24 @@ public final class RudpServer implements AutoCloseable {
   private EventLoopGroup group;
   private Channel channel;
 
+  /**
+   * Creates a server; nothing is bound until {@link #start()}.
+   *
+   * @param config supplies the bind host and rUDP port
+   * @param manager receives every decoded datagram and owns the sessions
+   */
   public RudpServer(IceBridgeConfig config, RudpSessionManager manager) {
     this.config = config;
     this.manager = manager;
   }
 
+  /**
+   * Binds the UDP socket on the configured host and port (0 picks a free port) and hands the
+   * channel to the session manager. Does nothing when the configured port is negative.
+   *
+   * @throws InterruptedException if interrupted while binding
+   * @throws IllegalStateException if the requested port is already in use on an IPv4 host
+   */
   public void start() throws InterruptedException {
     int port = config.rudpPort();
     if (port < 0) {
@@ -152,6 +165,7 @@ public final class RudpServer implements AutoCloseable {
     }
   }
 
+  /** Returns the bound UDP port once started, otherwise the configured port (possibly 0). */
   public int port() {
     return actualPort();
   }

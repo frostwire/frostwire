@@ -83,6 +83,15 @@ public final class RudpSessionManager {
   private boolean closed;
   private int maxSessions = IceBridgeConfig.DEFAULT_MAX_SESSIONS;
 
+  /**
+   * Creates a manager that starts its own daemon thread ({@code icebridge-rudp-manager}) running
+   * retransmission and idle eviction every 500 ms.
+   *
+   * @param identity this node's Ed25519 identity, used to sign packets
+   * @param registry peer registry consulted for routing and refreshed for live peers
+   * @param metrics counters updated per packet and per refused handshake
+   * @param listener receives authenticated application payloads; must not block
+   */
   public RudpSessionManager(
       IdentityKeys identity,
       PeerRegistry registry,
@@ -134,6 +143,7 @@ public final class RudpSessionManager {
     retransmitAndEvict();
   }
 
+  /** Sets the Netty UDP channel used for all writes; until then nothing is sent. */
   public synchronized void setChannel(Channel channel) {
     this.channel = channel;
   }
@@ -306,6 +316,7 @@ public final class RudpSessionManager {
     ESTABLISHED
   }
 
+  /** Result of an identity probe: a {@link ProbeState} and, once established, the peer's key. */
   public static final class ProbeResult {
     private final ProbeState state;
     private final byte[] pub;
@@ -315,6 +326,7 @@ public final class RudpSessionManager {
       this.pub = pub == null ? null : pub.clone();
     }
 
+    /** Returns how far the probed endpoint got in the handshake. */
     public ProbeState state() {
       return state;
     }
@@ -399,6 +411,16 @@ public final class RudpSessionManager {
     }
   }
 
+  /**
+   * Sends an application payload to the peer at a literal address, opening a session when needed
+   * and fragmenting payloads above {@link RudpPacket#MAX_FRAGMENT_PAYLOAD}. Reliable but
+   * asynchronous: it only queues the packets.
+   *
+   * @param address literal (already resolved) peer endpoint
+   * @param payload application bytes
+   * @return true if the bytes were queued, false if the payload was invalid, a session could not be
+   *     created or the send queues are full
+   */
   public synchronized boolean sendData(InetSocketAddress address, byte[] payload) {
     if (!validPayload(payload)) {
       return false;
@@ -446,10 +468,29 @@ public final class RudpSessionManager {
     return true;
   }
 
+  /**
+   * Sends a RELAY frame through the peer at {@code address} with the current mesh hop TTL, see
+   * {@link #sendRelay(InetSocketAddress, byte[], byte[], int)}.
+   *
+   * @param address the next hop, a literal endpoint
+   * @param targetPub raw 32 byte key of the final destination
+   * @param payload application bytes, at most {@link RelayFrame#MAX_APP_PAYLOAD}
+   * @return true if the frame was queued
+   */
   public boolean sendRelay(InetSocketAddress address, byte[] targetPub, byte[] payload) {
     return sendRelay(address, targetPub, payload, IceBridgeTopology.get().meshHopTtl());
   }
 
+  /**
+   * Queues a RELAY frame addressed to {@code targetPub} on the session with the next hop, opening
+   * the session if needed. The frame carries this node's key as source.
+   *
+   * @param address the next hop, a literal endpoint
+   * @param targetPub raw 32 byte key of the final destination
+   * @param payload application bytes, 1 to {@link RelayFrame#MAX_APP_PAYLOAD} bytes
+   * @param ttl further forwarding hops allowed, 0 to {@code IceBridgeTopology.MAX_MESH_HOP_TTL}
+   * @return true if queued, false if an argument was out of range or no session could be created
+   */
   public synchronized boolean sendRelay(
       InetSocketAddress address, byte[] targetPub, byte[] payload, int ttl) {
     if (targetPub == null
@@ -546,6 +587,14 @@ public final class RudpSessionManager {
     }
   }
 
+  /**
+   * Processes one decoded datagram: drops invalid or rate-limited ones, runs the handshake,
+   * verifies signatures, acknowledges data and delivers payloads to the listener. Ignores
+   * HOLE_PUNCH packets and any packet of an unknown or unauthenticated session. Synchronized on the
+   * manager; called from the rUDP ingest worker.
+   *
+   * @param envelope the packet and the address it came from
+   */
   public synchronized void onPacket(RudpPacketEnvelope envelope) {
     if (closed
         || envelope == null
@@ -1129,6 +1178,10 @@ public final class RudpSessionManager {
     session.clear();
   }
 
+  /**
+   * Marks the manager closed, stops its scheduler and drops every session. Later packets and sends
+   * are ignored.
+   */
   public synchronized void shutdown() {
     closed = true;
     if (scheduler != null) {
@@ -1139,10 +1192,17 @@ public final class RudpSessionManager {
     }
   }
 
+  /** Returns the number of rUDP sessions currently held, authenticated or still handshaking. */
   public synchronized int sessionCount() {
     return sessionsByRemoteId.size();
   }
 
+  /**
+   * Sets the cap on concurrent sessions.
+   *
+   * @param maxSessions new cap, must be positive
+   * @throws IllegalArgumentException if it is not positive
+   */
   public synchronized void setMaxSessions(int maxSessions) {
     if (maxSessions <= 0) {
       throw new IllegalArgumentException("maxSessions must be > 0");
@@ -1150,6 +1210,7 @@ public final class RudpSessionManager {
     this.maxSessions = maxSessions;
   }
 
+  /** Returns the current cap on concurrent sessions. */
   public synchronized int maxSessions() {
     return maxSessions;
   }

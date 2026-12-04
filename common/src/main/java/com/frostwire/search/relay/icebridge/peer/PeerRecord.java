@@ -27,11 +27,36 @@ public final class PeerRecord {
   private final long lastSeenMs;
   private final String icebridgeVersion;
 
+  /**
+   * Creates a record with no advertised software version.
+   *
+   * @param ed25519Pub raw 32 byte public key (copied)
+   * @param host host name or IP address of the rUDP endpoint, not blank
+   * @param rudpPort rUDP port, 1 to 65535
+   * @param role advertised role, not null
+   * @param lastSeenMs last contact in milliseconds since the epoch
+   * @throws IllegalArgumentException if the key is not 32 bytes, the host is blank or the port is
+   *     out of range
+   * @throws NullPointerException if role is null
+   */
   public PeerRecord(
       byte[] ed25519Pub, String host, int rudpPort, IceBridgeConfig.Role role, long lastSeenMs) {
     this(ed25519Pub, host, rudpPort, role, lastSeenMs, null);
   }
 
+  /**
+   * Creates a record.
+   *
+   * @param ed25519Pub raw 32 byte public key (copied)
+   * @param host host name or IP address of the rUDP endpoint, not blank
+   * @param rudpPort rUDP port, 1 to 65535
+   * @param role advertised role, not null
+   * @param lastSeenMs last contact in milliseconds since the epoch
+   * @param icebridgeVersion advertised software version; null is stored as empty
+   * @throws IllegalArgumentException if the key is not 32 bytes, the host is blank or the port is
+   *     out of range
+   * @throws NullPointerException if role is null
+   */
   public PeerRecord(
       byte[] ed25519Pub,
       String host,
@@ -56,26 +81,34 @@ public final class PeerRecord {
     this.icebridgeVersion = icebridgeVersion != null ? icebridgeVersion : "";
   }
 
+  /** Returns a copy of the peer's raw 32 byte Ed25519 public key, which is its identity. */
   public byte[] ed25519Pub() {
     return ed25519Pub.clone();
   }
 
+  /** Returns the public key as lower-case hex, the key the registry uses internally. */
   public String ed25519PubHex() {
     return com.frostwire.util.Hex.encode(ed25519Pub);
   }
 
+  /** Returns the host name or IP address where the peer's rUDP endpoint is reachable. */
   public String host() {
     return host;
   }
 
+  /** Returns the peer's rUDP (UDP) port, in 1..65535. */
   public int rudpPort() {
     return rudpPort;
   }
 
+  /**
+   * Returns the role the peer advertised, or {@code CLIENT} for peers only observed on the wire.
+   */
   public IceBridgeConfig.Role role() {
     return role;
   }
 
+  /** Returns when the peer was last heard from, in milliseconds since the epoch. */
   public long lastSeenMs() {
     return lastSeenMs;
   }
@@ -85,14 +118,29 @@ public final class PeerRecord {
     return icebridgeVersion;
   }
 
+  /**
+   * Returns whether the peer can act as a mesh forwarder: true for {@code FORWARDER} and {@code
+   * BOTH}.
+   */
   public boolean canForward() {
     return role == IceBridgeConfig.Role.FORWARDER || role == IceBridgeConfig.Role.BOTH;
   }
 
+  /**
+   * Returns a copy with a new last-seen time; the record itself is immutable.
+   *
+   * @param lastSeenMs new last contact in milliseconds since the epoch
+   */
   public PeerRecord withLastSeen(long lastSeenMs) {
     return new PeerRecord(ed25519Pub, host, rudpPort, role, lastSeenMs, icebridgeVersion);
   }
 
+  /**
+   * Returns a copy with a different rUDP endpoint, validated like the constructor.
+   *
+   * @param host new host name or IP, not blank
+   * @param rudpPort new rUDP port, 1 to 65535
+   */
   public PeerRecord withEndpoint(String host, int rudpPort) {
     return new PeerRecord(ed25519Pub, host, rudpPort, role, lastSeenMs, icebridgeVersion);
   }

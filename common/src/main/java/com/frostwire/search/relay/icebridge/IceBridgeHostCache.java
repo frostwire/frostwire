@@ -120,6 +120,11 @@ public final class IceBridgeHostCache {
     }
   }
 
+  /**
+   * Returns the process-wide cache, creating it on first use from the file given to {@link
+   * #configure(File)} or else {@code ~/.frostwire/icebridge_host_cache.txt}. The first call also
+   * registers a shutdown hook that flushes pending changes. Thread-safe (double-checked locking).
+   */
   public static IceBridgeHostCache getInstance() {
     if (INSTANCE == null) {
       synchronized (IceBridgeHostCache.class) {
@@ -132,10 +137,17 @@ public final class IceBridgeHostCache {
     return INSTANCE;
   }
 
+  /** Creates a cache backed by the default cache file and loads it. */
   public IceBridgeHostCache() {
     this(defaultCacheFile());
   }
 
+  /**
+   * Creates a cache backed by the given file and loads it; a missing file gives an empty cache.
+   *
+   * @param cacheFile the text file to read and rewrite, must not be null
+   * @throws IllegalArgumentException if cacheFile is null
+   */
   public IceBridgeHostCache(File cacheFile) {
     this(cacheFile, () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()));
   }
@@ -187,6 +199,11 @@ public final class IceBridgeHostCache {
     return new File(dir, DEFAULT_FILE_NAME);
   }
 
+  /**
+   * Discards the in-memory entries and re-reads them from the cache file, skipping blank lines,
+   * {@code #} comments and unparsable lines. A read failure is logged and leaves the cache empty or
+   * partial.
+   */
   public synchronized void load() {
     entries.clear();
     if (!cacheFile.exists()) {
@@ -398,6 +415,7 @@ public final class IceBridgeHostCache {
     this.pingProber = prober;
   }
 
+  /** Returns a snapshot of every cached host, including ones that never answered a ping. */
   public List<Entry> getAll() {
     return Collections.unmodifiableList(new ArrayList<>(entries));
   }
@@ -534,17 +552,56 @@ public final class IceBridgeHostCache {
     }
   }
 
+  /**
+   * One cached relay host: its rUDP endpoint, the role learned for it and its ping history.
+   * Immutable; updates replace the entry.
+   */
   public static final class Entry {
+    /** Host name or IP address of the relay. */
     public final String host;
+
+    /** The relay's rUDP (UDP) port, not a TCP port. */
     public final int port;
+
+    /**
+     * Role learned for the host ({@code BOTH}, {@code FORWARDER} or {@code CLIENT}), or null when
+     * unknown; stored as an empty field in the cache file.
+     */
     public final String role; // "BOTH", "FORWARDER", "CLIENT", or null
+
+    /**
+     * Wall-clock time ({@code System.currentTimeMillis()}) of the last successful identity
+     * handshake, 0 if it never succeeded.
+     */
     public final long lastSuccessfulPingMs;
+
+    /**
+     * Number of failed pings in a row since the last success, never negative; at {@link
+     * IceBridgeHostCache#MAX_CONSECUTIVE_FAILURES} the entry is evicted.
+     */
     public final int consecutiveFailures;
 
+    /**
+     * Creates an entry with no recorded failures.
+     *
+     * @param host host name or IP address
+     * @param port rUDP port
+     * @param role {@code BOTH}, {@code FORWARDER}, {@code CLIENT} or null when unknown
+     * @param lastSuccessfulPingMs wall-clock milliseconds of the last successful ping, 0 for never
+     */
     public Entry(String host, int port, String role, long lastSuccessfulPingMs) {
       this(host, port, role, lastSuccessfulPingMs, 0);
     }
 
+    /**
+     * Creates an entry with an explicit failure streak.
+     *
+     * @param host host name or IP address
+     * @param port rUDP port
+     * @param role {@code BOTH}, {@code FORWARDER}, {@code CLIENT} or null when unknown
+     * @param lastSuccessfulPingMs wall-clock milliseconds of the last successful ping, 0 for never
+     * @param consecutiveFailures failed pings in a row; negative values are stored as 0
+     */
     public Entry(
         String host, int port, String role, long lastSuccessfulPingMs, int consecutiveFailures) {
       this.host = host;

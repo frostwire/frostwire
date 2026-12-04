@@ -52,6 +52,22 @@ public final class IceBridgeConfig {
   /** Conservative startup cap; larger deployments require measured resource budgets. */
   public static final int CLOUD_MAX_SESSIONS = DEFAULT_MAX_SESSIONS;
 
+  /**
+   * Creates a config with the standalone-forwarder marker relay port ({@code RELAY_LISTEN_PORT}),
+   * {@link #DEFAULT_MAX_SESSIONS}, no embedded DHT and the default token file.
+   *
+   * @param host bind address; null means {@code 0.0.0.0}
+   * @param rudpPort UDP mesh port; 0 lets the OS pick one
+   * @param controlHttpPort control API TCP port; 0 binds a free one
+   * @param role advertised role; null means {@link Role#CLIENT}
+   * @param identityFile Ed25519 identity file, may be null for the server's default
+   * @param maxPeers cap on tracked peers, must be positive
+   * @param peerTtlSec seconds a peer may stay silent before the janitor evicts it, must be positive
+   * @param maxQpsPerKey per public key request rate limit, must be finite and positive
+   * @param bootstrap whether to also announce on the bootstrap DHT topic
+   * @throws IllegalArgumentException if a port is negative or above 65535 or a limit is not
+   *     positive
+   */
   public IceBridgeConfig(
       String host,
       int rudpPort,
@@ -78,6 +94,16 @@ public final class IceBridgeConfig {
         null);
   }
 
+  /**
+   * Creates a config with an explicit relay port and token file, {@link #DEFAULT_MAX_SESSIONS} and
+   * no embedded DHT. Parameters are as in the full constructor.
+   *
+   * @param relayPort legacy TCP search port; only whether it is above 0 matters, see {@link
+   *     #relayPort()}
+   * @param authTokensFile bearer token file, null means {@code icebridge-tokens.txt}
+   * @throws IllegalArgumentException if a port is negative or above 65535 or a limit is not
+   *     positive
+   */
   public IceBridgeConfig(
       String host,
       int rudpPort,
@@ -106,6 +132,25 @@ public final class IceBridgeConfig {
         authTokensFile);
   }
 
+  /**
+   * Creates a fully specified config, validating every number.
+   *
+   * @param host bind address; null means {@code 0.0.0.0}
+   * @param rudpPort UDP mesh port, 0 lets the OS pick one
+   * @param relayPort legacy TCP search port, 0 marks embedder mode, see {@link #relayPort()}
+   * @param controlHttpPort control API TCP port, 0 binds a free one
+   * @param role advertised role; null means {@link Role#CLIENT}
+   * @param identityFile Ed25519 identity file, may be null for the server's default
+   * @param maxPeers cap on tracked peers, must be positive
+   * @param maxSessions cap on concurrent rUDP sessions, must be positive
+   * @param peerTtlSec seconds a peer may stay silent before eviction, positive and small enough to
+   *     convert to milliseconds
+   * @param maxQpsPerKey per public key request rate limit, must be finite and positive
+   * @param bootstrap whether to also announce on the bootstrap DHT topic
+   * @param dhtEnabled whether the standalone server embeds a DHT session and announces
+   * @param authTokensFile bearer token file, null means {@code icebridge-tokens.txt}
+   * @throws IllegalArgumentException if a port is outside 0..65535 or a limit is not positive
+   */
   public IceBridgeConfig(
       String host,
       int rudpPort,
@@ -142,14 +187,21 @@ public final class IceBridgeConfig {
         authTokensFile != null ? authTokensFile : new File("icebridge-tokens.txt");
   }
 
+  /** Returns the address the rUDP and control sockets bind to, never null. */
   public String host() {
     return host;
   }
 
+  /** Returns the configured UDP mesh port; 0 means the OS picks one when the server starts. */
   public int rudpPort() {
     return rudpPort;
   }
 
+  /**
+   * Returns the legacy TCP relay port. The TCP identity/search port no longer exists; the server
+   * only tests whether it is above 0, which marks a standalone forwarder (it then runs the search
+   * relay app) as opposed to embedder mode (0, the parent process owns the search protocol).
+   */
   public int relayPort() {
     return relayPort;
   }
@@ -162,30 +214,45 @@ public final class IceBridgeConfig {
     return controlHttpPort;
   }
 
+  /** Returns the advertised role, never null. */
   public Role role() {
     return role;
   }
 
+  /** Returns the Ed25519 identity file, or null when the server should use its default. */
   public File identityFile() {
     return identityFile;
   }
 
+  /** Returns the maximum number of peers the registry tracks, always positive. */
   public int maxPeers() {
     return maxPeers;
   }
 
+  /** Returns the cap on concurrent rUDP sessions, always positive. */
   public int maxSessions() {
     return maxSessions;
   }
 
+  /**
+   * Returns how many seconds a peer may stay silent before the janitor evicts it, always positive.
+   */
   public long peerTtlSec() {
     return peerTtlSec;
   }
 
+  /**
+   * Returns the per-public-key request rate (requests per second) enforced by the peer registry's
+   * rate limiter, always positive.
+   */
   public double maxQpsPerKey() {
     return maxQpsPerKey;
   }
 
+  /**
+   * Returns whether the DHT advertiser also announces on the bootstrap topic, used only when {@link
+   * #dhtEnabled()} is true.
+   */
   public boolean bootstrap() {
     return bootstrap;
   }
@@ -199,10 +266,18 @@ public final class IceBridgeConfig {
     return dhtEnabled;
   }
 
+  /**
+   * Returns the file holding the control API bearer tokens, one per line; never null (defaults to
+   * {@code icebridge-tokens.txt}).
+   */
   public File authTokensFile() {
     return authTokensFile;
   }
 
+  /**
+   * Returns whether this role accepts incoming associations: true for {@link Role#FORWARDER} and
+   * {@link Role#BOTH}, false for {@link Role#CLIENT}.
+   */
   public boolean canAcceptIncoming() {
     return role == Role.FORWARDER || role == Role.BOTH;
   }
@@ -234,10 +309,15 @@ public final class IceBridgeConfig {
         .build();
   }
 
+  /** Returns a new builder holding the client defaults (see {@link Builder}). */
   public static Builder newBuilder() {
     return new Builder();
   }
 
+  /**
+   * Mutable builder for {@link IceBridgeConfig}; defaults are role {@code CLIENT}, 1000 peers, a
+   * 120 second peer TTL, 5 queries per second per key and no DHT. Not thread-safe.
+   */
   public static final class Builder {
     private String host = "0.0.0.0";
     private int rudpPort;
@@ -255,16 +335,22 @@ public final class IceBridgeConfig {
 
     private Builder() {}
 
+    /** Sets the bind address; null is replaced by {@code 0.0.0.0} at build time. */
     public Builder host(String host) {
       this.host = host;
       return this;
     }
 
+    /** Sets the UDP mesh port; 0 lets the OS pick one. */
     public Builder rudpPort(int rudpPort) {
       this.rudpPort = rudpPort;
       return this;
     }
 
+    /**
+     * Sets the legacy TCP relay port; 0 selects embedder mode, see {@link
+     * IceBridgeConfig#relayPort()}.
+     */
     public Builder relayPort(int relayPort) {
       this.relayPort = relayPort;
       return this;
@@ -280,51 +366,65 @@ public final class IceBridgeConfig {
       return this;
     }
 
+    /** Sets the advertised role; null is replaced by {@link Role#CLIENT} at build time. */
     public Builder role(Role role) {
       this.role = role;
       return this;
     }
 
+    /** Sets the Ed25519 identity file; null lets the server choose its default. */
     public Builder identityFile(File identityFile) {
       this.identityFile = identityFile;
       return this;
     }
 
+    /** Sets the cap on tracked peers; must be positive when built. */
     public Builder maxPeers(int maxPeers) {
       this.maxPeers = maxPeers;
       return this;
     }
 
+    /** Sets the cap on concurrent rUDP sessions; must be positive when built. */
     public Builder maxSessions(int maxSessions) {
       this.maxSessions = maxSessions;
       return this;
     }
 
+    /** Sets the silent-peer eviction TTL in seconds; must be positive when built. */
     public Builder peerTtlSec(long peerTtlSec) {
       this.peerTtlSec = peerTtlSec;
       return this;
     }
 
+    /** Sets the per-key request rate limit in queries per second; must be finite and positive. */
     public Builder maxQpsPerKey(double maxQpsPerKey) {
       this.maxQpsPerKey = maxQpsPerKey;
       return this;
     }
 
+    /** Sets whether the DHT advertiser also announces on the bootstrap topic. */
     public Builder bootstrap(boolean bootstrap) {
       this.bootstrap = bootstrap;
       return this;
     }
 
+    /** Sets whether a standalone server embeds a DHT session and announces on it. */
     public Builder dhtEnabled(boolean dhtEnabled) {
       this.dhtEnabled = dhtEnabled;
       return this;
     }
 
+    /** Sets the bearer token file; null means {@code icebridge-tokens.txt}. */
     public Builder authTokensFile(File authTokensFile) {
       this.authTokensFile = authTokensFile;
       return this;
     }
 
+    /**
+     * Validates the settings and builds the immutable config.
+     *
+     * @throws IllegalArgumentException if a port is outside 0..65535 or a limit is not positive
+     */
     public IceBridgeConfig build() {
       return new IceBridgeConfig(
           host,

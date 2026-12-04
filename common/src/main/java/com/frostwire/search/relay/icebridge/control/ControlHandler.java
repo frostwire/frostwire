@@ -52,6 +52,7 @@ import java.util.stream.Collectors;
  *   <li>{@code POST /consumer} — enable/disable an authoritative identity queue (administrator).
  *   <li>{@code POST /route} — add a peer to the registry without a signature (localhost-only
  *       trust).
+ *   <li>{@code POST /probe} — start or poll an rUDP identity handshake with an {@code ip:port}.
  *   <li>{@code GET /lookup?count=N} — return up to N forward-capable peers.
  *   <li>{@code POST /send} — send an opaque payload to a target peer.
  *   <li>{@code GET /poll?count=N} — retrieve received payloads queued for the local process.
@@ -89,6 +90,20 @@ public final class ControlHandler extends SimpleChannelInboundHandler<FullHttpRe
   private final CatalogFetcher catalogFetcher;
   private final TorrentFetcher torrentFetcher;
 
+  /**
+   * Creates a handler. {@code ControlServer} makes one per accepted connection.
+   *
+   * @param registry peer registry served by {@code /register}, {@code /route} and {@code /lookup}
+   * @param metrics counters served by {@code /metrics} and updated per request
+   * @param config node settings
+   * @param rudpSessionManager used by {@code /send} and {@code /probe}; null makes them fail
+   * @param inboundQueue source of {@code /poll} and target of {@code /consumer}; null makes them
+   *     fail
+   * @param authTokens bearer tokens for every endpoint except {@code /health}; null means load the
+   *     config's token file
+   * @param catalogFetcher hook behind {@code /catalog}, may be null
+   * @param torrentFetcher hook behind {@code /torrent}, may be null
+   */
   public ControlHandler(
       PeerRegistry registry,
       IceBridgeMetrics metrics,

@@ -15,7 +15,10 @@ package com.frostwire.search.relay.icebridge.control;
  */
 public final class SendRequest {
 
+  /** Destination peer's raw 32 byte Ed25519 key, base64url. */
   public String targetPub;
+
+  /** Application bytes to deliver, base64url, must decode to at least one byte. */
   public String payload;
 
   /** Optional mesh protocol id; see {@link com.frostwire.search.relay.icebridge.MeshProtocolId}. */

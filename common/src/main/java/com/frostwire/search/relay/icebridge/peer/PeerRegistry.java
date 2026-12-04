@@ -39,6 +39,11 @@ public final class PeerRegistry {
   private final AtomicLong lookups = new AtomicLong();
   private final AtomicLong evicted = new AtomicLong();
 
+  /**
+   * Creates an empty registry sized and rate-limited from the config.
+   *
+   * @param config supplies the peer cap ({@code maxPeers}) and the per-key registration rate
+   */
   public PeerRegistry(IceBridgeConfig config) {
     this.maxPeers = config.maxPeers();
     // Capacity = max burst in one second; refill = sustained QPS.
@@ -311,18 +316,22 @@ public final class PeerRegistry {
     return removed;
   }
 
+  /** Returns the number of peers currently registered. */
   public int size() {
     return byPubHex.size();
   }
 
+  /** Returns how many registrations were accepted since creation, refreshes included. */
   public long registrations() {
     return registrations.get();
   }
 
+  /** Returns how many forwarder or peer lookups ran since creation. */
   public long lookups() {
     return lookups.get();
   }
 
+  /** Returns how many peers {@link #evictStale(long)} has removed since creation. */
   public long evicted() {
     return evicted.get();
   }

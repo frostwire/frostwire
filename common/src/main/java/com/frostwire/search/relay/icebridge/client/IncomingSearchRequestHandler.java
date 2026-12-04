@@ -180,11 +180,28 @@ public final class IncomingSearchRequestHandler
     }
   }
 
+  /**
+   * Creates a handler that answers from the local index only: no peer directory (so no forwarding)
+   * and no signing identity.
+   *
+   * @param transport transport the handler listens on, must not be null
+   * @param searchService local search backend, must not be null
+   * @throws IllegalArgumentException if transport or searchService is null
+   */
   public IncomingSearchRequestHandler(
       DistributedSearchTransport transport, RelaySearchService searchService) {
     this(transport, searchService, null, null, null);
   }
 
+  /**
+   * Creates a handler that can sign responses and forward requests.
+   *
+   * @param transport transport the handler listens on, must not be null
+   * @param searchService local search backend, must not be null
+   * @param peerDirectory peers eligible as forward targets, may be null
+   * @param identity key used to sign responses, may be null
+   * @throws IllegalArgumentException if transport or searchService is null
+   */
   public IncomingSearchRequestHandler(
       DistributedSearchTransport transport,
       RelaySearchService searchService,
@@ -193,6 +210,17 @@ public final class IncomingSearchRequestHandler
     this(transport, searchService, peerDirectory, identity, null);
   }
 
+  /**
+   * Creates a handler that also consults the local index; share visibility defaults to {@code
+   * RelaySearchService#isPubliclyShared}.
+   *
+   * @param transport transport the handler listens on, must not be null
+   * @param searchService local search backend, must not be null
+   * @param peerDirectory peers eligible as forward targets, may be null
+   * @param identity key used to sign responses, may be null
+   * @param localIndex local index used to answer requests, may be null
+   * @throws IllegalArgumentException if transport or searchService is null
+   */
   public IncomingSearchRequestHandler(
       DistributedSearchTransport transport,
       RelaySearchService searchService,
@@ -208,6 +236,17 @@ public final class IncomingSearchRequestHandler
         searchService == null ? null : searchService::isPubliclyShared);
   }
 
+  /**
+   * Creates a fully configured handler. The visibility policy also starts as the catalog policy.
+   *
+   * @param transport transport the handler listens on, must not be null
+   * @param searchService local search backend, must not be null
+   * @param peerDirectory peers eligible as forward targets, may be null
+   * @param identity key used to sign responses, may be null
+   * @param localIndex local index used to answer requests, may be null
+   * @param visibility decides which shared items may be revealed to remote peers
+   * @throws IllegalArgumentException if transport or searchService is null
+   */
   public IncomingSearchRequestHandler(
       DistributedSearchTransport transport,
       RelaySearchService searchService,
@@ -230,6 +269,7 @@ public final class IncomingSearchRequestHandler
     this.catalogVisibility = visibility;
   }
 
+  /** Registers this handler as a payload listener on the transport and clears the stopped flag. */
   public void start() {
     stopped = false;
     transport.addListener(this);
@@ -285,6 +325,10 @@ public final class IncomingSearchRequestHandler
     this.maxForwardTargets = maxForwardTargets;
   }
 
+  /**
+   * Unregisters from the transport, invalidates queued work, cancels in-flight sends and clears the
+   * cached torrent responses.
+   */
   public void stop() {
     stopped = true;
     generation.incrementAndGet();

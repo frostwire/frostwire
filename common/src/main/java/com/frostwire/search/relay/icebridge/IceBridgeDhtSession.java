@@ -64,10 +64,18 @@ public final class IceBridgeDhtSession implements AutoCloseable {
     return new IceBridgeDhtSession(sm);
   }
 
+  /**
+   * Returns the underlying jlibtorrent session; usable by the DHT advertiser until {@link #close()}
+   * stops it.
+   */
   public SessionManager session() {
     return session;
   }
 
+  /**
+   * Returns whether the native session reports its DHT as running; false when the session is gone
+   * or the native call throws.
+   */
   public boolean isDhtRunning() {
     try {
       return session != null && session.isDhtRunning();

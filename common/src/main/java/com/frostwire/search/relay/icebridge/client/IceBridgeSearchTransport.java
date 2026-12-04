@@ -71,6 +71,13 @@ public final class IceBridgeSearchTransport implements DistributedSearchTranspor
   private final Set<SendOperation> activeSends = new HashSet<>();
   private volatile boolean closed;
 
+  /**
+   * Creates a transport that polls the given control client; nothing runs until {@link #start()}.
+   * Allocates the poller, request-worker and delivery-worker threads (all daemon).
+   *
+   * @param client control API client used to poll and send, must not be null
+   * @throws IllegalArgumentException if client is null
+   */
   public IceBridgeSearchTransport(IceBridgeClient client) {
     if (client == null) {
       throw new IllegalArgumentException("client is null");

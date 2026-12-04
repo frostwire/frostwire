@@ -61,14 +61,25 @@ public final class IceBridgeTopology {
   /** LimeWire UltrapeerSettings.MAX_LEAVES. */
   public static final int LIMEWIRE_SEARCH_PEER_FANOUT = 30;
 
+  /** LimeWire-baseline mesh RELAY hop TTL (3). */
   public static final int LIMEWIRE_MESH_HOP_TTL = 3;
+
+  /** LimeWire-baseline search hop TTL (3). */
   public static final int LIMEWIRE_SEARCH_TTL = 3;
+
+  /** LimeWire-baseline soft-max horizon (3). */
   public static final int LIMEWIRE_SOFT_MAX = 3;
+
+  /** LimeWire-baseline number of hubs a leaf attaches to (3). */
   public static final int LIMEWIRE_LEAF_UP_CONNECTIONS = 3;
 
   /** LimeWire remote ceilings (NUM_CONNECTIONS / MAX_LEAVES max 96). */
   public static final int MAX_MESH_BROADCAST_FANOUT = 96;
 
+  /**
+   * Upper clamp for M, the peers queried per search hop (96, as {@link
+   * #MAX_MESH_BROADCAST_FANOUT}).
+   */
   public static final int MAX_SEARCH_PEER_FANOUT = 96;
 
   /**
@@ -95,7 +106,10 @@ public final class IceBridgeTopology {
   /** LimeWire dynamic query max TTL was 6; classic Gnutella used 7. */
   public static final int MAX_MESH_HOP_TTL = 6;
 
+  /** Upper clamp for the search hop TTL: {@link #GNUTELLA_SEARCH_TTL}. */
   public static final int MAX_SEARCH_TTL = GNUTELLA_SEARCH_TTL;
+
+  /** Upper clamp for the soft-max horizon: {@link #GNUTELLA_SEARCH_TTL}. */
   public static final int MAX_SOFT_MAX = GNUTELLA_SEARCH_TTL;
 
   private static final IceBridgeTopology INSTANCE = new IceBridgeTopology();
@@ -130,6 +144,7 @@ public final class IceBridgeTopology {
         clamp(envInt("ICEBRIDGE_LEAF_UP_CONNECTIONS", DEFAULT_LEAF_ULTRAPEER_CONNECTIONS), 1, 16);
   }
 
+  /** Returns the process-wide topology instance whose limits all IceBridge components read. */
   public static IceBridgeTopology get() {
     return INSTANCE;
   }
@@ -244,6 +259,17 @@ public final class IceBridgeTopology {
     applyRemote(meshFanout, searchPeerFanout, meshHopTtl, searchTtl, 0, 0);
   }
 
+  /**
+   * Applies live limits, each clamped to its {@code MAX_*} ceiling, and logs the result. Fields
+   * passed as 0 or less are left unchanged.
+   *
+   * @param meshFanout N, peers for a mesh RELAY flood
+   * @param searchPeerFanout M, peers per search hop
+   * @param meshHopTtl hop TTL of mesh RELAY frames
+   * @param searchTtl search hop TTL
+   * @param softMax hops plus remaining TTL clamp
+   * @param leafUpConnections hubs a leaf attaches to, at most 16
+   */
   public void applyRemote(
       int meshFanout,
       int searchPeerFanout,
@@ -305,12 +331,25 @@ public final class IceBridgeTopology {
    */
   public static final int HYBRID_EC2_MESH_FANOUT = LIMEWIRE_MESH_FANOUT;
 
+  /** Search peer fanout M of the hybrid EC2 hub profile, the LimeWire value 30. */
   public static final int HYBRID_EC2_SEARCH_PEER_FANOUT = LIMEWIRE_SEARCH_PEER_FANOUT;
+
+  /** Mesh RELAY hop TTL of the hybrid EC2 hub profile, the LimeWire value 3. */
   public static final int HYBRID_EC2_MESH_HOP_TTL = LIMEWIRE_MESH_HOP_TTL;
+
+  /** Search hop TTL of the hybrid EC2 hub profile, the LimeWire value 3. */
   public static final int HYBRID_EC2_SEARCH_TTL = LIMEWIRE_SEARCH_TTL;
+
+  /** Soft-max horizon of the hybrid EC2 hub profile, the LimeWire value 3. */
   public static final int HYBRID_EC2_SOFT_MAX = LIMEWIRE_SOFT_MAX;
+
+  /** Leaf hub attachments of the hybrid EC2 hub profile, the LimeWire value 3. */
   public static final int HYBRID_EC2_LEAF_UP_CONNECTIONS = LIMEWIRE_LEAF_UP_CONNECTIONS;
 
+  /**
+   * Applies the {@code HYBRID_EC2_*} limits (full ultrapeer fanout) in one step, as {@link
+   * #applyRemote(int, int, int, int, int, int)} does.
+   */
   public void applyHybridEc2Profile() {
     applyRemote(
         HYBRID_EC2_MESH_FANOUT,

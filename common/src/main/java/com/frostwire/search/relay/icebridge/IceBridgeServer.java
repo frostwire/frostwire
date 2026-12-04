@@ -59,6 +59,15 @@ public final class IceBridgeServer implements AutoCloseable {
   private IceBridgeDhtSession dhtSession;
   private DhtAdvertiser dhtAdvertiser;
 
+  /**
+   * Standalone entry point ({@code icebridge.jar}, {@code ./gradlew icebridge}): loads {@code
+   * .env}, parses the CLI and {@code ICEBRIDGE_*} settings, and prints the effective configuration.
+   * With {@code --generate-token} it prints a new control token and exits; otherwise it starts the
+   * server and runs until the process is stopped. Exits the JVM with status 1 when a configured
+   * port is already in use.
+   *
+   * @param args command line, see {@link #parseArgs(String[])}
+   */
   public static void main(String[] args) {
     configureStandaloneConsoleLogging();
     loadDotEnv();
@@ -292,10 +301,24 @@ public final class IceBridgeServer implements AutoCloseable {
     }
   }
 
+  /**
+   * Creates a server that reads control tokens from the config's token file. Nothing is bound until
+   * {@link #start()}.
+   *
+   * @param config the settings, must not be null
+   * @throws IllegalArgumentException if config is null
+   */
   public IceBridgeServer(IceBridgeConfig config) {
     this(config, (IceBridgeTokens) null);
   }
 
+  /**
+   * Creates a server with an explicit token store. Nothing is bound until {@link #start()}.
+   *
+   * @param config the settings, must not be null
+   * @param authTokens control API bearer tokens; null means load them from the config's token file
+   * @throws IllegalArgumentException if config is null
+   */
   public IceBridgeServer(IceBridgeConfig config, IceBridgeTokens authTokens) {
     if (config == null) {
       throw new IllegalArgumentException("config is null");
@@ -487,22 +510,30 @@ public final class IceBridgeServer implements AutoCloseable {
     }
   }
 
+  /** Returns the immutable settings this server was created with. */
   public IceBridgeConfig config() {
     return config;
   }
 
+  /** Returns this node's Ed25519 identity, or null before {@link #start()} has loaded it. */
   public IdentityKeys identity() {
     return identity;
   }
 
+  /** Returns the registry of peers this node knows, or null before {@link #start()}. */
   public PeerRegistry registry() {
     return registry;
   }
 
+  /** Returns the counters exposed on the control API {@code /metrics}, null before start. */
   public IceBridgeMetrics metrics() {
     return metrics;
   }
 
+  /**
+   * Returns the manager of authenticated rUDP sessions to other nodes, or null before {@link
+   * #start()}.
+   */
   public RudpSessionManager rudpSessionManager() {
     return rudpSessionManager;
   }
@@ -512,6 +543,10 @@ public final class IceBridgeServer implements AutoCloseable {
     return inboundQueue != null && inboundQueue.setSharedConsumerEnabled(enabled);
   }
 
+  /**
+   * Returns the TCP port the control API is bound to (the real port when 0 was configured), or 0
+   * before {@link #start()}.
+   */
   public int controlPort() {
     return controlServer == null ? 0 : controlServer.port();
   }
@@ -561,6 +596,10 @@ public final class IceBridgeServer implements AutoCloseable {
     LOG.info("Provisioned runtime auth token (no entries in tokens file)");
   }
 
+  /**
+   * Returns the UDP port the rUDP mesh socket is bound to (the real port when 0 was configured), or
+   * 0 before {@link #start()}.
+   */
   public int rudpPort() {
     return rudpServer == null ? 0 : rudpServer.port();
   }

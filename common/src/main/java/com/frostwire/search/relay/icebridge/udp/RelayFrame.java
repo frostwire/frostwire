@@ -23,6 +23,9 @@ import java.util.Arrays;
  */
 public final class RelayFrame {
 
+  /**
+   * Size in bytes of the RELAY header: 32 byte source key, 32 byte target key and 1 TTL byte (65).
+   */
   public static final int HEADER_LENGTH = 32 + 32 + 1;
 
   /**
@@ -50,22 +53,42 @@ public final class RelayFrame {
     this.appPayload = appPayload;
   }
 
+  /**
+   * Returns a copy of the raw 32 byte Ed25519 key of the node that originated the frame; the
+   * receiver checks it equals the key of the authenticated session the frame arrived on.
+   */
   public byte[] sourcePub() {
     return sourcePub.clone();
   }
 
+  /** Returns a copy of the raw 32 byte Ed25519 key of the node the payload is addressed to. */
   public byte[] targetPub() {
     return targetPub.clone();
   }
 
+  /**
+   * Returns the number of additional forwarding hops left, 0 to 255; a node that is not the target
+   * never forwards a frame whose TTL is 0.
+   */
   public int hopTtl() {
     return hopTtl;
   }
 
+  /** Returns a copy of the opaque application bytes (an IBP1 envelope), never empty. */
   public byte[] appPayload() {
     return appPayload.clone();
   }
 
+  /**
+   * Serializes a frame as {@code sourcePub(32) | targetPub(32) | hopTtl(1) | appPayload}.
+   *
+   * @param sourcePub originator's raw Ed25519 key, exactly 32 bytes
+   * @param targetPub destination's raw Ed25519 key, exactly 32 bytes
+   * @param hopTtl hop budget, clamped into 0..255
+   * @param appPayload opaque payload, 1 to {@link #MAX_APP_PAYLOAD} bytes
+   * @return the wire bytes, {@link #HEADER_LENGTH} plus the payload length
+   * @throws IllegalArgumentException if a key is not 32 bytes or the payload is empty or too large
+   */
   public static byte[] encode(byte[] sourcePub, byte[] targetPub, int hopTtl, byte[] appPayload) {
     if (sourcePub == null || sourcePub.length != 32) {
       throw new IllegalArgumentException("sourcePub must be 32 bytes");
@@ -89,6 +112,14 @@ public final class RelayFrame {
     return out;
   }
 
+  /**
+   * Parses the payload of a RELAY packet.
+   *
+   * @param wire bytes laid out as in {@link #encode}
+   * @return the parsed frame
+   * @throws IllegalArgumentException if the bytes are not longer than the header or the application
+   *     part exceeds {@link #MAX_APP_PAYLOAD}
+   */
   public static RelayFrame decode(byte[] wire) {
     if (wire == null || wire.length <= HEADER_LENGTH) {
       throw new IllegalArgumentException("relay frame too short");

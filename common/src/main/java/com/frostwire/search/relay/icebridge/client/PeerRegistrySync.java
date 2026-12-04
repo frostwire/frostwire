@@ -49,6 +49,7 @@ public final class PeerRegistrySync implements AutoCloseable {
 
   private static final Logger LOG = Logger.getLogger(PeerRegistrySync.class);
 
+  /** Default rUDP port advertised for this node when none is given (6889, the mesh default). */
   public static final int ICEBRIDGE_RUDP_PORT = 6889;
 
   private static final long SYNC_INTERVAL_SEC = 30;
@@ -100,15 +101,43 @@ public final class PeerRegistrySync implements AutoCloseable {
   private final AtomicBoolean digestAnnouncementPending = new AtomicBoolean();
   private volatile boolean closed;
 
+  /**
+   * Creates a sync that advertises the default rUDP port and does not register an identity.
+   *
+   * @param client control API client of the IceBridge node
+   * @param directory peer directory to push from and pull into
+   * @param localHost host other peers should use to reach this node, not blank
+   * @throws IllegalArgumentException if an argument is null or blank
+   */
   public PeerRegistrySync(IceBridgeClient client, PeerDirectory directory, String localHost) {
     this(client, directory, localHost, ICEBRIDGE_RUDP_PORT, null, IceBridgeConfig.Role.BOTH);
   }
 
+  /**
+   * Creates a sync that advertises an explicit rUDP port and does not register an identity.
+   *
+   * @param client control API client of the IceBridge node
+   * @param directory peer directory to push from and pull into
+   * @param localHost host other peers should use to reach this node, not blank
+   * @param rudpPort advertised rUDP port; 0 or less means {@link #ICEBRIDGE_RUDP_PORT}
+   * @throws IllegalArgumentException if client or directory is null or localHost is blank
+   */
   public PeerRegistrySync(
       IceBridgeClient client, PeerDirectory directory, String localHost, int rudpPort) {
     this(client, directory, localHost, rudpPort, null, IceBridgeConfig.Role.BOTH);
   }
 
+  /**
+   * Creates a sync that registers this node's identity but announces no index digest.
+   *
+   * @param client control API client of the IceBridge node
+   * @param directory peer directory to push from and pull into
+   * @param localHost host other peers should use to reach this node, not blank
+   * @param rudpPort advertised rUDP port; 0 or less means {@link #ICEBRIDGE_RUDP_PORT}
+   * @param identity this node's identity; null disables self-registration
+   * @param localRole advertised role; null means {@code BOTH}
+   * @throws IllegalArgumentException if client or directory is null or localHost is blank
+   */
   public PeerRegistrySync(
       IceBridgeClient client,
       PeerDirectory directory,
@@ -119,6 +148,18 @@ public final class PeerRegistrySync implements AutoCloseable {
     this(client, directory, localHost, rudpPort, identity, localRole, null);
   }
 
+  /**
+   * Creates a sync that also announces a keyword digest of the local index and is always active.
+   *
+   * @param client control API client of the IceBridge node
+   * @param directory peer directory to push from and pull into
+   * @param localHost host other peers should use to reach this node, not blank
+   * @param rudpPort advertised rUDP port; 0 or less means {@link #ICEBRIDGE_RUDP_PORT}
+   * @param identity this node's identity; null disables self-registration
+   * @param localRole advertised role; null means {@code BOTH}
+   * @param index local index the digest is built from, may be null
+   * @throws IllegalArgumentException if client or directory is null or localHost is blank
+   */
   public PeerRegistrySync(
       IceBridgeClient client,
       PeerDirectory directory,
@@ -170,6 +211,10 @@ public final class PeerRegistrySync implements AutoCloseable {
             });
   }
 
+  /**
+   * Schedules {@link #sync()} on a daemon thread every 30 seconds, starting immediately. Each pass
+   * logs and swallows its own failures.
+   */
   public void start() {
     scheduler.scheduleWithFixedDelay(
         this::sync, INITIAL_DELAY_SEC, SYNC_INTERVAL_SEC, TimeUnit.SECONDS);

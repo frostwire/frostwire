@@ -51,10 +51,17 @@ public final class InboundMessageQueue implements RudpMessageListener {
   private int messageCount;
   private long retainedBytes;
 
+  /** Creates a queue holding at most 512 messages per consumer. */
   public InboundMessageQueue() {
     this(DEFAULT_MAX_SIZE);
   }
 
+  /**
+   * Creates a queue with a per-consumer limit.
+   *
+   * @param maxSize maximum messages held for one consumer (and for the shared queue); values below
+   *     1 are raised to 1
+   */
   public InboundMessageQueue(int maxSize) {
     this.maxSizePerQueue = Math.max(1, maxSize);
   }
@@ -259,6 +266,7 @@ public final class InboundMessageQueue implements RudpMessageListener {
     return result;
   }
 
+  /** Returns the total number of messages waiting across the shared and all per-client queues. */
   public synchronized int size() {
     return messageCount;
   }

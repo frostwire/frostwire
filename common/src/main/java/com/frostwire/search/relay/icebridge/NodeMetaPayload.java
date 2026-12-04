@@ -17,11 +17,20 @@ package com.frostwire.search.relay.icebridge;
  */
 public final class NodeMetaPayload {
 
+  /** Version byte written at offset 0 of the payload. */
   public static final int VERSION = 1;
+
+  /** Exact payload size in bytes: one version byte plus the 8 byte capability bitmask. */
   public static final int LENGTH = 9;
 
   private NodeMetaPayload() {}
 
+  /**
+   * Encodes a capability bitmask as {@code [version][8 byte big-endian capabilities]}.
+   *
+   * @param capabilities the {@link com.frostwire.search.relay.NodeCapabilities} bits to advertise
+   * @return a new {@link #LENGTH} byte array
+   */
   public static byte[] encode(long capabilities) {
     byte[] out = new byte[LENGTH];
     out[0] = (byte) VERSION;

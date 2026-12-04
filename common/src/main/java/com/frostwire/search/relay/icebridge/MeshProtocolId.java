@@ -69,6 +69,10 @@ public final class MeshProtocolId {
     return protocolId == UNSPECIFIED ? SEARCH : protocolId;
   }
 
+  /**
+   * Returns whether this build understands the id, after mapping {@link #UNSPECIFIED} to {@link
+   * #SEARCH}: true for {@link #SEARCH} through {@link #CATALOG}, false otherwise.
+   */
   public static boolean isKnown(int protocolId) {
     int id = effective(protocolId);
     return id >= SEARCH && id <= CATALOG;

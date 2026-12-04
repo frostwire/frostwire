@@ -79,10 +79,25 @@ public final class IceBridgeClient implements AutoCloseable {
   private volatile boolean identityPolling;
   private volatile boolean closed;
 
+  /**
+   * Creates a client for the control API of a co-located IceBridge on the loopback interface. The
+   * port can later be changed with {@link #setControlPort(int)}.
+   *
+   * @param controlPort TCP port of the control API on {@code 127.0.0.1}
+   * @throws IllegalArgumentException if the resulting URL is rejected
+   */
   public IceBridgeClient(int controlPort) {
     this(LOOPBACK_CONTROL_URL + controlPort, true, UnaryOperator.identity());
   }
 
+  /**
+   * Creates a client for a control API at an arbitrary URL, for example a remote forwarder behind a
+   * tunnel.
+   *
+   * @param baseUrl control API root; must be HTTPS unless the host is loopback, with no
+   *     credentials, query or fragment
+   * @throws IllegalArgumentException if the URL violates those rules or is not a valid URL
+   */
   public IceBridgeClient(String baseUrl) {
     this(baseUrl, false, UnaryOperator.identity());
   }
@@ -392,22 +407,40 @@ public final class IceBridgeClient implements AutoCloseable {
     return response != null && response.ok;
   }
 
-  /** State of an rUDP identity-discovery handshake, see {@link #probe(String, int, boolean)}. */
+  /** NONE, */
   public enum ProbeState {
+    /**
+     * No handshake exists: nothing started, the endpoint was invalid or the probe was cancelled.
+     */
     NONE,
+    /** The HELLO was sent but the endpoint has not finished proving its identity yet. */
     PENDING,
+    /**
+     * The endpoint proved possession of an Ed25519 key, available from {@link ProbeOutcome#pub()}.
+     */
     ESTABLISHED
   }
 
+  /**
+   * Result of {@link #probe(String, int, boolean)}: the handshake state and, once established, the
+   * key.
+   */
   public static final class ProbeOutcome {
     private final ProbeState state;
     private final byte[] pub;
 
+    /**
+     * Creates an outcome.
+     *
+     * @param state handshake progress
+     * @param pub authenticated 32 byte key (copied), null unless established
+     */
     public ProbeOutcome(ProbeState state, byte[] pub) {
       this.state = state;
       this.pub = pub == null ? null : pub.clone();
     }
 
+    /** Returns how far the endpoint got in the identity handshake. */
     public ProbeState state() {
       return state;
     }
@@ -710,6 +743,13 @@ public final class IceBridgeClient implements AutoCloseable {
     private final long receivedMs;
     private final int protocolId;
 
+    /**
+     * Creates a message for the {@code SEARCH} protocol.
+     *
+     * @param sourcePub sender's raw 32 byte key (copied), null means empty
+     * @param payload bare application bytes (copied), null means empty
+     * @param receivedMs arrival time in milliseconds since the epoch
+     */
     public InboundMessage(byte[] sourcePub, byte[] payload, long receivedMs) {
       this(
           sourcePub,
@@ -718,6 +758,14 @@ public final class IceBridgeClient implements AutoCloseable {
           com.frostwire.search.relay.icebridge.MeshProtocolId.SEARCH);
     }
 
+    /**
+     * Creates a message.
+     *
+     * @param sourcePub sender's raw 32 byte key (copied), null means empty
+     * @param payload bare application bytes (copied), null means empty
+     * @param receivedMs arrival time in milliseconds since the epoch
+     * @param protocolId mesh protocol id, see {@code MeshProtocolId}
+     */
     public InboundMessage(byte[] sourcePub, byte[] payload, long receivedMs, int protocolId) {
       this.sourcePub = sourcePub == null ? new byte[0] : sourcePub.clone();
       this.payload = payload == null ? new byte[0] : payload.clone();
@@ -725,18 +773,22 @@ public final class IceBridgeClient implements AutoCloseable {
       this.protocolId = protocolId;
     }
 
+    /** Returns a copy of the sender's raw 32 byte key, empty when it was unknown. */
     public byte[] sourcePub() {
       return sourcePub.clone();
     }
 
+    /** Returns a copy of the application payload without the IBP1 header. */
     public byte[] payload() {
       return payload.clone();
     }
 
+    /** Returns the arrival time at the IceBridge node, in milliseconds since the epoch. */
     public long receivedMs() {
       return receivedMs;
     }
 
+    /** Returns the mesh protocol id the payload was framed with, see {@code MeshProtocolId}. */
     public int protocolId() {
       return protocolId;
     }

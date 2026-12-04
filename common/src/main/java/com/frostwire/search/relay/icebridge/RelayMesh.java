@@ -57,12 +57,32 @@ public final class RelayMesh {
 
   /** Descriptor for one mesh participant (typically a pure FORWARDER). */
   public static final class MeshNode {
+    /** Name used in log lines; {@code relay} when none was given. */
     public final String label;
+
+    /** Control API client of this relay, used to push {@code /route} entries into it. */
     public final IceBridgeClient client;
+
+    /** The relay's raw 32 byte Ed25519 public key (its node identity). */
     public final byte[] ed25519Pub;
+
+    /** Host name or IP address at which the other relays reach this one. */
     public final String host;
+
+    /** The relay's rUDP (UDP) port, 1 to 65535. */
     public final int rudpPort;
 
+    /**
+     * Describes one relay and validates the arguments.
+     *
+     * @param label name for logs, null means {@code relay}
+     * @param client control client of that relay, must not be null
+     * @param ed25519Pub raw public key, exactly 32 bytes (copied)
+     * @param host reachable host name or IP, must not be blank
+     * @param rudpPort rUDP port in 1..65535
+     * @throws IllegalArgumentException if client is null, the key is not 32 bytes, the host is
+     *     blank or the port is out of range
+     */
     public MeshNode(
         String label, IceBridgeClient client, byte[] ed25519Pub, String host, int rudpPort) {
       if (client == null) {
@@ -84,6 +104,11 @@ public final class RelayMesh {
       this.rudpPort = rudpPort;
     }
 
+    /**
+     * Collects the given nodes into a list for {@link RelayMesh#linkFully(List)}, skipping nulls.
+     *
+     * @param nodes relays to link, null entries are ignored
+     */
     public static List<MeshNode> of(MeshNode... nodes) {
       List<MeshNode> list = new ArrayList<>(nodes.length);
       for (MeshNode n : nodes) {

@@ -44,6 +44,13 @@ public final class IceBridgeTokens {
   private volatile long lastLoadTime = 0;
   private final Set<String> runtimeTokens = new LinkedHashSet<>();
 
+  /**
+   * Creates a token store backed by a file and loads it immediately. A missing file is treated as
+   * no tokens; an oversized or malformed file is logged and ignored.
+   *
+   * @param tokensFile one token per line, {@code #} comments allowed; may be null for a purely
+   *     in-memory store
+   */
   public IceBridgeTokens(File tokensFile) {
     this.tokensFile = tokensFile;
     loadIfNeeded(true);
@@ -73,6 +80,13 @@ public final class IceBridgeTokens {
     return token;
   }
 
+  /**
+   * Returns whether the presented token matches a configured one, comparing in constant time and
+   * re-reading the file when it changed on disk.
+   *
+   * @param provided the {@code X-IceBridge-Token} header value; null, empty or over 256 chars is
+   *     rejected
+   */
   public boolean isValid(String provided) {
     if (provided == null || provided.isEmpty() || provided.length() > MAX_TOKEN_LENGTH) {
       return false;
@@ -91,6 +105,7 @@ public final class IceBridgeTokens {
     return MessageDigest.isEqual(a, b);
   }
 
+  /** Returns whether no token is configured, from the file or added at runtime. */
   public boolean isEmpty() {
     loadIfNeeded(false);
     return tokens.isEmpty();
@@ -222,6 +237,7 @@ public final class IceBridgeTokens {
     return Hex.encode(bytes);
   }
 
+  /** Returns the backing tokens file, possibly null. */
   public File getTokensFile() {
     return tokensFile;
   }

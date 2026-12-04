@@ -13,10 +13,12 @@ package com.frostwire.search.relay.icebridge;
  */
 public class IceBridgeException extends RuntimeException {
 
+  /** Creates an exception with a message and no cause. */
   public IceBridgeException(String message) {
     super(message);
   }
 
+  /** Creates an exception that wraps the underlying failure. */
   public IceBridgeException(String message, Throwable cause) {
     super(message, cause);
   }

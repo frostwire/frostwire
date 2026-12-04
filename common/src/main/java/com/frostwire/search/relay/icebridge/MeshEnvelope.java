@@ -22,7 +22,10 @@ import java.util.Arrays;
  */
 public final class MeshEnvelope {
 
+  /** The four ASCII bytes {@code IBP1} that start every framed mesh payload. */
   public static final byte[] MAGIC = "IBP1".getBytes(StandardCharsets.US_ASCII);
+
+  /** Size in bytes of the frame header: 4 magic bytes plus the 2 byte protocol id, so 6. */
   public static final int HEADER_LENGTH = MAGIC.length + 2;
 
   private final int protocolId;
@@ -33,10 +36,15 @@ public final class MeshEnvelope {
     this.payload = payload;
   }
 
+  /**
+   * Returns the unsigned 16 bit application protocol id read from the header, see {@link
+   * MeshProtocolId}.
+   */
   public int protocolId() {
     return protocolId;
   }
 
+  /** Returns a copy of the application bytes that followed the header, never empty. */
   public byte[] payload() {
     return payload.clone();
   }

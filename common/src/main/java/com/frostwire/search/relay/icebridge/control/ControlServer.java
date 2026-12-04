@@ -50,6 +50,16 @@ public final class ControlServer implements AutoCloseable {
   private EventLoopGroup workerGroup;
   private Channel channel;
 
+  /**
+   * Creates a server; nothing is bound until {@link #start()}.
+   *
+   * @param registry peer registry served by the API
+   * @param metrics counters served by the API
+   * @param config supplies the control port
+   * @param rudpSessionManager used to send and probe over rUDP
+   * @param inboundQueue holds payloads waiting for {@code /poll}
+   * @param authTokens bearer tokens; null means load the config's token file
+   */
   public ControlServer(
       PeerRegistry registry,
       IceBridgeMetrics metrics,
@@ -74,6 +84,7 @@ public final class ControlServer implements AutoCloseable {
     return null;
   }
 
+  /** Returns the token store that guards every endpoint except {@code /health}. */
   public IceBridgeTokens authTokens() {
     return authTokens;
   }
@@ -96,6 +107,12 @@ public final class ControlServer implements AutoCloseable {
     this.torrentFetcher = torrentFetcher;
   }
 
+  /**
+   * Binds the HTTP server to {@code 127.0.0.1} on the configured control port (0 picks a free one)
+   * and starts accepting connections; request bodies are capped at 64 KiB.
+   *
+   * @throws InterruptedException if interrupted while binding
+   */
   public void start() throws InterruptedException {
     // 0 binds a free port; port() reports it.
     int port = config.controlHttpPort();
