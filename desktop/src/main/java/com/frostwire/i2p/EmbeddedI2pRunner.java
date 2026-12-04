@@ -1,0 +1,167 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     Licensed under GPL v3. See LICENSE file.
+ */
+
+package com.frostwire.i2p;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import net.i2p.router.Router;
+import net.i2p.sam.SAMBridge;
+
+/**
+ * FrostWire's own I2P router (the Java router from i2p.i2p) and its SAM bridge, in this JVM. The
+ * {@link I2pRouterLifecycle} drives it; nothing here starts on its own.
+ *
+ * <p>The router keeps its state (keys, network database, logs) in {@code baseDir}. On the first
+ * start the files the router expects next to it are copied there from the classpath: the reseed
+ * certificates (without them the first bootstrap fails with "unknown signer") and {@code
+ * hosts.txt}. The SAM bridge listens on loopback only.
+ */
+public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
+
+  public static final int DEFAULT_SAM_PORT = 7656;
+  private static final String RESOURCE_ROOT = "/i2p/";
+
+  /** One path per line, relative to {@link #RESOURCE_ROOT}: the certificates and hosts.txt. */
+  static final String RESOURCE_INDEX = RESOURCE_ROOT + "resources.txt";
+
+  private final File baseDir;
+  private final int samPort;
+  private final int i2cpPort;
+  private Router router;
+  private SAMBridge sam;
+  private Thread samThread;
+
+  public EmbeddedI2pRunner(File baseDir, int samPort, int i2cpPort) {
+    this.baseDir = baseDir;
+    this.samPort = samPort;
+    this.i2cpPort = i2cpPort;
+  }
+
+  @Override
+  public synchronized void start() throws Exception {
+    prepareBaseDir(baseDir);
+    String dir = baseDir.getAbsolutePath();
+    for (String key :
+        new String[] {
+          "i2p.dir.base",
+          "i2p.dir.config",
+          "i2p.dir.router",
+          "i2p.dir.pid",
+          "i2p.dir.log",
+          "i2p.dir.app"
+        }) {
+      System.setProperty(key, dir);
+    }
+    router = new Router(routerProperties(i2cpPort));
+    router.setKillVMOnEnd(false);
+    router.runRouter();
+
+    Properties i2cp = new Properties();
+    i2cp.setProperty("i2cp.tcp.host", "127.0.0.1");
+    i2cp.setProperty("i2cp.tcp.port", Integer.toString(i2cpPort));
+    sam =
+        new SAMBridge(
+            "127.0.0.1", samPort, false, i2cp, new File(baseDir, "sam.keys").getPath(), baseDir);
+    samThread = new Thread(sam, "I2P-SAM");
+    samThread.setDaemon(true);
+    samThread.start();
+    waitForPort(samPort, 30_000);
+  }
+
+  @Override
+  public synchronized void stop() {
+    if (sam != null) {
+      try {
+        sam.shutdown(null);
+      } catch (Throwable ignored) {
+        // the router goes down next either way
+      }
+      sam = null;
+    }
+    if (router != null) {
+      router.shutdown(Router.EXIT_HARD);
+      router = null;
+    }
+  }
+
+  /** The router's settings: loopback I2CP on {@code i2cpPort}, modest bandwidth and sharing. */
+  static Properties routerProperties(int i2cpPort) {
+    Properties p = new Properties();
+    p.setProperty("i2cp.hostname", "127.0.0.1");
+    p.setProperty("i2cp.port", Integer.toString(i2cpPort));
+    p.setProperty("i2cp.disableInterface", "false");
+    p.setProperty("router.sharePercentage", "25");
+    p.setProperty("i2np.bandwidth.inboundKBytesPerSecond", "128");
+    p.setProperty("i2np.bandwidth.outboundKBytesPerSecond", "128");
+    return p;
+  }
+
+  /** Copies the certificates and hosts.txt into {@code dir} when they are not there yet. */
+  static void prepareBaseDir(File dir) throws IOException {
+    for (String rel : resourcePaths()) {
+      File target = new File(dir, rel);
+      if (target.isFile()) {
+        continue;
+      }
+      File parent = target.getParentFile();
+      if (!parent.isDirectory() && !parent.mkdirs()) {
+        throw new IOException("Cannot create " + parent);
+      }
+      try (InputStream in = EmbeddedI2pRunner.class.getResourceAsStream(RESOURCE_ROOT + rel)) {
+        if (in == null) {
+          throw new IOException("Missing I2P resource " + rel);
+        }
+        Files.copy(in, target.toPath());
+      }
+    }
+  }
+
+  static List<String> resourcePaths() throws IOException {
+    List<String> paths = new ArrayList<>();
+    try (InputStream in = EmbeddedI2pRunner.class.getResourceAsStream(RESOURCE_INDEX)) {
+      if (in == null) {
+        throw new IOException("Missing " + RESOURCE_INDEX);
+      }
+      for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+        String t = line.trim();
+        if (!t.isEmpty()) {
+          paths.add(t);
+        }
+      }
+    }
+    return paths;
+  }
+
+  private static void waitForPort(int port, long timeoutMs) throws IOException {
+    long end = System.currentTimeMillis() + timeoutMs;
+    while (true) {
+      try (Socket s = new Socket()) {
+        s.connect(new InetSocketAddress("127.0.0.1", port), 500);
+        return;
+      } catch (IOException e) {
+        if (System.currentTimeMillis() > end) {
+          throw new IOException("The I2P SAM bridge did not open port " + port, e);
+        }
+      }
+      try {
+        Thread.sleep(200);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+        throw new IOException("Interrupted while starting the I2P SAM bridge", ie);
+      }
+    }
+  }
+}
