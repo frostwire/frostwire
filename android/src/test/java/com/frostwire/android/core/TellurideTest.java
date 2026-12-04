@@ -249,7 +249,7 @@ public class TellurideTest {
 
   @Test
   public void theJavaScriptHeapIsASixteenthOfTheRamBetween192And256Mb() {
-    // a raw YouTube player needs about 140 MB: 128 MB failed on every query (a 256 MB-heap phone)
+    // a raw video website player needs about 140 MB: 128 MB failed on every query (a 256 MB-heap phone)
     assertEquals(192, Telluride.jsHeapLimitMb(0));
     assertEquals(192, Telluride.jsHeapLimitMb(2048));
     assertEquals(200, Telluride.jsHeapLimitMb(3200));

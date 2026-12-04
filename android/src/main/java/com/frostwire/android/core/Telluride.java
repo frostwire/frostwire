@@ -33,7 +33,7 @@ import java.util.List;
 
 /**
  * Telluride, FrostWire's media extractor, as three blocking functions. Every call may take seconds
- * (network, and for YouTube a JavaScript engine): call from a background thread.
+ * (network, and for some video websites a JavaScript engine): call from a background thread.
  *
  * <p>Nothing here throws. A page Telluride can't read, a failed native call and malformed JSON all
  * come back as an empty list, logged.
@@ -43,8 +43,8 @@ public final class Telluride {
   private static final Gson GSON = new Gson();
   private static final String UNAVAILABLE = "<unavailable>";
 
-  // Solving a raw YouTube player peaks near 140 MB of the engine's own (native, not Java) heap, and
-  // fails for good below that: 128 MB made every YouTube query re-download the player, fail, and
+  // Solving a raw video website player peaks near 140 MB of the engine's own (native, not Java) heap, and
+  // fails for good below that: 128 MB made every such query re-download the player, fail, and
   // take 6 s. The library's own default is 256 MB.
   private static final long MIN_JS_HEAP_MB = 192;
   private static final long MAX_JS_HEAP_MB = 256;
@@ -61,7 +61,7 @@ public final class Telluride {
 
     String version();
 
-    /** Solves YouTube's current player ahead of the first query; the player id or null. */
+    /** Solves the current video website player ahead of the first query; the player id or null. */
     default String warmUp() {
       return null;
     }
@@ -69,7 +69,7 @@ public final class Telluride {
 
   /**
    * The native library. Its class initializer runs {@link TellurideNative#init} exactly once,
-   * before the first query, so no flag or lock is needed. Without the cache directory every YouTube
+   * before the first query, so no flag or lock is needed. Without the cache directory every such
    * query would download and solve the player again (about 4 s and 200 MB instead of under 1 s).
    */
   private static final class Native implements Backend {
@@ -211,7 +211,7 @@ public final class Telluride {
   }
 
   /**
-   * Gets YouTube ready before the user pastes a link: the first query for a new player version
+   * Gets the video website player ready before the user pastes a link: the first query for a new player version
    * spends seconds of CPU on it, this spends them in the background instead. Blocks; call it from a
    * low-priority background thread. Never throws.
    */

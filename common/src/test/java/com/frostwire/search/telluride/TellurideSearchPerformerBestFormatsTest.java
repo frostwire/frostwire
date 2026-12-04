@@ -207,7 +207,7 @@ class TellurideSearchPerformerBestFormatsTest {
     assertEquals("webm", video.getMuxAudioExt());
   }
 
-  /** XVideos' plain MP4s come with null codecs (unknown, as in yt-dlp), and HLS is not offered. */
+  /** An adult video website's plain MP4s come with null codecs (unknown, as in yt-dlp), and HLS is not offered. */
   @Test
   void plainFilesWithUnknownCodecsAreOfferedAndTheLaterOneWins() {
     String json =
@@ -289,7 +289,7 @@ class TellurideSearchPerformerBestFormatsTest {
     assertTrue(results.isEmpty());
   }
 
-  /** A working direct video wins, so YouTube and the like keep downloading over HTTP. */
+  /** A working direct video wins, so video websites and the like keep downloading over HTTP. */
   @Test
   void aDirectVideoBeatsHls() {
     String json =
@@ -356,7 +356,7 @@ class TellurideSearchPerformerBestFormatsTest {
     assertTrue(results.get(1).getDownloadUrl().endsWith("720.mp4"));
   }
 
-  /** A real audio stream (YouTube m4a) is saved over HTTP, flag or not. */
+  /** A real audio stream (video website m4a) is saved over HTTP, flag or not. */
   @Test
   void aRealAudioStreamIsNotTellurides() {
     String json =
@@ -400,7 +400,7 @@ class TellurideSearchPerformerBestFormatsTest {
     assertTrue(results.get(1).getFilename().contains("(audio)"));
   }
 
-  /** SoundCloud: the only audio is HLS. Desktop has Telluride download the page as an mp3. */
+  /** Music website: the only audio is HLS. Desktop has Telluride download the page as an mp3. */
   @Test
   void hlsOnlyAudioIsATellurideAudioDownloadOnDesktopAndNothingOnAndroid() {
     String json =

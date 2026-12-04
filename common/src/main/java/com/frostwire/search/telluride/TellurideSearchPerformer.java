@@ -69,7 +69,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
    * Creates a performer that lists the downloadable media of one page.
    *
    * @param token identifier of the search
-   * @param _url the page URL; an Instagram {@code reel/} link is rewritten to {@code p/}
+   * @param _url the page URL; a social media website's {@code reel/} link is rewritten to {@code p/}
    * @param _performerListener receives the metadata, results and errors
    * @param _tellurideLauncher the Telluride executable
    */
@@ -85,7 +85,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
    * Creates a performer for a page or a playlist.
    *
    * @param token identifier of the search
-   * @param _url the page URL; an Instagram {@code reel/} link is rewritten to {@code p/}
+   * @param _url the page URL; a social media website's {@code reel/} link is rewritten to {@code p/}
    * @param _performerListener receives the metadata, results and errors
    * @param _tellurideLauncher the Telluride executable
    * @param _playlistMode true to list the entries of a playlist, false to list the media of a
@@ -187,7 +187,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       performerListener.onTellurideJSONResult(token, result);
     }
 
-    // YouTube no longer offers muxed progressive MP4. Video is DASH
+    // One large video website no longer offers muxed progressive MP4. Video is DASH
     // video-only (acodec=none) and audio is separate. Skip neither:
     // pick the best of each so a pasted watch URL shows video AND audio.
     ArrayList<TellurideSearchResult> results = new ArrayList<>();
@@ -265,7 +265,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       results.add(toTellurideDownloadResult(result, bestHls));
       return results;
     }
-    // SoundCloud and the like: audio that only exists as HLS segments. Telluride downloads the
+    // Music websites and the like: audio that only exists as HLS segments. Telluride downloads the
     // page and keeps the mp3.
     if (bestVideo == null && bestAudio == null && bestHlsAudio != null) {
       results.add(toTellurideAudioResult(result, bestHlsAudio));
@@ -589,7 +589,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       Set.of("mp3", "m4a", "aac", "ogg", "opus", "flac", "wav");
 
   /**
-   * Sites that list plain files (XVideos' low and high MP4, a bare og:video) give no codecs: yt-dlp
+   * Sites that list plain files (an adult video website's low and high MP4, a bare og:video) give no codecs: yt-dlp
    * leaves them null, which means "unknown", not "none". Judge such a format by its container, as a
    * muxed video or as audio, instead of dropping it for having no streams.
    */
@@ -724,7 +724,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
    * stream is absent; null means yt-dlp did not say.
    */
   public static class TellurideJSONMediaFormat {
-    /** The extractor's identifier of the format, for example a YouTube itag. */
+    /** The extractor's identifier of the format, for example a video website itag. */
     @SuppressWarnings("unused")
     public String format_id;
 

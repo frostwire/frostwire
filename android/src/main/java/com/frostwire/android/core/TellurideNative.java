@@ -46,7 +46,7 @@ public final class TellurideNative {
   public static native String version();
 
   /**
-   * Call once before the first query. {@code cacheDir} is where Telluride keeps the YouTube
+   * Call once before the first query. {@code cacheDir} is where Telluride keeps the video website
    * challenges it has solved (an app has no {@code HOME}); {@code jsMemoryLimitMb} caps the heap of
    * the embedded JavaScript engine, 0 for the library's default (256 MB). Exceeding the cap makes
    * {@link #queryVideo} answer null.
@@ -54,9 +54,9 @@ public final class TellurideNative {
   public static native void init(String cacheDir, long jsMemoryLimitMb);
 
   /**
-   * Solves YouTube's current player once and keeps it on disk, so the first YouTube query finds it
+   * Solves the current video website player once and keeps it on disk, so the first query finds it
    * ready (a cold query costs seconds of CPU on a phone). Blocks while it works: call it from a
-   * background thread. Answers the player id, or null when YouTube was not reachable.
+   * background thread. Answers the player id, or null when the video website was not reachable.
    */
   public static native String warmUp();
 }
