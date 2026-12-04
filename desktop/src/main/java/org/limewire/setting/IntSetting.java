@@ -65,6 +65,11 @@ public final class IntSetting extends AbstractNumberSetting<Integer> {
     }
   }
 
+  /**
+   * Parses the string as an int, so it can be compared with the setting's minimum and maximum.
+   *
+   * @throws NumberFormatException if the string is not a valid int
+   */
   protected Comparable<Integer> convertToComparable(String value) {
     return Integer.valueOf(value);
   }

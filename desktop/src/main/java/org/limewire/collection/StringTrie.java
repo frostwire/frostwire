@@ -330,6 +330,9 @@ public class StringTrie<V> {
   }
 
   /**
+   * Returns the number of values stored, counted by iterating over all nodes, so it takes time
+   * proportional to the size of the trie.
+   *
    * @return the number of values stored in the trie.
    */
   public int size() {
@@ -414,6 +417,11 @@ public class StringTrie<V> {
     }
   }
 
+  /**
+   * Depth-first iterator over the nodes of the trie below a starting node. It yields either only
+   * nodes that hold a value or, when created with {@code withNulls}, every node. It does not
+   * support removal.
+   */
   public class NodeIterator extends UnmodifiableIterator<TrieNode<V>> {
     /** Stack for DFS. Push and pop from back. */
     private ArrayList<Iterator<TrieNode<V>>> stack = new ArrayList<>();
@@ -439,11 +447,17 @@ public class StringTrie<V> {
     }
 
     // inherits javadoc comment
+    /** Returns true if a node is pending or unvisited sibling iterators remain. */
     public boolean hasNext() {
       return !stack.isEmpty() || nextNode != null;
     }
 
     // inherits javadoc comment
+    /**
+     * Returns the next node in depth-first order.
+     *
+     * @throws java.util.NoSuchElementException if no node is pending
+     */
     public TrieNode<V> next() {
       if (nextNode == null) {
         throw new NoSuchElementException();

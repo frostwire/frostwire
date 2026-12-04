@@ -42,6 +42,10 @@ public final class UpdateSettings extends LimeProps {
   public static final BooleanSetting AUTOMATIC_INSTALLER_DOWNLOAD =
       FACTORY.createBooleanSetting("AUTOMATIC_INSTALLER_DOWNLOAD", true);
 
+  /**
+   * Folder where update installers are downloaded, {@code updates} inside the user settings
+   * directory.
+   */
   public static final File UPDATES_DIR = new File(CommonUtils.getUserSettingsDir(), "updates");
 
   private UpdateSettings() {}

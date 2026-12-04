@@ -30,6 +30,10 @@ public final class TablesHandlerSettings extends LimeWireSettings {
     super("tables.props", "FrostWire tables file");
   }
 
+  /**
+   * Returns the only instance, which stores the column width, order and visibility of every table
+   * in {@code tables.props}.
+   */
   public static TablesHandlerSettings instance() {
     return INSTANCE;
   }

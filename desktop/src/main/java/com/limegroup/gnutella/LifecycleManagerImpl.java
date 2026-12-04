@@ -16,6 +16,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.SwingUtilities;
 import org.limewire.setting.SettingsGroupManager;
 
+/**
+ * Default {@link LifecycleManager}. Each phase (listeners, background tasks, start, shutdown) runs
+ * at most once, tracked with atomic flags. Shutdown runs the registered shutdown threads, saves the
+ * settings and stops the BTEngine, but retains the native engine if a shutdown item fails or does
+ * not finish within five seconds.
+ */
 public class LifecycleManagerImpl implements LifecycleManager {
   private static final Logger LOG = Logger.getLogger(LifecycleManagerImpl.class);
   private static final long SHUTDOWN_ITEMS_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(5);
@@ -79,6 +85,7 @@ public class LifecycleManagerImpl implements LifecycleManager {
   /* (non-Javadoc)
    * @see com.limegroup.gnutella.LifecycleManager#isStarted()
    */
+  /** Returns true once {@link #start()} has finished and also after shutdown has begun. */
   public boolean isStarted() {
     State state = getCurrentState();
     return state == State.STARTED || state == State.STOPPED;
@@ -87,6 +94,7 @@ public class LifecycleManagerImpl implements LifecycleManager {
   /* (non-Javadoc)
    * @see com.limegroup.gnutella.LifecycleManager#installListeners()
    */
+  /** Runs {@link LimeCoreGlue#preinstall()} once; later calls return immediately. */
   public void installListeners() {
     if (preinitializeBegin.getAndSet(true)) return;
     LimeCoreGlue.preinstall();
@@ -95,6 +103,10 @@ public class LifecycleManagerImpl implements LifecycleManager {
 
   /* (non-Javadoc)
    * @see com.limegroup.gnutella.LifecycleManager#loadBackgroundTasks()
+   */
+  /**
+   * Starts, once, a thread named "BackgroundTasks" that installs {@link LimeCoreGlue}; returns
+   * without waiting for it.
    */
   public void loadBackgroundTasks() {
     if (backgroundBegin.getAndSet(true)) return;
@@ -111,6 +123,11 @@ public class LifecycleManagerImpl implements LifecycleManager {
 
   /* (non-Javadoc)
    * @see com.limegroup.gnutella.LifecycleManager#start()
+   */
+  /**
+   * Starts the core: loads the background tasks synchronously and, when the automatic GC setting is
+   * on, starts a daemon thread that calls {@code System.gc()} every five minutes. Does nothing if
+   * called twice or after shutdown began.
    */
   public void start() {
     synchronized (SHUTDOWN_ITEMS) {
@@ -133,6 +150,12 @@ public class LifecycleManagerImpl implements LifecycleManager {
 
   /* (non-Javadoc)
    * @see com.limegroup.gnutella.LifecycleManager#shutdown()
+   */
+  /**
+   * Runs the shutdown sequence once: starts the registered items, waits up to five seconds in total
+   * for them, waits up to 30 seconds for a pending {@link #start()} to finish, saves settings and
+   * stops the BTEngine. Must not be called on the EDT (the failure is reported through
+   * ErrorService). Errors never propagate.
    */
   public void shutdown() {
     try {
@@ -231,6 +254,13 @@ public class LifecycleManagerImpl implements LifecycleManager {
 
   /* (non-Javadoc)
    * @see com.limegroup.gnutella.LifecycleManager#shutdown(java.lang.String)
+   */
+  /**
+   * Calls {@link #shutdown()} and, only if the engine was fully stopped, launches the given
+   * command, for example an installer.
+   *
+   * @param toExecute the command line to run, optionally starting with a quoted executable; null to
+   *     run nothing
    */
   public void shutdown(String toExecute) {
     shutdown();

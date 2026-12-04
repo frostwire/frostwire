@@ -24,6 +24,7 @@ public class StatusBarSettings extends LimeProps {
   public static final BooleanSetting I2P_DISPLAY_ENABLED =
       FACTORY.createBooleanSetting("I2P_DISPLAY_ENABLED", true);
 
+  /** Whether the VPN status indicator is shown in the status bar. */
   public static final BooleanSetting VPN_DISPLAY_ENABLED =
       FACTORY.createBooleanSetting("VPN_DISPLAY_ENABLED", true);
 
@@ -35,6 +36,10 @@ public class StatusBarSettings extends LimeProps {
   public static final BooleanSetting VPN_DROP_PROTECTION_DISPLAY_ENABLED =
       FACTORY.createBooleanSetting("VPN_DROP_PROTECTION_DISPLAY_ENABLED", true);
 
+  /**
+   * Whether the donation buttons are shown in the status bar; the status bar's context menu toggles
+   * it.
+   */
   public static final BooleanSetting DONATION_BUTTONS_DISPLAY_ENABLED =
       FACTORY.createBooleanSetting("DONATION_BUTTONS_DISPLAY_ENABLED", true);
 

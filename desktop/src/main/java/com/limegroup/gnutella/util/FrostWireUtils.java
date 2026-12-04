@@ -48,10 +48,19 @@ public final class FrostWireUtils {
     return FROSTWIRE_VERSION;
   }
 
+  /**
+   * Returns the build number of this version, which restarts at 1 on every version bump. The setup
+   * wizard compares it with the last build it ran for.
+   */
   public static int getBuildNumber() {
     return BUILD_NUMBER;
   }
 
+  /**
+   * Returns true when the process was started from a source checkout, detected by a {@code
+   * README.md} file existing in the working directory. The name is the accessor of the field {@code
+   * IS_RUNNING_FROM_SOURCE}.
+   */
   public static boolean isIsRunningFromSource() {
     return IS_RUNNING_FROM_SOURCE;
   }
@@ -61,6 +70,7 @@ public final class FrostWireUtils {
     return SettingsFactory.hasLoadSaveFailure();
   }
 
+  /** Clears the flag reported by {@link #hasSettingsLoadSaveFailures()}. */
   public static void resetSettingsLoadSaveFailures() {
     SettingsFactory.resetLoadSaveFailure();
   }
@@ -85,6 +95,11 @@ public final class FrostWireUtils {
     return new File(root, "FrostWire");
   }
 
+  /**
+   * Returns the save directories configured in an old FrostWire 4 installation's {@code
+   * frostwire.props}: the general one and the document, application, audio, video and image ones
+   * that are set. Returns an empty set when that file does not exist or cannot be read.
+   */
   public static Set<File> getFrostWire4SaveDirectories() {
     Set<File> result = new HashSet<>();
     try {
@@ -109,10 +124,15 @@ public final class FrostWireUtils {
     return result;
   }
 
+  /** Returns {@code Music} inside the user's home directory, whether or not it exists. */
   public static File getUserMusicFolder() {
     return new File(CommonUtils.getUserHomeDir(), "Music");
   }
 
+  /**
+   * Returns {@code Movies} inside the user's home directory on macOS and {@code Videos} on every
+   * other platform, whether or not it exists.
+   */
   public static File getUserVideoFolder() {
     return (OSUtils.isMacOSX())
         ? new File(CommonUtils.getUserHomeDir(), "Movies")
@@ -129,6 +149,12 @@ public final class FrostWireUtils {
     result[3] = getBuildNumber();
   }
 
+  /**
+   * Returns the absolute path of the {@code desktop} folder of a source checkout, derived from
+   * where the code was loaded from: the parent of the {@code build} folder when run from the
+   * command line, or two levels above the classes folder when run from an IDE. Only meaningful when
+   * running from source.
+   */
   public static String getDevelopmentFrostWireDesktopFolderPath() {
     File fwJarFolder = new File(FrostWireUtils.getFrostWireJarPath()).getParentFile();
     String pathPrefix;

@@ -25,12 +25,18 @@ public final class BooleanSettingImpl extends AbstractSetting implements Boolean
   /* (non-Javadoc)
    * @see org.limewire.setting.BooleanSetting#getValue()
    */
+  /** Returns the current value. */
   public boolean getValue() {
     return value;
   }
 
   /* (non-Javadoc)
    * @see org.limewire.setting.BooleanSetting#setValue(boolean)
+   */
+  /**
+   * Stores the new value and notifies the setting's listeners if it differs from the old one.
+   *
+   * @param bool the new value
    */
   public void setValue(boolean bool) {
     setValueInternal(String.valueOf(bool));
@@ -47,6 +53,9 @@ public final class BooleanSettingImpl extends AbstractSetting implements Boolean
 
   /* (non-Javadoc)
    * @see org.limewire.setting.BooleanSetting#invert()
+   */
+  /**
+   * Sets the value to the opposite of the current one, saving it like {@link #setValue(boolean)}.
    */
   public void invert() {
     setValue(!getValue());

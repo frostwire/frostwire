@@ -71,6 +71,11 @@ public class FloatSetting extends AbstractNumberSetting<Float> {
     }
   }
 
+  /**
+   * Parses the string as a float, so it can be compared with the setting's minimum and maximum.
+   *
+   * @throws NumberFormatException if the string is not a valid float
+   */
   protected Comparable<Float> convertToComparable(String value) {
     return Float.valueOf(value);
   }

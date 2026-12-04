@@ -61,6 +61,7 @@ public final class Comparators {
   public static final class CaseInsensitiveStringComparator
       implements Comparator<String>, Serializable {
 
+    /** Compares with {@link String#compareToIgnoreCase(String)}. */
     public int compare(String o1, String o2) {
       return o1.compareToIgnoreCase(o2);
     }

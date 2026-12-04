@@ -79,6 +79,11 @@ public class StringSetSetting extends AbstractSetting {
     value = encode(sValue);
   }
 
+  /**
+   * Adds the string to the set and stores the new value.
+   *
+   * @param s the string to add @return true if it was not already in the set
+   */
   public synchronized boolean add(String s) {
     if (value.add(s)) {
       setValueInternal(decode(value));
@@ -87,6 +92,11 @@ public class StringSetSetting extends AbstractSetting {
     return false;
   }
 
+  /**
+   * Removes the string from the set and stores the new value.
+   *
+   * @param s the string to remove @return true if it was in the set
+   */
   public synchronized boolean remove(String s) {
     if (value.remove(s)) {
       setValueInternal(decode(value));
@@ -95,6 +105,7 @@ public class StringSetSetting extends AbstractSetting {
     return false;
   }
 
+  /** Returns true if the set contains the string. */
   public synchronized boolean contains(String s) {
     return value.contains(s);
   }

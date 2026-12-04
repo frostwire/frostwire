@@ -19,6 +19,10 @@ public class LimeWireCoreModule {
     this.lifecycleManager = new LifecycleManagerImpl(LimeCoreGlue.instance());
   }
 
+  /**
+   * Returns the shared module, creating it on first use (not synchronized). Creation builds the GUI
+   * callback, the download manager and the lifecycle manager.
+   */
   public static LimeWireCoreModule instance() {
     if (INSTANCE == null) {
       INSTANCE = new LimeWireCoreModule();
@@ -26,14 +30,17 @@ public class LimeWireCoreModule {
     return INSTANCE;
   }
 
+  /** Returns the GUI-backed callback that the download manager and the control server report to. */
   public ActivityCallback getActivityCallback() {
     return activityCallback;
   }
 
+  /** Returns the lifecycle manager created with this module. */
   public LifecycleManager getLifecycleManager() {
     return lifecycleManager;
   }
 
+  /** Returns the download manager created with this module. */
   public DownloadManager getDownloadManager() {
     return downloadManager;
   }

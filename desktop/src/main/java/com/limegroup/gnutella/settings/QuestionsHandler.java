@@ -45,6 +45,10 @@ public class QuestionsHandler extends LimeWireSettings {
     super("questions.props", "FrostWire questions file");
   }
 
+  /**
+   * Returns the only instance, which stores the "do not ask again" answers in {@code
+   * questions.props}.
+   */
   public static QuestionsHandler instance() {
     return INSTANCE;
   }

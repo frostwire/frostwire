@@ -353,6 +353,15 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
     return false;
   }
 
+  /**
+   * Visits entries starting with the one closest to {@code key} in XOR distance and continuing in
+   * order of closeness, until the cursor answers {@code EXIT} or {@code REMOVE_AND_EXIT} or the
+   * entries run out. See {@link Trie#select(Object, Trie.Cursor)}.
+   *
+   * @param key the key to measure closeness to @param cursor receives each entry and decides how to
+   *     continue @return the entry on which the cursor exited, or null if it ran to the end @throws
+   *     UnsupportedOperationException if the cursor answers {@code REMOVE}
+   */
   @SuppressWarnings({"unchecked", "rawtypes"}) // the result holder is a generic array
   public Map.Entry<K, V> select(K key, Cursor<? super K, ? super V> cursor) {
     int keyLength = length(key);
@@ -844,6 +853,14 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
     return buffer.toString();
   }
 
+  /**
+   * Visits every entry in lexicographic order, letting the cursor remove entries or stop. See
+   * {@link Trie#traverse(Trie.Cursor)}.
+   *
+   * @param cursor receives each entry and decides how to continue @return the entry on which the
+   *     cursor exited (for {@code REMOVE_AND_EXIT} a detached copy of the removed entry), or null
+   *     if it ran to the end
+   */
   public Map.Entry<K, V> traverse(Cursor<? super K, ? super V> cursor) {
     TrieEntry<K, V> entry = nextEntry(null);
     while (entry != null) {
@@ -975,24 +992,38 @@ public class PatriciaTrie<K, V> extends AbstractMap<K, V> implements Trie<K, V>,
     return node.right;
   }
 
+  /**
+   * Returns the lowest key in lexicographic order.
+   *
+   * @throws NullPointerException if the trie is empty (unlike the {@link SortedMap} contract)
+   */
   public K firstKey() {
     return firstEntry().getKey();
   }
 
+  /** Returns a view of the entries with keys strictly lower than {@code toKey}. */
   public SortedMap<K, V> headMap(K toKey) {
     return new SubMap(null, toKey);
   }
 
+  /** Returns the highest key in lexicographic order, or null if the trie is empty. */
   public K lastKey() {
     TrieEntry<K, V> entry = lastEntry();
     if (entry != null) return entry.getKey();
     else return null;
   }
 
+  /**
+   * Returns a view of the entries from {@code fromKey}, inclusive, to {@code toKey}, exclusive.
+   *
+   * @throws IllegalArgumentException if {@code fromKey} is greater than {@code toKey}, or both are
+   *     null
+   */
   public SortedMap<K, V> subMap(K fromKey, K toKey) {
     return new SubMap(fromKey, toKey);
   }
 
+  /** Returns a view of the entries with keys greater than or equal to {@code fromKey}. */
   public SortedMap<K, V> tailMap(K fromKey) {
     return new SubMap(fromKey, null);
   }

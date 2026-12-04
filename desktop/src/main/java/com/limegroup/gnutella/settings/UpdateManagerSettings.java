@@ -25,6 +25,9 @@ import org.limewire.setting.BooleanSetting;
 import org.limewire.setting.StringSetting;
 
 /**
+ * Settings of the promotional overlays and recommendations shown by the application, and the URL
+ * they are fetched from. Persisted in {@code frostwire.props}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -34,6 +37,7 @@ public final class UpdateManagerSettings extends LimeProps {
       (BooleanSetting)
           FACTORY.createBooleanSetting("SHOW_PROMOTION_OVERLAYS", true).setAlwaysSave(true);
 
+  /** Whether FrostWire recommendations are shown, controlled by an Options pane. On by default. */
   public static final BooleanSetting SHOW_FROSTWIRE_RECOMMENDATIONS =
       (BooleanSetting)
           FACTORY.createBooleanSetting("SHOW_FROSTWIRE_RECOMMENDATIONS", true).setAlwaysSave(true);

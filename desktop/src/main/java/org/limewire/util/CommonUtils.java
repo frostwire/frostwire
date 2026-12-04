@@ -308,6 +308,11 @@ public class CommonUtils {
     return new File(System.getProperty("user.dir"));
   }
 
+  /**
+   * Returns the folder containing {@code FrostWire.jar}, found from where the main GUI class was
+   * loaded and URL-decoded, as a path ending with a separator. Falls back to {@code
+   * /Applications/FrostWire.app/} when it cannot be determined, whatever the platform.
+   */
   public static String getExecutableDirectory() {
     Class<?> clazz;
     String path;
@@ -404,6 +409,11 @@ public class CommonUtils {
     return settingsDir;
   }
 
+  /**
+   * Returns the settings folder of FrostWire 4.x: {@code Library/Preferences/FrostWire} under the
+   * home directory on macOS and {@code .frostwire4.20} under the home directory elsewhere. The
+   * folder is not created or checked. Used to import the old save directories.
+   */
   public static File getFrostWire4UserSettingsDir() {
     // LOGIC:
     // On all platforms other than Windows or OSX,
@@ -431,11 +441,22 @@ public class CommonUtils {
     return settingsDir;
   }
 
+  /**
+   * Returns true if the JVM's input arguments contain {@code debug=1}, which is how this check
+   * recognizes a run started from the Gradle build.
+   */
   public static boolean isRunningFromGradle() {
     String jvmArgs = ManagementFactory.getRuntimeMXBean().getInputArguments().toString();
     return jvmArgs != null && jvmArgs.contains("debug=1");
   }
 
+  /**
+   * Returns true when the process looks like a development run from the IntelliJ IDE and not a
+   * distribution: it is false if {@code fw.running.from.distribution} is {@code true}, and true if
+   * {@code fw.running.from.ide} is {@code true}, an IntelliJ system property is present, the class
+   * path mentions {@code idea}, or a {@code .idea} folder exists in the working directory or up to
+   * five parents above it.
+   */
   public static boolean isRunningFromIntelliJ() {
     // If running from distribution package, definitely not IntelliJ
     String distributionFlag = System.getProperty("fw.running.from.distribution");
@@ -491,6 +512,11 @@ public class CommonUtils {
     return false;
   }
 
+  /**
+   * Heuristic for a debugger attached during development. Always false outside Gradle or IntelliJ
+   * runs; otherwise true if any live thread has a name that suggests a debugger (such as {@code
+   * JDWP} or {@code Debugger}).
+   */
   public static boolean isStepDebuggerAttached() {
     // Only check for debugger in development environment to avoid startup overhead in production
     // In production, we assume no debugger is attached
@@ -570,6 +596,13 @@ public class CommonUtils {
     return meta;
   }
 
+  /**
+   * Returns the settings folder named for the current operating system in the portable {@code
+   * .meta} configuration, creating it if missing, or null if the configuration has no key for this
+   * platform.
+   *
+   * @param metaConfiguration the portable configuration, see {@link #loadMetaConfiguration()}
+   */
   public static File getPortableSettingsDir(Properties metaConfiguration) {
     return getPortableMetaFile(
         metaConfiguration,
@@ -624,6 +657,10 @@ public class CommonUtils {
     return portableMetaDir;
   }
 
+  /**
+   * Currently always returns false: portable detection from the {@code .meta} configuration is
+   * commented out in the code until it is fully implemented.
+   */
   public static boolean isPortable() {
     // aldenml: Until we fully implement it
     //        if (IS_PORTABLE == null) {

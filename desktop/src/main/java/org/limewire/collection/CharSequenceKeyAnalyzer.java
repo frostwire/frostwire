@@ -41,10 +41,24 @@ public class CharSequenceKeyAnalyzer implements KeyAnalyzer<CharSequence> {
     return bits;
   }
 
+  /** Returns the length of the key in bits: 16 per {@code char}, 0 for a null key. */
   public int length(CharSequence key) {
     return (key != null ? key.length() * 16 : 0);
   }
 
+  /**
+   * Returns the index of the first bit, counted from the start of {@code key}'s compared range,
+   * where the two ranges differ; characters beyond a range's end count as zero. Offsets and lengths
+   * are in bits and must be multiples of 16.
+   *
+   * @param key the key being inserted or searched @param keyOff bit offset in {@code key} where the
+   *     comparison starts @param keyLength number of bits of {@code key} to compare @param found
+   *     the key found in the trie, may be null (treated as all zero) @param foundOff bit offset in
+   *     {@code found} where the comparison starts @param foundKeyLength number of bits of {@code
+   *     found} to compare @return the differing bit index, {@link KeyAnalyzer#NULL_BIT_KEY} if
+   *     every compared bit of both is zero, or {@link KeyAnalyzer#EQUAL_BIT_KEY} if the ranges are
+   *     identical @throws IllegalArgumentException if an offset or length is not a multiple of 16
+   */
   public int bitIndex(
       CharSequence key,
       int keyOff,
@@ -83,6 +97,13 @@ public class CharSequenceKeyAnalyzer implements KeyAnalyzer<CharSequence> {
     return KeyAnalyzer.EQUAL_BIT_KEY;
   }
 
+  /**
+   * Returns whether the bit at {@code bitIndex} is set, most significant bit of each char first;
+   * false for a null key or an index at or beyond {@code keyLength}.
+   *
+   * @param key the key to inspect, may be null @param keyLength the key's length in bits @param
+   *     bitIndex the 0-based bit index
+   */
   public boolean isBitSet(CharSequence key, int keyLength, int bitIndex) {
     if (key == null || bitIndex >= keyLength) {
       return false;
@@ -92,14 +113,27 @@ public class CharSequenceKeyAnalyzer implements KeyAnalyzer<CharSequence> {
     return (key.charAt(index) & BITS[bit]) != 0;
   }
 
+  /**
+   * Compares the two sequences case-sensitively, by {@code String.compareTo} of their string forms.
+   */
   public int compare(CharSequence o1, CharSequence o2) {
     return o1.toString().compareTo(o2.toString());
   }
 
+  /** Returns 16, the number of bits of a {@code char}. */
   public int bitsPerElement() {
     return 16;
   }
 
+  /**
+   * Returns whether the characters {@code prefix[offset/16, length/16)} are a prefix of {@code
+   * key}.
+   *
+   * @param prefix the sequence holding the prefix characters @param offset bit offset of the prefix
+   *     start, a multiple of 16 @param length bit position of the prefix end in {@code prefix} (not
+   *     a count), a multiple of 16 @param key the key to test @throws IllegalArgumentException if
+   *     offset or length is not a multiple of 16
+   */
   public boolean isPrefix(CharSequence prefix, int offset, int length, CharSequence key) {
     if (offset % 16 != 0 || length % 16 != 0)
       throw new IllegalArgumentException("Cannot determine prefix outside of character boundaries");

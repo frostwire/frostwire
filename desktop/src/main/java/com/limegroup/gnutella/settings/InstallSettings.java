@@ -58,6 +58,10 @@ public final class InstallSettings extends LimeWireSettings {
   public static final BooleanSetting EXTENSION_OPTION =
       FACTORY.createBooleanSetting("EXTENSION_OPTION", false);
 
+  /**
+   * Build number (as a string) of the FrostWire version for which the setup wizard last ran. The
+   * wizard is shown again when it differs from the running build, and empty means it never ran.
+   */
   public static final StringSetting LAST_FROSTWIRE_VERSION_WIZARD_INVOKED =
       FACTORY.createStringSetting("LAST_FROSTWIRE_VERSION_WIZARD_INVOKED", "");
 

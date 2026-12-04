@@ -65,6 +65,11 @@ public class LongSetting extends AbstractNumberSetting<Long> {
     }
   }
 
+  /**
+   * Parses the string as a long, so it can be compared with the setting's minimum and maximum.
+   *
+   * @throws NumberFormatException if the string is not a valid long
+   */
   protected Comparable<Long> convertToComparable(String value) {
     return Long.valueOf(value);
   }

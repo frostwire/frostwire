@@ -91,6 +91,10 @@ public abstract class AbstractSetting implements Setting {
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#getSettingListeners()
    */
+  /**
+   * Returns a snapshot copy of the registered listeners, or null if none was ever added.
+   * Synchronized on this setting.
+   */
   public SettingListener[] getSettingListeners() {
     synchronized (this) {
       if (listeners == null) {
@@ -102,6 +106,10 @@ public abstract class AbstractSetting implements Setting {
 
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#reload()
+   */
+  /**
+   * Re-reads the value from the backing properties, falling back to the default when absent, and
+   * fires a {@code RELOAD} event.
    */
   public void reload() {
     String value = PROPS.getProperty(KEY);
@@ -123,6 +131,11 @@ public abstract class AbstractSetting implements Setting {
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#revertToDefault()
    */
+  /**
+   * Sets the value back to the default and fires a {@code REVERT_TO_DEFAULT} event.
+   *
+   * @return true if the value was changed, false if it was already the default
+   */
   public boolean revertToDefault() {
     if (!isDefault()) {
       setValueInternal(DEFAULT_VALUE);
@@ -135,12 +148,19 @@ public abstract class AbstractSetting implements Setting {
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#shouldAlwaysSave()
    */
+  /** Returns true if the setting is saved even when it equals its default. */
   public boolean shouldAlwaysSave() {
     return alwaysSave;
   }
 
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#setAlwaysSave(boolean)
+   */
+  /**
+   * Chooses whether the setting is written to the settings file even when it equals its default.
+   * Fires an {@code ALWAYS_SAVE_CHANGED} event only if the flag changes.
+   *
+   * @param alwaysSave true to always save @return this setting, for chaining
    */
   public AbstractSetting setAlwaysSave(boolean alwaysSave) {
     if (this.alwaysSave != alwaysSave) {
@@ -153,6 +173,11 @@ public abstract class AbstractSetting implements Setting {
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#setPrivate(boolean)
    */
+  /**
+   * Sets the private flag, firing a {@code PRIVACY_CHANGED} event only if it changes.
+   *
+   * @param isPrivate the new flag value @return this setting, for chaining
+   */
   public Setting setPrivate(boolean isPrivate) {
     if (this.isPrivate != isPrivate) {
       this.isPrivate = isPrivate;
@@ -164,12 +189,17 @@ public abstract class AbstractSetting implements Setting {
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#isPrivate()
    */
+  /** Returns the private flag. It is only a flag: what it means is left to the application. */
   public boolean isPrivate() {
     return isPrivate;
   }
 
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#isDefault()
+   */
+  /**
+   * Returns true if the stored value equals the default, or if no value is stored. Default settings
+   * are left out of the saved file unless {@link #shouldAlwaysSave()} is true.
    */
   public boolean isDefault() {
     String value = PROPS.getProperty(KEY);
@@ -180,12 +210,17 @@ public abstract class AbstractSetting implements Setting {
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#getKey()
    */
+  /** Returns the key under which this setting is stored in the properties file. */
   public String getKey() {
     return KEY;
   }
 
   /* (non-Javadoc)
    * @see org.limewire.setting.Setting#getValueAsString()
+   */
+  /**
+   * Returns the current value in its stored string form, or the default value's string if none is
+   * set.
    */
   public String getValueAsString() {
     String prop = PROPS.getProperty(KEY);
@@ -215,6 +250,7 @@ public abstract class AbstractSetting implements Setting {
    */
   protected abstract void loadValue(String sValue);
 
+  /** Returns {@code key=value}, with the value in string form. */
   public String toString() {
     return KEY + "=" + getValueAsString();
   }

@@ -53,6 +53,12 @@ public class FileSetting extends AbstractSetting {
     absolutePath = value.getAbsolutePath();
   }
 
+  /**
+   * Chooses whether the setting is saved even when it equals its default, as in {@link
+   * AbstractSetting#setAlwaysSave(boolean)}, returning this setting with the narrower type.
+   *
+   * @param on true to always save
+   */
   public FileSetting setAlwaysSave(boolean on) {
     super.setAlwaysSave(on);
     return this;

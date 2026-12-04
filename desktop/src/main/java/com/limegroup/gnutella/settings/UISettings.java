@@ -38,8 +38,13 @@ public final class UISettings extends LimeProps {
   public static final BooleanSetting TEXT_WITH_ICONS =
       FACTORY.createBooleanSetting("UI_TEXT_WITH_ICONS", true);
 
+  /** Divider location, in pixels, of the library's main split pane; -1 until the user moves it. */
   public static final IntSetting UI_LIBRARY_MAIN_DIVIDER_LOCATION =
       FACTORY.createIntSetting("UI_LIBRARY_MAIN_DIVIDER_LOCATION", -1);
+
+  /**
+   * Divider position, in pixels, between the library explorer tree and the file list. Default 168.
+   */
   public static final IntSetting UI_LIBRARY_EXPLORER_DIVIDER_POSITION =
       FACTORY.createIntSetting("UI_LIBRARY_EXPLORER_DIVIDER_POSITION", 168);
 
@@ -67,6 +72,10 @@ public final class UISettings extends LimeProps {
   public static final BooleanSetting UI_SEARCH_TRANSFERS_SPLIT_VIEW =
       FACTORY.createBooleanSetting("UI_SEARCH_TRANSFERS_SPLIT_VIEW", false);
 
+  /**
+   * Time, in milliseconds since the epoch, when the user last sent feedback from the feedback
+   * dialog; 0 if never.
+   */
   public static final LongSetting LAST_FEEDBACK_SENT_TIMESTAMP =
       FACTORY.createLongSetting("LAST_FEEDBACK_SENT_TIMESTAMP", 0);
 

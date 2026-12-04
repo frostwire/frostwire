@@ -66,8 +66,8 @@ public class LCS {
   }
 
   /**
-   * A class to compute the longest common subsequence in two strings. Algorithms from Wikipedia: <a
-   * href="https://en.wikipedia.org/wiki/Longest_common_subsequence_problem">...</a>
+   * Computes the longest common subsequence of two sequences X and Y, and the diff that turns X
+   * into Y. Subclasses provide the lengths and the elements of both sequences.
    *
    * @author jhess
    */
@@ -82,12 +82,24 @@ public class LCS {
      */
     LongestCommonSubsequence() {}
 
+    /** Returns the number of elements of sequence Y. */
     protected abstract int lengthOfY();
 
+    /** Returns the number of elements of sequence X. */
     protected abstract int lengthOfX();
 
+    /**
+     * Returns the element of sequence X at the given position.
+     *
+     * @param index 0-based position, below {@link #lengthOfX()}
+     */
     protected abstract VALUE valueOfX(int index);
 
+    /**
+     * Returns the element of sequence Y at the given position.
+     *
+     * @param index 0-based position, below {@link #lengthOfY()}
+     */
     protected abstract VALUE valueOfY(int index);
 
     boolean equals(VALUE x1, VALUE y1) {
@@ -180,9 +192,13 @@ public class LCS {
       return buf.toString();
     }
 
+    /** Kind of an entry of a diff between two sequences. */
     public enum DiffType {
+      /** Present only in the second sequence; its string form is {@code +}. */
       ADD("+", "add"),
+      /** Present only in the first sequence; its string form is {@code -}. */
       REMOVE("-", "remove"),
+      /** Present in both sequences, part of the common subsequence; its string form is a space. */
       NONE(" ", "none");
       private final String val;
       private final String name;
@@ -197,6 +213,7 @@ public class LCS {
         return val;
       }
 
+      /** Returns the lower-case name of the kind: "add", "remove" or "none". */
       public String getName() {
         return name;
       }
@@ -235,6 +252,10 @@ public class LCS {
     }
   }
 
+  /**
+   * Longest common subsequence over the characters of two strings, optionally ignoring case. X is
+   * the first string and Y the second.
+   */
   protected static class LcsString extends LongestCommonSubsequence<Character> {
     private final boolean ignoreCase;
     private final String x;
@@ -246,18 +267,22 @@ public class LCS {
       this.ignoreCase = ignoreCase;
     }
 
+    /** Returns the length of the second string. */
     protected int lengthOfY() {
       return y.length();
     }
 
+    /** Returns the length of the first string. */
     protected int lengthOfX() {
       return x.length();
     }
 
+    /** Returns the character of the first string at the 0-based index. */
     protected Character valueOfX(int index) {
       return x.charAt(index);
     }
 
+    /** Returns the character of the second string at the 0-based index. */
     protected Character valueOfY(int index) {
       return y.charAt(index);
     }

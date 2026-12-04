@@ -27,8 +27,13 @@ import org.limewire.setting.SettingsFactory;
  */
 public class LimeProps extends LimeWireSettings {
   private static final LimeProps INSTANCE = new LimeProps();
+
   // The FACTORY is used for subclasses of LimeProps, so they know
   // which factory to add classes to.
+  /**
+   * Factory that creates the settings stored in {@code frostwire.props}; subclasses of this class
+   * register their settings through it.
+   */
   public static final SettingsFactory FACTORY = INSTANCE.getFactory();
 
   // This is protected so that subclasses can extend from it, but

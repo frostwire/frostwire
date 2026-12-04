@@ -223,11 +223,22 @@ public class SystemUtils {
     }
   }
 
+  /**
+   * Returns the 8.3 short form of a Windows path through the native library. On other platforms, or
+   * when the library is not loaded, returns the name unchanged.
+   *
+   * @param fileName the path to shorten
+   */
   public static String getShortFileName(String fileName) {
     return (OSUtils.isWindows() && isLoaded) ? getShortFileNameNative(fileName) : fileName;
   }
 
   /**
+   * Returns the command the Windows shell runs to open files with the extension, read from the
+   * registry ({@code HKEY_CLASSES_ROOT}). Returns null off Windows or when the native library is
+   * not loaded or the registry read fails, and an empty string when the extension has no handler.
+   *
+   * @param extension the extension, with or without the leading dot
    * @return the default String that the shell will execute to open a file with the provided
    *     extension. Only supported on windows.
    */
@@ -249,6 +260,11 @@ public class SystemUtils {
   }
 
   /**
+   * Returns the command the Windows shell runs to open content of the MIME type, via its registered
+   * extension. Returns null off Windows, when the native library is not loaded or the registry read
+   * fails, and an empty string when the type has no registered extension or handler.
+   *
+   * @param mimeType the MIME type, such as {@code audio/mpeg}
    * @return the default String that the shell will execute to open content with the provided mime
    *     type. Only supported on windows.
    */
@@ -302,7 +318,9 @@ public class SystemUtils {
 
   /** A list of places that getSpecialPath uses. */
   public enum SpecialLocations {
+    /** The user's Documents folder (on Windows, the shell's per-user documents location). */
     DOCUMENTS("Documents"),
+    /** The user's Downloads folder. */
     DOWNLOADS("Downloads");
     private final String name;
 

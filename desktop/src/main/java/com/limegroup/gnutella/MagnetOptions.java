@@ -103,6 +103,7 @@ public class MagnetOptions implements Serializable {
     l.add(value);
   }
 
+  /** Returns the magnet URI form of these options, see {@code toExternalForm()}. */
   public String toString() {
     return toExternalForm();
   }

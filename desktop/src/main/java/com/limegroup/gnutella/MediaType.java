@@ -17,13 +17,25 @@ import org.limewire.util.FileUtils;
  * classes be careful where to add new inner classes and fields.
  */
 public class MediaType implements Serializable {
+  /** Schema name of the books and documents category. */
   public static final String SCHEMA_DOCUMENTS = "document";
+
+  /** Schema name of the programs and archives category. */
   public static final String SCHEMA_PROGRAMS = "application";
+
+  /** Schema name of the audio category. */
   public static final String SCHEMA_AUDIO = "audio";
+
+  /** Schema name of the video category. */
   public static final String SCHEMA_VIDEO = "video";
+
+  /** Schema name of the images category. */
   public static final String SCHEMA_IMAGES = "image";
+
+  /** Schema name of the {@code .torrent} category. */
   public static final String SCHEMA_TORRENTS =
       "torrent"; // possibly magnet might be added in the future
+
   // These values should match standard MIME content-type
   // categories and/or XSD schema names.
   private static final String SCHEMA_ANY_TYPE = "*";

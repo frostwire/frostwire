@@ -5,7 +5,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedList;
 import java.util.List;
 
+/**
+ * Developer tool that deletes the {@code #, fuzzy} marker lines from the {@code .po} translation
+ * files of the message bundles folder, rewriting each file in UTF-8. The folder path is hard-coded
+ * to a developer's machine.
+ */
 public class RemoveFuzzyFromMessageBundlesCommand {
+  /**
+   * Runs the cleanup over every {@code .po} file in the hard-coded message bundles folder. Errors
+   * are printed per file and processing continues. The arguments are ignored.
+   */
   public static void main(String[] args) {
     File[] listFiles =
         new File("/Users/gubatron/workspace.frostwire/frostwire.desktop/lib/messagebundles/")

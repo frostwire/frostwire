@@ -27,6 +27,7 @@ public class SettingsGroupEvent {
     this.group = group;
   }
 
+  /** Returns {@code TYPE: group}. */
   public String toString() {
     return type + ": " + group;
   }

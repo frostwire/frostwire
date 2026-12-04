@@ -95,12 +95,25 @@ public class ApplicationSettings extends LimeProps {
   public static final FileSetting LAST_FILECHOOSER_DIRECTORY =
       FACTORY.createFileSetting("LAST_FILECHOOSER_DIR", new File("")).setAlwaysSave(true);
 
+  /** Width in pixels of the in-app file chooser dialog, saved every time the user resizes it. */
   public static final IntSetting FILECHOOSER_WIDTH =
       (IntSetting) FACTORY.createIntSetting("FILECHOOSER_WIDTH", 900).setAlwaysSave(true);
+
+  /** Height in pixels of the in-app file chooser dialog, saved every time the user resizes it. */
   public static final IntSetting FILECHOOSER_HEIGHT =
       (IntSetting) FACTORY.createIntSetting("FILECHOOSER_HEIGHT", 700).setAlwaysSave(true);
+
+  /**
+   * Screen x coordinate of the file chooser dialog; -1 until the chooser is first shown, when it is
+   * centered on the screen and the position is stored.
+   */
   public static final IntSetting FILECHOOSER_X_POS =
       (IntSetting) FACTORY.createIntSetting("FILECHOOSER_X_POS", -1).setAlwaysSave(true);
+
+  /**
+   * Screen y coordinate of the file chooser dialog; -1 until the chooser is first shown, when it is
+   * centered on the screen and the position is stored.
+   */
   public static final IntSetting FILECHOOSER_Y_POS =
       (IntSetting) FACTORY.createIntSetting("FILECHOOSER_Y_POS", -1).setAlwaysSave(true);
 
@@ -110,13 +123,32 @@ public class ApplicationSettings extends LimeProps {
   public static final BooleanSetting MINIMIZE_TO_TRAY =
       FACTORY.createBooleanSetting("MINIMIZE_TO_TRAY", OSUtils.supportsTray());
 
+  /**
+   * Whether closing the main window asks the user to choose between hiding to the tray and exiting.
+   * Not consulted on macOS, where closing never asks.
+   */
   public static final BooleanSetting SHOW_HIDE_EXIT_DIALOG =
       FACTORY.createBooleanSetting("SHOW_HIDE_EXIT_DIALOG", true);
+
+  /**
+   * Directory where application databases are kept, by default the {@code dbs} folder inside the
+   * user settings directory.
+   */
   public static final FileSetting APP_DATABASES_PATH =
       FACTORY.createFileSetting(
           "APP_DATABASES_PATH", new File(CommonUtils.getUserSettingsDir(), "dbs"));
+
+  /**
+   * Font size adjustment applied to the tables, in points relative to the theme's default; 0 means
+   * no adjustment.
+   */
   public static final IntSetting GUI_TABLES_FONT_SIZE =
       (IntSetting) FACTORY.createIntSetting("GUI_TABLES_FONT_SIZE", 0).setAlwaysSave(true);
+
+  /**
+   * Title key of the node last selected in the Options dialog tree, reselected when it is reopened.
+   * Defaults to the basic BitTorrent options node.
+   */
   public static final StringSetting OPTIONS_LAST_SELECTED_KEY =
       FACTORY.createStringSetting(
           "OPTIONS_LAST_SELECTED_KEY", OptionsConstructor.BITTORRENT_BASIC_KEY);

@@ -258,6 +258,7 @@ public final class SettingsFactory implements Iterable<AbstractSetting> {
     }
   }
 
+  /** Returns the string form of the backing properties, with the current value of every setting. */
   public String toString() {
     return PROPS.toString();
   }

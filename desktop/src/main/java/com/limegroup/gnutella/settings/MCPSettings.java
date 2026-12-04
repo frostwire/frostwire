@@ -22,21 +22,32 @@ import org.limewire.setting.BooleanSetting;
 import org.limewire.setting.IntSetting;
 import org.limewire.setting.StringSetting;
 
+/**
+ * Settings of the embedded MCP server (the Model Context Protocol interface to the application).
+ */
 public final class MCPSettings extends LimeProps {
   private MCPSettings() {}
 
+  /** Whether the MCP server is started at application startup. Off by default. */
   public static final BooleanSetting MCP_SERVER_ENABLED =
       FACTORY.createBooleanSetting("MCP_SERVER_ENABLED", false);
 
+  /** Address the MCP server binds to; 127.0.0.1 by default so it is only reachable locally. */
   public static final StringSetting MCP_SERVER_HOST =
       FACTORY.createStringSetting("MCP_SERVER_HOST", "127.0.0.1");
 
+  /** TCP port the MCP server listens on. The default is 8796. */
   public static final IntSetting MCP_SERVER_PORT =
       FACTORY.createIntSetting("MCP_SERVER_PORT", 8796);
 
+  /** Whether the MCP server serves HTTPS instead of plain HTTP. Off by default. */
   public static final BooleanSetting MCP_SERVER_TLS_ENABLED =
       FACTORY.createBooleanSetting("MCP_SERVER_TLS_ENABLED", false);
 
+  /**
+   * Whether the MCP server is started at startup even when {@link #MCP_SERVER_ENABLED} is off;
+   * either flag being on starts it.
+   */
   public static final BooleanSetting MCP_SERVER_AUTO_START =
       FACTORY.createBooleanSetting("MCP_SERVER_AUTO_START", false);
 }

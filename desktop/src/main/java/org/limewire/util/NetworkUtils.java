@@ -133,6 +133,12 @@ public final class NetworkUtils {
     return iface;
   }
 
+  /**
+   * Returns true only when the address prints as exactly {@code fe80::1%lo0}, the IPv6 link-local
+   * loopback address on the macOS {@code lo0} interface. Other link-local addresses give false.
+   *
+   * @param address the libtorrent address to test
+   */
   public static boolean isLinkLocal(Address address) {
     String address_str = address.toString();
     return "fe80::1%lo0".equals(address_str);

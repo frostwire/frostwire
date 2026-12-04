@@ -5,6 +5,7 @@ import java.util.*;
 import org.limewire.util.I18NConvert;
 import org.limewire.util.StringUtils;
 
+/** Helpers that turn file or torrent names into search queries. */
 public class QueryUtils {
   private static final String DELIMITERS = " -._+/*()\\,";
 
@@ -42,6 +43,15 @@ public class QueryUtils {
     return ret;
   }
 
+  /**
+   * Splits a file name into its distinct lowercase keywords, in order of appearance. The extension
+   * is dropped; the characters in {@code SearchSettings.ILLEGAL_CHARS} and the delimiters space,
+   * {@code -}, {@code .}, {@code _}, {@code +}, {@code /}, {@code *}, parentheses, backslash and
+   * comma separate words; numeric words and trivial words such as "the", "and" or "com" are
+   * skipped.
+   *
+   * @param fileName the file name to split @return the keywords, empty when none remain
+   */
   public static Set<String> keywords(String fileName) {
     return keywords(fileName, false);
   }
@@ -107,6 +117,14 @@ public class QueryUtils {
     return retString;
   }
 
+  /**
+   * Builds a query string from a name: the normalized name's keywords joined by single spaces, kept
+   * within the {@code MAX_QUERY_LENGTH} setting (keywords that do not fit are dropped). A name with
+   * no keywords falls back to the name with its illegal characters replaced by spaces, truncated.
+   *
+   * @param name the name to build the query from @return the query, at most {@code
+   *     MAX_QUERY_LENGTH} characters @throws NullPointerException if {@code name} is null
+   */
   public static String createQueryString(String name) {
     return createQueryString(name, false);
   }

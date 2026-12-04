@@ -8,6 +8,12 @@ import com.frostwire.service.ErrorService;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 
+/**
+ * Decodes strings in {@code application/x-www-form-urlencoded} form: {@code +} becomes a space and
+ * each {@code %XX} escape becomes the character with that code, which is then reinterpreted through
+ * ISO-8859-1 bytes in the platform's default charset. Malformed escapes raise an {@code
+ * IOException}.
+ */
 public class URLDecoder {
   /** decodes a strong in x-www-urldecoded format and returns the the decoded string. */
   public static String decode(String s) throws IOException {

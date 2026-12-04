@@ -3,11 +3,9 @@ package com.limegroup.gnutella.util;
 import java.util.NoSuchElementException;
 
 /**
- * Provides a string tokenizer that respects quotes. If a separator is followed by a quote the next
- * token will extend to the next quote even if there are separators in between. Quote characters
- * will not be returned.
- *
- * <p>Based on code from the XNap-Commons (http;//xnap-commons.sf.net)
+ * A tokenizer like {@link java.util.StringTokenizer} that keeps text between double quotes together
+ * as part of one token: the quotes themselves are removed, separators inside them are kept, and a
+ * backslash escapes a quote inside quotes. The default separator is a space.
  */
 public class QuotedStringTokenizer {
   private static final char QUOTE_CHAR = '"';
@@ -49,11 +47,23 @@ public class QuotedStringTokenizer {
     return count;
   }
 
+  /**
+   * Changes the separator characters used from now on and returns the next token.
+   *
+   * @param separators the characters that separate tokens, outside quotes @return the next token
+   * @throws java.util.NoSuchElementException if there are no more tokens
+   */
   public String nextToken(String separators) {
     this.separators = separators;
     return nextToken();
   }
 
+  /**
+   * Returns the next token and advances past it.
+   *
+   * @return the next token, without its enclosing quotes @throws java.util.NoSuchElementException
+   *     if there are no more tokens
+   */
   public String nextToken() {
     Token token = nextToken(index);
     if (token != null) {

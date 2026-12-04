@@ -78,6 +78,7 @@ public class StringArraySetting extends AbstractSetting {
     value = decode(sValue);
   }
 
+  /** Returns the array in its stored form, the encoded string. */
   public String toString() {
     return encode(getValue());
   }

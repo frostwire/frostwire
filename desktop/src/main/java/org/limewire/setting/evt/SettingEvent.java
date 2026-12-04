@@ -25,6 +25,7 @@ public class SettingEvent {
     this.setting = setting;
   }
 
+  /** Returns {@code TYPE: setting}, with the setting shown as {@code key=value}. */
   public String toString() {
     return type + ": " + setting;
   }

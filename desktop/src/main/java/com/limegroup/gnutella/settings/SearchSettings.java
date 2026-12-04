@@ -32,6 +32,7 @@ public final class SearchSettings extends LimeProps {
   public static final IntSetting MAX_QUERY_LENGTH =
       FACTORY.createIntSetting("MAX_QUERY_LENGTH", 512);
 
+  /** Upper limit, and default, of {@link #PARALLEL_SEARCH}. */
   public static final int MAXIMUM_PARALLEL_SEARCH = 10;
 
   /** The maximum number of simultaneous searches to allow. */
@@ -42,6 +43,10 @@ public final class SearchSettings extends LimeProps {
   public static final BooleanSetting ENABLE_SPAM_FILTER =
       FACTORY.createBooleanSetting("ENABLE_SPAM_FILTER", true);
 
+  /**
+   * Folder of the smart search crawl cache database, {@code crawldb} inside the user settings
+   * directory.
+   */
   public static final FileSetting SMART_SEARCH_DATABASE_FOLDER =
       FACTORY.createFileSetting(
           "SMART_SEARCH_DATABASE_FOLDER", new File(CommonUtils.getUserSettingsDir(), "crawldb"));
@@ -55,10 +60,21 @@ public final class SearchSettings extends LimeProps {
       FACTORY.createStringSetting(
           "LAST_MEDIA_TYPE_CLICKED", MediaType.getTorrentMediaType().getMimeType());
 
+  /** Whether crawled search results are stored in the smart search cache. On by default. */
   public static final BooleanSetting SMART_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("SMART_SEARCH_ENABLED", true);
+
+  /**
+   * Whether the search result's detail page is shown after the user starts a download from it. Off
+   * by default.
+   */
   public static final BooleanSetting SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START =
       FACTORY.createBooleanSetting("SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START", false);
+
+  /**
+   * Whether the search field, when it gains focus, fills itself with a magnet or URL found in the
+   * clipboard and searches it. On by default.
+   */
   public static final BooleanSetting AUTO_SEARCH_CLIPBOARD_URL =
       (BooleanSetting)
           FACTORY.createBooleanSetting("AUTO_SEARCH_CLIPBOARD_URL", true).setAlwaysSave(true);
@@ -293,10 +309,18 @@ public final class SearchSettings extends LimeProps {
 
   private SearchSettings() {}
 
+  /**
+   * Returns true when the spam filter is enabled and junk results are configured to be listed at
+   * the bottom instead of hidden.
+   */
   public static boolean moveJunkToBottom() {
     return ENABLE_SPAM_FILTER.getValue() && DISPLAY_JUNK_MODE.getValue() == MOVE_JUNK_TO_BOTTOM;
   }
 
+  /**
+   * Returns true when the spam filter is enabled and junk results are configured to be hidden. This
+   * is the default display mode.
+   */
   public static boolean hideJunk() {
     return ENABLE_SPAM_FILTER.getValue() && DISPLAY_JUNK_MODE.getValue() == HIDE_JUNK;
   }

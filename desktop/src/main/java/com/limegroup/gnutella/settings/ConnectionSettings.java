@@ -27,11 +27,31 @@ public final class ConnectionSettings extends LimeProps {
   /** Constants for proxy settings */
   public static final int C_NO_PROXY = 0;
 
+  /** Proxy type value for a SOCKS4 proxy. */
   public static final int C_SOCKS4_PROXY = 4;
+
+  /** Proxy type value for a SOCKS5 proxy. */
   public static final int C_SOCKS5_PROXY = 5;
+
+  /** Proxy type value for an HTTP proxy. */
   public static final int C_HTTP_PROXY = 1;
+
+  /**
+   * First port, inclusive, of the range the BitTorrent engine may listen on when {@link
+   * #MANUAL_PORT_RANGE} is enabled. The default is 37000.
+   */
   public static final IntSetting PORT_RANGE_0 = FACTORY.createIntSetting("PORT_RANGE_0", 37000);
+
+  /**
+   * Last port, inclusive, of the range the BitTorrent engine may listen on when {@link
+   * #MANUAL_PORT_RANGE} is enabled. The default is 57000.
+   */
   public static final IntSetting PORT_RANGE_1 = FACTORY.createIntSetting("PORT_RANGE_1", 57000);
+
+  /**
+   * Whether the listen port is picked from the user's {@link #PORT_RANGE_0} to {@link
+   * #PORT_RANGE_1} instead of a random port inside the default range.
+   */
   public static final BooleanSetting MANUAL_PORT_RANGE =
       FACTORY.createBooleanSetting("MANUAL_PORT_RANGE", false);
 
@@ -75,17 +95,47 @@ public final class ConnectionSettings extends LimeProps {
   public static final BooleanSetting I2P_ENABLED =
       FACTORY.createBooleanSetting("I2P_ENABLED", false);
 
+  /**
+   * Host of the external I2P router's SAM bridge used when {@link #I2P_ENABLED} is on; the built-in
+   * router always uses 127.0.0.1.
+   */
   public static final StringSetting I2P_HOSTNAME =
       FACTORY.createStringSetting("I2P_HOSTNAME", "127.0.0.1");
+
+  /** TCP port of the external I2P router's SAM bridge. The default is 7656, the usual SAM port. */
   public static final IntSetting I2P_PORT = FACTORY.createIntSetting("I2P_PORT", 7656);
+
+  /**
+   * Whether the engine may mix I2P peers with clearnet peers in the same torrent (libtorrent's
+   * {@code allow_i2p_mixed}).
+   */
   public static final BooleanSetting I2P_ALLOW_MIXED =
       FACTORY.createBooleanSetting("I2P_ALLOW_MIXED", false);
+
+  /**
+   * Number of inbound I2P tunnels per session, passed to libtorrent as {@code
+   * i2p_inbound_quantity}.
+   */
   public static final IntSetting I2P_INBOUND_QUANTITY =
       FACTORY.createIntSetting("I2P_INBOUND_QUANTITY", 3);
+
+  /**
+   * Number of outbound I2P tunnels per session, passed to libtorrent as {@code
+   * i2p_outbound_quantity}.
+   */
   public static final IntSetting I2P_OUTBOUND_QUANTITY =
       FACTORY.createIntSetting("I2P_OUTBOUND_QUANTITY", 3);
+
+  /**
+   * Number of hops of each inbound I2P tunnel, passed to libtorrent as {@code i2p_inbound_length}.
+   */
   public static final IntSetting I2P_INBOUND_LENGTH =
       FACTORY.createIntSetting("I2P_INBOUND_LENGTH", 3);
+
+  /**
+   * Number of hops of each outbound I2P tunnel, passed to libtorrent as {@code
+   * i2p_outbound_length}.
+   */
   public static final IntSetting I2P_OUTBOUND_LENGTH =
       FACTORY.createIntSetting("I2P_OUTBOUND_LENGTH", 3);
 
@@ -100,10 +150,21 @@ public final class ConnectionSettings extends LimeProps {
   public static final IntSetting I2P_BUILTIN_I2CP_PORT =
       FACTORY.createIntSetting("I2P_BUILTIN_I2CP_PORT", 17654);
 
+  /** Gateway address to use for NAT-PMP instead of the detected one; empty means no override. */
   public static final StringSetting NATPMP_GATEWAY =
       FACTORY.createStringSetting("NATPMP_GATEWAY", "");
+
+  /**
+   * Lease duration, in seconds, requested for NAT-PMP port mappings. The Options pane rejects
+   * values of 0 or less.
+   */
   public static final IntSetting NATPMP_LEASE_DURATION =
       FACTORY.createIntSetting("NATPMP_LEASE_DURATION", 3600);
+
+  /**
+   * Whether the engine accepts more than one connection from the same peer ID, the "Allow multiple
+   * connections from the same peer ID" checkbox of the BitTorrent options. Off by default.
+   */
   public static final BooleanSetting ALLOW_MULTIPLE_CONNECTIONS_PER_PID =
       FACTORY.createBooleanSetting("ALLOW_MULTIPLE_CONNECTIONS_PER_PID", false);
 

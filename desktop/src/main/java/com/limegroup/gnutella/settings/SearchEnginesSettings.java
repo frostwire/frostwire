@@ -23,26 +23,44 @@ import org.limewire.setting.IntSetting;
 import org.limewire.setting.StringSetting;
 
 /**
+ * Settings of the search engines: one enable flag per engine, plus the IceBridge (distributed
+ * search relay) options. Persisted in {@code frostwire.props}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SearchEnginesSettings extends LimeProps {
   // In the near future, we will refactor this code to allow a configurable amount of
   // search providers.
+  /** Whether The Pirate Bay is queried by search. */
   public static final BooleanSetting TPB_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("TPB_SEARCH2_ENABLED", true);
+
+  /** Whether SoundCloud is queried by search. */
   public static final BooleanSetting SOUNDCLOUD_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("SOUNDCLOUD_SEARCH2_ENABLED", true);
+
+  /** Whether the Internet Archive is queried by search. */
   public static final BooleanSetting INTERNET_ARCHIVE_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("ARCHIVEORG_SEARCH2_ENABLED", true);
+
+  /** Whether FrostClick is queried by search. */
   public static final BooleanSetting FROSTCLICK_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("FROSTCLICK_SEARCH_ENABLED", true);
+
+  /** Whether TorrentDownloads is queried by search. */
   public static final BooleanSetting TORRENTDOWNLOADS_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("TORRENTDOWNLOADS_SEARCH_ENABLED", true);
+
+  /** Whether 1337x is queried by search. */
   public static final BooleanSetting ONE337X_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("ONE337X_SEARCH_ENABLED", true);
+
+  /** Whether Torrentz2 is queried by search. */
   public static final BooleanSetting TORRENTZ2_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("TORRENTZ2_SEARCH_ENABLED", true);
+
+  /** Whether Nyaa is queried by search. */
   public static final BooleanSetting NYAA_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("NYAA_SEARCH_ENABLED", true);
 
@@ -53,16 +71,32 @@ public class SearchEnginesSettings extends LimeProps {
   private static final BooleanSetting LEGACY_MAGNETDL_ENABLED =
       FACTORY.createBooleanSetting("MAGNETDL_ENABLED", true);
 
+  /**
+   * Whether ApiBay is queried by search. Defaults to the value of the legacy {@code
+   * MAGNETDL_ENABLED} setting so an earlier choice is kept.
+   */
   public static final BooleanSetting APIBAY_ENABLED =
       FACTORY.createBooleanSetting("APIBAY_ENABLED", LEGACY_MAGNETDL_ENABLED.getValue());
+
+  /**
+   * Whether pasted links to video and audio sites are resolved with Telluride, the yt-dlp wrapper.
+   */
   public static final BooleanSetting TELLURIDE_ENABLED =
       (BooleanSetting) FACTORY.createBooleanSetting("TELLURIDE_ENABLED", true).setAlwaysSave(true);
+
+  /** Whether YouTube is queried by search. */
   public static final BooleanSetting YT_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("YT_SEARCH_ENABLED", true);
+
+  /** Whether Torrents-CSV is queried by search. */
   public static final BooleanSetting TORRENTSCSV_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("TORRENTSCSV_SEARCH_ENABLED", true);
+
+  /** Whether Knaben is queried by search. Off by default, unlike most engines. */
   public static final BooleanSetting KNABEN_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("KNABEN_SEARCH_ENABLED", false);
+
+  /** Whether BitSearch is queried by search. */
   public static final BooleanSetting BITSEARCH_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("BITSEARCH_SEARCH_ENABLED", true);
 
@@ -82,6 +116,7 @@ public class SearchEnginesSettings extends LimeProps {
   public static final BooleanSetting LOCAL_SEARCH_INCLUDE_INACTIVE =
       FACTORY.createBooleanSetting("LOCAL_SEARCH_INCLUDE_INACTIVE", false);
 
+  /** Whether the distributed (IceBridge relay network) search engine is queried by search. */
   public static final BooleanSetting DISTRIBUTED_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("DISTRIBUTED_SEARCH_ENABLED", true);
 
@@ -94,6 +129,10 @@ public class SearchEnginesSettings extends LimeProps {
       (StringSetting)
           FACTORY.createStringSetting("ICEBRIDGE_BIND_HOST", "0.0.0.0").setAlwaysSave(true);
 
+  /**
+   * Whether this node takes part in the public IceBridge relay network. When off, startup skips the
+   * relay services and only the local index remains available.
+   */
   public static final BooleanSetting ICEBRIDGE_ENABLED =
       FACTORY.createBooleanSetting("ICEBRIDGE_ENABLED", true);
 
@@ -105,12 +144,24 @@ public class SearchEnginesSettings extends LimeProps {
   public static final BooleanSetting ICEBRIDGE_PUBLIC_CATALOG =
       FACTORY.createBooleanSetting("ICEBRIDGE_PUBLIC_CATALOG", true);
 
+  /**
+   * Whether to use the remote IceBridge relay at {@link #ICEBRIDGE_REMOTE_URL} instead of a daemon
+   * started locally.
+   */
   public static final BooleanSetting ICEBRIDGE_USE_REMOTE =
       FACTORY.createBooleanSetting("ICEBRIDGE_USE_REMOTE", false);
 
+  /**
+   * Base URL of the remote IceBridge relay used when {@link #ICEBRIDGE_USE_REMOTE} is on; empty
+   * when none is configured.
+   */
   public static final StringSetting ICEBRIDGE_REMOTE_URL =
       FACTORY.createStringSetting("ICEBRIDGE_REMOTE_URL", "");
 
+  /**
+   * Token sent to the remote relay in the {@code X-IceBridge-Token} header; empty for none. A
+   * secret: the MCP settings tools never expose it.
+   */
   public static final StringSetting ICEBRIDGE_REMOTE_AUTH_TOKEN =
       FACTORY.createStringSetting("ICEBRIDGE_REMOTE_AUTH_TOKEN", "");
 
@@ -146,9 +197,17 @@ public class SearchEnginesSettings extends LimeProps {
     }
   }
 
+  /**
+   * Role of the local IceBridge daemon: {@code FORWARDER}, {@code CLIENT} or {@code BOTH} (the
+   * default), see {@code IceBridgeConfig.Role}. An empty value is treated as {@code BOTH}.
+   */
   public static final StringSetting ICEBRIDGE_ROLE =
       FACTORY.createStringSetting("ICEBRIDGE_ROLE", "BOTH");
 
+  /**
+   * Port of the IceBridge control HTTP server, which binds to 127.0.0.1. 0, the default, means it
+   * is assigned automatically.
+   */
   public static final IntSetting ICEBRIDGE_CONTROL_HTTP_PORT =
       FACTORY.createIntSetting("ICEBRIDGE_CONTROL_HTTP_PORT", 0); // 0 = auto
 }

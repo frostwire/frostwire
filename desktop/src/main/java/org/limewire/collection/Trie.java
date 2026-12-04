@@ -126,9 +126,13 @@ public interface Trie<K, V> extends SortedMap<K, V> {
 
     /** The mode during selection. */
     enum SelectStatus {
+      /** Stop the operation, leaving the current entry in place. */
       EXIT,
+      /** Move on to the next entry, leaving the current one in place. */
       CONTINUE,
+      /** Remove the current entry and continue; not supported by select. */
       REMOVE,
+      /** Remove the current entry and stop the operation. */
       REMOVE_AND_EXIT
     }
   }

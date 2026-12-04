@@ -34,12 +34,15 @@ public class LaunchException extends IOException {
   }
 
   /**
-   * @param command the executed command
+   * Creates the exception for a command that could not be executed.
+   *
+   * @param command the command and its arguments that were being run
    */
   public LaunchException(String... command) {
     this.command = command;
   }
 
+  /** Returns the command, with its arguments, whose execution failed. */
   public String[] getCommand() {
     return command;
   }

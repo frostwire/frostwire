@@ -35,6 +35,7 @@ public class LimeCoreGlue {
 
   private LimeCoreGlue() {}
 
+  /** Returns the shared glue object, creating it on first use (not synchronized). */
   public static LimeCoreGlue instance() {
     if (INSTANCE == null) {
       INSTANCE = new LimeCoreGlue();

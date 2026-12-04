@@ -27,10 +27,20 @@ import com.limegroup.gnutella.settings.UpdateSettings;
 import java.io.File;
 import java.util.Objects;
 
+/**
+ * Bridges BTEngine download events to the {@link ActivityCallback}: new downloads are added to the
+ * transfer UI and engine progress updates are forwarded. Update downloads and internal magnet-fetch
+ * pseudo-downloads are filtered out.
+ */
 public final class DownloadManagerImpl implements DownloadManager {
   private static final Logger LOG = Logger.getLogger(DownloadManagerImpl.class);
   private final ActivityCallback activityCallback;
 
+  /**
+   * Creates a manager that reports engine events to the given callback.
+   *
+   * @param downloadCallback the UI callback that receives added and updated downloads
+   */
   public DownloadManagerImpl(ActivityCallback downloadCallback) {
     this.activityCallback = downloadCallback;
   }
@@ -47,6 +57,10 @@ public final class DownloadManagerImpl implements DownloadManager {
     }
   }
 
+  /**
+   * Installs the engine listener (chained, preserving any existing one) and asks the engine to
+   * restore the downloads saved in a previous session. Failures are logged, never thrown.
+   */
   public void loadSavedDownloadsAndScheduleWriting() {
     try {
       BTEngine engine = BTEngine.getInstance();

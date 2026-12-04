@@ -325,6 +325,9 @@ public class StringUtils {
     return s == null || (trim ? s.trim().length() == 0 : s.length() == 0);
   }
 
+  /**
+   * Returns true if the string is null or has length 0. Whitespace-only strings are not empty here.
+   */
   public static boolean isNullOrEmpty(String s) {
     return isNullOrEmpty(s, false);
   }

@@ -73,6 +73,11 @@ public final class ByteSetting extends AbstractNumberSetting<Byte> {
     }
   }
 
+  /**
+   * Parses the string as a byte, so it can be compared with the setting's minimum and maximum.
+   *
+   * @throws NumberFormatException if the string is not a valid byte
+   */
   @SuppressWarnings("unused")
   protected Comparable<Byte> convertToComparable(String value) {
     return Byte.valueOf(value);

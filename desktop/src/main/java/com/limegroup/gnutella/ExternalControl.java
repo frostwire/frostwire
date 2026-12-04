@@ -30,6 +30,12 @@ import java.net.Socket;
 import java.util.*;
 import org.limewire.util.StringUtils;
 
+/**
+ * Local control channel used to hand work to an already running FrostWire. A second instance, or a
+ * browser, sends an HTTP GET to a tiny server bound to 127.0.0.1 on port 45099 ({@code /download}
+ * for magnets and torrents, {@code /show} to bring the window to the front). Also queues a request
+ * given on the command line until the UI is ready.
+ */
 public class ExternalControl {
   private static final Logger LOG = Logger.getLogger(ExternalControl.class);
   private static final String NL = "\015\012";
@@ -44,6 +50,12 @@ public class ExternalControl {
     this.activityCallback = activityCallback;
   }
 
+  /**
+   * Returns the process-wide instance, creating it with the given callback on first use. The
+   * callback of later calls is ignored; the lazy creation is not synchronized.
+   *
+   * @param activityCallback the UI callback used to restore the window and start downloads
+   */
   public static ExternalControl instance(ActivityCallback activityCallback) {
     if (INSTANCE == null) {
       INSTANCE = new ExternalControl(activityCallback);
@@ -51,6 +63,11 @@ public class ExternalControl {
     return INSTANCE;
   }
 
+  /**
+   * Starts a background thread that accepts connections on 127.0.0.1:45099 and serves each request
+   * on its own thread. Only loopback peers are answered. Errors are printed and end the accept
+   * loop.
+   */
   public void startServer() {
     new Thread(
             () -> {
@@ -199,6 +216,12 @@ public class ExternalControl {
     pw.flush();
   }
 
+  /**
+   * Concatenates the command line arguments, without separators, into one request string.
+   *
+   * @param args the program arguments @return the concatenation of all arguments, empty when there
+   *     are none
+   */
   public String preprocessArgs(String[] args) {
     LOG.info("enter proprocessArgs");
     StringBuilder arg = new StringBuilder();
@@ -219,16 +242,34 @@ public class ExternalControl {
     }
   }
 
+  /**
+   * Asks a running instance on this machine to handle the given link or file, and exits this
+   * process with status 0 if one answered. Only acts on Windows and Linux.
+   *
+   * @param arg a magnet URI, an http(s) link or a path ending in {@code .torrent}; anything else
+   *     just asks the running instance to show itself
+   */
   public void checkForActiveFrostWire(String arg) {
     if ((OSUtils.isWindows() || OSUtils.isLinux()) && testForFrostWire(arg)) {
       System.exit(0);
     }
   }
 
+  /**
+   * Remembers a request to run later with {@link #runQueuedControlRequest()}, replacing any request
+   * that was already queued.
+   *
+   * @param arg the magnet URI or torrent path given at startup
+   */
   public void enqueueControlRequest(String arg) {
     enqueuedRequest = arg;
   }
 
+  /**
+   * Runs and clears the request stored by {@link #enqueueControlRequest(String)}, if any: magnets
+   * and .torrent paths are handed to the {@link ActivityCallback}. Does nothing when nothing is
+   * queued.
+   */
   public void runQueuedControlRequest() {
     if (enqueuedRequest != null) {
       String request = enqueuedRequest;

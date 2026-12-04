@@ -88,6 +88,10 @@ public class FileUtils {
   }
 
   /**
+   * Lists the regular files under a directory and all its subdirectories, breadth first, optionally
+   * keeping only some extensions. A missing directory or one that is not a directory gives an empty
+   * array; subdirectories that cannot be listed are skipped.
+   *
    * @param directory Gets all files under this directory RECURSIVELY.
    * @param filter If null, then returns all files. Else, only returns files extensions in the
    *     filter array.
@@ -244,6 +248,13 @@ public class FileUtils {
     return copy(src, length, dst) == length;
   }
 
+  /**
+   * Finds the jar that holds a resource.
+   *
+   * @param classLoader the loader to ask, not null @param markerFile the resource path to look up
+   * @return the jar file, or null when the resource is missing or not inside a {@code jar:file:}
+   *     URL @throws IllegalArgumentException if {@code classLoader} is null
+   */
   public static File getJarFromClasspath(ClassLoader classLoader, String markerFile) {
     if (classLoader == null) {
       throw new IllegalArgumentException();
@@ -261,6 +272,12 @@ public class FileUtils {
   }
 
   // aldenml: Why are we using NIO2 for this?
+  /**
+   * Lists the entries of a directory with the NIO.2 directory stream, as absolute files. If the
+   * directory cannot be opened the error is printed and an empty array is returned.
+   *
+   * @param directoryFile the directory to list
+   */
   public static File[] listFiles(File directoryFile) {
     DirectoryStream<Path> dir = null;
     try {
@@ -297,6 +314,12 @@ public class FileUtils {
     return files.toArray(new File[0]);
   }
 
+  /**
+   * Returns whether the file name's extension equals, ignoring case, any of the given extensions.
+   *
+   * @param filename the file name or path @param extensionsWithoutDot the extensions to accept,
+   *     each without the leading dot
+   */
   public static boolean hasExtension(String filename, String... extensionsWithoutDot) {
     String extension = FilenameUtils.getExtension(filename).toLowerCase();
     for (String ext : extensionsWithoutDot) {

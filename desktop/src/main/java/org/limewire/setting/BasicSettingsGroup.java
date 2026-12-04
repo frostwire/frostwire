@@ -87,6 +87,7 @@ public class BasicSettingsGroup extends AbstractSettingsGroup {
     return null; // unable the find the setting we are looking for
   }
 
+  /** Returns the string form of the group's settings factory, that is its properties. */
   public String toString() {
     return FACTORY.toString();
   }

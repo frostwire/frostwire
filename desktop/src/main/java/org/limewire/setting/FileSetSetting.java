@@ -111,6 +111,7 @@ public class FileSetSetting extends AbstractSetting {
     }
   }
 
+  /** Removes every file from the set and stores the now empty value. */
   public synchronized void removeAll() {
     value.clear();
     setValue(value);
