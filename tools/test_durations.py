@@ -3,6 +3,11 @@
 
     cd desktop && ./gradlew test && python3 ../tools/test_durations.py
 
+Balanced for CI instead: download the "test-results-N" artifacts of a green "desktop tests" run
+(gh run download <run-id> -D /tmp/results -p 'test-results-*') and pass the folders:
+
+    python3 tools/test_durations.py /tmp/results/test-results-1 /tmp/results/test-results-2 ...
+
 CI shards the desktop tests (-PtestShard=i/n in desktop/build.gradle) and balances the slices with this
 file: one "seconds class" line per test class, slowest first. A class missing from the file still runs
 (it goes to a slice by the hash of its name); regenerate the file now and then so the slices stay even.
@@ -36,10 +41,13 @@ def render(rows):
     return "\n".join(lines) + "\n"
 
 
-def main():
-    rows = durations(RESULTS)
+def main(argv):
+    rows = {}
+    for folder in argv[1:] or [RESULTS]:
+        for name, secs in durations(folder).items():
+            rows[name] = rows.get(name, 0.0) + secs
     if not rows:
-        print("no test results in", RESULTS, "- run ./gradlew test first", file=sys.stderr)
+        print("no test results found - run ./gradlew test first, or pass the result folders", file=sys.stderr)
         return 1
     with open(OUT, "w") as f:
         f.write(render(rows))
@@ -48,4 +56,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv))
