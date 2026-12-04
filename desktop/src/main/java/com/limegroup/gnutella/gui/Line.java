@@ -19,10 +19,21 @@ public class Line extends JComponent {
     setMaximumSize(new Dimension(Short.MAX_VALUE, 1));
   }
 
+  /**
+   * Returns the color set with {@link #setColor(Color)}, null if none was set. It is only a
+   * fallback: while the theme provides a {@code controlShadow} color, that one is what gets
+   * painted.
+   */
   public Color getColor() {
     return color;
   }
 
+  /**
+   * Sets the fallback color of the line, used for painting only when the current theme provides no
+   * {@code controlShadow} color.
+   *
+   * @param color the color, or null to use the component's foreground color
+   */
   public void setColor(Color color) {
     this.color = color;
   }

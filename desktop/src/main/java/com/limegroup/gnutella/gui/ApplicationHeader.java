@@ -42,6 +42,10 @@ import javax.swing.text.BadLocationException;
 import net.miginfocom.swing.MigLayout;
 
 /**
+ * Top strip of the main window: the FrostWire logo, the row of tab buttons, the update button and
+ * the cloud and library search fields. Builds its Swing components in the constructor, so create
+ * and use it on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -447,6 +451,11 @@ public final class ApplicationHeader extends JPanel implements RefreshListener {
     }
   }
 
+  /**
+   * Schedules, with {@code SwingUtilities.invokeLater}, a task that restores the hint text of the
+   * cloud search field, selects its content and gives it keyboard focus. Safe to call from any
+   * thread; the focus change itself happens later on the EDT.
+   */
   public void requestSearchFocus() {
     // Workaround for bug manifested on Java 1.3 where FocusEvents
     // are improperly posted, causing BasicTabbedPaneUI to throw an

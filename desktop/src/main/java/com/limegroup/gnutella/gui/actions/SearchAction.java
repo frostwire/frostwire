@@ -45,6 +45,11 @@ public class SearchAction extends AbstractAction {
     }
   }
 
+  /**
+   * Runs the search through {@code SearchMediator#triggerSearch} and switches to the Search tab.
+   *
+   * @param e the event, unused
+   */
   public void actionPerformed(ActionEvent e) {
     SearchMediator.instance().triggerSearch(info);
     GUIMediator.instance().setWindow(GUIMediator.Tabs.SEARCH);

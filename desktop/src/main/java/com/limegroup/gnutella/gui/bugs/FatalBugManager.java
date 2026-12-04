@@ -102,6 +102,12 @@ public final class FatalBugManager {
     DIALOG.toFront();
   }
 
+  /**
+   * Packs a dialog, centers it on the screen and shows it, after removing its drag-and-drop targets
+   * so that the window does not register with the OS for drops.
+   *
+   * @param dialog the dialog to show
+   */
   public static void prepareDialog(JDialog dialog) {
     // Takes no drops: no drag-and-drop registration with the OS when realized (#1471).
     DropTargets.removeAll(dialog);

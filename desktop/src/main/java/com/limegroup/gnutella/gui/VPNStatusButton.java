@@ -24,6 +24,11 @@ import java.awt.event.MouseEvent;
 import javax.swing.*;
 
 /**
+ * Status bar indicator showing, with an icon and tooltip, whether a VPN is active. When VPN-Drop
+ * protection is on and there is no VPN it also shows a "VPN Off: BitTorrent disabled" label.
+ * Clicking the icon opens the FrostWire VPN page. Updated by {@link VPNStatusRefresher}, on the
+ * EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -160,6 +165,10 @@ public final class VPNStatusButton extends JPanel implements VPNStatusRefresher.
     updateVPNIcon(vpnIsOn);
   }
 
+  /**
+   * Returns the VPN status given in the last update: true if a VPN was active, false if not or if
+   * no update has arrived yet.
+   */
   public boolean getLastVPNStatus() {
     return lastVPNStatus;
   }

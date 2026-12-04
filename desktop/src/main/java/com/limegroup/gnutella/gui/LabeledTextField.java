@@ -87,6 +87,11 @@ public class LabeledTextField extends JPanel {
     _field.setToolTipText(text);
   }
 
+  /**
+   * Enables or disables the text field part; the label stays as it is.
+   *
+   * @param enabled true to let the user edit the field
+   */
   public void setEnabled(boolean enabled) {
     _field.setEnabled(enabled);
   }
@@ -97,6 +102,10 @@ public class LabeledTextField extends JPanel {
     _field.addKeyListener(l);
   }
 
+  /**
+   * Requests keyboard focus for the text field part, within the window ({@code
+   * requestFocusInWindow}).
+   */
   public void requestFocus() {
     _field.requestFocusInWindow();
   }

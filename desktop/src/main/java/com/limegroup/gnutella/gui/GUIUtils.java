@@ -47,8 +47,17 @@ import org.limewire.util.CommonUtils;
 
 /** This class serves as a holder for any static gui convenience methods. */
 public final class GUIUtils {
+  /**
+   * Name of the character encoding used by default when text is read or written by the GUI classes.
+   */
   public static final String DEFAULT_ENCODING = "UTF8";
+
+  /**
+   * The English locale ({@code en}) with no country, used as the fallback for comparisons and
+   * lookups that must not depend on the user's language.
+   */
   public static final Locale LOCALE_ENGLISH = new Locale.Builder().setLanguage("en").build();
+
   private static final Logger LOG = Logger.getLogger(GUIUtils.class);
   private static final HyperlinkListener HYPER_LISTENER;
 
@@ -479,6 +488,13 @@ public final class GUIUtils {
     return index;
   }
 
+  /**
+   * Removes the mnemonic marker from a menu or button label: the first ampersand that is followed
+   * by a letter or digit is dropped; other ampersands are kept.
+   *
+   * @param text the label, for example {@code "&Search"}
+   * @return the label without the marker, for example {@code "Search"}; unchanged when it has none
+   */
   public static String stripAmpersand(String text) {
     int index = getAmpersandPosition(text);
     if (index >= 0) {
@@ -487,6 +503,14 @@ public final class GUIUtils {
     return text;
   }
 
+  /**
+   * Returns the {@code java.awt.event.KeyEvent} {@code VK_} code of the mnemonic of a label, the
+   * character that follows its marker ampersand (see {@link #stripAmpersand(String)}).
+   *
+   * @param text the label, for example {@code "&Search"}
+   * @return the key code, or -1 when the label has no marker or the character has no {@code VK_}
+   *     constant
+   */
   public static int getMnemonicKeyCode(String text) {
     // parse out mnemonic key
     int index = getAmpersandPosition(text);
@@ -530,6 +554,13 @@ public final class GUIUtils {
     }
   }
 
+  /**
+   * Gives a panel a titled border inside a one-line border in the theme's light border color, and
+   * marks it so the theme paints it with the dark box background. Call it on the EDT.
+   *
+   * @param panel the panel to decorate
+   * @param title the already localized title
+   */
   public static void setTitledBorderOnPanel(JPanel panel, String title) {
     Border titleBorder = BorderFactory.createTitledBorder(title);
     Border lineBorder = BorderFactory.createLineBorder(ThemeMediator.LIGHT_BORDER_COLOR);
@@ -538,38 +569,67 @@ public final class GUIUtils {
     panel.putClientProperty(ThemeMediator.SKIN_PROPERTY_DARK_BOX_BACKGROUND, Boolean.TRUE);
   }
 
+  /** How {@link #restrictSize(JComponent, SizePolicy)} limits the size of a component. */
   public enum SizePolicy {
+    /** Removes the minimum and maximum size so the layout manager decides. */
     RESTRICT_NONE,
+    /**
+     * Pins the height to the preferred height; the width may grow without limit and the minimum
+     * width is the preferred width.
+     */
     RESTRICT_HEIGHT,
+    /** Pins both width and height to the preferred size. */
     RESTRICT_BOTH
   }
 
+  /**
+   * An {@code Icon} of a given size that paints nothing, used as a transparent placeholder to
+   * reserve space. Its {@code toString()} is the name given at construction.
+   */
   public static class EmptyIcon implements Icon {
     private final String name;
     private final int width;
     private final int height;
 
+    /**
+     * Creates an invisible icon.
+     *
+     * @param name the text returned by {@code toString()}
+     * @param width the icon width in pixels
+     * @param height the icon height in pixels
+     */
     public EmptyIcon(String name, int width, int height) {
       this.name = name;
       this.width = width;
       this.height = height;
     }
 
+    /** Paints nothing. */
     public void paintIcon(Component c, Graphics g, int x, int y) {}
 
+    /** Returns the width, in pixels, given at construction. */
     public int getIconWidth() {
       return width;
     }
 
+    /** Returns the height, in pixels, given at construction. */
     public int getIconHeight() {
       return height;
     }
 
+    /** Returns the name given at construction. */
     public String toString() {
       return name;
     }
   }
 
+  /**
+   * Reads the text currently on a clipboard.
+   *
+   * @param clipboard the clipboard to read
+   * @return the text; null when the clipboard is empty, unavailable, or does not hold text; an
+   *     empty string when an unexpected error occurs while reading (for example an X11 error)
+   */
   public static String extractStringContentFromClipboard(Clipboard clipboard) {
     try {
       Transferable data;

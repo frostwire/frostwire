@@ -63,6 +63,10 @@ public class MacEventHandler {
         });
   }
 
+  /**
+   * Returns the singleton, creating it (and so registering the macOS handlers) on first call.
+   * Synchronized.
+   */
   public static synchronized MacEventHandler instance() {
     if (INSTANCE == null) INSTANCE = new MacEventHandler();
     return INSTANCE;

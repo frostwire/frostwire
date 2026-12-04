@@ -28,6 +28,10 @@ public final class ErrorHandler implements ErrorCallback {
   private final Executor reporter;
   private final Report report;
 
+  /**
+   * Creates the handler used by the application: reports are filed on a shared single daemon thread
+   * named {@code ErrorReporter}, so callers (including the EDT) never block on reporting.
+   */
   public ErrorHandler() {
     this(REPORTER, ErrorHandler::reportNow);
   }

@@ -31,6 +31,12 @@ import java.util.HashMap;
 import java.util.Map;
 import javax.swing.*;
 
+/**
+ * Setup wizard page where the user picks which file types and protocols (for example {@code
+ * .torrent} files and {@code magnet:} links) FrostWire should open, and what to do on startup when
+ * one of them is no longer associated. All supported associations start checked and the "always
+ * take" choice starts selected.
+ */
 public class AssociationsWindow extends SetupWindow {
   /** a mapping of checkboxes to associations */
   private final Map<JCheckBox, LimeAssociationOption> associations = new HashMap<>();
@@ -47,6 +53,10 @@ public class AssociationsWindow extends SetupWindow {
         I18n.tr("What type of resources should FrostWire open?"));
   }
 
+  /**
+   * Builds the page: a checkbox per supported association, a separator and the always, ask or
+   * ignore radio buttons for missing associations.
+   */
   protected void createWindow() {
     super.createWindow();
     // Similar to the options window, except that the radio buttons default to
@@ -103,6 +113,13 @@ public class AssociationsWindow extends SetupWindow {
     setSetupComponent(panel);
   }
 
+  /**
+   * Applies the choices: registers the checked associations and unregisters the unchecked ones
+   * through the background queue, because registry access must stay off the EDT, and stores always,
+   * ask or never as the {@code GRAB_ASSOCIATIONS} answer.
+   *
+   * @param loadCoreComponents unused by this page
+   */
   public void applySettings(boolean loadCoreComponents) {
     // The registry work runs off the EDT (frostwire/frostwire#1378).
     Map<LimeAssociationOption, Boolean> choices = new HashMap<>();

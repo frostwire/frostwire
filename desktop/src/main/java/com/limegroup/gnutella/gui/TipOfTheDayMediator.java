@@ -38,6 +38,10 @@ import javax.swing.border.EtchedBorder;
 import org.limewire.setting.SettingsGroupManager;
 
 /**
+ * Owns the non-modal "Tip of the Day" dialog and its list of tips. The singleton is dropped when
+ * the dialog is closed so that it can be garbage collected, and created again on the next {@link
+ * #instance()} call.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -117,6 +121,10 @@ public final class TipOfTheDayMediator {
     return instance;
   }
 
+  /**
+   * Returns whether the singleton currently exists, without creating it; false before the first
+   * {@link #instance()} call and after the dialog was closed.
+   */
   public static synchronized boolean isConstructed() {
     return instance != null;
   }

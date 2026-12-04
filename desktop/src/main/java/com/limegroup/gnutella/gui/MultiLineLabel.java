@@ -55,6 +55,13 @@ public class MultiLineLabel extends JTextArea {
     this(s, false);
   }
 
+  /**
+   * Creates a label with the default width of 200 pixels.
+   *
+   * @param s the text to display
+   * @param resizable true to re-wrap the text whenever the parent is resized
+   * @throws NullPointerException if {@code s} is null
+   */
   public MultiLineLabel(String s, boolean resizable) {
     if (s == null) {
       throw new NullPointerException("null string in MultilineLabel");
@@ -75,6 +82,14 @@ public class MultiLineLabel extends JTextArea {
     this(s, pixels, false);
   }
 
+  /**
+   * Creates a label whose lines are broken after the given pixel width.
+   *
+   * @param s the text to display
+   * @param pixels the pixel limit of each line
+   * @param resizable true to re-wrap the text whenever the parent is resized
+   * @throws NullPointerException if {@code s} is null
+   */
   public MultiLineLabel(String s, int pixels, boolean resizable) {
     if (s == null) {
       throw new NullPointerException("null string in MultilineLabel");

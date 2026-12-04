@@ -86,6 +86,12 @@ public class FilteredTreeModel implements TreeModel {
     value.add(node);
   }
 
+  /**
+   * Registers a listener for the filtered view; it receives events of the underlying model
+   * translated to the visible nodes, and structure changes when the filter changes.
+   *
+   * @param l the listener to add
+   */
   public void addTreeModelListener(TreeModelListener l) {
     listeners.add(l);
   }
@@ -124,6 +130,14 @@ public class FilteredTreeModel implements TreeModel {
     }
   }
 
+  /**
+   * Returns the {@code index}-th visible child of {@code parent}, counting only nodes that match
+   * the current filter.
+   *
+   * @param parent a node of the underlying model
+   * @param index zero-based position among the visible children
+   * @throws ArrayIndexOutOfBoundsException if there are not that many visible children
+   */
   public Object getChild(Object parent, int index) {
     if (visibleNodes == null) {
       return model.getChild(parent, index);
@@ -138,6 +152,12 @@ public class FilteredTreeModel implements TreeModel {
     throw new ArrayIndexOutOfBoundsException();
   }
 
+  /**
+   * Returns the number of children of {@code parent} that match the current filter, or all of them
+   * when no filter is active.
+   *
+   * @param parent a node of the underlying model
+   */
   public int getChildCount(Object parent) {
     if (visibleNodes == null) {
       return model.getChildCount(parent);
@@ -151,6 +171,14 @@ public class FilteredTreeModel implements TreeModel {
     return visibleCount;
   }
 
+  /**
+   * Returns the position of {@code child} among the visible children of {@code parent}, comparing
+   * by reference when a filter is active.
+   *
+   * @param parent a node of the underlying model
+   * @param child the node to look for
+   * @return the position, or -1 if it is not a visible child
+   */
   public int getIndexOfChild(Object parent, Object child) {
     if (visibleNodes == null) {
       return model.getIndexOfChild(parent, child);
@@ -168,10 +196,16 @@ public class FilteredTreeModel implements TreeModel {
     return -1;
   }
 
+  /** Returns the root of the underlying model; it is never hidden by the filter. */
   public Object getRoot() {
     return model.getRoot();
   }
 
+  /**
+   * Returns whether the underlying model considers {@code node} a leaf, regardless of the filter.
+   *
+   * @param node a node of the underlying model
+   */
   public boolean isLeaf(Object node) {
     return model.isLeaf(node);
   }
@@ -196,6 +230,11 @@ public class FilteredTreeModel implements TreeModel {
     }
   }
 
+  /**
+   * Unregisters a listener.
+   *
+   * @param l the listener to remove
+   */
   public void removeTreeModelListener(TreeModelListener l) {
     listeners.remove(l);
   }
@@ -239,6 +278,12 @@ public class FilteredTreeModel implements TreeModel {
     visibleNodes.addAll(parentNodes);
   }
 
+  /**
+   * Forwards the edit to the underlying model.
+   *
+   * @param path the path of the edited node
+   * @param newValue the new value
+   */
   public void valueForPathChanged(TreePath path, Object newValue) {
     model.valueForPathChanged(path, newValue);
   }
@@ -258,6 +303,12 @@ public class FilteredTreeModel implements TreeModel {
    * objects such as {@link DefaultTreeModel}.
    */
   public static class TreeNodeParentProvider implements ParentProvider {
+    /**
+     * Returns the parent of {@code node} as given by its {@link TreeNode}.
+     *
+     * @param node a {@code TreeNode} of the underlying model
+     * @return the parent, or null for the root
+     */
     public Object getParent(Object node) {
       return ((TreeNode) node).getParent();
     }

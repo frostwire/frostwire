@@ -46,6 +46,10 @@ public final class SeedingPublishingText {
         "Join the IceBridge network: search other users' torrents and let them find the ones I am seeding");
   }
 
+  /**
+   * Returns the explanation shown under the join-the-network choice: while it is on, actively
+   * seeded torrents can be found by keyword even without sharing the catalog.
+   */
   public static String joinNetworkNote() {
     return I18n.tr(
         "While this is on, anyone using Distributed Search can find the torrents you are actively seeding when their keywords match, even if you do not share your catalog below. Turn it off to leave the network.");
@@ -56,6 +60,11 @@ public final class SeedingPublishingText {
     return I18n.tr("Share my catalog so people can browse it and crawlers can index it");
   }
 
+  /**
+   * Returns the explanation shown under the share-the-catalog choice: it lets people browse and
+   * crawlers index what is actively seeded; downloaded history that is not seeding is never
+   * published.
+   */
   public static String catalogNote() {
     return I18n.tr(
         "Lets people browse everything you are actively seeding without searching for it, and lets crawlers index the network. Downloaded history that is not seeding is never published.");

@@ -327,6 +327,12 @@ public class CheckBoxList<E> extends BoxPanel {
     return new HashSet<>(this.elements);
   }
 
+  /**
+   * Replaces the contents of the list with {@code elements}, all of them checked. Call it on the
+   * EDT: it rebuilds the table model.
+   *
+   * @param elements the elements to show; the collection is copied
+   */
   public void setElements(Collection<E> elements) {
     setElements(elements, true);
   }
@@ -374,11 +380,22 @@ public class CheckBoxList<E> extends BoxPanel {
    * Defines the listener to notify item a change in list selection if select first mode is enabled
    */
   public interface CheckBoxListSelectionListener {
+    /**
+     * Called when the user clicks a row other than the one clicked last, making it the selected
+     * element of the list.
+     *
+     * @param e the selection event
+     */
     void valueChanged(CheckBoxListSelectionEvent e);
   }
 
   /** Defines the listener to notify item check/uncheck events in the list */
   public interface CheckBoxListCheckChangeListener<E> {
+    /**
+     * Called when the user checks or unchecks an element of the list.
+     *
+     * @param e the event describing the element and its new checked state
+     */
     void valueChanged(CheckBoxListCheckChangeEvent<E> e);
   }
 

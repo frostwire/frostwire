@@ -21,9 +21,18 @@ package com.limegroup.gnutella.gui;
 import java.awt.*;
 import javax.swing.*;
 
+/**
+ * An undecorated frame of size 0x0 that owns a {@code JDialog}. {@code SetupManager} uses it as the
+ * top-level window of the setup wizard; the dialog is shown with {@link #showDialog(Runnable)}.
+ */
 public class FramedDialog extends LimeJFrame {
   private final JDialog dialog = new JDialog(this);
 
+  /**
+   * Creates the hidden owner frame and its dialog.
+   *
+   * @throws HeadlessException if the environment has no display
+   */
   public FramedDialog() throws HeadlessException {
     super();
     initialize();
@@ -60,6 +69,10 @@ public class FramedDialog extends LimeJFrame {
         });
   }
 
+  /**
+   * Returns the dialog owned by this frame, for callers to fill with content before {@link
+   * #showDialog(Runnable)}.
+   */
   public JDialog getDialog() {
     return dialog;
   }

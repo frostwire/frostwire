@@ -22,6 +22,12 @@ public class FileOrFolderTransferHandler extends LimeTransferHandler {
 
   private final Consumer<File> onDropped;
 
+  /**
+   * Creates a handler that accepts a drop of exactly one file or folder.
+   *
+   * @param onDropped receives the dropped file or folder, later on the EDT
+   * @throws NullPointerException if {@code onDropped} is null
+   */
   public FileOrFolderTransferHandler(Consumer<File> onDropped) {
     if (onDropped == null) {
       throw new NullPointerException("onDropped must not be null");

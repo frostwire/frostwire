@@ -92,6 +92,13 @@ public class URLLabel extends JLabel {
     return currentAction;
   }
 
+  /**
+   * Makes the label follow an action: the label is refreshed when the action's properties change,
+   * and clicking it runs the action through the URL input listener. A previously set action is
+   * detached.
+   *
+   * @param action the action to follow; must not be null
+   */
   public void setAction(Action action) {
     // remove old listener
     Action oldAction = getAction();

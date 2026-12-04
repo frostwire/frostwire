@@ -70,10 +70,18 @@ public class BoxPanel extends JPanel {
     setLayout(new BoxLayout(this, orientation));
   }
 
+  /**
+   * Appends a rigid, invisible spacer of {@code HORIZONTAL_COMPONENT_GAP} to this panel, to
+   * separate two components laid out left to right.
+   */
   public void addHorizontalComponentGap() {
     add(Box.createRigidArea(BoxPanel.HORIZONTAL_COMPONENT_GAP));
   }
 
+  /**
+   * Appends a rigid, invisible spacer of {@code VERTICAL_COMPONENT_GAP} to this panel, to separate
+   * two components stacked top to bottom.
+   */
   public void addVerticalComponentGap() {
     add(Box.createRigidArea(BoxPanel.VERTICAL_COMPONENT_GAP));
   }

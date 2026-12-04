@@ -85,6 +85,10 @@ public final class SetupManager {
   /** Set when the user quit from the wizard, so startup must not resume once it closes. */
   private volatile boolean exiting;
 
+  /**
+   * Creates the manager that decides, from the settings, which wizard pages must be shown and runs
+   * them.
+   */
   public SetupManager() {
     this(SetupManager::decide);
   }

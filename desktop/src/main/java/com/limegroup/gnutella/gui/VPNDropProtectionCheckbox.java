@@ -33,6 +33,11 @@ import javax.swing.*;
 public class VPNDropProtectionCheckbox extends JPanel {
   private final JCheckBox checkbox;
 
+  /**
+   * Creates the checkbox with the "VPN-Drop protection" text and a link to the VPN page,
+   * initialized from the setting. Toggling it disables the checkbox, saves the setting and applies
+   * the protection on the background queue, then re-enables it on the EDT. Create it on the EDT.
+   */
   public VPNDropProtectionCheckbox() {
     super(new FlowLayout(FlowLayout.LEFT, 0, 0));
     setOpaque(false);

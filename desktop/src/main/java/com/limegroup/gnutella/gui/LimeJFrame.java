@@ -33,21 +33,43 @@ import org.limewire.util.SystemUtils;
 
 /** A JFrame that uses LimeWire's icon. */
 public class LimeJFrame extends JFrame {
+  /**
+   * Creates a frame with no title.
+   *
+   * @throws HeadlessException if the environment has no display
+   */
   public LimeJFrame() throws HeadlessException {
     super();
     initialize();
   }
 
+  /**
+   * Creates a frame with no title on the given screen device configuration.
+   *
+   * @param gc the graphics configuration to use; null means the default
+   */
   public LimeJFrame(GraphicsConfiguration gc) {
     super(gc);
     initialize();
   }
 
+  /**
+   * Creates a frame with a title on the given screen device configuration.
+   *
+   * @param title the window title
+   * @param gc the graphics configuration to use; null means the default
+   */
   public LimeJFrame(String title, GraphicsConfiguration gc) {
     super(title, gc);
     initialize();
   }
 
+  /**
+   * Creates a frame with a title.
+   *
+   * @param title the window title
+   * @throws HeadlessException if the environment has no display
+   */
   public LimeJFrame(String title) throws HeadlessException {
     super(title);
     initialize();

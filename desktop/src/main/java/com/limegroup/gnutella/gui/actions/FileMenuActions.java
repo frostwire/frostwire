@@ -37,6 +37,10 @@ import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
+/**
+ * Actions of the File menu, plus the helper that opens whatever the user typed in the open dialog.
+ * The actions are created with the menu while the main window is built on the EDT.
+ */
 public final class FileMenuActions {
   private static final int SPACE = 6;
 
@@ -93,11 +97,22 @@ public final class FileMenuActions {
      */
     private LimeTextField pathField;
 
+    /**
+     * Creates the action named "Open .Torrent, Magnet or Video URL". The dialog is built lazily,
+     * the first time the action runs.
+     */
     public OpenMagnetTorrentVideoUrlAction() {
       super(I18n.tr("O&pen .Torrent, Magnet or Video URL"));
       putValue(Action.LONG_DESCRIPTION, I18n.tr("Opens a magnet link or torrent file"));
     }
 
+    /**
+     * Shows the modal open dialog, centered on the screen, with its field cleared. A magnet or
+     * torrent URL found on the clipboard is filled in afterwards, once it has been read off the
+     * EDT.
+     *
+     * @param e the menu event, unused
+     */
     public void actionPerformed(ActionEvent e) {
       if (dialog == null) createDialog();
       // clear input before dialog is shown, then offer a magnet or torrent URL from the clipboard
@@ -316,28 +331,46 @@ public final class FileMenuActions {
 
   /** Exits the application. */
   public static class CloseAction extends AbstractAction {
+    /** Creates the action named "Close". */
     public CloseAction() {
       super(I18n.tr("&Close"));
       putValue(Action.LONG_DESCRIPTION, I18n.tr("Close the program's main window"));
     }
 
+    /**
+     * Runs {@code GUIMediator.close(false)}, which applies the close behavior the user configured.
+     *
+     * @param e the menu event, unused
+     */
     public void actionPerformed(ActionEvent e) {
       GUIMediator.close(false);
     }
   }
 
+  /**
+   * Quits FrostWire for good, as opposed to {@link CloseAction}, which follows the close behavior
+   * chosen by the user.
+   */
   public static class ExitAction extends AbstractAction {
+    /** Creates the action named "Exit". */
     public ExitAction() {
       super(I18n.tr("E&xit"));
       putValue(Action.LONG_DESCRIPTION, I18n.tr("Close and exit the program"));
     }
 
+    /**
+     * Shuts the application down cleanly through {@code GUIMediator.shutdown()}.
+     *
+     * @param e the menu event, unused
+     */
     public void actionPerformed(ActionEvent e) {
       GUIMediator.shutdown();
     }
   }
 
+  /** Opens the dialog that creates a new .torrent file. */
   public static class CreateTorrentAction extends AbstractAction {
+    /** Creates the action named "Create New Torrent". */
     public CreateTorrentAction() {
       super(I18n.tr("Create New Torrent"));
       putValue(Action.LONG_DESCRIPTION, I18n.tr("Create a new .torrent file"));
@@ -350,7 +383,12 @@ public final class FileMenuActions {
     }
   }
 
+  /**
+   * Opens the dialog that sends a file or folder to a friend by creating and seeding a torrent for
+   * it.
+   */
   public static class SendFileAction extends AbstractAction {
+    /** Creates the action named "Send File or Folder...". */
     public SendFileAction() {
       super(I18n.tr("Send File or Folder..."));
       putValue(Action.LONG_DESCRIPTION, I18n.tr("Send a file or a folder to a friend"));

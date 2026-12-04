@@ -27,6 +27,11 @@ import java.util.Collections;
 import org.limewire.util.CommonUtils;
 import org.limewire.util.SystemUtils;
 
+/**
+ * Decides which shell associations FrostWire offers on this platform: {@code .torrent} files and
+ * {@code magnet:} links, both only on Windows when running from the installed {@code FrostWire.exe}
+ * and not in portable mode.
+ */
 public class FrostAssociations {
   /** A constant for the current associations "level" increment this when adding new associations */
   public static final int CURRENT_ASSOCIATIONS = 2;
@@ -42,11 +47,21 @@ public class FrostAssociations {
     else PROGRAM = UNSUPPORTED_PLATFORM;
   }
 
+  /**
+   * Returns the associations FrostWire can register here, built on the first call and then cached.
+   * Building them may query the running executable path, so avoid calling it on the EDT.
+   *
+   * @return an unmodifiable collection, empty when nothing is supported
+   */
   public static synchronized Collection<LimeAssociationOption> getSupportedAssociations() {
     if (options == null) options = getSupportedAssociationsImpl();
     return options;
   }
 
+  /**
+   * Returns whether this platform offers at least one association, i.e. whether the association
+   * options should be shown at all.
+   */
   public static synchronized boolean anyAssociationsSupported() {
     return !getSupportedAssociations().isEmpty();
   }

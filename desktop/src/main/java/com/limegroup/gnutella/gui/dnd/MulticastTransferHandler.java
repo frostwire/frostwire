@@ -32,33 +32,64 @@ public class MulticastTransferHandler extends LimeTransferHandler {
   private final ArrayList<LimeTransferHandler> handlers;
   private LimeTransferHandler lastTransferable;
 
+  /**
+   * Creates a handler with no delegates; add them with {@link
+   * #addTransferHandler(LimeTransferHandler)}.
+   */
   @SuppressWarnings("unused")
   public MulticastTransferHandler() {
     handlers = new ArrayList<>();
   }
 
+  /**
+   * Creates a handler with a single delegate.
+   *
+   * @param handler the first delegate
+   */
   @SuppressWarnings("unused")
   public MulticastTransferHandler(LimeTransferHandler handler) {
     handlers = new ArrayList<>();
     handlers.add(handler);
   }
 
+  /**
+   * Creates a handler that asks {@code head} first, then the handlers of {@code tail} in iteration
+   * order.
+   *
+   * @param head the delegate asked first
+   * @param tail the other delegates
+   */
   public MulticastTransferHandler(LimeTransferHandler head, Collection<LimeTransferHandler> tail) {
     handlers = new ArrayList<>();
     handlers.add(head);
     handlers.addAll(tail);
   }
 
+  /**
+   * Creates a handler that asks the given delegates in iteration order.
+   *
+   * @param defaultHandlers the delegates; copied
+   */
   public MulticastTransferHandler(Collection<LimeTransferHandler> defaultHandlers) {
     handlers = new ArrayList<>();
     handlers.addAll(defaultHandlers);
   }
 
+  /**
+   * Adds a delegate, asked after the existing ones. Not synchronized: modify on the EDT.
+   *
+   * @param handler the delegate to add
+   */
   @SuppressWarnings("unused")
   public void addTransferHandler(LimeTransferHandler handler) {
     handlers.add(handler);
   }
 
+  /**
+   * Removes a delegate. Not synchronized: modify on the EDT.
+   *
+   * @param handler the delegate to remove
+   */
   @SuppressWarnings("unused")
   public void removeTransferHandler(LimeTransferHandler handler) {
     handlers.remove(handler);

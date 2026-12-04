@@ -24,6 +24,11 @@ import com.limegroup.gnutella.gui.util.BackgroundExecutorService;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * Polls whether a VPN is active and tells the registered listeners. {@link #refresh()} is called
+ * often by the UI, but the check runs at most once per 20 seconds, on a background thread, and the
+ * results are delivered on the EDT.
+ */
 public class VPNStatusRefresher {
   private static VPNStatusRefresher instance;
   // volatile: throttled on the EDT, reset by the background check while the engine isn't set up
@@ -33,6 +38,7 @@ public class VPNStatusRefresher {
 
   private VPNStatusRefresher() {}
 
+  /** Returns the singleton, creating it on first call. The lazy creation is not synchronized. */
   public static VPNStatusRefresher getInstance() {
     if (instance == null) {
       instance = new VPNStatusRefresher();
@@ -40,10 +46,22 @@ public class VPNStatusRefresher {
     return instance;
   }
 
+  /**
+   * Registers a listener for VPN status results. The listener set is a plain {@code HashSet}, so
+   * register from the EDT before the first {@link #refresh()}.
+   *
+   * @param listener called on the EDT with true when a VPN is active
+   */
   public void addRefreshListener(VPNStatusListener listener) {
     clients.add(listener);
   }
 
+  /**
+   * Starts a VPN check unless the last one began less than 20 seconds ago or the refresher was shut
+   * down. The check runs on a background thread and may block; the BitTorrent engine must be ready,
+   * and if it is not, nothing is reported and the next call tries again immediately. Listeners are
+   * then notified on the EDT; a listener that throws does not stop the others.
+   */
   public void refresh() {
     if (!active) {
       return;
@@ -86,6 +104,10 @@ public class VPNStatusRefresher {
     }
   }
 
+  /**
+   * Stops the refresher for good: later {@link #refresh()} calls do nothing and results of checks
+   * already running are dropped.
+   */
   public void shutdown() {
     active = false;
   }

@@ -25,11 +25,23 @@ public class WindowsProtocolShellAssociation extends WindowsAssociation {
     this.name = name;
   }
 
+  /**
+   * Reads the {@code shell\open\command} of the protocol key and extracts the program path from it.
+   *
+   * @return the registered program path, or an empty string when none is registered
+   * @throws IOException if the registry cannot be read
+   */
   protected String get() throws IOException {
     String command = SystemUtils.registryReadText(HKCU, protocol + "\\shell\\open\\command", "");
     return parsePath(command);
   }
 
+  /**
+   * Registers the program for the protocol under {@code
+   * HKEY_CURRENT_USER\Software\Classes\<protocol>}: the {@code URL:<name>} default value, {@code
+   * URL Protocol}, {@code DefaultIcon} and the {@code shell\open\command}, which runs the program
+   * with {@code "%1"}.
+   */
   public void register() {
 
     /*
@@ -59,6 +71,7 @@ public class WindowsProtocolShellAssociation extends WindowsAssociation {
         HKCU, protocol + "\\shell\\open\\command", "", "\"" + executable + "\" \"%1\"");
   }
 
+  /** Deletes the protocol key under {@code HKEY_CURRENT_USER\Software\Classes}. */
   public void unregister() {
     SystemUtils.registryDelete(HKCU, protocol);
   }

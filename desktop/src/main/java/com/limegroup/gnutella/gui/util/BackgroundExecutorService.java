@@ -37,6 +37,13 @@ public class BackgroundExecutorService {
     QUEUE.execute(r);
   }
 
+  /**
+   * Queues a task that returns a value, to run in FIFO order on the same single daemon worker as
+   * {@link #schedule(Runnable)}.
+   *
+   * @param c the task
+   * @return a future for the task's result; waiting on it from the EDT blocks the EDT
+   */
   @SuppressWarnings("unused")
   public static <T> Future<T> submit(Callable<T> c) {
     return QUEUE.submit(c);

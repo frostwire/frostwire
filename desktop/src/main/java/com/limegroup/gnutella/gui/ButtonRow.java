@@ -45,6 +45,17 @@ public final class ButtonRow extends JPanel {
   /** The array of `JButton`s. */
   private JButton[] _buttons;
 
+  /**
+   * Creates a horizontal row ({@code X_AXIS}) of buttons with {@code NO_GLUE} where each button may
+   * carry an icon.
+   *
+   * @param labelKeys i18n keys of the button labels; an empty string gives a button without text
+   * @param toolTipKeys i18n keys of the tooltips; a null element means no tooltip for that button
+   * @param listeners one listener per button, in the same order
+   * @param iconNames icon names for each button; a null element gives a plain {@code JButton}
+   *     instead of an {@code IconButton}
+   * @throws IllegalArgumentException if the label, tooltip and listener arrays differ in length
+   */
   public ButtonRow(
       String[] labelKeys, String[] toolTipKeys, EventListener[] listeners, String[] iconNames) {
     this(labelKeys, toolTipKeys, listeners, iconNames, X_AXIS, NO_GLUE);

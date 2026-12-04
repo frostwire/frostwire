@@ -57,6 +57,11 @@ public class FileTransferable implements Transferable {
   /** What the drag image shows while {@link #pendingFiles} isn't listed yet. */
   private Supplier<List<File>> preview = Collections::emptyList;
 
+  /**
+   * Creates a transferable for files that are already known.
+   *
+   * @param files the files; copied, so the list may be modified afterwards
+   */
   public FileTransferable(List<File> files) {
     this(files, EMPTY_FILE_TRANSFER_LiST);
   }
@@ -132,6 +137,15 @@ public class FileTransferable implements Transferable {
     return files;
   }
 
+  /**
+   * Returns the dragged files in the requested flavor. For {@code javaFileListFlavor} a {@code
+   * List<File>}; for the {@code text/uri-list} flavors one {@code file:} URI per line, separated by
+   * the line separator; for {@link #LISTED_ON_DROP_FLAVOR} {@code Boolean.TRUE}. Files that are
+   * listed lazily are listed on the first call, which may touch the disk.
+   *
+   * @param flavor the requested flavor
+   * @throws UnsupportedFlavorException if the flavor is not offered
+   */
   public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
     if (listedOnDrop && flavor.equals(LISTED_ON_DROP_FLAVOR)) {
       return Boolean.TRUE;
@@ -154,6 +168,10 @@ public class FileTransferable implements Transferable {
     }
   }
 
+  /**
+   * Returns the offered flavors: the Java file list, the two {@code text/uri-list} flavors except
+   * on Windows, and {@link #LISTED_ON_DROP_FLAVOR} for a transferable that lists its files on drop.
+   */
   public DataFlavor[] getTransferDataFlavors() {
     List<DataFlavor> flavors = new ArrayList<>();
     flavors.add(DataFlavor.javaFileListFlavor);
@@ -167,6 +185,13 @@ public class FileTransferable implements Transferable {
     return flavors.toArray(new DataFlavor[0]);
   }
 
+  /**
+   * Returns whether the flavor is one of the file list, the two {@code text/uri-list} flavors or,
+   * for a transferable that lists its files on drop, {@link #LISTED_ON_DROP_FLAVOR}. Unlike {@link
+   * #getTransferDataFlavors()} it does not exclude the URI flavors on Windows.
+   *
+   * @param flavor the flavor to test
+   */
   public boolean isDataFlavorSupported(DataFlavor flavor) {
     return (listedOnDrop && flavor.equals(LISTED_ON_DROP_FLAVOR))
         || flavor.equals(DataFlavor.javaFileListFlavor)

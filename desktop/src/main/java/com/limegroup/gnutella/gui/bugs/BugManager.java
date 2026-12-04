@@ -119,6 +119,7 @@ public final class BugManager {
             .getLocalClientInfoFactory();
   }
 
+  /** Returns the singleton, creating it on first call. Synchronized. */
   public static synchronized BugManager instance() {
     if (INSTANCE == null) INSTANCE = new BugManager();
     return INSTANCE;
@@ -222,8 +223,20 @@ public final class BugManager {
     }
   }
 
+  /**
+   * Contexts in which a recognizable I/O failure (disk full, locked file, missing permission, bad
+   * file name) is explained to the user with a friendly message instead of being reported as a bug.
+   */
   public enum ErrorType {
+    /**
+     * A failure while reading or writing a file FrostWire needs, such as its settings. This is the
+     * only context {@code BugManager} currently looks up when it handles an {@code IOException}.
+     */
     GENERIC,
+    /**
+     * A failure while creating or writing the file of a download. Messages exist for it, but
+     * nothing in {@code BugManager} selects this type yet.
+     */
     DOWNLOAD
   }
 

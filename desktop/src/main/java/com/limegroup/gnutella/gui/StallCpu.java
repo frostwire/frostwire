@@ -60,10 +60,18 @@ public final class StallCpu {
       this.cpu_ms = cpuMs;
     }
 
+    /**
+     * Returns the thread group name, grouped as {@link ThreadCensus#groupName(String)} does so it
+     * carries no search text or URLs.
+     */
     public String name() {
       return name;
     }
 
+    /**
+     * Returns the CPU time, in milliseconds, used by the threads of this group inside the measured
+     * window.
+     */
     public long cpuMs() {
       return cpu_ms;
     }

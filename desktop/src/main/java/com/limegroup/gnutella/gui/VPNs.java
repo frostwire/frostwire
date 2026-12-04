@@ -27,6 +27,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
+ * Detects whether the computer is currently connected through a VPN, by looking for VPN network
+ * adapters and default routes through them (tun or wg routes on macOS and Linux, known VPN adapter
+ * names on Windows). Needs the BitTorrent engine, which provides the interface and route
+ * enumeration.
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -21,8 +21,14 @@ import javax.swing.JFileChooser;
  */
 public class NoDropFileChooser extends JFileChooser {
 
+  /** Creates a chooser that opens in the default directory. */
   public NoDropFileChooser() {}
 
+  /**
+   * Creates a chooser that opens in the given directory.
+   *
+   * @param currentDirectory the directory to start in; null means the default
+   */
   public NoDropFileChooser(File currentDirectory) {
     super(currentDirectory);
   }

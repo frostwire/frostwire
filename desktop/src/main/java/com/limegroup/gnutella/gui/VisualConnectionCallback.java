@@ -36,6 +36,7 @@ public final class VisualConnectionCallback implements ActivityCallback {
 
   private VisualConnectionCallback() {}
 
+  /** Returns the singleton, creating it on first call. The lazy creation is not synchronized. */
   public static VisualConnectionCallback instance() {
     if (INSTANCE == null) {
       INSTANCE = new VisualConnectionCallback();
@@ -59,10 +60,24 @@ public final class VisualConnectionCallback implements ActivityCallback {
     return GUIMediator.instance().getMainFrame();
   }
 
+  /**
+   * Opens a torrent file handed to the app (for example by the OS). Queued on the EDT with {@code
+   * SwingUtilities.invokeLater}; safe to call from any thread.
+   *
+   * @param torrentFile the .torrent file
+   */
   public void handleTorrent(final File torrentFile) {
     SwingUtilities.invokeLater(() -> GUIMediator.instance().openTorrentFile(torrentFile, false));
   }
 
+  /**
+   * Opens a magnet link handed to the app. Queued on the EDT with {@code
+   * SwingUtilities.invokeLater}; safe to call from any thread. Note that {@code partialDownload} is
+   * also stored as the remote-downloads-allowed flag of {@code GUIMediator}.
+   *
+   * @param request the magnet link
+   * @param partialDownload true to let the user choose which files to download
+   */
   public void handleTorrentMagnet(final String request, final boolean partialDownload) {
     SwingUtilities.invokeLater(
         () -> {
@@ -83,6 +98,11 @@ public final class VisualConnectionCallback implements ActivityCallback {
     mf().getBTDownloadMediator().updateDownload(dl);
   }
 
+  /**
+   * Returns whether downloads requested from outside are allowed. Waits for the EDT to have created
+   * the {@code GUIMediator} first, so it blocks the caller and must not be called from the EDT
+   * while it is busy.
+   */
   public boolean isRemoteDownloadsAllowed() {
     try {
       SwingUtilities.invokeAndWait(GUIMediator::instance);

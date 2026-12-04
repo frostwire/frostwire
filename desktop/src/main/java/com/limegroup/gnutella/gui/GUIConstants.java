@@ -26,8 +26,13 @@ public final class GUIConstants {
   /** Standard number of pixels that should separate many different types of gui components. */
   public static final int SEPARATOR = 6;
 
+  /** URL of the FrostWire profile on Twitter/X, opened from the social links of the UI. */
   public static final String TWITTER_FROSTWIRE_URL = "https://twitter.com/frostwire";
+
+  /** URL of the official FrostWire page on Facebook, opened from the social links of the UI. */
   public static final String FACEBOOK_FROSTWIRE_URL = "https://www.facebook.com/FrostwireOfficial";
+
+  /** URL of the FrostWire community chat page on frostwire.com. */
   public static final String FROSTWIRE_CHAT_URL = "https://www.frostwire.com/chat";
 
   static final String FROSTWIRE_64x64_ICON = "frostwire64x64";
@@ -41,9 +46,22 @@ public final class GUIConstants {
 
   static final String INSTAGRAM_FROSTWIRE_URL = "https://instagram.com/frostwire";
 
+  /**
+   * Experimental features gated by {@link #enabled()}, switched on only when FrostWire runs from
+   * source.
+   */
   public enum Feature {
+    /**
+     * The VPN drop protection: blocks BitTorrent activity when the VPN connection is lost. Its
+     * option pane is shown only when {@link #enabled()}.
+     */
     VPN_DROP_GUARD;
 
+    /**
+     * Returns whether this feature is on: true only when FrostWire runs from source ({@code
+     * FrostWireUtils.isIsRunningFromSource()}), so released builds never enable it. Prints an INFO
+     * line to standard output on every call.
+     */
     public boolean enabled() {
       // All features are enabled if running from source.
       boolean enabled = FrostWireUtils.isIsRunningFromSource();

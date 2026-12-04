@@ -30,7 +30,13 @@ import javax.swing.SwingConstants;
  * returns such text.
  */
 public class GridToolTip extends JToolTip {
+  /** Separator between rows in the tip text ({@code "\n"}); see {@link #text(String[][])}. */
   public static final String ROW = "\n";
+
+  /**
+   * Separator between the cells of a row in the tip text ({@code "\t"}); see {@link
+   * #text(String[][])}.
+   */
   public static final String CELL = "\t";
 
   private static final String HTML_DISABLE = "html.disable";
@@ -43,7 +49,10 @@ public class GridToolTip extends JToolTip {
   private boolean paintingBackground;
 
   /**
-   * @param rightAlignedColumns zero-based indexes of the columns to align right, e.g. numbers
+   * Creates a grid tooltip with HTML rendering disabled and a {@code GridBagLayout}.
+   *
+   * @param rightAlignedColumns zero-based indexes of the columns whose cells are right aligned, for
+   *     example numbers; the other columns are left aligned
    */
   public GridToolTip(int... rightAlignedColumns) {
     this.rightAlignedColumns = rightAlignedColumns.clone();

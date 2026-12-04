@@ -26,16 +26,35 @@ public class OpenLinkAction extends AbstractAction {
   /** */
   private final String url;
 
+  /**
+   * Creates an action without a description.
+   *
+   * @param url the address to open in the browser
+   * @param name the action name, possibly with an ampersand before the mnemonic letter
+   */
   public OpenLinkAction(String url, String name) {
     this(url, name, null);
   }
 
+  /**
+   * Creates an action with a long description, shown for example as a status text for the menu
+   * item.
+   *
+   * @param url the address to open in the browser
+   * @param name the action name, possibly with an ampersand before the mnemonic letter
+   * @param description the long description; may be null
+   */
   public OpenLinkAction(String url, String name, String description) {
     super(name);
     this.url = url;
     putValue(LONG_DESCRIPTION, description);
   }
 
+  /**
+   * Opens the URL with {@code GUIMediator.openURL}.
+   *
+   * @param e the event, unused
+   */
   public void actionPerformed(ActionEvent e) {
     GUIMediator.openURL(url);
   }

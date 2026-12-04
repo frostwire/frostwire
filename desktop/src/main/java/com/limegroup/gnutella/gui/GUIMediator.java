@@ -356,6 +356,11 @@ public final class GUIMediator {
   }
 
   /**
+   * Returns the shared manager of OS file/protocol associations (.torrent, magnet), building it on
+   * first use. It is guarded by its own lock rather than the class lock because building it is slow
+   * and the EDT takes the class lock in {@code instance()}; it is therefore called from the
+   * background queue and from the setup wizard's page thread.
+   *
    * @return the `ShellAssociationManager` instance.
    */
   public static ShellAssociationManager getAssociationManager() {
@@ -581,6 +586,7 @@ public final class GUIMediator {
     new AboutWindow().showDialog();
   }
 
+  /** Shows the dialog where the user sends feedback to FrostWire. */
   public static void showSendFeedbackDialog() {
     new SendFeedbackDialog().showDialog();
   }
@@ -694,6 +700,14 @@ public final class GUIMediator {
     return MessageService.instance().showYesNoMessage(message, defaultValue, defaultOption);
   }
 
+  /**
+   * Shows a yes/no question with a window title via the {@code MessageService}.
+   *
+   * @param message the localized question
+   * @param title the localized window title
+   * @param defaultOption the option preselected in the dialog
+   * @return the option the user chose
+   */
   @SuppressWarnings("unused")
   public static DialogOption showYesNoTitledMessage(
       final String message, final String title, final DialogOption defaultOption) {
@@ -1014,6 +1028,13 @@ public final class GUIMediator {
     else SwingUtilities.invokeLater(runnable);
   }
 
+  /**
+   * Opens a URL in the system browser, optionally after a pause. When {@code delay} is positive a
+   * new thread sleeps and then opens it, so the call returns immediately.
+   *
+   * @param link the URL to open
+   * @param delay milliseconds to wait before opening; zero or negative opens right away
+   */
   public static void openURL(final String link, final long delay) {
     if (delay > 0) {
       new Thread(
@@ -1167,6 +1188,7 @@ public final class GUIMediator {
     }
   }
 
+  /** Returns the tab currently displayed by the main window. */
   public GUIMediator.Tabs getSelectedTab() {
     return getMainFrame().getSelectedTab();
   }
@@ -1203,6 +1225,14 @@ public final class GUIMediator {
     return getBTDownloadMediator().getActiveDownloads();
   }
 
+  /**
+   * Opens a .torrent file for download. Does nothing when the VPN drop guard forbids BitTorrent.
+   * The mediator parses the file off the EDT; once it has finished, the Transfers tab is shown and
+   * the new download selected in its table.
+   *
+   * @param torrentFile the .torrent file on disk
+   * @param partialSelection true to let the user choose which files of the torrent to download
+   */
   public void openTorrentFile(File torrentFile, boolean partialSelection) {
     // Check VPN-Drop protection before opening torrent file
     if (!VPNDropGuard.canUseBitTorrent()) {
@@ -1223,11 +1253,24 @@ public final class GUIMediator {
     btDownloadMediator.openTorrentFile(torrentFile, partialSelection, onOpened);
   }
 
+  /**
+   * Adds a torrent whose data is already on disk so it is seeded, and shows the Transfers tab.
+   *
+   * @param torrentFile the .torrent file describing the data
+   * @param saveDir the directory that already contains the torrent's data
+   */
   public void openTorrentForSeed(File torrentFile, File saveDir) {
     getBTDownloadMediator().openTorrentFileForSeed(torrentFile, saveDir);
     showTransfers(TransfersTab.FilterMode.ALL);
   }
 
+  /**
+   * Starts a download from a magnet link or a .torrent URL and shows the Transfers tab. Does
+   * nothing when the VPN drop guard forbids BitTorrent.
+   *
+   * @param uri the magnet link or .torrent URL
+   * @param partialDownload true to let the user choose which files of the torrent to download
+   */
   public void openTorrentURI(String uri, boolean partialDownload) {
     // Check VPN-Drop protection before opening torrent URI (magnet link or .torrent URL)
     if (!VPNDropGuard.canUseBitTorrent()) {
@@ -1250,6 +1293,12 @@ public final class GUIMediator {
         });
   }
 
+  /**
+   * Switches to the Transfers tab (or to the combined Search and Transfers tab when that is the
+   * enabled one) and applies a filter to the transfers table.
+   *
+   * @param mode which transfers to show
+   */
   public void showTransfers(TransfersTab.FilterMode mode) {
     Tabs tabEnum = Tabs.TRANSFERS;
     if (!Tabs.TRANSFERS.isEnabled()) {
@@ -1261,6 +1310,11 @@ public final class GUIMediator {
     ((TransfersTab) getMainFrame().getTab(Tabs.TRANSFERS)).showTransfers(mode);
   }
 
+  /**
+   * Returns the view that backs a tab of the main window.
+   *
+   * @param tabs the tab to look up
+   */
   public Tab getTab(Tabs tabs) {
     return MAIN_FRAME.getTab(tabs);
   }
@@ -1305,6 +1359,10 @@ public final class GUIMediator {
     getAppFrame().setCursor(cursor);
   }
 
+  /**
+   * Returns the mediator of the transfers table, looked up from the main frame and cached on first
+   * call.
+   */
   public BTDownloadMediator getBTDownloadMediator() {
     if (BT_DOWNLOAD_MEDIATOR == null) {
       BT_DOWNLOAD_MEDIATOR = getMainFrame().getBTDownloadMediator();
@@ -1340,14 +1398,34 @@ public final class GUIMediator {
     return _remoteDownloadsAllowed;
   }
 
+  /**
+   * Sets whether downloads requested by remote peers are accepted; true by default. Read back
+   * through {@code VisualConnectionCallback#isRemoteDownloadsAllowed()}.
+   *
+   * @param remoteDownloadsAllowed the new value
+   */
   public void setRemoteDownloadsAllowed(boolean remoteDownloadsAllowed) {
     _remoteDownloadsAllowed = remoteDownloadsAllowed;
   }
 
+  /**
+   * Downloads the torrent of a search result via the transfers mediator.
+   *
+   * @param sr the search result
+   * @param partial true to let the user choose which files of the torrent to download
+   */
   public void openTorrentSearchResult(TorrentSearchResult sr, boolean partial) {
     getBTDownloadMediator().openTorrentSearchResult(sr, partial);
   }
 
+  /**
+   * Shows the Transfers tab and starts the download of a SoundCloud track, given either its page
+   * URL or a search result.
+   *
+   * @param trackUrl the track's URL
+   * @param sr the search result for the track
+   * @param fromPastedUrl true when the user pasted the URL instead of picking a search result
+   */
   public void openSoundcloudTrackUrl(
       String trackUrl, SoundcloudSearchResult sr, boolean fromPastedUrl) {
     showTransfers(TransfersTab.FilterMode.ALL);
@@ -1355,12 +1433,28 @@ public final class GUIMediator {
         .downloadSoundcloudFromTrackUrlOrSearchResult(trackUrl, sr, fromPastedUrl);
   }
 
+  /**
+   * Starts the download of a promotional slide's torrent and shows the Transfers tab, where an
+   * existing download of the same slide is also displayed.
+   *
+   * @param slide the slide to download
+   */
   public void openSlide(Slide slide) {
     getBTDownloadMediator().openSlide(slide);
     // we might already have it, let's show all instead of downloading.
     showTransfers(TransfersTab.FilterMode.ALL);
   }
 
+  /**
+   * Shows the Transfers tab and starts a plain HTTP download.
+   *
+   * @param httpUrl the URL to download
+   * @param title the name to display for the transfer
+   * @param saveFileAs the file name to save the download as
+   * @param fileSize the expected size in bytes
+   * @param extractAudioAndDeleteOriginal true to extract the audio track after downloading and
+   *     delete the original file
+   */
   public void openHttp(
       final String httpUrl,
       final String title,
@@ -1370,6 +1464,17 @@ public final class GUIMediator {
     openHttp(httpUrl, title, saveFileAs, fileSize, extractAudioAndDeleteOriginal, null);
   }
 
+  /**
+   * Shows the Transfers tab and starts a plain HTTP download that sends extra request headers.
+   *
+   * @param httpUrl the URL to download
+   * @param title the name to display for the transfer
+   * @param saveFileAs the file name to save the download as
+   * @param fileSize the expected size in bytes
+   * @param extractAudioAndDeleteOriginal true to extract the audio track after downloading and
+   *     delete the original file
+   * @param httpHeaders extra request headers; may be null for none
+   */
   public void openHttp(
       final String httpUrl,
       final String title,
@@ -1417,10 +1522,22 @@ public final class GUIMediator {
             muxAudioHeaders);
   }
 
+  /**
+   * Starts a search for {@code query} as if the user typed it in the cloud search field of the main
+   * window header and pressed Enter.
+   *
+   * @param query the search text
+   */
   public void startSearch(String query) {
     getMainFrame().getApplicationHeader().startSearch(query);
   }
 
+  /**
+   * Plays a media source with the OS default application: opens its file when it has one, otherwise
+   * opens its URL in the browser. Does nothing for a null source or one with neither.
+   *
+   * @param source the media to play, may be null
+   */
   public void playInOS(MediaSource source) {
     if (source == null) {
       return;
@@ -1432,10 +1549,19 @@ public final class GUIMediator {
     }
   }
 
+  /** The tabs of the main window. */
   public enum Tabs {
+    /** The search tab of the default layout, where search and transfers are separate tabs. */
     SEARCH(I18n.tr("&Search")),
+    /** The transfers tab (downloads and seeding torrents). */
     TRANSFERS(I18n.tr("&Transfers")),
+    /**
+     * The combined search and transfers tab of the split-view layout, chosen by the {@code
+     * UI_SEARCH_TRANSFERS_SPLIT_VIEW} setting; when it is enabled, it stands in for {@link #SEARCH}
+     * and {@link #TRANSFERS}.
+     */
     SEARCH_TRANSFERS(I18n.tr("&Search")),
+    /** The library tab, listing files the user has downloaded or shared. */
     LIBRARY(I18n.tr("&Library"));
     boolean navigatedTo;
     private final Action navAction;
@@ -1447,6 +1573,10 @@ public final class GUIMediator {
               I18n.tr("Display the {0} Screen", GUIUtils.stripAmpersand(nameWithAmpersand)));
     }
 
+    /**
+     * Returns whether the navigation action of this tab is enabled, i.e. whether the tab is
+     * available in the current layout.
+     */
     public boolean isEnabled() {
       return navAction.isEnabled();
     }
@@ -1467,6 +1597,10 @@ public final class GUIMediator {
     }
   }
 
+  /**
+   * Returns the single-threaded pool named {@code GUIMediator-background-pool} (one thread,
+   * unbounded queue) that the UI uses to run work off the EDT.
+   */
   public ThreadPool uiThreadPool() {
     return pool;
   }

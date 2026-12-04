@@ -22,6 +22,9 @@ public final class CoalescingGate {
   private final AtomicBoolean pending = new AtomicBoolean(false);
 
   /**
+   * Announces a request for the work. If no run is in progress this claims the run; otherwise the
+   * request is remembered as pending, to be picked up by {@link #finish()}.
+   *
    * @return true when the caller should start the work now.
    */
   public boolean begin() {
@@ -33,6 +36,9 @@ public final class CoalescingGate {
   }
 
   /**
+   * Marks the current run as done and consumes the pending request, if any. Call {@link #begin()}
+   * again before running the follow-up, as {@code CoalescingBackgroundSave} does.
+   *
    * @return true when the caller should run the work once more (a request arrived meanwhile).
    */
   public boolean finish() {

@@ -267,6 +267,10 @@ public final class MainFrame {
     }
   }
 
+  /**
+   * Returns the header strip (logo, tab buttons, search fields) at the top of the window, created
+   * together with the main frame.
+   */
   public ApplicationHeader getApplicationHeader() {
     return APPLICATION_HEADER;
   }
@@ -557,6 +561,12 @@ public final class MainFrame {
     return tab;
   }
 
+  /**
+   * Moves the divider between search and transfers in the split view. Only valid when the split
+   * view is enabled, otherwise the tab lookup fails.
+   *
+   * @param newLocation the divider position in pixels from the top of the split pane
+   */
   public void resizeSearchTransferDivider(int newLocation) {
     SearchTransfersTab searchTab = (SearchTransfersTab) getTab(Tabs.SEARCH_TRANSFERS);
     searchTab.setDividerLocation(newLocation);

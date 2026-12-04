@@ -87,6 +87,16 @@ public final class CrashReportSpooler {
    */
   private final Supplier<String> tellurideBuild;
 
+  /**
+   * Creates a spooler that stores crash reports as files in {@code directory} and uploads them with
+   * {@code client}. The run tag is derived from the {@code fw.running.from.distribution} system
+   * property and whether the app runs from IntelliJ.
+   *
+   * @param directory the spool directory holding the pending reports
+   * @param client the HTTP client used for uploads; may be null for a spooler that only spools
+   * @param appVersion the FrostWire version string to stamp on the reports
+   * @param appBuild the FrostWire build number to stamp on the reports
+   */
   public CrashReportSpooler(File directory, HttpClient client, String appVersion, int appBuild) {
     this(
         directory,
@@ -118,6 +128,11 @@ public final class CrashReportSpooler {
     this.tellurideBuild = tellurideBuild;
   }
 
+  /**
+   * Creates the singleton spooler on first call and queues, on the background upload queue, the
+   * detection of the Telluride build and the upload of reports spooled by earlier runs. Failures
+   * are logged and swallowed.
+   */
   public static void start() {
     try {
       if (INSTANCE == null) {
@@ -178,6 +193,14 @@ public final class CrashReportSpooler {
     }
   }
 
+  /**
+   * Records a crash for the Icebase anonymous crash reports: always counts it in the live-presence
+   * heartbeat, then, if Icebase reporting is enabled and the per-cause throttle allows it, spools
+   * the report and queues an upload on the background upload queue. Never throws; failures are
+   * logged. Reports of the same cause are throttled, but the crash is still counted.
+   *
+   * @param problem the throwable to report
+   */
   public static void record(Throwable problem) {
     try {
       // Counted even when the report is throttled: the session still crashed.

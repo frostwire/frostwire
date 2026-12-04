@@ -21,6 +21,15 @@ public final class SeedingPublishingChoices {
 
   private SeedingPublishingChoices() {}
 
+  /**
+   * Stores the three choices of the seeding and publishing wizard page.
+   *
+   * @param joinNetwork true to take part in the IceBridge network ({@code ICEBRIDGE_ENABLED})
+   * @param shareCatalog true to publish the catalog of actively seeded transfers ({@code
+   *     ICEBRIDGE_PUBLIC_CATALOG})
+   * @param icebaseReports true to allow anonymous crash and freeze reports to Icebase; independent
+   *     of the network
+   */
   public static void save(boolean joinNetwork, boolean shareCatalog, boolean icebaseReports) {
     SearchEnginesSettings.ICEBRIDGE_ENABLED.setValue(joinNetwork);
     SearchEnginesSettings.ICEBRIDGE_PUBLIC_CATALOG.setValue(shareCatalog);

@@ -260,12 +260,21 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
         });
   }
 
+  /**
+   * Re-applies the last known VPN status to the VPN status button, so its "VPN Off: BitTorrent
+   * disabled" warning label reflects a change of the VPN-Drop protection setting. Does nothing
+   * before the button is built.
+   */
   public void updateVPNDropProtectionLabelState() {
     if (vpnStatusButton != null) {
       vpnStatusButton.onStatusUpdated(vpnStatusButton.getLastVPNStatus());
     }
   }
 
+  /**
+   * Sets the status bar VPN-Drop protection checkbox to the current value of the {@code
+   * VPN_DROP_PROTECTION} setting. Does nothing before the checkbox is built.
+   */
   public void updateVPNDropProtectionCheckboxState() {
     if (vpnDropProtectionCheckbox != null) {
       vpnDropProtectionCheckbox.updateCheckboxState();

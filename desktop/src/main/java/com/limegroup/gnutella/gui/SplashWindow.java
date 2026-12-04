@@ -246,14 +246,25 @@ public final class SplashWindow {
           });
   }
 
+  /**
+   * Disposes the splash window. Runs on the EDT, waiting for it to finish; skipped when the splash
+   * was never initialized or failed to initialize.
+   */
   public void dispose() {
     runLater(() -> splashWindow.dispose());
   }
 
+  /** Returns whether the splash window exists and is currently showing. */
   public boolean isShowing() {
     return splashWindow != null && splashWindow.isShowing();
   }
 
+  /**
+   * Shows or hides the splash window. Runs on the EDT, waiting for it to finish; skipped when the
+   * splash was never initialized or failed to initialize.
+   *
+   * @param b true to show, false to hide
+   */
   public void setVisible(final boolean b) {
     runLater(() -> splashWindow.setVisible(b));
   }

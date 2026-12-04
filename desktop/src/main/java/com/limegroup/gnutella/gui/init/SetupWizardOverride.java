@@ -38,10 +38,25 @@ public final class SetupWizardOverride {
 
   private SetupWizardOverride() {}
 
+  /**
+   * Returns whether the setup wizard is forced on this launch, from the {@code
+   * fw.force.setup.wizard} system property or the {@code FW_FORCE_SETUP_WIZARD} environment
+   * variable.
+   *
+   * @return true if either is set to something other than false, 0 or no
+   */
   public static boolean isForced() {
     return isForced(System.getProperty(PROPERTY), System.getenv(ENVIRONMENT_VARIABLE));
   }
 
+  /**
+   * Same as {@link #isForced()} with the values given, so it can be tested.
+   *
+   * @param propertyValue the value of the system property, or null if unset
+   * @param environmentValue the value of the environment variable, or null if unset
+   * @return true if either is set to something other than false, 0 or no (ignoring case and
+   *     surrounding spaces)
+   */
   public static boolean isForced(String propertyValue, String environmentValue) {
     return enabled(propertyValue) || enabled(environmentValue);
   }

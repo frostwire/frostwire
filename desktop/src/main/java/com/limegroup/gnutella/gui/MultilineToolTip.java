@@ -22,12 +22,24 @@ import com.frostwire.gui.theme.SkinMultilineToolTipUI;
 import javax.swing.*;
 
 /**
+ * A tooltip that shows several lines of text, set with {@link #setTipArray(String[])}. With a Synth
+ * look and feel it uses {@code SkinMultilineToolTipUI}; otherwise the look and feel's own tooltip
+ * UI.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class MultilineToolTip extends JToolTip {
+  /** Creates an empty tooltip. */
   public MultilineToolTip() {}
 
+  /**
+   * Sets the tooltip text to the given lines, one per array element, joined with the platform line
+   * separator. Unlike {@link #setTipText(String)}, which this class ignores, this is the way to
+   * change the text.
+   *
+   * @param arr the lines; must not be null
+   */
   public void setTipArray(String[] arr) {
     super.setTipText(join(arr));
   }

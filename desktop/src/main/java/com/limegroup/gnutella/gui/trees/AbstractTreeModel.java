@@ -39,11 +39,22 @@ public abstract class AbstractTreeModel implements TreeModel {
     this.root = new StringBuilder(root);
   }
 
+  /**
+   * Replaces the text of the root node in place. The root object stays the same {@code
+   * StringBuilder}, so no tree event is fired; repaint the tree to show the new text.
+   *
+   * @param newText the new root label
+   */
   public void changeRootText(String newText) {
     root.setLength(0);
     root.append(newText);
   }
 
+  /**
+   * Registers a listener that is notified of the changes this model fires.
+   *
+   * @param l the listener to add
+   */
   public void addTreeModelListener(TreeModelListener l) {
     listenerList.add(TreeModelListener.class, l);
   }
@@ -92,21 +103,60 @@ public abstract class AbstractTreeModel implements TreeModel {
     }
   }
 
+  /**
+   * Returns the child of {@code parent} at {@code index}.
+   *
+   * @param parent a node of this model, including the root
+   * @param index zero-based position among the children of {@code parent}
+   */
   public abstract Object getChild(Object parent, int index);
 
+  /**
+   * Returns the number of children of {@code node}.
+   *
+   * @param node a node of this model, including the root
+   */
   public abstract int getChildCount(Object node);
 
+  /**
+   * Returns the zero-based position of {@code child} among the children of {@code parent}, or -1 if
+   * it is not one.
+   *
+   * @param parent a node of this model
+   * @param child the node to look for
+   */
   public abstract int getIndexOfChild(Object parent, Object child);
 
+  /**
+   * Returns the root node, a {@code StringBuilder} holding the root label; see {@link
+   * #changeRootText(String)}.
+   */
   public Object getRoot() {
     return root;
   }
 
+  /**
+   * Returns whether {@code node} is a leaf, which the tree uses to decide whether to draw an expand
+   * handle.
+   *
+   * @param node a node of this model
+   */
   public abstract boolean isLeaf(Object node);
 
+  /**
+   * Unregisters a listener.
+   *
+   * @param l the listener to remove
+   */
   public void removeTreeModelListener(TreeModelListener l) {
     listenerList.remove(TreeModelListener.class, l);
   }
 
+  /**
+   * Does nothing: this model's nodes are not editable. Subclasses may override.
+   *
+   * @param path the edited node's path, ignored
+   * @param value the new value, ignored
+   */
   public void valueForPathChanged(TreePath path, Object value) {}
 }

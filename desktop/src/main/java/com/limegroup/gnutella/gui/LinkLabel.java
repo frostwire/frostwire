@@ -40,6 +40,11 @@ public class LinkLabel extends JLabel {
   /** Swing's HTML links are blue (default.css) when the look and feel names no link color. */
   private static final Color FALLBACK_LINK_COLOR = Color.BLUE;
 
+  /**
+   * Creates a link label with a hand cursor.
+   *
+   * @param text the plain text to show; it is not interpreted as HTML
+   */
   public LinkLabel(String text) {
     super(text);
     setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));

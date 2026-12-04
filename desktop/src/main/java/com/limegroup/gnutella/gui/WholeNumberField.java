@@ -9,6 +9,11 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.PlainDocument;
 
+/**
+ * A text field that accepts only decimal digits, for entering a non-negative whole number. Commas
+ * in thousands positions are dropped silently; any other character is dropped with a beep. Values
+ * are formatted with US number format.
+ */
 public class WholeNumberField extends LimeTextField {
   /** */
   private final Toolkit toolkit;
@@ -30,6 +35,10 @@ public class WholeNumberField extends LimeTextField {
     integerFormatter.setParseIntegerOnly(true);
   }
 
+  /**
+   * Returns the number in the field as an {@code int}, or 0 (with a beep) when the text cannot be
+   * parsed, for example when the field is empty.
+   */
   public int getValue() {
     int retVal = 0;
     try {
@@ -42,16 +51,32 @@ public class WholeNumberField extends LimeTextField {
     return retVal;
   }
 
+  /**
+   * Replaces the text of the field with the given number, formatted with thousands separators.
+   *
+   * @param value the number to show
+   */
   public void setValue(int value) {
     setText(integerFormatter.format(value));
   }
 
+  /** Creates the document model that filters out non-digit input. */
   protected Document createDefaultModel() {
     return new WholeNumberDocument();
   }
 
+  /** Document that keeps only digits of inserted text. */
   protected class WholeNumberDocument extends PlainDocument {
-    /** */
+    /**
+     * Inserts only the digit characters of {@code str} at {@code offs}. Commas in positions that
+     * look like thousands separators are ignored silently; any other non-digit makes the toolkit
+     * beep and is discarded.
+     *
+     * @param offs the offset at which to insert
+     * @param str the text to insert; null is ignored
+     * @param a the attributes of the inserted content
+     * @throws BadLocationException if {@code offs} is not a valid position
+     */
     public void insertString(int offs, String str, AttributeSet a) throws BadLocationException {
       if (str == null) return;
       char[] source = str.toCharArray();

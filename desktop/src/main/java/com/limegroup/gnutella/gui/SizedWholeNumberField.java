@@ -48,6 +48,14 @@ public class SizedWholeNumberField extends WholeNumberField {
     setMaximumSize(STANDARD_DIMENSION);
   }
 
+  /**
+   * Creates a field with an initial value whose size is restricted according to {@code sizePolicy}
+   * after construction.
+   *
+   * @param value the initial number
+   * @param columns the number of text columns
+   * @param sizePolicy how the preferred size limits the minimum and maximum size
+   */
   public SizedWholeNumberField(int value, int columns, final SizePolicy sizePolicy) {
     super(value, columns);
     GUIUtils.restrictSize(this, sizePolicy);

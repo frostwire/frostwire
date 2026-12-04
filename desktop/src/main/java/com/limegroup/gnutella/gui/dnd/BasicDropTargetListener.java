@@ -38,6 +38,13 @@ public class BasicDropTargetListener implements DropTargetListener {
     return (action & (TransferHandler.COPY_OR_MOVE)) != TransferHandler.NONE;
   }
 
+  /**
+   * Accepts the drag when the {@code LimeTransferHandler} of the component under the cursor can
+   * import the offered flavors and the action is copy or move, otherwise rejects it.
+   *
+   * @param e the drag event; its component must be a {@code JComponent} whose transfer handler is a
+   *     {@code LimeTransferHandler}
+   */
   public void dragEnter(DropTargetDragEvent e) {
     DataFlavor[] flavors = e.getCurrentDataFlavors();
     DropTargetContext ctx = e.getDropTargetContext();
@@ -49,6 +56,11 @@ public class BasicDropTargetListener implements DropTargetListener {
     else e.rejectDrag();
   }
 
+  /**
+   * Re-evaluates the drag as {@link #dragEnter(DropTargetDragEvent)} does, as the cursor moves.
+   *
+   * @param e the drag event
+   */
   public void dragOver(DropTargetDragEvent e) {
     DataFlavor[] flavors = e.getCurrentDataFlavors();
     DropTargetContext ctx = e.getDropTargetContext();
@@ -60,6 +72,12 @@ public class BasicDropTargetListener implements DropTargetListener {
     else e.rejectDrag();
   }
 
+  /**
+   * Re-evaluates the drag as {@link #dragEnter(DropTargetDragEvent)} does, after the user changed
+   * the drop action, for example by pressing a modifier key.
+   *
+   * @param e the drag event
+   */
   public void dropActionChanged(DropTargetDragEvent e) {
     DataFlavor[] flavors = e.getCurrentDataFlavors();
     DropTargetContext ctx = e.getDropTargetContext();
@@ -71,8 +89,20 @@ public class BasicDropTargetListener implements DropTargetListener {
     else e.rejectDrag();
   }
 
+  /**
+   * Does nothing.
+   *
+   * @param e the event
+   */
   public void dragExit(DropTargetEvent e) {}
 
+  /**
+   * Completes the drop: if the component's {@code LimeTransferHandler} can import it, accepts it
+   * and passes the transferable to {@code importData}, reporting its result as the drop's success;
+   * a {@code RuntimeException} from the handler reports failure. Otherwise rejects the drop.
+   *
+   * @param e the drop event
+   */
   public void drop(DropTargetDropEvent e) {
     DataFlavor[] flavors = e.getCurrentDataFlavors();
     DropTargetContext ctx = e.getDropTargetContext();

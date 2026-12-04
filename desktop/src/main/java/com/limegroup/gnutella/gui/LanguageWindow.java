@@ -9,6 +9,10 @@ import java.awt.event.ItemEvent;
 import java.util.Locale;
 import javax.swing.*;
 
+/**
+ * Modal dialog where the user picks the language of the interface and whether its flag is shown in
+ * the status bar. Selecting a language relabels the dialog immediately so the user can read it.
+ */
 public class LanguageWindow extends JDialog {
   /** */
   private static final int MIN_DIALOG_WIDTH = 350;
@@ -24,6 +28,11 @@ public class LanguageWindow extends JDialog {
   private boolean defaultLocaleSelectable;
   private final Font dialogFont;
 
+  /**
+   * Builds the dialog, centered on the application frame, with the available locales and the OK,
+   * Cancel and (for non-English locales) use-English buttons. Create and show it on the EDT; it is
+   * modal.
+   */
   public LanguageWindow() {
     super(GUIMediator.getAppFrame());
     this.currentLocale = GUIMediator.getLocale();

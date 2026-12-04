@@ -59,6 +59,10 @@ public class SocialRecommendationsWindow extends SetupWindow {
     ResourceManager.preloadButtonThemeImages(ICONS);
   }
 
+  /**
+   * Builds the page: a check icon, a heading and buttons that open the Twitter and Facebook pages
+   * of FrostWire in the browser.
+   */
   protected void createWindow() {
     super.createWindow();
     JPanel mainPanel = new JPanel(new MigLayout("fillx, insets 0, gap 4px", "[]"));

@@ -179,6 +179,19 @@ public class DNDUtils {
     }
   }
 
+  /**
+   * Decides whether a drop or paste can be imported when a handler supports one flavor and also
+   * accepts files. True when the flavor is offered; for file flavors, true on macOS (the files
+   * cannot be inspected during the drag), when the files include a playable one or a single {@code
+   * .m3u} playlist, or when the fallback handler agrees. An {@code InvalidDnDOperationException}
+   * while reading the files, which some platforms throw during a drag, counts as true.
+   *
+   * @param dataFlavor the flavor the caller handles itself
+   * @param support the transfer being checked
+   * @param fallbackTransferHandler the handler to ask about other file drops; may be null
+   * @param fallback true to consult {@code fallbackTransferHandler} for files that are not playable
+   * @return true if the transfer can be imported
+   */
   public static boolean supportCanImport(
       DataFlavor dataFlavor,
       TransferHandler.TransferSupport support,

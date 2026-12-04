@@ -14,6 +14,11 @@ import java.util.concurrent.Executor;
 public class ShellAssociationManager {
   private final Collection<LimeAssociationOption> associations;
 
+  /**
+   * Creates a manager for a set of associations.
+   *
+   * @param associations the options this manager checks and registers
+   */
   public ShellAssociationManager(Collection<LimeAssociationOption> associations) {
     this.associations = associations;
   }

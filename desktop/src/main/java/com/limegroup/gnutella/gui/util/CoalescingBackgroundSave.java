@@ -23,6 +23,13 @@ public final class CoalescingBackgroundSave {
   private final Executor executor;
   private final CoalescingGate gate = new CoalescingGate();
 
+  /**
+   * Creates a coalescing saver.
+   *
+   * @param save the work that persists the current state; runs on {@code executor}, never
+   *     concurrently with itself, and its exceptions are logged and swallowed
+   * @param executor where the work runs
+   */
   public CoalescingBackgroundSave(Runnable save, Executor executor) {
     this.save = save;
     this.executor = executor;

@@ -27,6 +27,11 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import javax.swing.*;
 
+/**
+ * Status bar button that shows the flag of the current language and, when clicked, opens a {@link
+ * LanguageWindow} to change it. The flag is set from a task queued on the EDT at construction, so
+ * create it on the EDT.
+ */
 public class LanguageButton extends JPanel {
   private final JButton bHeader;
 

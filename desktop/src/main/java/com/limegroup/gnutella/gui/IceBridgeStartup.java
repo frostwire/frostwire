@@ -15,8 +15,16 @@ import java.util.function.IntSupplier;
 public final class IceBridgeStartup {
   private IceBridgeStartup() {}
 
+  /** Starts the local IceBridge child process. */
   @FunctionalInterface
   public interface StartChild {
+    /**
+     * Starts the child and waits until it is up.
+     *
+     * @return true if the child started and is healthy, false if startup failed
+     * @throws IOException if the child cannot be launched or reached
+     * @throws InterruptedException if the waiting thread is interrupted
+     */
     boolean start() throws IOException, InterruptedException;
   }
 

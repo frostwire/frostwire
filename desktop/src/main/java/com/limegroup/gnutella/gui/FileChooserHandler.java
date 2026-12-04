@@ -284,6 +284,17 @@ public final class FileChooserHandler {
     }
   }
 
+  /**
+   * Shows a save dialog that picks a directory, starting from the suggested file. Uses a native
+   * {@code FileDialog} on macOS and a directories-only {@code JFileChooser} elsewhere, and
+   * remembers the choice as the last input directory. Must be called on the EDT because it shows a
+   * modal dialog.
+   *
+   * @param parent the dialog's parent component
+   * @param titleKey i18n key of the dialog title
+   * @param suggestedFile the file used to preselect the location and name
+   * @return the chosen file, or null when the dialog was cancelled
+   */
   public static File getSaveAsDir(Component parent, String titleKey, File suggestedFile) {
     return getSaveAsDir(parent, titleKey, suggestedFile, null);
   }

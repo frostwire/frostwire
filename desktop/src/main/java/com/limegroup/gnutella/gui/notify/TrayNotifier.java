@@ -16,6 +16,11 @@ public final class TrayNotifier implements NotifyUser {
   private TrayIcon _icon;
   private final boolean _supportsTray;
 
+  /**
+   * Creates the notifier. If the platform has no system tray it is left unsupported and does
+   * nothing; otherwise the tray menu (Restore, About, Exit) and the icon are built, but the icon is
+   * not added to the tray until {@link #showTrayIcon()}.
+   */
   public TrayNotifier() {
     try {
       _tray = SystemTray.getSystemTray();

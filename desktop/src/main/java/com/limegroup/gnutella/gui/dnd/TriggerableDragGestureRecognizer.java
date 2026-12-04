@@ -28,7 +28,12 @@ public class TriggerableDragGestureRecognizer extends DragGestureRecognizer {
     fireDragGestureRecognized(action, e.getPoint());
   }
 
+  /**
+   * Does nothing: this recognizer is not driven by listeners on the component but by {@code
+   * trigger}.
+   */
   protected void registerListeners() {}
 
+  /** Does nothing, as nothing was registered. */
   protected void unregisterListeners() {}
 }

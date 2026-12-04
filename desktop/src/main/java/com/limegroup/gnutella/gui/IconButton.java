@@ -61,6 +61,13 @@ public class IconButton extends JButton {
     updateButton();
   }
 
+  /**
+   * Creates an icon-only button whose icon is scaled to a fixed size.
+   *
+   * @param iconName the name of the icon, resolved by the {@code IconManager}
+   * @param w the icon width in pixels
+   * @param h the icon height in pixels
+   */
   public IconButton(String iconName, int w, int h) {
     this(iconName, false);
     resizedWidth = w;
@@ -96,10 +103,24 @@ public class IconButton extends JButton {
     a.addPropertyChangeListener(getListener());
   }
 
+  /**
+   * Chooses where the text goes relative to the icon: true to place it to the right of the icon,
+   * false (default) to place it below the icon. Takes effect the next time the button is refreshed,
+   * for example on a UI update.
+   *
+   * @param useHorizontalText true for text trailing the icon
+   */
   protected void setHorizontalText(boolean useHorizontalText) {
     horizontalText = useHorizontalText;
   }
 
+  /**
+   * Chooses whether the button, when it has an icon, is painted without border and content area
+   * (true, the default) or with them (false). Takes effect the next time the button is refreshed,
+   * for example on a UI update.
+   *
+   * @param transparentBackground true to paint no border or button background
+   */
   protected void setUseTransparentBackground(boolean transparentBackground) {
     useTransparentBackground = transparentBackground;
   }

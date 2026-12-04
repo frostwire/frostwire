@@ -34,10 +34,28 @@ public final class MediaButton extends JButton {
   private String upName;
   private String downName;
 
+  /**
+   * Creates a flat media-player style button.
+   *
+   * @param tipText the tooltip text
+   * @param upName theme image name of the normal icon; null or empty for no icon
+   * @param downName theme image name used for both the pressed and the rollover icon; null or empty
+   *     for none
+   */
   public MediaButton(String tipText, String upName, String downName) {
     init(tipText, upName, downName);
   }
 
+  /**
+   * Applies the tooltip and icon names and configures the button as flat (no border or content
+   * area, zero margin). The icons are loaded from the theme in a task queued on the EDT with {@code
+   * SwingUtilities.invokeLater}, to keep file I/O out of the caller.
+   *
+   * @param tipText the tooltip text
+   * @param upName theme image name of the normal icon; null or empty for no icon
+   * @param downName theme image name used for both the pressed and the rollover icon; null or empty
+   *     for none
+   */
   public void init(String tipText, String upName, String downName) {
     this.tipText = tipText;
     this.upName = upName;

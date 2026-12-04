@@ -22,6 +22,11 @@ package com.limegroup.gnutella.gui;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import javax.swing.*;
 
+/**
+ * Status bar label warning that BitTorrent is off because VPN-Drop protection is enabled and no VPN
+ * is active. It tracks the VPN status through {@code onStatusUpdated}; the owner decides whether to
+ * show it using {@code shouldBeShown()}.
+ */
 public class VPNBitTorrentDisabledWarningLabel extends JLabel
     implements VPNStatusRefresher.VPNStatusListener {
   private boolean vpnIsOn;

@@ -37,6 +37,11 @@ import java.util.HashMap;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * The dialog where the user writes feedback, optionally with an e-mail address, and sends it to
+ * FrostWire together with basic system information. The send button needs a message of at least 15
+ * characters and either no e-mail address or a valid one.
+ */
 public class SendFeedbackDialog {
   private static Pattern VALID_EMAIL_ADDRESS_REGEX = null;
   private final JDialog DIALOG;
@@ -155,6 +160,12 @@ public class SendFeedbackDialog {
         : basicSystemInfo;
   }
 
+  /**
+   * Shows the dialog on its own, for trying it out; the application uses {@code
+   * GUIMediator.showSendFeedbackDialog()}.
+   *
+   * @param args ignored
+   */
   public static void main(String[] args) {
     SendFeedbackDialog sendFeedbackDialog = new SendFeedbackDialog();
     sendFeedbackDialog.showDialog();

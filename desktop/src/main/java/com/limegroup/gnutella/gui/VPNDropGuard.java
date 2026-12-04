@@ -28,6 +28,11 @@ import java.awt.*;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * Enforces VPN-Drop protection: when the {@code VPN_DROP_PROTECTION} setting is on, BitTorrent must
+ * not be used while no VPN is active. Listens to {@link VPNStatusRefresher} and applies the
+ * protection on the shared background queue, never on the EDT.
+ */
 public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
   // Written on the EDT, read where the protection is applied.
   private static volatile boolean lastKnownVPNStatus = false;
@@ -140,6 +145,14 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
         });
   }
 
+  /**
+   * Checks whether BitTorrent may be used right now: false when VPN-Drop protection is on and no
+   * VPN is active, true otherwise. When false, also shows, later on the EDT, the dialog that
+   * explains why and offers to disable the protection. The VPN check is {@code VPNs.isVPNActive()},
+   * which never waits for the engine to start.
+   *
+   * @return true if the caller may start or open a torrent
+   */
   public static boolean canUseBitTorrent() {
     return canUseBitTorrent(true);
   }

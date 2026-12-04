@@ -29,15 +29,28 @@ import javax.swing.*;
  * the name of the action to "Hello World" and its menomonic to 'W'.
  */
 public abstract class AbstractAction extends javax.swing.AbstractAction {
+  /**
+   * Creates an action with a name and an icon; an ampersand in the name marks the mnemonic like for
+   * {@link #putValue(String, Object)}.
+   *
+   * @param name the name, possibly with an ampersand before the mnemonic letter
+   * @param icon the icon, may be null
+   */
   @SuppressWarnings("unused")
   public AbstractAction(String name, Icon icon) {
     super(name, icon);
   }
 
+  /**
+   * Creates an action with a name.
+   *
+   * @param name the name, possibly with an ampersand before the mnemonic letter
+   */
   protected AbstractAction(String name) {
     super(name);
   }
 
+  /** Creates an action with no name and no icon. */
   protected AbstractAction() {}
 
   @Override

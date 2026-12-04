@@ -38,7 +38,12 @@ import javax.swing.tree.TreePath;
  * <p>A {@link FileFilter} can be set to control what files will be shown in the tree.
  */
 public class FileTreeModel extends AbstractTreeModel {
+  /**
+   * Orders files by absolute path, ignoring case; the order in which the children of a directory
+   * are shown.
+   */
   public static final Comparator<File> DEFAULT_COMPARATOR = new FileComparator();
+
   private final List<File> subRoots;
   private final Hashtable<String, List<File>> subChildren = new Hashtable<>();
   private File cachedDir;
@@ -48,6 +53,12 @@ public class FileTreeModel extends AbstractTreeModel {
   private FileFilter filter = new DefaultFilter();
   private final boolean sort = true;
 
+  /**
+   * Creates a model whose top-level nodes are the given directories.
+   *
+   * @param root the label of the root node, which is a {@code String}
+   * @param roots the initial top-level directories; may be null for none
+   */
   public FileTreeModel(String root, File... roots) {
     super(root);
     if (roots != null) {
@@ -73,6 +84,13 @@ public class FileTreeModel extends AbstractTreeModel {
     return getChildCount(node) == 0;
   }
 
+  /**
+   * Returns the number of visible subdirectories of a readable directory, or the number of sub
+   * roots for the root node; 0 for an unreadable directory. Lists the directory, so it touches the
+   * disk.
+   *
+   * @param node the root or a {@code File} directory
+   */
   public int getChildCount(Object node) {
     if (node instanceof File && ((File) node).canRead()) {
       return getSubDirs((File) node, false).length;
@@ -86,6 +104,14 @@ public class FileTreeModel extends AbstractTreeModel {
     }
   }
 
+  /**
+   * Returns the subdirectory at {@code index}, sorted by {@link #DEFAULT_COMPARATOR}, or the sub
+   * root at {@code index} for the root node. Lists the directory, so it touches the disk.
+   *
+   * @param parent the root or a {@code File} directory
+   * @param index zero-based position
+   * @return the child, or null when {@code index} is out of range
+   */
   public Object getChild(Object parent, int index) {
     if (parent instanceof File) {
       File[] children = getSubDirs((File) parent, sort);
@@ -102,6 +128,15 @@ public class FileTreeModel extends AbstractTreeModel {
     }
   }
 
+  /**
+   * Returns the position of {@code child} among the sorted subdirectories of {@code parent},
+   * comparing {@code File} children by reference, or its position among the sub roots for the root
+   * node.
+   *
+   * @param parent the root or a {@code File} directory
+   * @param child the node to look for
+   * @return the position, or -1
+   */
   public int getIndexOfChild(Object parent, Object child) {
     if (parent instanceof File) {
       File[] children = getSubDirs((File) parent, sort);
@@ -135,6 +170,12 @@ public class FileTreeModel extends AbstractTreeModel {
     return cache;
   }
 
+  /**
+   * Adds a top-level directory under the root and fires a nodes-inserted event; does nothing if it
+   * is already a sub root.
+   *
+   * @param f the directory to add
+   */
   public void addSubRoot(File f) {
     if (subRoots.contains(f)) return;
     subRoots.add(f);
@@ -144,10 +185,21 @@ public class FileTreeModel extends AbstractTreeModel {
     fireTreeNodesInserted(new TreeModelEvent(this, path, indices, children));
   }
 
+  /**
+   * Returns whether the file is one of the top-level directories under the root.
+   *
+   * @param file the directory to test
+   */
   public boolean isSubRoot(File file) {
     return subRoots.contains(file);
   }
 
+  /**
+   * Removes a top-level directory and fires a nodes-removed event; does nothing if it is not a sub
+   * root.
+   *
+   * @param f the directory to remove
+   */
   public void removeSubRoot(File f) {
     int index = subRoots.indexOf(f);
     if (index != -1) {
@@ -157,6 +209,7 @@ public class FileTreeModel extends AbstractTreeModel {
     }
   }
 
+  /** Removes all top-level directories and fires a structure-changed event for the root. */
   public void removeSubRoots() {
     /* remove respective Lists in hash tree */
     for (File subRoot : subRoots) subChildren.remove(subRoot);

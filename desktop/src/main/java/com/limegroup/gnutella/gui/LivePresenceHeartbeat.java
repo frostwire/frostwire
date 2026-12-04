@@ -64,6 +64,12 @@ public final class LivePresenceHeartbeat {
 
   private LivePresenceHeartbeat() {}
 
+  /**
+   * Starts the heartbeat: sends one right away, then one every 60 seconds on a daemon thread named
+   * {@code LivePresenceHeartbeat}. Does nothing if already started; if the HTTP client cannot be
+   * created, logs it and swallows the error. Safe to call from any thread; the check and start are
+   * synchronized.
+   */
   public static void start() {
     if (client != null) {
       return;

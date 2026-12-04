@@ -32,6 +32,10 @@ import javax.swing.*;
  */
 public class SendFileTransferHandler extends FileOrFolderTransferHandler {
 
+  /**
+   * Creates the handler; a dropped file or folder is handled by asking the user, with a yes/no
+   * dialog, whether to send it to a friend.
+   */
   public SendFileTransferHandler() {
     super(SendFileTransferHandler::handleFile);
   }

@@ -3,8 +3,17 @@ package com.limegroup.gnutella.gui;
 import java.awt.*;
 import javax.swing.*;
 
+/**
+ * A read-only {@code JEditorPane} that renders HTML like a label: it takes the background and font
+ * of a {@code JLabel}, has a 5 pixel margin, and opens clicked links through {@code
+ * GUIUtils.getHyperlinkListener()}.
+ */
 public class HTMLLabel extends JEditorPane {
-  /** */
+  /**
+   * Creates the label.
+   *
+   * @param html the HTML text to render
+   */
   public HTMLLabel(String html) {
     super("text/html", html);
     setMargin(new Insets(5, 5, 5, 5));
