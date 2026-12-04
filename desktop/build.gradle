@@ -129,8 +129,18 @@ def coverageTotals = { File xml ->
     return "lines ${totals.LINE}, branches ${totals.BRANCH}, methods ${totals.METHOD}"
 }
 
+// CI shards the tests over several jobs (-PtestShard=i/n, below), each saving its JaCoCo execution
+// data; the coverage job then runs these two tasks with -PmergedCoverage over all the shards' files
+// instead of running the tests (JaCoCo merges several execution data files by itself).
+def mergedCoverage = project.hasProperty('mergedCoverage')
+def shardExecutionData = fileTree('build/shards-exec') { include '**/*.exec' }
+
 tasks.named('jacocoTestReport') {
-    dependsOn tasks.named('test')
+    if (mergedCoverage) {
+        executionData.setFrom(shardExecutionData)
+    } else {
+        dependsOn tasks.named('test')
+    }
     classDirectories.setFrom(files(classDirectories.files.collect {
         fileTree(it) { exclude vendoredClassExcludes }
     }))
@@ -151,7 +161,11 @@ tasks.named('jacocoTestReport') {
     }
 }
 tasks.named('jacocoTestCoverageVerification') {
-    dependsOn tasks.named('test')
+    if (mergedCoverage) {
+        executionData.setFrom(shardExecutionData)
+    } else {
+        dependsOn tasks.named('test')
+    }
     classDirectories.setFrom(files(classDirectories.files.collect {
         fileTree(it) { exclude vendoredClassExcludes }
     }))
@@ -1092,7 +1106,61 @@ tasks.withType(Test).configureEach { t ->
     t.doFirst { testHome.mkdirs() }
 }
 
+// Test sharding for CI: -PtestShard=2/4 runs the second of four slices of the test classes. The
+// slices are balanced by test-durations.txt (seconds and class name per line, from
+// tools/test_durations.py after a full run): the slowest classes go first to the least loaded slice.
+// A class that is not in the file goes to a slice by its name's hash, so new tests are never skipped.
+def testShardSpec = project.findProperty('testShard')
+def assignTestShards = { int shards ->
+    double[] load = new double[shards]
+    def assigned = [:]
+    File durations = file('test-durations.txt')
+    if (durations.isFile()) {
+        def rows = durations.readLines().findAll { it.trim() && !it.startsWith('#') }.collect {
+            def parts = it.trim().split(/\s+/, 2)
+            [parts[1], parts[0] as double]
+        }
+        rows.sort { a, b -> b[1] <=> a[1] ?: a[0] <=> b[0] }
+        rows.each { row ->
+            int best = 0
+            for (int i = 1; i < shards; i++) {
+                if (load[i] < load[best]) best = i
+            }
+            assigned[row[0]] = best
+            load[best] += row[1]
+        }
+    }
+    return assigned
+}
+
 test {
+    if (testShardSpec) {
+        def parts = testShardSpec.toString().split('/')
+        int shardIndex = parts[0] as int
+        int shardCount = parts[1] as int
+        if (shardIndex < 1 || shardIndex > shardCount) {
+            throw new GradleException("-PtestShard=${testShardSpec}: expected i/n with 1 <= i <= n")
+        }
+        def assignment = assignTestShards(shardCount)
+        include({ org.gradle.api.file.FileTreeElement el ->
+            if (el.directory) {
+                return true
+            }
+            String cls = el.relativePath.pathString.replace('/', '.')
+            if (cls.endsWith('.class')) {
+                cls = cls.substring(0, cls.length() - '.class'.length())
+            }
+            int dollar = cls.indexOf('$')
+            if (dollar > 0) {
+                cls = cls.substring(0, dollar)
+            }
+            Integer slice = assignment.get(cls)
+            if (slice == null) {
+                slice = Math.abs(cls.hashCode() % shardCount)
+            }
+            return slice == shardIndex - 1
+        } as org.gradle.api.specs.Spec<org.gradle.api.file.FileTreeElement>)
+    }
     dependsOn icebridgeJar
     dependsOn tasks.named('jar')
     // Packaged-runtime tests must see the current artifact, including packaging-only changes.
