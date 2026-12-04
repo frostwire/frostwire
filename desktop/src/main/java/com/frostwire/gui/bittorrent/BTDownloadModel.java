@@ -122,6 +122,7 @@ public class BTDownloadModel extends BasicDataLineModel<BTDownloadDataLine, BTDo
         });
   }
 
+  /** Returns the number of rows in the model. */
   public int getTotalDownloads() {
     return getRowCount();
   }
@@ -230,6 +231,12 @@ public class BTDownloadModel extends BasicDataLineModel<BTDownloadDataLine, BTDo
     return downloader;
   }
 
+  /**
+   * Forgets a hash registered for a row, so {@link #isDownloading(String)} stops reporting it. It
+   * does not remove the row.
+   *
+   * @param hash an info-hash or URL
+   */
   public void remove(String hash) {
     _hashDownloads.remove(hash);
   }
@@ -238,6 +245,11 @@ public class BTDownloadModel extends BasicDataLineModel<BTDownloadDataLine, BTDo
   //        return get(i);
   //    }
 
+  /**
+   * Returns true when the hash was registered for a row and not removed since.
+   *
+   * @param hash an info-hash or URL
+   */
   public boolean isDownloading(String hash) {
     return _hashDownloads.contains(hash);
   }

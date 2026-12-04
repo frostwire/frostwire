@@ -36,6 +36,11 @@ import javax.swing.*;
 import org.limewire.setting.FileSetting;
 
 /**
+ * The Finished Downloads node: all the files, of any media type, under the torrent data folder
+ * ({@code SharingSettings.TORRENT_DATA_DIR_SETTING}), except folders the user excluded and files of
+ * torrents that are still incomplete. The list is cached in an immutable snapshot after the first
+ * read.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -45,16 +50,28 @@ public class SavedFilesDirectoryHolder extends FileSettingDirectoryHolder {
   /** Immutable snapshot, replaced wholesale so EDT clears never race worker reads. */
   private volatile Set<File> cache;
 
+  /**
+   * Creates the node.
+   *
+   * @param saveDir the file setting of the folder whose files are listed
+   * @param name the label of the node
+   */
   public SavedFilesDirectoryHolder(FileSetting saveDir, String name) {
     super(saveDir, name);
     type = MediaType.getAnyTypeMediaType();
     cache = Collections.emptySet();
   }
 
+  /** Returns the "save" theme icon. */
   public Icon getIcon() {
     return GUIMediator.getThemeImage("save");
   }
 
+  /**
+   * Accepts the files of the superclass that are not directories and match any media type.
+   *
+   * @param file the candidate file
+   */
   public boolean accept(File file) {
     return super.accept(file) && type.matches(file.getName()) && !file.isDirectory();
   }
@@ -95,6 +112,10 @@ public class SavedFilesDirectoryHolder extends FileSettingDirectoryHolder {
     return f.getName().startsWith(".") && f.getName().endsWith(".parts");
   }
 
+  /**
+   * Drops the cached listing, so the next {@link #getFiles()} on a background thread walks the disk
+   * again.
+   */
   public void clearCache() {
     cache = Collections.emptySet();
   }
@@ -125,6 +146,9 @@ public class SavedFilesDirectoryHolder extends FileSettingDirectoryHolder {
     return files.toArray(new File[0]);
   }
 
+  /**
+   * Returns the cached listing, an immutable snapshot that is empty until the first walk finished.
+   */
   public Collection<File> getCache() {
     return cache;
   }

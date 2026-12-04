@@ -116,6 +116,7 @@ public final class LibraryFilesTableDataLine extends AbstractLibraryTableDataLin
     _model = ltm;
   }
 
+  /** Returns the number of columns of the Library files table. */
   public int getColumnCount() {
     return getLimeTableColumns().length;
   }
@@ -262,6 +263,7 @@ public final class LibraryFilesTableDataLine extends AbstractLibraryTableDataLin
     return playableFile;
   }
 
+  /** Returns the file this row shows. */
   public File getFile() {
     return initializer;
   }
@@ -319,22 +321,44 @@ public final class LibraryFilesTableDataLine extends AbstractLibraryTableDataLin
     return null;
   }
 
+  /**
+   * Returns the definition of a column of the Library files table.
+   *
+   * @param idx column index, 0 for Actions
+   */
   public LimeTableColumn getColumn(int idx) {
     return getLimeTableColumns()[idx];
   }
 
+  /**
+   * Returns true for every column but the file icon, whose content must not be cut with an
+   * ellipsis.
+   *
+   * @param idx column index
+   */
   public boolean isClippable(int idx) {
     return idx != ICON_IDX;
   }
 
+  /** Returns the index of the Name column, which type-ahead search matches against. */
   public int getTypeAheadColumn() {
     return NAME_IDX;
   }
 
+  /**
+   * Returns false for every column: none of the values changes after the row is created.
+   *
+   * @param idx column index
+   */
   public boolean isDynamic(int idx) {
     return false;
   }
 
+  /**
+   * Returns the tooltip lines of a cell, which is the file's absolute path for every column.
+   *
+   * @param col column index, not used
+   */
   public String[] getToolTipArray(int col) {
     return new String[] {getInitializeObject().getAbsolutePath()};
   }

@@ -91,7 +91,9 @@ import org.apache.commons.io.FilenameUtils;
 public final class BTDownloadMediator
     extends AbstractTableMediator<BTDownloadRowFilteredModel, BTDownloadDataLine, BTDownload>
     implements TransfersTab.TransfersFilterModeListener {
+  /** Minimum height, in pixels, of the Transfers table's panel. */
   public static final int MIN_HEIGHT = 150;
+
   private static final Logger LOG = Logger.getLogger(BTDownloadMediator.class);
 
   /** Instance, for singleton access */
@@ -131,6 +133,7 @@ public final class BTDownloadMediator
     BackgroundQueuedExecutorService.schedule(this::restoreSorting);
   }
 
+  /** Returns the singleton mediator, creating it (and the Transfers table) on first use. */
   public static synchronized BTDownloadMediator instance() {
     if (INSTANCE == null) {
       INSTANCE = new BTDownloadMediator();
@@ -151,6 +154,12 @@ public final class BTDownloadMediator
         || state == TransferState.UPLOADING;
   }
 
+  /**
+   * Selects the row of the given transfer and scrolls it into view. Does nothing when the transfer
+   * is null or has no row. Touches the table directly, so call it on the EDT.
+   *
+   * @param lastSelectedDownload the transfer to select, may be null
+   */
   public void selectBTDownload(BTDownload lastSelectedDownload) {
     if (lastSelectedDownload == null) {
       return;
@@ -167,6 +176,13 @@ public final class BTDownloadMediator
     TABLE.ensureRowVisible(row);
   }
 
+  /**
+   * Scrolls the table so the given transfer's row is visible, without changing the selection. Does
+   * nothing when the transfer is null or has no row. Touches the table directly, so call it on the
+   * EDT.
+   *
+   * @param download the transfer to reveal, may be null
+   */
   public void ensureDownloadVisible(BTDownload download) {
     if (download == null) {
       return;
@@ -277,6 +293,13 @@ public final class BTDownloadMediator
   }
 
   // Linear complexity, take it easy, try no to use on refresh methods, only on actions.
+  /**
+   * Returns true when the transfer that saves to the given path is currently downloading, seeding
+   * or uploading. It scans every row, so call it from user actions rather than from refresh loops.
+   *
+   * @param saveLocation the file or folder a transfer saves to, may be null
+   * @return false when {@code saveLocation} is null, no transfer is active or none saves there
+   */
   public boolean isActiveTorrentDownload(File saveLocation) {
     if (saveLocation == null) {
       return false;
@@ -301,6 +324,12 @@ public final class BTDownloadMediator
     updateTableFilters();
   }
 
+  /**
+   * Sets the listener told which transfer is selected while the Transfers tab is showing; there is
+   * room for only one, so a new call replaces the previous listener.
+   *
+   * @param transferSelectionListener the listener, or null to stop notifying
+   */
   public void setBTDownloadSelectionListener(
       BTDownloadSelectionListener transferSelectionListener) {
     transferTabSelectionListener = transferSelectionListener;
@@ -404,14 +433,23 @@ public final class BTDownloadMediator
     }
   }
 
+  /**
+   * Returns how many unfinished transfers are in the {@code DOWNLOADING} state, from a count the
+   * table model recomputes in the background at most every 500 ms, so it can be slightly stale.
+   */
   public int getActiveDownloads() {
     return DATA_MODEL.getActiveDownloads();
   }
 
+  /**
+   * Returns how many completed transfers are in the {@code SEEDING} state, from a count the table
+   * model recomputes in the background at most every 500 ms, so it can be slightly stale.
+   */
   public int getActiveUploads() {
     return DATA_MODEL.getActiveUploads();
   }
 
+  /** Returns the number of rows in the Transfers table. */
   public int getTotalDownloads() {
     return DATA_MODEL.getTotalDownloads();
   }
@@ -439,10 +477,15 @@ public final class BTDownloadMediator
     return totalBandwidth;
   }
 
+  /**
+   * Returns the combined download rate in kilobytes per second: libtorrent's session rate plus the
+   * speed of the HTTP, SoundCloud and Telluride transfers.
+   */
   public double getDownloadsBandwidth() {
     return (getBandwidth(true)) / 1000;
   }
 
+  /** Returns the upload rate of the libtorrent session in kilobytes per second. */
   public double getUploadsBandwidth() {
     return getBandwidth(false) / 1000;
   }
@@ -514,6 +557,10 @@ public final class BTDownloadMediator
     }
   }
 
+  /**
+   * Builds the right-click menu of the Transfers table from the actions enabled for the current
+   * selection, including the advanced menu of speed limits.
+   */
   protected JPopupMenu createPopupMenu() {
     JPopupMenu menu = new SkinPopupMenu();
     if (playSingleMediaFileAction.isEnabled()) {
@@ -832,6 +879,13 @@ public final class BTDownloadMediator
     }
   }
 
+  /**
+   * Adds a row that fetches the torrent or magnet link and then hands it to the engine. The row is
+   * created on the EDT, so this may be called from any thread.
+   *
+   * @param uri an {@code http(s)} URL of a {@code .torrent} file, or a {@code magnet:} link
+   * @param partialDownload true to let the user handpick files before the torrent is added
+   */
   public void openTorrentURI(final String uri, final boolean partialDownload) {
     SwingUtilities.invokeLater(
         () -> {
@@ -840,6 +894,16 @@ public final class BTDownloadMediator
         });
   }
 
+  /**
+   * Adds a local {@code .torrent} to the libtorrent engine, so that the data found in {@code
+   * saveDir} is verified and seeded. The {@code .torrent} is first copied into the configured
+   * torrents folder when it lives elsewhere. Does nothing while the VPN drop guard blocks
+   * BitTorrent. When called on the EDT it re-schedules itself on a background thread, since adding
+   * a torrent reads files; failures are reported with an error dialog.
+   *
+   * @param torrentFile the {@code .torrent} file to add
+   * @param saveDir folder that already holds the torrent's data
+   */
   public void openTorrentFileForSeed(final File torrentFile, final File saveDir) {
     // If this is called from a UI thread, it needs to be moved to a background thread, ideally
     // reusing an executor
@@ -1098,6 +1162,14 @@ public final class BTDownloadMediator
     }
   }
 
+  /**
+   * Starts the download of a torrent search result, as a new fetcher row created on the EDT. Does
+   * nothing while the VPN drop guard blocks BitTorrent. When the result is a single file inside a
+   * torrent and the download is not partial, only that file is selected.
+   *
+   * @param sr the search result that supplies the torrent URL, referrer and title
+   * @param partialDownload true to let the user handpick the files first
+   */
   public void openTorrentSearchResult(final TorrentSearchResult sr, final boolean partialDownload) {
     // Check VPN-Drop protection before initiating torrent search result download
     if (!VPNDropGuard.canUseBitTorrent()) {
@@ -1130,6 +1202,10 @@ public final class BTDownloadMediator
         });
   }
 
+  /**
+   * Returns the transfers of the rows selected in the table, in table order; empty when nothing is
+   * selected. Reads the table, so call it on the EDT.
+   */
   public BTDownload[] getSelectedDownloaders() {
     int[] sel = TABLE.getSelectedRows();
     ArrayList<BTDownload> downloaders = new ArrayList<>(sel.length);
@@ -1141,6 +1217,10 @@ public final class BTDownloadMediator
     return downloaders.toArray(new BTDownload[0]);
   }
 
+  /**
+   * Returns a snapshot of all the transfers in the table. Rows removed while it iterates are
+   * skipped instead of raising an error.
+   */
   public List<BTDownload> getDownloads() {
     int count = TABLE.getRowCount();
     List<BTDownload> downloads = new ArrayList<>(count);
@@ -1160,11 +1240,13 @@ public final class BTDownloadMediator
     return downloads;
   }
 
+  /** Returns the bytes downloaded by the libtorrent session in total, as the engine counts them. */
   public long getTotalBytesDownloaded() {
     BTEngine engine = BTEngine.getInstance();
     return engine.totalDownload();
   }
 
+  /** Returns the bytes uploaded by the libtorrent session in total, as the engine counts them. */
   public long getTotalBytesUploaded() {
     BTEngine engine = BTEngine.getInstance();
     return engine.totalUpload();
@@ -1189,6 +1271,7 @@ public final class BTDownloadMediator
     updateTableFilters();
   }
 
+  /** Pauses every transfer that has completed, which stops it from seeding. */
   public void stopCompleted() {
     int n = DATA_MODEL.getRowCount();
     for (int i = n - 1; i >= 0; i--) {
@@ -1200,10 +1283,22 @@ public final class BTDownloadMediator
     }
   }
 
+  /**
+   * Returns true when a row for the given hash or URL was added and not removed since.
+   *
+   * @param hash an info-hash for torrents, or the download URL for SoundCloud transfers
+   */
   public boolean isDownloading(String hash) {
     return DATA_MODEL.isDownloading(hash);
   }
 
+  /**
+   * Shows a libtorrent download as a new row. The row is built on a background thread, since
+   * reading a torrent's state and metadata is slow, and then inserted on the EDT; a duplicate is
+   * ignored. Errors are logged.
+   *
+   * @param dl the libtorrent download to show
+   */
   public void addDownload(com.frostwire.bittorrent.BTDownload dl) {
     // Building a row queries libtorrent (name, size, state, ETA, pause/resume), reads the .torrent
     // for payment and license metadata and checks the disk for a preview file: build and
@@ -1249,6 +1344,13 @@ public final class BTDownloadMediator
         });
   }
 
+  /**
+   * Refreshes the display name, partial flag, size and file list of the row that shows the given
+   * torrent, matched by info-hash, for example after its metadata arrived. Does nothing when there
+   * is no such row.
+   *
+   * @param dl the libtorrent download whose row to refresh
+   */
   public void updateDownload(com.frostwire.bittorrent.BTDownload dl) {
     try {
       int count = TABLE.getRowCount();
@@ -1291,6 +1393,17 @@ public final class BTDownloadMediator
     }
   }
 
+  /**
+   * Downloads a SoundCloud track, or toggles it off when it is already downloading (its row key is
+   * dropped). With a search result the stream URL is resolved on a background thread; otherwise the
+   * track page URL is resolved through SoundCloud and every track found is downloaded, with an
+   * error dialog when there is none.
+   *
+   * @param trackUrl SoundCloud page URL, used only when {@code sr} is null
+   * @param sr the resolved search result, or null to resolve {@code trackUrl} instead
+   * @param fromPastedUrl true when the URL was pasted by the user, which affects how the track list
+   *     is parsed
+   */
   public void downloadSoundcloudFromTrackUrlOrSearchResult(
       final String trackUrl, final SoundcloudSearchResult sr, boolean fromPastedUrl) {
     if (sr != null) {
@@ -1344,10 +1457,25 @@ public final class BTDownloadMediator
     }
   }
 
+  /**
+   * Downloads the file a promo slide points to; the transfer is created on a background thread and
+   * added on the EDT.
+   *
+   * @param slide the slide to download
+   */
   public void openSlide(final Slide slide) {
     addBuiltOffEdt(() -> new SlideDownload(slide));
   }
 
+  /**
+   * Downloads a file over HTTP without extra headers.
+   *
+   * @param httpUrl the URL to download
+   * @param title name shown in the Transfers table
+   * @param saveFileAs file name to save as
+   * @param fileSize expected size in bytes
+   * @param extractAudio true to also extract the audio track of the downloaded video
+   */
   public void openHttp(
       final String httpUrl,
       final String title,
@@ -1381,6 +1509,18 @@ public final class BTDownloadMediator
                                     + message))));
   }
 
+  /**
+   * Downloads a file over HTTP. The transfer is created on a background thread and added on the
+   * EDT. When it completes with {@code extractAudio}, the audio of the video is extracted and the
+   * Library's Audio view is opened with its first row selected.
+   *
+   * @param httpUrl the URL to download
+   * @param title name shown in the Transfers table
+   * @param saveFileAs file name to save as
+   * @param fileSize expected size in bytes
+   * @param extractAudio true to also extract the audio track of the downloaded video
+   * @param httpHeaders extra request headers, may be null
+   */
   public void openHttp(
       final String httpUrl,
       final String title,
@@ -1528,7 +1668,13 @@ public final class BTDownloadMediator
     return extractedAudio;
   }
 
+  /** Notified when the transfer selected in the Transfers table changes. */
   public interface BTDownloadSelectionListener {
+    /**
+     * Called when the selection changes while the Transfers tab is showing.
+     *
+     * @param selected the selected transfer, or null when nothing is selected
+     */
     void onTransferSelected(BTDownload selected);
   }
 

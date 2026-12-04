@@ -43,6 +43,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
+ * A {@link BTDownload} backed by a libtorrent torrent of the {@code common} module. It adds the
+ * torrent to the Transfers table, restarts it on startup unless it was paused, and caches the size
+ * and file list, which are computed on a background thread so that table updates never block the
+ * EDT. Pause and resume are queued on a single worker thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -67,6 +72,13 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
   private final MetadataLoader metadata =
       new MetadataLoader(BackgroundQueuedExecutorService::schedule, this::readMetadata);
 
+  /**
+   * Wraps a libtorrent download and registers a listener that keeps it in sync with the table. A
+   * finished torrent is paused instead of resumed when seeding finished torrents is switched off,
+   * and a torrent that was not paused is resumed.
+   *
+   * @param dl the libtorrent download to show; must not be null
+   */
   public BittorrentDownload(BTDownload dl) {
     this.dl = dl;
     this.dl.setListener(new StatusListener());
@@ -122,6 +134,7 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
     return canDelete && directory.delete();
   }
 
+  /** Returns the wrapped libtorrent download. */
   public BTDownload getDl() {
     return dl;
   }
@@ -136,6 +149,7 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
     return displayName;
   }
 
+  /** Returns the torrent's name as libtorrent reports it. */
   public String getName() {
     return dl.getName();
   }

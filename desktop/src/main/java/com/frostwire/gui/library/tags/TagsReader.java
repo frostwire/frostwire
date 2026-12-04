@@ -23,6 +23,10 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 
 /**
+ * Reads the tags and the embedded cover of one audio or video file, picking the parser from the
+ * file's extension (MP3, M4A and MP4 family, Ogg, FLAC, WMA and WAV). Parsing reads the file, so
+ * call it off the EDT.
+ *
  * @author aldenml
  * @author gubatron
  */
@@ -31,11 +35,23 @@ public class TagsReader {
   private final File file;
   private final TagsParser parser;
 
+  /**
+   * Creates the reader and picks the parser for the file's extension.
+   *
+   * @param file the media file; with an unsupported extension the reader has no parser and its
+   *     results are null
+   */
   public TagsReader(File file) {
     this.file = file;
     parser = new TagsParserFactory().getInstance(file);
   }
 
+  /**
+   * Reads the file's tags.
+   *
+   * @return the cleaned tags, or null when the extension is not supported or the file cannot be
+   *     parsed
+   */
   public TagsData parse() {
     TagsData data = null;
     if (parser != null) {
@@ -46,6 +62,11 @@ public class TagsReader {
     return data;
   }
 
+  /**
+   * Reads the cover image embedded in the file.
+   *
+   * @return the image, or null when the file has none, can't be decoded or has no parser
+   */
   public BufferedImage getArtwork() {
     BufferedImage image = null;
     if (parser != null) {
@@ -61,6 +82,7 @@ public class TagsReader {
     return false; // default behavior for now
   }
 
+  /** Returns the file this reader was created for. */
   public File getFile() {
     return file;
   }

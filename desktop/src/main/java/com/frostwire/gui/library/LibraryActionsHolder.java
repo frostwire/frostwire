@@ -23,6 +23,10 @@ import com.limegroup.gnutella.gui.tables.DataLine;
 import java.io.File;
 
 /**
+ * Data holder of the Actions cell of a Library table row, read by {@link LibraryActionsRenderer}
+ * while painting. It says whether the row's file can be played; it can never be downloaded, since
+ * Library files are already on disk.
+ *
  * @author gubatron
  * @author aldenml
  */

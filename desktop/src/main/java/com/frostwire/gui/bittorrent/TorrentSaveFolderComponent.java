@@ -32,6 +32,10 @@ import javax.swing.*;
 import org.limewire.util.CommonUtils;
 
 /**
+ * Panel for choosing the folder where the data of torrents is saved: a text field, a button to
+ * restore the default and a browse button. Both are disabled in the portable edition. Meant for the
+ * wizard and the settings, so it is used on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -39,6 +43,11 @@ public class TorrentSaveFolderComponent extends JPanel {
   private static String errorMessage;
   private final JTextField folderTextField;
 
+  /**
+   * Builds the panel, initialized with the current setting.
+   *
+   * @param border true to draw a titled border around the panel
+   */
   public TorrentSaveFolderComponent(boolean border) {
     folderTextField = new JTextField(SharingSettings.TORRENT_DATA_DIR_SETTING.getValueAsString());
     setLayout(new GridBagLayout());
@@ -105,14 +114,27 @@ public class TorrentSaveFolderComponent extends JPanel {
     return path.toLowerCase().contains(programFiles.toLowerCase());
   }
 
+  /**
+   * Returns the message of the last failed validation of any such panel, or null when none failed
+   * yet.
+   */
   public static String getError() {
     return errorMessage;
   }
 
+  /** Returns the text currently typed in the field, untrimmed. */
   public String getTorrentSaveFolderPath() {
     return folderTextField.getText();
   }
 
+  /**
+   * Validates the path in the field. It is invalid when empty, when it is not an existing writable
+   * directory (only checked if {@code checkExist}) or, on Windows, when it is inside Program Files.
+   * A failure leaves its message in {@link #getError()}.
+   *
+   * @param checkExist true to also require an existing, writable directory
+   * @return true when the path can be used
+   */
   public boolean isTorrentSaveFolderPathValid(boolean checkExist) {
     // has to be non empty, writeable, must be a folder, and must not be Saved, Shared, or inside
     // any of them.

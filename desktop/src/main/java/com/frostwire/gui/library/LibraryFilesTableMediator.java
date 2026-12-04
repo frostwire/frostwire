@@ -92,6 +92,7 @@ public final class LibraryFilesTableMediator
     super("LIBRARY_FILES_TABLE");
   }
 
+  /** Returns the singleton mediator of the Library's files table, creating it on first use. */
   public static synchronized LibraryFilesTableMediator instance() {
     if (INSTANCE == null) {
       INSTANCE = new LibraryFilesTableMediator();
@@ -183,6 +184,11 @@ public final class LibraryFilesTableMediator
   }
 
   // inherit doc comment
+  /**
+   * Builds the right-click menu for the selected files: launch, open in folder, demux MP4 audio
+   * (when every selected file is an MP4), create a torrent, delete and so on. Returns null when
+   * nothing is selected. It runs on the EDT, so it makes no file system calls.
+   */
   protected JPopupMenu createPopupMenu() {
     if (TABLE.getSelectionModel().isSelectionEmpty()) {
       return null;
@@ -241,7 +247,7 @@ public final class LibraryFilesTableMediator
     return super.getScrolledTablePane();
   }
 
-  /* Don't display anything for this.  The LibraryMediator will do it. */
+  /** Does nothing: {@link LibraryMediator} reports the Library's loading on the splash screen. */
   protected void updateSplashScreen() {}
 
   /** Sets up drag and drop for the table. */
@@ -351,6 +357,11 @@ public final class LibraryFilesTableMediator
     return DATA_MODEL.getFile(row);
   }
 
+  /**
+   * Returns the playable files currently in the table, in row order, as player sources. The
+   * playable flag is the one cached in each row. Returns an empty list if the table changes while
+   * it is read.
+   */
   public List<MediaSource> getFilesView() {
     int size = DATA_MODEL.getRowCount();
     List<MediaSource> result = new ArrayList<>(size);
@@ -513,6 +524,10 @@ public final class LibraryFilesTableMediator
     return file.getName();
   }
 
+  /**
+   * Handles Enter or a double click on the selected row: plays an audio file with the system
+   * player, otherwise launches the file with its associated application.
+   */
   public void handleActionKey() {
     LibraryFilesTableDataLine line = DATA_MODEL.get(TABLE.getSelectedRow());
     if (line == null || line.getFile() == null) {

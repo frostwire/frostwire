@@ -41,6 +41,11 @@ import org.apache.commons.io.FilenameUtils;
 import org.limewire.util.FileUtils;
 
 /**
+ * A plain HTTP(S) download in the Transfers table. It downloads on a small shared daemon thread
+ * pool into an incomplete file next to the final one, can resume with HTTP range requests when the
+ * server supports them, optionally checks an MD5 digest, and starts seeding the result when it
+ * completes. Subclasses can post-process the finished file in {@code onComplete()}.
+ *
  * @author gubatron
  * @author aldenml
  */

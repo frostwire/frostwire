@@ -45,6 +45,10 @@ import javax.swing.border.BevelBorder;
 import javax.swing.border.Border;
 
 /**
+ * Dialog shown after a torrent is created: it offers the text to post, a link to the torrent, its
+ * magnet link and buttons to copy them or post them to X. Build and show it on the EDT; the icons
+ * can be warmed up beforehand with {@code preloadButtonIcons()}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -74,6 +78,13 @@ public class ShareTorrentDialog extends JDialog {
     ResourceManager.preloadButtonThemeImages(BUTTON_ICONS);
   }
 
+  /**
+   * Creates the dialog for a torrent, derives its name, info-hash and share link, and builds the
+   * Swing components.
+   *
+   * @param frame the owner window, which the dialog is centered on
+   * @param torrent the torrent to share
+   */
   public ShareTorrentDialog(JFrame frame, TorrentInfo torrent) {
     super(frame);
     this.torrent = torrent;

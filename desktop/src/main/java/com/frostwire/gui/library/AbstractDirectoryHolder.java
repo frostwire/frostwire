@@ -43,6 +43,14 @@ public abstract class AbstractDirectoryHolder implements DirectoryHolder {
     return (files != null) ? files : new File[0];
   }
 
+  /**
+   * Tells whether a file belongs in the listing: it must be a direct child of {@link
+   * #getDirectory()} and, once {@link #getFiles()} has run, must not be a file of a running torrent
+   * that is incomplete (an incomplete or {@code .parts} file), a hidden {@code .DS_Store} or a
+   * {@code .parts} file.
+   *
+   * @param file a candidate, as given by {@link File#listFiles(java.io.FileFilter)}
+   */
   public boolean accept(File file) {
     if (_hideFiles != null
         && (_hideFiles.contains(file)
@@ -64,10 +72,12 @@ public abstract class AbstractDirectoryHolder implements DirectoryHolder {
     return file != null;
   }
 
+  /** Returns the name of the backing directory. */
   public String getName() {
     return getDirectory().getName();
   }
 
+  /** Returns the absolute path of the backing directory, which the tree shows as the tooltip. */
   public String getDescription() {
     return getDirectory().getAbsolutePath();
   }
@@ -79,6 +89,7 @@ public abstract class AbstractDirectoryHolder implements DirectoryHolder {
     return files.length;
   }
 
+  /** Returns null, so the tree draws its default icon; subclasses override it to set their own. */
   public Icon getIcon() {
     return null;
   }

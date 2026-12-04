@@ -47,6 +47,10 @@ public class FileSettingDirectoryHolder extends AbstractDirectoryHolder {
     return desc != null ? desc : getDirectory().getAbsolutePath();
   }
 
+  /**
+   * Returns the folder currently stored in the file setting, so the node follows the setting when
+   * the user changes it in the options.
+   */
   public File getDirectory() {
     return fs.getValue();
   }

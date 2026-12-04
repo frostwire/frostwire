@@ -44,10 +44,15 @@ public enum TorrentType {
     this.description = description;
   }
 
+  /**
+   * Returns the name shown in the torrent type combo box, which is also what {@code toString()}
+   * gives.
+   */
   public String getDisplayName() {
     return displayName;
   }
 
+  /** Returns the sentence that describes the format, shown as a tooltip. */
   public String getDescription() {
     return description;
   }

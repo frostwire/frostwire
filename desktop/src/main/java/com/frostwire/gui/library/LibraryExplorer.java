@@ -53,6 +53,11 @@ import javax.swing.plaf.basic.BasicTreeUI;
 import javax.swing.tree.*;
 
 /**
+ * The folder tree on the left of the Library: Finished Downloads, Torrents and one node for each
+ * media type (audio, video, images, programs, documents). Selecting a node fills the files table,
+ * scanning the disk in the background for the media-type nodes. The tree is built lazily on the EDT
+ * after the constructor, so selection requests that arrive earlier wait until it exists.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -106,6 +111,13 @@ public class LibraryExplorer extends AbstractLibraryListPanel {
     }
   }
 
+  /**
+   * Reloads the files of the selected node into the table and resets the search box. Does nothing
+   * without a selection or before the tree exists. For a media-type node a background rescan is
+   * requested.
+   *
+   * @param clearCache true to drop the node's cached file list first, so the disk is read again
+   */
   public void refreshSelection(boolean clearCache) {
     if (tree == null) {
       return;
@@ -245,6 +257,7 @@ public class LibraryExplorer extends AbstractLibraryListPanel {
         : null;
   }
 
+  /** Clears the tree's selection, if the tree exists. */
   public void clearSelection() {
     if (tree != null) {
       tree.clearSelection();
@@ -337,10 +350,17 @@ public class LibraryExplorer extends AbstractLibraryListPanel {
     }
   }
 
+  /** Selects the Audio node, which loads its files into the table. */
   public void selectAudio() {
     selectMediaTypeSavedFilesDirectoryHolderbyType(MediaType.getAudioMediaType());
   }
 
+  /**
+   * Selects the node at the given row of the tree and scrolls it into view, on the EDT. Waits for
+   * the tree to be built; an out-of-range row is ignored.
+   *
+   * @param index 0-based row of the tree, counting the visible rows from the top
+   */
   public void selectDirectoryHolderAt(final int index) {
     if (tree == null) {
       whenTreeBuilt(() -> selectDirectoryHolderAt(index));
@@ -355,6 +375,10 @@ public class LibraryExplorer extends AbstractLibraryListPanel {
     }
   }
 
+  /**
+   * Selects the Finished Downloads node and scrolls it into view, on the EDT. Waits for the tree to
+   * be built; if that node is already selected the table is refreshed instead.
+   */
   public void selectFinishedDownloads() {
     if (tree == null) {
       whenTreeBuilt(this::selectFinishedDownloads);

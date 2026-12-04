@@ -185,6 +185,13 @@ public class SortedListModel extends AbstractListModel<Object> {
     }
   }
 
+  /**
+   * Replaces the comparator and sorts again. A null comparator switches to {@code UNORDERED}, so
+   * the entries follow the order of the underlying model again.
+   *
+   * @param comp the comparator, which receives the elements of the underlying model; null to stop
+   *     sorting
+   */
   public void setComparator(Comparator comp) {
     if (comp == null) {
       sortOrder = SortOrder.UNORDERED;
@@ -300,9 +307,13 @@ public class SortedListModel extends AbstractListModel<Object> {
     return insertionPoint;
   }
 
+  /** The direction in which a {@link SortedListModel} orders its elements. */
   public enum SortOrder {
+    /** Elements keep the order of the underlying model. */
     UNORDERED,
+    /** Elements are sorted from lowest to highest according to the comparator. */
     ASCENDING,
+    /** Elements are sorted from highest to lowest according to the comparator. */
     DESCENDING
   }
 

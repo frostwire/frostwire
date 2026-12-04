@@ -49,12 +49,23 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.jetbrains.annotations.NotNull;
 
 /**
+ * Static helpers for torrents in the Transfers table: finding the transfer that owns a file,
+ * building magnet links, asking the user before seeding, and creating torrents from files or
+ * folders.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class TorrentUtil {
   private static final Logger LOG = Logger.getLogger(TorrentUtil.class);
 
+  /**
+   * Finds the BitTorrent transfer that contains the given file among its items. It walks all the
+   * transfers of the table, so do not call it on the EDT in a loop.
+   *
+   * @param f the file to look for, compared with {@code equals} against each item's file
+   * @return the owning transfer, or null when no transfer has this file
+   */
   public static BittorrentDownload getDownloadManager(File f) {
     List<BTDownload> downloads = BTDownloadMediator.instance().getDownloads();
     for (BTDownload d : downloads) {
@@ -98,10 +109,21 @@ public final class TorrentUtil {
     return set;
   }
 
+  /**
+   * Builds a bare magnet link, {@code magnet:?xt=urn:btih:HASH}, with no name or trackers.
+   *
+   * @param hash the info-hash, as hex
+   */
   public static String getMagnet(String hash) {
     return "magnet:?xt=urn:btih:" + hash;
   }
 
+  /**
+   * Returns the magnet link of a search result: the result's own torrent URL when that already is a
+   * magnet link, otherwise a bare one made from its hash.
+   *
+   * @param sr the search result, torrent or not
+   */
   public static String getMagnet(UISearchResult sr) {
     if (sr instanceof TorrentUISearchResult) {
       String torrentUrl = ((TorrentUISearchResult) sr).getTorrentUrl();
@@ -129,12 +151,28 @@ public final class TorrentUtil {
     return sb.toString();
   }
 
+  /**
+   * Returns the files of the running torrents that are not real content yet: the incomplete files
+   * and the {@code .parts} files, so scanners (the Library, for one) can skip them. Walks all the
+   * transfers.
+   */
   public static Set<File> getIgnorableFiles() {
     Set<File> set = TorrentUtil.getIncompleteFiles();
     set.addAll(getPartsFiles());
     return set;
   }
 
+  /**
+   * Resumes the given transfers after making sure the user accepts seeding. When seeding finished
+   * torrents is off and one of the transfers is complete (or {@code downloaders} is null) it shows
+   * a yes/no dialog, and turns the seeding setting on if the user agrees; it blocks until the
+   * dialog is answered, so call it on the EDT. Nothing is resumed while the VPN drop guard blocks
+   * BitTorrent.
+   *
+   * @param downloaders the transfers to resume, or null to only ask about enabling seeding
+   * @return true when seeding is allowed (the transfers were resumed), false when the user declined
+   *     or BitTorrent is blocked
+   */
   public static boolean askForPermissionToSeedAndSeedDownloads(BTDownload[] downloaders) {
     boolean allowedToResume = true;
     boolean oneIsCompleted = false;
@@ -210,6 +248,12 @@ public final class TorrentUtil {
         file, uiTorrentMakerListener, showShareTorrentDialog, false, torrentType);
   }
 
+  /**
+   * Builds the libtorrent info-hash holder of a torrent, using the v2 hash when it has one and the
+   * v1 hash otherwise.
+   *
+   * @param ti the torrent's metadata
+   */
   public static info_hash_t infoHashTFromTorrentInfo(TorrentInfo ti) {
     Sha256Hash v2 = ti.infoHashV2(); // may be null or all zeros
     if (v2 != null && !v2.isAllZeros()) {
@@ -458,13 +502,36 @@ public final class TorrentUtil {
     return torrent;
   }
 
+  /**
+   * Receives the progress of {@link TorrentUtil#makeTorrentAndDownload}. It is called from the
+   * thread that makes the torrent unless the method says it runs on the EDT.
+   */
   public interface UITorrentMakerListener {
+    /**
+     * Called when libtorrent fails to create the torrent. Not called on the EDT.
+     *
+     * @param ec the libtorrent error
+     */
     void onCreateTorrentError(final error_code ec);
 
+    /**
+     * Called on the EDT right before the torrent is opened for seeding, when its dialogs should
+     * close.
+     */
     void beforeOpenForSeedInUIThread();
 
+    /**
+     * Called when torrent creation fails with an exception, for example for an empty folder. Not
+     * called on the EDT.
+     */
     void onException();
 
+    /**
+     * Called on the EDT as pieces are hashed.
+     *
+     * @param nPiece number of the piece just hashed, 0-based
+     * @param totalPieces total number of pieces of the torrent
+     */
     void onPieceProgress(int nPiece, int totalPieces);
   }
 }

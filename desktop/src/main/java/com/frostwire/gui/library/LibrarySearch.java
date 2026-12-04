@@ -45,6 +45,10 @@ import javax.swing.*;
 import org.limewire.util.StringUtils;
 
 /**
+ * The search bar above the Library's table: an instant search field and a status label with the
+ * number of results. The field is created on the EDT after the constructor, so calls made before
+ * that wait until it exists.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -85,6 +89,15 @@ public class LibrarySearch extends JPanel {
     searchFieldReady.whenReady(action);
   }
 
+  /**
+   * Switches to the Library, selects Finished Downloads and runs a search. Runs on the EDT, so it
+   * may be called from any thread.
+   *
+   * @param query the text to look for
+   * @param displayTextOnSearchBox true to type the query into the search field (cut to 49
+   *     characters if it is 50 or longer) and search through it; false to search without showing
+   *     the query
+   */
   public void searchFor(final String query, final boolean displayTextOnSearchBox) {
     GUIMediator.safeInvokeLater(
         () -> {
@@ -115,6 +128,7 @@ public class LibrarySearch extends JPanel {
     setStatus(resultsCount + " " + I18n.tr("search results"));
   }
 
+  /** Empties the status text and the search field and resets the result count. */
   public void clear() {
     setStatus("");
     // The tree can select a folder (and clear this search) before the field exists, e.g. when
@@ -131,6 +145,12 @@ public class LibrarySearch extends JPanel {
     GUIMediator.safeInvokeLater(() -> statusLabel.setText(status));
   }
 
+  /**
+   * Sets the text of the status label and remembers it. Touches a Swing label, so call it on the
+   * EDT.
+   *
+   * @param status the text, such as the number of results; empty to clear
+   */
   public void setStatus(String status) {
     this.status = status;
     statusLabel.setText(status);

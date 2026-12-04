@@ -56,6 +56,11 @@ import javax.swing.filechooser.FileFilter;
 import net.miginfocom.swing.MigLayout;
 
 /**
+ * The dialog that creates a new {@code .torrent} from a file or folder, with tabs for the basic
+ * options (content, trackers, web seeds, seeding), the copyright license, tips and donations, and
+ * the advanced torrent settings (piece size, v1, v2 or hybrid format, private flag, comment). Build
+ * and show it on the EDT; the torrent itself is made on background threads.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -115,6 +120,11 @@ public class CreateTorrentDialog extends JDialog {
   // Only the latest content choice is shown, if several are read at once.
   private final AtomicInteger contentChoices = new AtomicInteger();
 
+  /**
+   * Builds the dialog and its tabs, without showing it.
+   *
+   * @param frame the owner window, which the dialog is centered on
+   */
   public CreateTorrentDialog(JFrame frame) {
     super(frame);
     // Choosing the content and saving the .torrent open a JFileChooser, which waits on the Windows

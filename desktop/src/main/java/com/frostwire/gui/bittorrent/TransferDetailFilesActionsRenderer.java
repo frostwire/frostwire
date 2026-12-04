@@ -39,6 +39,11 @@ import java.io.File;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * Table cell renderer and editor-like actions of the file list in Transfer Details. Each row shows
+ * play and share icons for a file (lit when the file is complete) or a Download link when the file
+ * was skipped. Play and Share are also available as standalone actions for menus.
+ */
 public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCellRenderer {
   // Lazy-loaded icons to avoid EDT blocking during class loading
   private static ImageIcon play_solid;
@@ -64,6 +69,13 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
     }
   }
 
+  /**
+   * Registers the callback that runs on the EDT after a skipped file has been given normal
+   * priority, so the owner can refresh its view. Static: it is shared by every renderer instance,
+   * and a new callback replaces the previous one.
+   *
+   * @param callback the callback, or null to clear it
+   */
   public static void setOnDownloadStartedCallback(Runnable callback) {
     onDownloadStartedCallback = callback;
   }
@@ -73,6 +85,10 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
   private final JLabel downloadButton;
   private TransferDetailFiles.TransferItemHolder transferItemHolder;
 
+  /**
+   * Creates the renderer with its play, share and download controls; the theme icons are loaded on
+   * first use. Create it on the EDT.
+   */
   public TransferDetailFilesActionsRenderer() {
     ensureIconsLoaded(); // Ensure icons are loaded on first use
     setBorder(BorderFactory.createEmptyBorder(0, 0, 2, 0));
@@ -205,9 +221,18 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
     downloadButton.invalidate();
   }
 
+  /**
+   * Action that shows the file in the operating system's file manager. The file system check runs
+   * off the EDT as part of the launch.
+   */
   public static final class OpenInFolderAction extends AbstractAction {
     private final TransferDetailFiles.TransferItemHolder transferItemHolder;
 
+    /**
+     * Creates the "Explore" action for a file of a transfer.
+     *
+     * @param itemHolder the row's file
+     */
     public OpenInFolderAction(TransferDetailFiles.TransferItemHolder itemHolder) {
       transferItemHolder = itemHolder;
       putValue(Action.NAME, I18n.tr("Explore"));
@@ -216,6 +241,11 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
       putValue(LimeAction.ICON_NAME, "LIBRARY_EXPLORE");
     }
 
+    /**
+     * Opens the folder that contains the file, if the file still exists.
+     *
+     * @param ae the event, not used
+     */
     public void actionPerformed(ActionEvent ae) {
       File selectedFile = transferItemHolder.transferItem.getFile();
       // isFile() reads the file system, so it runs with the launch, off the EDT
@@ -225,9 +255,18 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
     }
   }
 
+  /**
+   * Action that plays a file of a transfer: media files in the player, other files with the
+   * system's default application.
+   */
   public static final class PlayAction extends AbstractAction {
     private final TransferDetailFiles.TransferItemHolder transferItemHolder;
 
+    /**
+     * Creates the "Play" action for a file of a transfer.
+     *
+     * @param itemHolder the row's file
+     */
     public PlayAction(TransferDetailFiles.TransferItemHolder itemHolder) {
       transferItemHolder = itemHolder;
       putValue(Action.NAME, I18n.tr("Play"));
@@ -247,9 +286,18 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
     }
   }
 
+  /**
+   * Action that creates a torrent from a file of a transfer and seeds it, after asking for
+   * permission to seed. Hashing runs on the background queue.
+   */
   public static final class ShareAction extends AbstractAction {
     private final TransferDetailFiles.TransferItemHolder transferItemHolder;
 
+    /**
+     * Creates the "Share" action for a file of a transfer.
+     *
+     * @param itemHolder the row's file
+     */
     public ShareAction(TransferDetailFiles.TransferItemHolder itemHolder) {
       transferItemHolder = itemHolder;
       putValue(Action.NAME, I18n.tr("Share"));
@@ -263,9 +311,18 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
     }
   }
 
+  /**
+   * Action that starts downloading a file that was skipped in a torrent, by raising its priority to
+   * normal on a background thread.
+   */
   public static final class DownloadAction extends AbstractAction {
     private final TransferDetailFiles.TransferItemHolder transferItemHolder;
 
+    /**
+     * Creates the "Download" action for a file of a transfer.
+     *
+     * @param itemHolder the row's file
+     */
     public DownloadAction(TransferDetailFiles.TransferItemHolder itemHolder) {
       transferItemHolder = itemHolder;
       putValue(Action.NAME, I18n.tr("Download"));

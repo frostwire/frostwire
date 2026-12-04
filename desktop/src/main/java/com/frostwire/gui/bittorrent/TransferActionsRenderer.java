@@ -35,6 +35,11 @@ import java.util.function.Consumer;
 import javax.swing.*;
 
 /**
+ * Table cell renderer of the Actions column: a share icon, active once the transfer can be seeded
+ * or shared, and a play icon, active once the transfer can be previewed. The clicks are handled on
+ * a background thread where they would read libtorrent or the disk. Painting never queries the
+ * transfer; the enabled state comes from a {@code TransferHolder} computed off the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -72,6 +77,10 @@ public final class TransferActionsRenderer extends FWAbstractJPanelTableCellRend
   private JLabel labelShare;
   private BTDownload dl;
 
+  /**
+   * Creates the renderer and its two icon labels; the theme icons are loaded on first use. Create
+   * it on the EDT.
+   */
   public TransferActionsRenderer() {
     setupUI();
   }

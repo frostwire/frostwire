@@ -36,6 +36,9 @@ import java.util.concurrent.ExecutorService;
 import org.limewire.util.FileUtils;
 
 /**
+ * Helpers of the Library: a worker for reading files and tags off the EDT, folder scans for audio,
+ * the time format of the table and parsing of lyrics.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -53,10 +56,20 @@ public class LibraryUtils {
   // Zero behavior change unless you start with -Dfw.debug.assertNoEdtIO=true
   private static final boolean ASSERT_NO_EDT_IO = Boolean.getBoolean("fw.debug.assertNoEdtIO");
 
+  /**
+   * Returns the single-thread queue that runs the Library's file and tag reads in order, off the
+   * EDT.
+   */
   public static ExecutorService getExecutor() {
     return executor;
   }
 
+  /**
+   * Formats a duration as {@code MM:SS}, {@code HH:MM:SS} once it reaches an hour, or as a number
+   * of days ({@code "2 days"}) from 24 hours on. Negative values count as 0.
+   *
+   * @param s the duration in seconds
+   */
   public static String getSecondsInDDHHMMSS(int s) {
     if (s < 0) {
       s = 0;
@@ -97,6 +110,13 @@ public class LibraryUtils {
     return result.toString();
   }
 
+  /**
+   * Tells whether a folder holds a playable file, looking up to 4 levels deep and skipping files of
+   * running torrents that are incomplete. It reads the disk and so returns false right away when
+   * called on the EDT.
+   *
+   * @param directory the folder to search; null or a non-folder gives false
+   */
   public static boolean directoryContainsPlayableExtensions(File directory) {
     if (EventQueue.isDispatchThread()) {
       return false;
@@ -104,6 +124,12 @@ public class LibraryUtils {
     return directoryContainsAudio(directory);
   }
 
+  /**
+   * Tells whether a folder holds a playable audio file, with the same search as {@link
+   * #directoryContainsPlayableExtensions}. Returns false right away when called on the EDT.
+   *
+   * @param directory the folder to search; null or a non-folder gives false
+   */
   public static boolean directoryContainsAudio(File directory) {
     if (EventQueue.isDispatchThread()) {
       return false;
@@ -112,6 +138,15 @@ public class LibraryUtils {
     return directoryContainsExtension(directory, 4, ignore, PlaybackUtil.getPlayableExtensions());
   }
 
+  /**
+   * Tells whether a folder holds a file with the given extension, looking up to 4 levels deep and
+   * skipping files of running torrents that are incomplete. It reads the disk, so call it off the
+   * EDT; it throws {@link IllegalStateException} on the EDT when started with {@code
+   * -Dfw.debug.assertNoEdtIO=true}.
+   *
+   * @param directory the folder to search; null or a non-folder gives false
+   * @param extensionWithoutDot the extension to match, such as {@code "mp3"}
+   */
   @SuppressWarnings("SameParameterValue")
   public static boolean directoryContainsExtension(File directory, String extensionWithoutDot) {
     // Optional safety net to prevent future EDT misuse (off by default)
@@ -223,6 +258,10 @@ public class LibraryUtils {
         });
   }
 
+  /**
+   * The callback of the lyrics lookup: its {@link #run()} is called on the EDT once the lyrics are
+   * known and the lyrics are available to the subclass through the package-private accessor.
+   */
   public abstract static class OnLyricsParsedUICallback implements Runnable {
     private String lyrics;
 
@@ -234,6 +273,10 @@ public class LibraryUtils {
       this.lyrics = lyrics;
     }
 
+    /**
+     * Called on the EDT when the lyrics of the file are ready; an empty string stands for no
+     * lyrics.
+     */
     public abstract void run();
   }
 }

@@ -26,6 +26,11 @@ import java.awt.event.MouseEvent;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * A clickable tile of the license picker: the license's icon, a bold title and a short description,
+ * dimmed while the license is not selected. Clicking toggles it, when the tile is toggleable, and
+ * notifies the toggle listener. Created and used on the EDT.
+ */
 public class LicenseToggleButton extends JPanel {
   private final ImageIcon selectedIcon;
   private final AlphaIcon unselectedIcon;
@@ -60,6 +65,7 @@ public class LicenseToggleButton extends JPanel {
     return GUIMediator.getThemeImage(iconName.toString() + ".png");
   }
 
+  /** Returns the title text, without the HTML markup the tile wraps it in for display. */
   public String getTitle() {
     return title;
   }
@@ -72,10 +78,17 @@ public class LicenseToggleButton extends JPanel {
     return licenseIcon;
   }
 
+  /** Returns true when the license (or license term) of this tile is selected. */
   public boolean isSelected() {
     return selected;
   }
 
+  /**
+   * Sets the selection state and updates the icon, title and description to the lit or dimmed look,
+   * without notifying the toggle listener.
+   *
+   * @param selected true to show the tile as selected
+   */
   public void setSelected(boolean selected) {
     this.selected = selected;
     updateComponents();
@@ -150,19 +163,36 @@ public class LicenseToggleButton extends JPanel {
     setBorder(null);
   }
 
+  /**
+   * The license symbols a tile can show. Each constant's name is the base name of the theme image
+   * ({@code NAME.png}) that is loaded for it.
+   */
   public enum LicenseIcon {
+    /** Creative Commons logo, the umbrella of the Creative Commons licenses. */
     CC,
+    /** Creative Commons Attribution term: credit the creator. */
     BY,
+    /** Creative Commons Share-Alike term: derivatives must use the same license. */
     SA,
+    /** Creative Commons NoDerivatives term: no remixing. */
     ND,
+    /** Creative Commons NonCommercial term: no commercial use. */
     NC,
+    /** Apache License 2.0. */
     APACHE,
+    /** BSD license. */
     BSD,
+    /** GNU General Public License, version 3. */
     GPL3,
+    /** GNU Lesser General Public License, version 3. */
     LGPL3,
+    /** Mozilla Public License. */
     MOZILLA,
+    /** Generic open source license symbol, for licenses that have no icon of their own. */
     OPENSOURCE,
+    /** Creative Commons CC0, a public domain dedication. */
     CC0,
+    /** Public domain mark, for works that are not under copyright. */
     PUBLICDOMAIN
   }
 }

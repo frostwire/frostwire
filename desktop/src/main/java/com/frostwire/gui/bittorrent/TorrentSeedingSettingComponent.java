@@ -42,6 +42,12 @@ public class TorrentSeedingSettingComponent extends JPanel {
   private JTextArea notSeedingDescription;
 
   /**
+   * Builds the two radio buttons, "seed finished downloads" and "don't seed", each with an
+   * explanation.
+   *
+   * @param precheck true to pre-select the choice that matches the current seeding setting; false
+   *     leaves both unselected so the user must choose
+   * @param useBorder true to draw a titled border around the panel
    * @param precheck - whether or not to pre-select one of the radio buttons.
    */
   public TorrentSeedingSettingComponent(boolean precheck, boolean useBorder) {
@@ -107,10 +113,12 @@ public class TorrentSeedingSettingComponent extends JPanel {
     return radioButton.getInsets().left + iconWidth + radioButton.getIconTextGap();
   }
 
+  /** Returns true when the "seed finished downloads" button is selected. */
   public boolean wantsSeeding() {
     return seedingRadioButton.isSelected();
   }
 
+  /** Returns true when the user (or the pre-check) has selected either choice. */
   public boolean hasOneBeenSelected() {
     return seedingRadioButton.isSelected() || notSeedingRadioButton.isSelected();
   }

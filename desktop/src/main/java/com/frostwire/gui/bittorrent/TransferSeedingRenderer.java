@@ -30,6 +30,11 @@ import java.awt.event.MouseEvent;
 import javax.swing.*;
 
 /**
+ * Table cell renderer of the Seeding column: one icon that is solid while the BitTorrent transfer
+ * is seeding, a spinner while it is pausing and faded when it cannot seed. Clicking it asks the
+ * transfer to start seeding. Painting only reads the {@code SeedingHolder} that the data line
+ * computed off the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -64,6 +69,10 @@ public final class TransferSeedingRenderer extends FWAbstractJPanelTableCellRend
   private JLabel labelSeed;
   private BTDownload dl;
 
+  /**
+   * Creates the renderer and its icon label; the theme icons are loaded on first use. Create it on
+   * the EDT.
+   */
   public TransferSeedingRenderer() {
     setupUI();
   }

@@ -60,6 +60,11 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
   private static final LimeTableColumn SHARE_RATIO_COLUMN;
   private static final LimeTableColumn SEED_TO_PEER_RATIO_COLUMN;
   private static final LimeTableColumn LICENSE_COLUMN;
+
+  /**
+   * Translated text the Status column shows for each {@link TransferState}; states missing from the
+   * map show as "Unknown status".
+   */
   public static final Map<TransferState, String> TRANSFER_STATE_STRING_MAP = new HashMap<>();
 
   static {
@@ -281,6 +286,7 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
   }
 
   // Implements DataLine interface
+  /** Returns the number of columns of the Transfers table, shown or hidden. */
   public int getColumnCount() {
     return COLUMN_COUNT;
   }
@@ -299,10 +305,15 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
     update();
   }
 
+  /** Returns true when the transfer's state is {@code SEEDING}. */
   public boolean isSeeding() {
     return initializer != null && initializer.getState() == TransferState.SEEDING;
   }
 
+  /**
+   * Returns true while the transfer is checking, fetching metadata or data, or is paused before it
+   * has completed. Seeding and uploading do not count.
+   */
   public boolean isDownloading() {
     if (initializer == null) {
       return false;
@@ -318,6 +329,7 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
     return downloading || pausedButUnfinished;
   }
 
+  /** Returns true when the transfer has completed and is not seeding. */
   public boolean isFinished() {
     return initializer != null && initializer.isCompleted() && !isSeeding();
   }
@@ -330,6 +342,9 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
     return transferState;
   }
 
+  /**
+   * Returns the display name of the transfer, or an empty string before the line is initialized.
+   */
   public String getDisplayName() {
     if (initializer == null) {
       return "";
@@ -388,10 +403,16 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
     return null;
   }
 
+  /**
+   * Returns the column at the given index of the Transfers table.
+   *
+   * @param idx column index; an out-of-range index is logged and gives null
+   */
   public LimeTableColumn getColumn(int idx) {
     return staticGetColumn(idx);
   }
 
+  /** Returns the index of the Name column, which type-ahead search matches against. */
   public int getTypeAheadColumn() {
     return FILE_COLUMN.getModelIndex();
   }

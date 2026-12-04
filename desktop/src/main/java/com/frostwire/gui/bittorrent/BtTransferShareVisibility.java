@@ -26,12 +26,28 @@ import java.util.function.Function;
  */
 public final class BtTransferShareVisibility implements ShareVisibilityPolicy {
 
+  /**
+   * The policy wired to the live settings (IceBridge enabled, public catalog on) and to the
+   * libtorrent transfers of the running engine.
+   */
   public static final BtTransferShareVisibility INSTANCE =
       new BtTransferShareVisibility(
           SearchEnginesSettings.ICEBRIDGE_ENABLED::getValue,
           SearchEnginesSettings.ICEBRIDGE_PUBLIC_CATALOG::getValue,
           BtTransferShareVisibility::transferStatus);
+
+  /**
+   * Policy for the public catalog announcements: a torrent is visible only while it is {@code
+   * SEEDING}, not paused, not private, has valid metadata, and both IceBridge and the public
+   * catalog setting are on.
+   */
   public static final ShareVisibilityPolicy CATALOG = INSTANCE::isCatalogVisible;
+
+  /**
+   * Policy for local search: every torrent is visible when the "include inactive" setting is on,
+   * otherwise only active transfers (downloading or seeding, not paused, not private, valid
+   * metadata).
+   */
   public static final ShareVisibilityPolicy LOCAL =
       infoHashHex ->
           SearchEnginesSettings.LOCAL_SEARCH_INCLUDE_INACTIVE.getValue()

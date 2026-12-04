@@ -24,6 +24,10 @@ import com.limegroup.gnutella.gui.tables.AbstractActionsRenderer;
 import java.util.List;
 
 /**
+ * Renderer of the Actions column of the Library table. Its play button plays the row's file with
+ * the player of the operating system, unless that file is already playing; the download button does
+ * nothing.
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -29,6 +29,11 @@ import java.util.List;
 import javax.swing.*;
 
 /**
+ * Coordinates the Library window: the folder tree ({@link LibraryExplorer}), the cover art panel,
+ * the search box ({@link LibrarySearch}) and the files table. The window is built the first time
+ * the Library is shown, not at startup. The components are created lazily by their getters, and
+ * Swing work is done on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -86,6 +91,8 @@ public class LibraryMediator {
   }
 
   /**
+   * Returns the singleton mediator, creating it (with an empty main panel) on first use.
+   *
    * @return the `LibraryMediator` instance
    */
   public static synchronized LibraryMediator instance() {
@@ -99,6 +106,7 @@ public class LibraryMediator {
     return getLibraryExplorer().getSelectedDirectoryHolder();
   }
 
+  /** Returns the folder tree, creating it on first use. */
   public LibraryExplorer getLibraryExplorer() {
     if (libraryExplorer == null) {
       libraryExplorer = new LibraryExplorer();
@@ -115,6 +123,7 @@ public class LibraryMediator {
     return libraryExplorer;
   }
 
+  /** Returns the Library's search box, creating it on first use. */
   public LibrarySearch getLibrarySearch() {
     if (librarySearch == null) {
       librarySearch = new LibrarySearch();
@@ -122,6 +131,7 @@ public class LibraryMediator {
     return librarySearch;
   }
 
+  /** Returns the cover art panel, creating it on first use. */
   public LibraryCoverArtPanel getLibraryCoverArtPanel() {
     if (libraryCoverArtPanel == null) {
       libraryCoverArtPanel = new LibraryCoverArtPanel();
@@ -129,6 +139,10 @@ public class LibraryMediator {
     return libraryCoverArtPanel;
   }
 
+  /**
+   * Returns the Library's main panel, the component that is added to the Library tab. Its content
+   * is built when the tab is first shown.
+   */
   public JComponent getComponent() {
     if (MAIN_PANEL == null) {
       MAIN_PANEL = new JPanel(new BorderLayout());
@@ -167,6 +181,10 @@ public class LibraryMediator {
     LibraryFilesTableMediator.instance().updateTableFiles(dirHolder);
   }
 
+  /**
+   * Drops the cached file lists of the folder tree's nodes, so the next selection reads the disk
+   * again.
+   */
   public void clearDirectoryHolderCaches() {
     getLibraryExplorer().clearDirectoryHolderCaches();
   }
@@ -199,10 +217,23 @@ public class LibraryMediator {
     return panel;
   }
 
+  /**
+   * Tells whether {@link #scan} was already asked to scan for the given id.
+   *
+   * @param id the identifier passed to {@link #scan}, in practice a finished download's hash code
+   */
   public boolean isScanned(int id) {
     return idScanned.contains(id);
   }
 
+  /**
+   * Scans a finished download's location in the background and adds each file to the cache of the
+   * media-type node that accepts it. Files are skipped when the Library's tree has not been built
+   * yet, since a node fills its cache when it is first selected.
+   *
+   * @param hashCode identifier remembered so that {@link #isScanned} can report it
+   * @param location a file or folder, whose files are scanned recursively; null is ignored
+   */
   public void scan(int hashCode, File location) {
     if (location == null) {
       return;
@@ -258,6 +289,7 @@ public class LibraryMediator {
     return toExplore;
   }
 
+  /** Plays the current selection of the files table, when there is one. */
   public void playCurrentSelection() {
     if (currentMediator != null) {
       currentMediator.playCurrentSelection();

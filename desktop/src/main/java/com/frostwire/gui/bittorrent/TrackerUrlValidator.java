@@ -24,6 +24,16 @@ import java.util.Locale;
 public final class TrackerUrlValidator {
   private TrackerUrlValidator() {}
 
+  /**
+   * Checks the syntax of a tracker announce URL: a non-empty value without whitespace (surrounding
+   * whitespace is trimmed first) with an {@code http}, {@code https} or {@code udp} scheme, a host
+   * (IPv6 literals in brackets allowed), an optional user info and a port between 1 and 65535. HTTP
+   * and HTTPS URLs must also have a path such as {@code /announce}. It does not contact the
+   * tracker.
+   *
+   * @param url the URL to check, may be null
+   * @return true when the URL is well formed
+   */
   public static boolean isValidTrackerUrl(String url) {
     if (url == null) {
       return false;

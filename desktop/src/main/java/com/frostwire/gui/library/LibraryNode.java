@@ -20,6 +20,11 @@ package com.frostwire.gui.library;
 
 import javax.swing.tree.DefaultMutableTreeNode;
 
+/**
+ * Base class of the nodes of the Library's folder tree: either a plain text heading ({@link
+ * TextNode}) or a folder-like entry backed by a {@link DirectoryHolder} ({@link
+ * DirectoryHolderNode}).
+ */
 public abstract class LibraryNode extends DefaultMutableTreeNode {
 
   LibraryNode(Object userObject) {

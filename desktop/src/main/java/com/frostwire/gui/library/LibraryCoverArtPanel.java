@@ -32,6 +32,11 @@ import java.awt.image.BufferedImage;
 import javax.swing.*;
 
 /**
+ * The cover art box under the Library's folder tree. It draws the cover of the selected audio file,
+ * read from its tags on a background thread, or a default cover. In Lite performance mode the tags
+ * are read only when the user clicks the panel. Pixels are painted from a 350 by 350 off-screen
+ * image, and updates to it happen on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -80,6 +85,13 @@ public final class LibraryCoverArtPanel extends JPanel {
     }
   }
 
+  /**
+   * Chooses the file whose cover to show next, without loading it. Setting an equal reader again is
+   * a no-op.
+   *
+   * @param reader reader of the selected file, or null for none
+   * @return this panel, for chaining
+   */
   public LibraryCoverArtPanel setTagsReader(TagsReader reader) {
     if (this.tagsReader != null && reader != null && this.tagsReader.equals(reader)) {
       return this;
@@ -88,6 +100,10 @@ public final class LibraryCoverArtPanel extends JPanel {
     return this;
   }
 
+  /**
+   * Forgets the current file and shows the default cover; the image is fetched on a background
+   * thread and painted on the EDT.
+   */
   public void setDefault() {
     this.tagsReader = null;
     BackgroundExecutorService.schedule(
@@ -132,6 +148,10 @@ public final class LibraryCoverArtPanel extends JPanel {
     }
   }
 
+  /**
+   * Reads the cover of the current file from its tags on a background thread and shows it on the
+   * EDT. Needs a reader set with {@link #setTagsReader}: without one it only prints a warning.
+   */
   public void asyncRetrieveImage() {
     if (tagsReader == null) {
       System.err.println(

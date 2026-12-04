@@ -35,6 +35,11 @@ public class AddLibraryDirectoryAction extends AbstractAction {
   private final Component parent;
 
   /**
+   * Creates the "Add..." action. Warms up the Windows shell on creation, since the chooser it opens
+   * would otherwise block the EDT.
+   *
+   * @param recursiveSharingPanel the panel that receives the chosen folder as a new root
+   * @param parent the owner of the chooser, which is centered on it
    * @param parent the owner of the dialog, the dialog is centered on it.
    */
   public AddLibraryDirectoryAction(
@@ -47,6 +52,11 @@ public class AddLibraryDirectoryAction extends AbstractAction {
     ShellFolderWarmUp.warmUpForDirectoryChooser();
   }
 
+  /**
+   * Shows a folder chooser and, when the user picks one, adds it as a root of the panel.
+   *
+   * @param ae the event, not used
+   */
   public void actionPerformed(ActionEvent ae) {
     File dir = FileChooserHandler.getInputDirectory(parent);
     if (dir != null) {

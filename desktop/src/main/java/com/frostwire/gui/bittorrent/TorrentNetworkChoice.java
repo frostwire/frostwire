@@ -102,6 +102,13 @@ public final class TorrentNetworkChoice {
   /** Where the mode chosen in a dialog is recorded: the engine's {@code setNetworkMode}. */
   @FunctionalInterface
   public interface ModeSink {
+    /**
+     * Stores the network mode for a torrent.
+     *
+     * @param canonicalHash the canonical info-hash of the torrent
+     * @param mode the chosen mode
+     * @return true when the mode was stored
+     */
     boolean set(String canonicalHash, TorrentNetworkMode mode);
   }
 
@@ -125,6 +132,7 @@ public final class TorrentNetworkChoice {
     private boolean quiet;
     private Consumer<TorrentNetworkMode> onUserChange = mode -> {};
 
+    /** Creates the combo with every mode of {@link #MODES}, the default first and selected. */
     public NetworkCombo() {
       super(MODES.toArray(new TorrentNetworkMode[0]));
       setRenderer(

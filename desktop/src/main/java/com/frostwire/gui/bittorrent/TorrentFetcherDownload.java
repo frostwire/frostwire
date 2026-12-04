@@ -41,6 +41,12 @@ import java.util.Date;
 import java.util.List;
 
 /**
+ * A placeholder row for a {@code .torrent} URL or magnet link whose metadata is still being
+ * fetched. Creating it starts a daemon thread that downloads the {@code .torrent} bytes (over HTTP,
+ * the IceBridge mesh or the magnet's DHT metadata) and then hands the torrent to the libtorrent
+ * engine, asking the user to pick files first when the download is partial. It never reports
+ * progress and cannot be paused; removing it only marks it canceled.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -89,11 +95,34 @@ public class TorrentFetcherDownload implements BTDownload {
     t.start();
   }
 
+  /**
+   * Starts fetching a torrent or magnet and, when {@code relativePath} is given, downloads only the
+   * file that path selects.
+   *
+   * @param uri an {@code http(s)} URL of a {@code .torrent} file, or a {@code magnet:} link
+   * @param referrer value for the HTTP Referer header, may be null
+   * @param displayName name shown in the Transfers table while fetching
+   * @param partial true to show the file picker before adding the torrent
+   * @param relativePath path of the single file to download, matched as a suffix of the torrent's
+   *     file paths; ignored when {@code partial} is true; null for all files
+   */
   public TorrentFetcherDownload(
       String uri, String referrer, String displayName, boolean partial, String relativePath) {
     this(uri, referrer, displayName, partial, relativePath, null);
   }
 
+  /**
+   * Like the five-argument constructor, additionally passing the public key of the IceBridge peer
+   * that holds the distributed source of this torrent to the engine when it adds the torrent.
+   *
+   * @param uri an {@code http(s)} URL of a {@code .torrent} file, or a {@code magnet:} link
+   * @param referrer value for the HTTP Referer header, may be null
+   * @param displayName name shown in the Transfers table while fetching
+   * @param partial true to show the file picker before adding the torrent
+   * @param relativePath path of the single file to download, or null for all files
+   * @param distributedSourcePeerPub public key of the distributed source peer, copied defensively;
+   *     may be null
+   */
   public TorrentFetcherDownload(
       String uri,
       String referrer,
@@ -104,10 +133,25 @@ public class TorrentFetcherDownload implements BTDownload {
     this(uri, referrer, null, displayName, partial, relativePath, distributedSourcePeerPub);
   }
 
+  /**
+   * Starts fetching a torrent or magnet and downloads all of its files.
+   *
+   * @param uri an {@code http(s)} URL of a {@code .torrent} file, or a {@code magnet:} link
+   * @param referrer value for the HTTP Referer header, may be null
+   * @param displayName name shown in the Transfers table while fetching
+   * @param partial true to show the file picker before adding the torrent
+   */
   public TorrentFetcherDownload(String uri, String referrer, String displayName, boolean partial) {
     this(uri, referrer, displayName, partial, null);
   }
 
+  /**
+   * Starts fetching a torrent or magnet, named after the magnet's {@code dn} parameter when it has
+   * one (otherwise after the URI itself).
+   *
+   * @param uri an {@code http(s)} URL of a {@code .torrent} file, or a {@code magnet:} link
+   * @param partial true to show the file picker before adding the torrent
+   */
   public TorrentFetcherDownload(String uri, boolean partial) {
     this(uri, null, getDownloadNameFromMagnetURI(uri), partial);
   }
@@ -127,6 +171,7 @@ public class TorrentFetcherDownload implements BTDownload {
     return uri;
   }
 
+  /** Returns the URL or magnet link this fetcher was created with. */
   public String getUri() {
     return uri;
   }
@@ -136,6 +181,7 @@ public class TorrentFetcherDownload implements BTDownload {
     return uri != null && uri.startsWith("magnet") ? uri : null;
   }
 
+  /** Returns -1: the size is unknown until the torrent has been added to the engine. */
   public long getSize() {
     return -1;
   }
@@ -145,94 +191,143 @@ public class TorrentFetcherDownload implements BTDownload {
     return null;
   }
 
+  /**
+   * Returns the name given at construction, shown in the Transfers table while the metadata
+   * downloads.
+   */
   public String getDisplayName() {
     return displayName;
   }
 
+  /** Returns false: a fetcher cannot be paused or resumed. */
   public boolean isResumable() {
     return false;
   }
 
+  /** Returns false: a fetcher cannot be paused or resumed. */
   public boolean isPausable() {
     return false;
   }
 
+  /** Returns false: when the fetch ends the row is replaced by the real torrent download. */
   public boolean isCompleted() {
     return false;
   }
 
+  /**
+   * Returns {@code DOWNLOADING_TORRENT} while fetching, or {@code CANCELED} after {@link #remove()}
+   * or a failed or aborted fetch.
+   */
   public TransferState getState() {
     return state;
   }
 
+  /** Marks the fetcher canceled so the background thread drops the torrent instead of adding it. */
   public void remove() {
     state = TransferState.CANCELED;
   }
 
+  /** Does nothing: a fetcher cannot be paused. */
   public void pause() {}
 
+  /** Does nothing: a fetcher cannot be resumed. */
   public void resume() {}
 
+  /** Returns null: nothing is saved until the torrent is added to the engine. */
   public File getSaveLocation() {
     return null;
   }
 
+  /** Returns 0: the fetch reports no progress. */
   public int getProgress() {
     return 0;
   }
 
+  /** Returns 0: the fetch reports no byte counts. */
   public long getBytesReceived() {
     return 0;
   }
 
+  /** Returns 0: a fetcher uploads nothing. */
   public long getBytesSent() {
     return 0;
   }
 
+  /** Returns 0: the fetch reports no speed. */
   public double getDownloadSpeed() {
     return 0;
   }
 
+  /** Returns 0: a fetcher uploads nothing. */
   public double getUploadSpeed() {
     return 0;
   }
 
+  /** Returns 0: no estimate is available while fetching. */
   public long getETA() {
     return 0;
   }
 
+  /** Returns an empty string: a fetcher has no peers. */
   public String getPeersString() {
     return "";
   }
 
+  /** Returns an empty string: a fetcher has no seeds. */
   public String getSeedsString() {
     return "";
   }
 
+  /**
+   * Does nothing: there is no .torrent on disk to delete yet.
+   *
+   * @param deleteTorrentWhenRemove ignored
+   */
   public void setDeleteTorrentWhenRemove(boolean deleteTorrentWhenRemove) {}
 
+  /**
+   * Does nothing: there is no downloaded data to delete yet.
+   *
+   * @param deleteDataWhenRemove ignored
+   */
   public void setDeleteDataWhenRemove(boolean deleteDataWhenRemove) {}
 
+  /**
+   * Returns the info-hash parsed from a {@code magnet:} link, or an empty string for a {@code
+   * .torrent} URL.
+   */
   public String getHash() {
     return hash;
   }
 
+  /** Returns an empty string: it does not apply to a fetcher. */
   public String getSeedToPeerRatio() {
     return "";
   }
 
+  /** Returns an empty string: it does not apply to a fetcher. */
   public String getShareRatio() {
     return "";
   }
 
+  /** Returns when this fetcher was created. */
   public Date getDateCreated() {
     return dateCreated;
   }
 
+  /**
+   * Returns false: the row only stands for the metadata fetch, even when the user will handpick
+   * files afterwards.
+   */
   public boolean isPartialDownload() {
     return false;
   }
 
+  /**
+   * Returns -1, like {@link #getSize()}.
+   *
+   * @param update ignored
+   */
   public long getSize(boolean update) {
     return -1;
   }

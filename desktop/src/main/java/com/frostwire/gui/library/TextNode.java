@@ -18,8 +18,14 @@
 
 package com.frostwire.gui.library;
 
+/** A heading node of the Library's folder tree, such as its root, that only shows text. */
 public final class TextNode extends LibraryNode {
 
+  /**
+   * Creates a node that shows the given text.
+   *
+   * @param text the label, which is also the node's user object
+   */
   public TextNode(String text) {
     super(text);
   }

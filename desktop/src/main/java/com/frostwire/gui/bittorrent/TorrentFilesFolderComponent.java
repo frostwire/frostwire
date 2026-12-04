@@ -32,6 +32,10 @@ import javax.swing.*;
 import org.limewire.util.CommonUtils;
 
 /**
+ * Panel for choosing the folder where the {@code .torrent} files are kept: a text field, a button
+ * to restore the default and a browse button. Both are disabled in the portable edition. Meant for
+ * the wizard and the settings, so it is used on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -39,6 +43,11 @@ public class TorrentFilesFolderComponent extends JPanel {
   private static String errorMessage;
   private final JTextField folderTextField;
 
+  /**
+   * Builds the panel, initialized with the current setting.
+   *
+   * @param border true to draw a titled border around the panel
+   */
   public TorrentFilesFolderComponent(boolean border) {
     // Its Browse button opens a JFileChooser, which waits on the Windows shell on the EDT
     // (frostwire/frostwire#1411).
@@ -90,14 +99,28 @@ public class TorrentFilesFolderComponent extends JPanel {
         || !lowerCaseFolderPath.contains(programFiles.toLowerCase());
   }
 
+  /**
+   * Returns the message of the last failed validation of any such panel, or null when none failed
+   * yet.
+   */
   public static String getError() {
     return errorMessage;
   }
 
+  /** Returns the text currently typed in the field, untrimmed. */
   public String getTorrentFilesFolderPath() {
     return folderTextField.getText();
   }
 
+  /**
+   * Validates the path in the field. It is invalid when empty, when it is not an existing writable
+   * directory (only checked if {@code checkExist}) or, on Windows, when it is inside Program Files.
+   * An empty path or a missing directory leaves its message in {@link #getError()}; the Program
+   * Files rejection does not.
+   *
+   * @param checkExist true to also require an existing, writable directory
+   * @return true when the path can be used
+   */
   public boolean isTorrentFilesFolderPathValid(boolean checkExist) {
     // has to be non empty, writeable, must be a folder
     String path = getTorrentFilesFolderPath().trim();

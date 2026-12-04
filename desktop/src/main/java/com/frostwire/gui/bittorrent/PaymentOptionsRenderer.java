@@ -35,6 +35,11 @@ import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
 /**
+ * Table cell renderer of the Tips/Donations column. It shows a Bitcoin and a PayPal icon, solid
+ * when the torrent carries that payment option and the pointer is over the row, faded otherwise.
+ * Releasing the left button on an enabled icon opens the PayPal link or the frostwire.com tips page
+ * in the browser.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -68,6 +73,10 @@ public final class PaymentOptionsRenderer extends FWAbstractJPanelTableCellRende
   // mutable
   private PaymentOptions paymentOptions;
 
+  /**
+   * Creates the renderer with its two icon labels, loading the theme icons on first use. Create it
+   * on the EDT, like any cell renderer.
+   */
   public PaymentOptionsRenderer() {
     ensureIconsLoaded(); // Ensure icons are loaded on first use
     labelBitcoin = new TableActionLabel(bitcoin_enabled, bitcoin_disabled);
@@ -110,6 +119,16 @@ public final class PaymentOptionsRenderer extends FWAbstractJPanelTableCellRende
         });
   }
 
+  /**
+   * Updates the icons for the given cell. Called by the table while painting, so it only reads the
+   * {@link PaymentOptions} in {@code value}: the Bitcoin icon is enabled when it has a Bitcoin
+   * address and the PayPal icon when it has a PayPal URL. Failures are logged, not thrown.
+   *
+   * @param value the cell value, a {@link PaymentOptions} or anything else for no options
+   * @param table the table being painted
+   * @param row the view row of the cell
+   * @param column the view column of the cell
+   */
   protected void updateUIData(Object value, JTable table, int row, int column) {
     try {
       boolean showSolid = mouseIsOverRow(table, row);

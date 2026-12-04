@@ -34,6 +34,11 @@ import java.io.File;
 import javax.swing.*;
 
 /**
+ * A small modeless dialog that turns a file or folder into a torrent and starts seeding it. When it
+ * opens it asks the user for the content (unless one was preselected), builds the torrent on a
+ * background thread with {@link TorrentUtil#makeTorrentAndDownload}, shows the hashing progress and
+ * disposes itself when the torrent is about to be opened for seeding. Build and show it on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -44,11 +49,24 @@ public class SendFileProgressDialog extends JDialog {
   private Container _container;
   private File _preselectedFile;
 
+  /**
+   * Creates the dialog for a file or folder chosen already: no chooser is shown, the torrent is
+   * created as soon as the dialog opens.
+   *
+   * @param frame the owner window, which the dialog is centered on
+   * @param file the file or folder to share
+   */
   public SendFileProgressDialog(JFrame frame, File file) {
     this(frame);
     _preselectedFile = file;
   }
 
+  /**
+   * Creates the dialog; when it opens it shows a chooser for the file or folder to share, and
+   * closes itself if the user cancels.
+   *
+   * @param frame the owner window, which the dialog is centered on
+   */
   public SendFileProgressDialog(JFrame frame) {
     super(frame);
     // Its Browse button opens a JFileChooser, which waits on the Windows shell on the EDT

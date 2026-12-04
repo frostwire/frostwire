@@ -35,6 +35,12 @@ public class RemoveLibraryDirectoryAction extends AbstractAction {
   private final Predicate<File> isRoot;
   private final Consumer<File> removeRoot;
 
+  /**
+   * Creates the "Remove" action for the given panel, disabled until a root folder is selected in
+   * the panel's tree.
+   *
+   * @param recursiveSharingPanel the panel whose selected root is removed
+   */
   public RemoveLibraryDirectoryAction(RecursiveLibraryDirectoryPanel recursiveSharingPanel) {
     this(
         recursiveSharingPanel.getTree(),
@@ -51,6 +57,11 @@ public class RemoveLibraryDirectoryAction extends AbstractAction {
     tree.addTreeSelectionListener(new EnablementSelectionListener());
   }
 
+  /**
+   * Removes the selected root folder from the panel; does nothing when no root is selected.
+   *
+   * @param e the event, not used
+   */
   public void actionPerformed(ActionEvent e) {
     File root = selectedRoot();
     if (root != null) {

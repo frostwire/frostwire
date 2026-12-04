@@ -25,19 +25,30 @@ import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import javax.swing.*;
 
+/**
+ * The Torrents node: the {@code .torrent} files of the torrents folder ({@code
+ * SharingSettings.TORRENTS_DIR_SETTING}).
+ */
 public class TorrentDirectoryHolder extends FileSettingDirectoryHolder {
   private final MediaType type;
 
+  /** Creates the node, labeled "Torrents" in the user's language. */
   public TorrentDirectoryHolder() {
     super(SharingSettings.TORRENTS_DIR_SETTING, I18n.tr("Torrents"));
     type = MediaType.getTorrentMediaType();
   }
 
+  /** Returns the icon of the torrent media type. */
   public Icon getIcon() {
     NamedMediaType nmt = NamedMediaType.getFromMediaType(type);
     return nmt.getIcon();
   }
 
+  /**
+   * Accepts the files of the superclass whose names are those of torrent files.
+   *
+   * @param file the candidate file
+   */
   public boolean accept(File file) {
     return super.accept(file) && type.matches(file.getName());
   }

@@ -29,10 +29,20 @@ import java.io.OutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+/**
+ * The download of a promo slide's payload. When the downloaded file is a {@code .zip} it is
+ * unzipped into the folder that contains it and the archive is then deleted; entries that would
+ * escape that folder are rejected.
+ */
 public class SlideDownload extends HttpDownload {
   private static final Logger LOG = Logger.getLogger(SlideDownload.class);
   private static final int BUFFER_SIZE = 8192;
 
+  /**
+   * Starts downloading the file a slide points to, resuming a partial download when possible.
+   *
+   * @param slide the slide whose download URL, title, target file name, size and MD5 are used
+   */
   public SlideDownload(Slide slide) {
     super(slide.httpDownloadURL, slide.title, slide.saveFileAs, slide.size, slide.md5, true, true);
   }
