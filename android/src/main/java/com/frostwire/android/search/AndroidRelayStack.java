@@ -773,6 +773,16 @@ public final class AndroidRelayStack implements AutoCloseable {
     return live;
   }
 
+  /**
+   * Whether the publication workers of a closed stack are still draining, which makes {@link
+   * #start} refuse a new stack until they are done.
+   */
+  static boolean retiring() {
+    synchronized (START_LOCK) {
+      return retiringPublications != null;
+    }
+  }
+
   public AndroidLocalIndex localIndex() {
     return localIndex;
   }

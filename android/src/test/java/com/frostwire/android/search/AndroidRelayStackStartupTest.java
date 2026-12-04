@@ -25,6 +25,7 @@ import com.frostwire.bittorrent.BTEngine;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -39,6 +40,20 @@ import org.robolectric.annotation.Config;
 public class AndroidRelayStackStartupTest {
 
   @Rule public TemporaryFolder temp = new TemporaryFolder();
+
+  /**
+   * A test that closes a stack leaves its publication workers draining; on a slow runner they need
+   * longer than the stack's own 2 s wait, and the next test's start() is refused ("Previous startup
+   * is still draining"). Every test begins once the previous one has fully drained.
+   */
+  @Before
+  public void waitForThePreviousStackToDrain() throws InterruptedException {
+    long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+    while (AndroidRelayStack.retiring() && System.nanoTime() < deadline) {
+      Thread.sleep(50);
+    }
+    assertTrue("the previous stack never finished draining", !AndroidRelayStack.retiring());
+  }
 
   private static final class Recorder implements AndroidRelayStack.StartupObserver {
     final List<RelayStartupTracker.Phase> phases = new ArrayList<>();
