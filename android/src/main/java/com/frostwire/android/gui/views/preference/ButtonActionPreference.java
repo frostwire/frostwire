@@ -29,6 +29,10 @@ import androidx.preference.PreferenceViewHolder;
 import com.frostwire.android.R;
 
 /**
+ * Preference row that shows a button, labeled with the {@code button_text} XML attribute, whose
+ * click is handled by a listener instead of opening a screen or storing a value. The button is
+ * bound each time the row is (re)bound on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -40,6 +44,12 @@ public final class ButtonActionPreference extends Preference {
 
   private OnClickListener listener;
 
+  /**
+   * Constructor used by the preference inflater; reads the {@code button_text} attribute.
+   *
+   * @param context the context
+   * @param attrs attributes from the preferences XML
+   */
   public ButtonActionPreference(Context context, AttributeSet attrs) {
     super(context, attrs);
 
@@ -51,6 +61,12 @@ public final class ButtonActionPreference extends Preference {
     attributes.recycle();
   }
 
+  /**
+   * Sets the listener of the row's button; applied right away if the row is already bound and again
+   * on every rebind.
+   *
+   * @param listener the click listener
+   */
   public void setOnActionListener(OnClickListener listener) {
     this.listener = listener;
     if (button != null) {

@@ -27,6 +27,10 @@ import android.view.View;
 import com.frostwire.android.R;
 
 /**
+ * View that shows a {@link MediaPlaybackOverlayPainter} badge (play, preview or stop) over a media
+ * item. It is hidden (GONE) while the state is {@code NONE} and visible otherwise. The outline
+ * width comes from the {@code circleStrokeWidth} XML attribute. Use on the main thread.
+ *
  * @author aldenml
  * @author gubatron
  * @author marcelinkaaa
@@ -37,6 +41,12 @@ public final class MediaPlaybackStatusOverlayView extends View {
   private MediaPlaybackOverlayPainter.MediaPlaybackState playbackState;
   private final int circleStrokeWidth;
 
+  /**
+   * Constructor used by the layout inflater; reads the {@code circleStrokeWidth} attribute.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public MediaPlaybackStatusOverlayView(Context context, AttributeSet attrs) {
     super(context, attrs);
     TypedArray attributes =
@@ -71,6 +81,12 @@ public final class MediaPlaybackStatusOverlayView extends View {
     }
   }
 
+  /**
+   * Sets which badge to show: updates the painter, hides the view for {@code NONE} and shows and
+   * redraws it otherwise. Call on the main thread.
+   *
+   * @param playbackState the state to show
+   */
   public void setPlaybackState(MediaPlaybackOverlayPainter.MediaPlaybackState playbackState) {
     this.playbackState = playbackState;
     if (mediaPlaybackOverlayPainter != null) {

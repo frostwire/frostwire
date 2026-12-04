@@ -45,6 +45,12 @@ public class PublicCatalogWizardPage extends RelativeLayout implements WizardPag
   private CheckBox checkPublicCatalog;
   private TextView textCatalogNote;
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public PublicCatalogWizardPage(Context context, AttributeSet attrs) {
     super(context, attrs);
   }
@@ -95,6 +101,11 @@ public class PublicCatalogWizardPage extends RelativeLayout implements WizardPag
     checkPublicCatalog.setOnCheckedChangeListener((buttonView, isChecked) -> validate());
   }
 
+  /**
+   * Tells the {@link OnCompleteListener}, if any, whether the page is complete.
+   *
+   * @param complete true if the user may continue; this page always reports true
+   */
   protected void onComplete(boolean complete) {
     if (listener != null) {
       listener.onComplete(this, complete);

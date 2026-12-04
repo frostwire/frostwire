@@ -30,6 +30,9 @@ import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 
 /**
+ * Description of a link-styled action shown at the bottom of a {@link RichNotification}: a text and
+ * the {@link ClickAdapter} that handles the click. The context is held weakly.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -38,20 +41,35 @@ public class RichNotificationActionLink {
   private final ClickAdapter<?> clickAdapter;
   private final WeakReference<Context> contextReference;
 
+  /**
+   * Creates the action link.
+   *
+   * @param context context used to build the view; held weakly
+   * @param text text of the link
+   * @param clickAdapter handler of the click on the link
+   */
   public RichNotificationActionLink(Context context, String text, ClickAdapter<?> clickAdapter) {
     this.contextReference = Ref.weak(context);
     this.text = text;
     this.clickAdapter = clickAdapter;
   }
 
+  /** Returns the text of the link. */
   public String getText() {
     return text;
   }
 
+  /** Returns the handler that is set as the click listener of the link's view. */
   public ClickAdapter<?> getClickAdapter() {
     return this.clickAdapter;
   }
 
+  /**
+   * Builds a new underlined, clickable 15sp {@code TextView} for this link. Each call creates a new
+   * view.
+   *
+   * @return the view, or null if the context has been garbage collected
+   */
   public View getView() {
     View result = null;
     if (Ref.alive(contextReference)) {

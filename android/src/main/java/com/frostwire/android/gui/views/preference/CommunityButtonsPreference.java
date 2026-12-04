@@ -33,6 +33,13 @@ import com.frostwire.android.gui.util.UIUtils;
 
 /** See settings_application.xml */
 public class CommunityButtonsPreference extends Preference {
+  /**
+   * Constructor used by the preference inflater; sets the layout with the blog, rate-the-app and
+   * social (Facebook, GitHub, chat, Twitter) buttons.
+   *
+   * @param context the context
+   * @param attrs attributes from the preferences XML
+   */
   public CommunityButtonsPreference(Context context, AttributeSet attrs) {
     super(context, attrs);
     setLayoutResource(R.layout.view_preference_community_buttons);

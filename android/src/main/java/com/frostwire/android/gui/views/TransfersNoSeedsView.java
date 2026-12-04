@@ -31,6 +31,10 @@ import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 
 /**
+ * Banner shown on the Transfers screen when nothing is seeding, with a message and one button whose
+ * action depends on the {@link Mode}: enable seeding of finished torrents, or seed all the finished
+ * transfers now. After the button is pressed the banner hides itself. Use on the main thread.
+ *
  * @author aldenml
  * @author gubatron
  * @author marcelinkaaa Created on 8/31/17.
@@ -43,12 +47,25 @@ public class TransfersNoSeedsView extends LinearLayout {
   private Button button;
   private Mode mode;
 
+  /** What the banner offers. */
   public enum Mode {
+    /** The banner is hidden: there is nothing to offer. */
     INACTIVE,
+    /** Seeding of finished torrents is turned off in the settings; the button turns it on. */
     SEEDING_DISABLED,
+    /**
+     * Seeding is allowed but nothing is seeding; the button seeds all the finished torrent
+     * transfers.
+     */
     SEED_ALL_FINISHED
   }
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public TransfersNoSeedsView(Context context, AttributeSet attrs) {
     super(context, attrs);
   }
@@ -67,6 +84,13 @@ public class TransfersNoSeedsView extends LinearLayout {
     button.setOnClickListener(new OnButtonClickListener(this));
   }
 
+  /**
+   * Sets what the banner shows: hides it for {@code INACTIVE}, otherwise sets the texts and the
+   * button label for the mode and shows it. Call on the main thread after the view has been
+   * inflated.
+   *
+   * @param mode the mode to show
+   */
   public void setMode(Mode mode) {
     this.mode = mode;
     bottomTextView.setText(R.string.the_more_you_give_the_more_you_receive);

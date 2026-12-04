@@ -52,14 +52,32 @@ public class SafeDrawerLayout extends DrawerLayout {
         }
       };
 
+  /**
+   * Creates the layout from code.
+   *
+   * @param context the context
+   */
   public SafeDrawerLayout(Context context) {
     super(context);
   }
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public SafeDrawerLayout(Context context, AttributeSet attrs) {
     super(context, attrs);
   }
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   * @param defStyleAttr default style attribute
+   */
   public SafeDrawerLayout(Context context, AttributeSet attrs, int defStyleAttr) {
     super(context, attrs, defStyleAttr);
   }
@@ -84,16 +102,26 @@ public class SafeDrawerLayout extends DrawerLayout {
     }
   }
 
+  /**
+   * Returns the consumer that currently receives the first measure failure of the process. By
+   * default it records a non-fatal in Crashlytics. For tests.
+   */
   @VisibleForTesting
   public static Consumer<RuntimeException> reporterForTesting() {
     return reporter;
   }
 
+  /**
+   * Replaces the consumer that receives the first measure failure of the process. For tests.
+   *
+   * @param testReporter the consumer to use
+   */
   @VisibleForTesting
   public static void setReporterForTesting(Consumer<RuntimeException> testReporter) {
     reporter = testReporter;
   }
 
+  /** Forgets that a failure was already reported, so the next one is reported again. For tests. */
   @VisibleForTesting
   public static void resetReported() {
     REPORTED.set(false);

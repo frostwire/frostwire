@@ -36,11 +36,22 @@ import com.frostwire.android.R;
 /** AbstractDialog updated for AndroidX compatibility. */
 public abstract class AbstractDialog extends DialogFragment {
 
+  /**
+   * Fragment tag this dialog is shown with, computed once from the class name by {@link
+   * #getSuggestedTAG(Class)}.
+   */
   protected final String tag;
+
   private final int layoutResId;
 
   private OnDialogClickListener onDialogClickListener;
 
+  /**
+   * Creates the dialog fragment. Its tag is derived from the subclass name with {@link
+   * #getSuggestedTAG(Class)} and the default dialog theme is applied.
+   *
+   * @param layoutResId layout resource set as the dialog's content view in {@code onCreateDialog}
+   */
   public AbstractDialog(@LayoutRes int layoutResId) {
     this.tag = getSuggestedTAG(getClass());
     this.layoutResId = layoutResId;
@@ -69,23 +80,60 @@ public abstract class AbstractDialog extends DialogFragment {
     return dialog;
   }
 
+  /**
+   * Shows the dialog using {@link #tag} as its fragment tag. Must be called on the main thread.
+   *
+   * @param manager fragment manager that hosts the dialog
+   */
   public void show(FragmentManager manager) {
     super.show(manager, tag);
   }
 
+  /**
+   * Called from {@code onCreateDialog} after the layout has been set as the content view;
+   * subclasses find and set up their views here.
+   *
+   * @param dialog the dialog just created
+   * @param savedInstanceState the saved state passed to {@code onCreateDialog}, or null
+   */
   protected abstract void initComponents(Dialog dialog, Bundle savedInstanceState);
 
+  /**
+   * Looks up a view of the dialog's content by id.
+   *
+   * @param dialog the dialog to search
+   * @param id id of the view
+   * @return the view, or null if the dialog has no such view
+   */
   protected final <T extends View> T findView(Dialog dialog, @IdRes int id) {
     return dialog.findViewById(id);
   }
 
+  /**
+   * Reports a click to the {@link OnDialogClickListener}, if there is one. The listener is the one
+   * set with {@link #setOnDialogClickListener}, or else the host that implements it when the dialog
+   * was attached.
+   *
+   * @param tag tag identifying the dialog
+   * @param which identifier of the clicked button, defined by the subclass
+   */
   protected void performDialogClick(String tag, int which) {
     if (onDialogClickListener != null) {
       onDialogClickListener.onDialogClick(tag, which);
     }
   }
 
+  /**
+   * Receives the clicks reported by {@link AbstractDialog#performDialogClick(String, int)}. An
+   * activity that implements it is picked up automatically when the dialog is attached.
+   */
   public interface OnDialogClickListener {
+    /**
+     * Called when a button of a dialog is clicked.
+     *
+     * @param tag tag of the dialog that reported the click
+     * @param which identifier of the clicked button, as defined by the dialog
+     */
     void onDialogClick(String tag, int which);
   }
 
@@ -95,14 +143,29 @@ public abstract class AbstractDialog extends DialogFragment {
     }
   }
 
+  /**
+   * Sets the listener that receives the dialog's clicks, replacing the one inherited from the
+   * attached host.
+   *
+   * @param onDialogClickListener the listener, or null to drop it
+   */
   public void setOnDialogClickListener(OnDialogClickListener onDialogClickListener) {
     this.onDialogClickListener = onDialogClickListener;
   }
 
+  /** Returns the listener that receives the dialog's clicks, or null if there is none. */
   public OnDialogClickListener getOnDialogClickListener() {
     return this.onDialogClickListener;
   }
 
+  /**
+   * Builds a fragment tag from a class name: the simple name in upper case with an underscore
+   * before every upper-case letter but the first, for example {@code EditTextDialog} becomes {@code
+   * EDIT_TEXT_DIALOG}.
+   *
+   * @param clazz class to derive the tag from
+   * @return the tag
+   */
   public static String getSuggestedTAG(Class<?> clazz) {
     StringBuilder sb = new StringBuilder();
     char[] className = clazz.getSimpleName().toCharArray();

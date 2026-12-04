@@ -49,6 +49,12 @@ import java.util.LinkedList;
 import java.util.List;
 
 /**
+ * Base class of FrostWire's activities. Inflates the layout given to the constructor in {@code
+ * onCreate}, wires the {@code R.id.toolbar_main} toolbar as the support action bar (keeping its
+ * title in sync with the activity title), installs edge-to-edge window insets, keeps track of the
+ * tagged fragments attached to it and lets subclasses show icons in option, context and action
+ * menus. All lifecycle methods run on the main thread, as for any activity.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -61,6 +67,11 @@ public abstract class AbstractActivity extends AppCompatActivity {
 
   private static boolean menuIconsVisible = false;
 
+  /**
+   * Creates the activity.
+   *
+   * @param layoutResId layout resource inflated with {@code setContentView} in {@code onCreate}
+   */
   public AbstractActivity(@LayoutRes int layoutResId) {
     this.layoutResId = layoutResId;
     this.fragmentTags = new ArrayList<>();
@@ -92,6 +103,10 @@ public abstract class AbstractActivity extends AppCompatActivity {
     super.onPause();
   }
 
+  /**
+   * Returns whether the activity is between {@code onPause} and the next {@code onResume}. It is
+   * {@code false} before the first {@code onResume}.
+   */
   public boolean isPaused() {
     return paused;
   }
@@ -227,8 +242,21 @@ public abstract class AbstractActivity extends AppCompatActivity {
     }
   }
 
+  /**
+   * Hook called from {@code onCreate} right after the layout has been set, before the toolbar is
+   * installed; subclasses look up and set up their views here. Does nothing by default.
+   *
+   * @param savedInstanceState the state passed to {@code onCreate}, or null
+   */
   protected void initComponents(Bundle savedInstanceState) {}
 
+  /**
+   * Hook called once from {@code onCreate} after the toolbar was installed as the support action
+   * bar and its title set. Not called when the layout has no {@code R.id.toolbar_main}. Does
+   * nothing by default.
+   *
+   * @param toolbar the activity's main toolbar
+   */
   protected void initToolbar(Toolbar toolbar) {}
 
   private void setToolbar() {
@@ -240,10 +268,24 @@ public abstract class AbstractActivity extends AppCompatActivity {
     }
   }
 
+  /**
+   * Looks up a view of this activity's layout by id, with the result cast to the type the caller
+   * expects.
+   *
+   * @param id id of the view
+   * @return the view, or null if the layout has no such view
+   */
   protected final <T extends View> T findView(@IdRes int id) {
     return super.findViewById(id);
   }
 
+  /**
+   * Looks up a fragment hosted in a container of this activity's layout, using the support
+   * FragmentManager.
+   *
+   * @param id id of the fragment's container view (or of the fragment)
+   * @return the fragment, or null if none is found
+   */
   @SuppressWarnings("unchecked")
   protected final <T extends Fragment> T findFragment(@IdRes int id) {
     return (T) getSupportFragmentManager().findFragmentById(id);
@@ -288,10 +330,22 @@ public abstract class AbstractActivity extends AppCompatActivity {
     return null;
   }
 
+  /**
+   * Returns the activity's main toolbar ({@code R.id.toolbar_main}), or null when the layout does
+   * not have one.
+   */
   public final Toolbar findToolbar() {
     return findView(R.id.toolbar_main);
   }
 
+  /**
+   * Replaces the contents of the toolbar placeholder ({@code R.id.toolbar_main_placeholder}) with
+   * {@code view}, laid out as match-parent wide and wrap-content high. Does nothing when the layout
+   * has no placeholder. Call on the main thread.
+   *
+   * @param view view to show in the toolbar, or null to just clear the placeholder
+   * @param gravity {@link android.view.Gravity} flags used for the view inside the placeholder
+   */
   protected final void setToolbarView(View view, int gravity) {
     FrameLayout placeholder = findView(R.id.toolbar_main_placeholder);
     if (placeholder != null) {
@@ -307,6 +361,13 @@ public abstract class AbstractActivity extends AppCompatActivity {
     }
   }
 
+  /**
+   * Shows {@code view} in the toolbar placeholder ({@code R.id.toolbar_main_placeholder}), aligned
+   * start and centered vertically. Replaces whatever the placeholder held; see {@link
+   * #setToolbarView(View, int)}. Call on the main thread.
+   *
+   * @param view view to show in the toolbar, or null to just clear the placeholder
+   */
   protected final void setToolbarView(View view) {
     setToolbarView(view, Gravity.START | Gravity.CENTER_VERTICAL);
   }

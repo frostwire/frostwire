@@ -51,6 +51,15 @@ public final class CustomSeekBarPreference extends DialogPreference {
   private final boolean hasUnlimited;
   private final int unlimitedValue;
 
+  /**
+   * Constructor used by the preference inflater. Reads the {@code fwSeekbarPreference} attributes:
+   * {@code seekbar_startRange}, {@code seekbar_endRange} (defaults 0 and 100), {@code
+   * seekbar_defaultValue}, {@code seekbar_isByteRate}, {@code seekbar_hasUnlimited}, {@code
+   * seekbar_unlimitedValue} and {@code seekbar_pluralUnitResourceId}.
+   *
+   * @param context the context
+   * @param attrs attributes from the preferences XML
+   */
   public CustomSeekBarPreference(Context context, AttributeSet attrs) {
     super(context, attrs);
     setDialogLayoutResource(R.layout.dialog_preference_seekbar_with_checkbox);
@@ -125,6 +134,13 @@ public final class CustomSeekBarPreference extends DialogPreference {
     }
   }
 
+  /**
+   * Dialog of a {@link CustomSeekBarPreference}: a seek bar with the current value and, for
+   * preferences that support it, an Unlimited check box that pins the bar to its end. The value is
+   * shown as bytes per second, as a plural unit, or as Unlimited. The seek bar cannot go below the
+   * preference's start range. Confirming persists the value and notifies the preference's change
+   * listener.
+   */
   public static final class CustomSeekBarPreferenceDialog extends PreferenceDialogFragment {
 
     private static final String START_RANGE = "startRange";
@@ -150,6 +166,12 @@ public final class CustomSeekBarPreference extends DialogPreference {
     private CheckBox mUnlimitedCheckbox;
     private TextView mCurrentValueTextView;
 
+    /**
+     * Creates the dialog for a preference, passing its settings in the fragment arguments.
+     *
+     * @param preference the preference to edit
+     * @return the dialog, not yet shown
+     */
     public static CustomSeekBarPreferenceDialog newInstance(
         final CustomSeekBarPreference preference) {
       CustomSeekBarPreferenceDialog fragment = new CustomSeekBarPreferenceDialog();
@@ -168,6 +190,10 @@ public final class CustomSeekBarPreference extends DialogPreference {
       return fragment;
     }
 
+    /**
+     * Empty constructor required by the fragment framework; use {@link
+     * #newInstance(CustomSeekBarPreference)}.
+     */
     public CustomSeekBarPreferenceDialog() {}
 
     @Override

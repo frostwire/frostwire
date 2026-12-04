@@ -37,6 +37,12 @@ import com.frostwire.util.Ref;
 import com.google.android.material.tabs.TabLayout;
 
 /**
+ * The search box of the Search tab: a {@link ClearableEditTextView} plus a tab row to pick the file
+ * type (audio, videos, pictures, applications, documents, torrents, in that order) with a result
+ * counter on each tab. Pressing Enter or picking a suggestion starts a search with the last media
+ * type filter and reports it to the {@link OnSearchListener}. When it gets focus it shows the
+ * keyboard and may auto-paste a magnet link or URL from the clipboard. Use on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -71,6 +77,12 @@ public class SearchInputView extends LinearLayout {
     }
   }
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param set attributes from the layout XML
+   */
   public SearchInputView(Context context, AttributeSet set) {
     super(context, set);
     this.textInputListener = new TextInputClickListener(this);
@@ -84,34 +96,59 @@ public class SearchInputView extends LinearLayout {
     toFileTypeTab.put(Constants.FILE_TYPE_TORRENTS, FileTypeTab.TAB_TORRENTS);
   }
 
+  /**
+   * Sets whether the soft keyboard is shown after the user pastes text into the search field.
+   *
+   * @param show true to show the keyboard after a paste
+   */
   public void setShowKeyboardOnPaste(boolean show) {
     textInput.setShowKeyboardOnPaste(show);
   }
 
+  /**
+   * Sets the listener told about searches, file type changes and clears.
+   *
+   * @param listener the listener, or null for none
+   */
   public void setOnSearchListener(OnSearchListener listener) {
     this.onSearchListener = listener;
   }
 
+  /** Returns whether the search field has no text. */
   public boolean isEmpty() {
     return textInput.getText().length() == 0;
   }
 
+  /** Returns the text typed in the search field, empty if none. */
   public String getText() {
     return textInput.getText();
   }
 
+  /**
+   * Sets the hint of the search field. The view itself resets it to its default hint whenever a
+   * file type tab is picked or a search starts.
+   *
+   * @param hint the hint text
+   */
   public void setHint(String hint) {
     textInput.setHint(hint);
   }
 
+  /**
+   * Replaces the text of the search field. Does not start a search.
+   *
+   * @param text the new text
+   */
   public void setText(String text) {
     textInput.setText(text);
   }
 
+  /** Makes the search field visible. */
   public void showTextInput() {
     textInput.setVisibility(View.VISIBLE);
   }
 
+  /** Hides the search field (GONE); the file type tabs stay. */
   public void hideTextInput() {
     textInput.setVisibility(View.GONE);
   }
@@ -218,6 +255,12 @@ public class SearchInputView extends LinearLayout {
     textInput.setHint(searchFiles + " " + orEnterYTorSCUrl);
   }
 
+  /**
+   * Selects the tab of a file type and remembers it as the selected file type. Does nothing visible
+   * if the type is unknown or the view was not inflated.
+   *
+   * @param mediaTypeId one of the {@code Constants.FILE_TYPE_*} values
+   */
   public void selectTabByMediaType(final byte mediaTypeId) {
     selectedFileType = mediaTypeId;
     if (toFileTypeTab != null) {
@@ -231,6 +274,12 @@ public class SearchInputView extends LinearLayout {
     }
   }
 
+  /**
+   * Selects the tab next to the selected one, wrapping around at the ends (six tabs), and records
+   * its file type as the selected one. Used to swipe between file types.
+   *
+   * @param right true for the next tab to the right, false for the previous one
+   */
   public void switchToThe(boolean right) {
     int currentTabPosition = tabLayout.getSelectedTabPosition();
     int nextTabPosition = (right ? ++currentTabPosition : --currentTabPosition) % 6;
@@ -244,6 +293,10 @@ public class SearchInputView extends LinearLayout {
     }
   }
 
+  /**
+   * Returns the file type of the selected tab, as a {@code Constants.FILE_TYPE_*} value. Starts as
+   * torrents.
+   */
   public int getSelectedFileType() {
     return selectedFileType;
   }
@@ -253,14 +306,41 @@ public class SearchInputView extends LinearLayout {
     onMediaTypeSelected(fileType);
   }
 
+  /** Callbacks of a {@link SearchInputView}. */
   public interface OnSearchListener {
+    /**
+     * Called when the user starts a search, with a non-empty trimmed query.
+     *
+     * @param v the search view
+     * @param query the query text
+     * @param mediaTypeId the media type filter applied, a {@code Constants.FILE_TYPE_*} value
+     */
     void onSearch(View v, String query, int mediaTypeId);
 
+    /**
+     * Called when a file type tab is selected or reselected.
+     *
+     * @param v the search view
+     * @param mediaTypeId the {@code Constants.FILE_TYPE_*} value of the tab
+     */
     void onMediaTypeSelected(View v, int mediaTypeId);
 
+    /**
+     * Called when the user presses the clear button of the search field.
+     *
+     * @param v the search view
+     */
     void onClear(View v);
   }
 
+  /**
+   * Shows a result count on the tab of a file type: the number, or {@code +1k} above 999. The tab
+   * is updated on the UI thread (posted at the front of its queue), so this can be called from any
+   * thread.
+   *
+   * @param fileType one of the {@code Constants.FILE_TYPE_*} values
+   * @param numFiles number of results for that type
+   */
   public void updateFileTypeCounter(byte fileType, int numFiles) {
     try {
       String attemptBelow1k;
@@ -287,6 +367,13 @@ public class SearchInputView extends LinearLayout {
     }
   }
 
+  /**
+   * Shows or hides the row of file type tabs with their counters. Must be called on the UI thread:
+   * a visibility change from another thread races the measure pass (frostwire/frostwire#1384), so
+   * it is enforced with {@code ensureUIThreadOrCrash}.
+   *
+   * @param fileTypeCountersVisible true to show the tabs
+   */
   public void setFileTypeCountersVisible(boolean fileTypeCountersVisible) {
     // A visibility change off the main thread races measure() on every ancestor and makes it
     // throw "did not set the measured dimension" (frostwire/frostwire#1384).

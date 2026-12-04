@@ -43,6 +43,14 @@ import com.frostwire.util.TaskThrottle;
 import java.util.concurrent.ExecutorService;
 
 /**
+ * Draws a honeycomb of hexagonal cubes, one per piece of a torrent: downloaded pieces are filled
+ * with the "full" color, the others with the "empty" color, or red or orange when they are set to
+ * skip or to high priority. The grid is sized to fit all the pieces in the view's padded area. The
+ * hive is rendered into a bitmap on a dedicated two thread executor, throttled to once per 100 ms,
+ * and then invalidated on the UI thread; the selected piece is drawn directly over it. Colors come
+ * from the {@code hexhive_*} XML attributes.
+ *
+ * @param <T> type of the data the {@link HexDataAdapter} is refreshed with
  * @author aldenml
  * @author gubatron
  * @author marcelinkaaa Created on 11/23/17.
@@ -71,6 +79,10 @@ public class HexHiveView<T> extends View {
   /** Told which piece was tapped, on the UI thread. */
   public interface OnPieceTapListener {
     /**
+     * Called when the user taps the hive.
+     *
+     * @param piece the tapped piece, now the selected one, or -1 for a tap off the pieces, which
+     *     clears the selection
      * @param piece the tapped piece, now the selected one, or -1 for a tap off the pieces, which
      *     clears the selection
      */
@@ -124,6 +136,17 @@ public class HexHiveView<T> extends View {
     return 2 * sideLength;
   }
 
+  /**
+   * Computes the side length of the hexagons so that a given number of them fill most of an area:
+   * the area is divided by the area of a regular hexagon of side s (3/2 * sqrt(3) * s squared), and
+   * the result is scaled down to leave room for gaps, to 90% normally, 85% under 50 hexagons and
+   * 80% under 15.
+   *
+   * @param width width of the drawing area, in pixels
+   * @param height height of the drawing area, in pixels
+   * @param numHexagons number of hexagons to fit, must be positive
+   * @return the side length in pixels
+   */
   public static float getHexagonSideLength(
       final int width, final int height, final int numHexagons) {
     final float THREE_HALVES_SQRT_OF_THREE = 2.59807621135f;
@@ -147,6 +170,14 @@ public class HexHiveView<T> extends View {
     return preliminarySideLength * spaceToUse;
   }
 
+  /**
+   * Constructor used by the layout inflater. Reads the {@code hexhive_hexBorderColor}, {@code
+   * hexhive_emptyColor} and {@code hexhive_fullColor} attributes (with defaults) and enables a
+   * hardware layer for the view.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML, may be null
+   */
   public HexHiveView(Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
     setLayerType(LAYER_TYPE_HARDWARE, null);
@@ -195,6 +226,12 @@ public class HexHiveView<T> extends View {
   }
 
   /**
+   * Finds the piece drawn at a point.
+   *
+   * @param x horizontal coordinate in view pixels
+   * @param y vertical coordinate in view pixels
+   * @return the piece index (0-based), or -1 if the point is on no piece: in the padding, past the
+   *     last cube of a row, below the last row, or before any layout exists
    * @return the piece whose cube is at ({@code x}, {@code y}) in view coordinates, or -1 for none
    *     (padding, past a row's last cube, below the last row, or no layout yet)
    */
@@ -252,6 +289,10 @@ public class HexHiveView<T> extends View {
     return true;
   }
 
+  /**
+   * Returns whether the hive has computed its layout and finished rendering its first bitmap, so
+   * that {@link #pieceAt} and {@link #pieceCenter} give meaningful answers.
+   */
   public boolean ready() {
     return DP != null && compressedBitmap != null;
   }
@@ -318,6 +359,15 @@ public class HexHiveView<T> extends View {
     canvas.drawPath(path, selectedBorderPaint);
   }
 
+  /**
+   * Re-renders the hive from the adapter's current state. Call on the UI thread. Does nothing until
+   * the view has a size. The first call with a size fixes the grid layout from the adapter's total
+   * count. The drawing runs on a background executor (at most once every 100 ms; calls inside that
+   * window are dropped) and the view is invalidated on the UI thread when it is done. Cubes get 3D
+   * shading only up to 600 pieces.
+   *
+   * @param hexDataAdapter the pieces to draw; null is ignored once a layout exists
+   */
   public void updateData(HexDataAdapter<T> hexDataAdapter) {
     int canvasWidth = getWidth();
     int canvasHeight = getHeight();
@@ -354,13 +404,34 @@ public class HexHiveView<T> extends View {
     }
   }
 
+  /**
+   * Supplies the state of the pieces to a {@link HexHiveView}. Its methods are read from the render
+   * thread as well as the UI thread, so implementations must tolerate that.
+   *
+   * @param <T> type of the data the adapter is refreshed with
+   */
   public interface HexDataAdapter<T> {
+    /**
+     * Replaces the adapter's data with a new snapshot of the pieces.
+     *
+     * @param data the new state
+     */
     void updateData(T data);
 
+    /** Returns the number of pieces, that is the number of hexagons to draw. */
     int getTotalHexagonsCount();
 
+    /**
+     * Returns the number of pieces already downloaded; a negative value makes the hive skip the
+     * render.
+     */
     int getFullHexagonsCount();
 
+    /**
+     * Returns whether a piece is downloaded.
+     *
+     * @param hexOffset index of the piece, 0-based
+     */
     boolean isFull(int hexOffset);
 
     /**

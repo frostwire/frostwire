@@ -29,11 +29,21 @@ import com.frostwire.android.R;
 import com.frostwire.android.offers.SupportOffer;
 
 /**
+ * Row of the navigation menu that promotes a {@link SupportOffer}: a headline, a subtitle and
+ * either a text badge or an icon. Its layout ({@code view_ad_menuitem}) is inflated into the view
+ * once it has been inflated from XML.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class AdMenuItemView extends RelativeLayout {
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param set attributes from the layout XML
+   */
   public AdMenuItemView(Context context, AttributeSet set) {
     super(context, set);
   }
@@ -45,6 +55,13 @@ public class AdMenuItemView extends RelativeLayout {
     View.inflate(getContext(), R.layout.view_ad_menuitem, this);
   }
 
+  /**
+   * Fills the row from an offer: sets headline and subtitle from the offer's string resources and
+   * shows the badge text if the offer has one, else its icon, else neither. Call on the main
+   * thread.
+   *
+   * @param offer the offer to show
+   */
   public void bind(SupportOffer offer) {
     TextView textHeadline = findViewById(R.id.view_ad_menu_item_headline);
     TextView textSubtitle = findViewById(R.id.view_ad_menu_item_subtitle);

@@ -19,9 +19,16 @@
 package com.frostwire.android.gui.views;
 
 /**
+ * Receives periodic ticks from {@link TimerService}. Ticks are delivered on the UI thread.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface TimerObserver {
+  /**
+   * Called every interval of the subscription. Runs on the UI thread, so it must not block. For
+   * views, fragments and activities the tick is skipped while they are hidden or paused, see {@link
+   * TimerSubscription#onTime()}.
+   */
   void onTime();
 }

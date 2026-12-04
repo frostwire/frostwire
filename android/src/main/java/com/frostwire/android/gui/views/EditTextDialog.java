@@ -38,7 +38,14 @@ import com.frostwire.android.gui.util.UIUtils;
  */
 public final class EditTextDialog extends AbstractDialog {
 
+  /** Receives the outcome of the dialog. */
   public interface TextViewInputDialogCallback {
+    /**
+     * Called when the user presses the positive or the cancel button, on the main thread.
+     *
+     * @param value the text typed by the user, or null when the dialog was cancelled
+     * @param cancelled true if the user cancelled the dialog
+     */
     void onDialogSubmitted(String value, boolean cancelled);
   }
 
@@ -51,10 +58,28 @@ public final class EditTextDialog extends AbstractDialog {
   private static TextViewInputDialogCallback callback;
   private EditText inputEditText;
 
+  /**
+   * Creates the dialog, which uses the {@code dialog_default_input} layout. Configure it with
+   * {@link #init} before showing it.
+   */
   public EditTextDialog() {
     super(R.layout.dialog_default_input);
   }
 
+  /**
+   * Configures the dialog; call before showing it. The values are saved and restored with the
+   * fragment state, but the callback is kept in a static field and is lost if the process is
+   * recreated. The callback is called once, then dropped.
+   *
+   * @param titleStringId string resource of the title
+   * @param messageStringId string resource shown as the hint of the input field
+   * @param positiveButtonStringId string resource of the positive (submit) button label
+   * @param cancelable whether the cancel button is shown
+   * @param multilineInput whether the input may show up to 5 lines instead of 1
+   * @param optionalEditTextValue initial text of the input, may be null or empty
+   * @param cb callback that receives the result
+   * @return this dialog
+   */
   public EditTextDialog init(
       int titleStringId,
       int messageStringId,

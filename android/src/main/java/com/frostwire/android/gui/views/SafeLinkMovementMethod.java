@@ -31,6 +31,12 @@ public class SafeLinkMovementMethod extends LinkMovementMethod {
 
   private static SafeLinkMovementMethod instance;
 
+  /**
+   * Returns the shared instance, created on first use. The lazy creation is not synchronized; call
+   * on the main thread, as text views do.
+   *
+   * @return the instance
+   */
   public static SafeLinkMovementMethod getInstance() {
     if (instance == null) {
       instance = new SafeLinkMovementMethod();

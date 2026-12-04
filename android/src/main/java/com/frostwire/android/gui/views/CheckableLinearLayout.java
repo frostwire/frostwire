@@ -37,6 +37,12 @@ public final class CheckableLinearLayout extends LinearLayout implements Checkab
 
   private boolean mChecked = false;
 
+  /**
+   * Constructor used by the layout inflater. The view starts unchecked.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public CheckableLinearLayout(Context context, AttributeSet attrs) {
     super(context, attrs);
   }

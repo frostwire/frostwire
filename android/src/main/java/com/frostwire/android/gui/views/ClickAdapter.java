@@ -26,6 +26,13 @@ import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 
 /**
+ * One listener for the click-like callbacks of views and dialogs (click, long click, key, dialog
+ * button, checked change) that holds its owner through a weak reference. The final framework
+ * callbacks resolve the owner and, if it is still alive, forward to the overloads that receive it,
+ * so the listener never keeps an Activity or Fragment from being garbage collected and subclasses
+ * do not need a static nested class. When the owner is gone the callback does nothing (the boolean
+ * callbacks return false). Callbacks run on the thread of the event, normally the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -36,8 +43,14 @@ public abstract class ClickAdapter<T>
         DialogInterface.OnClickListener,
         CompoundButton.OnCheckedChangeListener {
 
+  /** Weak reference to the owner given to the constructor. */
   protected final WeakReference<T> ownerRef;
 
+  /**
+   * Creates the listener.
+   *
+   * @param owner object the callbacks are forwarded to; only weakly referenced
+   */
   public ClickAdapter(T owner) {
     this.ownerRef = Ref.weak(owner);
   }
@@ -78,19 +91,58 @@ public abstract class ClickAdapter<T>
     }
   }
 
+  /**
+   * Called when a view is clicked and the owner is still alive. Does nothing by default.
+   *
+   * @param owner the owner
+   * @param v the clicked view
+   */
   public void onClick(T owner, View v) {}
 
+  /**
+   * Called when a view is long clicked and the owner is still alive.
+   *
+   * @param owner the owner
+   * @param v the long clicked view
+   * @return true if the event was consumed; false by default
+   */
   @SuppressWarnings("unused")
   public boolean onLongClick(T owner, View v) {
     return false;
   }
 
+  /**
+   * Called when a hardware key event reaches the view and the owner is still alive.
+   *
+   * @param owner the owner
+   * @param v the view that has focus
+   * @param keyCode the key code
+   * @param event the key event
+   * @return true if the event was consumed; false by default
+   */
   public boolean onKey(T owner, View v, int keyCode, KeyEvent event) {
     return false;
   }
 
+  /**
+   * Called when a dialog button or list item is clicked and the owner is still alive. Does nothing
+   * by default.
+   *
+   * @param owner the owner
+   * @param dialog the dialog that received the click
+   * @param which the button that was clicked ({@code DialogInterface.BUTTON_*}) or the position of
+   *     the clicked item
+   */
   @SuppressWarnings("unused")
   public void onClick(T owner, DialogInterface dialog, int which) {}
 
+  /**
+   * Called when a compound button changes state and the owner is still alive. Does nothing by
+   * default.
+   *
+   * @param owner the owner
+   * @param buttonView the button that changed
+   * @param isChecked the new state
+   */
   public void onCheckedChanged(T owner, CompoundButton buttonView, boolean isChecked) {}
 }

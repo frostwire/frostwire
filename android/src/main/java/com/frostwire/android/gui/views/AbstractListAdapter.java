@@ -67,9 +67,24 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
   private final RadioButtonOnCheckedChangeListener radioButtonCheckedChangeListener;
   private OnItemCheckedListener<T> onItemCheckedListener;
   private ListAdapterFilter<T> filter;
+
+  /**
+   * Monitor guarding structural changes of {@link #visualList}, {@link #fullList} and {@link
+   * #checked} made by this class from {@code addList}, {@code addToFullList}, {@code addItem},
+   * {@code deleteItem} and {@code clear}.
+   */
   protected final Object listLock = new Object();
+
+  /**
+   * Items currently shown by the list (after filtering); what {@link #getCount()} and {@link
+   * #getItem(int)} read.
+   */
   protected final List<T> visualList;
+
+  /** All the items of the adapter, including the ones hidden by the current filter. */
   protected final List<T> fullList;
+
+  /** Items currently checked with the row check boxes, see {@link #getChecked()}. */
   protected final Set<T> checked;
 
   // Mutable
@@ -93,43 +108,74 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     this.checked.addAll(checked);
   }
 
+  /**
+   * Creates the adapter with an initial set of items, all of them visible and none checked.
+   *
+   * @param context context used to inflate rows
+   * @param viewItemId layout resource of the item, inflated inside the selectable row container
+   * @param fullList initial items; the list is copied
+   */
   public AbstractListAdapter(Context context, int viewItemId, List<T> fullList) {
     this(context, viewItemId, fullList, new HashSet<>());
   }
 
+  /**
+   * Creates an empty adapter.
+   *
+   * @param context context used to inflate rows
+   * @param viewItemId layout resource of the item, inflated inside the selectable row container
+   */
   public AbstractListAdapter(Context context, int viewItemId) {
     this(context, viewItemId, new ArrayList<>(), new HashSet<>());
   }
 
+  /** Returns the layout resource of the item given to the constructor. */
   protected int getViewItemId() {
     return viewItemId;
   }
 
+  /** Always true: the item id is its position in the visual list, see {@link #getItemId(int)}. */
   public boolean hasStableIds() {
     return true;
   }
 
+  /** Always true: every row is enabled unless a subclass says otherwise. */
   public boolean areAllItemsEnabled() {
     return true;
   }
 
+  /**
+   * Always true: every row is enabled unless a subclass says otherwise.
+   *
+   * @param position position of the row in the visual list
+   */
   public boolean isEnabled(int position) {
     return true;
   }
 
+  /**
+   * Always 0: all rows use the same view type unless a subclass overrides it together with {@link
+   * #getViewTypeCount()}.
+   *
+   * @param position position of the row in the visual list
+   */
   public int getItemViewType(int position) {
     return 0;
   }
 
+  /** Always 1, see {@link #getItemViewType(int)}. */
   public int getViewTypeCount() {
     return 1;
   }
 
+  /** Returns true when the visual list has no items, that is when {@link #getCount()} is 0. */
   public boolean isEmpty() {
     return getCount() == 0;
   }
 
   /**
+   * Returns the live set of items checked with the row check boxes (not a copy).
+   *
    * @return List of items chosen with checkboxes.
    */
   public Set<T> getChecked() {
@@ -137,21 +183,34 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
   }
 
   /**
+   * Returns the item whose radio button was selected last, or null if none is selected.
+   *
    * @return The last item selected on a radio button.
    */
   public T getSelectedItem() {
     return getItem(lastSelectedRadioButtonIndex);
   }
 
+  /**
+   * Replaces the set of checked items with a copy of {@code newChecked}. Does not refresh the
+   * views.
+   *
+   * @param newChecked items to be checked; must not be null
+   */
   public void setChecked(Set<T> newChecked) {
     checked.clear();
     checked.addAll(newChecked);
   }
 
+  /** Returns the number of checked items, 0 if none. */
   public int getCheckedCount() {
     return (checked == null || checked.isEmpty()) ? 0 : checked.size();
   }
 
+  /**
+   * Unchecks every item. When something was checked, the refresh of the views is posted to the UI
+   * thread with {@code notifyDataSetChanged}, so this can be called from any thread.
+   */
   public void clearChecked() {
     if (checked != null && checked.size() > 0) {
       checked.clear();
@@ -159,6 +218,10 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     }
   }
 
+  /**
+   * Checks every item of the visual list and refreshes the views. Must be called on the UI thread
+   * (enforced with {@code ensureUIThreadOrCrash}).
+   */
   public void checkAll() {
     ensureUIThreadOrCrash("AbstractListAdapter::checkAll");
     checked.clear();
@@ -168,6 +231,7 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     safeNotifyDataSetChanged();
   }
 
+  /** Returns the context given to the constructor. */
   public Context getContext() {
     return context;
   }
@@ -193,6 +257,11 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     return null;
   }
 
+  /**
+   * Returns the position of an item in the visual list, or -1 if it is not shown.
+   *
+   * @param item item to look for
+   */
   public int getItemPosition(T item) {
     int position = -1;
     try {
@@ -202,6 +271,12 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     return position;
   }
 
+  /**
+   * Returns the position in the visual list of the item bound to a row view, found by comparing the
+   * view's tag with each item. Returns -1 when the view has no tag or its item is not in the list.
+   *
+   * @param view a row view (or a child of it) whose tag was set by {@link #initTouchFeedback}
+   */
   @SuppressWarnings("unchecked")
   public int getViewPosition(View view) {
     T tag = (T) view.getTag();
@@ -219,11 +294,21 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     return result;
   }
 
+  /**
+   * Returns the position itself as the item id.
+   *
+   * @param position position of the row in the visual list
+   */
   public long getItemId(int position) {
     return position;
   }
 
-  /** Adds new results to the existing list. */
+  /**
+   * Adds items to both the visual list and the full list, then refreshes the views. Must be called
+   * on the UI thread (enforced with {@code ensureUIThreadOrCrash}).
+   *
+   * @param l items to add
+   */
   public void addList(List<T> l) {
     ensureUIThreadOrCrash("AbstractListAdapter::addList");
     synchronized (listLock) {
@@ -233,16 +318,35 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     safeNotifyDataSetChanged();
   }
 
+  /**
+   * Appends items to the full list only, without making them visible and without notifying the
+   * views. Synchronized on {@link #listLock}.
+   *
+   * @param l items to add
+   */
   public void addToFullList(List<T> l) {
     synchronized (listLock) {
       fullList.addAll(l);
     }
   }
 
+  /**
+   * Adds an item to the full list and to the visual list, then refreshes the views. Must be called
+   * on the UI thread.
+   *
+   * @param item item to add
+   */
   public void addItem(T item) {
     addItem(item, true);
   }
 
+  /**
+   * Adds an item to the full list and, when {@code visible}, to the visual list, then refreshes the
+   * views. Must be called on the UI thread (enforced with {@code ensureUIThreadOrCrash}).
+   *
+   * @param item item to add
+   * @param visible whether the item is shown right away, as opposed to only kept in the full list
+   */
   public void addItem(T item, boolean visible) {
     ensureUIThreadOrCrash("AbstractListAdapter::addItem(item,visible)");
     synchronized (listLock) {
@@ -267,6 +371,11 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     safeNotifyDataSetChanged();
   }
 
+  /**
+   * Removes all the items and all the checked state, then refreshes the views. Structural changes
+   * are synchronized on {@link #listLock}; the refresh is deferred to the UI thread if needed, see
+   * {@link #safeNotifyDataSetChanged()}.
+   */
   public void clear() {
     synchronized (listLock) {
       if (fullList != null) {
@@ -321,6 +430,11 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     return view;
   }
 
+  /**
+   * Returns a new filter that applies the {@link ListAdapterFilter} set with {@link
+   * #setAdapterFilter(ListAdapterFilter)} to the full list and publishes the matches as the visual
+   * list. Without a {@code ListAdapterFilter} every item matches.
+   */
   public Filter getFilter() {
     return new AbstractListAdapterFilter(this, filter);
   }
@@ -333,23 +447,45 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     this.filter = filter;
   }
 
+  /** Returns whether the row check boxes are shown. */
   public boolean getCheckboxesVisibility() {
     return checkboxesVisibility;
   }
 
+  /**
+   * Shows or hides the check box of every row and refreshes the views.
+   *
+   * @param checkboxesVisibility true to show the check boxes
+   */
   public void setCheckboxesVisibility(boolean checkboxesVisibility) {
     this.checkboxesVisibility = checkboxesVisibility;
     safeNotifyDataSetChanged();
   }
 
+  /**
+   * Returns whether a click on a row opens its menu instead of calling {@link
+   * #onItemClicked(View)}.
+   */
   public boolean getShowMenuOnClick() {
     return showMenuOnClick;
   }
 
+  /**
+   * Sets whether a click on a row opens its menu (see {@link #getMenuAdapter(View)}) instead of
+   * calling {@link #onItemClicked(View)}.
+   *
+   * @param showMenuOnClick true to open the menu on click
+   */
   public void setShowMenuOnClick(boolean showMenuOnClick) {
     this.showMenuOnClick = showMenuOnClick;
   }
 
+  /**
+   * Sets whether a long click on a row opens its menu (see {@link #getMenuAdapter(View)}) before
+   * falling back to {@link #onItemLongClicked(View)}.
+   *
+   * @param showMenuOnLongClick true to try the menu on long click
+   */
   public void setShowMenuOnLongClick(boolean showMenuOnLongClick) {
     this.showMenuOnLongClick = showMenuOnLongClick;
   }
@@ -377,6 +513,13 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     return false;
   }
 
+  /**
+   * Called when the check box or radio button of a row changes. Updates the checked set (or the
+   * selected radio button), invalidates the views and notifies the {@link OnItemCheckedListener}.
+   *
+   * @param v the check box or radio button that changed; its tag holds the item
+   * @param isChecked the new state
+   */
   @SuppressWarnings("unchecked")
   protected void onItemChecked(View v, boolean isChecked) {
     if (v instanceof RadioButton) {
@@ -475,10 +618,28 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     }
   }
 
+  /**
+   * Binds a row to its item with the adapter's own click, long click and key listeners; see {@link
+   * #initTouchFeedback(View, Object, OnClickListener, OnLongClickListener, OnKeyListener)}.
+   *
+   * @param v the row view
+   * @param item the item shown in the row
+   */
   protected void initTouchFeedback(View v, T item) {
     initTouchFeedback(v, item, viewOnClickListener, viewOnLongClickListener, viewOnKeyListener);
   }
 
+  /**
+   * Sets the item as the tag and the given listeners on a view and, recursively, on all its
+   * descendants, so that touching any part of the row triggers the row's behavior. Check boxes are
+   * skipped. Does nothing when {@code v} is null.
+   *
+   * @param v the row view
+   * @param item the item shown in the row, stored as the tag of every view visited
+   * @param clickListener click listener to set
+   * @param longClickListener long click listener to set
+   * @param keyListener key listener to set
+   */
   protected void initTouchFeedback(
       View v,
       T item,
@@ -504,6 +665,13 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     }
   }
 
+  /**
+   * Checks or unchecks one item of the visual list, without refreshing the views. Does nothing when
+   * there is no item at that position.
+   *
+   * @param checkedOffset position of the item in the visual list
+   * @param checked true to check the item, false to uncheck it
+   */
   public void setChecked(int checkedOffset, boolean checked) {
     final T item = getItem(checkedOffset);
     if (item != null) {
@@ -525,14 +693,33 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     return null;
   }
 
+  /** Listener notified when the user checks or unchecks a row's check box or radio button. */
   public interface OnItemCheckedListener<T> {
+    /**
+     * Called when a row's check box or radio button changes.
+     *
+     * @param v the check box or radio button
+     * @param item the item of the row
+     * @param checked the new state
+     */
     void onItemChecked(View v, T item, boolean checked);
   }
 
+  /**
+   * Sets the listener notified when a row is checked or unchecked.
+   *
+   * @param onItemCheckedListener the listener, or null for none
+   */
   public void setOnItemCheckedListener(OnItemCheckedListener<T> onItemCheckedListener) {
     this.onItemCheckedListener = onItemCheckedListener;
   }
 
+  /**
+   * Shows the menu of a row in a dialog, if {@link #getMenuAdapter(View)} returns a non-empty menu.
+   *
+   * @param v the row view the menu is for
+   * @return true if a menu was shown, false if the row has none
+   */
   public boolean showMenu(View v) {
     MenuAdapter adapter = getMenuAdapter(v);
     if (adapter != null && adapter.getCount() > 0) {
@@ -636,10 +823,24 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     }
   }
 
+  /**
+   * Sets which row has its radio button selected. Takes effect the next time the rows are bound.
+   *
+   * @param index position of the selected row, or -1 for none
+   */
   public void setLastSelectedRadioButton(int index) {
     lastSelectedRadioButtonIndex = index;
   }
 
+  /**
+   * Binds the row's radio button, if the row layout has one: shows it, tags it with the item and
+   * selects it when {@code position} is the last selected index, without triggering the change
+   * listener.
+   *
+   * @param view the row view
+   * @param tag the item shown in the row
+   * @param position position of the row
+   */
   protected void initRadioButton(View view, T tag, int position) {
     final RadioButton radioButton = findView(view, R.id.view_selectable_list_item_radiobutton);
     if (radioButton != null) {
@@ -654,6 +855,7 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
     }
   }
 
+  /** Returns the position of the row whose radio button is selected, or -1 when none has been. */
   public int getLastSelectedRadioButtonIndex() {
     return lastSelectedRadioButtonIndex;
   }
@@ -668,6 +870,12 @@ public abstract class AbstractListAdapter<T> extends BaseAdapter implements Filt
         });
   }
 
+  /**
+   * Calls {@code notifyDataSetChanged}, and if that throws {@code IllegalStateException} (for
+   * example because the list view is computing its layout) retries later on the UI thread of the
+   * adapter's context when that is an Activity, via the MISC handler thread. Meant to be called on
+   * the UI thread.
+   */
   public void safeNotifyDataSetChanged() {
     try {
       notifyDataSetChanged();

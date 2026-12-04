@@ -39,8 +39,16 @@ import com.frostwire.android.util.SystemUtils;
 import com.frostwire.util.TaskThrottle;
 
 /**
- * See also Apollo's BaseActivity and StopAndHideBottomActionBarListener if you're trying to update
- * the mini player in My Music.
+ * Compact music player bar: cover art, title, artist and previous, play/pause and next buttons,
+ * driven by the music playback service. It hides itself (GONE) when there is no current track and
+ * shows itself again when there is one. It refreshes through {@link #getRefresher()}, which the
+ * main activity subscribes to {@link TimerService} every {@link #REFRESHER_INTERVAL_IN_SECS}
+ * second(s); the music service and the media player are queried on the UI thread and the file
+ * descriptor lookup is done on the MISC handler thread. Tapping the cover or the title opens the
+ * audio player.
+ *
+ * <p>See also Apollo's BaseActivity and StopAndHideBottomActionBarListener if you're trying to
+ * update the mini player in My Music.
  *
  * @author gubatron
  * @author aldenml
@@ -48,8 +56,10 @@ import com.frostwire.util.TaskThrottle;
  */
 public class MiniPlayerView extends LinearLayout {
 
+  /** Seconds between refreshes of the player bar when it is subscribed to {@link TimerService}. */
   public static final int REFRESHER_INTERVAL_IN_SECS =
       1; // See MainActivity.initComponents(), that's where the subscription to the timer service
+
   // happens
   private TextView titleText;
   private TextView artistText;
@@ -59,11 +69,21 @@ public class MiniPlayerView extends LinearLayout {
   private long currentAlbumId = -1;
   private final TimerObserver refresher;
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param set attributes from the layout XML
+   */
   public MiniPlayerView(Context context, AttributeSet set) {
     super(context, set);
     refresher = this::refresherOnTime;
   }
 
+  /**
+   * Returns the observer that refreshes the bar from the current playback state, to be subscribed
+   * to {@link TimerService}. It is the same instance on every call.
+   */
   public TimerObserver getRefresher() {
     return refresher;
   }
@@ -168,6 +188,12 @@ public class MiniPlayerView extends LinearLayout {
     playPauseButton.setBackgroundResource(notifierResourceId);
   }
 
+  /**
+   * Refreshes the bar from the playback service. Call on the UI thread. Does nothing while the
+   * music playback service is not running. Otherwise reads the playing flag and the album id, loads
+   * the current track's descriptor on the MISC handler thread and then, back on the UI thread,
+   * shows or hides the view and updates the title and artist.
+   */
   public void refresherOnTime() {
     if (!MusicUtils.isMusicPlaybackServiceRunning()) {
       return;

@@ -27,6 +27,9 @@ import android.content.DialogInterface;
 import com.frostwire.util.Logger;
 
 /**
+ * Shows a {@link MenuAdapter} as a dialog list. Choosing an entry runs its {@link MenuAction} and
+ * dismisses the dialog; cancelling just dismisses it. Meant to be used on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -39,10 +42,21 @@ public class MenuBuilder
 
   private AlertDialog dialog;
 
+  /**
+   * Creates the builder.
+   *
+   * @param adapter the menu to show
+   */
   public MenuBuilder(MenuAdapter adapter) {
     this.adapter = adapter;
   }
 
+  /**
+   * Builds the dialog and shows it, unless the host activity is finishing or destroyed (found by
+   * unwrapping the adapter's context), in which case it is only logged. Call on the main thread.
+   *
+   * @return the dialog, which may not have been shown
+   */
   public AlertDialog show() {
     createDialog();
     if (!canShowDialog(adapter.getContext())) {
@@ -53,12 +67,23 @@ public class MenuBuilder
     return dialog;
   }
 
+  /**
+   * Runs the action of the chosen entry, then dismisses the dialog.
+   *
+   * @param dialog the dialog that was clicked
+   * @param which position of the chosen entry
+   */
   public void onClick(DialogInterface dialog, int which) {
     MenuAction item = adapter.getItem(which);
     item.onClick();
     cleanup();
   }
 
+  /**
+   * Dismisses the dialog when the user cancels it.
+   *
+   * @param dialog the cancelled dialog
+   */
   public void onCancel(DialogInterface dialog) {
     cleanup();
   }

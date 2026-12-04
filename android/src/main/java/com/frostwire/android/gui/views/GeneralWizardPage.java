@@ -31,6 +31,12 @@ import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 
 /**
+ * First page of the first-run wizard: welcome message, the storage location (only shown when the
+ * platform uses the Storage Access Framework) and the options to seed finished torrents, and to do
+ * so only on Wi-Fi. The Wi-Fi option is enabled only while seeding is checked. It is always
+ * complete. Has no previous page; the choices are written to the configuration in {@link
+ * #finish()}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -41,6 +47,12 @@ public class GeneralWizardPage extends RelativeLayout implements WizardPageView 
   private CheckBox checkSeedFinishedTorrents;
   private CheckBox checkSeedFinishedTorrentsWifiOnly;
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public GeneralWizardPage(Context context, AttributeSet attrs) {
     super(context, attrs);
   }
@@ -86,6 +98,12 @@ public class GeneralWizardPage extends RelativeLayout implements WizardPageView 
     this.listener = listener;
   }
 
+  /**
+   * Shows a new storage location on the page, for example after the user picked another folder.
+   * Only updates the text; nothing is saved here. Call on the main thread.
+   *
+   * @param newLocation the path or description to display
+   */
   public void updateStoragePathTextView(String newLocation) {
     textStoragePath.setText(newLocation);
   }
@@ -142,6 +160,11 @@ public class GeneralWizardPage extends RelativeLayout implements WizardPageView 
         getContext().getString(R.string.welcome_to_frostwire, basicOrPlus));
   }
 
+  /**
+   * Tells the {@link OnCompleteListener}, if any, whether the page is complete.
+   *
+   * @param complete true if the user may continue
+   */
   protected void onComplete(boolean complete) {
     if (listener != null) {
       listener.onComplete(this, complete);

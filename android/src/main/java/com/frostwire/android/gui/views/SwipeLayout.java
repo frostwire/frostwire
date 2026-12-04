@@ -26,6 +26,13 @@ import android.view.MotionEvent;
 import android.widget.LinearLayout;
 
 /**
+ * Vertical layout that detects horizontal swipes (flings) anywhere over it and reports them to an
+ * {@link OnSwipeListener}, while still dispatching the touch events to its children. A swipe is
+ * mostly horizontal, longer than 100 pixels and faster than 100 pixels per second; a swipe to the
+ * right that starts within the first 70 pixels of the left edge is ignored, so it does not clash
+ * with the navigation drawer's edge gesture. Exceptions thrown while dispatching touches are
+ * swallowed (the event is reported as not handled).
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -39,10 +46,21 @@ public class SwipeLayout extends LinearLayout {
   private GestureDetector detector;
   private OnSwipeListener listener;
 
+  /**
+   * Creates the layout from code.
+   *
+   * @param context the context
+   */
   public SwipeLayout(Context context) {
     this(context, null);
   }
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public SwipeLayout(Context context, AttributeSet attrs) {
     super(context, attrs);
   }
@@ -77,18 +95,30 @@ public class SwipeLayout extends LinearLayout {
     }
   }
 
+  /** Returns the swipe listener, or null if none was set. */
   public OnSwipeListener getOnSwipeListener() {
     return listener;
   }
 
+  /**
+   * Sets the listener told about horizontal swipes.
+   *
+   * @param listener the listener, or null for none
+   */
   public void setOnSwipeListener(OnSwipeListener listener) {
     this.listener = listener;
   }
 
+  /**
+   * Gesture listener that turns a fling into {@link #onSwipeLeft()} or {@link #onSwipeRight()}
+   * using the thresholds described in {@link SwipeLayout}. The fling handler is final; subclasses
+   * only override the two swipe callbacks.
+   */
   public static class SwipeGestureAdapter extends SimpleOnGestureListener {
 
     private MotionEvent lastOnDownEvent = null;
 
+    /** Creates the adapter. */
     public SwipeGestureAdapter() {}
 
     @Override
@@ -124,15 +154,26 @@ public class SwipeLayout extends LinearLayout {
       return false;
     }
 
+    /** Called when the user swiped to the left. Does nothing by default. */
     public void onSwipeLeft() {}
 
+    /**
+     * Called when the user swiped to the right, away from the left edge strip. Does nothing by
+     * default.
+     */
     public void onSwipeRight() {}
   }
 
+  /** Listener of horizontal swipes on a {@link SwipeLayout}. */
   public interface OnSwipeListener {
 
+    /** Called when the user swiped from right to left. */
     void onSwipeLeft();
 
+    /**
+     * Called when the user swiped from left to right, starting at least 70 pixels from the left
+     * edge.
+     */
     void onSwipeRight();
   }
 }

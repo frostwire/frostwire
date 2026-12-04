@@ -25,15 +25,28 @@ import android.graphics.Path;
 import android.graphics.Point;
 
 /**
+ * Draws the round play or stop badge that is laid over a media thumbnail: a translucent white disc
+ * with a dark outline and, inside, a play triangle or a stop square depending on the state. The
+ * paints are static and shared by all instances, so the stroke width set by one painter applies to
+ * all of them. Drawing is done with the canvas given by the caller (the UI thread, in a view's
+ * {@code onDraw}).
+ *
  * @author gubatron
  * @author aldenml
  * @author marcelinkaaa
  */
 public class MediaPlaybackOverlayPainter {
+  /** What the overlay shows. */
   public enum MediaPlaybackState {
+    /** Nothing is drawn. */
     NONE,
+    /** A play triangle in a disc: the media can be played. */
     PLAY,
+    /**
+     * A play triangle in a disc, like {@link #PLAY}: the media is a preview (drawn the same way).
+     */
     PREVIEW,
+    /** A stop square in a disc: the media is playing and can be stopped. */
     STOP
   }
 
@@ -55,18 +68,38 @@ public class MediaPlaybackOverlayPainter {
     paintShapeFill.setAntiAlias(true);
   }
 
+  /** Creates a painter in the {@link MediaPlaybackState#NONE} state. */
   public MediaPlaybackOverlayPainter() {
     this.state = MediaPlaybackState.NONE;
   }
 
+  /**
+   * Sets what the next {@link #drawOverlay} draws.
+   *
+   * @param state the state to show
+   */
   public void setOverlayState(MediaPlaybackState state) {
     this.state = state;
   }
 
+  /**
+   * Sets the stroke width of the disc's outline, shared by every painter.
+   *
+   * @param circleStrokeWidth width in pixels
+   */
   public void setCircleStrokeWidth(int circleStrokeWidth) {
     paintCircleStroke.setStrokeWidth(circleStrokeWidth);
   }
 
+  /**
+   * Draws the badge centered in an area of the given size, according to the current state: nothing
+   * for {@code NONE}, a disc with a triangle for {@code PLAY} and {@code PREVIEW}, a disc with a
+   * square for {@code STOP}.
+   *
+   * @param canvas canvas to draw on
+   * @param width width of the area, in pixels
+   * @param height height of the area, in pixels; the disc's diameter is derived from it
+   */
   public void drawOverlay(Canvas canvas, int width, int height) {
     if (state != MediaPlaybackState.NONE) {
       drawCircle(canvas, width, height);

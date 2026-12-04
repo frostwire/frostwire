@@ -42,12 +42,23 @@ import com.frostwire.bittorrent.BTEngine;
 import java.util.Locale;
 import java.util.Random;
 
-/** Preference for setting incoming connection port range */
+/**
+ * Preference for the range of incoming torrent connection ports. The stored range is read
+ * asynchronously on the CONFIG_MANAGER handler thread and the summary refreshed on the UI thread;
+ * until then the defaults 1024 and 57000 are shown. Changing the range persists it (on the
+ * CONFIG_MANAGER thread) and asks whether to restart the torrent engine now to apply it.
+ */
 public final class PortRangePreference extends DialogPreference {
 
   private int startPort = 1024; // Default values
   private int endPort = 57000;
 
+  /**
+   * Constructor used by the preference inflater; starts loading the stored range.
+   *
+   * @param context the context
+   * @param attrs attributes from the preferences XML
+   */
   public PortRangePreference(Context context, AttributeSet attrs) {
     super(context, attrs);
     setDialogLayoutResource(R.layout.dialog_preference_port_range);
@@ -91,14 +102,24 @@ public final class PortRangePreference extends DialogPreference {
     setSummary(getContext().getString(R.string.port_range_current_range, startPort, endPort));
   }
 
+  /** Returns the first port of the range, 1024 until the stored value has been loaded. */
   public int getStartPort() {
     return startPort;
   }
 
+  /** Returns the last port of the range, 57000 until the stored value has been loaded. */
   public int getEndPort() {
     return endPort;
   }
 
+  /**
+   * Sets the port range. If it differs from the current one it is persisted asynchronously, the
+   * summary is updated and the restart-engine dialog is shown. No validation is done here (the
+   * dialog validates before calling). Call on the main thread.
+   *
+   * @param start first port
+   * @param end last port, equal to {@code start} for a single port
+   */
   public void setPortRange(int start, int end) {
     if (start != startPort || end != endPort) {
       startPort = start;
@@ -236,13 +257,25 @@ public final class PortRangePreference extends DialogPreference {
         });
   }
 
+  /**
+   * Dialog of a {@link PortRangePreference} with two numeric fields for the first and last port and
+   * a button that fills in the defaults 1024 and 57000. On confirm, ports must be between 1024 and
+   * 65535 and the start must not exceed the end, otherwise a toast is shown and nothing is saved.
+   */
   public static final class PortRangePreferenceDialog extends PreferenceDialogFragment {
 
     private EditText startPortEditText;
     private EditText endPortEditText;
 
+    /** Empty constructor required by the fragment framework; use {@link #newInstance(String)}. */
     public PortRangePreferenceDialog() {}
 
+    /**
+     * Creates the dialog for a preference.
+     *
+     * @param key key of the {@link PortRangePreference} the dialog edits
+     * @return the dialog, not yet shown
+     */
     public static PortRangePreferenceDialog newInstance(String key) {
       PortRangePreferenceDialog fragment = new PortRangePreferenceDialog();
       Bundle b = new Bundle(1);

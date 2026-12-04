@@ -32,6 +32,11 @@ import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.util.UIUtils;
 
 /**
+ * Feedback area of the Search tab: a spinner with a Cancel button while a search runs, and, once it
+ * stops, the Retry button, a no-results message and, when a query was made, hints such as trying
+ * other keywords or filters, a no-data-connection message or (Google Play builds) a link to
+ * FrostWire Plus. Layout is inflated from {@code view_search_progress}. Use on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -50,6 +55,12 @@ public class SearchProgressView extends LinearLayout {
   private CurrentQueryReporter currentQueryReporter;
   private boolean isDataUp = true;
 
+  /**
+   * Constructor used by the layout inflater. The view starts with the progress off.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public SearchProgressView(Context context, AttributeSet attrs) {
     super(context, attrs);
     // Start "off" so the first setProgressEnabled(true) always runs startProgress()
@@ -57,10 +68,23 @@ public class SearchProgressView extends LinearLayout {
     this.progressEnabled = false;
   }
 
+  /**
+   * Tells the view whether the device has a data connection; when false the no-data-connection
+   * message is shown instead of the keyword hints after a failed search.
+   *
+   * @param value true if the data connection is up
+   */
   public void setDataUp(boolean value) {
     isDataUp = value;
   }
 
+  /**
+   * Switches between the searching state and the idle state. Enabling always re-applies the
+   * searching UI (spinner, Cancel label, hides the no-results texts). Disabling shows the Retry
+   * label and the no-results feedback, plus the retry hints if a current query is reported.
+   *
+   * @param enabled true while a search is running
+   */
   public void setProgressEnabled(boolean enabled) {
     // Always re-apply UI when enabling so a second search after Retry/Cancel
     // reliably shows the spinner even if the flag was already true.
@@ -76,6 +100,11 @@ public class SearchProgressView extends LinearLayout {
     }
   }
 
+  /**
+   * Sets the listener of the Cancel/Retry button. Call after the view has been inflated.
+   *
+   * @param l the listener
+   */
   public void setCancelOnClickListener(OnClickListener l) {
     buttonCancel.setOnClickListener(l);
   }
@@ -139,6 +168,12 @@ public class SearchProgressView extends LinearLayout {
     setIceBridgeHint(null);
   }
 
+  /**
+   * Shows a line of text about the IceBridge network search, or hides it when the hint is null or
+   * empty. It is also cleared whenever the progress stops.
+   *
+   * @param hint the text to show, or null to hide it
+   */
   public void setIceBridgeHint(CharSequence hint) {
     if (textIceBridge == null) {
       return;
@@ -201,11 +236,19 @@ public class SearchProgressView extends LinearLayout {
     super.setOnTouchListener(l);
   }
 
+  /**
+   * Sets the source of the current query, used when the progress stops to decide whether the retry
+   * hints are shown (only if there is a query).
+   *
+   * @param currentQueryReporter the reporter
+   */
   public void setCurrentQueryReporter(CurrentQueryReporter currentQueryReporter) {
     this.currentQueryReporter = currentQueryReporter;
   }
 
+  /** Tells a {@link SearchProgressView} which query is being searched. */
   public interface CurrentQueryReporter {
+    /** Returns the query of the current search, or null if there is none. */
     String getCurrentQuery();
   }
 }

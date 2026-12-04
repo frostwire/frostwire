@@ -35,6 +35,13 @@ import android.widget.RelativeLayout;
 import com.frostwire.android.R;
 
 /**
+ * Search-box style text field: a {@link FWAutoCompleteTextView} with a magnifier icon that is
+ * swapped for a clear button as soon as there is text. Newlines in the text are displayed as zero
+ * width characters, so the field always looks single line. The layout ({@code
+ * view_clearable_edittext}) is inflated in {@code onFinishInflate}, so the accessors that forward
+ * to the inner text field only work after the view has been inflated. The initial hint comes from
+ * the {@code clearable_hint} XML attribute. Use on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -47,6 +54,12 @@ public class ClearableEditTextView extends RelativeLayout {
   private OnActionListener listener;
   private final String hint;
 
+  /**
+   * Constructor used by the layout inflater; reads the {@code clearable_hint} attribute.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public ClearableEditTextView(Context context, AttributeSet attrs) {
     super(context, attrs);
 
@@ -55,18 +68,30 @@ public class ClearableEditTextView extends RelativeLayout {
     arr.recycle();
   }
 
+  /**
+   * Sets whether the soft keyboard is shown after the user pastes text into the field.
+   *
+   * @param show true to show the keyboard after a paste
+   */
   public void setShowKeyboardOnPaste(boolean show) {
     input.setShowKeyboardOnPaste(show);
   }
 
+  /** Returns whether the soft keyboard is shown after the user pastes text into the field. */
   public boolean isShowKeyboardOnPaste() {
     return input.isShowKeyboardOnPaste();
   }
 
+  /** Returns the listener told when the clear button is pressed, or null if none was set. */
   public OnActionListener getOnActionListener() {
     return listener;
   }
 
+  /**
+   * Sets the listener told when the user presses the clear button, after the text was emptied.
+   *
+   * @param listener the listener, or null for none
+   */
   public void setOnActionListener(OnActionListener listener) {
     this.listener = listener;
   }
@@ -86,34 +111,59 @@ public class ClearableEditTextView extends RelativeLayout {
     input.setOnKeyListener(l);
   }
 
+  /** Returns the listener of the field's auto-complete suggestions, or null if none was set. */
   public OnItemClickListener getOnItemClickListener() {
     return input.getOnItemClickListener();
   }
 
+  /**
+   * Sets the listener called when the user picks one of the auto-complete suggestions.
+   *
+   * @param l the listener
+   */
   public void setOnItemClickListener(OnItemClickListener l) {
     input.setOnItemClickListener(l);
   }
 
+  /**
+   * Sets the adapter that provides the auto-complete suggestions of the field.
+   *
+   * @param adapter a filterable list adapter
+   */
   public <T extends ListAdapter & Filterable> void setAdapter(T adapter) {
     input.setAdapter(adapter);
   }
 
+  /** Returns the text currently typed in the field, never null (empty when there is none). */
   public String getText() {
     return input.getText().toString();
   }
 
+  /**
+   * Replaces the text of the field, which also swaps the magnifier icon for the clear button when
+   * the text is not empty.
+   *
+   * @param text the new text
+   */
   public void setText(String text) {
     input.setText(text);
   }
 
+  /**
+   * Selects an entry of the suggestions drop-down.
+   *
+   * @param position position in the suggestions list; -1 clears the selection
+   */
   public void setListSelection(int position) {
     input.setListSelection(position);
   }
 
+  /** Closes the suggestions drop-down if it is showing. */
   public void dismissDropDown() {
     input.dismissDropDown();
   }
 
+  /** Selects all the text of the field. */
   public void selectAll() {
     input.selectAll();
   }
@@ -130,14 +180,21 @@ public class ClearableEditTextView extends RelativeLayout {
     input.setFocusable(focusable);
   }
 
+  /** Returns the inner text field, to configure it directly. Null before the view is inflated. */
   public AutoCompleteTextView getAutoCompleteTextView() {
     return input;
   }
 
+  /** Returns the hint of the text field (initially the {@code clearable_hint} attribute). */
   public String getHint() {
     return (String) input.getHint();
   }
 
+  /**
+   * Sets the hint shown while the field is empty.
+   *
+   * @param hint the hint text
+   */
   public void setHint(String hint) {
     input.setHint(hint);
   }
@@ -205,11 +262,17 @@ public class ClearableEditTextView extends RelativeLayout {
     }
   }
 
+  /** Callbacks for the actions of a {@link ClearableEditTextView}. */
   public interface OnActionListener {
 
     // all implementations are empty
     // void onTextChanged(View v, String str);
 
+    /**
+     * Called when the user presses the clear button, after the text was emptied.
+     *
+     * @param v the {@link ClearableEditTextView} that was cleared
+     */
     void onClear(View v);
   }
 

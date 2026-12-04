@@ -29,6 +29,10 @@ import androidx.appcompat.view.ActionMode;
 import androidx.fragment.app.Fragment;
 
 /**
+ * Base class of FrostWire's fragments. Inflates the layout given to the constructor in {@code
+ * onCreateView} (skipping {@link #initComponents} in the layout editor's preview) and tracks
+ * whether the fragment is paused. Lifecycle methods run on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -38,6 +42,11 @@ public abstract class AbstractFragment extends Fragment {
 
   private boolean paused;
 
+  /**
+   * Creates the fragment.
+   *
+   * @param layoutResId layout resource inflated in {@code onCreateView}
+   */
   public AbstractFragment(int layoutResId) {
     this.layoutResId = layoutResId;
     this.paused = false;
@@ -67,10 +76,21 @@ public abstract class AbstractFragment extends Fragment {
     super.onPause();
   }
 
+  /**
+   * Returns whether the fragment is between {@code onPause} and the next {@code onResume}. It is
+   * {@code false} before the first {@code onResume}.
+   */
   public boolean isPaused() {
     return paused;
   }
 
+  /**
+   * Starts a support action mode on the hosting activity.
+   *
+   * @param callback callback that creates and handles the action mode
+   * @throws UnsupportedOperationException if the hosting activity is not an {@code
+   *     AppCompatActivity}
+   */
   public final void startActionMode(ActionMode.Callback callback) {
     Activity activity = getActivity();
 
@@ -89,6 +109,13 @@ public abstract class AbstractFragment extends Fragment {
    */
   protected void initComponents(final View rootView, Bundle savedInstanceState) {}
 
+  /**
+   * Looks up a view under {@code v} by id, with the result cast to the type the caller expects.
+   *
+   * @param v root view to search, may be null
+   * @param id id of the view
+   * @return the view, or null if {@code v} is null or has no such view
+   */
   protected final <T extends View> T findView(View v, @IdRes int id) {
     T result = null;
     if (v != null) {

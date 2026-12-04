@@ -33,6 +33,11 @@ import com.frostwire.frostclick.Slide;
 import java.util.List;
 
 /**
+ * Grid of promotion slides (featured downloads and ads). The slides are shown with a {@code
+ * PromotionsAdapter}; tapping the last cell opens all the featured downloads. When ads are disabled
+ * the slides flagged as advertisement are removed from the list that was set. Detaching the view
+ * from the window unbinds the grid's drawables and destroys the banner. Use on the main thread.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -41,14 +46,30 @@ public class PromotionsView extends LinearLayout {
   private List<Slide> slides;
   private PromotionDownloader promotionDownloader;
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public PromotionsView(Context context, AttributeSet attrs) {
     super(context, attrs);
   }
 
+  /**
+   * Returns the slides last set with {@link #setSlides(List)}, or null if none were. The list is
+   * the live one, which {@link #updateAdapter()} may filter in place.
+   */
   public List<Slide> getSlides() {
     return slides;
   }
 
+  /**
+   * Sets the slides and refreshes the grid. Ignored (nothing changes) when the list is null or the
+   * view has not been inflated yet.
+   *
+   * @param slides the slides to show
+   */
   public void setSlides(List<Slide> slides) {
     if (gridview != null && slides != null) {
       this.slides = slides;
@@ -56,6 +77,11 @@ public class PromotionsView extends LinearLayout {
     }
   }
 
+  /**
+   * Rebuilds the grid's adapter from the current slides. When ads are disabled the advertisement
+   * slides are first removed from the list itself (the list is modified in place). Destroys the
+   * previous banner first. Does nothing if no slides were set. Call on the main thread.
+   */
   public void updateAdapter() {
     if (getSlides() != null) {
       List<Slide> slides = getSlides();
@@ -114,6 +140,10 @@ public class PromotionsView extends LinearLayout {
     destroyPromotionsBanner();
   }
 
+  /**
+   * Tells the grid's adapter, if any, that its views are being destroyed so it can release the
+   * banner. Safe to call before the view was inflated.
+   */
   public void destroyPromotionsBanner() {
     if (gridview == null) {
       return;
@@ -140,6 +170,12 @@ public class PromotionsView extends LinearLayout {
     }
   }
 
+  /**
+   * Sets the downloader used by the slides' adapter, taking effect the next time the adapter is
+   * built by {@link #updateAdapter()}.
+   *
+   * @param promotionDownloader the downloader
+   */
   public void setPromotionDownloader(PromotionDownloader promotionDownloader) {
     this.promotionDownloader = promotionDownloader;
   }

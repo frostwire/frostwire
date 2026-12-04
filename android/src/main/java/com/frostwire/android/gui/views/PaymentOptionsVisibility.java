@@ -18,11 +18,22 @@
 
 package com.frostwire.android.gui.views;
 
+/**
+ * Immutable holder of which payment options are offered to the user: a one-time payment, a
+ * subscription and a rewarded option. The flags are package-private.
+ */
 public final class PaymentOptionsVisibility {
   final boolean oneTimeOption;
   final boolean subscriptionOption;
   final boolean rewardOption;
 
+  /**
+   * Creates the holder.
+   *
+   * @param oneTime whether the one-time payment option is visible
+   * @param subs whether the subscription option is visible
+   * @param reward whether the reward option is visible
+   */
   public PaymentOptionsVisibility(boolean oneTime, boolean subs, boolean reward) {
     oneTimeOption = oneTime;
     subscriptionOption = subs;

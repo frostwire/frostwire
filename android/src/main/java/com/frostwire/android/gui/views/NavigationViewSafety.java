@@ -33,6 +33,16 @@ public final class NavigationViewSafety {
 
   private NavigationViewSafety() {}
 
+  /**
+   * Replaces, by reflection, the private {@code onGlobalLayoutListener} field of a {@code
+   * NavigationView} with a wrapper that catches a {@code DeadSystemException} thrown from it (also
+   * as the cause of a runtime exception), logs it and detaches itself instead of letting the layout
+   * pass crash the app. Other exceptions are rethrown. Does nothing if the view is null, the field
+   * is missing or is already guarded; failures to patch are logged. Call on the main thread, after
+   * the view is created.
+   *
+   * @param navigationView the navigation drawer view to protect, may be null
+   */
   public static void installInsetListenerGuard(NavigationView navigationView) {
     if (navigationView == null) {
       return;

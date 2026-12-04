@@ -45,6 +45,13 @@ import java.text.MessageFormat;
 import java.util.List;
 
 /**
+ * Base class of the tabs of the transfer detail screen. Shows the common header (name, progress,
+ * state, download and upload speed) of one torrent download and leaves the tab specific content to
+ * subclasses. {@link #onTime()} is forwarded to the current tab by the transfer detail activity's
+ * timer, on the main thread. Values that need libtorrent (progress, speeds) are read on the
+ * DOWNLOADER handler thread and cached in volatile fields, so the main thread never blocks on JNI
+ * calls.
+ *
  * @author aldenml
  * @author gubatron
  * @author marcelinkaaa Created on 10/10/17.
@@ -55,8 +62,18 @@ public abstract class AbstractTransferDetailFragment extends AbstractFragment {
   private TransferStateStrings transferStateStrings;
 
   private String tabTitle;
+
+  /**
+   * The transfer this tab shows, or null until it has been bound or recovered from the info hash.
+   */
   protected UIBittorrentDownload uiBittorrentDownload;
+
+  /**
+   * libtorrent handle of the shown transfer, or null while it has not been found yet. Reset when
+   * the bound transfer changes and filled in by {@link #ensureTorrentHandleAsync()}.
+   */
   protected TorrentHandle torrentHandle;
+
   private TextView detailProgressTitleTextView;
   private ProgressBar detailProgressProgressBar;
   private TextView detailProgressStatusTextView;
@@ -67,20 +84,52 @@ public abstract class AbstractTransferDetailFragment extends AbstractFragment {
   private volatile long cachedDownloadSpeed;
   private volatile long cachedUploadSpeed;
 
+  /**
+   * Creates the tab fragment.
+   *
+   * @param layoutId layout resource of the tab, which includes the common progress header views
+   */
   public AbstractTransferDetailFragment(int layoutId) {
     super(layoutId);
   }
 
+  /**
+   * Returns the string resource id that identifies this tab's title in the titles passed to {@link
+   * #init}.
+   */
   protected abstract int getTabTitleStringId();
 
+  /**
+   * Called at the end of {@code initComponents} so the subclass can look up its own views in the
+   * tab layout.
+   *
+   * @param rootView the inflated root view of the tab
+   */
   protected abstract void ensureComponentsReferenced(View rootView);
 
+  /**
+   * Refreshes the tab specific views. Called from {@link #onTime()} on the main thread, only when a
+   * transfer is bound, after the common header was refreshed.
+   */
   protected abstract void updateComponents();
 
+  /**
+   * Returns the title of this tab, taken from the titles given to {@link #init}; null before that.
+   */
   public String getTabTitle() {
     return tabTitle;
   }
 
+  /**
+   * Prepares the fragment before it is shown: resolves its tab title, binds the transfer and, if an
+   * activity is given, attaches the fragment to it by calling {@code onAttach}.
+   *
+   * @param activity the hosting activity, may be null
+   * @param tabTitles titles by string resource id; the entry for {@link #getTabTitleStringId()}
+   *     becomes the tab title
+   * @param uiBittorrentDownload the transfer to show, may be null
+   * @return this fragment
+   */
   public AbstractTransferDetailFragment init(
       final Activity activity,
       final SparseArray<String> tabTitles,
@@ -133,6 +182,12 @@ public abstract class AbstractTransferDetailFragment extends AbstractFragment {
     }
   }
 
+  /**
+   * Periodic refresh, called on the main thread. Re-reads the transfer from the activity's intent
+   * (extra {@code infoHash}) if none is bound, schedules a refresh of the cached progress and
+   * speeds on the DOWNLOADER thread (at most once every 500 ms) and repaints the header from that
+   * cache, then calls {@link #updateComponents()}. Does nothing else while no transfer is bound.
+   */
   public void onTime() {
     syncTransferFromIntent();
     if (uiBittorrentDownload == null) {
@@ -165,6 +220,13 @@ public abstract class AbstractTransferDetailFragment extends AbstractFragment {
     updateComponents();
   }
 
+  /**
+   * Binds this tab to a transfer. When it is a different transfer (compared by info hash) the old
+   * torrent handle is dropped and {@link #onTransferChanged()} is called. Then the torrent handle
+   * is searched asynchronously, see {@link #ensureTorrentHandleAsync()}.
+   *
+   * @param uiBittorrentDownload the transfer to show; a null value is ignored
+   */
   public final void bindToTransfer(UIBittorrentDownload uiBittorrentDownload) {
     if (uiBittorrentDownload == null) {
       return;
@@ -180,6 +242,10 @@ public abstract class AbstractTransferDetailFragment extends AbstractFragment {
     ensureTorrentHandleAsync();
   }
 
+  /**
+   * Called from {@link #bindToTransfer} when the shown transfer is replaced by a different one, so
+   * subclasses can clear data they cached for the previous transfer. Does nothing by default.
+   */
   protected void onTransferChanged() {}
 
   // Fragment State serialization = onSaveInstanceState
@@ -295,6 +361,12 @@ public abstract class AbstractTransferDetailFragment extends AbstractFragment {
     recoverUIBittorrentDownload(infoHash);
   }
 
+  /**
+   * Makes sure {@link #torrentHandle} is set. {@code BTEngine.find} can block on libtorrent's
+   * network thread, so when called on the UI thread the lookup is posted to the DOWNLOADER handler
+   * thread; on any other thread it runs inline. Leaves the handle null if the torrent is not found
+   * yet.
+   */
   protected void ensureTorrentHandleAsync() {
     if (SystemUtils.isUIThread()) {
       SystemUtils.postToHandler(
@@ -361,6 +433,14 @@ public abstract class AbstractTransferDetailFragment extends AbstractFragment {
     return time.toString();
   }
 
+  /**
+   * Returns the share ratio of a download as a percentage string: bytes sent divided by bytes
+   * received, times 100, followed by {@code %} (for example {@code 50.0%}). Returns {@code 0%} when
+   * the received byte count is negative. If nothing has been received the result is a division by
+   * zero ({@code Infinity%} or {@code NaN%}).
+   *
+   * @param dl the download to measure
+   */
   public static String getShareRatio(UIBittorrentDownload dl) {
     long sent = dl.getBytesSent();
     long received = dl.getBytesReceived();
@@ -370,6 +450,17 @@ public abstract class AbstractTransferDetailFragment extends AbstractFragment {
     return 100 * ((float) sent / (float) received) + "%";
   }
 
+  /**
+   * Synchronizes {@code items}, the list backing a RecyclerView adapter, with {@code freshItems},
+   * notifying the adapter item by item: changed for each overlapping position, inserted for extra
+   * fresh items, removed (from the end) when the fresh list is shorter. An empty or null fresh list
+   * clears {@code items} and notifies a full data set change, which is deferred to the UI thread if
+   * the RecyclerView is computing a layout. Call on the main thread.
+   *
+   * @param adapter adapter to notify
+   * @param items list backing the adapter, modified in place
+   * @param freshItems the new content; may be null or empty
+   */
   public static <T, TH extends RecyclerView.ViewHolder> void updateAdapterItems(
       RecyclerView.Adapter<TH> adapter, List<T> items, List<T> freshItems) {
     if (freshItems != null && !freshItems.isEmpty()) {

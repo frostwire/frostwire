@@ -31,6 +31,13 @@ import com.frostwire.android.R;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Dismissable banner with an icon, a title, a description and optional action links, inflated from
+ * {@code view_rich_notification}. Icon, title, description, number of action links and the action
+ * link margin come from the {@code rich_notification_*} XML attributes. Tapping the title or the
+ * description calls the click listener, tapping the close button hides the banner and remembers the
+ * dismissal. Use on the main thread.
+ */
 public class RichNotification extends LinearLayout {
 
   private static final Typeface ROBOTO_LIGHT;
@@ -50,7 +57,12 @@ public class RichNotification extends LinearLayout {
     return r;
   }
 
+  /**
+   * View ids of the notifications dismissed during this process; static, so it survives view
+   * re-creation but not a process restart. Not synchronized: used from the main thread.
+   */
   public static final List<Integer> wasDismissed = new ArrayList<>();
+
   private String title;
   private String description;
   private Drawable icon;
@@ -58,6 +70,12 @@ public class RichNotification extends LinearLayout {
   private int actionLinksHorizontalMargin;
   private OnClickListener clickListener;
 
+  /**
+   * Constructor used by the layout inflater; reads the {@code rich_notification_*} attributes.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public RichNotification(Context context, AttributeSet attrs) {
     super(context, attrs);
     TypedArray attributes = context.obtainStyledAttributes(attrs, R.styleable.RichNotification);
@@ -74,14 +92,27 @@ public class RichNotification extends LinearLayout {
     attributes.recycle();
   }
 
+  /**
+   * Sets the listener called when the title or the description is tapped. It replaces the view's
+   * regular click listener semantics: the banner itself is not made clickable.
+   *
+   * @param listener the listener, or null for none
+   */
   public void setOnClickListener(OnClickListener listener) {
     clickListener = listener;
   }
 
+  /**
+   * Returns the listener called when the title or description is tapped, or null if none was set.
+   */
   public OnClickListener getOnClickListener() {
     return clickListener;
   }
 
+  /**
+   * Returns whether a notification with this view's id was dismissed earlier in this process, see
+   * {@link #wasDismissed}.
+   */
   public boolean wasDismissed() {
     return wasDismissed.contains(this.getId());
   }
@@ -112,6 +143,12 @@ public class RichNotification extends LinearLayout {
     actionLinksContainer.setVisibility(gotActionLinks ? View.VISIBLE : View.GONE);
   }
 
+  /**
+   * Changes the description text. A null or empty text hides the description view. Call on the main
+   * thread after the view has been inflated.
+   *
+   * @param newDescription the new description
+   */
   public void setDescription(String newDescription) {
     description = newDescription;
     updateTextViewText(R.id.view_rich_notification_description, description, null);
@@ -165,11 +202,16 @@ public class RichNotification extends LinearLayout {
     return textView;
   }
 
+  /**
+   * Called when the close button is pressed: records this view's id in {@link #wasDismissed} and
+   * hides the banner (GONE).
+   */
   protected void onDismiss() {
     wasDismissed.add(getId());
     setVisibility(View.GONE);
   }
 
+  /** Called when the title or description is tapped; forwards to the click listener, if any. */
   protected void onClickNotification() {
     if (clickListener != null) {
       clickListener.onClick(this);

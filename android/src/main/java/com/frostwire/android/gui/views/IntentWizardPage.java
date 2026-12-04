@@ -33,6 +33,11 @@ import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.util.UIUtils;
 
 /**
+ * Last page of the first-run wizard: the user must accept the copyright notice and the terms of use
+ * (with a link to them) to finish. The page is complete only while both check boxes are checked.
+ * Finishing shows the social links dialog and then closes the hosting activity. It has no next
+ * page.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -42,6 +47,12 @@ public class IntentWizardPage extends RelativeLayout implements WizardPageView {
   private CheckBox checkTOUAccept;
   private OnCompleteListener listener;
 
+  /**
+   * Constructor used by the layout inflater.
+   *
+   * @param context the context
+   * @param attrs attributes from the layout XML
+   */
   public IntentWizardPage(Context context, AttributeSet attrs) {
     super(context, attrs);
     this.checkAcceptListener = new CheckAcceptListener(this);
@@ -96,6 +107,11 @@ public class IntentWizardPage extends RelativeLayout implements WizardPageView {
     tosTextView.setText(Html.fromHtml(tosHtml, Html.FROM_HTML_MODE_LEGACY));
   }
 
+  /**
+   * Tells the {@link OnCompleteListener}, if any, whether the page is complete.
+   *
+   * @param complete true if both acceptances are checked
+   */
   protected void onComplete(boolean complete) {
     if (listener != null) {
       listener.onComplete(this, complete);

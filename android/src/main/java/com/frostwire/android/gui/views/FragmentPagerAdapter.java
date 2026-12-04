@@ -70,6 +70,11 @@ public abstract class FragmentPagerAdapter extends PagerAdapter {
   private FragmentTransaction mCurTransaction = null;
   private Fragment mCurrentPrimaryItem = null;
 
+  /**
+   * Creates the adapter.
+   *
+   * @param fm manager that hosts the page fragments
+   */
   public FragmentPagerAdapter(FragmentManager fm) {
     mFragmentManager = fm;
   }
