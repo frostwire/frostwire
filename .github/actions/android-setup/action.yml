@@ -1,0 +1,35 @@
+name: Android build setup
+description: Checkout-independent setup shared by the Android CI jobs (JDK 21, Python 3.13, Gradle, Android SDK).
+runs:
+  using: composite
+  steps:
+    - name: Git defaults
+      # Silences git's "default branch name" hint on checkout.
+      shell: bash
+      run: git config --global init.defaultBranch master
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.13'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v4
+      with:
+        # The action's default 'packages' still requests the removed 'tools'
+        # package, which makes `sdkmanager tools` fail with exit code 1.
+        # Install only packages that still exist in the SDK repository.
+        packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+
+    - name: Accept Android SDK licenses
+      shell: bash
+      run: yes | sdkmanager --licenses || true
