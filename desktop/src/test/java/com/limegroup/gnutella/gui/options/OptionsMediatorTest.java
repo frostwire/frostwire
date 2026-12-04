@@ -11,7 +11,10 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 import org.junit.jupiter.api.Test;
 
-/** An options tree click that arrives after the dialog was disposed must be ignored (#1594). */
+/**
+ * Clicks that arrive after the Options dialog was disposed must be ignored: a tree click (#1594)
+ * and an OK or Apply click (Icebase #687d12d4a0f9).
+ */
 class OptionsMediatorTest {
 
   @Test
@@ -26,5 +29,12 @@ class OptionsMediatorTest {
     OptionsMediator mediator = OptionsMediator.instance();
     mediator.disposeOptions();
     assertDoesNotThrow(() -> mediator.reinitPane("KEY"));
+  }
+
+  @Test
+  void applyingAfterTheOptionsWereDisposedDoesNothing() {
+    OptionsMediator mediator = OptionsMediator.instance();
+    mediator.disposeOptions();
+    assertDoesNotThrow(mediator::applyOptions);
   }
 }

@@ -147,7 +147,14 @@ public final class OptionsMediator {
    * @throws IOException if the options could not be fully applied
    */
   public final void applyOptions() throws IOException {
-    _paneManager.applyOptions();
+    // An OK or Apply click can still be dispatched after the dialog was disposed (a second click
+    // on a slow computer, or one queued behind the first): there are no panes left to apply, and
+    // the first click already saved them (Icebase #687d12d4a0f9).
+    OptionsPaneManager paneManager = _paneManager;
+    if (paneManager == null) {
+      return;
+    }
+    paneManager.applyOptions();
     BackgroundSettingsSave.request();
   }
 
