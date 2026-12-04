@@ -28,13 +28,34 @@ import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * File system used on Android 10 (API 29) only, where scoped storage forbids plain File access to
+ * the public Downloads folder. Behaves like {@link DefaultFileSystem} except that {@link
+ * #copy(File, File)} publishes the copy through the MediaStore.
+ */
 public class Android10QFileSystem extends DefaultFileSystem {
   private final Application app;
 
+  /**
+   * Creates the file system for the given application.
+   *
+   * @param app the application, kept for the lifetime of this object
+   */
   public Android10QFileSystem(Application app) {
     this.app = app;
   }
 
+  /**
+   * Copies {@code src} into the public Downloads collection through {@code
+   * Librarian.mediaStoreSaveToDownloads}, since direct File writes there are not allowed on Android
+   * 10. On failure the cause is stored in the thread-local {@link #lastCopyError()} (a new {@link
+   * IOException} when MediaStore reported none) and the method returns false instead of throwing.
+   *
+   * @param src the file to copy, must be readable
+   * @param dest the destination, its path relative to the Downloads folder decides where the
+   *     MediaStore entry goes
+   * @return true if the file was saved, false on any failure
+   */
   @RequiresApi(api = Build.VERSION_CODES.Q)
   public boolean copy(File src, File dest) {
     lastCopyError.remove();

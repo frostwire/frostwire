@@ -47,6 +47,11 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 
 /**
+ * File system for Android 5.0 to 9 (API 21 to 28) that tries ordinary {@link File} operations first
+ * and falls back to the Storage Access Framework ({@code DocumentFile}) for paths on a removable SD
+ * card, where apps cannot write directly. Resolved documents are kept in a static LRU cache of up
+ * to 1000 entries.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -62,6 +67,11 @@ public final class LollipopFileSystem implements FileSystem {
   private final Application app;
   private final ThreadLocal<Throwable> lastCopyError = new ThreadLocal<>();
 
+  /**
+   * Creates the file system for the given application.
+   *
+   * @param app the application, used for its content resolver and storage services
+   */
   public LollipopFileSystem(Application app) {
     this.app = app;
   }
@@ -273,22 +283,61 @@ public final class LollipopFileSystem implements FileSystem {
     DefaultFileSystem.walkFiles(this, file, filter);
   }
 
+  /**
+   * Converts a SAF tree URI ({@code content://.../tree/<volume>:<path>}) into the file system path
+   * of that folder.
+   *
+   * @param treeUri the tree URI, null returns null
+   * @return the absolute path, or {@code "/"} when the volume cannot be resolved
+   * @throws IllegalArgumentException if the URI is not a tree URI
+   */
   public String getTreePath(Uri treeUri) {
     return getPath(app, treeUri, true);
   }
 
+  /**
+   * Converts a SAF document URI ({@code
+   * content://.../tree/<volume>:<path>/document/<volume>:<path>}) into the file system path of that
+   * document.
+   *
+   * @param treeUri the document URI, null returns null
+   * @return the absolute path, or {@code "/"} when the volume cannot be resolved
+   * @throws IllegalArgumentException if the URI is not a document URI
+   */
   public String getDocumentPath(Uri treeUri) {
     return getPath(app, treeUri, false);
   }
 
+  /**
+   * Finds the SAF document for a file, using the cache first.
+   *
+   * @param file the file or folder to look up
+   * @return the document, or null if it does not exist or the lookup failed
+   */
   public DocumentFile getDocument(File file) {
     return getDocument(app, file);
   }
 
+  /**
+   * Returns the root of the removable SD card that contains {@code file}.
+   *
+   * @param file the file to locate
+   * @return the SD card root path, or null if the file is not on one (files under {@code
+   *     /Android/data/} always return null)
+   */
   public String getExtSdCardFolder(File file) {
     return getExtSdCardFolder(app, file);
   }
 
+  /**
+   * Opens a native file descriptor for a file through the content resolver, creating the document
+   * if needed. The descriptor is detached, so the caller (libtorrent, through the posix wrapper)
+   * owns it and must close it.
+   *
+   * @param file the file to open
+   * @param mode one of {@code "r"}, {@code "w"} or {@code "rw"}
+   * @return the native descriptor, or -1 on an unsupported mode or any failure
+   */
   public int openFD(File file, String mode) {
     if (!("r".equals(mode) || "w".equals(mode) || "rw".equals(mode))) {
       LOG.error("Only r, w or rw modes supported");

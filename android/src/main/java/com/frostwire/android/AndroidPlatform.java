@@ -37,6 +37,10 @@ import com.frostwire.util.Logger;
 import java.io.File;
 
 /**
+ * Android implementation of the common {@code Platform}: picks the {@code FileSystem} that suits
+ * the OS version (scoped storage, SAF or plain files), and provides {@link AndroidPaths} and {@code
+ * AndroidSettings}. There is no VPN monitor on Android.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -46,6 +50,13 @@ public final class AndroidPlatform extends AbstractPlatform {
 
   private static final int VERSION_CODE_LOLLIPOP = 21;
 
+  /**
+   * Builds the platform for the given application, choosing the file system with the rules of the
+   * Android version it runs on. On API 21 to 28 it also installs a libtorrent posix wrapper that
+   * falls back to the SAF when direct file calls fail.
+   *
+   * @param app the application, used for storage access
+   */
   public AndroidPlatform(Application app) {
     super(
         buildFileSystem(app), // FileSystem
@@ -58,10 +69,21 @@ public final class AndroidPlatform extends AbstractPlatform {
     return null;
   }
 
+  /**
+   * Returns true if the calling thread is the Android main (UI) thread.
+   *
+   * @return whether the current thread's looper is the main looper
+   */
   public boolean isUIThread() {
     return Looper.myLooper() == Looper.getMainLooper();
   }
 
+  /**
+   * Returns true if the active file system is the SAF based {@link LollipopFileSystem}, i.e. on
+   * Android 5.0 to 9 (API 21 to 28).
+   *
+   * @return whether SAF access is available through the current platform
+   */
   public static boolean saf() {
     Platform p = Platforms.get();
     return p.fileSystem() instanceof LollipopFileSystem;

@@ -33,19 +33,34 @@ import java.util.concurrent.CountDownLatch;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Resolves the locations FrostWire uses on Android: the public {@code Download/FrostWire} folder
+ * (or the app's private external files dir on Android 10), the {@code Torrents} sub folder, and the
+ * temp and libtorrent folders inside the app's internal files dir.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class AndroidPaths implements SystemPaths {
   private static final Logger LOG = Logger.getLogger(AndroidPaths.class);
   private static final String STORAGE_PATH = "FrostWire";
+
+  /** Name of the folder, inside the data folder, where the {@code .torrent} files are saved. */
   public static final String TORRENTS_PATH = "Torrents";
+
   private static final String TEMP_PATH = "temp";
   private static final String LIBTORRENT_PATH = "libtorrent";
 
   private final Application app;
   private volatile File internalFilesDir;
 
+  /**
+   * Creates the paths provider and resolves the internal files dir on the HIGH_PRIORITY handler
+   * thread, blocking the calling thread until it is known (usually a few milliseconds), because the
+   * caller is {@code MainApplication.onCreate} and needs {@link #temp()} and {@link #libtorrent()}
+   * right away.
+   *
+   * @param app the application used to resolve storage directories
+   */
   public AndroidPaths(Application app) {
     this.app = app;
     // All disk operations must be done in the background. Not on the shared MISC queue: the
@@ -121,12 +136,28 @@ public final class AndroidPaths implements SystemPaths {
         STORAGE_PATH);
   }
 
+  /**
+   * Returns {@code Download/FrostWire} in the public Downloads directory. Only usable through File
+   * objects on Android 11 and newer (with the storage permission granted); it is also used on
+   * Android 10 as the final destination when internal files are moved to the public folder.
+   *
+   * @return the public FrostWire download folder, which may not exist yet
+   */
   public static File android11AndUpStorage() {
     return new File(
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
         STORAGE_PATH);
   }
 
+  /**
+   * Maps a file path to one of the {@code Constants.FILE_TYPE_*} ids using its extension.
+   *
+   * @param filePath a file name or path, only the extension is looked at
+   * @param returnTorrentsAsDocument if true, torrent files are reported as {@code
+   *     FILE_TYPE_DOCUMENTS} instead of {@code FILE_TYPE_TORRENTS}
+   * @return the file type id, or {@code Constants.FILE_TYPE_UNKNOWN} if the extension is not
+   *     recognized
+   */
   public static byte getFileType(String filePath, boolean returnTorrentsAsDocument) {
     byte result = Constants.FILE_TYPE_UNKNOWN;
 

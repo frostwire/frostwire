@@ -32,17 +32,35 @@ public final class SupportOffer {
 
   private static final Random RANDOM = new Random();
 
+  /** Kind of support offer. */
   public enum Type {
+    /**
+     * Asks the user to donate to FrostWire; opens the give page with the {@code android} source
+     * suffix.
+     */
     DONATION,
+    /** Promotes the FrostWire VPN offer ({@code Constants.FROSTWIRE_VPN_URL}). */
     VPN
   }
 
+  /** The kind of this offer. */
   public final Type type;
+
+  /** String resource id of the banner title. */
   @StringRes public final int titleRes;
+
+  /** String resource id of the banner message text. */
   @StringRes public final int messageRes;
+
+  /** String resource id of the action button label. */
   @StringRes public final int actionTextRes;
+
+  /** String resource id of the small badge label. */
   @StringRes public final int badgeTextRes;
+
+  /** Drawable resource id of the offer icon. */
   @DrawableRes public final int iconRes;
+
   private final String url;
 
   private SupportOffer(
@@ -62,10 +80,22 @@ public final class SupportOffer {
     this.url = url;
   }
 
+  /**
+   * Picks an offer type at random, weighted by the {@code PREF_KEY_GUI_SUPPORT_VPN_THRESHOLD}
+   * preference (percent chance of a VPN offer, clamped to 0..100, default 50), and builds it.
+   *
+   * @return a new offer, never null
+   */
   public static SupportOffer random() {
     return forType(pickType());
   }
 
+  /**
+   * Builds the offer of the given type with its strings, icon and destination URL.
+   *
+   * @param type the offer type; anything other than {@link Type#VPN} yields a donation offer
+   * @return a new offer, never null
+   */
   public static SupportOffer forType(Type type) {
     if (type == Type.VPN) {
       return new SupportOffer(
@@ -99,10 +129,20 @@ public final class SupportOffer {
     return roll < threshold ? Type.VPN : Type.DONATION;
   }
 
+  /**
+   * Opens the offer's URL in the browser.
+   *
+   * @param context the context used to start the browser
+   */
   public void open(Context context) {
     UIUtils.openURL(context, url);
   }
 
+  /**
+   * Returns the web page this offer leads to.
+   *
+   * @return the destination URL, never null
+   */
   public String getUrl() {
     return url;
   }

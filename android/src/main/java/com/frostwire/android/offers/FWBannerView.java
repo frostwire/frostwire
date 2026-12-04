@@ -40,19 +40,38 @@ import com.frostwire.util.Logger;
  */
 public class FWBannerView extends LinearLayout {
 
+  /**
+   * Ad unit id that the audio player screen passes to banner views. Kept from the ad-network era;
+   * the in-house banner does not use it to pick content.
+   */
   public static final String UNIT_ID_AUDIO_PLAYER = "support_audio_player";
 
+  /**
+   * Banner layers that can be shown or hidden with {@link #setLayersVisibility(Layers, boolean)}. A
+   * legacy of the ad-network integration, now only the in-house support layer exists.
+   */
   public enum Layers {
+    /**
+     * Legacy name of the third-party ad layer. Today it addresses the in-house support container.
+     */
     APPLOVIN,
+    /**
+     * Fallback layer. Today it addresses the same in-house support container as {@link #APPLOVIN}.
+     */
     FALLBACK,
+    /** The whole banner view, including its support container. */
     ALL
   }
 
+  /** Callback notified when the user dismisses the banner. */
   public interface OnBannerDismissedListener {
+    /** Called after the user closed the banner, which is already hidden at this point. */
     void dispatch();
   }
 
+  /** Callback notified when a support offer has been bound to the banner. */
   public interface OnBannerLoadedListener {
+    /** Called after a support offer was bound to the banner. */
     void dispatch();
   }
 
@@ -76,11 +95,30 @@ public class FWBannerView extends LinearLayout {
   private int defaultPaddingEnd;
   private int defaultPaddingBottom;
 
+  /**
+   * Constructor used when the view is inflated from XML. The banner starts hidden until an offer is
+   * loaded.
+   *
+   * @param context the Android context
+   * @param attrs the XML attributes, may be null
+   */
   public FWBannerView(Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
     init(context);
   }
 
+  /**
+   * Constructor kept source compatible with the old ad-network banner. Only {@code
+   * showDismissButton} is honored; {@code showFallbackBannerOnDismiss}, {@code
+   * showRemoveAdsTextView} and {@code adId} are ignored.
+   *
+   * @param context the Android context
+   * @param attrs the XML attributes, may be null
+   * @param showFallbackBannerOnDismiss ignored
+   * @param showDismissButton whether to show the dismiss button
+   * @param showRemoveAdsTextView ignored
+   * @param adId ignored
+   */
   public FWBannerView(
       Context context,
       @Nullable AttributeSet attrs,
@@ -119,25 +157,51 @@ public class FWBannerView extends LinearLayout {
     setVisibility(GONE);
   }
 
+  /**
+   * Sets the listener called each time a support offer is bound to the banner.
+   *
+   * @param listener the listener, or null to remove it
+   */
   public void setOnBannerLoadedListener(OnBannerLoadedListener listener) {
     this.onBannerLoadedListener = listener;
   }
 
+  /**
+   * Sets the listener called when the user dismisses the banner.
+   *
+   * @param listener the listener, or null to remove it
+   */
   public void setOnBannerDismissedListener(OnBannerDismissedListener listener) {
     this.onBannerDismissedListener = listener;
   }
 
+  /**
+   * Switches between the compact layout (message text hidden, small close button shown) and the
+   * full layout.
+   *
+   * @param compactMode true for the compact layout
+   */
   public void setCompactMode(boolean compactMode) {
     this.compactMode = compactMode;
     applyCompactMode();
   }
 
+  /**
+   * Shows or hides the dismiss button.
+   *
+   * @param showDismissButton true to make the button visible
+   */
   public void setShowDismissButton(boolean showDismissButton) {
     if (dismissButton != null) {
       dismissButton.setVisibility(showDismissButton ? VISIBLE : GONE);
     }
   }
 
+  /**
+   * Binds a random {@link SupportOffer} to the view and makes it visible, or hides the view when
+   * ads are disabled ({@link Offers#disabledAds()}). The name is historical from the MAX ad
+   * network.
+   */
   public void loadMaxBanner() {
     if (Offers.disabledAds()) {
       setVisibility(GONE);
@@ -146,10 +210,19 @@ public class FWBannerView extends LinearLayout {
     bindOffer(SupportOffer.random());
   }
 
+  /**
+   * Same as {@link #loadMaxBanner()}; the ad unit id is ignored.
+   *
+   * @param ignoredAdUnitId ignored
+   */
   public void loadFallbackBanner(String ignoredAdUnitId) {
     loadMaxBanner();
   }
 
+  /**
+   * Releases the listeners and the current offer and hides the view. Call when the owning screen is
+   * destroyed.
+   */
   public void destroy() {
     onBannerDismissedListener = null;
     onBannerLoadedListener = null;
@@ -157,6 +230,14 @@ public class FWBannerView extends LinearLayout {
     setVisibility(GONE);
   }
 
+  /**
+   * Shows or hides a layer of the banner. {@link Layers#ALL} changes the visibility of the whole
+   * view; any other value changes the support container and hides the whole view if the container
+   * is not visible.
+   *
+   * @param layer the layer to change
+   * @param visible true to show it, false to hide it
+   */
   public void setLayersVisibility(Layers layer, boolean visible) {
     int visibility = visible ? VISIBLE : GONE;
     if (layer == Layers.ALL) {
@@ -173,6 +254,11 @@ public class FWBannerView extends LinearLayout {
     }
   }
 
+  /**
+   * Returns true if an offer has been bound and the banner is currently visible.
+   *
+   * @return whether the banner is showing an offer
+   */
   public boolean isLoaded() {
     return getVisibility() == VISIBLE && currentOffer != null;
   }

@@ -84,6 +84,17 @@ public final class FWImageLoader {
 
   private static volatile FWImageLoader instance;
 
+  /**
+   * Returns the process-wide loader, creating it (and shutting down a previously shut down Coil
+   * loader) if needed. Thread-safe: creation is synchronized on the class.
+   *
+   * @param context any context, only its application context is kept
+   * @return the shared loader, never null
+   *     <p>Returns the process-wide loader, creating it (and shutting down a previously shut down
+   *     Coil loader) if needed. Thread-safe: creation is synchronized on the class.
+   * @param context any context, only its application context is kept
+   * @return the shared loader, never null
+   */
   public static FWImageLoader getInstance(Context context) {
     if (instance == null || instance.shutdown) {
       synchronized (FWImageLoader.class) {
@@ -142,12 +153,31 @@ public final class FWImageLoader {
     }
   }
 
+  /**
+   * Builds the MediaStore album art URI ({@code content://media/external/audio/albumart/<id>}).
+   *
+   * @param albumId the MediaStore album id
+   * @return the album art URI
+   *     <p>Builds the MediaStore album art URI ({@code
+   *     content://media/external/audio/albumart/<id>}).
+   * @param albumId the MediaStore album id
+   * @return the album art URI
+   */
   public static Uri getAlbumArtUri(long albumId) {
     return ContentUris.withAppendedId(ALBUM_THUMBNAILS_URI, albumId);
     // return
     // ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"),albumId);
   }
 
+  /**
+   * Builds the URI {@code content://media/external/audio/artists/<name>} for an artist.
+   *
+   * @param artistName the artist name, appended as a path segment
+   * @return the artist art URI
+   *     <p>Builds the URI {@code content://media/external/audio/artists/<name>} for an artist.
+   * @param artistName the artist name, appended as a path segment
+   * @return the artist art URI
+   */
   public static Uri getArtistArtUri(String artistName) {
     return Uri.withAppendedPath(ARTIST_THUMBNAILS_URI, artistName);
   }
@@ -204,11 +234,31 @@ public final class FWImageLoader {
     }
   }
 
+  /**
+   * Loads {@code primaryUri} into the view and, if that fails, retries once with {@code
+   * secondaryUri}.
+   *
+   * @param primaryUri the first image to try
+   * @param secondaryUri the image to try if the first fails, may be null for no retry
+   * @param filter stored in the request parameters, may be null; see {@link Params#filter}
+   * @param target the view that receives the image
+   * @param noCache true to bypass both the memory and the disk cache
+   */
   public void load(
       Uri primaryUri, Uri secondaryUri, Filter filter, ImageView target, boolean noCache) {
     load(primaryUri, secondaryUri, filter, target, noCache, 0);
   }
 
+  /**
+   * Same as the five argument variant, and shows a placeholder drawable while loading and on error.
+   *
+   * @param primaryUri the first image to try
+   * @param secondaryUri the image to try if the first fails, may be null for no retry
+   * @param filter stored in the request parameters, may be null; see {@link Params#filter}
+   * @param target the view that receives the image
+   * @param noCache true to bypass both the memory and the disk cache
+   * @param placeholderResId drawable resource id of the placeholder, 0 for none
+   */
   public void load(
       Uri primaryUri,
       Uri secondaryUri,
@@ -232,18 +282,38 @@ public final class FWImageLoader {
     load(primaryUri, target, p);
   }
 
+  /**
+   * Loads an image from a URI into the view, without a cross fade.
+   *
+   * @param uri the image location
+   * @param target the view that receives the image
+   */
   public void load(Uri uri, ImageView target) {
     Params p = new Params();
     p.noFade = true;
     load(uri, target, p);
   }
 
+  /**
+   * Loads a drawable resource into the view, without a cross fade.
+   *
+   * @param resourceId the drawable resource id
+   * @param target the view that receives the image
+   */
   public void load(int resourceId, ImageView target) {
     Params p = new Params();
     p.noFade = true;
     load(resourceId, target, p);
   }
 
+  /**
+   * Loads an image from a URI, decoded at a requested size.
+   *
+   * @param uri the image location
+   * @param target the view that receives the image
+   * @param targetWidth the requested width in pixels, 0 for the view's own size
+   * @param targetHeight the requested height in pixels, 0 for the view's own size
+   */
   public void load(Uri uri, ImageView target, int targetWidth, int targetHeight) {
     Params p = new Params();
     p.targetWidth = targetWidth;
@@ -252,6 +322,14 @@ public final class FWImageLoader {
     load(uri, target, p);
   }
 
+  /**
+   * Loads a drawable resource, decoded at a requested size.
+   *
+   * @param resourceId the drawable resource id
+   * @param target the view that receives the image
+   * @param targetWidth the requested width in pixels, 0 for the view's own size
+   * @param targetHeight the requested height in pixels, 0 for the view's own size
+   */
   public void load(int resourceId, ImageView target, int targetWidth, int targetHeight) {
     Params p = new Params();
     p.targetWidth = targetWidth;
@@ -260,10 +338,28 @@ public final class FWImageLoader {
     load(resourceId, target, p);
   }
 
+  /**
+   * Loads an image from a URI, showing a placeholder while loading and if the load fails.
+   *
+   * @param uri the image location
+   * @param target the view that receives the image
+   * @param placeholderResId drawable resource id of the placeholder, 0 for none
+   */
   public void load(Uri uri, ImageView target, int placeholderResId) {
     load(uri, target, placeholderResId, null);
   }
 
+  /**
+   * Like {@link #load(Uri, ImageView, int)}. For {@code albumart} URIs that fail to load, the album
+   * art is then read from the audio file's embedded picture, or from a {@code .<name>.art} sidecar
+   * file next to it.
+   *
+   * @param uri the image location
+   * @param target the view that receives the image
+   * @param placeholderResId drawable resource id of the placeholder, 0 for none
+   * @param fallbackFilePath audio file used for the embedded picture fallback, may be null to look
+   *     one up by album id
+   */
   public void load(Uri uri, ImageView target, int placeholderResId, String fallbackFilePath) {
     Params p = new Params();
     p.placeholderResId = placeholderResId;
@@ -272,6 +368,13 @@ public final class FWImageLoader {
     load(uri, target, p);
   }
 
+  /**
+   * Loads a drawable resource, showing a placeholder while loading and if the load fails.
+   *
+   * @param resourceId the drawable resource id
+   * @param target the view that receives the image
+   * @param placeholderResId drawable resource id of the placeholder, 0 for none
+   */
   public void load(int resourceId, ImageView target, int placeholderResId) {
     Params p = new Params();
     p.placeholderResId = placeholderResId;
@@ -279,6 +382,15 @@ public final class FWImageLoader {
     load(resourceId, target, p);
   }
 
+  /**
+   * Loads an image from a URI at a requested size with a placeholder.
+   *
+   * @param uri the image location
+   * @param target the view that receives the image
+   * @param targetWidth the requested width in pixels, 0 for the view's own size
+   * @param targetHeight the requested height in pixels, 0 for the view's own size
+   * @param placeholderResId drawable resource id of the placeholder, 0 for none
+   */
   public void load(
       Uri uri, ImageView target, int targetWidth, int targetHeight, int placeholderResId) {
     Params p = new Params();
@@ -289,6 +401,15 @@ public final class FWImageLoader {
     load(uri, target, p);
   }
 
+  /**
+   * Loads a drawable resource at a requested size with a placeholder.
+   *
+   * @param resourceId the drawable resource id
+   * @param target the view that receives the image
+   * @param targetWidth the requested width in pixels, 0 for the view's own size
+   * @param targetHeight the requested height in pixels, 0 for the view's own size
+   * @param placeholderResId drawable resource id of the placeholder, 0 for none
+   */
   public void load(
       int resourceId, ImageView target, int targetWidth, int targetHeight, int placeholderResId) {
     Params p = new Params();
@@ -299,6 +420,15 @@ public final class FWImageLoader {
     load(resourceId, target, p);
   }
 
+  /**
+   * Loads an image at a requested size and, if it fails, tries {@code retryUri} once.
+   *
+   * @param uri the first image to try
+   * @param retryUri the image to try if the first fails, may be null for no retry
+   * @param target the view that receives the image
+   * @param targetWidth the requested width in pixels, 0 for the view's own size
+   * @param targetHeight the requested height in pixels, 0 for the view's own size
+   */
   public void load(Uri uri, Uri retryUri, ImageView target, int targetWidth, int targetHeight) {
     Params p = new Params();
     p.targetWidth = targetWidth;
@@ -312,10 +442,28 @@ public final class FWImageLoader {
     load(uri, target, p);
   }
 
+  /**
+   * Loads a drawable resource with full control over the options. The request is queued on the
+   * loader's background handler thread and the Coil request is then enqueued on the main thread.
+   * Does nothing but show the placeholder if the loader is shut down, and skips a request identical
+   * to the one already pending for the same view.
+   *
+   * @param resourceId the drawable resource id
+   * @param target the view that receives the image; held weakly
+   * @param p the options, must not be null
+   */
   public void load(int resourceId, ImageView target, Params p) {
     load(resourceId, null, target, p);
   }
 
+  /**
+   * Loads an image from a URI with full control over the options. Same threading and de-duplication
+   * as {@link #load(int, ImageView, Params)}.
+   *
+   * @param uri the image location
+   * @param target the view that receives the image; held weakly
+   * @param p the options, must not be null
+   */
   public void load(Uri uri, ImageView target, Params p) {
     load(-1, uri, target, p);
   }
@@ -626,6 +774,13 @@ public final class FWImageLoader {
     return null;
   }
 
+  /**
+   * Synchronous bitmap loading, which Coil 3 does not support from Java. Deprecated in practice:
+   * always logs a warning.
+   *
+   * @param uri the image location, only logged
+   * @return always null
+   */
   public Bitmap get(Uri uri) {
     if (shutdown || coilImageLoader == null) {
       LOG.info(
@@ -690,6 +845,12 @@ public final class FWImageLoader {
     }
   }
 
+  /**
+   * Shuts this loader down: marks it unusable, clears the singleton if it is this instance, empties
+   * the memory and disk caches (disk I/O, so not for the main thread) and shuts down the Coil
+   * loader. Calling it twice has no effect; a later {@link #getInstance(Context)} creates a new
+   * loader.
+   */
   public void shutdown() {
     synchronized (FWImageLoader.class) {
       if (shutdown) {
@@ -717,6 +878,13 @@ public final class FWImageLoader {
     }
   }
 
+  /**
+   * Starts the loader's background thread (once) and creates the singleton on it at the front of
+   * its queue, so app startup does not block on Coil initialization. Errors are logged; on failure
+   * it tries to create the instance on the calling thread.
+   *
+   * @param mainApplication the application used as the context
+   */
   public static void start(final MainApplication mainApplication) {
     try {
       if (!imageLoaderThread.isAlive()) {
@@ -753,31 +921,85 @@ public final class FWImageLoader {
     }
   }
 
+  /**
+   * Options of one image load. A plain mutable holder: set the public fields before passing it to a
+   * {@code load} method.
+   */
   @SuppressWarnings("WeakerAccess")
   public static final class Params {
+    /**
+     * Requested width in pixels; applied only together with a non-zero {@link #targetHeight}. 0
+     * means the view's own size.
+     */
     public int targetWidth = 0;
+
+    /** Requested height in pixels; applied only together with a non-zero {@link #targetWidth}. */
     public int targetHeight = 0;
+
+    /** Drawable resource id shown while loading and when the load fails, 0 for none. */
     public int placeholderResId = 0;
+
+    /** Always false and not read by the current Coil based loader. */
     public final boolean fit = false;
+
+    /** Not read by the current Coil based loader. */
     public boolean centerInside = false;
+
+    /** Set by most convenience overloads, but not read by the current Coil based loader. */
     public boolean noFade = false;
+
+    /** True to disable both the memory and the disk cache for this request. */
     public boolean noCache = false;
+
+    /**
+     * Optional bitmap filter. The current Coil based loader only checks it for leaked contexts and
+     * does not apply it.
+     */
     public Filter filter = null;
+
+    /** Optional listener told when the Coil request succeeds or fails; may be null. */
     public Callback callback = null;
+
+    /**
+     * Audio file whose embedded cover is used when an {@code albumart} URI fails to load; may be
+     * null.
+     */
     public String fallbackFilePath = null;
   }
 
+  /** Listener for the outcome of an image load. */
   public interface Callback {
 
+    /** Called when the image was loaded and set on the view. */
     void onSuccess();
 
+    /**
+     * Called when loading failed.
+     *
+     * @param e the cause of the failure
+     */
     void onError(Throwable e);
   }
 
+  /**
+   * Bitmap transformation hook of an image load. Declared for {@link Params#filter}; the current
+   * Coil based loader does not apply it.
+   */
   public interface Filter {
 
+    /**
+     * Transforms a loaded bitmap.
+     *
+     * @param source the loaded bitmap
+     * @return the transformed bitmap
+     */
     Bitmap filter(Bitmap source);
 
+    /**
+     * Returns a string that identifies the filter's settings, for use in a cache key.
+     *
+     * @return the filter parameters as text
+     */
     String params();
   }
 

@@ -401,6 +401,11 @@ public final class AndroidKarmaChainStore implements KarmaChainStore {
     return keptIn;
   }
 
+  /**
+   * Returns whether this store is still usable; false once {@link #close()} has been called.
+   *
+   * @return true until the store is closed
+   */
   public boolean isOpen() {
     return open;
   }

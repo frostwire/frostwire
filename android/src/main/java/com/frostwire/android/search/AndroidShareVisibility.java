@@ -28,6 +28,12 @@ public final class AndroidShareVisibility implements ShareVisibilityPolicy {
   private final BooleanSupplier participating;
   private final Predicate<String> shared;
 
+  /**
+   * Creates a policy that shows a torrent only while the owner participates in distributed search
+   * and the torrent is a live transfer in {@code TransferManager}.
+   *
+   * @param participating tells whether distributed search participation is currently enabled
+   */
   public AndroidShareVisibility(BooleanSupplier participating) {
     this(
         participating,

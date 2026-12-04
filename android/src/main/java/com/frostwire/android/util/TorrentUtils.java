@@ -75,6 +75,18 @@ public final class TorrentUtils {
     seedFinishedHttpDownloadIfEnabled(savePath, displayName, fileType, manager, null);
   }
 
+  /**
+   * Same as the four argument variant, and once the torrent is created and seeding, removes {@code
+   * httpTransfer} from the transfer manager so only the seeding row remains. The work runs on a
+   * dedicated HIGH_PRIORITY thread. Nothing happens if seeding is disabled, is Wi-Fi only while Wi-
+   * Fi is down, mobile data savings are on, or the file is missing.
+   *
+   * @param savePath the downloaded file
+   * @param displayName the title for the file
+   * @param fileType a {@code Constants.FILE_TYPE_*} id
+   * @param manager the transfer manager that will own the new seed
+   * @param httpTransfer the finished HTTP transfer to replace with the seed, may be null
+   */
   public static void seedFinishedHttpDownloadIfEnabled(
       File savePath,
       String displayName,
@@ -131,6 +143,18 @@ public final class TorrentUtils {
     return fd;
   }
 
+  /**
+   * Creates a single-file torrent for a file (with the default trackers, public) and starts seeding
+   * it from the file's folder. Builds the torrent hashes synchronously, so call it from a
+   * background thread.
+   *
+   * @param file the file to seed
+   * @param displayName the title to use, null to use the file name
+   * @param manager the transfer manager that will own the seed
+   * @param httpTransfer a transfer to remove once the seed exists, may be null
+   * @return true if the torrent exists in the transfer manager, false if the file is missing or
+   *     anything failed
+   */
   public static boolean seedFile(
       File file, String displayName, TransferManager manager, Transfer httpTransfer) {
     LOG.info("seedFile " + file);

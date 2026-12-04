@@ -24,6 +24,9 @@ import com.frostwire.search.torrent.TorrentSearchResult;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Presents a torrent {@link Slide} as a search result, so a promoted torrent can appear among the
+ * search results with vendor name FrostClick. It has no hash, thumbnail, license or seed count.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -34,11 +37,21 @@ public class TorrentPromotionSearchResult implements TorrentSearchResult {
   private final Slide slide;
   private final long creationTime;
 
+  /**
+   * Wraps a promotion; the creation time is taken now.
+   *
+   * @param slide the torrent promotion, must not be null
+   */
   public TorrentPromotionSearchResult(Slide slide) {
     this.slide = slide;
     this.creationTime = System.currentTimeMillis();
   }
 
+  /**
+   * Returns the slide title as the name shown in the results.
+   *
+   * @return the slide's title
+   */
   public String getDisplayName() {
     return slide.title;
   }

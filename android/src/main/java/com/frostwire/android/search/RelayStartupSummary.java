@@ -13,6 +13,15 @@ import com.frostwire.android.R;
 public final class RelayStartupSummary {
   private RelayStartupSummary() {}
 
+  /**
+   * Builds the multi-line status text for the distributed search stack screen from a tracker
+   * snapshot: a headline for the state (starting, timed out, retrying, failed, not running)
+   * followed by the current phase, the countdown in seconds or the failure reason.
+   *
+   * @param context used to load the localized strings
+   * @param status the tracker snapshot, null yields the "no service" text
+   * @return the text to display
+   */
   public static String render(Context context, RelayStartupTracker.Snapshot status) {
     if (status == null) return context.getString(R.string.distributed_stack_no_service);
     int phase =

@@ -35,6 +35,9 @@ import java.util.HashMap;
 import java.util.List;
 
 /**
+ * Static helpers for Android version checks, main thread checks and posting work to the main thread
+ * or to named background handler threads.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -51,6 +54,12 @@ public final class SystemUtils {
 
   private SystemUtils() {}
 
+  /**
+   * Returns the application context, from the running {@code Engine} when available, otherwise from
+   * {@code MainApplication.context()}.
+   *
+   * @return the application context
+   */
   public static Context getApplicationContext() {
     Context context;
     try {
@@ -64,6 +73,14 @@ public final class SystemUtils {
     return context;
   }
 
+  /**
+   * Returns a cache folder under the app's external files dir: {@code
+   * <externalFilesDir>/cache/<directory>}. The folder is not created.
+   *
+   * @param context the context used to find the external files dir
+   * @param directory the sub folder name
+   * @return the folder path
+   */
   public static File getCacheDir(Context context, String directory) {
     return new File(context.getExternalFilesDir(null), "cache" + File.separator + directory);
   }
@@ -77,6 +94,13 @@ public final class SystemUtils {
     return Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
   }
 
+  /**
+   * Returns whether a path is inside the primary external storage directory ({@code
+   * Environment.getExternalStorageDirectory()}), as opposed to an SD card or app private storage.
+   *
+   * @param path the file to test, may be null
+   * @return true if the absolute path starts with the primary external storage path, false for null
+   */
   @SuppressWarnings("BooleanMethodIsAlwaysInverted")
   public static boolean isPrimaryExternalPath(File path) {
     String primary = Environment.getExternalStorageDirectory().getAbsolutePath();
@@ -106,6 +130,12 @@ public final class SystemUtils {
     return hasSdkOrNewer(VERSION_SDK_ANDROID_10_Q);
   }
 
+  /**
+   * Returns true only on Android 10 (API 29) exactly, the one version where scoped storage applies
+   * without the Android 11 File access.
+   *
+   * @return whether the device runs exactly API 29
+   */
   public static boolean hasAndroid10() {
     return hasSdk(VERSION_SDK_ANDROID_10_Q);
   }
@@ -124,6 +154,12 @@ public final class SystemUtils {
     return hasSdkOrNewer(VERSION_SDK_ANDROID_12_S);
   }
 
+  /**
+   * Returns true on Android 13 (API 33, Tiramisu) or newer, where e.g. runtime notification
+   * permission applies.
+   *
+   * @return whether the device runs API 33 or later
+   */
   public static boolean hasAndroid13OrNewer() {
     return hasSdkOrNewer(VERSION_SDK_ANDROID_13_TIRAMISU);
   }
@@ -147,6 +183,12 @@ public final class SystemUtils {
     }
   }
 
+  /**
+   * Throws if called on the main thread. Use at the top of methods that do blocking work.
+   *
+   * @param classAndMethodNames text naming the caller, included in the exception message
+   * @throws RuntimeException if the current thread is the UI thread
+   */
   public static void ensureBackgroundThreadOrCrash(String classAndMethodNames) {
     if (isUIThread()) {
       throw new RuntimeException(
@@ -156,6 +198,13 @@ public final class SystemUtils {
     }
   }
 
+  /**
+   * Throws if not called on the main thread. Use at the top of methods that touch views.
+   *
+   * @param classAndMethodNames text naming the caller, included in the exception message together
+   *     with the offending thread
+   * @throws RuntimeException if the current thread is not the UI thread
+   */
   @SuppressWarnings("deprecation")
   public static void ensureUIThreadOrCrash(String classAndMethodNames) {
     if (!isUIThread()) {
@@ -171,6 +220,11 @@ public final class SystemUtils {
     }
   }
 
+  /**
+   * Queues a runnable on the main looper. Errors are logged, not thrown.
+   *
+   * @param runnable the work to run on the main thread
+   */
   public static void postToUIThread(Runnable runnable) {
     try {
       Handler handler = new Handler(Looper.getMainLooper());
@@ -180,6 +234,12 @@ public final class SystemUtils {
     }
   }
 
+  /**
+   * Queues a runnable on the main looper after a delay. Errors are logged, not thrown.
+   *
+   * @param runnable the work to run on the main thread
+   * @param delayMillis the delay in milliseconds
+   */
   public static void postToUIThreadDelayed(Runnable runnable, long delayMillis) {
     try {
       Handler handler = new Handler(Looper.getMainLooper());
@@ -189,6 +249,12 @@ public final class SystemUtils {
     }
   }
 
+  /**
+   * Queues a runnable at the front of the main looper's queue, so it runs before already pending
+   * messages. Errors are logged, not thrown.
+   *
+   * @param runnable the work to run on the main thread
+   */
   public static void postToUIThreadAtFront(Runnable runnable) {
     try {
       Handler handler = new Handler(Looper.getMainLooper());
@@ -198,10 +264,22 @@ public final class SystemUtils {
     }
   }
 
+  /**
+   * Returns whether the calling thread is the main thread, as reported by the current platform.
+   *
+   * @return true on the main thread
+   */
   public static boolean isUIThread() {
     return Platforms.get().isUIThread();
   }
 
+  /**
+   * Returns whether one of this app's processes is in the foreground importance state. Only
+   * computed on Android 10 (API 29) or newer; older versions always return false.
+   *
+   * @param context used to reach the activity manager and the package name
+   * @return true if the app is in the foreground
+   */
   public static boolean isAppInForeground(Context context) {
     ActivityManager activityManager =
         (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
@@ -245,14 +323,29 @@ public final class SystemUtils {
    * 3-5 second UI lag that users perceive as ANR or "app is frozen".
    */
   public enum HandlerThreadName {
+    /** Single-threaded queue for running searches. */
     SEARCH_PERFORMER,
+    /** Single-threaded queue for download related background work. */
     DOWNLOADER,
+    /** Single-threaded queue for saving and loading configuration. */
     CONFIG_MANAGER,
+    /**
+     * Shared single-threaded queue for non-urgent background work. Tasks wait their turn, so it can
+     * be backed up by slow tasks.
+     */
     MISC,
     /** User-facing interactive actions - spawns dedicated thread, never queued */
     HIGH_PRIORITY
   }
 
+  /**
+   * Runs a task off the main thread. {@link HandlerThreadName#HIGH_PRIORITY} starts a dedicated
+   * thread per task; every other name queues the task on that name's single handler thread, which
+   * is recreated if it died. Errors are logged, not thrown.
+   *
+   * @param threadName which thread or queue to use
+   * @param r the task
+   */
   public static void postToHandler(final HandlerThreadName threadName, final Runnable r) {
     if (threadName == HandlerThreadName.HIGH_PRIORITY) {
       // HIGH_PRIORITY spawns dedicated thread instead of using queue
@@ -264,12 +357,25 @@ public final class SystemUtils {
     }
   }
 
+  /**
+   * Queues a task on the named handler thread after a delay. Unlike {@link
+   * #postToHandler(HandlerThreadName, Runnable)}, {@code HIGH_PRIORITY} is not special-cased here
+   * and also gets its own queued handler thread.
+   *
+   * @param threadName which queue to use
+   * @param r the task
+   * @param delayMillis the delay in milliseconds
+   */
   @SuppressWarnings("unused")
   public static void postToHandlerDelayed(
       final HandlerThreadName threadName, final Runnable r, long delayMillis) {
     HandlerFactory.postDelayedTo(threadName, r, delayMillis);
   }
 
+  /**
+   * Quits all the handler threads that were started; pending tasks that were not yet running are
+   * dropped. Threads are created again lazily by later posts.
+   */
   public static void stopAllHandlerThreads() {
     HandlerFactory.stopAll();
   }

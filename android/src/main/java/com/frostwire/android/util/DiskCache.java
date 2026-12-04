@@ -35,6 +35,11 @@ import okio.Path;
 import okio.Source;
 
 /**
+ * Size-bounded least-recently-used cache of byte blobs stored as files in a directory, a thin
+ * wrapper over okhttp's {@code DiskLruCache} with one value per entry. Keys are arbitrary strings,
+ * stored under the MD5 hex of their UTF-8 bytes. I/O errors are logged and swallowed, never thrown
+ * to the caller (except by {@link #delete()}).
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -53,6 +58,12 @@ public final class DiskCache {
 
   private final DiskLruCache cache;
 
+  /**
+   * Creates a cache in the given directory.
+   *
+   * @param directory the folder holding the cache files
+   * @param size the maximum total size in bytes; older entries are evicted beyond it
+   */
   public DiskCache(File directory, long size) {
     okio.Path path = Path.get(directory);
     this.cache =
@@ -65,6 +76,12 @@ public final class DiskCache {
             TaskRunner.INSTANCE);
   }
 
+  /**
+   * Returns whether a value is stored for the key.
+   *
+   * @param key the cache key
+   * @return true if an entry exists, false if absent or if reading the cache failed
+   */
   public boolean containsKey(String key) {
     try {
       return cache.get(encodeKey(key)) != null;
@@ -75,6 +92,13 @@ public final class DiskCache {
     return false;
   }
 
+  /**
+   * Looks up the value stored for the key.
+   *
+   * @param key the cache key
+   * @return a snapshot of the entry that the caller must close, or null if absent or on an I/O
+   *     error
+   */
   public Entry get(String key) {
     Entry entry = null;
     Snapshot snapshot;
@@ -92,6 +116,13 @@ public final class DiskCache {
     return entry;
   }
 
+  /**
+   * Stores a value, replacing any existing one. Does nothing if the entry is being edited
+   * elsewhere; a failed write is logged and aborted.
+   *
+   * @param key the cache key
+   * @param data the bytes to store
+   */
   public void put(String key, byte[] data) {
     Editor editor = null;
 
@@ -114,6 +145,13 @@ public final class DiskCache {
     }
   }
 
+  /**
+   * Stores a value read from a stream, replacing any existing one. The stream is read to its end
+   * but is not closed by this method. A failed write is logged and aborted.
+   *
+   * @param key the cache key
+   * @param in the source of the bytes
+   */
   public void put(String key, InputStream in) {
     Editor editor = null;
 
@@ -136,6 +174,11 @@ public final class DiskCache {
     }
   }
 
+  /**
+   * Deletes the entry for the key, if any.
+   *
+   * @param key the cache key
+   */
   public void remove(String key) {
     try {
       cache.remove(encodeKey(key));
@@ -144,6 +187,11 @@ public final class DiskCache {
     }
   }
 
+  /**
+   * Returns the number of bytes currently stored.
+   *
+   * @return the current size in bytes, 0 if it could not be read
+   */
   public long size() {
     try {
       return cache.size();
@@ -154,14 +202,29 @@ public final class DiskCache {
     return 0;
   }
 
+  /**
+   * Returns the number of entries; not supported by the underlying cache.
+   *
+   * @return always -1
+   */
   public long numEntries() {
     return -1; // don't have access to cache.lruEntries.size();
   }
 
+  /**
+   * Returns the maximum size this cache was configured with.
+   *
+   * @return the limit in bytes
+   */
   public long maxSize() {
     return cache.getMaxSize();
   }
 
+  /**
+   * Closes the cache and deletes all its files.
+   *
+   * @throws IOException if the files could not be deleted
+   */
   public void delete() throws IOException {
     cache.delete();
   }
@@ -183,14 +246,26 @@ public final class DiskCache {
     return ByteString.encodeUtf8(key).md5().hex();
   }
 
+  /** Read-only snapshot of a cached value. Must be closed to release the underlying files. */
   public static final class Entry implements Closeable {
 
     private final Snapshot snapshot;
 
+    /**
+     * Wraps a snapshot of the cache.
+     *
+     * @param snapshot the snapshot, closed when this entry is closed
+     */
     public Entry(Snapshot snapshot) {
       this.snapshot = snapshot;
     }
 
+    /**
+     * Opens a new buffered stream over the cached bytes. The caller closes the stream; the entry
+     * itself still needs to be closed.
+     *
+     * @return a stream positioned at the start of the value
+     */
     public InputStream getInputStream() {
       final Source source = snapshot.getSource(0);
       return Okio.buffer(source).inputStream();

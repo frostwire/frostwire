@@ -48,7 +48,12 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
 
   private static final Logger LOG = Logger.getLogger(AndroidLocalIndex.class);
 
+  /**
+   * File name, under the app's database directory, of the shared-torrents database used by {@link
+   * #open(Context)}.
+   */
   public static final String DEFAULT_DB_NAME = "frostwire-shared-torrents.db";
+
   static final int SCHEMA_VERSION = 3;
 
   static final String TABLE = "shared_torrents";
@@ -200,10 +205,25 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     }
   }
 
+  /**
+   * Opens (creating and migrating if needed) the index in the default database {@link
+   * #DEFAULT_DB_NAME}. Opens the database on the calling thread, so call off the main thread.
+   *
+   * @param context any context, its application context is used
+   * @return an open index; the caller must close it
+   */
   public static AndroidLocalIndex open(Context context) {
     return new AndroidLocalIndex(context, DEFAULT_DB_NAME);
   }
 
+  /**
+   * Opens the index in the named database file, creating and migrating it if needed. Opens on the
+   * calling thread, so call off the main thread.
+   *
+   * @param context any context, its application context is used
+   * @param dbName the database file name in the app's database directory
+   * @return an open index; the caller must close it
+   */
   public static AndroidLocalIndex open(Context context, String dbName) {
     return new AndroidLocalIndex(context, dbName);
   }
@@ -514,6 +534,11 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     return out;
   }
 
+  /**
+   * Returns whether this index is still usable; false once {@link #close()} has been called.
+   *
+   * @return true until the index is closed
+   */
   public boolean isOpen() {
     return open;
   }

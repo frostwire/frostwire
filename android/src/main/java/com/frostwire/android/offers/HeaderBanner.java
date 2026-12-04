@@ -32,9 +32,16 @@ import com.frostwire.util.Logger;
 /** In-house header banner used across search related screens. */
 public final class HeaderBanner extends LinearLayout {
 
+  /**
+   * Parts of the header banner that {@link #setBannerViewVisibility(VisibleBannerType, boolean)}
+   * can address.
+   */
   public enum VisibleBannerType {
+    /** Legacy name of the third-party ad part; now addresses the in-house support container. */
     APPLOVIN,
+    /** Fallback part; now addresses the same in-house support container as {@link #APPLOVIN}. */
     FALLBACK,
+    /** The whole banner view. */
     ALL
   }
 
@@ -49,6 +56,12 @@ public final class HeaderBanner extends LinearLayout {
 
   private long lastDismissedTimestamp = 0L;
 
+  /**
+   * Inflates the header banner layout. The child views are looked up in {@code onFinishInflate}.
+   *
+   * @param context the Android context
+   * @param attrs the XML attributes
+   */
   public HeaderBanner(Context context, AttributeSet attrs) {
     super(context, attrs);
     LayoutInflater.from(context).inflate(R.layout.view_header_banner, this, true);
@@ -68,6 +81,12 @@ public final class HeaderBanner extends LinearLayout {
     }
   }
 
+  /**
+   * Call from the screen's {@code onResume}: hides the banner when ads are disabled, otherwise
+   * refreshes it with {@link #updateComponents()}.
+   *
+   * @param component the banner, null is ignored
+   */
   public static void onResumeHideOrUpdate(HeaderBanner component) {
     if (component == null) {
       return;
@@ -79,12 +98,21 @@ public final class HeaderBanner extends LinearLayout {
     }
   }
 
+  /**
+   * Null-safe static wrapper for {@link #onDestroy()}.
+   *
+   * @param component the banner to release, null is ignored
+   */
   public static void destroy(HeaderBanner component) {
     if (component != null) {
       component.onDestroy();
     }
   }
 
+  /**
+   * Hides the banner and drops the references to its child views. The banner cannot show offers
+   * afterwards.
+   */
   public void onDestroy() {
     setBannerViewVisibility(VisibleBannerType.ALL, false);
     supportContainer = null;
@@ -94,6 +122,10 @@ public final class HeaderBanner extends LinearLayout {
     dismissButton = null;
   }
 
+  /**
+   * Binds a new random {@link SupportOffer}, unless ads are disabled (the banner is hidden) or the
+   * user dismissed the banner less than 60 seconds ago (nothing changes).
+   */
   public void updateComponents() {
     if (Offers.disabledAds()) {
       setBannerViewVisibility(VisibleBannerType.ALL, false);
@@ -107,6 +139,13 @@ public final class HeaderBanner extends LinearLayout {
     bindOffer(SupportOffer.random());
   }
 
+  /**
+   * Shows or hides the banner. {@link VisibleBannerType#ALL} toggles the whole view; any other
+   * value toggles the support container and hides the view if the container is not visible.
+   *
+   * @param bannerType which part to change
+   * @param visible true to show it, false to hide it
+   */
   public void setBannerViewVisibility(VisibleBannerType bannerType, boolean visible) {
     int visibility = visible ? VISIBLE : GONE;
     if (bannerType == VisibleBannerType.ALL) {

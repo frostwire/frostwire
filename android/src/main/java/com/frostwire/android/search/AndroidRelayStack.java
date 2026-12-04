@@ -157,9 +157,24 @@ public final class AndroidRelayStack implements AutoCloseable {
   private final BooleanSupplier permitted;
   private final AtomicBoolean cleanupStarted = new AtomicBoolean();
 
+  /**
+   * Receives progress and failure notifications while {@link #start} runs, on the thread that
+   * called it. Both methods are optional.
+   */
   public interface StartupObserver {
+    /**
+     * Called when startup enters a new step.
+     *
+     * @param phase the step being started
+     */
     default void phase(RelayStartupTracker.Phase phase) {}
 
+    /**
+     * Called when startup is refused because the previous generation is still draining, or when
+     * starting fails with an exception.
+     *
+     * @param error the reason
+     */
     default void failed(Throwable error) {}
   }
 
@@ -177,6 +192,22 @@ public final class AndroidRelayStack implements AutoCloseable {
     return start(context, homeDir, btEngine, ownerActive, new StartupObserver() {});
   }
 
+  /**
+   * Starts the relay stack, reporting progress to an observer. Returns null without starting if the
+   * previous generation is still draining (the observer is told), if {@code ownerActive} is false
+   * or participation is disabled, or if another live stack still belongs to an active owner. A live
+   * stack whose owner is no longer permitted is closed first; if that leaves a generation draining
+   * the result is null. Serialized by a static lock and blocks the calling thread, so call it off
+   * the main thread.
+   *
+   * @param context Android context, its application context is used
+   * @param homeDir app-private directory for identity and database files
+   * @param btEngine the running engine, must already be started
+   * @param ownerActive tells whether the service that asked for the stack is still the active
+   *     owner; the stack keeps it as its admission check
+   * @param observer receives phase and failure callbacks
+   * @return the started stack, or null if it was not started
+   */
   public static AndroidRelayStack start(
       Context context,
       File homeDir,
@@ -207,6 +238,12 @@ public final class AndroidRelayStack implements AutoCloseable {
     }
   }
 
+  /**
+   * Returns whether this device should take part in distributed search: the IceBridge preference is
+   * on and {@link #isNetworkAllowed()} is true. Returns false if the settings cannot be read.
+   *
+   * @return true if the stack may run now
+   */
   public static boolean isParticipationEnabled() {
     try {
       return ConfigurationManager.instance().getBoolean(Constants.PREF_KEY_ICEBRIDGE_ENABLED)
@@ -241,6 +278,13 @@ public final class AndroidRelayStack implements AutoCloseable {
     }
   }
 
+  /**
+   * Returns whether the current network satisfies the user's settings: Wi-Fi is up, or mobile data
+   * is up and the Wi-Fi only preference is off; and, when the BitTorrent-on-VPN-only preference is
+   * on, a VPN or tunnel is up.
+   *
+   * @return true if the network conditions allow participation
+   */
   public static boolean isNetworkAllowed() {
     ConfigurationManager cm = ConfigurationManager.instance();
     NetworkManager network = NetworkManager.instance();
@@ -783,14 +827,30 @@ public final class AndroidRelayStack implements AutoCloseable {
     }
   }
 
+  /**
+   * Returns the shared-torrents index used by this stack. It is owned by the application and stays
+   * open when the stack closes.
+   *
+   * @return the local index
+   */
   public AndroidLocalIndex localIndex() {
     return localIndex;
   }
 
+  /**
+   * Returns the node identity keys this stack uses to sign and identify itself.
+   *
+   * @return the identity keys
+   */
   public IdentityKeys identity() {
     return identity;
   }
 
+  /**
+   * Returns the in-process IceBridge server.
+   *
+   * @return the server
+   */
   public IceBridgeServer server() {
     return server;
   }
@@ -800,14 +860,29 @@ public final class AndroidRelayStack implements AutoCloseable {
     return client;
   }
 
+  /**
+   * Returns the transport that sends searches over the IceBridge mesh.
+   *
+   * @return the search transport
+   */
   public IceBridgeSearchTransport transport() {
     return transport;
   }
 
+  /**
+   * Returns the service that runs searches against the relay network and the local index.
+   *
+   * @return the search service
+   */
   public RelaySearchService searchService() {
     return searchService;
   }
 
+  /**
+   * Returns the directory of discovered peers and their trust scores.
+   *
+   * @return the peer directory
+   */
   public PeerDirectory peerDirectory() {
     return peerDirectory;
   }

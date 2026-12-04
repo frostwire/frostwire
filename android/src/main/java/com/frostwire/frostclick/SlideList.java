@@ -21,9 +21,12 @@ package com.frostwire.frostclick;
 import java.util.List;
 
 /**
+ * Top level object of the FrostClick promotions JSON: the list of slides.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SlideList {
+  /** The promotions in the order the feed lists them. */
   public List<Slide> slides;
 }

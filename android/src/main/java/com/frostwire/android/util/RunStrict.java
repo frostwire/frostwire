@@ -24,10 +24,21 @@ import com.frostwire.android.gui.services.Engine;
 import com.frostwire.util.Logger;
 import java.util.Locale;
 
+/**
+ * A block of code that returns a value and is meant to be executed under StrictMode's strict policy
+ * with {@link #runStrict(RunStrict)}, which is how debug builds detect disk, network and leak
+ * violations in code that should be clean.
+ */
 public interface RunStrict<R> {
 
+  /** Logger shared by the static helpers of this interface. */
   Logger LOG = Logger.getLogger(RunStrict.class);
 
+  /**
+   * Executes the block.
+   *
+   * @return the result handed back by {@link #runStrict(RunStrict)}
+   */
   R run();
 
   /**
@@ -100,6 +111,12 @@ public interface RunStrict<R> {
   }
 
   /**
+   * Turns StrictMode thread policy detection on or off, only on Android 13 (API 33) or newer.
+   * Enabling detects everything and only logs, tolerating unbuffered I/O; disabling permits
+   * everything. Unlike {@link #setStrictPolicy(boolean)} it does not depend on the debug flag and
+   * leaves the VM policy alone.
+   *
+   * @param enable true to detect and log violations, false to permit all
    * @noinspection unused
    */
   static void enableStrictModePolicies(boolean enable) {
@@ -131,6 +148,10 @@ public interface RunStrict<R> {
   }
 
   /**
+   * On Android 13 (API 33) or newer, replaces the thread policy with one that only permits
+   * unbuffered I/O, so such calls stop being reported. Note that the resulting policy does not
+   * detect anything else either.
+   *
    * @noinspection unused
    */
   static void disableStrictModePolicyForUnbufferedIO() {

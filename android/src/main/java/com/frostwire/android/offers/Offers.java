@@ -37,26 +37,61 @@ public final class Offers {
   /** Maintained for backwards compatibility with existing debug tooling. */
   public static final boolean DEBUG_MODE = false;
 
+  /**
+   * Placement name that callers pass to {@link #showInterstitial(Activity, String, boolean,
+   * boolean)} for the main interstitial; only logged now.
+   */
   public static final String PLACEMENT_INTERSTITIAL_MAIN = "interstitial_main";
 
   private static boolean forcedDisabled = false;
 
   private Offers() {}
 
+  /**
+   * Entry point called at startup. Does nothing but log, since third-party ad networks were
+   * removed.
+   *
+   * @param activity the calling activity, unused
+   */
   public static void initAdNetworks(Activity activity) {
     LOG.info("Support offers initialized");
   }
 
+  /**
+   * Counterpart of {@link #initAdNetworks(Activity)}; only logs.
+   *
+   * @param context unused
+   */
   public static void stopAdNetworks(Context context) {
     LOG.info("Support offers stopped");
   }
 
+  /**
+   * No ad is shown any more. Only runs the follow-up the caller asked for: finishes the activity
+   * and/or shuts the app down.
+   *
+   * @param activity the activity to finish or shut down from, null does nothing
+   * @param placement the placement name, only logged
+   * @param shutdownAfterward true to shut FrostWire down (through {@code MainActivity.shutdown()}
+   *     when the activity is the main one, otherwise with a shutdown intent)
+   * @param dismissAfterward true to call {@code finish()} on the activity
+   */
   public static void showInterstitial(
       Activity activity, String placement, boolean shutdownAfterward, boolean dismissAfterward) {
     LOG.info("showInterstitial(placement=" + placement + ") invoked with in-house offers disabled");
     handlePostInterstitialFlow(activity, shutdownAfterward, dismissAfterward, null);
   }
 
+  /**
+   * Delegates to {@link #showInterstitial(Activity, String, boolean, boolean)}; {@code
+   * ignoreStartedTransfers} is no longer used.
+   *
+   * @param activity the activity to finish or shut down from
+   * @param placement the placement name
+   * @param shutdownAfterwards true to shut FrostWire down afterwards
+   * @param dismissAfterwards true to finish the activity afterwards
+   * @param ignoreStartedTransfers ignored
+   */
   public static void showInterstitialOfferIfNecessary(
       Activity activity,
       String placement,
@@ -66,15 +101,33 @@ public final class Offers {
     showInterstitial(activity, placement, shutdownAfterwards, dismissAfterwards);
   }
 
+  /**
+   * Returns true once {@link #forceDisabledAds(Context)} has been called in this process; banners
+   * check it to hide themselves.
+   *
+   * @return whether support banners are disabled
+   */
   public static boolean disabledAds() {
     return forcedDisabled;
   }
 
+  /**
+   * Disables the support banners for the rest of the process and calls {@link
+   * #stopAdNetworks(Context)}.
+   *
+   * @param context passed on to {@code stopAdNetworks}
+   */
   public static void forceDisabledAds(Context context) {
     forcedDisabled = true;
     stopAdNetworks(context);
   }
 
+  /**
+   * Returns whether the "remove ads" purchase offer is available; always false since in-app
+   * purchases for ad removal no longer exist.
+   *
+   * @return always false
+   */
   public static boolean removeAdsOffersEnabled() {
     return false;
   }

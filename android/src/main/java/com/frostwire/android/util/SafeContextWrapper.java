@@ -53,6 +53,11 @@ public class SafeContextWrapper extends ContextWrapper {
   private static final Logger LOG = Logger.getLogger(SafeContextWrapper.class);
   private static final boolean DISABLE_CONNECTIVITY_RECEIVER = true;
 
+  /**
+   * Wraps the given context.
+   *
+   * @param base the context to delegate to
+   */
   public SafeContextWrapper(Context base) {
     super(base);
   }
