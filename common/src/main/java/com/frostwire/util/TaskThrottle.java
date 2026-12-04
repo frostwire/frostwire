@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.LongAdder;
  * <p><b>Memory Management:</b> The class automatically recycles old task entries that haven't been
  * accessed for {@link #TASK_RECYCLE_INTERVAL_IN_MS} to prevent unbounded memory growth.
  *
- * <h3>Usage Example:</h3>
+ * <p><b>Usage Example:</b>
  *
  * <pre>{@code
  * // Throttle a search operation to run at most once per second

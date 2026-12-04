@@ -404,7 +404,7 @@ public final class IceBridgeHostCache {
 
   /**
    * Returns entries that have successfully pinged at least once (and optionally within a window).
-   * If withinMs <= 0, returns all that ever succeeded.
+   * If withinMs &lt;= 0, returns all that ever succeeded.
    */
   public List<Entry> getPingable(long withinMs) {
     long cutoff = (withinMs > 0) ? (System.currentTimeMillis() - withinMs) : 0;

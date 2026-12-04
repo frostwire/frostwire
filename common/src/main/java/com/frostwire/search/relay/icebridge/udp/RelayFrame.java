@@ -34,7 +34,7 @@ public final class RelayFrame {
 
   /**
    * Max application payload inside a RELAY frame so the whole frame fits a single rUDP datagram
-   * without fragmentation (header + app <= 1024).
+   * without fragmentation (header + app &lt;= 1024).
    */
   public static final int MAX_APP_PAYLOAD = RudpPacket.MAX_FRAGMENT_PAYLOAD - HEADER_LENGTH;
 

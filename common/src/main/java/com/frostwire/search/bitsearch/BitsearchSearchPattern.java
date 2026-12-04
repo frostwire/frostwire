@@ -35,7 +35,7 @@ import java.util.List;
  * <p>Bitsearch is the successor of Solid Torrents and exposes a clean REST/JSON API:
  *
  * <pre>
- *   GET https://bitsearch.eu/api/v1/search?q={keywords}&limit=20
+ *   GET https://bitsearch.eu/api/v1/search?q={keywords}&amp;limit=20
  *   GET https://bitsearch.eu/api/v1/torrent/{id}
  * </pre>
  *

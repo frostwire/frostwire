@@ -18,8 +18,8 @@ import java.util.Arrays;
  * Verifies that a {@link RemoteSearchResponse} was signed by the expected peer, carries the correct
  * nonce, and is within the timestamp skew window.
  *
- * <p>Shared by {@link OutgoingRelayClient} (direct TCP path) and {@link DistributedSearchPerformer}
- * (IceBridge path) so both transports apply identical verification logic.
+ * <p>Shared by the direct TCP relay path and {@link DistributedSearchPerformer} (IceBridge path) so
+ * both transports apply identical verification logic.
  */
 public final class SearchResponseVerifier {
 

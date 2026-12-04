@@ -26,7 +26,7 @@ import java.net.SocketTimeoutException;
  * identification of the domain/performer that timed out.
  *
  * <p>Example error message: "Search timeout (30000ms) from performer: YTSearchPattern (domain:
- * youtube.com) URL: https://www.youtube.com/results?app=desktop&search_query=..."
+ * youtube.com) URL: https://www.youtube.com/results?app=desktop&amp;search_query=..."
  *
  * @author gubatron
  */
