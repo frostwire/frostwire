@@ -21,6 +21,8 @@ package com.frostwire.search.torrent;
 import com.frostwire.search.FileSearchResult;
 
 /**
+ * A search result that is downloaded through BitTorrent, from a {@code .torrent} URL or a magnet.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -44,6 +46,7 @@ public interface TorrentSearchResult extends FileSearchResult {
    */
   String getReferrerUrl();
 
+  /** Returns the number of seeders the source reports for the torrent. */
   int getSeeds();
 
   /**

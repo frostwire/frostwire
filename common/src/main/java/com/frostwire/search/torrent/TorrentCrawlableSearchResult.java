@@ -21,6 +21,9 @@ package com.frostwire.search.torrent;
 import com.frostwire.search.CrawlableSearchResult;
 
 /**
+ * A torrent search result whose torrent (or magnet) can be fetched and opened to list the files
+ * inside it.
+ *
  * @author gubatron
  * @author aldenml
  */

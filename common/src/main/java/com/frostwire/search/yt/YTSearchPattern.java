@@ -50,6 +50,7 @@ public class YTSearchPattern implements SearchPattern {
   private static final Map<String, Integer> ITALIAN_UNITS = createItalianUnits();
   private static final Map<String, Integer> FRENCH_UNITS = createFrenchUnits();
 
+  /** Creates the pattern; it holds no per-instance state. */
   public YTSearchPattern() {
     // Pattern is now static final, no initialization needed
   }
@@ -358,49 +359,97 @@ public class YTSearchPattern implements SearchPattern {
 
   /** GSON model classes for parsing YouTube JSON response */
   public static class Video {
+    /** YouTube video id; it forms the details URL {@code /watch?v=<videoId>}. */
     public String videoId;
+
+    /** The video title; a video without one is skipped. */
     public Title title;
+
+    /** Relative publication time; a video without one is skipped. */
     public PublishedTimeText publishedTimeText;
+
+    /** The video's thumbnails. */
     public Thumbnail thumbnail;
+
+    /** The view-count text; may be null. */
     public ViewCountText viewCountText;
+
+    /** The video duration; may be null, in which case the estimated size is 0. */
     public LengthText lengthText;
   }
 
+  /** The {@code title} element of a video, as rich text. */
   public static class Title {
+    /** Text fragments of the title; results whose list is empty are skipped. */
     public List<Runs> runs;
   }
 
+  /** One run (text fragment) of a YouTube rich-text element. */
   public static class Runs {
+    /** The text of this run; for a title the first run is the video title. */
     public String text;
   }
 
+  /** The {@code publishedTimeText} element of a video: when it was published. */
   public static class PublishedTimeText {
+    /**
+     * Relative age of the video in the page's language, such as "3 years ago"; converted to a
+     * creation time.
+     */
     public String simpleText;
   }
 
+  /** The {@code thumbnail} element of a video. */
   public static class Thumbnail {
+    /** Thumbnail images of the video; the first one is used as the result's thumbnail. */
     public List<ThumbnailDetails> thumbnails;
   }
 
+  /** One thumbnail image of a video. */
   public static class ThumbnailDetails {
+    /** URL of the image. */
     public String url;
+
+    /** Image width in pixels. */
     public int width;
+
+    /** Image height in pixels. */
     public int height;
   }
 
+  /** The {@code viewCountText} element of a video: how many times it was watched. */
   public static class ViewCountText {
+    /**
+     * View count as displayed (for example "1,234 views"); all non-digits are stripped to get the
+     * number, and "no views" counts as zero.
+     */
     public String simpleText;
   }
 
+  /** The {@code lengthText} element of a video: the video duration. */
   public static class LengthText {
+    /**
+     * Accessibility data whose label spells the duration in words; null when the page gives no
+     * duration.
+     */
     public AccessibilityData accessibility;
   }
 
+  /**
+   * Wrapper of the screen-reader data of a YouTube text element (JSON {@code accessibility}
+   * object).
+   */
   public static class AccessibilityData {
+    /** The accessibility label holder; null when the element has none. */
     public AccessibilityDataLabel accessibilityData;
   }
 
+  /** Holds the screen-reader label of a YouTube text element. */
   public static class AccessibilityDataLabel {
+    /**
+     * Spoken form of the video length, such as "24 minutes, 1 second"; parsed to estimate the file
+     * size.
+     */
     public String label;
   }
 }

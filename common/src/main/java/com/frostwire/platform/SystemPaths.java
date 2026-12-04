@@ -21,15 +21,25 @@ package com.frostwire.platform;
 import java.io.File;
 
 /**
+ * The well-known folders of the application, which differ per operating system. Use the shortcuts
+ * in {@link Platforms} instead of calling this directly.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface SystemPaths {
+  /** Returns the folder where finished downloads are saved (Downloads/FrostWire on Android). */
   File data();
 
+  /**
+   * Returns the folder where {@code .torrent} files are stored (the Torrents folder inside the data
+   * folder on Android).
+   */
   File torrents();
 
+  /** Returns the folder for partial downloads and other temporary files. */
   File temp();
 
+  /** Returns the folder holding libtorrent's own state and files (a private folder on Android). */
   File libtorrent();
 }

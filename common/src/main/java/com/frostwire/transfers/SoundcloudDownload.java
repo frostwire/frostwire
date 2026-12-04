@@ -27,6 +27,10 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
+ * Download of a SoundCloud track. A progressive MP3 is downloaded as a plain file and, if it is at
+ * most 20 MB, rewritten with ID3 tags and cover art before it is moved to its final place; an HLS
+ * track is assembled by {@link HlsAudioDownloader} into an M4A file and is not tagged.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -35,6 +39,14 @@ public class SoundcloudDownload extends HttpDownload {
   private static final long COVERART_FETCH_THRESHOLD = 20971520; // 20MB
   private final SoundcloudSearchResult sr;
 
+  /**
+   * Creates the download for a track. The stream URL is resolved here through {@link
+   * SoundcloudSearchResult#getStreamUrl()}, which may block on the network (it throws a
+   * RuntimeException when called on the UI thread while the URL is still unresolved); if it cannot
+   * be resolved the URL is null and the download will fail.
+   *
+   * @param sr the track to download
+   */
   public SoundcloudDownload(SoundcloudSearchResult sr) {
     super(convert(sr));
     this.sr = sr;

@@ -26,13 +26,31 @@ import java.util.LinkedList;
 import org.apache.commons.io.FileUtils;
 
 /**
+ * {@link FileSystem} backed by {@code java.io.File} and Apache Commons IO. It is what desktop and
+ * the tests use; Android replaces some operations (for example copies under scoped storage).
+ *
  * @author gubatron
  * @author aldenml
  */
 public class DefaultFileSystem implements FileSystem {
   private static final Logger LOG = Logger.getLogger(DefaultFileSystem.class);
+
+  /**
+   * Failure of the last {@link #copy(File, File)} on the calling thread; cleared at the start of
+   * each copy, so each thread only sees its own error.
+   */
   protected final ThreadLocal<Throwable> lastCopyError = new ThreadLocal<>();
 
+  /**
+   * Visits a directory tree depth first, in the order {@code listFiles} returns the entries. The
+   * filter's {@code accept} selects the entries of each directory through {@code listFiles}, and
+   * its {@code file} callback is called once for each selected entry, files and directories alike,
+   * before the walk descends into a directory. Does nothing when the directory cannot be listed.
+   *
+   * @param fs the file system used to list and test files
+   * @param file the root directory; it is not reported itself
+   * @param filter selects the entries and receives the visited ones
+   */
   public static void walkFiles(FileSystem fs, File file, FileFilter filter) {
     File[] arr = fs.listFiles(file, filter);
     if (arr == null) {

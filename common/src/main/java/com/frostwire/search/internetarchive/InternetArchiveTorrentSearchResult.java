@@ -21,6 +21,9 @@ package com.frostwire.search.internetarchive;
 import com.frostwire.search.torrent.TorrentSearchResult;
 
 /**
+ * The {@code .torrent} file Archive.org generates for an item, offered as a torrent result. It has
+ * no info-hash up front ({@code getHash} is null) and reports a fixed 3 seeds.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -28,6 +31,14 @@ public class InternetArchiveTorrentSearchResult extends InternetArchiveCrawledSe
     implements TorrentSearchResult {
   private final long size;
 
+  /**
+   * Creates the torrent result for an item.
+   *
+   * @param sr the parent Archive.org item
+   * @param file the item's torrent file entry
+   * @param size the total size in bytes of the item's files, which is the size of the torrent's
+   *     payload rather than of the {@code .torrent} file
+   */
   public InternetArchiveTorrentSearchResult(
       InternetArchiveSearchResult sr, InternetArchiveFile file, long size) {
     super(sr, file);

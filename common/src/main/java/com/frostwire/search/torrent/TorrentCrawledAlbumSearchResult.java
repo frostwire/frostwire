@@ -23,6 +23,10 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 
 /**
+ * A torrent recognized as a music album: the crawled audio files of one torrent grouped under an
+ * artist and album. It delegates the torrent data (URL, seeds, hash, thumbnail) to the crawled
+ * parent result and sums the sizes of its items.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -35,6 +39,14 @@ public final class TorrentCrawledAlbumSearchResult
   private final String displayName;
   private final long size;
 
+  /**
+   * Creates the album result.
+   *
+   * @param sr the crawlable torrent result the album was found in
+   * @param artist the artist name, may be blank
+   * @param album the album name, may be blank
+   * @param items the audio files of the album; their sizes are added up
+   */
   public TorrentCrawledAlbumSearchResult(
       TorrentCrawlableSearchResult sr,
       String artist,
@@ -48,14 +60,17 @@ public final class TorrentCrawledAlbumSearchResult
     this.size = buildSize(items);
   }
 
+  /** Returns the artist name given at construction; may be blank or null. */
   public String artist() {
     return artist;
   }
 
+  /** Returns the album name given at construction; may be blank or null. */
   public String album() {
     return album;
   }
 
+  /** Returns the files of the album, the live list given at construction. */
   public List<TorrentItemSearchResult> items() {
     return items;
   }

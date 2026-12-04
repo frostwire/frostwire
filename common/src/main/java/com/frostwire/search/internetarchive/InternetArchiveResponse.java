@@ -19,9 +19,16 @@
 package com.frostwire.search.internetarchive;
 
 /**
+ * Top-level object of an Archive.org advanced-search JSON response (the request asks for {@code
+ * output=json}).
+ *
  * @author gubatron
  * @author aldenml
  */
 public class InternetArchiveResponse {
+  /**
+   * The {@code response} object that holds the matching documents; null when the body does not have
+   * one.
+   */
   public InternetArchiveResponseField response;
 }

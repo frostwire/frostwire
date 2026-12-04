@@ -18,7 +18,20 @@
 
 package com.frostwire.search.soundcloud;
 
+/**
+ * Delivery format of a SoundCloud transcoding, deserialized from the {@code format} object of the
+ * API.
+ */
 public class SoundcloudFormat {
+  /**
+   * Delivery protocol; the code recognizes {@code progressive} (direct MP3) and {@code hls}
+   * (segmented playlist).
+   */
   public String protocol;
+
+  /**
+   * MIME type of the audio, possibly with parameters (for example {@code audio/mp4;
+   * codecs="mp4a.40.2"}); only {@code audio/mp4} HLS transcodings are accepted.
+   */
   public String mime_type;
 }

@@ -24,6 +24,12 @@ import java.util.LinkedList;
 import java.util.List;
 
 /**
+ * A performer for torrent sites whose search endpoint answers JSON. Each page is parsed into items,
+ * sorted by seeds in descending order and converted into search results; the torrent files are then
+ * crawled for their content.
+ *
+ * @param <T> the JSON item type, ranked by seeds
+ * @param <R> the search result type produced from an item
  * @author gubatron
  * @author aldenml
  */
@@ -39,6 +45,15 @@ public abstract class SimpleTorrentJsonSearchPerformer<
     this.itemComparator = (a, b) -> b.getSeeds() - a.getSeeds();
   }
 
+  /**
+   * Creates a performer that may crawl up to 10 torrents.
+   *
+   * @param domainName host of the site
+   * @param token search token identifying the search this performer belongs to
+   * @param keywords the keywords to search
+   * @param timeout network timeout in milliseconds
+   * @param pages number of result pages to request
+   */
   public SimpleTorrentJsonSearchPerformer(
       String domainName, long token, String keywords, int timeout, int pages) {
     this(domainName, token, keywords, timeout, pages, DEFAULT_NUM_CRAWLS);
@@ -60,6 +75,13 @@ public abstract class SimpleTorrentJsonSearchPerformer<
     return result;
   }
 
+  /**
+   * Parses the JSON body of one result page.
+   *
+   * @param json the response body
+   * @return the items of the page, in a mutable list (the caller sorts it), or null when nothing
+   *     could be parsed
+   */
   protected abstract List<T> parseJson(String json);
 
   abstract R fromItem(T item);

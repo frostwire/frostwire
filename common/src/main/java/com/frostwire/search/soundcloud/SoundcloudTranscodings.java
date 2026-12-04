@@ -18,11 +18,29 @@
 
 package com.frostwire.search.soundcloud;
 
+/** One encoding of a SoundCloud track's audio as listed in {@code media.transcodings}. */
 public class SoundcloudTranscodings {
+  /**
+   * Resolver URL; requesting it (with client id and authorization) returns JSON with the real media
+   * URL.
+   */
   public String url;
+
+  /** SoundCloud's name of the encoding preset (for example the codec and bitrate label). */
   public String preset;
+
+  /** Duration of this encoding in milliseconds. */
   public int duration;
+
+  /** Protocol and MIME type of this encoding. */
   public SoundcloudFormat format;
+
+  /** SoundCloud's quality label of the encoding (for example {@code sq}). */
   public String quality;
+
+  /**
+   * True when this encoding is only a short preview of the track; snipped transcodings are not
+   * used.
+   */
   public boolean snipped;
 }

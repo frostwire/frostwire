@@ -22,12 +22,16 @@ package com.frostwire.transfers;
 import java.io.File;
 
 /**
+ * One file of a multi-file transfer, typically a file inside a torrent.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface TransferItem {
+  /** Returns the file's name, as given by the torrent. */
   String getName();
 
+  /** Returns the name shown to the user for this file. */
   String getDisplayName();
 
   /**
@@ -38,10 +42,13 @@ public interface TransferItem {
    */
   File getFile();
 
+  /** Returns the size of the file in bytes. */
   long getSize();
 
+  /** Returns whether the user chose not to download this file. */
   boolean isSkipped();
 
+  /** Returns the number of bytes of this file already downloaded. */
   long getDownloaded();
 
   /**
@@ -51,7 +58,12 @@ public interface TransferItem {
    */
   int getProgress();
 
+  /** Returns whether all the bytes of this file are downloaded. */
   boolean isComplete();
 
+  /**
+   * Returns the download priority of the file as the integer value of libtorrent's priority; the
+   * value of {@code Priority.IGNORE} when the file is skipped.
+   */
   int getPriority();
 }

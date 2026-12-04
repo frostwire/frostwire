@@ -19,6 +19,10 @@
 package com.frostwire.platform;
 
 /**
+ * Base implementation of {@link Platform} that holds the three collaborators every platform must
+ * provide: file system, system paths and application settings. Subclasses add the thread check and
+ * the VPN monitor.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -27,6 +31,14 @@ public abstract class AbstractPlatform implements Platform {
   private final SystemPaths systemPaths;
   private final AppSettings appSettings;
 
+  /**
+   * Creates the platform from its collaborators.
+   *
+   * @param fileSystem the file system implementation, not null
+   * @param systemPaths the well-known folders, not null
+   * @param appSettings the persistent settings store, not null
+   * @throws IllegalArgumentException if any argument is null
+   */
   public AbstractPlatform(FileSystem fileSystem, SystemPaths systemPaths, AppSettings appSettings) {
     if (fileSystem == null) {
       throw new IllegalArgumentException("FileSystem can't be null");

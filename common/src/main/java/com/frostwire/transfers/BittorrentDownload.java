@@ -21,10 +21,16 @@ package com.frostwire.transfers;
 import java.io.File;
 
 /**
+ * A transfer backed by a torrent: adds torrent-specific information (info hash, peers and seeds),
+ * pause and resume, and a removal that can also delete the {@code .torrent}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface BittorrentDownload extends Transfer {
+  /**
+   * Returns the info hash of the torrent as a hexadecimal string, or null when it cannot be read.
+   */
   String getInfoHash();
 
   /**
@@ -35,12 +41,16 @@ public interface BittorrentDownload extends Transfer {
    */
   String magnetUri();
 
+  /** Returns the number of peers currently connected, seeds included. */
   int getConnectedPeers();
 
+  /** Returns the number of peers known for the torrent, connected or not. */
   int getTotalPeers();
 
+  /** Returns the number of connected peers that have the complete torrent. */
   int getConnectedSeeds();
 
+  /** Returns the number of seeds known for the torrent, connected or not. */
   int getTotalSeeds();
 
   /**
@@ -51,16 +61,29 @@ public interface BittorrentDownload extends Transfer {
    */
   File getContentSavePath();
 
+  /** Returns whether the torrent is paused. */
   boolean isPaused();
 
+  /**
+   * Returns whether all wanted data is complete and the torrent is being uploaded to other peers.
+   */
   boolean isSeeding();
 
+  /** Returns whether all the data the user selected is downloaded. */
   boolean isFinished();
 
+  /** Pauses the torrent. */
   void pause();
 
+  /** Resumes a paused torrent. */
   void resume();
 
+  /**
+   * Removes the torrent from the session.
+   *
+   * @param deleteTorrent also delete the saved {@code .torrent} file
+   * @param deleteData also delete the downloaded files from disk
+   */
   void remove(boolean deleteTorrent, boolean deleteData);
 
   /**

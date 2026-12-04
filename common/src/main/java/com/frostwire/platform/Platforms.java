@@ -22,6 +22,9 @@ import java.io.File;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
+ * Static access point to the current {@link Platform}, plus shortcuts to its file system, settings
+ * and folders. The application sets the platform once at startup.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -30,6 +33,12 @@ public final class Platforms {
 
   private Platforms() {}
 
+  /**
+   * Returns the platform installed with {@link #set(Platform)}.
+   *
+   * @return the current platform, never null
+   * @throws IllegalStateException if no platform was set yet
+   */
   public static Platform get() {
     Platform p = platform.get();
     if (p == null) {
@@ -38,6 +47,13 @@ public final class Platforms {
     return p;
   }
 
+  /**
+   * Installs the platform. Only the first call has an effect: later calls are ignored because the
+   * reference is set atomically only while it is still empty.
+   *
+   * @param p the platform to install, not null
+   * @throws IllegalArgumentException if {@code p} is null
+   */
   public static void set(Platform p) {
     if (p == null) {
       throw new IllegalArgumentException("Platform can't be set to null");

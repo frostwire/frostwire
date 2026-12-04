@@ -33,6 +33,16 @@ import java.util.List;
 public abstract class SimpleTorrentSearchPerformer
     extends CrawlPagedWebSearchPerformer<TorrentCrawlableSearchResult> {
 
+  /**
+   * Creates the performer.
+   *
+   * @param domainName host of the site
+   * @param token search token identifying the search this performer belongs to
+   * @param keywords the keywords to search
+   * @param timeout network timeout in milliseconds
+   * @param pages number of result pages to request
+   * @param numCrawls maximum number of results whose torrent is downloaded and inspected
+   */
   protected SimpleTorrentSearchPerformer(
       String domainName, long token, String keywords, int timeout, int pages, int numCrawls) {
     super(domainName, token, keywords, timeout, pages, numCrawls);

@@ -18,6 +18,8 @@
 
 package com.frostwire.search.soundcloud;
 
+/** The {@code media} object of a SoundCloud track, listing how its audio can be fetched. */
 public class SoundcloudMedia {
+  /** The available encodings of the track's audio; may be null. */
   public SoundcloudTranscodings[] transcodings;
 }

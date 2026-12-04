@@ -40,6 +40,13 @@ public class SoundcloudSearchPattern implements SearchPattern {
   private final String clientId;
   private final String appVersion;
 
+  /**
+   * Creates the pattern with the SoundCloud API credentials to use.
+   *
+   * @param clientId the API {@code client_id}; when null a built-in default is used
+   * @param appVersion the {@code app_version} value sent with transcoding requests; when null a
+   *     built-in default is used
+   */
   public SoundcloudSearchPattern(String clientId, String appVersion) {
     this.clientId = clientId != null ? clientId : "A8wpv6WPWhcpz9BhiL66KfK8IHy6NLoz";
     this.appVersion = appVersion != null ? appVersion : "1780910323";

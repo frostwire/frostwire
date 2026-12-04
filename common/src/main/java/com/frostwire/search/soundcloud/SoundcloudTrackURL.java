@@ -18,6 +18,8 @@
 
 package com.frostwire.search.soundcloud;
 
+/** Response of a SoundCloud transcoding resolver request: the signed media URL. */
 public class SoundcloudTrackURL {
+  /** Direct URL of the MP3 file or HLS playlist; may be null or blank when resolution failed. */
   public String url;
 }

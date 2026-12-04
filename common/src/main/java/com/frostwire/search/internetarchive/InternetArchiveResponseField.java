@@ -21,10 +21,16 @@ package com.frostwire.search.internetarchive;
 import java.util.List;
 
 /**
+ * The {@code response} object of an Archive.org advanced-search response: the page of matching
+ * items.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class InternetArchiveResponseField {
+  /** Offset of the first returned document within the full set of matches. */
   public int start;
+
+  /** The matching items of this page, in the order Archive.org returned them. */
   public List<InternetArchiveItem> docs;
 }

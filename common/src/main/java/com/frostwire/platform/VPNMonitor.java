@@ -19,6 +19,8 @@
 package com.frostwire.platform;
 
 /**
+ * Tells whether the device's network traffic goes through a VPN.
+ *
  * @author gubatron
  * @author aldenml
  */

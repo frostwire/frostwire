@@ -21,9 +21,12 @@ package com.frostwire.search.torrent;
 import com.frostwire.search.CrawledSearchResult;
 
 /**
+ * A single file inside a torrent, found by crawling the torrent.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface TorrentItemSearchResult extends TorrentSearchResult, CrawledSearchResult {
+  /** Returns the path of the file inside the torrent, relative to the torrent's root. */
   String getFilePath();
 }

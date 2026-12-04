@@ -25,6 +25,10 @@ import java.util.Locale;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * A single file of an Archive.org item, found by crawling the item's JSON details page, offered as
+ * a plain HTTP download. The display name is the file's base name followed by the parent item's
+ * title in parentheses.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -36,6 +40,16 @@ public class InternetArchiveCrawledSearchResult
   private final String downloadUrl;
   private final long size;
 
+  /**
+   * Builds the result for one file of the item. The download URL is {@code
+   * https://<domain>/download/<identifier>/<path>} with each path segment URL-encoded; the size
+   * comes from the file's {@code size} field.
+   *
+   * @param sr the parent Archive.org item the file belongs to
+   * @param file the file entry; {@code file.filename} is the path inside the item, {@code
+   *     file.size} the length in bytes as a decimal string (the size is {@code -1} when it is
+   *     missing or not a number)
+   */
   public InternetArchiveCrawledSearchResult(
       InternetArchiveSearchResult sr, InternetArchiveFile file) {
     super(sr);

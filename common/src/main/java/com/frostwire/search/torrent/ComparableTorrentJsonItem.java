@@ -19,9 +19,15 @@
 package com.frostwire.search.torrent;
 
 /**
+ * An item of a torrent site's JSON response that can be ranked by its number of seeds.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface ComparableTorrentJsonItem {
+  /**
+   * Returns the number of seeders the site reports for this item; items with more seeds are listed
+   * first.
+   */
   int getSeeds();
 }

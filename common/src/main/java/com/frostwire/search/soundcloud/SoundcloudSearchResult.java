@@ -39,6 +39,10 @@ import java.io.IOException;
 import java.util.function.BooleanSupplier;
 
 /**
+ * A downloadable SoundCloud track. The audio is either a progressive MP3 or an AAC HLS playlist;
+ * the actual media URL is resolved lazily by {@link #getDownloadUrl()} because it needs a network
+ * request. The size is only an estimate (duration at 128 kbit/s).
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -60,6 +64,14 @@ public final class SoundcloudSearchResult extends AbstractFileSearchResult
   private final long size;
   private final String hash;
 
+  /**
+   * Creates the result using the shared DOWNLOAD HTTP client and the platform's UI-thread check.
+   *
+   * @param item the track; it should be a valid result, that is downloadable with a supported
+   *     transcoding
+   * @param clientId the API {@code client_id} appended to the transcoding resolver request
+   * @param appVersion the {@code app_version} appended to the transcoding resolver request
+   */
   public SoundcloudSearchResult(SoundcloudItem item, String clientId, String appVersion) {
     this(
         item,
@@ -112,6 +124,10 @@ public final class SoundcloudSearchResult extends AbstractFileSearchResult
     return hls;
   }
 
+  /**
+   * Returns whether {@link #getDownloadUrl()} has already resolved and cached the media URL, so
+   * that calling it will not touch the network.
+   */
   public boolean fetchedDownloadUrl() {
     return downloadUrl != null;
   }
@@ -146,14 +162,23 @@ public final class SoundcloudSearchResult extends AbstractFileSearchResult
     return displayName;
   }
 
+  /**
+   * Returns the same URL as {@link #getDownloadUrl()}, so it has the same threading restriction and
+   * may resolve it over the network.
+   */
   public String getStreamUrl() {
     return getDownloadUrl();
   }
 
+  /**
+   * Returns the 300x300 thumbnail URL derived from the artwork (or uploader avatar) URL, or null
+   * when there is none or it is not in the expected "-large." form.
+   */
   public String getThumbnailUrl() {
     return thumbnailUrl;
   }
 
+  /** Returns the uploader's SoundCloud user name, or an empty string when unknown. */
   public String getUsername() {
     return username;
   }
@@ -272,10 +297,30 @@ public final class SoundcloudSearchResult extends AbstractFileSearchResult
     return getHash().hashCode();
   }
 
+  /**
+   * Returns an identifier derived from the SoundCloud track id (hex of the id times a constant); it
+   * is not a content hash.
+   */
   public String getHash() {
     return hash;
   }
 
+  /**
+   * Rewrites a downloaded MP3 with fresh ID3 tags describing the SoundCloud track: an ID3v1 and an
+   * ID3v2.3 tag with title, artist (the uploader), an album string "uploader: title via
+   * SoundCloud.com", the track page URL, and the cover image, with padding enabled. The audio data
+   * is kept.
+   *
+   * @param mp3Filename path of the downloaded MP3
+   * @param mp3outputFilename path the tagged copy is written to
+   * @param imageBytes cover image bytes, embedded as {@code image/jpg}
+   * @param sr the track whose metadata is written
+   * @return always {@code true}; failures are reported by exceptions
+   * @throws IOException if reading or writing a file fails
+   * @throws UnsupportedTagException if the source file has a tag the library cannot handle
+   * @throws InvalidDataException if the source file is not valid MP3 data
+   * @throws NotSupportedException if a tag cannot be written
+   */
   public static boolean prepareMP3File(
       String mp3Filename, String mp3outputFilename, byte[] imageBytes, SoundcloudSearchResult sr)
       throws IOException, UnsupportedTagException, InvalidDataException, NotSupportedException {

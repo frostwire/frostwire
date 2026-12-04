@@ -43,6 +43,19 @@ public abstract class TorrentRegexCrawlerSearchPerformer<T extends CrawlableSear
   private final Pattern preliminarySearchResultsPattern;
   private final Pattern htmlDetailPagePattern;
 
+  /**
+   * Creates the performer; both regular expressions are compiled once here.
+   *
+   * @param domainName host of the site
+   * @param token search token identifying the search this performer belongs to
+   * @param keywords the keywords to search
+   * @param timeout network timeout in milliseconds
+   * @param pages number of result pages to request
+   * @param numCrawls maximum number of results that are crawled
+   * @param regexMaxResults maximum number of matches taken from a result page
+   * @param preliminarySearchResultsRegex regex that extracts preliminary results from a result page
+   * @param htmlDetailPagePatternRegex regex that extracts the final result from a details page
+   */
   public TorrentRegexCrawlerSearchPerformer(
       String domainName,
       long token,
@@ -63,6 +76,7 @@ public abstract class TorrentRegexCrawlerSearchPerformer<T extends CrawlableSear
     return preliminarySearchResultsPattern;
   }
 
+  /** Returns the regex applied to a details page to extract the final result. */
   public Pattern getDetailsPattern() {
     return htmlDetailPagePattern;
   }
@@ -84,6 +98,19 @@ public abstract class TorrentRegexCrawlerSearchPerformer<T extends CrawlableSear
     return crawlResult(sr, data, false);
   }
 
+  /**
+   * Crawls one result. For a torrent result the torrent data is parsed into per-file results
+   * (optionally grouped as albums). For any other result the data is a details HTML page, reduced
+   * by the prefix and suffix offsets and matched against the details regex; a match is turned into
+   * a result by {@link #fromHtmlMatcher}.
+   *
+   * @param sr the result being crawled
+   * @param data the fetched bytes; null gives an empty list
+   * @param detectAlbums whether torrent files are grouped into album results when possible
+   * @return the results found, possibly empty
+   * @throws Exception if the details page matching or conversion fails; the message carries the
+   *     details URL
+   */
   protected List<? extends SearchResult> crawlResult(
       CrawlableSearchResult sr, byte[] data, boolean detectAlbums) throws Exception {
     List<SearchResult> list = new LinkedList<>();
@@ -161,5 +188,12 @@ public abstract class TorrentRegexCrawlerSearchPerformer<T extends CrawlableSear
     return html.length();
   }
 
+  /**
+   * Builds the final result from a match on the details page.
+   *
+   * @param sr the preliminary result that was crawled
+   * @param matcher the match of the details regex
+   * @return the result, or null to drop it
+   */
   protected abstract T fromHtmlMatcher(CrawlableSearchResult sr, SearchMatcher matcher);
 }

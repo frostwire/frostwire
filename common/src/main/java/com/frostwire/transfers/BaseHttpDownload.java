@@ -39,6 +39,13 @@ import javax.net.ssl.SSLException;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Base class of the plain HTTP downloads. It downloads a URL to a temporary file on a worker thread
+ * of a shared pool (at most 20 concurrent downloads), tracks speed and progress, retries connection
+ * resets, and on success moves the file to the data directory under a unique, sanitized name.
+ * Subclasses decide what to do while finishing ({@link #onFinishing()}) and after completing
+ * ({@link #onComplete()}). State changes are reported to the registered {@link
+ * TransferStateListener}s.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -47,17 +54,49 @@ public abstract class BaseHttpDownload implements Transfer {
   // is 20 concurrent downloads enough?
   private static final ExecutorService THREAD_POOL =
       ThreadPool.newThreadPool("HttpDownload", 20, true);
+
+  /** The description of the download, fixed at construction. */
   protected final Info info;
+
+  /**
+   * Final location of the file, in the data directory; chosen at construction so that it does not
+   * overwrite an existing file (a number in parentheses is appended).
+   */
   protected final File savePath;
+
+  /** Temporary file written while downloading, in the temp directory. */
   protected final File tempPath;
+
+  /** Moment the transfer object was created. */
   protected final Date created;
+
+  /**
+   * Current state; not volatile or synchronized, it is written by the download threads and read by
+   * the UI.
+   */
   protected TransferState state;
+
+  /** Counts the bytes received and the average speed. */
   protected SpeedStat stat;
+
+  /** True once the transfer reached a terminal state (done, canceled or failed). */
   protected boolean complete;
+
   private volatile HttpClient httpClient;
+
+  /** The registered listeners; a copy-on-write list, safe to modify while it is being iterated. */
   protected final List<TransferStateListener> listeners =
       new java.util.concurrent.CopyOnWriteArrayList<>();
 
+  /**
+   * Prepares the download without starting it: creates the data and temporary directories if
+   * missing, derives the final and temporary file paths from the sanitized file name and puts the
+   * transfer in {@link TransferState#WAITING}. If a directory cannot be created the transfer
+   * completes at once with {@link TransferState#ERROR_SAVE_DIR} or {@link
+   * TransferState#ERROR_TEMP_DIR}.
+   *
+   * @param info the description of what to download; its file name must not be null
+   */
   protected BaseHttpDownload(Info info) {
     this.info = info;
     File saveDir = Platforms.data();
@@ -228,10 +267,30 @@ public abstract class BaseHttpDownload implements Transfer {
 
   private static final int MAX_RETRIES_ON_CONNECTION_RESET = 3;
 
+  /**
+   * Starts the download without extra request headers; see {@link #start(String, File, boolean,
+   * Map)}.
+   *
+   * @param url the URL to download
+   * @param temp the temporary file to write
+   * @param resume whether to continue a partial download in {@code temp}
+   */
   protected void start(final String url, final File temp, final boolean resume) {
     start(url, temp, resume, null);
   }
 
+  /**
+   * Starts the download asynchronously on the shared download pool and returns at once. The state
+   * becomes {@code DOWNLOADING}. When the connection is reset the download is retried up to 3 times
+   * with growing delays (2, 4 and 8 seconds), resuming from the partial file; any other failure
+   * ends the transfer through {@link #error(Throwable)}. Does nothing if the transfer is already
+   * complete.
+   *
+   * @param url the URL to download
+   * @param temp the temporary file to write
+   * @param resume whether to continue a partial download in {@code temp}
+   * @param httpHeaders extra request headers, may be null
+   */
   protected void start(
       final String url,
       final File temp,
@@ -306,6 +365,15 @@ public abstract class BaseHttpDownload implements Transfer {
     client.save(url, temp, resume, httpHeaders);
   }
 
+  /**
+   * Ends the transfer in the given state. Only the first call marks the transfer complete and
+   * notifies the listeners; later calls just overwrite {@link #state}. When the state is {@link
+   * TransferState#COMPLETE} it also runs {@link #onComplete()}, and if that throws the transfer is
+   * switched to an error state.
+   *
+   * @param newState the terminal state, for example {@code COMPLETE}, {@code CANCELED} or an error
+   *     state
+   */
   protected final void complete(TransferState newState) {
     TransferState oldState = this.state;
     this.state = newState;
@@ -324,6 +392,11 @@ public abstract class BaseHttpDownload implements Transfer {
     }
   }
 
+  /**
+   * Moves the transfer to {@link TransferState#FINISHING} and runs {@link #onFinishing()} on a pool
+   * thread. Does nothing when the transfer is already complete; an exception thrown by {@code
+   * onFinishing()} ends the transfer through {@link #error(Throwable)}.
+   */
   protected final void finish() {
     if (complete) {
       return;
@@ -344,6 +417,13 @@ public abstract class BaseHttpDownload implements Transfer {
         });
   }
 
+  /**
+   * Ends the transfer with the error state that matches the cause (see {@code downloadErrorState}):
+   * disk full, connection timed out, no internet, or the generic error. Does nothing when the
+   * transfer was canceled.
+   *
+   * @param e the failure that stopped the download
+   */
   protected final void error(Throwable e) {
     if (state != TransferState.CANCELED) {
       LOG.error("General error in download " + info, e);
@@ -375,6 +455,16 @@ public abstract class BaseHttpDownload implements Transfer {
     return TransferState.ERROR;
   }
 
+  /**
+   * Copies the downloaded temporary file to its final location, deletes the source, and completes
+   * the transfer with {@link TransferState#COMPLETE} (briefly passing through {@link
+   * TransferState#SCANNING}). If the copy fails the transfer completes with {@link
+   * TransferState#ERROR_DISK_FULL} when the cause was a full disk, otherwise with {@link
+   * TransferState#ERROR_MOVING_INCOMPLETE}.
+   *
+   * @param src the finished temporary file
+   * @param dst the final file
+   */
   protected void moveAndComplete(File src, File dst) {
     boolean srcExists = src.exists();
     long srcSize = src.length();
@@ -419,24 +509,55 @@ public abstract class BaseHttpDownload implements Transfer {
     return TransferState.ERROR_MOVING_INCOMPLETE;
   }
 
+  /**
+   * Called by the HTTP client when the response body was fully saved to the temporary file. The
+   * default starts the finishing phase with {@link #finish()}.
+   */
   protected void onHttpComplete() {
     finish();
   }
 
+  /**
+   * Hook called on a pool thread after all the data was downloaded (state {@code FINISHING});
+   * subclasses post-process the file here and normally call {@link #moveAndComplete(File, File)}.
+   * The default does nothing.
+   */
   protected void onFinishing() {}
 
+  /**
+   * Hook called once after the transfer completed successfully, from {@link
+   * #complete(TransferState)}. The default does nothing.
+   */
   protected void onComplete() {}
 
+  /**
+   * Registers a listener for state and progress changes. A null or already registered listener is
+   * ignored.
+   *
+   * @param listener the listener to notify; it is called on whichever thread changes the state
+   */
   public void addListener(TransferStateListener listener) {
     if (listener != null && !listeners.contains(listener)) {
       listeners.add(listener);
     }
   }
 
+  /**
+   * Unregisters a listener; unknown listeners are ignored.
+   *
+   * @param listener the listener to remove
+   */
   public void removeListener(TransferStateListener listener) {
     listeners.remove(listener);
   }
 
+  /**
+   * Tells every listener that the state changed. Nothing is sent when both states are equal; a
+   * listener that throws is logged and does not stop the others.
+   *
+   * @param oldState the previous state
+   * @param newState the new state
+   */
   protected void notifyStateChanged(TransferState oldState, TransferState newState) {
     if (oldState == newState) {
       return;
@@ -450,6 +571,12 @@ public abstract class BaseHttpDownload implements Transfer {
     }
   }
 
+  /**
+   * Tells every listener that the progress changed; a listener that throws is logged and does not
+   * stop the others.
+   *
+   * @param progress the new progress, 0 to 100
+   */
   protected void notifyProgressChanged(int progress) {
     for (TransferStateListener listener : listeners) {
       try {
@@ -460,6 +587,9 @@ public abstract class BaseHttpDownload implements Transfer {
     }
   }
 
+  /**
+   * Immutable description of an HTTP download: where to get it, how to name it and what to show.
+   */
   public static final class Info {
     private final String url;
     private final String filename;
@@ -468,10 +598,27 @@ public abstract class BaseHttpDownload implements Transfer {
     private final Map<String, String> httpHeaders;
     private final String thumbnailUrl;
 
+    /**
+     * Describes a download with no extra headers and no thumbnail.
+     *
+     * @param url the URL to download
+     * @param filename the file name to save as (made safe for the file system)
+     * @param displayName the name shown to the user
+     * @param size the expected size in bytes, 0 or negative if unknown
+     */
     public Info(String url, String filename, String displayName, long size) {
       this(url, filename, displayName, size, null, null);
     }
 
+    /**
+     * Describes a download with extra headers and no thumbnail.
+     *
+     * @param url the URL to download
+     * @param filename the file name to save as (made safe for the file system)
+     * @param displayName the name shown to the user
+     * @param size the expected size in bytes, 0 or negative if unknown
+     * @param httpHeaders extra request headers, may be null
+     */
     public Info(
         String url,
         String filename,
@@ -481,6 +628,16 @@ public abstract class BaseHttpDownload implements Transfer {
       this(url, filename, displayName, size, httpHeaders, null);
     }
 
+    /**
+     * Describes a download with extra headers and a thumbnail.
+     *
+     * @param url the URL to download
+     * @param filename the file name to save as (made safe for the file system)
+     * @param displayName the name shown to the user
+     * @param size the expected size in bytes, 0 or negative if unknown
+     * @param httpHeaders extra request headers, may be null
+     * @param thumbnailUrl URL of a preview image, may be null
+     */
     public Info(
         String url,
         String filename,
@@ -496,26 +653,34 @@ public abstract class BaseHttpDownload implements Transfer {
       this.thumbnailUrl = thumbnailUrl;
     }
 
+    /** Returns the URL to download. */
     public String url() {
       return url;
     }
 
+    /** Returns the file name to save as, before it is sanitized. */
     public String filename() {
       return filename;
     }
 
+    /** Returns the name shown to the user. */
     public String displayName() {
       return displayName;
     }
 
+    /**
+     * Returns the expected size in bytes, used for progress and ETA; 0 or negative when unknown.
+     */
     public long size() {
       return size;
     }
 
+    /** Returns the extra request headers, or null when there are none. */
     public Map<String, String> httpHeaders() {
       return httpHeaders;
     }
 
+    /** Returns the URL of a preview image, or null. */
     public String thumbnailUrl() {
       return thumbnailUrl;
     }

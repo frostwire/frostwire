@@ -21,11 +21,26 @@ package com.frostwire.platform;
 import java.io.File;
 
 /**
+ * A {@code java.io.FileFilter} that also receives each file visited by {@link FileSystem#walk(File,
+ * FileFilter)}: {@code accept} decides which entries of a directory are considered and {@code file}
+ * is the visitor callback.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface FileFilter extends java.io.FileFilter {
+  /**
+   * Tells whether a directory entry is selected, as in {@code java.io.FileFilter}.
+   *
+   * @param file the entry being tested
+   * @return true to select it
+   */
   boolean accept(File file);
 
+  /**
+   * Called by a walk once for each selected entry.
+   *
+   * @param file the selected file or directory
+   */
   void file(File file);
 }

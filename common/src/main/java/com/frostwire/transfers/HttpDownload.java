@@ -19,14 +19,26 @@
 package com.frostwire.transfers;
 
 /**
+ * A plain HTTP download of one file. After the data is received it moves the temporary file to the
+ * data directory and completes.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class HttpDownload extends BaseHttpDownload {
+  /**
+   * Creates the download; call {@link #start()} to begin.
+   *
+   * @param info what to download, see {@link BaseHttpDownload.Info}
+   */
   public HttpDownload(Info info) {
     super(info);
   }
 
+  /**
+   * Starts the download asynchronously, from the beginning and with the request headers of the
+   * {@code Info}; returns at once.
+   */
   public void start() {
     super.start(info.url(), tempPath, false, info.httpHeaders());
   }
@@ -36,6 +48,7 @@ public class HttpDownload extends BaseHttpDownload {
     moveAndComplete(tempPath, savePath);
   }
 
+  /** Returns the URL being downloaded. */
   public String getDownloadUrl() {
     return info.url();
   }

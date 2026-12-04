@@ -21,11 +21,20 @@ package com.frostwire.search.internetarchive;
 import com.frostwire.search.StreamableSearchResult;
 
 /**
+ * An Archive.org file that can be played while downloading (audio or video). Its stream URL is
+ * simply its HTTP download URL.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class InternetArchiveCrawledStreamableSearchResult extends InternetArchiveCrawledSearchResult
     implements StreamableSearchResult {
+  /**
+   * Creates the streamable result for one file of an Archive.org item.
+   *
+   * @param sr the parent Archive.org item
+   * @param file the file entry whose path and size are used
+   */
   public InternetArchiveCrawledStreamableSearchResult(
       InternetArchiveSearchResult sr, InternetArchiveFile file) {
     super(sr, file);

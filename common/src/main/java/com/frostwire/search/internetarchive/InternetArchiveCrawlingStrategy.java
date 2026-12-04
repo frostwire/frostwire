@@ -54,10 +54,22 @@ public class InternetArchiveCrawlingStrategy implements CrawlingStrategy {
   private final int timeout;
   private final int maxCrawls;
 
+  /**
+   * Creates a strategy that uses the shared SEARCH HTTP client, a 30000 ms request timeout and
+   * crawls at most 100 items per call to {@code crawlResults}.
+   */
   public InternetArchiveCrawlingStrategy() {
     this(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH), 30000, 100);
   }
 
+  /**
+   * Creates a strategy with explicit collaborators, mainly for tests.
+   *
+   * @param httpClient the client used to fetch each item's JSON details page
+   * @param timeout the per-request timeout in milliseconds
+   * @param maxCrawls the maximum number of preliminary results whose details are fetched in one
+   *     {@code crawlResults} call; results beyond that are not crawled
+   */
   public InternetArchiveCrawlingStrategy(HttpClient httpClient, int timeout, int maxCrawls) {
     this.httpClient = httpClient;
     this.timeout = timeout;

@@ -21,18 +21,30 @@ package com.frostwire.platform;
 import com.frostwire.search.engines.SearchEngineAdapter;
 
 /**
+ * What the shared code needs from the host application: the file system, well-known paths,
+ * settings, a VPN monitor and a UI-thread check. Implemented once by the desktop app and once by
+ * the Android app, and installed with {@link Platforms#set(Platform)}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface Platform {
+  /** Returns the file system implementation. */
   FileSystem fileSystem();
 
+  /** Returns the provider of the well-known folders. */
   SystemPaths systemPaths();
 
+  /** Returns the persistent settings store. */
   AppSettings appSettings();
 
+  /** Returns the VPN monitor, or null on a platform that has none (Android returns null). */
   VPNMonitor vpn();
 
+  /**
+   * Tells whether the calling thread is the UI thread: the Swing event dispatch thread on desktop,
+   * the main looper thread on Android. Code that may block checks this before touching the network.
+   */
   boolean isUIThread();
 
   /**

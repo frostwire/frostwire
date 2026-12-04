@@ -26,6 +26,10 @@ import com.frostwire.util.DateParser;
 import java.util.ArrayList;
 
 /**
+ * A search result for a whole Archive.org item. It is crawlable: the individual files are found by
+ * crawling its details page, and the result itself is never complete. The license is derived from
+ * the item's license URL.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -38,6 +42,13 @@ public final class InternetArchiveSearchResult extends AbstractSearchResult
   private final License licence;
   private final long creationTime;
 
+  /**
+   * Builds the result from an advanced-search document. The details URL is {@code
+   * http://<domain>/details/<identifier>}; an unreadable title becomes {@code <unknown>}.
+   *
+   * @param domainName the Archive.org host used to build URLs (for example "archive.org")
+   * @param item the search-response document; its identifier must not be null
+   */
   public InternetArchiveSearchResult(String domainName, InternetArchiveItem item) {
     this.identifier = item.identifier;
     this.domainName = domainName;
@@ -59,6 +70,10 @@ public final class InternetArchiveSearchResult extends AbstractSearchResult
     return "<unknown>";
   }
 
+  /**
+   * Returns the Archive.org item identifier, as used in {@code /details/} and {@code /download/}
+   * URLs.
+   */
   public String getIdentifier() {
     return identifier;
   }
@@ -97,6 +112,7 @@ public final class InternetArchiveSearchResult extends AbstractSearchResult
     return DateParser.parseIsoDate(publicdate);
   }
 
+  /** Returns the Archive.org host this result's URLs are built against. */
   public String getDomainName() {
     return domainName;
   }

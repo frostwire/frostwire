@@ -23,6 +23,9 @@ import com.frostwire.search.AbstractCrawledSearchResult;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * One file inside a torrent, found by crawling the torrent's metadata. Torrent URL, seeds, hash and
+ * thumbnail come from the parent result.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -36,6 +39,15 @@ public final class TorrentCrawledSearchResult
   private final String filename;
   private final long size;
 
+  /**
+   * Creates the result for one file of a torrent.
+   *
+   * @param sr the crawlable torrent result that was crawled
+   * @param ti the parsed torrent metadata
+   * @param fileIndex index of the file in the torrent's file list (0-based)
+   * @param filePath path of the file inside the torrent
+   * @param fileSize size of the file in bytes
+   */
   public TorrentCrawledSearchResult(
       TorrentCrawlableSearchResult sr,
       TorrentInfo ti,
@@ -51,10 +63,12 @@ public final class TorrentCrawledSearchResult
     this.displayName = FilenameUtils.getBaseName(this.filename);
   }
 
+  /** Returns the metadata of the torrent that contains this file. */
   public TorrentInfo getTorrentInfo() {
     return ti;
   }
 
+  /** Returns the 0-based index of this file in the torrent's file list. */
   public int getFileIndex() {
     return fileIndex;
   }

@@ -21,9 +21,12 @@ package com.frostwire.search.soundcloud;
 import java.util.List;
 
 /**
+ * Response of the SoundCloud API v2 search and resolve endpoints for a set of tracks.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SoundcloudResponse {
+  /** The tracks of the response; may be null or contain null entries. */
   public List<SoundcloudItem> collection;
 }
