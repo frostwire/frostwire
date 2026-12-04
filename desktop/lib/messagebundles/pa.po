@@ -6902,16 +6902,16 @@ msgid "Use regular internet and I2P peers, as FrostWire always has."
 msgstr "ਆਮ ਇੰਟਰਨੈੱਟ ਅਤੇ I2P ਦੇ ਪੀਅਰ ਵਰਤੋ, ਜਿਵੇਂ FrostWire ਹਮੇਸ਼ਾ ਕਰਦਾ ਆਇਆ ਹੈ।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use I2P peers. Needs I2P enabled in Options, and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "ਸਿਰਫ਼ I2P ਪੀਅਰ ਵਰਤੋ। ਵਿਕਲਪ ਵਿੱਚ I2P ਚਾਲੂ ਹੋਣਾ ਲਾਜ਼ਮੀ ਹੈ, ਅਤੇ ਵੈੱਬ ਸੀਡ ਨਹੀਂ ਵਰਤੇ ਜਾਂਦੇ। ਜਦੋਂ ਤੱਕ ਕੋਈ ਟੋਰੈਂਟ ਸਿਰਫ਼ I2P ਉੱਤੇ ਹੈ, ਸਾਰੇ ਟੋਰੈਂਟਾਂ ਲਈ ਮਿਸ਼ਰਤ ਮੋਡ ਬੰਦ ਰਹਿੰਦਾ ਹੈ।"
+msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
 msgstr "ਸਿਰਫ਼ ਆਮ ਇੰਟਰਨੈੱਟ ਪੀਅਰ ਵਰਤੋ। ਹੋ ਸਕੇ ਤਾਂ: FrostWire ਹਾਲੇ ਇਸ ਟੋਰੈਂਟ ਲਈ I2P ਪੀਅਰ ਰੱਦ ਨਹੀਂ ਕਰਦਾ।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: I2P is not enabled. Turn it on in Options > I2P."
-msgstr "ਰੋਕਿਆ ਗਿਆ: I2P ਚਾਲੂ ਨਹੀਂ ਹੈ। ਇਸਨੂੰ ਵਿਕਲਪ > I2P ਵਿੱਚ ਚਾਲੂ ਕਰੋ।"
+msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."

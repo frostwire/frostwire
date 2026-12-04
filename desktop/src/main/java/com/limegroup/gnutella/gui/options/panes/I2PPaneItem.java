@@ -19,9 +19,11 @@
 package com.limegroup.gnutella.gui.options.panes;
 
 import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
+import com.frostwire.i2p.BuiltinI2pRouter;
 import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
 import com.limegroup.gnutella.settings.ConnectionSettings;
+import java.util.function.BooleanSupplier;
 import javax.swing.*;
 
 /**
@@ -33,6 +35,11 @@ public final class I2PPaneItem extends AbstractPaneItem {
   private static final String LABEL =
       I18n.tr(
           "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install.");
+
+  /**
+   * Whether the engine is on the built-in router, read on the engine's thread; tests replace it.
+   */
+  static BooleanSupplier builtinRunning = BuiltinI2pRouter::isEngineOnBuiltin;
 
   private final I2pRouterPanel routerPanel = new I2pRouterPanel();
   private final JCheckBox I2P_ENABLED_CHECKBOX =
@@ -248,7 +255,21 @@ public final class I2PPaneItem extends AbstractPaneItem {
     ConnectionSettings.I2P_INBOUND_LENGTH.setValue(inboundLen);
     ConnectionSettings.I2P_OUTBOUND_LENGTH.setValue(outboundLen);
     EngineSettings.apply(
-        settings ->
+        settings -> {
+          if (builtinRunning.getAsBoolean()) {
+            // The built-in router is in use: it keeps the engine, with the mixed mode and tunnel
+            // options just applied. The external settings are saved and take over when it stops.
+            EngineSettings.fillI2p(
+                settings,
+                true,
+                "127.0.0.1",
+                ConnectionSettings.I2P_BUILTIN_SAM_PORT.getValue(),
+                i2pAllowMixed,
+                inboundQty,
+                outboundQty,
+                inboundLen,
+                outboundLen);
+          } else {
             EngineSettings.fillI2p(
                 settings,
                 i2pEnabled,
@@ -258,7 +279,9 @@ public final class I2PPaneItem extends AbstractPaneItem {
                 inboundQty,
                 outboundQty,
                 inboundLen,
-                outboundLen));
+                outboundLen);
+          }
+        });
   }
 
   /**
@@ -284,12 +307,9 @@ public final class I2PPaneItem extends AbstractPaneItem {
 
   private void updateState() {
     boolean enabled = I2P_ENABLED_CHECKBOX.isSelected();
+    // Only the external router's address depends on the checkbox; the mixed mode and tunnel
+    // options apply to the built-in router too.
     I2P_HOST_FIELD.setEnabled(enabled);
     I2P_PORT_FIELD.setEnabled(enabled);
-    I2P_ALLOW_MIXED_CHECKBOX.setEnabled(enabled);
-    I2P_INBOUND_QUANTITY_FIELD.setEnabled(enabled);
-    I2P_OUTBOUND_QUANTITY_FIELD.setEnabled(enabled);
-    I2P_INBOUND_LENGTH_FIELD.setEnabled(enabled);
-    I2P_OUTBOUND_LENGTH_FIELD.setEnabled(enabled);
   }
 }

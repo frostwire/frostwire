@@ -14,6 +14,8 @@ FrostWire 7.2.0 DEC/03/2026
    - new:right-click one or more torrents in Transfers and use the I2P menu to set their network (Mixed, I2P only or Clearnet only) without opening Transfer Details
    - new:Options > I2P has a Built-in I2P router section with the router's state and a Start/Stop button that works at once, and the external router settings are labelled as such
    - update:the I2P indicator in the status bar reads "I2P" and a click opens a menu (state, Start, Stop, I2P options) instead of switching the router on or off
+   - fix:applying Options > I2P while FrostWire's own I2P router runs no longer points the engine at the external router or turns I2P off; the external settings are saved and used when the built-in router stops, and the mixed mode and tunnel options can be edited without the external router checkbox
+   - update:the I2P only hold messages and tooltip tell you to start the I2P router from the status bar or Options > I2P, instead of saying I2P is not enabled
    - fix:clicking OK or Apply in Options a second time, while the window is already closing on a slow computer, no longer shows an error
    - fix:the first time FrostWire's window is restored no longer freezes on slow computers while the system tray icon loads — the icon is loaded at startup with the other images
    - update:libtorrent 2.1.3 with the security fixes made since 2.1.2 (jlibtorrent 2.1.3.0): IP filter applied to WebRTC peers, a use-after-free in the disk cache, safer handling of peer, tracker, DHT, web seed and i2p input, and a metadata check that pauses a torrent whose metadata doesn't match its info-hash; the DHT lookup of an item that doesn't exist now answers nothing instead of an empty value, and numbers stored in DHT items are sent as numbers

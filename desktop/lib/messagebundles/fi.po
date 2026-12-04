@@ -7100,16 +7100,16 @@ msgid "Use regular internet and I2P peers, as FrostWire always has."
 msgstr "Käytä tavallisen internetin ja I2P:n vertaisia, kuten FrostWire on aina tehnyt."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use I2P peers. Needs I2P enabled in Options, and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Käytä vain I2P-vertaisia. I2P:n on oltava käytössä kohdassa Asetukset, eikä verkkolähteitä käytetä. Niin kauan kuin jokin torrent on vain I2P:llä, sekoitettu tila on pois päältä kaikilta torrenteilta."
+msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
 msgstr "Käytä vain tavallisen internetin vertaisia. Parhaan kyvyn mukaan: FrostWire ei vielä hylkää I2P-vertaisia tältä torrentilta."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: I2P is not enabled. Turn it on in Options > I2P."
-msgstr "Pidossa: I2P ei ole käytössä. Ota se käyttöön kohdassa Asetukset > I2P."
+msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."

@@ -62,7 +62,7 @@ class TorrentNetworkChoiceTest {
     assertEquals("", TorrentNetworkChoice.holdText(null));
     String disabled = TorrentNetworkChoice.holdText(BTEngine.NetworkHold.I2P_NOT_ENABLED);
     String unreachable = TorrentNetworkChoice.holdText(BTEngine.NetworkHold.BRIDGE_NOT_USABLE);
-    assertTrue(disabled.contains("not enabled"), disabled);
+    assertTrue(disabled.contains("router is off"), disabled);
     assertTrue(unreachable.contains("not reachable"), unreachable);
     assertFalse(disabled.equals(unreachable));
     assertFalse(disabled.contains("<") || unreachable.contains("<"));

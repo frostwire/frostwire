@@ -41,7 +41,7 @@ class TransferNetworkRowTest {
 
     assertTrue(row.isChoiceEnabled());
     assertEquals(TorrentNetworkMode.I2P_ONLY, row.mode());
-    assertTrue(row.holdText().contains("not enabled"), row.holdText());
+    assertTrue(row.holdText().contains("router is off"), row.holdText());
 
     row.show(TorrentNetworkMode.I2P_ONLY, null); // I2P came up
     assertEquals("", row.holdText());

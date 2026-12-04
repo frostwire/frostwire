@@ -34,6 +34,7 @@ class I2PPaneItemTest {
     ConnectionSettings.I2P_OUTBOUND_QUANTITY,
     ConnectionSettings.I2P_INBOUND_LENGTH,
     ConnectionSettings.I2P_OUTBOUND_LENGTH,
+    ConnectionSettings.I2P_BUILTIN_SAM_PORT,
   };
 
   private FakeEngine engine;
@@ -49,6 +50,7 @@ class I2PPaneItemTest {
   @AfterEach
   void restore() {
     engine.close();
+    I2PPaneItem.builtinRunning = com.frostwire.i2p.BuiltinI2pRouter::isEngineOnBuiltin;
     for (Setting s : TOUCHED) {
       s.revertToDefault();
     }
@@ -80,24 +82,66 @@ class I2PPaneItemTest {
   }
 
   @Test
-  void everythingIsDisabledUntilI2PIsEnabled() throws Exception {
+  void onlyTheExternalAddressWaitsForTheCheckboxMixedModeAndTunnelsApplyToBothRouters()
+      throws Exception {
     I2PPaneItem pane = open();
     assertFalse(box(pane, "Use my own I2P router instead (external)").isSelected());
     assertFalse(host(pane).isEnabled());
-    assertFalse(box(pane, "Allow mixed mode (I2P + regular peers)").isEnabled());
+    assertFalse(numbers(pane).get(0).isEnabled(), "the external port");
+    assertTrue(box(pane, "Allow mixed mode (I2P + regular peers)").isEnabled());
     assertEquals(5, numbers(pane).size());
-    for (WholeNumberField field : numbers(pane)) {
-      assertFalse(field.isEnabled());
+    for (WholeNumberField field : numbers(pane).subList(1, 5)) {
+      assertTrue(field.isEnabled(), "tunnel options are for the built-in router too");
     }
     assertFalse(pane.isDirty());
 
     box(pane, "Use my own I2P router instead (external)").setSelected(true);
     assertTrue(host(pane).isEnabled());
-    assertTrue(box(pane, "Allow mixed mode (I2P + regular peers)").isEnabled());
-    for (WholeNumberField field : numbers(pane)) {
-      assertTrue(field.isEnabled());
-    }
+    assertTrue(numbers(pane).get(0).isEnabled());
     assertTrue(pane.isDirty());
+  }
+
+  @Test
+  void applyingWhileTheBuiltInRouterRunsKeepsTheEngineOnIt() throws Exception {
+    I2PPaneItem.builtinRunning = () -> true;
+    ConnectionSettings.I2P_BUILTIN_SAM_PORT.revertToDefault();
+    I2PPaneItem pane = open(); // external checkbox off
+    numbers(pane).get(1).setValue(5); // a tunnel option changes
+
+    assertFalse(pane.applyOptions());
+
+    assertEquals(5, ConnectionSettings.I2P_INBOUND_QUANTITY.getValue(), "saved");
+    assertFalse(ConnectionSettings.I2P_ENABLED.getValue());
+    assertEquals(1, engine.applied.size());
+    assertEquals(
+        "127.0.0.1",
+        engine.applied.get(0).getString(settings_pack.string_types.i2p_hostname.swigValue()),
+        "I2P must not be turned off under the running built-in router");
+    assertEquals(
+        ConnectionSettings.I2P_BUILTIN_SAM_PORT.getValue(),
+        engine.applied.get(0).getInteger(settings_pack.int_types.i2p_port.swigValue()));
+    assertEquals(
+        5,
+        engine.applied.get(0).getInteger(settings_pack.int_types.i2p_inbound_quantity.swigValue()));
+  }
+
+  @Test
+  void applyingExternalSettingsWhileTheBuiltInRouterRunsDoesNotRepointTheEngine() throws Exception {
+    I2PPaneItem.builtinRunning = () -> true;
+    I2PPaneItem pane = open();
+    box(pane, "Use my own I2P router instead (external)").setSelected(true);
+    host(pane).setText("sam.example");
+    numbers(pane).get(0).setValue(7000);
+
+    pane.applyOptions();
+
+    assertEquals("sam.example", ConnectionSettings.I2P_HOSTNAME.getValue(), "saved for later");
+    assertEquals(
+        "127.0.0.1",
+        engine.applied.get(0).getString(settings_pack.string_types.i2p_hostname.swigValue()));
+    assertEquals(
+        ConnectionSettings.I2P_BUILTIN_SAM_PORT.getValue(),
+        engine.applied.get(0).getInteger(settings_pack.int_types.i2p_port.swigValue()));
   }
 
   @Test

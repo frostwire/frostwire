@@ -78,6 +78,23 @@ public final class BuiltinI2pRouter {
     return lifecycle;
   }
 
+  /**
+   * True while the engine points at the built-in router. Does not create the router. Options uses
+   * it to keep the engine on the built-in router when the user applies the external settings.
+   */
+  public static boolean isEngineOnBuiltin() {
+    BuiltinI2pRouter r;
+    synchronized (BuiltinI2pRouter.class) {
+      r = instance;
+    }
+    if (r == null) {
+      return false;
+    }
+    synchronized (r) {
+      return r.engineUsesBuiltin;
+    }
+  }
+
   /** Turns the router on if it is off. */
   public boolean turnOn() {
     return lifecycle.start();

@@ -6993,16 +6993,16 @@ msgid "Use regular internet and I2P peers, as FrostWire always has."
 msgstr "Defnyddio cyfoedion rhyngrwyd cyffredin ac I2P, fel y mae FrostWire wedi'i wneud erioed."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use I2P peers. Needs I2P enabled in Options, and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Defnyddio cyfoedion I2P yn unig. Mae angen galluogi I2P yn Opsiynau, ac ni ddefnyddir hadau gwe. Tra bo unrhyw dorrent yn I2P yn unig, mae'r modd cymysg wedi'i ddiffodd ar gyfer pob torrent."
+msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
 msgstr "Defnyddio cyfoedion rhyngrwyd cyffredin yn unig. Ymdrech orau: nid yw FrostWire yn gwrthod cyfoedion I2P ar gyfer y torrent hwn eto."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: I2P is not enabled. Turn it on in Options > I2P."
-msgstr "Wedi'i ddal yn ôl: nid yw I2P wedi'i alluogi. Trowch ef ymlaen yn Opsiynau > I2P."
+msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Check Options > I2P."

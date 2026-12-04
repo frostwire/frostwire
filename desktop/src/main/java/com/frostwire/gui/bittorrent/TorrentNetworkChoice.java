@@ -52,7 +52,7 @@ public final class TorrentNetworkChoice {
     switch (mode == null ? TorrentNetworkMode.DEFAULT : mode) {
       case I2P_ONLY:
         return I18n.tr(
-            "Only use I2P peers. Needs I2P enabled in Options, and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents.");
+            "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents.");
       case CLEARNET_ONLY:
         return I18n.tr(
             "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet.");
@@ -68,7 +68,8 @@ public final class TorrentNetworkChoice {
     }
     switch (hold) {
       case I2P_NOT_ENABLED:
-        return I18n.tr("On hold: I2P is not enabled. Turn it on in Options > I2P.");
+        return I18n.tr(
+            "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P.");
       default:
         return I18n.tr("On hold: the I2P router is not reachable. Check Options > I2P.");
     }
