@@ -150,11 +150,16 @@ class OtaPage(unittest.TestCase):
 
 
 class ReleaseFiles(unittest.TestCase):
-    def test_the_release_copy_is_for_the_manifest_version(self):
+    def test_the_release_copy_is_for_the_manifest_version_or_the_last_release(self):
+        # Starting the next version bumps the manifest before its release copy is written; the
+        # release preflight insists on an exact match when a release starts.
+        def key(text):
+            return tuple(int(part) for part in text.split("."))
+
         version, build = ra.manifest_version((ROOT / "android/AndroidManifest.xml").read_text())
         ota = json.loads((ROOT / "android/release/ota.json").read_text())
-        self.assertEqual((version, build), (ota["version"], ota["build"]))
-        self.assertTrue((ROOT / "android/release/post.md").read_text().startswith("# FrostWire " + version))
+        self.assertLessEqual((key(ota["version"]), int(ota["build"])), (key(version), int(build)))
+        self.assertTrue((ROOT / "android/release/post.md").read_text().startswith("# FrostWire " + ota["version"]))
         self.assertTrue((ROOT / "android/release/telluride-tag.txt").read_text().strip().startswith("telluride-build-"))
 
     def test_every_language_has_both_messages(self):
