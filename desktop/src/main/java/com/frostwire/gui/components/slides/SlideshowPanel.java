@@ -27,19 +27,51 @@ import javax.swing.*;
  * @author aldenml
  */
 public interface SlideshowPanel {
+  /**
+   * Registers the object notified when the slideshow advances by itself.
+   *
+   * @param listener the listener, or null to clear it
+   */
   void setListener(SlideshowListener listener);
 
+  /** Returns the index of the slide currently visible, or -1 if none is. */
   int getCurrentSlideIndex();
 
+  /**
+   * Shows the slide at {@code slideIndex} and stops the automatic advance; out of range indexes are
+   * ignored.
+   *
+   * @param slideIndex zero-based slide index
+   */
   void switchToSlide(int slideIndex);
 
+  /**
+   * Returns the number of slides that passed the language, OS and version filters; 0 before any are
+   * set.
+   */
   int getNumSlides();
 
+  /**
+   * Shows or hides the panel (the {@link java.awt.Component} method).
+   *
+   * @param visible true to show it
+   */
   void setVisible(boolean visible);
 
+  /**
+   * Tells the slideshow which panel hosts it, so the next/previous controls can be added to it.
+   *
+   * @param container panel that receives the controls
+   * @param useControls whether to add the controls at all
+   */
   void setupContainerAndControls(JPanel container, boolean useControls);
 
+  /** Listener of automatic slide changes. */
   interface SlideshowListener {
+    /**
+     * Called after the slideshow advanced to the next slide on its own timer, from the timer thread
+     * (not the EDT).
+     */
     void onSlideChanged();
   }
 }

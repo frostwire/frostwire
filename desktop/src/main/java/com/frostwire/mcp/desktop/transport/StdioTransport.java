@@ -9,6 +9,10 @@ import com.google.gson.JsonParser;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * MCP transport that exchanges JSON-RPC messages as UTF-8 text lines on a pair of streams, by
+ * default standard input and output. Input is read on a virtual thread started by {@code start}.
+ */
 public class StdioTransport implements MCPTransport {
 
   // Keeps JSON nulls: JSON-RPC requires "id": null on errors for requests without a readable id.
@@ -20,10 +24,17 @@ public class StdioTransport implements MCPTransport {
   private final PrintWriter writer;
   private Thread readerThread;
 
+  /** Creates a transport over {@code System.in} and {@code System.out}. */
   public StdioTransport() {
     this(System.in, System.out);
   }
 
+  /**
+   * Creates a transport over the given streams, which are read and written as UTF-8.
+   *
+   * @param in where requests arrive
+   * @param out where responses and notifications are written, flushed after every line
+   */
   public StdioTransport(InputStream in, OutputStream out) {
     this.reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
     this.writer = new PrintWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8), true);

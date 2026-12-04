@@ -10,6 +10,10 @@ package com.frostwire.mcp.desktop.notifications;
 import com.frostwire.mcp.MCPNotification;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP notification {@code notifications/transfer_state_changed}: a transfer went from one state to
+ * another.
+ */
 public class TransferStateNotification implements MCPNotification {
 
   private final String downloadId;
@@ -17,6 +21,14 @@ public class TransferStateNotification implements MCPNotification {
   private final String newState;
   private final int progress;
 
+  /**
+   * Creates the notification.
+   *
+   * @param downloadId the transfer's info hash
+   * @param oldState previous state name, "UNKNOWN" when it was not known
+   * @param newState new state name
+   * @param progress percentage, 0 to 100
+   */
   public TransferStateNotification(
       String downloadId, String oldState, String newState, int progress) {
     this.downloadId = downloadId;

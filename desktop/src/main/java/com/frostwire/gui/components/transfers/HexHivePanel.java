@@ -66,6 +66,15 @@ import javax.swing.WindowConstants;
 import javax.swing.border.Border;
 import javax.swing.event.ChangeListener;
 
+/**
+ * Scrollable panel that draws a torrent's pieces as a honeycomb of hexagons, one per piece, filled
+ * differently for complete, missing, skipped and high priority pieces (optionally drawn as
+ * isometric cubes). The hive is wrapped into rows to the panel's width, rendered on a background
+ * thread into a bitmap that holds only a window around the viewport (so a torrent with tens of
+ * thousands of pieces does not need a bitmap as tall as the whole hive) and painted from it on the
+ * EDT. Hovering a piece shows a details card built off the EDT; clicks are reported to a piece
+ * click listener. Hover and click state is confined to the EDT.
+ */
 public class HexHivePanel extends JPanel implements Scrollable {
   private static final Logger LOG = Logger.getLogger(HexHivePanel.class);
   private final boolean forceCubes;
@@ -739,6 +748,11 @@ public class HexHivePanel extends JPanel implements Scrollable {
     drawingProperties.cornerBuffer.setLocation(-1, -1);
   }
 
+  /**
+   * Stand-alone demo that shows a hive of 10 mock pieces in a frame; not used by the application.
+   *
+   * @param args ignored
+   */
   public static void main(String[] args) {
     final HexHivePanel hexPanel =
         new HexHivePanel(50, 0x264053, 0xf2f2f2, 0x33b5e5, 0xffffff, 0, 0, 0, 0, true);
@@ -1634,13 +1648,30 @@ public class HexHivePanel extends JPanel implements Scrollable {
   }
 
   // Drawing/Geometry functions
+  /**
+   * Supplies a {@link HexHivePanel} with the state of its hexagons. The panel reads it from its
+   * render thread, so implementations must answer from data already at hand.
+   */
   public interface HexDataAdapter<T> {
+    /**
+     * Refreshes the adapter from {@code data}, the source object (for a torrent, the download);
+     * called by the owner before the panel is told to redraw.
+     *
+     * @param data the new source of truth
+     */
     void updateData(T data);
 
+    /** Returns how many hexagons the hive has: the number of pieces. */
     int getTotalHexagonsCount();
 
+    /** Returns how many hexagons are full: the pieces already downloaded. */
     int getFullHexagonsCount();
 
+    /**
+     * Returns whether a hexagon is full, that is, the piece is complete.
+     *
+     * @param hexOffset zero-based hexagon (piece) index
+     */
     boolean isFull(int hexOffset);
 
     /**

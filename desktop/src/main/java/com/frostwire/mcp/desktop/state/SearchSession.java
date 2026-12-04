@@ -13,6 +13,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * State of one search started through MCP: the keywords, the engine searches (performers) running
+ * it, and the results collected so far. Results, completion and error are safe to read from other
+ * threads while the search runs.
+ */
 public class SearchSession {
   private final long token;
   private final String keywords;
@@ -23,6 +28,13 @@ public class SearchSession {
   private volatile String error;
   private final long createdAt;
 
+  /**
+   * Creates a session and records its creation time.
+   *
+   * @param token identifier handed to MCP clients
+   * @param keywords the searched text
+   * @param performers the engine searches already created for this session
+   */
   public SearchSession(long token, String keywords, List<ISearchPerformer> performers) {
     this.token = token;
     this.keywords = keywords;
@@ -30,10 +42,16 @@ public class SearchSession {
     this.createdAt = System.currentTimeMillis();
   }
 
+  /**
+   * Appends results received from the search engines.
+   *
+   * @param newResults the new batch
+   */
   public void addResults(List<? extends SearchResult> newResults) {
     results.addAll(newResults);
   }
 
+  /** Marks the session complete. */
   public void setComplete() {
     this.complete = true;
   }
@@ -47,34 +65,48 @@ public class SearchSession {
     return submitted;
   }
 
+  /**
+   * Records an error message from a search engine; it does not complete the session.
+   *
+   * @param error the message
+   */
   public void setError(String error) {
     this.error = error;
   }
 
+  /** Returns the session's identifier, the value MCP clients pass back to poll and cancel it. */
   public long getToken() {
     return token;
   }
 
+  /** Returns the searched text. */
   public String getKeywords() {
     return keywords;
   }
 
+  /**
+   * Returns a read-only live view of the results collected so far; it grows while the search runs.
+   */
   public List<SearchResult> getResults() {
     return Collections.unmodifiableList(results);
   }
 
+  /** Returns true once the search finished or was cancelled. */
   public boolean isComplete() {
     return complete;
   }
 
+  /** Returns the last error message reported by a search, or null when there was none. */
   public String getError() {
     return error;
   }
 
+  /** Returns when the session was created, in epoch milliseconds. */
   public long getCreatedAt() {
     return createdAt;
   }
 
+  /** Returns true when every performer reports itself stopped. */
   public boolean allPerformersStopped() {
     for (ISearchPerformer p : performers) {
       if (!p.isStopped()) {
@@ -84,6 +116,7 @@ public class SearchSession {
     return true;
   }
 
+  /** Stops every performer and marks the session complete. */
   public void cancel() {
     for (ISearchPerformer p : performers) {
       p.stop();

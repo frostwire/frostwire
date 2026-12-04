@@ -14,6 +14,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_transfer_remove}: Remove a torrent transfer, optionally deleting
+ * downloaded data. Takes the {@code downloadId} and an optional {@code deleteData} flag.
+ */
 public class TransferRemoveTool implements MCPTool {
 
   @Override

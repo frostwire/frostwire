@@ -24,6 +24,10 @@ import com.limegroup.gnutella.gui.tables.AbstractTableMediator;
 import com.limegroup.gnutella.gui.tables.LimeJTable;
 import javax.swing.*;
 
+/**
+ * Mediator of the Trackers table: read-only, with no popup menu and no selection handling. Table
+ * work happens on the EDT.
+ */
 public class TransferDetailTrackersTableMediator
     extends AbstractTableMediator<
         TransferDetailTrackersModel,

@@ -30,6 +30,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.commons.lang3.StringUtils;
 
 /**
+ * Thin wrapper over a JDBC SQLite {@link java.sql.Connection} that mimics the subset of Android's
+ * {@code SQLiteDatabase} FrostWire uses. Statements are serialized by synchronizing on the
+ * connection, so the instance can be shared between threads. Instances are created by {@link
+ * SQLiteOpenHelper}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -203,6 +208,10 @@ public class SQLiteDatabase {
     return open.get();
   }
 
+  /**
+   * Closes the connection; only the first call has an effect and later calls are no-ops. A failure
+   * closing is logged, not thrown.
+   */
   public void close() {
     if (open.compareAndSet(true, false)) {
       try {

@@ -22,10 +22,14 @@ import com.limegroup.gnutella.settings.FilterSettings;
 import java.util.Vector;
 
 /**
+ * Default {@link SearchFilterFactory}: builds a {@link KeywordFilter} from the banned words and the
+ * adult-content switch in {@code FilterSettings}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SearchFilterFactoryImpl implements SearchFilterFactory {
+  /** Creates the factory; it holds no state. */
   public SearchFilterFactoryImpl() {}
 
   /**
@@ -47,6 +51,13 @@ public class SearchFilterFactoryImpl implements SearchFilterFactory {
     }
   }
 
+  /**
+   * Returns a {@link KeywordFilter} loaded with {@code FilterSettings.BANNED_WORDS} (plus the
+   * built-in adult list when {@code FILTER_ADULT} is on), or an {@link AllowFilter} when neither is
+   * set.
+   *
+   * @return the filter for the current settings
+   */
   public SearchFilter createFilter() {
     Vector<SearchFilter> buf = new Vector<>();
     String[] badWords = FilterSettings.BANNED_WORDS.getValue();

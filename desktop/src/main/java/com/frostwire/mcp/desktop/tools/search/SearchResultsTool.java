@@ -21,6 +21,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * MCP tool {@code frostwire_search_results}: Retrieve search results for a given search token with
+ * optional filtering, sorting, and pagination. Takes the search {@code token} and optional {@code
+ * offset} (default 0), {@code limit} (default 50), {@code sortBy} and {@code filter}.
+ */
 public class SearchResultsTool implements MCPTool {
   private static final int DEFAULT_LIMIT = 50;
   private static final int DEFAULT_OFFSET = 0;

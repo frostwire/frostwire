@@ -18,6 +18,12 @@
 
 package com.frostwire.gui.filters;
 
+/** Creates the {@link SearchFilter} that applies the user's current settings. */
 public interface SearchFilterFactory {
+  /**
+   * Builds a filter from the current settings; call it again after the settings change.
+   *
+   * @return a filter, never null
+   */
   SearchFilter createFilter();
 }

@@ -15,6 +15,10 @@ import com.limegroup.gnutella.settings.ConnectionSettings;
 import java.net.NetworkInterface;
 import java.util.Enumeration;
 
+/**
+ * MCP tool {@code frostwire_vpn_status}: Check VPN connection status and VPN drop protection
+ * setting. Takes no arguments.
+ */
 public class VPNStatusTool implements MCPTool {
 
   private static final Logger LOG = Logger.getLogger(VPNStatusTool.class);

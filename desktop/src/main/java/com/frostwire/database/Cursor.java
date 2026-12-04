@@ -24,6 +24,12 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
+ * Desktop counterpart of Android's {@code android.database.Cursor}, wrapping a JDBC {@link
+ * java.sql.ResultSet} and the {@link java.sql.Statement} that produced it. The typed getters never
+ * throw: an {@link java.sql.SQLException} is logged and a default value (0, false or null) is
+ * returned. Column indexes are passed straight to JDBC, so they are 1-based, unlike the Android
+ * documentation copied on the other methods. Not thread-safe; {@link #close()} it when done.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -32,6 +38,13 @@ public class Cursor {
   private final Statement statement;
   private final ResultSet rs;
 
+  /**
+   * Wraps an already executed query.
+   *
+   * @param statement the statement that produced {@code rs}; closed together with it by {@link
+   *     #close()}
+   * @param rs the open result set, positioned before the first row
+   */
   public Cursor(Statement statement, ResultSet rs) {
     this.statement = statement;
     this.rs = rs;
@@ -181,6 +194,11 @@ public class Cursor {
     return false;
   }
 
+  /**
+   * Returns the column as a byte, or 0 if JDBC reports an error (logged).
+   *
+   * @param columnIndex JDBC column index (1-based)
+   */
   @SuppressWarnings("unused")
   public byte getByte(int columnIndex) {
     try {
@@ -191,6 +209,11 @@ public class Cursor {
     return 0;
   }
 
+  /**
+   * Returns the column as a boolean, or false if JDBC reports an error (logged).
+   *
+   * @param columnIndex JDBC column index (1-based)
+   */
   @SuppressWarnings("unused")
   public boolean getBoolean(int columnIndex) {
     try {
@@ -201,6 +224,12 @@ public class Cursor {
     return false;
   }
 
+  /**
+   * Returns the column as a byte array (for example a BLOB), or null if the value is SQL NULL or
+   * JDBC reports an error (logged).
+   *
+   * @param columnIndex JDBC column index (1-based)
+   */
   public byte[] getBytes(int columnIndex) {
     try {
       return rs.getBytes(columnIndex);

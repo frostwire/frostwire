@@ -40,7 +40,13 @@ import java.util.regex.Pattern;
 import javax.swing.*;
 
 /**
- * Contains all the SlideshowPanels.
+ * Card-layout panel that shows a list of {@link Slide}s one at a time, switching automatically
+ * after each slide's duration (unless the pointer is over the slide's overlay, or in Lite
+ * performance mode where only the first slide stays and the controls switch). Slides are filtered
+ * to the ones eligible for the app's language, operating system and version. Panel changes are
+ * posted to the EDT.
+ *
+ * <p>Contains all the SlideshowPanels.
  *
  * @author gubatron
  * @author aldenml
@@ -54,11 +60,24 @@ public class MultimediaSlideshowPanel extends JPanel implements SlideshowPanel {
   private boolean useControls;
   private Timer timer;
 
+  /**
+   * Builds the panel from slides that are already known; nothing is fetched.
+   *
+   * @param slides the candidate slides; ones not eligible for this language, OS or version are
+   *     dropped
+   */
   public MultimediaSlideshowPanel(List<Slide> slides) {
     setupUI();
     setup(slides);
   }
 
+  /**
+   * Shows {@code defaultSlides} right away and then replaces them with the slides downloaded from
+   * {@code url} on a background executor; if the download or parsing fails the defaults stay.
+   *
+   * @param url address of the slideshow JSON, fetched with one retry
+   * @param defaultSlides slides to show until (or instead of) the remote ones
+   */
   public MultimediaSlideshowPanel(final String url, List<Slide> defaultSlides) {
     this(url, defaultSlides, DesktopParallelExecutor::execute);
   }

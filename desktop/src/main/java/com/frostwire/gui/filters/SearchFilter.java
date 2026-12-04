@@ -20,6 +20,13 @@ package com.frostwire.gui.filters;
 
 import com.limegroup.gnutella.gui.search.UISearchResult;
 
+/** Decides whether a search result is shown to the user. */
 public interface SearchFilter {
+  /**
+   * Returns whether the result passes the filter.
+   *
+   * @param result the result to test
+   * @return true to show it, false to hide it
+   */
   boolean allow(UISearchResult result);
 }

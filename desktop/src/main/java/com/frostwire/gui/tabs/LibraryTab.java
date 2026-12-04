@@ -68,6 +68,7 @@ public final class LibraryTab extends AbstractTab {
     return panel;
   }
 
+  /** Returns the panel holding the library mediator's component, created on first use. */
   public JComponent getComponent() {
     return getPanel();
   }

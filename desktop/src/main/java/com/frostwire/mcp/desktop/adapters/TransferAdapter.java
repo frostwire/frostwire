@@ -22,10 +22,21 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 
+/**
+ * Converts transfers and their files to the JSON of the MCP transfer tools and resources, and finds
+ * transfers by id. A transfer's id is its info hash.
+ */
 public final class TransferAdapter {
 
   private TransferAdapter() {}
 
+  /**
+   * Returns the summary of a transfer: id (info hash), names, state, progress (0 to 100), size and
+   * transferred bytes, speeds (bytes per second), ETA (seconds), seed and peer counts, save path,
+   * magnet URI and whether it downloads sequentially.
+   *
+   * @param dl the transfer to describe
+   */
   public static JsonObject toSummaryJson(BTDownload dl) {
     JsonObject json = new JsonObject();
     json.addProperty("id", dl.getInfoHash());
@@ -59,6 +70,12 @@ public final class TransferAdapter {
     return json;
   }
 
+  /**
+   * Returns a file of a transfer: name, size and downloaded bytes, progress, whether it is complete
+   * or skipped, and its absolute path (empty when unknown).
+   *
+   * @param item the file to describe
+   */
   public static JsonObject toItemJson(TransferItem item) {
     JsonObject json = new JsonObject();
     json.addProperty("name", item.getName());
@@ -71,12 +88,27 @@ public final class TransferAdapter {
     return json;
   }
 
+  /**
+   * Most file rows the {@code frostwire://transfers/files} resource lists across all transfers
+   * (200).
+   */
   public static final int MAX_TRANSFER_FILE_ROWS = 200;
 
+  /**
+   * Converts all {@code items}; a null list gives an empty array.
+   *
+   * @param items the files of a transfer, may be null
+   */
   public static JsonArray toItemsJson(List<TransferItem> items) {
     return toItemsJson(items, items == null ? 0 : items.size());
   }
 
+  /**
+   * Converts at most {@code limit} items, from the start of the list.
+   *
+   * @param items the files of a transfer, may be null
+   * @param limit maximum number of entries; zero or less gives an empty array
+   */
   public static JsonArray toItemsJson(List<TransferItem> items, int limit) {
     JsonArray arr = new JsonArray();
     if (items == null || limit <= 0) {
@@ -89,6 +121,15 @@ public final class TransferAdapter {
     return arr;
   }
 
+  /**
+   * Builds the file listing of one transfer: its id, name, total file count, a {@code truncated}
+   * flag and up to {@code remaining} files.
+   *
+   * @param downloadId id of the transfer
+   * @param name display name of the transfer
+   * @param items its files, may be null
+   * @param remaining how many rows may still be listed; zero or less lists none
+   */
   public static JsonObject transferFilesEntry(
       String downloadId, String name, List<TransferItem> items, int remaining) {
     int total = items == null ? 0 : items.size();
@@ -102,6 +143,13 @@ public final class TransferAdapter {
     return entry;
   }
 
+  /**
+   * Builds the listing for a transfer whose files were left out because the row budget ran out: id,
+   * name, {@code truncated} true and no files.
+   *
+   * @param downloadId id of the transfer
+   * @param name display name of the transfer
+   */
   public static JsonObject omittedTransferFilesEntry(String downloadId, String name) {
     JsonObject entry = new JsonObject();
     entry.addProperty("downloadId", downloadId);
@@ -111,6 +159,16 @@ public final class TransferAdapter {
     return entry;
   }
 
+  /**
+   * Builds the file listings of {@code count} transfers while keeping the total number of listed
+   * files within {@code maxRows}; transfers after the budget is spent are listed without files (see
+   * {@link #omittedTransferFilesEntry}).
+   *
+   * @param count number of transfers
+   * @param maxRows total file rows allowed across all transfers
+   * @param names supplies the id and name of transfer {@code i}
+   * @param items supplies the files of transfer {@code i}, called only while rows remain
+   */
   public static JsonArray boundTransferFiles(
       int count,
       int maxRows,
@@ -132,8 +190,16 @@ public final class TransferAdapter {
     return allFiles;
   }
 
+  /** The id (info hash) and display name of a transfer. */
   public record NamedTransfer(String id, String name) {}
 
+  /**
+   * Looks a transfer up by info hash, case-insensitively, matching either its info hash or its v1
+   * info hash.
+   *
+   * @param downloadId the info hash, may be null or empty
+   * @return the transfer, or null when none matches
+   */
   public static BTDownload findDownload(String downloadId) {
     if (downloadId == null || downloadId.isEmpty()) {
       return null;
@@ -161,6 +227,12 @@ public final class TransferAdapter {
   private static volatile Supplier<List<BTDownload>> downloadsSource =
       TransferAdapter::downloadsInTransferTable;
 
+  /**
+   * Returns the torrent transfers currently in the transfers table. When not called on the EDT it
+   * asks the EDT for a snapshot and waits up to 2 seconds, so it blocks the calling thread.
+   *
+   * @throws IllegalStateException if the snapshot is interrupted, fails or times out
+   */
   public static List<BTDownload> getAllDownloads() {
     return downloadsSource.get();
   }
@@ -203,6 +275,11 @@ public final class TransferAdapter {
     }
   }
 
+  /**
+   * Returns an object with a single {@code error} member, the way MCP tools report a failure.
+   *
+   * @param message the error text
+   */
   public static JsonObject errorJson(String message) {
     JsonObject json = new JsonObject();
     json.addProperty("error", message);

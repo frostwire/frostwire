@@ -12,6 +12,10 @@ import com.google.gson.JsonObject;
 import java.io.File;
 import java.util.Set;
 
+/**
+ * Converts library files to the JSON the MCP library tools return and classifies them by file
+ * extension.
+ */
 public final class LibraryAdapter {
 
   private static final Set<String> AUDIO_EXT =
@@ -26,6 +30,13 @@ public final class LibraryAdapter {
 
   private LibraryAdapter() {}
 
+  /**
+   * Classifies a file extension, case-insensitively and without the dot.
+   *
+   * @param extension for example {@code mp3}; may be null or empty
+   * @return one of {@code audio}, {@code video}, {@code images}, {@code documents}, {@code
+   *     torrents} or {@code other}
+   */
   public static String getMediaType(String extension) {
     if (extension == null || extension.isEmpty()) {
       return "other";
@@ -39,6 +50,13 @@ public final class LibraryAdapter {
     return "other";
   }
 
+  /**
+   * Describes a file as JSON with {@code name}, {@code path} (absolute), {@code size} in bytes,
+   * {@code lastModified} (epoch milliseconds), {@code extension}, {@code mediaType} and whether the
+   * player can play it ({@code playable}). Reads the file's metadata from disk.
+   *
+   * @param file the file to describe
+   */
   public static JsonObject toFileJson(File file) {
     JsonObject json = new JsonObject();
     json.addProperty("name", file.getName());

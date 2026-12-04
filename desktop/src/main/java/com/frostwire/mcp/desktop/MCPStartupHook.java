@@ -13,6 +13,12 @@ import com.frostwire.mcp.desktop.transport.TlsConfig;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.settings.MCPSettings;
 
+/**
+ * Owns the lifecycle of the single embedded MCP server, configured by {@code MCPSettings}: starts
+ * it at application startup when enabled, and stops, restarts and reports on it for the UI. The
+ * server reference is volatile; the start, stop and restart methods are not synchronized, so call
+ * them from one thread at a time.
+ */
 public final class MCPStartupHook {
 
   private static final Logger LOG = Logger.getLogger(MCPStartupHook.class);
@@ -21,6 +27,10 @@ public final class MCPStartupHook {
 
   private MCPStartupHook() {}
 
+  /**
+   * Starts the server at application startup when {@code MCP_SERVER_ENABLED} or {@code
+   * MCP_SERVER_AUTO_START} is set; a failure is logged and not thrown.
+   */
   public static void initialize() {
     boolean enabled = MCPSettings.MCP_SERVER_ENABLED.getValue();
     boolean autoStart = MCPSettings.MCP_SERVER_AUTO_START.getValue();
@@ -34,6 +44,13 @@ public final class MCPStartupHook {
     }
   }
 
+  /**
+   * Starts the server on the configured host and port (TLS per {@code MCP_SERVER_TLS_ENABLED}) and
+   * connects it to the notification bridge. Does nothing if it is already running.
+   *
+   * @throws Exception if the server cannot be created or started, for example when the port is in
+   *     use
+   */
   public static void startServer() throws Exception {
     if (mcpServer != null) {
       LOG.info("MCP server already running, skipping start");
@@ -60,6 +77,10 @@ public final class MCPStartupHook {
     }
   }
 
+  /**
+   * Detaches the notification bridge and stops the server; a no-op when none is running. Errors
+   * while stopping are logged.
+   */
   public static void stopServer() {
     MCPServer server = mcpServer;
     if (server != null) {
@@ -74,6 +95,12 @@ public final class MCPStartupHook {
     }
   }
 
+  /**
+   * Stops the server, waits up to 3 seconds for the port to be released, then starts it again with
+   * the current settings. Blocks while waiting.
+   *
+   * @throws Exception if the new server cannot be started
+   */
   public static void restartServer() throws Exception {
     String host = MCPSettings.MCP_SERVER_HOST.getValue();
     int port = MCPSettings.MCP_SERVER_PORT.getValue();
@@ -101,11 +128,16 @@ public final class MCPStartupHook {
     LOG.warn("Port " + port + " still in use after " + timeoutMs + "ms, proceeding anyway");
   }
 
+  /** Returns true when a server exists and has started. */
   public static boolean isRunning() {
     MCPServer server = mcpServer;
     return server != null && server.isStarted();
   }
 
+  /**
+   * Returns the endpoint clients connect to, built from the current settings: {@code
+   * http(s)://host:port/mcp}.
+   */
   public static String getServerUrl() {
     String host = MCPSettings.MCP_SERVER_HOST.getValue();
     int port = MCPSettings.MCP_SERVER_PORT.getValue();

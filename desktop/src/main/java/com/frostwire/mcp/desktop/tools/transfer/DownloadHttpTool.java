@@ -20,6 +20,11 @@ import java.io.File;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_download_http}: Download a file from an HTTP/HTTPS URL using Telluride
+ * (supports YouTube, SoundCloud, etc.). Takes the {@code url} and optionally {@code filename},
+ * {@code saveDir} and {@code extractAudio}.
+ */
 public class DownloadHttpTool implements MCPTool {
 
   private static final Logger LOG = Logger.getLogger(DownloadHttpTool.class);

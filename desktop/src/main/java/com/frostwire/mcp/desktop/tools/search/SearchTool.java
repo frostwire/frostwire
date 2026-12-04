@@ -17,6 +17,13 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
+/**
+ * MCP tool {@code frostwire_search}: Search for torrents and cloud content on FrostWire. Returns a
+ * search token for polling results. Takes {@code keywords} and optionally {@code engines} (engine
+ * ids; all enabled engines when omitted) and {@code timeout} in seconds. It returns at once with a
+ * {@code token} that identifies the session started in {@code SearchSessionManager}; poll with
+ * {@code frostwire_search_status} and {@code frostwire_search_results}.
+ */
 public class SearchTool implements MCPTool {
   @Override
   public String name() {

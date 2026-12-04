@@ -21,6 +21,11 @@ package com.frostwire.gui.components.slides;
 import com.frostwire.bittorrent.PaymentOptions;
 
 /**
+ * One entry of a remote slideshow (promotions, featured downloads): the image to show, where a
+ * click leads, how long it stays and, optionally, a file that can be downloaded from it. Instances
+ * are immutable apart from {@link #paymentOptions} and are created by deserializing the slideshow
+ * JSON.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -28,17 +33,22 @@ public class Slide {
   /** Just Open The URL */
   public static final int SLIDE_DOWNLOAD_METHOD_OPEN_URL = 0;
 
+  /** Flag bit 0: unzip the downloaded file. */
   @SuppressWarnings("unused")
   public static final int POST_DOWNLOAD_UNZIP = 1;
 
+  /** Flag bit 1: delete the zip after it was unzipped. */
   @SuppressWarnings("unused")
   public static final int POST_DOWNLOAD_DELETE_ZIP_FILE = 1 << 1;
 
+  /** Flag bit 6: open the video preview in the web browser. */
   @SuppressWarnings("unused")
   public static final int PREVIEW_VIDEO_USING_BROWSER = 1 << 6;
 
+  /** Flag bit 9: also open the slide's click URL when its file is downloaded. */
   public static final int OPEN_CLICK_URL_ON_DOWNLOAD = 1 << 9;
 
+  /** Flag bit 11: the slide is a paid advertisement. */
   @SuppressWarnings("unused")
   public static final int IS_ADVERTISEMENT = 1 << 11;
 
@@ -59,7 +69,7 @@ public class Slide {
   /** url of torrent file that should be opened if user clicks on this slide */
   public final String torrent;
 
-  /** */
+  /** HTTP URL to download the slide's file from when the download method is HTTP. */
   public final String httpDownloadURL;
 
   /** length of time this slide will be shown */
@@ -97,6 +107,10 @@ public class Slide {
   /** Use these flags to determine how the slide will behave. */
   public final int flags;
 
+  /**
+   * Optional payment or donation options for the slide's content; null when none were set. Not
+   * populated by the constructor.
+   */
   public PaymentOptions paymentOptions;
 
   /** http address where to go if user clicks on this slide */
@@ -127,6 +141,8 @@ public class Slide {
   final String instagram;
 
   /**
+   * Creates a slide; every parameter is stored in the field of the same meaning.
+   *
    * @param imgSrc - slide overlay image url
    * @param clickUrl - url where to take user on click (optional)
    * @param durationInMilliseconds - for how long to show the overlay before auto switching

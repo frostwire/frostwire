@@ -23,6 +23,11 @@ import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_download_torrent}: Start a torrent download from a magnet link, URL, or
+ * local .torrent file. Takes {@code source} ({@code magnet}, {@code url} or {@code file}), the
+ * matching {@code value} (magnet URI, torrent URL or local path) and an optional {@code saveDir}.
+ */
 public class DownloadTorrentTool implements MCPTool {
 
   private static final Logger LOG = Logger.getLogger(DownloadTorrentTool.class);

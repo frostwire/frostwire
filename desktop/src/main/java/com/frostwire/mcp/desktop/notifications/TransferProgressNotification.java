@@ -10,6 +10,10 @@ package com.frostwire.mcp.desktop.notifications;
 import com.frostwire.mcp.MCPNotification;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP notification {@code notifications/transfer_progress}: periodic progress of a downloading
+ * transfer.
+ */
 public class TransferProgressNotification implements MCPNotification {
 
   private final String downloadId;
@@ -20,6 +24,17 @@ public class TransferProgressNotification implements MCPNotification {
   private final long downloaded;
   private final long uploaded;
 
+  /**
+   * Creates the notification.
+   *
+   * @param downloadId the transfer's info hash
+   * @param progress percentage, 0 to 100
+   * @param downloadSpeed bytes per second
+   * @param uploadSpeed bytes per second
+   * @param eta estimated seconds to completion, -1 when it cannot be estimated
+   * @param downloaded bytes received
+   * @param uploaded bytes sent
+   */
   public TransferProgressNotification(
       String downloadId,
       int progress,

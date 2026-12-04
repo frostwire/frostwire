@@ -27,16 +27,31 @@ import java.awt.event.ActionEvent;
 import javax.swing.*;
 
 /**
+ * Modal dialog asking whether closing the main window should hide FrostWire to the tray or exit.
+ * With "Don't show this again" checked (the default) the choice is stored in {@code
+ * ApplicationSettings.MINIMIZE_TO_TRAY} and the dialog is disabled via {@code
+ * SHOW_HIDE_EXIT_DIALOG}. Swing component: create and show it on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class HideExitDialog extends JDialog {
+  /** Result before the user pressed a button, or when the dialog was closed without choosing. */
   public static final int NONE = 0;
+
+  /** Result when the user pressed Hide: keep running in the background. */
   public static final int HIDE = 1;
+
   private static final int EXIT = 2;
   private JCheckBox _checkBox;
   private int _result;
 
+  /**
+   * Builds the dialog, centered on {@code frame}; it is shown by the caller, and being application
+   * modal it blocks until closed.
+   *
+   * @param frame the owner window
+   */
   public HideExitDialog(JFrame frame) {
     super(frame, I18n.tr("Do you want to hide FrostWire?"));
     _result = NONE;
@@ -124,6 +139,9 @@ public class HideExitDialog extends JDialog {
     GUIUtils.getDisposeAction().actionPerformed(e);
   }
 
+  /**
+   * Returns {@link #NONE}, {@link #HIDE}, or 2 when the user pressed Exit (that value is private).
+   */
   public int getResult() {
     return _result;
   }

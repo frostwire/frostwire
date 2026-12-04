@@ -18,6 +18,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+/**
+ * MCP tool {@code frostwire_library_list}: List files in the library, filtered by media type with
+ * sorting and pagination. Takes optional {@code mediaType}, {@code offset} (0-based), {@code limit}
+ * (default 100, at most 1000) and {@code sortBy} ({@code name}, {@code size} or {@code date}).
+ */
 public final class LibraryListTool implements MCPTool {
 
   @Override

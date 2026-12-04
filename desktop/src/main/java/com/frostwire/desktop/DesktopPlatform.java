@@ -26,12 +26,17 @@ import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
 import java.awt.*;
 
 /**
+ * Desktop implementation of the shared {@code Platform} abstraction: default file system, desktop
+ * paths and settings, the desktop VPN monitor and search engine adapter. The UI thread is the AWT
+ * event dispatch thread.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class DesktopPlatform extends AbstractPlatform {
   private final DesktopVPNMonitor vpn;
 
+  /** Creates the platform and its VPN monitor. */
   public DesktopPlatform() {
     super(new DefaultFileSystem(), new DesktopPaths(), new DesktopSettings());
     this.vpn = new DesktopVPNMonitor();

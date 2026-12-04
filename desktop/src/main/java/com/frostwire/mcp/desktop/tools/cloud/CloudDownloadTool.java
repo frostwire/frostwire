@@ -18,12 +18,20 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * MCP tool {@code frostwire_cloud_download}: Download media from a cloud URL (YouTube, SoundCloud,
+ * etc.) using Telluride. Takes the cloud {@code url} and optionally {@code formatId}, {@code
+ * audioOnly} and {@code saveDir}.
+ */
 public final class CloudDownloadTool implements MCPTool {
 
   private static final long TIMEOUT_SECONDS = 300;
 
   private final TellurideRunner telluride;
 
+  /**
+   * Creates the tool using the installed Telluride downloader ({@code TellurideRunner.INSTALLED}).
+   */
   public CloudDownloadTool() {
     this(TellurideRunner.INSTALLED);
   }

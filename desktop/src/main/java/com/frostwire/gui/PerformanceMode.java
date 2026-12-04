@@ -30,8 +30,11 @@ public final class PerformanceMode {
 
   /** What the user chose. */
   public enum Choice {
+    /** Decide at startup from the machine's CPUs, memory and last warm-up time; the default. */
     AUTOMATIC,
+    /** Always run with all UI work enabled. */
     FULL,
+    /** Always run with the reduced UI work described on {@link PerformanceMode}. */
     LITE;
 
     /** The setting's value as a choice; Automatic for anything unknown. */
@@ -49,7 +52,9 @@ public final class PerformanceMode {
 
   /** The mode in effect. */
   public enum Mode {
+    /** Everything on; the default until {@link #resolveAtStartup()} runs. */
     FULL,
+    /** Reduced UI work: no animations, cover art on demand, no live re-sorting, and so on. */
     LITE
   }
 
@@ -185,10 +190,17 @@ public final class PerformanceMode {
     ApplicationSettings.LAST_WARM_UP_JDK_STEPS_MS.setValue(Math.max(1, ms));
   }
 
+  /**
+   * Returns true when the mode in effect is Lite; may change when the user picks Full or Lite in
+   * Options. Safe from any thread (the state is volatile).
+   */
   public static boolean isLite() {
     return state.mode() == Mode.LITE;
   }
 
+  /**
+   * Returns the mode in effect now, which is never Automatic: Automatic resolves to Full or Lite.
+   */
   public static Mode effective() {
     return state.mode();
   }
@@ -198,6 +210,7 @@ public final class PerformanceMode {
     return state.choice() == Choice.AUTOMATIC;
   }
 
+  /** Returns what the user chose, which may be Automatic. */
   public static Choice choice() {
     return state.choice();
   }

@@ -22,6 +22,10 @@ import java.io.*;
 import java.math.BigInteger;
 import java.security.MessageDigest;
 
+/**
+ * MD5 helpers used to verify downloaded files against a published checksum. The digest is a 32
+ * character lowercase hexadecimal string.
+ */
 public class DigestUtils {
   /**
    * Returns true if the MD5 of the file corresponds to the given MD5 string. It works with
@@ -35,6 +39,13 @@ public class DigestUtils {
     return compareMD5(md5, expectedMD5);
   }
 
+  /**
+   * Returns true when both strings are valid 32-digit hexadecimal MD5 values and equal, ignoring
+   * case. A null or malformed argument makes the result false.
+   *
+   * @param md5a first checksum
+   * @param md5b second checksum
+   */
   public static boolean compareMD5(String md5a, String md5b) {
     if ((isInvalidMD5(md5a)) || (isInvalidMD5(md5b))) {
       return false;
@@ -50,6 +61,13 @@ public class DigestUtils {
     return !md5.matches("^[0-9A-Fa-f]{32}+$");
   }
 
+  /**
+   * Computes the MD5 of a file, reading it fully; blocks for the duration of the read, so call it
+   * off the EDT.
+   *
+   * @param f the file to digest
+   * @return 32-character lowercase hex digest, or null if the file is missing or cannot be read
+   */
   public static String getMD5(File f) {
     return getMD5(f, null);
   }
@@ -105,9 +123,22 @@ public class DigestUtils {
     }
   }
 
+  /** Callback for a long digest: reports progress and lets the caller abort. */
   public interface DigestProgressListener {
+    /**
+     * Called after each 4 KiB block that is read, only when the stream length is known. Exceptions
+     * it throws are ignored.
+     *
+     * @param progressPercentage bytes read so far as a percentage of the file length (0 to 100)
+     */
     void onProgress(int progressPercentage);
 
+    /**
+     * Polled after each block; returning true aborts the digest, which then yields no result
+     * (null).
+     *
+     * @return true to stop digesting
+     */
     boolean stopDigesting();
   }
 }

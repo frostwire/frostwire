@@ -36,6 +36,14 @@ public final class BuiltinI2pRouter {
   /** True while the engine points at the built-in bridge. */
   private boolean engineUsesBuiltin;
 
+  /**
+   * Creates a router controller around a {@code runner}; nothing is started.
+   *
+   * @param runner starts and stops the actual router process or threads
+   * @param engine hands a settings change to the libtorrent engine, which applies it off the
+   *     caller's thread
+   * @param samPort supplies the port of the built-in SAM bridge, read when the router has started
+   */
   public BuiltinI2pRouter(
       I2pRouterLifecycle.Runner runner,
       Consumer<Consumer<SettingsPack>> engine,
@@ -62,6 +70,10 @@ public final class BuiltinI2pRouter {
     return instance;
   }
 
+  /**
+   * Returns the state machine of this router (off, starting, started, stopping), for listeners and
+   * status display.
+   */
   public I2pRouterLifecycle lifecycle() {
     return lifecycle;
   }

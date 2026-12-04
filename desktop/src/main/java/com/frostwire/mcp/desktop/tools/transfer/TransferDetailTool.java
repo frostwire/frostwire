@@ -16,6 +16,10 @@ import com.google.gson.JsonObject;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_transfer_detail}: Get detailed information about a specific torrent
+ * transfer including file items. Takes the {@code downloadId}, the transfer's info hash.
+ */
 public class TransferDetailTool implements MCPTool {
 
   @Override

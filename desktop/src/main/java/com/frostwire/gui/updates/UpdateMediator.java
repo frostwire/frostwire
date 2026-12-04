@@ -30,6 +30,10 @@ import javax.swing.*;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Holds the latest update announcement received from the update server and exposes its state to the
+ * UI: whether a newer version exists, whether its installer is downloading or downloaded, and
+ * launching the installer. Singleton, see {@link #instance()}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -40,6 +44,7 @@ public final class UpdateMediator {
 
   private UpdateMediator() {}
 
+  /** Returns the singleton, creating it on first use. Not synchronized: call it from the EDT. */
   public static UpdateMediator instance() {
     if (instance == null) {
       instance = new UpdateMediator();
@@ -179,6 +184,10 @@ public final class UpdateMediator {
     }
   }
 
+  /**
+   * Returns true when the latest announcement names a version and it is not newer than the running
+   * FrostWire, that is, no update is pending. False when nothing was announced yet.
+   */
   public boolean isUpdated() {
     return latestMsg != null
         && latestMsg.getVersion() != null
@@ -186,10 +195,14 @@ public final class UpdateMediator {
         && !UpdateManager.isFrostWireOld(latestMsg);
   }
 
+  /**
+   * Returns the version of the latest update announcement, or an empty string when there is none.
+   */
   public String getLatestVersion() {
     return latestMsg != null ? latestMsg.getVersion() : "";
   }
 
+  /** Returns true while the installer download (HTTP or torrent) is in progress. */
   public boolean isUpdateDownloading() {
     return InstallerUpdater.isDownloadingUpdate();
   }
@@ -199,6 +212,10 @@ public final class UpdateMediator {
   //        pu.update();
   //    }
 
+  /**
+   * Returns true when the MD5 of the last downloaded installer equals the one announced for the
+   * latest update.
+   */
   public boolean isUpdateDownloaded() {
     if (latestMsg == null) {
       return false;
@@ -227,6 +244,10 @@ public final class UpdateMediator {
     return null;
   }
 
+  /**
+   * Launches the downloaded installer and shuts FrostWire down (on the EDT); does nothing when
+   * there is no announcement or the installer file is not in the updates folder.
+   */
   public void startUpdate() {
     GUIMediator.safeInvokeLater(
         () -> {
@@ -238,6 +259,9 @@ public final class UpdateMediator {
         });
   }
 
+  /**
+   * Forgets the current announcement and starts a forced update check on a new thread, right away.
+   */
   public void checkForUpdate() {
     latestMsg = null;
     UpdateManager.scheduleUpdateCheckTask(0, true);
@@ -247,6 +271,11 @@ public final class UpdateMediator {
     this.latestMsg = msg;
   }
 
+  /**
+   * Asks the user, with a yes/no dialog, whether to install the update announced as ready; on yes
+   * it calls {@link #startUpdate()}. Does nothing without an announcement. Blocks until the dialog
+   * is answered, so call it on the EDT.
+   */
   public void showUpdateMessage() {
     if (latestMsg == null) {
       return;
@@ -261,6 +290,7 @@ public final class UpdateMediator {
     }
   }
 
+  /** Returns the installer download progress as a percentage, 0 to 100. */
   public int getUpdateDownloadProgress() {
     return InstallerUpdater.getUpdateDownloadProgress();
   }

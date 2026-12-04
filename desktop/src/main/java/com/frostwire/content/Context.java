@@ -22,10 +22,15 @@ import com.limegroup.gnutella.settings.ApplicationSettings;
 import java.io.File;
 
 /**
+ * Minimal desktop stand-in for Android's {@code android.content.Context}, so code shared with the
+ * Android app (the {@code database} package) compiles on the desktop. It only knows where database
+ * files live.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class Context {
+  /** Creates a context; it holds no state. */
   public Context() {}
 
   /**

@@ -34,7 +34,16 @@ public final class SoundCloudConfigFetcher {
   private static final int TIMEOUT = 10000; // 10 seconds
 
   // Fallback constants - these are the single source of truth for default credentials
+  /**
+   * SoundCloud {@code client_id} used until the remote configuration is fetched, and whenever the
+   * fetched one is rejected by the SoundCloud API.
+   */
   public static final String DEFAULT_CLIENT_ID = "A8wpv6WPWhcpz9BhiL66KfK8IHy6NLoz";
+
+  /**
+   * SoundCloud {@code app_version} used until the remote configuration is fetched, and whenever the
+   * fetched one is rejected by the SoundCloud API.
+   */
   public static final String DEFAULT_APP_VERSION = "1780910323";
 
   // In-memory cache

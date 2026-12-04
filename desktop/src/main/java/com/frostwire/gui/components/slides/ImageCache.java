@@ -54,6 +54,12 @@ public class ImageCache {
     this.cacheDirectory = cacheDirectory;
   }
 
+  /**
+   * Returns the process-wide cache, creating it on first use; it loads on {@code
+   * DesktopParallelExecutor}, downloads through the MISC HTTP client and stores images under {@code
+   * SharingSettings.getImageCacheDirectory()}. Cached files are laid out as {@code <cache
+   * dir>/<host>/<url path>}.
+   */
   public static synchronized ImageCache instance() {
     if (instance == null) {
       instance =
@@ -161,6 +167,7 @@ public class ImageCache {
     byte[] fetch(URL url) throws IOException;
   }
 
+  /** Receives the result of {@link ImageCache#getImage(URL, OnLoadedListener)}. */
   public interface OnLoadedListener {
     /** Called from a background thread once the image is loaded, or with fail=true. */
     void onLoaded(URL url, BufferedImage image, boolean fromCache, boolean fail);

@@ -13,6 +13,10 @@ import com.google.gson.JsonObject;
 import java.awt.Desktop;
 import java.io.File;
 
+/**
+ * MCP tool {@code frostwire_library_open}: Open a file with the system's default application. Takes
+ * the absolute {@code path} of the file.
+ */
 public final class LibraryOpenTool implements MCPTool {
 
   @Override

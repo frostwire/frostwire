@@ -28,6 +28,10 @@ import java.util.List;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * Peers card of the transfer detail pane: a table of the connected peers (address, client, flags,
+ * source, progress). Peers are read from libtorrent off the EDT and the table is synced on the EDT.
+ */
 public final class TransferDetailPeers extends JPanel
     implements TransferDetailComponent.TransferDetailPanel {
   private static final Logger LOG = Logger.getLogger(TransferDetailPeers.class);
@@ -79,6 +83,10 @@ public final class TransferDetailPeers extends JPanel
     }
   }
 
+  /**
+   * Immutable snapshot of one peer, with the text of its columns already sanitized, so the table
+   * never calls libtorrent. Two holders are equal when they have the same peer IP.
+   */
   public class PeerItemHolder {
     /** Stable identity across refreshes: the peer's endpoint, not its position in the list. */
     final String key;

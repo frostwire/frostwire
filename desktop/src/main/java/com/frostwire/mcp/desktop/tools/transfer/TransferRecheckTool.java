@@ -14,6 +14,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_transfer_force_recheck}: Force a hash recheck of a torrent transfer's
+ * downloaded data. Takes the {@code downloadId}, the transfer's info hash.
+ */
 public class TransferRecheckTool implements MCPTool {
 
   @Override

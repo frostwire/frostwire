@@ -12,9 +12,18 @@ import com.frostwire.search.SearchResult;
 import com.frostwire.search.torrent.TorrentSearchResult;
 import com.google.gson.JsonObject;
 
+/** Converts search results to the JSON the MCP search tools return. */
 public class SearchAdapter {
   private SearchAdapter() {}
 
+  /**
+   * Returns the common fields of a result (display name, source, creation time, details and
+   * thumbnail URLs, license name) plus the ones of its kind: {@code seeds}, {@code hash} and {@code
+   * torrentUrl} with {@code fileType} "torrent" for torrent results, or {@code downloadUrl} with
+   * {@code fileType} "cloud" for HTTP results. Missing URLs and hashes become empty strings.
+   *
+   * @param result the result to convert
+   */
   public static JsonObject toMCPJson(SearchResult result) {
     JsonObject json = new JsonObject();
     json.addProperty("displayName", result.getDisplayName());

@@ -12,6 +12,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.File;
 
+/**
+ * MCP tool {@code frostwire_library_delete}: Delete one or more files from the library. Takes
+ * {@code paths}, an array of absolute file paths.
+ */
 public final class LibraryDeleteTool implements MCPTool {
 
   @Override

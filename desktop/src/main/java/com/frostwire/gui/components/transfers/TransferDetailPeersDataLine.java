@@ -26,6 +26,7 @@ import com.limegroup.gnutella.gui.tables.LimeTableColumn;
 import com.limegroup.gnutella.gui.tables.SizeHolder;
 import com.limegroup.gnutella.gui.tables.SpeedRenderer;
 
+/** One row of the Peers table, filled from a {@link TransferDetailPeers.PeerItemHolder}. */
 public final class TransferDetailPeersDataLine
     extends AbstractDataLine<TransferDetailPeers.PeerItemHolder> {
   private static final int IP_COLUMN_ID = 0;
@@ -123,6 +124,7 @@ public final class TransferDetailPeersDataLine
             SpeedRenderer.class),
       };
 
+  /** Creates an empty row; the holder is attached afterwards through the data line API. */
   public TransferDetailPeersDataLine() {}
 
   @Override
@@ -319,6 +321,13 @@ public final class TransferDetailPeersDataLine
     return 0;
   }
 
+  /**
+   * Returns the address text of a peer: its scheme and endpoint, or for an I2P peer its {@code
+   * i2p://} b32 address, or {@code i2p://destination-not-available} when libtorrent did not provide
+   * it.
+   *
+   * @param peer the peer to describe
+   */
   public static String getBittorrentAddress(PeerInfo peer) {
     String i2pAddress =
         peer instanceof I2pAwarePeerInfo ? ((I2pAwarePeerInfo) peer).i2pAddress() : null;

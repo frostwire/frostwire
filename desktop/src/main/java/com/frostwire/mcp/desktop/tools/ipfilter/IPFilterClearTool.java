@@ -16,6 +16,10 @@ import java.io.File;
 import java.io.IOException;
 import org.limewire.util.CommonUtils;
 
+/**
+ * MCP tool {@code frostwire_ipfilter_clear}: Clear all IP filter ranges from the block list. Takes
+ * no arguments.
+ */
 public class IPFilterClearTool implements MCPTool {
 
   private static final Logger LOG = Logger.getLogger(IPFilterClearTool.class);

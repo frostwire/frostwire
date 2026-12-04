@@ -12,6 +12,10 @@ import com.frostwire.mcp.desktop.state.SearchSession;
 import com.frostwire.mcp.desktop.state.SearchSessionManager;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP tool {@code frostwire_search_status}: Check the status of a running search session. Takes the
+ * {@code token} returned by {@code frostwire_search}.
+ */
 public class SearchStatusTool implements MCPTool {
   @Override
   public String name() {

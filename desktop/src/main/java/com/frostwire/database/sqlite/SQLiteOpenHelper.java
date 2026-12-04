@@ -26,6 +26,11 @@ import java.sql.DriverManager;
 import java.util.Objects;
 
 /**
+ * Opens (creating on first use) a SQLite database through JDBC, in the style of Android's {@code
+ * SQLiteOpenHelper}. The database lives in a folder named {@code <databases
+ * path>/<name>.<version>}, so a new {@code version} opens a fresh empty database and {@link
+ * #onCreate} runs again; {@link #onUpgrade} is declared but never called by this class.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -34,6 +39,15 @@ public abstract class SQLiteOpenHelper {
   private final SQLiteDatabase db;
   private String folderpath;
 
+  /**
+   * Opens the database right away, running {@link #onCreate} when its file did not exist yet.
+   *
+   * @param context resolves the databases directory
+   * @param name database file name, also used in the folder name
+   * @param version schema version, part of the folder name (see the class description)
+   * @param extraArgs extra settings appended to the JDBC URL after a semicolon, or null for none
+   * @throws RuntimeException if the folder or file cannot be created or the connection fails
+   */
   protected SQLiteOpenHelper(Context context, String name, int version, String extraArgs) {
     String dbpath = context.getDatabasePath(name).getAbsolutePath();
     db = openDatabase(dbpath, name, version, extraArgs);
@@ -48,10 +62,12 @@ public abstract class SQLiteOpenHelper {
     return length;
   }
 
+  /** Returns the one database opened by the constructor; there is no read-only variant. */
   public synchronized SQLiteDatabase getWritableDatabase() {
     return db;
   }
 
+  /** Returns the same instance as {@link #getWritableDatabase()}. */
   public synchronized SQLiteDatabase getReadableDatabase() {
     return db;
   }
@@ -126,6 +142,10 @@ public abstract class SQLiteOpenHelper {
     }
   }
 
+  /**
+   * Returns the total size in bytes of every file under this database's folder, or 0 if the folder
+   * does not exist. Walks the disk, so call it off the EDT.
+   */
   public long sizeInBytes() {
     if (folderpath != null) {
       File dbFolder = new File(folderpath);

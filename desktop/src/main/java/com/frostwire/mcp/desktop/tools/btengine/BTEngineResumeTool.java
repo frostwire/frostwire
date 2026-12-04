@@ -11,6 +11,10 @@ import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.mcp.MCPTool;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP tool {@code frostwire_btengine_resume}: Resume the BitTorrent engine. All paused torrents
+ * will resume. Takes no arguments.
+ */
 public final class BTEngineResumeTool implements MCPTool {
 
   @Override

@@ -26,6 +26,15 @@ public final class NetworkAdvertising {
     "gif", "stf", "tun", "tap", "p2p"
   };
 
+  /**
+   * Returns true when the interface name starts, ignoring case, with a prefix of a virtual or
+   * overlay adapter (bridges, VPN tunnels, VM and container networks, Apple wireless direct links,
+   * and so on), whose address must not be advertised to the IceBridge mesh. A prefix match is only
+   * a heuristic.
+   *
+   * @param interfaceName the OS name of the network interface, may be null
+   * @return false for null or a name with no virtual prefix
+   */
   public static boolean isLikelyVirtualInterfaceName(String interfaceName) {
     if (interfaceName == null) {
       return false;

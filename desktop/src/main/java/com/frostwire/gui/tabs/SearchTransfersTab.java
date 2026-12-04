@@ -35,6 +35,13 @@ public final class SearchTransfersTab extends AbstractTab {
   private final TransfersTab transfersTab;
   private JSplitPane searchDownloadSplitPane;
 
+  /**
+   * Creates the combined tab, titled and iconed like the search tab; the two parts are only placed
+   * in the split pane when {@link #getComponent()} is first called.
+   *
+   * @param searchTab the top part
+   * @param transfersTab the bottom part
+   */
   public SearchTransfersTab(SearchTab searchTab, TransfersTab transfersTab) {
     // It will look like the SearchTab.
     super(I18n.tr("Search"), I18n.tr("Search and Download Files from the Internet."), "search_tab");
@@ -70,6 +77,12 @@ public final class SearchTransfersTab extends AbstractTab {
     return searchDownloadSplitPane;
   }
 
+  /**
+   * Moves the divider between search and transfers; does nothing until {@link #getComponent()} has
+   * created the split pane.
+   *
+   * @param newLocation divider position in pixels from the top of the split pane
+   */
   public void setDividerLocation(int newLocation) {
     if (searchDownloadSplitPane != null) {
       searchDownloadSplitPane.setDividerLocation(newLocation);

@@ -108,6 +108,12 @@ public class KeywordFilter implements SearchFilter {
     disallow("teenfuns");
   }
 
+  /**
+   * Returns false when the result's display name contains any banned phrase (a case-insensitive
+   * substring match, not a whole-word match).
+   *
+   * @param m the search result to test
+   */
   public boolean allow(UISearchResult m) {
     return !matches(m.getDisplayName());
   }

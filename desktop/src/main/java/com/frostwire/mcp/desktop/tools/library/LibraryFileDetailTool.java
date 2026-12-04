@@ -13,6 +13,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.File;
 
+/**
+ * MCP tool {@code frostwire_library_file_detail}: Get detailed information about a specific file in
+ * the library. Takes the absolute {@code path} of the file.
+ */
 public final class LibraryFileDetailTool implements MCPTool {
 
   @Override

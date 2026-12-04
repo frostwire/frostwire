@@ -24,10 +24,12 @@ import javax.swing.*;
 
 /** This class constructs the search tab, including all UI elements. */
 public final class SearchTab extends AbstractTab {
+  /** Creates the tab with the translated title "Search" and the {@code search_tab} icon. */
   public SearchTab() {
     super(I18n.tr("Search"), I18n.tr("Search and Download Files from the Internet."), "search_tab");
   }
 
+  /** Returns the search results component owned by {@code SearchMediator}. */
   public JComponent getComponent() {
     return SearchMediator.getResultComponent();
   }

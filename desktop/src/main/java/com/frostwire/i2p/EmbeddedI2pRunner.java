@@ -31,7 +31,9 @@ import net.i2p.sam.SAMBridge;
  */
 public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
 
+  /** Standard SAM bridge port of I2P routers (7656). */
   public static final int DEFAULT_SAM_PORT = 7656;
+
   private static final String RESOURCE_ROOT = "/i2p/";
 
   /** One path per line, relative to {@link #RESOURCE_ROOT}: the certificates and hosts.txt. */
@@ -47,6 +49,13 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
   /** Stops the router if FrostWire exits while it runs; removed when the router stops. */
   private Thread exitHook;
 
+  /**
+   * Prepares a runner; the router is created by {@code start()}.
+   *
+   * @param baseDir directory that holds the router's files and {@code sam.keys}
+   * @param samPort TCP port of the SAM bridge, bound on 127.0.0.1
+   * @param i2cpPort TCP port of the I2CP interface, bound on 127.0.0.1
+   */
   public EmbeddedI2pRunner(File baseDir, int samPort, int i2cpPort) {
     this.baseDir = baseDir;
     this.samPort = samPort;

@@ -13,6 +13,10 @@ import com.frostwire.mcp.desktop.state.SearchSessionManager;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP tool {@code frostwire_search_cancel}: Cancel a running search session. Takes the {@code
+ * token} returned by {@code frostwire_search}.
+ */
 public class SearchCancelTool implements MCPTool {
   @Override
   public String name() {

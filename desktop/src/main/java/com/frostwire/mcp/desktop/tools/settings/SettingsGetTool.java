@@ -12,6 +12,10 @@ import com.frostwire.mcp.desktop.adapters.SettingsAdapter;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP tool {@code frostwire_settings_get}: Read FrostWire settings by category. Returns all
+ * settings in the requested category. Takes the {@code category} to read.
+ */
 public class SettingsGetTool implements MCPTool {
 
   @Override

@@ -26,6 +26,10 @@ import com.limegroup.gnutella.gui.tables.LimeTableColumn;
 import com.limegroup.gnutella.gui.tables.ProgressBarHolder;
 import com.limegroup.gnutella.gui.tables.SizeHolder;
 
+/**
+ * One row of the Files table. Columns: actions, number, name, progress, size, type and priority,
+ * filled from a {@link TransferDetailFiles.TransferItemHolder}.
+ */
 public final class TransferDetailFilesDataLine
     extends AbstractDataLine<TransferDetailFiles.TransferItemHolder> {
   // Per-file Share lives in the ACTIONS column (see TransferDetailFilesActionsRenderer):
@@ -55,6 +59,7 @@ public final class TransferDetailFilesDataLine
                 6, "PRIORITY", I18n.tr("Priority"), 100, true, true, true, String.class),
       };
 
+  /** Creates an empty row; the holder is attached afterwards through the data line API. */
   public TransferDetailFilesDataLine() {}
 
   @Override
@@ -110,6 +115,13 @@ public final class TransferDetailFilesDataLine
     return null;
   }
 
+  /**
+   * Returns the translated name of a libtorrent file priority.
+   *
+   * @param priority 0 Don't Download, 1 Normal, 2 Low, 3 Low+, 4 Below Normal, 5 Above Normal, 6
+   *     High, 7 Maximum
+   * @return the label, or "Unknown" for any other value
+   */
   public static String priorityToString(int priority) {
     switch (priority) {
       case 0:
@@ -133,6 +145,7 @@ public final class TransferDetailFilesDataLine
     }
   }
 
+  /** Returns the file this row shows, or null when the row has no holder yet. */
   public TransferItem getTransferItem() {
     final TransferDetailFiles.TransferItemHolder holder = getInitializeObject();
     if (holder == null) {

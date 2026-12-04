@@ -52,16 +52,23 @@ public abstract class AbstractTab implements Tab {
     this.propertyChangeSupport = new PropertyChangeSupport(this);
   }
 
+  /** Returns the Swing component shown when the tab is selected; use it on the EDT. */
   public abstract JComponent getComponent();
 
+  /** Returns the translated title shown on the tab, fixed at construction. */
   public String getTitle() {
     return title;
   }
 
+  /** Returns the translated tool tip of the tab, fixed at construction. */
   public String getToolTip() {
     return toolTip;
   }
 
+  /**
+   * Returns the tab icon, loading the themed image on the first call (not at construction, to keep
+   * file I/O off the EDT); null if it could not be loaded.
+   */
   public Icon getIcon() {
     // Lazy load icon on first access to avoid EDT blocking with file I/O during construction
     if (icon == null && iconName != null) {
@@ -75,10 +82,16 @@ public abstract class AbstractTab implements Tab {
     return icon;
   }
 
+  /** Returns the title followed by " tab", for logs and debugging. */
   public String toString() {
     return title + " tab";
   }
 
+  /**
+   * Registers a listener on this tab's property change support.
+   *
+   * @param listener the listener to add
+   */
   public void addPropertyChangeListener(PropertyChangeListener listener) {
     propertyChangeSupport.addPropertyChangeListener(listener);
   }

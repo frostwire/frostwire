@@ -11,6 +11,10 @@ import com.frostwire.mcp.MCPTool;
 import com.frostwire.mcp.desktop.adapters.BTEngineAdapter;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP tool {@code frostwire_btengine_status}: Get the current status of the BitTorrent engine
+ * including download/upload rates, DHT nodes, and settings. Takes no arguments.
+ */
 public final class BTEngineStatusTool implements MCPTool {
 
   @Override

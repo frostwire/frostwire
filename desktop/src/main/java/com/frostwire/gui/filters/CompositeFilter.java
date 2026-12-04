@@ -20,13 +20,28 @@ package com.frostwire.gui.filters;
 
 import com.limegroup.gnutella.gui.search.UISearchResult;
 
+/**
+ * Search filter that is the conjunction of other filters: a result is allowed only if every
+ * delegate allows it.
+ */
 public class CompositeFilter implements SearchFilter {
   private final SearchFilter[] _delegates;
 
+  /**
+   * Creates a filter over {@code filters}; the array is used as is, not copied, and an empty array
+   * allows everything.
+   *
+   * @param filters the delegates, none of them null
+   */
   public CompositeFilter(SearchFilter[] filters) {
     _delegates = filters;
   }
 
+  /**
+   * Returns true when every delegate allows the result, stopping at the first one that rejects it.
+   *
+   * @param m the search result to test
+   */
   public boolean allow(UISearchResult m) {
     for (SearchFilter delegate : _delegates) {
       if (!delegate.allow(m)) return false;

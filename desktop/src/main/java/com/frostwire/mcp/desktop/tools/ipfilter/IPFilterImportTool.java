@@ -28,6 +28,11 @@ import java.util.List;
 import java.util.zip.GZIPInputStream;
 import org.limewire.util.CommonUtils;
 
+/**
+ * MCP tool {@code frostwire_ipfilter_import}: Import IP filter ranges from a URL or local file path
+ * (P2P/PeerGuardian format supported). Takes either a {@code url} to download a blocklist from or a
+ * local {@code path}.
+ */
 public class IPFilterImportTool implements MCPTool {
 
   private static final Logger LOG = Logger.getLogger(IPFilterImportTool.class);

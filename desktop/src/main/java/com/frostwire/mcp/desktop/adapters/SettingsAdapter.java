@@ -20,10 +20,22 @@ import org.limewire.setting.IntSetting;
 import org.limewire.setting.Setting;
 import org.limewire.setting.StringSetting;
 
+/**
+ * Reads and writes the small whitelist of FrostWire settings exposed through MCP, by name; settings
+ * outside the whitelist can be neither read nor changed.
+ */
 public class SettingsAdapter {
 
   private SettingsAdapter() {}
 
+  /**
+   * Returns the current values of a settings category: {@code connection}, {@code library}, {@code
+   * sharing}, {@code search}, {@code vpn} or {@code icebridge}. For an unknown category the object
+   * has only an {@code error} member. The IceBridge auth token is never included, only whether one
+   * is set.
+   *
+   * @param category the category name
+   */
   public static JsonObject getCategorySettings(String category) {
     JsonObject settings = new JsonObject();
     switch (category) {
@@ -115,6 +127,15 @@ public class SettingsAdapter {
     return settings;
   }
 
+  /**
+   * Sets a whitelisted setting, converting {@code value} through its string form to the type of the
+   * setting: boolean (anything but "true" becomes false), int or string.
+   *
+   * @param key the whitelist key, for example {@code VPN_DROP_PROTECTION}
+   * @param value the new value; must not be null
+   * @return true if the setting was changed; false for an unknown key, a setting of another type or
+   *     a value that cannot be parsed
+   */
   public static boolean setSetting(String key, Object value) {
     Map<String, Setting> settingMap = getSettingMap();
     Setting setting = settingMap.get(key);
@@ -137,6 +158,12 @@ public class SettingsAdapter {
     }
   }
 
+  /**
+   * Returns the current value of a whitelisted setting as a Boolean, Integer or String, or null
+   * when the key is not in the whitelist.
+   *
+   * @param key the whitelist key
+   */
   public static Object getSettingValue(String key) {
     Map<String, Setting> settingMap = getSettingMap();
     Setting setting = settingMap.get(key);
@@ -153,6 +180,11 @@ public class SettingsAdapter {
     return setting.getValueAsString();
   }
 
+  /**
+   * Returns whether {@code key} is in the whitelist of settings MCP clients may read and write.
+   *
+   * @param key the setting key
+   */
   public static boolean isKnownSetting(String key) {
     return getSettingMap().containsKey(key);
   }

@@ -39,6 +39,7 @@ public class SQLiteQueryBuilder {
   // private SQLiteDatabase.CursorFactory mFactory;
   private boolean mStrict;
 
+  /** Creates a builder with no tables, no projection map, not distinct and not strict. */
   public SQLiteQueryBuilder() {
     mDistinct = false;
     // mFactory = null;
@@ -286,6 +287,17 @@ public class SQLiteQueryBuilder {
   }
 
   /**
+   * Builds a SELECT from the current settings; kept for source compatibility with the Android
+   * signature.
+   *
+   * @param projectionIn columns to return, or null for all
+   * @param selection WHERE clause without the keyword, or null
+   * @param selectionArgs not used
+   * @param groupBy GROUP BY clause without the keyword, or null
+   * @param having HAVING clause without the keyword, or null (requires {@code groupBy})
+   * @param sortOrder ORDER BY clause without the keyword, or null
+   * @param limit LIMIT clause, validated against a numeric pattern, or null
+   * @return the SELECT statement
    * @deprecated This method's signature is misleading since no SQL parameter substitution is
    *     carried out. The selection arguments parameter does not get used at all. To avoid
    *     confusion, call {@link #buildQuery(String[], String, String, String, String, String)}

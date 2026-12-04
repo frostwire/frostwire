@@ -28,6 +28,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 
+/**
+ * MCP transport over HTTP or HTTPS (per its {@link TlsConfig}) on a JDK {@code HttpServer}, serving
+ * the {@code /mcp} path with one virtual thread per request. Notifications go to connected clients
+ * as server-sent events.
+ */
 public class StreamableHttpTransport implements MCPTransport {
 
   private final String host;
@@ -44,10 +49,24 @@ public class StreamableHttpTransport implements MCPTransport {
   // Keeps JSON nulls: JSON-RPC requires "id": null on errors for requests without a readable id.
   private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 
+  /**
+   * Creates a plain HTTP transport; nothing is bound until {@code start}.
+   *
+   * @param host address to bind
+   * @param port TCP port, 0 to let the system pick one
+   */
   public StreamableHttpTransport(String host, int port) {
     this(host, port, new TlsConfig());
   }
 
+  /**
+   * Creates a transport that serves HTTPS when {@code tlsConfig} is enabled; nothing is bound until
+   * {@code start}.
+   *
+   * @param host address to bind
+   * @param port TCP port, 0 to let the system pick one
+   * @param tlsConfig TLS settings; null is treated as TLS off
+   */
   public StreamableHttpTransport(String host, int port, TlsConfig tlsConfig) {
     this.host = host;
     this.port = port;
@@ -107,6 +126,7 @@ public class StreamableHttpTransport implements MCPTransport {
     return running;
   }
 
+  /** Returns the address this transport binds to. */
   public String getHost() {
     return host;
   }

@@ -30,6 +30,11 @@ import java.awt.event.ActionEvent;
 import java.util.List;
 import javax.swing.*;
 
+/**
+ * Mediator of the Peers table. Its popup menu offers copying the selected peer's BitTorrent
+ * address, IP, or IP and port. Rows are kept tied to the same peer across refreshes. Table work
+ * happens on the EDT.
+ */
 public class TransferDetailPeersTableMediator
     extends AbstractTableMediator<
         TransferDetailPeersModel, TransferDetailPeersDataLine, TransferDetailPeers.PeerItemHolder> {

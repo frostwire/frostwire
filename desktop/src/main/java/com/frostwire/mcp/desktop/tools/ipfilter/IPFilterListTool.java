@@ -14,6 +14,10 @@ import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
 import java.util.List;
 
+/**
+ * MCP tool {@code frostwire_ipfilter_list}: List IP filter ranges currently configured in
+ * FrostWire. Takes optional {@code offset} (default 0) and {@code limit} (default 100).
+ */
 public class IPFilterListTool implements MCPTool {
 
   private static final Logger LOG = Logger.getLogger(IPFilterListTool.class);

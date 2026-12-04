@@ -35,6 +35,12 @@ import java.util.concurrent.ExecutorService;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * Files card of the transfer detail pane: a table of the torrent's files with progress, size, type
+ * and download priority, plus a checkbox to show or hide skipped files. Libtorrent is read on a
+ * serial background queue; the table is updated on the EDT, and the checkbox only filters a cached
+ * holder list.
+ */
 public final class TransferDetailFiles extends JPanel
     implements TransferDetailComponent.TransferDetailPanel {
   private static final Logger LOG = Logger.getLogger(TransferDetailFiles.class);
@@ -251,13 +257,27 @@ public final class TransferDetailFiles extends JPanel
    * plain TransferItems
    */
   public static class TransferItemHolder {
+    /** The file this holder describes. */
     public final TransferItem transferItem;
+
     final int fileOffset;
+
     // Pre-computed on the background thread so renderers never call JNI on the EDT.
+    /** True when the file was fully downloaded when the holder was built. */
     public final boolean complete;
+
+    /** Download progress of the file, 0 to 100 (100 when {@link #complete}). */
     public final int progress;
+
+    /** True when the file is set not to download. */
     public final boolean skipped;
+
+    /**
+     * libtorrent file priority, 0 (don't download) to 7 (maximum); see {@link
+     * TransferDetailFilesDataLine#priorityToString(int)}.
+     */
     public final int priority;
+
     final String displayName;
     final String fileType;
 

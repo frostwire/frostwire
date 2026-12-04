@@ -11,6 +11,10 @@ import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.mcp.MCPTool;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP tool {@code frostwire_btengine_pause}: Pause the BitTorrent engine. All active torrents will
+ * be paused. Takes no arguments.
+ */
 public final class BTEnginePauseTool implements MCPTool {
 
   @Override

@@ -25,20 +25,32 @@ public class MediaSource {
   private final File file;
   private final String url;
 
+  /**
+   * Creates a source for a local file.
+   *
+   * @param file the file to play or open
+   */
   public MediaSource(File file) {
     this.file = file;
     this.url = null;
   }
 
+  /**
+   * Creates a source for a remote or other URL.
+   *
+   * @param url the address to play or open
+   */
   public MediaSource(String url) {
     this.file = null;
     this.url = url;
   }
 
+  /** Returns the local file, or null when this source is a URL. */
   public File getFile() {
     return file;
   }
 
+  /** Returns the URL, or null when this source is a local file. */
   public String getURL() {
     return url;
   }

@@ -13,10 +13,16 @@ import com.google.gson.JsonObject;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import com.limegroup.gnutella.settings.SharingSettings;
 
+/** Converts the state of the BitTorrent engine to the JSON the MCP tools and resources return. */
 public final class BTEngineAdapter {
 
   private BTEngineAdapter() {}
 
+  /**
+   * Returns the engine's status: whether it is started or paused, total downloaded and uploaded
+   * bytes, DHT node count, the DHT, I2P and VPN drop protection settings and the current download
+   * and upload rates (bytes per second, 0 when no session stats are available).
+   */
   public static JsonObject toStatusJson() {
     BTEngine engine = BTEngine.getInstance();
     JsonObject json = new JsonObject();

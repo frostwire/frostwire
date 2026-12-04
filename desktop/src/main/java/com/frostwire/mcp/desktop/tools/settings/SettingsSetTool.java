@@ -13,6 +13,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+/**
+ * MCP tool {@code frostwire_settings_set}: Set a FrostWire setting to a new value. Only whitelisted
+ * settings can be modified. Takes the setting {@code key} and its new {@code value}.
+ */
 public class SettingsSetTool implements MCPTool {
 
   @Override

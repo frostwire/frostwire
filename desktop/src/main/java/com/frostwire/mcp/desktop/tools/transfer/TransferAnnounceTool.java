@@ -14,6 +14,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_transfer_announce}: Force a tracker announce (re-announce) for a
+ * torrent transfer. Takes the {@code downloadId}, the transfer's info hash.
+ */
 public class TransferAnnounceTool implements MCPTool {
 
   @Override

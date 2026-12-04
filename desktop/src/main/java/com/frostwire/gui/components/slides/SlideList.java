@@ -21,9 +21,12 @@ package com.frostwire.gui.components.slides;
 import java.util.List;
 
 /**
+ * Gson target for the slideshow JSON: the object holding the list of slides.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SlideList {
+  /** The slides in display order, as parsed; null if the JSON had no {@code slides} member. */
   public List<Slide> slides;
 }

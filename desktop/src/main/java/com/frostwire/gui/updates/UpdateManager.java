@@ -174,6 +174,7 @@ public final class UpdateManager implements Serializable {
     return false;
   }
 
+  /** Returns the singleton, creating it on first use; synchronized. */
   public static synchronized UpdateManager getInstance() {
     if (UpdateManager.INSTANCE == null) {
       UpdateManager.INSTANCE = new UpdateManager();

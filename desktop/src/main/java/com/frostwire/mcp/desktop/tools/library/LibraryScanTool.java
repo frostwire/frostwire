@@ -13,6 +13,11 @@ import com.google.gson.JsonObject;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 
+/**
+ * MCP tool {@code frostwire_library_scan}: Scan a directory for files, optionally filtering by
+ * media type. Returns the count of files found. Takes the directory {@code path} and an optional
+ * {@code mediaType} filter.
+ */
 public final class LibraryScanTool implements MCPTool {
 
   @Override

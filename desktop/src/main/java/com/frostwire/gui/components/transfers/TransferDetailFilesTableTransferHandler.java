@@ -26,9 +26,18 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
 
+/**
+ * Drag source for the Files table: dragging the selected rows offers their files on disk, copy
+ * only; nothing can be dropped on the table.
+ */
 public class TransferDetailFilesTableTransferHandler extends TransferHandler {
   private final TransferDetailFilesTableMediator mediator;
 
+  /**
+   * Creates a handler for {@code mediator}'s table.
+   *
+   * @param transferDetailFilesTableMediator supplies the selected rows to drag
+   */
   public TransferDetailFilesTableTransferHandler(
       TransferDetailFilesTableMediator transferDetailFilesTableMediator) {
     this.mediator = transferDetailFilesTableMediator;

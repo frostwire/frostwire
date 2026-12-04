@@ -25,12 +25,21 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
+ * A {@link JLabel} for text that may contain characters the current font cannot draw, such as
+ * translated strings. All text is passed through {@code SafeText.sanitize}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class LocaleLabel extends JLabel {
   private static final Font SAFE_FONT = PlatformFonts.dialog(Font.PLAIN, 12);
 
+  /**
+   * Sets the label text, switching to the dialog font when the parent's font cannot display every
+   * character of it.
+   *
+   * @param text the localized text; its sanitized value is shown
+   */
   public void setText(LocaleString text) {
     Font f = getParent() != null ? getParent().getFont() : SAFE_FONT;
     if (!canDisplaySafely(f, text.getValue())) {
@@ -65,11 +74,20 @@ public class LocaleLabel extends JLabel {
     }
   }
 
+  /**
+   * A string carrying its sanitized display form, for {@link LocaleLabel#setText(LocaleString)}.
+   */
   public static class LocaleString {
     private final String value;
     private final String displayValue;
     private Boolean canDisplay;
 
+    /**
+     * Sanitizes {@code value} with {@code SafeText.sanitize}; {@link #toString()} returns the
+     * sanitized text.
+     *
+     * @param value raw text, may be a translation
+     */
     public LocaleString(String value) {
       this.value = value;
       this.displayValue = SafeText.sanitize(value);

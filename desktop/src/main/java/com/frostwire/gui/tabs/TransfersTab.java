@@ -30,11 +30,20 @@ import javax.swing.border.CompoundBorder;
 import net.miginfocom.swing.MigLayout;
 
 /**
+ * The Transfers tab: a title, a text filter, the All, Downloading, Seeding and Finished toggle
+ * buttons, the transfers table and, when the search/transfers split view is off, a detail pane
+ * shown under the table for the selected torrent. UI work runs on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class TransfersTab extends AbstractTab {
+  /**
+   * Placeholder shown in the filter box while it is empty and unfocused; the box also treats this
+   * text as "no filter".
+   */
   public static final String FILTER_TEXT_HINT = I18n.tr("filter transfers here");
+
   private final BTDownloadMediator downloadMediator; // holds the JTable
   private final boolean dedicatedTransfersTabAvailable;
 
@@ -52,6 +61,11 @@ public final class TransfersTab extends AbstractTab {
   private JTextArea filterText;
   private int lastSplitterLocationWithDetailsVisible = -1;
 
+  /**
+   * Creates the tab and builds its components, so call it on the EDT.
+   *
+   * @param downloadMediator owns the transfers table and receives the filter and selection events
+   */
   public TransfersTab(BTDownloadMediator downloadMediator) {
     super(I18n.tr("Transfers"), I18n.tr("Transfers tab description goes here."), "transfers_tab");
     dedicatedTransfersTabAvailable = !UISettings.UI_SEARCH_TRANSFERS_SPLIT_VIEW.getValue();
@@ -59,6 +73,12 @@ public final class TransfersTab extends AbstractTab {
     initComponents();
   }
 
+  /**
+   * Switches to the given filter by clicking its toggle button, which also notifies the filter
+   * listener. Safe from any thread: the click is posted to the EDT.
+   *
+   * @param mode the filter to select
+   */
   public void showTransfers(FilterMode mode) {
     // Defer doClick() to avoid EDT violation when called from background threads
     SwingUtilities.invokeLater(
@@ -258,6 +278,7 @@ public final class TransfersTab extends AbstractTab {
     }
   }
 
+  /** Returns the tab's main panel. */
   public JComponent getComponent() {
     return mainComponent;
   }
@@ -293,16 +314,34 @@ public final class TransfersTab extends AbstractTab {
     }
   }
 
+  /** Which transfers the table shows. */
   public enum FilterMode {
+    /** Every transfer. */
     ALL,
+    /** Transfers that are still downloading. */
     DOWNLOADING,
+    /** Transfers that finished downloading and are seeding. */
     SEEDING,
+    /** Transfers that have finished. */
     FINISHED
   }
 
+  /** Receives the filter changes made in the Transfers tab. */
   public interface TransfersFilterModeListener {
+    /**
+     * Called when a filter toggle button is pressed.
+     *
+     * @param mode the selected filter
+     * @param searchKeywords the text in the filter box at that time
+     */
     void onFilterUpdate(FilterMode mode, String searchKeywords);
 
+    /**
+     * Called on each key press in the filter box.
+     *
+     * @param searchKeywords the current text of the box, including the placeholder text when it is
+     *     showing
+     */
     void onFilterUpdate(String searchKeywords);
   }
 

@@ -47,6 +47,14 @@ public final class StrictEdtMode {
     return scheduler;
   }
 
+  /**
+   * Installs a watchdog on the AWT event queue: if one event is still being dispatched after {@code
+   * threshold}, it dumps the event, the EDT stack and lock info to stderr and halts the JVM with
+   * exit code 42, unless the stall is a pure JDK paint with no application frames, which is only
+   * logged. Call before any Swing UI is created.
+   *
+   * @param threshold the longest an event may take, at least 1 ms
+   */
   public static void install(Duration threshold) {
     EventQueue queue = Toolkit.getDefaultToolkit().getSystemEventQueue();
     queue.push(new TimingEventQueue(threshold));

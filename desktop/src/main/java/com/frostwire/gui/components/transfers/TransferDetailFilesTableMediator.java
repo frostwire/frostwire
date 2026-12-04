@@ -42,6 +42,12 @@ import java.util.Set;
 import javax.swing.*;
 import javax.swing.table.DefaultTableCellRenderer;
 
+/**
+ * Mediator of the Files table: shows the {@link TransferDetailFiles.TransferItemHolder}s, keeps the
+ * selection across the once-per-second refreshes (it leaves the table alone when the visible
+ * holders did not change) and notifies a callback when a file priority is changed. Table work
+ * happens on the EDT.
+ */
 public class TransferDetailFilesTableMediator
     extends AbstractTableMediator<
         TransferDetailFilesModel,

@@ -49,6 +49,11 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * Pieces card of the transfer detail pane: the piece size, the piece count and a {@link
+ * HexHivePanel} drawing every piece. Clicking a piece opens a menu to change its download priority.
+ * Refreshed less often in Lite performance mode.
+ */
 public final class TransferDetailPieces extends JPanel
     implements TransferDetailComponent.TransferDetailPanel {
   private final JLabel pieceSizeLabel;

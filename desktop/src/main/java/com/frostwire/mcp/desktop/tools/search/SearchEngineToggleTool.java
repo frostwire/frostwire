@@ -14,6 +14,10 @@ import com.limegroup.gnutella.gui.search.DesktopSearchEngineAdapter;
 import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
 import java.util.List;
 
+/**
+ * MCP tool {@code frostwire_search_engine_toggle}: Enable or disable a specific search engine.
+ * Takes {@code engineId} (for example {@code TPB_ID}) and a boolean {@code enabled}.
+ */
 public class SearchEngineToggleTool implements MCPTool {
   @Override
   public String name() {

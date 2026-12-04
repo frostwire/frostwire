@@ -32,6 +32,13 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Forwards FrostWire events to MCP clients as server notifications: transfer state changes,
+ * transfer progress (at most once per second per transfer), search results and completion, and VPN
+ * status changes (polled every 20 seconds). It also feeds search results to the {@code
+ * SearchSessionManager}. Listens to the BitTorrent engine and the {@code SearchManager} once a
+ * server is attached.
+ */
 public class MCPNotificationBridge implements BTEngineListener, SearchListener {
 
   private static final Logger LOG = Logger.getLogger(MCPNotificationBridge.class);
@@ -57,10 +64,17 @@ public class MCPNotificationBridge implements BTEngineListener, SearchListener {
 
   private MCPNotificationBridge() {}
 
+  /** Returns the singleton. */
   public static MCPNotificationBridge instance() {
     return INSTANCE;
   }
 
+  /**
+   * Attaches the server that receives the notifications and starts listening to the engine, the
+   * search manager and the VPN status; passing null stops all of that.
+   *
+   * @param server the running server, or null to detach
+   */
   public void setServer(MCPServer server) {
     this.server = server;
     if (server != null && !registered) {

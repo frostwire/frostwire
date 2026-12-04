@@ -24,6 +24,9 @@ import com.limegroup.gnutella.gui.tables.AbstractDataLine;
 import com.limegroup.gnutella.gui.tables.LimeTableColumn;
 import com.limegroup.gnutella.gui.tables.SizeHolder;
 
+/**
+ * One row of the Trackers table, filled from a {@link TransferDetailTrackers.TrackerItemHolder}.
+ */
 public final class TransferDetailTrackersDataLine
     extends AbstractDataLine<TransferDetailTrackers.TrackerItemHolder> {
   private static final int URL_COLUMN_ID = 0;
@@ -52,6 +55,7 @@ public final class TransferDetailTrackersDataLine
             SizeHolder.class),
       };
 
+  /** Creates an empty row; the holder is attached afterwards through the data line API. */
   public TransferDetailTrackersDataLine() {}
 
   @Override

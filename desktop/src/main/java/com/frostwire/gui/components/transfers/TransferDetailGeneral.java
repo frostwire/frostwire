@@ -48,6 +48,11 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * General card of the transfer detail pane: name, progress, speeds and limits, sizes, seeds and
+ * peers, ratio, save location, info hash, magnet link, a local data recheck and the sequential
+ * download toggle. Libtorrent is read off the EDT and the labels are updated on the EDT.
+ */
 public final class TransferDetailGeneral extends JPanel
     implements TransferDetailComponent.TransferDetailPanel {
   // The value labels change text on every refresh; SizeStableLabel keeps a change that leaves their

@@ -14,6 +14,10 @@ import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
 import java.util.List;
 
+/**
+ * MCP tool {@code frostwire_search_engines}: List all available search engines and their current
+ * status. Takes no arguments.
+ */
 public class SearchEnginesTool implements MCPTool {
   @Override
   public String name() {

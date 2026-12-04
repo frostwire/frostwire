@@ -60,6 +60,18 @@ public class CMYKJPEGImageReader extends ImageReader {
     super(originatingProvider);
   }
 
+  /**
+   * Reads a JPEG that may use four components (CMYK or YCCK) and returns it as RGB. The stream is
+   * rewound to its start first. The frame header gives the component count: other than 4 components
+   * the image is decoded as YCbCr or gray; with 4, the Adobe APP14 transform decides: 0 (or
+   * unknown) is read as CMYK, 2 as YCCK, and 1 (YCbCr) throws. The embedded ICC profile (APP2) is
+   * used when it parses, otherwise a bundled generic CMYK profile.
+   *
+   * @param in the JPEG data, seekable
+   * @return the decoded image
+   * @throws IOException if the stream cannot be read or the Adobe transform is YCbCr with four
+   *     components
+   */
   public static BufferedImage read(ImageInputStream in) throws IOException {
     in.seek(0);
     int numberOfComponentsInFrame = 0;

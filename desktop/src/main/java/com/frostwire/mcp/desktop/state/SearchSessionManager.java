@@ -21,6 +21,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongFunction;
 
+/**
+ * Registry of the MCP search sessions by token. It is a {@code SearchListener} that routes results,
+ * stops and errors of the {@code SearchManager} to the right session. Sessions are discarded by
+ * {@link #cleanup()}.
+ */
 public class SearchSessionManager implements SearchListener {
   private static final SearchSessionManager INSTANCE = new SearchSessionManager();
   private static final long SESSION_TTL_MS = 10 * 60 * 1000L;
@@ -30,10 +35,19 @@ public class SearchSessionManager implements SearchListener {
 
   private SearchSessionManager() {}
 
+  /** Returns the singleton. */
   public static SearchSessionManager instance() {
     return INSTANCE;
   }
 
+  /**
+   * Starts a search on the enabled engines, assigning the next token, and returns its session.
+   * Engines that are disabled or not ready produce no performer.
+   *
+   * @param keywords the text to search
+   * @param engineIds names of the engine ids to use, or null or empty for every enabled engine
+   * @return the new session
+   */
   public SearchSession createSearch(String keywords, List<String> engineIds) {
     boolean filterEngines = engineIds != null && !engineIds.isEmpty();
     return startSearch(
@@ -80,6 +94,11 @@ public class SearchSessionManager implements SearchListener {
     return session;
   }
 
+  /**
+   * Returns the session with that token, or null when unknown or already cleaned up.
+   *
+   * @param token the token returned by {@link #createSearch}
+   */
   public SearchSession getSession(long token) {
     return sessions.get(token);
   }
@@ -113,6 +132,10 @@ public class SearchSessionManager implements SearchListener {
     }
   }
 
+  /**
+   * Forgets the sessions that are complete and were created more than 10 minutes ago; running
+   * sessions are kept.
+   */
   public void cleanup() {
     long now = System.currentTimeMillis();
     sessions

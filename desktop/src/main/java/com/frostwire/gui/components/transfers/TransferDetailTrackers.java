@@ -30,6 +30,10 @@ import java.util.List;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * Trackers card of the transfer detail pane: a table of the torrent's trackers, with seeds, peers
+ * and download counts, and the DHT, LSD and PEX announce sources. Read from libtorrent off the EDT.
+ */
 public final class TransferDetailTrackers extends JPanel
     implements TransferDetailComponent.TransferDetailPanel {
   private static final Logger LOG = Logger.getLogger(TransferDetailTrackers.class);
@@ -170,6 +174,10 @@ public final class TransferDetailTrackers extends JPanel
     PEX
   }
 
+  /**
+   * Immutable snapshot of one tracker row, copied from libtorrent so the table never calls it.
+   * {@code trackerOffset} is the tracker's position in the torrent's tracker list.
+   */
   public static final class TrackerItemHolder {
     final int trackerOffset;
     final boolean isActive;

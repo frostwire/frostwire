@@ -14,6 +14,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_transfer_set_speed_limit}: Set download and/or upload speed limits for
+ * a torrent transfer (KB/s, 0 = unlimited). Takes the {@code downloadId} and optional {@code
+ * downloadLimit} and {@code uploadLimit}, in KB/s.
+ */
 public class TransferSpeedLimitTool implements MCPTool {
 
   @Override

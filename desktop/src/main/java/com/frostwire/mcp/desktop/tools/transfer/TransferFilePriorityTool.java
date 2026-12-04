@@ -17,6 +17,12 @@ import com.google.gson.JsonObject;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_transfer_file_priority}: Set file priority for specific files in a
+ * torrent transfer (download, skip, normal, high). Takes the {@code downloadId}, the {@code
+ * fileIndices} to change and the {@code priority} ({@code download}, {@code skip}, {@code normal}
+ * or {@code high}).
+ */
 public class TransferFilePriorityTool implements MCPTool {
 
   @Override

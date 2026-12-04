@@ -14,6 +14,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_transfer_set_sequential}: Enable or disable sequential download mode
+ * for a torrent transfer. Takes the {@code downloadId} and a boolean {@code sequential}.
+ */
 public class TransferSequentialTool implements MCPTool {
 
   @Override

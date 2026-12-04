@@ -21,6 +21,13 @@ import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 
+/**
+ * MCP tool {@code frostwire_btengine_create_torrent}: Create a .torrent file from a local file or
+ * directory. Returns the torrent path, magnet URI, and info hash. When trackers are omitted, embeds
+ * FrostWire DefaultTrackers so peers can find the seeder without DHT. Takes the {@code path} to
+ * seed and optionally {@code trackers}, {@code webSeeds}, {@code torrentType} ({@code v1}, {@code
+ * v2} or {@code hybrid}, the default) and {@code pieceSize} in bytes (0 picks one automatically).
+ */
 public final class CreateTorrentTool implements MCPTool {
 
   @Override

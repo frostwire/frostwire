@@ -11,6 +11,10 @@ import org.limewire.util.CommonUtils;
 
 /** Desktop build-mode constants. */
 public final class BuildConfig {
+  /**
+   * True when the app runs from Gradle or IntelliJ (a development run) instead of from an installed
+   * build; evaluated once at class load from {@code CommonUtils}.
+   */
   public static final boolean DEBUG =
       CommonUtils.isRunningFromGradle() || CommonUtils.isRunningFromIntelliJ();
 

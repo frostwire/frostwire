@@ -18,6 +18,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * MCP tool {@code frostwire_transfers_list}: List all torrent transfers with optional state
+ * filtering and pagination. Takes optional {@code filter}, {@code offset} (default 0) and {@code
+ * limit} (default 50).
+ */
 public class TransfersListTool implements MCPTool {
 
   @Override

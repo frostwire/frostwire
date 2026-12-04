@@ -15,6 +15,11 @@ import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.VPNs;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 
+/**
+ * MCP tool {@code frostwire_vpn_set_drop_protection}: Enable or disable VPN drop protection. When
+ * enabled, BitTorrent will only run when a VPN connection is active. Takes a boolean {@code
+ * enabled}.
+ */
 public class VPNDropProtectionTool implements MCPTool {
 
   private static final Logger LOG = Logger.getLogger(VPNDropProtectionTool.class);

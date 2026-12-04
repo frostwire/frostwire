@@ -28,6 +28,10 @@ public interface AppAssociationWriter {
   /** Constants for the registration/unregistration level. */
   int USER_LEVEL = AppConstants.USER_LEVEL;
 
+  /**
+   * Register or unregister at the system level (value 2) instead of only for the current user,
+   * {@link #USER_LEVEL}.
+   */
   int SYSTEM_LEVEL = AppConstants.SYSTEM_LEVEL;
 
   /**

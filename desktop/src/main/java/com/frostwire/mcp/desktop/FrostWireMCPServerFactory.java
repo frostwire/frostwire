@@ -79,10 +79,24 @@ import com.limegroup.gnutella.settings.ConnectionSettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
 import java.util.List;
 
+/**
+ * Assembles FrostWire's MCP server: registers every tool (search, transfers, cloud downloads,
+ * library, BitTorrent engine, settings, VPN, IP filter, plus the IceBridge relay and log
+ * diagnostics) and the read-only {@code frostwire://} resources (transfers, transfer details and
+ * files, library, settings, engine status, VPN status), and attaches an HTTP transport.
+ */
 public final class FrostWireMCPServerFactory {
 
   private FrostWireMCPServerFactory() {}
 
+  /**
+   * Creates a fully populated server that is not started yet; the caller starts it.
+   *
+   * @param host address to bind, for example 127.0.0.1
+   * @param port TCP port to listen on, 0 to let the system pick one
+   * @param tlsConfig TLS settings for the HTTP transport; TLS is used only when it is enabled
+   * @return the server, with a {@link StreamableHttpTransport} already set
+   */
   public static MCPServer createServer(String host, int port, TlsConfig tlsConfig) {
     MCPServer server = new MCPServer(FrostWireUtils.getFrostWireVersion());
     registerAllTools(server);

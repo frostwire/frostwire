@@ -22,6 +22,10 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
+/**
+ * Generates a throwaway self-signed certificate so the MCP HTTPS endpoint works without a user
+ * supplied keystore. Clients must trust it explicitly.
+ */
 public class SelfSignedCertGenerator {
 
   static {
@@ -30,6 +34,14 @@ public class SelfSignedCertGenerator {
     }
   }
 
+  /**
+   * Creates a 2048-bit RSA key pair and a self-signed SHA256withRSA certificate valid for one year,
+   * with common name {@code hostname} ({@code localhost} for 0.0.0.0 and 127.0.0.1), and returns a
+   * TLS context that serves it. The key is held in memory only and is new on every call.
+   *
+   * @param hostname the host the server is bound to
+   * @throws RuntimeException if the certificate or the context cannot be created
+   */
   public static SSLContext createSSLContext(String hostname) {
     try {
       String cn =

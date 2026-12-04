@@ -60,6 +60,14 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
   private final AtomicBoolean updateScheduled = new AtomicBoolean(false);
   private final RefreshCadence refreshCadence = new RefreshCadence();
 
+  /**
+   * Builds the header ("Transfer Detail" and a hide link), the General, Files, Pieces, Trackers and
+   * Peers toggle buttons and the card holder, and registers for the GUI refresh ticks. The detail
+   * panels themselves are created in a later EDT event so the constructor stays short. Call on the
+   * EDT.
+   *
+   * @param hideDetailsActionListener mouse listener attached to the "hide" link
+   */
   public TransferDetailComponent(MouseAdapter hideDetailsActionListener) {
     super(new MigLayout("fill, insets 0 0 0 0", "", "[top][grow]"));
     JPanel labelAndLink =
@@ -248,6 +256,14 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
   }
 
   // gets invoked when a transfer is selected and called back by our RefreshListener implementation
+  /**
+   * Remembers the selected transfer and, when the pane is visible, asks the active card to refresh
+   * from it. The refresh runs on {@code BackgroundQueuedExecutorService} because reading libtorrent
+   * state can take seconds on large torrents, and it is skipped if the selection or the card
+   * changed meanwhile.
+   *
+   * @param btDownload the selected transfer, or null when nothing is selected
+   */
   public void updateData(BittorrentDownload btDownload) {
     selectedBittorrentDownload = btDownload;
     // Offload expensive updateData() call to background thread to avoid EDT blocking

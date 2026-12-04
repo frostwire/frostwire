@@ -15,6 +15,11 @@ import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
 import java.util.List;
 
+/**
+ * MCP tool {@code frostwire_ipfilter_add}: Add an IP range to the IP filter block list. Takes the
+ * first and last address of the range ({@code start}, {@code end}) and an optional {@code
+ * description}.
+ */
 public class IPFilterAddTool implements MCPTool {
 
   private static final Logger LOG = Logger.getLogger(IPFilterAddTool.class);
