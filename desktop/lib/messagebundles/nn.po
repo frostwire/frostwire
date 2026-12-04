@@ -4441,8 +4441,8 @@ msgid "I2P Options"
 msgstr "I2P Options"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
-msgid "FrostWire has its own I2P router built in: turn it on with the I2P switch in the status bar, there is nothing else to install."
-msgstr "FrostWire har sin eigen innebygde I2P-ruter: slå han på med I2P-bryteren i statuslinja, det er ikkje noko anna å installere."
+msgid "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
@@ -7098,3 +7098,35 @@ msgstr "Så lenge ein torrent er sett til berre I2P, held blanda modus seg slåt
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet."
 msgstr "Ein torrent sett til berre vanleg internett fungerer etter beste evne: I2P-likemenn blir ikkje enno avviste for han."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
+msgid "Built-in I2P router"
+msgstr ""
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
+msgid "External I2P router"
+msgstr ""
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
+msgid "It starts and stops at once; you do not need to press Apply."
+msgstr ""
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
+msgid "I2P router: running"
+msgstr ""
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
+msgid "I2P router: off"
+msgstr ""
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
+msgid "Start I2P router"
+msgstr ""
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
+msgid "Stop I2P router"
+msgstr ""
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
+msgid "I2P options..."
+msgstr ""

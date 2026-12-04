@@ -32,8 +32,9 @@ public final class I2PPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("I2P Options");
   private static final String LABEL =
       I18n.tr(
-          "FrostWire has its own I2P router built in: turn it on with the I2P switch in the status bar, there is nothing else to install.");
+          "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install.");
 
+  private final I2pRouterPanel routerPanel = new I2pRouterPanel();
   private final JCheckBox I2P_ENABLED_CHECKBOX =
       new JCheckBox(I18n.tr("Use my own I2P router instead (external)"));
   private final JCheckBox I2P_ALLOW_MIXED_CHECKBOX =
@@ -56,6 +57,21 @@ public final class I2PPaneItem extends AbstractPaneItem {
   /** The constructor constructs all of the elements of this AbstractPaneItem. */
   public I2PPaneItem() {
     super(TITLE, LABEL);
+
+    // FrostWire's own router: starts and stops at once, nothing to apply
+    JLabel builtinTitle = new JLabel(I18n.tr("Built-in I2P router"));
+    builtinTitle.setFont(builtinTitle.getFont().deriveFont(java.awt.Font.BOLD));
+    add(builtinTitle);
+    add(routerPanel);
+    add(
+        TorrentNetworkChoice.plainNote(
+            I18n.tr("It starts and stops at once; you do not need to press Apply.")));
+    add(getHorizontalSeparator());
+
+    // An I2P router the user already runs
+    JLabel externalTitle = new JLabel(I18n.tr("External I2P router"));
+    externalTitle.setFont(externalTitle.getFont().deriveFont(java.awt.Font.BOLD));
+    add(externalTitle);
 
     // Main enable checkbox
     I2P_ENABLED_CHECKBOX.addItemListener(e -> updateState());

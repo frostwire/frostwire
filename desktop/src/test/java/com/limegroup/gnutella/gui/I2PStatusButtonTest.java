@@ -8,123 +8,181 @@
 package com.limegroup.gnutella.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.i2p.FakeRouterSwitch;
 import com.frostwire.i2p.I2pRouterLifecycle.State;
+import com.frostwire.i2p.I2pRouterView;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 /**
- * The status bar's I2P router switch: off by default, never starts by itself, ignores clicks
- * mid-change.
+ * The status bar's I2P badge: it says "I2P", a click opens a menu and never changes the router, the
+ * menu offers what the state allows, and its items use the shared start and stop in the background.
  */
 class I2PStatusButtonTest {
-
-  private static final class FakeSwitch implements I2PStatusButton.Switch {
-    volatile State state = State.OFF;
-    volatile String error;
-    final List<String> calls = new ArrayList<>();
-    Runnable listener;
-
-    public State state() {
-      return state;
-    }
-
-    public String lastError() {
-      return error;
-    }
-
-    public void turnOn() {
-      calls.add("on");
-    }
-
-    public void turnOff() {
-      calls.add("off");
-    }
-
-    public void onChange(Runnable l) {
-      listener = l;
-    }
-  }
-
-  private final FakeSwitch fake = new FakeSwitch();
-  private final AtomicInteger created = new AtomicInteger();
+  private final FakeRouterSwitch router = new FakeRouterSwitch();
+  private final List<Runnable> queue = new ArrayList<>();
+  private final AtomicInteger optionsOpened = new AtomicInteger();
   private I2PStatusButton button;
 
   private void build() throws Exception {
     SwingUtilities.invokeAndWait(
         () ->
-            button =
-                new I2PStatusButton(
-                    () -> {
-                      created.incrementAndGet();
-                      return fake;
-                    },
-                    Runnable::run));
+            button = new I2PStatusButton(() -> router, queue::add, optionsOpened::incrementAndGet));
   }
 
-  private void click() throws Exception {
-    SwingUtilities.invokeAndWait(() -> button.iconButton.doClick());
-  }
-
-  @Test
-  void itIsOffAndTheRouterIsNotEvenCreatedUntilTheFirstClick() throws Exception {
-    build();
-    assertEquals(State.OFF, button.shownState());
-    assertEquals(0, created.get(), "building the button must not create or start the router");
-    assertTrue(button.iconButton.getToolTipText().contains("off"));
-  }
-
-  @Test
-  void clickingWhenOffTurnsItOnAndWhenStartedTurnsItOff() throws Exception {
-    build();
-    click();
-    assertEquals(List.of("on"), fake.calls);
-
-    fake.state = State.STARTED;
-    click();
-    assertEquals(List.of("on", "off"), fake.calls);
-  }
-
-  @Test
-  void clicksWhileStartingOrStoppingAreIgnored() throws Exception {
-    build();
-    click(); // creates the router
-    fake.calls.clear();
-    fake.state = State.STARTING;
-    click();
-    fake.state = State.STOPPING;
-    click();
-    assertTrue(fake.calls.isEmpty());
-  }
-
-  @Test
-  void eachStateHasItsOwnIconAndTooltipAndAFailedStartShowsWhy() throws Exception {
-    build();
-    List<String> tips = new ArrayList<>();
-    for (State s : State.values()) {
-      SwingUtilities.invokeAndWait(() -> button.show(s, null));
-      assertEquals(s, button.shownState());
-      tips.add(button.iconButton.getToolTipText());
+  private void drain() throws Exception {
+    while (!queue.isEmpty()) {
+      queue.remove(0).run();
     }
-    assertEquals(4, tips.stream().distinct().count(), "four states, four different tooltips");
+    SwingUtilities.invokeAndWait(() -> {});
+  }
 
-    SwingUtilities.invokeAndWait(() -> button.show(State.OFF, "port 17656 is in use"));
-    assertTrue(button.iconButton.getToolTipText().contains("port 17656 is in use"));
-    assertNotEquals(tips.get(State.OFF.ordinal()), button.iconButton.getToolTipText());
+  private JMenuItem item(JPopupMenu menu, int index) {
+    return (JMenuItem) menu.getComponent(index);
+  }
+
+  private JPopupMenu menu() throws Exception {
+    JPopupMenu[] menu = new JPopupMenu[1];
+    SwingUtilities.invokeAndWait(() -> menu[0] = button.buildMenu());
+    return menu[0];
   }
 
   @Test
-  void aStateChangeFromTheRouterReachesTheButtonOnTheEdt() throws Exception {
+  void theBadgeSaysI2PAndIsOffByDefault() throws Exception {
     build();
-    click(); // creates the router and registers the listener
-    fake.state = State.STARTED;
-    fake.listener.run();
-    SwingUtilities.invokeAndWait(() -> {});
+    assertEquals("I2P", button.badge.getText());
+    assertEquals(State.OFF, button.shownState());
+    assertTrue(button.badge.getToolTipText().contains("off"));
+    assertTrue(button.badge.getPreferredSize().width > 16, "wide enough for three letters");
+  }
+
+  @Test
+  void aClickDoesNotTouchTheRouter() throws Exception {
+    build();
+    drain();
+    router.calls.clear();
+    SwingUtilities.invokeAndWait(() -> button.badge.doClick());
+    drain();
+    assertTrue(router.calls.isEmpty(), "a click only shows the menu: " + router.calls);
+    assertTrue(queue.isEmpty());
+  }
+
+  @Test
+  void theMenuOffersWhatEachStateAllows() throws Exception {
+    build();
+    drain();
+    JPopupMenu off = menu();
+    assertFalse(item(off, 0).isEnabled(), "the header is only a line of text");
+    assertTrue(item(off, 0).getText().contains("off"));
+    assertTrue(item(off, 1).isEnabled() && !item(off, 2).isEnabled());
+    assertEquals("Start I2P router", item(off, 1).getText());
+    assertEquals("Stop I2P router", item(off, 2).getText());
+    assertEquals("I2P options...", item(off, 4).getText());
+    assertTrue(item(off, 4).isEnabled());
+
+    router.change(State.STARTING, null);
+    drain();
+    JPopupMenu starting = menu();
+    assertTrue(!item(starting, 1).isEnabled() && item(starting, 2).isEnabled());
+
+    router.change(State.STARTED, null);
+    drain();
+    JPopupMenu started = menu();
+    assertTrue(item(started, 0).getText().contains("running"));
+    assertTrue(!item(started, 1).isEnabled() && item(started, 2).isEnabled());
+
+    router.change(State.STOPPING, null);
+    drain();
+    JPopupMenu stopping = menu();
+    assertTrue(!item(stopping, 1).isEnabled() && !item(stopping, 2).isEnabled());
+
+    router.change(State.OFF, "port in use");
+    drain();
+    JPopupMenu failed = menu();
+    assertTrue(item(failed, 0).getText().contains("port in use"));
+    assertTrue(item(failed, 1).isEnabled() && !item(failed, 2).isEnabled());
+  }
+
+  @Test
+  void startAndStopItemsUseTheSharedPathInTheBackground() throws Exception {
+    build();
+    drain();
+    JPopupMenu off = menu();
+    SwingUtilities.invokeAndWait(() -> item(off, 1).doClick());
+    assertTrue(router.calls.isEmpty(), "the EDT must not start the router");
+    drain();
+    assertEquals(List.of("on"), router.calls);
+    assertFalse(router.callThreads.contains(null));
+
+    router.change(State.STARTED, null);
+    drain();
+    JPopupMenu started = menu();
+    SwingUtilities.invokeAndWait(() -> item(started, 2).doClick());
+    drain();
+    assertEquals(List.of("on", "off"), router.calls);
+  }
+
+  @Test
+  void theOptionsItemOpensTheI2PPane() throws Exception {
+    build();
+    drain();
+    JPopupMenu m = menu();
+    SwingUtilities.invokeAndWait(() -> item(m, 4).doClick());
+    assertEquals(1, optionsOpened.get());
+    assertTrue(router.calls.isEmpty());
+  }
+
+  @Test
+  void theBadgeFollowsAStartDoneInOptionsAndEachStateHasItsOwnColor() throws Exception {
+    build();
+    drain();
+    router.change(State.STARTED, null); // started from the Options pane
+    drain();
     assertEquals(State.STARTED, button.shownState());
+    assertTrue(button.badge.getToolTipText().contains("running"));
+
+    List<Color> colors = new ArrayList<>();
+    for (I2pRouterView v :
+        List.of(
+            new I2pRouterView(State.OFF, null),
+            new I2pRouterView(State.STARTING, null),
+            new I2pRouterView(State.STARTED, null),
+            new I2pRouterView(State.OFF, "failed"))) {
+      colors.add(I2PStatusButton.Badge.colorFor(v));
+    }
+    assertEquals(4, colors.stream().distinct().count());
+    assertEquals(
+        I2PStatusButton.Badge.colorFor(new I2pRouterView(State.STARTING, null)),
+        I2PStatusButton.Badge.colorFor(new I2pRouterView(State.STOPPING, null)));
+  }
+
+  @Test
+  void theBadgePaintsItsWordInsideItsBounds() throws Exception {
+    build();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          button.badge.setSize(button.badge.getPreferredSize());
+          java.awt.image.BufferedImage img =
+              new java.awt.image.BufferedImage(
+                  button.badge.getWidth(),
+                  button.badge.getHeight(),
+                  java.awt.image.BufferedImage.TYPE_INT_ARGB);
+          java.awt.Graphics2D g = img.createGraphics();
+          button.badge.paint(g);
+          g.dispose();
+          int mid = img.getHeight() / 2;
+          assertTrue((img.getRGB(img.getWidth() / 2, 1) >>> 24) != 0, "the badge is filled");
+          assertEquals(0, img.getRGB(0, 0) >>> 24, "rounded corner stays transparent");
+          assertTrue(mid > 0);
+        });
   }
 }
