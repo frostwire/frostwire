@@ -4383,11 +4383,11 @@ msgstr "옵션"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
 msgid "FrostWire has its own I2P router built in: turn it on with the I2P switch in the status bar, there is nothing else to install."
-msgstr ""
+msgstr "FrostWire에는 자체 I2P 라우터가 내장되어 있습니다. 상태 표시줄의 I2P 스위치로 켜면 되며, 따로 설치할 것은 없습니다."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
-msgstr ""
+msgstr "대신 내 I2P 라우터 사용 (외부)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:39
 msgid "Allow mixed mode (I2P + regular peers)"
@@ -4395,11 +4395,11 @@ msgstr "혼합 모드 허용 (I2P + 일반 피어)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:63
 msgid "External router address (SAM bridge):"
-msgstr ""
+msgstr "외부 라우터 주소 (SAM 브리지):"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:65
 msgid "If the built-in router is running, FrostWire uses it. When you turn it off, FrostWire goes back to the external router set here, if there is one."
-msgstr ""
+msgstr "내장 라우터가 실행 중이면 FrostWire는 그것을 사용합니다. 끄면 FrostWire는 여기에 설정된 외부 라우터가 있을 경우 그쪽으로 돌아갑니다."
 
 #.
 #. Constant for the key of the locale-specific `String` for the

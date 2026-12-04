@@ -4438,11 +4438,11 @@ msgstr "I2P Options"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
 msgid "FrostWire has its own I2P router built in: turn it on with the I2P switch in the status bar, there is nothing else to install."
-msgstr ""
+msgstr "FrostWire ਵਿੱਚ ਆਪਣਾ I2P ਰਾਊਟਰ ਪਹਿਲਾਂ ਤੋਂ ਸ਼ਾਮਲ ਹੈ: ਇਸਨੂੰ ਸਟੇਟਸ ਬਾਰ ਦੇ I2P ਸਵਿੱਚ ਨਾਲ ਚਾਲੂ ਕਰੋ, ਹੋਰ ਕੁਝ ਇੰਸਟਾਲ ਕਰਨ ਦੀ ਲੋੜ ਨਹੀਂ।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
-msgstr ""
+msgstr "ਇਸਦੀ ਥਾਂ ਮੇਰਾ ਆਪਣਾ I2P ਰਾਊਟਰ ਵਰਤੋ (ਬਾਹਰੀ)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:39
 msgid "Allow mixed mode (I2P + regular peers)"
@@ -4450,11 +4450,11 @@ msgstr "Allow mixed mode (I2P + regular peers)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:63
 msgid "External router address (SAM bridge):"
-msgstr ""
+msgstr "ਬਾਹਰੀ ਰਾਊਟਰ ਦਾ ਪਤਾ (SAM ਬ੍ਰਿਜ):"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:65
 msgid "If the built-in router is running, FrostWire uses it. When you turn it off, FrostWire goes back to the external router set here, if there is one."
-msgstr ""
+msgstr "ਜੇ ਬਿਲਟ-ਇਨ ਰਾਊਟਰ ਚੱਲ ਰਿਹਾ ਹੈ, ਤਾਂ FrostWire ਉਸਨੂੰ ਵਰਤਦਾ ਹੈ। ਇਸਨੂੰ ਬੰਦ ਕਰਨ 'ਤੇ FrostWire ਇੱਥੇ ਸੈੱਟ ਕੀਤੇ ਬਾਹਰੀ ਰਾਊਟਰ 'ਤੇ ਵਾਪਸ ਚਲਾ ਜਾਂਦਾ ਹੈ, ਜੇ ਕੋਈ ਹੋਵੇ।"
 
 #.
 #. Constant for the key of the locale-specific `String` for the
