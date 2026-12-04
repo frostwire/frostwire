@@ -26,21 +26,54 @@ package com.frostwire.search;
  * @author aldenml
  */
 public interface ISearchPerformer {
+  /**
+   * Returns the identifier of the search this performer works for; it is passed to the listener
+   * with every callback.
+   */
   long getToken();
 
+  /**
+   * Runs the search request and reports results to the listener. It blocks until done, so {@link
+   * SearchManager} calls it from its executor threads.
+   */
   void perform();
 
+  /**
+   * Crawls into one incomplete result to get its details and reports what it finds to the listener.
+   * Only meaningful when {@link #isCrawler()} is true.
+   *
+   * @param sr the result to crawl
+   */
   void crawl(CrawlableSearchResult sr);
 
+  /**
+   * Stops the search: no more results are delivered. Implementations notify the listener through
+   * {@link SearchListener#onStopped(long)}.
+   */
   void stop();
 
+  /** Returns true after {@link #stop()} was called. */
   boolean isStopped();
 
+  /** Returns the listener that receives results and errors, or null if none was set yet. */
   SearchListener getListener();
 
+  /**
+   * Sets the listener that receives results, errors and the stop notification.
+   *
+   * @param listener the new listener
+   */
   void setListener(SearchListener listener);
 
+  /**
+   * Returns true if the site this performer queries is currently answering with a DDoS protection
+   * page instead of results.
+   */
   boolean isDDOSProtectionActive();
 
+  /**
+   * Returns true if this performer crawls results, which makes {@link SearchManager} run its tasks
+   * on the crawling executor instead of the single-page one.
+   */
   boolean isCrawler();
 }

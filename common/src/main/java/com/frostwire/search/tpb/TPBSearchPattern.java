@@ -70,10 +70,18 @@ public class TPBSearchPattern implements SearchPattern {
 
   private String domain;
 
+  /** Creates a pattern for the fallback mirror {@code pirate-bay.info}. */
   public TPBSearchPattern() {
     this(null);
   }
 
+  /**
+   * Creates a pattern that searches one mirror and compiles the shared page patterns the first
+   * time.
+   *
+   * @param domain the mirror domain, for example the one found by the mirror probe; null selects
+   *     {@code pirate-bay.info}
+   */
   public TPBSearchPattern(String domain) {
     this.domain = domain;
     if (this.domain == null) {

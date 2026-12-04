@@ -23,15 +23,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
+ * Common state of a {@link ISearchPerformer}: the search token, the stopped flag and the {@link
+ * SearchListener}. Subclasses report results through {@link #onResults(List)}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public abstract class AbstractSearchPerformer implements ISearchPerformer {
   private static final Logger LOG = Logger.getLogger(AbstractSearchPerformer.class);
   private final long token;
+
+  /**
+   * Set to true by {@link #stop()}; volatile so worker threads see it. Once set, {@link
+   * #onResults(List)} drops results.
+   */
   protected volatile boolean stopped;
+
   private volatile SearchListener listener;
 
+  /**
+   * Creates a performer that is not stopped yet.
+   *
+   * @param token identifier of the search this performer belongs to, passed back to the listener
+   *     with every callback
+   */
   public AbstractSearchPerformer(long token) {
     this.token = token;
     this.stopped = false;
@@ -69,6 +84,14 @@ public abstract class AbstractSearchPerformer implements ISearchPerformer {
     this.listener = listener;
   }
 
+  /**
+   * Delivers results to the listener under this performer's token. Does nothing once the performer
+   * is stopped, a null list is delivered as an empty list, and any exception thrown by the listener
+   * is logged and swallowed. Note that a performer with no listener set logs a warning here instead
+   * of delivering.
+   *
+   * @param results the results found, may be null
+   */
   protected void onResults(List<? extends SearchResult> results) {
     if (stopped) {
       return;

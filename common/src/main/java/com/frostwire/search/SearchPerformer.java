@@ -51,7 +51,12 @@ public class SearchPerformer implements ISearchPerformer {
   private final HttpClient httpClient;
   private final int timeout;
 
+  /**
+   * Set to true by {@link #stop()}; not volatile, so threads other than the one that stopped it may
+   * see the change late.
+   */
   protected boolean stopped;
+
   private SearchListener listener;
 
   /**
@@ -207,6 +212,12 @@ public class SearchPerformer implements ISearchPerformer {
     return crawlingStrategy != null;
   }
 
+  /**
+   * Delivers results to the listener. Does nothing once stopped; a null list is delivered as an
+   * empty one; listener exceptions are logged and swallowed.
+   *
+   * @param results the parsed results
+   */
   @SuppressWarnings("unchecked")
   protected void onResults(List<FileSearchResult> results) {
     if (stopped) {
@@ -316,6 +327,14 @@ public class SearchPerformer implements ISearchPerformer {
     return fetchBytes(url, null, timeout);
   }
 
+  /**
+   * Downloads binary content over HTTP(S).
+   *
+   * @param url the URL; anything not starting with {@code htt} yields null
+   * @param referrer value for the Referer header, may be null
+   * @param timeout timeout in milliseconds
+   * @return the bytes received
+   */
   protected byte[] fetchBytes(String url, String referrer, int timeout) {
     if (url.startsWith("htt")) { // http(s)
       return httpClient.getBytes(url, timeout, DEFAULT_USER_AGENT, referrer);
@@ -325,26 +344,34 @@ public class SearchPerformer implements ISearchPerformer {
   }
 
   // Getters for composed components (useful for subclasses)
+  /** Returns the keywords as the user typed them. */
   public String getKeywords() {
     return keywords;
   }
 
+  /** Returns the keywords URL-encoded, as passed to {@link SearchPattern#getSearchUrl(String)}. */
   public String getEncodedKeywords() {
     return encodedKeywords;
   }
 
+  /** Returns the pattern that builds the request and parses the response. */
   public SearchPattern getPattern() {
     return pattern;
   }
 
+  /**
+   * Returns the strategy that crawls the results, or null when the results are reported as parsed.
+   */
   public CrawlingStrategy getCrawlingStrategy() {
     return crawlingStrategy;
   }
 
+  /** Returns the HTTP client used for every request of this performer. */
   public HttpClient getHttpClient() {
     return httpClient;
   }
 
+  /** Returns the HTTP timeout in milliseconds. */
   public int getTimeout() {
     return timeout;
   }

@@ -30,8 +30,17 @@ import java.util.Map;
 public interface SearchPattern {
   /** HTTP method enum for search requests. */
   enum HttpMethod {
+    /** Plain GET request; the search keywords go in the URL. */
     GET,
+    /**
+     * POST request whose body comes from {@link SearchPattern#getRequestBody(String)} and whose
+     * type from {@link SearchPattern#getPostContentType()}.
+     */
     POST,
+    /**
+     * POST request with a JSON body from {@link SearchPattern#getRequestBody(String)}, sent as
+     * {@code application/json}.
+     */
     POST_JSON
   }
 

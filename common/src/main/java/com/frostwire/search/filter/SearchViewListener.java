@@ -22,11 +22,24 @@ import com.frostwire.search.SearchResult;
 import java.util.List;
 
 /**
+ * Receives the changes of a {@link SearchView}, on whatever thread added the results.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface SearchViewListener {
+  /**
+   * Called after the view was cleared.
+   *
+   * @param view the view that changed
+   */
   void viewChanged(SearchView view);
 
+  /**
+   * Called after results were added to the view.
+   *
+   * @param view the view that changed
+   * @param results only the results that the filter accepted
+   */
   void viewAdded(SearchView view, List<SearchResult> results);
 }

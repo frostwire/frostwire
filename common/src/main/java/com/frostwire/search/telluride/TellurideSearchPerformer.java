@@ -57,9 +57,22 @@ public class TellurideSearchPerformer implements ISearchPerformer {
   private final File tellurideLauncher;
   private final boolean playlistMode;
 
+  /**
+   * True before the first {@link #perform()} finishes (it is reset to false at the start) and after
+   * {@link #stop()} or the end of perform; not volatile.
+   */
   protected boolean stopped;
+
   private SearchListener listener;
 
+  /**
+   * Creates a performer that lists the downloadable media of one page.
+   *
+   * @param token identifier of the search
+   * @param _url the page URL; an Instagram {@code reel/} link is rewritten to {@code p/}
+   * @param _performerListener receives the metadata, results and errors
+   * @param _tellurideLauncher the Telluride executable
+   */
   public TellurideSearchPerformer(
       long token,
       String _url,
@@ -68,6 +81,16 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     this(token, _url, _performerListener, _tellurideLauncher, false);
   }
 
+  /**
+   * Creates a performer for a page or a playlist.
+   *
+   * @param token identifier of the search
+   * @param _url the page URL; an Instagram {@code reel/} link is rewritten to {@code p/}
+   * @param _performerListener receives the metadata, results and errors
+   * @param _tellurideLauncher the Telluride executable
+   * @param _playlistMode true to list the entries of a playlist, false to list the media of a
+   *     single page
+   */
   public TellurideSearchPerformer(
       long token,
       String _url,
@@ -90,6 +113,11 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     }
   }
 
+  /**
+   * Launches the Telluride process for the URL and blocks until it has produced metadata or failed,
+   * then marks the performer stopped. The process itself runs on its own thread. A missing or
+   * non-executable launcher makes the launch throw {@code IllegalArgumentException}.
+   */
   public void perform() {
     stopped = false;
     TellurideLauncher.launch(
@@ -533,6 +561,12 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     return false;
   }
 
+  /**
+   * Delivers results to the search listener, if any. Does nothing once stopped; a null list is
+   * delivered as empty; listener exceptions are logged and swallowed.
+   *
+   * @param results the results to deliver
+   */
   protected void onResults(List<? extends com.frostwire.search.SearchResult> results) {
     if (stopped) {
       return;
@@ -603,48 +637,127 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     return "webm".equalsIgnoreCase(format.ext);
   }
 
+  /**
+   * Gson target for the JSON metadata yt-dlp prints for one video or audio page. Field names match
+   * yt-dlp's.
+   */
   public static class TellurideJSONResult {
+    /**
+     * The video id on its site.
+     *
+     * <p>The video id on its site.
+     */
     public String id;
+
+    /** Container extension of the default format, for example {@code mp4}. */
     public String ext;
+
+    /** Title of the video. */
     public String title;
+
+    /**
+     * Name of the yt-dlp extractor that handled the page, used after {@code "Cloud:"} as the result
+     * source.
+     */
     public String extractor;
+
+    /** URL of the page the media was found on. */
     public String webpage_url;
+
+    /** Upload date as {@code YYYYMMDD}, may be null. */
     public String upload_date;
+
+    /** Thumbnail URL, may be null. */
     public String thumbnail;
+
+    /** Every downloadable format, listed by yt-dlp from worst to best; null when none was found. */
     public List<TellurideJSONMediaFormat> formats;
   }
 
+  /** Gson target for the JSON metadata yt-dlp prints for a playlist. */
   public static class TellurideJSONPlaylist {
+    /** Kind of the document; a playlist has the value {@code "playlist"}. */
     public String type;
+
+    /** Title of the playlist. */
     public String title;
+
+    /** Name of the yt-dlp extractor that handled the playlist page. */
     public String extractor;
+
+    /** The playlist items; may be null, and an item may be null. */
     public List<TellurideJSONPlaylistEntry> entries;
   }
 
+  /** One entry of a {@link TellurideJSONPlaylist}. */
   public static class TellurideJSONPlaylistEntry {
+    /** The video id on its site. */
     public String id;
+
+    /** Title of the entry. */
     public String title;
+
+    /** URL yt-dlp gives for the entry, used when {@link #webpage_url} is null. */
     public String url;
+
+    /** URL of the entry's page, preferred as the result's details URL. */
     public String webpage_url;
+
+    /** Thumbnail URL, may be null. */
     public String thumbnail;
+
+    /** Length of the entry as yt-dlp reports it (seconds in yt-dlp's JSON), 0 when absent. */
     public long duration;
+
+    /** Upload date as {@code YYYYMMDD}, may be null. */
     public String upload_date;
+
+    /** Number of views reported by the site, 0 when absent. */
     public long view_count;
+
+    /** Description text of the entry, may be null. */
     public String description;
   }
 
+  /**
+   * One downloadable format of a video, as yt-dlp lists it. A codec of {@code "none"} means the
+   * stream is absent; null means yt-dlp did not say.
+   */
   public static class TellurideJSONMediaFormat {
+    /** The extractor's identifier of the format, for example a YouTube itag. */
     @SuppressWarnings("unused")
     public String format_id;
 
+    /** Direct URL of the media; formats without one are ignored. */
     public String url;
+
+    /** Container extension of the format, for example {@code mp4}, {@code m4a} or {@code webm}. */
     public String ext;
+
+    /** Audio codec, {@code "none"} for a stream without audio, null when yt-dlp does not say. */
     public String acodec;
+
+    /** Size in bytes, 0 when unknown. */
     public long filesize;
+
+    /** Video codec, {@code "none"} for an audio-only stream, null when yt-dlp does not say. */
     public String vcodec;
+
+    /**
+     * Transfer protocol as yt-dlp names it; values starting with {@code m3u8} are HLS playlists.
+     */
     public String protocol;
+
+    /** Video height in pixels, 0 when unknown or for audio. */
     public int height;
+
+    /** Video width in pixels, 0 when unknown or for audio. */
     public int width;
+
+    /**
+     * Request headers the site wants sent when fetching the URL; only a safe subset is kept in the
+     * result.
+     */
     public Map<String, String> http_headers;
   }
 

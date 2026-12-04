@@ -47,6 +47,11 @@ public class One337xSearchPattern implements SearchPattern {
   private static Pattern searchResultsPattern;
   private static Pattern detailsPattern;
 
+  /**
+   * Creates the pattern, compiling the shared result-list and details-page regular expressions the
+   * first time. The search page only gives a name and a link (at most 20 results are read); the
+   * magnet, size, date and seeds come from the details page, see {@link One337xCrawlingStrategy}.
+   */
   public One337xSearchPattern() {
     if (searchResultsPattern == null) {
       try {

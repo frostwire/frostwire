@@ -19,6 +19,10 @@
 package com.frostwire.search;
 
 /**
+ * Base class for results that represent a file. It adds nothing to {@link AbstractSearchResult} by
+ * itself; it exists so subclasses get the default license, creation time and thumbnail behavior
+ * while also being a {@link FileSearchResult}.
+ *
  * @author gubatron
  * @author aldenml
  */

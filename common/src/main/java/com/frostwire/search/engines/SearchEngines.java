@@ -72,6 +72,11 @@ public final class SearchEngines {
   private final List<SearchEngine> engines;
   private final SearchEngine telluride;
 
+  /**
+   * Builds the registry of every engine, wired to the client's settings and credentials.
+   *
+   * @param adapter the client's view of engine settings, user agent, SoundCloud ids and Telluride
+   */
   public SearchEngines(SearchEngineAdapter adapter) {
     this.adapter = adapter;
     this.telluride =
@@ -247,6 +252,10 @@ public final class SearchEngines {
         .orElse(null);
   }
 
+  /**
+   * Returns the Telluride engine, which {@link #all()} and {@link #enabled()} leave out because it
+   * searches by page URL.
+   */
   public SearchEngine telluride() {
     return telluride;
   }

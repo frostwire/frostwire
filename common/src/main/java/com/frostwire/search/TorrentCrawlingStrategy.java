@@ -57,10 +57,21 @@ public class TorrentCrawlingStrategy implements CrawlingStrategy {
   private final int timeout;
   private final int maxCrawls;
 
+  /**
+   * Creates a strategy that uses the search HTTP client, a 30000 ms timeout and crawls at most 100
+   * results.
+   */
   public TorrentCrawlingStrategy() {
     this(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH), 30000, 100);
   }
 
+  /**
+   * Creates a strategy with explicit settings.
+   *
+   * @param httpClient client used to download .torrent files
+   * @param timeout download timeout in milliseconds
+   * @param maxCrawls maximum number of results that get crawled successfully
+   */
   public TorrentCrawlingStrategy(HttpClient httpClient, int timeout, int maxCrawls) {
     this.httpClient = httpClient;
     this.timeout = timeout;
@@ -154,10 +165,12 @@ public class TorrentCrawlingStrategy implements CrawlingStrategy {
     }
   }
 
+  /** Empties the in-memory cache of downloaded .torrent files, which is shared by all instances. */
   public static void clearCache() {
     CACHE.clear();
   }
 
+  /** Returns the number of .torrent files in the shared in-memory cache (at most 500). */
   public static int getCacheSize() {
     return CACHE.size();
   }

@@ -24,6 +24,9 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 
 /**
+ * The results of one {@link FilterKey} inside a {@link SearchView}, kept sorted by the filter's
+ * comparator. Created and filled only by the view.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -34,6 +37,9 @@ public final class SearchGroup {
     this.data = new TreeSet<>(filter.comparator());
   }
 
+  /**
+   * Returns an unmodifiable live view of the group's results, sorted by the filter's comparator.
+   */
   public SortedSet<SearchResult> data() {
     return Collections.unmodifiableSortedSet(data);
   }

@@ -22,6 +22,9 @@ import com.frostwire.licenses.License;
 import com.frostwire.licenses.Licenses;
 
 /**
+ * Base implementation of {@link SearchResult} with neutral defaults: unknown license, unknown
+ * creation time ({@code -1}), no thumbnail and no view count.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -46,6 +49,10 @@ public abstract class AbstractSearchResult implements SearchResult {
     return null;
   }
 
+  /**
+   * Returns the number of views the source reports for this result, or {@code -1} when the source
+   * does not provide one. Subclasses of sources with view counters override it.
+   */
   public int getViewCount() {
     return -1;
   }

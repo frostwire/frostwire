@@ -22,10 +22,17 @@ import com.frostwire.search.SearchResult;
 import java.util.Comparator;
 
 /**
+ * Decides which results a {@link SearchView} shows, in which group each one goes and how the
+ * results inside a group are ordered.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface SearchFilter {
+  /**
+   * Filter that accepts everything, puts it all in the {@link FilterKey#NULL} group and does not
+   * order it (its comparator treats all results as equal).
+   */
   SearchFilter NONE =
       new SearchFilter() {
         private Comparator<SearchResult> CMP = (o1, o2) -> 0;
@@ -46,9 +53,23 @@ public interface SearchFilter {
         }
       };
 
+  /**
+   * Returns the group the result belongs to.
+   *
+   * @param sr the result
+   */
   FilterKey key(SearchResult sr);
 
+  /**
+   * Returns true if the result should appear in the view.
+   *
+   * @param sr the result
+   */
   boolean accept(SearchResult sr);
 
+  /**
+   * Returns the order of results inside a group. Groups keep their results in a sorted set built on
+   * this comparator, so results it considers equal are stored only once.
+   */
   Comparator<SearchResult> comparator();
 }

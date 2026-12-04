@@ -22,6 +22,10 @@ import com.frostwire.search.SearchResult;
 import java.util.*;
 
 /**
+ * A filtered, grouped projection of a {@link SearchTable}: results the filter accepts are put in
+ * groups by the filter's key, groups ordered by key. A {@link SearchViewListener} is told when it
+ * changes. Not synchronized.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -31,6 +35,13 @@ public final class SearchView {
   private final SortedMap<FilterKey, SearchGroup> groups;
   private SearchViewListener listener;
 
+  /**
+   * Creates a view and fills it with the results the table already has. Use {@link
+   * SearchTable#view(SearchFilter)} to also receive later results.
+   *
+   * @param table the table to project
+   * @param filter the filter that selects, groups and orders the results
+   */
   public SearchView(SearchTable table, SearchFilter filter) {
     this.table = table;
     this.filter = filter;
@@ -38,14 +49,22 @@ public final class SearchView {
     add(table.data());
   }
 
+  /** Returns the filter this view applies. */
   public SearchFilter filter() {
     return filter;
   }
 
+  /** Returns an unmodifiable live view of the groups, ordered by key. */
   public SortedMap<FilterKey, SearchGroup> groups() {
     return Collections.unmodifiableSortedMap(groups);
   }
 
+  /**
+   * Adds the results the filter accepts to their groups and tells the listener which ones were
+   * added; the listener is not called if none was accepted.
+   *
+   * @param results candidate results
+   */
   public void add(List<? extends SearchResult> results) {
     LinkedList<SearchResult> added = new LinkedList<>();
     for (SearchResult sr : results) {
@@ -65,19 +84,30 @@ public final class SearchView {
     }
   }
 
+  /**
+   * Clears the view and rebuilds it from the table, to apply changes in what the filter would
+   * answer.
+   */
   public void refresh() {
     clear();
     add(table.data());
   }
 
+  /** Returns the listener, or null if none is set. */
   public SearchViewListener getListener() {
     return listener;
   }
 
+  /**
+   * Sets the single listener notified of changes.
+   *
+   * @param listener the listener, or null to remove it
+   */
   public void setListener(SearchViewListener listener) {
     this.listener = listener;
   }
 
+  /** Empties every group and tells the listener that the view changed. */
   public void clear() {
     for (SearchGroup g : groups.values()) {
       g.clear();

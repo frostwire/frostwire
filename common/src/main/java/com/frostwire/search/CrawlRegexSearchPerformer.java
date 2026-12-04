@@ -22,6 +22,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
+ * A crawling, paged web performer whose result pages are parsed with regular expressions. {@link
+ * #searchPage(String)} validates the HTML, cuts it down to the region between the prefix and suffix
+ * offsets, and runs the primary (and, when it finds nothing, the alternative) pattern from {@link
+ * RegexSearchPerformer} over it.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -29,6 +34,17 @@ public abstract class CrawlRegexSearchPerformer<T extends CrawlableSearchResult>
     extends CrawlPagedWebSearchPerformer<T> implements RegexSearchPerformer<T> {
   private final int regexMaxResults;
 
+  /**
+   * Creates the performer.
+   *
+   * @param domainName domain of the site searched, must not be null
+   * @param token identifier of the search
+   * @param keywords the user's search keywords
+   * @param timeout HTTP timeout in milliseconds
+   * @param pages number of result pages to request, starting at page 1
+   * @param numCrawls maximum number of results this performer will crawl
+   * @param regexMaxResults maximum number of results to take from each page
+   */
   public CrawlRegexSearchPerformer(
       String domainName,
       long token,
@@ -61,10 +77,24 @@ public abstract class CrawlRegexSearchPerformer<T extends CrawlableSearchResult>
    */
   protected abstract boolean isValidHtml(String html);
 
+  /**
+   * Returns the index in {@code page} where the part worth parsing ends (exclusive). The default is
+   * the end of the page; override it to cut off trailing markup that would produce false matches.
+   * Returning {@code -1} makes the page be discarded.
+   *
+   * @param page the unreduced HTML
+   */
   protected int preliminaryHtmlSuffixOffset(String page) {
     return page.length();
   }
 
+  /**
+   * Returns the index in {@code page} where the part worth parsing starts. The default is 0, the
+   * start of the page; override it to skip leading markup that would produce false matches.
+   * Returning {@code -1} makes the page be discarded.
+   *
+   * @param page the unreduced HTML
+   */
   protected int preliminaryHtmlPrefixOffset(String page) {
     return 0;
   }

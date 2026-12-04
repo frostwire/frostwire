@@ -24,6 +24,10 @@ package com.frostwire.search.tpb;
  * @author gubatron
  */
 public class TPBMirrors {
+  /**
+   * Returns the known Pirate Bay mirror domains, to be probed for the fastest one. A new array is
+   * returned on every call.
+   */
   public static String[] getMirrors() {
     return new String[] {
       "pirate-bay.info",

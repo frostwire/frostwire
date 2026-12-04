@@ -52,10 +52,22 @@ public class One337xCrawlingStrategy implements CrawlingStrategy {
   private final int timeout;
   private final int maxCrawls;
 
+  /**
+   * Creates a strategy that uses the search HTTP client, a 30000 ms timeout and crawls at most 100
+   * results.
+   */
   public One337xCrawlingStrategy() {
     this(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH), 30000, 100);
   }
 
+  /**
+   * Creates a strategy with explicit settings and compiles the shared details-page pattern the
+   * first time.
+   *
+   * @param httpClient client used to fetch the details pages
+   * @param timeout request timeout in milliseconds
+   * @param maxCrawls maximum number of results whose details page is fetched
+   */
   public One337xCrawlingStrategy(HttpClient httpClient, int timeout, int maxCrawls) {
     this.httpClient = httpClient;
     this.timeout = timeout;

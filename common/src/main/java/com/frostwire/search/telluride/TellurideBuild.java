@@ -27,6 +27,11 @@ import java.nio.file.Files;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * Finds out which build number of the Telluride executable (the yt-dlp wrapper) is installed. The
+ * number is read from the banner the executable prints ({@code Build N}) or, as a fallback, from
+ * the {@code BUILD = N} line of a {@code telluride.py} next to it.
+ */
 public final class TellurideBuild {
   private static final Logger LOG = Logger.getLogger(TellurideBuild.class);
   private static final Pattern BANNER_BUILD = Pattern.compile("Build\\s+(\\d+)");
@@ -35,14 +40,36 @@ public final class TellurideBuild {
 
   private TellurideBuild() {}
 
+  /**
+   * Reads the build number from Telluride's banner text, the first occurrence of {@code Build}
+   * followed by digits.
+   *
+   * @param text banner output, may be null
+   * @return the number, or null when absent or not an int
+   */
   public static Integer parseBanner(String text) {
     return firstInt(BANNER_BUILD, text);
   }
 
+  /**
+   * Reads the build number from the source of {@code telluride.py}, from a line of the form {@code
+   * BUILD = 123}.
+   *
+   * @param text the file contents, may be null
+   * @return the number, or null when there is no such line
+   */
   public static Integer parsePythonSource(String text) {
     return firstInt(PYTHON_BUILD, text);
   }
 
+  /**
+   * Returns the build of the given Telluride executable. A successful result is cached for the life
+   * of the process and returned for every later call whatever the file argument is. Running the
+   * executable blocks while it prints its banner, so call it from a background thread.
+   *
+   * @param executable the Telluride launcher, may be null
+   * @return the build number, or null when neither the banner nor a {@code telluride.py} gives one
+   */
   public static Integer detect(File executable) {
     if (cached != null) {
       return cached;

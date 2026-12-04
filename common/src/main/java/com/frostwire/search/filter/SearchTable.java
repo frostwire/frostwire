@@ -24,6 +24,10 @@ import java.lang.ref.WeakReference;
 import java.util.*;
 
 /**
+ * Holds every result of one search, identified by its token, and keeps the {@link SearchView}s
+ * created from it up to date as results arrive. Views are referenced weakly, so a view nobody holds
+ * is dropped. Results are added by {@link SearchManager} for each search table registered with it.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -33,6 +37,11 @@ public final class SearchTable {
   private final LinkedList<WeakReference<SearchView>> views;
   private final Object lock;
 
+  /**
+   * Creates an empty table.
+   *
+   * @param token identifier of the search whose results this table stores
+   */
   public SearchTable(long token) {
     this.token = token;
     this.data = new LinkedList<>();
@@ -40,14 +49,22 @@ public final class SearchTable {
     this.lock = new Object();
   }
 
+  /** Returns the identifier of the search this table belongs to. */
   public long token() {
     return token;
   }
 
+  /** Returns an unmodifiable live view of all the results added so far, in arrival order. */
   public List<SearchResult> data() {
     return Collections.unmodifiableList(data);
   }
 
+  /**
+   * Creates a view of this table and keeps it updated with later results.
+   *
+   * @param filter decides which results the view shows and how it groups them
+   * @return the new view, already filled with the current results
+   */
   public SearchView view(SearchFilter filter) {
     SearchView v = new SearchView(this, filter);
     synchronized (lock) {
@@ -56,6 +73,12 @@ public final class SearchTable {
     return v;
   }
 
+  /**
+   * Appends results to the table and forwards them to every live view. The result list itself is
+   * not synchronized; only the view registry is.
+   *
+   * @param results the new results
+   */
   public void add(List<? extends SearchResult> results) {
     data.addAll(results);
     synchronized (lock) {
@@ -71,6 +94,7 @@ public final class SearchTable {
     }
   }
 
+  /** Removes all results from the table and clears every live view. */
   public void clear() {
     data.clear();
     synchronized (lock) {

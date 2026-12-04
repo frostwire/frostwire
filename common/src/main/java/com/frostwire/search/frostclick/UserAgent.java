@@ -27,6 +27,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
+ * Identity of this FrostWire client sent to the FrostClick API: the operating system string, the
+ * FrostWire version, the build number and a random session UUID. {@link #toString()} renders the
+ * {@code frostwire-<version>-build-<build>-<os>} user agent string, and {@link #getHeadersMap()}
+ * the same data as separate headers.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -34,12 +39,35 @@ public class UserAgent {
   /** Should have both the name and vesion number of the Operating System */
   public static final String OS_KEY = "OS";
 
+  /**
+   * Key of the FrostWire version in {@link #getHeadersMap()}; the header name is {@code FWversion}.
+   */
   public static final String FW_VERSION_KEY = "FWversion";
+
+  /**
+   * Key of the FrostWire build number in {@link #getHeadersMap()}; the header name is {@code
+   * FWbuild}.
+   */
   public static final String BUILD_KEY = "FWbuild";
+
+  /**
+   * Matches an Android-style OS string {@code REL_<incremental>_<release>_<sdk>} such as {@code
+   * REL_vL2R-0_4.2.2_17}; group 1 is the incremental build, group 2 the release and group 3 the SDK
+   * number.
+   */
   public final Pattern osPattern = Pattern.compile("REL_(v.*?)_([0-9\\.]+)_([0-9]+)");
+
   private final Map<String, String> headerMap;
   private final String uuid;
 
+  /**
+   * Creates an identity from its parts and generates a new random session UUID. Null or empty
+   * values are stored as {@code "NA"}.
+   *
+   * @param operatingSystem OS name and version, see {@link #OS_KEY}
+   * @param fwVersion FrostWire version, such as {@code 3.3.1}
+   * @param buildNumber FrostWire build number
+   */
   public UserAgent(String operatingSystem, String fwVersion, String buildNumber) {
     headerMap =
         initHeadersMap(
@@ -49,6 +77,16 @@ public class UserAgent {
     uuid = UUID.randomUUID().toString();
   }
 
+  /**
+   * Creates an identity by parsing a user agent string produced by {@link #toString()}, for example
+   * {@code frostwire-1.2.2-build-117-REL_vL2R-0_4.2.2_17}: the pieces separated by dashes are taken
+   * as version, build and OS.
+   *
+   * @param frostwireUserAgentString the user agent string; must have at least 5 dash-separated
+   *     parts
+   * @param uuid the session id to keep
+   * @throws ArrayIndexOutOfBoundsException if the string has fewer than 5 dash-separated parts
+   */
   public UserAgent(String frostwireUserAgentString, String uuid) {
     String[] split = frostwireUserAgentString.split("-");
     // frostwire-1.2.2-build-117-REL_vL2R-0_4.2.2_17
@@ -67,10 +105,15 @@ public class UserAgent {
     this.uuid = uuid;
   }
 
+  /**
+   * Returns the mutable map with the three identity fields under {@link #OS_KEY}, {@link
+   * #FW_VERSION_KEY} and {@link #BUILD_KEY}, sent as HTTP headers to FrostClick.
+   */
   public Map<String, String> getHeadersMap() {
     return headerMap;
   }
 
+  /** Returns the user agent string {@code frostwire-<version>-build-<build>-<os>}. */
   public String toString() {
     return "frostwire-"
         + headerMap.get(FW_VERSION_KEY)
@@ -80,6 +123,10 @@ public class UserAgent {
         + headerMap.get(OS_KEY);
   }
 
+  /**
+   * Returns the random session id this identity was created with; FrostClick receives it as the
+   * {@code sessionId} header.
+   */
   public String getUUID() {
     return uuid;
   }

@@ -22,12 +22,22 @@ import com.frostwire.search.SearchResult;
 import java.util.Comparator;
 
 /**
+ * Utility for combining {@link SearchFilter}s.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SearchFilters {
   private SearchFilters() {}
 
+  /**
+   * Combines two filters: a result is accepted only if both accept it, its key is the pair of both
+   * keys, and results are ordered by the first filter's comparator and then by the second's.
+   *
+   * @param f1 the first filter
+   * @param f2 the second filter
+   * @return the combined filter
+   */
   public static SearchFilter add(SearchFilter f1, SearchFilter f2) {
     return new AddFilter(f1, f2);
   }

@@ -19,9 +19,20 @@
 package com.frostwire.search;
 
 /**
+ * Fetches the .torrent metadata that a magnet link points to. It is installed with {@link
+ * CrawlCacheManager#setMagnetDownloader(MagnetDownloader)} and used when crawling torrent results
+ * that only have a magnet.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface MagnetDownloader {
+  /**
+   * Downloads the torrent metadata of a magnet link; blocks until it has it or the timeout expires.
+   *
+   * @param magnet the magnet URI
+   * @param timeout how long to wait, in seconds (callers pass 20)
+   * @return the bencoded torrent metadata, or null if it could not be fetched
+   */
   byte[] download(String magnet, int timeout);
 }

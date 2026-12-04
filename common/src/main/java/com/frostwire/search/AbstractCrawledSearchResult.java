@@ -21,13 +21,24 @@ package com.frostwire.search;
 import com.frostwire.licenses.License;
 
 /**
+ * Base class for a result found by crawling inside a {@link CrawlableSearchResult} (for example one
+ * file of a torrent or one file listed on a details page). It delegates details URL, source,
+ * license and creation time to the parent result it was crawled from.
+ *
  * @author gubatron
  * @author aldenml
  */
 public abstract class AbstractCrawledSearchResult<T extends CrawlableSearchResult>
     extends AbstractSearchResult implements CrawledSearchResult {
+  /** The crawlable result this one was found in, never reassigned. */
   protected final T parent;
 
+  /**
+   * Creates a crawled result that belongs to {@code parent}.
+   *
+   * @param parent the crawlable result this one was found in; must not be null, every delegated
+   *     getter dereferences it
+   */
   public AbstractCrawledSearchResult(T parent) {
     this.parent = parent;
   }

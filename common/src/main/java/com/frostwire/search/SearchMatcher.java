@@ -32,22 +32,51 @@ import com.frostwire.regex.Matcher;
 public final class SearchMatcher {
   private final Matcher matcher;
 
+  /**
+   * Wraps a matcher.
+   *
+   * @param matcher the matcher to read matches from
+   */
   public SearchMatcher(Matcher matcher) {
     this.matcher = matcher;
   }
 
+  /**
+   * Wraps a matcher; same as the constructor.
+   *
+   * @param matcher the matcher to read matches from
+   */
   public static SearchMatcher from(Matcher matcher) {
     return new SearchMatcher(matcher);
   }
 
+  /**
+   * Advances to the next match of the wrapped matcher.
+   *
+   * @return true if another match was found
+   */
   public boolean find() {
     return matcher.find();
   }
 
+  /**
+   * Returns a copy of a capture group of the current match, so the page HTML is not kept alive by
+   * the substring.
+   *
+   * @param group the group index; 0 is the whole match
+   * @return the matched text, or null if the group did not participate in the match
+   */
   public String group(int group) {
     return copy(matcher.group(group));
   }
 
+  /**
+   * Returns a copy of a named capture group of the current match.
+   *
+   * @param group the group name
+   * @return the matched text, or null if the pattern has no group with that name or it did not
+   *     participate in the match
+   */
   public String group(String group) {
     if (matcher.hasGroup(group)) {
       return copy(matcher.group(group));

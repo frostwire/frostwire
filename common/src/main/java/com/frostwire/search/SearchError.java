@@ -19,6 +19,9 @@
 package com.frostwire.search;
 
 /**
+ * An error reported to a {@link SearchListener}: a numeric code and a message. {@link
+ * SearchPerformer} uses code {@code -1} for unexpected exceptions.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -26,15 +29,23 @@ public final class SearchError {
   private final int code;
   private final String message;
 
+  /**
+   * Creates an error.
+   *
+   * @param code error code, {@code -1} when there is no specific one
+   * @param message description of what failed
+   */
   public SearchError(int code, String message) {
     this.code = code;
     this.message = message;
   }
 
+  /** Returns the error code. */
   public int code() {
     return code;
   }
 
+  /** Returns the description of the failure. */
   public String message() {
     return message;
   }

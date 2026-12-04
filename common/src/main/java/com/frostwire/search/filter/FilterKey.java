@@ -19,10 +19,17 @@
 package com.frostwire.search.filter;
 
 /**
+ * Identifies a group of results produced by a {@link SearchFilter}, and decides the order of the
+ * groups in a {@link SearchView}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface FilterKey extends Comparable<FilterKey> {
+  /**
+   * The key of results that belong to no particular group; it displays as an empty string and is
+   * only equal to itself, any other key compares as smaller than it.
+   */
   FilterKey NULL =
       new FilterKey() {
         @Override
@@ -39,5 +46,6 @@ public interface FilterKey extends Comparable<FilterKey> {
         }
       };
 
+  /** Returns the label to show for the group. */
   String display();
 }

@@ -42,10 +42,15 @@ public final class SearchEngine {
     this.factory = factory;
   }
 
+  /** Returns the stable identifier of this engine, the key clients use for its enabled setting. */
   public SearchEngineID getId() {
     return id;
   }
 
+  /**
+   * Returns the name shown to the user, which is also the source name results from this engine
+   * carry (for example {@code "TPB"} or {@code "Archive.org"}).
+   */
   public String getName() {
     return name;
   }
@@ -60,6 +65,11 @@ public final class SearchEngine {
     return isOffered() && adapter.isEnabled(id);
   }
 
+  /**
+   * Stores the user's choice for this engine through the client's {@link SearchEngineAdapter}.
+   *
+   * @param enabled true to include the engine in searches
+   */
   public void setEnabled(boolean enabled) {
     adapter.setEnabled(id, enabled);
   }

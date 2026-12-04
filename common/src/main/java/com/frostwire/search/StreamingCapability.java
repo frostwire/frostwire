@@ -19,12 +19,15 @@
 package com.frostwire.search;
 
 /**
- * Streaming capability metadata composed into FileSearchResult. Represents the optional streaming
- * capability.
+ * Streaming capability composed into a {@link CompositeFileSearchResult}.
  *
+ * @param url the URL the media can be streamed from
+ *     <p>Streaming capability metadata composed into FileSearchResult. Represents the optional
+ *     streaming capability.
  * @author gubatron
  */
 public record StreamingCapability(String url) {
+  /** Returns the URL the media can be streamed from. */
   public String getUrl() {
     return url;
   }

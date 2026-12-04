@@ -26,6 +26,13 @@ import java.util.HashMap;
 import java.util.Map;
 import org.apache.commons.io.FilenameUtils;
 
+/**
+ * A media file Telluride found on a page, ready to download over HTTP with the headers the site
+ * requires. Rows from a video page carry the file URL; rows from a playlist only carry the entry's
+ * page. {@link #getSource()} is {@code "Cloud:"} followed by the yt-dlp extractor name. A video row
+ * may also carry a hidden audio sibling to mux in, or be flagged to be downloaded by running
+ * Telluride itself.
+ */
 public class TellurideSearchResult implements HttpSearchResult {
   private final String id;
   private final String title;
@@ -59,6 +66,22 @@ public class TellurideSearchResult implements HttpSearchResult {
   private long muxAudioFilesize;
   private Map<String, String> muxAudioHeaders;
 
+  /**
+   * Creates a downloadable row.
+   *
+   * @param _id the video id on its site
+   * @param _title title shown to the user; double spaces and unicode characters outside the basic
+   *     set are removed
+   * @param _filename file name to save as; sanitized for the file system
+   * @param _source source name, {@code "Cloud:"} plus the extractor
+   * @param _detailsUrl the page the media is on
+   * @param _downloadUrl direct URL of the file
+   * @param _thumbnail thumbnail URL, may be null
+   * @param _fileSize size in bytes, 0 when unknown
+   * @param _creationTime upload time in milliseconds since the epoch
+   * @param _httpHeaders request headers needed for the download, copied into an unmodifiable map;
+   *     may be null
+   */
   public TellurideSearchResult(
       String _id,
       String _title,
@@ -82,6 +105,17 @@ public class TellurideSearchResult implements HttpSearchResult {
     httpHeaders = copyHttpHeaders(_httpHeaders);
   }
 
+  /**
+   * Creates a playlist entry row: it has no download URL and no size, and its file name is the
+   * title, since it is only a pointer to a page that has to be searched again.
+   *
+   * @param _id the video id on its site
+   * @param _title title shown to the user
+   * @param _source source name, {@code "Cloud:"} plus the extractor
+   * @param _detailsUrl the entry's page
+   * @param _thumbnail thumbnail URL, may be null
+   * @param _creationTime upload time in milliseconds since the epoch
+   */
   public TellurideSearchResult(
       String _id,
       String _title,
@@ -101,6 +135,7 @@ public class TellurideSearchResult implements HttpSearchResult {
     httpHeaders = null;
   }
 
+  /** Returns the video id on its site, as yt-dlp reports it. */
   public String getId() {
     return id;
   }
@@ -150,22 +185,44 @@ public class TellurideSearchResult implements HttpSearchResult {
     return fileSize;
   }
 
+  /**
+   * Returns the unmodifiable headers to send when downloading, or null for playlist entries and
+   * Telluride-downloaded rows.
+   */
   public Map<String, String> getHttpHeaders() {
     return httpHeaders;
   }
 
+  /**
+   * Returns true if downloading this row means running Telluride on the details page instead of
+   * fetching {@link #getDownloadUrl()} over HTTP.
+   */
   public boolean isDownloadedByTelluride() {
     return downloadedByTelluride;
   }
 
+  /**
+   * Marks the row as one Telluride must download itself.
+   *
+   * @param value true to download through Telluride
+   */
   public void setDownloadedByTelluride(boolean value) {
     downloadedByTelluride = value;
   }
 
+  /**
+   * Returns true if Telluride should keep only the audio of the page; only meaningful together with
+   * {@link #isDownloadedByTelluride()}.
+   */
   public boolean isTellurideAudioOnly() {
     return tellurideAudioOnly;
   }
 
+  /**
+   * Marks the row as audio-only for a Telluride download.
+   *
+   * @param value true to extract just the audio
+   */
   public void setTellurideAudioOnly(boolean value) {
     tellurideAudioOnly = value;
   }
@@ -183,14 +240,25 @@ public class TellurideSearchResult implements HttpSearchResult {
     return muxAudioUrl;
   }
 
+  /**
+   * Returns the file extension of the hidden audio sibling, for example {@code m4a} or {@code
+   * webm}; null when there is none.
+   */
   public String getMuxAudioExt() {
     return muxAudioExt;
   }
 
+  /**
+   * Returns the size in bytes of the hidden audio sibling, 0 when there is none or it is unknown.
+   */
   public long getMuxAudioFilesize() {
     return muxAudioFilesize;
   }
 
+  /**
+   * Returns the unmodifiable HTTP headers for downloading the audio sibling, null when there is
+   * none.
+   */
   public Map<String, String> getMuxAudioHeaders() {
     return muxAudioHeaders;
   }

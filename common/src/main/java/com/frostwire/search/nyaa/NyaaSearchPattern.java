@@ -52,6 +52,7 @@ public class NyaaSearchPattern implements SearchPattern {
               + " class=\"text-center\">(?<seeds>.*?)</td>");
   private static final int MAX_RESULTS = 75;
 
+  /** Creates the pattern; it keeps no state. Search results are limited to 75 per page. */
   public NyaaSearchPattern() {}
 
   @Override

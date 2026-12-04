@@ -30,6 +30,10 @@ import java.util.Map;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Base of the performers that query a website over HTTP. It holds the domain, the keywords (raw,
+ * tokenized and URL-encoded) and an HTTP client, and offers {@code fetch}, {@code post} and {@code
+ * fetchBytes} helpers that use the search user agent and the performer's timeout.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -62,10 +66,18 @@ public abstract class WebSearchPerformer extends AbstractSearchPerformer {
     this.client = HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH);
   }
 
+  /**
+   * Tells whether a file name has an audio or video extension the player can stream (mp3, ogg, wma,
+   * wmv, m4a, aac, flac, mp4, flv, mov, mpg, mpeg, 3gp, m4v, webm). The comparison is
+   * case-sensitive, so upper-case extensions do not match.
+   *
+   * @param filename the file name
+   */
   public static boolean isStreamable(String filename) {
     return Arrays.asList(STREAMABLE_EXTENSIONS).contains(FilenameUtils.getExtension(filename));
   }
 
+  /** Returns the keywords URL-encoded, ready to insert in a search URL. */
   public String getEncodedKeywords() {
     return encodedKeywords;
   }
@@ -85,11 +97,27 @@ public abstract class WebSearchPerformer extends AbstractSearchPerformer {
     return fetch(url, null, null);
   }
 
+  /**
+   * Performs an HTTP GET with the performer's timeout and user agent.
+   *
+   * @param url the URL to fetch
+   * @param cookie value for the Cookie header, may be null
+   * @param customHeaders extra request headers, may be null
+   * @return the response body
+   * @throws IOException if the request fails
+   */
   public String fetch(String url, String cookie, Map<String, String> customHeaders)
       throws IOException {
     return client.get(url, timeout, DEFAULT_USER_AGENT, null, cookie, customHeaders);
   }
 
+  /**
+   * Performs an HTTP POST of form data. Failures are logged.
+   *
+   * @param url the URL to post to
+   * @param formData form fields to send
+   * @return the response body, or null if the request failed
+   */
   public String post(String url, Map<String, String> formData) {
     try {
       return client.post(url, timeout, DEFAULT_USER_AGENT, formData);
@@ -99,6 +127,13 @@ public abstract class WebSearchPerformer extends AbstractSearchPerformer {
     }
   }
 
+  /**
+   * Performs an HTTP POST with {@code application/json} content. Failures are logged.
+   *
+   * @param url the URL to post to
+   * @param jsonContent the JSON body
+   * @return the response body, or null if the request failed
+   */
   public String postJson(String url, String jsonContent) {
     try {
       return client.post(url, timeout, DEFAULT_USER_AGENT, jsonContent, "application/json", false);
@@ -118,6 +153,14 @@ public abstract class WebSearchPerformer extends AbstractSearchPerformer {
     return fetchBytes(url, null, timeout);
   }
 
+  /**
+   * Downloads binary content over HTTP(S).
+   *
+   * @param url the URL; anything not starting with {@code htt} yields null
+   * @param referrer value for the Referer header, may be null
+   * @param timeout timeout in milliseconds
+   * @return the bytes received
+   */
   protected final byte[] fetchBytes(String url, String referrer, int timeout) {
     if (url.startsWith("htt")) { // http(s)
       return client.getBytes(url, timeout, DEFAULT_USER_AGENT, referrer);
@@ -126,14 +169,20 @@ public abstract class WebSearchPerformer extends AbstractSearchPerformer {
     }
   }
 
+  /** Returns the domain of the site this performer searches. */
   public String getDomainName() {
     return domainName;
   }
 
+  /**
+   * Returns the distinct lower-case keyword tokens, see {@link
+   * PerformersHelper#tokenizeSearchKeywords(String)}.
+   */
   public List<String> getKeywords() {
     return keywordsList;
   }
 
+  /** Returns the keywords as the user typed them. */
   public String getKeywordsString() {
     return keywords;
   }

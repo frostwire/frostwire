@@ -26,12 +26,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * A paged web performer that can crawl its results: it downloads the torrent or page behind a
+ * result, keeps what it downloaded in the shared {@link CrawlCache}, remembers URLs that failed for
+ * ten minutes, and reports the results found inside. A performer crawls at most the number of
+ * results it was created with.
+ *
  * @author gubatron
  * @author aldenml
  */
 public abstract class CrawlPagedWebSearchPerformer<T extends CrawlableSearchResult>
     extends PagedWebSearchPerformer {
+  /**
+   * Multipliers from size units ({@code bytes}, {@code B}, {@code KB}, {@code MB}, {@code GB}) to
+   * bytes, powers of 1024.
+   */
   protected static final Map<String, Integer> UNIT_TO_BYTES;
+
   private static final Logger LOG = Logger.getLogger(CrawlPagedWebSearchPerformer.class);
   private static final int DEFAULT_CRAWL_TIMEOUT = 10000; // 10 seconds.
   private static final int FAILED_CRAWL_URL_CACHE_LIFETIME = 600000; // 10 minutes.
@@ -51,20 +61,42 @@ public abstract class CrawlPagedWebSearchPerformer<T extends CrawlableSearchResu
 
   private final java.util.concurrent.atomic.AtomicInteger numCrawls;
 
+  /**
+   * Creates the performer.
+   *
+   * @param domainName domain of the site searched
+   * @param token identifier of the search
+   * @param keywords the user's search keywords
+   * @param timeout HTTP timeout in milliseconds for the search pages
+   * @param pages number of result pages to request
+   * @param numCrawls maximum number of results this performer will crawl; once used up {@link
+   *     #crawl(CrawlableSearchResult)} does nothing
+   */
   public CrawlPagedWebSearchPerformer(
       String domainName, long token, String keywords, int timeout, int pages, int numCrawls) {
     super(domainName, token, keywords, timeout, pages);
     this.numCrawls = new java.util.concurrent.atomic.AtomicInteger(numCrawls);
   }
 
+  /**
+   * Sets the cache shared by all crawling performers.
+   *
+   * @param cache the cache, or null to disable caching
+   */
   public static void setCache(CrawlCache cache) {
     CrawlPagedWebSearchPerformer.cache = cache;
   }
 
+  /** Returns the downloader used to resolve magnet links while crawling, null when none is set. */
   public static MagnetDownloader getMagnetDownloader() {
     return magnetDownloader;
   }
 
+  /**
+   * Sets the downloader used to resolve magnet links while crawling.
+   *
+   * @param magnetDownloader the downloader, or null to make magnet crawls fail
+   */
   public static void setMagnetDownloader(MagnetDownloader magnetDownloader) {
     CrawlPagedWebSearchPerformer.magnetDownloader = magnetDownloader;
   }
@@ -79,6 +111,9 @@ public abstract class CrawlPagedWebSearchPerformer<T extends CrawlableSearchResu
     return byteArrayToLong(arr, 0, 0, 0, Long.SIZE / Byte.SIZE);
   }
 
+  /**
+   * Clears the shared crawl cache set with {@link #setCache(CrawlCache)}; does nothing without one.
+   */
   public static void clearCache() {
     CrawlCache c = cache;
     if (c != null) {
@@ -86,6 +121,7 @@ public abstract class CrawlPagedWebSearchPerformer<T extends CrawlableSearchResu
     }
   }
 
+  /** Returns the number of entries in the shared crawl cache, 0 when none is set. */
   public static long getCacheNumEntries() {
     CrawlCache c = cache;
     if (c != null) {
@@ -94,6 +130,7 @@ public abstract class CrawlPagedWebSearchPerformer<T extends CrawlableSearchResu
     return 0;
   }
 
+  /** Returns the size in bytes of the shared crawl cache, 0 when none is set. */
   public static long getCacheSize() {
     CrawlCache c = cache;
     if (c != null) {
@@ -229,8 +266,23 @@ public abstract class CrawlPagedWebSearchPerformer<T extends CrawlableSearchResu
     }
   }
 
+  /**
+   * Returns the URL to download for crawling a result: a .torrent URL, a magnet link or a page.
+   * When null, {@link #crawlResult(CrawlableSearchResult, byte[])} is called with null data.
+   *
+   * @param sr the result to crawl
+   */
   protected abstract String getCrawlUrl(T sr);
 
+  /**
+   * Turns the downloaded data into results. An empty list marks the URL as failed in the cache.
+   *
+   * @param sr the result being crawled
+   * @param data the downloaded bytes, null when {@link #getCrawlUrl(CrawlableSearchResult)}
+   *     returned null
+   * @return the results found, or null to report nothing
+   * @throws Exception if the data cannot be parsed; the cached copy is then discarded
+   */
   protected abstract List<? extends SearchResult> crawlResult(T sr, byte[] data) throws Exception;
 
   private byte[] fetchMagnet(String magnet) {

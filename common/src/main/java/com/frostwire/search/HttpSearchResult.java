@@ -19,9 +19,12 @@
 package com.frostwire.search;
 
 /**
+ * A file result that can be downloaded over plain HTTP(S) from a single URL.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface HttpSearchResult extends FileSearchResult {
+  /** Returns the URL the file is downloaded from. */
   String getDownloadUrl();
 }

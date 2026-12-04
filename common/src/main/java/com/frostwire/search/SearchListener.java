@@ -21,13 +21,34 @@ package com.frostwire.search;
 import java.util.List;
 
 /**
+ * Receives the results, errors and end of searches run through a {@link SearchManager} or a
+ * performer. Callbacks arrive on search worker threads, not on a UI thread.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface SearchListener {
+  /**
+   * Called when a performer found results.
+   *
+   * @param token identifier of the search
+   * @param results the results, in the order found
+   */
   void onResults(long token, List<? extends SearchResult> results);
 
+  /**
+   * Called when the search with this token was stopped. {@link SearchManager} calls it once no task
+   * of the search is left, whether they finished or were stopped.
+   *
+   * @param token identifier of the search
+   */
   void onStopped(long token);
 
+  /**
+   * Called when a search failed.
+   *
+   * @param token identifier of the search
+   * @param error what went wrong
+   */
   void onError(long token, SearchError error);
 }

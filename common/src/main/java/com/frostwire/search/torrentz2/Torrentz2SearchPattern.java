@@ -53,6 +53,7 @@ public class Torrentz2SearchPattern implements SearchPattern {
       Pattern.compile(
           "(?is)seeders</span>.*?<span\\s+class=\"font-medium\">(?<seeders>\\d+)</span>");
 
+  /** Creates the pattern; it keeps no state. */
   public Torrentz2SearchPattern() {}
 
   @Override

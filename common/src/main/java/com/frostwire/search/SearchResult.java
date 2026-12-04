@@ -21,20 +21,36 @@ package com.frostwire.search;
 import com.frostwire.licenses.License;
 
 /**
+ * One row of a search: what to show (name, source, thumbnail, license, date) and where to read
+ * more. Subtypes add what is needed to download or play it, see {@link FileSearchResult}, {@link
+ * HttpSearchResult} and {@link StreamableSearchResult}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface SearchResult {
+  /** Returns the title shown to the user in the results table. */
   String getDisplayName();
 
+  /** Returns the URL of the page that describes this result on its source site. */
   String getDetailsUrl();
 
+  /**
+   * Returns when the content was published, in milliseconds since the epoch, or {@code -1} when the
+   * source does not say.
+   */
   long getCreationTime();
 
+  /**
+   * Returns the name of the engine or site that produced this result, such as {@code "TPB"} or
+   * {@code "Archive.org"}.
+   */
   String getSource();
 
+  /** Returns the content license reported by the source; {@code Licenses.UNKNOWN} when none. */
   License getLicense();
 
+  /** Returns the URL of a preview image, or null when the source has none. */
   String getThumbnailUrl();
 
   /**

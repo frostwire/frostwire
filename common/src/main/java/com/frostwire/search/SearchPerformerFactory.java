@@ -21,8 +21,11 @@ package com.frostwire.search;
 import com.frostwire.util.UrlUtils;
 
 /**
- * Factory for creating ISearchPerformer instances with appropriate patterns and strategies. Creates
- * V2 SearchPerformer concrete instances that implement the ISearchPerformer interface.
+ * Factory for the generic {@link SearchPerformer}, so an engine is described by a {@link
+ * SearchPattern} (and optionally a {@link CrawlingStrategy}) instead of a subclass.
+ *
+ * <p>Factory for creating ISearchPerformer instances with appropriate patterns and strategies.
+ * Creates V2 SearchPerformer concrete instances that implement the ISearchPerformer interface.
  *
  * @author gubatron
  */

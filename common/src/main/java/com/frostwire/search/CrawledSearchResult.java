@@ -19,9 +19,12 @@
 package com.frostwire.search;
 
 /**
+ * A result that was found by crawling inside another result, which it keeps as its parent.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface CrawledSearchResult extends SearchResult {
+  /** Returns the crawlable result this one was found in. */
   CrawlableSearchResult getParent();
 }

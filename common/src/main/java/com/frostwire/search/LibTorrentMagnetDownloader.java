@@ -21,6 +21,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
+ * {@link MagnetDownloader} backed by the libtorrent session of {@code BTEngine}. It also has static
+ * helpers that read FrostWire's extra magnet parameters ({@code x.pe}, {@code x.hp}, {@code x.hc}).
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -28,8 +31,18 @@ public class LibTorrentMagnetDownloader implements MagnetDownloader {
 
   private static final Logger LOG = Logger.getLogger(LibTorrentMagnetDownloader.class);
 
+  /** Creates a downloader; it holds no state, every call goes to the shared {@code BTEngine}. */
   public LibTorrentMagnetDownloader() {}
 
+  /**
+   * Fetches the torrent metadata of a magnet link through {@code BTEngine.fetchMagnet}, using the
+   * system temp folder as scratch space; blocks until it has the metadata or the timeout expires.
+   *
+   * @param magnet the magnet URI
+   * @param timeout how long to wait, in seconds
+   * @return the metadata bytes as {@code BTEngine} returns them, possibly null when it could not be
+   *     fetched
+   */
   public byte[] download(String magnet, int timeout) {
     return BTEngine.getInstance().fetchMagnet(magnet, timeout, getTempDir());
   }
@@ -105,6 +118,12 @@ public class LibTorrentMagnetDownloader implements MagnetDownloader {
     return "1".equals(value) || "true".equalsIgnoreCase(value);
   }
 
+  /**
+   * Returns the system temporary directory. It creates and immediately deletes a temp file to find
+   * the folder.
+   *
+   * @throws RuntimeException if the temp file cannot be created
+   */
   public static File getTempDir() {
     File fwDummy = null;
     try {

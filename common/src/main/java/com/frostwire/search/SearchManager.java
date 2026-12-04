@@ -33,6 +33,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
+ * Singleton that runs search performers on thread pools and fans their results out to the
+ * registered {@link SearchListener}s and {@link SearchTable}s. Performers that are crawlers run on
+ * a 6-thread pool, the others on a 3-thread pool. Incomplete {@link CrawlableSearchResult}s are not
+ * delivered; they are crawled first and delivered once the crawl yields results.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -77,10 +82,18 @@ public final class SearchManager {
     this.tables = Collections.synchronizedList(new ArrayList<>(16));
   }
 
+  /** Returns the single instance, created on first use. */
   public static SearchManager getInstance() {
     return Loader.INSTANCE;
   }
 
+  /**
+   * Installs its own listener on the performer and queues it to run. A null performer is only
+   * logged.
+   *
+   * @param performer the performer to run; its token must not be negative
+   * @throws IllegalArgumentException if the performer's token is negative
+   */
   public void perform(final ISearchPerformer performer) {
     if (performer != null) {
       if (performer.getToken() < 0) {
@@ -116,6 +129,10 @@ public final class SearchManager {
     }
   }
 
+  /**
+   * Stops every task of every search. Each performer is told to stop; the listeners get {@code
+   * onStopped} when the last task of a search ends.
+   */
   public void stop() {
     stopTasks();
     // Do NOT call OkHttpClientWrapper.cancelAllRequests() here — it
@@ -132,6 +149,11 @@ public final class SearchManager {
     }
   }
 
+  /**
+   * Stops sending search events to a listener added with {@link #addListener(SearchListener)}.
+   *
+   * @param listener the listener to remove
+   */
   public void removeListener(SearchListener listener) {
     listeners.remove(listener);
   }

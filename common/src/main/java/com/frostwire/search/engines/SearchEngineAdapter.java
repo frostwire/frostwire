@@ -18,6 +18,12 @@ public interface SearchEngineAdapter {
   /** The user's setting for the engine; each client maps ids to the keys it already stores. */
   boolean isEnabled(SearchEngineID id);
 
+  /**
+   * Stores the user's setting for the engine.
+   *
+   * @param id the engine
+   * @param enabled true to include the engine in searches
+   */
   void setEnabled(SearchEngineID id, boolean enabled);
 
   /**

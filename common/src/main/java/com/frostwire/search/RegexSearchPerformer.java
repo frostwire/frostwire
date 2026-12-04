@@ -21,13 +21,30 @@ package com.frostwire.search;
 import com.frostwire.regex.Pattern;
 
 /**
+ * A performer that extracts results from a page with a regular expression. {@link
+ * PerformersHelper#searchPageHelper(RegexSearchPerformer, String, int)} drives the matching.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface RegexSearchPerformer<T extends SearchResult> extends ISearchPerformer {
+  /**
+   * Returns the primary pattern; each match is turned into a result by {@link
+   * #fromMatcher(SearchMatcher)}.
+   */
   Pattern getPattern();
 
+  /**
+   * Returns a fallback pattern used only when the primary pattern produced no results, or null if
+   * there is none.
+   */
   Pattern getAltPattern();
 
+  /**
+   * Builds a result from the current match.
+   *
+   * @param matcher the matcher positioned on a match of {@link #getPattern()}
+   * @return the result, or null to skip this match
+   */
   T fromMatcher(SearchMatcher matcher);
 }

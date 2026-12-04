@@ -27,14 +27,24 @@ import java.util.List;
  * @author gubatron
  */
 public class CrawlableCapability {
+  /** The results found by crawling, or null until the crawl has finished. */
   public List<FileSearchResult> children;
+
+  /** True once the crawl finished and {@link #children} has been set. */
   public boolean isComplete;
 
+  /** Creates a capability for a result that has not been crawled: no children and not complete. */
   public CrawlableCapability() {
     this.children = null;
     this.isComplete = false;
   }
 
+  /**
+   * Creates a capability with an explicit crawl state.
+   *
+   * @param children the crawled results, may be null when not crawled yet
+   * @param isComplete true if the crawl has finished
+   */
   public CrawlableCapability(List<FileSearchResult> children, boolean isComplete) {
     this.children = children;
     this.isComplete = isComplete;

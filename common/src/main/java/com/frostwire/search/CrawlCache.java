@@ -19,19 +19,43 @@
 package com.frostwire.search;
 
 /**
+ * Persistent byte cache for crawl results (for example downloaded .torrent files or crawled pages),
+ * keyed by string. It is installed with {@link CrawlCacheManager#setCache(CrawlCache)}; the desktop
+ * backs it with a database and Android with disk files.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface CrawlCache {
+  /**
+   * Returns the data stored under {@code key}, or null when there is none.
+   *
+   * @param key the cache key
+   */
   byte[] get(String key);
 
+  /**
+   * Stores {@code data} under {@code key}, replacing or ignoring an existing entry as the
+   * implementation decides.
+   *
+   * @param key the cache key
+   * @param data the bytes to keep
+   */
   void put(String key, byte[] data);
 
+  /**
+   * Removes the entry stored under {@code key}, if any.
+   *
+   * @param key the cache key
+   */
   void remove(String key);
 
+  /** Removes every entry from the cache. */
   void clear();
 
+  /** Returns the number of entries currently stored. */
   long numEntries();
 
+  /** Returns the total size of the stored data in bytes. */
   long sizeInBytes();
 }

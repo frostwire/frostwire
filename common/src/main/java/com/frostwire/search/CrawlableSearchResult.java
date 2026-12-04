@@ -19,9 +19,17 @@
 package com.frostwire.search;
 
 /**
+ * A result that may need a second, deeper request (a crawl) before it can be shown. {@link
+ * SearchManager} hands results whose {@link #isComplete()} is false to the performer's {@code
+ * crawl} method instead of delivering them to the listeners.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface CrawlableSearchResult extends SearchResult {
+  /**
+   * Returns true if this result is ready to be shown as is, false if it still has to be crawled
+   * first.
+   */
   boolean isComplete();
 }

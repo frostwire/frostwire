@@ -20,13 +20,40 @@ package com.frostwire.search.telluride;
 
 import java.util.List;
 
+/**
+ * Client callbacks of a {@link TellurideSearchPerformer}: the parsed metadata, the final results
+ * and failures.
+ */
 public interface TellurideSearchPerformerListener {
+  /**
+   * Called when the Telluride executable is missing, not a file or not executable.
+   *
+   * @param e the exception describing which check failed
+   */
   void onTellurideBinaryNotFound(IllegalArgumentException e);
 
+  /**
+   * Called with the yt-dlp metadata of a single video, before the results are chosen from it.
+   *
+   * @param token identifier of the search
+   * @param result the parsed metadata
+   */
   void onTellurideJSONResult(
       final long token, final TellurideSearchPerformer.TellurideJSONResult result);
 
+  /**
+   * Called when Telluride failed or found nothing to download.
+   *
+   * @param token identifier of the search
+   * @param errorMessage description of the problem
+   */
   void onError(final long token, final String errorMessage);
 
+  /**
+   * Called with the final results of a request, possibly an empty list.
+   *
+   * @param token identifier of the search
+   * @param results the rows to show
+   */
   void onSearchResults(final long token, final List<TellurideSearchResult> results);
 }

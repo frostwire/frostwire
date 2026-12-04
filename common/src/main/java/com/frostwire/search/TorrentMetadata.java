@@ -19,24 +19,33 @@
 package com.frostwire.search;
 
 /**
- * Torrent-specific metadata composed into FileSearchResult. Represents the optional torrent
- * capability.
+ * Torrent capability composed into a {@link CompositeFileSearchResult}.
  *
+ * @param url the .torrent or magnet URL
+ * @param hash the info hash, as the source reports it
+ * @param seeds number of seeds the source reports
+ * @param referrerUrl page the torrent was found on, sent as referrer when downloading
+ *     <p>Torrent-specific metadata composed into FileSearchResult. Represents the optional torrent
+ *     capability.
  * @author gubatron
  */
 public record TorrentMetadata(String url, String hash, int seeds, String referrerUrl) {
+  /** Returns the .torrent or magnet URL. */
   public String getUrl() {
     return url;
   }
 
+  /** Returns the info hash as the source reported it. */
   public String getHash() {
     return hash;
   }
 
+  /** Returns the number of seeds the source reported. */
   public int getSeeds() {
     return seeds;
   }
 
+  /** Returns the page the torrent was found on. */
   public String getReferrerUrl() {
     return referrerUrl;
   }

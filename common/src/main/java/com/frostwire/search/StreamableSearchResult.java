@@ -19,9 +19,15 @@
 package com.frostwire.search;
 
 /**
+ * A result whose content can be played directly from a URL, without downloading it first.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface StreamableSearchResult extends SearchResult {
+  /**
+   * Returns the URL the media can be streamed from; may be null, the desktop checks for null before
+   * offering preview.
+   */
   String getStreamUrl();
 }

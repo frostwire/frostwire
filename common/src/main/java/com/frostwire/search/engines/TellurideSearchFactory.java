@@ -17,6 +17,12 @@ import com.frostwire.search.ISearchPerformer;
 @FunctionalInterface
 public interface TellurideSearchFactory {
   /**
+   * Creates the Telluride performer for one request.
+   *
+   * @param token identifier of the search
+   * @param pageUrl URL of the page whose media should be listed
+   * @param playlistMode list a playlist's items instead of the page's media
+   * @return the performer, or null when Telluride is not available on this client
    * @param playlistMode list a playlist's items instead of the page's media
    * @return the performer, or null when Telluride is not available on this client
    */

@@ -113,18 +113,22 @@ public class SearchTimeoutException extends IOException {
     return isSearchTimeout(throwable.getCause());
   }
 
+  /** Returns the name of the performer or pattern that timed out. */
   public String getPerformerName() {
     return performerName;
   }
 
+  /** Returns the domain that timed out, or {@code "unknown"}. */
   public String getDomain() {
     return domain;
   }
 
+  /** Returns the full URL that timed out, or {@code "unknown"}. */
   public String getUrl() {
     return url;
   }
 
+  /** Returns the timeout that expired in milliseconds, 0 when it was not known. */
   public int getTimeoutMs() {
     return timeoutMs;
   }

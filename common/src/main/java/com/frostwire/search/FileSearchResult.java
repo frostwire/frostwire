@@ -19,13 +19,18 @@
 package com.frostwire.search;
 
 /**
+ * A search result that stands for one file, with a file name and a size.
+ *
  * @author gubatron
  * @author aldenml
  */
 public interface FileSearchResult extends SearchResult {
+  /** Value of {@link #getSize()} when the source did not report a size. */
   long UNKNOWN_SIZE = -1;
 
+  /** Returns the name of the file, including its extension when known. */
   String getFilename();
 
+  /** Returns the size of the file in bytes, or {@link #UNKNOWN_SIZE} when not known. */
   long getSize();
 }

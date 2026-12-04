@@ -86,6 +86,31 @@ public class CompositeFileSearchResult implements FileSearchResult {
         Optional.empty());
   }
 
+  /**
+   * Creates a result with every field, including the optional capabilities. Null Optionals are
+   * treated as empty. The result is immutable except for the crawled children (see {@link
+   * #setCrawlableChildren(List)}).
+   *
+   * @param displayName title shown in the results table
+   * @param filename file name, see {@link #getFilename()}
+   * @param size size in bytes, {@code -1} when unknown
+   * @param detailsUrl page with more information about the result
+   * @param source name of the search engine or site that produced it
+   * @param creationTime publication time in milliseconds since the epoch, {@code -1} if unknown
+   * @param license license of the content, null is reported as unknown
+   * @param thumbnailUrl thumbnail image URL, may be null
+   * @param preliminary true if a second step is needed before downloading, see {@link
+   *     #isPreliminary()}
+   * @param viewCount view count, if the source has one
+   * @param torrent torrent data, present for torrent results
+   * @param httpDownloadUrl direct download URL, present for HTTP downloads
+   * @param streaming streaming data, present for streamable results
+   * @param crawlable crawl state, present for results that can be crawled
+   * @param distributedSourcePeerPub 32-byte Ed25519 public key of the peer that supplied this row
+   *     in distributed search
+   * @throws IllegalArgumentException if {@code distributedSourcePeerPub} is present and not 32
+   *     bytes long
+   */
   public CompositeFileSearchResult(
       String displayName,
       String filename,
@@ -164,65 +189,92 @@ public class CompositeFileSearchResult implements FileSearchResult {
   }
 
   // File-specific accessors
+  /** Returns the file name, which may be null if the builder never set one. */
   public String getFilename() {
     return filename;
   }
 
+  /** Returns the size in bytes, {@code -1} ({@link #UNKNOWN_SIZE}) when not known. */
   public long getSize() {
     return size;
   }
 
   // Torrent-specific accessors (null-safe via Optional)
+  /** Returns the .torrent or magnet URL, or empty when this is not a torrent result. */
   public Optional<String> getTorrentUrl() {
     return torrent != null ? Optional.ofNullable(torrent.getUrl()) : Optional.empty();
   }
 
+  /** Returns the torrent info hash, or empty when this is not a torrent result. */
   public Optional<String> getTorrentHash() {
     return torrent != null ? Optional.ofNullable(torrent.getHash()) : Optional.empty();
   }
 
+  /**
+   * Returns the number of seeds reported by the source, or empty when this is not a torrent result.
+   */
   public Optional<Integer> getSeeds() {
     return torrent != null ? Optional.ofNullable(torrent.getSeeds()) : Optional.empty();
   }
 
+  /** Returns the page the torrent was found on, or empty when this is not a torrent result. */
   public Optional<String> getReferrerUrl() {
     return torrent != null ? Optional.ofNullable(torrent.getReferrerUrl()) : Optional.empty();
   }
 
+  /** Returns true if this result carries torrent metadata. */
   public boolean isTorrent() {
     return torrent != null;
   }
 
+  /** Returns the direct download URL, or empty if the result is not an HTTP download. */
   public Optional<String> getHttpDownloadUrl() {
     return httpDownloadUrl != null ? Optional.of(httpDownloadUrl) : Optional.empty();
   }
 
+  /** Returns true if the result has a direct HTTP download URL. */
   public boolean isHttpDownloadable() {
     return httpDownloadUrl != null;
   }
 
   // Streaming-specific accessors
+  /** Returns the URL the media can be streamed from, or empty if the result is not streamable. */
   public Optional<String> getStreamUrl() {
     return streaming != null ? Optional.ofNullable(streaming.getUrl()) : Optional.empty();
   }
 
+  /** Returns true if the result has a streaming capability. */
   public boolean isStreamable() {
     return streaming != null;
   }
 
   // Crawlable-specific accessors
+  /**
+   * Returns the results found by crawling, or empty when the result is not crawlable. The list
+   * inside the Optional is null (and {@code Optional.of} throws {@code NullPointerException}) if
+   * the result is crawlable but has not been crawled yet, so check {@link #isCrawlComplete()}
+   * first.
+   */
   public Optional<List<FileSearchResult>> getCrawledChildren() {
     return crawlable != null ? Optional.of(crawlable.children) : Optional.empty();
   }
 
+  /** Returns true if the result can be crawled and has not been crawled yet. */
   public boolean isCrawlable() {
     return crawlable != null && !crawlable.isComplete;
   }
 
+  /** Returns true if the result is crawlable and its crawl has finished. */
   public boolean isCrawlComplete() {
     return crawlable != null && crawlable.isComplete;
   }
 
+  /**
+   * Stores the results found by crawling and marks the crawl as complete. Does nothing when the
+   * result has no crawlable capability. Not synchronized.
+   *
+   * @param children the crawled results
+   */
   public void setCrawlableChildren(List<FileSearchResult> children) {
     if (crawlable != null) {
       crawlable.children = children;
@@ -230,6 +282,7 @@ public class CompositeFileSearchResult implements FileSearchResult {
     }
   }
 
+  /** Returns the view count reported by the source, or empty when it has none. */
   public Optional<Integer> getViewCount() {
     return viewCount != null ? Optional.of(viewCount) : Optional.empty();
   }
@@ -242,10 +295,18 @@ public class CompositeFileSearchResult implements FileSearchResult {
   }
 
   // Builder pattern for easier construction
+  /**
+   * Returns a new {@link Builder} with no fields set, size and creation time at {@code -1} and not
+   * preliminary.
+   */
   public static Builder builder() {
     return new Builder();
   }
 
+  /**
+   * Fluent builder for {@link CompositeFileSearchResult}. Not thread-safe; every setter returns
+   * this builder.
+   */
   public static class Builder {
     private String displayName;
     private String filename;
@@ -263,96 +324,192 @@ public class CompositeFileSearchResult implements FileSearchResult {
     private StreamingCapability streaming;
     private CrawlableCapability crawlable;
 
+    /**
+     * Sets the title shown in the results table.
+     *
+     * @param displayName the title
+     */
     public Builder displayName(String displayName) {
       this.displayName = displayName;
       return this;
     }
 
+    /**
+     * Sets the file name.
+     *
+     * @param filename the file name, with extension when known
+     */
     public Builder filename(String filename) {
       this.filename = filename;
       return this;
     }
 
+    /**
+     * Sets the file size.
+     *
+     * @param size size in bytes, {@code -1} when unknown (the default)
+     */
     public Builder size(long size) {
       this.size = size;
       return this;
     }
 
+    /**
+     * Sets the URL of the page that describes the result.
+     *
+     * @param detailsUrl the page URL
+     */
     public Builder detailsUrl(String detailsUrl) {
       this.detailsUrl = detailsUrl;
       return this;
     }
 
+    /**
+     * Sets the name of the engine or site that produced the result.
+     *
+     * @param source the source name
+     */
     public Builder source(String source) {
       this.source = source;
       return this;
     }
 
+    /**
+     * Sets the publication time.
+     *
+     * @param creationTime milliseconds since the epoch, {@code -1} when unknown (the default)
+     */
     public Builder creationTime(long creationTime) {
       this.creationTime = creationTime;
       return this;
     }
 
+    /**
+     * Sets the content license; when never set the result reports the unknown license.
+     *
+     * @param license the license
+     */
     public Builder license(License license) {
       this.license = license;
       return this;
     }
 
+    /**
+     * Sets the thumbnail image URL.
+     *
+     * @param thumbnailUrl the URL, may be null
+     */
     public Builder thumbnailUrl(String thumbnailUrl) {
       this.thumbnailUrl = thumbnailUrl;
       return this;
     }
 
+    /**
+     * Marks whether the result needs a second step before it can be downloaded.
+     *
+     * @param preliminary true for preliminary results; false by default
+     */
     public Builder preliminary(boolean preliminary) {
       this.preliminary = preliminary;
       return this;
     }
 
+    /**
+     * Adds the torrent capability.
+     *
+     * @param torrent the torrent metadata
+     */
     public Builder torrent(TorrentMetadata torrent) {
       this.torrent = torrent;
       return this;
     }
 
+    /**
+     * Adds the torrent capability from its parts.
+     *
+     * @param url the .torrent or magnet URL
+     * @param hash the info hash
+     * @param seeds number of seeds reported by the source
+     * @param referrerUrl page the torrent was found on
+     */
     public Builder torrent(String url, String hash, int seeds, String referrerUrl) {
       this.torrent = new TorrentMetadata(url, hash, seeds, referrerUrl);
       return this;
     }
 
+    /**
+     * Records which peer supplied this row in distributed search. The array is copied.
+     *
+     * @param peerPub the 32-byte Ed25519 public key; {@link #build()} fails if the length differs,
+     *     null clears it
+     */
     public Builder distributedSourcePeerPub(byte[] peerPub) {
       this.distributedSourcePeerPub = peerPub == null ? null : peerPub.clone();
       return this;
     }
 
+    /**
+     * Adds the direct HTTP download capability.
+     *
+     * @param url the download URL
+     */
     public Builder download(String url) {
       this.httpDownloadUrl = url;
       return this;
     }
 
+    /**
+     * Adds the streaming capability.
+     *
+     * @param streaming the streaming metadata
+     */
     public Builder streaming(StreamingCapability streaming) {
       this.streaming = streaming;
       return this;
     }
 
+    /**
+     * Adds the streaming capability from a URL.
+     *
+     * @param url the URL the media can be streamed from
+     */
     public Builder streaming(String url) {
       this.streaming = new StreamingCapability(url);
       return this;
     }
 
+    /**
+     * Adds the crawlable capability.
+     *
+     * @param crawlable the crawl state
+     */
     public Builder crawlable(CrawlableCapability crawlable) {
       this.crawlable = crawlable;
       return this;
     }
 
+    /** Adds the crawlable capability in its initial state: not crawled yet, no children. */
     public Builder crawlable() {
       this.crawlable = new CrawlableCapability();
       return this;
     }
 
+    /**
+     * Sets the view count.
+     *
+     * @param viewCount number of views reported by the source
+     */
     public Builder viewCount(int viewCount) {
       this.viewCount = viewCount;
       return this;
     }
 
+    /**
+     * Creates the result from the values set so far.
+     *
+     * @return a new result
+     * @throws IllegalArgumentException if a distributed source key was set and is not 32 bytes long
+     */
     public CompositeFileSearchResult build() {
       return new CompositeFileSearchResult(
           displayName,

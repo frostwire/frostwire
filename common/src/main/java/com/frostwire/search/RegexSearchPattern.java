@@ -34,12 +34,19 @@ public abstract class RegexSearchPattern implements SearchPattern {
   private static final Logger LOG = Logger.getLogger(RegexSearchPattern.class);
   private static final int DEFAULT_MAX_RESULTS = 100;
 
+  /** Maximum number of results {@link #parseResults(String)} takes from one response. */
   protected final int maxResults;
 
+  /** Creates a pattern that returns at most 100 results per response. */
   public RegexSearchPattern() {
     this(DEFAULT_MAX_RESULTS);
   }
 
+  /**
+   * Creates a pattern with a custom result limit.
+   *
+   * @param maxResults maximum number of results taken from one response
+   */
   public RegexSearchPattern(int maxResults) {
     this.maxResults = maxResults;
   }

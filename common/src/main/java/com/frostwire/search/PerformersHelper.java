@@ -36,6 +36,10 @@ import java.util.Set;
 import org.jetbrains.annotations.Nullable;
 
 /**
+ * Static helpers shared by the search performers: regex page matching, torrent crawling into file
+ * results, magnet info hash extraction, HTML trimming, keyword tokenizing and relevance text
+ * normalization.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -44,6 +48,10 @@ public final class PerformersHelper {
   private static final Pattern MAGNET_HASH_PATTERN =
       Pattern.compile("magnet\\:\\?xt\\=urn\\:btih\\:([a-fA-F0-9]{40})");
 
+  /**
+   * Lower-case words (English, Spanish and German) too common to be useful when matching keywords
+   * against a result; the UI relevance code removes them from keyword tokens.
+   */
   public static Set<String> stopwords =
       Set.of(
           // English
@@ -162,6 +170,15 @@ public final class PerformersHelper {
 
   private PerformersHelper() {}
 
+  /**
+   * Runs the performer's primary pattern over a page and, if that finds nothing, its alternative
+   * pattern.
+   *
+   * @param performer supplies the patterns and turns matches into results
+   * @param page the (reduced) HTML; if null a warning is logged and an empty list returned
+   * @param regexMaxResults stop after this many results per pattern
+   * @return the results found, never null
+   */
   public static List<? extends SearchResult> searchPageHelper(
       RegexSearchPerformer<?> performer, String page, int regexMaxResults) {
     List<SearchResult> result = new LinkedList<>();
@@ -255,11 +272,28 @@ public final class PerformersHelper {
     }
   }
 
+  /**
+   * Parses a .torrent file and returns one crawled result per real file in it, skipping padding and
+   * hidden files.
+   *
+   * @param performer used to stop early when it is stopped
+   * @param sr the torrent result being crawled
+   * @param data the bencoded torrent metadata; null yields an empty list
+   * @return the file results of the torrent
+   * @throws RuntimeException if {@code data} cannot be bdecoded
+   */
   public static List<? extends SearchResult> crawlTorrentInfo(
       ISearchPerformer performer, TorrentCrawlableSearchResult sr, byte[] data) {
     return crawlTorrentInfo(performer, sr, data, false);
   }
 
+  /**
+   * Extracts the info hash from a magnet link of the form {@code magnet:?xt=urn:btih:} followed by
+   * 40 hex digits.
+   *
+   * @param url the magnet URL
+   * @return the hash in lower case, or null if the URL has no 40-digit hex hash
+   */
   public static String parseInfoHash(String url) {
     String result = null;
     final SearchMatcher matcher = SearchMatcher.from(MAGNET_HASH_PATTERN.matcher(url));
@@ -273,6 +307,15 @@ public final class PerformersHelper {
     return result;
   }
 
+  /**
+   * Cuts a page down to the region between two offsets.
+   *
+   * @param html the page
+   * @param prefixOffset start index (inclusive), or {@code -1} to discard the page
+   * @param suffixOffset end index (exclusive), or {@code -1} to discard the page
+   * @return the substring, the whole page when the offsets cover it, or null when either offset is
+   *     {@code -1} or the prefix is after the suffix
+   */
   public static String reduceHtml(String html, int prefixOffset, int suffixOffset) {
     if (prefixOffset == -1 || suffixOffset == -1) {
       html = null;
@@ -291,6 +334,13 @@ public final class PerformersHelper {
     return html;
   }
 
+  /**
+   * Splits keywords into distinct lower-case, accent-stripped tokens after removing punctuation and
+   * common site noise such as {@code www.} and {@code .com}.
+   *
+   * @param keywords the user's keywords, may be null
+   * @return the tokens in no particular order, empty for null or blank input
+   */
   public static List<String> tokenizeSearchKeywords(@Nullable String keywords) {
     if (keywords == null || keywords.trim().isEmpty()) {
       return new ArrayList<>(0);
@@ -300,6 +350,13 @@ public final class PerformersHelper {
     return new ArrayList<>(normalizeTokens(tokens));
   }
 
+  /**
+   * Builds the text relevance matching runs on: display name, the parent's display name for crawled
+   * results and the file name for file results, cleaned of punctuation and HTML entities,
+   * accent-stripped and lower-cased.
+   *
+   * @param sr the result
+   */
   public static String searchResultAsNormalizedString(SearchResult sr) {
     StringBuilder sb = new StringBuilder();
 
@@ -525,6 +582,14 @@ public final class PerformersHelper {
     return a == b ? 0 : 1;
   }
 
+  /**
+   * Counts how many of the tokens appear as substrings of the text.
+   *
+   * @param normalizedResult text produced by {@link #searchResultAsNormalizedString(SearchResult)},
+   *     may be null
+   * @param searchTokens tokens from {@link #tokenizeSearchKeywords(String)}
+   * @return the number of tokens contained in the text, 0 for null or empty text
+   */
   public static int countMatchedTokens(String normalizedResult, List<String> searchTokens) {
     int count = 0;
     if (normalizedResult != null && !normalizedResult.isEmpty()) {

@@ -24,6 +24,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 
 /**
+ * Groups results by their source name, in the order of the given {@link SourceKey}s, and accepts
+ * every result. Inside a group results are ordered by seeds, with non-torrent results counting as 0
+ * seeds; results with the same seed count compare as equal.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -38,6 +42,12 @@ public final class SourceFilter implements SearchFilter {
 
   private final HashMap<String, SourceKey> keys;
 
+  /**
+   * Creates a filter for known sources. Results from a source without a key go to the {@link
+   * FilterKey#NULL} group.
+   *
+   * @param keys one key per source, which carry the group order and label
+   */
   public SourceFilter(SourceKey... keys) {
     this.keys = new HashMap<>();
     for (SourceKey k : keys) {

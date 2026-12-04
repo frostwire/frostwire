@@ -22,6 +22,12 @@ import com.frostwire.regex.Matcher;
 import com.frostwire.regex.Pattern;
 import com.frostwire.util.Logger;
 
+/**
+ * Interprets the output lines of a Telluride process and dispatches them to a {@link
+ * TellurideListener}. In download mode it recognizes the destination lines and the progress line;
+ * in metadata-only mode it collects every line and hands the JSON object to the listener when
+ * {@link #done()} is called.
+ */
 public final class TellurideParser {
   static final Logger LOG = Logger.getLogger(TellurideParser.class);
   static final String DECIMAL_GROUP_FORMAT = "(?<%s>\\d{1,3}\\.\\d{1,3})";
@@ -50,6 +56,13 @@ public final class TellurideParser {
     sb = new StringBuilder();
   }
 
+  /**
+   * Handles one line of process output. A line containing {@code ERROR:} goes to {@code onError}.
+   * In metadata-only mode every other line is accumulated; otherwise destination and progress lines
+   * are reported and anything else is ignored.
+   *
+   * @param line one line of output, without the line terminator
+   */
   public void parse(String line) {
     if (line.contains("ERROR:")) {
       processListener.onError(line);
@@ -95,6 +108,12 @@ public final class TellurideParser {
     }
   }
 
+  /**
+   * Signals that the process output has ended. In metadata-only mode the collected text from its
+   * first opening brace on is delivered with {@code onMeta}; when there is no JSON, or the listener
+   * throws, {@code onError} is called with a "could not find downloadable media" message. Does
+   * nothing in download mode.
+   */
   public void done() {
     if (metaOnly) {
       String JSON = sb.toString();

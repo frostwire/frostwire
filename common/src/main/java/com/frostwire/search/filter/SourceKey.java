@@ -19,6 +19,8 @@
 package com.frostwire.search.filter;
 
 /**
+ * Group key for a search source (engine name); keys are ordered by an explicit ordinal.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -27,12 +29,19 @@ public final class SourceKey implements FilterKey {
   private final int ordinal;
   private String display;
 
+  /**
+   * Creates a key whose label starts as the source name.
+   *
+   * @param source the source name as {@link SearchResult#getSource()} returns it
+   * @param ordinal position of this group among the others, smaller first
+   */
   public SourceKey(String source, int ordinal) {
     this.source = source;
     this.ordinal = ordinal;
     this.display = source;
   }
 
+  /** Returns the source name the key matches. */
   public String source() {
     return source;
   }
@@ -42,6 +51,11 @@ public final class SourceKey implements FilterKey {
     return display;
   }
 
+  /**
+   * Changes the label shown for this source, for example to a translated or decorated name.
+   *
+   * @param value the new label
+   */
   public void display(String value) {
     this.display = value;
   }
