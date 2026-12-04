@@ -113,6 +113,33 @@ class ResourceManagerAnimatedImagePreloadTest {
     assertTrue(icons.isEmpty(), "status bar icons not preloaded at startup: " + icons);
   }
 
+  /**
+   * The tray icon's name is built at run time ("frosticon", plus "_linux" on Linux), so the literal
+   * scan above never saw it: the first window restore loaded the GIF on the EDT and waited for the
+   * image fetcher (Icebase #f521b0ccc089). Both names are preloaded, first, and exist.
+   */
+  @Test
+  void theTrayIconIsPreloadedOffTheEdt() throws Exception {
+    String tray =
+        Files.readString(
+            Path.of("src/main/java/com/limegroup/gnutella/gui/notify/TrayNotifier.java"),
+            StandardCharsets.UTF_8);
+    assertTrue(tray.contains("\"frosticon\""), "TrayNotifier no longer names the tray icon");
+    assertTrue(tray.contains("\"_linux\""), "TrayNotifier no longer has the Linux variant");
+    assertEquals(List.of("frosticon", "frosticon_linux"), ResourceManager.TRAY_THEME_IMAGES);
+    for (String name : ResourceManager.TRAY_THEME_IMAGES) {
+      assertTrue(isThemeImage(name), name + " is not a theme image");
+    }
+
+    ResourceManager.TRAY_THEME_IMAGES.forEach(ResourceManager::forgetThemeImage);
+    Thread worker = new Thread(ResourceManager::preloadStartupThemeImages, "startup");
+    worker.start();
+    worker.join(30_000);
+    for (String name : ResourceManager.TRAY_THEME_IMAGES) {
+      assertTrue(ResourceManager.isThemeImageCached(name), name + " was not preloaded");
+    }
+  }
+
   @Test
   void thePreloadCachesEachAnimatedImageOffTheEdt() throws Exception {
     Thread worker = new Thread(ResourceManager::preloadStartupThemeImages, "startup");

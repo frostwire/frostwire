@@ -214,16 +214,27 @@ public final class ResourceManager {
   static final List<String> LIBRARY_TREE_THEME_IMAGES = List.of("save");
 
   /**
-   * Loads {@link #ANIMATED_THEME_IMAGES}, {@link #STATUS_BAR_THEME_IMAGES}, {@link
-   * #SEARCH_SOURCE_THEME_IMAGES}, {@link #LIBRARY_TABLE_THEME_IMAGES}, {@link
-   * #LIBRARY_TREE_THEME_IMAGES} and the theme images behind {@link #SEARCH_BUTTON_ICONS}, {@link
-   * #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS} into the theme-image cache. Call it
-   * off the EDT, at startup before the main window is built, so the EDT finds them cached. Only
-   * this synchronized cache is filled; the button icon cache stays EDT-only.
+   * The system tray icon (TrayNotifier picks "frosticon", or "frosticon_linux" on Linux). The first
+   * window restore asked for it on the EDT: "frosticon" is a GIF, so its ImageIcon waited in
+   * MediaTracker.waitForID for the image fetcher thread, and the tray's class initializer ran in
+   * the middle of it (Icebase #f521b0ccc089). The name is built at run time, so the literal scan of
+   * the animated images did not see it. First in the preload: the window is restored first.
+   */
+  static final List<String> TRAY_THEME_IMAGES = List.of("frosticon", "frosticon_linux");
+
+  /**
+   * Loads {@link #TRAY_THEME_IMAGES}, {@link #ANIMATED_THEME_IMAGES}, {@link
+   * #STATUS_BAR_THEME_IMAGES}, {@link #SEARCH_SOURCE_THEME_IMAGES}, {@link
+   * #LIBRARY_TABLE_THEME_IMAGES}, {@link #LIBRARY_TREE_THEME_IMAGES} and the theme images behind
+   * {@link #SEARCH_BUTTON_ICONS}, {@link #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS}
+   * into the theme-image cache. Call it off the EDT, at startup before the main window is built, so
+   * the EDT finds them cached. Only this synchronized cache is filled; the button icon cache stays
+   * EDT-only.
    */
   static void preloadStartupThemeImages() {
     for (List<String> names :
         List.of(
+            TRAY_THEME_IMAGES,
             ANIMATED_THEME_IMAGES,
             STATUS_BAR_THEME_IMAGES,
             SEARCH_SOURCE_THEME_IMAGES,
