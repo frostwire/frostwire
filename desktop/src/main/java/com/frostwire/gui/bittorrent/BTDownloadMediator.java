@@ -585,9 +585,10 @@ public final class BTDownloadMediator
     menu.add(new SkinMenuItem(BTDownloadActions.REMOVE_TORRENT_ACTION));
     menu.add(new SkinMenuItem(BTDownloadActions.REMOVE_TORRENT_AND_DATA_ACTION));
     menu.add(new SkinMenuItem(removeYouTubeAction));
+    menu.addSeparator();
+    menu.add(TransferNetworkMenu.create());
     SkinMenu advancedMenu = BTDownloadMediatorAdvancedMenuFactory.createAdvancedSubMenu();
     if (advancedMenu != null) {
-      menu.addSeparator();
       menu.add(advancedMenu);
     }
     return menu;
@@ -705,6 +706,8 @@ public final class BTDownloadMediator
     updateMediaUIAsync(dl, isTransferFinished);
     // Read libtorrent rate limits off the EDT so the right-click menu can show them instantly
     BTDownloadMediatorAdvancedMenuFactory.prefetchSpeedLimits();
+    // ... and the network modes of the selected torrents, for the I2P submenu
+    TransferNetworkMenu.prefetch();
 
     removeYouTubeAction.setEnabled(isHttpTransfer(dl));
     BTDownloadActions.REMOVE_TORRENT_ACTION.setEnabled(!isHttpTransfer(dl));
