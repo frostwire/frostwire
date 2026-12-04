@@ -22,6 +22,11 @@ import com.frostwire.gui.filters.TableLineFilter;
 import com.limegroup.gnutella.gui.GUIUtils;
 
 /**
+ * Table filter of the results tab driven by the seeds slider, the size slider and the keywords box.
+ * Slider positions are on a 0 to 1000 scale relative to the smallest and largest seeds and size
+ * seen so far in the tab; the filter also tracks those extremes and updates the slider labels as a
+ * side effect of {@link #allow(SearchResultDataLine)}, so it is meant to be used from the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -56,6 +61,12 @@ public final class GeneralResultFilter implements TableLineFilter<SearchResultDa
     _maxSize = Integer.MAX_VALUE;
   }
 
+  /**
+   * Returns whether the row passes all three conditions: its seeds are inside the seeds slider
+   * range, its size is inside the size slider range, and every space separated keyword occurs
+   * (case-insensitively) in its display name, extension or source name. As a side effect it widens
+   * the seen minimum and maximum seeds and size and refreshes the slider labels when they change.
+   */
   public boolean allow(SearchResultDataLine node) {
     boolean seedsNeedUpdate = false;
     int seeds = node.getSeeds();

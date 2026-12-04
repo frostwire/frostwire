@@ -92,6 +92,11 @@ public abstract class FWAbstractJPanelTableCellRenderer extends JPanel
     }
   }
 
+  /**
+   * Cancels the edit in progress on the table this renderer last painted for, if any. Called when
+   * the mouse moves over the renderer and before refreshing it, so a cell editor sharing the same
+   * look does not leave blank cells.
+   */
   protected void cancelEdit() {
     if (table != null && table.isEditing()) {
       TableCellEditor editor = table.getCellEditor();
@@ -99,8 +104,22 @@ public abstract class FWAbstractJPanelTableCellRenderer extends JPanel
     }
   }
 
+  /**
+   * Refreshes the child components for the cell about to be painted. Called from {@code
+   * getTableCellRendererComponent} on every paint of every cell, on the EDT, so it must be cheap.
+   *
+   * @param dataHolder the cell value, the holder object the column's model returns; may be {@code
+   *     null}
+   * @param table the table being painted
+   * @param row the row index in view coordinates
+   * @param column the column index in view coordinates
+   */
   protected abstract void updateUIData(Object dataHolder, JTable table, int row, int column);
 
+  /**
+   * Returns whether the mouse pointer is currently over {@code row}. Only tables whose UI is a
+   * {@code SkinTableUI} track the pointer; for any other table this is always {@code false}.
+   */
   protected boolean mouseIsOverRow(JTable table, int row) {
     boolean mouseOver = false;
     try {
@@ -114,6 +133,10 @@ public abstract class FWAbstractJPanelTableCellRenderer extends JPanel
     return mouseOver;
   }
 
+  /**
+   * Gives {@code c} the table's font size, keeping the component's own font family and style. Does
+   * nothing if the sizes already match.
+   */
   protected void syncFontSize(JTable table, JComponent c) {
     Font tableFont = table.getFont();
     if (tableFont != null && !tableFont.equals(c.getFont())) {

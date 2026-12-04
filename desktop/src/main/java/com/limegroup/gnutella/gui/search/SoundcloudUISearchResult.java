@@ -27,6 +27,9 @@ import com.limegroup.gnutella.gui.util.PopupUtils;
 import javax.swing.*;
 
 /**
+ * Table adapter for a SoundCloud track. Download resolves the track's download address on a
+ * background thread, then starts the transfer from the EDT and shows the Transfers tab.
+ *
  * @author gubatron
  * @author aldenml
  */

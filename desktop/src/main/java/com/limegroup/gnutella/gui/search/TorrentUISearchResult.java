@@ -26,6 +26,10 @@ import com.limegroup.gnutella.gui.util.PopupUtils;
 import javax.swing.*;
 
 /**
+ * Table adapter for a torrent result. Download opens the torrent (all files, or a file selection
+ * when partial) unless the VPN-drop guard blocks BitTorrent, and the menu offers download, partial
+ * download and the torrent's details page.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -37,6 +41,10 @@ public class TorrentUISearchResult extends AbstractUISearchResult {
     this.sr = sr;
   }
 
+  /**
+   * Returns the torrent URI of the result: the address of its {@code .torrent} file, or a magnet
+   * URI.
+   */
   public String getTorrentUrl() {
     return sr.getTorrentUrl();
   }

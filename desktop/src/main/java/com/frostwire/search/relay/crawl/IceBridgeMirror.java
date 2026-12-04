@@ -54,6 +54,15 @@ public final class IceBridgeMirror {
 
   private IceBridgeMirror() {}
 
+  /**
+   * Command line entry point. Options: {@code --db <path>}, {@code --relay-url <url>}, {@code
+   * --relay-token <t>}, {@code --allow-file <path>}, {@code --allow <ih,ih,...>}, {@code
+   * --mirror-dir <dir>}, {@code --timeout-sec <n>}, {@code --max-total-bytes <n>} (default 20 GiB)
+   * and {@code --dry-run}. Prints the usage and exits with status 1 on invalid arguments; otherwise
+   * exits the JVM with the status of the run.
+   *
+   * @param args the command line arguments
+   */
   public static void main(String[] args) {
     CliOptions options;
     try {

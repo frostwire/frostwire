@@ -129,18 +129,34 @@ public final class KarmaChainTable implements KarmaChainStore {
     return new File(RelayConstants.relayHomeDir(userSettingsDir), LocalIndexTable.DEFAULT_DB_NAME);
   }
 
+  /**
+   * Opens, creating it when missing, the SQLite database {@code dbFile} in WAL mode and creates the
+   * karma tables and indexes. Upgrades an older {@code karma_chain} table in place. The returned
+   * object serializes statements on its single JDBC connection, so it can be shared between
+   * threads.
+   *
+   * @param dbFile the database file; missing parent directories are created
+   * @return the open table
+   * @throws IllegalStateException if the file can not be opened or the schema can not be set up
+   */
   public static KarmaChainTable open(File dbFile) {
     return new KarmaChainTable(dbFile);
   }
 
+  /** Returns the database file this table was opened on. */
   public File path() {
     return path;
   }
 
+  /**
+   * Returns {@code true} until {@link #close()} is called; every data method throws {@link
+   * IllegalStateException} once the table is closed.
+   */
   public boolean isOpen() {
     return open.get();
   }
 
+  /** Closes the JDBC connection. Safe to call more than once; later calls do nothing. */
   public void close() {
     if (!open.compareAndSet(true, false)) {
       return;
@@ -556,13 +572,24 @@ public final class KarmaChainTable implements KarmaChainStore {
     }
   }
 
-  /** Immutable record of a peer's aggregate karma score. */
+  /**
+   * Immutable record of a peer's aggregate karma score: one row of the {@code peer_karma} table.
+   */
   public static final class PeerKarmaScore {
     private final byte[] peerPub;
     private final long totalScore;
     private final int endorsementCount;
     private final long lastEndorsedAt;
 
+    /**
+     * Creates a score snapshot.
+     *
+     * @param peerPub the peer's public key; copied, and {@code null} is stored as an empty array
+     * @param totalScore sum of the score deltas of all endorsements of that peer
+     * @param endorsementCount number of endorsements counted in {@code totalScore}
+     * @param lastEndorsedAt timestamp of the latest endorsement, in the unit of the chain entries'
+     *     timestamp
+     */
     public PeerKarmaScore(
         byte[] peerPub, long totalScore, int endorsementCount, long lastEndorsedAt) {
       this.peerPub = peerPub == null ? new byte[0] : peerPub.clone();
@@ -571,18 +598,25 @@ public final class KarmaChainTable implements KarmaChainStore {
       this.lastEndorsedAt = lastEndorsedAt;
     }
 
+    /** Returns a copy of the peer's public key. */
     public byte[] peerPub() {
       return peerPub.clone();
     }
 
+    /** Returns the sum of the score deltas of every endorsement of the peer. */
     public long totalScore() {
       return totalScore;
     }
 
+    /** Returns how many endorsements make up {@link #totalScore()}. */
     public int endorsementCount() {
       return endorsementCount;
     }
 
+    /**
+     * Returns the timestamp of the peer's most recent endorsement, or 0 if the peer was never
+     * endorsed.
+     */
     public long lastEndorsedAt() {
       return lastEndorsedAt;
     }

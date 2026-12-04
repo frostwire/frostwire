@@ -25,6 +25,13 @@ import java.util.Collections;
 import java.util.List;
 import javax.swing.*;
 
+/**
+ * Keeps the "buddy" components (buttons such as search, clear and popup) that are laid out inside
+ * the left and right ends of a {@link JTextField}. The buddy lists and the outer margin are stored
+ * as client properties of the text field; the actual layout and border adjustment is done by {@link
+ * BuddyLayoutAndBorder}. Adding buddies installs the prompt-capable text UI through {@link
+ * TextUIWrapper}.
+ */
 public class BuddySupport {
   private static final Logger LOG = Logger.getLogger(BuddySupport.class);
   private static final String OUTER_MARGIN = "outerMargin";
@@ -100,6 +107,10 @@ public class BuddySupport {
     return new ArrayList<>();
   }
 
+  /**
+   * Removes every left and right buddy from {@code textField} and from its component hierarchy and
+   * clears the stored buddy lists.
+   */
   public static void removeAll(JTextField textField) {
     List<Component> left = buddies(Position.LEFT, textField);
     for (Component c : left) {
@@ -143,8 +154,11 @@ public class BuddySupport {
     return Box.createHorizontalStrut(width);
   }
 
+  /** Side of the text field on which a buddy component is placed. */
   public enum Position {
+    /** Buddy placed at the leading edge of the text field, before the text. */
     LEFT(BorderLayout.LINE_START),
+    /** Buddy placed at the trailing edge of the text field, after the text. */
     RIGHT(BorderLayout.LINE_END);
 
     private final Object constraint;

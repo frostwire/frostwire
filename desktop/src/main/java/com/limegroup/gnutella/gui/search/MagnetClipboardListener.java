@@ -68,6 +68,7 @@ public class MagnetClipboardListener extends WindowAdapter {
     super();
   }
 
+  /** Returns the single instance, which the main frame registers as its window listener. */
   public static MagnetClipboardListener getInstance() {
     return instance;
   }
@@ -105,7 +106,12 @@ public class MagnetClipboardListener extends WindowAdapter {
   }
 
   /**
-   * @return A magnet link or torrent url. "" if the clipboard has something else.
+   * Reads the clipboard and returns the torrent address it holds, if any. Only the first line is
+   * considered. Blocks on the system clipboard, so call it off the EDT.
+   *
+   * @return the normalized magnet link or torrent URL; the text itself when it is a SoundCloud
+   *     link; {@code ""} when the clipboard has no text; {@code null} when the text is neither (or
+   *     reading it failed)
    */
   public static String getMagnetOrTorrentURLFromClipboard() {
     try {

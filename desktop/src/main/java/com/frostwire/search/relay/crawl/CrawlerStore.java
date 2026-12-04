@@ -141,14 +141,24 @@ public final class CrawlerStore implements AutoCloseable {
     }
   }
 
+  /**
+   * Opens, creating it when missing, the SQLite store at {@code dbFile} and sets up the {@code
+   * presence} and {@code torrents} tables.
+   *
+   * @param dbFile the database file
+   * @return the open store
+   * @throws IllegalStateException if the file can not be opened or the schema can not be set up
+   */
   public static CrawlerStore open(File dbFile) {
     return new CrawlerStore(dbFile);
   }
 
+  /** Returns the database file this store was opened on. */
   public File path() {
     return path;
   }
 
+  /** Returns {@code true} until the store is closed. */
   public boolean isOpen() {
     return open.get();
   }

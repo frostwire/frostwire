@@ -75,6 +75,10 @@ public class SearchInformation {
     return query;
   }
 
+  /**
+   * Returns the text shown as the title of the search tab: the title given at creation, or the
+   * query when none was given.
+   */
   public String getTitle() {
     return title;
   }

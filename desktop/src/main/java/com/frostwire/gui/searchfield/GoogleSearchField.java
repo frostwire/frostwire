@@ -47,6 +47,12 @@ import javax.swing.*;
 import org.limewire.util.StringUtils;
 
 /**
+ * The search box of the Search tab. It is a {@link SearchField} whose autocomplete popup is fed by
+ * Google's (YouTube client) suggestion service instead of a local dictionary, and whose action runs
+ * a FrostWire search: a pasted magnet or torrent URL is opened as a download, anything else starts
+ * a keyword search. Suggestions are fetched on a daemon thread and shown back on the EDT; the
+ * component itself must be used from the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -54,8 +60,15 @@ public class GoogleSearchField extends SearchField {
   private static final String SUGGESTIONS_URL = buildSuggestionsUrl();
   private static final int HTTP_QUERY_TIMEOUT = 1000;
   private SuggestionsThread suggestionsThread;
+
+  /** Localized prompt text shown in an empty search box, {@code "Search or enter target URL"}. */
   public static final String CLOUD_SEARCH_FIELD_HINT_TEXT = I18n.tr("Search or enter target URL");
 
+  /**
+   * Creates the field with an in-memory dictionary, the {@code "Hints by Google"} prompt, regular
+   * search mode and dark text for readability, and wires it with {@link
+   * #initCloudSearchField(GoogleSearchField)}. Call on the EDT.
+   */
   public GoogleSearchField() {
     this.dict = createDefaultDictionary();
     setPrompt(I18n.tr("Hints by Google"));
@@ -78,6 +91,11 @@ public class GoogleSearchField extends SearchField {
         + "&gl=us&gs_rn=23&gs_ri=youtube&ds=yt&cp=2&gs_id=8&callback=google.sbox.p50";
   }
 
+  /**
+   * Requests suggestions for the current text. Cancels any suggestion request still in flight, and
+   * if autocomplete is enabled starts a new background request whose result is shown in the popup
+   * on the EDT. An empty field hides the popup instead.
+   */
   public void autoCompleteInput() {
     String input = getText();
     if (input != null && input.length() > 0) {
@@ -95,10 +113,22 @@ public class GoogleSearchField extends SearchField {
 
   private static String lastClipboardSearchQuery = null;
 
+  /**
+   * Forgets the last magnet or URL that was auto-searched from the clipboard when the field gained
+   * focus, so the same clipboard content can trigger a search again.
+   */
   public static void eraseLastClipboardSearchQuery() {
     lastClipboardSearchQuery = null;
   }
 
+  /**
+   * Wires {@code cloudSearchField} for use as the main search box: registers a {@link
+   * SearchListener} as its action listener, sets the hint prompt, the platform search font, a small
+   * left margin and a maximum height equal to its preferred height, clears the hint text on mouse
+   * click, and adds the clipboard listener that automatically searches a copied {@code http} or
+   * {@code magnet} link when the field gains focus (if the {@code AUTO_SEARCH_CLIPBOARD_URL}
+   * setting is on). Call on the EDT.
+   */
   public static void initCloudSearchField(GoogleSearchField cloudSearchField) {
     cloudSearchField.addActionListener(new GoogleSearchField.SearchListener(cloudSearchField));
     cloudSearchField.setPrompt(CLOUD_SEARCH_FIELD_HINT_TEXT);
@@ -136,6 +166,10 @@ public class GoogleSearchField extends SearchField {
             DesktopParallelExecutor::execute));
   }
 
+  /**
+   * Returns the suggestions popup panel, a scroll pane around an {@code AutoCompleteList}, creating
+   * it on the first call and reusing it afterwards.
+   */
   protected JComponent getPopupComponent() {
     if (entryPanel != null) return entryPanel;
     entryPanel = new JPanel(new GridBagLayout());
@@ -224,13 +258,25 @@ public class GoogleSearchField extends SearchField {
     }
   }
 
+  /**
+   * Action listener of the search box: switches to the Search tab and either opens a typed magnet
+   * or torrent URL as a download or starts a keyword search with the typed text. On a successful
+   * keyword search the text is added to the field's dictionary and the field is cleared.
+   */
   public static class SearchListener implements ActionListener {
     private final GoogleSearchField cloudSearchField;
 
+    /** Creates a listener that reads its query from, and clears, {@code searchField}. */
     public SearchListener(GoogleSearchField searchField) {
       cloudSearchField = searchField;
     }
 
+    /**
+     * Runs the search for the field's current text, as described on the class. A FrostClick or
+     * preview player link carrying a {@code detailsUrl} parameter is first reduced to that decoded
+     * URL. Runs on the EDT; the event may be {@code null}, as when triggered from the clipboard
+     * listener.
+     */
     public void actionPerformed(ActionEvent e) {
       // Keep the query if there was one before switching to the search tab.
       String query = cloudSearchField.getText();

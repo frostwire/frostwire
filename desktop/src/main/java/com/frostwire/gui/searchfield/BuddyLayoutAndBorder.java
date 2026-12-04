@@ -9,6 +9,16 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.BasicBorders.MarginBorder;
 
+/**
+ * Layout manager and border installed on a {@link JTextField} that hosts buddy components (see
+ * {@link BuddySupport}). As a border it wraps the text field's original border and grows its insets
+ * by the widths of the visible left and right buddies plus a 5 pixel gap on the right, so the text
+ * is never painted under a buddy. As a layout manager it places the left buddies from the left edge
+ * and the right buddies from the right edge, each vertically centered. The text field's {@code
+ * border} property is watched so a border set later by the look-and-feel is wrapped again.
+ *
+ * <p>Layout and border calls run on the EDT like any other Swing painting and layout.
+ */
 public class BuddyLayoutAndBorder extends CompoundBorder
     implements LayoutManager, Border, PropertyChangeListener, UIResource {
   private JTextField textField;
@@ -27,6 +37,10 @@ public class BuddyLayoutAndBorder extends CompoundBorder
     textField.addPropertyChangeListener("border", this);
   }
 
+  /**
+   * Returns the text field's original border that this object wraps and paints, or {@code null} if
+   * the field had none or this object is not installed.
+   */
   public Border getBorderDelegate() {
     return borderDelegate;
   }
@@ -46,10 +60,16 @@ public class BuddyLayoutAndBorder extends CompoundBorder
   /** Does nothing. */
   public void addLayoutComponent(String name, Component comp) {}
 
+  /** Returns the same size as {@link #preferredLayoutSize(Container)}. */
   public Dimension minimumLayoutSize(Container parent) {
     return preferredLayoutSize(parent);
   }
 
+  /**
+   * Returns the height of the tallest buddy plus the real border insets and the outer margin, and a
+   * width made only of those insets and margin (the buddies' own widths are accounted for by {@link
+   * #getBorderInsets(Component)}). The text field's UI combines this with its own preferred size.
+   */
   public Dimension preferredLayoutSize(Container parent) {
     Dimension d = new Dimension();
     // height of highest buddy.
@@ -73,6 +93,11 @@ public class BuddyLayoutAndBorder extends CompoundBorder
   /** Does nothing. */
   public void removeLayoutComponent(Component comp) {}
 
+  /**
+   * Positions the visible buddies inside the area left by the border insets and the outer margin:
+   * left buddies are packed from the left edge, right buddies from the right edge after a 5 pixel
+   * padding, each at its preferred size and centered vertically. Invisible buddies are skipped.
+   */
   public void layoutContainer(Container parent) {
     Rectangle visibleRect = getVisibleRect();
     Dimension size;
@@ -193,6 +218,9 @@ public class BuddyLayoutAndBorder extends CompoundBorder
     return insets;
   }
 
+  /**
+   * Returns whether the wrapped border is opaque, or {@code false} when there is no wrapped border.
+   */
   public boolean isBorderOpaque() {
     if (borderDelegate == null) {
       return false;
@@ -200,16 +228,25 @@ public class BuddyLayoutAndBorder extends CompoundBorder
     return borderDelegate.isBorderOpaque();
   }
 
+  /** Paints the wrapped border, if any; this object draws nothing of its own. */
   public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
     if (borderDelegate != null) {
       borderDelegate.paintBorder(c, g, x, y, width, height);
     }
   }
 
+  /**
+   * Called when the text field's {@code border} property changes; wraps the new border unless it is
+   * already this object.
+   */
   public void propertyChange(PropertyChangeEvent evt) {
     replaceBorderIfNecessary();
   }
 
+  /**
+   * Detaches from the text field: removes the border listener, restores the wrapped border and
+   * clears the layout manager. Does nothing when not installed.
+   */
   public void uninstall() {
     if (textField != null) {
       textField.removePropertyChangeListener("border", this);

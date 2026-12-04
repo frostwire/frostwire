@@ -24,6 +24,10 @@ public abstract class TextUIWrapper<UI extends TextUI> {
     this.wrapperClass = wrapperClass;
   }
 
+  /**
+   * Returns the shared wrapper that turns a basic text field UI into a prompt-capable one: a {@link
+   * SearchFieldUI} for {@link JXSearchField} and a {@link BuddyTextFieldUI} for other text fields.
+   */
   public static TextUIWrapper<? extends PromptTextUI> getDefaultWrapper() {
     return defaultWrapper;
   }
@@ -77,6 +81,9 @@ public abstract class TextUIWrapper<UI extends TextUI> {
     textComponent.updateUI();
   }
 
+  /**
+   * The wrapper used by {@link #getDefaultWrapper()}; its single instance is private to this class.
+   */
   public static final class DefaultWrapper extends TextUIWrapper<PromptTextUI> {
     private DefaultWrapper() {
       super(PromptTextUI.class);

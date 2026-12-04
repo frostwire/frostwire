@@ -22,6 +22,11 @@ import javax.swing.*;
 import javax.swing.plaf.SliderUI;
 
 /**
+ * Slider with two thumbs that select a lower and an upper bound of a range, used by the results
+ * filters. Both thumbs share the same minimum and maximum (0 to 100 by default); the lower value is
+ * kept at least 1 below the upper one. The plain {@code getValue}/{@code setValue} of {@link
+ * JSlider} are neutralized: use the lower and upper accessors. Swing component: use on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -29,35 +34,53 @@ public class RangeSlider extends JSlider {
   private int thumbNum;
   private BoundedRangeModel[] sliderModels;
 
+  /** Creates a slider with two thumbs, the lower at 0 and the upper at 100. */
   public RangeSlider() {
     createThumbs(2);
     updateUI();
   }
 
+  /** Returns the position of the lower thumb. */
   public int getLowerValue() {
     return getValueAt(0);
   }
 
+  /** Moves the lower thumb to {@code newValue}, limited to one below the upper thumb. */
   public void setLowerValue(int newValue) {
     setValueAt(newValue, 0);
   }
 
+  /** Returns the position of the upper thumb. */
   public int getUpperValue() {
     return getValueAt(1);
   }
 
+  /** Moves the upper thumb to {@code newValue}, limited to one above the lower thumb. */
   public void setUpperValue(int newValue) {
     setValueAt(newValue, 1);
   }
 
+  /** Returns the number of thumbs, always 2. */
   public int getThumbNum() {
     return thumbNum;
   }
 
+  /**
+   * Returns the position of a thumb.
+   *
+   * @param index 0 for the lower thumb, 1 for the upper thumb
+   */
   public int getValueAt(int index) {
     return getModelAt(index).getValue();
   }
 
+  /**
+   * Moves a thumb, keeping the lower thumb at least 1 below the upper one, and fires the model
+   * change.
+   *
+   * @param newValue the requested position
+   * @param index 0 for the lower thumb, 1 for the upper thumb
+   */
   public void setValueAt(int newValue, int index) {
     if (index == 0) {
       newValue = Math.min(getValueAt(1) - 1, newValue);
@@ -109,6 +132,11 @@ public class RangeSlider extends JSlider {
     // ignore
   }
 
+  /**
+   * Returns the model of a thumb.
+   *
+   * @param index 0 for the lower thumb, 1 for the upper thumb
+   */
   public BoundedRangeModel getModelAt(int index) {
     return sliderModels[index];
   }

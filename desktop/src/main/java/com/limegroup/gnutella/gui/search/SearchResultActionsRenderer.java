@@ -40,6 +40,11 @@ import java.awt.event.MouseListener;
 import javax.swing.*;
 
 /**
+ * Renders the Actions column: play, download (or, for preliminary results, a select-content icon)
+ * and browse-shared-torrents icons, drawn faded and in full color while the mouse is over the row.
+ * Each icon reacts to mouse releases directly, with {@link GenericCellEditor} keeping the cell
+ * live. Swing renderer: runs on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -96,6 +101,10 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
   private byte[] browsableHolderPub;
   private boolean showSolid;
 
+  /**
+   * Creates the renderer and its four icon labels; the icons are loaded from the theme on first
+   * use.
+   */
   public SearchResultActionsRenderer() {
     setupUI();
   }

@@ -50,6 +50,10 @@ public class SourceHolder implements Comparable<SourceHolder> {
     return sourceName;
   }
 
+  /**
+   * Returns the result this Source cell stands for, which the cell renderer opens in the browser
+   * when clicked.
+   */
   public UISearchResult getUISearchResult() {
     return uiSearchResult;
   }

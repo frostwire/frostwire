@@ -76,6 +76,21 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     this(jarPath, identityFile, controlHttpPort, rudpPort, 6888, role, host);
   }
 
+  /**
+   * Constructs a launcher with every option explicit. Nothing is started until {@link #start()}. A
+   * fresh random 256-bit control token is generated for each launcher.
+   *
+   * @param jarPath the {@code icebridge.jar} to run; must not be null
+   * @param identityFile the node identity file passed to the child; must not be null
+   * @param controlHttpPort the control HTTP port (bound on 127.0.0.1), or 0 to let the child choose
+   *     and announce it
+   * @param rudpPort the rUDP port from 0 to 65535, where 0 lets the child choose
+   * @param relayPort the relay port; 0 selects embedder mode, where the parent owns search and the
+   *     child only transports
+   * @param role the daemon role; null or empty means {@code BOTH}
+   * @param host the rUDP bind host; null or empty means {@code 127.0.0.1}
+   * @throws IllegalArgumentException if a file is null or a port is out of range
+   */
   public IceBridgeProcessLauncher(
       File jarPath,
       File identityFile,
@@ -117,10 +132,18 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     this.authToken = com.frostwire.util.Hex.encode(tokenBytes);
   }
 
+  /**
+   * Returns the random hex token this launcher generated for the daemon's control API; the client
+   * returned by {@link #client()} presents it.
+   */
   public String authToken() {
     return authToken;
   }
 
+  /**
+   * Returns the client connected to the child's control port, or {@code null} before the process
+   * has started and its port was announced, and after it was stopped.
+   */
   public IceBridgeClient client() {
     return client;
   }
@@ -135,14 +158,23 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     return controlHttpPort;
   }
 
+  /**
+   * Returns the rUDP port: the one requested in the constructor, where 0 means the child picks its
+   * own.
+   */
   public int rudpPort() {
     return rudpPort;
   }
 
+  /** Returns the relay port passed to the child; 0 means embedder mode. */
   public int relayPort() {
     return relayPort;
   }
 
+  /**
+   * Returns the rUDP bind host given to the child; the control HTTP server always binds to
+   * 127.0.0.1 regardless.
+   */
   public String host() {
     return host;
   }
@@ -657,6 +689,7 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     logDir = null;
   }
 
+  /** Returns whether the child process has been started and is still running. */
   public boolean isAlive() {
     Process current = process;
     return current != null && current.isAlive();
@@ -730,6 +763,10 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
   private Thread supervisor;
   private volatile boolean supervising;
 
+  /**
+   * Returns the temporary directory that receives the child's stdout and stderr, or {@code null}
+   * when no child has been started or it was cleaned up.
+   */
   public File logDir() {
     return logDir;
   }

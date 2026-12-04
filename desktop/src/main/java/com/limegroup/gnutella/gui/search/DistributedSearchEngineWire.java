@@ -39,6 +39,17 @@ public final class DistributedSearchEngineWire {
 
   private DistributedSearchEngineWire() {}
 
+  /**
+   * Installs the four dependencies on the Distributed engine's wiring and clears the cached karma
+   * values of the previous stack. Called when the relay stack starts; replaces any earlier wiring.
+   *
+   * @param localIndex the local half of the search
+   * @param peerDirectory the directory of authenticated peers, also returned by {@link
+   *     #getPeerDirectory()}
+   * @param identity the node's signing keys for search requests
+   * @param transport the IceBridge transport that sends and receives search payloads
+   * @throws IllegalArgumentException if any argument is {@code null}
+   */
   public static synchronized void wire(
       LocalIndex localIndex,
       PeerDirectory peerDirectory,
@@ -75,6 +86,10 @@ public final class DistributedSearchEngineWire {
     }
   }
 
+  /**
+   * Returns the peer directory installed by {@link #wire}, or {@code null} while no relay stack is
+   * wired.
+   */
   public static PeerDirectory getPeerDirectory() {
     return peerDirectoryRef;
   }

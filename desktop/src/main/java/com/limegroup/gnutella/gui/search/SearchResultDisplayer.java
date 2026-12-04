@@ -126,6 +126,11 @@ public final class SearchResultDisplayer implements RefreshListener {
     CancelSearchIconProxy.updateTheme();
   }
 
+  /**
+   * Selects the tab {@code offset} positions away from the selected one, wrapping around at both
+   * ends (for example +1 for next, -1 for previous). Does nothing when the tabs are not built or
+   * there are none. Swing: call on the EDT.
+   */
   public void switchToTabByOffset(int offset) {
     if (tabbedPane != null) {
       tabbedPane.switchToTabByOffset(offset);
@@ -416,6 +421,10 @@ public final class SearchResultDisplayer implements RefreshListener {
     return -1;
   }
 
+  /**
+   * Closes the selected search tab, which also stops the search and releases its panel. Does
+   * nothing when no tab is selected. Swing: call on the EDT.
+   */
   public void closeCurrentTab() {
     int index = tabbedPane.getSelectedIndex();
     if (index != -1) {

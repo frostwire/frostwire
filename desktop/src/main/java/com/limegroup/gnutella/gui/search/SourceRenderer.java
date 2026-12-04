@@ -29,6 +29,11 @@ import javax.swing.*;
 import javax.swing.table.TableCellRenderer;
 
 /**
+ * Renders the Source column: the sanitized source name next to a small icon chosen by the part of
+ * the name before the first {@code -} (for example {@code tpb} or {@code archive.org}, otherwise a
+ * default), with a hand cursor. Clicking it opens the result's details page. Swing renderer: runs
+ * on the EDT.
+ *
  * @author gubatron
  * @author aldenml
  * @author AholicKnight
@@ -65,6 +70,7 @@ public class SourceRenderer extends DefaultTableBevelledCellRenderer implements 
 
   private SourceHolder sourceHolder;
 
+  /** Creates the renderer with a hand cursor and the click listener that opens the details page. */
   public SourceRenderer() {
     setCursor(new Cursor(Cursor.HAND_CURSOR));
     initMouseListener();

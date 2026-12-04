@@ -169,6 +169,10 @@ public final class SearchMediator {
         });
   }
 
+  /**
+   * Returns the single mediator, creating it on the first call (thread-safe). Creation is
+   * lightweight: the results displayer is built later on the EDT.
+   */
   public static SearchMediator instance() {
     if (instance == null) {
       synchronized (SearchMediator.class) {
@@ -447,6 +451,11 @@ public final class SearchMediator {
     return RESULT_COMPONENT_PLACEHOLDER;
   }
 
+  /**
+   * Returns the component that holds the search tabs, creating it on first use (thread-safe,
+   * created at most once). Creation builds Swing components, so the first call should be made on
+   * the EDT.
+   */
   public static SearchResultDisplayer getSearchResultDisplayer() {
     if (RESULT_DISPLAYER == null) {
       synchronized (SearchMediator.class) {
@@ -667,6 +676,11 @@ public final class SearchMediator {
     return SearchText.normalize(token);
   }
 
+  /**
+   * Returns whether {@code url} points to a YouTube (or YouTube Music) playlist, channel, user page
+   * or {@code @handle} page, which hold many videos, as opposed to a single video. Returns {@code
+   * false} for {@code null}.
+   */
   public static boolean isYouTubePlaylistUrl(String url) {
     if (url == null) {
       return false;
@@ -686,6 +700,10 @@ public final class SearchMediator {
     SEARCH_QUEUE.execute(manager::stop);
   }
 
+  /**
+   * Stops the search manager, cancelling every search performer that is still running. Called when
+   * the application exits.
+   */
   public void shutdown() {
     manager.stop();
   }
@@ -750,6 +768,9 @@ public final class SearchMediator {
     }
   }
 
+  /**
+   * Empties the crawl cache of downloaded .torrent files and crawled pages. Failures are ignored.
+   */
   public void clearCache() {
     try {
       CrawlCacheManager.clearCache();
@@ -757,6 +778,7 @@ public final class SearchMediator {
     }
   }
 
+  /** Returns the number of entries in the crawl cache, or 0 when the cache can not be read. */
   public long getTotalTorrents() {
     long r = 0;
     try {

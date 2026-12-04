@@ -149,6 +149,10 @@ public class TableRowFilteredModel extends ResultPanelModel {
     return super.getTotalResults();
   }
 
+  /**
+   * Returns the number of results received by this tab, counting both the rows shown and the ones
+   * currently hidden by filters.
+   */
   public int getTotalResults() {
     return getFilteredResults() + _numResults;
   }

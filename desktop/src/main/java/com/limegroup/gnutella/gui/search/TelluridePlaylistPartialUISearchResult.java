@@ -24,7 +24,20 @@ import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.util.PopupUtils;
 import javax.swing.*;
 
+/**
+ * Table adapter for an entry listed from a YouTube playlist or channel page. Download starts a new
+ * video-typed search on the entry's URL to resolve its formats, and play opens its page. It reports
+ * the extension {@code mp4} so it is counted and shown under the Video media type, and has no info
+ * hash and 0 seeds.
+ */
 public class TelluridePlaylistPartialUISearchResult extends AbstractUISearchResult {
+  /**
+   * Wraps a playlist entry.
+   *
+   * @param sr the entry listed from the playlist
+   * @param se the engine that produced it
+   * @param query the text of the search
+   */
   public TelluridePlaylistPartialUISearchResult(
       TellurideSearchResult sr, SearchEngine se, String query) {
     super(sr, se, query);

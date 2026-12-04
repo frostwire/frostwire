@@ -279,6 +279,11 @@ public final class SchemaBox extends JPanel {
     return selectedButton;
   }
 
+  /**
+   * Hides the image, document, torrent and program media type buttons, leaving the remaining ones
+   * (audio and video among them) visible. Used for tabs whose results can only be audio or video,
+   * such as cloud searches.
+   */
   public void showOnlyAudioVideoSchemaBox() {
     buttonsMap
         .get(NamedMediaType.getFromMediaType(MediaType.getImageMediaType()))

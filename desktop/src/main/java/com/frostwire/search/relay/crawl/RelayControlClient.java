@@ -55,6 +55,14 @@ public final class RelayControlClient {
   private final String relayUrl;
   private final String token;
 
+  /**
+   * Creates a client that uses the shared MISC HTTP client.
+   *
+   * @param relayUrl base URL of the relay's control API; must not be null or blank, a trailing
+   *     slash is dropped
+   * @param token value for the {@code X-IceBridge-Token} header, or null/empty to send none
+   * @throws IllegalArgumentException if {@code relayUrl} is null or blank
+   */
   public RelayControlClient(String relayUrl, String token) {
     this(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.MISC), relayUrl, token);
   }

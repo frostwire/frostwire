@@ -64,6 +64,11 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
   private static final double TOKEN_COMPONENT_WEIGHT = 0.3;
   private static final double SEED_DECAY = 50.0;
 
+  /**
+   * Creates an empty line; call {@link #initialize(UISearchResult)} before using it.
+   *
+   * @param stc the column set that describes this table's columns
+   */
   public SearchResultDataLine(SearchTableColumns stc) {
     COLUMNS = stc;
   }
@@ -90,6 +95,7 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
     computeRankingMetrics();
   }
 
+  /** Returns the file name followed by the seeds in parentheses, for logs and debugging. */
   public String toString() {
     return getFilename() + " (" + getSeeds() + ")";
   }
@@ -147,6 +153,7 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
     return RESULT.getFilename();
   }
 
+  /** Returns the title shown in the Name column. */
   public String getDisplayName() {
     return RESULT.getDisplayName();
   }
@@ -182,6 +189,10 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
     }
   }
 
+  /**
+   * Returns the index of the Name column, the one searched when the user types in the table to jump
+   * to a row.
+   */
   public int getTypeAheadColumn() {
     return SearchTableColumns.NAME_IDX;
   }
@@ -261,24 +272,41 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
     return RESULT;
   }
 
+  /**
+   * Returns the popularity number of the result as reported by the source (seeders for torrents, a
+   * view count for some other sources), 0 when unknown.
+   */
   public int getSeeds() {
     return RESULT.getSeeds();
   }
 
+  /**
+   * Returns the value of the Seeds column: the seeds when greater than 0 and the result is not a
+   * preliminary one that only leads to a secondary search; otherwise {@code null}, which the table
+   * shows blank.
+   */
   public Integer getSeedsAsInteger() {
     int seedValue = RESULT.getSeeds();
     boolean shouldShowSeeds = seedValue > 0 && !isPreliminaryUI(RESULT);
     return shouldShowSeeds ? seedValue : null;
   }
 
+  /**
+   * Returns how well the result matches the search, from 0.0 to 1.0. It combines 80% keyword match
+   * (70% edit distance between the normalized result text and the query, 30% fraction of query
+   * words found) and 20% of a seed score that saturates as seeds grow (about 63% at 50 seeds).
+   * Recomputed by {@link #update()}.
+   */
   public double getRelevanceScore() {
     return relevanceScore;
   }
 
+  /** Returns the info hash of the result, {@code null} when it is not a torrent. */
   public String getHash() {
     return RESULT.getHash();
   }
 
+  /** Returns the engine that produced the result. */
   public SearchEngine getSearchEngine() {
     return RESULT.getSearchEngine();
   }

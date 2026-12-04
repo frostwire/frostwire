@@ -37,6 +37,11 @@ import javax.swing.undo.UndoManager;
 import org.limewire.collection.AutoCompleteDictionary;
 import org.limewire.collection.StringTrieSet;
 
+/**
+ * Search text field with an autocomplete popup, undo support and a context menu, built on {@link
+ * JXSearchField}. Completions come from a dictionary of previously entered strings; subclasses such
+ * as {@link GoogleSearchField} replace the source. Swing component: create and use it on the EDT.
+ */
 public class SearchField extends JXSearchField {
   /** The sole JPopupMenu that's shared among all the text fields. */
   private static JPopupMenu POPUP;
@@ -109,6 +114,7 @@ public class SearchField extends JXSearchField {
   /** Whether or not we tried to show a popup while this wasn't showing */
   private boolean showPending;
 
+  /** Creates the field and initializes its popup, key bindings, undo manager and listeners. */
   public SearchField() {
     init();
   }
@@ -242,6 +248,10 @@ public class SearchField extends JXSearchField {
     dict.addEntry(getText().trim());
   }
 
+  /**
+   * Returns the dictionary completion for the typed prefix {@code s}, or {@code null} when there is
+   * no dictionary, autocomplete is off, or {@code s} is empty.
+   */
   protected String lookup(String s) {
     if (dict != null && getAutoComplete() && !s.equals("")) return dict.lookup(s);
     return null;

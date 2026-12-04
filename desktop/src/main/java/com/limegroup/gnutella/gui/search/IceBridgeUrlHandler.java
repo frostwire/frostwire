@@ -52,6 +52,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.*;
 
+/**
+ * Handles {@code icebridge://<peer public key>/<command>[/args]} links, where the key is 64 hex
+ * characters (a 32 byte Ed25519 key). Supported commands are {@code browse} (opens the peer's
+ * shared catalog), {@code search/<keywords>} (asks that peer directly through the Distributed
+ * engine) and {@code info}. Invalid links and unknown commands show an error dialog. Links arrive
+ * from the clipboard monitor installed by {@link #register()}.
+ */
 public final class IceBridgeUrlHandler {
   private static final Logger LOG = Logger.getLogger(IceBridgeUrlHandler.class);
   private static final String SCHEME = "icebridge://";
@@ -71,6 +78,11 @@ public final class IceBridgeUrlHandler {
 
   private IceBridgeUrlHandler() {}
 
+  /**
+   * Parses {@code url} and runs its command. Ignores {@code null} and empty strings; reports an
+   * error dialog for a malformed link, a bad key or an unknown command. Meant to be called on the
+   * EDT (the clipboard monitor does so).
+   */
   public static void handle(String url) {
     if (url == null || url.isEmpty()) {
       return;
@@ -129,6 +141,12 @@ public final class IceBridgeUrlHandler {
     }
   }
 
+  /**
+   * Makes the handler active, once: installs a window listener on the main frame that watches the
+   * clipboard for {@code icebridge://} links and passes them to {@link #handle(String)}. It does
+   * not register the scheme with the operating system; it only logs what the installer would have
+   * to configure. Later calls do nothing.
+   */
   public static synchronized void register() {
     if (registered) {
       return;

@@ -21,6 +21,9 @@ package com.limegroup.gnutella.gui.search;
 import com.limegroup.gnutella.gui.tables.AbstractTableMediator;
 
 /**
+ * Value of the Actions column of the results table: it carries the {@link UISearchResult} so the
+ * cell renderer can show its play, download and browse icons, and sorts by display name.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -28,19 +31,23 @@ public final class SearchResultActionsHolder implements Comparable<SearchResultA
   private final UISearchResult sr;
   private final String displayName;
 
+  /** Creates the holder for {@code sr}, remembering its display name at this moment. */
   public SearchResultActionsHolder(final UISearchResult sr) {
     this.sr = sr;
     this.displayName = sr.getDisplayName();
   }
 
+  /** Orders holders by the display name of their results, using the table's string comparison. */
   public int compareTo(SearchResultActionsHolder o) {
     return AbstractTableMediator.compare(sr.getDisplayName(), o.sr.getDisplayName());
   }
 
+  /** Returns the search result this Actions cell stands for. */
   public UISearchResult getSearchResult() {
     return sr;
   }
 
+  /** Returns the display name captured when the holder was created. */
   public String toString() {
     return displayName;
   }

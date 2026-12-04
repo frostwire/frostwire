@@ -50,10 +50,16 @@ public final class DesktopSearchEngines {
     executor.execute(DesktopSearchEngines::registry);
   }
 
+  /**
+   * Returns the shared engine registry, building it on the first call. The first call is expensive
+   * (it loads every engine), which is why {@link #prepare(Executor)} builds it off the EDT at
+   * startup.
+   */
   public static SearchEngines registry() {
     return Holder.REGISTRY;
   }
 
+  /** Returns the adapter that connects the shared engines to desktop settings and services. */
   public static DesktopSearchEngineAdapter adapter() {
     return Holder.ADAPTER;
   }
@@ -63,10 +69,18 @@ public final class DesktopSearchEngines {
     return registry().all();
   }
 
+  /**
+   * Returns the engine registered under {@code id}, as {@link SearchEngines#byId} answers (see
+   * there for unknown ids).
+   */
   public static SearchEngine byId(SearchEngineID id) {
     return registry().byId(id);
   }
 
+  /**
+   * Returns the engine with the given name, as {@link SearchEngines#byName} answers (see there for
+   * unknown names).
+   */
   public static SearchEngine byName(String name) {
     return registry().byName(name);
   }

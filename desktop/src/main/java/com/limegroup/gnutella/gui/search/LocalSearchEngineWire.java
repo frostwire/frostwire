@@ -47,6 +47,13 @@ public final class LocalSearchEngineWire {
     }
   }
 
+  /**
+   * Installs {@code index} as the data source of the Local engine, restricted to the transfers the
+   * user shares with this machine.
+   *
+   * @param index the local shared-torrent index
+   * @throws IllegalArgumentException if {@code index} is {@code null}
+   */
   public static void setIndex(LocalIndex index) {
     if (index == null) {
       throw new IllegalArgumentException("index is null");

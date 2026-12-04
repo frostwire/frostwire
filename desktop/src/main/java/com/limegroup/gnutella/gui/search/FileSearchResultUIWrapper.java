@@ -44,6 +44,13 @@ public final class FileSearchResultUIWrapper extends AbstractUISearchResult {
   private final CompositeFileSearchResult searchResult;
   private final String distributedSourcePeerHex;
 
+  /**
+   * Wraps a composite search result for the table.
+   *
+   * @param sr the result produced by the engine
+   * @param se the engine that produced it
+   * @param query the text of the search
+   */
   public FileSearchResultUIWrapper(CompositeFileSearchResult sr, SearchEngine se, String query) {
     super(createFileSearchResultAdapter(sr), se, query);
     this.searchResult = sr;

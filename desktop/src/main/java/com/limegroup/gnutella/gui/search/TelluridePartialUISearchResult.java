@@ -24,8 +24,21 @@ import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.util.PopupUtils;
 import javax.swing.*;
 
+/**
+ * Table adapter for a preliminary result of a Telluride (video site) search, such as a video page
+ * that has not been resolved into downloadable formats yet. Its download starts a new, video-typed
+ * search on the page's URL to list the formats; its seed count is the video's view count and it has
+ * no info hash.
+ */
 public class TelluridePartialUISearchResult<S extends AbstractFileSearchResult>
     extends AbstractUISearchResult {
+  /**
+   * Wraps a partial result.
+   *
+   * @param sr the result from the site search
+   * @param se the engine that produced it
+   * @param query the text of the search
+   */
   public TelluridePartialUISearchResult(S sr, SearchEngine se, String query) {
     super(sr, se, query);
   }

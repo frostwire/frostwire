@@ -26,10 +26,24 @@ import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.util.PopupUtils;
 import javax.swing.*;
 
+/**
+ * Table adapter for a fully resolved Telluride (video site) result. Download opens the Transfers
+ * tab and starts the matching transfer: through Telluride itself, over HTTP with a separate audio
+ * stream to be muxed in, or a plain HTTP download.
+ */
 public class TellurideUISearchResult extends AbstractUISearchResult {
 
   private final boolean extractAudio;
 
+  /**
+   * Wraps a resolved result.
+   *
+   * @param sr the result with its download details
+   * @param se the engine that produced it
+   * @param query the text of the search
+   * @param extractAudio {@code true} to keep only the audio when the file is downloaded over plain
+   *     HTTP
+   */
   public TellurideUISearchResult(
       TellurideSearchResult sr, SearchEngine se, String query, boolean extractAudio) {
     super(sr, se, query);

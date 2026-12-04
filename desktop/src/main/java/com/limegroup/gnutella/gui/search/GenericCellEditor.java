@@ -24,20 +24,30 @@ import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 
 /**
+ * Cell editor that shows exactly what its renderer shows, so the clickable components inside a
+ * renderer, such as the action icons of a result row, receive mouse events while the cell is being
+ * edited. It never produces a value.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class GenericCellEditor extends AbstractCellEditor implements TableCellEditor {
   private final TableCellRenderer renderer;
 
+  /**
+   * Creates an editor that reuses {@code searchResultNameRenderer}, which must be a renderer
+   * instance of its own and not one shared with non-editable cells.
+   */
   public GenericCellEditor(TableCellRenderer searchResultNameRenderer) {
     renderer = searchResultNameRenderer;
   }
 
+  /** Always returns {@code null}: the editor edits nothing. */
   public Object getCellEditorValue() {
     return null;
   }
 
+  /** Returns the renderer's component for the cell, painted as focused. */
   public Component getTableCellEditorComponent(
       final JTable table, Object value, boolean isSelected, int row, int column) {
     return renderer.getTableCellRendererComponent(table, value, isSelected, true, row, column);

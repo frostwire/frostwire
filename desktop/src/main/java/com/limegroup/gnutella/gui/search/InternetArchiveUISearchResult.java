@@ -26,6 +26,9 @@ import com.limegroup.gnutella.gui.util.PopupUtils;
 import javax.swing.*;
 
 /**
+ * Table adapter for an Internet Archive file found by a crawl. Download starts a plain HTTP
+ * transfer of the file, and the menu offers download and the archive.org item page.
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -20,6 +20,10 @@ import javax.swing.text.Document;
  * @author Peter Weishapl (petw@gmx.net)
  */
 public class SearchFieldUI extends BuddyTextFieldUI {
+  /**
+   * Shared zero insets used to strip margins from the buddy buttons. Shared instance: do not modify
+   * it.
+   */
   public static final Insets NO_INSETS = new Insets(0, 0, 0, 0);
 
   /**
@@ -33,6 +37,7 @@ public class SearchFieldUI extends BuddyTextFieldUI {
 
   private Handler handler;
 
+  /** Creates the search field UI wrapping {@code delegate}, the look-and-feel's own text UI. */
   public SearchFieldUI(TextUI delegate) {
     super(delegate);
   }

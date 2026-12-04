@@ -59,7 +59,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class LocalIndexTable implements LocalIndex, AutoCloseable {
   private static final Logger LOG = Logger.getLogger(LocalIndexTable.class);
 
+  /**
+   * File name of the shared-torrents database inside the relay home directory; {@link
+   * KarmaChainTable#defaultDbFile(File)} puts the karma tables in the same file.
+   */
   public static final String DEFAULT_DB_NAME = "frostwire-shared-torrents.db";
+
+  /** Version of the table layout described in the class comment, kept for diagnostics and tests. */
   public static final int SCHEMA_VERSION = 4;
 
   static final String TABLE = "shared_torrents";
@@ -228,18 +234,33 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     }
   }
 
+  /**
+   * Opens, creating it when missing, the SQLite database {@code dbFile} in WAL mode and sets up the
+   * tables and the FTS5 indexes. All statements go through one JDBC connection and are serialized
+   * on it, so the table can be shared between threads.
+   *
+   * @param dbFile the database file; missing parent directories are created
+   * @return the open table
+   * @throws IllegalStateException if the file can not be opened or the schema can not be set up
+   */
   public static LocalIndexTable open(File dbFile) {
     return new LocalIndexTable(dbFile);
   }
 
+  /** Returns the database file this table was opened on. */
   public File path() {
     return path;
   }
 
+  /**
+   * Returns {@code true} until {@link #close()} is called; every data method throws {@link
+   * IllegalStateException} once the table is closed.
+   */
   public boolean isOpen() {
     return open.get();
   }
 
+  /** Closes the JDBC connection. Safe to call more than once; later calls do nothing. */
   public void close() {
     if (!open.compareAndSet(true, false)) {
       return;
@@ -251,6 +272,14 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     }
   }
 
+  /**
+   * Inserts the torrent, or overwrites every column of the row with the same info hash, and
+   * refreshes its per-file search rows, all in one transaction. An existing row is updated in place
+   * so its file index rows stay attached. Rolls back on failure.
+   *
+   * @param t the torrent to store
+   * @throws IllegalStateException if the database operation fails or the table is closed
+   */
   public void upsert(LocalSharedTorrent t) {
     ensureOpen();
     String updateSql =
@@ -505,6 +534,13 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     }
   }
 
+  /**
+   * Deletes the torrent with the given info hash together with its per-file search rows. Does
+   * nothing when there is no such torrent.
+   *
+   * @param infoHashHex the info hash in hex, case-insensitive
+   * @throws IllegalStateException if the database operation fails or the table is closed
+   */
   public void delete(String infoHashHex) {
     ensureOpen();
     synchronized (connection) {
@@ -535,6 +571,13 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     }
   }
 
+  /**
+   * Looks up one torrent.
+   *
+   * @param infoHashHex the info hash in hex, case-insensitive
+   * @return the stored torrent, or empty when none has that hash
+   * @throws IllegalStateException if the database operation fails or the table is closed
+   */
   public Optional<LocalSharedTorrent> get(String infoHashHex) {
     ensureOpen();
     String sql =
@@ -559,6 +602,19 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     return Optional.empty();
   }
 
+  /**
+   * Full-text search over the torrent names, followed by the file paths inside torrents. The query
+   * is reduced to lower-case letter and digit tokens, each matched as an exact FTS5 phrase. Name
+   * matches come first, ordered by bm25 rank; remaining slots are filled with torrents that only
+   * match through a file path, and for those the best matching file path is set as the result's
+   * matched file. A torrent appears at most once.
+   *
+   * @param query free text typed by the user; a query without any letter or digit gives an empty
+   *     list
+   * @param limit maximum number of results; values below 1 are treated as 1
+   * @return the matches, possibly empty
+   * @throws IllegalStateException if the database operation fails or the table is closed
+   */
   public List<LocalSharedTorrent> search(String query, int limit) {
     ensureOpen();
     String ftsQuery = sanitizeFtsQuery(query);
@@ -679,6 +735,14 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     return out;
   }
 
+  /**
+   * Records that the torrent was (re)announced to the network, by setting its {@code
+   * last_published_at}. Database errors are logged, not thrown.
+   *
+   * @param infoHashHex the info hash in hex, case-insensitive
+   * @param timestamp the publication time, in seconds, the same unit {@link #needsRepublish(long,
+   *     long)} compares against
+   */
   public void markPublished(String infoHashHex, long timestamp) {
     ensureOpen();
     synchronized (connection) {
@@ -694,6 +758,14 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     }
   }
 
+  /**
+   * Returns the info hashes whose announcement is due: never published, or last published before
+   * {@code nowSec - thresholdSec}.
+   *
+   * @param nowSec the current time in seconds
+   * @param thresholdSec the maximum age in seconds of an announcement before it must be repeated
+   * @return the info hashes as stored (lower-case hex); empty on a database error
+   */
   public List<String> needsRepublish(long nowSec, long thresholdSec) {
     ensureOpen();
     String sql =
@@ -717,6 +789,13 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     return out;
   }
 
+  /**
+   * Sets {@code last_seen_at} of the torrent, the value that orders {@link #listAll()}. Database
+   * errors are logged, not thrown.
+   *
+   * @param infoHashHex the info hash in hex, case-insensitive
+   * @param ts the time the torrent was last seen, in seconds
+   */
   public void updateLastSeen(String infoHashHex, long ts) {
     ensureOpen();
     synchronized (connection) {
@@ -732,6 +811,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     }
   }
 
+  /** Returns the number of torrents stored, or 0 if the count can not be read. */
   public int size() {
     ensureOpen();
     synchronized (connection) {
@@ -771,6 +851,10 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     return out;
   }
 
+  /**
+   * Returns the on-disk size in bytes of the database file plus its {@code -wal} and {@code -shm}
+   * side files, ignoring those that do not exist.
+   */
   public long sizeInBytes() {
     ensureOpen();
     long total = 0;

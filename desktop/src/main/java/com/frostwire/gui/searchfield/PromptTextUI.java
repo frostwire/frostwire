@@ -268,30 +268,40 @@ public abstract class PromptTextUI extends TextUI {
   // ********************* Delegate methods *************************///
   // ****************************************************************///
 
+  /** Delegates to the wrapped UI. */
   public boolean contains(JComponent c, int x, int y) {
     return delegate.contains(c, x, y);
   }
 
+  /** Delegates to the wrapped UI. */
   public void damageRange(JTextComponent t, int p0, int p1, Bias firstBias, Bias secondBias) {
     delegate.damageRange(t, p0, p1, firstBias, secondBias);
   }
 
+  /** Delegates to the wrapped UI. */
   public void damageRange(JTextComponent t, int p0, int p1) {
     delegate.damageRange(t, p0, p1);
   }
 
+  /**
+   * Delegates to the wrapped UI's {@code equals}, so this wrapper compares equal to whatever the
+   * delegate equals (note that this is not symmetric).
+   */
   public boolean equals(Object obj) {
     return delegate.equals(obj);
   }
 
+  /** Delegates to the wrapped UI. */
   public Accessible getAccessibleChild(JComponent c, int i) {
     return delegate.getAccessibleChild(c, i);
   }
 
+  /** Delegates to the wrapped UI. */
   public int getAccessibleChildrenCount(JComponent c) {
     return delegate.getAccessibleChildrenCount(c);
   }
 
+  /** Delegates to the wrapped UI. */
   public EditorKit getEditorKit(JTextComponent t) {
     return delegate.getEditorKit(t);
   }
@@ -314,6 +324,12 @@ public abstract class PromptTextUI extends TextUI {
     return safeSize(delegate::getMaximumSize, c);
   }
 
+  /**
+   * Delegates to the wrapped UI. When the delegate answers {@code -1} (as {@code BasicTextUI} does
+   * until it has painted once, which happens while the empty field paints its prompt instead) the
+   * next position is computed directly from the delegate's root view, or {@code pos} is returned
+   * when the field has no inner area yet, so that caret movement never receives {@code -1}.
+   */
   public int getNextVisualPositionFrom(
       JTextComponent t, int pos, Bias b, int direction, Bias[] biasRet)
       throws BadLocationException {
@@ -344,26 +360,32 @@ public abstract class PromptTextUI extends TextUI {
     }
   }
 
+  /** Delegates to the wrapped UI. */
   public View getRootView(JTextComponent t) {
     return delegate.getRootView(t);
   }
 
+  /** Delegates to the wrapped UI. */
   public String getToolTipText2D(JTextComponent t, Point pt) {
     return delegate.getToolTipText2D(t, pt);
   }
 
+  /** Returns the wrapped UI's hash code, consistent with {@link #equals(Object)}. */
   public int hashCode() {
     return delegate.hashCode();
   }
 
+  /** Returns this class name followed by the wrapped UI's {@code toString} in parentheses. */
   public String toString() {
     return String.format("%s (%s)", getClass().getName(), delegate.toString());
   }
 
+  /** Delegates to the wrapped UI. */
   public int viewToModel2D(JTextComponent t, Point pt, Bias[] biasReturn) {
     return delegate.viewToModel2D(t, pt, biasReturn);
   }
 
+  /** Delegates to the wrapped UI, discarding the returned bias. */
   public int viewToModel2D(JTextComponent t, Point pt) {
     return delegate.viewToModel2D(t, pt, discardBias);
   }

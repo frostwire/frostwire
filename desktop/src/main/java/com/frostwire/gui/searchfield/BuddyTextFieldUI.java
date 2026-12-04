@@ -69,6 +69,9 @@ public class BuddyTextFieldUI extends PromptTextFieldUI {
   }
 
   /**
+   * Returns a size at least as large as both the delegate UI's preferred size and the preferred
+   * size of the buddy layout, so the buddies always fit inside the field.
+   *
    * @see javax.swing.plaf.ComponentUI#getPreferredSize(javax.swing.JComponent)
    */
   public Dimension getPreferredSize(JComponent c) {

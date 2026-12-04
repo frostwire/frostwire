@@ -25,6 +25,10 @@ import com.frostwire.util.Logger;
 import com.limegroup.gnutella.settings.SearchSettings;
 
 /**
+ * {@link CrawlCache} of the desktop client, stored in the {@link CrawlCacheDB} SQLite database.
+ * Failures are logged and swallowed, so a damaged cache behaves like an empty one. New entries are
+ * only stored while the {@code SMART_SEARCH_ENABLED} setting is on.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -32,6 +36,7 @@ public class DatabaseCrawlCache implements CrawlCache {
   private static final Logger LOG = Logger.getLogger(DatabaseCrawlCache.class);
   private final CrawlCacheDB db;
 
+  /** Creates a cache on top of the shared {@link CrawlCacheDB#instance()}. */
   public DatabaseCrawlCache() {
     db = CrawlCacheDB.instance();
   }

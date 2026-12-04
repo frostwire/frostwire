@@ -31,6 +31,13 @@ import java.awt.*;
 import org.apache.commons.io.FilenameUtils;
 
 /**
+ * Base of the table adapters that wrap an engine's {@link FileSearchResult} for the search results
+ * table. It forwards the name, size, source, date and details URL of the wrapped result, derives
+ * the extension from the file name, and implements opening the details page and the play button: a
+ * stream is opened in the browser (a SoundCloud stream address is resolved on a background thread
+ * when called on the EDT), and a result without a playable address opens its page instead.
+ * Subclasses supply the download, the right-click menu, the info hash and the seeds.
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -42,6 +42,16 @@ public final class IceBridgeCrawler {
 
   private IceBridgeCrawler() {}
 
+  /**
+   * Command line entry point. Options: {@code --db <path>} (default {@code icebridge-crawl.db}),
+   * {@code --once}, {@code --interval-sec <n>} (default 1800), {@code --buckets <n>} (default 3),
+   * {@code --timeout-sec <n>} (default 15), {@code --relay-url <http://host:port>}, {@code
+   * --relay-token <t>}, {@code --catalog}, {@code --catalog-timeout-sec <n>} (default 8) and {@code
+   * --report}. Prints the usage and exits with status 1 on invalid arguments; otherwise exits the
+   * JVM with the status of the run.
+   *
+   * @param args the command line arguments
+   */
   public static void main(String[] args) {
     CliOptions options;
     try {

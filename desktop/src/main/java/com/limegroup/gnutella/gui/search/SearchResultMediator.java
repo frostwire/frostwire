@@ -64,6 +64,12 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
 import net.miginfocom.swing.MigLayout;
 
+/**
+ * Mediator of one search tab: owns that search's results table and its data model, the media type
+ * selector, the filter panel and sliders, the action buttons, and the stop/start state of the
+ * search. One instance exists per open search tab, created by {@link SearchResultDisplayer}. Swing
+ * component logic: use on the EDT.
+ */
 public final class SearchResultMediator
     extends AbstractTableMediator<TableRowFilteredModel, SearchResultDataLine, UISearchResult> {
   private static final String SEARCH_TABLE = "SEARCH_TABLE";
@@ -157,6 +163,10 @@ public final class SearchResultMediator
     TABLE.setDefaultRenderer(SourceHolder.class, getSourceRenderer());
   }
 
+  /**
+   * Installs {@link GenericCellEditor}s on the Actions and Source columns so the icons and the
+   * source link inside those cells can be clicked.
+   */
   protected void setDefaultEditors() {
     TableColumnModel model = TABLE.getColumnModel();
     TableColumn tc;
@@ -364,6 +374,11 @@ public final class SearchResultMediator
     return stopped;
   }
 
+  /**
+   * Marks this search as stopped, after which results arriving late are not added (except cloud
+   * results). In Lite performance mode, where results were being appended unsorted, it schedules
+   * one final sort on the EDT.
+   */
   public void stop() {
     boolean wasRunning = !stopped;
     stopped = true;
@@ -616,10 +631,15 @@ public final class SearchResultMediator
     return panel;
   }
 
+  /**
+   * Restricts the media type selector of this tab to audio and video; see {@link
+   * SchemaBox#showOnlyAudioVideoSchemaBox()}.
+   */
   public void showOnlyAudioVideoSchemaBox() {
     schemaBox.showOnlyAudioVideoSchemaBox();
   }
 
+  /** Selects the given media type button of this tab, which filters the table to that type. */
   public void selectMediaType(NamedMediaType namedMediaType) {
     schemaBox.selectMediaType(namedMediaType);
   }
@@ -770,8 +790,18 @@ public final class SearchResultMediator
     }
   }
 
+  /**
+   * Called when the tab is closed (after {@link SearchMediator} stops the search); there is nothing
+   * to release, so it does nothing.
+   */
   public void cleanup() {}
 
+  /**
+   * Shows or hides the in-progress animation on this tab's title and enables the stop button only
+   * while the search is active.
+   *
+   * @param active {@code true} while the search is running
+   */
   public void updateSearchIcon(boolean active) {
     SearchMediator.getSearchResultDisplayer().updateSearchIcon(this, active);
     setButtonEnabled(SearchButtons.STOP_SEARCH_BUTTON_INDEX, active);
