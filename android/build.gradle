@@ -420,7 +420,7 @@ dependencies {
     // -PlocalJlibtorrent builds against a jlibtorrent that isn't on the Maven mirror yet: it uses
     // jlibtorrent-android-<version>.aar from ../../frostwire-jlibtorrent/build/libs
     // (or from the directory given with -PlocalJlibtorrentDir=/path/to/dir, e.g. a downloaded GitHub release).
-    def jlibtorrentVersion = '2.1.3.0'
+    def jlibtorrentVersion = '2.1.3.1'
     if (project.hasProperty('localJlibtorrent')) {
         def jlibtorrentDir = project.findProperty('localJlibtorrentDir') ?: '../../frostwire-jlibtorrent/build/libs'
         logger.lifecycle("Using jlibtorrent AAR from ${jlibtorrentDir}")

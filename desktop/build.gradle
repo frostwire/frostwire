@@ -420,7 +420,7 @@ dependencies {
     implementation 'io.netty:netty-all:4.2.21.Final'
 
     // Also used by icebridgeCloudNatives / icebridgeJar multi-arch packaging below.
-    ext.jlibtorrent_version = '2.1.3.0'
+    ext.jlibtorrent_version = '2.1.3.1'
     def jlibtorrent_version = ext.jlibtorrent_version
 
     def os = OperatingSystem.current()
