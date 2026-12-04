@@ -1403,3 +1403,16 @@ test {
 tasks.named('processTestResources') {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
+
+// Documentation coverage gate: fails when a public/protected declaration of desktop/ or common/ has no
+// javadoc and is not in the module's doc-coverage-baseline.txt (which can only shrink). Same tool and
+// rules for common/, desktop/ and android/: tools/doc-coverage/DocCoverage.java.
+['common', 'desktop'].each { module ->
+    tasks.register(module == 'desktop' ? 'javadocCoverage' : 'javadocCoverageCommon', Exec) {
+        group = 'verification'
+        description = "Fails when the public API of ${module}/ has undocumented declarations that are not in its baseline"
+        workingDir = rootDir.parentFile
+        environment 'JAVA_HOME', System.getProperty('java.home')
+        commandLine 'sh', 'tools/doc-coverage/run.sh', module
+    }
+}

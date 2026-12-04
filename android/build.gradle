@@ -648,3 +648,13 @@ class SignatureRequester {
         this.myKeyPassword
     }
 }
+
+// Documentation coverage gate: fails when a public/protected declaration of android/ has no javadoc and is
+// not in android/doc-coverage-baseline.txt (which can only shrink). tools/doc-coverage/DocCoverage.java.
+tasks.register('javadocCoverage', Exec) {
+    group = 'verification'
+    description = 'Fails when the public API of android/ has undocumented declarations that are not in its baseline'
+    workingDir = rootDir.parentFile
+    environment 'JAVA_HOME', System.getProperty('java.home')
+    commandLine 'sh', 'tools/doc-coverage/run.sh', 'android'
+}
