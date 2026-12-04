@@ -22,11 +22,17 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Composition time offset table ({@code ctts}): run-length encoded differences between a sample's
+ * composition (display) time and its decoding time, needed for video with reordered frames.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class CompositionOffsetBox extends FullBox {
+  /** Number of runs in the table. */
   protected int entry_count;
+
+  /** The runs, in sample order. */
   protected Entry[] entries;
 
   CompositionOffsetBox() {
@@ -64,8 +70,15 @@ public final class CompositionOffsetBox extends FullBox {
     length(s);
   }
 
+  /** A run of consecutive samples sharing one composition offset. */
   public static final class Entry extends BoxEntry {
+    /** Number of consecutive samples in the run. */
     public int sample_count;
+
+    /**
+     * Offset, in media timescale units, added to the decoding time to get the composition time of
+     * each sample of the run.
+     */
     public int sample_offset;
 
     @Override

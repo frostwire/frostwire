@@ -22,10 +22,15 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Elementary stream descriptor ({@code esds}) of MPEG-4 audio and video sample entries: the codec
+ * configuration (object type, decoder-specific info) in MPEG-4 descriptor encoding. The descriptor
+ * bytes are kept uninterpreted.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class ESDBox extends FullBox {
+  /** The raw descriptor bytes that follow the version and flags. */
   protected byte[] data;
 
   ESDBox() {

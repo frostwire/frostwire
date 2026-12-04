@@ -22,11 +22,17 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Data reference table ({@code dref}): the list of {@code url } and {@code urn } entries that say
+ * where each track's media data lives; read entries are kept in {@code entries}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class DataReferenceBox extends FullBox {
+  /** Number of entries in the table. */
   protected int entry_count;
+
+  /** The data entry boxes ({@link DataEntryUrlBox}, {@link DataEntryUrnBox} or unknown ones). */
   protected Box[] entries;
 
   DataReferenceBox() {

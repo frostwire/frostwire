@@ -22,11 +22,20 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * A box that starts with a 1-byte version and 24-bit flags before its own fields (ISO/IEC 14496-12
+ * section 4.2).
+ *
  * @author gubatron
  * @author aldenml
  */
 public class FullBox extends Box {
+  /**
+   * Box version; selects between 32-bit and 64-bit field layouts in some boxes (0 or 1 for the
+   * boxes here).
+   */
   protected byte version;
+
+  /** The 24-bit flags field, in the low 24 bits of the int. */
   protected int flags;
 
   FullBox(int type) {

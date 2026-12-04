@@ -22,6 +22,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Cover art metadata item ({@code covr} atom of the iTunes {@code ilst}): the image bytes of a JPEG
+ * or PNG inside the {@code data} atom.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -34,14 +37,32 @@ public final class AppleCoverBox extends AppleDataBox {
     super(covr);
   }
 
+  /**
+   * Returns the raw image bytes (JPEG or PNG, see {@link #dataType()}), or null when the box has no
+   * image.
+   */
   public byte[] value() {
     return value;
   }
 
+  /**
+   * Sets the cover image and marks it as JPEG (data type 13); also updates the data atom length to
+   * the image length plus its 16-byte header.
+   *
+   * @param data the encoded JPEG bytes; if null the image is cleared but the data type and length
+   *     are left unchanged
+   */
   public void setJpg(byte[] data) {
     value(data, IMAGE_TYPE_JPG);
   }
 
+  /**
+   * Sets the cover image and marks it as PNG (data type 14); also updates the data atom length to
+   * the image length plus its 16-byte header.
+   *
+   * @param data the encoded PNG bytes; if null the image is cleared but the data type and length
+   *     are left unchanged
+   */
   public void setPng(byte[] data) {
     value(data, IMAGE_TYPE_PNG);
   }

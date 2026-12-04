@@ -22,21 +22,52 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Visual (video) sample entry inside {@code stsd}: the 8 bytes of {@link SampleEntry} fields
+ * followed by 70 bytes describing the picture, then child boxes such as {@code avcC}. Its type is
+ * the codec code, for example {@code avc1}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class VisualSampleEntry extends SampleEntry {
+  /** Three pre-defined words of the specification, zero. */
   protected final int[] pre_defined2;
+
+  /** A 32-byte field holding a length byte and the compressor's name, for information only. */
   protected final byte[] compressorname;
+
+  /** Pre-defined field of the specification, zero. */
   protected short pre_defined1;
+
+  /** Reserved 16-bit field, zero. */
   protected short reserved1;
+
+  /** Width of the coded picture in pixels. */
   protected short width;
+
+  /** Height of the coded picture in pixels. */
   protected short height;
+
+  /**
+   * Horizontal resolution in pixels per inch as 16.16 fixed point; defaults to 72 dpi (0x00480000).
+   */
   protected int horizresolution;
+
+  /**
+   * Vertical resolution in pixels per inch as 16.16 fixed point; defaults to 72 dpi (0x00480000).
+   */
   protected int vertresolution;
+
+  /** Reserved 32-bit field, zero. */
   protected int reserved2;
+
+  /** Number of frames stored in each sample; 1 by default. */
   protected short frame_count;
+
+  /** Bit depth of the image; 0x0018 (24 bits, colour without alpha) by default. */
   protected short depth;
+
+  /** Pre-defined field of the specification, -1. */
   protected short pre_defined3;
 
   VisualSampleEntry(int codingname) {

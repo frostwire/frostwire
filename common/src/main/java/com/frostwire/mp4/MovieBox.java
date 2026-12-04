@@ -19,6 +19,10 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code moov} container: all the metadata of the presentation, the movie header ({@code
+ * mvhd}), the tracks ({@code trak}), movie extends ({@code mvex}) and user data ({@code udta}); the
+ * media bytes are in {@code mdat}.
+ *
  * @author gubatron
  * @author aldenml
  */

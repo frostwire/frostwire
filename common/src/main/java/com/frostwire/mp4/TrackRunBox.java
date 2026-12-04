@@ -22,39 +22,62 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Track run ({@code trun}): a run of consecutive samples of a fragment with per-sample duration,
+ * size, flags and composition offset. Which of these fields (and the data offset and first-sample
+ * flags) are stored is controlled by the box flags.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class TrackRunBox extends FullBox {
+  /** Number of samples in the run, which is also the number of entries. */
   protected int sample_count;
+
+  /**
+   * Offset in bytes from the base data offset of the fragment to the first sample of the run;
+   * meaningful only if {@link #dataOffsetPresent()}.
+   */
   protected int data_offset;
+
+  /**
+   * Flags that replace the sample flags of the first sample only; meaningful only if {@link
+   * #firstSampleFlagsPresent()}.
+   */
   protected int first_sample_flags;
+
+  /** One entry per sample; fields whose flag bit is clear are 0. */
   protected Entry[] entries;
 
   TrackRunBox() {
     super(trun);
   }
 
+  /** Tells whether flag 0x1 is set, i.e. {@code data_offset} is stored. */
   public boolean dataOffsetPresent() {
     return (flags & 0x1) == 0x1;
   }
 
+  /** Tells whether flag 0x4 is set, i.e. {@code first_sample_flags} is stored. */
   public boolean firstSampleFlagsPresent() {
     return (flags & 0x4) == 0x4;
   }
 
+  /** Tells whether flag 0x100 is set, i.e. every entry stores its own duration. */
   public boolean sampleDurationPresent() {
     return (flags & 0x100) == 0x100;
   }
 
+  /** Tells whether flag 0x200 is set, i.e. every entry stores its own size. */
   public boolean sampleSizePresent() {
     return (flags & 0x200) == 0x200;
   }
 
+  /** Tells whether flag 0x400 is set, i.e. every entry stores its own sample flags. */
   public boolean sampleFlagsPresent() {
     return (flags & 0x400) == 0x400;
   }
 
+  /** Tells whether flag 0x800 is set, i.e. every entry stores its own composition time offset. */
   public boolean sampleCompositionTimeOffsetsPresent() {
     return (flags & 0x800) == 0x800;
   }
@@ -159,10 +182,21 @@ public final class TrackRunBox extends FullBox {
     length(s);
   }
 
+  /**
+   * The per-sample fields of one sample in the run; each is read only when its flag in the box is
+   * set, otherwise it stays 0 and the defaults of {@code tfhd} or {@code trex} apply.
+   */
   public static final class Entry {
+    /** Duration of the sample in media timescale units. */
     public int sample_duration;
+
+    /** Size of the sample in bytes. */
     public int sample_size;
+
+    /** Sample flags in the ISO layout; bit 16 (0x10000) set means a non-sync sample. */
     public int sample_flags;
+
+    /** Composition time offset of the sample, in media timescale units. */
     public int sample_composition_time_offset;
   }
 }

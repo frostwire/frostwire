@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code mvex} container, whose presence in {@code moov} signals a fragmented MP4 (fragments in
+ * {@code moof}/{@code mdat} pairs follow); holds {@code mehd} and one {@code trex} per track.
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -228,6 +228,13 @@ public class Matcher {
     return idx > -1 ? idx + 1 : -1;
   }
 
+  /**
+   * Tells whether the pattern declares a named capture group with this name.
+   *
+   * @param groupName the name used in the pattern, e.g. {@code (?<year>\d+)} has the name {@code
+   *     year}
+   * @return true if the group exists, false otherwise (also for unknown names)
+   */
   public boolean hasGroup(String groupName) {
     return groupIndex(groupName) != -1;
   }
@@ -352,6 +359,10 @@ public class Matcher {
   /*
    * (non-Javadoc)
    * @see java.lang.Object#toString()
+   */
+  /**
+   * Returns the description of the underlying {@link java.util.regex.Matcher}, i.e. its pattern and
+   * current match state.
    */
   public String toString() {
     return matcher.toString();

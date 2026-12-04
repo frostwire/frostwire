@@ -22,11 +22,17 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Shadow sync sample table ({@code stsh}): alternative sync samples that can replace a given non-
+ * sync sample when seeking.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class ShadowSyncSampleBox extends FullBox {
+  /** Number of entries. */
   protected int entry_count;
+
+  /** The entries, in increasing shadowed sample number. */
   protected Entry[] entries;
 
   ShadowSyncSampleBox() {
@@ -64,8 +70,12 @@ public final class ShadowSyncSampleBox extends FullBox {
     length(s);
   }
 
+  /** One shadow sync association. */
   public static final class Entry extends BoxEntry {
+    /** 1-based number of the sample that has a shadow. */
     public int shadowed_sample_number;
+
+    /** 1-based number of the sync sample that can stand in for it. */
     public int sync_sample_number;
 
     @Override

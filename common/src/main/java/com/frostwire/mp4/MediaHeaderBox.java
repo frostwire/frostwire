@@ -22,15 +22,31 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Media header ({@code mdhd}): timing and language of one track's media. Version 1 uses 64-bit
+ * times and duration, version 0 uses 32-bit ones.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class MediaHeaderBox extends FullBox {
+  /** Creation time in seconds since 1904-01-01 UTC. */
   protected long creation_time;
+
+  /** Last modification time in seconds since 1904-01-01 UTC. */
   protected long modification_time;
+
+  /**
+   * Time units per second for this track's media; durations and sample deltas are expressed in
+   * these units.
+   */
   protected int timescale;
+
+  /** Length of the track's media in {@code timescale} units. */
   protected long duration;
+
+  /** Pre-defined field of the specification, zero. */
   protected short pre_defined;
+
   private byte[] language;
 
   MediaHeaderBox() {
@@ -38,10 +54,19 @@ public final class MediaHeaderBox extends FullBox {
     language = new byte[2];
   }
 
+  /**
+   * Returns the ISO 639-2 three-letter language code, e.g. {@code eng}, decoded from the packed
+   * 15-bit field.
+   */
   public String language() {
     return Bits.iso639(language);
   }
 
+  /**
+   * Sets the packed language code.
+   *
+   * @param value ISO 639-2 three-letter code; null stores the empty (all zero) code
+   */
   public void language(String value) {
     language = value != null ? Bits.iso639(value) : new byte[2];
   }

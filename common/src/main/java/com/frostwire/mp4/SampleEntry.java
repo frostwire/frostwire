@@ -23,11 +23,21 @@ import java.nio.ByteBuffer;
 import java.util.LinkedList;
 
 /**
+ * Common 8-byte head of every sample entry in {@code stsd}: it is a box whose type is the codec
+ * code (for example {@code avc1} or {@code mp4a}) and whose children are codec configuration boxes
+ * such as {@code esds}.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class SampleEntry extends Box {
+  /** Six reserved bytes (zero). */
   protected final byte[] reserved;
+
+  /**
+   * 1-based index into the {@code dref} table of the data source of this entry's samples; 1 means
+   * the same file.
+   */
   protected short data_reference_index;
 
   SampleEntry(int format) {

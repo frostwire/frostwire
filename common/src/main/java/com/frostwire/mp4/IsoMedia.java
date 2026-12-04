@@ -25,6 +25,11 @@ import java.nio.ByteBuffer;
 import java.util.LinkedList;
 
 /**
+ * Reader and writer of the ISO base media file format box tree (ISO/IEC 14496-12, the structure of
+ * MP4/M4A/M4V): a sequence of boxes, each with a 32-bit size, a four-character type and optionally
+ * a 64-bit size or a 16-byte {@code uuid} user type. Box sizes read from the file are validated
+ * before anything is allocated.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -136,6 +141,17 @@ public final class IsoMedia {
     }
   }
 
+  /**
+   * Reads boxes sequentially from the channel until the end of the stream and reports each one to
+   * the listener right after its own fields have been read, before its children. The payload of
+   * {@code mdat} is skipped, not read. A premature end of stream is treated as the end.
+   *
+   * @param ch the input, positioned at the first box
+   * @param buf scratch buffer used for reading
+   * @param l called for every box; returning false stops the walk; may be null
+   * @throws IOException if a box header or body is malformed (size smaller than its header, larger
+   *     than its parent or the file, fields running past the box)
+   */
   public static void read(InputChannel ch, ByteBuffer buf, OnBoxListener l) throws IOException {
     try {
       read(ch, -1, null, buf, l);
@@ -144,6 +160,19 @@ public final class IsoMedia {
     }
   }
 
+  /**
+   * Writes boxes and, recursively, their children: header (size, type, large size, user type), the
+   * box's own fields, then the children. Sizes must already be computed. An {@code mdat} box's
+   * header is written but its payload is not, the caller writes the media data.
+   *
+   * @param ch the output
+   * @param boxes the boxes to write, in order
+   * @param buf scratch buffer used for writing
+   * @param l called after each box's own fields are written and before its children; returning
+   *     false stops; may be null
+   * @return true if everything was written, false if the listener stopped it
+   * @throws IOException if a box wrote a different number of bytes than its declared size
+   */
   public static boolean write(
       OutputChannel ch, LinkedList<Box> boxes, ByteBuffer buf, OnBoxListener l) throws IOException {
     buf.clear();
@@ -195,7 +224,12 @@ public final class IsoMedia {
     }
   }
 
+  /**
+   * Callback notified for every box read or written by {@link IsoMedia}, so callers can track
+   * progress or react to specific boxes.
+   */
   public interface OnBoxListener {
+    /** A listener that accepts every box, for callers that only need the traversal. */
     OnBoxListener ALL =
         new OnBoxListener() {
           @Override
@@ -208,8 +242,8 @@ public final class IsoMedia {
      * Give the opportunity to react on box read/write and together with the channel {@code count()}
      * you can keep a good progress of the progress in the ISO media (stream or file).
      *
-     * @param b
-     * @return true if you want to stop
+     * @param b the box just read or written
+     * @return true to continue, false to stop the traversal (read or write then returns early)
      */
     boolean onBox(Box b) throws IOException;
   }

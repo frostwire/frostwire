@@ -22,10 +22,14 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Track fragment decode time ({@code tfdt}): the decoding timestamp of the first sample of the
+ * fragment, in media timescale units. Version 1 stores 64 bits, version 0 stores 32 bits.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class TrackFragmentBaseMediaDecodeTimeBox extends FullBox {
+  /** Decode time of the fragment's first sample in the track's media timescale (unsigned). */
   protected long base_media_decode_time;
 
   TrackFragmentBaseMediaDecodeTimeBox() {

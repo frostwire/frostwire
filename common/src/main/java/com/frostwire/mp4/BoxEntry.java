@@ -22,6 +22,10 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Base class for the fixed-size records (entries) of table boxes such as {@code stco} or {@code
+ * stts}; subclasses read and write themselves from a byte buffer so {@link IsoMedia} can bulk-
+ * transfer the table.
+ *
  * @author gubatron
  * @author aldenml
  */

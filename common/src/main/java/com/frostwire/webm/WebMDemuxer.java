@@ -42,6 +42,9 @@ public final class WebMDemuxer {
 
   private WebMDemuxer() {}
 
+  /**
+   * A track from the Tracks element with its codec description and the packets that belong to it.
+   */
   public static final class WebMTrack {
     /** Track number as stored in the file. */
     public long number;
@@ -49,22 +52,46 @@ public final class WebMDemuxer {
     /** 1 = video, 2 = audio. */
     public int type;
 
+    /** Matroska CodecID string such as {@code V_VP9} or {@code A_OPUS}; empty if absent. */
     public String codecId = "";
+
+    /** Raw CodecPrivate bytes (codec setup data); empty if the track has none. */
     public byte[] codecPrivate = new byte[0];
+
+    /** Packets of this track in the order they appear in the file's clusters. */
     public final List<Packet> packets = new ArrayList<>();
   }
 
+  /**
+   * One frame (a SimpleBlock or Block payload) located in the file; the bytes themselves are not
+   * loaded.
+   */
   public static final class Packet {
     /** Absolute timestamp in TimecodeScale units. */
     public long timestamp;
 
+    /** True when the block's keyframe flag (0x80 in the block flags byte) is set. */
     public boolean keyframe;
+
+    /** Absolute file offset of the first frame byte, after the block header. */
     public long fileOffset;
+
+    /** Frame length in bytes. */
     public int size;
   }
 
+  /** Result of {@link #read}: the segment timing, the raw header bytes and the tracks found. */
   public static final class Media {
+    /**
+     * Nanoseconds per timestamp tick, from the Info TimecodeScale element; 1,000,000 (1 ms) by
+     * default and when the file declares a non-positive value.
+     */
     public long timecodeScale = 1000000;
+
+    /**
+     * Segment duration in timecode-scale ticks as declared by the Info Duration element, or -1 when
+     * the file has none.
+     */
     public double segmentDuration = -1;
 
     /** Raw EBML header bytes (copied verbatim into muxed output). */

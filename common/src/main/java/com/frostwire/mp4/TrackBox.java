@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code trak} container: one track of the presentation, with its header ({@code tkhd}),
+ * optional edit list ({@code edts}) and media ({@code mdia}).
+ *
  * @author gubatron
  * @author aldenml
  */

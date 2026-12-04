@@ -22,14 +22,26 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Hint media header ({@code hmhd}) of a hint track: protocol data unit sizes and bit rates for
+ * streaming (RTP) hints.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class HintMediaHeaderBox extends FullBox {
+  /** Size in bytes of the largest protocol data unit. */
   protected short maxPDUsize;
+
+  /** Average size in bytes of the protocol data units over the track. */
   protected short avgPDUsize;
+
+  /** Maximum rate in bits per second over any one-second window. */
   protected int maxbitrate;
+
+  /** Average rate in bits per second over the whole track. */
   protected int avgbitrate;
+
+  /** Reserved field, zero. */
   protected int reserved;
 
   HintMediaHeaderBox() {

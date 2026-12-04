@@ -22,11 +22,18 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Free space ({@code free} or {@code skip}): padding that readers ignore. Content up to 1 MiB is
+ * kept in {@code data}; larger boxes are skipped without keeping their bytes.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class FreeSpaceBox extends Box {
   private static final int MAX_DATA_SIZE = 1024 * 1024; // 1MB
+
+  /**
+   * The padding bytes, or null when the box is empty or was larger than 1 MiB and skipped on read.
+   */
   protected byte[] data;
 
   FreeSpaceBox(int type) {
@@ -39,10 +46,24 @@ public final class FreeSpaceBox extends Box {
     update();
   }
 
+  /**
+   * Creates a {@code free} box with a zero-filled payload.
+   *
+   * @param length payload size in bytes, so the whole box takes length + 8 bytes (or more for huge
+   *     sizes)
+   * @return the new box, already sized
+   */
   public static FreeSpaceBox free(long length) {
     return new FreeSpaceBox(free, length);
   }
 
+  /**
+   * Creates a {@code skip} box with a zero-filled payload.
+   *
+   * @param length payload size in bytes, so the whole box takes length + 8 bytes (or more for huge
+   *     sizes)
+   * @return the new box, already sized
+   */
   public static FreeSpaceBox skip(long length) {
     return new FreeSpaceBox(skip, length);
   }

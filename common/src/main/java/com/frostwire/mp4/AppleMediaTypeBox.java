@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * Media kind metadata item ({@code stik} atom of the iTunes {@code ilst}), an integer that tells
+ * iTunes whether the file is music, a movie, a podcast and so on; see {@link AppleIntegerBox}.
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -22,10 +22,14 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Sample entry of a hint track inside {@code stsd}; its type is the hint protocol code and the
+ * protocol-specific bytes are kept raw.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class HintSampleEntry extends SampleEntry {
+  /** The protocol-specific bytes after the sample entry header, or null when there are none. */
   protected byte[] data;
 
   HintSampleEntry(int protocol) {

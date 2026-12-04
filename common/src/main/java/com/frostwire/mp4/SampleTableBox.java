@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code stbl} container: the sample tables of a track (descriptions, timing, sizes, chunk
+ * layout and sync points) that let a player locate each sample in {@code mdat}.
+ *
  * @author gubatron
  * @author aldenml
  */

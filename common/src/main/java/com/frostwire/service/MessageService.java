@@ -12,6 +12,11 @@ public class MessageService {
   /** Private constructor to ensure that this class cannot be instantiated. */
   private MessageService() {}
 
+  /**
+   * Returns the callback currently used to display messages: a {@code ShellMessageService} by
+   * default, or the one installed through the setter. Read from a volatile field, safe from any
+   * thread.
+   */
   public static MessageCallback getCallback() {
     return _callback;
   }

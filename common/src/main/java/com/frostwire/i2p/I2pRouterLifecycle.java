@@ -24,10 +24,18 @@ import java.util.concurrent.Executors;
  */
 public final class I2pRouterLifecycle {
 
+  /**
+   * The router's lifecycle states; the only transitions are OFF to STARTING to STARTED to STOPPING
+   * to OFF, with a failed start going straight back to OFF.
+   */
   public enum State {
+    /** The router is not running (initial state, and the state after a stop or a failed start). */
     OFF,
+    /** A start was requested and the runner has not yet returned. */
     STARTING,
+    /** The router and its SAM bridge are up and accepting connections. */
     STARTED,
+    /** A stop is in progress; the runner's stop() has not yet returned. */
     STOPPING
   }
 
@@ -43,6 +51,7 @@ public final class I2pRouterLifecycle {
     void stop();
   }
 
+  /** Receives state changes of an {@link I2pRouterLifecycle}. */
   public interface Listener {
     /**
      * Called on the lifecycle thread (never while a lock is held); {@code error} is null unless a
@@ -58,6 +67,12 @@ public final class I2pRouterLifecycle {
   private String lastError;
   private boolean stopWhenStarted;
 
+  /**
+   * Creates a lifecycle in the {@link State#OFF} state. Start and stop work runs on one daemon
+   * thread named {@code I2pRouterLifecycle}.
+   *
+   * @param runner starts and stops the actual router and SAM bridge
+   */
   public I2pRouterLifecycle(Runner runner) {
     this.runner = runner;
     this.worker =
@@ -69,6 +84,10 @@ public final class I2pRouterLifecycle {
             });
   }
 
+  /**
+   * Returns the current state; changes only through {@link #start()}, {@link #stop()} and their
+   * completion on the lifecycle thread. Thread-safe.
+   */
   public synchronized State getState() {
     return state;
   }
@@ -78,10 +97,17 @@ public final class I2pRouterLifecycle {
     return lastError;
   }
 
+  /**
+   * Registers a listener for state changes; listeners are notified on the lifecycle thread (or the
+   * caller's thread for the STARTING and STOPPING transitions of start/stop). Thread-safe.
+   */
   public void addListener(Listener l) {
     listeners.add(l);
   }
 
+  /**
+   * Unregisters a listener previously added with {@link #addListener(Listener)}; no-op if absent.
+   */
   public void removeListener(Listener l) {
     listeners.remove(l);
   }

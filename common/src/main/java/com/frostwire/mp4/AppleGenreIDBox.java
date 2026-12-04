@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * Numeric (ID3v1-style) genre metadata item ({@code gnre} atom of the iTunes {@code ilst}); the
+ * value is an integer, see {@link AppleIntegerBox}.
+ *
  * @author gubatron
  * @author aldenml
  */

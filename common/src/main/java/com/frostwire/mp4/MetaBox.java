@@ -21,6 +21,10 @@ package com.frostwire.mp4;
 import java.util.LinkedList;
 
 /**
+ * The {@code meta} box: a full box (version and flags) that contains the metadata boxes, such as
+ * the handler and the iTunes {@code ilst} item list. Its children are read as regular boxes after
+ * the 4-byte header.
+ *
  * @author gubatron
  * @author aldenml
  */

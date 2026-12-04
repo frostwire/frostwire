@@ -22,11 +22,17 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Decoding time to sample table ({@code stts}): run-length coded durations of the samples, which
+ * give every sample its decoding timestamp.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class TimeToSampleBox extends FullBox {
+  /** Number of runs. */
   protected int entry_count;
+
+  /** The runs, in sample order. */
   protected Entry[] entries;
 
   TimeToSampleBox() {
@@ -64,8 +70,12 @@ public final class TimeToSampleBox extends FullBox {
     length(s);
   }
 
+  /** A run of consecutive samples with the same duration. */
   public static final class Entry extends BoxEntry {
+    /** Number of consecutive samples in the run. */
     public int sample_count;
+
+    /** Duration of each sample of the run in media timescale units ({@code mdhd}). */
     public int sample_delta;
 
     @Override

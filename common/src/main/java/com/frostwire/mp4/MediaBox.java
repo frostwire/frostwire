@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code mdia} container of a track: holds the media header ({@code mdhd}), the handler ({@code
+ * hdlr}) and the media information ({@code minf}).
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -333,6 +333,13 @@ public class FilenameUtils {
     Arrays.sort(illegalChars);
   }
 
+  /**
+   * Removes every character that is illegal in Windows file names (see the {@code illegalChars}
+   * table of this class) from the name; the remaining characters keep their order.
+   *
+   * @param badFileName the file name (not a path) to clean; must not be null
+   * @return the name without illegal characters, possibly empty
+   */
   public static String cleanWindowsIllegalFileNameChars(String badFileName) {
     StringBuilder cleanName = new StringBuilder();
     for (int i = 0; i < badFileName.length(); i++) {

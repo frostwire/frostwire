@@ -22,12 +22,20 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Sample to group box ({@code sbgp}): assigns runs of samples to the groups described in {@code
+ * sgpd} (for example roll or random-access groups).
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SampleToGroupBox extends FullBox {
+  /** Four-character code of the grouping criterion, matching the {@code sgpd} box it refers to. */
   protected int grouping_type;
+
+  /** Number of runs. */
   protected int entry_count;
+
+  /** The runs, in sample order. */
   protected Entry[] entries;
 
   SampleToGroupBox() {
@@ -67,8 +75,12 @@ public final class SampleToGroupBox extends FullBox {
     length(s);
   }
 
+  /** A run of consecutive samples that belong to the same group. */
   public static final class Entry extends BoxEntry {
+    /** Number of consecutive samples in the run. */
     public int sample_count;
+
+    /** 1-based index of the group entry in {@code sgpd}; 0 means the samples are in no group. */
     public int group_description_index;
 
     @Override

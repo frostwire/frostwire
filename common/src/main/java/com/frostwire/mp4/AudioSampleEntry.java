@@ -22,15 +22,30 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Audio sample entry inside {@code stsd}: the 8 bytes of {@link SampleEntry} fields followed by 20
+ * bytes of audio fields, then child boxes such as {@code esds}. Its type is the codec four-
+ * character code (for example {@code mp4a}).
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class AudioSampleEntry extends SampleEntry {
+  /** Two reserved 32-bit words (zero). */
   protected final int[] reserved1;
+
+  /** Number of audio channels (2 for stereo). */
   protected short channelcount;
+
+  /** Bits per sample (16 normally). */
   protected short samplesize;
+
+  /** Pre-defined field of the specification, zero. */
   protected short pre_defined;
+
+  /** Reserved 16-bit field, zero. */
   protected short reserved2;
+
+  /** Sample rate as 16.16 fixed point: the rate in Hz is in the upper 16 bits. */
   protected int samplerate;
 
   AudioSampleEntry(int codingname) {

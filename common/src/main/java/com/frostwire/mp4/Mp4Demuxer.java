@@ -27,10 +27,26 @@ import java.util.LinkedList;
 import java.util.ListIterator;
 
 /**
+ * Rewrites an MP4 or fragmented MP4 (for example an audio-only stream downloaded in DASH pieces)
+ * into a plain, playable MP4 or M4A with a proper {@code ftyp}, track sample tables and iTunes
+ * metadata, copying the media bytes without re-encoding. Blocking file I/O: call from a background
+ * thread.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class Mp4Demuxer {
+  /**
+   * Extracts the audio track of {@code input} into a standalone file. A fragmented input ({@code
+   * mvex} present) is rebuilt into regular sample tables; a regular input keeps only the audio
+   * track and has its chunk offsets recomputed. Overwrites {@code output}.
+   *
+   * @param input the source MP4, which must contain an audio track ({@code smhd})
+   * @param output the file to write, truncated first
+   * @param inf the brand and the title, artist, album and cover to write as metadata
+   * @param l receives progress as the number of source bytes read so far; may be null
+   * @throws IOException if a file cannot be read or written, or the source is malformed
+   */
   public static void audio(File input, File output, Mp4Info inf, DemuxerListener l)
       throws IOException {
     RandomAccessFile in = new RandomAccessFile(input, "r");
@@ -55,6 +71,19 @@ public final class Mp4Demuxer {
     }
   }
 
+  /**
+   * Merges a fragmented video MP4 and a fragmented audio MP4 (as served by DASH) into one regular
+   * MP4 with two tracks, video first, copying the fragments' media data interleaved fragment by
+   * fragment. Overwrites {@code output}.
+   *
+   * @param video the fragmented MP4 with the video track
+   * @param audio the fragmented MP4 with the audio track
+   * @param output the file to write, truncated first
+   * @param inf the brand and metadata to write
+   * @param l receives progress as the total number of source bytes read so far; may be null
+   * @throws IOException if a file cannot be read or written, the sources are malformed, or the
+   *     rebuilt header does not fit the space reserved before the media data
+   */
   public static void muxFragments(
       File video, File audio, File output, Mp4Info inf, DemuxerListener l) throws IOException {
     RandomAccessFile v_in = new RandomAccessFile(video, "r");
@@ -484,7 +513,14 @@ public final class Mp4Demuxer {
     }
   }
 
+  /** Progress callback for {@link Mp4Demuxer}. */
   public interface DemuxerListener {
+    /**
+     * Reports how many source bytes have been consumed so far.
+     *
+     * @param count cumulative bytes read from the input (summed over both inputs when muxing two
+     *     files); called on the thread running the demuxer
+     */
     void onRead(long count);
   }
 

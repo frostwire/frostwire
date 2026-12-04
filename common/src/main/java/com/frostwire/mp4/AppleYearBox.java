@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * Release date metadata item ({@code ©day} atom of the iTunes {@code ilst}); the value is a UTF-8
+ * string such as a year or an ISO date, see {@link AppleUtf8Box}.
+ *
  * @author gubatron
  * @author aldenml
  */

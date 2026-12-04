@@ -26,6 +26,10 @@ import java.util.HashMap;
 import java.util.LinkedList;
 
 /**
+ * A box whose payload is only other boxes (for example {@code moov}, {@code trak}, {@code stbl});
+ * the children are in the inherited {@code boxes} list. On update it first sorts the children into
+ * the order the ISO base media format expects for the container's type, then sums their sizes.
+ *
  * @author gubatron
  * @author aldenml
  */

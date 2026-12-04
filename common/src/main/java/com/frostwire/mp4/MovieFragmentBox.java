@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code moof} container that starts a fragment of a fragmented MP4: a fragment header ({@code
+ * mfhd}) plus track fragments ({@code traf}).
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -22,11 +22,16 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Placeholder for a box type this package does not model. Its payload is kept in {@code data} when
+ * up to 1 MiB and dropped otherwise.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class UnknownBox extends Box {
   private static final int MAX_DATA_SIZE = 1024 * 1024; // 1MB
+
+  /** The payload bytes, or null when the box is empty or larger than 1 MiB. */
   protected byte[] data;
 
   UnknownBox(int type) {

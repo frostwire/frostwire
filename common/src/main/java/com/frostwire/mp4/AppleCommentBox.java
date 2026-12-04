@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * Comment metadata item ({@code ©cmt} atom of the iTunes {@code ilst}); the value is a UTF-8
+ * string, see {@link AppleUtf8Box}.
+ *
  * @author gubatron
  * @author aldenml
  */

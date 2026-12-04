@@ -22,11 +22,16 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Sound media header ({@code smhd}): its presence in {@code minf} marks the track as audio.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SoundMediaHeaderBox extends FullBox {
+  /** Stereo balance as 8.8 fixed point: 0 is centre, -1.0 full left, 1.0 full right. */
   protected short balance;
+
+  /** Reserved 16-bit field, zero. */
   protected short reserved;
 
   SoundMediaHeaderBox() {

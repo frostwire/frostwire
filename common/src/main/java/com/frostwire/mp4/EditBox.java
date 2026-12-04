@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code edts} container of a track: holds the edit list ({@code elst}) that maps presentation
+ * time to media time.
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code minf} container: the media-type-specific header ({@code vmhd}, {@code smhd}, {@code
+ * hmhd} or {@code nmhd}), the data information ({@code dinf}) and the sample table ({@code stbl}).
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code udta} container: user data of a movie or track, where this package puts the {@code
+ * meta} box with the iTunes tags.
+ *
  * @author gubatron
  * @author aldenml
  */

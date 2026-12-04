@@ -22,20 +22,30 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Data reference entry ({@code url }) of {@code dref}: where a track's media data is. An entry with
+ * no location means the data is in the same file.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class DataEntryUrlBox extends FullBox {
+  /** The location URL in UTF-8, without the terminating NUL; null if absent. */
   protected byte[] location;
 
   DataEntryUrlBox() {
     super(url_);
   }
 
+  /** Returns the URL as text, or null when the entry has no location (data in this same file). */
   public String location() {
     return location != null ? Utf8.convert(location) : null;
   }
 
+  /**
+   * Sets the location written as a NUL-terminated UTF-8 string.
+   *
+   * @param value the URL; null writes no location
+   */
   public void location(String value) {
     location = value != null ? Utf8.convert(value) : null;
   }

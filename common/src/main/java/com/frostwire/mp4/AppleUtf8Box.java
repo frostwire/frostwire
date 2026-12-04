@@ -22,6 +22,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * An iTunes metadata item whose payload is UTF-8 text (data type 1): title, artist, album, comment,
+ * genre or date.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -33,10 +36,16 @@ public class AppleUtf8Box extends AppleDataBox {
     this.dataType = 1;
   }
 
+  /** Returns the text, or null when the item has no value. */
   public String value() {
     return value != null ? Utf8.convert(value) : null;
   }
 
+  /**
+   * Stores the text as UTF-8 and updates the data atom length.
+   *
+   * @param value the text; null clears the value, but leaves the data atom length unchanged
+   */
   public void value(String value) {
     this.value = value != null ? Utf8.convert(value) : null;
     if (this.value != null) {

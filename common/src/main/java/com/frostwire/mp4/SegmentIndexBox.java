@@ -22,10 +22,14 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Segment index ({@code sidx}) of a fragmented or DASH MP4: the table of byte ranges and durations
+ * of its segments, kept here as uninterpreted bytes.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SegmentIndexBox extends FullBox {
+  /** The raw bytes that follow the version and flags. */
   protected byte[] data;
 
   SegmentIndexBox() {

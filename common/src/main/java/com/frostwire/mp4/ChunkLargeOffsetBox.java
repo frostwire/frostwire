@@ -22,11 +22,21 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Chunk offset table ({@code co64}): the absolute file offset of each chunk of a track's samples,
+ * as 64-bit values. The sample-to-chunk table ({@code stsc}) says which samples live in which
+ * chunk.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class ChunkLargeOffsetBox extends FullBox {
+  /** Number of chunk offsets in the table. */
   protected int entry_count;
+
+  /**
+   * The chunk offsets, in chunk order (the first chunk is index 0 here, chunk 1 in the
+   * specification).
+   */
   protected Entry[] entries;
 
   ChunkLargeOffsetBox() {
@@ -64,7 +74,9 @@ public final class ChunkLargeOffsetBox extends FullBox {
     length(s);
   }
 
+  /** One chunk offset. */
   public static final class Entry extends BoxEntry {
+    /** Absolute offset in bytes, from the start of the file, of the chunk's first byte. */
     public long chunk_offset;
 
     @Override

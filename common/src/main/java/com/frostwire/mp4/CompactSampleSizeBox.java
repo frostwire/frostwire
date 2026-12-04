@@ -22,13 +22,25 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Compact sample size table ({@code stz2}): per-sample sizes stored in 8 or 16 bits instead of the
+ * 32 bits of {@code stsz}. 4-bit fields are valid in the format but rejected on read.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class CompactSampleSizeBox extends FullBox {
+  /** Three reserved bytes (zero). */
   protected final byte[] reserved;
+
+  /**
+   * Bits used by each entry: 8 or 16 are supported (4 is valid in the format but unsupported here).
+   */
   protected byte field_size;
+
+  /** Number of samples, which is also the number of entries. */
   protected int sample_count;
+
+  /** The size of each sample, in sample order. */
   protected Entry[] entries;
 
   CompactSampleSizeBox() {
@@ -99,7 +111,9 @@ public final class CompactSampleSizeBox extends FullBox {
     length(s);
   }
 
+  /** One sample size. */
   public static final class Entry {
+    /** Sample size in bytes, unsigned 8 or 16 bits as declared by {@code field_size}. */
     public int entry_size; // unsigned 8 or 16 bits
   }
 }

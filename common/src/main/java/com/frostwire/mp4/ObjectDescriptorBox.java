@@ -22,10 +22,13 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Initial object descriptor box ({@code iods}) of an MPEG-4 file, kept as raw bytes.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class ObjectDescriptorBox extends FullBox {
+  /** The raw descriptor bytes that follow the version and flags. */
   protected byte[] data;
 
   ObjectDescriptorBox() {

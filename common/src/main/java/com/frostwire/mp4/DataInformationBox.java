@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code dinf} container of a track's media information: holds the data reference table ({@code
+ * dref}) that says where the media data is.
+ *
  * @author gubatron
  * @author aldenml
  */

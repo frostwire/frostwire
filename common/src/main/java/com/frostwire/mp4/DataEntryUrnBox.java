@@ -22,29 +22,47 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Data reference entry ({@code urn }) of {@code dref}: a URN name plus an optional location where
+ * the track's media data can be found.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class DataEntryUrnBox extends FullBox {
+  /** The URN in UTF-8, without the terminating NUL; null if absent. */
   protected byte[] name;
+
+  /** The optional location URL in UTF-8, without the terminating NUL; null if absent. */
   protected byte[] location;
 
   DataEntryUrnBox() {
     super(urn_);
   }
 
+  /** Returns the URN as text, or null when absent. */
   public String name() {
     return name != null ? Utf8.convert(name) : null;
   }
 
+  /**
+   * Sets the URN written as a NUL-terminated UTF-8 string.
+   *
+   * @param value the URN; null writes none
+   */
   public void name(String value) {
     name = value != null ? Utf8.convert(value) : null;
   }
 
+  /** Returns the location as text, or null when absent. */
   public String location() {
     return location != null ? Utf8.convert(location) : null;
   }
 
+  /**
+   * Sets the location written as a NUL-terminated UTF-8 string after the name.
+   *
+   * @param value the URL; null writes none
+   */
   public void location(String value) {
     location = value != null ? Utf8.convert(value) : null;
   }

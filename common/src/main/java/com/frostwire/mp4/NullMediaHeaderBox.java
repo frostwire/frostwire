@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * Null media header ({@code nmhd}) for tracks whose media is neither audio, video nor hint (for
+ * example timed text); it holds only the version and flags.
+ *
  * @author gubatron
  * @author aldenml
  */

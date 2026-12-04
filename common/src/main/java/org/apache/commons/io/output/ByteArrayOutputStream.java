@@ -209,6 +209,9 @@ public class ByteArrayOutputStream extends OutputStream {
   }
 
   /**
+   * Discards everything written so far so the stream can be reused; the already allocated buffers
+   * are kept and writing restarts in the first one.
+   *
    * @see java.io.ByteArrayOutputStream#reset()
    */
   public synchronized void reset() {

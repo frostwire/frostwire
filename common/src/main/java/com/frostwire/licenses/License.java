@@ -19,6 +19,9 @@
 package com.frostwire.licenses;
 
 /**
+ * A software or content license identified by its display name and the URL of its text. Equality is
+ * by name only; see {@link Licenses} for the known instances.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -31,10 +34,15 @@ public class License {
     this.url = url;
   }
 
+  /**
+   * Returns the human-readable license name, which is also its identity for equals and hashCode and
+   * the result of toString.
+   */
   public String getName() {
     return name;
   }
 
+  /** Returns the URL of the license text. */
   public String getUrl() {
     return url;
   }

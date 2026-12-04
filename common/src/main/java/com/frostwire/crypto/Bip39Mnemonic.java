@@ -39,6 +39,14 @@ public final class Bip39Mnemonic {
 
   private Bip39Mnemonic() {}
 
+  /**
+   * Encodes entropy as a BIP-39 English mnemonic: appends the first entropy-length/32 bits of the
+   * SHA-256 of the entropy as checksum and maps each 11-bit group to a word of the 2048-word list.
+   *
+   * @param entropy 16, 20, 24, 28 or 32 bytes (yielding 12, 15, 18, 21 or 24 words)
+   * @return the words separated by single spaces
+   * @throws IllegalArgumentException if entropy is null or has another length
+   */
   public static String entropyToMnemonic(byte[] entropy) {
     if (entropy == null) {
       throw new IllegalArgumentException("entropy is null");
@@ -66,6 +74,16 @@ public final class Bip39Mnemonic {
     return sb.toString();
   }
 
+  /**
+   * Decodes a mnemonic back to its entropy after normalizing it with {@link #normalize(String)} and
+   * verifying the checksum.
+   *
+   * @param mnemonic 12, 15, 18, 21 or 24 BIP-39 English words
+   * @return the entropy bytes (16 to 32 bytes)
+   * @throws IllegalArgumentException if the phrase is null, empty, has an unsupported word count,
+   *     contains a word not in the list (the message gives its 1-based position) or fails the
+   *     checksum
+   */
   public static byte[] mnemonicToEntropy(String mnemonic) {
     return decode(mnemonic);
   }
@@ -81,11 +99,22 @@ public final class Bip39Mnemonic {
         .replaceAll("[,;\\s]+", " ");
   }
 
+  /**
+   * Returns how many words the phrase has after normalization, or 0 when it is null or blank. Does
+   * not check that the words are valid.
+   */
   public static int wordCount(String mnemonic) {
     String normalized = normalize(mnemonic);
     return normalized == null || normalized.isEmpty() ? 0 : normalized.split(" ").length;
   }
 
+  /**
+   * Checks a phrase fully (word count, every word in the list, checksum) and discards the result.
+   *
+   * @param mnemonic the phrase typed or pasted by the user
+   * @throws IllegalArgumentException with a user-presentable message when the phrase is not a valid
+   *     BIP-39 mnemonic
+   */
   public static void validate(String mnemonic) {
     decode(mnemonic);
   }

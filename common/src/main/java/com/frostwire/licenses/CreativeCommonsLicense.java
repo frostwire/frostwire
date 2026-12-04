@@ -21,6 +21,9 @@ package com.frostwire.licenses;
 import java.util.Locale;
 
 /**
+ * A Creative Commons license (or public-domain tool) with a short acronym such as {@code CC BY-SA
+ * 4.0}.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -39,6 +42,16 @@ public final class CreativeCommonsLicense extends License {
     this.acronym = acronym;
   }
 
+  /**
+   * Builds a standard CC license whose URL follows {@code
+   * https://creativecommons.org/licenses/<acronym lowercase>/<version>/}.
+   *
+   * @param name the license name without prefix, e.g. {@code Attribution-ShareAlike}
+   * @param acronym the license code, e.g. {@code BY-SA}
+   * @param version the license version, e.g. {@code 4.0}
+   * @return a license named {@code Creative Commons <name> <version>} with acronym {@code CC
+   *     <ACRONYM> <version>}
+   */
   public static CreativeCommonsLicense standard(String name, String acronym, String version) {
     String fullName = "Creative Commons " + name + " " + version;
     String url =
@@ -51,6 +64,7 @@ public final class CreativeCommonsLicense extends License {
     return new CreativeCommonsLicense(fullName, url, fullAcronym);
   }
 
+  /** Returns the short form, e.g. {@code CC BY-NC 4.0}. */
   public String acronym() {
     return acronym;
   }

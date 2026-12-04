@@ -22,6 +22,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * An iTunes metadata item whose payload is a big-endian signed integer of 1 to 4 bytes (track kind,
+ * genre id and similar). Sets data type 15 on creation.
+ *
  * @author gubatron
  * @author aldenml
  */
@@ -33,6 +36,10 @@ public class AppleIntegerBox extends AppleDataBox {
     dataType = 15;
   }
 
+  /**
+   * Returns the integer, sign-extended from the stored width (the low-order 4 bytes if more are
+   * stored), or 0 when no value was read or set.
+   */
   public int value() {
     if (value != null) {
       // big-endian two's complement, sign-extended from the payload width
@@ -47,6 +54,12 @@ public class AppleIntegerBox extends AppleDataBox {
     }
   }
 
+  /**
+   * Stores the integer using the smallest of 1, 2, 3 or 4 big-endian bytes that holds it, and
+   * updates the data atom length.
+   *
+   * @param value the signed value to store
+   */
   public void value(int value) {
     if (value <= 127 && value >= -128) {
       this.value = new byte[] {Bits.int0(value)};

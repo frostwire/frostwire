@@ -22,12 +22,20 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Sample size table ({@code stsz}): the size in bytes of each sample, or one common size when all
+ * samples are equal.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SampleSizeBox extends FullBox {
+  /** The size shared by all samples, or 0 when sizes differ and are listed in {@code entries}. */
   protected int sample_size;
+
+  /** Number of samples in the track. */
   protected int sample_count;
+
+  /** Per-sample sizes; empty when {@code sample_size} is not 0. */
   protected Entry[] entries;
 
   SampleSizeBox() {
@@ -80,7 +88,9 @@ public final class SampleSizeBox extends FullBox {
     length(s);
   }
 
+  /** The size of one sample. */
   public static final class Entry extends BoxEntry {
+    /** Sample size in bytes. */
     public int entry_size;
 
     @Override

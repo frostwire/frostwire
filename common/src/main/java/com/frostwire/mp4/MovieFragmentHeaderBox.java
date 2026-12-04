@@ -22,10 +22,15 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Movie fragment header ({@code mfhd}): carries the fragment's sequence number.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class MovieFragmentHeaderBox extends FullBox {
+  /**
+   * Ordinal of the fragment, starting at 1 and increasing by one for each fragment in file order.
+   */
   protected int sequence_number;
 
   MovieFragmentHeaderBox() {

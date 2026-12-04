@@ -22,20 +22,52 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Movie header ({@code mvhd}): presentation-wide timing, playback rate and volume, a transformation
+ * matrix and the next free track id. Version 1 uses 64-bit times and duration, version 0 uses
+ * 32-bit ones.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class MovieHeaderBox extends FullBox {
+  /** Two reserved 32-bit words (zero). */
   protected final int[] reserved2;
+
+  /**
+   * The 3x3 transformation matrix for the video as nine 32-bit values; the default is the identity
+   * (0x00010000 on the diagonal in 16.16 fixed point and 0x40000000 in the last cell in 2.30 fixed
+   * point).
+   */
   protected final int[] matrix;
+
+  /** Six pre-defined words of the specification, zero. */
   protected final int[] pre_defined;
+
+  /** Creation time in seconds since 1904-01-01 UTC. */
   protected long creation_time;
+
+  /** Last modification time in seconds since 1904-01-01 UTC. */
   protected long modification_time;
+
+  /**
+   * Time units per second for the whole movie; {@code duration} and edit list durations use these
+   * units.
+   */
   protected int timescale;
+
+  /** Length of the longest track in {@code timescale} units. */
   protected long duration;
+
+  /** Preferred playback rate as 16.16 fixed point; 0x00010000 is normal speed (the default). */
   protected int rate;
+
+  /** Preferred playback volume as 8.8 fixed point; 0x0100 is full volume (the default). */
   protected short volume;
+
+  /** Reserved 16-bit field, zero. */
   protected short reserved1;
+
+  /** A track id greater than any in use, to be given to the next track added. */
   protected int next_track_ID;
 
   MovieHeaderBox() {
@@ -47,18 +79,30 @@ public final class MovieHeaderBox extends FullBox {
     pre_defined = new int[6];
   }
 
+  /** Returns the movie timescale in units per second. */
   public int timescale() {
     return timescale;
   }
 
+  /**
+   * Sets the movie timescale.
+   *
+   * @param value time units per second
+   */
   public void timescale(int value) {
     timescale = value;
   }
 
+  /** Returns the movie duration in {@code timescale} units. */
   public long duration() {
     return duration;
   }
 
+  /**
+   * Sets the movie duration.
+   *
+   * @param value duration in {@code timescale} units
+   */
   public void duration(long value) {
     duration = value;
   }

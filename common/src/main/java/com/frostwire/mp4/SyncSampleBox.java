@@ -22,11 +22,17 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Sync sample table ({@code stss}): the samples a decoder can start from (keyframes for video).
+ * When the box is absent every sample is a sync sample.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SyncSampleBox extends FullBox {
+  /** Number of sync samples. */
   protected int entry_count;
+
+  /** The sync samples, in increasing order. */
   protected Entry[] entries;
 
   SyncSampleBox() {
@@ -64,7 +70,9 @@ public final class SyncSampleBox extends FullBox {
     length(s);
   }
 
+  /** One sync sample. */
   public static final class Entry extends BoxEntry {
+    /** 1-based number of the sync sample in the track. */
     public int sample_number;
 
     @Override

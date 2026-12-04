@@ -22,11 +22,17 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Sample-to-chunk table ({@code stsc}): run-length coded description of how many samples each chunk
+ * holds, so with {@code stco} a sample can be located in the file.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SampleToChunkBox extends FullBox {
+  /** Number of runs. */
   protected int entry_count;
+
+  /** The runs, in increasing {@code first_chunk} order. */
   protected Entry[] entries;
 
   SampleToChunkBox() {
@@ -64,9 +70,18 @@ public final class SampleToChunkBox extends FullBox {
     length(s);
   }
 
+  /** A run of consecutive chunks that hold the same number of samples. */
   public static final class Entry extends BoxEntry {
+    /**
+     * 1-based number of the first chunk of the run; the run lasts until the next entry's first
+     * chunk.
+     */
     public int first_chunk;
+
+    /** Number of samples in each chunk of the run. */
     public int samples_per_chunk;
+
+    /** 1-based index into the {@code stsd} entries used by the samples of the run. */
     public int sample_description_index;
 
     @Override

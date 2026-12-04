@@ -24,12 +24,25 @@ import java.nio.ByteBuffer;
 import java.util.LinkedList;
 
 /**
+ * Whole-file helpers over {@link IsoMedia}: read just the header boxes of an MP4, count boxes, or
+ * blank out boxes in place. All methods take a seekable file and rewind it to offset 0 when done.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class IsoFile {
   private IsoFile() {}
 
+  /**
+   * Reads the top-level boxes of the file up to and including the {@code mdat} box header, without
+   * reading the media data, so the result is typically {@code ftyp}, {@code moov} and an empty
+   * {@code mdat} shell. Child boxes hang off their parents.
+   *
+   * @param in the MP4 file; positioned at 0 before and after
+   * @param buf scratch buffer used for reading
+   * @return the top-level boxes in file order
+   * @throws IOException if the file is not a well-formed box sequence
+   */
   public static LinkedList<Box> head(RandomAccessFile in, ByteBuffer buf) throws IOException {
     in.seek(0);
     final InputChannel ch = new InputChannel(in.getChannel());
@@ -50,6 +63,15 @@ public final class IsoFile {
     return boxes;
   }
 
+  /**
+   * Counts the boxes of one type anywhere in the box tree of the file.
+   *
+   * @param in the MP4 file; positioned at 0 before and after
+   * @param type a four-character code such as {@link Box#moov}, or 0 to count every box
+   * @param buf scratch buffer used for reading
+   * @return the number of boxes found
+   * @throws IOException if the file is not a well-formed box sequence
+   */
   public static int count(RandomAccessFile in, final int type, ByteBuffer buf) throws IOException {
     in.seek(0);
     final InputChannel ch = new InputChannel(in.getChannel());

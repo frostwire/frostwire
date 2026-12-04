@@ -22,14 +22,31 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * The {@code data} atom header shared by every iTunes metadata item: a 16-byte header (atom length,
+ * the four characters {@code data}, a type indicator, country and language codes) followed by the
+ * item's payload, which subclasses read and write. Unlike other boxes, this header sits inside the
+ * item box, not in a box of its own.
+ *
  * @author gubatron
  * @author aldenml
  */
 public class AppleDataBox extends Box {
+  /** Length in bytes of the nested data atom: the 16-byte header plus the payload. */
   protected int dataLength;
+
+  /** The four-character code of the nested atom, always {@code data} for well-formed files. */
   protected int data4cc;
+
+  /**
+   * Type indicator of the payload: 1 for UTF-8 text, 13 for JPEG, 14 for PNG; {@link
+   * AppleIntegerBox} uses 15 for integers.
+   */
   protected int dataType;
+
+  /** Country code of the payload; 0 means not localized. */
   protected short dataCountry;
+
+  /** Language code of the payload; 0 means not localized. */
   protected short dataLanguage;
 
   AppleDataBox(int type) {
@@ -37,10 +54,19 @@ public class AppleDataBox extends Box {
     data4cc = data;
   }
 
+  /**
+   * Returns the type indicator of the payload; see the {@code dataType} field for the values this
+   * package uses.
+   */
   public final int dataType() {
     return dataType;
   }
 
+  /**
+   * Sets the type indicator written in the data atom header.
+   *
+   * @param value the new indicator, e.g. 1 for UTF-8 text
+   */
   public final void dataType(int value) {
     dataType = value;
   }

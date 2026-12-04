@@ -21,6 +21,10 @@ package com.frostwire.mp4;
 import java.nio.ByteBuffer;
 
 /**
+ * The {@code mdat} box: the media samples themselves. This class has no fields, the payload is
+ * never loaded into memory; readers skip it and writers write only its header, then stream the
+ * data.
+ *
  * @author gubatron
  * @author aldenml
  */

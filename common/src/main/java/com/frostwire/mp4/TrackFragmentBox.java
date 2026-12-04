@@ -19,6 +19,9 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code traf} container: the samples of one track within a movie fragment ({@code tfhd},
+ * {@code trun}, and optionally {@code sdtp}, {@code sbgp}, {@code subs}).
+ *
  * @author gubatron
  * @author aldenml
  */

@@ -22,13 +22,23 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Handler reference ({@code hdlr}): declares the kind of media a track carries (its {@code
+ * handler_type}, e.g. {@code soun} for audio or {@code vide} for video) and a human-readable name.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class HandlerBox extends FullBox {
+  /** Three reserved 32-bit words (zero). */
   protected final int[] reserved;
+
+  /** Pre-defined field of the specification, zero. */
   protected int pre_defined;
+
+  /** Four-character code of the media handler, e.g. {@code soun}, {@code vide} or {@code hint}. */
   protected int handler_type;
+
+  /** The handler name in UTF-8, without the terminating NUL; empty when absent. */
   protected byte[] name;
 
   HandlerBox() {
@@ -37,10 +47,16 @@ public final class HandlerBox extends FullBox {
     name = new byte[0];
   }
 
+  /** Returns the handler name as text; empty when there is none. */
   public String name() {
     return Utf8.convert(name);
   }
 
+  /**
+   * Sets the handler name written as a NUL-terminated UTF-8 string.
+   *
+   * @param value the name; null stores an empty name
+   */
   public void name(String value) {
     name = value != null ? Utf8.convert(value) : new byte[0];
   }

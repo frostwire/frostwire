@@ -22,11 +22,16 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Video media header ({@code vmhd}): its presence in {@code minf} marks the track as video.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class VideoMediaHeaderBox extends FullBox {
+  /** Red, green and blue colour values used by some composition modes; zeros by default. */
   protected final short[] opcolor;
+
+  /** Composition mode for the video; 0 means copy over the existing image. */
   protected short graphicsmode;
 
   VideoMediaHeaderBox() {

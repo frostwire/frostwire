@@ -22,11 +22,18 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Edit list ({@code elst}): maps the presentation timeline of a track to its media timeline, e.g.
+ * to skip encoder delay or insert an empty edit. Version 1 uses 64-bit durations and times, version
+ * 0 uses 32-bit ones.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class EditListBox extends FullBox {
+  /** Number of edits. */
   protected int entry_count;
+
+  /** The edits, in presentation order. */
   protected Entry[] entries;
 
   EditListBox() {
@@ -84,10 +91,21 @@ public final class EditListBox extends FullBox {
     length(s);
   }
 
+  /** One edit segment. */
   public static final class Entry {
+    /** Duration of the edit in movie timescale units ({@code mvhd} timescale). */
     public long segment_duration;
+
+    /**
+     * Start of the edit in the track's media timeline, in media timescale units; -1 marks an empty
+     * edit (a pause).
+     */
     public long media_time;
+
+    /** Integer part of the playback rate of the edit; 1 for normal speed. */
     public short media_rate_integer;
+
+    /** Fractional part of the playback rate of the edit; 0 in practice. */
     public short media_rate_fraction;
   }
 }

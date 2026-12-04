@@ -19,6 +19,10 @@
 package com.frostwire.mp4;
 
 /**
+ * The {@code ilst} container that holds the iTunes metadata items (title, artist, album, cover and
+ * so on) inside a {@code meta} box; on update its children are sorted into the order title, artist,
+ * album artist, album, genre, genre id, year, track number, media type, cover.
+ *
  * @author gubatron
  * @author aldenml
  */

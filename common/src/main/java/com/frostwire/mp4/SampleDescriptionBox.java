@@ -22,11 +22,18 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
+ * Sample description table ({@code stsd}): one sample entry per codec configuration used by the
+ * track. The kind of entry (audio, visual or hint) is chosen from the track's {@code hdlr} handler
+ * type, so reading fails for other handler types.
+ *
  * @author gubatron
  * @author aldenml
  */
 public final class SampleDescriptionBox extends FullBox {
+  /** Number of sample entries. */
   protected int entry_count;
+
+  /** The sample entries, each carrying the codec four-character code as its box type. */
   protected SampleEntry[] entries;
 
   SampleDescriptionBox() {
