@@ -128,16 +128,33 @@ public final class DocCoverage {
         Collections.sort(files);
 
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        List<String> dangling = new ArrayList<>();
         DocCoverage dc;
         try (StandardJavaFileManager fm = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
             Iterable<? extends JavaFileObject> units = fm.getJavaFileObjectsFromPaths(files);
-            JavacTask task = (JavacTask) compiler.getTask(null, fm, d -> { }, List.of("-proc:none"), null, units);
+            // Parsing reports comments that document nothing (JDK 23+): `-Xlint:all -Werror` builds fail on them.
+            JavacTask task = (JavacTask) compiler.getTask(null, fm, d -> {
+                if (d.getCode() != null && d.getCode().contains("dangling") && d.getSource() != null) {
+                    String rel = Paths.get("").toAbsolutePath().relativize(Paths.get(d.getSource().getName()).toAbsolutePath())
+                            .toString().replace('\\', '/');
+                    dangling.add(rel + ":" + d.getLineNumber() + ": documentation comment is not attached to any declaration");
+                }
+            }, List.of("-proc:none", "-Xlint:dangling-doc-comments"), null, units);
             dc = new DocCoverage(DocTrees.instance(task));
-            for (CompilationUnitTree cu : task.parse()) {
+            Iterable<? extends CompilationUnitTree> parsed = task.parse();
+            for (CompilationUnitTree cu : parsed) {
                 dc.scan(cu);
             }
+            // javac reports a doc comment attached to nothing while entering the classes; unresolved imports
+            // (no class path here) only produce errors, which are ignored
+            task.analyze();
         }
         Collections.sort(dc.gaps);
+        Collections.sort(dangling);
+        if (!dangling.isEmpty()) {
+            fail(dangling.size() + " dangling doc comment(s): a doc comment must be directly above the declaration it documents"
+                    + " (merge it into the existing comment of that declaration):", dangling);
+        }
         Map<String, Integer> byPackage = new TreeMap<>();
         for (String g : dc.gaps) {
             String dir = g.substring(0, g.indexOf('|'));
