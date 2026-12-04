@@ -1,3 +1,6 @@
+FrostWire 3.3.1 build 783 UNRELEASED
+  - update:jlibtorrent 2.1.3.1, which can report the I2P address of an I2P peer, the first step to showing I2P peers in the Android transfer details (shared code)
+
 FrostWire 3.3.0 build 782 DEC/03/2026
   - update:Telluride, the video and audio extractor behind pasted links, is rewritten in Rust and replaces the embedded Python runtime: the app is about 38 MB smaller, starts faster because it no longer unpacks Python on first use, and a YouTube link resolves in about a second with much less memory
   - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok and many video sites, including the ones built on common player engines, next to YouTube, SoundCloud and the rest (pages whose only working video is a stream still need the desktop app)
