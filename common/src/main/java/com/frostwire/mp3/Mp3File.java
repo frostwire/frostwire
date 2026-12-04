@@ -5,13 +5,24 @@ import java.io.RandomAccessFile;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * An MP3 file read from disk: its ID3v2 tag at the start, the run of MPEG audio frames (with an
+ * optional Xing/Info VBR header frame first), an optional custom block after the audio and an
+ * optional ID3v1 tag in the last 128 bytes. Construction reads the file and blocks on disk I/O, so
+ * call it from a background thread. Offsets are byte positions in the file. Tags can be changed and
+ * the result written with {@link #save(String)}, which never overwrites the source file. Not
+ * thread-safe.
+ */
 public class Mp3File extends FileWrapper {
   private static final int DEFAULT_BUFFER_LENGTH = 65536;
   private static final int MINIMUM_BUFFER_LENGTH = 40;
   private static final int XING_MARKER_OFFSET_1 = 13;
   private static final int XING_MARKER_OFFSET_2 = 21;
   private static final int XING_MARKER_OFFSET_3 = 36;
+
+  /** Size in bytes of the read buffer used when scanning and copying the file. */
   protected int bufferLength;
+
   private int xingOffset = -1;
   private int startOffset = -1;
   private int endOffset = -1;
@@ -32,23 +43,66 @@ public class Mp3File extends FileWrapper {
   private byte[] customTag;
   private boolean scanFile;
 
+  /** For subclasses that fill in their own state; reads nothing. */
   protected Mp3File() {}
 
+  /**
+   * Reads and scans an MP3 file with the default 64 KiB buffer, checking every frame.
+   *
+   * @param filename path of the file
+   * @throws IOException when the file does not exist, cannot be read or is shorter than 128 bytes
+   * @throws UnsupportedTagException when the ID3v2 tag has an unsupported version
+   * @throws InvalidDataException when no valid MPEG frames are found or the ID3v2 tag is malformed
+   */
   public Mp3File(String filename)
       throws IOException, UnsupportedTagException, InvalidDataException {
     this(filename, DEFAULT_BUFFER_LENGTH, true);
   }
 
+  /**
+   * Reads and scans an MP3 file, checking every frame.
+   *
+   * @param filename path of the file
+   * @param bufferLength read buffer size in bytes, at least 41
+   * @throws IOException when the file does not exist, cannot be read or is shorter than 128 bytes
+   * @throws UnsupportedTagException when the ID3v2 tag has an unsupported version
+   * @throws InvalidDataException when no valid MPEG frames are found or the ID3v2 tag is malformed
+   * @throws IllegalArgumentException when the buffer is too small
+   */
   public Mp3File(String filename, int bufferLength)
       throws IOException, UnsupportedTagException, InvalidDataException {
     this(filename, bufferLength, true);
   }
 
+  /**
+   * Reads an MP3 file with the default 64 KiB buffer.
+   *
+   * @param filename path of the file
+   * @param scanFile {@code true} to scan all frames (exact duration, bitrates, custom tag); {@code
+   *     false} to stop at the first frame, which is faster but leaves the end offset, duration and
+   *     custom tag unset
+   * @throws IOException when the file does not exist, cannot be read or is shorter than 128 bytes
+   * @throws UnsupportedTagException when the ID3v2 tag has an unsupported version
+   * @throws InvalidDataException when no valid MPEG frames are found or the ID3v2 tag is malformed
+   */
   public Mp3File(String filename, boolean scanFile)
       throws IOException, UnsupportedTagException, InvalidDataException {
     this(filename, DEFAULT_BUFFER_LENGTH, scanFile);
   }
 
+  /**
+   * Reads an MP3 file: the ID3v1 tag, the audio frames, the ID3v2 tag and, when scanning, the
+   * custom block after the audio.
+   *
+   * @param filename path of the file
+   * @param bufferLength read buffer size in bytes, at least 41
+   * @param scanFile {@code true} to scan all frames; {@code false} to stop at the first frame,
+   *     leaving the end offset, duration and custom tag unset
+   * @throws IOException when the file does not exist, cannot be read or is shorter than 128 bytes
+   * @throws UnsupportedTagException when the ID3v2 tag has an unsupported version
+   * @throws InvalidDataException when no valid MPEG frames are found or the ID3v2 tag is malformed
+   * @throws IllegalArgumentException when the buffer is too small
+   */
   public Mp3File(String filename, int bufferLength, boolean scanFile)
       throws IOException, UnsupportedTagException, InvalidDataException {
     super(filename);
@@ -73,6 +127,14 @@ public class Mp3File extends FileWrapper {
     }
   }
 
+  /**
+   * Finds where the scan for audio frames should begin, past a leading ID3v2 tag if the file starts
+   * with one.
+   *
+   * @param file the open file
+   * @return the ID3v2 tag's total length (header plus size in the header), or 0 when the file has
+   *     no ID3v2 tag or reading fails
+   */
   protected int preScanFile(RandomAccessFile file) {
     byte[] bytes = new byte[AbstractID3v2Tag.HEADER_LENGTH];
     try {
@@ -292,119 +354,195 @@ public class Mp3File extends FileWrapper {
     }
   }
 
+  /** Returns the number of MPEG audio frames found by the scan, not counting a Xing/Info frame. */
   public int getFrameCount() {
     return frameCount;
   }
 
+  /** Returns the file offset of the first audio frame, or {@code -1} when none was found. */
   public int getStartOffset() {
     return startOffset;
   }
 
+  /**
+   * Returns the file offset of the last byte of the last audio frame found. Stays {@code -1} when
+   * the file was opened with {@code scanFile} false, since the scan then stops at the first frame.
+   */
   public int getEndOffset() {
     return endOffset;
   }
 
+  /**
+   * Returns the duration in milliseconds, estimated from the audio size in bytes and the average
+   * bitrate over all frames. Meaningful only when the whole file was scanned.
+   */
   public long getLengthInMilliseconds() {
     double d = 8 * (endOffset - startOffset);
     return (long) ((d / bitrate) + 0.5);
   }
 
+  /** Returns the duration rounded to whole seconds, from {@link #getLengthInMilliseconds()}. */
   public long getLengthInSeconds() {
     return ((getLengthInMilliseconds() + 500) / 1000);
   }
 
+  /** Returns whether frames with more than one bitrate were found, which means variable bitrate. */
   public boolean isVbr() {
     return bitrates.size() > 1;
   }
 
+  /** Returns the average bitrate in kilobits per second over all scanned frames, rounded. */
   public int getBitrate() {
     return (int) (bitrate + 0.5);
   }
 
+  /**
+   * Returns how many frames were seen at each bitrate (kilobits per second). The live map, not a
+   * copy.
+   */
   public Map<Integer, MutableInteger> getBitrates() {
     return bitrates;
   }
 
+  /**
+   * Returns the channel mode of the first audio frame, one of {@code MpegFrame.CHANNEL_MODE_*};
+   * {@code null} if none was found.
+   */
   public String getChannelMode() {
     return channelMode;
   }
 
+  /** Returns the copyright bit of the first audio frame. */
   public boolean isCopyright() {
     return copyright;
   }
 
+  /** Returns the emphasis of the first audio frame, one of {@code MpegFrame.EMPHASIS_*}. */
   public String getEmphasis() {
     return emphasis;
   }
 
+  /** Returns the MPEG layer of the first audio frame ({@code I}, {@code II} or {@code III}). */
   public String getLayer() {
     return layer;
   }
 
+  /**
+   * Returns the mode extension of the first audio frame, one of {@code MpegFrame.MODE_EXTENSION_*}.
+   */
   public String getModeExtension() {
     return modeExtension;
   }
 
+  /** Returns the original bit of the first audio frame. */
   public boolean isOriginal() {
     return original;
   }
 
+  /**
+   * Returns the sampling frequency in hertz of the first audio frame; later frames with a different
+   * rate end the scan.
+   */
   public int getSampleRate() {
     return sampleRate;
   }
 
+  /** Returns the MPEG version of the first audio frame, such as {@code "1.0"}. */
   public String getVersion() {
     return version;
   }
 
+  /**
+   * Returns whether a Xing or Info frame (the VBR header some encoders put before the audio) was
+   * found.
+   */
   public boolean hasXingFrame() {
     return (xingOffset >= 0);
   }
 
+  /** Returns the file offset of the Xing/Info frame, or {@code -1} when there is none. */
   public int getXingOffset() {
     return xingOffset;
   }
 
+  /**
+   * Returns the bitrate in kilobits per second declared by the Xing/Info frame's own MPEG header.
+   */
   public int getXingBitrate() {
     return xingBitrate;
   }
 
+  /** Returns whether the file has an ID3v1 tag in its last 128 bytes. */
   public boolean hasId3v1Tag() {
     return id3v1Tag != null;
   }
 
+  /** Returns the ID3v1 tag, or {@code null} when the file has none. */
   public ID3v1 getId3v1Tag() {
     return id3v1Tag;
   }
 
+  /**
+   * Replaces the ID3v1 tag to be written by {@link #save(String)}.
+   *
+   * @param id3v1Tag the new tag, or {@code null} to drop it
+   */
   public void setId3v1Tag(ID3v1 id3v1Tag) {
     this.id3v1Tag = id3v1Tag;
   }
 
+  /** Returns whether the file starts with an ID3v2 tag. */
   public boolean hasId3v2Tag() {
     return id3v2Tag != null;
   }
 
+  /** Returns the ID3v2 tag, or {@code null} when the file has none. */
   public ID3v2 getId3v2Tag() {
     return id3v2Tag;
   }
 
+  /**
+   * Replaces the ID3v2 tag to be written by {@link #save(String)}.
+   *
+   * @param id3v2Tag the new tag, or {@code null} to drop it
+   */
   public void setId3v2Tag(ID3v2 id3v2Tag) {
     this.id3v2Tag = id3v2Tag;
   }
 
+  /** Returns whether there are bytes between the last audio frame and the ID3v1 tag. */
   public boolean hasCustomTag() {
     return customTag != null;
   }
 
+  /**
+   * Returns the bytes between the last audio frame and the ID3v1 tag (or the file end), or {@code
+   * null} when there are none or the file was not fully scanned.
+   */
   public byte[] getCustomTag() {
     return customTag;
   }
 
+  /**
+   * Replaces the custom block to be written by {@link #save(String)}.
+   *
+   * @param customTag the bytes to write after the audio, or {@code null} for none
+   */
   public void setCustomTag(byte[] customTag) {
     this.customTag = customTag;
   }
 
+  /**
+   * Writes a new file: the ID3v2 tag, the audio frames copied from the original (starting at the
+   * Xing/Info frame when there is one), the custom block and the ID3v1 tag, each only when present.
+   * Blocks on disk I/O.
+   *
+   * @param newFilename path of the file to write; must differ from the source file name, compared
+   *     ignoring case
+   * @throws IOException when writing or reading fails
+   * @throws NotSupportedException when a tag cannot be serialised
+   * @throws IllegalArgumentException when {@code newFilename} is the source file name
+   */
   public void save(String newFilename) throws IOException, NotSupportedException {
     if (filename.compareToIgnoreCase(newFilename) == 0) {
       throw new IllegalArgumentException("Save filename same as source filename");

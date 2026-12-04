@@ -3,16 +3,42 @@ package com.frostwire.mp3;
 import java.util.Arrays;
 import java.util.Objects;
 
+/**
+ * Payload of an ID3v2 attached picture frame ({@code APIC}): an encoding byte, the MIME type
+ * (ISO-8859-1, zero terminated), a picture type byte, a description in the frame's encoding with
+ * its terminator, then the image bytes.
+ */
 public class ID3v2PictureFrameData extends AbstractID3v2FrameData {
+  /** MIME type of the image, such as {@code image/jpeg}. */
   protected String mimeType;
+
+  /** Picture type byte of the ID3v2 specification; 3 means front cover. */
   protected byte pictureType;
+
+  /** Description of the picture; {@code null} when absent. */
   protected EncodedText description;
+
+  /** The image file bytes. */
   protected byte[] imageData;
 
+  /**
+   * Creates empty picture data.
+   *
+   * @param unsynchronisation whether the frame bytes are unsynchronised
+   */
   public ID3v2PictureFrameData(boolean unsynchronisation) {
     super(unsynchronisation);
   }
 
+  /**
+   * Creates picture data from values.
+   *
+   * @param unsynchronisation whether the frame bytes are unsynchronised
+   * @param mimeType MIME type of the image, such as {@code image/jpeg}
+   * @param pictureType picture type byte, 3 meaning front cover
+   * @param description picture description; may be null
+   * @param imageData the image file bytes
+   */
   public ID3v2PictureFrameData(
       boolean unsynchronisation,
       String mimeType,
@@ -26,12 +52,26 @@ public class ID3v2PictureFrameData extends AbstractID3v2FrameData {
     this.imageData = imageData;
   }
 
+  /**
+   * Parses picture data.
+   *
+   * @param unsynchronisation whether the frame bytes are unsynchronised
+   * @param bytes the frame payload
+   * @throws InvalidDataException when the payload is truncated, the encoding byte is not 0 to 3 or
+   *     the description has no terminator
+   */
   public ID3v2PictureFrameData(boolean unsynchronisation, byte[] bytes)
       throws InvalidDataException {
     super(unsynchronisation);
     synchroniseAndUnpackFrameData(bytes);
   }
 
+  /**
+   * Reads MIME type, picture type, description and image bytes.
+   *
+   * @param bytes the payload
+   * @throws InvalidDataException when the payload is truncated or the encoding byte is invalid
+   */
   protected void unpackFrameData(byte[] bytes) throws InvalidDataException {
     int marker;
     for (marker = 1; marker < bytes.length; marker++) {
@@ -48,6 +88,7 @@ public class ID3v2PictureFrameData extends AbstractID3v2FrameData {
     imageData = BufferTools.copyBuffer(bytes, imageStart, bytes.length - imageStart);
   }
 
+  /** Writes the payload in the layout described for the class. */
   protected byte[] packFrameData() {
     byte[] bytes = new byte[getLength()];
     if (description != null) bytes[0] = description.getTextEncoding();
@@ -78,6 +119,10 @@ public class ID3v2PictureFrameData extends AbstractID3v2FrameData {
     return bytes;
   }
 
+  /**
+   * Returns the payload size: the fixed bytes, the MIME type, description, terminator and image
+   * lengths.
+   */
   protected int getLength() {
     int length =
         3 + BufferTools.terminatorLength(description != null ? description.getTextEncoding() : 0);
@@ -87,38 +132,63 @@ public class ID3v2PictureFrameData extends AbstractID3v2FrameData {
     return length;
   }
 
+  /** Returns the image MIME type, or {@code null} when not set. */
   public String getMimeType() {
     return mimeType;
   }
 
+  /**
+   * Replaces the MIME type.
+   *
+   * @param mimeType for example {@code image/png}
+   */
   public void setMimeType(String mimeType) {
     this.mimeType = mimeType;
   }
 
+  /** Returns the picture type byte; 3 is front cover. */
   public byte getPictureType() {
     return pictureType;
   }
 
+  /**
+   * Replaces the picture type.
+   *
+   * @param pictureType picture type byte of the ID3v2 specification
+   */
   public void setPictureType(byte pictureType) {
     this.pictureType = pictureType;
   }
 
+  /** Returns the picture description, or {@code null} when none was set. */
   public EncodedText getDescription() {
     return description;
   }
 
+  /**
+   * Replaces the description.
+   *
+   * @param description the new description; may be null
+   */
   public void setDescription(EncodedText description) {
     this.description = description;
   }
 
+  /** Returns the image bytes, not a copy; {@code null} when not set. */
   public byte[] getImageData() {
     return imageData;
   }
 
+  /**
+   * Replaces the image.
+   *
+   * @param imageData the image file bytes
+   */
   public void setImageData(byte[] imageData) {
     this.imageData = imageData;
   }
 
+  /** Equal when the base fields, picture type, MIME type, description and image bytes are equal. */
   public boolean equals(Object obj) {
     if (!(obj instanceof ID3v2PictureFrameData)) return false;
     if (!super.equals(obj)) return false;

@@ -1,10 +1,28 @@
 package com.frostwire.mp3;
 
+/**
+ * Picture data of an ID3v2.2 {@code PIC} frame. It differs from {@code APIC} in having a
+ * 3-character image format ({@code JPG}, {@code PNG}) instead of a MIME type.
+ */
 public class ID3v2ObseletePictureFrameData extends ID3v2PictureFrameData {
+  /**
+   * Creates empty picture data.
+   *
+   * @param unsynchronisation whether the frame is unsynchronised
+   */
   public ID3v2ObseletePictureFrameData(boolean unsynchronisation) {
     super(unsynchronisation);
   }
 
+  /**
+   * Creates picture data from values.
+   *
+   * @param unsynchronisation whether the frame is unsynchronised
+   * @param mimeType MIME type of the image
+   * @param pictureType picture type byte, 3 meaning front cover
+   * @param description description text, may be null
+   * @param imageData the image file bytes
+   */
   public ID3v2ObseletePictureFrameData(
       boolean unsynchronisation,
       String mimeType,
@@ -14,6 +32,13 @@ public class ID3v2ObseletePictureFrameData extends ID3v2PictureFrameData {
     super(unsynchronisation, mimeType, pictureType, description, imageData);
   }
 
+  /**
+   * Parses picture data.
+   *
+   * @param unsynchronisation whether the frame is unsynchronised
+   * @param bytes the frame payload
+   * @throws InvalidDataException when the payload is malformed
+   */
   public ID3v2ObseletePictureFrameData(boolean unsynchronisation, byte[] bytes)
       throws InvalidDataException {
     super(unsynchronisation, bytes);

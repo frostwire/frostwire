@@ -1,6 +1,15 @@
 package com.frostwire.mp3;
 
+/**
+ * Genre names of the ID3v1 scheme, where a tag stores a genre as a single byte index into {@link
+ * #GENRES}. ID3v2 text frames can reference the same indexes as {@code (n)}.
+ */
 public class ID3v1Genres {
+  /**
+   * Genre names indexed by the ID3v1 genre byte: index 0 is {@code Blues}. Indexes at or past the
+   * array length are unknown genres; callers catch {@link ArrayIndexOutOfBoundsException} for
+   * those.
+   */
   public static final String[] GENRES = {
     "Blues",
     "Classic Rock",

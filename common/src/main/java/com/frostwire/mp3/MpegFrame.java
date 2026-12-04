@@ -1,29 +1,92 @@
 package com.frostwire.mp3;
 
+/**
+ * The 4-byte header of one MPEG audio frame (MP3 is layer III): 11 sync bits, then version, layer,
+ * protection, bitrate, sample rate, padding, private bit, channel mode, mode extension, copyright,
+ * original and emphasis fields, decoded to readable values. Only the header is held, not the audio.
+ * Not thread-safe.
+ */
 public class MpegFrame {
+  /** MPEG audio version 1 (header version bits 11), with sample rates of 32, 44.1 and 48 kHz. */
   public static final String MPEG_VERSION_1_0 = "1.0";
+
+  /** MPEG audio version 2 (header version bits 10), with sample rates of 16, 22.05 and 24 kHz. */
   public static final String MPEG_VERSION_2_0 = "2.0";
+
+  /**
+   * Unofficial MPEG audio version 2.5 (header version bits 00), with sample rates of 8, 11.025 and
+   * 12 kHz.
+   */
   public static final String MPEG_VERSION_2_5 = "2.5";
+
+  /** Layer I, as {@link #getLayer()} reports it. */
   public static final String MPEG_LAYER_1 = "I";
+
+  /** Layer II, as {@link #getLayer()} reports it. */
   public static final String MPEG_LAYER_2 = "II";
+
+  /** Layer III, as {@link #getLayer()} reports it; the layer of MP3 files. */
   public static final String MPEG_LAYER_3 = "III";
+
+  /**
+   * Layer names indexed by layer number: index 0 is {@code null} (not a layer), 1 is layer I, 2 is
+   * II and 3 is III.
+   */
   public static final String[] MPEG_LAYERS = {null, MPEG_LAYER_1, MPEG_LAYER_2, MPEG_LAYER_3};
+
+  /** Channel mode: a single channel (header bits 11). */
   public static final String CHANNEL_MODE_MONO = "Mono";
+
+  /** Channel mode: two independent mono channels (header bits 10). */
   public static final String CHANNEL_MODE_DUAL_MONO = "Dual mono";
+
+  /**
+   * Channel mode: stereo with joint coding; only this mode has a mode extension (header bits 01).
+   */
   public static final String CHANNEL_MODE_JOINT_STEREO = "Joint stereo";
+
+  /** Channel mode: plain two-channel stereo (header bits 00). */
   public static final String CHANNEL_MODE_STEREO = "Stereo";
+
+  /** Layer I and II joint stereo: intensity stereo from subband 4 to 31. */
   public static final String MODE_EXTENSION_BANDS_4_31 = "Bands 4-31";
+
+  /** Layer I and II joint stereo: intensity stereo from subband 8 to 31. */
   public static final String MODE_EXTENSION_BANDS_8_31 = "Bands 8-31";
+
+  /** Layer I and II joint stereo: intensity stereo from subband 12 to 31. */
   public static final String MODE_EXTENSION_BANDS_12_31 = "Bands 12-31";
+
+  /** Layer I and II joint stereo: intensity stereo from subband 16 to 31. */
   public static final String MODE_EXTENSION_BANDS_16_31 = "Bands 16-31";
+
+  /** Layer III joint stereo: neither intensity nor middle/side stereo is used. */
   public static final String MODE_EXTENSION_NONE = "None";
+
+  /** Layer III joint stereo: intensity stereo only. */
   public static final String MODE_EXTENSION_INTENSITY_STEREO = "Intensity stereo";
+
+  /** Layer III joint stereo: middle/side stereo only. */
   public static final String MODE_EXTENSION_M_S_STEREO = "M/S stereo";
+
+  /** Layer III joint stereo: intensity and middle/side stereo both. */
   public static final String MODE_EXTENSION_INTENSITY_M_S_STEREO = "Intensity & M/S stereo";
+
+  /** Mode extension of a frame that is not joint stereo, where the field has no meaning. */
   public static final String MODE_EXTENSION_NA = "n/a";
+
+  /** Emphasis: none (header bits 00). */
   public static final String EMPHASIS_NONE = "None";
+
+  /**
+   * Emphasis: 50/15 microsecond pre-emphasis (header bits 01); the double underscore is part of the
+   * constant's name.
+   */
   public static final String EMPHASIS__50_15_MS = "50/15 ms";
+
+  /** Emphasis: CCITT J.17 pre-emphasis (header bits 11); the reserved value 10 is rejected. */
   public static final String EMPHASIS_CCITT_J_17 = "CCITT J.17";
+
   private static final int FRAME_DATA_LENGTH = 4;
   private static final int FRAME_SYNC = 0x7FF;
   private static final long BITMASK_FRAME_SYNC = 0xFFE00000L;
@@ -52,6 +115,13 @@ public class MpegFrame {
   private boolean original;
   private String emphasis;
 
+  /**
+   * Decodes a header.
+   *
+   * @param frameData at least 4 bytes; only the first 4 are read
+   * @throws InvalidDataException when fewer than 4 bytes are given, the sync bits are missing, or a
+   *     field has a reserved or invalid value
+   */
   public MpegFrame(byte[] frameData) throws InvalidDataException {
     if (frameData.length < FRAME_DATA_LENGTH)
       throw new InvalidDataException("Mpeg frame too short");
@@ -60,12 +130,24 @@ public class MpegFrame {
     setFields(frameHeader);
   }
 
+  /**
+   * Decodes a header from its four bytes, which is how {@link Mp3File} probes candidate positions
+   * in a buffer.
+   *
+   * @param frameData1 first header byte (must be 0xFF for the sync)
+   * @param frameData2 second header byte (top three bits must be set for the sync)
+   * @param frameData3 third header byte
+   * @param frameData4 fourth header byte
+   * @throws InvalidDataException when the sync bits are missing or a field has a reserved or
+   *     invalid value
+   */
   public MpegFrame(byte frameData1, byte frameData2, byte frameData3, byte frameData4)
       throws InvalidDataException {
     long frameHeader = BufferTools.unpackInteger(frameData1, frameData2, frameData3, frameData4);
     setFields(frameHeader);
   }
 
+  /** For subclasses that fill in the fields themselves; no header is decoded. */
   protected MpegFrame() {}
 
   private void setFields(long frameHeader) throws InvalidDataException {
@@ -85,6 +167,13 @@ public class MpegFrame {
     setEmphasis(extractField(frameHeader, BITMASK_EMPHASIS));
   }
 
+  /**
+   * Extracts a bit field from the header.
+   *
+   * @param frameHeader the 32-bit header as an unsigned value
+   * @param bitMask the mask of the field's bits in place
+   * @return the field value shifted down to bit 0
+   */
   protected int extractField(long frameHeader, long bitMask) {
     int shiftBy = 0;
     for (int i = 0; i <= 31; i++) {
@@ -334,10 +423,15 @@ public class MpegFrame {
     this.padding = (paddingBit == 1);
   }
 
+  /**
+   * Returns the frame's bitrate in kilobits per second (for example 128), looked up from the
+   * version and layer tables.
+   */
   public int getBitrate() {
     return bitrate;
   }
 
+  /** Returns the channel mode: one of the {@code CHANNEL_MODE_*} constants. */
   public String getChannelMode() {
     return channelMode;
   }
@@ -361,6 +455,7 @@ public class MpegFrame {
     }
   }
 
+  /** Returns the copyright bit: {@code true} when the audio is marked as copyrighted. */
   public boolean isCopyright() {
     return copyright;
   }
@@ -369,6 +464,7 @@ public class MpegFrame {
     this.copyright = (copyrightBit == 1);
   }
 
+  /** Returns the emphasis: one of the {@code EMPHASIS_*} constants. */
   public String getEmphasis() {
     return emphasis;
   }
@@ -389,6 +485,9 @@ public class MpegFrame {
     }
   }
 
+  /**
+   * Returns the layer name: {@link #MPEG_LAYER_1}, {@link #MPEG_LAYER_2} or {@link #MPEG_LAYER_3}.
+   */
   public String getLayer() {
     return MPEG_LAYERS[layer];
   }
@@ -409,6 +508,10 @@ public class MpegFrame {
     }
   }
 
+  /**
+   * Returns the mode extension: one of the {@code MODE_EXTENSION_*} constants, {@link
+   * #MODE_EXTENSION_NA} unless the channel mode is joint stereo.
+   */
   public String getModeExtension() {
     return modeExtension;
   }
@@ -452,6 +555,9 @@ public class MpegFrame {
     }
   }
 
+  /**
+   * Returns the original bit: {@code true} when the audio is marked as an original and not a copy.
+   */
   public boolean isOriginal() {
     return original;
   }
@@ -460,10 +566,15 @@ public class MpegFrame {
     this.original = (originalBit == 1);
   }
 
+  /**
+   * Returns whether the frame has one extra padding slot, which adds a byte (four for layer I) to
+   * its length.
+   */
   public boolean hasPadding() {
     return padding;
   }
 
+  /** Returns the private bit, which applications may use for their own purposes. */
   public boolean isPrivate() {
     return privat;
   }
@@ -472,6 +583,10 @@ public class MpegFrame {
     this.privat = (privateBit == 1);
   }
 
+  /**
+   * Returns the protection bit as stored. Note that in the MPEG header a set bit means no CRC
+   * follows the header, so {@code true} means the frame is not protected by a CRC.
+   */
   public boolean isProtection() {
     return protection;
   }
@@ -480,6 +595,7 @@ public class MpegFrame {
     this.protection = (protectionBit == 1);
   }
 
+  /** Returns the sampling frequency in hertz (for example 44100), looked up from the version. */
   public int getSampleRate() {
     return sampleRate;
   }
@@ -525,6 +641,10 @@ public class MpegFrame {
     throw new InvalidDataException("Invalid sample rate in frame header");
   }
 
+  /**
+   * Returns the MPEG version: {@link #MPEG_VERSION_1_0}, {@link #MPEG_VERSION_2_0} or {@link
+   * #MPEG_VERSION_2_5}.
+   */
   public String getVersion() {
     return version;
   }

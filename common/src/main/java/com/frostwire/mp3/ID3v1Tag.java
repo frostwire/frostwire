@@ -3,8 +3,16 @@ package com.frostwire.mp3;
 import java.util.Arrays;
 import java.util.Objects;
 
+/**
+ * An ID3v1 / v1.1 tag: the fixed 128-byte block at the very end of an MP3 file, laid out as {@code
+ * "TAG"} (3 bytes), title (30), artist (30), album (30), year (4), comment (30, or 28 plus a zero
+ * byte plus a track byte for v1.1) and a genre byte. Text is single-byte ISO-8859-1. Not
+ * thread-safe.
+ */
 public class ID3v1Tag implements ID3v1 {
+  /** Size in bytes of a complete ID3v1 tag, 128; the length a buffer must have to be parsed. */
   public static final int TAG_LENGTH = 128;
+
   private static final String VERSION_0 = "0";
   private static final String VERSION_1 = "1";
   private static final String TAG = "TAG";
@@ -30,8 +38,19 @@ public class ID3v1Tag implements ID3v1 {
   private int genre = -1;
   private String comment = null;
 
+  /**
+   * Creates an empty tag: all text fields and the track are {@code null} and the genre is {@code
+   * -1}.
+   */
   public ID3v1Tag() {}
 
+  /**
+   * Parses a tag.
+   *
+   * @param bytes exactly {@link #TAG_LENGTH} bytes starting with {@code TAG}
+   * @throws NoSuchTagException when the buffer is not 128 bytes long or does not start with {@code
+   *     TAG}
+   */
   public ID3v1Tag(byte[] bytes) throws NoSuchTagException {
     unpackTag(bytes);
   }
@@ -82,16 +101,33 @@ public class ID3v1Tag implements ID3v1 {
     }
   }
 
+  /**
+   * Serialises the tag.
+   *
+   * @return a new {@link #TAG_LENGTH}-byte array, zero filled where fields are absent
+   */
   public byte[] toBytes() {
     byte[] bytes = new byte[TAG_LENGTH];
     packTag(bytes);
     return bytes;
   }
 
+  /**
+   * Serialises the tag into a caller-supplied array.
+   *
+   * @param bytes destination of at least {@link #TAG_LENGTH} bytes; it is cleared first
+   */
   public void toBytes(byte[] bytes) {
     packTag(bytes);
   }
 
+  /**
+   * Writes the tag into {@code bytes} after zero-filling it. Text longer than a field is cut to the
+   * field size; the track is only written when it is non-null, and then the comment is limited to
+   * 28 bytes (v1.1 layout); a non-numeric track writes no track byte.
+   *
+   * @param bytes destination of at least {@link #TAG_LENGTH} bytes
+   */
   public void packTag(byte[] bytes) {
     Arrays.fill(bytes, (byte) 0);
     BufferTools.stringIntoByteBuffer(TAG, 0, 3, bytes, 0);
@@ -140,6 +176,10 @@ public class ID3v1Tag implements ID3v1 {
     return stringBuffer.toString();
   }
 
+  /**
+   * Returns {@code "0"} when the tag has no track number (v1.0, 30-byte comment) and {@code "1"}
+   * when it has one (v1.1).
+   */
   public String getVersion() {
     if (track == null) {
       return VERSION_0;
@@ -148,54 +188,110 @@ public class ID3v1Tag implements ID3v1 {
     }
   }
 
+  /**
+   * Returns the track number, an empty string when a v1.1 tag stores track 0, or {@code null} for a
+   * v1.0 tag.
+   */
   public String getTrack() {
     return track;
   }
 
+  /**
+   * Sets the track; a non-null value makes this a v1.1 tag.
+   *
+   * @param track digits of the track number (0 to 255 fit); only its leading digits are written,
+   *     and {@code null} turns the tag back into v1.0
+   */
   public void setTrack(String track) {
     this.track = track;
   }
 
+  /**
+   * Returns the artist with trailing spaces and control characters removed, or {@code null} if
+   * never set.
+   */
   public String getArtist() {
     return artist;
   }
 
+  /**
+   * Sets the artist.
+   *
+   * @param artist at most 30 characters are written
+   */
   public void setArtist(String artist) {
     this.artist = artist;
   }
 
+  /**
+   * Returns the title with trailing spaces and control characters removed, or {@code null} if never
+   * set.
+   */
   public String getTitle() {
     return title;
   }
 
+  /**
+   * Sets the title.
+   *
+   * @param title at most 30 characters are written
+   */
   public void setTitle(String title) {
     this.title = title;
   }
 
+  /**
+   * Returns the album with trailing spaces and control characters removed, or {@code null} if never
+   * set.
+   */
   public String getAlbum() {
     return album;
   }
 
+  /**
+   * Sets the album.
+   *
+   * @param album at most 30 characters are written
+   */
   public void setAlbum(String album) {
     this.album = album;
   }
 
+  /** Returns the 4-character year text, or {@code null} if never set. */
   public String getYear() {
     return year;
   }
 
+  /**
+   * Sets the year.
+   *
+   * @param year at most 4 characters are written
+   */
   public void setYear(String year) {
     this.year = year;
   }
 
+  /**
+   * Returns the genre index into {@link ID3v1Genres#GENRES}, or {@code -1} when unset or when the
+   * stored byte is 0xFF.
+   */
   public int getGenre() {
     return genre;
   }
 
+  /**
+   * Sets the genre.
+   *
+   * @param genre index 0 to 255 written as one byte; use {@code -1} for none (stored as 0xFF)
+   */
   public void setGenre(int genre) {
     this.genre = genre;
   }
 
+  /**
+   * Returns the name of the genre, or {@code "Unknown"} when the index is {@code -1} or past the
+   * end of {@link ID3v1Genres#GENRES}.
+   */
   public String getGenreDescription() {
     try {
       return ID3v1Genres.GENRES[genre];
@@ -204,14 +300,26 @@ public class ID3v1Tag implements ID3v1 {
     }
   }
 
+  /**
+   * Returns the comment (28 characters in a v1.1 tag, 30 in v1.0) without trailing spaces, or
+   * {@code null} if never set.
+   */
   public String getComment() {
     return comment;
   }
 
+  /**
+   * Sets the comment.
+   *
+   * @param comment at most 30 characters (28 when the tag has a track) are written
+   */
   public void setComment(String comment) {
     this.comment = comment;
   }
 
+  /**
+   * Two tags are equal when their genre, track, artist, title, album, year and comment are equal.
+   */
   public boolean equals(Object obj) {
     if (!(obj instanceof ID3v1Tag)) return false;
     if (super.equals(obj)) return true;

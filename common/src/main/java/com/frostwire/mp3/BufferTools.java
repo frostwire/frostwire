@@ -1,6 +1,19 @@
 package com.frostwire.mp3;
 
+/**
+ * Static helpers for the byte-level work of ID3 parsing: big-endian and synchsafe integers, bit
+ * flags, ID3v2 unsynchronisation, text terminators and bounds-checked copies. ID3v2 integers are
+ * unsigned, so these methods work on {@code byte} values masked with {@code 0xFF}.
+ */
 public class BufferTools {
+  /**
+   * Converts bytes to a string one byte per character (ISO-8859-1 style, 0 to 255).
+   *
+   * @param bytes source
+   * @param offset first byte to read
+   * @param length number of bytes; zero or negative gives an empty string
+   * @return the characters, each the unsigned value of one byte
+   */
   public static String byteBufferToString(byte[] bytes, int offset, int length) {
     if (length < 1) return "";
     StringBuilder stringBuffer = new StringBuilder();
@@ -13,11 +26,29 @@ public class BufferTools {
     return stringBuffer.toString();
   }
 
+  /**
+   * Returns a substring encoded with the platform default charset.
+   *
+   * @param s source text
+   * @param offset first character
+   * @param length number of characters
+   * @return the bytes of {@code s.substring(offset, offset + length)}
+   */
   public static byte[] stringToByteBuffer(String s, int offset, int length) {
     String stringToCopy = s.substring(offset, offset + length);
     return stringToCopy.getBytes();
   }
 
+  /**
+   * Writes characters into an array one byte each; characters above 127 are stored as their low
+   * eight bits.
+   *
+   * @param s source text
+   * @param offset first character to copy
+   * @param length number of characters to copy
+   * @param bytes destination
+   * @param destOffset destination index of the first byte
+   */
   public static void stringIntoByteBuffer(
       String s, int offset, int length, byte[] bytes, int destOffset) {
     for (int i = 0; i < length; i++) {
@@ -29,6 +60,13 @@ public class BufferTools {
     }
   }
 
+  /**
+   * Removes trailing characters whose code is 32 or less (spaces and control characters, including
+   * NUL).
+   *
+   * @param s the text
+   * @return {@code s} itself when nothing was removed, else the shortened text
+   */
   public static String trimStringRight(String s) {
     int endPosition = s.length() - 1;
     char endChar;
@@ -44,6 +82,14 @@ public class BufferTools {
     return s.substring(0, endPosition + 1);
   }
 
+  /**
+   * Extends a string on the right to a minimum length.
+   *
+   * @param s the text
+   * @param length minimum length wanted
+   * @param padWith character appended until the length is reached
+   * @return {@code s} when it is already long enough
+   */
   public static String padStringRight(String s, int length, char padWith) {
     if (s.length() >= length) return s;
     StringBuilder stringBuffer = new StringBuilder(s);
@@ -53,10 +99,25 @@ public class BufferTools {
     return stringBuffer.toString();
   }
 
+  /**
+   * Tells whether a bit of a byte is set.
+   *
+   * @param b the byte
+   * @param bitPosition 0 for the least significant bit, up to 7
+   * @return {@code true} when that bit is 1
+   */
   public static boolean checkBit(byte b, int bitPosition) {
     return ((b & (0x01 << bitPosition)) != 0);
   }
 
+  /**
+   * Returns a byte with one bit forced on or off.
+   *
+   * @param b the starting byte
+   * @param bitPosition 0 for the least significant bit, up to 7
+   * @param value {@code true} to set the bit, {@code false} to clear it
+   * @return the modified byte; {@code b} is unchanged
+   */
   public static byte setBit(byte b, int bitPosition, boolean value) {
     byte newByte;
     if (value) {
@@ -67,6 +128,14 @@ public class BufferTools {
     return newByte;
   }
 
+  /**
+   * Shifts the unsigned value of a byte.
+   *
+   * @param c the byte, treated as 0 to 255
+   * @param places negative shifts left by {@code -places}, positive shifts right, zero returns the
+   *     unsigned value
+   * @return the shifted value as an int
+   */
   public static int shiftByte(byte c, int places) {
     int i = c & 0xFF;
     if (places < 0) {
@@ -77,6 +146,16 @@ public class BufferTools {
     return i;
   }
 
+  /**
+   * Reads a 32-bit big-endian integer, as ID3v2.3 frame sizes and the ID3v2.3 extended header size
+   * are stored.
+   *
+   * @param b1 most significant byte
+   * @param b2 second byte
+   * @param b3 third byte
+   * @param b4 least significant byte
+   * @return the value; negative when {@code b1} has its top bit set
+   */
   public static int unpackInteger(byte b1, byte b2, byte b3, byte b4) {
     int value = b4 & 0xFF;
     value += BufferTools.shiftByte(b3, -8);
@@ -85,6 +164,12 @@ public class BufferTools {
     return value;
   }
 
+  /**
+   * Writes a 32-bit integer big endian.
+   *
+   * @param i the value
+   * @return a new 4-byte array, most significant byte first
+   */
   public static byte[] packInteger(int i) {
     byte[] bytes = new byte[4];
     bytes[3] = (byte) (i & 0xFF);
@@ -94,6 +179,16 @@ public class BufferTools {
     return bytes;
   }
 
+  /**
+   * Reads a synchsafe integer: four bytes whose top bit is always zero, giving 28 bits. ID3v2 tag
+   * sizes and ID3v2.4 frame sizes use it so that no 0xFF byte can appear in a size.
+   *
+   * @param b1 most significant byte
+   * @param b2 second byte
+   * @param b3 third byte
+   * @param b4 least significant byte
+   * @return the 28-bit value
+   */
   public static int unpackSynchsafeInteger(byte b1, byte b2, byte b3, byte b4) {
     int value = ((byte) (b4 & 0x7F));
     value += shiftByte((byte) (b3 & 0x7F), -7);
@@ -102,12 +197,25 @@ public class BufferTools {
     return value;
   }
 
+  /**
+   * Writes the low 28 bits of a value as a synchsafe integer.
+   *
+   * @param i the value, 0 to 2^28 - 1
+   * @return a new 4-byte array, most significant byte first, each byte below 0x80
+   */
   public static byte[] packSynchsafeInteger(int i) {
     byte[] bytes = new byte[4];
     packSynchsafeInteger(i, bytes, 0);
     return bytes;
   }
 
+  /**
+   * Writes the low 28 bits of a value as a synchsafe integer into an existing array.
+   *
+   * @param i the value, 0 to 2^28 - 1
+   * @param bytes destination
+   * @param offset index where the four bytes are written
+   */
   public static void packSynchsafeInteger(int i, byte[] bytes, int offset) {
     bytes[offset + 3] = (byte) (i & 0x7F);
     bytes[offset + 2] = (byte) ((i >> 7) & 0x7F);
@@ -135,11 +243,30 @@ public class BufferTools {
     return copy;
   }
 
+  /**
+   * Copies bytes into a destination array. Note the offsets: the copy reads the source from {@code
+   * offset} to {@code length} (exclusive) and writes it at {@code destOffset + offset}, so callers
+   * in this package pass an {@code offset} of 0.
+   *
+   * @param bytes source
+   * @param offset source start; also added to {@code destOffset}
+   * @param length source end index (not a count) when {@code offset} is not 0
+   * @param destBuffer destination
+   * @param destOffset destination base index
+   */
   public static void copyIntoByteBuffer(
       byte[] bytes, int offset, int length, byte[] destBuffer, int destOffset) {
     System.arraycopy(bytes, offset, destBuffer, destOffset + offset, length - offset);
   }
 
+  /**
+   * Counts the zero bytes that unsynchronisation would insert: one after every 0xFF that is
+   * followed by a byte whose top three bits are set or by 0x00, and one after a 0xFF at the very
+   * end.
+   *
+   * @param bytes the data
+   * @return the number of bytes {@link #unsynchroniseBuffer(byte[])} would add
+   */
   public static int sizeUnsynchronisationWouldAdd(byte[] bytes) {
     int count = 0;
     for (int i = 0; i < bytes.length - 1; i++) {
@@ -151,6 +278,12 @@ public class BufferTools {
     return count;
   }
 
+  /**
+   * Applies ID3v2 unsynchronisation so the data never contains a false MPEG sync pattern.
+   *
+   * @param bytes the data
+   * @return {@code bytes} itself when nothing needs inserting, else a longer copy
+   */
   public static byte[] unsynchroniseBuffer(byte[] bytes) {
     int count = sizeUnsynchronisationWouldAdd(bytes);
     if (count == 0) return bytes;
@@ -169,6 +302,13 @@ public class BufferTools {
     return newBuffer;
   }
 
+  /**
+   * Counts the zero bytes that {@link #synchroniseBuffer(byte[])} would remove: those following a
+   * 0xFF where the next byte has its top three bits set or is 0x00, and a trailing 0xFF 0x00.
+   *
+   * @param bytes unsynchronised data
+   * @return the number of bytes that would be dropped
+   */
   public static int sizeSynchronisationWouldSubtract(byte[] bytes) {
     int count = 0;
     for (int i = 0; i < bytes.length - 2; i++) {
@@ -183,6 +323,12 @@ public class BufferTools {
     return count;
   }
 
+  /**
+   * Undoes unsynchronisation, removing the zero bytes it inserted.
+   *
+   * @param bytes unsynchronised data
+   * @return {@code bytes} itself when nothing needs removing, else a shorter copy
+   */
   public static byte[] synchroniseBuffer(byte[] bytes) {
     int count = sizeSynchronisationWouldSubtract(bytes);
     if (count == 0) return bytes;
@@ -201,6 +347,14 @@ public class BufferTools {
     return newBuffer;
   }
 
+  /**
+   * Replaces every occurrence of a substring.
+   *
+   * @param s the text
+   * @param replaceThis the text to find; empty makes the method return {@code s}
+   * @param withThis the replacement; {@code null} removes the matches
+   * @return the new text
+   */
   public static String substitute(String s, String replaceThis, String withThis) {
     if (replaceThis.length() < 1 || !s.contains(replaceThis)) {
       return s;
@@ -224,6 +378,12 @@ public class BufferTools {
     return newString.toString();
   }
 
+  /**
+   * Replaces characters outside printable ASCII (below 32 or above 126) with {@code ?}.
+   *
+   * @param s the text
+   * @return the cleaned text
+   */
   public static String asciiOnly(String s) {
     StringBuilder newString = new StringBuilder();
     for (int i = 0; i < s.length(); i++) {
