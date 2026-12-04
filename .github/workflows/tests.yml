@@ -21,17 +21,17 @@ on:
           - mp4
 
 jobs:
-  # The test classes run in four slices on four runners (-PtestShard=i/n in desktop/build.gradle,
+  # The test classes run in five slices on five runners (-PtestShard=i/n in desktop/build.gradle,
   # balanced by desktop/test-durations.txt); each slice uploads its JaCoCo execution data and the
   # coverage job below checks the minimums over all of them. Regenerate the durations now and then:
   # cd desktop && ./gradlew test && python3 ../tools/test_durations.py
   test:
-    name: test (slice ${{ matrix.shard }}/4)
+    name: test (slice ${{ matrix.shard }}/5)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - name: Git defaults
         # Silences git's "default branch name" hint on checkout.
@@ -51,10 +51,20 @@ jobs:
         run: |
           cd desktop
           if [ "${{ github.event.inputs.test_suite }}" = "all" ] || [ -z "${{ github.event.inputs.test_suite }}" ]; then
-            ./gradlew test -PtestShard=${{ matrix.shard }}/4
+            ./gradlew test -PtestShard=${{ matrix.shard }}/5
           elif [ "${{ matrix.shard }}" = "1" ]; then
             ./gradlew test --tests "com.frostwire.${{ github.event.inputs.test_suite }}.*"
           fi
+
+      # The slices' per-class timings: tools/test_durations.py <dir>... turns them into
+      # desktop/test-durations.txt, balanced for the CI runners instead of a developer's Mac.
+      - name: Upload test timings
+        if: always() && hashFiles('desktop/build/test-results/test/*.xml') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: desktop/build/test-results/test/*.xml
+          retention-days: 7
 
       - name: Upload JaCoCo execution data
         if: always() && hashFiles('desktop/build/jacoco/test.exec') != ''
