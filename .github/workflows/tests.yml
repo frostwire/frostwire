@@ -21,8 +21,17 @@ on:
           - mp4
 
 jobs:
+  # The test classes run in four slices on four runners (-PtestShard=i/n in desktop/build.gradle,
+  # balanced by desktop/test-durations.txt); each slice uploads its JaCoCo execution data and the
+  # coverage job below checks the minimums over all of them. Regenerate the durations now and then:
+  # cd desktop && ./gradlew test && python3 ../tools/test_durations.py
   test:
+    name: test (slice ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Git defaults
         # Silences git's "default branch name" hint on checkout.
@@ -42,10 +51,51 @@ jobs:
         run: |
           cd desktop
           if [ "${{ github.event.inputs.test_suite }}" = "all" ] || [ -z "${{ github.event.inputs.test_suite }}" ]; then
-            ./gradlew test jacocoTestReport jacocoTestCoverageVerification
-          else
+            ./gradlew test -PtestShard=${{ matrix.shard }}/4
+          elif [ "${{ matrix.shard }}" = "1" ]; then
             ./gradlew test --tests "com.frostwire.${{ github.event.inputs.test_suite }}.*"
           fi
+
+      - name: Upload JaCoCo execution data
+        if: always() && hashFiles('desktop/build/jacoco/test.exec') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-exec-${{ matrix.shard }}
+          path: desktop/build/jacoco/test.exec
+          retention-days: 2
+
+  # The coverage minimums, and the fuzz corpus replay, over the slices' execution data. This is the
+  # job whose name used to be the whole run; it needs every slice green.
+  coverage:
+    name: coverage and fuzz replay
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Git defaults
+        run: git config --global init.defaultBranch master
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@v6
+        with:
+          java-version: '27'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Download the slices' JaCoCo execution data
+        if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == ''
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jacoco-exec-*
+          path: desktop/build/shards-exec
+
+      - name: Coverage report and minimums
+        if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == ''
+        run: |
+          cd desktop
+          ./gradlew jacocoTestReport jacocoTestCoverageVerification -PmergedCoverage
 
       - name: Coverage summary
         if: always() && hashFiles('desktop/build/reports/jacoco/test/jacocoTestReport.xml') != ''
