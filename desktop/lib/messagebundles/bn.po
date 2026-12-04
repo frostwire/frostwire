@@ -7261,7 +7261,7 @@ msgstr "স্থগিত: I2P রাউটার বন্ধ। স্ট্�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "স্থগিত: I2P রাউটারে পৌঁছানো যাচ্ছে না। স্ট্যাটাস বারের I2P ব্যাজ থেকে I2P রাউটার চালু করুন, অথবা বিকল্প > I2P-তে বাহ্যিক রাউটার দেখুন।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

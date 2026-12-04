@@ -6908,7 +6908,7 @@ msgstr "Ootel: I2P ruuter on väljas. Käivitage see olekuriba I2P märgist või
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "Ootel: I2P ruuter pole kättesaadav. Käivitage I2P ruuter olekuriba I2P märgist või kontrollige välist ruuterit jaotises Valikud > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

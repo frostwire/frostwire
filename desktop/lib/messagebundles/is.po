@@ -7003,7 +7003,7 @@ msgstr "Í bið: I2P beinirinn er slökktur. Ræstu hann af I2P merkinu á stö�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "Í bið: I2P beinirinn næst ekki. Ræstu I2P beininn af I2P merkinu á stöðustikunni eða athugaðu ytri beininn í Valkostir > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

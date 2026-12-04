@@ -7244,7 +7244,7 @@ msgstr "قيد الانتظار: موجّه I2P متوقف. شغّله من شا
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "قيد الانتظار: لا يمكن الوصول إلى موجّه I2P. شغّل موجّه I2P من شارة I2P في شريط الحالة، أو تحقق من الموجّه الخارجي في الخيارات > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

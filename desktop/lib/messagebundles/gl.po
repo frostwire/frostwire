@@ -6760,7 +6760,7 @@ msgstr "En espera: o enrutador I2P está apagado. Inícialo desde a insignia de 
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "En espera: non se pode acceder ao enrutador I2P. Inicia o enrutador I2P desde a insignia de I2P da barra de estado, ou revisa o enrutador externo en Opcións > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

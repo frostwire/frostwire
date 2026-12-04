@@ -7417,7 +7417,7 @@ msgstr "Na čekanju: I2P usmjernik je isključen. Pokrenite ga značkom I2P u tr
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "Na čekanju: I2P usmjernik nije dostupan. Pokrenite I2P usmjernik značkom I2P u traci stanja ili provjerite vanjski usmjernik u Opcije > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

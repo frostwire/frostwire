@@ -7300,7 +7300,7 @@ msgstr "대기 중: I2P 라우터가 꺼져 있습니다. 상태 표시줄의 I2
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "대기 중: I2P 라우터에 연결할 수 없습니다. 상태 표시줄의 I2P 배지에서 I2P 라우터를 시작하거나, 옵션 > I2P에서 외부 라우터를 확인하세요."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

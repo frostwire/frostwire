@@ -7135,7 +7135,7 @@ msgstr "Várakozik: az I2P útválasztó ki van kapcsolva. Indítsa el az állap
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "Várakozik: az I2P útválasztó nem érhető el. Indítsa el az I2P útválasztót az állapotsor I2P jelvényéről, vagy ellenőrizze a külső útválasztót a Beállítások > I2P oldalon."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

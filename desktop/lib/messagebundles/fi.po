@@ -7105,7 +7105,7 @@ msgstr "Odottaa: I2P-reititin on pois päältä. Käynnistä se tilarivin I2P-me
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "Odottaa: I2P-reititintä ei tavoiteta. Käynnistä I2P-reititin tilarivin I2P-merkistä tai tarkista ulkoinen reititin kohdasta Asetukset > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

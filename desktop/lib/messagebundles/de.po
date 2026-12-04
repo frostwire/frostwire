@@ -7453,7 +7453,7 @@ msgstr "Angehalten: Der I2P-Router ist aus. Starten Sie ihn über das I2P-Symbol
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "Angehalten: Der I2P-Router ist nicht erreichbar. Starten Sie den I2P-Router über das I2P-Symbol in der Statusleiste oder prüfen Sie den externen Router unter Optionen > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

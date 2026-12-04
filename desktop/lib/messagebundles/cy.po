@@ -6998,7 +6998,7 @@ msgstr "Ar ddal: mae'r llwybrydd I2P i ffwrdd. Cychwynnwch ef o'r bathodyn I2P y
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "Ar ddal: does dim modd cyrraedd y llwybrydd I2P. Cychwynnwch y llwybrydd I2P o'r bathodyn I2P yn y bar statws, neu gwiriwch y llwybrydd allanol yn Dewisiadau > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

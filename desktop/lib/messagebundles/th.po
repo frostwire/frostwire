@@ -7329,7 +7329,7 @@ msgstr "พักไว้: เราเตอร์ I2P ปิดอยู่ �
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "พักไว้: เข้าถึงเราเตอร์ I2P ไม่ได้ เริ่มเราเตอร์ I2P จากป้าย I2P ในแถบสถานะ หรือตรวจสอบเราเตอร์ภายนอกที่ตัวเลือก > I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

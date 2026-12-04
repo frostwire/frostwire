@@ -7145,7 +7145,7 @@ msgstr "已擱置：I2P 路由器已關閉。請從狀態列的 I2P 徽章或選
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr ""
+msgstr "已擱置：無法連線到 I2P 路由器。請從狀態列的 I2P 徽章啟動 I2P 路由器，或在選項 > I2P 中檢查外部路由器。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
