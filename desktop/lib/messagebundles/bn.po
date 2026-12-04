@@ -7216,16 +7216,8 @@ msgid "Show I2P Router Switch"
 msgstr "I2P রাউটার সুইচ দেখান"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: off. Click to turn on."
-msgstr "I2P রাউটার: বন্ধ। চালু করতে ক্লিক করুন।"
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: starting..."
 msgstr "I2P রাউটার: শুরু হচ্ছে..."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: running. Click to turn off."
-msgstr "I2P রাউটার: চলছে। বন্ধ করতে ক্লিক করুন।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: stopping..."
@@ -7268,8 +7260,8 @@ msgid "On hold: the I2P router is off. Start it from the I2P badge in the status
 msgstr "স্থগিত: I2P রাউটার বন্ধ। স্ট্যাটাস বারের I2P ব্যাজ থেকে বা বিকল্প > I2P থেকে এটি চালু করুন।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: the I2P router is not reachable. Check Options > I2P."
-msgstr "অপেক্ষায়: I2P রাউটারে পৌঁছানো যাচ্ছে না। অপশন > I2P দেখুন।"
+msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

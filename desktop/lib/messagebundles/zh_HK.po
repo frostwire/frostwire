@@ -7100,16 +7100,8 @@ msgid "Show I2P Router Switch"
 msgstr "顯示 I2P 路由器開關"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: off. Click to turn on."
-msgstr "I2P 路由器：已關閉。按一下以開啟。"
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: starting..."
 msgstr "I2P 路由器：正在啟動..."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: running. Click to turn off."
-msgstr "I2P 路由器：運行中。按一下以關閉。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: stopping..."
@@ -7152,8 +7144,8 @@ msgid "On hold: the I2P router is off. Start it from the I2P badge in the status
 msgstr "已擱置：I2P 路由器已關閉。請從狀態列的 I2P 徽章或選項 > I2P 啟動它。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: the I2P router is not reachable. Check Options > I2P."
-msgstr "已暫停：無法連接到 I2P 路由器。請檢查選項 > I2P。"
+msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

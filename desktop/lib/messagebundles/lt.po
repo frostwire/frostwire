@@ -6752,16 +6752,8 @@ msgid "Show I2P Router Switch"
 msgstr "Rodyti I2P maršrutizatoriaus jungiklį"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: off. Click to turn on."
-msgstr "I2P maršrutizatorius: išjungtas. Spustelėkite, kad įjungtumėte."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: starting..."
 msgstr "I2P maršrutizatorius: paleidžiamas..."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: running. Click to turn off."
-msgstr "I2P maršrutizatorius: veikia. Spustelėkite, kad išjungtumėte."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: stopping..."
@@ -6804,8 +6796,8 @@ msgid "On hold: the I2P router is off. Start it from the I2P badge in the status
 msgstr "Sulaikyta: I2P maršrutizatorius išjungtas. Paleiskite jį iš būsenos juostos I2P ženklelio arba Parinktys > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: the I2P router is not reachable. Check Options > I2P."
-msgstr "Sulaikyta: I2P maršrutizatorius nepasiekiamas. Patikrinkite Parinktys > I2P."
+msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

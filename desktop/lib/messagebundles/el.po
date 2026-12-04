@@ -7370,16 +7370,8 @@ msgid "Show I2P Router Switch"
 msgstr "Εμφάνιση διακόπτη δρομολογητή I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: off. Click to turn on."
-msgstr "Δρομολογητής I2P: ανενεργός. Κάντε κλικ για ενεργοποίηση."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: starting..."
 msgstr "Δρομολογητής I2P: εκκίνηση..."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: running. Click to turn off."
-msgstr "Δρομολογητής I2P: λειτουργεί. Κάντε κλικ για απενεργοποίηση."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: stopping..."
@@ -7422,8 +7414,8 @@ msgid "On hold: the I2P router is off. Start it from the I2P badge in the status
 msgstr "Σε αναμονή: ο δρομολογητής I2P είναι ανενεργός. Ξεκινήστε τον από το εικονίδιο I2P στη γραμμή κατάστασης ή από τις Επιλογές > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: the I2P router is not reachable. Check Options > I2P."
-msgstr "Σε αναμονή: ο δρομολογητής I2P δεν είναι προσβάσιμος. Ελέγξτε τις Επιλογές > I2P."
+msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

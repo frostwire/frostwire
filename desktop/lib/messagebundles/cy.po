@@ -6953,16 +6953,8 @@ msgid "Show I2P Router Switch"
 msgstr "Dangos switsh llwybrydd I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: off. Click to turn on."
-msgstr "Llwybrydd I2P: i ffwrdd. Cliciwch i'w droi ymlaen."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: starting..."
 msgstr "Llwybrydd I2P: yn cychwyn..."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
-msgid "I2P router: running. Click to turn off."
-msgstr "Llwybrydd I2P: yn rhedeg. Cliciwch i'w droi i ffwrdd."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: stopping..."
@@ -7005,8 +6997,8 @@ msgid "On hold: the I2P router is off. Start it from the I2P badge in the status
 msgstr "Ar ddal: mae'r llwybrydd I2P i ffwrdd. Cychwynnwch ef o'r bathodyn I2P yn y bar statws neu yn Dewisiadau > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: the I2P router is not reachable. Check Options > I2P."
-msgstr "Wedi'i ddal yn ôl: ni ellir cyrraedd y llwybrydd I2P. Gwiriwch Opsiynau > I2P."
+msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
+msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
