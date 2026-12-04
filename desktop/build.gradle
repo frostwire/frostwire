@@ -1416,3 +1416,13 @@ tasks.named('processTestResources') {
         commandLine 'sh', 'tools/doc-coverage/run.sh', module
     }
 }
+
+// Prints the compile class path (one line, path-separated) for tools that run javadoc themselves, such as the
+// docs.frostwire.com pipeline: it builds the common/ and desktop/ API sites with the real types resolved.
+tasks.register('printCompileClasspath') {
+    group = 'help'
+    description = 'Prints the compile class path of desktop/ and common/ on one line'
+    doLast {
+        println sourceSets.main.compileClasspath.asPath
+    }
+}
