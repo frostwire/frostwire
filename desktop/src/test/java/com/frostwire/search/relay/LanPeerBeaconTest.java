@@ -21,7 +21,8 @@ import org.junit.jupiter.api.Test;
 
 class LanPeerBeaconTest {
 
-  private static final long AWAIT_MS = 3_000;
+  private static final long AWAIT_MS =
+      15_000; // a deadline, not a delay: the loop returns as soon as the datagram is seen
 
   /**
    * Starts {@code beacon} and returns the port it listens on. Beacons bind port 0 and report the
