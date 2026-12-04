@@ -30,6 +30,8 @@ import com.frostwire.android.R;
 import com.frostwire.android.gui.util.UIUtils;
 
 /**
+ * Button that toggles shuffle and shows its state with an icon tinted when shuffling.
+ *
  * @author Andrew Neal (andrewdneal@gmail.com)
  * @author Angel Leon
  */
@@ -38,8 +40,10 @@ public final class ShuffleButton extends AppCompatImageButton implements OnClick
   private Runnable onClickedCallback;
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the button as inflated from XML; clicking cycles the shuffle mode.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
    */
   public ShuffleButton(final Context context, final AttributeSet attrs) {
     super(context, attrs);
@@ -48,6 +52,12 @@ public final class ShuffleButton extends AppCompatImageButton implements OnClick
     setOnClickListener(this);
   }
 
+  /**
+   * Sets a task run after each click once shuffle was cycled and the icon updated; exceptions it
+   * throws are swallowed.
+   *
+   * @param runnable the task, may be null
+   */
   public void setOnClickedCallback(Runnable runnable) {
     onClickedCallback = runnable;
   }

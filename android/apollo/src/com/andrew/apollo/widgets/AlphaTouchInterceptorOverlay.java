@@ -35,7 +35,10 @@ public class AlphaTouchInterceptorOverlay extends FrameLayout {
   private View mAlphaLayer;
 
   /**
-   * @param context The {@link Context} to use.
+   * Creates the overlay with a transparent touch-interceptor layer filling it; the alpha layer
+   * starts as the overlay itself, fully transparent.
+   *
+   * @param context the context the view runs in
    */
   public AlphaTouchInterceptorOverlay(final Context context) {
     super(context);

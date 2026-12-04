@@ -18,13 +18,7 @@
 
 package com.andrew.apollo.utils;
 
-import com.andrew.apollo.ui.fragments.AlbumFragment;
-import com.andrew.apollo.ui.fragments.ArtistFragment;
-import com.andrew.apollo.ui.fragments.SongFragment;
 import com.andrew.apollo.ui.fragments.phone.MusicBrowserPhoneFragment;
-import com.andrew.apollo.ui.fragments.profile.AlbumSongFragment;
-import com.andrew.apollo.ui.fragments.profile.ArtistAlbumFragment;
-import com.andrew.apollo.ui.fragments.profile.ArtistSongFragment;
 import com.frostwire.android.core.ConfigurationManager;
 
 /**
@@ -38,39 +32,52 @@ import com.frostwire.android.core.ConfigurationManager;
  */
 public final class PreferenceUtils {
 
-  /* Default start page (Artist page) */
+  /** Page index of the music browser used when no page was saved yet. */
   public static final int DEFAULT_PAGE = 0;
 
-  /* Saves the last page the pager was on in {@link MusicBrowserPhoneFragment} */
+  /** Preference key under which the last page of the music browser pager is saved. */
   public static final String START_PAGE = "start_page";
 
   // Sort order for the artist list
+  /** Preference key of the sort order of the artist list. */
   public static final String ARTIST_SORT_ORDER = "artist_sort_order";
 
   // Sort order for the artist song list
+  /** Preference key of the sort order of an artist's song list. */
   public static final String ARTIST_SONG_SORT_ORDER = "artist_song_sort_order";
 
   // Sort order for the artist album list
+  /** Preference key of the sort order of an artist's album list. */
   public static final String ARTIST_ALBUM_SORT_ORDER = "artist_album_sort_order";
 
   // Sort order for the album list
+  /** Preference key of the sort order of the album list. */
   public static final String ALBUM_SORT_ORDER = "album_sort_order";
 
   // Sort order for the album song list
+  /** Preference key of the sort order of an album's song list. */
   public static final String ALBUM_SONG_SORT_ORDER = "album_song_sort_order";
 
   // Sort order for the song list
+  /** Preference key of the sort order of the song list. */
   public static final String SONG_SORT_ORDER = "song_sort_order";
 
   // Sets the type of layout to use for the artist list
+  /** Preference key of the layout type (list or grid) of the artist list. */
   public static final String ARTIST_LAYOUT = "artist_layout";
 
   // Sets the type of layout to use for the album list
+  /** Preference key of the layout type (list or grid) of the album list. */
   public static final String ALBUM_LAYOUT = "album_layout";
 
   // Sets the type of layout to use for the recent list
+  /** Preference key of the layout type (list or grid) of the recent list. */
   public static final String RECENT_LAYOUT = "recent_layout";
 
+  /**
+   * Layout type value (also a preference key name) for the plain list layout; the other values are
+   * {@code grid}, the default, and {@code detailed}.
+   */
   public static final String SIMPLE_LAYOUT = "simple";
 
   private static PreferenceUtils sInstance;
@@ -81,7 +88,10 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @return A singleton of this class
+   * Returns the shared instance, creating it on first use. The creation is not synchronized; every
+   * instance reads the same stored settings.
+   *
+   * @return the shared instance
    */
   public static PreferenceUtils getInstance() {
     if (sInstance == null) {
@@ -119,7 +129,11 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @return The sort order used for the artist list in {@link ArtistFragment}
+   * Returns the saved sort order of the artist list, a MediaStore {@code ORDER BY} fragment from
+   * {@link SortOrder.ArtistSortOrder}; defaults to artist A to Z, and a stored file-name order,
+   * which artists do not have, is replaced by that default.
+   *
+   * @return the sort order to pass to the query
    */
   public final String getArtistSortOrder() {
     // This is only to prevent return an invalid field name caused by bug BUGDUMP-21136
@@ -141,7 +155,8 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @return The sort order used for the artist song list in {@link ArtistSongFragment}
+   * Returns the saved sort order of an artist's song list, a MediaStore {@code ORDER BY} fragment
+   * from {@link SortOrder.ArtistSongSortOrder}; defaults to song A to Z.
    */
   public final String getArtistSongSortOrder() {
     return cm.getString(ARTIST_SONG_SORT_ORDER, SortOrder.ArtistSongSortOrder.SONG_A_Z);
@@ -157,7 +172,8 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @return The sort order used for the artist album list in {@link ArtistAlbumFragment}
+   * Returns the saved sort order of an artist's album list, a MediaStore {@code ORDER BY} fragment
+   * from {@link SortOrder.ArtistAlbumSortOrder}; defaults to album A to Z.
    */
   public final String getArtistAlbumSortOrder() {
     return cm.getString(ARTIST_ALBUM_SORT_ORDER, SortOrder.ArtistAlbumSortOrder.ALBUM_A_Z);
@@ -173,7 +189,8 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @return The sort order used for the album list in {@link AlbumFragment}
+   * Returns the saved sort order of the album list, a MediaStore {@code ORDER BY} fragment from
+   * {@link SortOrder.AlbumSortOrder}; defaults to album A to Z.
    */
   public final String getAlbumSortOrder() {
     return cm.getString(ALBUM_SORT_ORDER, SortOrder.AlbumSortOrder.ALBUM_A_Z);
@@ -189,7 +206,8 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @return The sort order used for the album song in {@link AlbumSongFragment}
+   * Returns the saved sort order of an album's song list, a MediaStore {@code ORDER BY} fragment
+   * from {@link SortOrder.AlbumSongSortOrder}; defaults to track-list order.
    */
   public final String getAlbumSongSortOrder() {
     return cm.getString(ALBUM_SONG_SORT_ORDER, SortOrder.AlbumSongSortOrder.SONG_TRACK_LIST);
@@ -205,7 +223,8 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @return The sort order used for the song list in {@link SongFragment}
+   * Returns the saved sort order of the song list, a MediaStore {@code ORDER BY} fragment from
+   * {@link SortOrder.SongSortOrder}; defaults to song A to Z.
    */
   public final String getSongSortOrder() {
     return cm.getString(SONG_SORT_ORDER, SortOrder.SongSortOrder.SONG_A_Z);
@@ -249,8 +268,11 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @param which Which list to check.
-   * @return True if the layout type is the simple layout, false otherwise.
+   * Returns whether the list stored under {@code which} uses the plain list layout; an unset
+   * preference counts as the grid layout.
+   *
+   * @param which the layout preference key, such as {@link #ARTIST_LAYOUT}
+   * @return true for the simple list layout, false otherwise
    */
   public boolean isSimpleLayout(final String which) {
     final String simple = "simple";
@@ -259,8 +281,11 @@ public final class PreferenceUtils {
   }
 
   /**
-   * @param which Which list to check.
-   * @return True if the layout type is the simple layout, false otherwise.
+   * Returns whether the list stored under {@code which} uses the detailed layout; an unset
+   * preference counts as the grid layout.
+   *
+   * @param which the layout preference key, such as {@link #ALBUM_LAYOUT}
+   * @return true for the detailed layout, false otherwise
    */
   public boolean isDetailedLayout(final String which) {
     final String detailed = "detailed";

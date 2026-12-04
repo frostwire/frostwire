@@ -19,48 +19,50 @@
 package com.andrew.apollo.menu;
 
 /**
- * Several of the context menu items used in Apollo are reused. This class helps keep things tidy.
- *
- * @author Andrew Neal (andrewdneal@gmail.com)
+ * Ids of the context menu entries that the Apollo fragments share, so each fragment builds and
+ * handles its menus with the same constants.
  */
 public class FragmentMenuItems {
 
-  /* Removes a single album from the recent pages */
+  /** Menu id: remove an album from the Recent tab. */
   public static final int REMOVE_FROM_RECENT = 0;
 
-  /* Used to play the selected artist, album, song, playlist, or genre */
+  /** Menu id: play the selected artist, album, song, playlist or genre. */
   public static final int PLAY_SELECTION = 1;
 
-  /* Used to add to the queue */
+  /** Menu id: add the selection to the end of the play queue. */
   public static final int ADD_TO_QUEUE = 2;
 
-  /* Used to add to a playlist */
+  /** Menu id: add the selection to a playlist; the playlists are listed in a submenu. */
   public static final int ADD_TO_PLAYLIST = 3;
 
-  /* Used to add to the favorites cache */
+  /** Menu id: add the selection to the favorites. */
   public static final int ADD_TO_FAVORITES = 4;
 
-  /* Used to create a new playlist */
+  /** Menu id: create a new playlist containing the selection. */
   public static final int NEW_PLAYLIST = 5;
 
-  /* Used to rename a playlist */
+  /** Menu id: rename a playlist. */
   public static final int RENAME_PLAYLIST = 6;
 
-  /* Used to add to a current playlist */
+  /** Menu id: a playlist from the submenu was chosen as the target to add to. */
   public static final int PLAYLIST_SELECTED = 7;
 
-  /* Used to show more content by an artist */
+  /** Menu id: open the artist of the selection to see more of their music. */
   public static final int MORE_BY_ARTIST = 8;
 
-  /* Used to delete track(s) */
+  /**
+   * Menu id: delete the selection, either the track files from the device or, in the playlists tab,
+   * the playlist itself (both after a confirmation dialog).
+   */
   public static final int DELETE = 9;
 
-  /* Used to remove a track from the favorites cache */
+  /** Menu id: remove a track from the favorites. */
   public static final int REMOVE_FROM_FAVORITES = 10;
 
-  /* Used to remove a track from a playlist */
+  /** Menu id: remove a track from the playlist being shown. */
   public static final int REMOVE_FROM_PLAYLIST = 11;
 
-  /* Used to queue a track to be played next */
+  /** Menu id: queue the selection to play right after the current song. */
   public static final int PLAY_NEXT = 12;
 }

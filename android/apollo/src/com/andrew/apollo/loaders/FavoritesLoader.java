@@ -49,8 +49,12 @@ public class FavoritesLoader extends SongLoader {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @return The {@link Cursor} used to run the favorites query.
+   * Reads the favorite songs from the {@link FavoritesStore} database, most played first. The first
+   * column is the id aliased as {@code _id}, followed by id, song name, album name, artist name and
+   * play count.
+   *
+   * @param context used to open the favorites database, may be null
+   * @return the cursor, or null when {@code context} is null or the store is unavailable
    */
   public static Cursor makeFavoritesCursor(final Context context) {
     if (context == null) {

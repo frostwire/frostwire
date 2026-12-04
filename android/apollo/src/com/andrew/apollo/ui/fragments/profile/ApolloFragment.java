@@ -88,6 +88,10 @@ public abstract class ApolloFragment<T extends ApolloFragmentAdapter<I>, I> exte
   /** The list view */
   protected ListView mListView;
 
+  /**
+   * The text view shown when the list has no items, from the {@code empty} view of the layout; null
+   * before the view was created.
+   */
   protected TextView mEmptyTextView;
 
   /** The grid view */
@@ -111,31 +115,75 @@ public abstract class ApolloFragment<T extends ApolloFragmentAdapter<I>, I> exte
   /** Profile header */
   ProfileTabCarousel mProfileTabCarousel;
 
+  /**
+   * Root of the fragment's layout, the list or the grid layout depending on {@link
+   * #isSimpleLayout()}; null before {@code onCreateView}.
+   */
   protected ViewGroup mRootView;
 
+  /** String resource id of the text shown when there is nothing to list. */
   protected int mDefaultFragmentEmptyString;
 
   private volatile long lastRestartLoader;
 
+  /**
+   * Creates the adapter that the list or grid shows; called when the fragment is created and again
+   * when data arrives while there is no adapter.
+   *
+   * @return a new adapter
+   */
   protected abstract T createAdapter();
 
+  /**
+   * Returns the preference key naming the layout type of this fragment, for example {@code
+   * PreferenceUtils.SIMPLE_LAYOUT}, used to look up whether it shows a list or a grid.
+   */
   protected abstract String getLayoutTypeName();
 
+  /**
+   * Called when a row is clicked; each concrete fragment decides what that does (play, open a
+   * profile and the like).
+   *
+   * @param parent the list or grid that was clicked
+   * @param view the clicked row
+   * @param position position of the row in the adapter, including the adapter's header offset
+   * @param id id of the row as returned by the adapter
+   */
   public abstract void onItemClick(
       final AdapterView<?> parent, final View view, final int position, final long id);
 
+  /**
+   * Plays the songs of the list starting at {@code position} and opens the audio player; does
+   * nothing before the adapter exists. For fragments whose adapter holds {@link
+   * com.andrew.apollo.model.Song}s.
+   *
+   * @param position position of the clicked row in the adapter
+   */
   protected void onSongItemClick(int position) {
     if (mAdapter != null) {
       songClickTask(position);
     }
   }
 
+  /**
+   * Creates the fragment.
+   *
+   * @param groupId context menu group id of the concrete fragment, see {@code Fragments}
+   * @param loaderId id of the fragment's loader in the {@code LoaderManager}
+   * @param defaultEmptyString string resource id of the text shown when the list is empty
+   */
   protected ApolloFragment(int groupId, int loaderId, int defaultEmptyString) {
     this.GROUP_ID = groupId;
     this.LOADER_ID = loaderId;
     this.mDefaultFragmentEmptyString = defaultEmptyString;
   }
 
+  /**
+   * Creates the fragment with the default empty text, {@code R.string.empty_music}.
+   *
+   * @param groupId context menu group id of the concrete fragment, see {@code Fragments}
+   * @param loaderId id of the fragment's loader in the {@code LoaderManager}
+   */
   protected ApolloFragment(int groupId, int loaderId) {
     this(groupId, loaderId, R.string.empty_music);
   }
@@ -185,6 +233,7 @@ public abstract class ApolloFragment<T extends ApolloFragmentAdapter<I>, I> exte
     mAdapter = createAdapter();
   }
 
+  /** Returns the adapter of the list, null before {@code onCreate}. */
   public T getAdapter() {
     return mAdapter;
   }
@@ -641,6 +690,13 @@ public abstract class ApolloFragment<T extends ApolloFragmentAdapter<I>, I> exte
     return activity;
   }
 
+  /**
+   * Returns the application context of the fragment's activity, or the activity itself when it has
+   * none; null when the fragment has no live activity. Safe to keep for work posted to other
+   * threads.
+   *
+   * @return a context, or null when the fragment is not attached to a live activity
+   */
   protected Context getStableAppContext() {
     Activity activity = getLiveActivity();
     if (activity == null) {
@@ -737,10 +793,20 @@ public abstract class ApolloFragment<T extends ApolloFragmentAdapter<I>, I> exte
     }
   }
 
+  /**
+   * Restarts the loader unless it was restarted in the last five seconds; see {@link
+   * #restartLoader(boolean)}.
+   */
   public void restartLoader() {
     restartLoader(false);
   }
 
+  /**
+   * Restarts this fragment's loader on the UI thread so the list is loaded again. Without {@code
+   * force} it is skipped when a restart happened less than five seconds ago.
+   *
+   * @param force true to restart now whatever the last restart time
+   */
   public void restartLoader(boolean force) {
     if (force || (System.currentTimeMillis() - lastRestartLoader) >= 5000 && isAdded()) {
       lastRestartLoader = System.currentTimeMillis();
@@ -790,15 +856,27 @@ public abstract class ApolloFragment<T extends ApolloFragmentAdapter<I>, I> exte
     }
   }
 
+  /**
+   * Called when the playing track changes; reloads the list, subject to the five second throttle of
+   * {@link #restartLoader()}.
+   */
   public void onMetaChanged() {
     restartLoader();
   }
 
+  /**
+   * Returns whether the list is a plain list rather than a grid. This base version always returns
+   * true; subclasses override it to follow the user's layout preference.
+   */
   protected boolean isSimpleLayout() {
     // boolean r = PreferenceUtils.getInstance(getActivity()).isSimpleLayout(getLayoutTypeName());
     return true;
   }
 
+  /**
+   * Returns whether the preference for this fragment's layout type is the detailed layout (grid
+   * with extra text lines).
+   */
   protected boolean isDetailedLayout() {
     return PreferenceUtils.getInstance().isDetailedLayout(getLayoutTypeName());
   }

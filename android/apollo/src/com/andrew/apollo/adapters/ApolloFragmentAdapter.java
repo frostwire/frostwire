@@ -46,7 +46,12 @@ import java.util.List;
  */
 public abstract class ApolloFragmentAdapter<I> extends ArrayAdapter<I> {
 
+  /**
+   * Marks adapters that precompute the text of every row into {@code mData} so that {@code getView}
+   * only has to bind it. The base class calls {@link #buildCache()} after items are removed.
+   */
   public interface Cacheable {
+    /** Rebuilds the per-row cache from the current data list. */
     void buildCache();
   }
 
@@ -227,11 +232,10 @@ public abstract class ApolloFragmentAdapter<I> extends ArrayAdapter<I> {
   }
 
   /**
-   * @param position - The ACTUAL position in the model container. If you're using an offset based
-   *     on a list view that has a header element at 0, you must subtract to the position you might
-   *     have.
-   * @return The element at the indexed position in the model container (not the view). null if
-   *     position is out of bounds.
+   * Returns the item at {@code position} of the model list.
+   *
+   * @param position 0-based index into the data list, with no header offset
+   * @return the item, or null when {@code position} is out of range
    */
   public I getItem(int position) {
     if (position < 0 || (mDataList != null && position >= mDataList.size())) {
@@ -288,7 +292,9 @@ public abstract class ApolloFragmentAdapter<I> extends ArrayAdapter<I> {
   }
 
   /**
-   * @param extra True to load line three and the background image, false otherwise.
+   * Chooses whether the third text line and the background image are loaded for each row.
+   *
+   * @param extra true to load the third line and the background image
    */
   public void setLoadExtraData(final boolean extra) {
     mLoadExtraData = extra;

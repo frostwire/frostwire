@@ -46,6 +46,12 @@ public class QueueLoader extends SongLoader {
     return makeQueueCursor(context);
   }
 
+  /**
+   * Returns a {@link NowPlayingCursor} over the songs of the current play queue.
+   *
+   * @param context used by the cursor to reach the playback service
+   * @return a new cursor, never null
+   */
   public static Cursor makeQueueCursor(final Context context) {
     return new NowPlayingCursor(context);
   }

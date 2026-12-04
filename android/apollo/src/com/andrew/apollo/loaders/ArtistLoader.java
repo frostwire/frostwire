@@ -45,6 +45,14 @@ public class ArtistLoader extends WrappedAsyncTaskLoader<List<Artist>> {
     super(context);
   }
 
+  /**
+   * Queries {@code MediaStore.Audio.Artists} for the artists on the device, sorted with the artist
+   * sort order chosen in the preferences. Columns: id, artist, number of albums, number of tracks.
+   *
+   * @param context used to get the content resolver
+   * @return the cursor, or null when the query is denied (for example by a SecurityException when
+   *     the audio permission is missing) or returns none
+   */
   public Cursor makeCursor(Context context) {
     return makeArtistCursor(context);
   }

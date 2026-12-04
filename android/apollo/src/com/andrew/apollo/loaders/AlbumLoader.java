@@ -77,6 +77,13 @@ public class AlbumLoader extends WrappedAsyncTaskLoader<List<Album>> {
     return mAlbumsList;
   }
 
+  /**
+   * Builds an {@link Album} from the cursor's current row, which must follow the column order of
+   * {@link #makeCursor(Context)}: id, album name, artist name, number of songs, first year.
+   *
+   * @param cursor a cursor positioned on a valid row
+   * @return the album for that row
+   */
   protected Album getAlbumEntryFromCursor(Cursor cursor) {
     // Copy the album id
     final long id = cursor.getLong(0);
@@ -120,6 +127,13 @@ public class AlbumLoader extends WrappedAsyncTaskLoader<List<Album>> {
             PreferenceUtils.getInstance().getAlbumSortOrder());
   }
 
+  /**
+   * Queries {@code MediaStore.Audio.Albums} for the albums on the device, sorted with the album
+   * sort order chosen in the preferences. Columns: id, album, artist, number of songs, first year.
+   *
+   * @param context used to get the content resolver
+   * @return the cursor, or null when the provider returns none
+   */
   public Cursor makeCursor(final Context context) {
     return makeAlbumCursor(context);
   }

@@ -40,6 +40,7 @@ import java.util.List;
  */
 public final class SongFragment extends ApolloFragment<SongAdapter, Song> {
 
+  /** Creates the songs tab fragment; the framework requires a public no-argument constructor. */
   public SongFragment() {
     super(Fragments.SONG_FRAGMENT_GROUP_ID, Fragments.SONG_FRAGMENT_LOADER_ID);
   }

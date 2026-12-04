@@ -42,8 +42,11 @@ public final class PlayPauseButton extends AppCompatImageButton
   private boolean hasLongClickListener;
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the button as inflated from XML, with the default play and pause icons, clicking
+   * toggling playback and a long press showing its content description as a tooltip.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
    */
   public PlayPauseButton(final Context context, final AttributeSet attrs) {
     super(context, attrs);
@@ -73,10 +76,21 @@ public final class PlayPauseButton extends AppCompatImageButton
     }
   }
 
+  /**
+   * Sets the icon used while music is paused or stopped, shown after the next {@link
+   * #updateState()}.
+   *
+   * @param resId drawable resource id
+   */
   public void setPlayDrawable(int resId) {
     this.playDrawable = resId;
   }
 
+  /**
+   * Sets the icon used while music is playing, shown after the next {@link #updateState()}.
+   *
+   * @param resId drawable resource id
+   */
   public void setPauseDrawable(int resId) {
     this.pauseDrawable = resId;
   }
@@ -93,11 +107,21 @@ public final class PlayPauseButton extends AppCompatImageButton
     }
   }
 
+  /**
+   * Sets the long click listener, replacing the button's own cheat-sheet one, and remembers whether
+   * it is non-null for {@link #hasOnLongClickListener()}.
+   *
+   * @param l the listener, or null to remove it
+   */
   public void setOnLongClickListener(OnLongClickListener l) {
     super.setOnLongClickListener(l);
     hasLongClickListener = l != null;
   }
 
+  /**
+   * Returns whether a long click listener has been set, by anyone, through {@link
+   * #setOnLongClickListener}; the button's own default listener counts.
+   */
   public boolean hasOnLongClickListener() {
     return hasLongClickListener;
   }

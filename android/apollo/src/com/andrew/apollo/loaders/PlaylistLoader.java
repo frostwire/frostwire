@@ -39,8 +39,13 @@ import java.util.List;
  */
 @SuppressWarnings("deprecation")
 public class PlaylistLoader extends WrappedAsyncTaskLoader<List<Playlist>> {
+  /** Id of the virtual playlist of favorite songs, not backed by a MediaStore playlist. */
   public static final int FAVORITE_PLAYLIST_ID = -1;
+
+  /** Id of the virtual playlist of songs added recently, not backed by a MediaStore playlist. */
   public static final int LAST_ADDED_PLAYLIST_ID = -2;
+
+  /** Id of the placeholder entry that lets the user create a new empty playlist. */
   public static final int NEW_PLAYLIST_ID = -3;
 
   private static final Logger LOG = Logger.getLogger(PlaylistLoader.class);

@@ -42,6 +42,7 @@ import java.util.List;
  */
 public final class RecentFragment extends ApolloFragment<SongAdapter, Song> {
 
+  /** Creates the recent tab fragment; the framework requires a public no-argument constructor. */
   public RecentFragment() {
     super(Fragments.RECENT_FRAGMENT_GROUP_ID, Fragments.RECENT_FRAGMENT_LOADER_ID);
   }

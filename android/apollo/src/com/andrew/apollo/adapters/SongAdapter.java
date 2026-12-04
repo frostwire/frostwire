@@ -53,10 +53,25 @@ public class SongAdapter extends ApolloFragmentAdapter<Song>
 
   private final int itemsOffset;
 
+  /**
+   * Creates an adapter for song rows with no header offset.
+   *
+   * @param context used for inflating rows and to get the image fetcher when it is an Activity
+   * @param mLayoutId layout resource id of one row
+   */
   public SongAdapter(Context context, int mLayoutId) {
     this(context, mLayoutId, 0);
   }
 
+  /**
+   * Creates an adapter for song rows that sit below {@code itemsOffset} extra rows (for example a
+   * header) in the list view.
+   *
+   * @param context used for inflating rows and to get the image fetcher when it is an Activity
+   * @param mLayoutId layout resource id of one row
+   * @param itemsOffset number of non-song rows before the first song, returned by {@code
+   *     getOffset()}
+   */
   public SongAdapter(Context context, int mLayoutId, int itemsOffset) {
     super(context, mLayoutId, 0);
     this.itemsOffset = itemsOffset;
@@ -214,6 +229,13 @@ public class SongAdapter extends ApolloFragmentAdapter<Song>
     }
   }
 
+  /**
+   * Replaces the model list with the songs of {@code data} that have a duration greater than zero;
+   * null entries and zero-length songs are skipped. Unlike the base class, it does not copy the
+   * whole list and does not notify the adapter.
+   *
+   * @param data the songs to show, may be null to empty the model list
+   */
   public void setDataList(final List<Song> data) {
     mDataList.clear();
     if (data != null) {

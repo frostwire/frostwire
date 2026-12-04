@@ -34,7 +34,7 @@ public class FavoritesStore extends SQLiteOpenHelper {
   /* Version constant to increment when the database should be rebuilt */
   private static final int VERSION = 1;
 
-  /* Name of database file */
+  /** File name of the SQLite database that holds the favorites table. */
   public static final String DATABASE_NAME = "favorites.db";
 
   private static FavoritesStore sInstance = null;
@@ -81,8 +81,10 @@ public class FavoritesStore extends SQLiteOpenHelper {
   }
 
   /**
-   * @param context The {@link Context} to use
-   * @return A new instance of this class
+   * Returns the process-wide store, creating it on first use with the application context.
+   *
+   * @param context any context, only its application context is kept
+   * @return the shared instance, or null when the database could not be opened
    */
   public static synchronized FavoritesStore getInstance(final Context context) {
     if (sInstance == null) {
@@ -215,7 +217,9 @@ public class FavoritesStore extends SQLiteOpenHelper {
   }
 
   /**
-   * @param songId The song Id to remove
+   * Removes one song from the favorites; nothing happens when it is not there.
+   *
+   * @param songId MediaStore id of the song to remove
    */
   public void removeItem(final Long songId) {
     writeableDatabase.delete(
@@ -237,24 +241,28 @@ public class FavoritesStore extends SQLiteOpenHelper {
     writeableDatabase.delete(FavoriteColumns.NAME, FavoriteColumns.ID + " IN (" + in + ")", null);
   }
 
+  /** Table and column names of the favorites database. */
   public interface FavoriteColumns {
 
-    /* Table name */
+    /** Name of the favorites table. */
     String NAME = "favorites";
 
-    /* Song IDs column */
+    /** Column with the MediaStore id of the song. */
     String ID = "songid";
 
-    /* Song name column */
+    /** Column with the title of the song. */
     String SONGNAME = "songname";
 
-    /* Album name column */
+    /** Column with the name of the song's album. */
     String ALBUMNAME = "albumname";
 
-    /* Artist name column */
+    /** Column with the name of the song's artist. */
     String ARTISTNAME = "artistname";
 
-    /* Play count column */
+    /**
+     * Column with the number of times the song was added to the favorites; the favorites list is
+     * shown most played first.
+     */
     String PLAYCOUNT = "playcount";
   }
 }

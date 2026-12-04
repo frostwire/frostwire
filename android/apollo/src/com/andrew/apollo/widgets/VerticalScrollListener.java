@@ -22,6 +22,10 @@ import android.view.View;
 import android.widget.AbsListView;
 import android.widget.AbsListView.OnScrollListener;
 
+/**
+ * Scroll listener of a profile page's list that moves the {@link ProfileTabCarousel} header up as
+ * the list scrolls up, and passes scroll state changes on to a {@link ScrollableHeader}.
+ */
 public class VerticalScrollListener implements OnScrollListener {
 
   /* Used to determine the off set to scroll the header */
@@ -31,6 +35,13 @@ public class VerticalScrollListener implements OnScrollListener {
 
   private final int mPageIndex;
 
+  /**
+   * Creates the listener.
+   *
+   * @param header told about scroll state changes, may be null
+   * @param carousel the header that follows the scroll, may be null
+   * @param pageIndex 0-based tab index under which the carousel remembers its vertical position
+   */
   public VerticalScrollListener(
       final ScrollableHeader header, final ProfileTabCarousel carousel, final int pageIndex) {
     mHeader = header;
@@ -78,7 +89,13 @@ public class VerticalScrollListener implements OnScrollListener {
   /** Defines the header to be scrolled. */
   public interface ScrollableHeader {
 
-    /* Used the pause the disk cache while scrolling */
+    /**
+     * Called when the list's scroll state changes; the implementation uses it to pause the disk
+     * cache while scrolling.
+     *
+     * @param view the scrolling list
+     * @param scrollState one of the {@code AbsListView.OnScrollListener} states
+     */
     void onScrollStateChanged(AbsListView view, int scrollState);
   }
 }

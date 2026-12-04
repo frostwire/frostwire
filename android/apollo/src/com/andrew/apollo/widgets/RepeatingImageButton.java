@@ -49,8 +49,11 @@ public final class RepeatingImageButton extends androidx.appcompat.widget.AppCom
   private int nextDrawable;
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the previous or next button as inflated from XML; a click goes to the previous or next
+   * song depending on the view id, and holding it repeats the listener every 400 ms.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
    */
   public RepeatingImageButton(final Context context, final AttributeSet attrs) {
     super(context, attrs);
@@ -173,22 +176,37 @@ public final class RepeatingImageButton extends androidx.appcompat.widget.AppCom
     }
   }
 
+  /**
+   * Sets the icon of the previous-song button and applies it at once.
+   *
+   * @param resId drawable resource id
+   */
   public void setPreviousDrawable(int resId) {
     this.previousDrawable = resId;
     updateState();
   }
 
+  /**
+   * Sets the icon of the next-song button and applies it at once.
+   *
+   * @param resId drawable resource id
+   */
   public void setNextDrawable(int resId) {
     this.nextDrawable = resId;
     updateState();
   }
 
+  /** Listener called repeatedly while the button is held. */
   public interface RepeatListener {
 
     /**
-     * @param v View to be set
-     * @param duration Duration of the long press
-     * @param repeatcount The number of repeat counts
+     * Called every 400 ms while the button is held, and once more with count -1 when it is
+     * released.
+     *
+     * @param v the button
+     * @param duration milliseconds since the long press began
+     * @param repeatcount number of repeats so far, starting at 0, or -1 for the final call on
+     *     release
      */
     void onRepeat(View v, long duration, int repeatcount);
   }

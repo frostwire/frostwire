@@ -189,11 +189,20 @@ public final class AudioPlayerActivity extends AbstractActivity
 
   private static AudioPlayerActivity lastInstance;
 
+  /**
+   * Creates the activity with the player layout and registers it as the instance returned by {@link
+   * #instance()}.
+   */
   public AudioPlayerActivity() {
     super(R.layout.activity_player_base);
     lastInstance = this;
   }
 
+  /**
+   * Returns the most recently created player activity, or null when none was created yet. The
+   * reference is not cleared when the activity is destroyed, so the returned activity may already
+   * be finishing.
+   */
   public static AudioPlayerActivity instance() {
     return lastInstance;
   }

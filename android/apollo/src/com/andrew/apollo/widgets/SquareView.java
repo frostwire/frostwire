@@ -33,8 +33,10 @@ import android.view.ViewGroup;
 public class SquareView extends ViewGroup {
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the view group as inflated from XML.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
    */
   public SquareView(final Context context, final AttributeSet attrs) {
     super(context, attrs);

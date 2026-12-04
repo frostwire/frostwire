@@ -30,16 +30,32 @@ import com.andrew.apollo.utils.MusicUtils;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.util.UIUtils;
 
+/**
+ * Button that cycles the repeat mode (off, repeat all, repeat one) and shows the current mode with
+ * an icon, tinted when repeating.
+ */
 public final class RepeatButton extends AppCompatImageButton implements OnClickListener {
 
   private Runnable onClickedCallback;
 
+  /**
+   * Creates the button as inflated from XML; clicking cycles the repeat mode.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
+   */
   public RepeatButton(final Context context, final AttributeSet attrs) {
     super(context, attrs);
     setBackgroundResource(R.drawable.holo_background_selector);
     setOnClickListener(this);
   }
 
+  /**
+   * Sets a task run after each click once the repeat mode was cycled and the icon updated;
+   * exceptions it throws are swallowed.
+   *
+   * @param runnable the task, may be null
+   */
   public void setOnClickedCallback(Runnable runnable) {
     onClickedCallback = runnable;
   }
@@ -56,6 +72,10 @@ public final class RepeatButton extends AppCompatImageButton implements OnClickL
     }
   }
 
+  /**
+   * Sets the icon, tint and content description from the service's current repeat mode; an unknown
+   * mode leaves the button unchanged.
+   */
   public void updateRepeatState() {
     int repeatMode = MusicUtils.getRepeatMode();
     int iconResId;

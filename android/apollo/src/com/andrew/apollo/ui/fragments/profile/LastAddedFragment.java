@@ -41,12 +41,20 @@ import java.util.List;
  */
 public final class LastAddedFragment extends ApolloFragment<ProfileSongAdapter, Song> {
 
+  /**
+   * Creates the fragment listing the songs added in the last four weeks; the framework requires a
+   * public no-argument constructor.
+   */
   public LastAddedFragment() {
     super(
         Fragments.LAST_ADDED_PROFILE_FRAGMENT_GROUP_ID,
         Fragments.LAST_ADDED_PROFILE_FRAGMENT_LOADER_ID);
   }
 
+  /**
+   * Creates the adapter with the simple list item layout and {@code
+   * ProfileSongAdapter.DISPLAY_PLAYLIST_SETTING}.
+   */
   protected ProfileSongAdapter createAdapter() {
     return new ProfileSongAdapter(
         getActivity(), R.layout.list_item_simple, ProfileSongAdapter.DISPLAY_PLAYLIST_SETTING);

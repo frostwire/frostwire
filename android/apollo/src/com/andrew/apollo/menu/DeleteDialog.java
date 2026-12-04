@@ -38,7 +38,16 @@ import com.frostwire.android.R;
  */
 public final class DeleteDialog extends DialogFragment {
 
+  /**
+   * Notified after the tracks were deleted. The host activity is called when it implements this
+   * interface, then the callback set with {@link DeleteDialog#setOnDeleteCallback}.
+   */
   public interface DeleteDialogCallback {
+    /**
+     * Called once the tracks were deleted.
+     *
+     * @param id the MediaStore ids of the deleted tracks
+     */
     void onDelete(long[] id);
   }
 
@@ -48,6 +57,11 @@ public final class DeleteDialog extends DialogFragment {
    * recent and favorite entries are cleaned up. Lets the caller drop the rows right away.
    */
   public interface DeleteDialogPreDeleteCallback {
+    /**
+     * Called once the deletion is certain, before the files are cleaned up.
+     *
+     * @param id the MediaStore ids about to be deleted
+     */
     void onDeleteConfirmed(long[] id);
   }
 
@@ -57,13 +71,19 @@ public final class DeleteDialog extends DialogFragment {
   private DeleteDialogCallback onDeleteCallback;
   private DeleteDialogPreDeleteCallback preDeleteCallback;
 
+  /**
+   * Empty constructor required by the fragment framework; use {@link #newInstance(String, long[],
+   * String)}.
+   */
   public DeleteDialog() {}
 
   /**
-   * @param title The title of the artist, album, or song to delete
-   * @param items The item(s) to delete
-   * @param key The key used to remove items from the cache.
-   * @return A new instance of the dialog
+   * Creates a confirmation dialog for deleting audio files.
+   *
+   * @param title name of the artist, album or song being deleted, stored under {@code Config.NAME}
+   * @param items MediaStore ids of the tracks to delete
+   * @param key cache key stored with the arguments, used to remove the items from the image cache
+   * @return a new dialog with its arguments set
    */
   public static DeleteDialog newInstance(final String title, final long[] items, final String key) {
     final DeleteDialog frag = new DeleteDialog();
@@ -75,11 +95,24 @@ public final class DeleteDialog extends DialogFragment {
     return frag;
   }
 
+  /**
+   * Sets the callback run on the main thread after the tracks were deleted.
+   *
+   * @param callback the callback, may be null
+   * @return this dialog, for chaining
+   */
   public DeleteDialog setOnDeleteCallback(DeleteDialogCallback callback) {
     onDeleteCallback = callback;
     return this;
   }
 
+  /**
+   * Sets the callback run on the main thread once the deletion is confirmed, so a screen can drop
+   * the rows early; a cancelled system request never calls it.
+   *
+   * @param callback the callback, may be null
+   * @return this dialog, for chaining
+   */
   public DeleteDialog setOnDeleteConfirmedCallback(DeleteDialogPreDeleteCallback callback) {
     preDeleteCallback = callback;
     return this;

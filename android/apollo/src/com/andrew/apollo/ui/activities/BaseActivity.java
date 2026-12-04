@@ -104,6 +104,11 @@ public abstract class BaseActivity extends AbstractActivity {
 
   private static final Logger LOG = Logger.getLogger(BaseActivity.class);
 
+  /**
+   * Creates the activity with the given layout.
+   *
+   * @param layoutResId layout resource id inflated as the content view
+   */
   public BaseActivity(int layoutResId) {
     super(layoutResId);
   }
@@ -196,6 +201,11 @@ public abstract class BaseActivity extends AbstractActivity {
     return super.onOptionsItemSelected(item);
   }
 
+  /**
+   * Handles the "new playlist" menu item: opens the create-playlist dialog for the tracks found in
+   * the intent's {@code Config.TRACKS} extra (none when it has no such extra) and then refreshes
+   * the lists.
+   */
   protected void onOptionsItemNewPlaylistSelected() {
     long[] tracks = null;
     if (getIntent() != null && getIntent().hasExtra(Config.TRACKS)) {
@@ -487,7 +497,10 @@ public abstract class BaseActivity extends AbstractActivity {
   }
 
   /**
-   * @param status The {@link MusicStateListener} to use
+   * Registers a listener to be told about play state and track changes. A listener already
+   * registered is not added twice.
+   *
+   * @param status the listener, ignored when null
    */
   public void setMusicStateListenerListener(final MusicStateListener status) {
     // A fragment re-attached to this screen registers again; keep it once (GitHub #1456).

@@ -30,6 +30,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
+ * Searches the device's audio for artists, albums and songs matching a text, returning one entry
+ * per match. The id of an entry is the song id when the match has a title, else the album id, else
+ * the artist id.
+ *
+ * @see SearchCursorParameters
  * @author Andrew Neal (andrewdneal@gmail.com)
  * @author Angel Leon (gubatron@gmail.com)
  */
@@ -146,7 +151,12 @@ public class SearchLoader extends SongLoader {
             null);
   }
 
+  /**
+   * Projection, selection and arguments of the search query: a case-insensitive {@code LIKE} on
+   * artist, album and title.
+   */
   public static final class SearchCursorParameters {
+    /** Columns read for each match: id, MIME type, artist, album and title. */
     public final String[] projection =
         new String[] {
           BaseColumns._ID,
@@ -156,6 +166,10 @@ public class SearchLoader extends SongLoader {
           MediaStore.Audio.Media.TITLE
         };
 
+    /**
+     * SQL where clause matching the artist, album or title column against three {@code ?}
+     * placeholders.
+     */
     public final String selection =
         MediaStore.Audio.Artists.ARTIST
             + " like ? or "
@@ -164,6 +178,10 @@ public class SearchLoader extends SongLoader {
             + MediaStore.Audio.Media.TITLE
             + " like ?";
 
+    /**
+     * The three {@code LIKE} arguments, all of the form {@code %query%} with the query passed
+     * through {@code Uri.encode}.
+     */
     public final String[] selectionArgs;
 
     private SearchCursorParameters(String query) {
@@ -171,6 +189,12 @@ public class SearchLoader extends SongLoader {
       selectionArgs = new String[] {encodedQuery, encodedQuery, encodedQuery};
     }
 
+    /**
+     * Builds the parameters for searching {@code query}; the same pattern is used for the artist,
+     * album and title arguments.
+     *
+     * @param query the text to look for, must not be null
+     */
     public static SearchCursorParameters buildSearchCursorParameters(String query) {
       return new SearchCursorParameters(query);
     }

@@ -33,6 +33,10 @@ import java.lang.ref.WeakReference;
  * @author Andrew Neal (andrewdneal@gmail.com)
  */
 public class MusicViewHolder {
+  /**
+   * The recycled row view this holder was created for, held weakly so a destroyed list does not
+   * stay in memory through the holder.
+   */
   public WeakReference<View> mConvertView;
 
   /** This is the overlay ontop of the background artist, playlist, or genre image */
@@ -99,6 +103,11 @@ public class MusicViewHolder {
     mLineThree = new WeakReference<>(view.findViewById(R.id.line_three));
   }
 
+  /**
+   * Frees what the row holds before it is recycled: clears the background and artwork images and
+   * the first, second and third text lines. The first-line-right text and the overlay are left as
+   * they are.
+   */
   public void reset() {
     // Release mBackground's reference
     if (Ref.alive(mBackground)) {

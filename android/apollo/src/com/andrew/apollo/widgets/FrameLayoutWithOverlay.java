@@ -26,8 +26,11 @@ public class FrameLayoutWithOverlay extends FrameLayout {
   private final AlphaTouchInterceptorOverlay mOverlay;
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the layout as inflated from XML and adds its {@link AlphaTouchInterceptorOverlay} as
+   * the top child.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
    */
   public FrameLayoutWithOverlay(final Context context, final AttributeSet attrs) {
     super(context, attrs);

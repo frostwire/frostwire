@@ -280,8 +280,12 @@ public class DragSortListView extends ListView {
   private final DragSortController mController;
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the list as inflated from XML. It installs its own {@link DragSortController} (drag
+   * handle {@code R.id.edit_track_list_item_handle}, drag starts on touch down, fling right to
+   * remove, sorting and removal enabled) as touch listener and float view manager.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
    */
   public DragSortListView(final Context context, final AttributeSet attrs) {
     super(context, attrs);
@@ -346,6 +350,10 @@ public class DragSortListView extends ListView {
     mCurrFloatAlpha = alpha;
   }
 
+  /**
+   * Returns the alpha of the floating (dragged) view; it is reset to the value defined in XML each
+   * time a drag stops.
+   */
   public float getFloatAlpha() {
     return mCurrFloatAlpha;
   }
@@ -1345,6 +1353,13 @@ public class DragSortListView extends ListView {
     super.layoutChildren();
   }
 
+  /**
+   * Handles touch events while an item is being dragged: moves the floating view on {@code
+   * ACTION_MOVE} and drops it on {@code ACTION_UP} or {@code ACTION_CANCEL}.
+   *
+   * @param ev the touch event to process
+   * @return always true, the event is consumed
+   */
   protected boolean onDragTouchEvent(final MotionEvent ev) {
     switch (ev.getAction() & MotionEvent.ACTION_MASK) {
       case MotionEvent.ACTION_CANCEL:
@@ -1593,10 +1608,20 @@ public class DragSortListView extends ListView {
     void onDestroyFloatView(View floatView);
   }
 
+  /**
+   * Replaces the manager that creates and destroys the floating view of a dragged item.
+   *
+   * @param manager the new manager
+   */
   public void setFloatViewManager(final FloatViewManager manager) {
     mFloatViewManager = manager;
   }
 
+  /**
+   * Sets the listener told each time the dragged item moves over another position; null removes it.
+   *
+   * @param l the listener, may be null
+   */
   public void setDragListener(final DragListener l) {
     mDragListener = l;
   }
@@ -1612,6 +1637,7 @@ public class DragSortListView extends ListView {
     mDragEnabled = enabled;
   }
 
+  /** Returns whether items can currently be dragged; see {@link #setDragEnabled(boolean)}. */
   public boolean isDragEnabled() {
     return mDragEnabled;
   }
@@ -1642,7 +1668,14 @@ public class DragSortListView extends ListView {
     mRemoveListener = l;
   }
 
+  /** Listener told while an item is dragged over the list, before it is dropped. */
   public interface DragListener {
+    /**
+     * Called each time the dragged item moves to a new position in the list.
+     *
+     * @param from the previous position of the floating item, 0-based without header views
+     * @param to the position it moved to, 0-based without header views
+     */
     void drag(int from, int to);
   }
 
@@ -1653,6 +1686,12 @@ public class DragSortListView extends ListView {
    * @author heycosmo
    */
   public interface DropListener {
+    /**
+     * Called when the dragged item is released.
+     *
+     * @param from the position the item was lifted from, 0-based without header views
+     * @param to the position it was dropped at, 0-based without header views
+     */
     void drop(int from, int to);
   }
 
@@ -1663,11 +1702,26 @@ public class DragSortListView extends ListView {
    * @author heycosmo
    */
   public interface RemoveListener {
+    /**
+     * Called when the dragged item is removed from the list instead of dropped.
+     *
+     * @param which the position of the removed item, 0-based without header views
+     */
     void remove(int which);
   }
 
+  /**
+   * Convenience listener for all three events: {@link DragListener}, {@link DropListener} and
+   * {@link RemoveListener}.
+   */
   public interface DragSortListener extends DropListener, DragListener, RemoveListener {}
 
+  /**
+   * Sets one listener as the drag, drop and remove listener at once. Passing null clears all three
+   * and disables removal in the controller.
+   *
+   * @param l the combined listener, may be null
+   */
   public void setDragSortListener(final DragSortListener l) {
     setDropListener(l);
     setDragListener(l);

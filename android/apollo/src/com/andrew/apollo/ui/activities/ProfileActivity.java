@@ -96,6 +96,7 @@ public final class ProfileActivity extends BaseActivity implements OnPageChangeL
 
   private PreferenceUtils mPreferences;
 
+  /** Creates the activity with the profile layout. */
   public ProfileActivity() {
     super(R.layout.activity_profile_base);
   }

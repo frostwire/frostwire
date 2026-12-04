@@ -73,6 +73,9 @@ public class PlaylistFragment extends ApolloFragment<PlaylistAdapter, Playlist> 
 
   private boolean playlistLoaderFinished;
 
+  /**
+   * Creates the playlists tab fragment; the framework requires a public no-argument constructor.
+   */
   public PlaylistFragment() {
     super(Fragments.PLAYLIST_FRAGMENT_GROUP_ID, Fragments.PLAYLIST_FRAGMENT_LOADER_ID);
   }
@@ -319,10 +322,21 @@ public class PlaylistFragment extends ApolloFragment<PlaylistAdapter, Playlist> 
         });
   }
 
+  /**
+   * Confirmation dialog for deleting a playlist; on confirm it asks the {@link PlaylistFragment} of
+   * the host activity to delete it.
+   */
   public static class PlaylistFragmentDeleteDialog extends AbstractDialog {
     private String playlistName;
     private long playlistId;
 
+    /**
+     * Creates the dialog for one playlist.
+     *
+     * @param playlistName name shown in the dialog title and text
+     * @param playlistId MediaStore id of the playlist that is deleted when the user confirms
+     * @return a new dialog with its arguments set
+     */
     public static PlaylistFragmentDeleteDialog newInstance(String playlistName, long playlistId) {
       PlaylistFragmentDeleteDialog f = new PlaylistFragmentDeleteDialog();
 
@@ -334,6 +348,10 @@ public class PlaylistFragment extends ApolloFragment<PlaylistAdapter, Playlist> 
       return f;
     }
 
+    /**
+     * Creates the dialog with the default two-button dialog layout; use {@link #newInstance(String,
+     * long)}.
+     */
     public PlaylistFragmentDeleteDialog() {
       super(R.layout.dialog_default);
     }

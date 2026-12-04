@@ -36,6 +36,7 @@ import java.util.List;
  */
 public final class AlbumFragment extends BaseAlbumFragment {
 
+  /** Creates the albums tab fragment; the framework requires a public no-argument constructor. */
   public AlbumFragment() {
     super(Fragments.ALBUM_FRAGMENT_GROUP_ID, Fragments.ALBUM_FRAGMENT_LOADER_ID);
   }

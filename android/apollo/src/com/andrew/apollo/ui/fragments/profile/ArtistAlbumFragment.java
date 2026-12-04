@@ -46,6 +46,10 @@ import java.util.List;
  */
 public final class ArtistAlbumFragment extends ApolloFragment<ArtistAlbumAdapter, Album> {
 
+  /**
+   * Creates the fragment listing the albums of an artist; the framework requires a public
+   * no-argument constructor.
+   */
   public ArtistAlbumFragment() {
     super(
         Fragments.ARTIST_ALBUM_PROFILE_FRAGMENT_GROUP_ID,

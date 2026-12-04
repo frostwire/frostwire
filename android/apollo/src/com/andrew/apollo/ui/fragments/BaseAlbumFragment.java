@@ -28,11 +28,20 @@ import com.andrew.apollo.utils.NavUtils;
 import com.andrew.apollo.utils.PreferenceUtils;
 
 /**
+ * Base of the fragments that list albums: tapping an album opens its profile screen with the songs
+ * of that album, which are looked up on a background thread.
+ *
  * @author gubatron
  * @author aldenml
  */
 public abstract class BaseAlbumFragment extends ApolloFragment<AlbumAdapter, Album> {
 
+  /**
+   * Creates the fragment.
+   *
+   * @param groupId context menu group id of the concrete fragment, see {@link Fragments}
+   * @param loaderId loader id of the concrete fragment, see {@link Fragments}
+   */
   public BaseAlbumFragment(int groupId, int loaderId) {
     super(groupId, loaderId);
   }
@@ -52,6 +61,10 @@ public abstract class BaseAlbumFragment extends ApolloFragment<AlbumAdapter, Alb
                 MusicUtils.getSongListForAlbum(getActivity(), mItem.mAlbumId)));
   }
 
+  /**
+   * Returns whether the albums are shown as a plain list, as stored in the preferences for this
+   * fragment's layout type; otherwise a grid is used.
+   */
   protected boolean isSimpleLayout() {
     return PreferenceUtils.getInstance().isSimpleLayout(getLayoutTypeName());
   }

@@ -89,6 +89,7 @@ public final class SearchActivity extends AbstractActivity
   // Used the filter the user's music
   private SearchView mSearchView;
 
+  /** Creates the activity with the search layout. */
   public SearchActivity() {
     super(R.layout.apollo_activity_search);
   }

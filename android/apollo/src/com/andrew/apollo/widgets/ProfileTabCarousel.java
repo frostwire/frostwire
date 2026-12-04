@@ -104,8 +104,11 @@ public class ProfileTabCarousel extends HorizontalScrollView implements OnTouchL
   private Listener mListener;
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the carousel as inflated from XML, reading the tab label height and the tab width and
+   * height fractions from the resources.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
    */
   public ProfileTabCarousel(final Context context, final AttributeSet attrs) {
     super(context, attrs);
@@ -336,7 +339,8 @@ public class ProfileTabCarousel extends HorizontalScrollView implements OnTouchL
       };
 
   /**
-   * @return True if the carousel is currently animating, false otherwise
+   * Returns true while the carousel is animating to a new vertical position; scroll listeners skip
+   * moving it meanwhile to avoid flicker.
    */
   public boolean isTabCarouselIsAnimating() {
     return mTabCarouselIsAnimating;
@@ -434,14 +438,30 @@ public class ProfileTabCarousel extends HorizontalScrollView implements OnTouchL
     }
   }
 
-  /** Interface for callbacks invoked when the user interacts with the carousel. */
+  /** Callbacks the carousel sends to its owner. */
   public interface Listener {
+    /** Called when a finger touches down on the carousel or starts scrolling it. */
     void onTouchDown();
 
+    /** Called when the finger lifts off the carousel. */
     void onTouchUp();
 
+    /**
+     * Called when the carousel scrolls horizontally; the horizontal values are multiplied by a
+     * scale factor derived from the screen width before being passed on.
+     *
+     * @param l the new scaled horizontal scroll position
+     * @param t the vertical scroll position in pixels
+     * @param oldl the previous scaled horizontal position
+     * @param oldt the previous vertical position in pixels
+     */
     void onScrollChanged(int l, int t, int oldl, int oldt);
 
+    /**
+     * Called when the user taps the tab that is not selected.
+     *
+     * @param position 0-based index of the tapped tab
+     */
     void onTabSelected(int position);
   }
 }

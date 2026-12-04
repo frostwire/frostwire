@@ -19,18 +19,25 @@ public class SimpleFloatViewManager implements DragSortListView.FloatViewManager
 
   private int mFloatBGColor = Color.BLACK;
 
+  /**
+   * Creates a manager that builds floating views from the rows of {@code lv}.
+   *
+   * @param lv the list whose rows are dragged
+   */
   public SimpleFloatViewManager(ListView lv) {
     mListView = lv;
   }
 
+  /**
+   * Sets the background color of the floating view, which shows behind the row snapshot (black by
+   * default).
+   *
+   * @param color an ARGB color int
+   */
   public void setBackgroundColor(int color) {
     mFloatBGColor = color;
   }
 
-  /**
-   * This simple implementation creates a Bitmap copy of the list item currently shown at ListView
-   * <code>position</code>.
-   */
   /**
    * Creates a floating view for drag-and-drop using modern Canvas-based rendering. Replaces
    * deprecated setDrawingCacheEnabled() API (removed in Android 12+).

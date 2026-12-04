@@ -26,6 +26,10 @@ package com.andrew.apollo;
 public final class Config {
 
   /* This class is never initiated. */
+  /**
+   * Not meant to be instantiated: the class only holds the intent-extra keys below. It is public
+   * only because the constructor was never made private.
+   */
   public Config() {}
 
   /** Used to distinguish album art from artist images */

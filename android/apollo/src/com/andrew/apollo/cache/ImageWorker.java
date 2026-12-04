@@ -40,8 +40,6 @@ public abstract class ImageWorker {
   /** The Context to use */
   Context mContext;
 
-  /** Disk and memory caches */
-
   /**
    * Constructor of <code>ImageWorker</code>
    *
@@ -70,7 +68,8 @@ public abstract class ImageWorker {
   }
 
   /**
-   * @return The default artwork
+   * Returns the placeholder album art bitmap loaded from the {@code default_artwork} drawable, or
+   * null when the resources or the drawable are unavailable.
    */
   public Bitmap getDefaultArtwork() {
     return mDefault;
@@ -132,7 +131,9 @@ public abstract class ImageWorker {
 
   /** Used to define what type of image URL to fetch for, artist or album. */
   public enum ImageType {
+    /** Image of an artist, a picture of the performer. */
     ARTIST,
+    /** Image of an album, its cover art. */
     ALBUM
   }
 }

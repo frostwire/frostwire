@@ -38,6 +38,9 @@ import com.frostwire.android.util.SystemUtils;
 import java.util.function.Supplier;
 
 /**
+ * One tab of the {@link ProfileTabCarousel}: a photo or album art with a label and a colored strip
+ * that shows when the tab is selected, kept under a dimming, touch-intercepting overlay.
+ *
  * @author Andrew Neal (andrewdneal@gmail.com)
  */
 public class CarouselTab extends FrameLayoutWithOverlay {
@@ -55,8 +58,11 @@ public class CarouselTab extends FrameLayoutWithOverlay {
   private final ImageFetcher mFetcher;
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the tab as inflated from XML.
+   *
+   * @param context the {@code Activity} the view runs in, used to get the image fetcher; it must be
+   *     an Activity or the constructor throws a ClassCastException
+   * @param attrs the attributes from the layout XML
    */
   public CarouselTab(final Context context, final AttributeSet attrs) {
     super(context, attrs);
@@ -239,14 +245,18 @@ public class CarouselTab extends FrameLayoutWithOverlay {
   }
 
   /**
-   * @param context The {@link Context} to use.
+   * Shows the default header image ({@code header_temp}) as the tab's photo.
+   *
+   * @param context used to load the drawable
    */
   public void setDefault(final Context context) {
     mPhoto.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.header_temp));
   }
 
   /**
-   * @param label The string to set as the labe.
+   * Sets the text of the tab's label.
+   *
+   * @param label the new label
    */
   public void setLabel(final String label) {
     mLabelView.setText(label);

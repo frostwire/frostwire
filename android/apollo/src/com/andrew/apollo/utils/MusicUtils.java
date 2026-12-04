@@ -157,9 +157,16 @@ public final class MusicUtils {
     sEmptyList = new long[0];
   }
 
-  /* This class is never initiated */
+  /** Not meant to be instantiated: all methods are static. */
   public MusicUtils() {}
 
+  /**
+   * Builds the intent that starts {@link MusicPlaybackService} with the {@code SERVICECMD} action,
+   * the new-task flag and the read-URI permission grant.
+   *
+   * @param context used to name the service class
+   * @return the intent, to pass to {@link #startMusicPlaybackService}
+   */
   public static Intent buildStartMusicPlaybackServiceIntent(final Context context) {
     Intent musicPlaybackServiceIntent = new Intent(context, MusicPlaybackService.class);
     musicPlaybackServiceIntent.setFlags(
@@ -168,6 +175,17 @@ public final class MusicUtils {
     return musicPlaybackServiceIntent;
   }
 
+  /**
+   * Starts the playback service as a foreground service, binds to it and runs {@code
+   * onServiceBoundCallback} once it is connected. On Android 12 (S) and later nothing happens, and
+   * the callback is dropped, when the app is not in the foreground. A caller arriving while a bind
+   * is still pending adds its callback to the same connection.
+   *
+   * @param context used to start and bind the service
+   * @param intent the start intent, see {@link #buildStartMusicPlaybackServiceIntent}
+   * @param onServiceBoundCallback task to run once the service is bound; null to only start the
+   *     service
+   */
   public static void startMusicPlaybackService(
       final Context context, final Intent intent, Runnable onServiceBoundCallback) {
     // MusicPlaybackService has to be a foreground service
@@ -225,6 +243,14 @@ public final class MusicUtils {
     }
   }
 
+  /**
+   * Runs {@code runnable} once the playback service is ready: it is posted to the player thread
+   * when the service already exists, otherwise the service is started and the task runs when it is
+   * bound.
+   *
+   * @param context used to start the service when it is not running
+   * @param runnable the task to run
+   */
   public static void executeWithMusicPlaybackService(Context context, Runnable runnable) {
     if (!MusicPlaybackService.instanceReady()
         || MusicPlaybackService.getMusicPlayerHandler() == null) {
@@ -277,16 +303,27 @@ public final class MusicUtils {
     }
   }
 
+  /**
+   * Returns the running playback service, or null when it is not running. Synchronized on a lock
+   * shared with the service start-up.
+   */
   public static MusicPlaybackService getMusicPlaybackService() {
     synchronized (getStartMusicPlaybackServiceLock) {
       return getService();
     }
   }
 
+  /** Returns whether the playback service instance exists. */
   public static boolean isMusicPlaybackServiceRunning() {
     return getMusicPlaybackService() != null;
   }
 
+  /**
+   * Asks the running playback service to shut down at once, by handing it a forced {@code
+   * SHUTDOWN_ACTION} intent; does nothing when it is not running.
+   *
+   * @param context used to build the intent, nothing happens when null
+   */
   public static void requestMusicPlaybackServiceShutdown(Context context) {
     if (context == null) {
       LOG.warn("requestMusicPlaybackServiceShutdown() aborted. context is null.");
@@ -313,6 +350,9 @@ public final class MusicUtils {
     }
   }
 
+  /**
+   * Returns true when playback is paused: something is loaded (not stopped) but it is not playing.
+   */
   public static boolean isPaused() {
     return !MusicUtils.isPlaying() && !MusicUtils.isStopped();
   }
@@ -659,6 +699,10 @@ public final class MusicUtils {
         });
   }
 
+  /**
+   * Pauses playback by posting the pause to the player thread; does nothing when the service is not
+   * running.
+   */
   public static void pause() {
     MusicPlaybackService.safePost(
         () -> {
@@ -705,7 +749,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return True if we're playing music, false otherwise.
+   * Returns whether the playback service is supposed to be playing; false when the service is not
+   * running.
    */
   public static boolean isPlaying() {
     MusicPlaybackService svc = getService();
@@ -718,6 +763,7 @@ public final class MusicUtils {
     return false;
   }
 
+  /** Returns true when nothing is loaded in the player, or the service is not running. */
   public static boolean isStopped() {
     MusicPlaybackService svc = getService();
     if (svc != null) {
@@ -729,9 +775,7 @@ public final class MusicUtils {
     return true;
   }
 
-  /**
-   * @return The current shuffle mode.
-   */
+  /** Returns whether shuffle is on; false when the service is not running. */
   public static boolean isShuffleEnabled() {
     MusicPlaybackService svc = getService();
     if (svc != null) {
@@ -744,7 +788,9 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current repeat mode.
+   * Returns the current repeat mode, one of {@link MusicPlaybackService#REPEAT_NONE}, {@link
+   * MusicPlaybackService#REPEAT_CURRENT} or {@link MusicPlaybackService#REPEAT_ALL}; {@code
+   * REPEAT_NONE} when the service is not running.
    */
   public static int getRepeatMode() {
     MusicPlaybackService svc = getService();
@@ -758,7 +804,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current track name.
+   * Returns the title of the current song, or null when nothing is loaded or the service is not
+   * running.
    */
   public static String getTrackName() {
     MusicPlaybackService svc = getService();
@@ -772,7 +819,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current artist name.
+   * Returns the artist of the current song, or null when nothing is loaded or the service is not
+   * running.
    */
   public static String getArtistName() {
     MusicPlaybackService svc = getService();
@@ -786,7 +834,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current album name.
+   * Returns the album of the current song, or null when nothing is loaded or the service is not
+   * running.
    */
   public static String getAlbumName() {
     MusicPlaybackService svc = getService();
@@ -800,7 +849,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current album Id.
+   * Returns the MediaStore album id of the current song, or -1 when unknown or the service is not
+   * running.
    */
   public static long getCurrentAlbumId() {
     MusicPlaybackService svc = getService();
@@ -814,7 +864,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current song Id.
+   * Returns the MediaStore audio id of the current song, or -1 when unknown or the service is not
+   * running.
    */
   public static long getCurrentAudioId() {
     MusicPlaybackService svc = getService();
@@ -828,7 +879,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current song Id played by Simple Player.
+   * Returns the MediaStore audio id of the file the preview player ({@link #playSimple}) is
+   * playing, or -1 when there is none or the service is not running.
    */
   public static long getCurrentSimplePlayerAudioId() {
     MusicPlaybackService svc = getService();
@@ -842,7 +894,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current artist Id.
+   * Returns the MediaStore artist id of the current song, or -1 when unknown or the service is not
+   * running.
    */
   public static long getCurrentArtistId() {
     MusicPlaybackService svc = getService();
@@ -870,7 +923,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The queue.
+   * Returns the MediaStore ids of the songs in the play queue, in play order; an empty array when
+   * the service is not running.
    */
   public static long[] getQueue() {
     try {
@@ -884,8 +938,10 @@ public final class MusicUtils {
   }
 
   /**
-   * @param id The ID of the track to remove.
-   * @return removes track from a playlist or the queue.
+   * Removes the song from the play queue.
+   *
+   * @param id MediaStore id of the song
+   * @return how many queue entries were removed, 0 when the service is not running
    */
   public static int removeTrack(final long id) {
     try {
@@ -929,8 +985,11 @@ public final class MusicUtils {
   }
 
   /**
-   * @param cursor The {@link Cursor} used to perform our query.
-   * @return The song list for a MIME type.
+   * Reads all the song ids of a cursor and closes it. The ids are taken from the playlist member
+   * {@code audio_id} column when the cursor has it, otherwise from {@code _id}.
+   *
+   * @param cursor the cursor to read, may be null
+   * @return the ids in cursor order; an empty array for a null cursor
    */
   public static long[] getSongListForCursor(Cursor cursor) {
     if (cursor == null) {
@@ -1010,6 +1069,13 @@ public final class MusicUtils {
     return songs;
   }
 
+  /**
+   * Looks up one song in MediaStore. Only music with a non-empty title counts.
+   *
+   * @param context used to query MediaStore
+   * @param songId MediaStore id of the song
+   * @return the song, or null when no single matching row exists
+   */
   public static Song getSong(Context context, final long songId) {
     String mSelection =
         BaseColumns._ID
@@ -1059,9 +1125,13 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @param id The ID of the artist.
-   * @return The song list for an artist.
+   * Returns the ids of the music of an artist, ordered by album and track. Call it off the main
+   * thread: on the main thread it only posts the query to a background handler and returns an empty
+   * list at once.
+   *
+   * @param context used to query MediaStore
+   * @param id MediaStore artist id
+   * @return the song ids, empty when none or on failure
    */
   public static long[] getSongListForArtist(final Context context, final long id) {
     if (SystemUtils.isUIThread()) {
@@ -1099,6 +1169,13 @@ public final class MusicUtils {
     return sEmptyList;
   }
 
+  /**
+   * Looks up the album id of a music file in MediaStore.
+   *
+   * @param context used to query MediaStore
+   * @param songId MediaStore id of the song
+   * @return the album id, or -1 when the song is not found
+   */
   public static long getAlbumIdForSong(final Context context, final long songId) {
     long albumId = -1;
     final String[] projection = new String[] {AudioColumns.ALBUM_ID};
@@ -1154,6 +1231,13 @@ public final class MusicUtils {
     return albumId;
   }
 
+  /**
+   * Looks up the name of an album through one of its songs in MediaStore.
+   *
+   * @param context used to query MediaStore
+   * @param id MediaStore album id
+   * @return the album name
+   */
   public static String getAlbumName(final Context context, final long id) {
     String albumName = null;
     final String[] projection = new String[] {AudioColumns.ALBUM};
@@ -1204,6 +1288,16 @@ public final class MusicUtils {
   }
 
   // content://com.android.providers.downloads.documents/document/raw -> /storage/emulated/...
+  /**
+   * Turns the path or URI that the Downloads documents provider hands out into a real file path:
+   * {@code /storage} and {@code /root} paths are returned as they are, {@code
+   * content://media/external_primary} URIs are resolved through MediaStore, and for other document
+   * URIs the second colon-separated part of their document id.
+   *
+   * @param context used to query MediaStore
+   * @param path a file path or document URI string
+   * @return the file path
+   */
   public static String getFilePathFromComAndroidProvidersDownloadsDocumentsPath(
       Context context, String path) {
     if (path != null && (path.startsWith("/storage") || path.startsWith("/root"))) {
@@ -1216,6 +1310,14 @@ public final class MusicUtils {
     return cleanFilePath;
   }
 
+  /**
+   * Finds the MediaStore audio id of the file behind a Downloads documents provider path, see
+   * {@link #getFilePathFromComAndroidProvidersDownloadsDocumentsPath}.
+   *
+   * @param context used to query MediaStore
+   * @param path a file path or document URI string
+   * @return the id, or -1 when the query returns no cursor
+   */
   public static long getFileIdFromComAndroidProvidersDownloadsDocumentsPath(
       Context context, String path) {
     // remove the raw: from the result with the split "raw:/storage/emulated/... ->
@@ -1244,9 +1346,12 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @param id The ID of the album.
-   * @return The song list for an album.
+   * Returns the ids of the music of an album, in track order. Call it off the main thread: on the
+   * main thread it only posts the query to a background handler and returns an empty list at once.
+   *
+   * @param context used to query MediaStore
+   * @param id MediaStore album id
+   * @return the song ids, empty when none or on failure
    */
   public static long[] getSongListForAlbum(final Context context, final long id) {
     if (SystemUtils.isUIThread()) {
@@ -1295,9 +1400,12 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @param id The ID of the genre.
-   * @return The song list for an genre.
+   * Returns the ids of the music with a title in a genre. Call it off the main thread: on the main
+   * thread it only posts the query to a background handler and returns an empty list at once.
+   *
+   * @param context used to query MediaStore
+   * @param id MediaStore genre id
+   * @return the song ids, empty when none or on failure
    */
   public static long[] getSongListForGenre(final Context context, final long id) {
     if (SystemUtils.isUIThread()) {
@@ -1324,10 +1432,24 @@ public final class MusicUtils {
     return sEmptyList;
   }
 
+  /**
+   * Plays a file by its path rather than by MediaStore id; see {@link #playFileFromUri}.
+   *
+   * @param file the audio file
+   * @return false when the service is not running, true when playback was requested
+   */
   public static boolean playFile(final File file) {
     return playFileFromUri(Uri.fromFile(file));
   }
 
+  /**
+   * Plays a file the user tapped in a file list: by its MediaStore id when it has one, else by its
+   * path, then opens the audio player when {@code context} is an Activity and playback started.
+   * Starts the playback service first when needed.
+   *
+   * @param context used to start the service, and as the Activity that opens the player
+   * @param file the audio file; nothing happens when it or the context is null
+   */
   public static void playFileFromUserItemClick(final Context context, final File file) {
     if (context == null || file == null) {
       return;
@@ -1350,6 +1472,14 @@ public final class MusicUtils {
         });
   }
 
+  /**
+   * Finds the MediaStore audio id of a file by its absolute path, trying the external, the {@code
+   * external_primary} and then the internal audio tables.
+   *
+   * @param context used to query MediaStore
+   * @param file the audio file
+   * @return the id, or -1 when an argument is null or MediaStore does not know the file
+   */
   public static long getMediaStoreAudioIdForFile(final Context context, final File file) {
     if (context == null || file == null) {
       return -1;
@@ -1388,7 +1518,12 @@ public final class MusicUtils {
   }
 
   /**
-   * @param uri The source of the file
+   * Plays the audio at {@code uri}: a {@code file:} URI by its path, any other URI by its string
+   * form. Off the player thread the work is posted to it.
+   *
+   * @param uri the source of the audio
+   * @return false when {@code uri} is null or the service is not running, true when playback was
+   *     requested
    */
   public static boolean playFileFromUri(final Uri uri) {
     if (uri == null || getService() == null) {
@@ -1438,9 +1573,13 @@ public final class MusicUtils {
   }
 
   /**
-   * @param list The list of songs to play.
-   * @param position Specify where to start.
-   * @param forceShuffle True to force a shuffle, false otherwise.
+   * Replaces the play queue with the given songs and starts playing at {@code position}. Does
+   * nothing when the list is null or empty or the service is not running; when called off the
+   * player thread the work is posted to it.
+   *
+   * @param list MediaStore ids of the songs
+   * @param position 0-based index of the song to start with
+   * @param forceShuffle true to turn shuffle on for this queue
    */
   public static void playFDs(final long[] list, int position, final boolean forceShuffle) {
     if (list == null) {
@@ -1520,7 +1659,10 @@ public final class MusicUtils {
   }
 
   /**
-   * @param list The list to enqueue.
+   * Inserts the songs right after the current one in the play queue; does nothing when the service
+   * is not running or {@code list} is null.
+   *
+   * @param list MediaStore ids of the songs
    */
   public static void playNext(final long[] list) {
     if (getService() == null || list == null) {
@@ -1536,7 +1678,11 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use.
+   * Replaces the play queue with every song on the device and plays it shuffled; when the same
+   * queue is already playing it continues instead of restarting. Called on the main thread it posts
+   * the work to a background handler.
+   *
+   * @param context used to query the songs
    */
   public static void shuffleAll(final Context context) {
     final Context appContext = getStableAppContext(context);
@@ -1745,6 +1891,11 @@ public final class MusicUtils {
     }
   }
 
+  /**
+   * Returns id and name of the playlists the playlist loader lists; empty when the query fails.
+   *
+   * @param context used to query MediaStore
+   */
   public static List<Playlist> getPlaylists(final Context context) {
     final List<Playlist> result = new ArrayList<>();
 
@@ -1767,11 +1918,16 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @param name The name of the new playlist.
-   * @param fixingOwnerlessPlaylist If true, will create a new playlist if the given name exists
-   *     already (because the existing one has no owner)
-   * @return A new playlist ID.
+   * Creates a playlist in MediaStore. On the main thread nothing is created synchronously: the work
+   * is posted to a background handler and 0 is returned. An empty or null name creates nothing and
+   * returns -1.
+   *
+   * @param context used to reach MediaStore
+   * @param name name of the new playlist
+   * @param fixingOwnerlessPlaylist true when recreating a playlist that has no owner: the name gets
+   *     a trailing space so it differs from the ownerless one, and nothing is created if the app
+   *     already owns such a playlist
+   * @return the new playlist id, 0 when the work was posted, or -1 when nothing was created
    */
   public static long createPlaylist(
       final Context context, final String name, boolean fixingOwnerlessPlaylist) {
@@ -1840,13 +1996,22 @@ public final class MusicUtils {
     return result;
   }
 
+  /**
+   * Creates a playlist named {@code name}; see {@link #createPlaylist(Context, String, boolean)}.
+   *
+   * @param context used to reach MediaStore
+   * @param name name of the new playlist
+   * @return the new playlist id, 0 when posted from the main thread, or -1 when nothing was created
+   */
   public static long createPlaylist(final Context context, final String name) {
     return createPlaylist(context, name, false);
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @param playlistId The playlist ID.
+   * Removes every song from a playlist, leaving the playlist itself.
+   *
+   * @param context used to reach MediaStore, nothing happens when null
+   * @param playlistId MediaStore id of the playlist
    */
   public static void clearPlaylist(final Context context, final int playlistId) {
     if (context != null) {
@@ -1856,14 +2021,25 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @param ids The id of the song(s) to add.
-   * @param playlistid The id of the playlist being added to.
+   * Adds songs to the end of a playlist and shows a confirmation with the number added. The work is
+   * moved off the main thread and, when every song of the playlist is already in the play queue,
+   * the new songs are also added to the queue.
+   *
+   * @param context used to reach MediaStore and show the message
+   * @param ids MediaStore ids of the songs
+   * @param playlistid MediaStore id of the playlist
    */
   public static void addToPlaylist(final Context context, final long[] ids, final long playlistid) {
     addToPlaylistInternal(context, ids, playlistid, true);
   }
 
+  /**
+   * Same as {@link #addToPlaylist} but without the confirmation message.
+   *
+   * @param context used to reach MediaStore
+   * @param ids MediaStore ids of the songs
+   * @param playlistid MediaStore id of the playlist
+   */
   public static void addToPlaylistSilently(
       final Context context, final long[] ids, final long playlistid) {
     addToPlaylistInternal(context, ids, playlistid, false);
@@ -2097,8 +2273,11 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @param list The list to enqueue.
+   * Appends the songs to the end of the play queue and shows a confirmation message; does nothing
+   * when the service is not running or an argument is null.
+   *
+   * @param context used to show the confirmation message
+   * @param list MediaStore ids of the songs
    */
   public static void addToQueue(final Context context, final long[] list) {
     if (context == null || getService() == null || list == null) {
@@ -2121,9 +2300,14 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use
-   * @param id The song ID.
-   * @param fileType media file type id
+   * Marks a song as ringtone and alarm in MediaStore, makes it the default ringtone and shows a
+   * message with its title, or a failure message when that was not possible. Called on the main
+   * thread it posts the work to a background handler.
+   *
+   * @param context used to reach MediaStore and show messages
+   * @param id MediaStore id of the song
+   * @param fileType media file type; for {@code Constants.FILE_TYPE_RINGTONES} the internal table
+   *     is used instead of the external one
    */
   public static void setRingtone(final Context context, final long id, byte fileType) {
     if (SystemUtils.isUIThread()) {
@@ -2172,9 +2356,12 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @param id The id of the album.
-   * @return The song count for an album.
+   * Returns the number of songs of an album as a string, or null when unknown. Called on the main
+   * thread it posts the query to a background handler and returns null at once.
+   *
+   * @param context used to query MediaStore
+   * @param id MediaStore id of the album
+   * @return the count as text, or null
    */
   public static String getSongCountForAlbum(final Context context, final long id) {
     if (SystemUtils.isUIThread()) {
@@ -2198,6 +2385,13 @@ public final class MusicUtils {
     }
   }
 
+  /**
+   * Reads the first column of the first row of a cursor.
+   *
+   * @param cursor the cursor, may be null
+   * @param closeCursor true to close the cursor after reading
+   * @return the value, or null when the cursor is null or empty
+   */
   public static String getFirstStringResult(Cursor cursor, boolean closeCursor) {
     String result = null;
     if (cursor != null) {
@@ -2241,7 +2435,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The path to the currently playing file as {@link String}
+   * Returns the file path of the current song, or null when nothing is loaded or the service is not
+   * running.
    */
   public static String getFilePath() {
     try {
@@ -2255,8 +2450,10 @@ public final class MusicUtils {
   }
 
   /**
-   * @param from The index the item is currently at.
-   * @param to The index the item is moving to.
+   * Moves a song within the play queue, for example after a drag and drop in the queue screen.
+   *
+   * @param from 0-based index the song is at
+   * @param to 0-based index it moves to
    */
   public static void moveQueueItem(final int from, final int to) {
     try {
@@ -2280,7 +2477,7 @@ public final class MusicUtils {
   }
 
   /**
-   * @return True if the current song is a favorite, false otherwise.
+   * Returns whether the current song is in the favorites; false when the service is not running.
    */
   public static boolean isFavorite() {
     try {
@@ -2294,9 +2491,11 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to sue
-   * @param playlistId The playlist Id
-   * @return The track list for a playlist
+   * Returns the ids of the songs of a playlist, in playlist order.
+   *
+   * @param context used to query MediaStore, an empty list when null
+   * @param playlistId MediaStore playlist id
+   * @return the song ids, empty when none or on failure
    */
   public static long[] getSongListForPlaylist(final Context context, final long playlistId) {
     if (context == null) {
@@ -2364,8 +2563,10 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use
-   * @return The song list from our favorites database
+   * Returns the ids of the songs in the favorites, most played first.
+   *
+   * @param context used to open the favorites database, an empty list when null
+   * @return the song ids, empty when there are none
    */
   public static long[] getSongListForFavorites(final Context context) {
     if (context == null) {
@@ -2390,8 +2591,10 @@ public final class MusicUtils {
   }
 
   /**
-   * @param context The {@link Context} to use
-   * @return The song list for the last added playlist
+   * Returns the ids of the music added in the last four weeks, newest first.
+   *
+   * @param context used to query MediaStore, an empty list when null
+   * @return the song ids, empty when there are none
    */
   public static long[] getSongListForLastAdded(final Context context) {
     if (context == null) {
@@ -2535,7 +2738,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The current position time of the track
+   * Returns the playback position in the current song in milliseconds; 0 when the service is not
+   * running.
    */
   public static long position() {
     MusicPlaybackService svc = getService();
@@ -2549,7 +2753,8 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The total length of the current track
+   * Returns the length of the current song in milliseconds: 0 when the service is not running, and
+   * the service's -1 while the length is still unknown.
    */
   public static long duration() {
     MusicPlaybackService svc = getService();
@@ -2563,7 +2768,10 @@ public final class MusicUtils {
   }
 
   /**
-   * @param position The position to move the queue to
+   * Jumps to the song at {@code position} of the play queue without rebuilding the queue; does
+   * nothing when the service is not running.
+   *
+   * @param position 0-based index in the queue
    */
   public static void setQueuePosition(final int position) {
     MusicPlaybackService svc = getService();
@@ -2710,6 +2918,19 @@ public final class MusicUtils {
     }
   }
 
+  /**
+   * Handles the result of Android's own delete confirmation dialog started by {@code deleteTracks}
+   * on Android 11 and later. Call it from the activity's {@code onActivityResult}. When the user
+   * allowed the delete, {@code onConfirmed} runs and then the cleanup of the queue, playlists,
+   * recent and favorites happens off the main thread, followed by {@code onDeleted} on the main
+   * thread; when cancelled nothing is touched.
+   *
+   * @param activity the activity that received the result
+   * @param requestCode the request code of the result
+   * @param resultCode the result code of the dialog
+   * @return true when the result belonged to the delete request (even if nothing was pending),
+   *     false for any other request code
+   */
   public static boolean handleDeleteTracksActivityResult(
       final Activity activity, int requestCode, int resultCode) {
     if (requestCode != DELETE_TRACKS_REQUEST_CODE) {
@@ -2742,6 +2963,15 @@ public final class MusicUtils {
     return true;
   }
 
+  /**
+   * Permanently deletes the tracks: removes their MediaStore rows and files, and then drops them
+   * from the queue, all playlists, the recent list and the favorites. Called on the main thread it
+   * posts the work to a background handler.
+   *
+   * @param context used to reach MediaStore
+   * @param list MediaStore ids of the tracks
+   * @param showNotification true to show a message with the number of deleted tracks
+   */
   public static void deleteTracks(
       final Context context, final long[] list, boolean showNotification) {
     final Context appContext = getStableAppContext(context);
@@ -2860,6 +3090,13 @@ public final class MusicUtils {
     refresh();
   }
 
+  /**
+   * Permanently deletes the tracks without a confirmation message, see {@link
+   * #deleteTracks(Context, long[], boolean)}; a SecurityException is logged and nothing is deleted.
+   *
+   * @param context used to reach MediaStore
+   * @param list MediaStore ids of the tracks
+   */
   public static void deleteTracks(final Context context, final long[] list) {
     // TODO: return the information of real tracks deleted to provide
     // better feedback
@@ -2873,11 +3110,29 @@ public final class MusicUtils {
     }
   }
 
+  /**
+   * Plays the songs of {@code adapter} starting at the clicked row; see the three-argument
+   * overload.
+   *
+   * @param adapter the song list that was clicked
+   * @param position position of the clicked row in the adapter
+   */
   public static void playAllFromUserItemClick(
       final ArrayAdapter<Song> adapter, final int position) {
     playAllFromUserItemClick(adapter, position, null);
   }
 
+  /**
+   * Replaces the play queue with all the songs of {@code adapter} and starts playing at the clicked
+   * row, starting the playback service first when it is not running. When the adapter has a header
+   * row (more than one view type) a click on position 0 is ignored and the other positions are
+   * shifted by one.
+   *
+   * @param adapter the song list that was clicked
+   * @param position position of the clicked row in the adapter
+   * @param playbackReadyCallback task posted to the main thread once playback was requested, may be
+   *     null
+   */
   public static void playAllFromUserItemClick(
       final ArrayAdapter<Song> adapter, final int position, final Runnable playbackReadyCallback) {
     if (adapter.getViewTypeCount() > 1 && position == 0) {
@@ -2964,6 +3219,12 @@ public final class MusicUtils {
     return result;
   }
 
+  /**
+   * Plays a single file as a preview apart from the play queue; see {@code
+   * MusicPlaybackService#playSimple}. Does nothing when the service is not running.
+   *
+   * @param path file path or URI to preview
+   */
   public static void playSimple(String path) {
     try {
       MusicPlaybackService svc = getService();
@@ -2974,6 +3235,9 @@ public final class MusicUtils {
     }
   }
 
+  /**
+   * Stops the preview started by {@link #playSimple}; does nothing when the service is not running.
+   */
   public static void stopSimplePlayer() {
     try {
       MusicPlaybackService svc = getService();

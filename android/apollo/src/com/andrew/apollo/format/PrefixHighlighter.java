@@ -28,7 +28,10 @@ public class PrefixHighlighter {
   private ForegroundColorSpan mPrefixColorSpan;
 
   /**
-   * @param prefixHighlightColor The color used to highlight the prefixes.
+   * Creates a highlighter that colors matches with the {@code app_text_highlight} color of the app
+   * resources.
+   *
+   * @param context used to resolve the highlight color
    */
   public PrefixHighlighter(final Context context) {
     mPrefixHighlightColor = ContextCompat.getColor(context, R.color.app_text_highlight);

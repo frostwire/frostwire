@@ -44,11 +44,12 @@ public final class RecentStore extends SQLiteOpenHelper {
   /* Version constant to increment when the database should be rebuilt */
   private static final int VERSION = 1;
 
-  /* Name of database file */
+  /** File name of the SQLite database that holds the play history. */
   public static final String DATABASE_NAME = "songhistory.db";
 
-  /* Table name */
+  /** Name of the table with the recently played songs. */
   public static final String TABLE_NAME = "songhistory";
+
   private static RecentStore sInstance = null;
   private final SQLiteDatabase writableDatabase;
   private final SQLiteDatabase readableDatabase;
@@ -94,8 +95,10 @@ public final class RecentStore extends SQLiteOpenHelper {
   }
 
   /**
-   * @param context The {@link Context} to use
-   * @return A new instance of this class.
+   * Returns the process-wide store, creating it on first use with the application context.
+   *
+   * @param context any context, only its application context is kept
+   * @return the shared instance, or null when the database could not be opened
    */
   public static synchronized RecentStore getInstance(final Context context) {
     if (sInstance == null) {
@@ -242,7 +245,10 @@ public final class RecentStore extends SQLiteOpenHelper {
   }
 
   /**
-   * @param albumId The album Id to remove.
+   * Removes the history row whose {@code _id} column equals {@code albumId}. That column holds the
+   * song id (see {@code addSongId}), so despite the parameter name it is a song id that is matched.
+   *
+   * @param albumId value to match against the {@code _id} column
    */
   public void removeItem(final long albumId) {
     writableDatabase.delete(
@@ -264,8 +270,9 @@ public final class RecentStore extends SQLiteOpenHelper {
     writableDatabase.delete(TABLE_NAME, BaseColumns._ID + " IN (" + in + ")", null);
   }
 
+  /** Columns of the history table that are not standard {@code MediaStore} audio columns. */
   public interface RecentStoreColumns {
-    /* Time played column */
+    /** Column with the time the song was last played, in milliseconds since the epoch. */
     String LAST_TIME_PLAYED = "lasttimeplayed";
   }
 }

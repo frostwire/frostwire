@@ -33,13 +33,10 @@ import com.frostwire.android.R;
 import com.frostwire.util.Ref;
 
 /**
- * This {@link ArrayAdapter} is used to display all of the artists on a user's device for {@link
- * ArtistFragment}.
+ * Adapter that shows all of the artists on the user's device as rows or grid tiles for {@link
+ * com.andrew.apollo.ui.fragments.ArtistFragment}. Each row shows the artist's name and, when the
+ * extra data is enabled, a count line and the artist image loaded in the background.
  *
- * @author Andrew Neal (andrewdneal@gmail.com)
- */
-
-/**
  * @author Andrew Neal (andrewdneal@gmail.com)
  */
 public class ArtistAdapter extends ApolloFragmentAdapter<Artist>

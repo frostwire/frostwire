@@ -48,8 +48,11 @@ public class LastAddedLoader extends SongLoader {
   }
 
   /**
-   * @param context The {@link Context} to use.
-   * @return The {@link Cursor} used to run the song query.
+   * Queries {@code MediaStore.Audio.Media} for the music with a title that was added in the last
+   * four weeks (28 days), newest first. Columns: id, title, artist, album, duration.
+   *
+   * @param context used to get the content resolver
+   * @return the cursor, or null when the provider returns none
    */
   public static Cursor makeLastAddedCursor(final Context context) {
     final int fourWeeks = 4 * 3600 * 24 * 7;

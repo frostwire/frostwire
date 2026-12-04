@@ -48,8 +48,10 @@ public class RenamePlaylist extends BasePlaylistDialog {
   private long mRenameId;
 
   /**
-   * @param id The Id of the playlist to rename
-   * @return A new instance of this dialog.
+   * Creates the rename dialog for a playlist.
+   *
+   * @param id MediaStore id of the playlist to rename, must not be null
+   * @return a new dialog with the id stored in its arguments
    */
   public static RenamePlaylist getInstance(final Long id) {
     final RenamePlaylist frag = new RenamePlaylist();

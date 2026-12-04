@@ -51,7 +51,7 @@ import java.lang.ref.WeakReference;
  */
 public final class ApolloUtils {
 
-  /* This class is never initiated */
+  /** Not meant to be instantiated: all methods are static. */
   public ApolloUtils() {}
 
   /**

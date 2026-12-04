@@ -18,20 +18,40 @@ import android.widget.AdapterView;
 public class DragSortController extends SimpleFloatViewManager
     implements View.OnTouchListener, GestureDetector.OnGestureListener {
 
+  /**
+   * Drag init mode: the drag starts as soon as the finger touches down on an item (or its drag
+   * handle).
+   */
   public static final int ON_DOWN = 0;
 
+  /**
+   * Drag init mode: the drag starts once the finger moves past the touch slop on an item, in a
+   * direction that sorting or removal allows.
+   */
   public static final int ON_DRAG = 1;
 
+  /** Drag init mode: the drag starts after a long press on an item, with haptic feedback. */
   public static final int ON_LONG_PRESS = 2;
 
+  /** Remove mode: a fast fling to the right while dragging removes the item. */
   public static final int FLING_RIGHT_REMOVE = 0;
 
+  /** Remove mode: a fast fling to the left while dragging removes the item. */
   public static final int FLING_LEFT_REMOVE = 1;
 
+  /**
+   * Remove mode: dragging the item into the right third of the list's width removes it; the dragged
+   * view fades out on the way.
+   */
   public static final int SLIDE_RIGHT_REMOVE = 2;
 
+  /**
+   * Remove mode: dragging the item into the left third of the list's width removes it; the dragged
+   * view fades out on the way.
+   */
   public static final int SLIDE_LEFT_REMOVE = 3;
 
+  /** Returned by the hit tests when no draggable item is under the touch. */
   public static final int MISS = -1;
 
   private final GestureDetector mDetector;
@@ -102,7 +122,7 @@ public class DragSortController extends SimpleFloatViewManager
   }
 
   /**
-   * @return The current drag init mode.
+   * Returns how a drag is started: {@link #ON_DOWN}, {@link #ON_DRAG} or {@link #ON_LONG_PRESS}.
    */
   public int getDragInitMode() {
     return mDragInitMode;
@@ -128,9 +148,7 @@ public class DragSortController extends SimpleFloatViewManager
     mSortEnabled = enabled;
   }
 
-  /**
-   * @return True if sort is enabled, false otherwise.
-   */
+  /** Returns whether items can be reordered by vertical drags. */
   public boolean isSortEnabled() {
     return mSortEnabled;
   }
@@ -144,7 +162,8 @@ public class DragSortController extends SimpleFloatViewManager
   }
 
   /**
-   * @return The current remove mode.
+   * Returns how an item is removed by dragging: one of {@link #FLING_RIGHT_REMOVE}, {@link
+   * #FLING_LEFT_REMOVE}, {@link #SLIDE_RIGHT_REMOVE} or {@link #SLIDE_LEFT_REMOVE}.
    */
   public int getRemoveMode() {
     return mRemoveMode;
@@ -155,9 +174,7 @@ public class DragSortController extends SimpleFloatViewManager
     mRemoveEnabled = enabled;
   }
 
-  /**
-   * @return True if remove is enabled, false otherwise.
-   */
+  /** Returns whether dragging an item out of the list removes it, regardless of the remove mode. */
   public boolean isRemoveEnabled() {
     return mRemoveEnabled;
   }

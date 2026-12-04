@@ -115,6 +115,14 @@ public class SongLoader extends WrappedAsyncTaskLoader<List<Song>> {
     return mSongList;
   }
 
+  /**
+   * Queries {@code MediaStore.Audio.Media} for all music with a title, sorted with the song sort
+   * order chosen in the preferences. Columns: id, title, artist, album, duration in milliseconds.
+   * Subclasses override it to load other song lists.
+   *
+   * @param context used to get the content resolver
+   * @return the cursor, or null when the provider returns none
+   */
   public Cursor makeCursor(final Context context) {
     return makeSongCursor(context);
   }

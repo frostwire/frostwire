@@ -2,11 +2,19 @@ package com.andrew.apollo.format;
 
 import android.text.TextUtils;
 
+/** Helper that upper-cases (title-cases) the first letter of each word of a string. */
 public class Capitalize {
 
-  /* This class is never initiated */
+  /** Not meant to be instantiated: all methods are static. */
   public Capitalize() {}
 
+  /**
+   * Title-cases the first character of every whitespace-separated word of {@code str}, leaving the
+   * rest of each word as it is.
+   *
+   * @param str the text to capitalize, may be null or empty
+   * @return the capitalized text, or {@code str} itself when it is null or empty
+   */
   public static String capitalize(String str) {
     return capitalize(str, null);
   }

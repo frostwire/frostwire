@@ -113,6 +113,14 @@ public class MusicPlaybackService extends MediaSessionService {
   private static final ArrayDeque<Runnable> pendingSafePosts = new ArrayDeque<>();
   private static final int MAX_PENDING_SAFE_POSTS = 64;
 
+  /**
+   * Runs {@code runnable} on the player thread. When the player handler does not exist yet but the
+   * service instance does, the task is kept in a bounded queue (the oldest is dropped past 64) and
+   * flushed once the handler is created; when there is no service at all the task is dropped with a
+   * warning. A null {@code runnable} is ignored.
+   *
+   * @param runnable the task to run on the player thread, may be null
+   */
   public static void safePost(Runnable runnable) {
     if (runnable == null) {
       return;
@@ -212,6 +220,10 @@ public class MusicPlaybackService extends MediaSessionService {
   /** Called to update the service about the foreground state of Apollo's activities */
   public static final String FOREGROUND_STATE_CHANGED = "com.andrew.apollo.fgstatechanged";
 
+  /**
+   * Boolean intent extra telling the service whether one of Apollo's screens is in the foreground;
+   * sent by {@code MusicUtils} and consumed by the service to decide how the notification behaves.
+   */
   public static final String NOW_IN_FOREGROUND = "nowinforeground";
 
   /** Used to easily notify a list that it should refresh. i.e. A playlist changes */
@@ -223,23 +235,39 @@ public class MusicPlaybackService extends MediaSessionService {
   /** Simple player stopped playing the sound (completed or was stopped) */
   public static final String SIMPLE_PLAYSTATE_STOPPED = "com.andrew.apollo.simple.stopped";
 
+  /**
+   * Intent extra holding the command string (such as {@link #CMDPLAY}) of a {@code SERVICECMD}
+   * intent.
+   */
   public static final String CMDNAME = "command";
 
   static final String CMDTOGGLEPAUSE = "togglepause";
   static final String CMDSTOP = "stop";
   static final String CMDPAUSE = "pause";
+
+  /** Command string for the {@link #CMDNAME} extra that makes the service start playing. */
   public static final String CMDPLAY = "play";
+
   static final String CMDPREVIOUS = "previous";
   static final String CMDNEXT = "next";
 
   private static final int IDCOLIDX = 0;
 
   private static final int NOW = 1;
+
+  /** Action for {@code enqueue}: insert the new songs right after the one that is playing. */
   public static final int NEXT = 2;
+
+  /** Action for {@code enqueue}: append the new songs at the end of the queue. */
   public static final int LAST = 3;
 
+  /** Repeat mode: play the queue once and stop at its end. */
   public static final int REPEAT_NONE = 0;
+
+  /** Repeat mode: replay the current song when it ends. */
   public static final int REPEAT_CURRENT = 1;
+
+  /** Repeat mode: after the last song of the queue, start again from the first. */
   public static final int REPEAT_ALL = 2;
 
   private static final int SERVER_DIED = 4;
@@ -382,10 +410,18 @@ public class MusicPlaybackService extends MediaSessionService {
     service.enableShuffle(CM.getBoolean(Constants.PREF_KEY_GUI_PLAYER_SHUFFLE_ENABLED));
   }
 
+  /**
+   * Returns the running service, or null when the system has not created it yet or it was
+   * destroyed. It can be non-null before {@link #instanceReady()} is true.
+   */
   public static MusicPlaybackService getInstance() {
     return INSTANCE;
   }
 
+  /**
+   * Returns true once the service instance exists and its {@code onCreate} has released the
+   * start-up latch; false before the service starts and after it is destroyed.
+   */
   public static boolean instanceReady() {
     return INSTANCE != null && initServiceLatch.getCount() == 0;
   }
@@ -426,6 +462,10 @@ public class MusicPlaybackService extends MediaSessionService {
     }
   }
 
+  /**
+   * Returns the handler bound to the player thread, or null while the service has not created it.
+   * Posting to it runs code on the thread that owns ExoPlayer and the queue.
+   */
   public static MusicPlayerHandler getMusicPlayerHandler() {
     return MusicPlaybackService.mPlayerHandler;
   }
@@ -873,6 +913,10 @@ public class MusicPlaybackService extends MediaSessionService {
     mServiceInUse = false;
   }
 
+  /**
+   * Pushes the current play state and track metadata to the media session, which refreshes the
+   * playback notification.
+   */
   public void updateNotification() {
     updateMediaSessionState(PLAYSTATE_CHANGED);
     updateMediaSessionState(META_CHANGED);
@@ -905,6 +949,14 @@ public class MusicPlaybackService extends MediaSessionService {
     }
   }
 
+  /**
+   * Plays a single file or URI as a preview, apart from the queue, using its own lightweight
+   * ExoPlayer. Any preview already playing is stopped first; when {@code path} is the file that was
+   * just stopped this way, the call only stops it (play/stop toggle). The preview releases itself
+   * when it ends or fails.
+   *
+   * @param path file path or URI of the audio to preview, must not be null
+   */
   public void playSimple(String path) {
     String justStoppedFile = mSimplePlayerPlayingFile;
     if (mSimplePlayer != null) {
@@ -965,6 +1017,10 @@ public class MusicPlaybackService extends MediaSessionService {
     };
   }
 
+  /**
+   * Stops and releases the preview started by {@link #playSimple(String)} and broadcasts that it
+   * stopped. Does nothing when no preview is playing.
+   */
   public void stopSimplePlayer() {
     final ExoPlayer preview = mSimplePlayer;
     if (preview == null) {
@@ -2193,13 +2249,14 @@ public class MusicPlaybackService extends MediaSessionService {
     return -1;
   }
 
-  @SuppressWarnings("unused")
   /**
-   * Seeks the current track to a specific time
+   * Seeks the current song to {@code position}, clamped to the range from 0 to the song's duration,
+   * and broadcasts a position change.
    *
-   * @param position The time to seek to
-   * @return The time to play the track at, or -1 when nothing is queued
+   * @param position target position in milliseconds
+   * @return the position actually seeked to in milliseconds, or -1 when nothing is queued
    */
+  @SuppressWarnings("unused")
   public long seek(long position) {
     final MultiPlayer player = mPlayer;
     if (player == null || queueSnapshot().size() == 0) {
@@ -2242,7 +2299,8 @@ public class MusicPlaybackService extends MediaSessionService {
   }
 
   /**
-   * @return True if music is playing, false otherwise
+   * Returns whether playback is supposed to be running, that is the user has not paused or stopped
+   * it. It is the service's own flag, not a query of the underlying player.
    */
   public boolean isPlaying() {
     return mIsSupposedToBePlaying;
@@ -2568,7 +2626,8 @@ public class MusicPlaybackService extends MediaSessionService {
   }
 
   /**
-   * @return The album art for the current album.
+   * Returns the cached artwork of the current album, or null when it cannot be fetched or the image
+   * fetcher is not available.
    */
   public Bitmap getAlbumArt() {
     try {
@@ -2591,6 +2650,11 @@ public class MusicPlaybackService extends MediaSessionService {
   // MediaPlayerAction, mediaPlayerAction, and mediaPlayerAsyncAction removed —
   // ExoPlayer in MultiPlayer manages its own lifecycle.
 
+  /**
+   * Handler of the player thread: it handles the service's internal messages (volume fade down and
+   * up, and recovery when the player died) and applies them to the player. Created by the service
+   * only.
+   */
   public static final class MusicPlayerHandler extends Handler {
     private static final Logger LOG = Logger.getLogger(MusicPlayerHandler.class);
     private float mCurrentVolume = 1.0f;
@@ -2604,6 +2668,10 @@ public class MusicPlaybackService extends MediaSessionService {
       super(looper);
     }
 
+    /**
+     * Returns the player thread this handler runs on, useful to check whether the caller is already
+     * on it.
+     */
     public Thread getLooperThread() {
       return getLooper().getThread();
     }

@@ -84,6 +84,14 @@ public final class BitmapUtils {
     return mTarget;
   }
 
+  /**
+   * Blurs a bitmap with the Stack Blur algorithm (Mario Klingemann's, ported to Android by Yahel
+   * Bouaziz), working on the pixel array with per-thread reusable buffers.
+   *
+   * @param inputBitmap the bitmap to blur, left unchanged (a mutable copy is blurred)
+   * @param blurRadius blur radius in pixels, larger is blurrier; callers pass a positive value
+   * @return the blurred bitmap
+   */
   public static Bitmap stackBlur(final Bitmap inputBitmap, int blurRadius) {
     // Stack Blur v1.0 from
     // http://www.quasimondo.com/StackBlurForCanvas/StackBlurDemo.html

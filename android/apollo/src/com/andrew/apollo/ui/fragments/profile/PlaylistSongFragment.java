@@ -57,6 +57,10 @@ import java.util.List;
 public final class PlaylistSongFragment extends ApolloFragment<ProfileSongAdapter, Song>
     implements DropListener, RemoveListener, DragScrollProfile {
 
+  /**
+   * Creates the fragment listing the songs of a playlist; the framework requires a public
+   * no-argument constructor.
+   */
   public PlaylistSongFragment() {
     super(
         Fragments.PLAYLIST_SONG_PROFILE_FRAGMENT_GROUP_ID,

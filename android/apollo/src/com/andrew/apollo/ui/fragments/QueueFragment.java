@@ -57,6 +57,7 @@ import java.util.List;
 public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     implements DropListener, RemoveListener, DragScrollProfile {
 
+  /** Creates the play queue fragment; the framework requires a public no-argument constructor. */
   public QueueFragment() {
     super(Fragments.QUEUE_FRAGMENT_GROUP_ID, Fragments.QUEUE_FRAGMENT_LOADER_ID);
   }
@@ -163,6 +164,10 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     notifyAdapterDataSetChanged();
   }
 
+  /**
+   * Tells the list to redraw its rows, for example after the playing song changed. Does nothing
+   * before the adapter exists.
+   */
   public void notifyAdapterDataSetChanged() {
     if (mAdapter != null) {
       mAdapter.notifyDataSetChanged();
@@ -174,6 +179,12 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     return new QueueLoader(getActivity());
   }
 
+  /**
+   * Removes a song from the queue after the user swiped or flung it away, in the adapter and in the
+   * playing queue.
+   *
+   * @param which row of the removed song, 0-based
+   */
   public void remove(final int which) {
     if (mAdapter != null) {
       mItem = mAdapter.getItem(which);
@@ -185,6 +196,14 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     }
   }
 
+  /**
+   * Moves a song of the queue after the user dropped it in a new place: moves it in the adapter and
+   * in the playing queue. A drop on the same row, or on a row with no song, only refreshes the
+   * list; a position past the end is moved to the last row.
+   *
+   * @param from row the song was lifted from, 0-based
+   * @param to row it was dropped on, 0-based
+   */
   public void drop(final int from, final int to) {
     if (from == to) {
       mAdapter.notifyDataSetChanged();

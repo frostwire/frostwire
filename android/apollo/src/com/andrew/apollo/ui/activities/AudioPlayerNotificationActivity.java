@@ -17,11 +17,23 @@ import androidx.core.app.TaskStackBuilder;
 import com.frostwire.android.gui.activities.MainActivity;
 import com.frostwire.util.Logger;
 
+/**
+ * Invisible trampoline behind the playback notification: when started it opens {@code MainActivity}
+ * with the audio player on top of it, so Back from the player lands in the app, and finishes at
+ * once.
+ */
 public final class AudioPlayerNotificationActivity extends Activity {
 
   private static final Logger LOG = Logger.getLogger(AudioPlayerNotificationActivity.class);
   private static final int REQUEST_CODE = 0xA1D11;
 
+  /**
+   * Builds the pending intent that the notification fires to start this trampoline activity; it is
+   * immutable on Android 12 and later and replaces an equal earlier one.
+   *
+   * @param context used to name the activity and create the pending intent
+   * @return the pending intent that opens the player
+   */
   public static PendingIntent createPendingIntent(Context context) {
     Intent intent = new Intent(context, AudioPlayerNotificationActivity.class);
     int flags = PendingIntent.FLAG_UPDATE_CURRENT;

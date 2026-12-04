@@ -31,8 +31,10 @@ import android.widget.ImageView;
 public class SquareImageView extends LayoutSuppressingImageView {
 
   /**
-   * @param context The {@link Context} to use
-   * @param attrs The attributes of the XML tag that is inflating the view.
+   * Creates the image view as inflated from XML.
+   *
+   * @param context the context the view runs in
+   * @param attrs the attributes from the layout XML
    */
   public SquareImageView(final Context context, final AttributeSet attrs) {
     super(context, attrs);

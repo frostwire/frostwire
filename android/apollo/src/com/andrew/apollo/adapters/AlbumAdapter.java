@@ -152,7 +152,11 @@ public class AlbumAdapter extends ApolloFragmentAdapter<Album>
   }
 
   /**
-   * @param extra True to load line three and the background image, false otherwise.
+   * Chooses whether the third text line and the background artist image are loaded for each row.
+   * Also turns on play-on-touch of the artwork, so grid screens that show the extra data are
+   * tappable.
+   *
+   * @param extra true to load the third line and the background image
    */
   public void setLoadExtraData(final boolean extra) {
     mLoadExtraData = extra;
@@ -160,7 +164,9 @@ public class AlbumAdapter extends ApolloFragmentAdapter<Album>
   }
 
   /**
-   * @param play True to play the album when the artwork is touched, false otherwise.
+   * Chooses whether touching an album's artwork starts playing that album.
+   *
+   * @param play true to play the album when its artwork is touched
    */
   public void setTouchPlay(final boolean play) {
     mTouchPlay = play;

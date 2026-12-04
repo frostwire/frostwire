@@ -36,6 +36,10 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.offers.Offers;
 import com.frostwire.util.Logger;
 
+/**
+ * Host activity of the music browser: it shows the phone music browser fragment (tabs of artists,
+ * albums, songs, playlists and the like) and asks for the notification permission once.
+ */
 public final class HomeActivity extends BaseActivity {
 
   @SuppressLint("StaticFieldLeak")
@@ -46,6 +50,10 @@ public final class HomeActivity extends BaseActivity {
 
   private boolean hasCheckedPermissions = false; // Single flag to prevent redundant checks
 
+  /**
+   * Creates the activity with the base layout, registers it as the instance returned by {@link
+   * #instance()} and prepares the notification permission checker.
+   */
   public HomeActivity() {
     super(R.layout.activity_base);
     instance = this;
@@ -85,6 +93,10 @@ public final class HomeActivity extends BaseActivity {
     }
   }
 
+  /**
+   * On Android 13 (Tiramisu) and later, asks the user for the notification permission when it is
+   * not granted yet; does nothing on older versions or when it is already granted.
+   */
   public void requestForPostNotificationsPermission() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -170,6 +182,10 @@ public final class HomeActivity extends BaseActivity {
         .show();
   }
 
+  /**
+   * Back-press hook: when no music is playing it shows an interstitial offer if one is due; while
+   * music is playing it does nothing. It does not finish the activity by itself.
+   */
   public void handleOnBackPressed() {
     if (MusicUtils.isPlaying()) {
       return;
@@ -184,6 +200,7 @@ public final class HomeActivity extends BaseActivity {
     instance = null;
   }
 
+  /** Returns the live home activity, or null before it is created and after it is destroyed. */
   public static HomeActivity instance() {
     return instance;
   }
