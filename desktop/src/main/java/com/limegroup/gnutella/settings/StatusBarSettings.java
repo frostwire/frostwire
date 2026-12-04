@@ -21,6 +21,9 @@ public class StatusBarSettings extends LimeProps {
       FACTORY.createBooleanSetting("FIREWALL_DISPLAY_ENABLED", true);
 
   /** Whether or not firewall status should be displayed. */
+  public static final BooleanSetting I2P_DISPLAY_ENABLED =
+      FACTORY.createBooleanSetting("I2P_DISPLAY_ENABLED", true);
+
   public static final BooleanSetting VPN_DISPLAY_ENABLED =
       FACTORY.createBooleanSetting("VPN_DISPLAY_ENABLED", true);
 

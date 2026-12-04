@@ -52,6 +52,7 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
   private final ImageIcon[] _connectionQualityMeterIcons = new ImageIcon[7];
   private VPNStatusRefresher vpnStatusRefresher;
   private VPNStatusButton vpnStatusButton;
+  private I2PStatusButton i2pStatusButton;
   private VPNDropProtectionCheckbox vpnDropProtectionCheckbox;
 
   /** The main container for the status line component. */
@@ -99,6 +100,9 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
             jpm.add(jcbmi);
             jcbmi = new SkinCheckBoxMenuItem(new ShowVPNAction());
             jcbmi.setState(StatusBarSettings.VPN_DISPLAY_ENABLED.getValue());
+            jpm.add(jcbmi);
+            jcbmi = new SkinCheckBoxMenuItem(new ShowI2PAction());
+            jcbmi.setState(StatusBarSettings.I2P_DISPLAY_ENABLED.getValue());
             jpm.add(jcbmi);
             jcbmi = new SkinCheckBoxMenuItem(new ShowVPNDropProtectionAction());
             jcbmi.setState(StatusBarSettings.VPN_DROP_PROTECTION_DISPLAY_ENABLED.getValue());
@@ -202,6 +206,7 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
           createConnectionQualityPanel();
           // VPN status
           vpnStatusButton = new VPNStatusButton();
+          i2pStatusButton = new I2PStatusButton();
           vpnStatusRefresher = VPNStatusRefresher.getInstance();
           vpnStatusRefresher.addRefreshListener(vpnStatusButton);
           vpnStatusRefresher.addRefreshListener(this);
@@ -385,6 +390,9 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
       if (StatusBarSettings.VPN_DISPLAY_ENABLED.getValue()) {
         vpnStatusRefresher.refresh(); // async call
         remainingWidth = addStatusIndicator(vpnStatusButton, sepWidth, remainingWidth, gbc);
+      }
+      if (StatusBarSettings.I2P_DISPLAY_ENABLED.getValue()) {
+        remainingWidth = addStatusIndicator(i2pStatusButton, sepWidth, remainingWidth, gbc);
       }
       //  add VPN-Drop protection checkbox if enabled and there's room
       if (StatusBarSettings.VPN_DROP_PROTECTION_DISPLAY_ENABLED.getValue()
@@ -954,6 +962,18 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
 
     public void actionPerformed(ActionEvent e) {
       StatusBarSettings.VPN_DISPLAY_ENABLED.invert();
+      refresh();
+    }
+  }
+
+  /** Action for the 'Show I2P Router Switch' menu item. */
+  private class ShowI2PAction extends AbstractAction {
+    ShowI2PAction() {
+      putValue(Action.NAME, I18n.tr("Show I2P Router Switch"));
+    }
+
+    public void actionPerformed(ActionEvent e) {
+      StatusBarSettings.I2P_DISPLAY_ENABLED.invert();
       refresh();
     }
   }
