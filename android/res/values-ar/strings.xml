@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">ملفات</string>
     <string name="transfer_detail_piece_more_files">و%1$d أخرى</string>
     <string name="transfer_detail_piece_close">إغلاق تفاصيل القطعة</string>
+    <string name="i2p_builtin_router">موجّه I2P المدمج</string>
+    <string name="i2p_builtin_router_summary_off">شغّله لتشغيل موجّه I2P الخاص بـ FrostWire. يستهلك البطارية والبيانات ويتوقف عند إغلاق FrostWire.</string>
+    <string name="i2p_builtin_router_summary_starting">جارٍ البدء… قد يستغرق أول تشغيل بضع دقائق.</string>
+    <string name="i2p_builtin_router_summary_running">يعمل. يستخدمه FrostWire لتورنتات I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">جارٍ الإيقاف…</string>
+    <string name="i2p_builtin_router_summary_failed">تعذّر البدء: %1$s</string>
 </resources>

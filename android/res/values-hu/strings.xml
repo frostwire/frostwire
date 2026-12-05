@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Fájlok</string>
     <string name="transfer_detail_piece_more_files">és még %1$d</string>
     <string name="transfer_detail_piece_close">Darab részleteinek bezárása</string>
+    <string name="i2p_builtin_router">Beépített I2P útválasztó</string>
+    <string name="i2p_builtin_router_summary_off">Kapcsolja be a FrostWire saját I2P útválasztójának futtatásához. Akkumulátort és adatot használ, és leáll, amikor a FrostWire bezárul.</string>
+    <string name="i2p_builtin_router_summary_starting">Indítás… az első indítás eltarthat néhány percig.</string>
+    <string name="i2p_builtin_router_summary_running">Fut. A FrostWire az I2P torrentekhez használja.</string>
+    <string name="i2p_builtin_router_summary_stopping">Leállítás…</string>
+    <string name="i2p_builtin_router_summary_failed">Az indítás nem sikerült: %1$s</string>
 </resources>

@@ -35,6 +35,12 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/i2p_settings">
+        <SwitchPreference
+            android:key="frostwire.prefs.network.i2p_builtin_router"
+            android:persistent="false"
+            android:summary="@string/i2p_builtin_router_summary_off"
+            android:title="@string/i2p_builtin_router"/>
+
         <CheckBoxPreference
             android:key="frostwire.prefs.network.i2p_enabled"
             android:summary="@string/enable_i2p_summary"

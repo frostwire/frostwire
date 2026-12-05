@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Файлы</string>
     <string name="transfer_detail_piece_more_files">і яшчэ %1$d</string>
     <string name="transfer_detail_piece_close">Закрыць звесткі пра кавалак</string>
+    <string name="i2p_builtin_router">Убудаваны маршрутызатар I2P</string>
+    <string name="i2p_builtin_router_summary_off">Уключыце, каб запусціць уласны маршрутызатар I2P праграмы FrostWire. Ён расходуе батарэю і трафік і спыняецца, калі FrostWire закрываецца.</string>
+    <string name="i2p_builtin_router_summary_starting">Запуск… першы запуск можа заняць некалькі хвілін.</string>
+    <string name="i2p_builtin_router_summary_running">Працуе. FrostWire выкарыстоўвае яго для торэнтаў I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Спыненне…</string>
+    <string name="i2p_builtin_router_summary_failed">Не ўдалося запусціць: %1$s</string>
 </resources>

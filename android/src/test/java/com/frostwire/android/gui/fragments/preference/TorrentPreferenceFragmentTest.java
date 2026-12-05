@@ -24,18 +24,24 @@ import android.app.Application;
 import androidx.preference.CheckBoxPreference;
 import androidx.preference.EditTextPreference;
 import androidx.preference.SwitchPreference;
+import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.ConfigurationRepository;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.NetworkManager;
 import com.frostwire.android.gui.fragments.FragmentTestHost;
+import com.frostwire.android.gui.services.AndroidI2pRouter;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.views.preference.CustomSeekBarPreference;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.i2p.EmbeddedI2pRouter;
+import com.frostwire.i2p.I2pRouterLifecycle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -223,10 +229,109 @@ public class TorrentPreferenceFragmentTest {
   }
 
   /** libtorrent's native library isn't loadable here: there is no engine. */
+  /** A runner that records start/stop; start can fail, and returns when {@code release} opens. */
+  static final class FakeRouterRunner implements I2pRouterLifecycle.Runner {
+    final List<String> calls = new java.util.concurrent.CopyOnWriteArrayList<>();
+    volatile Exception startFailure;
+    volatile CountDownLatch release = new CountDownLatch(0);
+
+    @Override
+    public void start() throws Exception {
+      calls.add("start");
+      release.await(10, TimeUnit.SECONDS);
+      if (startFailure != null) {
+        throw startFailure;
+      }
+    }
+
+    @Override
+    public void stop() {
+      calls.add("stop");
+    }
+  }
+
   public static class TestTorrentPreferenceFragment extends TorrentPreferenceFragment {
+    final FakeRouterRunner routerRunner = new FakeRouterRunner();
+    final AndroidI2pRouter router =
+        new AndroidI2pRouter(
+            new EmbeddedI2pRouter(
+                routerRunner, fill -> {}, () -> 4242, (settings, port) -> {}, settings -> {}));
+
     @Override
     BTEngine currentBTEngine() {
       return null;
     }
+
+    @Override
+    AndroidI2pRouter currentI2pRouter() {
+      return router;
+    }
+  }
+
+  private static void awaitState(AndroidI2pRouter router, I2pRouterLifecycle.State wanted)
+      throws InterruptedException {
+    long end = System.currentTimeMillis() + 10_000;
+    while (router.lifecycle().getState() != wanted) {
+      if (System.currentTimeMillis() > end) {
+        throw new AssertionError("router is " + router.lifecycle().getState());
+      }
+      Thread.sleep(5);
+    }
+    // the screen hears about it on the main thread
+    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+  }
+
+  @Test
+  public void theBuiltInI2pRouterSwitchStartsOffAndNothingStartsByItself() {
+    TestTorrentPreferenceFragment fragment = launch();
+    SwitchPreference toggle =
+        fragment.findPreference(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_ROUTER);
+    assertNotNull(toggle);
+    assertFalse(toggle.isChecked());
+    assertTrue(toggle.isEnabled());
+    assertEquals(
+        fragment.getString(R.string.i2p_builtin_router_summary_off),
+        toggle.getSummary().toString());
+    assertTrue(fragment.routerRunner.calls.isEmpty());
+  }
+
+  @Test
+  public void tappingTheBuiltInI2pRouterSwitchStartsTheRouterAndShowsItIsStarting()
+      throws Exception {
+    TestTorrentPreferenceFragment fragment = launch();
+    SwitchPreference toggle =
+        fragment.findPreference(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_ROUTER);
+    fragment.routerRunner.release = new CountDownLatch(1);
+
+    // the framework must not flip it by itself: the router's state does
+    assertFalse(PreferenceTestSupport.change(toggle, true));
+    assertTrue(toggle.isChecked());
+    assertEquals(
+        fragment.getString(R.string.i2p_builtin_router_summary_starting),
+        toggle.getSummary().toString());
+
+    fragment.routerRunner.release.countDown();
+    awaitState(fragment.router, I2pRouterLifecycle.State.STARTED);
+    assertEquals(
+        fragment.getString(R.string.i2p_builtin_router_summary_running),
+        toggle.getSummary().toString());
+
+    assertFalse(PreferenceTestSupport.change(toggle, false));
+    awaitState(fragment.router, I2pRouterLifecycle.State.OFF);
+    assertFalse(toggle.isChecked());
+    assertEquals(java.util.Arrays.asList("start", "stop"), fragment.routerRunner.calls);
+  }
+
+  @Test
+  public void aFailedRouterStartTurnsTheSwitchBackOffWithTheReason() throws Exception {
+    TestTorrentPreferenceFragment fragment = launch();
+    SwitchPreference toggle =
+        fragment.findPreference(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_ROUTER);
+    fragment.routerRunner.startFailure = new java.io.IOException("port in use");
+
+    PreferenceTestSupport.change(toggle, true);
+    awaitState(fragment.router, I2pRouterLifecycle.State.OFF);
+    assertFalse(toggle.isChecked());
+    assertTrue(toggle.getSummary().toString().contains("port in use"));
   }
 }

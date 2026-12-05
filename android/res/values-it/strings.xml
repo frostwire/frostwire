@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">File</string>
     <string name="transfer_detail_piece_more_files">e altri %1$d</string>
     <string name="transfer_detail_piece_close">Chiudi i dettagli del pezzo</string>
+    <string name="i2p_builtin_router">Router I2P integrato</string>
+    <string name="i2p_builtin_router_summary_off">Attiva per avviare il router I2P di FrostWire. Consuma batteria e dati e si ferma quando FrostWire viene chiuso.</string>
+    <string name="i2p_builtin_router_summary_starting">Avvio… il primo avvio può richiedere alcuni minuti.</string>
+    <string name="i2p_builtin_router_summary_running">In esecuzione. FrostWire lo usa per i torrent I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Arresto…</string>
+    <string name="i2p_builtin_router_summary_failed">Impossibile avviare: %1$s</string>
 </resources>

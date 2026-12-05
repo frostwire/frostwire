@@ -723,4 +723,10 @@
     <string name="transfer_detail_piece_files">Файлы</string>
     <string name="transfer_detail_piece_more_files">и ещё %1$d</string>
     <string name="transfer_detail_piece_close">Закрыть сведения о части</string>
+    <string name="i2p_builtin_router">Встроенный маршрутизатор I2P</string>
+    <string name="i2p_builtin_router_summary_off">Включите, чтобы запустить собственный маршрутизатор I2P приложения FrostWire. Он расходует батарею и трафик и останавливается, когда FrostWire закрывается.</string>
+    <string name="i2p_builtin_router_summary_starting">Запуск… первый запуск может занять несколько минут.</string>
+    <string name="i2p_builtin_router_summary_running">Работает. FrostWire использует его для торрентов I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Остановка…</string>
+    <string name="i2p_builtin_router_summary_failed">Не удалось запустить: %1$s</string>
 </resources>

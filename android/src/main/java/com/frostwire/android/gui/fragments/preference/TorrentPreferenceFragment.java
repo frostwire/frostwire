@@ -27,6 +27,7 @@ import androidx.preference.SwitchPreference;
 import com.frostwire.android.R;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.NetworkManager;
+import com.frostwire.android.gui.services.AndroidI2pRouter;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.util.UIUtils;
@@ -36,6 +37,7 @@ import com.frostwire.android.gui.views.preference.CustomSeekBarPreference.Custom
 import com.frostwire.android.gui.views.preference.PortRangePreference;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.i2p.I2pRouterLifecycle;
 import com.frostwire.jlibtorrent.SettingsPack;
 
 /**
@@ -59,6 +61,70 @@ public class TorrentPreferenceFragment extends AbstractPreferenceFragment {
     setupTorrentOptions();
     setupAdvancedJlibtorrentOptions();
     setupSeedingOptions();
+    setupEmbeddedI2pRouter();
+  }
+
+  /** Receives the router's state changes while this screen is up; removed in onDestroyView. */
+  private I2pRouterLifecycle.Listener routerListener;
+
+  private I2pRouterLifecycle routerLifecycle;
+
+  /**
+   * The router the switch drives: creating it only builds objects (nothing starts), a test returns
+   * none.
+   */
+  AndroidI2pRouter currentI2pRouter() {
+    return AndroidI2pRouter.instance(requireContext());
+  }
+
+  private void setupEmbeddedI2pRouter() {
+    final SwitchPreference toggle = findPreference(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_ROUTER);
+    final AndroidI2pRouter router = toggle != null ? currentI2pRouter() : null;
+    if (toggle == null || router == null) {
+      return;
+    }
+    routerLifecycle = router.lifecycle();
+    toggle.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          if ((boolean) newValue) {
+            router.turnOn();
+          } else {
+            router.turnOff();
+          }
+          // The switch follows the router's real state, not the tap: it turns on only when the
+          // router has started to start, and a failed start turns it back off with the reason.
+          renderI2pRouter(toggle, routerLifecycle.getState(), routerLifecycle.getLastError());
+          return false;
+        });
+    routerListener =
+        (state, error) -> {
+          if (isAdded() && getActivity() != null) {
+            requireActivity().runOnUiThread(() -> renderI2pRouter(toggle, state, error));
+          }
+        };
+    routerLifecycle.addListener(routerListener);
+    renderI2pRouter(toggle, routerLifecycle.getState(), routerLifecycle.getLastError());
+  }
+
+  private void renderI2pRouter(
+      SwitchPreference toggle, I2pRouterLifecycle.State state, String error) {
+    I2pRouterPreferenceState view = I2pRouterPreferenceState.of(state, error);
+    toggle.setChecked(view.checked);
+    toggle.setEnabled(view.enabled);
+    toggle.setSummary(
+        view.error == null
+            ? getString(view.summaryResId)
+            : getString(view.summaryResId, view.error));
+  }
+
+  @Override
+  public void onDestroyView() {
+    if (routerLifecycle != null && routerListener != null) {
+      routerLifecycle.removeListener(routerListener);
+    }
+    routerListener = null;
+    routerLifecycle = null;
+    super.onDestroyView();
   }
 
   private void setupSeedingOptions() {

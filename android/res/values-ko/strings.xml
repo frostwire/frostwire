@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">파일</string>
     <string name="transfer_detail_piece_more_files">외 %1$d개</string>
     <string name="transfer_detail_piece_close">조각 세부 정보 닫기</string>
+    <string name="i2p_builtin_router">내장 I2P 라우터</string>
+    <string name="i2p_builtin_router_summary_off">켜면 FrostWire의 자체 I2P 라우터가 실행됩니다. 배터리와 데이터를 사용하며 FrostWire가 종료되면 중지됩니다.</string>
+    <string name="i2p_builtin_router_summary_starting">시작하는 중… 처음 시작할 때는 몇 분 걸릴 수 있습니다.</string>
+    <string name="i2p_builtin_router_summary_running">실행 중. FrostWire가 I2P 토렌트에 사용합니다.</string>
+    <string name="i2p_builtin_router_summary_stopping">중지하는 중…</string>
+    <string name="i2p_builtin_router_summary_failed">시작하지 못했습니다: %1$s</string>
 </resources>

@@ -723,4 +723,10 @@
     <string name="transfer_detail_piece_files">ファイル</string>
     <string name="transfer_detail_piece_more_files">他 %1$d 件</string>
     <string name="transfer_detail_piece_close">ピースの詳細を閉じる</string>
+    <string name="i2p_builtin_router">内蔵 I2P ルーター</string>
+    <string name="i2p_builtin_router_summary_off">オンにすると FrostWire 独自の I2P ルーターが動作します。バッテリーとデータを消費し、FrostWire を終了すると停止します。</string>
+    <string name="i2p_builtin_router_summary_starting">開始中… 初回の開始には数分かかることがあります。</string>
+    <string name="i2p_builtin_router_summary_running">動作中。FrostWire は I2P トレントにこれを使用します。</string>
+    <string name="i2p_builtin_router_summary_stopping">停止中…</string>
+    <string name="i2p_builtin_router_summary_failed">開始できませんでした: %1$s</string>
 </resources>

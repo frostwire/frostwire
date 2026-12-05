@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">ఫైల్‌లు</string>
     <string name="transfer_detail_piece_more_files">మరియు మరో %1$d</string>
     <string name="transfer_detail_piece_close">పీస్ వివరాలను మూసివేయి</string>
+    <string name="i2p_builtin_router">అంతర్నిర్మిత I2P రూటర్</string>
+    <string name="i2p_builtin_router_summary_off">FrostWire స్వంత I2P రూటర్‌ను నడపడానికి ఆన్ చేయండి. ఇది బ్యాటరీ మరియు డేటాను వాడుతుంది, FrostWire మూసివేసినప్పుడు ఆగిపోతుంది.</string>
+    <string name="i2p_builtin_router_summary_starting">ప్రారంభమవుతోంది… మొదటిసారి ప్రారంభం కావడానికి కొన్ని నిమిషాలు పట్టవచ్చు.</string>
+    <string name="i2p_builtin_router_summary_running">నడుస్తోంది. FrostWire దీన్ని I2P టొరెంట్‌ల కోసం ఉపయోగిస్తుంది.</string>
+    <string name="i2p_builtin_router_summary_stopping">ఆగుతోంది…</string>
+    <string name="i2p_builtin_router_summary_failed">ప్రారంభించలేకపోయింది: %1$s</string>
 </resources>

@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Αρχεία</string>
     <string name="transfer_detail_piece_more_files">και %1$d ακόμη</string>
     <string name="transfer_detail_piece_close">Κλείσιμο λεπτομερειών τεμαχίου</string>
+    <string name="i2p_builtin_router">Ενσωματωμένος δρομολογητής I2P</string>
+    <string name="i2p_builtin_router_summary_off">Ενεργοποιήστε για να εκτελείται ο δικός του δρομολογητής I2P του FrostWire. Καταναλώνει μπαταρία και δεδομένα και σταματά όταν κλείσει το FrostWire.</string>
+    <string name="i2p_builtin_router_summary_starting">Εκκίνηση… η πρώτη εκκίνηση μπορεί να διαρκέσει μερικά λεπτά.</string>
+    <string name="i2p_builtin_router_summary_running">Εκτελείται. Το FrostWire τον χρησιμοποιεί για torrents I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Διακοπή…</string>
+    <string name="i2p_builtin_router_summary_failed">Αδυναμία εκκίνησης: %1$s</string>
 </resources>

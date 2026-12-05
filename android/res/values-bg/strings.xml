@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Файлове</string>
     <string name="transfer_detail_piece_more_files">и още %1$d</string>
     <string name="transfer_detail_piece_close">Затваряне на данните за парчето</string>
+    <string name="i2p_builtin_router">Вграден I2P рутер</string>
+    <string name="i2p_builtin_router_summary_off">Включете, за да стартира собствения I2P рутер на FrostWire. Използва батерия и данни и спира, когато FrostWire се затвори.</string>
+    <string name="i2p_builtin_router_summary_starting">Стартиране… първото стартиране може да отнеме няколко минути.</string>
+    <string name="i2p_builtin_router_summary_running">Работи. FrostWire го използва за I2P торенти.</string>
+    <string name="i2p_builtin_router_summary_stopping">Спиране…</string>
+    <string name="i2p_builtin_router_summary_failed">Неуспешно стартиране: %1$s</string>
 </resources>

@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Tệp</string>
     <string name="transfer_detail_piece_more_files">và %1$d tệp khác</string>
     <string name="transfer_detail_piece_close">Đóng chi tiết mảnh</string>
+    <string name="i2p_builtin_router">Bộ định tuyến I2P tích hợp</string>
+    <string name="i2p_builtin_router_summary_off">Bật để chạy bộ định tuyến I2P riêng của FrostWire. Nó tiêu tốn pin và dữ liệu, và dừng khi FrostWire đóng.</string>
+    <string name="i2p_builtin_router_summary_starting">Đang khởi động… lần khởi động đầu tiên có thể mất vài phút.</string>
+    <string name="i2p_builtin_router_summary_running">Đang chạy. FrostWire dùng nó cho torrent I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Đang dừng…</string>
+    <string name="i2p_builtin_router_summary_failed">Không thể khởi động: %1$s</string>
 </resources>

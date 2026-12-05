@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Tiedostot</string>
     <string name="transfer_detail_piece_more_files">ja %1$d muuta</string>
     <string name="transfer_detail_piece_close">Sulje kappaleen tiedot</string>
+    <string name="i2p_builtin_router">Sisäänrakennettu I2P-reititin</string>
+    <string name="i2p_builtin_router_summary_off">Ota käyttöön, niin FrostWiren oma I2P-reititin käynnistyy. Se kuluttaa akkua ja dataa ja pysähtyy, kun FrostWire sulkeutuu.</string>
+    <string name="i2p_builtin_router_summary_starting">Käynnistyy… ensimmäinen käynnistys voi kestää muutaman minuutin.</string>
+    <string name="i2p_builtin_router_summary_running">Käynnissä. FrostWire käyttää sitä I2P-torrenteihin.</string>
+    <string name="i2p_builtin_router_summary_stopping">Pysähtyy…</string>
+    <string name="i2p_builtin_router_summary_failed">Käynnistys epäonnistui: %1$s</string>
 </resources>

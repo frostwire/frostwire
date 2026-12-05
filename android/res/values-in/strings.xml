@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Berkas</string>
     <string name="transfer_detail_piece_more_files">dan %1$d lainnya</string>
     <string name="transfer_detail_piece_close">Tutup detail potongan</string>
+    <string name="i2p_builtin_router">Router I2P bawaan</string>
+    <string name="i2p_builtin_router_summary_off">Aktifkan untuk menjalankan router I2P milik FrostWire sendiri. Menggunakan baterai dan data, dan berhenti saat FrostWire ditutup.</string>
+    <string name="i2p_builtin_router_summary_starting">Memulai… awal pertama bisa memakan waktu beberapa menit.</string>
+    <string name="i2p_builtin_router_summary_running">Berjalan. FrostWire menggunakannya untuk torrent I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Menghentikan…</string>
+    <string name="i2p_builtin_router_summary_failed">Gagal dimulai: %1$s</string>
 </resources>

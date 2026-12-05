@@ -117,6 +117,13 @@ public final class Constants {
    */
   public static final String PREF_KEY_NETWORK_I2P_ENABLED = "frostwire.prefs.network.i2p_enabled";
 
+  /**
+   * Key of the Settings switch that starts and stops FrostWire's own I2P router. Never persisted:
+   * the router does not start by itself, so the switch always begins off.
+   */
+  public static final String PREF_KEY_NETWORK_I2P_BUILTIN_ROUTER =
+      "frostwire.prefs.network.i2p_builtin_router";
+
   /** String preference, default {@code 127.0.0.1}: host of the I2P router's SAM bridge. */
   public static final String PREF_KEY_NETWORK_I2P_HOSTNAME = "frostwire.prefs.network.i2p_hostname";
 

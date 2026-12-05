@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">फाइल्स</string>
     <string name="transfer_detail_piece_more_files">आणि आणखी %1$d</string>
     <string name="transfer_detail_piece_close">तुकड्याचे तपशील बंद करा</string>
+    <string name="i2p_builtin_router">इनबिल्ट I2P राउटर</string>
+    <string name="i2p_builtin_router_summary_off">FrostWire चा स्वतःचा I2P राउटर चालवण्यासाठी चालू करा. तो बॅटरी आणि डेटा वापरतो आणि FrostWire बंद झाल्यावर थांबतो.</string>
+    <string name="i2p_builtin_router_summary_starting">सुरू होत आहे… पहिल्यांदा सुरू होण्यास काही मिनिटे लागू शकतात.</string>
+    <string name="i2p_builtin_router_summary_running">चालू आहे. FrostWire तो I2P टोरेंटसाठी वापरते.</string>
+    <string name="i2p_builtin_router_summary_stopping">थांबत आहे…</string>
+    <string name="i2p_builtin_router_summary_failed">सुरू करता आले नाही: %1$s</string>
 </resources>

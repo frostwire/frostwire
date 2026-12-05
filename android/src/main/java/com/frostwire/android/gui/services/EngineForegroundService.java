@@ -358,6 +358,8 @@ public class EngineForegroundService extends Service implements IEngineService {
   @Override
   public void onDestroy() {
     foregroundReady = false;
+    // The router lives in this process: without the foreground service the system may kill it
+    AndroidI2pRouter.stopIfCreated();
     engineGeneration.retire();
     relayGeneration.retire();
     stopRelayStack();

@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Fișiere</string>
     <string name="transfer_detail_piece_more_files">și încă %1$d</string>
     <string name="transfer_detail_piece_close">Închide detaliile piesei</string>
+    <string name="i2p_builtin_router">Router I2P încorporat</string>
+    <string name="i2p_builtin_router_summary_off">Activează pentru a rula routerul I2P propriu al FrostWire. Consumă baterie și date și se oprește când FrostWire se închide.</string>
+    <string name="i2p_builtin_router_summary_starting">Se pornește… prima pornire poate dura câteva minute.</string>
+    <string name="i2p_builtin_router_summary_running">Rulează. FrostWire îl folosește pentru torrentele I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Se oprește…</string>
+    <string name="i2p_builtin_router_summary_failed">Nu a putut porni: %1$s</string>
 </resources>

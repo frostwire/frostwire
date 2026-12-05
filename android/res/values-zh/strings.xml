@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">文件</string>
     <string name="transfer_detail_piece_more_files">以及另外 %1$d 个</string>
     <string name="transfer_detail_piece_close">关闭分块详情</string>
+    <string name="i2p_builtin_router">内置 I2P 路由器</string>
+    <string name="i2p_builtin_router_summary_off">开启后运行 FrostWire 自带的 I2P 路由器。它会消耗电量和流量，并在 FrostWire 关闭时停止。</string>
+    <string name="i2p_builtin_router_summary_starting">正在启动… 首次启动可能需要几分钟。</string>
+    <string name="i2p_builtin_router_summary_running">运行中。FrostWire 将其用于 I2P 种子。</string>
+    <string name="i2p_builtin_router_summary_stopping">正在停止…</string>
+    <string name="i2p_builtin_router_summary_failed">无法启动：%1$s</string>
 </resources>

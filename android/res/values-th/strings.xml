@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">ไฟล์</string>
     <string name="transfer_detail_piece_more_files">และอีก %1$d</string>
     <string name="transfer_detail_piece_close">ปิดรายละเอียดชิ้น</string>
+    <string name="i2p_builtin_router">เราเตอร์ I2P ในตัว</string>
+    <string name="i2p_builtin_router_summary_off">เปิดเพื่อรันเราเตอร์ I2P ของ FrostWire เอง ใช้แบตเตอรี่และข้อมูล และจะหยุดเมื่อปิด FrostWire</string>
+    <string name="i2p_builtin_router_summary_starting">กำลังเริ่ม… การเริ่มครั้งแรกอาจใช้เวลาไม่กี่นาที</string>
+    <string name="i2p_builtin_router_summary_running">กำลังทำงาน FrostWire ใช้เราเตอร์นี้สำหรับทอร์เรนต์ I2P</string>
+    <string name="i2p_builtin_router_summary_stopping">กำลังหยุด…</string>
+    <string name="i2p_builtin_router_summary_failed">เริ่มไม่สำเร็จ: %1$s</string>
 </resources>

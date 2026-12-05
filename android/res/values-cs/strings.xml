@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Soubory</string>
     <string name="transfer_detail_piece_more_files">a %1$d dalších</string>
     <string name="transfer_detail_piece_close">Zavřít podrobnosti kusu</string>
+    <string name="i2p_builtin_router">Vestavěný router I2P</string>
+    <string name="i2p_builtin_router_summary_off">Zapněte, aby se spustil vlastní router I2P aplikace FrostWire. Spotřebovává baterii a data a zastaví se, když se FrostWire vypne.</string>
+    <string name="i2p_builtin_router_summary_starting">Spouští se… první spuštění může trvat několik minut.</string>
+    <string name="i2p_builtin_router_summary_running">Běží. FrostWire ho používá pro torrenty I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Zastavuje se…</string>
+    <string name="i2p_builtin_router_summary_failed">Spuštění se nezdařilo: %1$s</string>
 </resources>

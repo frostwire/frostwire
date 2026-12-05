@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Dosyalar</string>
     <string name="transfer_detail_piece_more_files">ve %1$d tane daha</string>
     <string name="transfer_detail_piece_close">Parça ayrıntılarını kapat</string>
+    <string name="i2p_builtin_router">Yerleşik I2P yönlendirici</string>
+    <string name="i2p_builtin_router_summary_off">FrostWire\'ın kendi I2P yönlendiricisini çalıştırmak için açın. Pil ve veri kullanır, FrostWire kapanınca durur.</string>
+    <string name="i2p_builtin_router_summary_starting">Başlatılıyor… ilk başlatma birkaç dakika sürebilir.</string>
+    <string name="i2p_builtin_router_summary_running">Çalışıyor. FrostWire bunu I2P torrentleri için kullanır.</string>
+    <string name="i2p_builtin_router_summary_stopping">Durduruluyor…</string>
+    <string name="i2p_builtin_router_summary_failed">Başlatılamadı: %1$s</string>
 </resources>

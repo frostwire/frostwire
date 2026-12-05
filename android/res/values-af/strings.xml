@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Lêers</string>
     <string name="transfer_detail_piece_more_files">en nog %1$d</string>
     <string name="transfer_detail_piece_close">Sluit stukbesonderhede</string>
+    <string name="i2p_builtin_router">Ingeboude I2P-router</string>
+    <string name="i2p_builtin_router_summary_off">Skakel aan om FrostWire se eie I2P-router te laat loop. Dit gebruik battery en data, en stop wanneer FrostWire toemaak.</string>
+    <string name="i2p_builtin_router_summary_starting">Begin… die eerste keer kan ’n paar minute neem.</string>
+    <string name="i2p_builtin_router_summary_running">Loop. FrostWire gebruik dit vir I2P-torrents.</string>
+    <string name="i2p_builtin_router_summary_stopping">Stop…</string>
+    <string name="i2p_builtin_router_summary_failed">Kon nie begin nie: %1$s</string>
 </resources>

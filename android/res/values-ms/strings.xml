@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Fail</string>
     <string name="transfer_detail_piece_more_files">dan %1$d lagi</string>
     <string name="transfer_detail_piece_close">Tutup butiran keping</string>
+    <string name="i2p_builtin_router">Penghala I2P terbina dalam</string>
+    <string name="i2p_builtin_router_summary_off">Hidupkan untuk menjalankan penghala I2P milik FrostWire sendiri. Ia menggunakan bateri dan data, dan berhenti apabila FrostWire ditutup.</string>
+    <string name="i2p_builtin_router_summary_starting">Memulakan… permulaan pertama mungkin mengambil masa beberapa minit.</string>
+    <string name="i2p_builtin_router_summary_running">Berjalan. FrostWire menggunakannya untuk torrent I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">Menghentikan…</string>
+    <string name="i2p_builtin_router_summary_failed">Tidak dapat dimulakan: %1$s</string>
 </resources>

@@ -722,4 +722,10 @@
     <string name="transfer_detail_piece_files">Datoteke</string>
     <string name="transfer_detail_piece_more_files">i još %1$d</string>
     <string name="transfer_detail_piece_close">Zatvori pojedinosti komada</string>
+    <string name="i2p_builtin_router">Ugrađeni I2P usmjerivač</string>
+    <string name="i2p_builtin_router_summary_off">Uključite da se pokrene FrostWireov vlastiti I2P usmjerivač. Troši bateriju i podatke te se zaustavlja kad se FrostWire zatvori.</string>
+    <string name="i2p_builtin_router_summary_starting">Pokretanje… prvo pokretanje može potrajati nekoliko minuta.</string>
+    <string name="i2p_builtin_router_summary_running">Radi. FrostWire ga koristi za I2P torrente.</string>
+    <string name="i2p_builtin_router_summary_stopping">Zaustavljanje…</string>
+    <string name="i2p_builtin_router_summary_failed">Pokretanje nije uspjelo: %1$s</string>
 </resources>

@@ -723,4 +723,10 @@
     <string name="transfer_detail_piece_files">קבצים</string>
     <string name="transfer_detail_piece_more_files">ועוד %1$d</string>
     <string name="transfer_detail_piece_close">סגור את פרטי החתיכה</string>
+    <string name="i2p_builtin_router">נתב I2P מובנה</string>
+    <string name="i2p_builtin_router_summary_off">הפעילו כדי להריץ את נתב ה-I2P של FrostWire עצמו. הוא צורך סוללה ונתונים, ונעצר כש-FrostWire נסגר.</string>
+    <string name="i2p_builtin_router_summary_starting">מתחיל… ההפעלה הראשונה יכולה להימשך כמה דקות.</string>
+    <string name="i2p_builtin_router_summary_running">פועל. FrostWire משתמש בו עבור טורנטים של I2P.</string>
+    <string name="i2p_builtin_router_summary_stopping">נעצר…</string>
+    <string name="i2p_builtin_router_summary_failed">ההפעלה נכשלה: %1$s</string>
 </resources>
