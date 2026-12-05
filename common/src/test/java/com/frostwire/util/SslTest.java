@@ -20,6 +20,11 @@ package com.frostwire.util;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.InputStream;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -139,9 +144,10 @@ public class SslTest {
   public void testBasicHostnameVerification() {
     HostnameVerifier verifier = Ssl.fwHostnameVerifier();
 
-    // Test with a known valid domain
-    assertTrue(verifier.verify("frostwire.com", null));
-    assertTrue(verifier.verify("www.frostwire.com", null));
+    // Test with a known valid domain (the verifier itself needs a session for FrostWire's own
+    // hosts)
+    assertTrue(Ssl.FWHostnameVerifier.hostnameIsValid("frostwire.com"));
+    assertTrue(Ssl.FWHostnameVerifier.hostnameIsValid("www.frostwire.com"));
 
     // Test with an invalid domain (not in the list)
     assertFalse(verifier.verify("notinlist.example", null));
@@ -162,5 +168,103 @@ public class SslTest {
 
     // Verify it was cached and works again
     assertTrue(verifier.verify("sub.customdomain.com", null));
+  }
+
+  @Test
+  public void strictHostsAreOurOwnAndTheGithubReleaseHosts() {
+    for (String h :
+        new String[] {
+          "update.frostwire.com",
+          "dl.frostwire.com",
+          "www.frostwire.com",
+          "frostwire.com",
+          "api.frostclick.com",
+          "GitHub.com",
+          "objects.githubusercontent.com",
+          "release-assets.githubusercontent.com"
+        }) {
+      assertTrue(Ssl.isStrictHost(h), h);
+    }
+    for (String h :
+        new String[] {
+          null,
+          "apibay.org",
+          "evil.github.io",
+          "raw.githubusercontent.com",
+          "frostwire.com.evil.org",
+          "notfrostwire.com",
+          "gist.github.com"
+        }) {
+      assertFalse(Ssl.isStrictHost(h), String.valueOf(h));
+    }
+  }
+
+  @Test
+  public void githubPagesAndUserContentAreNoLongerAllowed() {
+    assertTrue(Ssl.FWHostnameVerifier.hostnameIsValid("github.com"));
+    assertTrue(Ssl.FWHostnameVerifier.hostnameIsValid("release-assets.githubusercontent.com"));
+    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("evil.github.io"));
+    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("raw.githubusercontent.com"));
+  }
+
+  @Test
+  public void dnsNamesMatchHonorsTheSingleLabelWildcard() {
+    List<List<?>> names = List.of(List.of(2, "*.example.com"), List.of(2, "example.org"));
+    assertTrue(Ssl.dnsNamesMatch("a.example.com", names));
+    assertTrue(Ssl.dnsNamesMatch("EXAMPLE.org", names));
+    assertFalse(Ssl.dnsNamesMatch("example.com", names));
+    assertFalse(Ssl.dnsNamesMatch("a.b.example.com", names));
+    assertFalse(Ssl.dnsNamesMatch("evil.com", names));
+    // an IP address entry (type 7) is not a DNS name
+    assertFalse(Ssl.dnsNamesMatch("1.2.3.4", List.of(List.of(7, "1.2.3.4"))));
+    assertFalse(Ssl.dnsNamesMatch("a.example.com", null));
+  }
+
+  @Test
+  public void aStrictHostWithoutASessionIsRejectedByTheVerifier() {
+    assertFalse(Ssl.fwHostnameVerifier().verify("update.frostwire.com", null));
+  }
+
+  /** A self-signed certificate is refused for a strict host and tolerated for a scraped site. */
+  @Test
+  public void selfSignedCertificatesAreOnlyAcceptedForScrapedSites() throws Exception {
+    X509Certificate selfSigned;
+    try (InputStream in = SslTest.class.getResourceAsStream("/self-signed-test.crt")) {
+      assertNotNull(in, "test certificate resource");
+      selfSigned =
+          (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(in);
+    }
+    javax.net.ssl.X509ExtendedTrustManager tm =
+        (javax.net.ssl.X509ExtendedTrustManager) Ssl.nullTrustManager();
+    X509Certificate[] chain = {selfSigned};
+    for (String strict : Arrays.asList("update.frostwire.com", "github.com")) {
+      javax.net.ssl.SSLEngine engine = engineFor(strict);
+      assertThrows(
+          java.security.cert.CertificateException.class,
+          () -> tm.checkServerTrusted(chain, "RSA", engine),
+          strict);
+    }
+    tm.checkServerTrusted(chain, "RSA", engineFor("apibay.org"));
+    // no host name known: the platform decides
+    assertThrows(
+        java.security.cert.CertificateException.class, () -> tm.checkServerTrusted(chain, "RSA"));
+  }
+
+  private static javax.net.ssl.SSLEngine engineFor(String host) throws Exception {
+    javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+    ctx.init(null, null, null);
+    return ctx.createSSLEngine(host, 443);
+  }
+
+  /** Trusting "example.com" must not trust the whole ".com" top level domain. */
+  @Test
+  public void addingATwoLabelDomainDoesNotTrustItsTopLevelDomain() {
+    Ssl.addValidDomain("onlyonelabelparent.example");
+    assertTrue(Ssl.FWHostnameVerifier.hostnameIsValid("onlyonelabelparent.example"));
+    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("unrelated.example"));
+    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("example"));
+    Ssl.addValidDomain("www.keepsparent.test");
+    assertTrue(Ssl.FWHostnameVerifier.hostnameIsValid("other.keepsparent.test"));
+    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("other.test"));
   }
 }

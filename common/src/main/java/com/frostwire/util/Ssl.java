@@ -21,11 +21,15 @@ package com.frostwire.util;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.Socket;
+import java.security.KeyStore;
 import java.security.SecureRandom;
+import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.net.ssl.*;
 
@@ -118,8 +122,8 @@ public final class Ssl {
       "frostclick.com",
       "frostwire.com",
       "github.com",
-      "github.io",
-      "githubusercontent.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com",
       "google.com",
       "googleapis.com",
       "gstatic.com",
@@ -174,7 +178,9 @@ public final class Ssl {
         LOG.info("addValidDomain: " + domain);
         validDomainsSet.add(domain);
         int firstDotIndex = domain.indexOf(".");
-        int secondDotIndex = domain.indexOf(".", firstDotIndex);
+        // the parent is only trusted when it still has two labels: dropping the first label of
+        // "example.com" must not whitelist every ".com" host
+        int secondDotIndex = firstDotIndex < 0 ? -1 : domain.indexOf(".", firstDotIndex + 1);
         if (secondDotIndex != -1) {
           String baseDomain = domain.substring(firstDotIndex + 1);
           LOG.info("addValidDomain: " + baseDomain);
@@ -185,7 +191,15 @@ public final class Ssl {
 
     @Override
     public boolean verify(String s, SSLSession sslSession) {
-      return hostnameIsValid(s);
+      if (!hostnameIsValid(s)) {
+        return false;
+      }
+      if (isStrictHost(s)) {
+        // FrostWire's own hosts and the GitHub release hosts must present a certificate that names
+        // them; the trust manager has already checked the chain against the platform trust store
+        return certificateNamesHost(sslSession, s);
+      }
+      return true;
     }
 
     public static boolean hostnameIsValid(String hostname) {
@@ -211,17 +225,15 @@ public final class Ssl {
     }
   }
 
-  // SECURITY AUDIT NOTE (C17): NullTrustManager intentionally accepts all
-  // server certificates. Many torrent search sites (TPB mirrors, Nyaa, etc.)
-  // use self-signed or expired certs. Switching to the platform default
-  // TrustManager would break search for those sites. Per-domain cert
-  // pinning via OkHttp CertificatePinner was considered but rejected because
-  // mirrors change frequently and the pin list would need constant maintenance.
-  // The FWHostnameVerifier domain whitelist provides a first line of defense
-  // but does not validate the certificate chain. Do NOT change this without a
-  // product decision on which sites to pin and a maintenance plan for pin updates.
-  private static final class NullTrustManager implements X509TrustManager {
+  // SECURITY NOTE (C17): the lenient check below applies to the scraped torrent search sites only
+  // (TPB mirrors, Nyaa, etc.), which use self-signed or expired certificates. FrostWire's own
+  // hosts and the GitHub release hosts (see isStrictHost) are checked against the platform trust
+  // store and the host name in the certificate, so the update message and the installer download
+  // cannot be tampered with in transit. Per-domain pinning for the scraped sites was considered
+  // and rejected because the mirrors change too often.
+  private static final class NullTrustManager extends X509ExtendedTrustManager {
     private final List<X509Certificate> acceptedCertificates = new CopyOnWriteArrayList<>();
+    private final X509TrustManager platform = platformTrustManager();
 
     public X509Certificate[] getAcceptedIssuers() {
       return acceptedCertificates.toArray(new X509Certificate[0]);
@@ -229,7 +241,56 @@ public final class Ssl {
 
     public void checkClientTrusted(X509Certificate[] certs, String authType) {}
 
-    public void checkServerTrusted(X509Certificate[] certs, String authType) {
+    public void checkClientTrusted(X509Certificate[] certs, String authType, Socket socket) {}
+
+    public void checkClientTrusted(X509Certificate[] certs, String authType, SSLEngine engine) {}
+
+    /** Without the peer's host name there is nothing to be lenient about: use the platform. */
+    public void checkServerTrusted(X509Certificate[] certs, String authType)
+        throws CertificateException {
+      checkPlatform(certs, authType, null, null);
+    }
+
+    public void checkServerTrusted(X509Certificate[] certs, String authType, Socket socket)
+        throws CertificateException {
+      check(certs, authType, peerHost(socket), socket, null);
+    }
+
+    public void checkServerTrusted(X509Certificate[] certs, String authType, SSLEngine engine)
+        throws CertificateException {
+      check(certs, authType, engine == null ? null : peerHost(engine), null, engine);
+    }
+
+    private void check(
+        X509Certificate[] certs, String authType, String host, Socket socket, SSLEngine engine)
+        throws CertificateException {
+      if (host == null || isStrictHost(host)) {
+        checkPlatform(certs, authType, socket, engine);
+        return;
+      }
+      lenient(certs);
+    }
+
+    private void checkPlatform(
+        X509Certificate[] certs, String authType, Socket socket, SSLEngine engine)
+        throws CertificateException {
+      if (platform == null || certs == null || certs.length == 0) {
+        throw new CertificateException("no platform trust manager or no certificate");
+      }
+      if (platform instanceof X509ExtendedTrustManager ext) {
+        if (socket != null) {
+          ext.checkServerTrusted(certs, authType, socket);
+          return;
+        }
+        if (engine != null) {
+          ext.checkServerTrusted(certs, authType, engine);
+          return;
+        }
+      }
+      platform.checkServerTrusted(certs, authType);
+    }
+
+    private void lenient(X509Certificate[] certs) {
       if (certs != null && certs.length > 0) {
         X509Certificate cert = certs[0];
         String certHostName = cert.getSubjectX500Principal().getName();
@@ -243,6 +304,113 @@ public final class Ssl {
         }
       }
     }
+  }
+
+  private static String peerHost(Socket socket) {
+    if (socket instanceof SSLSocket ssl) {
+      SSLSession handshake = ssl.getHandshakeSession();
+      if (handshake != null && handshake.getPeerHost() != null) {
+        return handshake.getPeerHost();
+      }
+    }
+    return null;
+  }
+
+  private static String peerHost(SSLEngine engine) {
+    SSLSession handshake = engine.getHandshakeSession();
+    if (handshake != null && handshake.getPeerHost() != null) {
+      return handshake.getPeerHost();
+    }
+    return engine.getPeerHost();
+  }
+
+  private static X509TrustManager platformTrustManager() {
+    try {
+      TrustManagerFactory factory =
+          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      factory.init((KeyStore) null);
+      for (TrustManager tm : factory.getTrustManagers()) {
+        if (tm instanceof X509TrustManager x509) {
+          return x509;
+        }
+      }
+    } catch (Throwable e) {
+      LOG.warn("Could not load the platform trust store: " + e.getMessage());
+    }
+    return null;
+  }
+
+  /**
+   * Whether the connection to this host is checked against the platform trust store and the host
+   * name in the certificate, like any browser would: FrostWire's own hosts (updates, downloads, the
+   * web sites and APIs) and the two GitHub hosts that serve release installers. Every other allowed
+   * host is a scraped site, many of which use self-signed or expired certificates, and keeps the
+   * lenient check.
+   *
+   * @param host the host name of the connection, may be null
+   * @return true if the certificate must chain to a trusted root and name the host
+   */
+  static boolean isStrictHost(String host) {
+    if (host == null) {
+      return false;
+    }
+    String h = host.toLowerCase(Locale.ROOT);
+    return h.equals("github.com")
+        || h.equals("objects.githubusercontent.com")
+        || h.equals("release-assets.githubusercontent.com")
+        || h.equals("frostwire.com")
+        || h.endsWith(".frostwire.com")
+        || h.equals("frostclick.com")
+        || h.endsWith(".frostclick.com");
+  }
+
+  private static boolean certificateNamesHost(SSLSession session, String host) {
+    if (session == null) {
+      return false;
+    }
+    try {
+      java.security.cert.Certificate[] chain = session.getPeerCertificates();
+      if (chain.length > 0 && chain[0] instanceof X509Certificate cert) {
+        return dnsNamesMatch(host, cert.getSubjectAlternativeNames());
+      }
+    } catch (Exception e) {
+      LOG.warn("certificateNamesHost: " + e.getMessage());
+    }
+    return false;
+  }
+
+  /**
+   * Whether one of the DNS names of a certificate's subject alternative names covers the host, with
+   * a wildcard standing for exactly the first label ({@code *.example.com} covers {@code
+   * a.example.com}, not {@code example.com} or {@code a.b.example.com}).
+   *
+   * @param host the host name asked for
+   * @param alternativeNames the result of {@code X509Certificate.getSubjectAlternativeNames()}, may
+   *     be null
+   * @return true if a DNS name matches
+   */
+  static boolean dnsNamesMatch(String host, Collection<List<?>> alternativeNames) {
+    if (host == null || alternativeNames == null) {
+      return false;
+    }
+    String h = host.toLowerCase(Locale.ROOT);
+    for (List<?> entry : alternativeNames) {
+      // type 2 is a dNSName
+      if (entry.size() < 2 || !Integer.valueOf(2).equals(entry.get(0))) {
+        continue;
+      }
+      String name = String.valueOf(entry.get(1)).toLowerCase(Locale.ROOT);
+      if (name.equals(h)) {
+        return true;
+      }
+      if (name.startsWith("*.") && name.length() > 3) {
+        int dot = h.indexOf('.');
+        if (dot > 0 && h.substring(dot).equals(name.substring(1))) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
