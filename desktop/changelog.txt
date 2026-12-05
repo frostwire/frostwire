@@ -54,6 +54,7 @@ FrostWire 7.2.0 DEC/03/2026
    - fix:clicking the Save location link in Transfer Details no longer freezes the window for a moment while the torrent engine is busy — the folder is worked out beforehand
    - fix:the first time the Library tab is opened no longer freezes the window for a moment on slow computers while the file table's header icon loads — it is loaded at startup with the other images
    - fix:on Windows, FrostWire now recognizes a connected VPN from its network adapter (WireGuard based VPNs such as NordLynx, Mullvad, Proton, Surfshark and others, TAP and Wintun adapters, corporate clients), so VPN-Drop protection no longer holds BitTorrent back with "VPN Off: BitTorrent disabled" while your VPN is connected
+   - fix:when VPN-Drop protection holds BitTorrent back, the message says that FrostWire does not detect a VPN connection (it used to say your VPN is disconnected, even when it was connected) and tells you to choose "Disable VPN-Drop protection" and where to turn it back on
 
 FrostWire 7.1.6 NOV/26/2026
    - fix:the first search suggestion painted after starting FrostWire no longer freezes the window while Java links its record comparison code (#1563)

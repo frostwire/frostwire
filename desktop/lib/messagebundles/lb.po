@@ -3362,8 +3362,12 @@ msgid "VPN-Drop Protection Active"
 msgstr "VPN-Drop-Schutz aktiv"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:61
-msgid "BitTorrent is off because your VPN is disconnected"
-msgstr "BitTorrent ass aus well deng VPN getrennt ass"
+msgid "BitTorrent is off because FrostWire does not detect a VPN connection"
+msgstr "BitTorrent ass aus, well FrostWire keng VPN-Verbindung erkennt"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
+msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
+msgstr "Wann däi VPN verbonnen ass, erkennt FrostWire en eventuell net. Wiel \"VPN-Drop-Schutz desaktivéieren\" hei drënner; du kanns et an den Optiounen erëm aschalten"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""

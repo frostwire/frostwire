@@ -74,7 +74,7 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
           labelPanel.add(
               new JLabel(
                   "<html><p><strong>"
-                      + tr("BitTorrent is off because your VPN is disconnected")
+                      + tr("BitTorrent is off because FrostWire does not detect a VPN connection")
                       + "</strong></p></html>"),
               "wrap");
           labelPanel.add(
@@ -83,6 +83,14 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
                       + tr(
                           "Check the status of your VPN connection or disable the VPN-Drop Protection")
                       + ".</p></html>"),
+              "wrap");
+          // A VPN that is connected but not recognized looks the same as no VPN: say how to get
+          // out of it. Plain text that wraps, no HTML view to build.
+          labelPanel.add(
+              new MultiLineLabel(
+                  tr(
+                      "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"),
+                  480),
               "wrap");
           JPanel upperPanel = new JPanel(new MigLayout());
           upperPanel.add(icon);
@@ -135,7 +143,7 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
           panel.add(buttonsPanel, "growx");
           // Add it to the dialog
           dialog.add(panel);
-          dialog.setPreferredSize(new Dimension(700, 225));
+          dialog.setPreferredSize(new Dimension(700, 265));
           // Takes no drops: no drag-and-drop registration with the OS when realized (#1471).
           DropTargets.removeAll(dialog);
           dialog.pack();
