@@ -52,6 +52,7 @@ FrostWire 7.2.0 DEC/03/2026
    - change:freeze reports caused by the system's input method (a key press waiting on the Windows text input service, or macOS listing the installed input methods on the first mouse move) are no longer sent, since FrostWire does not run in them
    - change:FrostWire's own sources are compiled as UTF-8 instead of Latin-1, so names with accents are no longer garbled in the program
    - fix:clicking the Save location link in Transfer Details no longer freezes the window for a moment while the torrent engine is busy — the folder is worked out beforehand
+   - fix:the first time the Library tab is opened no longer freezes the window for a moment on slow computers while the file table's header icon loads — it is loaded at startup with the other images
 
 FrostWire 7.1.6 NOV/26/2026
    - fix:the first search suggestion painted after starting FrostWire no longer freezes the window while Java links its record comparison code (#1563)

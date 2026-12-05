@@ -365,19 +365,41 @@ class ResourceManagerAnimatedImagePreloadTest {
     assertEquals(new TreeSet<>(ResourceManager.LIBRARY_TREE_THEME_IMAGES), icons);
   }
 
-  /** The preload list names exactly the icons PaymentOptionsRenderer loads. */
+  /**
+   * The preload list names exactly the icons PaymentOptionsRenderer and the Library file table's
+   * column headers (LibraryFilesTableDataLine) load.
+   */
   @Test
-  void theLibraryPaymentPreloadListMatchesPaymentOptionsRenderer() throws IOException {
-    Matcher m =
-        THEME_IMAGE_LITERAL.matcher(
-            Files.readString(
-                Path.of("src/main/java/com/frostwire/gui/bittorrent/PaymentOptionsRenderer.java"),
-                StandardCharsets.UTF_8));
+  void theLibraryTablePreloadListMatchesItsRenderersAndHeaders() throws IOException {
     Set<String> icons = new TreeSet<>();
-    while (m.find()) {
-      icons.add(m.group(1));
+    for (String file :
+        new String[] {
+          "src/main/java/com/frostwire/gui/bittorrent/PaymentOptionsRenderer.java",
+          "src/main/java/com/frostwire/gui/library/LibraryFilesTableDataLine.java"
+        }) {
+      Matcher m =
+          THEME_IMAGE_LITERAL.matcher(Files.readString(Path.of(file), StandardCharsets.UTF_8));
+      while (m.find()) {
+        icons.add(m.group(1));
+      }
     }
     assertEquals(new TreeSet<>(ResourceManager.LIBRARY_TABLE_THEME_IMAGES), icons);
+  }
+
+  /**
+   * Icebase #24e300c483af: building the Library's file table on the EDT (first visit to the tab)
+   * read the Icon column's header image from the jar. The startup preload loads it.
+   */
+  @Test
+  void theLibraryFileTableHeaderIconIsPreloadedOffTheEdt() throws Exception {
+    ResourceManager.forgetThemeImage("question_mark");
+
+    Thread worker = new Thread(ResourceManager::preloadStartupThemeImages, "startup");
+    worker.start();
+    worker.join(30_000);
+
+    assertTrue(
+        ResourceManager.isThemeImageCached("question_mark"), "question_mark was not preloaded");
   }
 
   /** The preload list names exactly the icons SourceRenderer loads. */

@@ -199,12 +199,20 @@ public final class ResourceManager {
           "DOWNLOAD_CLEAR_INACTIVE");
 
   /**
-   * The icons of the Library's Payment Options column (PaymentOptionsRenderer). Its constructor
-   * loaded all four from the jar and decoded them on the EDT while the Library's file table was
-   * built, the first time the Library was shown (Icebase #d4f9fdb2dd89, frostwire/frostwire#1578).
+   * The icons of the Library's file table: the Payment Options column (PaymentOptionsRenderer),
+   * whose constructor loaded all four from the jar and decoded them on the EDT while the table was
+   * built, the first time the Library was shown (Icebase #d4f9fdb2dd89, frostwire/frostwire#1578),
+   * and the header icon of the Icon column ({@code question_mark}, LibraryFilesTableDataLine),
+   * which the same table construction read from the jar on the EDT on a 2-CPU machine (Icebase
+   * #24e300c483af).
    */
   static final List<String> LIBRARY_TABLE_THEME_IMAGES =
-      List.of("bitcoin_enabled", "bitcoin_disabled", "paypal_enabled", "paypal_disabled");
+      List.of(
+          "bitcoin_enabled",
+          "bitcoin_disabled",
+          "paypal_enabled",
+          "paypal_disabled",
+          "question_mark");
 
   /**
    * The theme image the Library tree's Torrent Data folder node shows (SavedFilesDirectoryHolder).
