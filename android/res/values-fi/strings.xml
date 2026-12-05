@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">Käynnissä. FrostWire käyttää sitä I2P-torrenteihin.</string>
     <string name="i2p_builtin_router_summary_stopping">Pysähtyy…</string>
     <string name="i2p_builtin_router_summary_failed">Käynnistys epäonnistui: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">I2P-reititin: pois päältä. Avaa I2P-asetukset napauttamalla</string>
+    <string name="i2p_status_starting">I2P-reititin: käynnistyy… avaa I2P-asetukset napauttamalla</string>
+    <string name="i2p_status_running">I2P-reititin: käynnissä. Avaa I2P-asetukset napauttamalla</string>
+    <string name="i2p_status_stopping">I2P-reititin: pysähtyy…</string>
+    <string name="i2p_status_failed">I2P-reitittimen käynnistys epäonnistui: %1$s</string>
+    <string name="i2p_router_stopped">I2P-reititin pysähtyi</string>
 </resources>

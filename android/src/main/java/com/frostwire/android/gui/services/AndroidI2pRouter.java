@@ -8,6 +8,10 @@
 package com.frostwire.android.gui.services;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
+import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.util.SystemUtils;
@@ -73,20 +77,61 @@ public final class AndroidI2pRouter {
 
   /** Turns the router on if it is off. Returns false if it was not off. */
   public boolean turnOn() {
-    return router.turnOn();
+    boolean started = router.turnOn();
+    if (started) {
+      ConfigurationManager.instance()
+          .setBoolean(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_WAS_ON, true);
+    }
+    return started;
   }
 
-  /** Turns the router off (the engine goes back to the saved I2P settings). */
+  /**
+   * Turns the router off because the user asked (the engine goes back to the saved I2P settings);
+   * the status indicator is no longer shown for an off router.
+   */
   public boolean turnOff() {
+    ConfigurationManager.instance()
+        .setBoolean(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_WAS_ON, false);
     return router.turnOff();
   }
 
-  /** Stops the router if it is starting or running, for when the app shuts down. */
-  public static void stopIfCreated() {
+  /**
+   * True when the user turned the router on and has not turned it off since, so the transfers
+   * screen shows its status even while it is off (the system or the service stopped it).
+   */
+  public static boolean userWantsItOn() {
+    return ConfigurationManager.instance()
+        .getBoolean(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_WAS_ON);
+  }
+
+  /**
+   * Stops the router because its process-keeping service is going away. If it was starting or
+   * running, the user gets a short message so the stop is not silent, and the status indicator
+   * keeps showing it as off. Never creates the router.
+   *
+   * @param context any context of the app, for the message
+   */
+  public static void onServiceDestroyed(Context context) {
     AndroidI2pRouter r = peek();
-    if (r != null) {
-      r.turnOff();
+    if (r != null && r.stopKeepingUserChoice()) {
+      new Handler(Looper.getMainLooper())
+          .post(
+              () ->
+                  Toast.makeText(
+                          context.getApplicationContext(),
+                          R.string.i2p_router_stopped,
+                          Toast.LENGTH_SHORT)
+                      .show());
     }
+  }
+
+  /** Stops a starting or running router without clearing the user's choice; true if it did. */
+  boolean stopKeepingUserChoice() {
+    I2pRouterLifecycle.State state = router.lifecycle().getState();
+    if (state != I2pRouterLifecycle.State.STARTING && state != I2pRouterLifecycle.State.STARTED) {
+      return false;
+    }
+    return router.turnOff();
   }
 
   private static void applyToEngine(Consumer<SettingsPack> fill) {

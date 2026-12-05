@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">Çalışıyor. FrostWire bunu I2P torrentleri için kullanır.</string>
     <string name="i2p_builtin_router_summary_stopping">Durduruluyor…</string>
     <string name="i2p_builtin_router_summary_failed">Başlatılamadı: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">I2P yönlendirici: kapalı. I2P ayarlarını açmak için dokunun</string>
+    <string name="i2p_status_starting">I2P yönlendirici: başlatılıyor… I2P ayarlarını açmak için dokunun</string>
+    <string name="i2p_status_running">I2P yönlendirici: çalışıyor. I2P ayarlarını açmak için dokunun</string>
+    <string name="i2p_status_stopping">I2P yönlendirici: durduruluyor…</string>
+    <string name="i2p_status_failed">I2P yönlendirici başlatılamadı: %1$s</string>
+    <string name="i2p_router_stopped">I2P yönlendirici durdu</string>
 </resources>

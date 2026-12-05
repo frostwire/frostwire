@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">Работи. FrostWire го използва за I2P торенти.</string>
     <string name="i2p_builtin_router_summary_stopping">Спиране…</string>
     <string name="i2p_builtin_router_summary_failed">Неуспешно стартиране: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">I2P рутер: изключен. Докоснете, за да отворите настройките на I2P</string>
+    <string name="i2p_status_starting">I2P рутер: стартиране… докоснете, за да отворите настройките на I2P</string>
+    <string name="i2p_status_running">I2P рутер: работи. Докоснете, за да отворите настройките на I2P</string>
+    <string name="i2p_status_stopping">I2P рутер: спиране…</string>
+    <string name="i2p_status_failed">I2P рутерът не успя да стартира: %1$s</string>
+    <string name="i2p_router_stopped">I2P рутерът спря</string>
 </resources>

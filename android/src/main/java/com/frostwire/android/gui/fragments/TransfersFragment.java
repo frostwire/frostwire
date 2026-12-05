@@ -52,6 +52,7 @@ import com.frostwire.android.gui.adapters.TransferListAdapter;
 import com.frostwire.android.gui.adapters.menu.SeedAction;
 import com.frostwire.android.gui.dialogs.HandpickedTorrentDownloadDialogOnFetch;
 import com.frostwire.android.gui.fragments.preference.TorrentPreferenceFragment;
+import com.frostwire.android.gui.services.AndroidI2pRouter;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.tasks.AsyncDownloadSoundcloudFromUrl;
 import com.frostwire.android.gui.transfers.TransferManager;
@@ -70,6 +71,7 @@ import com.frostwire.android.offers.FWBannerView;
 import com.frostwire.android.offers.HeaderBanner;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.i2p.I2pRouterLifecycle;
 import com.frostwire.transfers.Transfer;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Logger;
@@ -105,6 +107,9 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
   private RecyclerView.LayoutManager recyclerViewLayoutManager;
 
   private TextView textDHTPeers;
+  private TextView textI2pStatus;
+  private I2pRouterLifecycle i2pLifecycle;
+  private I2pRouterLifecycle.Listener i2pListener;
   private TextView textDownloads;
   private TextView textUploads;
   private ImageView vpnStatusIcon;
@@ -311,6 +316,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
       }
     }
     initTimerServiceSubscription();
+    bindI2pStatus();
     // Detail screens stop the list timer while they refresh the shared torrent state cache.
     // Force a list snapshot on return instead of waiting for the throttle's next tick.
     onTime(true);
@@ -319,6 +325,8 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
   @Override
   public void onDestroyView() {
     super.onDestroyView();
+    unbindI2pStatus();
+    textI2pStatus = null;
     if (subscription != null) {
       subscription.unsubscribe();
     }
@@ -342,6 +350,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
   @Override
   public void onPause() {
     super.onPause();
+    unbindI2pStatus();
     if (adapter != null) {
       adapter.dismissDialogs();
     }
@@ -862,6 +871,56 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
     }
   }
 
+  /**
+   * Shows the embedded I2P router's state in the status bar and follows it while this screen is
+   * resumed. The router is never created here: until something created it, it is off.
+   */
+  private void bindI2pStatus() {
+    unbindI2pStatus();
+    if (textI2pStatus == null) {
+      return;
+    }
+    AndroidI2pRouter router = AndroidI2pRouter.peek();
+    if (router != null) {
+      i2pLifecycle = router.lifecycle();
+      i2pListener =
+          (state, error) -> {
+            if (isAdded() && getActivity() != null) {
+              requireActivity().runOnUiThread(this::renderI2pStatus);
+            }
+          };
+      i2pLifecycle.addListener(i2pListener);
+    }
+    renderI2pStatus();
+  }
+
+  private void unbindI2pStatus() {
+    if (i2pLifecycle != null && i2pListener != null) {
+      i2pLifecycle.removeListener(i2pListener);
+    }
+    i2pLifecycle = null;
+    i2pListener = null;
+  }
+
+  private void renderI2pStatus() {
+    if (textI2pStatus == null) {
+      return;
+    }
+    I2pStatusIndicator indicator =
+        I2pStatusIndicator.of(
+            i2pLifecycle == null ? null : i2pLifecycle.getState(),
+            i2pLifecycle == null ? null : i2pLifecycle.getLastError(),
+            AndroidI2pRouter.userWantsItOn());
+    textI2pStatus.setVisibility(indicator.visible ? View.VISIBLE : View.GONE);
+    textI2pStatus.setTextColor(indicator.color);
+    String description =
+        indicator.error == null
+            ? getString(indicator.descriptionResId)
+            : getString(indicator.descriptionResId, indicator.error);
+    textI2pStatus.setContentDescription(description);
+    androidx.appcompat.widget.TooltipCompat.setTooltipText(textI2pStatus, description);
+  }
+
   private void onCheckDHT() {
     if (textDHTPeers == null || !TransfersFragment.this.isAdded() || !isBittorrentEngineStarted()) {
       return;
@@ -1043,6 +1102,18 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
                 SettingsActivity.EXTRA_SHOW_FRAGMENT_TITLE,
                 getString(R.string.torrent_preferences_header));
           }
+          ctx.startActivity(i);
+        });
+    textI2pStatus = findView(v, R.id.fragment_transfers_i2p_status);
+    textI2pStatus.setOnClickListener(
+        v13 -> {
+          Context ctx = v13.getContext();
+          Intent i = new Intent(ctx, SettingsActivity.class);
+          i.putExtra(
+              SettingsActivity.EXTRA_SHOW_FRAGMENT, TorrentPreferenceFragment.class.getName());
+          i.putExtra(
+              SettingsActivity.EXTRA_SHOW_FRAGMENT_TITLE,
+              getString(R.string.torrent_preferences_header));
           ctx.startActivity(i);
         });
     textDownloads = findView(v, R.id.fragment_transfers_text_downloads);

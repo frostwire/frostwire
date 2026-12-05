@@ -179,6 +179,18 @@
             android:text="@string/dht_contacts"
             android:textStyle="bold" />
 
+        <!-- Built-in I2P router status: shown only when the router matters -->
+        <TextView
+            android:id="@+id/fragment_transfers_i2p_status"
+            style="@style/TransfersIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:paddingEnd="8dp"
+            android:paddingStart="8dp"
+            android:text="@string/i2p_status_label"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

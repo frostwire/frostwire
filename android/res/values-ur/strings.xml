@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">چل رہا ہے۔ FrostWire اسے I2P ٹورنٹس کے لیے استعمال کرتا ہے۔</string>
     <string name="i2p_builtin_router_summary_stopping">رک رہا ہے…</string>
     <string name="i2p_builtin_router_summary_failed">شروع نہیں ہو سکا: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">I2P راؤٹر: بند۔ I2P کی ترتیبات کھولنے کے لیے ٹیپ کریں</string>
+    <string name="i2p_status_starting">I2P راؤٹر: شروع ہو رہا ہے… I2P کی ترتیبات کھولنے کے لیے ٹیپ کریں</string>
+    <string name="i2p_status_running">I2P راؤٹر: چل رہا ہے۔ I2P کی ترتیبات کھولنے کے لیے ٹیپ کریں</string>
+    <string name="i2p_status_stopping">I2P راؤٹر: رک رہا ہے…</string>
+    <string name="i2p_status_failed">I2P راؤٹر شروع نہیں ہو سکا: %1$s</string>
+    <string name="i2p_router_stopped">I2P راؤٹر رک گیا</string>
 </resources>

@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">يعمل. يستخدمه FrostWire لتورنتات I2P.</string>
     <string name="i2p_builtin_router_summary_stopping">جارٍ الإيقاف…</string>
     <string name="i2p_builtin_router_summary_failed">تعذّر البدء: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">موجّه I2P: متوقف. اضغط لفتح إعدادات I2P</string>
+    <string name="i2p_status_starting">موجّه I2P: جارٍ البدء… اضغط لفتح إعدادات I2P</string>
+    <string name="i2p_status_running">موجّه I2P: يعمل. اضغط لفتح إعدادات I2P</string>
+    <string name="i2p_status_stopping">موجّه I2P: جارٍ الإيقاف…</string>
+    <string name="i2p_status_failed">تعذّر بدء موجّه I2P: %1$s</string>
+    <string name="i2p_router_stopped">توقف موجّه I2P</string>
 </resources>

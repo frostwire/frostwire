@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">กำลังทำงาน FrostWire ใช้เราเตอร์นี้สำหรับทอร์เรนต์ I2P</string>
     <string name="i2p_builtin_router_summary_stopping">กำลังหยุด…</string>
     <string name="i2p_builtin_router_summary_failed">เริ่มไม่สำเร็จ: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">เราเตอร์ I2P: ปิด แตะเพื่อเปิดการตั้งค่า I2P</string>
+    <string name="i2p_status_starting">เราเตอร์ I2P: กำลังเริ่ม… แตะเพื่อเปิดการตั้งค่า I2P</string>
+    <string name="i2p_status_running">เราเตอร์ I2P: กำลังทำงาน แตะเพื่อเปิดการตั้งค่า I2P</string>
+    <string name="i2p_status_stopping">เราเตอร์ I2P: กำลังหยุด…</string>
+    <string name="i2p_status_failed">เริ่มเราเตอร์ I2P ไม่สำเร็จ: %1$s</string>
+    <string name="i2p_router_stopped">เราเตอร์ I2P หยุดทำงาน</string>
 </resources>

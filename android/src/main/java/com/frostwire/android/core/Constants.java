@@ -124,6 +124,14 @@ public final class Constants {
   public static final String PREF_KEY_NETWORK_I2P_BUILTIN_ROUTER =
       "frostwire.prefs.network.i2p_builtin_router";
 
+  /**
+   * Boolean preference, default false: the user turned FrostWire's own I2P router on and has not
+   * turned it off. It never starts the router; it only keeps the transfers screen's I2P indicator
+   * visible while the router is off because the app stopped it.
+   */
+  public static final String PREF_KEY_NETWORK_I2P_BUILTIN_WAS_ON =
+      "frostwire.prefs.network.i2p_builtin_router_was_on";
+
   /** String preference, default {@code 127.0.0.1}: host of the I2P router's SAM bridge. */
   public static final String PREF_KEY_NETWORK_I2P_HOSTNAME = "frostwire.prefs.network.i2p_hostname";
 

@@ -729,4 +729,11 @@
     <string name="i2p_builtin_router_summary_running">פועל. FrostWire משתמש בו עבור טורנטים של I2P.</string>
     <string name="i2p_builtin_router_summary_stopping">נעצר…</string>
     <string name="i2p_builtin_router_summary_failed">ההפעלה נכשלה: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">נתב I2P: כבוי. הקישו לפתיחת הגדרות I2P</string>
+    <string name="i2p_status_starting">נתב I2P: מתחיל… הקישו לפתיחת הגדרות I2P</string>
+    <string name="i2p_status_running">נתב I2P: פועל. הקישו לפתיחת הגדרות I2P</string>
+    <string name="i2p_status_stopping">נתב I2P: נעצר…</string>
+    <string name="i2p_status_failed">נתב I2P לא הצליח להתחיל: %1$s</string>
+    <string name="i2p_router_stopped">נתב I2P נעצר</string>
 </resources>

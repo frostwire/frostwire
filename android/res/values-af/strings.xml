@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">Loop. FrostWire gebruik dit vir I2P-torrents.</string>
     <string name="i2p_builtin_router_summary_stopping">Stop…</string>
     <string name="i2p_builtin_router_summary_failed">Kon nie begin nie: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">I2P-router: af. Tik om die I2P-instellings oop te maak</string>
+    <string name="i2p_status_starting">I2P-router: begin… tik om die I2P-instellings oop te maak</string>
+    <string name="i2p_status_running">I2P-router: loop. Tik om die I2P-instellings oop te maak</string>
+    <string name="i2p_status_stopping">I2P-router: stop…</string>
+    <string name="i2p_status_failed">I2P-router kon nie begin nie: %1$s</string>
+    <string name="i2p_router_stopped">I2P-router het gestop</string>
 </resources>

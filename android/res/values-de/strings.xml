@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">Läuft. FrostWire nutzt ihn für I2P-Torrents.</string>
     <string name="i2p_builtin_router_summary_stopping">Wird gestoppt …</string>
     <string name="i2p_builtin_router_summary_failed">Start fehlgeschlagen: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">I2P-Router: aus. Tippen, um die I2P-Einstellungen zu öffnen</string>
+    <string name="i2p_status_starting">I2P-Router: startet … tippen, um die I2P-Einstellungen zu öffnen</string>
+    <string name="i2p_status_running">I2P-Router: läuft. Tippen, um die I2P-Einstellungen zu öffnen</string>
+    <string name="i2p_status_stopping">I2P-Router: wird gestoppt …</string>
+    <string name="i2p_status_failed">Der I2P-Router konnte nicht starten: %1$s</string>
+    <string name="i2p_router_stopped">I2P-Router gestoppt</string>
 </resources>

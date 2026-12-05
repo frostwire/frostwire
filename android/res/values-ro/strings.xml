@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">Rulează. FrostWire îl folosește pentru torrentele I2P.</string>
     <string name="i2p_builtin_router_summary_stopping">Se oprește…</string>
     <string name="i2p_builtin_router_summary_failed">Nu a putut porni: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">Router I2P: oprit. Atinge pentru setările I2P</string>
+    <string name="i2p_status_starting">Router I2P: se pornește… atinge pentru setările I2P</string>
+    <string name="i2p_status_running">Router I2P: rulează. Atinge pentru setările I2P</string>
+    <string name="i2p_status_stopping">Router I2P: se oprește…</string>
+    <string name="i2p_status_failed">Routerul I2P nu a putut porni: %1$s</string>
+    <string name="i2p_router_stopped">Routerul I2P s-a oprit</string>
 </resources>

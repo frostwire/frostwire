@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">Beží. FrostWire ho používa pre torrenty I2P.</string>
     <string name="i2p_builtin_router_summary_stopping">Zastavuje sa…</string>
     <string name="i2p_builtin_router_summary_failed">Spustenie zlyhalo: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">Router I2P: vypnutý. Ťuknutím otvoríte nastavenia I2P</string>
+    <string name="i2p_status_starting">Router I2P: spúšťa sa… ťuknutím otvoríte nastavenia I2P</string>
+    <string name="i2p_status_running">Router I2P: beží. Ťuknutím otvoríte nastavenia I2P</string>
+    <string name="i2p_status_stopping">Router I2P: zastavuje sa…</string>
+    <string name="i2p_status_failed">Router I2P sa nepodarilo spustiť: %1$s</string>
+    <string name="i2p_router_stopped">Router I2P sa zastavil</string>
 </resources>

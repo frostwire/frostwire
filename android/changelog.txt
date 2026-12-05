@@ -1,6 +1,7 @@
 FrostWire 3.3.1 build 783 UNRELEASED
+  - new:a small I2P label in the status bar of the Transfers screen shows FrostWire's own I2P router: green running, amber starting or stopping, red when it could not start, grey off; tap it to open the I2P settings. The router stops when FrostWire's background service stops, and FrostWire now says so with a short message and keeps the label up
   - new:FrostWire can run its own I2P router and use it for I2P torrents instead of an external router app: turn on Built-in I2P router in Settings, Torrent, when you want it. It never starts by itself, uses battery and data while it runs, and stops when FrostWire shuts down; turned off, FrostWire goes back to the external router settings. The app grows by about 1.4 MB for it
-  - update:jlibtorrent 2.1.3.1, which can report the I2P address of an I2P peer, the first step to showing I2P peers in the Android transfer details (shared code)
+  - update:jlibtorrent 2.1.3.2, which can report the I2P address of an I2P peer, the first step to showing I2P peers in the Android transfer details, and has libtorrent's new per-torrent network flags (allow I2P peers, allow clearnet peers) (shared code)
   - new:choose the networks a torrent may use, as on the desktop: Mixed, I2P only or Clearnet only, from the transfer's menu; the transfers list tags torrents that are not Mixed and says when an I2P only torrent is on hold because I2P is off or its router is not reachable
   - new:the Peers tab of a transfer shows the I2P address (.b32.i2p) of the peers that are on I2P, and tells them apart (shared code)
   - new:the Details tab of a transfer shows its network (Mixed, I2P only or Clearnet only), lets you change it, and says why an I2P only torrent is on hold

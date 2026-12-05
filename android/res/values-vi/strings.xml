@@ -728,4 +728,11 @@
     <string name="i2p_builtin_router_summary_running">Đang chạy. FrostWire dùng nó cho torrent I2P.</string>
     <string name="i2p_builtin_router_summary_stopping">Đang dừng…</string>
     <string name="i2p_builtin_router_summary_failed">Không thể khởi động: %1$s</string>
+    <string name="i2p_status_label">I2P</string>
+    <string name="i2p_status_off">Bộ định tuyến I2P: tắt. Chạm để mở cài đặt I2P</string>
+    <string name="i2p_status_starting">Bộ định tuyến I2P: đang khởi động… chạm để mở cài đặt I2P</string>
+    <string name="i2p_status_running">Bộ định tuyến I2P: đang chạy. Chạm để mở cài đặt I2P</string>
+    <string name="i2p_status_stopping">Bộ định tuyến I2P: đang dừng…</string>
+    <string name="i2p_status_failed">Bộ định tuyến I2P không khởi động được: %1$s</string>
+    <string name="i2p_router_stopped">Bộ định tuyến I2P đã dừng</string>
 </resources>

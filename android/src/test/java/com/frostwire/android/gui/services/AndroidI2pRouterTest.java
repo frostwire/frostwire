@@ -8,13 +8,19 @@
 package com.frostwire.android.gui.services;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
+import com.frostwire.i2p.EmbeddedI2pRouter;
+import com.frostwire.i2p.I2pRouterLifecycle;
 import com.frostwire.jlibtorrent.SettingsPack;
 import com.frostwire.jlibtorrent.swig.settings_pack;
 import org.junit.Test;
@@ -83,9 +89,54 @@ public class AndroidI2pRouterTest {
   }
 
   @Test
-  public void stopIfCreatedDoesNotCreateTheRouter() {
+  public void theServiceGoingAwayNeverCreatesTheRouter() {
     assertNull(AndroidI2pRouter.peek());
-    AndroidI2pRouter.stopIfCreated();
+    AndroidI2pRouter.onServiceDestroyed(null);
     assertNull(AndroidI2pRouter.peek());
+  }
+
+  private static final class Runner implements I2pRouterLifecycle.Runner {
+    final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+
+    @Override
+    public void start() throws Exception {
+      release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    @Override
+    public void stop() {}
+  }
+
+  @Test
+  public void theUsersChoiceIsRememberedByTurnOnAndForgottenByTurnOffButNotByAServiceStop()
+      throws Exception {
+    try (MockedStatic<ConfigurationManager> configurations =
+        mockStatic(ConfigurationManager.class)) {
+      ConfigurationManager cm = mock(ConfigurationManager.class);
+      configurations.when(ConfigurationManager::instance).thenReturn(cm);
+      Runner runner = new Runner();
+      AndroidI2pRouter router =
+          new AndroidI2pRouter(
+              new EmbeddedI2pRouter(runner, fill -> {}, () -> 1, (s, p) -> {}, s -> {}));
+
+      assertFalse("nothing to stop yet", router.stopKeepingUserChoice());
+
+      assertTrue(router.turnOn());
+      verify(cm).setBoolean(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_WAS_ON, true);
+      // a service stop while it is starting stops it and leaves the choice alone
+      assertTrue(router.stopKeepingUserChoice());
+      verify(cm, never()).setBoolean(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_WAS_ON, false);
+      runner.release.countDown();
+      long end = System.currentTimeMillis() + 10_000;
+      while (router.lifecycle().getState() != I2pRouterLifecycle.State.OFF
+          && System.currentTimeMillis() < end) {
+        Thread.sleep(5);
+      }
+      assertEquals(I2pRouterLifecycle.State.OFF, router.lifecycle().getState());
+      assertFalse("already off: no message", router.stopKeepingUserChoice());
+
+      router.turnOff();
+      verify(cm).setBoolean(Constants.PREF_KEY_NETWORK_I2P_BUILTIN_WAS_ON, false);
+    }
   }
 }
