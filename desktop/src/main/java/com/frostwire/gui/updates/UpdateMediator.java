@@ -213,15 +213,15 @@ public final class UpdateMediator {
   //    }
 
   /**
-   * Returns true when the MD5 of the last downloaded installer equals the one announced for the
-   * latest update.
+   * Returns true when the digest (SHA-256, or MD5 for an old feed) of the last downloaded installer
+   * equals the one announced for the latest update.
    */
   public boolean isUpdateDownloaded() {
     if (latestMsg == null) {
       return false;
     }
-    String lastMD5 = InstallerUpdater.getLastMD5();
-    return lastMD5 != null && lastMD5.equalsIgnoreCase(latestMsg.getRemoteMD5().trim());
+    String lastDigest = InstallerUpdater.getLastDigest();
+    return lastDigest != null && latestMsg.digestMatches(lastDigest);
   }
 
   private File getUpdateBinaryFile() {

@@ -110,7 +110,7 @@ class UpdateMessageReaderTest {
             "<message type=\"update\" value=\"New build\" valueInstallerReady=\"Ready\""
                 + " version=\"9.9.9\" build=\"9999\" url=\"https://example.com/dl\""
                 + " torrent=\"http://example.com/a.torrent\" installerUrl=\"https://example.com/a.dmg\""
-                + " saveAs=\"FrostWire.dmg\" md5=\"abcdef\" showOnce=\"true\" language=\"*\" />");
+                + " saveAs=\"FrostWire.dmg\" md5=\"abcdef\" sha256=\"abc123\" showOnce=\"true\" language=\"*\" />");
     assertTrue(reader.hasUpdateMessage());
     UpdateMessage m = reader.getUpdateMessage();
     assertEquals("update", m.getMessageType());
@@ -123,6 +123,7 @@ class UpdateMessageReaderTest {
     assertEquals("https://example.com/a.dmg", m.getInstallerUrl());
     assertEquals("FrostWire.dmg", m.getSaveAs());
     assertEquals("ABCDEF", m.getRemoteMD5());
+    assertEquals("ABC123", m.getRemoteSHA256());
     assertTrue(m.isShownOnce());
     assertEquals("*", m.getLanguage());
   }

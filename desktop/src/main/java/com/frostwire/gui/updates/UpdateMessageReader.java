@@ -356,6 +356,9 @@ final class UpdateMessageReader implements ContentHandler {
       _bufferMessage.setVersion(version);
       _bufferMessage.setBuild(build);
       _bufferMessage.setSaveAs(saveAs);
+      if (atts.getValue("sha256") != null) {
+        _bufferMessage.setRemoteSHA256(atts.getValue("sha256"));
+      }
       if (atts.getValue("md5") != null) {
         _bufferMessage.setRemoteMD5(atts.getValue("md5"));
         // LOG.debug("UpdateMessageReader.startElement overlay md5=" + atts.getValue("md5"));

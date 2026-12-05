@@ -66,6 +66,12 @@ class InstallerUpdaterTest {
     return String.format("%032x", new BigInteger(1, digest));
   }
 
+  private static String sha256(String content) throws Exception {
+    byte[] digest =
+        MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8));
+    return String.format("%064x", new BigInteger(1, digest));
+  }
+
   private static File write(String name, String content) throws Exception {
     File f = new File(UpdateSettings.UPDATES_DIR, name);
     Files.writeString(f.toPath(), content);
@@ -223,5 +229,42 @@ class InstallerUpdaterTest {
     Files.delete(UpdateSettings.UPDATES_DIR.toPath());
     new InstallerUpdater(updateWithMd5(md5("x")), false).run();
     assertFalse(InstallerUpdater.isDownloadingUpdate());
+  }
+
+  @Test
+  void anAnnouncedSha256IsTheOnlyDigestThatCounts() throws Exception {
+    File installer = write("FrostWire-9.9.9.dmg", "new installer");
+    UpdateMessage m = updateWithMd5(md5("some other installer"));
+    m.setRemoteSHA256(sha256("new installer"));
+    m.setInstallerUrl("https://example.com/dl/FrostWire-9.9.9.dmg");
+    new InstallerUpdater(m, true).cleanupInvalidUpdates(false);
+    assertTrue(installer.exists(), "the SHA-256 matches, a wrong MD5 next to it does not matter");
+    assertTrue(m.installerMatches(installer));
+  }
+
+  @Test
+  void aMatchingMd5CannotStandInForAWrongSha256() throws Exception {
+    File installer = write("FrostWire-9.9.9.dmg", "tampered installer");
+    UpdateMessage m = updateWithMd5(md5("tampered installer"));
+    m.setRemoteSHA256(sha256("new installer"));
+    m.setInstallerUrl("https://example.com/dl/FrostWire-9.9.9.dmg");
+    assertFalse(m.installerMatches(installer), "no fallback to the weaker digest");
+    new InstallerUpdater(m, true).cleanupInvalidUpdates(false);
+    assertFalse(installer.exists(), "removed: it is not the announced installer");
+  }
+
+  @Test
+  void aMalformedSha256MatchesNothingInsteadOfFallingBackToMd5() throws Exception {
+    File installer = write("FrostWire-9.9.9.dmg", "new installer");
+    UpdateMessage m = updateWithMd5(md5("new installer"));
+    m.setRemoteSHA256("not-a-hash");
+    assertFalse(m.installerMatches(installer));
+  }
+
+  @Test
+  void aFeedWithoutSha256StillVerifiesWithTheMd5() throws Exception {
+    File installer = write("FrostWire-9.9.9.dmg", "new installer");
+    assertTrue(updateWithMd5(md5("new installer")).installerMatches(installer));
+    assertFalse(updateWithMd5(md5("other")).installerMatches(installer));
   }
 }

@@ -21,7 +21,6 @@ package com.frostwire.gui.updates;
 import static com.frostwire.jlibtorrent.alerts.AlertType.*;
 
 import com.frostwire.bittorrent.BTEngine;
-import com.frostwire.gui.DigestUtils;
 import com.frostwire.jlibtorrent.*;
 import com.frostwire.jlibtorrent.alerts.Alert;
 import com.frostwire.jlibtorrent.alerts.AlertType;
@@ -48,7 +47,7 @@ import javax.swing.*;
  */
 class InstallerUpdater implements Runnable {
   private static final Logger LOG = Logger.getLogger(InstallerUpdater.class);
-  private static String lastMD5;
+  private static String lastDigest;
   private static boolean isDownloadingUpdate = false;
   private static int downloadProgress = 0;
   private final UpdateMessage updateMessage;
@@ -101,8 +100,9 @@ class InstallerUpdater implements Runnable {
     System.out.println(buf);
   }
 
-  static String getLastMD5() {
-    return lastMD5;
+  /** The digest of the last installer found on disk, with the algorithm its feed announced. */
+  static String getLastDigest() {
+    return lastDigest;
   }
 
   private static void downloadTorrentFile(String torrentURL, File saveLocation) throws IOException {
@@ -484,15 +484,15 @@ class InstallerUpdater implements Runnable {
     if (files == null || files.length == 0) {
       return;
     }
-    String currentMD5 = updateMessage.getRemoteMD5();
+    String expectedDigest = updateMessage.expectedInstallerDigest();
     String installerFilename = UpdateMediator.getInstallerFilename(updateMessage);
     for (File file : files) {
       try {
         if (keepPartialInstaller && file.getName().equals(installerFilename)) {
           continue;
         }
-        String fileMD5 = DigestUtils.getMD5(file);
-        if (!DigestUtils.compareMD5(currentMD5, fileMD5)) {
+        String fileDigest = updateMessage.installerDigest(file);
+        if (!updateMessage.digestMatches(fileDigest)) {
           System.out.println(
               "InstallerUpdater.cleanupInvalidUpdates() -> removed "
                   + file.getName()
@@ -506,12 +506,12 @@ class InstallerUpdater implements Runnable {
                     + updateMessage.getInstallerUrl());
           }
           System.out.println(
-              "InstallerUpdater.cleanupInvalidUpdates() -> expected MD5="
-                  + currentMD5.toLowerCase()
+              "InstallerUpdater.cleanupInvalidUpdates() -> expected digest="
+                  + expectedDigest.toLowerCase()
                   + " vs "
                   + file.getName()
-                  + " MD5="
-                  + fileMD5
+                  + " digest="
+                  + fileDigest
                   + "\n");
           file.delete();
         }
@@ -534,23 +534,23 @@ class InstallerUpdater implements Runnable {
     }
     executableFile = f;
     try {
-      lastMD5 = DigestUtils.getMD5(f);
-      boolean result = DigestUtils.compareMD5(lastMD5, updateMessage.getRemoteMD5());
+      lastDigest = updateMessage.installerDigest(f);
+      boolean result = updateMessage.digestMatches(lastDigest);
       if (!result) {
         System.out.println(
-            "InstallerUpdater.checkIfDownloaded() - MD5 check failed. expected MD5="
-                + updateMessage.getRemoteMD5().toLowerCase()
+            "InstallerUpdater.checkIfDownloaded() - digest check failed. expected digest="
+                + updateMessage.expectedInstallerDigest().toLowerCase()
                 + " vs "
                 + f.getName()
-                + " MD5="
-                + lastMD5.toLowerCase()
+                + " digest="
+                + String.valueOf(lastDigest).toLowerCase()
                 + " (file size: "
                 + f.length()
                 + " bytes)");
       }
       return result;
     } catch (Throwable e) {
-      LOG.error("Error checking update MD5", e);
+      LOG.error("Error checking the update digest", e);
       return false;
     }
   }
