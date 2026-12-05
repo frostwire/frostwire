@@ -35,6 +35,7 @@ import com.frostwire.android.gui.util.OffMainQuery;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
 import com.frostwire.android.util.SystemUtils;
+import com.frostwire.bittorrent.I2pAwarePeerInfo;
 import com.frostwire.jlibtorrent.PeerInfo;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -106,7 +107,7 @@ public class TransferDetailPeersFragment extends AbstractTransferDetailFragment 
       // (frostwire/frostwire#1373).
       final UIBittorrentDownload download = uiBittorrentDownload;
       peersQuery.run(
-          () -> download.getDl().getTorrentHandle().peerInfo(),
+          () -> I2pAwarePeerInfo.peersOf(download.getDl().getTorrentHandle()),
           peerInfos -> {
             if (!isAdded() || adapter == null) {
               return;
@@ -175,9 +176,14 @@ public class TransferDetailPeersFragment extends AbstractTransferDetailFragment 
       this.offset = offset;
       Resources r = itemView.getResources();
 
-      String address = peer.ip();
+      String i2pAddress =
+          peer instanceof I2pAwarePeerInfo ? ((I2pAwarePeerInfo) peer).i2pAddress() : null;
       addressTextView.setText(
-          connectionTypeAsString(peer.connectionType(), peer.flags()) + "://" + address);
+          I2pAwarePeerInfo.addressText(
+              peer.flags(),
+              connectionTypeAsString(peer.connectionType(), peer.flags()),
+              peer.ip(),
+              i2pAddress));
 
       // int rtt = peer.getRtt();
       // rttTextView.setText(r.getString(R.string.rtt_ms, rtt));
@@ -257,10 +263,24 @@ public class TransferDetailPeersFragment extends AbstractTransferDetailFragment 
     }
   }
 
+  /**
+   * What tells one peer from another in the list: an I2P peer has no IP endpoint (they all read the
+   * same), so its b32 address is its identity; any other peer is its endpoint.
+   */
+  static String identityOf(PeerInfo peer) {
+    if (peer instanceof I2pAwarePeerInfo) {
+      String i2pAddress = ((I2pAwarePeerInfo) peer).i2pAddress();
+      if (i2pAddress != null) {
+        return i2pAddress;
+      }
+    }
+    return peer.ip();
+  }
+
   private static final class PeerInfoItemCallback extends DiffUtil.ItemCallback<PeerInfo> {
     @Override
     public boolean areItemsTheSame(PeerInfo oldItem, PeerInfo newItem) {
-      return oldItem.ip().equals(newItem.ip());
+      return identityOf(oldItem).equals(identityOf(newItem));
     }
 
     @Override

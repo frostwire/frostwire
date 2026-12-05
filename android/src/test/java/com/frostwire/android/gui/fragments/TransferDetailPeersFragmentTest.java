@@ -8,6 +8,7 @@
 package com.frostwire.android.gui.fragments;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -107,5 +108,29 @@ public class TransferDetailPeersFragmentTest {
     int before = queriesRun;
     fragment.onTime();
     assertEquals(before + 1, queriesRun);
+  }
+
+  @Test
+  public void i2pPeersAreToldApartByTheirAddressNotTheirIdenticalEndpoint() {
+    com.frostwire.bittorrent.I2pAwarePeerInfo a =
+        mock(com.frostwire.bittorrent.I2pAwarePeerInfo.class);
+    com.frostwire.bittorrent.I2pAwarePeerInfo b =
+        mock(com.frostwire.bittorrent.I2pAwarePeerInfo.class);
+    when(a.ip()).thenReturn("0.0.0.0:0");
+    when(b.ip()).thenReturn("0.0.0.0:0");
+    when(a.i2pAddress()).thenReturn("aaaa.b32.i2p");
+    when(b.i2pAddress()).thenReturn("bbbb.b32.i2p");
+    assertEquals("aaaa.b32.i2p", TransferDetailPeersFragment.identityOf(a));
+    assertNotEquals(
+        TransferDetailPeersFragment.identityOf(a), TransferDetailPeersFragment.identityOf(b));
+
+    // a peer without a known destination, or not on I2P, is its endpoint
+    com.frostwire.bittorrent.I2pAwarePeerInfo unknown =
+        mock(com.frostwire.bittorrent.I2pAwarePeerInfo.class);
+    when(unknown.ip()).thenReturn("0.0.0.0:0");
+    assertEquals("0.0.0.0:0", TransferDetailPeersFragment.identityOf(unknown));
+    com.frostwire.jlibtorrent.PeerInfo clearnet = mock(com.frostwire.jlibtorrent.PeerInfo.class);
+    when(clearnet.ip()).thenReturn("1.2.3.4:6881");
+    assertEquals("1.2.3.4:6881", TransferDetailPeersFragment.identityOf(clearnet));
   }
 }
