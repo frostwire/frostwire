@@ -233,7 +233,7 @@ public final class JdkHttpClient extends AbstractHttpClient {
           }
           baf.append(buffer, 0, read);
         }
-        result = new String(baf.toByteArray());
+        result = new String(baf.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
         onComplete();
       }
     } catch (Exception e) {
@@ -290,17 +290,43 @@ public final class JdkHttpClient extends AbstractHttpClient {
     return prefix + ((rangeLength > -1) ? (rangeStart + rangeLength) : "");
   }
 
-  private void checkRangeSupport(long rangeStart, URLConnection conn)
+  /**
+   * A resumed download appends to the partial file, so only a 206 whose Content-Range starts where
+   * the partial file ends is acceptable. A 200 with the whole body (a server or CDN that says
+   * {@code Accept-Ranges: bytes} and then ignores the Range header) would be appended after the
+   * partial bytes and corrupt the file silently.
+   */
+  private void checkRangeSupport(long rangeStart, int responseCode, URLConnection conn)
       throws RangeNotSupportedException {
-    boolean hasContentRange = conn.getHeaderField("Content-Range") != null;
-    boolean hasAcceptRanges =
-        conn.getHeaderField("Accept-Ranges") != null
-            && conn.getHeaderField("Accept-Ranges").equals("bytes");
-    if (rangeStart > 0 && !hasContentRange && !hasAcceptRanges) {
+    if (rangeStart <= 0) {
+      return;
+    }
+    if (responseCode != HttpURLConnection.HTTP_PARTIAL
+        || contentRangeStart(conn.getHeaderField("Content-Range")) != rangeStart) {
       RangeNotSupportedException rangeNotSupportedException =
-          new RangeNotSupportedException("Server does not support bytes range request");
+          new RangeNotSupportedException(
+              "Server did not answer the bytes range request from " + rangeStart);
       onError(rangeNotSupportedException);
       throw rangeNotSupportedException;
+    }
+  }
+
+  private static final java.util.regex.Pattern CONTENT_RANGE =
+      java.util.regex.Pattern.compile("(?i)^\\s*bytes\\s+(\\d+)-\\d+/(\\d+|\\*)\\s*$");
+
+  /** The first byte of a {@code Content-Range: bytes 5-9/10} header, or -1 if it is absent. */
+  static long contentRangeStart(String contentRange) {
+    if (contentRange == null) {
+      return -1;
+    }
+    java.util.regex.Matcher m = CONTENT_RANGE.matcher(contentRange);
+    if (!m.matches()) {
+      return -1;
+    }
+    try {
+      return Long.parseLong(m.group(1));
+    } catch (NumberFormatException tooBig) {
+      return -1;
     }
   }
 
@@ -361,38 +387,45 @@ public final class JdkHttpClient extends AbstractHttpClient {
       // put down here so it can overwrite any of the previous headers.
       setCustomHeaders(conn, customHeaders);
     }
-    InputStream in = conn.getInputStream();
-    if ("gzip".equals(conn.getContentEncoding())) {
-      in = new GZIPInputStream(in);
-    }
-    int httpResponseCode = getResponseCode(conn);
-    if (httpResponseCode != HttpURLConnection.HTTP_OK
-        && httpResponseCode != HttpURLConnection.HTTP_PARTIAL
-        && httpResponseCode != HttpURLConnection.HTTP_MOVED_TEMP
-        && httpResponseCode != HttpURLConnection.HTTP_MOVED_PERM) {
-      throw new ResponseCodeNotSupportedException(httpResponseCode);
-    }
-    onHeaders(conn.getHeaderFields());
-    checkRangeSupport(rangeStart, conn);
+    InputStream raw = null;
+    InputStream in = null;
     try {
-      byte[] b = new byte[4096];
-      int n;
-      while (!canceled && (n = in.read(b, 0, b.length)) != -1) {
-        if (!canceled) {
-          out.write(b, 0, n);
-          onData(b, 0, n);
+      raw = conn.getInputStream();
+      in = raw;
+      if ("gzip".equals(conn.getContentEncoding())) {
+        in = new GZIPInputStream(raw);
+      }
+      int httpResponseCode = getResponseCode(conn);
+      if (httpResponseCode != HttpURLConnection.HTTP_OK
+          && httpResponseCode != HttpURLConnection.HTTP_PARTIAL
+          && httpResponseCode != HttpURLConnection.HTTP_MOVED_TEMP
+          && httpResponseCode != HttpURLConnection.HTTP_MOVED_PERM) {
+        throw new ResponseCodeNotSupportedException(httpResponseCode);
+      }
+      onHeaders(conn.getHeaderFields());
+      checkRangeSupport(rangeStart, httpResponseCode, conn);
+      try {
+        byte[] b = new byte[4096];
+        int n;
+        while (!canceled && (n = in.read(b, 0, b.length)) != -1) {
+          if (!canceled) {
+            out.write(b, 0, n);
+            onData(b, 0, n);
+          }
         }
+        closeQuietly(out);
+        if (canceled) {
+          onCancel();
+        } else {
+          onComplete();
+        }
+      } catch (Exception e) {
+        onError(e);
       }
-      closeQuietly(out);
-      if (canceled) {
-        onCancel();
-      } else {
-        onComplete();
-      }
-    } catch (Exception e) {
-      onError(e);
     } finally {
+      // every way out, including the status and range refusals above, ends the connection
       closeQuietly(in);
+      closeQuietly(raw);
       closeQuietly(conn);
     }
   }

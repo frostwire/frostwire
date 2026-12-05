@@ -87,6 +87,20 @@ final class JdkHttpClientTest {
             reply(ex, 200, all);
           }
         });
+    // says it supports ranges and then sends the whole file with a 200
+    server.createContext(
+        "/lyingrange",
+        ex -> {
+          ex.getResponseHeaders().add("Accept-Ranges", "bytes");
+          reply(ex, 200, "0123456789".getBytes(StandardCharsets.UTF_8));
+        });
+    // a 206 that starts somewhere else than where we asked
+    server.createContext(
+        "/wrongrange",
+        ex -> {
+          ex.getResponseHeaders().add("Content-Range", "bytes 0-9/10");
+          reply(ex, 206, "0123456789".getBytes(StandardCharsets.UTF_8));
+        });
     server.createContext(
         "/norange", ex -> reply(ex, 200, "0123456789".getBytes(StandardCharsets.UTF_8)));
     server.createContext(
@@ -263,6 +277,38 @@ final class JdkHttpClientTest {
     Files.writeString(f.toPath(), "garbage");
     client.save(base + "/range", f, false);
     assertEquals("0123456789", Files.readString(f.toPath()));
+  }
+
+  /**
+   * The server advertises Accept-Ranges: bytes but answers the ranged request with 200 and the
+   * whole body: appending it after the partial bytes would corrupt the file.
+   */
+  @Test
+  void resumeAgainstAServerThatIgnoresTheRangeNeverAppendsTheWholeBody(@TempDir File tmp)
+      throws IOException {
+    JdkHttpClient client = new JdkHttpClient();
+    File f = new File(tmp, "partial.bin");
+    Files.writeString(f.toPath(), "01234");
+
+    assertThrows(
+        HttpClient.RangeNotSupportedException.class,
+        () -> client.save(base + "/lyingrange", f, true));
+    assertEquals("01234", Files.readString(f.toPath()), "the partial file is untouched");
+
+    assertThrows(
+        HttpClient.RangeNotSupportedException.class,
+        () -> client.save(base + "/wrongrange", f, true));
+    assertEquals("01234", Files.readString(f.toPath()));
+  }
+
+  @Test
+  void theContentRangeStartIsReadFromTheHeader() {
+    assertEquals(5, JdkHttpClient.contentRangeStart("bytes 5-9/10"));
+    assertEquals(0, JdkHttpClient.contentRangeStart("Bytes 0-9/*"));
+    assertEquals(-1, JdkHttpClient.contentRangeStart(null));
+    assertEquals(-1, JdkHttpClient.contentRangeStart("bytes */10"));
+    assertEquals(-1, JdkHttpClient.contentRangeStart("items 5-9/10"));
+    assertEquals(-1, JdkHttpClient.contentRangeStart("bytes 99999999999999999999-9/10"));
   }
 
   @Test
