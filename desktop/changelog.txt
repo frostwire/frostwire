@@ -23,8 +23,9 @@ FrostWire 7.2.0 DEC/03/2026
    - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok and many video sites, including the ones built on common player engines, next to YouTube, SoundCloud, Vimeo and the rest
    - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
    - update:when a page's only working video is a stream (HLS), Telluride downloads it itself: it shows in Transfers with progress and Cancel, and the finished file seeds like any other download
-   - fix:a SoundCloud track, which only exists as streamed audio, can be downloaded as an mp3
-   - fix:the "(audio)" result of a page that only has one video file now downloads just the audio, as an mp3, instead of the whole video
+   - fix:a SoundCloud track, which only exists as streamed audio, can be downloaded as audio, kept in the format the site streams it in
+   - fix:the "(audio)" result of a page that only has one video file now downloads just the audio, as it is (m4a for an MP4, webm for a WebM) with no conversion, instead of the whole video; the row says which format
+   - new:a page whose video is a stream (HLS) also offers an audio only result
    - fix:links to sites whose files don't say what codecs they hold (Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
    - fix:Telluride recognises Bluesky at:// links with a DID, Streamable links with www., and links with percent-escapes in them; tries the next Audius server when one is down; and no longer lists an OK.ru link that cannot be downloaded
    - fix:titles with characters like ? or & no longer show as &quest; or &amp;

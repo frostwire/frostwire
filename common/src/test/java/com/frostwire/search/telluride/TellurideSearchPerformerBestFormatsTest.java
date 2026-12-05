@@ -274,7 +274,9 @@ class TellurideSearchPerformerBestFormatsTest {
         TellurideSearchPerformer.getValidResults(
             hlsOnlyPage(), new GsonBuilder().create(), null, -1, PAGE, true);
 
-    assertEquals(1, results.size());
+    // plain HLS files carry no codecs: judged muxed, so the audio row is offered too
+    assertEquals(2, results.size());
+    assertTrue(results.get(1).isTellurideAudioOnly());
     TellurideSearchResult row = results.get(0);
     assertTrue(row.isDownloadedByTelluride());
     assertEquals(PAGE, row.getDownloadUrl());
@@ -339,8 +341,72 @@ class TellurideSearchPerformerBestFormatsTest {
     assertTrue(audio.isDownloadedByTelluride());
     assertTrue(audio.isTellurideAudioOnly());
     assertEquals(page, audio.getDownloadUrl());
-    assertTrue(audio.getFilename().endsWith("(audio).mp3"));
-    assertTrue(audio.getDisplayName().startsWith("(audio)"));
+    // the audio is saved as it is: an MP4 source gives m4a, never a promised mp3
+    assertTrue(audio.getFilename().endsWith("(audio).m4a"));
+    assertTrue(audio.getDisplayName().startsWith("(audio m4a)"));
+  }
+
+  /** A muxed WebM page keeps its audio as webm, not mp3. */
+  @Test
+  void theAudioRowOfAMuxedWebmPageIsWebm() {
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            muxedOnlyPage().replace("\"ext\":\"mp4\"", "\"ext\":\"webm\""),
+            new GsonBuilder().create(),
+            null,
+            -1,
+            "https://example.com/p",
+            true);
+
+    TellurideSearchResult audio = results.get(results.size() - 1);
+    assertTrue(audio.isTellurideAudioOnly());
+    assertTrue(audio.getFilename().endsWith("(audio).webm"));
+    assertFalse(audio.getFilename().contains("mp3"));
+  }
+
+  /** Audio is saved as it is, so a page whose video is HLS offers the audio row as well. */
+  @Test
+  void anHlsPageWithAudioAlsoOffersATellurideAudioRow() {
+    String json =
+        hlsOnlyPage()
+            .replace(
+                "\"acodec\":null,\"vcodec\":null,\"height\":1080",
+                "\"acodec\":\"mp4a.40.2\",\"vcodec\":\"avc1\",\"height\":1080");
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, PAGE, true);
+
+    assertEquals(2, results.size());
+    assertFalse(results.get(0).isTellurideAudioOnly());
+    TellurideSearchResult audio = results.get(1);
+    assertTrue(audio.isDownloadedByTelluride());
+    assertTrue(audio.isTellurideAudioOnly());
+    assertEquals(PAGE, audio.getDownloadUrl());
+    assertTrue(audio.getFilename().endsWith("(audio).m4a"));
+  }
+
+  /** The extension is what Telluride gives the audio as it is, empty when unknown. */
+  @Test
+  void audioFileExtensionFollowsTelluridesAsIsRules() {
+    assertEquals("m4a", ext("mp4", null));
+    assertEquals("m4a", ext("m4a", "mp4a.40.2"));
+    assertEquals("webm", ext("webm", "opus"));
+    assertEquals("mp3", ext("mp3", null));
+    assertEquals("ogg", ext("ogg", null));
+    assertEquals("flac", ext("FLAC", null));
+    assertEquals("m4a", ext(null, "mp4a.40.2"));
+    assertEquals("opus", ext("", "opus"));
+    assertEquals("", ext("ts", "ac-3"));
+    assertEquals("", ext(null, null));
+    assertEquals("", TellurideSearchPerformer.audioFileExtension(null));
+  }
+
+  private static String ext(String ext, String acodec) {
+    TellurideSearchPerformer.TellurideJSONMediaFormat f =
+        new TellurideSearchPerformer.TellurideJSONMediaFormat();
+    f.ext = ext;
+    f.acodec = acodec;
+    return TellurideSearchPerformer.audioFileExtension(f);
   }
 
   /** Without Telluride (Android) the row stays what it was. */

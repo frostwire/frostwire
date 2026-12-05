@@ -235,7 +235,7 @@ final class TellurideParserLauncherTest {
     assertTrue(rec.finished.await(10, TimeUnit.SECONDS));
   }
 
-  /** What the process started (ffmpeg of a merge) must not outlive a cancel. */
+  /** What the process started (a merge) must not outlive a cancel. */
   @Test
   void theHandleKillsTheChildrenOfTheProcessToo(@TempDir File tmp) throws Exception {
     assumeShell();

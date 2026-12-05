@@ -60,9 +60,11 @@ public class TellurideDownload implements BTDownload {
   /**
    * Starts {@code executable} (Telluride) on {@code pageUrl} at once.
    *
-   * @param audioOnly run Telluride with {@code -a}: it extracts the page's audio to an mp3
-   * @param saveAs the file name expected until Telluride reports the real one
-   * @param errorSink told the reason when the transfer fails, e.g. ffmpeg is missing
+   * @param audioOnly run Telluride with {@code -a}: it saves the page's audio as it is (mp3, m4a,
+   *     webm...)
+   * @param saveAs the file name expected until Telluride reports the real one (its {@code
+   *     Destination:} line decides the name and extension of the audio)
+   * @param errorSink told the reason when the transfer fails, Telluride's own error line
    */
   public TellurideDownload(
       File executable,

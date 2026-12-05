@@ -109,15 +109,32 @@ class TellurideDownloadTest {
     assertTrue(errors.isEmpty());
   }
 
-  /** Telluride's own reason, here a missing ffmpeg, reaches the user, not just "error". */
+  /** The audio is saved as it is: the reported m4a, not the mp3 name the row expected, is kept. */
   @Test
-  void aFailureReportsTelluridesReason(@TempDir File tmp) throws Exception {
+  void anAudioRunEndsAtTheReportedAsIsFile(@TempDir File tmp) throws Exception {
     File telluride =
         script(
             tmp,
-            "echo 'ERROR: ffprobe and ffmpeg not found. Please install or provide the path using"
-                + " --ffmpeg-location'\n"
-                + "exit 1\n");
+            "echo \"[download] Destination: track.m4a\"\n"
+                + "echo '[download] 100.0% of 1.00MiB at 1.00MiB/s ETA 00:00'\n"
+                + "echo hello > track.m4a\n"
+                + "exit 0\n");
+    List<String> errors = Collections.synchronizedList(new ArrayList<>());
+    TellurideDownload download =
+        new TellurideDownload(
+            telluride, PAGE, true, "A title", "A title (audio).mp3", tmp, errors::add);
+
+    awaitState(download, TransferState.FINISHED, TransferState.ERROR);
+
+    assertEquals(TransferState.FINISHED, download.getState());
+    assertEquals(new File(tmp, "track.m4a"), download.getSaveLocation());
+    assertTrue(errors.isEmpty());
+  }
+
+  /** Telluride's own reason for a failure reaches the user, not just "error". */
+  @Test
+  void aFailureReportsTelluridesReason(@TempDir File tmp) throws Exception {
+    File telluride = script(tmp, "echo 'ERROR: no audio stream in this page'\n" + "exit 1\n");
     List<String> errors = Collections.synchronizedList(new ArrayList<>());
     TellurideDownload download =
         new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, errors::add);
@@ -125,7 +142,7 @@ class TellurideDownloadTest {
     awaitState(download, TransferState.ERROR, TransferState.FINISHED);
 
     assertEquals(TransferState.ERROR, download.getState());
-    assertTrue(download.getErrorMessage().startsWith("ffprobe and ffmpeg not found"));
+    assertTrue(download.getErrorMessage().startsWith("no audio stream"));
     assertEquals(List.of(download.getErrorMessage()), errors);
   }
 

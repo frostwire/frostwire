@@ -76,7 +76,7 @@ public final class TellurideParser {
         processListener.onDestination(line.substring("[download] Destination: ".length()));
         return;
       }
-      // with --audio-only the mp3 replaces the downloaded video
+      // with --audio-only the audio file (as it is, any format) is the final file
       if (line.startsWith("[ExtractAudio] Destination: ")) {
         processListener.onDestination(line.substring("[ExtractAudio] Destination: ".length()));
         return;

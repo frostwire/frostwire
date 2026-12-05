@@ -40,7 +40,7 @@ public final class TellurideLauncher {
     private volatile Process process;
     private volatile boolean destroyed;
 
-    /** Kills the process and everything it started (ffmpeg of a merge); safe at any time. */
+    /** Kills the process and everything it started (a merge); safe at any time. */
     public void destroy() {
       destroyed = true;
       Process p = process;

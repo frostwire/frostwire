@@ -186,8 +186,8 @@ public class TellurideSearchPerformer implements ISearchPerformer {
    * Like the five argument version. With {@code tellurideDownloads}, results that an HTTP client
    * can't deliver are flagged {@link TellurideSearchResult#isDownloadedByTelluride()}: downloading
    * them runs Telluride itself on the page. That is a page whose only video is HLS (segments, not
-   * one file), and the "(audio)" row of a page with only muxed files, which needs the audio
-   * extracted from the video. Pages with a direct video and real audio streams behave as before.
+   * one file), and the "(audio)" row of a page with only muxed files, which needs the audio taken
+   * out of the video. Pages with a direct video and real audio streams behave as before.
    */
   public static List<TellurideSearchResult> getValidResults(
       String jsonMeta,
@@ -282,10 +282,16 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     }
     if (bestVideo == null && bestHls != null) {
       results.add(toTellurideDownloadResult(result, bestHls));
+      // Telluride saves the audio as it is, so a page with HLS video and audio offers it too
+      if (bestHlsAudio != null) {
+        results.add(toTellurideAudioResult(result, bestHlsAudio));
+      } else if (!noCodec(bestHls.acodec)) {
+        results.add(toTellurideAudioResult(result, bestHls));
+      }
       return results;
     }
     // Music websites and the like: audio that only exists as HLS segments. Telluride downloads the
-    // page and keeps the mp3.
+    // page and saves the audio as it is.
     if (bestVideo == null && bestAudio == null && bestHlsAudio != null) {
       results.add(toTellurideAudioResult(result, bestHlsAudio));
       return results;
@@ -384,14 +390,19 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     return row;
   }
 
-  /** The "(audio)" row for a muxed-only page: Telluride downloads the page and keeps the mp3. */
+  /**
+   * The "(audio)" row of a page Telluride downloads itself: Telluride saves the audio as it is, so
+   * the extension promised here is only the one the stream will most likely get; the real file name
+   * arrives with Telluride's {@code Destination:} line. Unknown format: no extension.
+   */
   private static TellurideSearchResult toTellurideAudioResult(
-      TellurideJSONResult result, TellurideJSONMediaFormat muxed) {
+      TellurideJSONResult result, TellurideJSONMediaFormat source) {
+    String ext = audioFileExtension(source);
     TellurideSearchResult row =
         new TellurideSearchResult(
             result.id,
-            "(audio) " + result.title,
-            result.title + " (audio).mp3",
+            (ext.isEmpty() ? "(audio) " : "(audio " + ext + ") ") + result.title,
+            result.title + " (audio)" + (ext.isEmpty() ? "" : "." + ext),
             "Cloud:" + result.extractor,
             result.webpage_url,
             result.webpage_url,
@@ -402,6 +413,54 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     row.setDownloadedByTelluride(true);
     row.setTellurideAudioOnly(true);
     return row;
+  }
+
+  /**
+   * The extension Telluride gives the audio of {@code format} when it saves it as it is: MP4-family
+   * containers become m4a, WebM/Matroska webm, mp3, ogg, opus, flac, wav and aac keep theirs. When
+   * the container says nothing (HLS, no ext) the audio codec decides; empty when neither does.
+   */
+  static String audioFileExtension(TellurideJSONMediaFormat format) {
+    if (format == null) {
+      return "";
+    }
+    String ext = format.ext == null ? "" : format.ext.toLowerCase(Locale.ROOT);
+    switch (ext) {
+      case "mp4":
+      case "m4a":
+      case "m4v":
+      case "mov":
+        return "m4a";
+      case "webm":
+      case "mka":
+        return "webm";
+      case "mp3":
+      case "ogg":
+      case "opus":
+      case "flac":
+      case "wav":
+      case "aac":
+        return ext;
+      default:
+        break;
+    }
+    String acodec = format.acodec == null ? "" : format.acodec.toLowerCase(Locale.ROOT);
+    if (acodec.startsWith("mp4a")) {
+      return "m4a";
+    }
+    if (acodec.startsWith("mp3")) {
+      return "mp3";
+    }
+    if (acodec.startsWith("opus")) {
+      return "opus";
+    }
+    if (acodec.startsWith("vorbis")) {
+      return "ogg";
+    }
+    if (acodec.startsWith("flac")) {
+      return "flac";
+    }
+    return "";
   }
 
   private static boolean isHls(TellurideJSONMediaFormat format) {
