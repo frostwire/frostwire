@@ -351,4 +351,57 @@ class TorrentNetworkPolicyStoreTest {
     restarted.load();
     assertEquals(threads * perThread, restarted.snapshot().size());
   }
+
+  private Path file() {
+    return dir.resolve("network-policy.txt");
+  }
+
+  @Test
+  void aMissingOrValidFileIsNotUnreadable() throws Exception {
+    TorrentNetworkPolicyStore store = store();
+    store.load();
+    assertFalse(store.wasUnreadable(), "no file: nothing was lost");
+
+    Files.writeString(file(), "# comment only\n\n");
+    store.load();
+    assertFalse(store.wasUnreadable());
+
+    Files.writeString(file(), "0123456789abcdef0123456789abcdef01234567=I2P_ONLY\n");
+    store.load();
+    assertFalse(store.wasUnreadable());
+  }
+
+  @Test
+  void aDamagedFileIsReportedBecauseItsEntriesAreLost() throws Exception {
+    TorrentNetworkPolicyStore store = store();
+    Files.write(file(), new byte[] {(byte) 0xff, 0, '=', '\n', 'x'});
+
+    store.load();
+
+    assertTrue(store.snapshot().isEmpty());
+    assertTrue(store.wasUnreadable());
+  }
+
+  @Test
+  void aFileThatCannotBeReadIsReported() throws Exception {
+    TorrentNetworkPolicyStore store = store();
+    Files.write(file(), new byte[TorrentNetworkPolicyStore.MAX_FILE_BYTES + 1]);
+
+    store.load();
+
+    assertTrue(store.wasUnreadable(), "a file too large to be a policy is not 'no policy'");
+  }
+
+  @Test
+  void flushReplacesAnExistingFileInOneStep() throws Exception {
+    TorrentNetworkPolicyStore store = store();
+    String a = "0123456789abcdef0123456789abcdef01234567";
+    store.set(a, TorrentNetworkMode.I2P_ONLY);
+    assertTrue(store.flushIfDirty());
+    store.set(a, TorrentNetworkMode.CLEARNET_ONLY);
+    assertTrue(store.flushIfDirty());
+
+    assertTrue(Files.readString(file()).contains(a + "=CLEARNET_ONLY"));
+    assertFalse(Files.exists(Path.of(file() + ".tmp")), "the temporary file is gone");
+  }
 }

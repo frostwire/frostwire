@@ -59,6 +59,7 @@ public final class TorrentNetworkPolicyStore {
   private final ConcurrentHashMap<String, TorrentNetworkMode> modes = new ConcurrentHashMap<>();
   private final AtomicBoolean dirty = new AtomicBoolean(false);
   private final Object ioLock = new Object();
+  private volatile boolean unreadable;
 
   /**
    * Creates an empty store bound to a policy file. Nothing is read until {@link #load()}.
@@ -135,19 +136,49 @@ public final class TorrentNetworkPolicyStore {
     return Collections.unmodifiableMap(new TreeMap<>(modes));
   }
 
-  /** Replaces the in-memory entries with the file's. A missing or unreadable file is empty. */
+  /**
+   * Replaces the in-memory entries with the file's. A missing file is empty; an unreadable or
+   * damaged one is empty too, but {@link #wasUnreadable()} then says so.
+   */
   public void load() {
     byte[] bytes;
     synchronized (ioLock) {
       bytes = readFile();
+      String text = bytes == null ? null : new String(bytes, StandardCharsets.UTF_8);
       Map<String, TorrentNetworkMode> parsed =
-          bytes == null
-              ? Collections.<String, TorrentNetworkMode>emptyMap()
-              : parse(new String(bytes, StandardCharsets.UTF_8));
+          text == null ? Collections.<String, TorrentNetworkMode>emptyMap() : parse(text);
       modes.clear();
       modes.putAll(parsed);
       dirty.set(false);
+      unreadable =
+          (bytes == null && file.isFile())
+              || (text != null && parsed.isEmpty() && hasContent(text));
     }
+  }
+
+  /**
+   * True when the last {@link #load()} found a file it could not read, or one with content in which
+   * not a single entry was valid. The entries are then lost, not "all default": a caller must not
+   * undo what an earlier session did to the torrents (an I2P only torrent turning clearnet because
+   * its choice could not be read would leak the user's address).
+   */
+  public boolean wasUnreadable() {
+    return unreadable;
+  }
+
+  /** Whether the text has a line that is neither blank nor a comment. */
+  private static boolean hasContent(String text) {
+    for (String line : text.split("\n")) {
+      String t = line.trim();
+      if (!t.isEmpty() && t.charAt(0) != '#') {
+        // "=MIXED" style lines of the default mode are valid content that parses to nothing
+        int eq = t.indexOf('=');
+        if (eq < 0 || normalizeKey(t.substring(0, eq)) == null) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -173,15 +204,7 @@ public final class TorrentNetworkPolicyStore {
           out.write(bytes);
           out.getFD().sync();
         }
-        if (!tmp.renameTo(file)) {
-          // Windows does not rename over an existing file.
-          if (file.exists() && !file.delete()) {
-            throw new IOException("cannot replace " + file);
-          }
-          if (!tmp.renameTo(file)) {
-            throw new IOException("cannot rename " + tmp + " to " + file);
-          }
-        }
+        replaceFile(tmp.toPath(), file.toPath());
         return true;
       } catch (IOException | SecurityException e) {
         dirty.set(true);
@@ -189,6 +212,23 @@ public final class TorrentNetworkPolicyStore {
         tmp.delete();
         return false;
       }
+    }
+  }
+
+  /**
+   * Moves {@code tmp} over {@code target} without a moment in which neither exists: atomic where
+   * the file system can, else a replacing move. Deleting the target first (what this used to do on
+   * Windows) loses the policy if the machine stops in between.
+   */
+  static void replaceFile(java.nio.file.Path tmp, java.nio.file.Path target) throws IOException {
+    try {
+      java.nio.file.Files.move(
+          tmp,
+          target,
+          java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+          java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    } catch (java.nio.file.AtomicMoveNotSupportedException notAtomic) {
+      java.nio.file.Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
   }
 

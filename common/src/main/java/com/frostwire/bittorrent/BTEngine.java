@@ -1190,7 +1190,9 @@ public final class BTEngine extends SessionManager {
           th.pause();
           return;
         }
-      } else if (TorrentNetworkFlags.isI2pTorrent(th) && !hasI2pTracker(th)) {
+      } else if (TorrentNetworkFlags.isI2pTorrent(th)
+          && !hasI2pTracker(th)
+          && !networkPolicyUnreadable()) {
         th.unsetFlags(TorrentNetworkFlags.i2pTorrent());
       }
       if (hash != null && networkBlocked.remove(hash) != null) {
@@ -1204,6 +1206,15 @@ public final class BTEngine extends SessionManager {
     } catch (Throwable t) {
       LOG.warn("BTEngine.applyNetworkPolicy() failed", t);
     }
+  }
+
+  /**
+   * True when the policy file could not be read at start: every torrent then looks mixed, which is
+   * not the user's choice, so a flag an earlier session set (I2P only) must stay, never be cleared.
+   */
+  private boolean networkPolicyUnreadable() {
+    TorrentNetworkPolicyStore store = networkPolicy;
+    return store != null && store.wasUnreadable();
   }
 
   /**

@@ -481,6 +481,36 @@ class BTEngineNetworkPolicyTest {
     await(() -> th.urlSeeds().isEmpty(), "web seeds removed");
   }
 
+  /**
+   * The choice file is damaged at the next start: every torrent then looks mixed, but the flag an
+   * earlier session put on an I2P only torrent must not be cleared (its address would leak).
+   */
+  @Test
+  void aTorrentKeepsItsI2pFlagWhenThePolicyFileCannotBeRead() throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = albumWithWebSeed("damaged");
+    File torrent = torrentFile(ti, dir.resolve("in/damaged.torrent"));
+    String hash = ti.infoHashV1().toHex();
+    local.engine.setNetworkMode(hash, TorrentNetworkMode.I2P_ONLY);
+    local.engine.download(torrent, dir.resolve("save").toFile(), null);
+    TorrentHandle first = LocalEngine.Events.next(local.events.added, "damaged").getTorrentHandle();
+    await(() -> TorrentNetworkFlags.isI2pTorrent(first), "flagged");
+    await(() -> local.engine.resumeTorrentFile(hash).isFile(), "the session copy of the torrent");
+    await(() -> local.engine.readSavePath(hash) != null, "the resume data was written");
+
+    local.restart(
+        () ->
+            Files.write(
+                local.engine.networkPolicyFile().toPath(),
+                new byte[] {(byte) 0xff, 0, '=', '\n', 'x'}));
+    local.engine.restoreDownloads();
+
+    TorrentHandle th = LocalEngine.Events.next(local.events.added, "damaged").getTorrentHandle();
+    assertEquals(TorrentNetworkMode.MIXED, local.engine.getNetworkMode(hash));
+    Thread.sleep(2000);
+    assertTrue(TorrentNetworkFlags.isI2pTorrent(th), "the I2P flag survives an unreadable policy");
+  }
+
   @Test
   void modesChangedFromManyThreadsWhileTorrentsAreAddedSettleOnTheFinalChoice() throws Exception {
     local = LocalEngine.start(dir);
