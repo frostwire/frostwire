@@ -250,3 +250,11 @@
 -dontwarn java.lang.foreign.**
 -dontwarn jdk.jfr.FlightRecorderListener
 -dontwarn jdk.jfr.Registered
+
+# FrostWire's embedded I2P router (net.i2p router, core, streaming, SAM). The router loads many
+# classes by name and keeps its config in reflection-visible fields; the I2P Android app ships it
+# with -dontshrink -dontobfuscate -dontoptimize, and we cannot test every code path on a device,
+# so everything under net.i2p is kept as is (and what it references stays with it).
+-keep class net.i2p.** { *; }
+# javax.naming (LDAP name parsing in the bundled HTTP hostname verifier) does not exist on Android.
+-dontwarn javax.naming.**

@@ -40,8 +40,11 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
   static final String RESOURCE_INDEX = RESOURCE_ROOT + "resources.txt";
 
   private final File baseDir;
-  private final int samPort;
-  private final int i2cpPort;
+  private final int requestedSamPort;
+  private final int requestedI2cpPort;
+  private final boolean mobile;
+  private int samPort;
+  private int i2cpPort;
   private Router router;
   private SAMBridge sam;
   private Thread samThread;
@@ -53,17 +56,45 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
    * Prepares a runner; the router is created by {@code start()}.
    *
    * @param baseDir directory that holds the router's files and {@code sam.keys}
-   * @param samPort TCP port of the SAM bridge, bound on 127.0.0.1
-   * @param i2cpPort TCP port of the I2CP interface, bound on 127.0.0.1
+   * @param samPort TCP port of the SAM bridge, bound on 127.0.0.1; 0 picks a free port at each
+   *     start (read it with {@link #getSamPort()} once the router has started)
+   * @param i2cpPort TCP port of the I2CP interface, bound on 127.0.0.1; 0 picks a free port
    */
   public EmbeddedI2pRunner(File baseDir, int samPort, int i2cpPort) {
+    this(baseDir, samPort, i2cpPort, false);
+  }
+
+  /**
+   * Prepares a runner; the router is created by {@code start()}.
+   *
+   * @param baseDir directory that holds the router's files and {@code sam.keys}
+   * @param samPort TCP port of the SAM bridge, bound on 127.0.0.1; 0 picks a free port at each
+   *     start (read it with {@link #getSamPort()} once the router has started)
+   * @param i2cpPort TCP port of the I2CP interface, bound on 127.0.0.1; 0 picks a free port
+   * @param mobile true on a phone: the router shares less of the bandwidth and does not run its own
+   *     UPnP scanner (libtorrent maps FrostWire's ports)
+   */
+  public EmbeddedI2pRunner(File baseDir, int samPort, int i2cpPort, boolean mobile) {
     this.baseDir = baseDir;
+    this.requestedSamPort = samPort;
+    this.requestedI2cpPort = i2cpPort;
     this.samPort = samPort;
     this.i2cpPort = i2cpPort;
+    this.mobile = mobile;
+  }
+
+  /**
+   * The port the SAM bridge listens on: the one given to the constructor, or, when that was 0, the
+   * free port picked by the last start. Thread-safe.
+   */
+  public synchronized int getSamPort() {
+    return samPort;
   }
 
   @Override
   public synchronized void start() throws Exception {
+    samPort = requestedSamPort != 0 ? requestedSamPort : pickFreePort();
+    i2cpPort = requestedI2cpPort != 0 ? requestedI2cpPort : pickFreePort();
     // Before anything is started: if another program holds a port, the SAM bridge fails in its own
     // thread, waitForPort() connects to that program and FrostWire would call the router started
     // and point libtorrent (and the user's traffic) at a stranger.
@@ -82,7 +113,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
         }) {
       System.setProperty(key, dir);
     }
-    router = new Router(routerProperties(i2cpPort));
+    router = new Router(routerProperties(i2cpPort, mobile));
     router.setKillVMOnEnd(false);
     router.runRouter();
 
@@ -124,13 +155,24 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     }
   }
 
-  /** The router's settings: loopback I2CP on {@code i2cpPort}, modest bandwidth and sharing. */
+  /** The desktop settings: loopback I2CP on {@code i2cpPort}, modest bandwidth and sharing. */
   static Properties routerProperties(int i2cpPort) {
+    return routerProperties(i2cpPort, false);
+  }
+
+  /**
+   * The router's settings: loopback I2CP on {@code i2cpPort}, modest bandwidth and sharing; on a
+   * phone ({@code mobile}) a smaller share of the bandwidth for other people's tunnels and no UPnP.
+   */
+  static Properties routerProperties(int i2cpPort, boolean mobile) {
     Properties p = new Properties();
     p.setProperty("i2cp.hostname", "127.0.0.1");
     p.setProperty("i2cp.port", Integer.toString(i2cpPort));
     p.setProperty("i2cp.disableInterface", "false");
-    p.setProperty("router.sharePercentage", "25");
+    p.setProperty("router.sharePercentage", mobile ? "10" : "25");
+    if (mobile) {
+      p.setProperty("i2np.upnp.enable", "false");
+    }
     p.setProperty("i2np.bandwidth.inboundKBytesPerSecond", "128");
     p.setProperty("i2np.bandwidth.outboundKBytesPerSecond", "128");
     return p;
@@ -162,7 +204,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
       if (in == null) {
         throw new IOException("Missing " + RESOURCE_INDEX);
       }
-      for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+      for (String line : readFully(in).split("\\R")) {
         String t = line.trim();
         if (!t.isEmpty()) {
           paths.add(t);
@@ -170,6 +212,17 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
       }
     }
     return paths;
+  }
+
+  /** The whole stream as UTF-8 text ({@code InputStream.readAllBytes} needs Android 13). */
+  private static String readFully(InputStream in) throws IOException {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    byte[] buffer = new byte[4096];
+    int n;
+    while ((n = in.read(buffer)) != -1) {
+      out.write(buffer, 0, n);
+    }
+    return new String(out.toByteArray(), StandardCharsets.UTF_8);
   }
 
   /**
@@ -186,6 +239,14 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     } catch (IOException e) {
       throw new IOException(
           "The " + what + " port " + port + " is already in use by another program", e);
+    }
+  }
+
+  /** A TCP port that is free on 127.0.0.1 right now (the caller binds it a moment later). */
+  static int pickFreePort() throws IOException {
+    try (java.net.ServerSocket probe = new java.net.ServerSocket()) {
+      probe.bind(new InetSocketAddress("127.0.0.1", 0));
+      return probe.getLocalPort();
     }
   }
 

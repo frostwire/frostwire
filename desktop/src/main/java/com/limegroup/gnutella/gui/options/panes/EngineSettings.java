@@ -19,8 +19,8 @@
 package com.limegroup.gnutella.gui.options.panes;
 
 import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.i2p.I2pEngineSettings;
 import com.frostwire.jlibtorrent.SettingsPack;
-import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import java.util.function.Consumer;
@@ -88,19 +88,16 @@ public final class EngineSettings {
       int outboundQuantity,
       int inboundLength,
       int outboundLength) {
-    if (enabled && host != null && !host.isEmpty()) {
-      settings.setString(settings_pack.string_types.i2p_hostname.swigValue(), host);
-      settings.setInteger(settings_pack.int_types.i2p_port.swigValue(), port);
-      settings.setBoolean(settings_pack.bool_types.allow_i2p_mixed.swigValue(), allowMixed);
-      settings.setInteger(
-          settings_pack.int_types.i2p_inbound_quantity.swigValue(), inboundQuantity);
-      settings.setInteger(
-          settings_pack.int_types.i2p_outbound_quantity.swigValue(), outboundQuantity);
-      settings.setInteger(settings_pack.int_types.i2p_inbound_length.swigValue(), inboundLength);
-      settings.setInteger(settings_pack.int_types.i2p_outbound_length.swigValue(), outboundLength);
-    } else {
-      settings.setString(settings_pack.string_types.i2p_hostname.swigValue(), "");
-    }
+    I2pEngineSettings.fill(
+        settings,
+        enabled,
+        host,
+        port,
+        allowMixed,
+        inboundQuantity,
+        outboundQuantity,
+        inboundLength,
+        outboundLength);
   }
 
   /** The I2P settings the user saved in Options (an external router), or off. */
