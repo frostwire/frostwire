@@ -25,6 +25,8 @@ import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.util.UIUtils;
+import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.transfers.TransferState;
 import java.io.File;
 import java.lang.ref.WeakReference;
@@ -177,6 +179,59 @@ public class TransferDetailDetailsFragmentTest {
         .findViewById(R.id.fragment_transfer_detail_details_magnet)
         .performClick();
     assertEquals("before", clip());
+  }
+
+  @Test
+  public void aTorrentOnTheDefaultNetworkShowsMixedAndNoHold() {
+    TransferDetailDetailsFragment fragment = launch(download());
+    assertEquals(
+        fragment.getString(R.string.network_mixed),
+        text(fragment, R.id.fragment_transfer_detail_details_network));
+    assertEquals(
+        View.GONE,
+        fragment
+            .requireView()
+            .findViewById(R.id.fragment_transfer_detail_details_network_hold)
+            .getVisibility());
+  }
+
+  @Test
+  public void anI2pOnlyTorrentThatIsHeldShowsItsNetworkAndWhyItIsHeld() {
+    UIBittorrentDownload d = download();
+    when(d.getCachedNetworkMode()).thenReturn(TorrentNetworkMode.I2P_ONLY);
+    when(d.getCachedNetworkHold()).thenReturn(BTEngine.NetworkHold.I2P_NOT_ENABLED);
+    TransferDetailDetailsFragment fragment = launch(d);
+    assertEquals(
+        fragment.getString(R.string.network_i2p_only),
+        text(fragment, R.id.fragment_transfer_detail_details_network));
+    assertEquals(
+        fragment.getString(R.string.network_hold_i2p_off),
+        text(fragment, R.id.fragment_transfer_detail_details_network_hold));
+    assertEquals(
+        View.VISIBLE,
+        fragment
+            .requireView()
+            .findViewById(R.id.fragment_transfer_detail_details_network_hold)
+            .getVisibility());
+  }
+
+  @Test
+  public void theNetworkViewsOpenTheChooser() {
+    TransferDetailDetailsFragment fragment = launch(download());
+    View network =
+        fragment.requireView().findViewById(R.id.fragment_transfer_detail_details_network);
+    assertTrue(network.hasOnClickListeners());
+    assertTrue(
+        fragment
+            .requireView()
+            .findViewById(R.id.fragment_transfer_detail_details_network_arrow)
+            .hasOnClickListeners());
+    network.performClick();
+    androidx.appcompat.app.AlertDialog dialog =
+        (androidx.appcompat.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+    assertNotNull(dialog);
+    assertEquals(3, dialog.getListView().getCount());
+    dialog.dismiss();
   }
 
   @Test

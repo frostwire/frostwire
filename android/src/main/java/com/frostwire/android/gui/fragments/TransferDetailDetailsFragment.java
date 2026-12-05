@@ -36,7 +36,9 @@ import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentManager;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.adapters.menu.CopyToClipboardMenuAction;
+import com.frostwire.android.gui.dialogs.TorrentNetworkChooser;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
+import com.frostwire.android.gui.util.TorrentNetworkChoice;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
 import com.frostwire.bittorrent.BTDownload;
@@ -62,6 +64,9 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
   private ImageView downloadSpeedLimitArrow;
   private TextView uploadSpeedLimit;
   private ImageView uploadSpeedLimitArrow;
+  private TextView networkMode;
+  private ImageView networkModeArrow;
+  private TextView networkHold;
   private TextView hash;
   private ImageButton hashCopyButton;
   private TextView magnet;
@@ -70,6 +75,7 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
   private TextView comment;
   private View.OnClickListener onCopyToClipboardListener;
   private View.OnClickListener onRateLimitClickListener;
+  private View.OnClickListener onNetworkClickListener;
   private static final int DOWNLOAD_UNLIMITED_VALUE = 0;
   private static final int UPLOAD_UNLIMITED_VALUE = 0;
 
@@ -160,6 +166,7 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
         uploadSpeedLimit.setOnClickListener(onRateLimitClickListener);
         uploadSpeedLimitArrow.setOnClickListener(onRateLimitClickListener);
       }
+      updateNetworkRow();
       int downloadRateLimit = uiBittorrentDownload.getCachedDownloadRateLimit();
       int uploadRateLimit = uiBittorrentDownload.getCachedUploadRateLimit();
       if (downloadRateLimit > 0) {
@@ -172,6 +179,25 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
       } else if (uploadRateLimit == UPLOAD_UNLIMITED_VALUE || uploadRateLimit == -1) {
         uploadSpeedLimit.setText(R.string.unlimited);
       }
+    }
+  }
+
+  /** Shows the cached network mode, and why the engine holds the torrent back when it does. */
+  private void updateNetworkRow() {
+    networkMode.setText(TorrentNetworkChoice.labelRes(uiBittorrentDownload.getCachedNetworkMode()));
+    int holdText = TorrentNetworkChoice.holdTextRes(uiBittorrentDownload.getCachedNetworkHold());
+    if (holdText == 0) {
+      networkHold.setVisibility(View.GONE);
+    } else {
+      networkHold.setText(holdText);
+      networkHold.setVisibility(View.VISIBLE);
+    }
+    if (onNetworkClickListener == null) {
+      final UIBittorrentDownload download = uiBittorrentDownload;
+      onNetworkClickListener =
+          v -> TorrentNetworkChooser.show(v.getContext(), download, () -> updateNetworkRow());
+      networkMode.setOnClickListener(onNetworkClickListener);
+      networkModeArrow.setOnClickListener(onNetworkClickListener);
     }
   }
 
@@ -200,6 +226,9 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
     uploadSpeedLimit = findView(rootView, R.id.fragment_transfer_detail_details_speed_limit_upload);
     uploadSpeedLimitArrow =
         findView(rootView, R.id.fragment_transfer_detail_details_speed_limit_upload_arrow);
+    networkMode = findView(rootView, R.id.fragment_transfer_detail_details_network);
+    networkModeArrow = findView(rootView, R.id.fragment_transfer_detail_details_network_arrow);
+    networkHold = findView(rootView, R.id.fragment_transfer_detail_details_network_hold);
     hash = findView(rootView, R.id.fragment_transfer_detail_details_hash);
     hashCopyButton = findView(rootView, R.id.fragment_transfer_detail_details_hash_copy_button);
     magnet = findView(rootView, R.id.fragment_transfer_detail_details_magnet);
