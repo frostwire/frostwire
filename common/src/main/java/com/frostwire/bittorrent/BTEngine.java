@@ -1147,6 +1147,11 @@ public final class BTEngine extends SessionManager {
     if (getNetworkMode(canonicalHash) != TorrentNetworkMode.I2P_ONLY) {
       return base;
     }
+    // The queued refresh in setNetworkMode() may not have run yet: the torrent is added right
+    // after,
+    // and with the user's mixed mode still on libtorrent would announce it to the DHT and clearnet
+    // trackers. This runs on the adding thread, never the EDT.
+    refreshMixedModeRule();
     torrent_flags_t flags = base.or_(TorrentNetworkFlags.i2pTorrent());
     // Held back (no I2P to use): added paused, so it never runs, not even for a moment.
     return i2pBlockReason() == null ? flags : flags.or_(TorrentFlags.PAUSED);

@@ -528,6 +528,41 @@ class BTEngineNetworkPolicyTest {
     }
   }
 
+  /**
+   * setNetworkMode() turns the session's mixed mode off on a background queue; a torrent added
+   * right after must not be added while it is still on (it would reach the DHT and clearnet
+   * trackers).
+   */
+  @Test
+  void anI2pOnlyTorrentIsNeverAddedWhileMixedModeIsStillOn() throws Exception {
+    local = LocalEngine.start(dir);
+    userSetsMixed(true);
+    assertTrue(sessionAllowsMixed());
+    TorrentInfo ti = album("nomix");
+    String hash = local.engine.canonicalInfoHash(ti);
+    java.lang.reflect.Field f = BTEngine.class.getDeclaredField("networkPolicyQueue");
+    f.setAccessible(true);
+    ExecutorService queue = (ExecutorService) f.get(local.engine);
+    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+    queue.execute(
+        () -> {
+          try {
+            release.await(30, TimeUnit.SECONDS);
+          } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+          }
+        });
+    try {
+      local.engine.setNetworkMode(hash, TorrentNetworkMode.I2P_ONLY); // its refresh waits behind us
+
+      local.engine.networkAddFlags(hash, com.frostwire.jlibtorrent.TorrentFlags.PAUSED);
+
+      assertFalse(sessionAllowsMixed(), "mixed mode is off before the torrent can be added");
+    } finally {
+      release.countDown();
+    }
+  }
+
   private TorrentInfo albumWithWebSeed(String name) throws Exception {
     TorrentInfo ti = album(name);
     ti.addUrlSeed(SEED);
