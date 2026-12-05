@@ -66,7 +66,13 @@ class TellurideDownloadTest {
 
   private static void awaitState(TellurideDownload download, TransferState... wanted)
       throws InterruptedException {
-    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+    awaitStateWithin(download, 30, wanted);
+  }
+
+  private static void awaitStateWithin(
+      TellurideDownload download, int seconds, TransferState... wanted)
+      throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
     while (System.nanoTime() < deadline) {
       for (TransferState s : wanted) {
         if (download.getState() == s) {
@@ -159,6 +165,56 @@ class TellurideDownloadTest {
 
     assertFalse(new File(tmp, "video.mp4.part").exists());
     assertFalse(download.isCompleted());
+  }
+
+  /** Telluride prints nothing while it fetches or merges: a cancel must still stop it at once. */
+  @Test
+  void aCancelStopsAProcessThatPrintsNothing(@TempDir File tmp) throws Exception {
+    File telluride = script(tmp, "sleep 120\n");
+    TellurideDownload download =
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, m -> {});
+
+    download.pause();
+
+    awaitStateWithin(download, 10, TransferState.CANCELED);
+  }
+
+  /** A row that is over has no process to move it out of CANCELING. */
+  @Test
+  void pausingOrRemovingAFailedRowLeavesItAsItIs(@TempDir File tmp) throws Exception {
+    File telluride = script(tmp, "echo 'ERROR: nope'\nexit 1\n");
+    TellurideDownload download =
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, m -> {});
+    awaitState(download, TransferState.ERROR);
+
+    download.pause();
+    download.remove();
+
+    assertEquals(TransferState.ERROR, download.getState());
+  }
+
+  /**
+   * Removing with "delete the data" while the process still writes: the file is deleted once the
+   * process is dead, not while it writes (it would fail on Windows and be recreated on Unix).
+   */
+  @Test
+  void removingWithDataDeletesTheFileOnlyAfterTheProcessIsDead(@TempDir File tmp) throws Exception {
+    File telluride = script(tmp, "while true; do echo more >> expected.mp4; sleep 0.1; done\n");
+    TellurideDownload download =
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, m -> {});
+    File file = new File(tmp, "expected.mp4");
+    long end = System.currentTimeMillis() + 10_000;
+    while (!file.isFile()) {
+      assertTrue(System.currentTimeMillis() < end, "the process wrote the file");
+      Thread.sleep(20);
+    }
+    download.setDeleteDataWhenRemove(true);
+
+    download.remove();
+    awaitStateWithin(download, 10, TransferState.CANCELED);
+    Thread.sleep(1000); // a process that is not dead would write it again
+
+    assertFalse(file.exists());
   }
 
   /** The audio row of a muxed-only page runs `telluride -a <page>` and ends at the mp3. */

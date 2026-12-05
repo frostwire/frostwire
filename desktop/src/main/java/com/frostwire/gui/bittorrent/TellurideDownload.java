@@ -53,6 +53,7 @@ public class TellurideDownload implements BTDownload {
   private volatile double speedKBps;
   private volatile long etaSeconds = -1;
   private volatile boolean cancelRequested;
+  private volatile TellurideLauncher.Handle process;
   private volatile boolean deleteDataWhenRemoved;
   private volatile String errorMessage;
 
@@ -103,8 +104,12 @@ public class TellurideDownload implements BTDownload {
     this.errorSink = errorSink;
     this.saveFile = new File(saveDirectory, saveAs);
     try {
-      TellurideLauncher.launch(
-          executable, pageUrl, saveDirectory, audioOnly, false, false, false, new Listener());
+      process =
+          TellurideLauncher.launch(
+              executable, pageUrl, saveDirectory, audioOnly, false, false, false, new Listener());
+      if (cancelRequested) {
+        process.destroy(); // cancelled before the handle was here
+      }
     } catch (IllegalArgumentException e) {
       LOG.error("TellurideDownload: cannot run telluride: " + e.getMessage());
       fail("Telluride is not available: " + e.getMessage());
@@ -156,13 +161,15 @@ public class TellurideDownload implements BTDownload {
 
     @Override
     public void onFinished(int exitCode) {
-      if (cancelRequested) {
-        // CANCELED means the partial file is gone: clean up before announcing it
+      boolean finishedFile = exitCode == 0 && saveFile.isFile();
+      if (cancelRequested && !(finishedFile && !deleteDataWhenRemoved)) {
+        // CANCELED means the partial file is gone: clean up before announcing it. (A cancel that
+        // arrived just after a clean exit keeps the finished file, unless it is being removed.)
         cleanupPartialFiles();
         state = TransferState.CANCELED;
         return;
       }
-      if (exitCode == 0 && saveFile.isFile()) {
+      if (finishedFile) {
         size = saveFile.length();
         bytesReceived = size;
         percentage = 100;
@@ -262,10 +269,15 @@ public class TellurideDownload implements BTDownload {
 
   @Override
   public void remove() {
-    if (state != TransferState.FINISHED && state != TransferState.ERROR) {
+    boolean running = state == TransferState.WAITING || state == TransferState.DOWNLOADING;
+    boolean stopping = state == TransferState.CANCELING;
+    if (running) {
       cancel();
     }
-    if (deleteDataWhenRemoved) {
+    if (deleteDataWhenRemoved && !running && !stopping) {
+      // Nothing writes the file any more. While the process is still stopping, onFinished() deletes
+      // it once the process is dead: deleting now fails on Windows (the file is open) and on Unix
+      // the dying process may write or rename it again.
       saveFile.delete();
     }
   }
@@ -273,14 +285,24 @@ public class TellurideDownload implements BTDownload {
   /** A process can't be paused: pausing cancels, like any non resumable transfer. */
   @Override
   public void pause() {
-    if (state != TransferState.FINISHED) {
-      cancel();
-    }
+    cancel();
   }
 
+  /**
+   * Stops the process, at once and for good. Only a transfer that is still running can be
+   * cancelled: a finished, failed or cancelled row stays what it is, there is no process left to
+   * move it out of CANCELING.
+   */
   private void cancel() {
+    if (state != TransferState.WAITING && state != TransferState.DOWNLOADING) {
+      return;
+    }
     cancelRequested = true;
     state = TransferState.CANCELING;
+    TellurideLauncher.Handle running = process;
+    if (running != null) {
+      running.destroy();
+    }
   }
 
   @Override
