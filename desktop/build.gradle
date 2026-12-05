@@ -43,7 +43,7 @@ configurations {
     googleJavaFormat
 }
 dependencies {
-    googleJavaFormat 'com.google.googlejavaformat:google-java-format:1.36.1'
+    googleJavaFormat 'com.google.googlejavaformat:google-java-format:2.0.0'
 }
 def commonJavaSources = fileTree('../common') {
     include 'src/main/java/**/*.java', 'src/test/java/**/*.java', 'fuzz/src/test/java/**/*.java'
