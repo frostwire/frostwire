@@ -563,6 +563,22 @@ class BTEngineNetworkPolicyTest {
     }
   }
 
+  @Test
+  void aRemovedTorrentIsNoLongerHeldBack() throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = album("gone");
+    String hash = local.engine.canonicalInfoHash(ti);
+    local.engine.setNetworkMode(hash, TorrentNetworkMode.I2P_ONLY);
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+    LocalEngine.Events.next(local.events.added, "gone");
+    await(() -> local.engine.getNetworkBlockReason(hash) != null, "held back");
+
+    local.engine.markRemoved(hash);
+
+    assertEquals(null, local.engine.getNetworkBlockReason(hash), "the hold goes with the torrent");
+    assertEquals(TorrentNetworkMode.MIXED, local.engine.getNetworkMode(hash));
+  }
+
   private TorrentInfo albumWithWebSeed(String name) throws Exception {
     TorrentInfo ti = album(name);
     ti.addUrlSeed(SEED);

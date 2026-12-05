@@ -1072,6 +1072,8 @@ public final class BTEngine extends SessionManager {
       return;
     }
     store.remove(canonicalHash);
+    // Added again later with another mode, the torrent must not still look held back.
+    networkBlocked.remove(canonicalHash);
     networkPolicyQueue.execute(
         () -> {
           flushNetworkPolicy();
