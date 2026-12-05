@@ -25,10 +25,10 @@ import com.limegroup.gnutella.gui.util.PopupUtils;
 import javax.swing.*;
 
 /**
- * Table adapter for an entry listed from a video website playlist or channel page. Download starts a new
- * video-typed search on the entry's URL to resolve its formats, and play opens its page. It reports
- * the extension {@code mp4} so it is counted and shown under the Video media type, and has no info
- * hash and 0 seeds.
+ * Table adapter for an entry listed from a video website playlist or channel page. Download starts
+ * a new video-typed search on the entry's URL to resolve its formats, and play opens its page. It
+ * reports the extension {@code mp4} so it is counted and shown under the Video media type, and has
+ * no info hash and 0 seeds.
  */
 public class TelluridePlaylistPartialUISearchResult extends AbstractUISearchResult {
   /**

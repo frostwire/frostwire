@@ -69,7 +69,8 @@ public class TellurideSearchPerformer implements ISearchPerformer {
    * Creates a performer that lists the downloadable media of one page.
    *
    * @param token identifier of the search
-   * @param _url the page URL; a social media website's {@code reel/} link is rewritten to {@code p/}
+   * @param _url the page URL; a social media website's {@code reel/} link is rewritten to {@code
+   *     p/}
    * @param _performerListener receives the metadata, results and errors
    * @param _tellurideLauncher the Telluride executable
    */
@@ -85,7 +86,8 @@ public class TellurideSearchPerformer implements ISearchPerformer {
    * Creates a performer for a page or a playlist.
    *
    * @param token identifier of the search
-   * @param _url the page URL; a social media website's {@code reel/} link is rewritten to {@code p/}
+   * @param _url the page URL; a social media website's {@code reel/} link is rewritten to {@code
+   *     p/}
    * @param _performerListener receives the metadata, results and errors
    * @param _tellurideLauncher the Telluride executable
    * @param _playlistMode true to list the entries of a playlist, false to list the media of a
@@ -589,9 +591,9 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       Set.of("mp3", "m4a", "aac", "ogg", "opus", "flac", "wav");
 
   /**
-   * Sites that list plain files (an adult video website's low and high MP4, a bare og:video) give no codecs: yt-dlp
-   * leaves them null, which means "unknown", not "none". Judge such a format by its container, as a
-   * muxed video or as audio, instead of dropping it for having no streams.
+   * Sites that list plain files (an adult video website's low and high MP4, a bare og:video) give
+   * no codecs: yt-dlp leaves them null, which means "unknown", not "none". Judge such a format by
+   * its container, as a muxed video or as audio, instead of dropping it for having no streams.
    */
   private static void inferUnknownCodecs(TellurideJSONMediaFormat format) {
     if (format.ext == null) {

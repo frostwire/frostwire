@@ -207,7 +207,10 @@ class TellurideSearchPerformerBestFormatsTest {
     assertEquals("webm", video.getMuxAudioExt());
   }
 
-  /** An adult video website's plain MP4s come with null codecs (unknown, as in yt-dlp), and HLS is not offered. */
+  /**
+   * An adult video website's plain MP4s come with null codecs (unknown, as in yt-dlp), and HLS is
+   * not offered.
+   */
   @Test
   void plainFilesWithUnknownCodecsAreOfferedAndTheLaterOneWins() {
     String json =
