@@ -35,6 +35,7 @@ FrostWire 7.2.0 DEC/03/2026
    - fix:cancelling or removing a Telluride download now stops it right away, even while it is fetching, merging or stuck, and no longer leaves its helper programs running; a Telluride that cannot start no longer leaves the row or the search waiting forever
    - fix:the Network choice in Transfer Details no longer jumps back to the old value for a moment after you pick another one, and no longer changes while its list is open
    - fix:hovering the bandwidth indicator in the status bar for the first time no longer freezes the window for a moment on slow computers — the tooltip text is built without Java's lambda and stream machinery
+   - fix:the window no longer freezes at startup on slow disks while the status bar and the VPN checks wait for the BitTorrent engine's code to load: they leave the engine alone until startup has set it up
    - fix:clicking OK or Apply in Options a second time, while the window is already closing on a slow computer, no longer shows an error
    - fix:the first time FrostWire's window is restored no longer freezes on slow computers while the system tray icon loads — the icon is loaded at startup with the other images
    - fix:Windows: when Windows Application Control (Smart App Control, WDAC or AppLocker) blocks one of Java's own libraries, FrostWire now says what was blocked and how to allow it instead of failing in silence (#1620)

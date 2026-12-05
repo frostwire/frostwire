@@ -896,7 +896,7 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
    * can run before startup has set up BTEngine (Icebase #57095c0f3115).
    */
   static long dhtNodesIfEngineReady() {
-    BTEngine engine = BTEngine.getInstanceIfReady();
+    BTEngine engine = EngineReadiness.engineIfReady();
     return engine != null ? engine.dhtNodes() : 0;
   }
 

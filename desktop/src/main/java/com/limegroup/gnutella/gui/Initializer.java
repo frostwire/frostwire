@@ -1254,6 +1254,7 @@ final class Initializer {
     FrostWireUtils.getFrostWireVersionBuild(ctx.version);
     BTEngine.ctx = ctx;
     BTEngine.onCtxSetupComplete();
+    EngineReadiness.markReady();
     BTEngine btEngine = BTEngine.getInstance();
     btEngine.start();
     VPNStatusRefresher.getInstance().addRefreshListener(new VPNDropGuard());

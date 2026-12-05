@@ -176,7 +176,7 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
    */
   public static void applyVPNDropProtection() {
     boolean vpnDropProtectionOn = ConnectionSettings.VPN_DROP_PROTECTION.getValue();
-    BTEngine instance = BTEngine.getInstanceIfReady();
+    BTEngine instance = EngineReadiness.engineIfReady();
     if (instance == null) {
       return;
     }

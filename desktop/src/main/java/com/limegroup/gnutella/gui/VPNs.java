@@ -43,7 +43,7 @@ public final class VPNs {
    */
   public static boolean isVPNActive() {
     boolean result = false;
-    BTEngine engine = BTEngine.getInstanceIfReady();
+    BTEngine engine = EngineReadiness.engineIfReady();
     if (engine == null || engine.swig() == null) {
       // still not started or already stopped
       return false;

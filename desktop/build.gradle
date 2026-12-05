@@ -1267,6 +1267,7 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.VPNsEngineNotReadyTest"
         includeTestsMatching "com.limegroup.gnutella.gui.VPNDropGuardOffEdtTest"
         includeTestsMatching "com.limegroup.gnutella.gui.VPNDropGuardExplanationTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.EngineReadinessTest"
         includeTestsMatching "com.limegroup.gnutella.gui.OptionPaneDropTargetOrderTest"
         includeTestsMatching "com.limegroup.gnutella.gui.CrashReportSpoolerReportTypesTest"
         includeTestsMatching "com.limegroup.gnutella.gui.ThreadCensusTest"
