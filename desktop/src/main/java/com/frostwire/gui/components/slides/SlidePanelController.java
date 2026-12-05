@@ -71,7 +71,7 @@ class SlidePanelController {
     if (mediaURL != null && mediaURL.contains("youtube.com")) {
       GUIMediator.openURL(slide.videoURL);
     } else {
-      previewMedia(mediaURL, true, Slide.PREVIEW_VIDEO_USING_FWPLAYER);
+      previewMedia(mediaURL);
     }
   }
 
@@ -79,12 +79,11 @@ class SlidePanelController {
     if (slide.hasFlag(Slide.PREVIEW_AUDIO_USING_BROWSER)) {
       GUIMediator.openURL(slide.audioURL);
     } else {
-      previewMedia(slide.audioURL, false, Slide.PREVIEW_AUDIO_USING_FWPLAYER);
+      previewMedia(slide.audioURL);
     }
   }
 
-  private void previewMedia(
-      String mediaURL, boolean showMediaPlayer, int flagUsingFWPlayerForMediaType) {
+  private void previewMedia(String mediaURL) {
     if (!StringUtils.isNullOrEmpty(mediaURL)) {
       // Stream playback - open in browser
       GUIMediator.openURL(mediaURL);

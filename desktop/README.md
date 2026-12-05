@@ -31,7 +31,7 @@ layout has been simplified enourmously for FrostWire 6.
 
 - The BitTorrent power comes from the [frostwire-jlibtorrent](https://github.com/frostwire/frostwire-jlibtorrent) library.
 - Video downloading from hundreds of websites comes from [Telluride](/telluride), a small native (Rust) downloader with its own extractors for the most popular video and audio sites, ported from [yt-dlp](https://github.com/yt-dlp/yt-dlp/) and built into one executable with no Python runtime.
-- Media playback comes from the [MPlayer](http://www.mplayerhq.hu/design7/news.html) project
+- Media files open in the operating system's default player: FrostWire does not bundle a media player on the desktop
 - The good looks and skinning system comes from the Substance skinning project (which we've had to maintain on our repo to make it fit FrostWire needs)
 - HTTP interaction comes from the [Apache Commons](http://commons.apache.org/) project
 - The search is built using the awesome [H2 database](http://www.h2database.com/html/main.html) and [Lucene indexes](http://lucene.apache.org/core/).
@@ -144,7 +144,7 @@ If the build is not broken, hit us up at the [Developer Forum](http://forum.fros
 
 | Location        | Contains    |
 | ------------- |:-------------:|
-| **src/main/java/com/frostwire/**     | Search, mp3 parsing, Json Engine, mplayer integration, bittorrent, . |
+| **src/main/java/com/frostwire/**     | Search, mp3 parsing, Json Engine, bittorrent, . |
 | **src/main/java/com/limegroup/gnutella/gui/**      | Everything the user sees on screen is here.Like Java Swing? this is  probably a great place to learn more about it. If you're going to be adding new UI elements make sure you put them inside **com.frostwire.gui.\*** (Most of the stuff on **com.limewire.gui** are legacy code from LimeWire) Good starting points to see how it all works are the **\*Mediator.java** files. Being the McDaddy **GUIMediator.java** |
 | **resources/** | This is where most graphical assets are stored.      |
 | **lib/jars** | This is where we keep pre-compiled jars from projects we don't maintain.     |

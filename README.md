@@ -223,8 +223,7 @@ Frostwire Desktop and Frostwire Android are offered under the [GNU General Publi
 
 ### Other important FrostWire repositories
 [JLibTorrent](https://github.com/frostwire/frostwire-jlibtorrent) | 
-[Telluride Cloud Video Downloader](https://github.com/frostwire/telluride) | 
-[FrostWire JMplayer](https://github.com/frostwire/frostwire-jmplayer)
+[Telluride Cloud Video Downloader](https://github.com/frostwire/telluride)
 
 ### Official FrostWire sites
 

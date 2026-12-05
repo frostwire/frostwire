@@ -59,9 +59,7 @@ public class Slide {
   static final int SLIDE_DOWNLOAD_METHOD_HTTP = 2;
 
   static final int POST_DOWNLOAD_EXECUTE = 1 << 2;
-  static final int PREVIEW_AUDIO_USING_FWPLAYER = 1 << 3;
   static final int PREVIEW_AUDIO_USING_BROWSER = 1 << 4;
-  static final int PREVIEW_VIDEO_USING_FWPLAYER = 1 << 5;
   static final int SHOW_AUDIO_PREVIEW_BUTTON = 1 << 7;
   static final int SHOW_VIDEO_PREVIEW_BUTTON = 1 << 8;
   static final int SHOW_PREVIEW_BUTTONS_ON_THE_LEFT = 1 << 10;
