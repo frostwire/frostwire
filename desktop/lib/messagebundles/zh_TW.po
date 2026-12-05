@@ -7134,3 +7134,15 @@ msgstr "停止 I2P 路由器"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "I2P 選項..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "新種子的預設網路："
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "此預設值適用於您從現在起新增的種子和磁力連結，也適用於在您選擇檔案之前下載磁力連結中繼資料的過程。它不會變更您已有的種子。選擇「僅 I2P」時，沒有 I2P 路由器就不會開始任何下載：種子會等待。"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "網站上指向 .torrent 檔案的連結仍會透過您的一般連線下載。"

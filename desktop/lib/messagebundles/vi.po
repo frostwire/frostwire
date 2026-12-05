@@ -7416,3 +7416,15 @@ msgstr "Dừng bộ định tuyến I2P"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "Tuỳ chọn I2P..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "Mạng mặc định cho torrent mới:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "Mặc định này áp dụng cho các torrent và liên kết magnet bạn thêm từ bây giờ, và cho việc tải siêu dữ liệu của magnet trước khi bạn có thể chọn tệp. Nó không thay đổi các torrent bạn đã có. Với «Chỉ I2P», không có gì bắt đầu nếu thiếu bộ định tuyến I2P: torrent sẽ chờ."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "Liên kết tới các tệp .torrent trên trang web vẫn được tải qua kết nối thông thường của bạn."

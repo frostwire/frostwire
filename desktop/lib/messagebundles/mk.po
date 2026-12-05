@@ -6782,3 +6782,15 @@ msgstr "Запри го I2P рутерот"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "Опции за I2P..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "Стандардна мрежа за нови торенти:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "Стандардниот избор важи за торентите и магнет врските што ги додавате отсега и за преземањето на метаподатоците на магнет, пред да можете да изберете датотеки. Не ги менува торентите што веќе ги имате. Со „Само I2P“ ништо не почнува без I2P рутерот: торентот чека."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "Врските до .torrent датотеки на веб-страници сè уште се преземаат преку вашата обична врска."

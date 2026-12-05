@@ -7180,3 +7180,15 @@ msgstr "I2P útválasztó leállítása"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "I2P beállítások..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "Alapértelmezett hálózat az új torrentekhez:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "Az alapértelmezés a mostantól hozzáadott torrentekre és magnet-hivatkozásokra vonatkozik, valamint a magnet metaadatainak letöltésére, mielőtt fájlokat választhatna. A már meglévő torrenteket nem módosítja. A „Csak I2P” esetén semmi sem indul el az I2P útválasztó nélkül: a torrent vár."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "A weboldalakon található .torrent fájlok hivatkozásait továbbra is a szokásos kapcsolaton keresztül tölti le."

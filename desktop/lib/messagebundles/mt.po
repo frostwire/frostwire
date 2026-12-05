@@ -6855,3 +6855,15 @@ msgstr "Waqqaf ir-router I2P"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "Għażliet I2P..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "In-netwerk awtomatiku għal torrents ġodda:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "L-għażla awtomatika tapplika għat-torrents u l-links magnet li żżid minn issa 'l quddiem, u għat-tniżżil tal-metadata ta' magnet, qabel ma tkun tista' tagħżel fajls. Ma tbiddilx it-torrents li diġà għandek. B'«I2P biss» xejn ma jibda mingħajr ir-router I2P: it-torrent jistenna."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "Il-links għal fajls .torrent f'websajts għadhom jitniżżlu mal-konnessjoni normali tiegħek."

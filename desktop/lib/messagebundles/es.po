@@ -7571,3 +7571,15 @@ msgstr "Detener el enrutador I2P"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "Opciones de I2P..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "Red predeterminada para torrents nuevos:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "El valor predeterminado se aplica a los torrents y enlaces magnet que añadas a partir de ahora, y a la descarga de los metadatos de un magnet, antes de que puedas elegir archivos. No cambia los torrents que ya tienes. Con «Solo I2P» nada empieza sin el router I2P: el torrent espera."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "Los enlaces a archivos .torrent de sitios web se siguen descargando por tu conexión normal."

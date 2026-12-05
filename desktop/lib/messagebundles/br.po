@@ -6757,7 +6757,7 @@ msgid "Use regular internet and I2P peers, as FrostWire always has."
 msgstr "Implijout kevelerien internet boutin hag I2P, evel ma 'z eo bet graet gant FrostWire bepred."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use I2P peers. Needs the I2P router running (status bar or Dibarzhioù > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
+msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
 msgstr "Implijout nemet kevelerien I2P. Rekis eo ma vez o treiñ ar router I2P (barrenn ar stad pe Dibarzhioù > I2P), ha n'implijer ket an hadoù web. Keit ha m'eo unan bennak torrent hepken I2P, eo lazhet ar mod kemmesk evit an holl dorrentoù."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
@@ -6765,11 +6765,11 @@ msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I
 msgstr "Implijout kevelerien internet boutin hepken. Hervez an hini gwellañ: n'en em nac'h ket FrostWire c'hoazh kevelerien I2P evit an torrent-mañ."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Dibarzhioù > I2P."
+msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
 msgstr "E-paus: lazhet eo ar router I2P. Loc'hit anezhañ gant ar badj I2P e barrenn ar stad pe e Dibarzhioù > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Dibarzhioù > I2P."
+msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
 msgstr "E-paus: n'haller ket tizhout ar router I2P. Loc'hit ar router I2P gant ar badj I2P e barrenn ar stad, pe gwiriit ar router diavaez e Dibarzhioù > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
@@ -6811,3 +6811,15 @@ msgstr "Paouez gant ar router I2P"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "I2P Options..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "Rouedad dre ziouer evit an torrentoù nevez:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "Talvezout a ra an dibab dre ziouer evit an torrentoù hag al liammoù magnet a ouzhpennit adalek bremañ, ha evit pellgargadur metadata ur magnet, a-raok ma c'hallit dibab restroù. Ne cheñch ket an torrentoù ho peus dija. Gant « I2P hepken » ne gomañs netra hep ar routeur I2P: gortoz a ra an torrent."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "Al liammoù etrezek restroù .torrent e lec'hiennoù web a vez pellgarget c'hoazh dre ho kevreadenn voutin."

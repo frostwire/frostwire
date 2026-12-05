@@ -6842,3 +6842,15 @@ msgstr "Sustabdyti I2P maršrutizatorių"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "I2P parinktys..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "Numatytasis tinklas naujiems torentams:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "Numatytasis pasirinkimas taikomas torentams ir magnet nuorodoms, kuriuos pridėsite nuo šiol, ir magneto metaduomenų atsisiuntimui, kol dar negalite pasirinkti failų. Jis nekeičia jau turimų torentų. Pasirinkus „Tik I2P“, be I2P maršrutizatoriaus niekas nepradedama: torentas laukia."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "Nuorodos į .torrent failus svetainėse vis dar atsisiunčiamos per jūsų įprastą ryšį."

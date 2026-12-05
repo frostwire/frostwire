@@ -6773,3 +6773,15 @@ msgstr "توقف مسیریاب I2P"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
 msgstr "گزینه‌های I2P..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java
+msgid "Default network for new torrents:"
+msgstr "شبکه پیش‌فرض برای تورنت‌های جدید:"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits."
+msgstr "این پیش‌فرض برای تورنت‌ها و پیوندهای مگنتی که از اکنون اضافه می‌کنید و برای دانلود فراداده‌ی یک مگنت، پیش از آن‌که بتوانید فایل‌ها را انتخاب کنید، اعمال می‌شود. تورنت‌هایی را که از قبل دارید تغییر نمی‌دهد. با «فقط I2P» بدون مسیریاب I2P هیچ چیز شروع نمی‌شود: تورنت منتظر می‌ماند."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "Links to .torrent files on websites are still downloaded over your regular connection."
+msgstr "پیوندهای فایل‌های .torrent در وب‌سایت‌ها همچنان از طریق اتصال عادی شما دانلود می‌شوند."
