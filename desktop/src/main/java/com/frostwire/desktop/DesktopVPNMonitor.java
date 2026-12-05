@@ -48,14 +48,147 @@ final class DesktopVPNMonitor implements VPNMonitor {
     this.active = false;
   }
 
-  private static boolean isWindowsVPNActive() {
-    try {
-      String[] output = readProcessOutput("netstat", "-nr").split("\r\n");
-      for (String line : output) {
+  /**
+   * Substrings (lower case) of the adapter descriptions Windows gives the virtual network cards of
+   * VPN software while a tunnel exists: the OpenVPN family (TAP-Windows, Wintun, Data Channel
+   * Offload), WireGuard and the apps built on it (NordLynx, Mullvad, Proton, Surfshark,
+   * Windscribe), and the adapters of the big commercial and corporate clients. Virtual machine,
+   * container and Wi-Fi Direct adapters are deliberately not here, and neither are mesh networks
+   * such as Tailscale or ZeroTier, which are not privacy VPNs.
+   */
+  private static final String[] WINDOWS_VPN_ADAPTER_SIGNATURES = {
+    "tap-windows",
+    "wintun",
+    "wireguard",
+    "openvpn",
+    "ovpn-dco",
+    "nordlynx",
+    "nordvpn",
+    "mullvad",
+    "protonvpn",
+    "proton vpn",
+    "expressvpn",
+    "surfshark",
+    "windscribe",
+    "cyberghost",
+    "ipvanish",
+    "tunnelbear",
+    "hotspot shield",
+    "hotspotshield",
+    "private internet access",
+    "purevpn",
+    "ivacy",
+    "hide.me",
+    "airvpn",
+    "astrill",
+    "cloudflare warp",
+    "softether",
+    "cisco anyconnect",
+    "anyconnect",
+    "fortinet",
+    "forticlient",
+    "pangp virtual",
+    "globalprotect",
+    "pulse secure",
+    "juniper",
+    "sonicwall",
+    "checkpoint",
+    "vpn client"
+  };
+
+  /**
+   * What the VPN check needs to know about one network interface; a plain value so the decision can
+   * be tested without a Windows machine.
+   *
+   * @param name the interface name as Java reports it
+   * @param displayName the adapter description, e.g. {@code "Wintun Userspace Tunnel"}
+   * @param up whether the interface is up (a disconnected virtual adapter is not)
+   * @param hasAddress whether it has at least one address that is not link-local or loopback
+   */
+  record AdapterInfo(String name, String displayName, boolean up, boolean hasAddress) {}
+
+  /**
+   * Whether an adapter looks like the virtual adapter of VPN software that is connected: it is up,
+   * it has a real address, and its name or description carries a known VPN signature. A VPN client
+   * that is installed but not connected leaves its adapter down or without an address, so it does
+   * not count.
+   *
+   * @param adapter the interface to judge
+   * @return true if it is a connected VPN adapter
+   */
+  static boolean isConnectedWindowsVpnAdapter(AdapterInfo adapter) {
+    if (adapter == null || !adapter.up() || !adapter.hasAddress()) {
+      return false;
+    }
+    String text =
+        ((adapter.displayName() == null ? "" : adapter.displayName())
+                + " "
+                + (adapter.name() == null ? "" : adapter.name()))
+            .toLowerCase(java.util.Locale.ROOT);
+    for (String signature : WINDOWS_VPN_ADAPTER_SIGNATURES) {
+      if (text.contains(signature)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether the routing table of {@code netstat -nr} or the adapters say a VPN is connected. The
+   * route check finds OpenVPN style tunnels (two half default routes, one starting at {@code
+   * 128.0.0.0}) and one Private Internet Access setting; most WireGuard based clients and the
+   * clients that use a single default route through their own adapter leave neither, which used to
+   * be reported as "no VPN" and held BitTorrent back under VPN-Drop protection, so the adapters are
+   * checked too.
+   *
+   * @param netstatOutput the output of {@code netstat -nr}, lines separated by CR LF
+   * @param adapters the network interfaces of this machine
+   * @return true if either check finds a connected VPN
+   */
+  static boolean isWindowsVPNActive(String netstatOutput, Iterable<AdapterInfo> adapters) {
+    if (netstatOutput != null) {
+      for (String line : netstatOutput.split("\r\n")) {
         if (line.contains("128.0.0.0") || piaVPNWithKillSwitchOn(line)) {
           return true;
         }
       }
+    }
+    if (adapters != null) {
+      for (AdapterInfo adapter : adapters) {
+        if (isConnectedWindowsVpnAdapter(adapter)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private static java.util.List<AdapterInfo> currentAdapters() {
+    java.util.List<AdapterInfo> adapters = new java.util.ArrayList<>();
+    try {
+      Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+      while (interfaces != null && interfaces.hasMoreElements()) {
+        NetworkInterface ni = interfaces.nextElement();
+        boolean hasAddress = false;
+        Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+        while (addrs.hasMoreElements()) {
+          java.net.InetAddress a = addrs.nextElement();
+          if (!a.isLinkLocalAddress() && !a.isLoopbackAddress() && !a.isAnyLocalAddress()) {
+            hasAddress = true;
+            break;
+          }
+        }
+        adapters.add(new AdapterInfo(ni.getName(), ni.getDisplayName(), ni.isUp(), hasAddress));
+      }
+    } catch (Throwable e) {
+      LOG.warn("Could not list the network adapters to detect a VPN: " + e.getMessage());
+    }
+    return adapters;
+  }
+
+  private static boolean isWindowsVPNActive() {
+    try {
+      return isWindowsVPNActive(readProcessOutput("netstat", "-nr"), currentAdapters());
     } catch (Throwable e) {
       LOG.error("Error detecting VPN", e);
     }

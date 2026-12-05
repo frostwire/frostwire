@@ -1201,6 +1201,7 @@ test {
         includeTestsMatching "com.frostwire.mp3.*"
         includeTestsMatching "com.frostwire.webm.*"
         includeTestsMatching "com.frostwire.platform.*"
+        includeTestsMatching "com.frostwire.desktop.*"
         includeTestsMatching "com.frostwire.transfers.*"
         includeTestsMatching "com.frostwire.search.*"
         includeTestsMatching "com.frostwire.util.*"
