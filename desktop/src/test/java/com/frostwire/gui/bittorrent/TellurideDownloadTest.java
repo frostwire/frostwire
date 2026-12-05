@@ -184,6 +184,32 @@ class TellurideDownloadTest {
     assertEquals("-a " + PAGE, Files.readString(new File(tmp, "args.txt").toPath()).trim());
   }
 
+  /**
+   * A video+audio page: Telluride downloads both halves, merges them into the final name and
+   * deletes the halves. The transfer must end at the merged file, not at the deleted audio half.
+   */
+  @Test
+  void aMergedRunEndsAtTheMergedFileNotAtTheDeletedHalves(@TempDir File tmp) throws Exception {
+    File telluride =
+        script(
+            tmp,
+            "echo '[download] Destination: video.f137.mp4'\n"
+                + "echo v > video.f137.mp4\n"
+                + "echo '[download] Destination: video.f140.m4a'\n"
+                + "echo a > video.f140.m4a\n"
+                + "echo '[Merger] Merging formats into \"video.mp4\"'\n"
+                + "echo merged > video.mp4\n"
+                + "rm video.f137.mp4 video.f140.m4a\n"
+                + "exit 0\n");
+    TellurideDownload download =
+        new TellurideDownload(telluride, PAGE, false, "A title", "video.mp4", tmp, m -> {});
+
+    awaitState(download, TransferState.FINISHED, TransferState.ERROR);
+
+    assertEquals(TransferState.FINISHED, download.getState());
+    assertEquals(new File(tmp, "video.mp4"), download.getSaveLocation());
+  }
+
   @Test
   void aVideoRunDoesNotPassDashA(@TempDir File tmp) throws Exception {
     File telluride =

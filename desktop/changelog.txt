@@ -8,6 +8,7 @@ FrostWire 7.2.0 DEC/03/2026
    - fix:links to sites whose files don't say what codecs they hold (Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
    - fix:Telluride recognises Bluesky at:// links with a DID, Streamable links with www., and links with percent-escapes in them; tries the next Audius server when one is down; and no longer lists an OK.ru link that cannot be downloaded
    - fix:titles with characters like ? or & no longer show as &quest; or &amp;
+   - fix:a Telluride download that merges a video and an audio stream no longer ends in an error dialog when it is done: the transfer now finishes at the merged file, which is seeded and can be opened
    - fix:hovering the bandwidth indicator in the status bar for the first time no longer freezes the window for a moment on slow computers — the tooltip text is built without Java's lambda and stream machinery
    - new:FrostWire has its own I2P router, built in: a switch in the status bar (off until you turn it on) starts and stops it, and while it runs FrostWire connects to I2P through it, no separate I2P program needed; an external router can still be set in Options
    - new:choose the network of each torrent: Mixed (as always), I2P only (no regular internet peers or web seeds, and it never runs while I2P is off or unreachable) or Clearnet only (best effort), from the dialog that opens when you add a torrent and from the torrent's Transfer Details, where I2P peers are marked in the Peers table

@@ -82,6 +82,17 @@ public final class TellurideParser {
         return;
       }
 
+      // a video+audio download is merged into the final name and both halves are deleted: the
+      // final name is the file the download ends at
+      if (line.startsWith("[Merger] Merging formats into ")) {
+        String name = line.substring("[Merger] Merging formats into ".length()).trim();
+        if (name.length() >= 2 && name.startsWith("\"") && name.endsWith("\"")) {
+          name = name.substring(1, name.length() - 1);
+        }
+        processListener.onDestination(name);
+        return;
+      }
+
       // reports on progress
       Matcher progressMatcher = downloadPattern.matcher(line);
       if (progressMatcher.find()) {
