@@ -35,6 +35,30 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <LinearLayout
+        android:id="@+id/dialog_confirm_list_network_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingEnd="8dp"
+        android:paddingStart="8dp"
+        android:visibility="gone">
+
+        <TextView
+            style="@style/DefaultDialogTheme.SmallTextMedium"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/transfer_network" />
+
+        <Spinner
+            android:id="@+id/dialog_confirm_list_network_spinner"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
     <View
         style="@style/divider_line"
         android:layout_width="match_parent"

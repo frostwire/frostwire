@@ -20,6 +20,7 @@ import static org.mockito.Mockito.verify;
 import android.app.Application;
 import android.app.Dialog;
 import android.widget.ListView;
+import android.widget.Spinner;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.dialogs.HandpickedTorrentDownloadDialog;
 import com.frostwire.android.gui.transfers.TransferManager;
@@ -29,6 +30,7 @@ import com.frostwire.android.gui.views.ViewTestSupport;
 import com.frostwire.android.libtorrent.LoopbackTorrent;
 import com.frostwire.android.libtorrent.TestEngine;
 import com.frostwire.android.util.SystemUtils;
+import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import org.junit.After;
@@ -154,6 +156,40 @@ public class HandpickedTorrentDownloadDialogRealTorrentTest {
     verify(manager).updateUIBittorrentDownload(refreshed.capture());
     assertEquals(torrent.album.infoHashV1().toHex(), refreshed.getValue().infoHash().toHex());
     assertTrue(torrent.local.engine.find(torrent.album).isValid());
+  }
+
+  @Test
+  public void theNetworkRowIsShownAndMixedUntilTheUserChoosesAnother() {
+    HandpickedTorrentDownloadDialog dialog = show(null);
+    Dialog shown = dialog.getDialog();
+    Spinner spinner = shown.findViewById(R.id.dialog_confirm_list_network_spinner);
+
+    assertEquals(
+        android.view.View.VISIBLE,
+        shown.findViewById(R.id.dialog_confirm_list_network_row).getVisibility());
+    assertEquals(3, spinner.getAdapter().getCount());
+    assertEquals(TorrentNetworkMode.MIXED, dialog.getNetworkMode());
+
+    spinner.setSelection(1);
+    ShadowLooper.idleMainLooper();
+    assertEquals(TorrentNetworkMode.I2P_ONLY, dialog.getNetworkMode());
+  }
+
+  @Test
+  public void aTorrentAddedFromTheDialogHasTheNetworksTheUserChose() throws Exception {
+    HandpickedTorrentDownloadDialog dialog = show(null);
+    Dialog shown = dialog.getDialog();
+    Spinner spinner = shown.findViewById(R.id.dialog_confirm_list_network_spinner);
+    spinner.setSelection(2);
+    ShadowLooper.idleMainLooper();
+    assertEquals(TorrentNetworkMode.CLEARNET_ONLY, dialog.getNetworkMode());
+
+    shown.findViewById(R.id.dialog_confirm_list_button_yes).performClick();
+    ShadowLooper.idleMainLooper();
+
+    TestEngine.await(() -> torrent.local.engine.find(torrent.album) != null, "the engine has it");
+    String hash = torrent.local.engine.canonicalInfoHash(torrent.album);
+    assertEquals(TorrentNetworkMode.CLEARNET_ONLY, torrent.local.engine.getNetworkMode(hash));
   }
 
   @Test

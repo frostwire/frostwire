@@ -23,14 +23,19 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import com.frostwire.android.R;
 import com.frostwire.android.core.MediaType;
 import com.frostwire.android.gui.activities.MainActivity;
 import com.frostwire.android.gui.transfers.TorrentFetcherDownload;
 import com.frostwire.android.gui.transfers.TransferManager;
+import com.frostwire.android.gui.util.TorrentNetworkChoice;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.jlibtorrent.FileStorage;
 import com.frostwire.jlibtorrent.TcpEndpoint;
 import com.frostwire.jlibtorrent.TorrentHandle;
@@ -62,6 +67,7 @@ public final class HandpickedTorrentDownloadDialog
     extends AbstractConfirmListDialog<HandpickedTorrentDownloadDialog.TorrentFileEntry> {
 
   private TorrentInfo torrentInfo;
+  private volatile TorrentNetworkMode networkMode = TorrentNetworkMode.DEFAULT;
   private String magnetUri;
   private long torrentFetcherDownloadTokenId;
   private boolean openTransfersOnCancel;
@@ -216,6 +222,41 @@ public final class HandpickedTorrentDownloadDialog
       setOnYesListener(new OnStartDownloadsClickListener(dlg.getContext(), this));
     }
     super.initComponents(dlg, savedInstanceState);
+    initNetworkChoice(dlg);
+  }
+
+  /** Shows the Network row: the torrent is added with the networks chosen there. */
+  private void initNetworkChoice(Dialog dlg) {
+    View row = dlg.findViewById(R.id.dialog_confirm_list_network_row);
+    Spinner spinner = dlg.findViewById(R.id.dialog_confirm_list_network_spinner);
+    if (row == null || spinner == null) {
+      return;
+    }
+    List<String> labels = new ArrayList<>();
+    for (TorrentNetworkMode mode : TorrentNetworkChoice.MODES) {
+      labels.add(dlg.getContext().getString(TorrentNetworkChoice.labelRes(mode)));
+    }
+    ArrayAdapter<String> adapter =
+        new ArrayAdapter<>(dlg.getContext(), android.R.layout.simple_spinner_item, labels);
+    adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+    spinner.setAdapter(adapter);
+    spinner.setSelection(TorrentNetworkChoice.indexOf(networkMode));
+    spinner.setOnItemSelectedListener(
+        new AdapterView.OnItemSelectedListener() {
+          @Override
+          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+            networkMode = TorrentNetworkChoice.modeAt(position);
+          }
+
+          @Override
+          public void onNothingSelected(AdapterView<?> parent) {}
+        });
+    row.setVisibility(View.VISIBLE);
+  }
+
+  /** The networks chosen for the torrent in this dialog; the default (mixed) when not changed. */
+  public TorrentNetworkMode getNetworkMode() {
+    return networkMode;
   }
 
   private void removeTorrentFetcherDownloadFromTransfers() {
@@ -417,13 +458,18 @@ public final class HandpickedTorrentDownloadDialog
               String magnet = dlg.getMagnetUri();
               List<TcpEndpoint> peers = LibTorrentMagnetDownloader.parsePeers(magnet);
               TorrentInfo torrentInfo = dlg.getTorrentInfo();
-              BTEngine.getInstance()
-                  .download(
-                      torrentInfo,
-                      null,
-                      selection,
-                      peers,
-                      TransferManager.instance().isDeleteStartedTorrentEnabled());
+              BTEngine engine = BTEngine.getInstance();
+              // before adding, so the torrent is added with its networks (#1304)
+              TorrentNetworkChoice.recordBeforeAdd(
+                  engine.canonicalInfoHash(torrentInfo),
+                  dlg.getNetworkMode(),
+                  engine::setNetworkMode);
+              engine.download(
+                  torrentInfo,
+                  null,
+                  selection,
+                  peers,
+                  TransferManager.instance().isDeleteStartedTorrentEnabled());
               dlg.removeTorrentFetcherDownloadFromTransfers();
               TorrentHandle torrentHandle = BTEngine.getInstance().find(torrentInfo);
               TransferManager.instance().updateUIBittorrentDownload(torrentHandle);

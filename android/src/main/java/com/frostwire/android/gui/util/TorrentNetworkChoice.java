@@ -98,4 +98,31 @@ public final class TorrentNetworkChoice {
     String label = resources.getString(labelRes(mode));
     return hold == null ? label : label + " (" + resources.getString(R.string.network_held) + ")";
   }
+
+  /** Where the mode chosen in an add dialog is recorded: the engine's {@code setNetworkMode}. */
+  @FunctionalInterface
+  public interface ModeSink {
+    /**
+     * Stores the network mode for a torrent.
+     *
+     * @param canonicalHash the canonical info-hash of the torrent
+     * @param mode the chosen mode
+     * @return true when the mode was stored
+     */
+    boolean set(String canonicalHash, TorrentNetworkMode mode);
+  }
+
+  /**
+   * Records the mode chosen in an add dialog before the torrent is added, so it is added with it.
+   * The default is not recorded: a torrent with no choice is already mixed.
+   *
+   * @return true when something was recorded
+   */
+  public static boolean recordBeforeAdd(
+      String canonicalHash, TorrentNetworkMode mode, ModeSink sink) {
+    if (canonicalHash == null || mode == null || mode == TorrentNetworkMode.DEFAULT) {
+      return false;
+    }
+    return sink.set(canonicalHash, mode);
+  }
 }

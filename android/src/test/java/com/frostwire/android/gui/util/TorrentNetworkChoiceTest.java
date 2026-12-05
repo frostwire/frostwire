@@ -106,4 +106,25 @@ public class TorrentNetworkChoiceTest {
         TorrentNetworkChoice.badgeText(
             r, TorrentNetworkMode.I2P_ONLY, BTEngine.NetworkHold.BRIDGE_NOT_USABLE));
   }
+
+  @Test
+  public void aChoiceIsRecordedBeforeAddingOnlyWhenItIsNotTheDefault() {
+    java.util.List<String> recorded = new java.util.ArrayList<>();
+    TorrentNetworkChoice.ModeSink sink =
+        (hash, mode) -> {
+          recorded.add(hash + ":" + mode);
+          return true;
+        };
+
+    assertFalse(TorrentNetworkChoice.recordBeforeAdd("abc", TorrentNetworkMode.MIXED, sink));
+    assertFalse(TorrentNetworkChoice.recordBeforeAdd("abc", null, sink));
+    assertFalse(TorrentNetworkChoice.recordBeforeAdd(null, TorrentNetworkMode.I2P_ONLY, sink));
+    assertTrue(recorded.isEmpty());
+
+    assertTrue(TorrentNetworkChoice.recordBeforeAdd("abc", TorrentNetworkMode.I2P_ONLY, sink));
+    assertEquals(java.util.List.of("abc:I2P_ONLY"), recorded);
+    assertFalse(
+        TorrentNetworkChoice.recordBeforeAdd(
+            "abc", TorrentNetworkMode.CLEARNET_ONLY, (hash, mode) -> false));
+  }
 }
