@@ -34,6 +34,9 @@ final class MCPArguments {
     List<String> problems = new ArrayList<>();
     if (schema.has("required") && schema.get("required").isJsonArray()) {
       for (JsonElement name : schema.getAsJsonArray("required")) {
+        if (!name.isJsonPrimitive()) {
+          continue; // a malformed schema entry is not the caller's problem
+        }
         String key = name.getAsString();
         JsonElement value = arguments.get(key);
         if (value == null || value.isJsonNull()) {
@@ -89,6 +92,9 @@ final class MCPArguments {
       case "boolean":
         return value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean();
       case "integer":
+        return value.isJsonPrimitive()
+            && value.getAsJsonPrimitive().isNumber()
+            && isWholeLong(value.getAsJsonPrimitive());
       case "number":
         return value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber();
       case "array":
@@ -97,6 +103,19 @@ final class MCPArguments {
         return value.isJsonObject();
       default:
         return true;
+    }
+  }
+
+  /** Whether a JSON number is an integer that fits a long: 1.5 and 1e300 are not. */
+  private static boolean isWholeLong(com.google.gson.JsonPrimitive number) {
+    try {
+      java.math.BigDecimal d = number.getAsBigDecimal();
+      return d.signum() == 0
+          || (d.stripTrailingZeros().scale() <= 0
+              && d.compareTo(java.math.BigDecimal.valueOf(Long.MIN_VALUE)) >= 0
+              && d.compareTo(java.math.BigDecimal.valueOf(Long.MAX_VALUE)) <= 0);
+    } catch (NumberFormatException notANumber) {
+      return false;
     }
   }
 
@@ -118,7 +137,9 @@ final class MCPArguments {
     List<String> names = new ArrayList<>();
     if (required instanceof JsonArray) {
       for (JsonElement r : (JsonArray) required) {
-        names.add(r.getAsString());
+        if (r.isJsonPrimitive()) {
+          names.add(r.getAsString());
+        }
       }
     }
     List<String> parts = new ArrayList<>();

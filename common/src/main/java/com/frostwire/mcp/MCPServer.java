@@ -9,6 +9,7 @@ package com.frostwire.mcp;
 
 import com.frostwire.mcp.transport.MCPTransport;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 /**
@@ -233,8 +234,21 @@ public class MCPServer implements MCPRequestHandler {
     return MCPJsonRpc.response(id, result);
   }
 
+  /** The string value of {@code params.key}, or null when it is not a JSON string. */
+  private static String stringParam(JsonObject params, String key) {
+    JsonElement value = params.get(key);
+    if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+      return value.getAsString();
+    }
+    return null;
+  }
+
   private JsonObject handleToolsCall(JsonObject request) {
     Object id = MCPJsonRpc.extractId(request);
+    if (request.has("params") && !request.get("params").isJsonObject()) {
+      return MCPJsonRpc.errorResponse(
+          id, MCPConstants.ERROR_INVALID_PARAMS, "params must be an object");
+    }
     JsonObject params = request.has("params") ? request.getAsJsonObject("params") : null;
 
     if (params == null || !params.has("name")) {
@@ -242,15 +256,24 @@ public class MCPServer implements MCPRequestHandler {
           id, MCPConstants.ERROR_INVALID_PARAMS, "Missing tool name in params");
     }
 
-    String toolName = params.get("name").getAsString();
+    String toolName = stringParam(params, "name");
+    if (toolName == null) {
+      return MCPJsonRpc.errorResponse(
+          id, MCPConstants.ERROR_INVALID_PARAMS, "Tool name in params must be a string");
+    }
     MCPTool tool = registry.getTool(toolName);
 
     if (tool == null) {
       return MCPJsonRpc.response(id, buildToolError("Tool not found: " + toolName));
     }
 
-    JsonObject arguments =
-        params.has("arguments") ? params.getAsJsonObject("arguments") : new JsonObject();
+    JsonObject arguments = new JsonObject();
+    if (params.has("arguments") && !params.get("arguments").isJsonNull()) {
+      if (!params.get("arguments").isJsonObject()) {
+        return MCPJsonRpc.response(id, buildToolError("arguments must be an object"));
+      }
+      arguments = params.getAsJsonObject("arguments");
+    }
 
     String problem = MCPArguments.problem(toolName, tool.inputSchema(), arguments);
     if (problem != null) {
@@ -294,6 +317,10 @@ public class MCPServer implements MCPRequestHandler {
 
   private JsonObject handleResourcesRead(JsonObject request) {
     Object id = MCPJsonRpc.extractId(request);
+    if (request.has("params") && !request.get("params").isJsonObject()) {
+      return MCPJsonRpc.errorResponse(
+          id, MCPConstants.ERROR_INVALID_PARAMS, "params must be an object");
+    }
     JsonObject params = request.has("params") ? request.getAsJsonObject("params") : null;
 
     if (params == null || !params.has("uri")) {
@@ -301,7 +328,11 @@ public class MCPServer implements MCPRequestHandler {
           id, MCPConstants.ERROR_INVALID_PARAMS, "Missing resource uri in params");
     }
 
-    String uri = params.get("uri").getAsString();
+    String uri = stringParam(params, "uri");
+    if (uri == null) {
+      return MCPJsonRpc.errorResponse(
+          id, MCPConstants.ERROR_INVALID_PARAMS, "Resource uri in params must be a string");
+    }
     MCPResource resource = registry.getResource(uri);
 
     if (resource == null) {

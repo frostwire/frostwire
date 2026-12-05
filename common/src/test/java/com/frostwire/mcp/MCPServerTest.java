@@ -190,6 +190,90 @@ class MCPServerTest {
         "Missing tool name in params");
   }
 
+  /** Untrusted JSON of the wrong shape is an invalid params error, never a ClassCastException. */
+  @Test
+  void paramsAndArgumentsOfTheWrongShapeAreRefusedNotThrown() {
+    MCPServer server = initializedServer();
+    FakeTool echo = new FakeTool("frostwire_echo", schema("text"));
+    server.registerTool(echo);
+
+    JsonObject stringParams = request(1, "tools/call", null);
+    stringParams.addProperty("params", "x");
+    assertError(
+        server.handleRequest(stringParams),
+        MCPConstants.ERROR_INVALID_PARAMS,
+        "params must be an object");
+    JsonObject arrayParams = request(2, "resources/read", null);
+    arrayParams.add("params", new JsonArray());
+    assertError(
+        server.handleRequest(arrayParams),
+        MCPConstants.ERROR_INVALID_PARAMS,
+        "params must be an object");
+
+    JsonObject arrayArguments = new JsonObject();
+    arrayArguments.addProperty("name", "frostwire_echo");
+    arrayArguments.add("arguments", new JsonArray());
+    assertToolError(
+        server.handleRequest(request(3, "tools/call", arrayArguments)),
+        "arguments must be an object");
+
+    JsonObject nameArray = new JsonObject();
+    nameArray.add("name", new JsonArray());
+    assertError(
+        server.handleRequest(request(4, "tools/call", nameArray)),
+        MCPConstants.ERROR_INVALID_PARAMS,
+        "Tool name in params must be a string");
+    JsonObject uriNumber = new JsonObject();
+    uriNumber.addProperty("uri", 5);
+    assertError(
+        server.handleRequest(request(5, "resources/read", uriNumber)),
+        MCPConstants.ERROR_INVALID_PARAMS,
+        "Resource uri in params must be a string");
+
+    // "arguments": null means no arguments
+    JsonObject nullArguments = new JsonObject();
+    nullArguments.addProperty("name", "frostwire_echo");
+    nullArguments.add("arguments", com.google.gson.JsonNull.INSTANCE);
+    assertFalse(
+        server
+            .handleRequest(request(6, "tools/call", nullArguments))
+            .getAsJsonObject("result")
+            .has("isError"));
+  }
+
+  /** "integer" means a whole number: 1.5 and 1e300 must not reach a tool's getAsInt(). */
+  @Test
+  void anIntegerParameterMustBeAWholeNumber() {
+    MCPServer server = initializedServer();
+    JsonObject limit = new JsonObject();
+    limit.addProperty("type", "integer");
+    JsonObject schema = schema("text");
+    schema.getAsJsonObject("properties").add("limit", limit);
+    FakeTool tool = new FakeTool("frostwire_limited", schema);
+    server.registerTool(tool);
+
+    for (String bad : new String[] {"1.5", "1e300", "0.1", "9223372036854775808"}) {
+      JsonObject arguments = new JsonObject();
+      arguments.add("limit", JsonParser.parseString(bad));
+      JsonObject response = server.handleRequest(toolCall(1, "frostwire_limited", arguments));
+      String text =
+          response
+              .getAsJsonObject("result")
+              .getAsJsonArray("content")
+              .get(0)
+              .getAsJsonObject()
+              .get("text")
+              .getAsString();
+      assertTrue(text.contains("parameter 'limit' must be integer"), bad + ": " + text);
+    }
+    for (String good : new String[] {"5", "-3", "0", "5.0", "1e3", "9223372036854775807"}) {
+      JsonObject arguments = new JsonObject();
+      arguments.add("limit", JsonParser.parseString(good));
+      JsonObject response = server.handleRequest(toolCall(2, "frostwire_limited", arguments));
+      assertFalse(response.getAsJsonObject("result").has("isError"), good);
+    }
+  }
+
   @Test
   void resourcesListAndReadReturnTheRegisteredResource() {
     MCPServer server = initializedServer();
