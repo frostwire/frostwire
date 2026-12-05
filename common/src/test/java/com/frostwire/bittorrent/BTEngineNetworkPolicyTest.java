@@ -511,6 +511,43 @@ class BTEngineNetworkPolicyTest {
     assertTrue(TorrentNetworkFlags.isI2pTorrent(th), "the I2P flag survives an unreadable policy");
   }
 
+  /**
+   * libtorrent posts an i2p_alert only on failure and retries silently, so a router that was still
+   * starting when the first connect failed must not hold I2P only torrents back forever.
+   */
+  @Test
+  void aBridgeErrorExpiresSoARouterThatCameUpGetsAnotherChance() throws Exception {
+    long ttl = BTEngine.BRIDGE_ERROR_TTL_MS;
+    BTEngine.BRIDGE_ERROR_TTL_MS = 300;
+    try {
+      local = LocalEngine.start(dir);
+
+      local.engine.bridgeFailed("connection refused");
+
+      assertEquals("connection refused", local.engine.bridgeError());
+      await(() -> local.engine.bridgeError() == null, "the error expired");
+    } finally {
+      BTEngine.BRIDGE_ERROR_TTL_MS = ttl;
+    }
+  }
+
+  @Test
+  void aNewerBridgeErrorIsNotClearedByTheTimerOfAnOlderOne() throws Exception {
+    long ttl = BTEngine.BRIDGE_ERROR_TTL_MS;
+    BTEngine.BRIDGE_ERROR_TTL_MS = 1500;
+    try {
+      local = LocalEngine.start(dir);
+      local.engine.bridgeFailed("first");
+      Thread.sleep(1000);
+      local.engine.bridgeFailed("second");
+      Thread.sleep(900); // the first timer fired at 1500, the second one has 1100 ms to go
+
+      assertEquals("second", local.engine.bridgeError());
+    } finally {
+      BTEngine.BRIDGE_ERROR_TTL_MS = ttl;
+    }
+  }
+
   @Test
   void modesChangedFromManyThreadsWhileTorrentsAreAddedSettleOnTheFinalChoice() throws Exception {
     local = LocalEngine.start(dir);

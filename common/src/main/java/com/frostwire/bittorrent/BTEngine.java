@@ -36,6 +36,9 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -144,8 +147,21 @@ public final class BTEngine extends SessionManager {
   /** Canonical hash to why an I2P only torrent is paused by the engine. */
   private final Map<String, String> networkBlocked = new ConcurrentHashMap<>();
 
-  /** The last SAM bridge error libtorrent reported; cleared when the I2P settings change. */
+  /**
+   * The last SAM bridge error libtorrent reported; cleared when the I2P settings change and after
+   * {@link #BRIDGE_ERROR_TTL_MS}. libtorrent posts an i2p_alert only on failure and retries by
+   * itself, posting nothing when the retry works, so an error that never expired would hold I2P
+   * only torrents back forever after a router that was still starting came up.
+   */
   private volatile String i2pBridgeError;
+
+  /**
+   * How long a SAM bridge error holds I2P only torrents back before the bridge gets a new chance.
+   */
+  static volatile long BRIDGE_ERROR_TTL_MS = 30_000;
+
+  private final AtomicLong bridgeErrorSerial = new AtomicLong();
+  private ScheduledExecutorService bridgeErrorTimer;
 
   /** Runs everything about the network policy that touches the file or libtorrent. */
   private final ExecutorService networkPolicyQueue =
@@ -428,6 +444,12 @@ public final class BTEngine extends SessionManager {
 
   @Override
   protected void onBeforeStop() {
+    synchronized (bridgeErrorSerial) {
+      if (bridgeErrorTimer != null) {
+        bridgeErrorTimer.shutdownNow();
+        bridgeErrorTimer = null;
+      }
+    }
     flushNetworkPolicy();
     removeListener(innerListener);
     stateSaver.saveAndStop();
@@ -1136,8 +1158,40 @@ public final class BTEngine extends SessionManager {
     } catch (Throwable unreadable) {
       message = "unknown error";
     }
+    bridgeFailed(message);
+  }
+
+  /** Records a SAM bridge error and holds I2P only torrents back until it expires. */
+  void bridgeFailed(String message) {
     i2pBridgeError = message;
+    long serial = bridgeErrorSerial.incrementAndGet();
     networkPolicyQueue.execute(this::enforceAllNetworkPolicies);
+    synchronized (bridgeErrorSerial) {
+      if (bridgeErrorTimer == null) {
+        bridgeErrorTimer =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
+                r -> {
+                  Thread t = new Thread(r, "BTEngine-BridgeErrorExpiry");
+                  t.setDaemon(true);
+                  return t;
+                });
+      }
+      bridgeErrorTimer.schedule(
+          () -> {
+            // A newer error has its own timer; one for another bridge was cleared already.
+            if (bridgeErrorSerial.get() == serial && i2pBridgeError != null) {
+              i2pBridgeError = null;
+              networkPolicyQueue.execute(this::enforceAllNetworkPolicies);
+            }
+          },
+          BRIDGE_ERROR_TTL_MS,
+          TimeUnit.MILLISECONDS);
+    }
+  }
+
+  /** The SAM bridge error holding I2P only torrents back, or null. */
+  String bridgeError() {
+    return i2pBridgeError;
   }
 
   /**
