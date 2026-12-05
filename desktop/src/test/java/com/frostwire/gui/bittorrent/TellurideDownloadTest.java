@@ -181,7 +181,7 @@ class TellurideDownloadTest {
 
     assertEquals(TransferState.FINISHED, download.getState());
     assertEquals(new File(tmp, "video.mp3"), download.getSaveLocation());
-    assertEquals("-a " + PAGE, Files.readString(new File(tmp, "args.txt").toPath()).trim());
+    assertEquals("-a -- " + PAGE, Files.readString(new File(tmp, "args.txt").toPath()).trim());
   }
 
   /**
@@ -224,7 +224,7 @@ class TellurideDownloadTest {
 
     awaitState(download, TransferState.FINISHED, TransferState.ERROR);
 
-    assertEquals(PAGE, Files.readString(new File(tmp, "args.txt").toPath()).trim());
+    assertEquals("-- " + PAGE, Files.readString(new File(tmp, "args.txt").toPath()).trim());
   }
 
   @Test

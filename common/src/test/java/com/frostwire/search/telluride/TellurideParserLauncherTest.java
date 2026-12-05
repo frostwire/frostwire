@@ -189,4 +189,109 @@ final class TellurideParserLauncherTest {
       assertTrue(event.startsWith("error") || event.startsWith("finished"), event);
     }
   }
+
+  private static void assumeShell() {
+    Assumptions.assumeTrue(
+        new File("/bin/sh").canExecute() && !System.getProperty("os.name").startsWith("Windows"));
+  }
+
+  private static File script(File dir, String body) throws IOException {
+    File script = new File(dir, "t-" + System.nanoTime() + ".sh");
+    Files.writeString(script.toPath(), "#!/bin/sh\n" + body);
+    assertTrue(script.setExecutable(true));
+    return script;
+  }
+
+  /**
+   * A process that prints nothing (the metadata fetch, a merge, a stalled connection) gives the
+   * output loop no line to check aborted() on: the handle kills it at once.
+   */
+  @Test
+  void aSilentProcessIsKilledByTheHandleNotOnItsNextLine(@TempDir File tmp) throws Exception {
+    assumeShell();
+    File silent = script(tmp, "sleep 60\n");
+    Recorder rec = new Recorder();
+
+    TellurideLauncher.Handle handle =
+        TellurideLauncher.launch(
+            silent, "http://example.test/v", tmp, false, false, false, false, rec);
+    Thread.sleep(500);
+    handle.destroy();
+
+    assertTrue(rec.finished.await(10, TimeUnit.SECONDS), "the process died without printing");
+    assertTrue(handle.isDestroyed());
+  }
+
+  @Test
+  void destroyingBeforeTheProcessStartedStillKillsIt(@TempDir File tmp) throws Exception {
+    assumeShell();
+    File silent = script(tmp, "sleep 60\n");
+    Recorder rec = new Recorder();
+    TellurideLauncher.Handle handle =
+        TellurideLauncher.launch(
+            silent, "http://example.test/v", tmp, false, false, false, false, rec);
+    handle.destroy(); // the thread may not have started the process yet
+
+    assertTrue(rec.finished.await(10, TimeUnit.SECONDS));
+  }
+
+  /** What the process started (ffmpeg of a merge) must not outlive a cancel. */
+  @Test
+  void theHandleKillsTheChildrenOfTheProcessToo(@TempDir File tmp) throws Exception {
+    assumeShell();
+    File pidFile = new File(tmp, "child.pid");
+    File parent = script(tmp, "sleep 60 &\necho $! > '" + pidFile.getPath() + "'\nwait\n");
+    Recorder rec = new Recorder();
+    TellurideLauncher.Handle handle =
+        TellurideLauncher.launch(
+            parent, "http://example.test/v", tmp, false, false, false, false, rec);
+    long end = System.currentTimeMillis() + 10_000;
+    while (!pidFile.isFile() || Files.readString(pidFile.toPath()).isBlank()) {
+      assertTrue(System.currentTimeMillis() < end, "the child started");
+      Thread.sleep(50);
+    }
+    long pid = Long.parseLong(Files.readString(pidFile.toPath()).trim());
+    assertTrue(ProcessHandle.of(pid).isPresent());
+
+    handle.destroy();
+
+    assertTrue(rec.finished.await(10, TimeUnit.SECONDS));
+    long killed = System.currentTimeMillis() + 10_000;
+    while (ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)) {
+      assertTrue(System.currentTimeMillis() < killed, "the child process was left running");
+      Thread.sleep(50);
+    }
+  }
+
+  /** A binary that cannot run (exec format error): whoever waits for it must hear it is over. */
+  @Test
+  void aProcessThatCannotStartEndsWithAnErrorAndFinished(@TempDir File tmp) throws Exception {
+    assumeShell();
+    File broken = new File(tmp, "broken");
+    Files.writeString(broken.toPath(), "#!/nonexistent/interpreter\n"); // the exec fails
+    assertTrue(broken.setExecutable(true));
+    Recorder rec = new Recorder();
+
+    TellurideLauncher.launch(broken, "http://example.test/v", tmp, false, false, false, false, rec);
+
+    assertTrue(rec.finished.await(10, TimeUnit.SECONDS), "finished was never reported");
+    assertTrue(
+        rec.events.get(0).startsWith("error ERROR: could not run telluride"),
+        rec.events.toString());
+    assertEquals("finished -1", rec.events.get(rec.events.size() - 1));
+  }
+
+  /** A link that starts with a dash is a link: "--" ends the options. */
+  @Test
+  void theLinkComesAfterDashDash(@TempDir File tmp) throws Exception {
+    assumeShell();
+    File args = new File(tmp, "args.txt");
+    File script = script(tmp, "echo \"$*\" > '" + args.getPath() + "'\n");
+    Recorder rec = new Recorder();
+
+    TellurideLauncher.launch(script, "-evil", tmp, true, false, false, false, rec);
+
+    assertTrue(rec.finished.await(10, TimeUnit.SECONDS));
+    assertEquals("-a -- -evil", Files.readString(args.toPath()).trim());
+  }
 }

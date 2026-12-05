@@ -21,6 +21,7 @@ package com.frostwire.search.telluride;
 import com.frostwire.concurrent.concurrent.ThreadExecutor;
 import com.frostwire.util.Logger;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 /**
  * A Java process builder and parser for the telluride cloud downloader. Launches the process
@@ -31,12 +32,52 @@ public final class TellurideLauncher {
   private static final Logger LOG = Logger.getLogger(TellurideLauncher.class);
 
   /**
+   * The running process of one {@link #launch}, so a cancel kills it at once, also while it prints
+   * nothing (the metadata fetch, a merge, a stalled connection) and the output loop has no line to
+   * check {@link TellurideListener#aborted()} on.
+   */
+  public static final class Handle {
+    private volatile Process process;
+    private volatile boolean destroyed;
+
+    /** Kills the process and everything it started (ffmpeg of a merge); safe at any time. */
+    public void destroy() {
+      destroyed = true;
+      Process p = process;
+      if (p != null) {
+        destroyTree(p);
+      }
+    }
+
+    /** Whether {@link #destroy()} was called. */
+    public boolean isDestroyed() {
+      return destroyed;
+    }
+
+    private void started(Process p) {
+      process = p;
+      if (destroyed) {
+        destroyTree(p);
+      }
+    }
+
+    private static void destroyTree(Process p) {
+      try {
+        p.descendants().forEach(ProcessHandle::destroyForcibly);
+      } catch (RuntimeException ignored) {
+        // the process is gone or not ours to inspect: kill what we can
+      }
+      p.destroyForcibly();
+    }
+  }
+
+  /**
    * We're not using this method anymore, we now communicate with Telluride via HTTP We're leaving
    * this code for unit test purposes.
    *
    * @param metaOnly Get only metadata about the downloadUrl. If set to true, it ignores audioOnly
    */
-  public static void launch(
+  public static Handle launch(
       final File executable,
       final String downloadUrl,
       final File saveDirectory,
@@ -46,8 +87,10 @@ public final class TellurideLauncher {
       final boolean verboseOutput,
       TellurideListener processListener) {
     checkExecutable(executable);
+    final Handle handle = new Handle();
     ThreadExecutor.startThread(
         launchRunnable(
+            handle,
             executable,
             downloadUrl,
             saveDirectory,
@@ -57,6 +100,7 @@ public final class TellurideLauncher {
             verboseOutput,
             processListener),
         "telluride-process-adapter:" + downloadUrl);
+    return handle;
   }
 
   private static void checkExecutable(final File executable) {
@@ -75,6 +119,7 @@ public final class TellurideLauncher {
   }
 
   private static Runnable launchRunnable(
+      final Handle handle,
       final File executable,
       final String downloadUrl,
       final File saveDirectory,
@@ -84,24 +129,30 @@ public final class TellurideLauncher {
       final boolean verboseOutput,
       TellurideListener processListener) {
     return () -> {
-      ProcessBuilder processBuilder = new ProcessBuilder(executable.getAbsolutePath(), downloadUrl);
-      if (audioOnly) {
-        processBuilder = new ProcessBuilder(executable.getAbsolutePath(), "-a", downloadUrl);
-      }
-      if (metaOnly) {
-        processBuilder = new ProcessBuilder(executable.getAbsolutePath(), "-m", downloadUrl);
-      }
+      // "--" ends the options: a link that starts with a dash is a link, never an option
+      java.util.List<String> command = new java.util.ArrayList<>();
+      command.add(executable.getAbsolutePath());
       if (playlistOnly) {
-        processBuilder = new ProcessBuilder(executable.getAbsolutePath(), "-p", downloadUrl);
+        command.add("-p");
+      } else if (metaOnly) {
+        command.add("-m");
+      } else if (audioOnly) {
+        command.add("-a");
       }
+      command.add("--");
+      command.add(downloadUrl);
+      ProcessBuilder processBuilder = new ProcessBuilder(command);
       if (saveDirectory != null && saveDirectory.isDirectory() && saveDirectory.canWrite()) {
         processBuilder.directory(saveDirectory);
       }
       processBuilder.redirectErrorStream(true); // merge stderr into stdout
+      Process process = null;
       try {
-        final Process process = processBuilder.start();
+        process = processBuilder.start();
+        handle.started(process);
         final InputStream stdOut = process.getInputStream();
-        final BufferedReader reader = new BufferedReader(new InputStreamReader(stdOut));
+        final BufferedReader reader =
+            new BufferedReader(new InputStreamReader(stdOut, StandardCharsets.UTF_8));
         TellurideParser parser = null;
         if (processListener != null) {
           parser = new TellurideParser(processListener, metaOnly || playlistOnly);
@@ -112,8 +163,8 @@ public final class TellurideLauncher {
             System.out.println(
                 "TellurideLauncher::launchRunnable [" + executable.getName() + "] " + line);
           }
-          if (processListener != null && processListener.aborted()) {
-            process.destroyForcibly();
+          if (handle.isDestroyed() || (processListener != null && processListener.aborted())) {
+            handle.destroy();
             break;
           }
           if (parser != null) {
@@ -131,7 +182,21 @@ public final class TellurideLauncher {
           processListener.onFinished(process.exitValue());
         }
       } catch (IOException | InterruptedException e) {
+        if (e instanceof InterruptedException) {
+          Thread.currentThread().interrupt();
+        }
         LOG.error("TellurideLauncher::launchRunnable", e);
+        if (process != null) {
+          handle.destroy();
+        }
+        // Whoever waits for this process (a transfer row, a search thread) must hear it is over.
+        if (processListener != null) {
+          try {
+            processListener.onError("ERROR: could not run telluride: " + e.getMessage());
+          } finally {
+            processListener.onFinished(-1);
+          }
+        }
       }
     };
   }
