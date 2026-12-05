@@ -35,8 +35,8 @@ import org.junit.Test;
  *
  * <p>These tests verify: - Hypothesis A: OkHttpClientWrapper.save() silently writes 0 bytes on HTTP
  * 403 - Hypothesis B: File copy path produces correct output for both empty and non-empty sources -
- * What HTTP headers OkHttp actually sends (reveals why a video website rejects requests) - Connection reset
- * mid-download throws SocketException (triggers BaseHttpDownload retry logic)
+ * What HTTP headers OkHttp actually sends (reveals why a video website rejects requests) -
+ * Connection reset mid-download throws SocketException (triggers BaseHttpDownload retry logic)
  */
 public class TellurideDownloadDiagnosticsTest {
 
@@ -119,7 +119,10 @@ public class TellurideDownloadDiagnosticsTest {
         "0-byte file must not be left on disk after 403", dest.exists() && dest.length() == 0);
   }
 
-  /** 403 with an HTML body (video-website-style error page) must also throw — not write HTML to disk. */
+  /**
+   * 403 with an HTML body (video-website-style error page) must also throw — not write HTML to
+   * disk.
+   */
   @Test
   public void testSave_http403_htmlBody_writesHtmlToFile() throws IOException {
     String htmlBody = "<html><body><h1>403 Forbidden</h1></body></html>";

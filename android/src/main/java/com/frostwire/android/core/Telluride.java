@@ -43,7 +43,8 @@ public final class Telluride {
   private static final Gson GSON = new Gson();
   private static final String UNAVAILABLE = "<unavailable>";
 
-  // Solving a raw video website player peaks near 140 MB of the engine's own (native, not Java) heap, and
+  // Solving a raw video website player peaks near 140 MB of the engine's own (native, not Java)
+  // heap, and
   // fails for good below that: 128 MB made every such query re-download the player, fail, and
   // take 6 s. The library's own default is 256 MB.
   private static final long MIN_JS_HEAP_MB = 192;
@@ -211,9 +212,9 @@ public final class Telluride {
   }
 
   /**
-   * Gets the video website player ready before the user pastes a link: the first query for a new player version
-   * spends seconds of CPU on it, this spends them in the background instead. Blocks; call it from a
-   * low-priority background thread. Never throws.
+   * Gets the video website player ready before the user pastes a link: the first query for a new
+   * player version spends seconds of CPU on it, this spends them in the background instead. Blocks;
+   * call it from a low-priority background thread. Never throws.
    */
   public static void warmUp() {
     try {
