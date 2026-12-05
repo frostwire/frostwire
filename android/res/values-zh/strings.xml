@@ -521,6 +521,7 @@
     <string name="network_held">已暂缓</string>
     <string name="network_hold_i2p_off">已暂缓：I2P 已关闭。请在 I2P 设置中开启。</string>
     <string name="network_hold_bridge">已暂缓：无法连接 I2P 路由器。请在 I2P 设置中检查其地址。</string>
+    <string name="i2p_network_choice_note">只要有任何种子设为仅 I2P，无论此处勾选了什么，所有种子的混合模式都会保持关闭。 设为仅普通互联网的种子只能尽力而为：目前尚不会为它拒绝 I2P 对等节点。</string>
     <string name="i2p_advanced_settings">高级隧道设置</string>
     <string name="i2p_inbound_quantity">入站隧道</string>
     <string name="i2p_inbound_quantity_summary">入站隧道数量 [1-16]（较高 = 匿名程度较高，速度较慢）</string>

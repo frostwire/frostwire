@@ -524,6 +524,7 @@
     <string name="network_held">angehalten</string>
     <string name="network_hold_i2p_off">Angehalten: I2P ist aus. Schalte es in den I2P-Einstellungen ein.</string>
     <string name="network_hold_bridge">Angehalten: Der I2P-Router ist nicht erreichbar. Prüfe seine Adresse in den I2P-Einstellungen.</string>
+    <string name="i2p_network_choice_note">Solange ein Torrent auf Nur I2P steht, bleibt der gemischte Modus für alle Torrents aus, egal was hier angekreuzt ist. Ein Torrent mit Nur normales Internet arbeitet nach bestem Bemühen: I2P-Peers werden dafür noch nicht abgelehnt.</string>
     <string name="i2p_advanced_settings">Erweiterte Tunneleinstellungen</string>
     <string name="i2p_inbound_quantity">Eingehende Tunnel</string>
     <string name="i2p_inbound_quantity_summary">Anzahl eingehender Tunnel [1-16] (höher = mehr Anonymität, langsamer)</string>

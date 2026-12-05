@@ -522,6 +522,7 @@
     <string name="network_held">wstrzymane</string>
     <string name="network_hold_i2p_off">Wstrzymane: I2P jest wyłączone. Włącz je w ustawieniach I2P.</string>
     <string name="network_hold_bridge">Wstrzymane: router I2P jest nieosiągalny. Sprawdź jego adres w ustawieniach I2P.</string>
+    <string name="i2p_network_choice_note">Dopóki jakiś torrent jest ustawiony na tylko I2P, tryb mieszany pozostaje wyłączony dla wszystkich torrentów, niezależnie od tego, co zaznaczono tutaj. Torrent ustawiony na tylko zwykły internet działa w miarę możliwości: partnerzy I2P nie są jeszcze dla niego odrzucani.</string>
     <string name="i2p_advanced_settings">Zaawansowane ustawienia tunelu</string>
     <string name="i2p_inbound_quantity">Tunele przychodzące</string>
     <string name="i2p_inbound_quantity_summary">Liczba tuneli przychodzących [1-16] (wyższa = większa anonimowość, wolniej)</string>

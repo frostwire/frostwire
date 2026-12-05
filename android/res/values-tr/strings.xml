@@ -518,6 +518,7 @@
     <string name="network_held">beklemede</string>
     <string name="network_hold_i2p_off">Beklemede: I2P kapalı. I2P ayarlarından açın.</string>
     <string name="network_hold_bridge">Beklemede: I2P yönlendiricisine ulaşılamıyor. Adresini I2P ayarlarından kontrol edin.</string>
+    <string name="i2p_network_choice_note">Bir torrent yalnızca I2P olarak ayarlı olduğu sürece, burada ne işaretli olursa olsun karma mod tüm torrentler için kapalı kalır. Yalnızca normal internet olarak ayarlanan torrent en iyi çabayla çalışır: I2P eşleri onun için henüz reddedilmiyor.</string>
     <string name="i2p_advanced_settings">Gelişmiş Tünel Ayarları</string>
     <string name="i2p_inbound_quantity">Gelen Tüneller</string>
     <string name="i2p_inbound_quantity_summary">Gelen tünel sayısı [1-16] (daha yüksek = daha fazla anonimlik, daha yavaş)</string>

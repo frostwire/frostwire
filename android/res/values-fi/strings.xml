@@ -518,6 +518,7 @@
     <string name="network_held">odottaa</string>
     <string name="network_hold_i2p_off">Odottaa: I2P on pois päältä. Ota se käyttöön I2P-asetuksissa.</string>
     <string name="network_hold_bridge">Odottaa: I2P-reititintä ei tavoiteta. Tarkista sen osoite I2P-asetuksista.</string>
+    <string name="i2p_network_choice_note">Niin kauan kuin jokin torrent on asetettu vain I2P:lle, sekoitettu tila pysyy pois päältä kaikilta torrenteilta riippumatta siitä, mitä tässä on valittu. Vain tavalliselle internetille asetettu torrent toimii parhaan kyvyn mukaan: I2P-vertaisia ei vielä hylätä sen osalta.</string>
     <string name="i2p_advanced_settings">Tunnelin lisäasetukset</string>
     <string name="i2p_inbound_quantity">Saapuvat tunnelit</string>
     <string name="i2p_inbound_quantity_summary">Saapuvien tunnelien määrä [1-16] (suurempi = enemmän nimettömyyttä, hitaampi)</string>

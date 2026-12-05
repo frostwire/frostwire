@@ -521,6 +521,7 @@
     <string name="network_held">रुका हुआ</string>
     <string name="network_hold_i2p_off">रुका हुआ: I2P बंद है। इसे I2P सेटिंग्स में चालू करें।</string>
     <string name="network_hold_bridge">रुका हुआ: I2P राउटर तक पहुँचा नहीं जा सकता। I2P सेटिंग्स में उसका पता जाँचें।</string>
+    <string name="i2p_network_choice_note">जब तक कोई टोरेंट केवल I2P पर सेट है, यहाँ जो भी चुना हो, सभी टोरेंट के लिए मिश्रित मोड बंद रहता है। केवल सामान्य इंटरनेट पर सेट टोरेंट यथासंभव काम करता है: उसके लिए I2P पीयर अभी अस्वीकार नहीं किए जाते।</string>
     <string name="i2p_advanced_settings">उन्नत सुरंग सेटिंग्स</string>
     <string name="i2p_inbound_quantity">भीतरी सुरंगें</string>
     <string name="i2p_inbound_quantity_summary">आने वाली सुरंगों की संख्या [1-16] (उच्च = अधिक गुमनामी, धीमी)</string>

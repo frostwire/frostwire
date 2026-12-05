@@ -518,6 +518,7 @@
     <string name="network_held">у чаканні</string>
     <string name="network_hold_i2p_off">У чаканні: I2P выключаны. Уключыце яго ў наладах I2P.</string>
     <string name="network_hold_bridge">У чаканні: маршрутызатар I2P недаступны. Праверце яго адрас у наладах I2P.</string>
+    <string name="i2p_network_choice_note">Пакуль торэнт пазначаны «Толькі I2P», змешаны рэжым застаецца выключаным для ўсіх торэнтаў, незалежна ад гэтай налады. «Толькі звычайны інтэрнэт» працуе па магчымасці: пакуль што I2P-піры не адхіляюцца.</string>
     <string name="i2p_advanced_settings">Дадатковыя налады тунэля</string>
     <string name="i2p_inbound_quantity">Уваходныя тунэлі</string>
     <string name="i2p_inbound_quantity_summary">Колькасць уваходных тунэляў [1-16] (вышэй = большая ананімнасць, павольней)</string>

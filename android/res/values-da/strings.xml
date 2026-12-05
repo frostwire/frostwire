@@ -518,6 +518,7 @@
     <string name="network_held">sat på pause</string>
     <string name="network_hold_i2p_off">På pause: I2P er slået fra. Slå det til i I2P-indstillingerne.</string>
     <string name="network_hold_bridge">På pause: I2P-routeren kan ikke nås. Tjek dens adresse i I2P-indstillingerne.</string>
+    <string name="i2p_network_choice_note">Så længe en torrent er sat til kun I2P, forbliver blandet tilstand slået fra for alle torrents, uanset hvad der er markeret her. En torrent sat til kun almindeligt internet er så godt som muligt: I2P-peers afvises endnu ikke for den.</string>
     <string name="i2p_advanced_settings">Avancerede tunnelindstillinger</string>
     <string name="i2p_inbound_quantity">Indgående tunneler</string>
     <string name="i2p_inbound_quantity_summary">Antal indgående tunneler [1-16] (højere = mere anonymitet, langsommere)</string>

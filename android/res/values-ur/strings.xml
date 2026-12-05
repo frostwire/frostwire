@@ -518,6 +518,7 @@
     <string name="network_held">روکا ہوا</string>
     <string name="network_hold_i2p_off">روکا ہوا: I2P بند ہے۔ اسے I2P کی ترتیبات میں آن کریں۔</string>
     <string name="network_hold_bridge">روکا ہوا: I2P راؤٹر تک رسائی نہیں ہو رہی۔ I2P کی ترتیبات میں اس کا پتہ چیک کریں۔</string>
+    <string name="i2p_network_choice_note">جب کوئی ٹورینٹ «صرف I2P» پر سیٹ ہو تو یہاں کچھ بھی منتخب ہو، تمام ٹورینٹس کے لیے مخلوط موڈ بند رہتا ہے۔ «صرف عام انٹرنیٹ» حتی الوسع کام کرتا ہے: I2P پیئرز کو ابھی مسترد نہیں کیا جاتا۔</string>
     <string name="i2p_advanced_settings">اعلی درجے کی سرنگ کی ترتیبات</string>
     <string name="i2p_inbound_quantity">ان باؤنڈ سرنگیں۔</string>
     <string name="i2p_inbound_quantity_summary">اندر جانے والی سرنگوں کی تعداد [1-16] (زیادہ = زیادہ گمنامی، آہستہ)</string>

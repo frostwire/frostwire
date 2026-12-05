@@ -518,6 +518,7 @@
     <string name="network_held">قيد الانتظار</string>
     <string name="network_hold_i2p_off">قيد الانتظار: I2P متوقف. شغّله من إعدادات I2P.</string>
     <string name="network_hold_bridge">قيد الانتظار: لا يمكن الوصول إلى موجّه I2P. تحقق من عنوانه في إعدادات I2P.</string>
+    <string name="i2p_network_choice_note">ما دام أي تورنت مضبوطًا على I2P فقط، يبقى الوضع المختلط متوقفًا لجميع التورنتات، مهما كان محددًا هنا. التورنت المضبوط على الإنترنت العادي فقط يعمل بأفضل جهد: لا يتم رفض نظراء I2P له بعد.</string>
     <string name="i2p_advanced_settings">إعدادات النفق المتقدمة</string>
     <string name="i2p_inbound_quantity">الأنفاق الداخلية</string>
     <string name="i2p_inbound_quantity_summary">عدد الأنفاق الداخلية [1-16] (أعلى = مزيد من إخفاء الهوية، أبطأ)</string>

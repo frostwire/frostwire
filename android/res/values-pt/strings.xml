@@ -523,6 +523,7 @@
     <string name="network_held">em espera</string>
     <string name="network_hold_i2p_off">Em espera: o I2P está desligado. Ative-o nas configurações do I2P.</string>
     <string name="network_hold_bridge">Em espera: o roteador I2P está inacessível. Verifique o endereço dele nas configurações do I2P.</string>
+    <string name="i2p_network_choice_note">Enquanto um torrent estiver definido como somente I2P, o modo misto continua desativado para todos os torrents, seja o que for que esteja marcado aqui. Um torrent definido como somente internet comum funciona com o melhor esforço: os pares do I2P ainda não são recusados para ele.</string>
     <string name="i2p_advanced_settings">Configurações avançadas de túnel</string>
     <string name="i2p_inbound_quantity">Túneis de entrada</string>
     <string name="i2p_inbound_quantity_summary">Número de túneis de entrada [1-16] (maior = mais anonimato, mais lento)</string>

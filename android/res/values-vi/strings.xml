@@ -518,6 +518,7 @@
     <string name="network_held">đang chờ</string>
     <string name="network_hold_i2p_off">Đang chờ: I2P đang tắt. Hãy bật trong cài đặt I2P.</string>
     <string name="network_hold_bridge">Đang chờ: không kết nối được bộ định tuyến I2P. Hãy kiểm tra địa chỉ trong cài đặt I2P.</string>
+    <string name="i2p_network_choice_note">Chừng nào còn torrent được đặt là chỉ I2P, chế độ hỗn hợp vẫn tắt cho tất cả torrent, bất kể mục nào được chọn ở đây. Torrent được đặt là chỉ internet thông thường hoạt động theo kiểu cố gắng hết sức: peer I2P chưa bị từ chối cho torrent đó.</string>
     <string name="i2p_advanced_settings">Cài đặt đường hầm nâng cao</string>
     <string name="i2p_inbound_quantity">Đường hầm vào</string>
     <string name="i2p_inbound_quantity_summary">Số lượng đường hầm vào [1-16] (cao hơn = ẩn danh nhiều hơn, chậm hơn)</string>

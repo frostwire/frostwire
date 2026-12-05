@@ -518,6 +518,7 @@
     <string name="network_held">대기 중</string>
     <string name="network_hold_i2p_off">대기 중: I2P가 꺼져 있습니다. I2P 설정에서 켜세요.</string>
     <string name="network_hold_bridge">대기 중: I2P 라우터에 연결할 수 없습니다. I2P 설정에서 주소를 확인하세요.</string>
+    <string name="i2p_network_choice_note">I2P만으로 설정된 토렌트가 있는 동안에는 여기서 무엇을 선택했든 모든 토렌트의 혼합 모드가 꺼진 상태로 유지됩니다. 일반 인터넷만으로 설정한 토렌트는 최선 노력 방식입니다. 이 토렌트에 대해 I2P 피어는 아직 거부되지 않습니다.</string>
     <string name="i2p_advanced_settings">고급 터널 설정</string>
     <string name="i2p_inbound_quantity">인바운드 터널</string>
     <string name="i2p_inbound_quantity_summary">인바운드 터널 수 [1-16](높을수록 익명성이 높음, 느림)</string>

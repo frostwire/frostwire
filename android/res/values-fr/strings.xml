@@ -533,6 +533,7 @@
     <string name="network_held">en attente</string>
     <string name="network_hold_i2p_off">En attente : I2P est désactivé. Activez-le dans les paramètres I2P.</string>
     <string name="network_hold_bridge">En attente : le routeur I2P est injoignable. Vérifiez son adresse dans les paramètres I2P.</string>
+    <string name="i2p_network_choice_note">Tant qu\'un torrent est réglé sur I2P uniquement, le mode mixte reste désactivé pour tous les torrents, quoi qu\'il soit coché ici. Un torrent réglé sur Internet normal uniquement fonctionne au mieux : les pairs I2P ne sont pas encore refusés pour lui.</string>
     <string name="i2p_advanced_settings">Paramètres de tunnel avancés</string>
     <string name="i2p_inbound_quantity">Tunnels entrants</string>
     <string name="i2p_inbound_quantity_summary">Nombre de tunnels entrants [1-16] (plus élevé = plus d\'anonymat, plus lent)</string>

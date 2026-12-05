@@ -596,6 +596,7 @@
     <string name="network_held">приостановлено</string>
     <string name="network_hold_i2p_off">Приостановлено: I2P выключен. Включите его в настройках I2P.</string>
     <string name="network_hold_bridge">Приостановлено: маршрутизатор I2P недоступен. Проверьте его адрес в настройках I2P.</string>
+    <string name="i2p_network_choice_note">Пока какой-либо торрент настроен только на I2P, смешанный режим остаётся выключенным для всех торрентов, независимо от того, что отмечено здесь. Торрент, настроенный только на обычный интернет, работает по мере возможности: пиры I2P для него пока не отклоняются.</string>
     <string name="i2p_advanced_settings">Расширенные настройки туннеля</string>
     <string name="i2p_inbound_quantity">Входящие туннели</string>
     <string name="i2p_inbound_quantity_summary">Количество входящих туннелей [1-16] (выше = больше анонимности, медленнее)</string>

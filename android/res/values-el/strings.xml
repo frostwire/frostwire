@@ -518,6 +518,7 @@
     <string name="network_held">σε αναμονή</string>
     <string name="network_hold_i2p_off">Σε αναμονή: το I2P είναι απενεργοποιημένο. Ενεργοποιήστε το στις ρυθμίσεις I2P.</string>
     <string name="network_hold_bridge">Σε αναμονή: ο δρομολογητής I2P δεν είναι προσβάσιμος. Ελέγξτε τη διεύθυνσή του στις ρυθμίσεις I2P.</string>
+    <string name="i2p_network_choice_note">Όσο κάποιο torrent έχει οριστεί σε μόνο I2P, η μικτή λειτουργία παραμένει απενεργοποιημένη για όλα τα torrents, ανεξάρτητα από το τι είναι επιλεγμένο εδώ. Ένα torrent που έχει οριστεί σε μόνο κανονικό διαδίκτυο λειτουργεί με βέλτιστη προσπάθεια: οι ομότιμοι I2P δεν απορρίπτονται ακόμη για αυτό.</string>
     <string name="i2p_advanced_settings">Προηγμένες ρυθμίσεις σήραγγας</string>
     <string name="i2p_inbound_quantity">Εισερχόμενες σήραγγες</string>
     <string name="i2p_inbound_quantity_summary">Αριθμός εισερχόμενων σηράγγων [1-16] (υψηλότερο = περισσότερη ανωνυμία, πιο αργή)</string>

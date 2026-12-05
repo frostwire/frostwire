@@ -343,6 +343,7 @@
     <string name="network_held">on hold</string>
     <string name="network_hold_i2p_off">On hold: I2P is off. Turn it on in the I2P settings.</string>
     <string name="network_hold_bridge">On hold: the I2P router is not reachable. Check its address in the I2P settings.</string>
+    <string name="i2p_network_choice_note">While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here. A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet.</string>
     <string name="i2p_advanced_settings">Advanced Tunnel Settings</string>
     <string name="i2p_inbound_quantity">Inbound Tunnels</string>
     <string name="i2p_inbound_quantity_summary">Number of inbound tunnels [1-16] (higher = more anonymity, slower)</string>

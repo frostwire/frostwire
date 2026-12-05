@@ -518,6 +518,7 @@
     <string name="network_held">ditahan</string>
     <string name="network_hold_i2p_off">Ditahan: I2P mati. Aktifkan di pengaturan I2P.</string>
     <string name="network_hold_bridge">Ditahan: router I2P tidak dapat dijangkau. Periksa alamatnya di pengaturan I2P.</string>
+    <string name="i2p_network_choice_note">Selama ada torrent yang diatur ke hanya I2P, mode campuran tetap mati untuk semua torrent, apa pun yang dicentang di sini. Torrent yang diatur ke hanya internet biasa bersifat upaya terbaik: peer I2P belum ditolak untuknya.</string>
     <string name="i2p_advanced_settings">Pengaturan Tunnel Lanjutan</string>
     <string name="i2p_inbound_quantity">Terowongan Masuk</string>
     <string name="i2p_inbound_quantity_summary">Jumlah terowongan masuk [1-16] (lebih tinggi = lebih banyak anonimitas, lebih lambat)</string>

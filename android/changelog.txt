@@ -4,6 +4,7 @@ FrostWire 3.3.1 build 783 UNRELEASED
   - new:the Peers tab of a transfer shows the I2P address (.b32.i2p) of the peers that are on I2P, and tells them apart (shared code)
   - new:the Details tab of a transfer shows its network (Mixed, I2P only or Clearnet only), lets you change it, and says why an I2P only torrent is on hold
   - new:choose Mixed, I2P only or Clearnet only when you pick the files of a torrent to download
+  - change:the I2P settings explain that an I2P only torrent keeps mixed mode off for every torrent and that Clearnet only is best effort
 
 FrostWire 3.3.0 build 782 DEC/03/2026
   - update:Telluride, the video and audio extractor behind pasted links, is rewritten in Rust and replaces the embedded Python runtime: the app is about 38 MB smaller, starts faster because it no longer unpacks Python on first use, and a YouTube link resolves in about a second with much less memory

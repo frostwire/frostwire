@@ -63,6 +63,13 @@
         
         <Preference
             android:dependency="frostwire.prefs.network.i2p_enabled"
+            android:enabled="false"
+            android:selectable="false"
+            android:summary="@string/i2p_network_choice_note"
+            android:title="@string/transfer_network"/>
+
+        <Preference
+            android:dependency="frostwire.prefs.network.i2p_enabled"
             android:title="@string/i2p_advanced_settings"
             android:enabled="false"/>
         
