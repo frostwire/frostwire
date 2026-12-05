@@ -385,7 +385,8 @@ public class TorrentFetcherDownload implements BTDownload {
               try {
                 boolean[] selection = null;
                 File saveFolder = null;
-                TorrentNetworkMode networkMode = TorrentNetworkMode.DEFAULT;
+                // null: not asked, the engine applies the default for new torrents
+                TorrentNetworkMode networkMode = null;
                 if (partial) {
                   PartialFilesDialog dlg =
                       new PartialFilesDialog(GUIMediator.getAppFrame(), contents, displayName);
@@ -407,7 +408,9 @@ public class TorrentFetcherDownload implements BTDownload {
                         BTEngine engine = BTEngine.getInstance();
                         // Before the torrent is added, so it is added with the mode
                         TorrentNetworkChoice.recordBeforeAdd(
-                            engine.canonicalInfoHash(ti), finalNetworkMode, engine::setNetworkMode);
+                            engine.canonicalInfoHash(ti),
+                            finalNetworkMode,
+                            engine::setNetworkModeBeforeAdd);
                         engine.download(
                             ti,
                             finalSaveFolder,
@@ -470,6 +473,14 @@ public class TorrentFetcherDownload implements BTDownload {
     }
   }
 
+  /**
+   * True when the default for new torrents is I2P only: the magnet's metadata is then fetched by
+   * the engine over I2P, and no other (clearnet) way of getting it may be tried first.
+   */
+  private static boolean metadataMustStayInI2p() {
+    return TorrentNetworkChoice.newTorrentDefault() == TorrentNetworkMode.I2P_ONLY;
+  }
+
   private class FetcherRunnable implements Runnable {
     @Override
     public void run() {
@@ -486,7 +497,8 @@ public class TorrentFetcherDownload implements BTDownload {
           // NAT-proof metadata path first: TORRENT_FETCH the full .torrent
           // (piece layers included) from the holder over IceBridge; fall back
           // to direct magnet metadata when the mesh can't answer.
-          data = fetchMeshTorrentMetadata();
+          // Not with the I2P only default: the mesh relays are clearnet connections
+          data = metadataMustStayInI2p() ? null : fetchMeshTorrentMetadata();
           if (data == null) {
             LibTorrentMagnetDownloader magnetDownloader = new LibTorrentMagnetDownloader();
             data = magnetDownloader.download(uri, 90);

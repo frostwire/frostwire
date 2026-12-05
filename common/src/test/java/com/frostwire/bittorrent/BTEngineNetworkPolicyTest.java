@@ -11,6 +11,7 @@ import static com.frostwire.bittorrent.LocalEngine.await;
 import static com.frostwire.bittorrent.LocalEngine.torrentFile;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.jlibtorrent.SettingsPack;
@@ -680,6 +681,201 @@ class BTEngineNetworkPolicyTest {
 
     assertEquals(null, local.engine.getNetworkBlockReason(hash), "the hold goes with the torrent");
     assertEquals(TorrentNetworkMode.MIXED, local.engine.getNetworkMode(hash));
+  }
+
+  // ---- frostwire/frostwire#1304: the default network for new torrents ----
+
+  private void defaultIs(TorrentNetworkMode mode) {
+    local.ctx.newTorrentNetworkMode = () -> mode;
+  }
+
+  @Test
+  void withAnI2pOnlyDefaultANewTorrentIsAddedI2pOnlyAndKeepsItWhenTheDefaultChanges()
+      throws Exception {
+    local = LocalEngine.start(dir);
+    defaultIs(TorrentNetworkMode.I2P_ONLY);
+    TorrentInfo ti = albumWithWebSeed("newdefault");
+    String hash = local.engine.canonicalInfoHash(ti);
+
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+
+    TorrentHandle th = LocalEngine.Events.next(local.events.added, "newdefault").getTorrentHandle();
+    assertEquals(TorrentNetworkMode.I2P_ONLY, local.engine.getNetworkMode(hash));
+    await(() -> TorrentNetworkFlags.isI2pTorrent(th), "flagged as I2P from the add");
+    await(() -> th.urlSeeds().isEmpty(), "its web seeds are gone");
+    await(() -> local.engine.networkPolicyFile().isFile(), "the resolved mode was written");
+
+    defaultIs(TorrentNetworkMode.MIXED);
+    local.restart();
+
+    assertEquals(
+        TorrentNetworkMode.I2P_ONLY,
+        local.engine.getNetworkMode(hash),
+        "changing the default later does not flip a torrent that was added under it");
+  }
+
+  @Test
+  void aClearnetOnlyDefaultIsRecordedForNewTorrentsToo() throws Exception {
+    local = LocalEngine.start(dir);
+    defaultIs(TorrentNetworkMode.CLEARNET_ONLY);
+    TorrentInfo ti = albumWithWebSeed("clearnetdefault");
+
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+
+    LocalEngine.Events.next(local.events.added, "clearnetdefault");
+    assertEquals(
+        TorrentNetworkMode.CLEARNET_ONLY,
+        local.engine.getNetworkMode(local.engine.canonicalInfoHash(ti)));
+  }
+
+  @Test
+  void aTorrentAlreadyInTheSessionIsNotChangedByANewDefault() throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = albumWithWebSeed("existing");
+    String hash = local.engine.canonicalInfoHash(ti);
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+    LocalEngine.Events.next(local.events.added, "existing");
+
+    defaultIs(TorrentNetworkMode.I2P_ONLY);
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+
+    assertEquals(TorrentNetworkMode.MIXED, local.engine.getNetworkMode(hash));
+    assertFalse(local.engine.networkPolicyFile().exists(), "nothing written for it");
+  }
+
+  @Test
+  void aTorrentRestoredFromAnEarlierSessionNeverTakesTheDefault() throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = albumWithWebSeed("restoredmixed");
+    File torrent = torrentFile(ti, dir.resolve("in/restoredmixed.torrent"));
+    String hash = ti.infoHashV1().toHex();
+    local.engine.download(torrent, dir.resolve("save").toFile(), null);
+    LocalEngine.Events.next(local.events.added, "restoredmixed");
+    await(() -> local.engine.resumeTorrentFile(hash).isFile(), "the session copy of the torrent");
+    await(() -> local.engine.readSavePath(hash) != null, "the resume data was written");
+
+    defaultIs(TorrentNetworkMode.I2P_ONLY);
+    defaultIs(TorrentNetworkMode.I2P_ONLY);
+    local.restart();
+    local.engine.restoreDownloads();
+
+    TorrentHandle th =
+        LocalEngine.Events.next(local.events.added, "restoredmixed").getTorrentHandle();
+    assertEquals(TorrentNetworkMode.MIXED, local.engine.getNetworkMode(hash));
+    assertFalse(TorrentNetworkFlags.isI2pTorrent(th));
+  }
+
+  @Test
+  void aMixedChoiceMadeWhileAddingBeatsAnI2pOnlyDefaultOnce() throws Exception {
+    local = LocalEngine.start(dir);
+    defaultIs(TorrentNetworkMode.I2P_ONLY);
+    TorrentInfo ti = albumWithWebSeed("chosenmixed");
+    String hash = local.engine.canonicalInfoHash(ti);
+
+    assertTrue(local.engine.setNetworkModeBeforeAdd(hash, TorrentNetworkMode.MIXED));
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+
+    TorrentHandle th =
+        LocalEngine.Events.next(local.events.added, "chosenmixed").getTorrentHandle();
+    assertEquals(TorrentNetworkMode.MIXED, local.engine.getNetworkMode(hash));
+    assertFalse(TorrentNetworkFlags.isI2pTorrent(th));
+    assertEquals(List.of(SEED), th.urlSeeds());
+
+    // The choice is used up: the same torrent added again from scratch gets the default
+    var sha1 = th.infoHash();
+    local.engine.remove(th);
+    await(() -> local.engine.find(sha1) == null, "removed");
+    TorrentInfo again = albumWithWebSeed("chosenmixed");
+    local.engine.download(again, dir.resolve("content").toFile(), null, null);
+    LocalEngine.Events.next(local.events.added, "chosenmixed");
+    assertEquals(TorrentNetworkMode.I2P_ONLY, local.engine.getNetworkMode(hash));
+  }
+
+  @Test
+  void aDefaultThatCannotBeRecordedRefusesTheTorrentInsteadOfAddingItClearnet() throws Exception {
+    local = LocalEngine.start(dir);
+    defaultIs(TorrentNetworkMode.I2P_ONLY);
+
+    assertThrows(IllegalStateException.class, () -> local.engine.prepareNewTorrentMode(null));
+    defaultIs(TorrentNetworkMode.MIXED);
+    local.engine.prepareNewTorrentMode(null);
+  }
+
+  @Test
+  void aBrokenDefaultSettingFailsClosed() throws Exception {
+    local = LocalEngine.start(dir);
+    local.ctx.newTorrentNetworkMode =
+        () -> {
+          throw new IllegalStateException("settings unreadable");
+        };
+
+    assertEquals(TorrentNetworkMode.I2P_ONLY, local.engine.newTorrentNetworkMode());
+    local.ctx.newTorrentNetworkMode = () -> null;
+    assertEquals(TorrentNetworkMode.MIXED, local.engine.newTorrentNetworkMode());
+  }
+
+  @Test
+  void aMagnetMetadataFetchWithAnI2pOnlyDefaultNeverTouchesTheClearnetWithoutI2p()
+      throws Exception {
+    local = LocalEngine.start(dir);
+    defaultIs(TorrentNetworkMode.I2P_ONLY);
+    String hash = "89abcdef0123456789abcdef0123456789abcdef";
+    String magnet = "magnet:?xt=urn:btih:" + hash + "&tr=http%3A%2F%2F127.0.0.1%3A1%2Fannounce";
+
+    long start = System.nanoTime();
+    byte[] metadata = local.engine.fetchMagnet(magnet, 30, dir.toFile());
+    long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start);
+
+    assertEquals(null, metadata);
+    assertTrue(seconds < 10, "no I2P: refused at once, not tried for 30 s over the clearnet");
+    assertTrue(local.engine.metadataFetchIsI2pOnly(hash));
+    assertEquals(0, local.engine.getTorrentHandles().length, "nothing was added to the session");
+  }
+
+  @Test
+  void aMagnetAddedWithAnI2pOnlyDefaultHasNoWebSeedsPeersOrClearnetTrackers() throws Exception {
+    local = LocalEngine.start(dir);
+    defaultIs(TorrentNetworkMode.I2P_ONLY);
+    String hash = "fedcba9876543210fedcba9876543210fedcba98";
+    String magnet =
+        "magnet:?xt=urn:btih:"
+            + hash
+            + "&dn=magnetdefault&ws=http%3A%2F%2F127.0.0.1%3A1%2Fseed"
+            + "&x.pe=127.0.0.1%3A1&tr=http%3A%2F%2F127.0.0.1%3A1%2Fannounce"
+            + "&tr=http%3A%2F%2Ftracker.example.i2p%2Fannounce";
+
+    local.engine.download(magnet, dir.resolve("content").toFile(), null);
+
+    TorrentHandle th =
+        LocalEngine.Events.next(local.events.added, "magnetdefault").getTorrentHandle();
+    assertEquals(TorrentNetworkMode.I2P_ONLY, local.engine.getNetworkMode(hash));
+    assertTrue(TorrentNetworkFlags.isI2pTorrent(th));
+    assertTrue(th.urlSeeds().isEmpty());
+    for (var tracker : th.trackers()) {
+      assertTrue(
+          BTEngine.isI2pTrackerUrl(tracker.url()), "clearnet tracker kept: " + tracker.url());
+    }
+    await(() -> local.engine.getNetworkBlockReason(hash) != null, "held back without I2P");
+  }
+
+  @Test
+  void stripClearnetKeepsOnlyI2pTrackers() {
+    var params =
+        com.frostwire.jlibtorrent.AddTorrentParams.parseMagnetUri(
+            "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+                + "&ws=http%3A%2F%2Fa.example%2Fs&x.pe=127.0.0.1%3A1"
+                + "&tr=udp%3A%2F%2Ft.example%3A1%2Fannounce"
+                + "&tr=http%3A%2F%2Ftracker.example.i2p%2Fannounce");
+
+    BTEngine.stripClearnet(params);
+
+    assertTrue(params.urlSeeds().isEmpty());
+    assertTrue(params.peers().isEmpty());
+    assertEquals(List.of("http://tracker.example.i2p/announce"), params.trackers());
+    assertFalse(BTEngine.isI2pTrackerUrl("http://t.example/announce"));
+    assertFalse(BTEngine.isI2pTrackerUrl(null));
+    assertFalse(BTEngine.isI2pTrackerUrl("not a url"));
+    assertTrue(BTEngine.isI2pTrackerUrl("http://X.I2P/announce"));
   }
 
   private TorrentInfo albumWithWebSeed(String name) throws Exception {

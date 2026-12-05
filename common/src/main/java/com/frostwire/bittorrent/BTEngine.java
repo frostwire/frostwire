@@ -144,6 +144,23 @@ public final class BTEngine extends SessionManager {
    */
   private volatile boolean userAllowI2pMixed;
 
+  /**
+   * Torrents whose network mode the user chose as Mixed while adding them, until they are added.
+   * Mixed is not stored (it is the default mode), so without this a Mixed choice would be taken for
+   * "no choice" and replaced by the default for new torrents.
+   */
+  private final Set<String> explicitMixedChoices = ConcurrentHashMap.newKeySet();
+
+  /**
+   * Canonical hashes of magnets whose metadata is being fetched over I2P only right now, and how
+   * many such fetches run: they count as I2P only torrents (mixed mode off, no web seeds, held back
+   * without I2P) although the policy store does not know them.
+   */
+  private final Set<String> i2pMetadataFetches = ConcurrentHashMap.newKeySet();
+
+  private final java.util.concurrent.atomic.AtomicInteger i2pMetadataFetchCount =
+      new java.util.concurrent.atomic.AtomicInteger();
+
   /** Canonical hash to why an I2P only torrent is paused by the engine. */
   private final Map<String, String> networkBlocked = new ConcurrentHashMap<>();
 
@@ -856,10 +873,201 @@ public final class BTEngine extends SessionManager {
       return;
     }
     rememberSourcePeer(infoHash, distributedSourcePeerPub);
-    super.download(
-        magnetUri,
-        saveDir,
-        flags == null ? null : networkAddFlags(canonicalInfoHash(infoHash), flags));
+    // New to the session: it gets the default mode of new torrents before libtorrent hears of it.
+    prepareNewTorrentMode(canonicalInfoHash(infoHash));
+    String hash = canonicalInfoHash(infoHash);
+    if (getNetworkMode(hash) == TorrentNetworkMode.I2P_ONLY) {
+      addMagnetI2pOnly(params, hash, saveDir, flags);
+      return;
+    }
+    super.download(magnetUri, saveDir, flags == null ? null : networkAddFlags(hash, flags));
+  }
+
+  /**
+   * Adds a magnet as an I2P only torrent with nothing of the clearnet in its parameters: the web
+   * seeds and peers the magnet link carries ({@code ws}, {@code x.pe}) and its non-I2P trackers
+   * would be contacted by libtorrent the moment it adds the torrent, before the policy is applied
+   * on the add alert. The I2P flag, and the pause when I2P is not usable, are part of the add.
+   */
+  private void addMagnetI2pOnly(
+      AddTorrentParams params, String hash, File saveDir, torrent_flags_t flags) {
+    stripClearnet(params);
+    // Mixed mode off before the torrent exists, not after (the queued refresh may not have run).
+    refreshMixedModeRule();
+    if (saveDir != null) {
+      params.savePath(saveDir.getAbsolutePath());
+    }
+    if (params.name() == null || params.name().isEmpty()) {
+      params.name(hash);
+    }
+    torrent_flags_t base = flags == null ? new torrent_flags_t() : flags;
+    params.flags(params.flags().or_(networkAddFlags(hash, base)));
+    swig().async_add_torrent(params.swig());
+  }
+
+  /** Removes what would make libtorrent talk to the clearnet from a magnet's parameters. */
+  static void stripClearnet(AddTorrentParams params) {
+    params.urlSeeds(new ArrayList<>());
+    params.peers(new ArrayList<>());
+    params.dhtNodes(new ArrayList<>());
+    ArrayList<String> trackers = params.trackers();
+    ArrayList<Integer> tiers = params.trackerTiers();
+    ArrayList<String> keptTrackers = new ArrayList<>();
+    ArrayList<Integer> keptTiers = new ArrayList<>();
+    for (int i = 0; i < trackers.size(); i++) {
+      if (isI2pTrackerUrl(trackers.get(i))) {
+        keptTrackers.add(trackers.get(i));
+        keptTiers.add(i < tiers.size() ? tiers.get(i) : 0);
+      }
+    }
+    params.trackers(keptTrackers);
+    params.trackerTiers(keptTiers);
+  }
+
+  /** True when the tracker URL's host is an {@code .i2p} name. */
+  static boolean isI2pTrackerUrl(String url) {
+    if (url == null) {
+      return false;
+    }
+    try {
+      String host = new java.net.URI(url.trim()).getHost();
+      return host != null && host.toLowerCase(Locale.ROOT).endsWith(".i2p");
+    } catch (Exception notAUrl) {
+      return false;
+    }
+  }
+
+  /**
+   * Fetches a magnet's metadata. When the default mode of new torrents is I2P only (and the magnet
+   * is not in the session already) the fetch itself is I2P only: through the I2P router, no
+   * clearnet DHT, trackers, peers or web seeds, and no fetch at all, so {@code null}, when I2P is
+   * not usable. Any other default is jlibtorrent's fetch as it always was.
+   */
+  @Override
+  public byte[] fetchMagnet(String uri, int timeout, File tempDir) {
+    if (swig() == null) {
+      return null;
+    }
+    AddTorrentParams params;
+    String hash;
+    try {
+      params = AddTorrentParams.parseMagnetUri(uri);
+      hash = canonicalInfoHash(params.getInfoHashes());
+    } catch (Throwable notAMagnet) {
+      return super.fetchMagnet(uri, timeout, tempDir);
+    }
+    if (!metadataFetchIsI2pOnly(hash)) {
+      return super.fetchMagnet(uri, timeout, tempDir);
+    }
+    InfoHash hashes = params.getInfoHashes();
+    TorrentHandle existing = hashes.hasV1() ? find(hashes.getV1()) : find(hashes.getV2());
+    if (existing != null && existing.isValid()) {
+      // Already in the session: nothing is added, the metadata is read from it.
+      return super.fetchMagnet(uri, timeout, tempDir);
+    }
+    return fetchMagnetI2pOnly(params, hash, timeout, tempDir);
+  }
+
+  /** Whether a metadata fetch for this torrent must stay inside I2P. */
+  boolean metadataFetchIsI2pOnly(String canonicalHash) {
+    TorrentNetworkMode stored = getNetworkMode(canonicalHash);
+    TorrentNetworkMode mode =
+        stored != TorrentNetworkMode.DEFAULT ? stored : newTorrentNetworkMode();
+    return mode == TorrentNetworkMode.I2P_ONLY;
+  }
+
+  /** What jlibtorrent names the torrents of a metadata fetch, so its alerts are not announced. */
+  private static final String FETCH_MAGNET_NAME_KEY = "fetch_magnet___";
+
+  private byte[] fetchMagnetI2pOnly(
+      AddTorrentParams params, String hash, int timeout, File tempDir) {
+    String reason = i2pBlockReason();
+    if (reason != null) {
+      // Fail closed: no I2P to fetch through means no fetch, never the clearnet.
+      LOG.warn("BTEngine.fetchMagnet(): not fetching " + hash + " over the clearnet: " + reason);
+      return null;
+    }
+    if (hash == null) {
+      return null;
+    }
+    final java.util.concurrent.atomic.AtomicReference<byte[]> data =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    final CountDownLatch signal = new CountDownLatch(1);
+    final sha1_hash best = params.getInfoHashes().swig().get_best();
+    AlertListener listener =
+        new AlertListener() {
+          @Override
+          public int[] types() {
+            return new int[] {
+              METADATA_RECEIVED.swig(),
+              METADATA_FAILED.swig(),
+              SAVE_RESUME_DATA.swig(),
+              SAVE_RESUME_DATA_FAILED.swig()
+            };
+          }
+
+          @Override
+          public void alert(Alert<?> alert) {
+            torrent_handle h = ((TorrentAlert<?>) alert).swig().getHandle();
+            if (h == null || !h.is_valid() || h.info_hash().op_ne(best)) {
+              return;
+            }
+            AlertType type = alert.type();
+            if (type.equals(METADATA_RECEIVED)) {
+              ((TorrentAlert<?>) alert).handle().saveResumeData(TorrentHandle.SAVE_INFO_DICT);
+            } else if (type.equals(SAVE_RESUME_DATA)) {
+              try {
+                add_torrent_params resumeParams = ((SaveResumeDataAlert) alert).params().swig();
+                data.set(
+                    Vectors.byte_vector2bytes(libtorrent.write_torrent_file_buf_ex(resumeParams)));
+              } catch (Throwable e) {
+                LOG.error("Error building magnet torrent data", e);
+              }
+              signal.countDown();
+            } else {
+              signal.countDown();
+            }
+          }
+        };
+    i2pMetadataFetches.add(hash);
+    i2pMetadataFetchCount.incrementAndGet();
+    addListener(listener);
+    torrent_handle th = null;
+    try {
+      // Before the torrent exists: mixed mode off, so libtorrent never treats it as clearnet.
+      refreshMixedModeRule();
+      stripClearnet(params);
+      params.name(FETCH_MAGNET_NAME_KEY + hash);
+      params.savePath(tempDir.getAbsolutePath());
+      torrent_flags_t flags = params.flags().and_(TorrentFlags.AUTO_MANAGED.inv());
+      flags = flags.or_(TorrentFlags.UPLOAD_MODE).or_(TorrentFlags.STOP_WHEN_READY);
+      params.flags(flags.or_(TorrentNetworkFlags.i2pTorrent()));
+      error_code ec = new error_code();
+      try {
+        th = swig().add_torrent(params.swig(), ec);
+        if (ec.value() != 0) {
+          throw new IllegalStateException("Can't add the magnet: " + ec.message());
+        }
+      } finally {
+        ec.delete();
+      }
+      th.resume();
+      signal.await(timeout, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    } catch (Throwable e) {
+      LOG.error("Error fetching magnet over I2P", e);
+    } finally {
+      removeListener(listener);
+      if (swig() != null && th != null && th.is_valid()) {
+        swig().remove_torrent(th);
+      }
+      i2pMetadataFetches.remove(hash);
+      if (i2pMetadataFetchCount.decrementAndGet() == 0) {
+        networkPolicyQueue.execute(this::refreshMixedModeRule);
+      }
+    }
+    return data.get();
   }
 
   /**
@@ -1085,6 +1293,77 @@ public final class BTEngine extends SessionManager {
   }
 
   /**
+   * The mode torrents get when they are added without a choice of their own (Options > I2P). Never
+   * null.
+   */
+  public TorrentNetworkMode newTorrentNetworkMode() {
+    try {
+      BTContext context = ctx;
+      TorrentNetworkMode mode =
+          context == null || context.newTorrentNetworkMode == null
+              ? null
+              : context.newTorrentNetworkMode.get();
+      return mode == null ? TorrentNetworkMode.DEFAULT : mode;
+    } catch (Throwable unreadable) {
+      // The setting cannot be read: the safe answer is the one that cannot leak.
+      LOG.warn("BTEngine.newTorrentNetworkMode(): cannot read the setting", unreadable);
+      return TorrentNetworkMode.I2P_ONLY;
+    }
+  }
+
+  /**
+   * Records the mode the user chose for a torrent while adding it, before it is added. Unlike
+   * {@link #setNetworkMode} a Mixed choice is remembered until the torrent is added, so it is not
+   * mistaken for "no choice" and replaced by the default mode of new torrents.
+   *
+   * @return false when the choice could not be recorded: the torrent must not be added then
+   */
+  public boolean setNetworkModeBeforeAdd(String canonicalHash, TorrentNetworkMode mode) {
+    String key = TorrentNetworkPolicyStore.canonicalKey(canonicalHash, null);
+    if (key == null || mode == null) {
+      return false;
+    }
+    if (mode == TorrentNetworkMode.MIXED) {
+      explicitMixedChoices.add(key);
+    } else {
+      explicitMixedChoices.remove(key);
+    }
+    boolean recorded = setNetworkMode(key, mode);
+    if (!recorded) {
+      explicitMixedChoices.remove(key);
+    }
+    return recorded;
+  }
+
+  /**
+   * Gives a torrent that is new to the session its mode: the one chosen for it, else the default of
+   * new torrents ({@link #newTorrentNetworkMode()}), written to the policy store before the torrent
+   * is added so the add already sees it and a later change of the default does not turn this
+   * torrent into another mode. Never call it for a torrent restored from an earlier session or
+   * already in the session: those keep what the store says.
+   *
+   * @throws IllegalStateException when the default is not Mixed and cannot be recorded (engine not
+   *     started, store full, no valid hash): the torrent must not be added, never added clearnet
+   */
+  void prepareNewTorrentMode(String canonicalHash) {
+    String key = TorrentNetworkPolicyStore.canonicalKey(canonicalHash, null);
+    if (key != null && explicitMixedChoices.remove(key)) {
+      return;
+    }
+    if (key != null && getNetworkMode(key) != TorrentNetworkMode.DEFAULT) {
+      return; // chosen for it already (the add dialog)
+    }
+    TorrentNetworkMode wanted = newTorrentNetworkMode();
+    if (wanted == TorrentNetworkMode.DEFAULT) {
+      return;
+    }
+    if (key == null || !setNetworkMode(key, wanted)) {
+      throw new IllegalStateException(
+          "Cannot add the torrent as " + wanted + ": its network mode cannot be recorded");
+    }
+  }
+
+  /**
    * Forgets the network mode of a torrent that is gone, and gives the user's mixed mode setting
    * back when it was the last I2P only one.
    */
@@ -1094,6 +1373,7 @@ public final class BTEngine extends SessionManager {
       return;
     }
     store.remove(canonicalHash);
+    explicitMixedChoices.remove(canonicalHash);
     // Added again later with another mode, the torrent must not still look held back.
     networkBlocked.remove(canonicalHash);
     networkPolicyQueue.execute(
@@ -1106,7 +1386,9 @@ public final class BTEngine extends SessionManager {
   /** The value {@code allow_i2p_mixed} must have: the user's, unless a torrent is I2P only. */
   private boolean effectiveAllowI2pMixed(boolean userChoice) {
     TorrentNetworkPolicyStore store = networkPolicy;
-    return userChoice && (store == null || !store.hasAny(TorrentNetworkMode.I2P_ONLY));
+    return userChoice
+        && i2pMetadataFetchCount.get() == 0
+        && (store == null || !store.hasAny(TorrentNetworkMode.I2P_ONLY));
   }
 
   /** Puts {@code allow_i2p_mixed} where {@link #effectiveAllowI2pMixed} says. Engine threads. */
@@ -1227,6 +1509,11 @@ public final class BTEngine extends SessionManager {
       }
       String hash = canonicalInfoHash(th);
       TorrentNetworkMode mode = getNetworkMode(hash);
+      if (mode != TorrentNetworkMode.I2P_ONLY
+          && hash != null
+          && i2pMetadataFetches.contains(hash)) {
+        mode = TorrentNetworkMode.I2P_ONLY;
+      }
       if (mode == TorrentNetworkMode.I2P_ONLY) {
         boolean newlyI2p = false;
         if (!TorrentNetworkFlags.isI2pTorrent(th)) {
@@ -1914,6 +2201,9 @@ public final class BTEngine extends SessionManager {
           LOG.warn("BTEngine.download() - unable to store priorities for v2-only torrent", t);
         }
       }
+      // A torrent that is new to the session gets the default mode of new torrents, recorded
+      // before libtorrent hears of it. Throws when the default cannot be honored (fail closed).
+      prepareNewTorrentMode(canonicalInfoHash(ti));
       // Adds paused to avoid the race where default priorities are used
       download(
           ti,

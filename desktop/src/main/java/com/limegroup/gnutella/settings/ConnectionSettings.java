@@ -113,6 +113,15 @@ public final class ConnectionSettings extends LimeProps {
       FACTORY.createBooleanSetting("I2P_ALLOW_MIXED", false);
 
   /**
+   * The network a torrent or magnet is added with when the user has not chosen one for it: the name
+   * of a {@code TorrentNetworkMode} ({@code MIXED}, {@code I2P_ONLY} or {@code CLEARNET_ONLY}).
+   * Read it with {@code TorrentNetworkChoice.newTorrentDefault()}, which turns an unknown value
+   * into Mixed.
+   */
+  public static final StringSetting I2P_DEFAULT_NETWORK_MODE =
+      FACTORY.createStringSetting("I2P_DEFAULT_NETWORK_MODE", "MIXED");
+
+  /**
    * Number of inbound I2P tunnels per session, passed to libtorrent as {@code
    * i2p_inbound_quantity}.
    */

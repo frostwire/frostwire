@@ -241,6 +241,28 @@ Rules:
   exist.
 - All strings through `I18n.tr`; model changes through the store, never from a Swing handler.
 
+### 4.4a Default network for new torrents
+
+Options > I2P has "Default network for new torrents" (`ConnectionSettings.I2P_DEFAULT_NETWORK_MODE`,
+Mixed unless changed). A magnet has to fetch its metadata before the user can pick a network in the
+select-files dialog, so without a default the metadata fetch (DHT, trackers, peers) goes over the
+clearnet and shows the user's address. With the default set to I2P only:
+
+- `BTEngine.fetchMagnet` fetches the metadata itself over I2P only: the add parameters carry the I2P
+  flag from the first moment, no web seeds, no `x.pe` peers, no DHT nodes, only `.i2p` trackers, and
+  `allow_i2p_mixed` is forced off while the fetch runs. Without a usable I2P router it returns null
+  at once (fail closed), never trying the clearnet. `TorrentFetcherDownload` also skips the IceBridge
+  mesh metadata path then.
+- `BTEngine.download` of a magnet adds it with the same stripped parameters, and every torrent that
+  is new to the session gets the default recorded in the policy store before it is added
+  (`prepareNewTorrentMode`), so changing the default later does not change torrents already added.
+  Restoring torrents at start never consults the default. If the default cannot be recorded the add
+  is refused with an exception, never done clearnet.
+- A choice made in the select-files dialog wins; a Mixed choice is remembered until the add
+  (`setNetworkModeBeforeAdd`) because Mixed is not stored.
+- Not covered: an `http(s)` link to a `.torrent` file is downloaded over the regular connection (the
+  site sees the address), and the clearnet search itself.
+
 ### 4.5 Test plan
 
 - Unit (this branch): mode parsing, store round trip, unknown values, caps, concurrency,

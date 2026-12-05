@@ -30,6 +30,7 @@ class I2PPaneItemTest {
     ConnectionSettings.I2P_HOSTNAME,
     ConnectionSettings.I2P_PORT,
     ConnectionSettings.I2P_ALLOW_MIXED,
+    ConnectionSettings.I2P_DEFAULT_NETWORK_MODE,
     ConnectionSettings.I2P_INBOUND_QUANTITY,
     ConnectionSettings.I2P_OUTBOUND_QUANTITY,
     ConnectionSettings.I2P_INBOUND_LENGTH,
@@ -99,6 +100,36 @@ class I2PPaneItemTest {
     assertTrue(host(pane).isEnabled());
     assertTrue(numbers(pane).get(0).isEnabled());
     assertTrue(pane.isDirty());
+  }
+
+  @Test
+  void theDefaultNetworkOfNewTorrentsIsMixedUntilTheUserChangesItAndNeedsNoEngine()
+      throws Exception {
+    I2PPaneItem pane = open();
+    var combo =
+        PaneSupport.all(
+                pane.getContainer(),
+                com.frostwire.gui.bittorrent.TorrentNetworkChoice.NetworkCombo.class)
+            .get(0);
+    assertEquals(com.frostwire.bittorrent.TorrentNetworkMode.MIXED, combo.getMode());
+    assertFalse(pane.isDirty());
+
+    PaneSupport.onEdt(
+        () -> {
+          combo.setSelectedItem(com.frostwire.bittorrent.TorrentNetworkMode.I2P_ONLY);
+          return null;
+        });
+    assertTrue(pane.isDirty(), "a changed default is a pending change");
+    assertEquals("MIXED", ConnectionSettings.I2P_DEFAULT_NETWORK_MODE.getValue(), "not yet saved");
+
+    pane.applyOptions();
+
+    assertEquals("I2P_ONLY", ConnectionSettings.I2P_DEFAULT_NETWORK_MODE.getValue());
+    assertEquals(
+        com.frostwire.bittorrent.TorrentNetworkMode.I2P_ONLY,
+        com.frostwire.gui.bittorrent.TorrentNetworkChoice.newTorrentDefault());
+    assertTrue(engine.applied.isEmpty(), "read at every add: the engine is not touched");
+    assertFalse(pane.isDirty());
   }
 
   @Test

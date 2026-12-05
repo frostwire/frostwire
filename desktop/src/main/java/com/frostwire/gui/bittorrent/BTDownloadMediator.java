@@ -1058,7 +1058,8 @@ public final class BTDownloadMediator
     try {
       boolean[] filesSelection = null;
       File saveDirFromDialog = null;
-      TorrentNetworkMode networkMode = TorrentNetworkMode.DEFAULT;
+      // null: not asked, the engine applies the default for new torrents
+      TorrentNetworkMode networkMode = null;
       if (partialDownload) {
         PartialFilesDialog dlg =
             new PartialFilesDialog(
@@ -1134,12 +1135,12 @@ public final class BTDownloadMediator
 
       if (saveDir == null) {
         BTEngine engine = BTEngine.getInstance();
-        if (networkMode != TorrentNetworkMode.DEFAULT) {
+        if (networkMode != null) {
           // Before the torrent is added, so it is added with the mode
           TorrentNetworkChoice.recordBeforeAdd(
               engine.canonicalInfoHash(new TorrentInfo(torrentToUse)),
               networkMode,
-              engine::setNetworkMode);
+              engine::setNetworkModeBeforeAdd);
         }
         engine.download(torrentToUse, saveDirFromDialog, filesSelection);
       } else {

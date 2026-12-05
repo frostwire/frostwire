@@ -35,6 +35,15 @@ public final class TorrentNetworkChoice {
 
   private TorrentNetworkChoice() {}
 
+  /**
+   * The network new torrents and magnets are added with unless the user picks another one for them:
+   * Options > I2P > Default network for new torrents. Mixed when unset or unreadable.
+   */
+  public static TorrentNetworkMode newTorrentDefault() {
+    return TorrentNetworkMode.fromPersisted(
+        com.limegroup.gnutella.settings.ConnectionSettings.I2P_DEFAULT_NETWORK_MODE.getValue());
+  }
+
   /** The name of the choice. I2P stays I2P in every language. */
   public static String label(TorrentNetworkMode mode) {
     switch (mode == null ? TorrentNetworkMode.DEFAULT : mode) {
@@ -116,17 +125,30 @@ public final class TorrentNetworkChoice {
 
   /**
    * Records the mode chosen in an add dialog before the torrent is added, so it is added with it.
-   * The default is not recorded: a torrent with no choice is already mixed, and nothing is written
-   * for it. Reads the hash through libtorrent's torrent info, not on the EDT.
+   * Mixed is recorded too: the default for new torrents may be another mode, and a Mixed choice
+   * must not be taken for "no choice". Null means the user was not asked (the engine then applies
+   * the default). Reads the hash through libtorrent's torrent info, not on the EDT.
    *
    * @return true when something was recorded
    */
   public static boolean recordBeforeAdd(
       String canonicalHash, TorrentNetworkMode mode, ModeSink sink) {
-    if (canonicalHash == null || mode == null || mode == TorrentNetworkMode.DEFAULT) {
+    if (canonicalHash == null || mode == null) {
       return false;
     }
     return sink.set(canonicalHash, mode);
+  }
+
+  /** Options > I2P: what the default for new torrents covers, and what it cannot. */
+  public static String newTorrentDefaultNote() {
+    return I18n.tr(
+        "The default applies to torrents and magnet links you add from now on, and to the metadata download of a magnet, before you can choose files. It does not change the torrents you already have. With I2P only, nothing starts without the I2P router: the torrent waits.");
+  }
+
+  /** Options > I2P: the one thing the I2P only default cannot cover. */
+  public static String newTorrentDefaultLimitNote() {
+    return I18n.tr(
+        "Links to .torrent files on websites are still downloaded over your regular connection.");
   }
 
   /** A combo box of {@link #MODES} that tells its listener only what the user chose. */

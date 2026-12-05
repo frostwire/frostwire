@@ -19,6 +19,7 @@
 package com.frostwire.bittorrent;
 
 import java.io.File;
+import java.util.function.Supplier;
 
 /**
  * Mutable bag of start-up settings that the host application (desktop {@code Initializer}, Android
@@ -92,6 +93,13 @@ public final class BTContext {
    * when I2P is enabled; the engine may override it when applying the I2P settings.
    */
   public boolean i2pAllowMixed = false;
+
+  /**
+   * The network mode a torrent or magnet gets when it is added without a choice of its own, asked
+   * at every add so a change in the options applies to the next torrent (never to the ones already
+   * added). Never null; a null answer counts as {@link TorrentNetworkMode#DEFAULT}.
+   */
+  public Supplier<TorrentNetworkMode> newTorrentNetworkMode = () -> TorrentNetworkMode.DEFAULT;
 
   /** Number of inbound I2P tunnels the SAM session requests. */
   public int i2pInboundQuantity = 3;

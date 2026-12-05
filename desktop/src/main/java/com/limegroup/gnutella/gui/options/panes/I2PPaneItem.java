@@ -18,6 +18,7 @@
 
 package com.limegroup.gnutella.gui.options.panes;
 
+import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
 import com.frostwire.i2p.BuiltinI2pRouter;
 import com.limegroup.gnutella.gui.*;
@@ -46,6 +47,10 @@ public final class I2PPaneItem extends AbstractPaneItem {
       new JCheckBox(I18n.tr("Use my own I2P router instead (external)"));
   private final JCheckBox I2P_ALLOW_MIXED_CHECKBOX =
       new JCheckBox(I18n.tr("Allow mixed mode (I2P + regular peers)"));
+
+  /** What torrents and magnets are added as when the user does not choose (#1304). */
+  private final TorrentNetworkChoice.NetworkCombo defaultNetworkCombo =
+      new TorrentNetworkChoice.NetworkCombo();
 
   private final JTextField I2P_HOST_FIELD = new SizedTextField(12, SizePolicy.RESTRICT_HEIGHT);
   private final WholeNumberField I2P_PORT_FIELD =
@@ -113,6 +118,20 @@ public final class I2PPaneItem extends AbstractPaneItem {
     add(TorrentNetworkChoice.plainNote(TorrentNetworkChoice.clearnetNote()));
     add(getHorizontalSeparator());
 
+    // The network of torrents and magnets nobody chose one for, metadata download included
+    BoxPanel defaultNetworkPanel = new BoxPanel(BoxPanel.X_AXIS);
+    defaultNetworkPanel.add(
+        new LabeledComponent(
+                I18n.tr("Default network for new torrents:"),
+                defaultNetworkCombo,
+                LabeledComponent.NO_GLUE,
+                LabeledComponent.LEFT)
+            .getComponent());
+    add(defaultNetworkPanel);
+    add(TorrentNetworkChoice.plainNote(TorrentNetworkChoice.newTorrentDefaultNote()));
+    add(TorrentNetworkChoice.plainNote(TorrentNetworkChoice.newTorrentDefaultLimitNote()));
+    add(getHorizontalSeparator());
+
     // Tunnel settings
     JLabel tunnelLabel = new JLabel(I18n.tr("Tunnel Settings (Advanced):"));
     add(tunnelLabel);
@@ -178,6 +197,7 @@ public final class I2PPaneItem extends AbstractPaneItem {
     I2P_HOST_FIELD.setText(ConnectionSettings.I2P_HOSTNAME.getValue());
     I2P_PORT_FIELD.setValue(ConnectionSettings.I2P_PORT.getValue());
     I2P_ALLOW_MIXED_CHECKBOX.setSelected(ConnectionSettings.I2P_ALLOW_MIXED.getValue());
+    defaultNetworkCombo.setModeQuietly(TorrentNetworkChoice.newTorrentDefault());
     I2P_INBOUND_QUANTITY_FIELD.setValue(ConnectionSettings.I2P_INBOUND_QUANTITY.getValue());
     I2P_OUTBOUND_QUANTITY_FIELD.setValue(ConnectionSettings.I2P_OUTBOUND_QUANTITY.getValue());
     I2P_INBOUND_LENGTH_FIELD.setValue(ConnectionSettings.I2P_INBOUND_LENGTH.getValue());
@@ -209,6 +229,8 @@ public final class I2PPaneItem extends AbstractPaneItem {
       return false;
     }
 
+    // Read at every add, so there is no engine to tell: it applies to the next torrent
+    applyDefaultNetwork(defaultNetworkCombo.getMode());
     apply(
         i2pEnabled,
         i2pHost,
@@ -219,6 +241,12 @@ public final class I2PPaneItem extends AbstractPaneItem {
         inboundLen,
         outboundLen);
     return false;
+  }
+
+  /** Saves the default network of new torrents; the engine reads it when a torrent is added. */
+  static void applyDefaultNetwork(TorrentNetworkMode mode) {
+    ConnectionSettings.I2P_DEFAULT_NETWORK_MODE.setValue(
+        (mode == null ? TorrentNetworkMode.DEFAULT : mode).persistedName());
   }
 
   /**
@@ -294,6 +322,7 @@ public final class I2PPaneItem extends AbstractPaneItem {
     if (ConnectionSettings.I2P_PORT.getValue() != I2P_PORT_FIELD.getValue()) return true;
     if (ConnectionSettings.I2P_ALLOW_MIXED.getValue() != I2P_ALLOW_MIXED_CHECKBOX.isSelected())
       return true;
+    if (TorrentNetworkChoice.newTorrentDefault() != defaultNetworkCombo.getMode()) return true;
     if (ConnectionSettings.I2P_INBOUND_QUANTITY.getValue() != I2P_INBOUND_QUANTITY_FIELD.getValue())
       return true;
     if (ConnectionSettings.I2P_OUTBOUND_QUANTITY.getValue()

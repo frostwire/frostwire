@@ -78,10 +78,14 @@ class TorrentNetworkChoiceTest {
         };
     String hash = "0123456789abcdef0123456789abcdef01234567";
 
-    assertFalse(TorrentNetworkChoice.recordBeforeAdd(hash, TorrentNetworkMode.MIXED, sink));
     assertFalse(TorrentNetworkChoice.recordBeforeAdd(hash, null, sink));
     assertFalse(TorrentNetworkChoice.recordBeforeAdd(null, TorrentNetworkMode.I2P_ONLY, sink));
-    assertTrue(recorded.isEmpty(), "nothing is written for the default or without a hash");
+    assertTrue(recorded.isEmpty(), "nothing is recorded without a choice or without a hash");
+
+    // Mixed is a choice too: the default for new torrents may be another mode (#1304)
+    assertTrue(TorrentNetworkChoice.recordBeforeAdd(hash, TorrentNetworkMode.MIXED, sink));
+    assertEquals(List.of(hash + "=MIXED"), recorded);
+    recorded.clear();
 
     assertTrue(TorrentNetworkChoice.recordBeforeAdd(hash, TorrentNetworkMode.I2P_ONLY, sink));
     assertEquals(List.of(hash + "=I2P_ONLY"), recorded);
@@ -89,6 +93,62 @@ class TorrentNetworkChoiceTest {
         TorrentNetworkChoice.recordBeforeAdd(
             hash, TorrentNetworkMode.CLEARNET_ONLY, (h, m) -> false),
         "a refused record is reported");
+  }
+
+  @Test
+  void theDefaultForNewTorrentsIsMixedUnlessSetAndAnUnknownValueIsMixed() {
+    var setting = com.limegroup.gnutella.settings.ConnectionSettings.I2P_DEFAULT_NETWORK_MODE;
+    try {
+      setting.revertToDefault();
+      assertEquals(TorrentNetworkMode.MIXED, TorrentNetworkChoice.newTorrentDefault());
+      setting.setValue("I2P_ONLY");
+      assertEquals(TorrentNetworkMode.I2P_ONLY, TorrentNetworkChoice.newTorrentDefault());
+      setting.setValue("CLEARNET_ONLY");
+      assertEquals(TorrentNetworkMode.CLEARNET_ONLY, TorrentNetworkChoice.newTorrentDefault());
+      setting.setValue("nonsense");
+      assertEquals(TorrentNetworkMode.MIXED, TorrentNetworkChoice.newTorrentDefault());
+    } finally {
+      setting.revertToDefault();
+    }
+  }
+
+  @Test
+  void theAddDialogStartsFromTheDefaultAndTheAddPathsLeaveTheChoiceToTheEngineWhenNotAsked()
+      throws Exception {
+    java.nio.file.Path dir =
+        java.nio.file.Path.of(
+            System.getProperty("user.dir"), "src/main/java/com/frostwire/gui/bittorrent");
+    String dialog =
+        java.nio.file.Files.readString(dir.resolve("PartialFilesDialog.java"))
+            .replaceAll("\\s+", "");
+    assertTrue(
+        dialog.contains("networkCombo.setModeQuietly(TorrentNetworkChoice.newTorrentDefault())"),
+        "the dialog preselects the default for new torrents");
+    for (String file : List.of("TorrentFetcherDownload.java", "BTDownloadMediator.java")) {
+      String source = java.nio.file.Files.readString(dir.resolve(file)).replaceAll("\\s+", "");
+      assertTrue(
+          source.contains("TorrentNetworkModenetworkMode=null;"), file + ": not asked is null");
+      assertFalse(
+          source.contains("TorrentNetworkModenetworkMode=TorrentNetworkMode.DEFAULT;"),
+          file + ": a Mixed default would hide the user's choice from the engine");
+      assertTrue(source.contains("engine::setNetworkModeBeforeAdd"), file);
+    }
+    String fetcher =
+        java.nio.file.Files.readString(dir.resolve("TorrentFetcherDownload.java"))
+            .replaceAll("\\s+", "");
+    assertTrue(
+        fetcher.contains("metadataMustStayInI2p()?null:fetchMeshTorrentMetadata()"),
+        "no clearnet mesh fetch of the metadata with the I2P only default");
+  }
+
+  @Test
+  void theDefaultNetworkNotesSayWhatTheDefaultCoversAndWhatItDoesNot() {
+    String note = TorrentNetworkChoice.newTorrentDefaultNote();
+    String limit = TorrentNetworkChoice.newTorrentDefaultLimitNote();
+    assertTrue(note.contains("metadata"), note);
+    assertTrue(note.contains("already have"), note);
+    assertTrue(limit.contains(".torrent"), limit);
+    assertFalse(note.contains("<") || limit.contains("<"), "plain text, never HTML");
   }
 
   @Test

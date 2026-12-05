@@ -22,6 +22,7 @@ import com.frostwire.bittorrent.BTContext;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.gui.PerformanceMode;
 import com.frostwire.gui.PerformanceSuggestion;
+import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
 import com.frostwire.gui.theme.MacLogicalFonts;
 import com.frostwire.gui.theme.ThemeFallbackNotice;
 import com.frostwire.gui.theme.ThemeMediator;
@@ -1243,6 +1244,8 @@ final class Initializer {
     ctx.i2pHostname = ConnectionSettings.I2P_HOSTNAME.getValue();
     ctx.i2pPort = ConnectionSettings.I2P_PORT.getValue();
     ctx.i2pAllowMixed = ConnectionSettings.I2P_ALLOW_MIXED.getValue();
+    // Asked at every add, so a change in Options > I2P applies to the next torrent
+    ctx.newTorrentNetworkMode = TorrentNetworkChoice::newTorrentDefault;
     ctx.i2pInboundQuantity = ConnectionSettings.I2P_INBOUND_QUANTITY.getValue();
     ctx.i2pOutboundQuantity = ConnectionSettings.I2P_OUTBOUND_QUANTITY.getValue();
     ctx.i2pInboundLength = ConnectionSettings.I2P_INBOUND_LENGTH.getValue();

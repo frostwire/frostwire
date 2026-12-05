@@ -102,6 +102,8 @@ class PartialFilesDialog extends JDialog {
     ShellFolderWarmUp.warmUpForDirectoryChooser();
     this.contents = contents;
     this.name = name;
+    // The user's default for new torrents is the choice they start from; they can change it here
+    networkCombo.setModeQuietly(TorrentNetworkChoice.newTorrentDefault());
     model = new TorrentTableModel(contents.files());
     addWindowListener(
         new WindowAdapter() {
@@ -265,7 +267,7 @@ class PartialFilesDialog extends JDialog {
     return saveFolder;
   }
 
-  /** The network mode the user chose; Mixed unless they changed it. */
+  /** The network mode the user chose; the default for new torrents unless they changed it. */
   TorrentNetworkMode getNetworkMode() {
     return networkCombo.getMode();
   }
