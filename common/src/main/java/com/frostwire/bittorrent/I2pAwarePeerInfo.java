@@ -57,6 +57,7 @@ public final class I2pAwarePeerInfo extends PeerInfo {
   }
 
   /** {@code <base32>.b32.i2p} when this peer is on I2P and libtorrent gave its destination. */
+  @Override
   public String i2pAddress() {
     return i2pAddress;
   }
