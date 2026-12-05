@@ -56,6 +56,32 @@ class TransferDetailLinksTest {
     }
   }
 
+  /**
+   * Icebase #91036d0315e4: the Save location click called BTDownload.getName(), a libtorrent
+   * status() round-trip, on the EDT.
+   */
+  @Test
+  void clickingTheSaveLocationOpensTheResolvedFileWithoutQueryingTheTransfer() {
+    java.io.File target = new java.io.File("/downloads/some torrent");
+    java.util.concurrent.atomic.AtomicReference<java.io.File> opened =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    MouseAdapter click = TransferDetailGeneral.openOnClick(target, opened::set);
+    click.mouseClicked(null);
+    assertEquals(target, opened.get());
+  }
+
+  @Test
+  void theSaveLocationClickListenerDoesNotCallTheTransferGetters() throws Exception {
+    String source =
+        TransferDetailRevalidationTest.readSource("TransferDetailGeneral.java")
+            .replaceAll("\\s+", "");
+    int at = source.indexOf("publicvoidmouseClicked(");
+    assertTrue(at > 0);
+    String body = source.substring(at, source.indexOf("}", at));
+    assertFalse(body.contains("getName()"), "click listener queries the transfer name");
+    assertFalse(body.contains("getSavePath()"), "click listener queries the save path");
+  }
+
   private static void assertIsAPlainLink(JLabel link) {
     assertNull(link.getClientProperty(BasicHTML.propertyKey), "the link built an HTML view");
     assertFalse(link.getText().contains("<"), link.getText());

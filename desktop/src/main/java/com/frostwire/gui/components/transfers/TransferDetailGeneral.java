@@ -281,6 +281,19 @@ public final class TransferDetailGeneral extends JPanel
     }
   }
 
+  /**
+   * A click listener that opens an already resolved file. It must not query the transfer: those
+   * getters are synchronous libtorrent calls and the click runs on the EDT.
+   */
+  static MouseAdapter openOnClick(File target, java.util.function.Consumer<File> opener) {
+    return new MouseAdapter() {
+      @Override
+      public void mouseClicked(MouseEvent e) {
+        opener.accept(target);
+      }
+    };
+  }
+
   @Override
   public void updateData(BittorrentDownload guiBtDownload) {
     if (guiBtDownload == null) {
@@ -323,6 +336,9 @@ public final class TransferDetailGeneral extends JPanel
     long uploadLimit = btDownload.getUploadRateLimit();
     String shareRatio = guiBtDownload.getShareRatio();
     String saveLocation = guiBtDownload.getSaveLocation().getAbsolutePath();
+    // Resolved here, off the EDT: BTDownload.getName() and getSavePath() are libtorrent status
+    // round-trips, so the click listener must not call them (Icebase #91036d0315e4).
+    final File saveTarget = new File(btDownload.getSavePath(), btDownload.getName());
     String infoHash = btDownload.getInfoHash();
     String created = btDownload.getCreated().toString();
     String comment = (torrentInfo != null) ? torrentInfo.comment() : "";
@@ -391,16 +407,7 @@ public final class TransferDetailGeneral extends JPanel
               saveLocationLink.removeMouseListener(l);
             }
           }
-          final BittorrentDownload finalGuiBtDownload = guiBtDownload;
-          saveLocationLink.addMouseListener(
-              new MouseAdapter() {
-                @Override
-                public void mouseClicked(MouseEvent e) {
-                  GUIMediator.launchExplorer(
-                      new File(
-                          finalGuiBtDownload.getDl().getSavePath(), finalGuiBtDownload.getName()));
-                }
-              });
+          saveLocationLink.addMouseListener(openOnClick(saveTarget, GUIMediator::launchExplorer));
           infoHashLabel.setText(infoHash);
           if (copyInfoHashActionListener != null) {
             copyInfoHashButton.removeActionListener(copyInfoHashActionListener);
