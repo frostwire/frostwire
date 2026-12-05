@@ -6965,3 +6965,7 @@ msgstr "Vaikeseade kehtib torrentitele ja magnetlinkidele, mille lisate edaspidi
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Veebilehtedel olevaid .torrent-failide linke laaditakse endiselt alla teie tavalise ühenduse kaudu."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Avatud lähtekoodi litsentsid"

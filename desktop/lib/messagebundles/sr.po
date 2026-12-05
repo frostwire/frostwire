@@ -7348,3 +7348,7 @@ msgstr "Подразумевана вредност важи за торенте
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Везе ка .torrent датотекама на веб-сајтовима и даље се преузимају преко ваше уобичајене везе."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Лиценце отвореног кода"

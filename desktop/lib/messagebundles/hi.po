@@ -7378,3 +7378,7 @@ msgstr "यह डिफ़ॉल्ट अब से आपके जोड़�
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "वेबसाइटों पर .torrent फ़ाइलों के लिंक अब भी आपके सामान्य कनेक्शन से डाउनलोड होते हैं।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "ओपन सोर्स लाइसेंस"

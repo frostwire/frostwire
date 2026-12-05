@@ -7492,3 +7492,7 @@ msgstr "Значение по умолчанию действует для то�
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Ссылки на .torrent-файлы на веб-сайтах по-прежнему загружаются через ваше обычное соединение."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Лицензии открытого ПО"

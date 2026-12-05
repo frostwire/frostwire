@@ -7445,3 +7445,7 @@ msgstr "Privzeta izbira velja za torrente in magnetne povezave, ki jih dodate od
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Povezave do datotek .torrent na spletnih straneh se še vedno prenašajo prek vaše običajne povezave."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Odprtokodne licence"

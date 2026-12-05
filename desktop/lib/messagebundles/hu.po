@@ -7192,3 +7192,7 @@ msgstr "Az alapértelmezés a mostantól hozzáadott torrentekre és magnet-hiva
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "A weboldalakon található .torrent fájlok hivatkozásait továbbra is a szokásos kapcsolaton keresztül tölti le."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Nyílt forráskódú licencek"

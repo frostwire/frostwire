@@ -6794,3 +6794,7 @@ msgstr "Стандардниот избор важи за торентите и 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Врските до .torrent датотеки на веб-страници сè уште се преземаат преку вашата обична врска."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Лиценци за отворен код"

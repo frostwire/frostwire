@@ -6823,3 +6823,7 @@ msgstr "Talvezout a ra an dibab dre ziouer evit an torrentoù hag al liammoù ma
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Al liammoù etrezek restroù .torrent e lec'hiennoù web a vez pellgarget c'hoazh dre ho kevreadenn voutin."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Lisañsoù mammenn digor"

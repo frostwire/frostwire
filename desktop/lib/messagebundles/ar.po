@@ -7301,3 +7301,7 @@ msgstr "يسري الإعداد الافتراضي على التورنتات و�
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "لا تزال الروابط المؤدية إلى ملفات .torrent على المواقع تُنزَّل عبر اتصالك العادي."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "تراخيص المصدر المفتوح"

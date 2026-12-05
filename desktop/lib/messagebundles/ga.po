@@ -7202,3 +7202,7 @@ msgstr "Baineann an réamhshuíomh le toirníní agus naisc maighnéid a chuirea
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Déantar naisc chuig comhaid .torrent ar shuíomhanna gréasáin a íoslódáil fós thar do ghnáthnasc."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Ceadúnais foinse oscailte"

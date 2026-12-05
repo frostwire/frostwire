@@ -7472,3 +7472,7 @@ msgstr "Η προεπιλογή ισχύει για τα torrent και τους
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Οι σύνδεσμοι προς αρχεία .torrent σε ιστοτόπους εξακολουθούν να λαμβάνονται μέσω της συνηθισμένης σύνδεσής σας."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Άδειες ανοιχτού κώδικα"

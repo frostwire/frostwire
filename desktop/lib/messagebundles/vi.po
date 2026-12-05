@@ -7428,3 +7428,7 @@ msgstr "Mặc định này áp dụng cho các torrent và liên kết magnet b�
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Liên kết tới các tệp .torrent trên trang web vẫn được tải qua kết nối thông thường của bạn."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Giấy phép mã nguồn mở"

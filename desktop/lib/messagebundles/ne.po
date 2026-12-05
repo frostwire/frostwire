@@ -7217,3 +7217,7 @@ msgstr "यो पूर्वनिर्धारित अबदेखि त
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "वेबसाइटमा रहेका .torrent फाइलका लिङ्कहरू अझै पनि तपाईंको सामान्य जडानबाट डाउनलोड हुन्छन्।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "ओपन सोर्स इजाजतपत्रहरू"

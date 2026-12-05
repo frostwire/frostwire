@@ -6954,3 +6954,7 @@ msgstr "Die verstek geld vir torrents en magneetskakels wat jy van nou af byvoeg
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Skakels na .torrent-lêers op webwerwe word steeds oor jou gewone verbinding afgelaai."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Oopbronlisensies"

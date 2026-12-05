@@ -6964,3 +6964,7 @@ msgstr "ਇਹ ਮੂਲ ਚੋਣ ਹੁਣ ਤੋਂ ਤੁਹਾਡੇ ਜੋ
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "ਵੈੱਬਸਾਈਟਾਂ ਉੱਤੇ .torrent ਫ਼ਾਈਲਾਂ ਦੇ ਲਿੰਕ ਅਜੇ ਵੀ ਤੁਹਾਡੇ ਆਮ ਕਨੈਕਸ਼ਨ ਰਾਹੀਂ ਡਾਊਨਲੋਡ ਹੁੰਦੇ ਹਨ।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "ਓਪਨ ਸੋਰਸ ਲਾਇਸੰਸ"

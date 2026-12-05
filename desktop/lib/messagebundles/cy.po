@@ -7055,3 +7055,7 @@ msgstr "Mae'r rhagosodiad yn berthnasol i'r torrents a'r dolenni magnet y byddwc
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Mae dolenni i ffeiliau .torrent ar wefannau yn dal i gael eu llwytho i lawr dros eich cysylltiad cyffredin."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Trwyddedau ffynhonnell agored"

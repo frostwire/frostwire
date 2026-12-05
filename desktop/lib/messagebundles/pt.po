@@ -7548,3 +7548,7 @@ msgstr "A predefinição aplica-se aos torrents e ligações magnet que adiciona
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "As ligações para ficheiros .torrent em sites continuam a ser transferidas pela sua ligação normal."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Licenças de código aberto"

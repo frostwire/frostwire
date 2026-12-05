@@ -81,6 +81,8 @@ final class AboutWindow {
         new URLLabel("https://www.frostwire.com/eula", I18n.tr("End User License Agreement"));
     JLabel PRIVACY_POLICY_LABEL =
         new URLLabel("https://www.frostwire.com/privacy", I18n.tr("Privacy Policy"));
+    JButton licensesButton = new JButton(I18n.tr("Open source licenses"));
+    licensesButton.addActionListener(e -> OpenSourceNotices.showDialog(DIALOG));
     // set up close closeButton
     JButton closeButton = new JButton(I18n.tr("Close"));
     DIALOG.getRootPane().setDefaultButton(closeButton);
@@ -112,6 +114,7 @@ final class AboutWindow {
     legalLinksPanel.setMinimumSize(new Dimension(300, 27));
     legalLinksPanel.add(EULA_LABEL, BorderLayout.LINE_START);
     legalLinksPanel.add(PRIVACY_POLICY_LABEL, BorderLayout.LINE_END);
+    pane.add(licensesButton, "split 2, align right");
     pane.add(closeButton, "align right, wrap");
     pane.add(legalLinksPanel, "alignx center, wrap");
   }

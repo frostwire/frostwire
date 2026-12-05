@@ -7474,3 +7474,7 @@ msgstr "Zadana postavka vrijedi za torrente i magnet poveznice koje dodate od sa
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Poveznice na .torrent datoteke na web stranicama i dalje se preuzimaju putem vaše uobičajene veze."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Licence otvorenog koda"

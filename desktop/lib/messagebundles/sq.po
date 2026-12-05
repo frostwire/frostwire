@@ -7440,3 +7440,7 @@ msgstr "Parazgjedhja vlen për torrentet dhe lidhjet magnet që shtoni nga tani 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Lidhjet për skedarë .torrent në faqe interneti ende shkarkohen përmes lidhjes tuaj të zakonshme."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Licencat e burimit të hapur"

@@ -7162,3 +7162,7 @@ msgstr "Oletus koskee torrentteja ja magnet-linkkejä, jotka lisäät tästä et
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Verkkosivujen .torrent-tiedostojen linkit ladataan edelleen tavallisen yhteytesi kautta."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Avoimen lähdekoodin lisenssit"

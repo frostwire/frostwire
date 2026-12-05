@@ -7010,3 +7010,7 @@ msgstr "Pengaturan bawaan berlaku untuk torrent dan tautan magnet yang Anda tamb
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Tautan ke berkas .torrent di situs web tetap diunduh melalui koneksi biasa Anda."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Lisensi sumber terbuka"

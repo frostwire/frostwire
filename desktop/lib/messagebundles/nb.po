@@ -7370,3 +7370,7 @@ msgstr "Standarden gjelder torrenter og magnetlenker du legger til fra nå av, o
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Lenker til .torrent-filer på nettsteder lastes fortsatt ned over den vanlige tilkoblingen din."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Åpen kildekode-lisenser"

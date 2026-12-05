@@ -7318,3 +7318,7 @@ msgstr "এখন থেকে আপনি যে টরেন্ট ও ম্
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "ওয়েবসাইটে থাকা .torrent ফাইলের লিংক এখনও আপনার সাধারণ সংযোগের মাধ্যমে ডাউনলোড হয়।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "ওপেন সোর্স লাইসেন্স"

@@ -7505,3 +7505,7 @@ msgstr "Lalai ini terpakai pada torrent dan pautan magnet yang anda tambah mulai
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Pautan ke fail .torrent di laman web masih dimuat turun melalui sambungan biasa anda."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Lesen sumber terbuka"

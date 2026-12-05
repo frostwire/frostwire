@@ -7060,3 +7060,7 @@ msgstr "Sjálfgefna valið gildir um torrent og magnet-tengla sem þú bætir vi
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Tenglar á .torrent skrár á vefsíðum eru enn sóttir um venjulega tengingu þína."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Opinn hugbúnaðarleyfi"

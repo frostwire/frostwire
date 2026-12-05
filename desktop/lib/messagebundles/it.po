@@ -7557,3 +7557,7 @@ msgstr "L'impostazione predefinita vale per i torrent e i link magnet che aggiun
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "I link a file .torrent presenti nei siti web vengono comunque scaricati tramite la tua connessione normale."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Licenze open source"

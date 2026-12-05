@@ -6774,3 +6774,7 @@ msgstr "ברירת המחדל חלה על טורנטים וקישורי מגנט
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "קישורים לקובצי .torrent באתרי אינטרנט עדיין מורדים דרך החיבור הרגיל שלכם."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "רישיונות קוד פתוח"

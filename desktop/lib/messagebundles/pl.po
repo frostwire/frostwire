@@ -7500,3 +7500,7 @@ msgstr "Ustawienie domyślne dotyczy torrentów i linków magnet, które dodasz 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Linki do plików .torrent na stronach internetowych nadal są pobierane przez Twoje zwykłe połączenie."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Licencje open source"

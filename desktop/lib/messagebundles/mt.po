@@ -6867,3 +6867,7 @@ msgstr "L-għażla awtomatika tapplika għat-torrents u l-links magnet li żżid
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Il-links għal fajls .torrent f'websajts għadhom jitniżżlu mal-konnessjoni normali tiegħek."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Liċenzji open source"

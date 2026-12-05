@@ -7525,3 +7525,7 @@ msgstr "Ang default ay para sa mga torrent at magnet link na idadagdag mo mula n
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Ang mga link sa mga .torrent file sa mga website ay dina-download pa rin sa iyong karaniwang koneksyon."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Mga lisensya ng open source"

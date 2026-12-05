@@ -7432,3 +7432,7 @@ msgstr "この既定は、今後追加するトレントとマグネットリン
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "ウェブサイト上の .torrent ファイルへのリンクは、これまでどおり通常の接続でダウンロードされます。"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "オープンソースライセンス"

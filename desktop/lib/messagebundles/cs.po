@@ -7335,3 +7335,7 @@ msgstr "Výchozí nastavení platí pro torrenty a magnet odkazy, které od teď
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Odkazy na soubory .torrent na webových stránkách se stále stahují přes vaše běžné připojení."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Licence open source"

@@ -7526,3 +7526,7 @@ msgstr "De standaardkeuze geldt voor torrents en magnetlinks die u vanaf nu toev
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Links naar .torrent-bestanden op websites worden nog steeds gedownload via uw gewone verbinding."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Opensourcelicenties"

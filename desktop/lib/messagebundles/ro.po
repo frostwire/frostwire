@@ -7543,3 +7543,7 @@ msgstr "Valoarea implicită se aplică torrentelor și linkurilor magnet pe care
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Linkurile către fișiere .torrent de pe site-uri web sunt în continuare descărcate prin conexiunea dvs. obișnuită."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Licențe open source"

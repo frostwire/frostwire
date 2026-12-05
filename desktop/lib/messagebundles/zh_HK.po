@@ -7202,3 +7202,7 @@ msgstr "此預設值適用於您由現在起新增的種子和磁力連結，亦
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "網站上指向 .torrent 檔案的連結仍會透過您的一般連線下載。"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "開源授權"

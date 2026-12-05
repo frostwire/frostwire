@@ -7413,3 +7413,7 @@ msgstr "Настройката по подразбиране важи за то�
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Links to .torrent files on websites are still downloaded over your regular connection."
 msgstr "Връзките към .torrent файлове в уебсайтове все още се изтеглят през обичайната ви връзка."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
+msgid "Open source licenses"
+msgstr "Лицензи на отворения код"
