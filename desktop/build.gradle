@@ -504,7 +504,7 @@ dependencies {
     }
     // FlatLaf for dark theme support
     implementation 'com.formdev:flatlaf:3.8'
-    testImplementation platform('org.junit:junit-bom:5.14.4')
+    testImplementation platform('org.junit:junit-bom:6.1.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -868,7 +868,7 @@ configurations {
 }
 
 dependencies {
-    fuzzTestImplementation platform('org.junit:junit-bom:5.14.4')
+    fuzzTestImplementation platform('org.junit:junit-bom:6.1.3')
     fuzzTestImplementation 'org.junit.jupiter:junit-jupiter'
     fuzzTestImplementation 'com.code-intelligence:jazzer-junit:0.30.0'
     fuzzTestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
