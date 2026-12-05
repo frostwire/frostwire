@@ -3588,7 +3588,7 @@ msgstr "Peer:"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:131
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsButtonPanel.java:34
 msgid "Apply"
-msgstr "Preuzmi"
+msgstr "Primijeni"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:138
 msgid "Clear"
@@ -4258,7 +4258,7 @@ msgstr "Traženje"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:226
 msgid "Status Bar"
-msgstr "Stanje bara"
+msgstr "Statusna traka"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:235
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:244
@@ -4478,7 +4478,7 @@ msgstr "Ako ugrađeni ruter radi, FrostWire koristi njega. Kada ga isključite, 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:78
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java:91
 msgid "Port:"
-msgstr "Slab"
+msgstr "Port:"
 
 #. Tunnel settings
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:81
@@ -7047,7 +7047,7 @@ msgstr "Vanjski I2P ruter"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Pokreće se i zaustavlja odmah; ne morate pritisnuti Preuzmi."
+msgstr "Pokreće se i zaustavlja odmah; ne morate pritisnuti Primijeni."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

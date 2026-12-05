@@ -3363,7 +3363,7 @@ msgstr "What is a VPN?"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:72
 msgid "Disable VPN-Drop protection"
-msgstr "Disable VPN-Drop protection"
+msgstr "Onemogući VPN-Drop zaštitu"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:89
 msgid "VPN-Drop protection disabled. Restarting BitTorrent engine."
@@ -4258,7 +4258,7 @@ msgstr "Pretraživanje"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:226
 msgid "Status Bar"
-msgstr "Opisna traka"
+msgstr "Statusna traka"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:235
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:244
@@ -4476,7 +4476,7 @@ msgstr "Ako ugrađeni ruter radi, FrostWire koristi njega. Kada ga isključite, 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:78
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java:91
 msgid "Port:"
-msgstr "Slaba"
+msgstr "Port:"
 
 #. Tunnel settings
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:81

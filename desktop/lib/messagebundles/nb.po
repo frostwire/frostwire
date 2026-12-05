@@ -3592,7 +3592,7 @@ msgstr "Peer:"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:131
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsButtonPanel.java:34
 msgid "Apply"
-msgstr "godta"
+msgstr "Bruk"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:138
 msgid "Clear"
@@ -7337,7 +7337,7 @@ msgstr "Ekstern I2P-ruter"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Den starter og stopper med en gang; du trenger ikke trykke på godta."
+msgstr "Den starter og stopper med en gang; du trenger ikke trykke på Bruk."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

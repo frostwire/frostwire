@@ -22,7 +22,7 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/HideExitDialog.java:41
 msgid "Do you want to hide FrostWire?"
-msgstr "FrostWire se priključuje na mrežu za razmenu fajlove"
+msgstr "FrostWire се прикључује на мрежу за размену фајлове"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/HideExitDialog.java:51
 msgid "Closing the FrostWire window will only hide the application"
@@ -34,12 +34,12 @@ msgstr "На тај начин пренос фајлова може настав
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/HideExitDialog.java:57
 msgid "Don't show this again"
-msgstr "Ne prikazuj više ovu poruku."
+msgstr "Не приказуј више ову поруку."
 
 #. hide button
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/HideExitDialog.java:65
 msgid "Hide"
-msgstr "Prikaži"
+msgstr "Прикажи"
 
 #. exit button
 #. exit
@@ -56,13 +56,13 @@ msgstr "излаз"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/library/LibraryFilesTableMediator.java:666
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/library/LibraryFilesTableMediator.java:667
 msgid "Explore"
-msgstr "Prikaži"
+msgstr "Прикажи"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:73
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TransferDetailFilesActionsRenderer.java:215
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/library/LibraryFilesTableMediator.java:668
 msgid "Open Folder Containing the File"
-msgstr "Otvori fasciklu u koju je smešten fajl"
+msgstr "Отвори фасциклу у коју је смештен фајл"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:99
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:100
@@ -75,30 +75,30 @@ msgstr "Приказује садржај овог трансфера у биб�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:119
 msgid "Resume Download"
-msgstr "Nastavi preuzimanje"
+msgstr "Настави преузимање"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:120
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:222
 msgid "Resume"
-msgstr "Preimenuj"
+msgstr "Преименуј"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:121
 msgid "Reattempt Selected Downloads"
-msgstr "Pokušaj ponovo preuzimanje fajlova"
+msgstr "Покушај поново преузимање фајлова"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:141
 msgid "Pause Download"
-msgstr "Pauziraj preuzimanje"
+msgstr "Паузирај преузимање"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:142
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:80
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:222
 msgid "Pause"
-msgstr "Pauzirano"
+msgstr "Паузирано"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:143
 msgid "Pause Selected Downloads"
-msgstr "Pauziraj obeležena preuzimanja fajlova"
+msgstr "Паузирај обележена преузимања фајлова"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:167
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:168
@@ -122,11 +122,11 @@ msgstr "Уклони Torrent"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:211
 msgid "Remove Torrent from selected downloads"
-msgstr "Pokušaj ponovo preuzimanje fajlova"
+msgstr "Покушај поново преузимање фајлова"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:213
 msgid "Remove Download"
-msgstr "Nastavi preuzimanje"
+msgstr "Настави преузимање"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:214
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/library/RemoveLibraryDirectoryAction.java:36
@@ -135,11 +135,11 @@ msgstr "Nastavi preuzimanje"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:398
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:432
 msgid "Remove"
-msgstr "Preimenuj"
+msgstr "Преименуј"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:215
 msgid "Remove Selected Downloads"
-msgstr "Pregledajte dokument ili pustite pesmu itd."
+msgstr "Прегледајте документ или пустите песму итд."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:225
 msgid ""
@@ -147,8 +147,8 @@ msgid ""
 "\n"
 "You won't be able to recover the files."
 msgstr ""
-"Jeste li sigurni da želite trajno da uklonite autorsko pravo iz Vaše kopije "
-"ovog fajla?"
+"Јесте ли сигурни да желите трајно да уклоните ауторско право из Ваше копије "
+"овог фајла?"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:225
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/SmartSearchDBPaneItem.java:67
@@ -158,11 +158,11 @@ msgstr "Да ли сте сигурни?"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:242
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:243
 msgid "Remove Download and Data"
-msgstr "Nastavi preuzimanje"
+msgstr "Настави преузимање"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:244
 msgid "Remove Download and Data from selected downloads"
-msgstr "Pokušaj ponovo preuzimanje fajlova"
+msgstr "Покушај поново преузимање фајлова"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:250
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadActions.java:251
@@ -229,7 +229,7 @@ msgstr "Акције"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/IceBridgeUrlHandler.java:261
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchTableColumns.java:50
 msgid "Name"
-msgstr "Naziv:"
+msgstr "Назив:"
 
 #. Update the label text and icon
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadDataLine.java:70
@@ -252,7 +252,7 @@ msgstr "сетве"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchOptionsPanel.java:130
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchTableColumns.java:51
 msgid "Size"
-msgstr "Veličina:"
+msgstr "Величина:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadDataLine.java:74
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadDataLine.java:317
@@ -636,7 +636,7 @@ msgstr "Унесите бар један URL трекера."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/CopyrightLicenseSelectorPanel.java:40
 msgid "Creative Commons"
-msgstr "Creative Commons licenca"
+msgstr "Creative Commons лиценца"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/CopyrightLicenseSelectorPanel.java:41
 msgid "Open Source"
@@ -979,7 +979,7 @@ msgstr "Проверите поново свој трацкер УРЛ.\n"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/CreateTorrentDialog.java:459
 msgid "Invalid Tracker URL\n"
-msgstr "Neispravan URL Tracker\n"
+msgstr "Неисправан URL Tracker\n"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/CreateTorrentDialog.java:474
 msgid "Torrent Created."
@@ -1132,7 +1132,7 @@ msgstr "Реци своју цену, Пошаљи Савет или донац�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/SendFileProgressDialog.java:65
 msgid "Preparing selection"
-msgstr "Pokreni obeležene fajlove"
+msgstr "Покрени обележене фајлове"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/SendFileProgressDialog.java:66
 msgid "please wait..."
@@ -2213,7 +2213,7 @@ msgstr "Књиге / Документи"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/MediaType.java:34
 msgid "Programs"
-msgstr "Programi"
+msgstr "Програми"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/MediaType.java:35
 msgid "Audio"
@@ -2369,7 +2369,7 @@ msgid ""
 "BitTorrent, the BitTorrent Logo, and Torrent are trademarks of BitTorrent, "
 "Inc."
 msgstr ""
-"BitTorrent, BitTorrent Logo i Torrent su trgovinske marke kompanije "
+"BitTorrent, BitTorrent Лого и Torrent су трговинске марке компаније "
 "BitTorrent, Inc."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/ApplicationHeader.java:174
@@ -2500,9 +2500,9 @@ msgid ""
 "\n"
 "Executed command: {0}."
 msgstr ""
-"FrostWire nije mogao da pokrene navedeni fajl.\n"
+"FrostWire није могао да покрене наведени фајл.\n"
 "\n"
-"Izvršena komanda: {0}."
+"Извршена команда: {0}."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/GUIMediator.java:842
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/GUIMediator.java:865
@@ -2781,15 +2781,15 @@ msgstr "Припремање FrostWire..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:644
 msgid "FrostWire has detected a firewall"
-msgstr "FrostWire je detektovao zaštitni zid (firewall)"
+msgstr "FrostWire је детектовао заштитни зид (firewall)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:647
 msgid "FrostWire has not detected a firewall"
-msgstr "FrostWire nije detektovao zaštitni zid (firewall)"
+msgstr "FrostWire није детектовао заштитни зид (firewall)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:730
 msgid "Disconnected"
-msgstr "Isključeno"
+msgstr "Искључено"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:731
 msgid "Check your internet connection, FrostWire can't connect."
@@ -2801,7 +2801,7 @@ msgstr "Turbo"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:735
 msgid "Your connection to the network is extremely strong"
-msgstr "Vaša veza sa mrežom je odlična!"
+msgstr "Ваша веза са мрежом је одлична!"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:740
 msgid "nodes"
@@ -2809,7 +2809,7 @@ msgstr "чворови"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:776
 msgid "Show Connection Quality"
-msgstr "Prikaz kvaliteta veze"
+msgstr "Приказ квалитета везе"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:788
 msgid "Show Connection Privacy Status"
@@ -2817,15 +2817,15 @@ msgstr "Схов везе Политика статус"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:800
 msgid "Show Language Status"
-msgstr "Prikaži odabrani jezik"
+msgstr "Прикажи одабрани језик"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:815
 msgid "Show Firewall Status"
-msgstr "Prikaži stanje zaštitnog zida (firewall)"
+msgstr "Прикажи стање заштитног зида (firewall)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:827
 msgid "Show Bandwidth Consumption"
-msgstr "Prikaži iskorišćenost veze"
+msgstr "Прикажи искоришћеност везе"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:838
 msgid "Show Donation Buttons"
@@ -2844,11 +2844,11 @@ msgstr "Подешавања"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:894
 msgid "Downloads:"
-msgstr "Preuzimanje:"
+msgstr "Преузимање:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:901
 msgid "Uploads:"
-msgstr "Slanje:"
+msgstr "Слање:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java:908
 msgid "Total Downstream:"
@@ -2863,39 +2863,39 @@ msgstr "Укупно слање:"
 #.
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMediator.java:48
 msgid "Tip of the Day"
-msgstr "Savet dana"
+msgstr "Савет дана"
 
 #. *
 #. * The 'Did You Know' intro.
 #.
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMediator.java:52
 msgid "Did You Know..."
-msgstr "Da li ste znali..."
+msgstr "Да ли сте знали..."
 
 #. *
 #. * The 'Show Tips At Startup' string
 #.
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMediator.java:56
 msgid "Show Tips At Startup"
-msgstr "Da, želim da vidim savete prilikom startovanja programa."
+msgstr "Да, желим да видим савете приликом стартовања програма."
 
 #. *
 #. * 'Next'.
 #.
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMediator.java:60
 msgid "Next Tip"
-msgstr "Sledeći savet"
+msgstr "Следећи савет"
 
 #. *
 #. * 'Previous'.
 #.
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMediator.java:64
 msgid "Previous Tip"
-msgstr "Prethodni savet"
+msgstr "Претходни савет"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMediator.java:272
 msgid "Loading tips..."
-msgstr "Učitavanje saveta..."
+msgstr "Учитавање савета..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMessages.java:6
 #, java-format
@@ -3320,7 +3320,7 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMessages.java:123
 msgid "Thank you for using FrostWire"
-msgstr "Pomoć za upotrebu programa FrostWire"
+msgstr "Помоћ за употребу програма FrostWire"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMessages.java:124
 msgid "Visit us at www.frostwire.com"
@@ -3351,7 +3351,7 @@ msgstr "Шта је ВПН?"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:72
 msgid "Disable VPN-Drop protection"
-msgstr "Дисабле заштита ВПН-Дроп"
+msgstr "Онемогући ВПН-Дроп заштиту"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:89
 msgid "VPN-Drop protection disabled. Restarting BitTorrent engine."
@@ -3422,7 +3422,7 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/FileMenuActions.java:138
 msgid "Open:"
-msgstr "Otvori:"
+msgstr "Отвори:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/FileMenuActions.java:227
 msgid ""
@@ -3434,51 +3434,51 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/FileMenuActions.java:248
 msgid "&Close"
-msgstr "&Kraj rada"
+msgstr "&Крај рада"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/FileMenuActions.java:249
 msgid "Close the program's main window"
-msgstr "Kraj rada"
+msgstr "Крај рада"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/FileMenuActions.java:259
 msgid "E&xit"
-msgstr "Isključi FrostWire"
+msgstr "Искључи FrostWire"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/FileMenuActions.java:260
 msgid "Close and exit the program"
-msgstr "Kraj rada"
+msgstr "Крај рада"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/FileMenuActions.java:283
 msgid "Send File or Folder..."
-msgstr "Razmenjuj fasciklu..."
+msgstr "Размењуј фасциклу..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/FileMenuActions.java:284
 msgid "Send a file or a folder to a friend"
-msgstr "Sačuvaj detalje u fajl..."
+msgstr "Сачувај детаље у фајл..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/actions/SearchAction.java:31
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchMediator.java:65
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java:315
 #, java-format
 msgid "Search for Keywords: {0}"
-msgstr "Tražite ključne reči: {0}"
+msgstr "Тражите кључне речи: {0}"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/bugs/BugManager.java:52
 msgid ""
 "FrostWire was unable to write a necessary file because your hard drive is "
 "full. To continue using FrostWire you must free up space on your hard drive."
 msgstr ""
-"FrostWire nije bio u mogućnosti da snimi potreban fajl jer je Vaš disk pun. "
-"Za dalje preuzimanje fajlova, morate osloboditi prostor na Vašem disku."
+"FrostWire није био у могућности да сними потребан фајл јер је Ваш диск пун. "
+"За даље преузимање фајлова, морате ослободити простор на Вашем диску."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/bugs/BugManager.java:58
 msgid ""
 "FrostWire was unable to open a necessary file because another program has "
 "locked the file. FrostWire may act unexpectedly until this file is released."
 msgstr ""
-"FrostWire nije bio u mogućnosti da otvori potreban fajl jer je neki drugi "
-"program onemogućio pristup toj datoteci. FrostWire može postane nestabilan "
-"ukoliko fajl ne oslobodite za korišćenje."
+"FrostWire није био у могућности да отвори потребан фајл јер је неки други "
+"програм онемогућио приступ тој датотеци. FrostWire може постане нестабилан "
+"уколико фајл не ослободите за коришћење."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/bugs/BugManager.java:64
 msgid ""
@@ -3486,9 +3486,9 @@ msgid ""
 "necessary permissions. Your preferences may not be maintained the next time "
 "you start FrostWire, or FrostWire may behave in unexpected ways."
 msgstr ""
-"FrostWire ne može da snimi potreban fajl jer nemate dozvolu za to. Vaša "
-"podešavanja možda neće biti podržana kada sledeći put pokrenete FrostWire, "
-"ili će FrostWire raditi nestabilno."
+"FrostWire не може да сними потребан фајл јер немате дозволу за то. Ваша "
+"подешавања можда неће бити подржана када следећи пут покренете FrostWire, "
+"или ће FrostWire радити нестабилно."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/bugs/BugManager.java:70
 msgid ""
@@ -3496,25 +3496,25 @@ msgid ""
 "characters which are not supported by your operating system. FrostWire may "
 "behave in unexpected ways."
 msgstr ""
-"FrostWire ne može otvoriti potreban fajl zato što naziv fajla sadrži znakove "
-"koje ne podržava Vaš operativni sistem. FrostWire može raditi nestabilno."
+"FrostWire не може отворити потребан фајл зато што назив фајла садржи знакове "
+"које не подржава Ваш оперативни систем. FrostWire може радити нестабилно."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/bugs/BugManager.java:76
 msgid ""
 "FrostWire cannot download the selected file because your hard drive is full. "
 "To download more files, you must free up space on your hard drive."
 msgstr ""
-"FrostWire ne može preuzeti odabrani fajl jer je Vaš hard disk pun. Za dalje "
-"preuzimanje fajlova, morate osloboditi prostor na Vašem disku."
+"FrostWire не може преузети одабрани фајл јер је Ваш хард диск пун. За даље "
+"преузимање фајлова, морате ослободити простор на Вашем диску."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/bugs/BugManager.java:82
 msgid ""
 "FrostWire was unable to download the selected file because another program "
 "is using the file. Please close the other program and retry the download."
 msgstr ""
-"FrostWire nije bio u mogućnosti da preuzme odabrani fajl jer je već koristi "
-"neki drugi program. Molimo Vas da zatvorite ostale programe koji bi mogli "
-"koristiti ovaj fajl i pokušate ponovo."
+"FrostWire није био у могућности да преузме одабрани фајл јер је већ користи "
+"неки други програм. Молимо Вас да затворите остале програме који би могли "
+"користити овај фајл и покушате поново."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/bugs/BugManager.java:88
 msgid ""
@@ -3523,9 +3523,9 @@ msgid ""
 "the incomplete folder. To continue using FrostWire, please choose a "
 "different Save Folder."
 msgstr ""
-"FrostWire ne može da snimi nekompletni fajl jer nemate dozvolu za upisivanje "
-"u fasciklu za nepotpuno preuzete fajlove. Za dalje korišćenje FrostWire-a, "
-"molimo Vas da odaberete drugu fasciklu za snimanje."
+"FrostWire не може да сними некомплетни фајл јер немате дозволу за уписивање "
+"у фасциклу за непотпуно преузете фајлове. За даље коришћење FrostWire-а, "
+"молимо Вас да одаберете другу фасциклу за снимање."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/bugs/BugManager.java:94
 msgid ""
@@ -3533,9 +3533,9 @@ msgid ""
 "because the filename contains characters which are not supported by your "
 "operating system."
 msgstr ""
-"FrostWire nije mogao da otvori nepotpuno preuzet fajl koju ste obeležili, "
-"jer naziv fajla sadrži znakove koji nisu podržani u Vašem operativnom "
-"sistemu."
+"FrostWire није могао да отвори непотпуно преузет фајл коју сте обележили, "
+"јер назив фајла садржи знакове који нису подржани у Вашем оперативном "
+"систему."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/dnd/SendFileTransferHandler.java:44
 msgid "file"
@@ -3581,7 +3581,7 @@ msgstr "Пир:"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:131
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsButtonPanel.java:34
 msgid "Apply"
-msgstr "Primeni"
+msgstr "Примени"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/icebridge/IceBridgeConsoleWindow.java:138
 msgid "Clear"
@@ -3663,31 +3663,31 @@ msgstr "Дељене Torrent датотеке"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/AssociationsWindow.java:48
 msgid "File & Protocol Associations"
-msgstr "Pridruživanje tipova fajlova i protokola"
+msgstr "Придруживање типова фајлова и протокола"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/AssociationsWindow.java:48
 msgid "What type of resources should FrostWire open?"
-msgstr "Koje tipove fajlova i protokola želite da FrostWire otvara?"
+msgstr "Које типове фајлова и протокола желите да FrostWire отвара?"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/AssociationsWindow.java:72
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AssociationPreferencePaneItem.java:55
 msgid "What should FrostWire do with the selected associations on startup?"
-msgstr "Šta da radi FrostWire sa odabranim tipovima prilikom starta?"
+msgstr "Шта да ради FrostWire са одабраним типовима приликом старта?"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/AssociationsWindow.java:74
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AssociationPreferencePaneItem.java:57
 msgid "Always take the selected associations."
-msgstr "Uvek preuzmi navedene tipove."
+msgstr "Увек преузми наведене типове."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/AssociationsWindow.java:75
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AssociationPreferencePaneItem.java:59
 msgid "Ignore all missing associations."
-msgstr "Ignoriši sve koje drugi programi preuzmu."
+msgstr "Игнориши све које други програми преузму."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/AssociationsWindow.java:76
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AssociationPreferencePaneItem.java:61
 msgid "Ask me what to do when an association is missing."
-msgstr "Pitaj ako ih preuzme neki drugi program."
+msgstr "Питај ако их преузме неки други програм."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/BitTorrentSettingsWindow.java:48
 msgid "BitTorrent Sharing Settings"
@@ -3739,7 +3739,7 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/IntentPanel.java:54
 msgid "Find out more..."
-msgstr "Da li ste znali..."
+msgstr "Да ли сте знали..."
 
 #. Defer HTML content to avoid EDT violation
 #. HTML rendering triggers expensive font metrics calculations (>2 second EDT block)
@@ -3767,7 +3767,7 @@ msgstr "Још једна ствар..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/LanguagePanel.java:77
 msgid "Language:"
-msgstr "Jezik:"
+msgstr "Језик:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/MiscWindow.java:46
 msgid "Miscellaneous Settings"
@@ -3780,19 +3780,19 @@ msgstr "Испод су неколико опција које утичу на �
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/MiscWindow.java:56
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/StartupPaneItem.java:19
 msgid "System Startup"
-msgstr "Pokreni prilikom podizanja sistema:"
+msgstr "Покрени приликом подизања система:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/MiscWindow.java:57
 msgid "Start Automatically"
-msgstr "Pokreni automatski"
+msgstr "Покрени аутоматски"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/MiscWindow.java:59
 msgid ""
 "Would you like FrostWire to start when you log into your computer? This will "
 "cause FrostWire to start faster when you use it later."
 msgstr ""
-"Da li želite da se FrostWire pokrene kada uključite računar? Na taj način "
-"FrostWire se pokreće brže kada program budete kasnije koristili."
+"Да ли желите да се FrostWire покрене када укључите рачунар? На тај начин "
+"FrostWire се покреће брже када програм будете касније користили."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/SeedingPublishingText.java:37
 msgid ""
@@ -3853,15 +3853,15 @@ msgstr "FrostWire Чаробњак за подешавање"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/SetupManager.java:372
 msgid "Next >>"
-msgstr "Sledeći >>"
+msgstr "Следећи >>"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/SetupManager.java:382
 msgid "<< Back"
-msgstr "<< Prethodni"
+msgstr "<< Претходни"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/SetupManager.java:392
 msgid "Finish"
-msgstr "Završi"
+msgstr "Заврши"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/SetupWindow.java:125
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AbstractPaneItem.java:67
@@ -3905,7 +3905,7 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/WelcomeWindow.java:42
 msgid "Welcome"
-msgstr "Dobro došli"
+msgstr "Добро дошли"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/WelcomeWindow.java:42
 msgid ""
@@ -3913,17 +3913,17 @@ msgid ""
 "features that require your configuration. FrostWire will guide you through a "
 "series of steps to configure these new features."
 msgstr ""
-"Dobro došli, ovo je pomoćnik za podešavanja. FrostWire je nedavno dodao nove "
-"mogućnosti koje zahtevaju podešavanja programa, a FrostWire će Vas provesti "
-"kroz niz potrebnih koraka za njihovo podešavanje."
+"Добро дошли, ово је помоћник за подешавања. FrostWire је недавно додао нове "
+"могућности које захтевају подешавања програма, а FrostWire ће Вас провести "
+"кроз низ потребних корака за њихово подешавање."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/WelcomeWindow.java:43
 msgid ""
 "Welcome to the FrostWire setup wizard. FrostWire will guide you through a "
 "series of steps to configure FrostWire for optimum performance."
 msgstr ""
-"Dobro došli, ovo je pomoćnik za podešavanja. FrostWire će Vas provesti kroz "
-"niz potrebnih koraka za podešavanje programa za optimalni rad."
+"Добро дошли, ово је помоћник за подешавања. FrostWire ће Вас провести кроз "
+"низ потребних корака за подешавање програма за оптимални рад."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/WelcomeWindow.java:88
 msgid "FrostWire is free software,"
@@ -3931,15 +3931,15 @@ msgstr "ФростВире авлаетса слободан софтвер,"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/init/WelcomeWindow.java:95
 msgid "Do not pay for FrostWire."
-msgstr "Podešavanje Proxy opcija za FrostWire."
+msgstr "Подешавање Proxy опција за FrostWire."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/FileMenu.java:38
 msgid "&File"
-msgstr "&Program"
+msgstr "&Програм"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:46
 msgid "&Help"
-msgstr "&Pomoć"
+msgstr "&Помоћ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:47
 msgid "How to use FrostWire (Video)"
@@ -4041,19 +4041,19 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:100
 msgid "Tip of the &Day"
-msgstr "&Savet dana"
+msgstr "&Савет дана"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:101
 msgid "Show the Tip of the Day Window"
-msgstr "Prikaži stranicu za savet dana"
+msgstr "Прикажи страницу за савет дана"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:118
 msgid "&About FrostWire"
-msgstr "&O programu"
+msgstr "&О програму"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:119
 msgid "Information about FrostWire"
-msgstr "Informacije o programu FrostWire"
+msgstr "Информације о програму FrostWire"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java:132
 msgid "Show Send Feedback Window"
@@ -4081,11 +4081,11 @@ msgstr "Молимо сачекајте"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/MenuMediator.java:56
 msgid "Loading Menus..."
-msgstr "Učitavanje menija..."
+msgstr "Учитавање менија..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ToolsMenu.java:39
 msgid "&Tools"
-msgstr "&Alati"
+msgstr "&Алати"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ToolsMenu.java:44
 msgid "Switch Theme"
@@ -4117,11 +4117,11 @@ msgstr "Прикажи IceBridge и догађаје дистрибуиране 
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ToolsMenu.java:119
 msgid "&Options"
-msgstr "&Podešavanja"
+msgstr "&Подешавања"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ToolsMenu.java:120
 msgid "Display the Options Screen"
-msgstr "Prikaži stranicu za podešavanje programa"
+msgstr "Прикажи страницу за подешавање програма"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ToolsMenu.java:130
 msgid "&Update FrostWire"
@@ -4149,7 +4149,7 @@ msgstr "Проверити ажурирање"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:44
 msgid "&View"
-msgstr "&Prikaži"
+msgstr "&Прикажи"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:45
 msgid "&Search/Transfers split screen"
@@ -4157,19 +4157,19 @@ msgstr "&Тражи/Трансфери подељени екран"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:46
 msgid "Use &Small Icons"
-msgstr "Koristi &male slike alata"
+msgstr "Користи &мале слике алата"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:46
 msgid "Use Small Icons"
-msgstr "Koristi male slike u traci sa alatima"
+msgstr "Користи мале слике у траци са алатима"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:47
 msgid "Show Icon &Text"
-msgstr "Prikaži opisni &tekst uz sliku alata"
+msgstr "Прикажи описни &текст уз слику алата"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:47
 msgid "Show Text Below Icons"
-msgstr "Prikaži tekst ispod alata"
+msgstr "Прикажи текст испод алата"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:49
 msgid "&Increase Font Size"
@@ -4189,11 +4189,11 @@ msgstr "Смањује Табела Фонт Сизе"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:57
 msgid "C&hange Language"
-msgstr "Promeni &jezik"
+msgstr "Промени &језик"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:58
 msgid "Select your Language Prefereces"
-msgstr "Jezička podešavanja"
+msgstr "Језичка подешавања"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/menu/ViewMenu.java:101
 msgid "This preference will take effect next time you restart FrostWire"
@@ -4202,12 +4202,12 @@ msgstr "Ова предност ће ступити на снагу следећ
 #. restore
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/notify/TrayNotifier.java:57
 msgid "Restore"
-msgstr "Prikaži FrostWire"
+msgstr "Прикажи FrostWire"
 
 #. about box
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/notify/TrayNotifier.java:62
 msgid "About"
-msgstr "O programu..."
+msgstr "О програму..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsButtonPanel.java:37
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsButtonPanel.java:39
@@ -4220,11 +4220,11 @@ msgstr "Откажи операцију"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsButtonPanel.java:46
 msgid "Restore Defaults"
-msgstr "Standardna podešavanja"
+msgstr "Стандардна подешавања"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsButtonPanel.java:47
 msgid "Revert All Settings to the Factory Defaults"
-msgstr "Vrati sva podešavanja u stanje koje je podesio proizvođač"
+msgstr "Врати сва подешавања у стање које је подесио произвођач"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:109
 msgid "Options"
@@ -4240,7 +4240,7 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:158
 msgid "Search here"
-msgstr "Pretražite ovde"
+msgstr "Претражите овде"
 
 #. bittorrent
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:189
@@ -4253,21 +4253,21 @@ msgstr "основни"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:216
 msgid "Searching"
-msgstr "Pretraživanje"
+msgstr "Претраживање"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:226
 msgid "Status Bar"
-msgstr "Opisna traka"
+msgstr "Статусна трака"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:235
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:244
 msgid "View"
-msgstr "Prikaži"
+msgstr "Прикажи"
 
 #. filter options
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:250
 msgid "Filters"
-msgstr "Filteri"
+msgstr "Филтери"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:251
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/IPFilterPaneItem.java:66
@@ -4276,15 +4276,15 @@ msgstr "IP филтер"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:252
 msgid "Keywords"
-msgstr "Ključne reči"
+msgstr "Кључне речи"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:258
 msgid "Updates"
-msgstr "Nadogradnja"
+msgstr "Надоградња"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:260
 msgid "Firewall"
-msgstr "Podešavanje zaštitnog zida"
+msgstr "Подешавање заштитног зида"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:262
 msgid "Proxy"
@@ -4297,20 +4297,20 @@ msgstr "I2P"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:267
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/NetworkInterfacePaneItem.java:39
 msgid "Network Interface"
-msgstr "Koristi poseban mrežni priključak."
+msgstr "Користи посебан мрежни прикључак."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:273
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/shell/ShellAssociationManager.java:53
 msgid "File Associations"
-msgstr "Pridruživanje tipova fajlova"
+msgstr "Придруживање типова фајлова"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:277
 msgid "System Boot"
-msgstr "Pokreni prilikom podizanja sistema:"
+msgstr "Покрени приликом подизања система:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:283
 msgid "System Tray"
-msgstr "Rad u pozadini"
+msgstr "Рад у позадини"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java:287
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:36
@@ -4341,18 +4341,18 @@ msgstr "Карма"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsMediator.java:70
 msgid "Loading Options Window..."
-msgstr "Učitavanje prozora za podešavanja..."
+msgstr "Учитавање прозора за подешавања..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsMediator.java:172
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsPaneManager.java:124
 msgid ""
 "One or more options will take effect the next time FrostWire is restarted."
 msgstr ""
-"Neke izmene biće upotrebljive tek prilikom sledećeg pokretanja FrostWire-a!"
+"Неке измене биће употребљиве тек приликом следећег покретања FrostWire-а!"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AssociationPreferencePaneItem.java:19
 msgid "Links and File Types"
-msgstr "Linkovi i tipovi fajlova"
+msgstr "Линкови и типови фајлова"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AssociationPreferencePaneItem.java:20
 msgid ""
@@ -4360,13 +4360,13 @@ msgid ""
 "instruct FrostWire to always regain these associations if another program "
 "takes them."
 msgstr ""
-"FrostWire može biti glavni program za otvaramke određenih tipova fajlova i "
-"protokola. Takođe, može automatski da ih vrati ako ih neki drugi program "
-"preuzme."
+"FrostWire може бити главни програм за отварамке одређених типова фајлова и "
+"протокола. Такође, може аутоматски да их врати ако их неки други програм "
+"преузме."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AssociationPreferencePaneItem.java:47
 msgid "Use FrostWire for..."
-msgstr "Koristi FrostWire za..."
+msgstr "Користи FrostWire за..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AutoCompletePaneItem.java:14
 msgid "Text Autocompletion"
@@ -4375,7 +4375,7 @@ msgstr "tekst Аутоматско довршавање"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AutoCompletePaneItem.java:15
 msgid "You can enable or disable autocompletion of text fields."
 msgstr ""
-"Možete uključiti ili isključiti automatsko popunjavanje tekstualnih oznaka."
+"Можете укључити или искључити аутоматско попуњавање текстуалних ознака."
 
 #.
 #. Constant for the key of the locale-specific `String` for the
@@ -4383,7 +4383,7 @@ msgstr ""
 #.
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AutoCompletePaneItem.java:33
 msgid "Enable Autocompletion of Text Fields:"
-msgstr "Omogući automatsko popunjavanje tekstualnih polja:"
+msgstr "Омогући аутоматско попуњавање текстуалних поља:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AutoSearchClipboardURLsPaneItem.java:34
 msgid "Auto-search URLs in Clipboard"
@@ -4399,7 +4399,7 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AutomaticInstallerDownloadPaneItem.java:9
 msgid "Automatic Installer Download"
-msgstr "Automatsko pomeranje teksta"
+msgstr "Аутоматско померање текста"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/AutomaticInstallerDownloadPaneItem.java:10
 msgid ""
@@ -4425,15 +4425,15 @@ msgstr "Схов детаилс веб страница након преузи�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/DownloadLicenseWarningPaneItem.java:34
 msgid "License Warning"
-msgstr "Upozorenje o licenci"
+msgstr "Упозорење о лиценци"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/DownloadLicenseWarningPaneItem.java:35
 msgid ""
 "You can choose whether to be warned about downloading a file without a "
 "license."
 msgstr ""
-"Možete odabrati da li želite da budete obavešteni ako preuzimate fajl bez "
-"licence."
+"Можете одабрати да ли желите да будете обавештени ако преузимате фајл без "
+"лиценце."
 
 #.
 #. Constant for the key of the locale-specific <code>String</code> for the
@@ -4441,7 +4441,7 @@ msgstr ""
 #.
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/DownloadLicenseWarningPaneItem.java:58
 msgid "Show License Warning:"
-msgstr "Prikaži licencu:"
+msgstr "Прикажи лиценцу:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:35
 msgid "I2P Options"
@@ -4475,7 +4475,7 @@ msgstr "Ако уграђени рутер ради, FrostWire користи њ
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:78
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java:91
 msgid "Port:"
-msgstr "порт:"
+msgstr "Порт:"
 
 #. Tunnel settings
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:81
@@ -4941,12 +4941,12 @@ msgstr "Неуспешан увоз идентитета:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/IgnoreResultsPaneItem.java:36
 msgid "Filter Results"
-msgstr "Izdvajanje rezultata"
+msgstr "Издвајање резултата"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/IgnoreResultsPaneItem.java:37
 msgid "You can filter out search results containing specific words."
 msgstr ""
-"Možete izdvojiti samo određene rezultate pretraživanja, pomoću dodatne reči."
+"Можете издвојити само одређене резултате претраживања, помоћу додатне речи."
 
 #.
 #. Key for the locale-specifics string for the adult content check box
@@ -4954,7 +4954,7 @@ msgstr ""
 #.
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/IgnoreResultsPaneItem.java:59
 msgid "Ignore Adult Content"
-msgstr "Izostavi pornografski sadržaj"
+msgstr "Изостави порнографски садржај"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/KarmaSettingsPaneItem.java:46
 #, fuzzy
@@ -5040,13 +5040,13 @@ msgstr ""
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/LibraryFoldersPaneItem.java:45
 msgid "Library Included Folders"
-msgstr "Preimenuj obeleženu fasciklu u razmeni"
+msgstr "Преименуј обележену фасциклу у размени"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/LibraryFoldersPaneItem.java:46
 msgid "You can choose the folders for include files when browsing the library."
 msgstr ""
-"Možete odabrati fasciklu za razmenu fajlova. Fajlovi u ovim fasciklama su "
-"prikazane u biblioteci."
+"Можете одабрати фасциклу за размену фајлова. Фајлови у овим фасциклама су "
+"приказане у библиотеци."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:37
 msgid ""
@@ -5149,7 +5149,7 @@ msgstr "Отвори конфигурацију"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MaximumSearchesPaneItem.java:35
 msgid "Maximum Searches"
-msgstr "Maksimalni broj pretraživanja"
+msgstr "Максимални број претраживања"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MaximumSearchesPaneItem.java:36
 msgid ""
@@ -5405,7 +5405,7 @@ msgstr "Proxy:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/RouterConfigurationPaneItem.java:42
 msgid "Router Configuration"
-msgstr "Podešavanje rutera"
+msgstr "Подешавање рутера"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/RouterConfigurationPaneItem.java:43
 msgid ""
@@ -5417,14 +5417,14 @@ msgid ""
 "router if you choose manual configuration, but FrostWire will try its best "
 "so you don't have to.)"
 msgstr ""
-"FrostWire se može podesiti da radi iza zaštitnog zida ili rutera. "
-"Korišćenjem Universal Plug 'n' Play (UPnP), FrostWire može automatski "
-"podesiti zaštitni zid ili ruter za optimalan rad. Ako Vaš ruter ne podržava "
-"UPnP, FrostWire se može podesiti i ručno na određeni kanal."
+"FrostWire се може подесити да ради иза заштитног зида или рутера. "
+"Коришћењем Универсал Плуг 'н' Плаy (UPnP), FrostWire може аутоматски "
+"подесити заштитни зид или рутер за оптималан рад. Ако Ваш рутер не подржава "
+"UPnP, FrostWire се може подесити и ручно на одређени канал."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/RouterConfigurationPaneItem.java:52
 msgid "Use random port (Recommended)"
-msgstr "Koristi UPnP (Preporučeno)"
+msgstr "Користи UPnP (Препоручено)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/RouterConfigurationPaneItem.java:53
 msgid "Manual port range"
@@ -6083,7 +6083,7 @@ msgstr ""
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchButtons.java:38
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/shell/ShellAssociationManager.java:46
 msgid "Details"
-msgstr "Detalji"
+msgstr "Детаљи"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchButtons.java:42
 msgid "Download All Selected Files"

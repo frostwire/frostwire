@@ -3364,7 +3364,7 @@ msgstr "Czym jest VPN?"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:72
 msgid "Disable VPN-Drop protection"
-msgstr "Wyłącz Ochronę pzed utratą połączania z VPN"
+msgstr "Wyłącz ochronę przed utratą połączenia z VPN"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:89
 msgid "VPN-Drop protection disabled. Restarting BitTorrent engine."
@@ -4494,7 +4494,7 @@ msgstr "Jeśli wbudowany router działa, FrostWire z niego korzysta. Gdy go wył
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:78
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java:91
 msgid "Port:"
-msgstr "Host:"
+msgstr "Port:"
 
 #. Tunnel settings
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:81

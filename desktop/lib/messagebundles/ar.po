@@ -3311,7 +3311,7 @@ msgstr "ما هو اتصال VPN؟"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:72
 msgid "Disable VPN-Drop protection"
-msgstr "تعطيل الحماية قطره VPN"
+msgstr "تعطيل حماية VPN-Drop"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:89
 msgid "VPN-Drop protection disabled. Restarting BitTorrent engine."
@@ -4419,7 +4419,7 @@ msgstr "إذا كان الموجّه المدمج قيد التشغيل، يست
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java:78
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java:91
 msgid "Port:"
-msgstr "ضعيف"
+msgstr "المنفذ:"
 
 #. Tunnel settings
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:81
