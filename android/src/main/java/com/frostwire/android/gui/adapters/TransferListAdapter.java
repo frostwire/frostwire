@@ -55,9 +55,11 @@ import com.frostwire.android.gui.adapters.menu.SendBitcoinTipAction;
 import com.frostwire.android.gui.adapters.menu.SendFiatTipAction;
 import com.frostwire.android.gui.adapters.menu.StopSeedingAction;
 import com.frostwire.android.gui.adapters.menu.TransferDetailsMenuAction;
+import com.frostwire.android.gui.adapters.menu.TransferNetworkMenuAction;
 import com.frostwire.android.gui.transfers.InvalidTransfer;
 import com.frostwire.android.gui.transfers.TorrentFetcherDownload;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
+import com.frostwire.android.gui.util.TorrentNetworkChoice;
 import com.frostwire.android.gui.util.TransferStateStrings;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.ClickAdapter;
@@ -548,6 +550,9 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
           items.add(new SendBitcoinTipAction(context, po.bitcoin));
         }
       }
+      if (canChooseNetwork(bittorrentDownload)) {
+        items.add(new TransferNetworkMenuAction(context, uidl));
+      }
       if (canOpenTorrentDetails(bittorrentDownload)) {
         items.add(
             new TransferDetailsMenuAction(
@@ -555,6 +560,43 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
       }
     }
     return title;
+  }
+
+  /**
+   * The status text with the torrent's network tag after it ("Downloading · I2P only"), or the
+   * status unchanged when the torrent uses the default network or is not a UI download. Reads the
+   * values cached off the main thread.
+   *
+   * @param context context for the strings
+   * @param status the transfer state text
+   * @param download the torrent being shown
+   * @return the text for the status line
+   */
+  static String withNetworkBadge(Context context, String status, BittorrentDownload download) {
+    if (!(download instanceof UIBittorrentDownload)) {
+      return status;
+    }
+    UIBittorrentDownload uidl = (UIBittorrentDownload) download;
+    String badge =
+        TorrentNetworkChoice.badgeText(
+            context.getResources(), uidl.getCachedNetworkMode(), uidl.getCachedNetworkHold());
+    return badge.isEmpty() ? status : status + " \u00b7 " + badge;
+  }
+
+  /**
+   * Tells whether the network chooser (Mixed, I2P only, Clearnet only) is offered for a download:
+   * it must be a {@code UIBittorrentDownload} that already has an info hash, because the choice is
+   * stored by the torrent's hash.
+   *
+   * @param download the download to check
+   * @return true if the transfer's network can be chosen
+   */
+  public static boolean canChooseNetwork(BittorrentDownload download) {
+    if (!(download instanceof UIBittorrentDownload)) {
+      return false;
+    }
+    String hash = download.getInfoHash();
+    return hash != null && !hash.isEmpty();
   }
 
   /**
@@ -806,7 +848,7 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
         seeds.setText("");
         peers.setText("");
       } else {
-        status.setText(downloadStatus);
+        status.setText(withNetworkBadge(context, downloadStatus, download));
       }
       // Performance: Use cached string formatting
       speed.setText(getSpeedString(download.getDownloadSpeed()));

@@ -29,6 +29,7 @@ import com.frostwire.android.libtorrent.LoopbackTorrent;
 import com.frostwire.android.libtorrent.TestEngine;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTDownload;
+import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.jlibtorrent.TcpEndpoint;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.transfers.Transfer;
@@ -323,6 +324,42 @@ public class UIBittorrentDownloadTest {
     } finally {
       UIBittorrentDownload.SEQUENTIAL_DOWNLOADS = before;
     }
+  }
+
+  @Test
+  public void theNetworkModeIsCachedAndChoosingOneUpdatesTheCacheAtOnce() throws Exception {
+    BTDownload dl = add(null, false);
+    UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
+    ui.updateCachedState();
+    assertEquals(TorrentNetworkMode.MIXED, ui.getCachedNetworkMode());
+    assertNull(ui.getCachedNetworkHold());
+
+    assertTrue(ui.setNetworkMode(TorrentNetworkMode.CLEARNET_ONLY));
+    assertEquals(TorrentNetworkMode.CLEARNET_ONLY, ui.getCachedNetworkMode());
+    assertEquals(TorrentNetworkMode.CLEARNET_ONLY, dl.getNetworkMode());
+    ui.updateCachedState();
+    assertEquals(TorrentNetworkMode.CLEARNET_ONLY, ui.getCachedNetworkMode());
+
+    // null is the default, not an error
+    assertTrue(ui.setNetworkMode(null));
+    assertEquals(TorrentNetworkMode.MIXED, ui.getCachedNetworkMode());
+  }
+
+  @Test
+  public void anI2pOnlyTorrentIsHeldAndTheCacheSaysWhyWhenI2pIsOff() throws Exception {
+    BTDownload dl = add(null, false);
+    UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
+
+    assertTrue(ui.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
+
+    assertEquals(TorrentNetworkMode.I2P_ONLY, ui.getCachedNetworkMode());
+    // the engine enforces the choice in the background, the next refresh sees the hold
+    waitUntil(
+        () -> {
+          ui.updateCachedState();
+          return ui.getCachedNetworkHold() != null;
+        },
+        "the I2P only torrent to be held");
   }
 
   @Test

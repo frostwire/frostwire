@@ -24,7 +24,9 @@ import com.frostwire.android.gui.Librarian;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTDownload;
 import com.frostwire.bittorrent.BTDownloadItem;
+import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.PaymentOptions;
+import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.TransferItem;
@@ -96,6 +98,8 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   private volatile boolean cachedSequentialDownload;
   private volatile int cachedDownloadRateLimit;
   private volatile int cachedUploadRateLimit;
+  private volatile TorrentNetworkMode cachedNetworkMode = TorrentNetworkMode.DEFAULT;
+  private volatile BTEngine.NetworkHold cachedNetworkHold;
 
   /**
    * Wraps a torrent download. Installs a {@code UIBTDownloadListener} if the download has no
@@ -166,6 +170,7 @@ public final class UIBittorrentDownload implements BittorrentDownload {
       cachedSequentialDownload = dl.isSequentialDownload();
       cachedDownloadRateLimit = dl.getDownloadRateLimit();
       cachedUploadRateLimit = dl.getUploadRateLimit();
+      updateCachedNetworkPolicy();
       updateCachedStaticMetadata();
       if (oldState != cachedState) {
         notifyStateChanged(oldState, cachedState);
@@ -178,6 +183,15 @@ public final class UIBittorrentDownload implements BittorrentDownload {
       }
     } catch (Throwable e) {
       LOG.error("Error updating cached state", e);
+    }
+  }
+
+  private void updateCachedNetworkPolicy() {
+    try {
+      cachedNetworkMode = dl.getNetworkMode();
+      cachedNetworkHold = dl.getNetworkHold();
+    } catch (Throwable t) {
+      LOG.warn("Could not cache the torrent network mode", t);
     }
   }
 
@@ -268,6 +282,38 @@ public final class UIBittorrentDownload implements BittorrentDownload {
    */
   public int getCachedUploadRateLimit() {
     return cachedUploadRateLimit;
+  }
+
+  /**
+   * Returns the network mode (mixed, I2P only, clearnet only) cached at the last refresh; {@link
+   * TorrentNetworkMode#DEFAULT} until the first refresh.
+   */
+  public TorrentNetworkMode getCachedNetworkMode() {
+    return cachedNetworkMode;
+  }
+
+  /**
+   * Returns why the engine holds this I2P only torrent back, as cached at the last refresh, or null
+   * when it is not held.
+   */
+  public BTEngine.NetworkHold getCachedNetworkHold() {
+    return cachedNetworkHold;
+  }
+
+  /**
+   * Chooses the torrent's network mode, applies it in the engine and refreshes the cached mode and
+   * hold right away. Calls into libtorrent: never on the main thread.
+   *
+   * @param mode the mode to use; null is the default (mixed)
+   * @return false when the engine could not record the choice
+   */
+  public boolean setNetworkMode(TorrentNetworkMode mode) {
+    TorrentNetworkMode chosen = mode == null ? TorrentNetworkMode.DEFAULT : mode;
+    boolean recorded = dl.setNetworkMode(chosen);
+    if (recorded) {
+      updateCachedNetworkPolicy();
+    }
+    return recorded;
   }
 
   @Override
