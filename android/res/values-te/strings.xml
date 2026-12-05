@@ -735,4 +735,5 @@
     <string name="i2p_status_stopping">I2P రూటర్: ఆగుతోంది…</string>
     <string name="i2p_status_failed">I2P రూటర్ ప్రారంభించలేకపోయింది: %1$s</string>
     <string name="i2p_router_stopped">I2P రూటర్ ఆగిపోయింది</string>
+    <string name="open_source_licenses">ఓపెన్ సోర్స్ లైసెన్సులు</string>
 </resources>

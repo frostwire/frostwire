@@ -738,4 +738,5 @@
     <string name="i2p_status_stopping">Router I2P: zatrzymywanie…</string>
     <string name="i2p_status_failed">Nie udało się uruchomić routera I2P: %1$s</string>
     <string name="i2p_router_stopped">Router I2P zatrzymany</string>
+    <string name="open_source_licenses">Licencje open source</string>
 </resources>

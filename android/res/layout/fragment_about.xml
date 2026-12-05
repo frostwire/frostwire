@@ -200,6 +200,18 @@
             android:padding="18dp"
             android:textStyle="bold" />
 
+        <TextView
+            android:id="@+id/fragment_about_open_source_licenses"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/open_source_licenses"
+            android:textColor="@color/basic_blue_highlight_dark"
+            android:textSize="@dimen/text_medium"
+            android:layout_gravity="center_horizontal"
+            android:gravity="center_horizontal"
+            android:padding="18dp"
+            android:textStyle="bold" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

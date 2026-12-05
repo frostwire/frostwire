@@ -735,4 +735,5 @@
     <string name="i2p_status_stopping">I2P útválasztó: leállítás…</string>
     <string name="i2p_status_failed">Az I2P útválasztó nem tudott elindulni: %1$s</string>
     <string name="i2p_router_stopped">Az I2P útválasztó leállt</string>
+    <string name="open_source_licenses">Nyílt forráskódú licencek</string>
 </resources>

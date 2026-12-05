@@ -736,4 +736,5 @@
     <string name="i2p_status_stopping">Маршрутизатор I2P: остановка…</string>
     <string name="i2p_status_failed">Не удалось запустить маршрутизатор I2P: %1$s</string>
     <string name="i2p_router_stopped">Маршрутизатор I2P остановлен</string>
+    <string name="open_source_licenses">Лицензии открытого ПО</string>
 </resources>

@@ -735,4 +735,5 @@
     <string name="i2p_status_stopping">I2P 路由器：正在停止…</string>
     <string name="i2p_status_failed">I2P 路由器无法启动：%1$s</string>
     <string name="i2p_router_stopped">I2P 路由器已停止</string>
+    <string name="open_source_licenses">开源许可证</string>
 </resources>

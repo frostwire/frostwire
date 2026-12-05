@@ -34,6 +34,7 @@ import com.frostwire.android.R;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.Telluride;
 import com.frostwire.android.gui.MainApplication;
+import com.frostwire.android.gui.util.OpenSourceNotices;
 import com.frostwire.android.gui.views.AbstractFragment;
 import com.frostwire.android.gui.views.SafeLinkMovementMethod;
 import com.frostwire.android.util.SystemUtils;
@@ -126,6 +127,8 @@ public final class AboutFragment extends AbstractFragment {
     setupClickUrl(supportFrostWire, Constants.STICKERS_SHOP_URL);
     setupClickUrl(translateHelp, Constants.TRANSLATE_HELP_URL);
     setupClickUrl(contactUs, Constants.CONTACT_US_URL);
+    TextView openSourceLicenses = findView(rootView, R.id.fragment_about_open_source_licenses);
+    openSourceLicenses.setOnClickListener(v -> showOpenSourceLicenses());
 
     TextView content = findView(rootView, R.id.fragment_about_content);
     String aboutHtml = getAboutText();
@@ -137,6 +140,45 @@ public final class AboutFragment extends AbstractFragment {
       supportFrostWire.setVisibility(View.GONE);
       supportFrostWireDivider.setVisibility(View.GONE);
     }
+  }
+
+  /**
+   * Shows the notices of the bundled third-party software in a scrollable dialog. The file is read
+   * on the MISC handler thread and the dialog opens on the main thread.
+   */
+  private void showOpenSourceLicenses() {
+    final android.content.Context context = requireContext().getApplicationContext();
+    SystemUtils.postToHandler(
+        SystemUtils.HandlerThreadName.MISC,
+        () -> {
+          String text;
+          try {
+            text = OpenSourceNotices.load(context.getAssets());
+          } catch (java.io.IOException e) {
+            text = e.getMessage();
+          }
+          final String notices = text;
+          SystemUtils.postToUIThread(
+              () -> {
+                if (!isAdded()) {
+                  return;
+                }
+                TextView body = new TextView(requireContext());
+                body.setText(notices);
+                body.setTypeface(android.graphics.Typeface.MONOSPACE);
+                body.setTextSize(11f);
+                body.setTextIsSelectable(true);
+                int pad = (int) (16 * getResources().getDisplayMetrics().density);
+                body.setPadding(pad, pad, pad, pad);
+                android.widget.ScrollView scroll = new android.widget.ScrollView(requireContext());
+                scroll.addView(body);
+                new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.open_source_licenses)
+                    .setView(scroll)
+                    .setPositiveButton(R.string.ok, null)
+                    .show();
+              });
+        });
   }
 
   private String getAboutText() {

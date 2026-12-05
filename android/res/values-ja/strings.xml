@@ -736,4 +736,5 @@
     <string name="i2p_status_stopping">I2P ルーター: 停止中…</string>
     <string name="i2p_status_failed">I2P ルーターを開始できませんでした: %1$s</string>
     <string name="i2p_router_stopped">I2P ルーターが停止しました</string>
+    <string name="open_source_licenses">オープンソースライセンス</string>
 </resources>

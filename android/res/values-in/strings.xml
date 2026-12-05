@@ -735,4 +735,5 @@
     <string name="i2p_status_stopping">Router I2P: menghentikan…</string>
     <string name="i2p_status_failed">Router I2P gagal dimulai: %1$s</string>
     <string name="i2p_router_stopped">Router I2P berhenti</string>
+    <string name="open_source_licenses">Lisensi sumber terbuka</string>
 </resources>

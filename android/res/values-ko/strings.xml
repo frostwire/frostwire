@@ -735,4 +735,5 @@
     <string name="i2p_status_stopping">I2P 라우터: 중지하는 중…</string>
     <string name="i2p_status_failed">I2P 라우터를 시작하지 못했습니다: %1$s</string>
     <string name="i2p_router_stopped">I2P 라우터가 중지되었습니다</string>
+    <string name="open_source_licenses">오픈 소스 라이선스</string>
 </resources>

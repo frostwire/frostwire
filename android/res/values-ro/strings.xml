@@ -735,4 +735,5 @@
     <string name="i2p_status_stopping">Router I2P: se oprește…</string>
     <string name="i2p_status_failed">Routerul I2P nu a putut porni: %1$s</string>
     <string name="i2p_router_stopped">Routerul I2P s-a oprit</string>
+    <string name="open_source_licenses">Licențe open source</string>
 </resources>
