@@ -518,7 +518,7 @@
     <string name="network_held">בהמתנה</string>
     <string name="network_hold_i2p_off">בהמתנה: I2P כבוי. הפעילו אותו בהגדרות I2P.</string>
     <string name="network_hold_bridge">בהמתנה: לא ניתן להגיע לנתב I2P. בדקו את הכתובת שלו בהגדרות I2P.</string>
-    <string name="i2p_network_choice_note">כל עוד טורנט כלשהו מוגדר ל-I2P בלבד, המצב המעורב נשאר כבוי עבור כל הטורנטים, לא משנה מה מסומן כאן. טורנט שמוגדר לאינטרנט רגיל בלבד פועל במאמץ מרבי: עמיתי I2P עדיין לא נדחים עבורו.</string>
+    <string name="i2p_network_choice_note">טורנטים שמוגדרים ל-I2P בלבד או לאינטרנט רגיל בלבד שומרים על הרשת שלהם, לא משנה איך המצב המעורב מוגדר כאן.</string>
     <string name="i2p_advanced_settings">הגדרות מנהרה מתקדמות</string>
     <string name="i2p_inbound_quantity">מנהרות נכנסות</string>
     <string name="i2p_inbound_quantity_summary">מספר המנהרות הנכנסות [1-16] (גבוה יותר = יותר אנונימיות, איטי יותר)</string>

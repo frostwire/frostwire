@@ -7126,12 +7126,12 @@ msgid "Use regular internet and I2P peers, as FrostWire always has."
 msgstr "A hagyományos internet és az I2P partnereinek használata, ahogy a FrostWire mindig is tette."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Csak I2P partnerek használata. Futó I2P útválasztó kell hozzá (állapotsor vagy Beállítások > I2P), a webes források nem használhatók. Amíg bármelyik torrent csak I2P, a vegyes mód minden torrentnél ki van kapcsolva."
+msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P). The regular internet is never used: no web seeds, trackers or DHT."
+msgstr "Csak I2P partnerek használata. Futó I2P útválasztó kell hozzá (állapotsor vagy Beállítások > I2P). A hagyományos internetet soha nem használja: nincsenek webes források, trackerek vagy DHT."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
-msgstr "Csak a hagyományos internet partnereinek használata. Legjobb szándékkal: a FrostWire még nem utasítja el az I2P-partnereket ennél a torrentnél."
+msgid "Only use regular internet peers. I2P peers are refused for this torrent."
+msgstr "Csak a hagyományos internet partnereinek használata. Az I2P-partnereket elutasítja ennél a torrentnél."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
@@ -7142,12 +7142,8 @@ msgid "On hold: the I2P router is not reachable. Start the I2P router from the I
 msgstr "Várakozik: az I2P útválasztó nem érhető el. Indítsa el az I2P útválasztót az állapotsor I2P jelvényéről, vagy ellenőrizze a külső útválasztót a Beállítások > I2P oldalon."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
-msgstr "Amíg bármelyik torrent csak I2P módra van állítva, a vegyes mód minden torrentnél kikapcsolva marad, bármi is van itt bejelölve."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet."
-msgstr "A csak hagyományos internetre állított torrent legjobb szándékkal működik: az I2P-partnereket még nem utasítja el."
+msgid "The mixed mode setting above does not change torrents set to I2P only or Clearnet only: each keeps its own network."
+msgstr "A fenti vegyes mód beállítás nem módosítja azokat a torrenteket, amelyek „Csak I2P” vagy „Csak a hagyományos internet” értékre vannak állítva: mindegyik megtartja a saját hálózatát."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"

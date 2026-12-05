@@ -518,7 +518,7 @@
     <string name="network_held">satt på vent</string>
     <string name="network_hold_i2p_off">På vent: I2P er av. Slå det på i I2P-innstillingene.</string>
     <string name="network_hold_bridge">På vent: I2P-ruteren kan ikke nås. Sjekk adressen i I2P-innstillingene.</string>
-    <string name="i2p_network_choice_note">Så lenge en torrent er satt til kun I2P, forblir blandet modus slått av for alle torrenter, uansett hva som er avkrysset her. En torrent satt til kun vanlig internett fungerer etter beste evne: I2P-likemenn avvises ennå ikke for den.</string>
+    <string name="i2p_network_choice_note">Torrenter satt til kun I2P eller kun vanlig internett beholder sitt eget nettverk, uansett hvordan blandet modus er satt her.</string>
     <string name="i2p_advanced_settings">Avanserte tunnelinnstillinger</string>
     <string name="i2p_inbound_quantity">Innkommende tunneler</string>
     <string name="i2p_inbound_quantity_summary">Antall innkommende tunneler [1-16] (høyere = mer anonymitet, tregere)</string>

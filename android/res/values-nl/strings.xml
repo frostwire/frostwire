@@ -518,7 +518,7 @@
     <string name="network_held">in de wacht</string>
     <string name="network_hold_i2p_off">In de wacht: I2P staat uit. Zet het aan in de I2P-instellingen.</string>
     <string name="network_hold_bridge">In de wacht: de I2P-router is onbereikbaar. Controleer het adres in de I2P-instellingen.</string>
-    <string name="i2p_network_choice_note">Zolang een torrent op alleen I2P staat, blijft de gemengde modus voor alle torrents uit, wat hier ook is aangevinkt. Een torrent op alleen gewoon internet werkt naar beste vermogen: I2P-peers worden er nog niet voor geweigerd.</string>
+    <string name="i2p_network_choice_note">Torrents die op alleen I2P of alleen gewoon internet staan, houden hun eigen netwerk, wat de gemengde modus hier ook is ingesteld.</string>
     <string name="i2p_advanced_settings">Geavanceerde tunnelinstellingen</string>
     <string name="i2p_inbound_quantity">Inkomende tunnels</string>
     <string name="i2p_inbound_quantity_summary">Aantal inkomende tunnels [1-16] (hoger = meer anonimiteit, langzamer)</string>

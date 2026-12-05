@@ -518,7 +518,7 @@
     <string name="network_held">थांबवलेले</string>
     <string name="network_hold_i2p_off">थांबवलेले: I2P बंद आहे. I2P सेटिंग्जमध्ये ते चालू करा.</string>
     <string name="network_hold_bridge">थांबवलेले: I2P राउटरपर्यंत पोहोचता येत नाही. I2P सेटिंग्जमध्ये त्याचा पत्ता तपासा.</string>
-    <string name="i2p_network_choice_note">एखादा टोरेंट «फक्त I2P» वर सेट असताना, येथे काहीही निवडले तरी सर्व टोरेंटसाठी मिश्र मोड बंदच राहतो. «फक्त सामान्य इंटरनेट» हे शक्य तितके कार्य करते: I2P पीअर्स अद्याप नाकारले जात नाहीत.</string>
+    <string name="i2p_network_choice_note">«फक्त I2P» किंवा «फक्त सामान्य इंटरनेट» वर सेट केलेले टोरेंट येथे मिश्र मोड कसाही सेट केला तरी आपले स्वतःचे नेटवर्क राखतात.</string>
     <string name="i2p_advanced_settings">प्रगत टनेल सेटिंग्ज</string>
     <string name="i2p_inbound_quantity">अंतर्गामी बोगदे</string>
     <string name="i2p_inbound_quantity_summary">इनबाउंड बोगद्यांची संख्या [१-१६] (उच्च = अधिक निनावी, हळू)</string>

@@ -518,7 +518,7 @@
     <string name="network_held">în așteptare</string>
     <string name="network_hold_i2p_off">În așteptare: I2P este oprit. Pornește-l în setările I2P.</string>
     <string name="network_hold_bridge">În așteptare: routerul I2P nu poate fi accesat. Verifică adresa lui în setările I2P.</string>
-    <string name="i2p_network_choice_note">Cât timp un torrent este setat pe doar I2P, modul mixt rămâne dezactivat pentru toate torrentele, indiferent ce este bifat aici. Un torrent setat pe doar internet obișnuit funcționează cu cel mai bun efort: partenerii I2P nu sunt încă refuzați pentru el.</string>
+    <string name="i2p_network_choice_note">Torrentele setate pe doar I2P sau doar internet obișnuit își păstrează propria rețea, indiferent de setarea modului mixt de aici.</string>
     <string name="i2p_advanced_settings">Setări avansate pentru tunel</string>
     <string name="i2p_inbound_quantity">Tuneluri de intrare</string>
     <string name="i2p_inbound_quantity_summary">Numărul de tuneluri de intrare [1-16] (mai mare = mai mult anonimat, mai lent)</string>

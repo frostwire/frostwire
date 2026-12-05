@@ -518,7 +518,7 @@
     <string name="network_held">várakozik</string>
     <string name="network_hold_i2p_off">Várakozik: az I2P ki van kapcsolva. Kapcsold be az I2P beállításokban.</string>
     <string name="network_hold_bridge">Várakozik: az I2P router nem érhető el. Ellenőrizd a címét az I2P beállításokban.</string>
-    <string name="i2p_network_choice_note">Amíg bármelyik torrent csak I2P módra van állítva, a vegyes mód minden torrentnél kikapcsolva marad, bármi is van itt bejelölve. A csak hagyományos internetre állított torrent legjobb szándékkal működik: az I2P-partnereket még nem utasítja el.</string>
+    <string name="i2p_network_choice_note">A csak I2P vagy csak hagyományos internet módra állított torrentek megtartják a saját hálózatukat, bármi is legyen itt a vegyes mód beállítása.</string>
     <string name="i2p_advanced_settings">Speciális alagútbeállítások</string>
     <string name="i2p_inbound_quantity">Bejövő alagutak</string>
     <string name="i2p_inbound_quantity_summary">Bejövő alagutak száma [1-16] (nagyobb = nagyobb névtelenség, lassabb)</string>

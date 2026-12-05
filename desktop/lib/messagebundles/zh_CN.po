@@ -7345,12 +7345,12 @@ msgid "Use regular internet and I2P peers, as FrostWire always has."
 msgstr "同时使用普通互联网和 I2P 的对等节点，就像 FrostWire 一直以来的做法。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "仅使用 I2P 对等节点。需要 I2P 路由器正在运行（状态栏或选项 > I2P），且不使用 Web 种子。只要有任何种子为仅 I2P，所有种子的混合模式都会关闭。"
+msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P). The regular internet is never used: no web seeds, trackers or DHT."
+msgstr "仅使用 I2P 对等节点。需要 I2P 路由器正在运行（状态栏或选项 > I2P）。绝不会使用普通互联网：不使用 Web 种子、Tracker 或 DHT。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
-msgstr "仅使用普通互联网的对等节点。尽力而为：FrostWire 目前尚不会为此种子拒绝 I2P 对等节点。"
+msgid "Only use regular internet peers. I2P peers are refused for this torrent."
+msgstr "仅使用普通互联网的对等节点。此种子会拒绝 I2P 对等节点。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
@@ -7361,12 +7361,8 @@ msgid "On hold: the I2P router is not reachable. Start the I2P router from the I
 msgstr "已搁置：无法连接到 I2P 路由器。请从状态栏的 I2P 徽标启动 I2P 路由器，或在选项 > I2P 中检查外部路由器。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
-msgstr "只要有任何种子设为仅 I2P，无论此处勾选了什么，所有种子的混合模式都会保持关闭。"
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet."
-msgstr "设为仅普通互联网的种子只能尽力而为：目前尚不会为它拒绝 I2P 对等节点。"
+msgid "The mixed mode setting above does not change torrents set to I2P only or Clearnet only: each keeps its own network."
+msgstr "上面的混合模式设置不会更改设为“仅 I2P”或“仅普通互联网”的种子：每个种子都保留各自的网络。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"

@@ -518,7 +518,7 @@
     <string name="network_held">in die wagstaat</string>
     <string name="network_hold_i2p_off">In die wagstaat: I2P is af. Skakel dit aan in die I2P-instellings.</string>
     <string name="network_hold_bridge">In die wagstaat: die I2P-router is nie bereikbaar nie. Gaan sy adres na in die I2P-instellings.</string>
-    <string name="i2p_network_choice_note">Solank \'n torrent op net I2P gestel is, bly gemengde modus vir alle torrents af, ongeag wat hier gemerk is. \'n Torrent wat op net gewone internet gestel is, is beste poging: I2P-portuurs word nog nie daarvoor geweier nie.</string>
+    <string name="i2p_network_choice_note">Torrents wat op net I2P of net gewone internet gestel is, hou hul eie netwerk, ongeag die gemengde modus-instelling hier.</string>
     <string name="i2p_advanced_settings">Gevorderde tonnelinstellings</string>
     <string name="i2p_inbound_quantity">Inkomende tonnels</string>
     <string name="i2p_inbound_quantity_summary">Aantal inkomende tonnels [1-16] (hoër = meer anonimiteit, stadiger)</string>

@@ -518,7 +518,7 @@
     <string name="network_held">pozastavené</string>
     <string name="network_hold_i2p_off">Pozastavené: I2P je vypnuté. Zapnite ho v nastaveniach I2P.</string>
     <string name="network_hold_bridge">Pozastavené: router I2P nie je dostupný. Skontrolujte jeho adresu v nastaveniach I2P.</string>
-    <string name="i2p_network_choice_note">Kým je niektorý torrent nastavený na iba I2P, zostáva zmiešaný režim vypnutý pre všetky torrenty, bez ohľadu na to, čo je tu zaškrtnuté. Torrent nastavený na iba bežný internet funguje podľa možností: partneri z I2P sa pre neho zatiaľ neodmietajú.</string>
+    <string name="i2p_network_choice_note">Torrenty nastavené na iba I2P alebo iba bežný internet si ponechávajú vlastnú sieť, bez ohľadu na nastavenie zmiešaného režimu tu.</string>
     <string name="i2p_advanced_settings">Rozšírené nastavenia tunela</string>
     <string name="i2p_inbound_quantity">Vstupné tunely</string>
     <string name="i2p_inbound_quantity_summary">Počet prichádzajúcich tunelov [1-16] (vyšší = väčšia anonymita, pomalší)</string>

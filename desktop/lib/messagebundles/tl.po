@@ -7459,12 +7459,12 @@ msgid "Use regular internet and I2P peers, as FrostWire always has."
 msgstr "Gumamit ng mga peer mula sa karaniwang internet at I2P, gaya ng palaging ginagawa ng FrostWire."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Mga I2P peer lang ang gamitin. Kailangang tumatakbo ang I2P router (status bar o Pagpipilian > I2P), at hindi ginagamit ang mga web seed. Habang may torrent na I2P lang, patay ang halo na mode para sa lahat ng torrent."
+msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P). The regular internet is never used: no web seeds, trackers or DHT."
+msgstr "Mga I2P peer lang ang gamitin. Kailangang tumatakbo ang I2P router (status bar o Pagpipilian > I2P). Hindi kailanman ginagamit ang karaniwang internet: walang web seed, tracker, o DHT."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
-msgstr "Gumamit lang ng mga peer mula sa karaniwang internet. Sa abot ng makakaya: hindi pa tinatanggihan ng FrostWire ang mga I2P peer para sa torrent na ito."
+msgid "Only use regular internet peers. I2P peers are refused for this torrent."
+msgstr "Gumamit lang ng mga peer mula sa karaniwang internet. Tinatanggihan ang mga I2P peer para sa torrent na ito."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
@@ -7475,12 +7475,8 @@ msgid "On hold: the I2P router is not reachable. Start the I2P router from the I
 msgstr "Naka-hold: hindi maabot ang I2P router. Simulan ang I2P router mula sa I2P badge sa status bar, o suriin ang panlabas na router sa Pagpipilian > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
-msgstr "Habang may torrent na naka-set sa I2P lang, mananatiling naka-off ang halo na mode para sa lahat ng torrent, anuman ang naka-check dito."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet."
-msgstr "Ang torrent na naka-set sa karaniwang internet lang ay sa abot ng makakaya lang: hindi pa tinatanggihan ang mga I2P peer para dito."
+msgid "The mixed mode setting above does not change torrents set to I2P only or Clearnet only: each keeps its own network."
+msgstr "Hindi binabago ng setting ng halo na mode sa itaas ang mga torrent na naka-set sa “I2P lang” o “Karaniwang internet lang”: bawat isa ay nagpapanatili ng sarili nitong network."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"

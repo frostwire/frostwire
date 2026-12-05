@@ -520,7 +520,7 @@
     <string name="network_held">на чекању</string>
     <string name="network_hold_i2p_off">На чекању: I2P је искључен. Укључите га у I2P подешавањима.</string>
     <string name="network_hold_bridge">На чекању: I2P рутер није доступан. Проверите његову адресу у I2P подешавањима.</string>
-    <string name="i2p_network_choice_note">Док је било који торент подешен на само I2P, мешовити режим остаје искључен за све торенте, без обзира на то шта је овде означено. Торент подешен на само обичан интернет ради по принципу најбољег покушаја: I2P вршњаци се за њега још не одбијају.</string>
+    <string name="i2p_network_choice_note">Торенти подешени на само I2P или само обичан интернет задржавају своју мрежу, без обзира на то како је овде подешен мешовити режим.</string>
     <string name="i2p_advanced_settings">Напредна подешавања тунела</string>
     <string name="i2p_inbound_quantity">Долазни тунели</string>
     <string name="i2p_inbound_quantity_summary">Број улазних тунела [1-16] (већи = више анонимности, спорије)</string>

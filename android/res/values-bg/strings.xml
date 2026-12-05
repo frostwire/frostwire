@@ -518,7 +518,7 @@
     <string name="network_held">на изчакване</string>
     <string name="network_hold_i2p_off">На изчакване: I2P е изключен. Включете го в настройките на I2P.</string>
     <string name="network_hold_bridge">На изчакване: рутерът на I2P не е достъпен. Проверете адреса му в настройките на I2P.</string>
-    <string name="i2p_network_choice_note">Докато някой торент е само за I2P, смесеният режим остава изключен за всички торенти, независимо какво е отметнато тук. Торент само за обикновен интернет работи по възможност: I2P връстниците още не се отхвърлят за него.</string>
+    <string name="i2p_network_choice_note">Торентите, зададени само за I2P или само за обикновен интернет, запазват собствената си мрежа, независимо от настройката за смесен режим тук.</string>
     <string name="i2p_advanced_settings">Разширени настройки на тунела</string>
     <string name="i2p_inbound_quantity">Входящи тунели</string>
     <string name="i2p_inbound_quantity_summary">Брой входящи тунели [1-16] (по-висок = повече анонимност, по-бавно)</string>

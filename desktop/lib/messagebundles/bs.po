@@ -7014,12 +7014,12 @@ msgid "Use regular internet and I2P peers, as FrostWire always has."
 msgstr "Koristi vršnjake s običnog interneta i I2P-a, kao što je FrostWire oduvijek činio."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Koristi samo I2P vršnjake. Potreban je I2P ruter koji radi (statusna traka ili Opcije > I2P), a web seedovi se ne koriste. Dok je bilo koji torrent samo I2P, miješani način je isključen za sve torrente."
+msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P). The regular internet is never used: no web seeds, trackers or DHT."
+msgstr "Koristi samo I2P vršnjake. Potreban je I2P ruter koji radi (statusna traka ili Opcije > I2P). Obični internet se nikad ne koristi: nema web seedova, trackera ni DHT-a."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
-msgstr "Koristi samo vršnjake s običnog interneta. Najbolji pokušaj: FrostWire još ne odbija I2P vršnjake za ovaj torrent."
+msgid "Only use regular internet peers. I2P peers are refused for this torrent."
+msgstr "Koristi samo vršnjake s običnog interneta. I2P vršnjaci se za ovaj torrent odbijaju."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
@@ -7030,12 +7030,8 @@ msgid "On hold: the I2P router is not reachable. Start the I2P router from the I
 msgstr "Na čekanju: I2P ruter nije dostupan. Pokrenite I2P ruter značkom I2P u statusnoj traci ili provjerite vanjski ruter u Opcije > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
-msgstr "Dok je bilo koji torrent postavljen na samo I2P, miješani način ostaje isključen za sve torrente, bez obzira na ono što je ovdje označeno."
-
-#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
-msgid "A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet."
-msgstr "Torrent postavljen na samo obični internet radi po principu najboljeg pokušaja: I2P vršnjaci se za njega još ne odbijaju."
+msgid "The mixed mode setting above does not change torrents set to I2P only or Clearnet only: each keeps its own network."
+msgstr "Postavka miješanog načina iznad ne mijenja torrente postavljene na „Samo I2P“ ili „Samo obični internet“: svaki zadržava svoju mrežu."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"

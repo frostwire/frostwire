@@ -519,7 +519,7 @@
     <string name="network_held">保留中</string>
     <string name="network_hold_i2p_off">保留中: I2P がオフです。I2P 設定でオンにしてください。</string>
     <string name="network_hold_bridge">保留中: I2P ルーターに接続できません。I2P 設定でアドレスを確認してください。</string>
-    <string name="i2p_network_choice_note">I2Pのみに設定されたトレントがある間は、ここでの選択に関係なく、すべてのトレントで混合モードがオフのままになります。 通常のインターネットのみに設定したトレントはベストエフォートです。このトレントに対してI2Pのピアはまだ拒否されません。</string>
+    <string name="i2p_network_choice_note">I2Pのみまたは通常のインターネットのみに設定されたトレントは、ここでの混合モードの設定に関係なく、それぞれのネットワークを維持します。</string>
     <string name="i2p_advanced_settings">トンネルの詳細設定</string>
     <string name="i2p_inbound_quantity">受信トンネル</string>
     <string name="i2p_inbound_quantity_summary">受信トンネルの数 [1-16] (高い = 匿名性が高く、低速)</string>

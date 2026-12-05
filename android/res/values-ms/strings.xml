@@ -518,7 +518,7 @@
     <string name="network_held">ditahan</string>
     <string name="network_hold_i2p_off">Ditahan: I2P dimatikan. Hidupkannya dalam tetapan I2P.</string>
     <string name="network_hold_bridge">Ditahan: penghala I2P tidak dapat dicapai. Semak alamatnya dalam tetapan I2P.</string>
-    <string name="i2p_network_choice_note">Selagi mana-mana torrent ditetapkan kepada I2P sahaja, mod campuran kekal dimatikan untuk semua torrent, apa pun yang ditanda di sini. Torrent yang ditetapkan kepada internet biasa sahaja adalah usaha terbaik: rakan sebaya I2P belum ditolak untuknya.</string>
+    <string name="i2p_network_choice_note">Torrent yang ditetapkan kepada I2P sahaja atau internet biasa sahaja mengekalkan rangkaian mereka sendiri, walau apa pun tetapan mod campuran di sini.</string>
     <string name="i2p_advanced_settings">Tetapan Terowong Lanjutan</string>
     <string name="i2p_inbound_quantity">Terowong Masuk</string>
     <string name="i2p_inbound_quantity_summary">Bilangan terowong masuk [1-16] (lebih tinggi = lebih tidak dikenali, lebih perlahan)</string>

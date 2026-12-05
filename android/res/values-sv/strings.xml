@@ -518,7 +518,7 @@
     <string name="network_held">pausad</string>
     <string name="network_hold_i2p_off">Pausad: I2P är av. Slå på det i I2P-inställningarna.</string>
     <string name="network_hold_bridge">Pausad: I2P-routern går inte att nå. Kontrollera adressen i I2P-inställningarna.</string>
-    <string name="i2p_network_choice_note">Så länge en torrent är inställd på endast I2P förblir blandat läge avstängt för alla torrenter, oavsett vad som är ibockat här. En torrent inställd på endast vanligt internet fungerar efter bästa förmåga: I2P-jämlikar avvisas ännu inte för den.</string>
+    <string name="i2p_network_choice_note">Torrenter inställda på endast I2P eller endast vanligt internet behåller sitt eget nätverk, oavsett hur blandat läge är inställt här.</string>
     <string name="i2p_advanced_settings">Avancerade tunnelinställningar</string>
     <string name="i2p_inbound_quantity">Inkommande tunnlar</string>
     <string name="i2p_inbound_quantity_summary">Antal inkommande tunnlar [1-16] (högre = mer anonymitet, långsammare)</string>
