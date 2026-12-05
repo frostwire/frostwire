@@ -7,6 +7,7 @@
 
 package com.frostwire.desktop;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -27,8 +28,17 @@ class DesktopVPNMonitorWindowsTest {
           + "          0.0.0.0          0.0.0.0      192.168.1.1    192.168.1.50     25\r\n"
           + "        127.0.0.0        255.0.0.0         On-link         127.0.0.1    331\r\n";
 
+  /** The VPN adapter's address, as the Interface column of the route that carries the traffic. */
+  private static final String VPN_IP = "172.20.0.2";
+
+  private static final String VPN_DEFAULT_ROUTE =
+      "IPv4 Route Table\r\n"
+          + "Network Destination        Netmask          Gateway       Interface  Metric\r\n"
+          + "          0.0.0.0          0.0.0.0        172.20.0.1        172.20.0.2      5\r\n"
+          + "          0.0.0.0          0.0.0.0      192.168.1.1    192.168.1.50     25\r\n";
+
   private static AdapterInfo up(String display) {
-    return new AdapterInfo("ethernet_32768", display, true, true);
+    return new AdapterInfo("ethernet_32768", display, true, true, List.of(VPN_IP));
   }
 
   @Test
@@ -46,7 +56,7 @@ class DesktopVPNMonitorWindowsTest {
           "Cisco AnyConnect Secure Mobility Client Virtual Miniport Adapter"
         }) {
       assertTrue(
-          DesktopVPNMonitor.isWindowsVPNActive(NO_VPN_ROUTES, List.of(up(display))),
+          DesktopVPNMonitor.isWindowsVPNActive(VPN_DEFAULT_ROUTE, List.of(up(display))),
           display + " is not recognized");
     }
   }
@@ -77,7 +87,7 @@ class DesktopVPNMonitorWindowsTest {
           "ZeroTier Virtual Port"
         }) {
       assertFalse(
-          DesktopVPNMonitor.isWindowsVPNActive(NO_VPN_ROUTES, List.of(up(display))),
+          DesktopVPNMonitor.isWindowsVPNActive(VPN_DEFAULT_ROUTE, List.of(up(display))),
           display + " is not a VPN");
     }
   }
@@ -97,5 +107,69 @@ class DesktopVPNMonitorWindowsTest {
     assertFalse(DesktopVPNMonitor.isConnectedWindowsVpnAdapter(null));
     assertFalse(
         DesktopVPNMonitor.isConnectedWindowsVpnAdapter(new AdapterInfo(null, null, true, true)));
+  }
+
+  /**
+   * An adapter that is up is not a VPN that carries the traffic: Wintun based mesh networks,
+   * WireGuard profiles without a default route, WARP in DNS-only mode and idle corporate clients
+   * all leave one while everything goes out the physical card.
+   */
+  @Test
+  void aVpnAdapterThatDoesNotOwnTheDefaultRouteIsNotAVpn() {
+    for (String display :
+        new String[] {
+          "Wintun Userspace Tunnel",
+          "WireGuard Tunnel",
+          "Cloudflare WARP Interface Tunnel",
+          "Cisco AnyConnect Secure Mobility Client Virtual Miniport Adapter",
+          "Juniper Network Connect Virtual Adapter",
+          "Check Point Virtual Network Adapter"
+        }) {
+      assertFalse(
+          DesktopVPNMonitor.isWindowsVPNActive(NO_VPN_ROUTES, List.of(up(display))),
+          display + " carries no traffic");
+    }
+  }
+
+  @Test
+  void theAdapterOfAWorseDefaultRouteDoesNotCountButTheLowestMetricOneDoes() {
+    String vpnSlower =
+        "          0.0.0.0          0.0.0.0      192.168.1.1    192.168.1.50     25\r\n"
+            + "          0.0.0.0          0.0.0.0        172.20.0.1        172.20.0.2     50\r\n";
+    assertFalse(
+        DesktopVPNMonitor.isWindowsVPNActive(vpnSlower, List.of(up("WireGuard Tunnel"))),
+        "Windows sends the traffic to the lower metric: the physical card");
+    assertTrue(
+        DesktopVPNMonitor.isWindowsVPNActive(VPN_DEFAULT_ROUTE, List.of(up("WireGuard Tunnel"))));
+  }
+
+  @Test
+  void defaultRouteInterfacesReadsHalfDefaultsAndTheLowestMetricDefault() {
+    String table =
+        "          0.0.0.0          0.0.0.0      192.168.1.1    192.168.1.50     25\r\n"
+            + "          0.0.0.0          0.0.0.0        172.20.0.1        172.20.0.2      5\r\n"
+            + "        127.0.0.0        255.0.0.0         On-link         127.0.0.1    331\r\n";
+    assertEquals(java.util.Set.of("172.20.0.2"), DesktopVPNMonitor.defaultRouteInterfaces(table));
+    assertEquals(
+        java.util.Set.of(), DesktopVPNMonitor.defaultRouteInterfaces("garbage\r\n 1 2 3\r\n"));
+    assertEquals(java.util.Set.of(), DesktopVPNMonitor.defaultRouteInterfaces(null));
+  }
+
+  /**
+   * VPNs.isVPNActive() on Windows used only its own list of adapter names; the monitor's route and
+   * adapter check, written for WireGuard based VPNs, was never reached. It is the fallback now, and
+   * only a background thread runs it (netstat and the adapter list must not run on the EDT).
+   */
+  @Test
+  void theWindowsCheckFallsBackToTheMonitorOffTheEdt() throws Exception {
+    String source =
+        java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/limegroup/gnutella/gui/VPNs.java"))
+            .replaceAll("\\s+", "");
+    assertTrue(
+        source.contains(
+            "if(!javax.swing.SwingUtilities.isEventDispatchThread()){platform.vpn().refresh();}"
+                + "result=platform.vpn().active();"),
+        "the Windows branch must refresh the monitor off the EDT and read its result");
   }
 }

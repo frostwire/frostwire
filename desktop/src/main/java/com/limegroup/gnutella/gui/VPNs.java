@@ -59,6 +59,16 @@ public final class VPNs {
       }
     } else if (OSUtils.isWindows()) {
       result = isWindowsVPNActive(engine);
+      if (!result) {
+        // The adapter and route check of DesktopVPNMonitor finds the VPNs (WireGuard based ones,
+        // a single default route) the list above does not know by name. It runs netstat and lists
+        // the adapters, so only a background caller refreshes it; the EDT reads the last result.
+        DesktopPlatform platform = (DesktopPlatform) Platforms.get();
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+          platform.vpn().refresh();
+        }
+        result = platform.vpn().active();
+      }
     }
     return result;
   }

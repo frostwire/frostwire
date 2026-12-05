@@ -42,7 +42,7 @@ final class DesktopVPNMonitor implements VPNMonitor {
   private static final Pattern PIA_KILL_SWITCH_ROUTE_PATTERN =
       Pattern.compile(
           ".*?(0\\.0\\.0\\.0).*?(0\\.0\\.0\\.0).*?(10\\.\\d*\\.\\d*\\.\\d*).*(10\\.\\d*\\.\\d*\\.\\d*).*?(\\d\\d)");
-  private boolean active;
+  private volatile boolean active;
 
   DesktopVPNMonitor() {
     this.active = false;
@@ -104,17 +104,28 @@ final class DesktopVPNMonitor implements VPNMonitor {
    * @param displayName the adapter description, e.g. {@code "Wintun Userspace Tunnel"}
    * @param up whether the interface is up (a disconnected virtual adapter is not)
    * @param hasAddress whether it has at least one address that is not link-local or loopback
+   * @param ipv4Addresses its IPv4 addresses in dotted form, to match the interface column of the
+   *     routing table
    */
-  record AdapterInfo(String name, String displayName, boolean up, boolean hasAddress) {}
+  record AdapterInfo(
+      String name,
+      String displayName,
+      boolean up,
+      boolean hasAddress,
+      java.util.List<String> ipv4Addresses) {
+    AdapterInfo(String name, String displayName, boolean up, boolean hasAddress) {
+      this(name, displayName, up, hasAddress, java.util.List.of());
+    }
+  }
 
   /**
    * Whether an adapter looks like the virtual adapter of VPN software that is connected: it is up,
    * it has a real address, and its name or description carries a known VPN signature. A VPN client
    * that is installed but not connected leaves its adapter down or without an address, so it does
-   * not count.
+   * not count. The name alone is not enough, see {@link #isWindowsVPNActive(String, Iterable)}.
    *
    * @param adapter the interface to judge
-   * @return true if it is a connected VPN adapter
+   * @return true if it looks like a connected VPN adapter
    */
   static boolean isConnectedWindowsVpnAdapter(AdapterInfo adapter) {
     if (adapter == null || !adapter.up() || !adapter.hasAddress()) {
@@ -134,12 +145,62 @@ final class DesktopVPNMonitor implements VPNMonitor {
   }
 
   /**
+   * The interface addresses (the "Interface" column) of the routes that send the default traffic
+   * through them in the IPv4 table of {@code netstat -nr}: the half default routes ({@code 0.0.0.0}
+   * and {@code 128.0.0.0} with mask {@code 128.0.0.0}, which win over any default route because
+   * they are more specific) and the default route(s) {@code 0.0.0.0/0.0.0.0} with the lowest
+   * metric.
+   *
+   * @param netstatOutput the output of {@code netstat -nr}, lines separated by CR LF or LF
+   * @return the interface addresses, empty when none is found
+   */
+  static java.util.Set<String> defaultRouteInterfaces(String netstatOutput) {
+    java.util.Set<String> halves = new java.util.HashSet<>();
+    java.util.Set<String> defaults = new java.util.HashSet<>();
+    long best = Long.MAX_VALUE;
+    if (netstatOutput == null) {
+      return halves;
+    }
+    for (String line : netstatOutput.split("\\R")) {
+      String[] c = line.trim().split("\\s+");
+      if (c.length < 5 || !isIpv4(c[0]) || !isIpv4(c[1]) || !isIpv4(c[3])) {
+        continue;
+      }
+      long metric;
+      try {
+        metric = Long.parseLong(c[4]);
+      } catch (NumberFormatException notARoute) {
+        continue;
+      }
+      boolean halfDefault =
+          c[1].equals("128.0.0.0") && (c[0].equals("0.0.0.0") || c[0].equals("128.0.0.0"));
+      if (halfDefault) {
+        halves.add(c[3]);
+      } else if (c[0].equals("0.0.0.0") && c[1].equals("0.0.0.0")) {
+        if (metric < best) {
+          best = metric;
+          defaults.clear();
+        }
+        if (metric == best) {
+          defaults.add(c[3]);
+        }
+      }
+    }
+    halves.addAll(defaults);
+    return halves;
+  }
+
+  private static boolean isIpv4(String s) {
+    return s.matches("\\d{1,3}(\\.\\d{1,3}){3}");
+  }
+
+  /**
    * Whether the routing table of {@code netstat -nr} or the adapters say a VPN is connected. The
    * route check finds OpenVPN style tunnels (two half default routes, one starting at {@code
    * 128.0.0.0}) and one Private Internet Access setting; most WireGuard based clients and the
    * clients that use a single default route through their own adapter leave neither, which used to
-   * be reported as "no VPN" and held BitTorrent back under VPN-Drop protection, so the adapters are
-   * checked too.
+   * be reported as "no VPN" and held BitTorrent back under VPN-Drop protection, so a VPN adapter
+   * that owns the default route counts too.
    *
    * @param netstatOutput the output of {@code netstat -nr}, lines separated by CR LF
    * @param adapters the network interfaces of this machine
@@ -153,9 +214,17 @@ final class DesktopVPNMonitor implements VPNMonitor {
         }
       }
     }
-    if (adapters != null) {
+    if (adapters != null && netstatOutput != null) {
+      // A VPN adapter that is up is not a VPN that carries the traffic: Tailscale and WireGuard
+      // profiles without a default route, Cloudflare WARP in DNS-only mode and a corporate client
+      // that is idle all leave one behind while everything goes out the physical card, and
+      // VPN-Drop protection must then hold BitTorrent back. Only an adapter that owns the route
+      // the default traffic takes counts.
+      java.util.Set<String> carriers = defaultRouteInterfaces(netstatOutput);
       for (AdapterInfo adapter : adapters) {
-        if (isConnectedWindowsVpnAdapter(adapter)) {
+        if (isConnectedWindowsVpnAdapter(adapter)
+            && adapter.ipv4Addresses() != null
+            && adapter.ipv4Addresses().stream().anyMatch(carriers::contains)) {
           return true;
         }
       }
@@ -170,15 +239,19 @@ final class DesktopVPNMonitor implements VPNMonitor {
       while (interfaces != null && interfaces.hasMoreElements()) {
         NetworkInterface ni = interfaces.nextElement();
         boolean hasAddress = false;
+        java.util.List<String> ipv4 = new java.util.ArrayList<>();
         Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
         while (addrs.hasMoreElements()) {
           java.net.InetAddress a = addrs.nextElement();
           if (!a.isLinkLocalAddress() && !a.isLoopbackAddress() && !a.isAnyLocalAddress()) {
             hasAddress = true;
-            break;
+            if (a instanceof java.net.Inet4Address) {
+              ipv4.add(a.getHostAddress());
+            }
           }
         }
-        adapters.add(new AdapterInfo(ni.getName(), ni.getDisplayName(), ni.isUp(), hasAddress));
+        adapters.add(
+            new AdapterInfo(ni.getName(), ni.getDisplayName(), ni.isUp(), hasAddress, ipv4));
       }
     } catch (Throwable e) {
       LOG.warn("Could not list the network adapters to detect a VPN: " + e.getMessage());
