@@ -62,10 +62,23 @@ public final class TellurideLauncher {
     }
 
     private static void destroyTree(Process p) {
+      // Process.descendants() and java.lang.ProcessHandle are not in the Android runtime this
+      // class is also compiled for, so they are called by reflection (desktop only in practice).
       try {
-        p.descendants().forEach(ProcessHandle::destroyForcibly);
-      } catch (RuntimeException ignored) {
-        // the process is gone or not ours to inspect: kill what we can
+        Object descendants = Process.class.getMethod("descendants").invoke(p);
+        java.lang.reflect.Method destroy =
+            Class.forName("java.lang.ProcessHandle").getMethod("destroyForcibly");
+        ((java.util.stream.Stream<?>) descendants)
+            .forEach(
+                handle -> {
+                  try {
+                    destroy.invoke(handle);
+                  } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // already gone
+                  }
+                });
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+        // no such API here, or the process is gone: kill what we can
       }
       p.destroyForcibly();
     }
