@@ -34,20 +34,59 @@ final class TransferNetworkRow extends JPanel {
     combo.setEnabled(false);
   }
 
+  /** How long a pick is kept on screen while the refresh still reports the old mode. */
+  static final long PICK_GRACE_NANOS = 5_000_000_000L;
+
+  private TorrentNetworkMode pickedMode;
+  private long pickedAtNanos;
+
   /** The user's choice (not a refresh) goes to {@code listener}, on the EDT. */
   void onUserChange(Consumer<TorrentNetworkMode> listener) {
-    combo.onUserChange(listener);
+    combo.onUserChange(
+        mode -> {
+          pickedMode = mode;
+          pickedAtNanos = System.nanoTime();
+          listener.accept(mode);
+        });
   }
 
-  /** Shows the torrent's mode and why it is held, if it is. EDT. */
+  /**
+   * Shows the torrent's mode and why it is held, if it is. EDT. The once a second refresh reads the
+   * mode off the EDT, so it can still carry the old one just after the user picked another: the
+   * pick stays on screen until the engine reports it (or {@link #PICK_GRACE_NANOS} pass), and the
+   * list the user has open is never changed under them.
+   */
   void show(TorrentNetworkMode mode, BTEngine.NetworkHold hold) {
-    combo.setModeQuietly(mode);
     combo.setEnabled(true);
     holdLabel.setText(TorrentNetworkChoice.holdText(hold));
+    if (pickedMode != null) {
+      boolean reported = pickedMode == mode;
+      boolean expired = System.nanoTime() - pickedAtNanos > PICK_GRACE_NANOS;
+      if (reported || expired) {
+        pickedMode = null;
+      } else {
+        return;
+      }
+    }
+    if (combo.isPopupVisible()) {
+      return;
+    }
+    combo.setModeQuietly(mode);
+  }
+
+  /** What the user picks in the list, for tests: selects {@code mode} as a click would. */
+  void pick(TorrentNetworkMode mode) {
+    combo.setSelectedItem(mode);
+  }
+
+  /** Pretends the pick was made {@code nanos} ago, for tests. */
+  void ageThePick(long nanos) {
+    pickedAtNanos -= nanos;
   }
 
   /** No torrent to show (or none readable): nothing chosen, nothing to change. EDT. */
   void clear() {
+    pickedMode = null;
     combo.setModeQuietly(TorrentNetworkMode.DEFAULT);
     combo.setEnabled(false);
     holdLabel.setText("");

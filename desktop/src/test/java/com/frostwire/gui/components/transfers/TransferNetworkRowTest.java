@@ -58,6 +58,41 @@ class TransferNetworkRowTest {
     assertTrue(chosen.isEmpty(), "the 1 s refresh must not write the mode back");
   }
 
+  /**
+   * The refresh reads the mode before the background write of the user's pick has run: it must not
+   * snap the combo back to the old mode for a tick.
+   */
+  @Test
+  void aRefreshWithTheOldModeDoesNotUndoTheUsersPick() {
+    TransferNetworkRow row = new TransferNetworkRow();
+    List<TorrentNetworkMode> chosen = new ArrayList<>();
+    row.onUserChange(chosen::add);
+    row.show(TorrentNetworkMode.MIXED, null);
+
+    row.pick(TorrentNetworkMode.I2P_ONLY);
+    row.show(TorrentNetworkMode.MIXED, null); // read before the write ran
+
+    assertEquals(List.of(TorrentNetworkMode.I2P_ONLY), chosen);
+    assertEquals(TorrentNetworkMode.I2P_ONLY, row.mode(), "the pick stays on screen");
+
+    row.show(TorrentNetworkMode.I2P_ONLY, null); // the engine caught up
+    row.show(TorrentNetworkMode.CLEARNET_ONLY, null); // changed elsewhere: shown again
+    assertEquals(TorrentNetworkMode.CLEARNET_ONLY, row.mode());
+  }
+
+  @Test
+  void aPickTheEngineNeverReportsIsGivenUpAfterAWhile() {
+    TransferNetworkRow row = new TransferNetworkRow();
+    row.onUserChange(m -> {});
+    row.show(TorrentNetworkMode.MIXED, null);
+    row.pick(TorrentNetworkMode.I2P_ONLY);
+
+    row.ageThePick(TransferNetworkRow.PICK_GRACE_NANOS + 1);
+    row.show(TorrentNetworkMode.MIXED, null); // the write failed: show the truth
+
+    assertEquals(TorrentNetworkMode.MIXED, row.mode());
+  }
+
   @Test
   void clearingShowsNothingChosenAndNothingToChange() {
     TransferNetworkRow row = new TransferNetworkRow();
