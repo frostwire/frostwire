@@ -6802,7 +6802,7 @@ msgstr "Uża sħabi tal-internet normali u tal-I2P, kif dejjem għamel FrostWire
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Uża biss pari I2P. Jeħtieġ ir-router I2P jaħdem (bar tal-istatus jew Għażliet > I2P), u s-sorsi tal-web ma jintużawx. Sakemm xi torrent huwa I2P biss, il-modalità mħallta hija mitfija għat-torrents kollha."
+msgstr "Uża biss sħabi I2P. Jeħtieġ ir-router I2P jaħdem (bar tal-istatus jew Għażliet > I2P), u s-sorsi tal-web ma jintużawx. Sakemm xi torrent huwa I2P biss, il-modalità mħallta hija mitfija għat-torrents kollha."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."

@@ -3341,7 +3341,7 @@ msgstr "BitTorrent er av fordi FrostWire ikkje oppdagar ei VPN-tilkopling"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
 msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
-msgstr "Viss VPN-en din er kopla til, kjenner kanskje ikkje FrostWire han igjen. Vel \"Disable VPN-Drop protection\" nedanfor; du kan slå han på att under Innstillingar"
+msgstr "Viss VPN-en din er kopla til, kjenner kanskje ikkje FrostWire han igjen. Vel \"Disable VPN-Drop protection\" nedanfor; du kan slå han på att under Innstillinger"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""
@@ -7073,7 +7073,7 @@ msgstr "Bruk likemenn frå vanleg internett og I2P, slik FrostWire alltid har gj
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Bruk berre I2P-peers. Krev at I2P-ruteren køyrer (statuslinja eller Val > I2P), og webseeds blir ikkje brukte. Så lenge ein torrent berre er I2P, er blanda modus av for alle torrents."
+msgstr "Bruk berre I2P-likemenn. Krev at I2P-ruteren køyrer (statuslinja eller Innstillinger > I2P), og webseeds blir ikkje brukte. Så lenge ein torrent berre er I2P, er blanda modus av for alle torrents."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7081,11 +7081,11 @@ msgstr "Bruk berre likemenn frå vanleg internett. Etter beste evne: FrostWire a
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "Sett på vent: I2P-ruteren er av. Start han frå I2P-merket i statuslinja eller i Val > I2P."
+msgstr "Sett på vent: I2P-ruteren er av. Start han frå I2P-merket i statuslinja eller i Innstillinger > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "Sett på vent: I2P-ruteren kan ikkje nåast. Start I2P-ruteren frå I2P-merket i statuslinja, eller sjekk den eksterne ruteren i Val > I2P."
+msgstr "Sett på vent: I2P-ruteren kan ikkje nåast. Start I2P-ruteren frå I2P-merket i statuslinja, eller sjekk den eksterne ruteren i Innstillinger > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7105,7 +7105,7 @@ msgstr "Ekstern I2P-ruter"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Han startar og stoppar med ein gong; du treng ikkje trykkje på Bruk."
+msgstr "Han startar og stoppar med ein gong; du treng ikkje trykkje på Utfør."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
@@ -7125,4 +7125,4 @@ msgstr "Stopp I2P-ruter"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "I2P-val..."
+msgstr "I2P-innstillinger..."

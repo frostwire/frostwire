@@ -4498,7 +4498,7 @@ msgstr "FrostWire huet säin eegene agebaute I2P-Router: start en vum I2P-Badge 
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
-msgstr "Amplaz de menge eegenen I2P-Router benotzen (extern)"
+msgstr "Amplaz mäin eegenen I2P-Router benotzen (extern)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:39
 msgid "Allow mixed mode (I2P + regular peers)"
@@ -4510,7 +4510,7 @@ msgstr "Adress vum externen Router (SAM-Bréck):"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:65
 msgid "If the built-in router is running, FrostWire uses it. When you turn it off, FrostWire goes back to the external router set here, if there is one."
-msgstr "Wann den agebauten Router leeft, benotzt FrostWire dën. Wann s de en ausschalts, geet FrostWire zréck bei den externen Router, deen hei agestallt ass, wann et een gëtt."
+msgstr "Wann den agebauten Router leeft, benotzt FrostWire en. Wann s de en ausschalts, geet FrostWire zréck bei den externen Router, deen hei agestallt ass, wann et een gëtt."
 
 #.
 #. Constant for the key of the locale-specific `String` for the
@@ -6865,11 +6865,11 @@ msgstr "Agebaute I2P-Router"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "External I2P router"
-msgstr "Externen I2P-Router"
+msgstr "Externe I2P-Router"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Et fänkt direkt un an hält direkt op; du muss net op Applizéieren drécken."
+msgstr "Et fänkt direkt un an hält direkt op; du muss net op Uwennen drécken."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

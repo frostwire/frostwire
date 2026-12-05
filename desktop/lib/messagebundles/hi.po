@@ -7345,7 +7345,7 @@ msgstr "बाहरी I2P राउटर"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "यह तुरंत शुरू और बंद होता है; लागू करें दबाने की ज़रूरत नहीं।"
+msgstr "यह तुरंत शुरू और बंद होता है; लागू करो दबाने की ज़रूरत नहीं।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

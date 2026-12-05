@@ -3340,7 +3340,7 @@ msgstr "BitTorrent je isključen jer FrostWire ne otkriva VPN vezu"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
 msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
-msgstr "Ako je vaš VPN povezan, FrostWire ga možda ne prepoznaje. Odaberite \"Onemogući VPN automatska zaštita\" u nastavku; možete ga ponovno uključiti u Opcijama"
+msgstr "Ako je vaš VPN povezan, FrostWire ga možda ne prepoznaje. Odaberite \"Onemogući VPN automatska zaštita\" u nastavku; možete ga ponovno uključiti u Postavkama"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""
@@ -7373,19 +7373,19 @@ msgstr "Telluride nije mogao preuzeti videozapis:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
 msgid "Show I2P Router Switch"
-msgstr "Prikaži prekidač I2P usmjerivača"
+msgstr "Prikaži prekidač I2P usmjernika"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: starting..."
-msgstr "I2P usmjerivač: pokreće se..."
+msgstr "I2P usmjernik: pokreće se..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: stopping..."
-msgstr "I2P usmjerivač: zaustavlja se..."
+msgstr "I2P usmjernik: zaustavlja se..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router could not start: {0}"
-msgstr "I2P usmjerivač nije bilo moguće pokrenuti: {0}"
+msgstr "I2P usmjernik nije bilo moguće pokrenuti: {0}"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/components/transfers/TransferDetailGeneral.java
 msgid "Network"
@@ -7409,7 +7409,7 @@ msgstr "Koristi vršnjake s običnog interneta i I2P-a, kao što je FrostWire od
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Koristi samo I2P peerove. Potreban je I2P usmjernik koji radi (traka stanja ili Opcije > I2P), a web seedovi se ne koriste. Dok je bilo koji torrent samo I2P, miješani način je isključen za sve torrente."
+msgstr "Koristi samo I2P vršnjake. Potreban je I2P usmjernik koji radi (traka stanja ili Postavke > I2P), a web seedovi se ne koriste. Dok je bilo koji torrent samo I2P, miješani način je isključen za sve torrente."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7417,11 +7417,11 @@ msgstr "Koristi samo vršnjake s običnog interneta. Najbolji pokušaj: FrostWir
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "Na čekanju: I2P usmjernik je isključen. Pokrenite ga značkom I2P u traci stanja ili u Opcije > I2P."
+msgstr "Na čekanju: I2P usmjernik je isključen. Pokrenite ga značkom I2P u traci stanja ili u Postavke > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "Na čekanju: I2P usmjernik nije dostupan. Pokrenite I2P usmjernik značkom I2P u traci stanja ili provjerite vanjski usmjernik u Opcije > I2P."
+msgstr "Na čekanju: I2P usmjernik nije dostupan. Pokrenite I2P usmjernik značkom I2P u traci stanja ili provjerite vanjski usmjernik u Postavke > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7461,4 +7461,4 @@ msgstr "Zaustavi I2P usmjernik"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "I2P opcije..."
+msgstr "I2P postavke..."

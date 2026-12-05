@@ -4281,7 +4281,7 @@ msgstr "אפשרויות I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
 msgid "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install."
-msgstr "ל-FrostWire יש נתב I2P משלו מובנה: הפעילו אותו מתג I2P בשורת המצב או מכאן, אין צורך להתקין שום דבר נוסף."
+msgstr "ל-FrostWire יש נתב I2P משלו מובנה: הפעילו אותו מהתג I2P בשורת המצב או מכאן, אין צורך להתקין שום דבר נוסף."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
@@ -6717,11 +6717,11 @@ msgstr "שימוש בעמיתי האינטרנט הרגיל בלבד. במאמץ
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "מושהה: נתב I2P כבוי. הפעילו אותו מתג I2P בשורת המצב או באפשרויות > I2P."
+msgstr "מושהה: נתב I2P כבוי. הפעילו אותו מהתג I2P בשורת המצב או באפשרויות > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "מושהה: אי אפשר להגיע לנתב I2P. הפעילו את נתב I2P מתג I2P בשורת המצב, או בדקו את הנתב החיצוני באפשרויות > I2P."
+msgstr "מושהה: אי אפשר להגיע לנתב I2P. הפעילו את נתב I2P מהתג I2P בשורת המצב, או בדקו את הנתב החיצוני באפשרויות > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -6741,7 +6741,7 @@ msgstr "נתב I2P חיצוני"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "הוא מתחיל ונעצר מיד; אין צורך ללחוץ על החל."
+msgstr "הוא מתחיל ונעצר מיד; אין צורך ללחוץ על יישום."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

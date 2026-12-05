@@ -7236,7 +7236,7 @@ msgstr "استخدام نظراء الإنترنت العادي وI2P، كما �
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "استخدم أقران I2P فقط. يتطلب تشغيل موجّه I2P (شريط الحالة أو الخيارات > I2P)، ولا تُستخدم مصادر الويب. ما دام أي تورنت على I2P فقط، يكون الوضع المختلط متوقفًا لجميع التورنتات."
+msgstr "استخدام نظراء I2P فقط. يتطلب تشغيل موجّه I2P (شريط الحالة أو الخيارات > I2P)، ولا تُستخدم مصادر الويب. ما دام أي تورنت على I2P فقط، يكون الوضع المختلط متوقفًا لجميع التورنتات."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."

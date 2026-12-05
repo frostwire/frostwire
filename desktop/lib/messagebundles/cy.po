@@ -6990,7 +6990,7 @@ msgstr "Defnyddio cyfoedion rhyngrwyd cyffredin ac I2P, fel y mae FrostWire wedi
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Defnyddio cyfoedion I2P yn unig. Mae angen i'r llwybrydd I2P fod yn rhedeg (y bar statws neu Dewisiadau > I2P), ac ni ddefnyddir hadau gwe. Tra bo unrhyw dorrent yn I2P yn unig, mae'r modd cymysg i ffwrdd ar gyfer pob torrent."
+msgstr "Defnyddio cyfoedion I2P yn unig. Mae angen i'r llwybrydd I2P fod yn rhedeg (y bar statws neu Opsiynau > I2P), ac ni ddefnyddir hadau gwe. Tra bo unrhyw dorrent yn I2P yn unig, mae'r modd cymysg i ffwrdd ar gyfer pob torrent."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -6998,11 +6998,11 @@ msgstr "Defnyddio cyfoedion rhyngrwyd cyffredin yn unig. Ymdrech orau: nid yw Fr
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "Ar ddal: mae'r llwybrydd I2P i ffwrdd. Cychwynnwch ef o'r bathodyn I2P yn y bar statws neu yn Dewisiadau > I2P."
+msgstr "Ar ddal: mae'r llwybrydd I2P i ffwrdd. Cychwynnwch ef o'r bathodyn I2P yn y bar statws neu yn Opsiynau > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "Ar ddal: does dim modd cyrraedd y llwybrydd I2P. Cychwynnwch y llwybrydd I2P o'r bathodyn I2P yn y bar statws, neu gwiriwch y llwybrydd allanol yn Dewisiadau > I2P."
+msgstr "Ar ddal: does dim modd cyrraedd y llwybrydd I2P. Cychwynnwch y llwybrydd I2P o'r bathodyn I2P yn y bar statws, neu gwiriwch y llwybrydd allanol yn Opsiynau > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7022,7 +7022,7 @@ msgstr "Llwybrydd I2P allanol"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Mae'n cychwyn ac yn stopio ar unwaith; does dim angen pwyso Gweithredu."
+msgstr "Mae'n cychwyn ac yn stopio ar unwaith; does dim angen pwyso Defnyddio."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
@@ -7042,4 +7042,4 @@ msgstr "Stopio'r llwybrydd I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "Dewisiadau I2P..."
+msgstr "Opsiynau I2P..."

@@ -3342,7 +3342,7 @@ msgstr "Diweredekaet eo BitTorrent rak ne gav ket FrostWire a gevreadenn VPN ebe
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
 msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
-msgstr "M'eo kevreet ho VPN, marteze ne anavezo ket FrostWire anezhañ. Dibabit \"Disable VPN-Drop protection\" amañ dindan; gallout a rit e lakaat en-dro en-dro en Dibarzhioù"
+msgstr "M'eo kevreet ho VPN, marteze ne anavezo ket FrostWire anezhañ. Dibabit \"Disable VPN-Drop protection\" amañ dindan; gallout a rit e lakaat en-dro adarre en Options"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""
@@ -6758,7 +6758,7 @@ msgstr "Implijout kevelerien internet boutin hag I2P, evel ma 'z eo bet graet ga
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Implijout nemet kevelerien I2P. Rekis eo ma vez o treiñ ar router I2P (barrenn ar stad pe Dibaboù > I2P), ha n'implijer ket an hadoù web. Keit ha m'eo unan bennak torrent hepken I2P, eo lazhet ar mod kemmesk evit an holl dorrentoù."
+msgstr "Implijout nemet kevelerien I2P. Rekis eo ma vez o treiñ ar router I2P (barrenn ar stad pe Options > I2P), ha n'implijer ket an hadoù web. Keit ha m'eo unan bennak torrent hepken I2P, eo lazhet ar mod kemmesk evit an holl dorrentoù."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -6766,11 +6766,11 @@ msgstr "Implijout kevelerien internet boutin hepken. Hervez an hini gwellañ: n'
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "E-paus: lazhet eo ar router I2P. Loc'hit anezhañ gant ar badj I2P e barrenn ar stad pe e Dibaboù > I2P."
+msgstr "E-paus: lazhet eo ar router I2P. Loc'hit anezhañ gant ar badj I2P e barrenn ar stad pe e Options > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "E-paus: n'haller ket tizhout ar router I2P. Loc'hit ar router I2P gant ar badj I2P e barrenn ar stad, pe gwiriit ar router diavaez e Dibaboù > I2P."
+msgstr "E-paus: n'haller ket tizhout ar router I2P. Loc'hit ar router I2P gant ar badj I2P e barrenn ar stad, pe gwiriit ar router diavaez e Options > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -6790,7 +6790,7 @@ msgstr "Router I2P diavaez"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Loc'hañ ha paouez a ra diouzhtu; n'eo ket filet pouezañ war Arloañ."
+msgstr "Loc'hañ ha paouez a ra diouzhtu; n'eo ket filet pouezañ war Apply."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
@@ -6810,4 +6810,4 @@ msgstr "Paouez gant ar router I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "Dibaboù I2P..."
+msgstr "I2P Options..."

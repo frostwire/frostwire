@@ -4464,7 +4464,7 @@ msgstr "Adresa externého routera (most SAM):"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:65
 msgid "If the built-in router is running, FrostWire uses it. When you turn it off, FrostWire goes back to the external router set here, if there is one."
-msgstr "Ak vstavaný router beží, FrostWire používa jeho. Keď ho vypnete, FrostWire sa vráti k externému routeru nastavenému tu, ak nejaký je."
+msgstr "Ak vstavaný router beží, FrostWire používa ho. Keď ho vypnete, FrostWire sa vráti k externému routeru nastavenému tu, ak nejaký je."
 
 #.
 #. Constant for the key of the locale-specific `String` for the
@@ -7067,19 +7067,19 @@ msgstr "Telluride nemohol stiahnuť video:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
 msgid "Show I2P Router Switch"
-msgstr "Zobraziť prepínač smerovača I2P"
+msgstr "Zobraziť prepínač routera I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: starting..."
-msgstr "Smerovač I2P: spúšťa sa..."
+msgstr "Router I2P: spúšťa sa..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: stopping..."
-msgstr "Smerovač I2P: zastavuje sa..."
+msgstr "Router I2P: zastavuje sa..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router could not start: {0}"
-msgstr "Smerovač I2P sa nepodarilo spustiť: {0}"
+msgstr "Router I2P sa nepodarilo spustiť: {0}"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/components/transfers/TransferDetailGeneral.java
 msgid "Network"
@@ -7103,7 +7103,7 @@ msgstr "Používať partnerov z bežného internetu aj z I2P, ako to FrostWire r
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Používa iba partnerov I2P. Vyžaduje bežiaci router I2P (stavový riadok alebo Možnosti > I2P) a webové zdroje sa nepoužívajú. Kým je niektorý torrent iba I2P, zmiešaný režim je vypnutý pre všetky torrenty."
+msgstr "Používať iba partnerov I2P. Vyžaduje bežiaci router I2P (stavový riadok alebo Možnosti > I2P) a webové zdroje sa nepoužívajú. Kým je niektorý torrent iba I2P, zmiešaný režim je vypnutý pre všetky torrenty."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7111,11 +7111,11 @@ msgstr "Používať iba partnerov z bežného internetu. Podľa možností: Fros
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "Pozastavené: router I2P je vypnutý. Spustite ho zo značky I2P v stavovom riadku alebo v Možnosti > I2P."
+msgstr "Pozastavené: router I2P je vypnutý. Spustite ho zo značky I2P v stavovom riadku alebo v Možnostiach > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "Pozastavené: router I2P nie je dostupný. Spustite router I2P zo značky I2P v stavovom riadku alebo skontrolujte externý router v Možnosti > I2P."
+msgstr "Pozastavené: router I2P nie je dostupný. Spustite router I2P zo značky I2P v stavovom riadku alebo skontrolujte externý router v Možnostiach > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7135,7 +7135,7 @@ msgstr "Externý router I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Spúšťa sa a zastavuje okamžite; netreba klikať na Použiť."
+msgstr "Spúšťa sa a zastavuje okamžite; netreba klikať na Aplikovať."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

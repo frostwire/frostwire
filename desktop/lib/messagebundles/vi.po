@@ -3351,7 +3351,7 @@ msgstr "BitTorrent đã tắt vì FrostWire không phát hiện kết nối VPN"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
 msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
-msgstr "Nếu VPN của bạn đang kết nối, FrostWire có thể không nhận ra. Hãy chọn \"Vô hiệu hoá bảo vệ tự động VPN\" bên dưới; bạn có thể bật lại trong Tùy chọn"
+msgstr "Nếu VPN của bạn đang kết nối, FrostWire có thể không nhận ra. Hãy chọn \"Vô hiệu hoá bảo vệ tự động VPN\" bên dưới; bạn có thể bật lại trong Tuỳ chọn"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""
@@ -7363,7 +7363,7 @@ msgstr "Dùng các peer từ internet thông thường và I2P, như FrostWire v
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Chỉ dùng peer I2P. Cần bộ định tuyến I2P đang chạy (thanh trạng thái hoặc Tùy chọn > I2P) và không dùng web seed. Khi còn torrent nào chỉ dùng I2P, chế độ hỗn hợp bị tắt cho mọi torrent."
+msgstr "Chỉ dùng peer I2P. Cần bộ định tuyến I2P đang chạy (thanh trạng thái hoặc Tuỳ chọn > I2P) và không dùng web seed. Khi còn torrent nào chỉ dùng I2P, chế độ hỗn hợp bị tắt cho mọi torrent."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7371,11 +7371,11 @@ msgstr "Chỉ dùng các peer từ internet thông thường. Cố gắng hết 
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "Đang giữ: bộ định tuyến I2P đã tắt. Khởi động nó từ huy hiệu I2P trên thanh trạng thái hoặc trong Tùy chọn > I2P."
+msgstr "Đang giữ: bộ định tuyến I2P đã tắt. Khởi động nó từ huy hiệu I2P trên thanh trạng thái hoặc trong Tuỳ chọn > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "Đang giữ: không truy cập được bộ định tuyến I2P. Khởi động bộ định tuyến I2P từ huy hiệu I2P trên thanh trạng thái, hoặc kiểm tra bộ định tuyến bên ngoài trong Tùy chọn > I2P."
+msgstr "Đang giữ: không truy cập được bộ định tuyến I2P. Khởi động bộ định tuyến I2P từ huy hiệu I2P trên thanh trạng thái, hoặc kiểm tra bộ định tuyến bên ngoài trong Tuỳ chọn > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7415,4 +7415,4 @@ msgstr "Dừng bộ định tuyến I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "Tùy chọn I2P..."
+msgstr "Tuỳ chọn I2P..."

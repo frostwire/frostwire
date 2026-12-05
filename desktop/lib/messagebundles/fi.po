@@ -7097,7 +7097,7 @@ msgstr "Käytä tavallisen internetin ja I2P:n vertaisia, kuten FrostWire on ain
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Käytä vain I2P-vertaisia. I2P-reitittimen on oltava käynnissä (tilarivi tai Asetukset > I2P), eikä verkkolähteitä käytetä. Niin kauan kuin jokin torrent on vain I2P, sekatila on pois päältä kaikilta torrenteilta."
+msgstr "Käytä vain I2P-vertaisia. I2P-reitittimen on oltava käynnissä (tilarivi tai Asetukset > I2P), eikä verkkolähteitä käytetä. Niin kauan kuin jokin torrent on vain I2P, sekoitettu tila on pois päältä kaikilta torrenteilta."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."

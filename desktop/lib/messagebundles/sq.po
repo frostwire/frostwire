@@ -3364,7 +3364,7 @@ msgstr "BitTorrent është i fikur sepse FrostWire nuk zbulon lidhje VPN"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
 msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
-msgstr "Nëse VPN-ja juaj është e lidhur, FrostWire mund të mos e njohë. Zgjidhni \"Çaktivizo mbrojtjen automatike VPN\" më poshtë; mund ta ndizni përsëri te Opsionet"
+msgstr "Nëse VPN-ja juaj është e lidhur, FrostWire mund të mos e njohë. Zgjidhni \"Çaktivizo mbrojtjen automatike VPN\" më poshtë; mund ta ndizni përsëri te Mundësitë"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""
@@ -7375,7 +7375,7 @@ msgstr "Përdor bashkëmoshatarë nga interneti i zakonshëm dhe nga I2P, siç k
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Përdor vetëm bashkëlidhës I2P. Kërkon që ruteri I2P të jetë në punë (shiriti i gjendjes ose Opsionet > I2P), dhe burimet e uebit nuk përdoren. Për sa kohë një torrent është vetëm I2P, modaliteti i përzier është i fikur për të gjithë torrentët."
+msgstr "Përdor vetëm bashkëmoshatarë I2P. Kërkon që ruteri I2P të jetë në punë (shiriti i gjendjes ose Mundësitë > I2P), dhe burimet e uebit nuk përdoren. Për sa kohë një torrent është vetëm I2P, modaliteti i përzier është i fikur për të gjithë torrentët."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7383,11 +7383,11 @@ msgstr "Përdor vetëm bashkëmoshatarë nga interneti i zakonshëm. Me përpjek
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "Në pritje: ruteri I2P është i fikur. Nisni nga distinktivi I2P në shiritin e gjendjes ose te Opsionet > I2P."
+msgstr "Në pritje: ruteri I2P është i fikur. Nisni nga distinktivi I2P në shiritin e gjendjes ose te Mundësitë > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "Në pritje: ruteri I2P nuk arrihet. Nisni ruterin I2P nga distinktivi I2P në shiritin e gjendjes, ose kontrolloni ruterin e jashtëm te Opsionet > I2P."
+msgstr "Në pritje: ruteri I2P nuk arrihet. Nisni ruterin I2P nga distinktivi I2P në shiritin e gjendjes, ose kontrolloni ruterin e jashtëm te Mundësitë > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7407,7 +7407,7 @@ msgstr "Ruteri I2P i jashtëm"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Niset dhe ndalet menjëherë; nuk ka nevojë të shtypni Apliko."
+msgstr "Niset dhe ndalet menjëherë; nuk ka nevojë të shtypni Zbato."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
@@ -7427,4 +7427,4 @@ msgstr "Ndal ruterin I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "Opsionet e I2P..."
+msgstr "Mundësitë e I2P..."

@@ -3299,7 +3299,7 @@ msgstr "BitTorrent बन्द छ किनभने FrostWire ले VPN ज�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
 msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
-msgstr "तपाईंको VPN जडान भएको भए पनि FrostWire ले नचिन्न सक्छ। तल \"अक्षम VPN-ड्रप सुरक्षा\" छान्नुहोस्; तपाईं यसलाई विकल्पमा फेरि सक्रिय गर्न सक्नुहुन्छ"
+msgstr "तपाईंको VPN जडान भएको भए पनि FrostWire ले नचिन्न सक्छ। तल \"अक्षम VPN-ड्रप सुरक्षा\" छान्नुहोस्; तपाईं यसलाई रोजाइमा फेरि सक्रिय गर्न सक्नुहुन्छ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""
@@ -7152,7 +7152,7 @@ msgstr "सामान्य इन्टरनेट र I2P का साथ�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "केवल I2P पियरहरू प्रयोग गर्नुहोस्। I2P राउटर चलिरहेको हुनुपर्छ (स्थिति पट्टी वा विकल्प > I2P), र वेब सिडहरू प्रयोग हुँदैनन्। कुनै टोरेन्ट केवल I2P हुँदासम्म सबै टोरेन्टका लागि मिश्रित मोड बन्द रहन्छ।"
+msgstr "केवल I2P साथीहरू प्रयोग गर्नुहोस्। I2P राउटर चलिरहेको हुनुपर्छ (स्थिति पट्टी वा रोजाइ > I2P), र वेब सिडहरू प्रयोग हुँदैनन्। कुनै टोरेन्ट केवल I2P हुँदासम्म सबै टोरेन्टका लागि मिश्रित मोड बन्द रहन्छ।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7160,11 +7160,11 @@ msgstr "सामान्य इन्टरनेटका साथीहर�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "रोकिएको: I2P राउटर बन्द छ। स्थिति पट्टीको I2P ब्याजबाट वा विकल्प > I2P बाट सुरु गर्नुहोस्।"
+msgstr "रोकिएको: I2P राउटर बन्द छ। स्थिति पट्टीको I2P ब्याजबाट वा रोजाइ > I2P बाट सुरु गर्नुहोस्।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "रोकिएको: I2P राउटरमा पुग्न सकिएन। स्थिति पट्टीको I2P ब्याजबाट I2P राउटर सुरु गर्नुहोस्, वा विकल्प > I2P मा बाह्य राउटर जाँच गर्नुहोस्।"
+msgstr "रोकिएको: I2P राउटरमा पुग्न सकिएन। स्थिति पट्टीको I2P ब्याजबाट I2P राउटर सुरु गर्नुहोस्, वा रोजाइ > I2P मा बाह्य राउटर जाँच गर्नुहोस्।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7184,7 +7184,7 @@ msgstr "बाह्य I2P राउटर"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "यो तुरुन्तै सुरु र बन्द हुन्छ; लागू गर्नुहोस् थिच्नु पर्दैन।"
+msgstr "यो तुरुन्तै सुरु र बन्द हुन्छ; लागु गर थिच्नु पर्दैन।"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
@@ -7204,4 +7204,4 @@ msgstr "I2P राउटर बन्द गर्नुहोस्"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "I2P विकल्पहरू..."
+msgstr "I2P रोजाइ..."

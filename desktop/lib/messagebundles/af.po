@@ -6853,19 +6853,19 @@ msgstr "Telluride kon nie die video aflaai nie:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
 msgid "Show I2P Router Switch"
-msgstr "Wys I2P-roeteerder-skakelaar"
+msgstr "Wys I2P-router-skakelaar"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: starting..."
-msgstr "I2P-roeteerder: begin tans..."
+msgstr "I2P-router: begin tans..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router: stopping..."
-msgstr "I2P-roeteerder: stop tans..."
+msgstr "I2P-router: stop tans..."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PStatusButton.java
 msgid "I2P router could not start: {0}"
-msgstr "I2P-roeteerder kon nie begin nie: {0}"
+msgstr "I2P-router kon nie begin nie: {0}"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/components/transfers/TransferDetailGeneral.java
 msgid "Network"
@@ -6897,11 +6897,11 @@ msgstr "Gebruik net gewone internetportuurs. Beste poging: FrostWire weier nog n
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "Op hou: die I2P-router is af. Begin dit met die I2P-kentekentjie in die statusbalk of in Opsies > I2P."
+msgstr "In wagstand: die I2P-router is af. Begin dit met die I2P-kentekentjie in die statusbalk of in Opsies > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "Op hou: die I2P-router is nie bereikbaar nie. Begin die I2P-router met die I2P-kentekentjie in die statusbalk, of kontroleer die eksterne router in Opsies > I2P."
+msgstr "In wagstand: die I2P-router is nie bereikbaar nie. Begin die I2P-router met die I2P-kentekentjie in die statusbalk, of kontroleer die eksterne router in Opsies > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."

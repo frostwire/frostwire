@@ -4440,11 +4440,11 @@ msgstr "オプション"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
 msgid "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install."
-msgstr "FrostWire には独自の I2P ルーターが内蔵されています。ステータスバーの I2P バッジか、ここから起動できます。ほかにインストールするものはありません。"
+msgstr "FrostWireには独自のI2Pルーターが内蔵されています。ステータスバーのI2Pバッジか、ここから起動できます。ほかにインストールするものはありません。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
-msgstr "代わりに自分の I2P ルーターを使う (外部)"
+msgstr "代わりに自分のI2Pルーターを使う (外部)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:39
 msgid "Allow mixed mode (I2P + regular peers)"
@@ -4452,11 +4452,11 @@ msgstr "混合モードを許可 (I2P + 通常ピア)"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:63
 msgid "External router address (SAM bridge):"
-msgstr "外部ルーターのアドレス (SAM ブリッジ):"
+msgstr "外部ルーターのアドレス (SAMブリッジ):"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:65
 msgid "If the built-in router is running, FrostWire uses it. When you turn it off, FrostWire goes back to the external router set here, if there is one."
-msgstr "内蔵ルーターが動作している間は、FrostWire はそれを使います。オフにすると、FrostWire はここで設定した外部ルーターがあればそちらに戻ります。"
+msgstr "内蔵ルーターが動作している間は、FrostWireはそれを使います。オフにすると、FrostWireはここで設定した外部ルーターがあればそちらに戻ります。"
 
 #.
 #. Constant for the key of the locale-specific `String` for the
@@ -7327,7 +7327,7 @@ msgstr "解決するには、Smart App Control をオフにする (Windows セ�
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
 msgid "Telluride could not download the video:"
-msgstr "Telluride は動画をダウンロードできませんでした:"
+msgstr "Tellurideは動画をダウンロードできませんでした:"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
 msgid "Show I2P Router Switch"
@@ -7367,7 +7367,7 @@ msgstr "通常のインターネットとI2Pのピアを使用します。FrostW
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "I2P ピアだけを使います。I2P ルーターが動作している必要があり (ステータスバーまたはオプション > I2P)、Web シードは使われません。I2P のみの torrent がある間は、すべての torrent でミックスモードがオフになります。"
+msgstr "I2Pのピアのみを使用します。I2Pルーターが動作している必要があり (ステータスバーまたはオプション > I2P)、Webシードは使用されません。I2Pのみのトレントがある間は、すべてのトレントで混合モードがオフになります。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7375,11 +7375,11 @@ msgstr "通常のインターネットのピアのみを使用します。ベス
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "保留中: I2P ルーターがオフです。ステータスバーの I2P バッジか、オプション > I2P から起動してください。"
+msgstr "保留中: I2Pルーターがオフです。ステータスバーのI2Pバッジか、オプション > I2Pから起動してください。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "保留中: I2P ルーターに接続できません。ステータスバーの I2P バッジから I2P ルーターを起動するか、オプション > I2P で外部ルーターを確認してください。"
+msgstr "保留中: I2Pルーターに接続できません。ステータスバーのI2PバッジからI2Pルーターを起動するか、オプション > I2Pで外部ルーターを確認してください。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7387,15 +7387,15 @@ msgstr "I2Pのみに設定されたトレントがある間は、ここでの選
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet."
-msgstr "通常のインターネットのみに設定したトレントはベストエフォートです。このトレントに対してI2Pのピアはまだ拒否されません。"
+msgstr "通常のインターネットのみに設定したトレントはベストエフォートです。そのトレントに対してI2Pのピアはまだ拒否されません。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"
-msgstr "内蔵 I2P ルーター"
+msgstr "内蔵I2Pルーター"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "External I2P router"
-msgstr "外部 I2P ルーター"
+msgstr "外部I2Pルーター"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
@@ -7403,20 +7403,20 @@ msgstr "起動と停止はすぐに反映されます。「適用」を押す必
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"
-msgstr "I2P ルーター: 動作中"
+msgstr "I2Pルーター: 動作中"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: off"
-msgstr "I2P ルーター: オフ"
+msgstr "I2Pルーター: オフ"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Start I2P router"
-msgstr "I2P ルーターを起動"
+msgstr "I2Pルーターを起動"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Stop I2P router"
-msgstr "I2P ルーターを停止"
+msgstr "I2Pルーターを停止"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "I2P オプション..."
+msgstr "I2Pオプション..."

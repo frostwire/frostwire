@@ -4504,7 +4504,7 @@ msgstr "Το FrostWire διαθέτει ενσωματωμένο δικό του
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
-msgstr "Χρήση του δικού μου δρομολογητή I2P αντί γι' αυτόν (εξωτερικός)"
+msgstr "Χρήση του δικού μου εξωτερικού δρομολογητή I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:39
 msgid "Allow mixed mode (I2P + regular peers)"

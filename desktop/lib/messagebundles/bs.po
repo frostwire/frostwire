@@ -7015,7 +7015,7 @@ msgstr "Koristi vršnjake s običnog interneta i I2P-a, kao što je FrostWire od
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Koristi samo I2P peerove. Potreban je I2P ruter koji radi (statusna traka ili Opcije > I2P), a web seedovi se ne koriste. Dok je bilo koji torrent samo I2P, miješani način je isključen za sve torrente."
+msgstr "Koristi samo I2P vršnjake. Potreban je I2P ruter koji radi (statusna traka ili Opcije > I2P), a web seedovi se ne koriste. Dok je bilo koji torrent samo I2P, miješani način je isključen za sve torrente."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7047,7 +7047,7 @@ msgstr "Vanjski I2P ruter"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Pokreće se i zaustavlja odmah; ne morate pritisnuti Primijeni."
+msgstr "Pokreće se i zaustavlja odmah; ne morate pritisnuti Preuzmi."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

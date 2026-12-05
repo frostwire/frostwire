@@ -7482,7 +7482,7 @@ msgstr "Folosește doar parteneri I2P. Necesită routerul I2P pornit (bara de st
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
-msgstr "Folosește doar parteneri din internetul obișnuit. Cu cel mai bun efort: FrostWire nu refuză încă partenerii I2P pentru acest torrent."
+msgstr "Folosește doar parteneri din internetul obișnuit. În limita posibilităților: FrostWire nu refuză încă partenerii I2P pentru acest torrent."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
@@ -7490,7 +7490,7 @@ msgstr "În așteptare: routerul I2P este oprit. Pornește-l din insigna I2P din
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "În așteptare: routerul I2P nu poate fi atins. Pornește routerul I2P din insigna I2P din bara de stare sau verifică routerul extern în Opțiuni > I2P."
+msgstr "În așteptare: routerul I2P nu poate fi accesat. Pornește routerul I2P din insigna I2P din bara de stare sau verifică routerul extern în Opțiuni > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -7498,7 +7498,7 @@ msgstr "Cât timp un torrent este setat pe doar I2P, modul mixt rămâne dezacti
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet."
-msgstr "Un torrent setat pe doar internet obișnuit funcționează cu cel mai bun efort: partenerii I2P nu sunt încă refuzați pentru el."
+msgstr "Un torrent setat pe doar internet obișnuit funcționează în limita posibilităților: partenerii I2P nu sunt încă refuzați pentru el."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "Built-in I2P router"

@@ -7097,7 +7097,7 @@ msgstr "若要修正此問題，請關閉 Smart App Control (Windows 安全性 >
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java
 msgid "Telluride could not download the video:"
-msgstr "Telluride 無法下載該影片:"
+msgstr "Telluride 無法下載該影片："
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/StatusLine.java
 msgid "Show I2P Router Switch"
@@ -7137,7 +7137,7 @@ msgstr "同時使用一般互聯網和 I2P 的對等節點，就像 FrostWire �
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "僅使用 I2P 對等點。需要 I2P 路由器正在執行（狀態列或選項 > I2P），且不使用網路種子。只要有任何 torrent 為僅 I2P，所有 torrent 的混合模式都會關閉。"
+msgstr "僅使用 I2P 對等節點。需要 I2P 路由器正在執行（狀態列或選項 > I2P），且不使用 Web 種子。只要有任何種子設為僅 I2P，所有種子的混合模式都會關閉。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7169,7 +7169,7 @@ msgstr "外部 I2P 路由器"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "它會立即啟動和停止；不需按套用。"
+msgstr "它會立即啟動和停止；不需按應用。"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

@@ -6752,7 +6752,7 @@ msgstr "Usa pares de internet normal e de I2P, como FrostWire fixo sempre."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Usar só pares I2P. Require o enrutador I2P en marcha (barra de estado ou Opcións > I2P) e non se usan sementes web. Mentres algún torrent sexa só I2P, o modo mixto está desactivado para todos os torrents."
+msgstr "Usa só pares I2P. Require o enrutador I2P en marcha (barra de estado ou Opcións > I2P) e non se usan sementes web. Mentres algún torrent sexa só I2P, o modo mixto está desactivado para todos os torrents."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."

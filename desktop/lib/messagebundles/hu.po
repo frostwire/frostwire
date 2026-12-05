@@ -3365,7 +3365,7 @@ msgstr "A BitTorrent ki van kapcsolva, mert a FrostWire nem érzékel VPN-kapcso
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
 msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
-msgstr "Ha a VPN csatlakoztatva van, a FrostWire esetleg nem ismeri fel. Válassza lent a(z) \"Disable VPN-Drop protection\" gombot; az Opciókban újra bekapcsolhatja"
+msgstr "Ha a VPN csatlakoztatva van, a FrostWire esetleg nem ismeri fel. Válassza lent a(z) \"Disable VPN-Drop protection\" gombot; az Beállításokban újra bekapcsolhatja"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""
@@ -7127,7 +7127,7 @@ msgstr "A hagyományos internet és az I2P partnereinek használata, ahogy a Fro
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Csak I2P partnereket használ. Futó I2P útválasztó kell hozzá (állapotsor vagy Beállítások > I2P), a webes forrásokat nem használja. Amíg bármelyik torrent csak I2P, a vegyes mód minden torrentnél ki van kapcsolva."
+msgstr "Csak I2P partnerek használata. Futó I2P útválasztó kell hozzá (állapotsor vagy Beállítások > I2P), a webes források nem használhatók. Amíg bármelyik torrent csak I2P, a vegyes mód minden torrentnél ki van kapcsolva."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."

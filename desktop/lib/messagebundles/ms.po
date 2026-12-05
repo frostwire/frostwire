@@ -7440,7 +7440,7 @@ msgstr "Gunakan rakan sebaya internet biasa dan I2P, seperti yang sentiasa dilak
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Hanya guna rakan I2P. Memerlukan penghala I2P berjalan (bar status atau Pilihan > I2P), dan sumber web tidak digunakan. Selagi mana-mana torrent hanya I2P, mod campuran dimatikan untuk semua torrent."
+msgstr "Gunakan rakan sebaya I2P sahaja. Memerlukan penghala I2P berjalan (bar status atau Pilihan > I2P), dan sumber web tidak digunakan. Selagi mana-mana torrent hanya I2P, mod campuran dimatikan untuk semua torrent."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -7472,7 +7472,7 @@ msgstr "Penghala I2P luaran"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "It starts and stops at once; you do not need to press Apply."
-msgstr "Ia bermula dan berhenti serta-merta; anda tidak perlu menekan Guna."
+msgstr "Ia bermula dan berhenti serta-merta; anda tidak perlu menekan Laksanakan."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P router: running"

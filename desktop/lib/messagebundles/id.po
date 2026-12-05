@@ -3311,7 +3311,7 @@ msgstr "BitTorrent dimatikan karena FrostWire tidak mendeteksi koneksi VPN"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:69
 msgid "If your VPN is connected, FrostWire may not recognize it. Choose Disable VPN-Drop protection below; you can turn it on again in Options"
-msgstr "Jika VPN Anda terhubung, FrostWire mungkin tidak mengenalinya. Pilih \"Disable VPN-Drop protection\" di bawah; Anda dapat mengaktifkannya lagi di Opsi"
+msgstr "Jika VPN Anda terhubung, FrostWire mungkin tidak mengenalinya. Pilih \"Disable VPN-Drop protection\" di bawah; Anda dapat mengaktifkannya lagi di Pilihan"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/VPNDropGuard.java:62
 msgid ""
@@ -4416,7 +4416,7 @@ msgstr "&Pilihan"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:36
 msgid "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install."
-msgstr "FrostWire memiliki router I2P bawaan sendiri: mulai dari lencana I2P di bilah status atau dari sini, tidak ada lagi yang perlu dipasang."
+msgstr "FrostWire memiliki router I2P bawaan sendiri: mulai dari lencana I2P di papan status atau dari sini, tidak ada lagi yang perlu dipasang."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java:38
 msgid "Use my own I2P router instead (external)"
@@ -6945,7 +6945,7 @@ msgstr "Gunakan peer internet biasa dan I2P, seperti yang selalu dilakukan Frost
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents."
-msgstr "Hanya gunakan peer I2P. Memerlukan router I2P yang berjalan (bilah status atau Opsi > I2P), dan web seed tidak digunakan. Selama ada torrent yang hanya I2P, mode campuran dimatikan untuk semua torrent."
+msgstr "Hanya gunakan peer I2P. Memerlukan router I2P yang berjalan (papan status atau Pilihan > I2P), dan web seed tidak digunakan. Selama ada torrent yang hanya I2P, mode campuran dimatikan untuk semua torrent."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet."
@@ -6953,11 +6953,11 @@ msgstr "Hanya gunakan peer internet biasa. Upaya terbaik: FrostWire belum menola
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P."
-msgstr "Ditahan: router I2P mati. Mulai dari lencana I2P di bilah status atau di Opsi > I2P."
+msgstr "Ditahan: router I2P mati. Mulai dari lencana I2P di papan status atau di Pilihan > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P."
-msgstr "Ditahan: router I2P tidak dapat dijangkau. Mulai router I2P dari lencana I2P di bilah status, atau periksa router eksternal di Opsi > I2P."
+msgstr "Ditahan: router I2P tidak dapat dijangkau. Mulai router I2P dari lencana I2P di papan status, atau periksa router eksternal di Pilihan > I2P."
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here."
@@ -6997,4 +6997,4 @@ msgstr "Hentikan router I2P"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterView.java:1
 msgid "I2P options..."
-msgstr "Opsi I2P..."
+msgstr "Pilihan I2P..."
