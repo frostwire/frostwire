@@ -16,9 +16,7 @@ import com.limegroup.gnutella.util.FrostWireUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * What the update popup and the Library's update button ask: is there a newer build, which file.
- */
+/** What the update popup and the Tools menu ask: is there a newer build. */
 class UpdateMediatorTest {
 
   @AfterEach
@@ -40,78 +38,10 @@ class UpdateMediatorTest {
   }
 
   @Test
-  void theInstallerNameIsTheSaveAsNameFirst() {
-    UpdateMessage m = update("9.9.9", null);
-    m.setSaveAs("FrostWire-9.9.9.dmg");
-    m.setTorrent("http://example.com/other.torrent");
-    m.setInstallerUrl("https://example.com/path/another.dmg");
-    assertEquals("FrostWire-9.9.9.dmg", UpdateMediator.getInstallerFilename(m));
-  }
-
-  @Test
-  void theInstallerNameIsTheTorrentNameWithoutTheTorrentExtension() {
-    UpdateMessage m = update("9.9.9", null);
-    m.setTorrent("http://update.example.com/dl/frostwire-9.9.9.amd64.deb.torrent");
-    assertEquals("frostwire-9.9.9.amd64.deb", UpdateMediator.getInstallerFilename(m));
-  }
-
-  @Test
-  void theInstallerNameIsTheLastSegmentOfTheInstallerUrl() {
-    UpdateMessage m = update("9.9.9", null);
-    m.setInstallerUrl("https://dl.example.com/path/FrostWire-9.9.9.dmg");
-    assertEquals("FrostWire-9.9.9.dmg", UpdateMediator.getInstallerFilename(m));
-  }
-
-  @Test
-  void anEmptySaveAsFallsBackToTheTorrentAndThenTheInstallerUrl() {
-    UpdateMessage m = update("9.9.9", null);
-    // A parsed saveAs="" is a new String, not the interned "".
-    m.setSaveAs(new String(""));
-    m.setTorrent("http://example.com/dl/FrostWire.dmg.torrent");
-    assertEquals("FrostWire.dmg", UpdateMediator.getInstallerFilename(m));
-    m.setTorrent(null);
-    m.setInstallerUrl("https://example.com/dl/FrostWire.dmg");
-    assertEquals("FrostWire.dmg", UpdateMediator.getInstallerFilename(m));
-  }
-
-  @Test
-  void aTorrentUrlWithoutTheTorrentExtensionStillHasAName() {
-    UpdateMessage m = update("9.9.9", null);
-    m.setTorrent("http://example.com/dl?id=3");
-    assertEquals("dl", UpdateMediator.getInstallerFilename(m));
-    m.setTorrent("http://example.com/dl/FrostWire-9.9.9.dmg");
-    assertEquals("FrostWire-9.9.9.dmg", UpdateMediator.getInstallerFilename(m));
-    m.setTorrent("http://example.com/dl/FrostWire-9.9.9.dmg.torrent?token=1#x");
-    assertEquals("FrostWire-9.9.9.dmg", UpdateMediator.getInstallerFilename(m));
-  }
-
-  @Test
-  void aQueryOrFragmentIsNotPartOfTheInstallerUrlName() {
-    UpdateMessage m = update("9.9.9", null);
-    m.setInstallerUrl("https://example.com/dl/FrostWire.dmg?mirror=2");
-    assertEquals("FrostWire.dmg", UpdateMediator.getInstallerFilename(m));
-  }
-
-  @Test
-  void aTorrentUrlThatEndsInASlashFallsBackToTheInstallerUrl() {
-    UpdateMessage m = update("9.9.9", null);
-    m.setTorrent("http://example.com/dl/");
-    m.setInstallerUrl("https://example.com/dl/FrostWire.dmg");
-    assertNull(UpdateMediator.getInstallerFilename(update("9.9.9", null)));
-    assertEquals("FrostWire.dmg", UpdateMediator.getInstallerFilename(m));
-  }
-
-  @Test
-  void aMessageWithNothingToDownloadHasNoInstallerName() {
-    assertNull(UpdateMediator.getInstallerFilename(update("9.9.9", null)));
-  }
-
-  @Test
-  void withoutAMessageNothingIsUpdatedOrDownloaded() {
+  void withoutAMessageNothingIsUpdated() {
     UpdateMediator mediator = UpdateMediator.instance();
     mediator.setUpdateMessage(null);
     assertFalse(mediator.isUpdated());
-    assertFalse(mediator.isUpdateDownloaded());
     assertEquals("", mediator.getLatestVersion());
   }
 
@@ -132,16 +62,6 @@ class UpdateMediatorTest {
     UpdateMediator.instance().setUpdateMessage(update(null, null));
     assertFalse(UpdateMediator.instance().isUpdated());
     assertNull(UpdateMediator.instance().getLatestVersion());
-  }
-
-  @Test
-  void anUpdateIsNotDownloadedUntilTheInstallerMd5WasSeen() {
-    UpdateMessage m = update("9.9.9", null);
-    m.setRemoteMD5("0123456789abcdef0123456789abcdef");
-    UpdateMediator.instance().setUpdateMessage(m);
-    assertFalse(
-        UpdateMediator.instance().isUpdateDownloaded(),
-        "no installer has been checked on this run");
   }
 
   @Test

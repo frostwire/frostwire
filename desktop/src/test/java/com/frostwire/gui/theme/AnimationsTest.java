@@ -50,12 +50,7 @@ class AnimationsTest {
   }
 
   @Test
-  void theUpdateButtonAndTheSlideshowOnlyAnimateWhenAnimationsAreOn() throws Exception {
-    String header = source("com/limegroup/gnutella/gui/ApplicationHeader.java");
-    assertTrue(
-        header.contains(
-            "if(updateButtonAnimationStartedTimestamp==-1&&Animations.enabled()){startUpdateButtonIntermittentAnimation();"),
-        "the update button blinks in Lite");
+  void theSlideshowOnlyAnimatesWhenAnimationsAreOn() throws Exception {
     String slideshow = source("com/frostwire/gui/components/slides/MultimediaSlideshowPanel.java");
     assertTrue(
         slideshow.contains(

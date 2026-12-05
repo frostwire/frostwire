@@ -18,7 +18,6 @@
 
 package com.frostwire.gui.updates;
 
-import com.frostwire.gui.DigestUtils;
 import com.limegroup.gnutella.settings.ApplicationSettings;
 import java.io.*;
 import java.util.Date;
@@ -27,24 +26,17 @@ import java.util.Date;
 final class UpdateMessage implements Serializable {
   private int _hashCode = -1; // set to <= 0 if you want it to be recalculated on this.hashCode()
   private String _message;
-  private String _messageInstallerReady;
   private String _url;
   private String _messageType; // update | announcement | overlay | hostiles | chat_server
   private String _version = null;
   private String build = null;
   private Date _expiration = null; // only needed for messageType == "announcement"
-  private String _torrent = null; // optional torrent url
-  private String installerUrl = null; // optional installer url
   private String _os = null; // optional OS string. If this exists and this machine
   // is not that OS, then the reader should discard this message
   private String _showOnce = "false"; // if this message is to be shown once or not
   private String _src = ""; // image src for overlay image message
   private boolean _intro = false; // if overlay should be shown at intro, or after searches.
   private String _lang = null; // null: no language attribute, valid for any language
-  private String _md5 = ""; // md5 hash code for overlay image
-  private String _sha256 = ""; // sha-256 of the installer; when announced it replaces the md5
-  private String _saveAs =
-      null; // optional, makes InstallerUpdater set a name for the downloaded file
 
   UpdateMessage(String msgType, String message) {
     setMessageType(msgType);
@@ -57,14 +49,6 @@ final class UpdateMessage implements Serializable {
 
   private void setMessage(String m) {
     _message = m;
-  }
-
-  String getMessageInstallerReady() {
-    return _messageInstallerReady;
-  }
-
-  void setMessageInstallerReady(String m) {
-    _messageInstallerReady = m;
   }
 
   public String getUrl() {
@@ -97,51 +81,6 @@ final class UpdateMessage implements Serializable {
 
   public void setLanguage(String lang) {
     _lang = lang;
-  }
-
-  String getRemoteMD5() {
-    return _md5;
-  }
-
-  void setRemoteMD5(String md5) {
-    _md5 = md5.trim().toUpperCase();
-  } // convert xml to upper case because built function uses uppercase
-
-  /** The announced SHA-256 of the installer in upper case; empty when the feed has none. */
-  String getRemoteSHA256() {
-    return _sha256;
-  }
-
-  void setRemoteSHA256(String sha256) {
-    _sha256 = sha256.trim().toUpperCase();
-  }
-
-  /**
-   * Whether {@code file} is the installer this message announces. When the feed announces a SHA-256
-   * only the SHA-256 counts (a malformed one matches nothing, so a bad or stripped value can never
-   * fall back to the weaker MD5); feeds from before the SHA-256 have the MD5 only.
-   *
-   * @return true when the file's digest equals the announced one
-   */
-  boolean installerMatches(File file) {
-    return digestMatches(installerDigest(file));
-  }
-
-  /** The digest of {@code file} with the algorithm this message announces, null if unreadable. */
-  String installerDigest(File file) {
-    return _sha256.isEmpty() ? DigestUtils.getMD5(file) : DigestUtils.getSHA256(file);
-  }
-
-  /** Whether a digest computed by {@link #installerDigest} is the announced one. */
-  boolean digestMatches(String digest) {
-    return _sha256.isEmpty()
-        ? DigestUtils.compareMD5(digest, _md5)
-        : DigestUtils.compareSHA256(digest, _sha256);
-  }
-
-  /** The announced digest that guards the installer: the SHA-256 when there is one. */
-  String expectedInstallerDigest() {
-    return _sha256.isEmpty() ? _md5 : _sha256;
   }
 
   String getMessageType() {
@@ -190,22 +129,6 @@ final class UpdateMessage implements Serializable {
         _os = null;
       }
     }
-  }
-
-  public String getTorrent() {
-    return _torrent;
-  }
-
-  public void setTorrent(String t) {
-    _torrent = t;
-  }
-
-  String getInstallerUrl() {
-    return installerUrl;
-  }
-
-  void setInstallerUrl(String installerUrl) {
-    this.installerUrl = installerUrl;
   }
 
   private Date getExpiration() {
@@ -276,7 +199,7 @@ final class UpdateMessage implements Serializable {
   public int hashCode() {
     if (_hashCode <= 0) {
       try {
-        String byteString = _message + _url + _messageType + _version + _torrent + _os + _showOnce;
+        String byteString = _message + _url + _messageType + _version + _os + _showOnce;
         _hashCode = byteString.hashCode();
       } catch (Throwable e) {
         e.printStackTrace(); // just in case
@@ -319,12 +242,6 @@ final class UpdateMessage implements Serializable {
         + "_expiration : "
         + getExpiration()
         + ", \n"
-        + "_torrent : "
-        + getTorrent()
-        + ", \n"
-        + "installerUrl : "
-        + getInstallerUrl()
-        + ", \n"
         + "_os : "
         + getOs()
         + ", \n"
@@ -340,20 +257,6 @@ final class UpdateMessage implements Serializable {
         + "_isIntro : "
         + isIntro()
         + ", \n"
-        + "_md5 : "
-        + getRemoteMD5()
-        + ", \n"
-        + "_saveAs : "
-        + getSaveAs()
-        + ", \n"
         + "}\n";
-  }
-
-  public String getSaveAs() {
-    return _saveAs;
-  }
-
-  public void setSaveAs(String saveAs) {
-    _saveAs = saveAs;
   }
 } // UpdateMessage class

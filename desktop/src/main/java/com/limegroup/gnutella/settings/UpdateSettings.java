@@ -19,32 +19,19 @@
 package com.limegroup.gnutella.settings;
 
 import java.io.File;
-import org.limewire.setting.BooleanSetting;
 import org.limewire.util.CommonUtils;
 
 /**
- * Settings for messages
+ * Settings for the update check
  *
  * @author gubatron
  * @author aldenml
  */
 public final class UpdateSettings extends LimeProps {
   /**
-   * Whether or not it should download updates automatically. This does not mean it will install the
-   * update, it'll just download the installer for the user and then let the user know next time
-   * he/she restarts FrostWire.
-   *
-   * <p>No longer shown in Options: the update feed only sends a page to open (no torrent or
-   * installer URL), so {@code UpdateManager} shows its dialog and {@code InstallerUpdater} never
-   * runs. The setting stays, with whatever value a user had, as the gate of that code path in case
-   * the feed ever offers a download again.
-   */
-  public static final BooleanSetting AUTOMATIC_INSTALLER_DOWNLOAD =
-      FACTORY.createBooleanSetting("AUTOMATIC_INSTALLER_DOWNLOAD", true);
-
-  /**
-   * Folder where update installers are downloaded, {@code updates} inside the user settings
-   * directory.
+   * The {@code updates} folder inside the user settings directory, where old FrostWire versions
+   * downloaded installers. FrostWire no longer downloads installers; the folder is only used to
+   * keep the update torrents an old version left in the saved session out of the Transfers.
    */
   public static final File UPDATES_DIR = new File(CommonUtils.getUserSettingsDir(), "updates");
 

@@ -23,8 +23,8 @@ import java.math.BigInteger;
 import java.security.MessageDigest;
 
 /**
- * MD5 and SHA-256 helpers used to verify downloaded files against a published checksum. The digest
- * is a 32 character lowercase hexadecimal string.
+ * MD5 helpers used to verify downloaded files against a published checksum. The digest is a 32
+ * character lowercase hexadecimal string.
  */
 public class DigestUtils {
   /**
@@ -59,50 +59,6 @@ public class DigestUtils {
     }
     // Check length AND characters
     return !md5.matches("^[0-9A-Fa-f]{32}+$");
-  }
-
-  /**
-   * Returns true when both strings are valid 64-digit hexadecimal SHA-256 values and equal,
-   * ignoring case. A null or malformed argument makes the result false.
-   *
-   * @param a first checksum
-   * @param b second checksum
-   */
-  public static boolean compareSHA256(String a, String b) {
-    if (isInvalidSHA256(a) || isInvalidSHA256(b)) {
-      return false;
-    }
-    return a.equalsIgnoreCase(b);
-  }
-
-  /** True when the string is not 64 hexadecimal digits. */
-  public static boolean isInvalidSHA256(String sha256) {
-    return sha256 == null || !sha256.matches("^[0-9A-Fa-f]{64}$");
-  }
-
-  /**
-   * Computes the SHA-256 of a file, reading it fully; blocks for the duration of the read, so call
-   * it off the EDT.
-   *
-   * @param f the file to digest
-   * @return 64-character lowercase hex digest, or null if the file is missing or cannot be read
-   */
-  public static String getSHA256(File f) {
-    try (InputStream in = new BufferedInputStream(new FileInputStream(f))) {
-      MessageDigest m = MessageDigest.getInstance("SHA-256");
-      byte[] buf = new byte[64 * 1024];
-      int n;
-      while ((n = in.read(buf)) != -1) {
-        m.update(buf, 0, n);
-      }
-      StringBuilder hex = new StringBuilder(64);
-      for (byte b : m.digest()) {
-        hex.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
-      }
-      return hex.toString();
-    } catch (IOException | java.security.NoSuchAlgorithmException e) {
-      return null;
-    }
   }
 
   /**

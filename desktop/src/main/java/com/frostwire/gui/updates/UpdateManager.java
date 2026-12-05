@@ -25,8 +25,6 @@ import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.util.FrostWireUtils;
 import java.io.*;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashSet;
@@ -44,19 +42,15 @@ import org.limewire.util.CommonUtils;
  * here]" [version="${version_string}"] //version is mandatory for message type in
  * ['update','hostiles'] [url="${url}"] //url is mandatory for message type = 'update' and
  * type='overlay'. Optional for announcements. [expires="${server_timestamp}] //mandatory only for
- * message type = announcement, otherwise the announcement will be shown forever.
- * [torrent=${torrent_url}] //optional, the message suggests a torrent should be downloaded
- * [os=${os_string}] //optional, filters message per os, valid os_strings are
- * 'windows','linux','mac' [src=${src}] //image src for overlay image messages to be shown on the
- * search result panels when frostwire is opened, or search tabs are closed [intro=${intro}] //intro
- * boolean, true for overlay message shown when frostwire is opened, otherwise its the image shown
- * after search tabs are closed [language=""] //optional, examples are es_ve, es*. If language is
- * not present message is always valid language wise. [md5=""] //optional, used for the MD5 of the
- * overlay image so we can cache them or refresh them. Also to check the MD5 of the
- * hostiles.version.txt.zip when the torrent has been downloaded /&gt; &lt;![CDATA[ Put all the text
- * you want here, with tags, it doesn't matter cause its CDATA. Could be HTML if you want in theory.
- * Just dont put a ]]&gt; in it. ]]&gt; &lt;!-- there can be many messages --&gt; &lt;/message&gt;
- * &lt;/update&gt;
+ * message type = announcement, otherwise the announcement will be shown forever. [os=${os_string}]
+ * //optional, filters message per os, valid os_strings are 'windows','linux','mac' [src=${src}]
+ * //image src for overlay image messages to be shown on the search result panels when frostwire is
+ * opened, or search tabs are closed [intro=${intro}] //intro boolean, true for overlay message
+ * shown when frostwire is opened, otherwise its the image shown after search tabs are closed
+ * [language=""] //optional, examples are es_ve, es*. If language is not present message is always
+ * valid language wise. /&gt; &lt;![CDATA[ Put all the text you want here, with tags, it doesn't
+ * matter cause its CDATA. Could be HTML if you want in theory. Just dont put a ]]&gt; in it. ]]&gt;
+ * &lt;!-- there can be many messages --&gt; &lt;/message&gt; &lt;/update&gt;
  *
  * @author gubatron
  */
@@ -64,7 +58,6 @@ public final class UpdateManager implements Serializable {
   private static final Logger LOG = Logger.getLogger(UpdateManager.class);
   private static final int OPTION_OPEN_URL = 1;
   private static final int OPTION_LATER = 0;
-  private static final int OPTION_DOWNLOAD_TORRENT = 2;
   private static transient HashSet<UpdateMessage> _seenMessages;
 
   /** The singleton instance */
@@ -182,34 +175,6 @@ public final class UpdateManager implements Serializable {
     return UpdateManager.INSTANCE;
   } // getInstance
 
-  /** Starts a torrent download */
-  private static void openTorrent(String uriStr) {
-    URI uri = torrentUri(uriStr);
-    if (uri != null) {
-      GUIMediator.instance().openTorrentURI(uri.toString(), false);
-    }
-  }
-
-  /** The URI to open for a torrent URL: http or https with a valid host; null for anything else. */
-  static URI torrentUri(String uriStr) {
-    try {
-      URI uri = new URI(uriStr);
-      String scheme = uri.getScheme();
-      if (scheme == null
-          || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
-        return null;
-      }
-      String authority = uri.getAuthority();
-      if (authority == null || authority.isEmpty() || authority.indexOf(' ') != -1) {
-        return null;
-      }
-      return uri;
-    } catch (URISyntaxException e) {
-      LOG.error(e.getMessage(), e);
-      return null;
-    }
-  }
-
   Date getServerTime() {
     return _serverTime;
   }
@@ -251,8 +216,8 @@ public final class UpdateManager implements Serializable {
     umr.readUpdateFile();
     // if it fails to read an update, we just go on, might be that the
     // website is down, or the XML is malformed.
-    // show a message update, download a torrent update, or let user know update has been downloaded
-    handlePossibleUpdateMessage(umr, force);
+    // show the update message if there is one
+    handlePossibleUpdateMessage(umr);
     // attempt to show available non expired announcements
     if (umr.hasAnnouncements()) {
       LOG.info("checkForUpdates() has announcements");
@@ -263,18 +228,11 @@ public final class UpdateManager implements Serializable {
   } // checkForUpdates
 
   /**
-   * If this FrostWire is a match for an update message (it's old and it's the corresponding OS)
-   * Depending on what operating system and how the message looks it can either tell the user to go
-   * to FrostWire and download an update or it can start downloading FrostWire via BitTorrent
-   * silently using an InstallerUpdater.
-   *
-   * <p>The user will only be notified that a FrostWire installer has already been downloaded only
-   * right after startup, meaning InstallerUpdater will finish the download and not say anything to
-   * not interrupt the user's activity and not tempt the user to restart.
-   *
-   * <p>Currently BitTorrent Updates are supported on Windows, Debian and Ubuntu.
+   * If this FrostWire is older than the update message (and the message is for this OS), tells the
+   * user a new version is out and offers to open the message's url, the download page on the
+   * website. FrostWire never downloads or launches an installer.
    */
-  private void handlePossibleUpdateMessage(UpdateMessageReader umr, boolean force) {
+  private void handlePossibleUpdateMessage(UpdateMessageReader umr) {
     UpdateMessage updateMessage = umr.getUpdateMessage();
     if (updateMessage != null) {
       UpdateMediator.instance().setUpdateMessage(updateMessage);
@@ -289,32 +247,13 @@ public final class UpdateManager implements Serializable {
             || (updateMessage.getVersion() != null
                 && !updateMessage.getVersion().trim().equals("")))
         && (forceUpdateMessage || UpdateManager.isFrostWireOld(updateMessage))) {
-      boolean hasUrl = updateMessage.getUrl() != null;
-      boolean hasTorrent = updateMessage.getTorrent() != null;
-      boolean hasInstallerUrl = updateMessage.getInstallerUrl() != null;
       if (forceUpdateMessage) {
         LOG.info(
             "FROSTWIRE_FORCE_UPDATE_MESSAGE env found, testing update message. (turn off with `unset FROSTWIRE_FORCE_UPDATE_MESSAGE`)");
       }
-      // Logic for Windows or Mac Update
-      if (OSUtils.isWindows() || OSUtils.isMacOSX()) {
-        if (hasUrl && !hasTorrent && !hasInstallerUrl) {
-          showUpdateMessage(updateMessage);
-        } else if (hasTorrent || hasInstallerUrl) {
-          new InstallerUpdater(updateMessage, force).start();
-        }
-      }
-      // Logic for Linux
-      else if (OSUtils.isLinux()) {
-        if (OSUtils.isUbuntu()) {
-          if (hasTorrent || hasInstallerUrl) {
-            new InstallerUpdater(updateMessage, force).start();
-          } else {
-            showUpdateMessage(updateMessage);
-          }
-        } else if (hasUrl) {
-          showUpdateMessage(updateMessage);
-        }
+      // FrostWire does not download installers: it tells the user, who goes to the website.
+      if (updateMessage.getUrl() != null) {
+        showUpdateMessage(updateMessage);
       }
     }
   }
@@ -331,25 +270,14 @@ public final class UpdateManager implements Serializable {
     if (msg.getUrl() != null && !msg.getUrl().trim().equals("")) {
       LOG.info("showUpdateMessage():\t" + msg.getUrl());
     }
-    String[] options = new String[3];
-    if (msg.getTorrent() != null) {
-      options[OPTION_DOWNLOAD_TORRENT] = I18n.tr("Download Torrent");
-    } else {
-      options = new String[2];
-    }
-    options[OPTION_LATER] = I18n.tr("Thanks, but not now");
-    options[OPTION_OPEN_URL] = I18n.tr("Go to webpage");
-    final String[] finalOptions = options;
+    final String[] finalOptions = new String[2];
+    finalOptions[OPTION_LATER] = I18n.tr("Thanks, but not now");
+    finalOptions[OPTION_OPEN_URL] = I18n.tr("Go to webpage");
 
     String updateMessage = "";
 
     if (msg.getMessage() != null && msg.getMessage().length() > 0) {
       updateMessage = msg.getMessage(); // value="..."
-    }
-
-    // if msg.getMessageInstallerReady() exists it will be used instead of message.
-    if (msg.getMessageInstallerReady() != null && msg.getMessageInstallerReady().length() > 0) {
-      updateMessage = msg.getMessageInstallerReady(); // valueInstallerReady="..."
     }
 
     final String finalUpdateMessage = updateMessage;
@@ -361,8 +289,6 @@ public final class UpdateManager implements Serializable {
           int result = UpdateMessageDialog.show(title, finalUpdateMessage, finalOptions);
           if (result == OPTION_OPEN_URL) {
             GUIMediator.openURL(msg.getUrl());
-          } else if (result == OPTION_DOWNLOAD_TORRENT) {
-            openTorrent(msg.getTorrent());
           }
         });
   }

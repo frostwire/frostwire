@@ -17,6 +17,8 @@ import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.settings.ApplicationSettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
 import java.io.StringReader;
+import java.net.HttpURLConnection;
+import java.net.URI;
 import java.util.HashSet;
 import java.util.List;
 import javax.xml.parsers.SAXParserFactory;
@@ -104,28 +106,54 @@ class UpdateMessageReaderTest {
   }
 
   @Test
-  void theUpdateMessageCarriesEveryAttribute() throws Exception {
+  void theUpdateMessageCarriesItsAttributes() throws Exception {
     UpdateMessageReader reader =
         read(
-            "<message type=\"update\" value=\"New build\" valueInstallerReady=\"Ready\""
+            "<message type=\"update\" value=\"New build\""
                 + " version=\"9.9.9\" build=\"9999\" url=\"https://example.com/dl\""
-                + " torrent=\"http://example.com/a.torrent\" installerUrl=\"https://example.com/a.dmg\""
-                + " saveAs=\"FrostWire.dmg\" md5=\"abcdef\" sha256=\"abc123\" showOnce=\"true\" language=\"*\" />");
+                + " showOnce=\"true\" language=\"*\" />");
     assertTrue(reader.hasUpdateMessage());
     UpdateMessage m = reader.getUpdateMessage();
     assertEquals("update", m.getMessageType());
     assertEquals("New build", m.getMessage());
-    assertEquals("Ready", m.getMessageInstallerReady());
     assertEquals("9.9.9", m.getVersion());
     assertEquals("9999", m.getBuild());
     assertEquals("https://example.com/dl", m.getUrl());
-    assertEquals("http://example.com/a.torrent", m.getTorrent());
-    assertEquals("https://example.com/a.dmg", m.getInstallerUrl());
-    assertEquals("FrostWire.dmg", m.getSaveAs());
-    assertEquals("ABCDEF", m.getRemoteMD5());
-    assertEquals("ABC123", m.getRemoteSHA256());
     assertTrue(m.isShownOnce());
     assertEquals("*", m.getLanguage());
+  }
+
+  /**
+   * FrostWire no longer downloads installers, but the feed still sends the attributes of the ones
+   * it used to: they are ignored and the message is just a page to go to.
+   */
+  @Test
+  void theInstallerAttributesOfOldFeedsAreIgnored() throws Exception {
+    UpdateMessageReader reader =
+        read(
+            "<message type=\"update\" value=\"New build\" valueInstallerReady=\"Ready\""
+                + " version=\"9.9.9\" url=\"https://example.com/dl\""
+                + " torrent=\"http://example.com/a.torrent\" installerUrl=\"https://example.com/a.dmg\""
+                + " saveAs=\"FrostWire.dmg\" md5=\"abcdef\" sha256=\"0123\" />");
+    assertTrue(reader.hasUpdateMessage());
+    UpdateMessage m = reader.getUpdateMessage();
+    assertEquals("New build", m.getMessage());
+    assertEquals("9.9.9", m.getVersion());
+    assertEquals("https://example.com/dl", m.getUrl());
+    String text = m.toString();
+    for (String gone : new String[] {"a.torrent", "a.dmg", "FrostWire.dmg", "abcdef", "Ready"}) {
+      assertFalse(text.contains(gone), text);
+    }
+  }
+
+  @Test
+  void theConnectionToTheUpdateServerHasConnectAndReadTimeouts() throws Exception {
+    HttpURLConnection connection =
+        (HttpURLConnection) new URI("https://update.example.com").toURL().openConnection();
+    UpdateMessageReader.configure(connection, "FrostWire/test");
+    assertEquals(10000, connection.getConnectTimeout(), "a dead server must not hang the check");
+    assertEquals(10000, connection.getReadTimeout());
+    assertEquals("FrostWire/test", connection.getRequestProperty("User-Agent"));
   }
 
   @Test

@@ -259,6 +259,17 @@ final class UpdateMessageReader implements ContentHandler {
 
   public void processingInstruction(String arg0, String arg1) throws SAXException {}
 
+  /** How long to wait to connect to the update server, and then for it to send data. */
+  static final int TIMEOUT_MS = 10000;
+
+  /** Sets the headers and the connect and read timeouts of the request to the update server. */
+  static void configure(HttpURLConnection connection, String userAgent) {
+    connection.setRequestProperty("User-Agent", userAgent);
+    connection.setRequestProperty("Connection", "close");
+    connection.setConnectTimeout(TIMEOUT_MS);
+    connection.setReadTimeout(TIMEOUT_MS);
+  }
+
   void readUpdateFile() {
     HttpURLConnection connection = null;
     InputSource src;
@@ -286,9 +297,7 @@ final class UpdateMessageReader implements ContentHandler {
       connection = (HttpURLConnection) (new URI(DEFAULT_UPDATE_URL).toURL()).openConnection();
 
       LOG.info("Reading update file from " + DEFAULT_UPDATE_URL);
-      connection.setRequestProperty("User-Agent", userAgent);
-      connection.setRequestProperty("Connection", "close");
-      connection.setReadTimeout(10000); // 10 secs timeout
+      configure(connection, userAgent);
       final int responseCode = connection.getResponseCode();
       if (responseCode >= 400) {
         // invalid URL for sure
@@ -339,40 +348,22 @@ final class UpdateMessageReader implements ContentHandler {
       String type = atts.getValue("type");
       String message = atts.getValue("value");
       String url = atts.getValue("url");
-      String torrent = atts.getValue("torrent");
-      String installerUrl = atts.getValue("installerUrl");
       String os = atts.getValue("os");
       String showOnce = atts.getValue("showOnce");
       String version = atts.getValue("version");
       String build = atts.getValue("build");
       String src = atts.getValue("src");
-      String saveAs = atts.getValue("saveAs");
       _bufferMessage = new UpdateMessage(type, message);
       _bufferMessage.setUrl(url);
-      _bufferMessage.setTorrent(torrent);
-      _bufferMessage.setInstallerUrl(installerUrl);
       _bufferMessage.setOs(os);
       _bufferMessage.setShowOnce(showOnce);
       _bufferMessage.setVersion(version);
       _bufferMessage.setBuild(build);
-      _bufferMessage.setSaveAs(saveAs);
-      if (atts.getValue("sha256") != null) {
-        _bufferMessage.setRemoteSHA256(atts.getValue("sha256"));
-      }
-      if (atts.getValue("md5") != null) {
-        _bufferMessage.setRemoteMD5(atts.getValue("md5"));
-        // LOG.debug("UpdateMessageReader.startElement overlay md5=" + atts.getValue("md5"));
-      }
       // language properties available only inside overlay
       if (atts.getValue("language") != null) {
         _bufferMessage.setLanguage(atts.getValue("language"));
         // LOG.info("UpdateMessageReader.startElement overlay language="
         // + atts.getValue("lang"));
-      }
-      if (atts.getValue("valueInstallerReady") != null) {
-        _bufferMessage.setMessageInstallerReady(atts.getValue("valueInstallerReady"));
-        // LOG.info("UpdateMessageReader.startElement overlay md5="
-        // + atts.getValue("md5"));
       }
       if (_bufferMessage.getMessageType().equalsIgnoreCase("announcement")) {
         _bufferMessage.setExpiration(atts.getValue("expiration"));

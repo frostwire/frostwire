@@ -25,11 +25,9 @@ import com.frostwire.gui.searchfield.GoogleSearchField;
 import com.frostwire.gui.searchfield.SearchField;
 import com.frostwire.gui.tabs.LibraryTab;
 import com.frostwire.gui.tabs.Tab;
-import com.frostwire.gui.theme.Animations;
 import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.gui.theme.SkinApplicationHeaderUI;
 import com.frostwire.gui.theme.ThemeMediator;
-import com.frostwire.gui.updates.UpdateMediator;
 import com.limegroup.gnutella.gui.GUIMediator.Tabs;
 import com.limegroup.gnutella.settings.SearchSettings;
 import java.awt.*;
@@ -42,14 +40,14 @@ import javax.swing.text.BadLocationException;
 import net.miginfocom.swing.MigLayout;
 
 /**
- * Top strip of the main window: the FrostWire logo, the row of tab buttons, the update button and
- * the cloud and library search fields. Builds its Swing components in the constructor, so create
- * and use it on the EDT.
+ * Top strip of the main window: the FrostWire logo, the row of tab buttons and the cloud and
+ * library search fields. Builds its Swing components in the constructor, so create and use it on
+ * the EDT.
  *
  * @author gubatron
  * @author aldenml
  */
-public final class ApplicationHeader extends JPanel implements RefreshListener {
+public final class ApplicationHeader extends JPanel {
   /*
    * The property to store the selected icon in.
    */
@@ -79,11 +77,6 @@ public final class ApplicationHeader extends JPanel implements RefreshListener {
 
   private GoogleSearchField cloudSearchField;
   private final JPanel searchPanels;
-  private final LogoPanel logoPanel;
-  private JLabel updateButton;
-  private ImageIcon updateImageButtonOn;
-  private ImageIcon updateImageButtonOff;
-  private long updateButtonAnimationStartedTimestamp;
   private SearchField librarySearchField;
   private JPanel tabButtonContainer;
 
@@ -95,15 +88,11 @@ public final class ApplicationHeader extends JPanel implements RefreshListener {
     headerButtonBackgroundUnselected =
         GUIMediator.getThemeImage("unselected_header_button_background").getImage();
 
-    // Setup the program logo and update buttons
-    JPanel logoUpdateButtonsPanel = new JPanel();
-    logoUpdateButtonsPanel.setOpaque(false);
-    logoPanel = new LogoPanel();
-    createUpdateButton();
-    // only one will be shown at the time.
-    logoUpdateButtonsPanel.add(logoPanel);
-    logoUpdateButtonsPanel.add(updateButton);
-    add(logoUpdateButtonsPanel, "");
+    // Setup the program logo
+    JPanel logoPanelContainer = new JPanel();
+    logoPanelContainer.setOpaque(false);
+    logoPanelContainer.add(new LogoPanel());
+    add(logoPanelContainer, "");
 
     // Placeholder for tab buttons - will be replaced with actual buttons in deferred initialization
     tabButtonContainer = new JPanel(new MigLayout("insets 0, gap 0"));
@@ -117,7 +106,6 @@ public final class ApplicationHeader extends JPanel implements RefreshListener {
 
     // Media player removed - now using OS default audio player
 
-    GUIMediator.addRefreshListener(this);
     final ActionListener schemaListener = new SchemaListener();
     // Defer expensive initialization to avoid EDT violation
     // Tab button creation (JRadioButton), GoogleSearchField, and SchemaListener all trigger class
@@ -181,29 +169,6 @@ public final class ApplicationHeader extends JPanel implements RefreshListener {
   private void createLibrarySearchField(JPanel panel) {
     // LibrarySearch field will be initialized later in initializeSearchFields
     // to avoid EDT violation from LibraryMediator and SearchField initialization
-  }
-
-  private void createUpdateButton() {
-    updateImageButtonOn = GUIMediator.getThemeImage("update_button_on");
-    updateImageButtonOff = GUIMediator.getThemeImage("update_button_off");
-    updateButton = new JLabel(updateImageButtonOn);
-    updateButton.setToolTipText(I18n.tr("A new update has been downloaded."));
-    Dimension d = new Dimension(32, 32);
-    updateButton.setVisible(false);
-    updateButton.setSize(d);
-    updateButton.setPreferredSize(d);
-    updateButton.setMinimumSize(d);
-    updateButton.setMaximumSize(d);
-    updateButton.setBorder(null);
-    updateButton.setOpaque(false);
-    updateButtonAnimationStartedTimestamp = -1;
-    updateButton.addMouseListener(
-        new MouseAdapter() {
-          @Override
-          public void mouseClicked(MouseEvent e) {
-            UpdateMediator.instance().showUpdateMessage();
-          }
-        });
   }
 
   private void addTabButtons(final Map<Tabs, Tab> tabs) {
@@ -370,62 +335,6 @@ public final class ApplicationHeader extends JPanel implements RefreshListener {
   }
 
   @Override
-  public void refresh() {
-    showUpdateButton(
-        !UpdateMediator.instance().isUpdated() && UpdateMediator.instance().isUpdateDownloaded());
-  }
-
-  private void showUpdateButton(boolean show) {
-    if (updateButton.isVisible() == show) {
-      return;
-    }
-    logoPanel.setVisible(!show);
-    updateButton.setVisible(show);
-    if (show) {
-      // Start animating the button for 30 seconds; in Lite it shows without blinking.
-      if (updateButtonAnimationStartedTimestamp == -1 && Animations.enabled()) {
-        startUpdateButtonIntermittentAnimation();
-      }
-    }
-  }
-
-  private void startUpdateButtonIntermittentAnimation() {
-    updateButtonAnimationStartedTimestamp = System.currentTimeMillis();
-    // start animation thread.
-    Thread t =
-        new Thread("update-button-animation") {
-          private long updateButtonAnimationLastChange;
-
-          public void run() {
-            long now = System.currentTimeMillis();
-            updateButtonAnimationLastChange = now;
-            boolean buttonState = true;
-            long ANIMATION_DURATION = 30000;
-            while (now - updateButtonAnimationStartedTimestamp < ANIMATION_DURATION) {
-              long ANIMATION_INTERVAL = 1000;
-              if (now - updateButtonAnimationLastChange >= ANIMATION_INTERVAL) {
-                switchButtonImage(buttonState);
-                buttonState = !buttonState;
-              }
-              try {
-                sleep(ANIMATION_INTERVAL);
-              } catch (Throwable ignored) {
-              }
-              now = System.currentTimeMillis();
-            }
-            switchButtonImage(false);
-          }
-
-          void switchButtonImage(final boolean state) {
-            updateButtonAnimationLastChange = System.currentTimeMillis();
-            GUIMediator.safeInvokeLater(
-                () -> updateButton.setIcon(state ? updateImageButtonOn : updateImageButtonOff));
-          }
-        };
-    t.start();
-  }
-
-  @Override
   public void updateUI() {
     try {
       ComponentUI ui = UIManager.getUI(this);
@@ -491,11 +400,7 @@ public final class ApplicationHeader extends JPanel implements RefreshListener {
    * the EDT finds them cached (frostwire/frostwire#1494).
    */
   static final List<String> THEME_IMAGES =
-      List.of(
-          "selected_header_button_background",
-          "unselected_header_button_background",
-          "update_button_on",
-          "update_button_off");
+      List.of("selected_header_button_background", "unselected_header_button_background");
 
   /**
    * Decodes the header's theme images into the theme-image cache. Call it off the EDT, at startup

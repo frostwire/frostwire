@@ -71,14 +71,6 @@ class UpdateMessageTest {
   }
 
   @Test
-  void md5IsTrimmedAndUpperCased() {
-    UpdateMessage m = new UpdateMessage("update", "m");
-    assertEquals("", m.getRemoteMD5());
-    m.setRemoteMD5("  abcDEF0123  ");
-    assertEquals("ABCDEF0123", m.getRemoteMD5());
-  }
-
-  @Test
   void showOnceDefaultsToFalseAndParsesTrueInAnyCase() {
     UpdateMessage m = new UpdateMessage("announcement", "m");
     assertFalse(m.isShownOnce());
@@ -131,7 +123,6 @@ class UpdateMessageTest {
   void aMessageSurvivesSerializationBecauseSeenMessagesAreKeptOnDisk() throws Exception {
     UpdateMessage m = new UpdateMessage("announcement", "hello");
     m.setUrl("https://example.com");
-    m.setTorrent("http://example.com/a.torrent");
     m.setShowOnce("true");
     m.setOs("linux");
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -151,10 +142,8 @@ class UpdateMessageTest {
   void toStringShowsTheFieldsAThrowawayLogLineNeeds() {
     UpdateMessage m = new UpdateMessage("update", "hello");
     m.setVersion("9.9.9");
-    m.setSaveAs("FrostWire.dmg");
     String text = m.toString();
     assertTrue(text.contains("_message : hello"), text);
     assertTrue(text.contains("_version : 9.9.9"), text);
-    assertTrue(text.contains("_saveAs : FrostWire.dmg"), text);
   }
 }
