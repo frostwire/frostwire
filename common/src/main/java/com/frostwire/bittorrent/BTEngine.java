@@ -1228,8 +1228,10 @@ public final class BTEngine extends SessionManager {
       String hash = canonicalInfoHash(th);
       TorrentNetworkMode mode = getNetworkMode(hash);
       if (mode == TorrentNetworkMode.I2P_ONLY) {
+        boolean newlyI2p = false;
         if (!TorrentNetworkFlags.isI2pTorrent(th)) {
           th.setFlags(TorrentNetworkFlags.i2pTorrent(), TorrentNetworkFlags.i2pTorrent());
+          newlyI2p = true;
         }
         for (String seed : th.urlSeeds()) {
           th.removeUrlSeed(seed);
@@ -1243,6 +1245,9 @@ public final class BTEngine extends SessionManager {
           th.unsetFlags(TorrentFlags.AUTO_MANAGED);
           th.pause();
           return;
+        }
+        if (newlyI2p) {
+          dropClearnetPeers(th);
         }
       } else if (TorrentNetworkFlags.isI2pTorrent(th)
           && !hasI2pTracker(th)
@@ -1269,6 +1274,24 @@ public final class BTEngine extends SessionManager {
   private boolean networkPolicyUnreadable() {
     TorrentNetworkPolicyStore store = networkPolicy;
     return store != null && store.wasUnreadable();
+  }
+
+  /**
+   * The I2P torrent flag only keeps a torrent from making or accepting clearnet connections from
+   * now on: the ones a running torrent already has stay, and the user's address stays in the swarm
+   * under an "I2P only" label. Pausing disconnects every peer and resuming makes new connections,
+   * which follow the flag. A torrent that is paused (by the user, or held back) is left alone.
+   */
+  private void dropClearnetPeers(TorrentHandle th) {
+    try {
+      if (th.status(true).flags().and_(TorrentFlags.PAUSED).nonZero()) {
+        return;
+      }
+      th.pause();
+      th.resume();
+    } catch (Throwable t) {
+      LOG.warn("BTEngine.dropClearnetPeers() failed", t);
+    }
   }
 
   /**

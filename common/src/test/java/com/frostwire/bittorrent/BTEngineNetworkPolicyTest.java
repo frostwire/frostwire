@@ -548,6 +548,42 @@ class BTEngineNetworkPolicyTest {
     }
   }
 
+  /**
+   * Choosing I2P only for a torrent that is already connected to clearnet peers must end those
+   * connections: the I2P flag alone only stops new ones. A SAM bridge that never answers stands in
+   * for a router, so the torrent is not held back.
+   */
+  @Test
+  void choosingI2pOnlyForARunningTorrentDisconnectsItsClearnetPeers() throws Exception {
+    // big enough, and the seeder slow enough, that the transfer is still running when we choose
+    Path folder = dir.resolve("content").resolve("running");
+    LocalEngine.content(folder.resolve("one.mp3"), 16 * 1024 * 1024, 7);
+    TorrentInfo ti = LocalEngine.torrent(folder.toFile(), null);
+    File seedData = dir.resolve("content").toFile();
+    local = LocalEngine.start(dir);
+    com.frostwire.jlibtorrent.SessionManager seeder = LocalEngine.seed(ti, seedData);
+    try (java.net.ServerSocket silentSam = new java.net.ServerSocket(0)) {
+      local.engine.applySettings(
+          new SettingsPack()
+              .setString(settings_pack.string_types.i2p_hostname.swigValue(), "127.0.0.1")
+              .setInteger(settings_pack.int_types.i2p_port.swigValue(), silentSam.getLocalPort()));
+      var peer = LocalEngine.endpoint(seeder);
+      String hash = local.engine.canonicalInfoHash(ti);
+      local.engine.download(ti, dir.resolve("save").toFile(), null, java.util.List.of(peer));
+      TorrentHandle th = LocalEngine.Events.next(local.events.added, "running").getTorrentHandle();
+      th.setDownloadLimit(1000); // a 16 MB transfer that takes hours: the peer stays connected
+      await(() -> th.status(true).numPeers() > 0, "connected to the clearnet seeder");
+
+      local.engine.setNetworkMode(hash, TorrentNetworkMode.I2P_ONLY);
+
+      await(() -> TorrentNetworkFlags.isI2pTorrent(th), "flagged");
+      await(() -> th.status(true).numPeers() == 0, "the clearnet connection was ended");
+      assertEquals(null, local.engine.getNetworkBlockReason(hash), "not held back: I2P is set up");
+    } finally {
+      seeder.stop();
+    }
+  }
+
   @Test
   void modesChangedFromManyThreadsWhileTorrentsAreAddedSettleOnTheFinalChoice() throws Exception {
     local = LocalEngine.start(dir);
