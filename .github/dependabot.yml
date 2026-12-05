@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/common"
+    schedule:
+      interval: "weekly"
+    groups:
+      common-minor-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "gradle"
+    directory: "/desktop"
+    schedule:
+      interval: "weekly"
+    groups:
+      desktop-minor-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+    groups:
+      android-minor-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
