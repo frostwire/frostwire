@@ -49,11 +49,12 @@ class TorrentNetworkChoiceTest {
   }
 
   @Test
-  void clearnetOnlyAdmitsItIsBestEffortAndI2pOnlyNamesItsCost() {
-    assertTrue(
-        TorrentNetworkChoice.tooltip(TorrentNetworkMode.CLEARNET_ONLY).contains("Best effort"));
+  void clearnetOnlyPromisesToRefuseI2pAndI2pOnlyNamesItsCostWithoutTouchingMixedMode() {
+    String clearnet = TorrentNetworkChoice.tooltip(TorrentNetworkMode.CLEARNET_ONLY);
+    assertTrue(clearnet.contains("refused"), clearnet);
+    assertFalse(clearnet.toLowerCase().contains("best effort"), clearnet);
     String i2p = TorrentNetworkChoice.tooltip(TorrentNetworkMode.I2P_ONLY);
-    assertTrue(i2p.contains("mixed mode is off"), i2p);
+    assertFalse(i2p.contains("mixed mode"), "I2P only no longer turns mixed mode off: " + i2p);
     assertTrue(i2p.contains("web seeds"), i2p);
   }
 
@@ -168,20 +169,19 @@ class TorrentNetworkChoiceTest {
   }
 
   @Test
-  void theOptionsNotesExplainTheMixedModeOverrideAndTheBestEffortInPlainText() {
+  void theOptionsNoteSaysTheMixedModeSettingDoesNotChangeTheTwoExplicitNetworksInPlainText() {
     String mixed = TorrentNetworkChoice.mixedModeNote();
-    String clearnet = TorrentNetworkChoice.clearnetNote();
-    assertTrue(mixed.contains("I2P only") && mixed.contains("mixed mode stays off"), mixed);
-    assertTrue(clearnet.contains("best effort"), clearnet);
+    assertTrue(mixed.contains("I2P only") && mixed.contains("Clearnet only"), mixed);
+    assertTrue(mixed.contains("does not change"), mixed);
     javax.swing.JTextArea note = TorrentNetworkChoice.plainNote(mixed);
     assertEquals(mixed, note.getText());
     assertFalse(note.isEditable());
     assertTrue(note.getLineWrap() && note.getWrapStyleWord());
-    assertFalse(mixed.contains("<") || clearnet.contains("<"));
+    assertFalse(mixed.contains("<"));
   }
 
   @Test
-  void theOptionsPaneShowsBothNotes() throws Exception {
+  void theOptionsPaneShowsTheNote() throws Exception {
     String source =
         java.nio.file.Files.readString(
                 java.nio.file.Path.of(
@@ -189,7 +189,6 @@ class TorrentNetworkChoiceTest {
                     "src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java"))
             .replaceAll("\\s+", "");
     assertTrue(source.contains("TorrentNetworkChoice.mixedModeNote()"));
-    assertTrue(source.contains("TorrentNetworkChoice.clearnetNote()"));
   }
 
   @Test

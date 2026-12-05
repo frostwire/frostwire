@@ -115,7 +115,6 @@ public final class I2PPaneItem extends AbstractPaneItem {
     add(I2P_ALLOW_MIXED_CHECKBOX);
     // What the per-torrent Network choice does to it (frostwire/frostwire#1304), plain text
     add(TorrentNetworkChoice.plainNote(TorrentNetworkChoice.mixedModeNote()));
-    add(TorrentNetworkChoice.plainNote(TorrentNetworkChoice.clearnetNote()));
     add(getHorizontalSeparator());
 
     // The network of torrents and magnets nobody chose one for, metadata download included

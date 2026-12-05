@@ -17,16 +17,22 @@ import java.util.Locale;
  * understand (a newer build may write modes an older one has never heard of; the older one must
  * fall back to the default, never fail).
  *
- * <p>This is the policy only. Nothing enforces it yet; see {@code
- * I2P_PEX_AND_NETWORK_SELECTION_DESIGN.md} for the enforcement points. Immutable and safe to share
- * between threads.
+ * <p>The engine expresses the mode to libtorrent with its per-torrent network flags when the
+ * torrent is added (see {@link TorrentNetworkFlags}); changing the mode of a running torrent
+ * removes it and adds it again. Immutable and safe to share between threads.
  */
 public enum TorrentNetworkMode {
-  /** Clearnet and I2P peers, trackers and discovery, as before. The default. */
+  /**
+   * Both networks, as before the choice existed (libtorrent's automatic policy, so the global
+   * "allow mixed mode" setting still applies to a torrent that is I2P by itself). The default.
+   */
   MIXED,
-  /** I2P peers and I2P trackers only. Must fail closed: no clearnet peers, trackers, DHT, LSD. */
+  /**
+   * I2P peers and I2P trackers only, enforced by libtorrent: no clearnet peers, trackers, DHT, web
+   * seeds or LSD. The engine also keeps it paused while I2P is not usable (fail closed).
+   */
   I2P_ONLY,
-  /** Clearnet peers only; I2P peers are never added for this torrent. */
+  /** Clearnet only, enforced by libtorrent: no I2P peers, and no I2P tracker announces. */
   CLEARNET_ONLY;
 
   /** The mode of a torrent that has no stored choice. */

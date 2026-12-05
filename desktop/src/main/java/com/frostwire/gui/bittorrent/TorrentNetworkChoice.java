@@ -56,15 +56,14 @@ public final class TorrentNetworkChoice {
     }
   }
 
-  /** What the choice does, in plain text. The Clearnet only text says it is best effort. */
+  /** What the choice does, in plain text. */
   public static String tooltip(TorrentNetworkMode mode) {
     switch (mode == null ? TorrentNetworkMode.DEFAULT : mode) {
       case I2P_ONLY:
         return I18n.tr(
-            "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P), and web seeds are not used. While any torrent is I2P only, mixed mode is off for all torrents.");
+            "Only use I2P peers. Needs the I2P router running (status bar or Options > I2P). The regular internet is never used: no web seeds, trackers or DHT.");
       case CLEARNET_ONLY:
-        return I18n.tr(
-            "Only use regular internet peers. Best effort: FrostWire does not refuse I2P peers for this torrent yet.");
+        return I18n.tr("Only use regular internet peers. I2P peers are refused for this torrent.");
       default:
         return I18n.tr("Use regular internet and I2P peers, as FrostWire always has.");
     }
@@ -85,16 +84,10 @@ public final class TorrentNetworkChoice {
     }
   }
 
-  /** Options > I2P: what an I2P only torrent does to the mixed mode checkbox above. */
+  /** Options > I2P: what the mixed mode checkbox above does not change. */
   public static String mixedModeNote() {
     return I18n.tr(
-        "While a torrent is set to I2P only, mixed mode stays off for all torrents, whatever is checked here.");
-  }
-
-  /** Options > I2P: what Clearnet only does and does not promise. */
-  public static String clearnetNote() {
-    return I18n.tr(
-        "A torrent set to Clearnet only is best effort: I2P peers are not refused for it yet.");
+        "The mixed mode setting above does not change torrents set to I2P only or Clearnet only: each keeps its own network.");
   }
 
   /** A read-only, wrapping plain-text note for an options pane (never an HTML label). */

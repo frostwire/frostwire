@@ -77,7 +77,16 @@ public final class BTDownload implements BittorrentDownload {
   private static final String EXTRA_DATA_KEY = "extra_data";
   static final String WAS_PAUSED_EXTRA_KEY = "was_paused";
   private final BTEngine engine;
-  private final TorrentHandle th;
+
+  /**
+   * The libtorrent handle. Replaced by {@link #rebind} when the engine removes the torrent and adds
+   * it again to change its network flags, which libtorrent only reads at add time.
+   */
+  private volatile TorrentHandle th;
+
+  /** The torrent's canonical hash, read once: a removed torrent's handle cannot give it. */
+  private final String canonicalHash;
+
   private final File savePath;
   private final Date created;
   private final PiecesTracker piecesTracker;
@@ -123,7 +132,9 @@ public final class BTDownload implements BittorrentDownload {
     this.extra = createExtra();
     this.paymentOptions = loadPaymentOptions(ti);
     this.innerListener = new InnerListener();
+    this.canonicalHash = engine.canonicalInfoHash(th);
     engine.addDownloadListener(th, innerListener);
+    engine.trackDownload(canonicalHash, this);
     try {
       // Backfill resume for torrents that never persist it otherwise
       // (zero-piece torrents never check, born-complete seeds may never
@@ -767,6 +778,7 @@ public final class BTDownload implements BittorrentDownload {
       }
     } else {
       engine.removeDownloadListener(innerListener);
+      engine.untrackDownload(canonicalHash, this);
     }
     if (deleteTorrent) {
       File torrent = engine.readTorrentPath(infoHash);
@@ -882,8 +894,25 @@ public final class BTDownload implements BittorrentDownload {
     doResumeData(true);
   }
 
+  /**
+   * Follows the torrent to its new libtorrent handle after the engine removed it and added it again
+   * (its network mode changed). The download, its listener and its extras stay the same, so the
+   * rows that show it keep working. Called by the engine, off the UI thread.
+   */
+  void rebind(TorrentHandle newHandle) {
+    this.th = newHandle;
+    invalidateStatusCache();
+    engine.addDownloadListener(newHandle, innerListener);
+  }
+
   private void torrentRemoved() {
     engine.removeDownloadListener(innerListener);
+    if (!removing && engine.isReAdding(canonicalHash)) {
+      // Not a removal: the engine adds the torrent again and rebinds this download to it. Nothing
+      // is forgotten, deleted or announced to the listener.
+      return;
+    }
+    engine.untrackDownload(canonicalHash, this);
     engine.forgetDownloadExtra(extra);
     if (parts != null) {
       //noinspection ResultOfMethodCallIgnored

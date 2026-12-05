@@ -59,7 +59,6 @@ public final class BTEngine extends SessionManager {
   private static final int[] INNER_LISTENER_TYPES =
       new int[] {
         ADD_TORRENT.swig(),
-        METADATA_RECEIVED.swig(),
         I2P.swig(),
         LISTEN_SUCCEEDED.swig(),
         LISTEN_FAILED.swig(),
@@ -114,6 +113,7 @@ public final class BTEngine extends SessionManager {
   void markRemoved(String infoHash) {
     if (infoHash != null) {
       removedTorrents.add(infoHash);
+      reAddAlertsToSwallow.remove(infoHash);
       forgetNetworkMode(infoHash);
     }
   }
@@ -137,14 +137,6 @@ public final class BTEngine extends SessionManager {
   private volatile TorrentNetworkPolicyStore networkPolicy;
 
   /**
-   * What the user chose for "allow mixed mode (I2P + regular peers)", whatever the session has now:
-   * while a torrent is {@link TorrentNetworkMode#I2P_ONLY} the session setting is forced off (it is
-   * session-wide, so a mixed session cannot keep an I2P-only torrent I2P-only) and this is what
-   * comes back when none is left.
-   */
-  private volatile boolean userAllowI2pMixed;
-
-  /**
    * Torrents whose network mode the user chose as Mixed while adding them, until they are added.
    * Mixed is not stored (it is the default mode), so without this a Mixed choice would be taken for
    * "no choice" and replaced by the default for new torrents.
@@ -152,17 +144,29 @@ public final class BTEngine extends SessionManager {
   private final Set<String> explicitMixedChoices = ConcurrentHashMap.newKeySet();
 
   /**
-   * Canonical hashes of magnets whose metadata is being fetched over I2P only right now, and how
-   * many such fetches run: they count as I2P only torrents (mixed mode off, no web seeds, held back
-   * without I2P) although the policy store does not know them.
+   * Canonical hashes of magnets whose metadata is being fetched over I2P only right now: they count
+   * as I2P only torrents (held back without I2P) although the policy store does not know them.
    */
   private final Set<String> i2pMetadataFetches = ConcurrentHashMap.newKeySet();
 
-  private final java.util.concurrent.atomic.AtomicInteger i2pMetadataFetchCount =
-      new java.util.concurrent.atomic.AtomicInteger();
-
   /** Canonical hash to why an I2P only torrent is paused by the engine. */
   private final Map<String, String> networkBlocked = new ConcurrentHashMap<>();
+
+  /**
+   * The live {@link BTDownload}s of each torrent by canonical hash (the engine makes one on each
+   * update; the rows of the UI hold them). When a torrent is removed and added again to change its
+   * network flags, they all move to the new libtorrent handle, see {@link #reAddWithNetworkMode}.
+   */
+  private final Map<String, Set<BTDownload>> liveDownloads = new ConcurrentHashMap<>();
+
+  /** Canonical hashes being removed and added again for a network mode change right now. */
+  private final Set<String> reAdding = ConcurrentHashMap.newKeySet();
+
+  /** The add alerts of those re-adds that must not announce a new download: it is the same one. */
+  private final Set<String> reAddAlertsToSwallow = ConcurrentHashMap.newKeySet();
+
+  /** How long a network mode change waits for libtorrent's resume data and removal alerts. */
+  static volatile long RE_ADD_WAIT_MS = 15_000;
 
   /**
    * The last SAM bridge error libtorrent reported; cleared when the I2P settings change and after
@@ -354,7 +358,6 @@ public final class BTEngine extends SessionManager {
     // jlibtorrent 2.0.12.9 and older left a copy of the native library per start; see the class.
     StaleJlibtorrentCopies.deleteInBackground();
     loadNetworkPolicy();
-    userAllowI2pMixed = ctx.i2pAllowMixed;
     SessionParams params = loadSettings();
     settings_pack sp = params.swig().getSettings();
     sp.set_str(settings_pack.string_types.listen_interfaces.swigValue(), ctx.interfaces);
@@ -393,9 +396,7 @@ public final class BTEngine extends SessionManager {
     if (ctx.i2pEnabled && ctx.i2pHostname != null && !ctx.i2pHostname.isEmpty()) {
       sp.set_str(settings_pack.string_types.i2p_hostname.swigValue(), ctx.i2pHostname);
       sp.set_int(settings_pack.int_types.i2p_port.swigValue(), ctx.i2pPort);
-      sp.set_bool(
-          settings_pack.bool_types.allow_i2p_mixed.swigValue(),
-          effectiveAllowI2pMixed(ctx.i2pAllowMixed));
+      sp.set_bool(settings_pack.bool_types.allow_i2p_mixed.swigValue(), ctx.i2pAllowMixed);
       sp.set_int(settings_pack.int_types.i2p_inbound_quantity.swigValue(), ctx.i2pInboundQuantity);
       sp.set_int(
           settings_pack.int_types.i2p_outbound_quantity.swigValue(), ctx.i2pOutboundQuantity);
@@ -438,8 +439,6 @@ public final class BTEngine extends SessionManager {
 
   @Override
   protected void onAfterStart() {
-    // The saved session may carry allow_i2p_mixed from before an I2P only torrent existed.
-    networkPolicyQueue.execute(this::refreshMixedModeRule);
     // Initialize cached paused state on start in the background thread to avoid EDT blocking
     ThreadExecutor.startThread(
         () -> {
@@ -876,65 +875,10 @@ public final class BTEngine extends SessionManager {
     // New to the session: it gets the default mode of new torrents before libtorrent hears of it.
     prepareNewTorrentMode(canonicalInfoHash(infoHash));
     String hash = canonicalInfoHash(infoHash);
-    if (getNetworkMode(hash) == TorrentNetworkMode.I2P_ONLY) {
-      addMagnetI2pOnly(params, hash, saveDir, flags);
-      return;
-    }
-    super.download(magnetUri, saveDir, flags == null ? null : networkAddFlags(hash, flags));
-  }
-
-  /**
-   * Adds a magnet as an I2P only torrent with nothing of the clearnet in its parameters: the web
-   * seeds and peers the magnet link carries ({@code ws}, {@code x.pe}) and its non-I2P trackers
-   * would be contacted by libtorrent the moment it adds the torrent, before the policy is applied
-   * on the add alert. The I2P flag, and the pause when I2P is not usable, are part of the add.
-   */
-  private void addMagnetI2pOnly(
-      AddTorrentParams params, String hash, File saveDir, torrent_flags_t flags) {
-    stripClearnet(params);
-    // Mixed mode off before the torrent exists, not after (the queued refresh may not have run).
-    refreshMixedModeRule();
-    if (saveDir != null) {
-      params.savePath(saveDir.getAbsolutePath());
-    }
-    if (params.name() == null || params.name().isEmpty()) {
-      params.name(hash);
-    }
-    torrent_flags_t base = flags == null ? new torrent_flags_t() : flags;
-    params.flags(params.flags().or_(networkAddFlags(hash, base)));
-    swig().async_add_torrent(params.swig());
-  }
-
-  /** Removes what would make libtorrent talk to the clearnet from a magnet's parameters. */
-  static void stripClearnet(AddTorrentParams params) {
-    params.urlSeeds(new ArrayList<>());
-    params.peers(new ArrayList<>());
-    params.dhtNodes(new ArrayList<>());
-    ArrayList<String> trackers = params.trackers();
-    ArrayList<Integer> tiers = params.trackerTiers();
-    ArrayList<String> keptTrackers = new ArrayList<>();
-    ArrayList<Integer> keptTiers = new ArrayList<>();
-    for (int i = 0; i < trackers.size(); i++) {
-      if (isI2pTrackerUrl(trackers.get(i))) {
-        keptTrackers.add(trackers.get(i));
-        keptTiers.add(i < tiers.size() ? tiers.get(i) : 0);
-      }
-    }
-    params.trackers(keptTrackers);
-    params.trackerTiers(keptTiers);
-  }
-
-  /** True when the tracker URL's host is an {@code .i2p} name. */
-  static boolean isI2pTrackerUrl(String url) {
-    if (url == null) {
-      return false;
-    }
-    try {
-      String host = new java.net.URI(url.trim()).getHost();
-      return host != null && host.toLowerCase(Locale.ROOT).endsWith(".i2p");
-    } catch (Exception notAUrl) {
-      return false;
-    }
+    // The network flags are part of the add: libtorrent reads them only then, and for I2P only it
+    // then never contacts the clearnet trackers, web seeds, peers or DHT the magnet carries.
+    super.download(
+        magnetUri, saveDir, networkAddFlags(hash, flags == null ? new torrent_flags_t() : flags));
   }
 
   /**
@@ -1030,18 +974,14 @@ public final class BTEngine extends SessionManager {
           }
         };
     i2pMetadataFetches.add(hash);
-    i2pMetadataFetchCount.incrementAndGet();
     addListener(listener);
     torrent_handle th = null;
     try {
-      // Before the torrent exists: mixed mode off, so libtorrent never treats it as clearnet.
-      refreshMixedModeRule();
-      stripClearnet(params);
       params.name(FETCH_MAGNET_NAME_KEY + hash);
       params.savePath(tempDir.getAbsolutePath());
       torrent_flags_t flags = params.flags().and_(TorrentFlags.AUTO_MANAGED.inv());
       flags = flags.or_(TorrentFlags.UPLOAD_MODE).or_(TorrentFlags.STOP_WHEN_READY);
-      params.flags(flags.or_(TorrentNetworkFlags.i2pTorrent()));
+      params.flags(TorrentNetworkFlags.overrideIn(flags, TorrentNetworkMode.I2P_ONLY));
       error_code ec = new error_code();
       try {
         th = swig().add_torrent(params.swig(), ec);
@@ -1063,9 +1003,6 @@ public final class BTEngine extends SessionManager {
         swig().remove_torrent(th);
       }
       i2pMetadataFetches.remove(hash);
-      if (i2pMetadataFetchCount.decrementAndGet() == 0) {
-        networkPolicyQueue.execute(this::refreshMixedModeRule);
-      }
     }
     return data.get();
   }
@@ -1275,19 +1212,25 @@ public final class BTEngine extends SessionManager {
    * Records the torrent's network mode and writes the policy file in the background. Memory only
    * for the caller, so the EDT may call it. Returns false when the engine has not started, the hash
    * is not valid or the store is full.
+   *
+   * <p>libtorrent reads a torrent's network flags only when it is added, so when the torrent is
+   * already in the session and runs with other flags, it is removed and added again in the
+   * background ({@link #reAddWithNetworkMode}); its {@link BTDownload}s follow it.
    */
   public boolean setNetworkMode(String canonicalHash, TorrentNetworkMode mode) {
     TorrentNetworkPolicyStore store = networkPolicy;
-    if (store == null || !store.set(canonicalHash, mode)) {
+    if (store == null) {
+      return false;
+    }
+    TorrentNetworkMode previous = store.get(canonicalHash);
+    if (!store.set(canonicalHash, mode)) {
       return false;
     }
     String key = TorrentNetworkPolicyStore.canonicalKey(canonicalHash, null);
     networkPolicyQueue.execute(
         () -> {
           flushNetworkPolicy();
-          // First, so the session is not mixed for the moment the torrent turns I2P only.
-          refreshMixedModeRule();
-          enforceNetworkPolicy(key);
+          enforceNetworkPolicy(key, previous);
         });
     return true;
   }
@@ -1376,53 +1319,16 @@ public final class BTEngine extends SessionManager {
     explicitMixedChoices.remove(canonicalHash);
     // Added again later with another mode, the torrent must not still look held back.
     networkBlocked.remove(canonicalHash);
-    networkPolicyQueue.execute(
-        () -> {
-          flushNetworkPolicy();
-          refreshMixedModeRule();
-        });
-  }
-
-  /** The value {@code allow_i2p_mixed} must have: the user's, unless a torrent is I2P only. */
-  private boolean effectiveAllowI2pMixed(boolean userChoice) {
-    TorrentNetworkPolicyStore store = networkPolicy;
-    return userChoice
-        && i2pMetadataFetchCount.get() == 0
-        && (store == null || !store.hasAny(TorrentNetworkMode.I2P_ONLY));
-  }
-
-  /** Puts {@code allow_i2p_mixed} where {@link #effectiveAllowI2pMixed} says. Engine threads. */
-  private void refreshMixedModeRule() {
-    try {
-      SettingsPack current = swig() == null ? null : settings();
-      if (current == null) {
-        return;
-      }
-      int key = settings_pack.bool_types.allow_i2p_mixed.swigValue();
-      boolean wanted = effectiveAllowI2pMixed(userAllowI2pMixed);
-      if (current.getBoolean(key) != wanted) {
-        // Not applySettings(): that would record this as the user's choice.
-        super.applySettings(new SettingsPack().setBoolean(key, wanted));
-        LOG.info("I2P mixed mode is now " + wanted + " (user's choice: " + userAllowI2pMixed + ")");
-      }
-    } catch (Throwable t) {
-      LOG.warn("BTEngine.refreshMixedModeRule() failed", t);
-    }
+    networkPolicyQueue.execute(this::flushNetworkPolicy);
   }
 
   /**
-   * Settings applied from the Options window and elsewhere. The mixed mode choice is remembered,
-   * and kept off in the session while a torrent is I2P only.
+   * Settings applied from the Options window and elsewhere. A new I2P router address gives I2P only
+   * torrents a new chance. The mixed mode setting is the user's own: it is not touched by the
+   * per-torrent network flags.
    */
   @Override
   public void applySettings(SettingsPack sp) {
-    if (sp != null) {
-      int key = settings_pack.bool_types.allow_i2p_mixed.swigValue();
-      if (sp.swig().has_val(key)) {
-        userAllowI2pMixed = sp.getBoolean(key);
-        sp.setBoolean(key, effectiveAllowI2pMixed(userAllowI2pMixed));
-      }
-    }
     super.applySettings(sp);
     if (sp != null
         && (sp.swig().has_val(settings_pack.string_types.i2p_hostname.swigValue())
@@ -1477,37 +1383,36 @@ public final class BTEngine extends SessionManager {
   }
 
   /**
-   * The flags to add a torrent with: {@code base}, plus the I2P torrent flag when the torrent is
-   * {@link TorrentNetworkMode#I2P_ONLY}, so libtorrent never sees it as a clearnet torrent, not
-   * even for the moment before {@link #applyNetworkPolicy}. Other modes get {@code base} as is.
+   * The flags to add a torrent with: {@code base} with the network flags of the torrent's mode (see
+   * {@link TorrentNetworkFlags}), which libtorrent reads only now, and paused when the torrent is
+   * {@link TorrentNetworkMode#I2P_ONLY} and no I2P is usable, so it never runs, not even for a
+   * moment.
    */
   torrent_flags_t networkAddFlags(String canonicalHash, torrent_flags_t base) {
-    if (getNetworkMode(canonicalHash) != TorrentNetworkMode.I2P_ONLY) {
-      return base;
+    TorrentNetworkMode mode = getNetworkMode(canonicalHash);
+    torrent_flags_t flags = TorrentNetworkFlags.overrideIn(base, mode);
+    if (mode == TorrentNetworkMode.I2P_ONLY && i2pBlockReason() != null) {
+      flags = flags.or_(TorrentFlags.PAUSED);
     }
-    // The queued refresh in setNetworkMode() may not have run yet: the torrent is added right
-    // after,
-    // and with the user's mixed mode still on libtorrent would announce it to the DHT and clearnet
-    // trackers. This runs on the adding thread, never the EDT.
-    refreshMixedModeRule();
-    torrent_flags_t flags = base.or_(TorrentNetworkFlags.i2pTorrent());
-    // Held back (no I2P to use): added paused, so it never runs, not even for a moment.
-    return i2pBlockReason() == null ? flags : flags.or_(TorrentFlags.PAUSED);
+    return flags;
   }
 
   /**
-   * Brings one torrent's libtorrent state in line with its network mode: I2P only means the I2P
-   * torrent flag and no web seeds (libtorrent contacts web seeds over the clearnet whatever the
-   * flag says); any other mode clears a flag left over from an earlier I2P only choice. A torrent
-   * that is natively I2P (its own {@code .i2p} tracker) keeps the flag. Idempotent; runs on engine
-   * threads, never the EDT.
+   * Brings one torrent's pause in line with its network mode. The networks themselves are enforced
+   * by libtorrent through the flags the torrent was added with; what is left for the engine is to
+   * fail closed: an I2P only torrent never runs while I2P is not configured or its SAM bridge is
+   * unusable, and a torrent held back earlier runs again when that ends (unless the user paused it
+   * by hand). Idempotent; runs on engine threads, never the EDT.
    */
   void applyNetworkPolicy(TorrentHandle th) {
+    applyNetworkPolicy(th, th == null ? null : canonicalInfoHash(th));
+  }
+
+  private void applyNetworkPolicy(TorrentHandle th, String hash) {
     try {
       if (th == null || !th.isValid()) {
         return;
       }
-      String hash = canonicalInfoHash(th);
       TorrentNetworkMode mode = getNetworkMode(hash);
       if (mode != TorrentNetworkMode.I2P_ONLY
           && hash != null
@@ -1515,14 +1420,6 @@ public final class BTEngine extends SessionManager {
         mode = TorrentNetworkMode.I2P_ONLY;
       }
       if (mode == TorrentNetworkMode.I2P_ONLY) {
-        boolean newlyI2p = false;
-        if (!TorrentNetworkFlags.isI2pTorrent(th)) {
-          th.setFlags(TorrentNetworkFlags.i2pTorrent(), TorrentNetworkFlags.i2pTorrent());
-          newlyI2p = true;
-        }
-        for (String seed : th.urlSeeds()) {
-          th.removeUrlSeed(seed);
-        }
         String reason = i2pBlockReason();
         if (reason != null) {
           // Fail closed: no I2P to talk through means no talking at all, never the clearnet.
@@ -1533,13 +1430,6 @@ public final class BTEngine extends SessionManager {
           th.pause();
           return;
         }
-        if (newlyI2p) {
-          dropClearnetPeers(th);
-        }
-      } else if (TorrentNetworkFlags.isI2pTorrent(th)
-          && !hasI2pTracker(th)
-          && !networkPolicyUnreadable()) {
-        th.unsetFlags(TorrentNetworkFlags.i2pTorrent());
       }
       if (hash != null && networkBlocked.remove(hash) != null) {
         // We held it back and nothing does now (I2P came up, or the mode changed). A torrent the
@@ -1561,24 +1451,6 @@ public final class BTEngine extends SessionManager {
   private boolean networkPolicyUnreadable() {
     TorrentNetworkPolicyStore store = networkPolicy;
     return store != null && store.wasUnreadable();
-  }
-
-  /**
-   * The I2P torrent flag only keeps a torrent from making or accepting clearnet connections from
-   * now on: the ones a running torrent already has stay, and the user's address stays in the swarm
-   * under an "I2P only" label. Pausing disconnects every peer and resuming makes new connections,
-   * which follow the flag. A torrent that is paused (by the user, or held back) is left alone.
-   */
-  private void dropClearnetPeers(TorrentHandle th) {
-    try {
-      if (th.status(true).flags().and_(TorrentFlags.PAUSED).nonZero()) {
-        return;
-      }
-      th.pause();
-      th.resume();
-    } catch (Throwable t) {
-      LOG.warn("BTEngine.dropClearnetPeers() failed", t);
-    }
   }
 
   /**
@@ -1668,35 +1540,266 @@ public final class BTEngine extends SessionManager {
   }
 
   /**
-   * True when one of the torrent's trackers is an {@code .i2p} host. libtorrent flags such torrents
-   * itself (a magnet with one, resume data of one), and the flag is then not ours to clear.
+   * Applies the network mode of the torrent with this canonical hash, if it is in the session: when
+   * libtorrent runs it with other network flags than its mode needs it is removed and added again,
+   * else only its pause is brought in line. {@code previous} is the mode it had, which comes back
+   * when the torrent cannot be added again.
    */
-  private static boolean hasI2pTracker(TorrentHandle th) {
-    try {
-      for (AnnounceEntry tracker : th.trackers()) {
-        String host = java.net.URI.create(tracker.url()).getHost();
-        if (host != null && host.toLowerCase(Locale.ROOT).endsWith(".i2p")) {
-          return true;
+  private void enforceNetworkPolicy(String canonicalHash, TorrentNetworkMode previous) {
+    if (swig() == null || canonicalHash == null) {
+      return;
+    }
+    for (TorrentHandle th : getTorrentHandles()) {
+      if (!canonicalHash.equals(canonicalInfoHash(th))) {
+        continue;
+      }
+      TorrentNetworkMode mode = getNetworkMode(canonicalHash);
+      boolean needsReAdd;
+      try {
+        needsReAdd = TorrentNetworkFlags.needsReAdd(mode, TorrentNetworkFlags.currentOf(th));
+      } catch (Throwable unreadable) {
+        LOG.warn("BTEngine: cannot read the networks of " + canonicalHash, unreadable);
+        needsReAdd = false;
+      }
+      if (needsReAdd && !reAddWithNetworkMode(th, canonicalHash, mode)) {
+        // It still runs with its old flags: its mode must say so, never promise what it is not.
+        TorrentNetworkPolicyStore store = networkPolicy;
+        if (store != null) {
+          store.set(canonicalHash, previous);
+          flushNetworkPolicy();
         }
       }
-    } catch (Throwable unreadable) {
-      // a tracker URL libtorrent accepts but java.net does not: keep the flag, fail closed
-      return true;
+      applyNetworkPolicyOfHash(canonicalHash);
     }
-    return false;
   }
 
   /**
-   * Applies the network policy of the torrent with this canonical hash, if it is in the session.
+   * A torrent that was added with other network flags than its mode has now (the mode changed
+   * between the add and its alert, when no running torrent existed to change) is fixed in the
+   * background like any mode change. Not with an unreadable policy file: every torrent then looks
+   * like the default, which is not a choice to enforce.
    */
-  private void enforceNetworkPolicy(String canonicalHash) {
-    if (swig() == null) {
+  private void checkNetworkFlagsOfAdded(TorrentHandle th, String hash) {
+    if (hash == null || networkPolicyUnreadable()) {
       return;
     }
+    try {
+      PeerNetworks current = TorrentNetworkFlags.currentOf(th);
+      if (TorrentNetworkFlags.needsReAdd(getNetworkMode(hash), current)) {
+        TorrentNetworkMode was = TorrentNetworkFlags.modeOf(current);
+        networkPolicyQueue.execute(() -> enforceNetworkPolicy(hash, was));
+      }
+    } catch (Throwable t) {
+      LOG.warn("BTEngine.checkNetworkFlagsOfAdded() failed", t);
+    }
+  }
+
+  /** Applies the pause rule to the (possibly new) handle of the torrent. */
+  private void applyNetworkPolicyOfHash(String canonicalHash) {
     for (TorrentHandle th : getTorrentHandles()) {
       if (canonicalHash.equals(canonicalInfoHash(th))) {
         applyNetworkPolicy(th);
       }
+    }
+  }
+
+  void trackDownload(String canonicalHash, BTDownload dl) {
+    if (canonicalHash != null) {
+      liveDownloads.computeIfAbsent(canonicalHash, k -> ConcurrentHashMap.newKeySet()).add(dl);
+    }
+  }
+
+  void untrackDownload(String canonicalHash, BTDownload dl) {
+    if (canonicalHash != null) {
+      liveDownloads.computeIfPresent(
+          canonicalHash,
+          (k, set) -> {
+            set.remove(dl);
+            return set.isEmpty() ? null : set;
+          });
+    }
+  }
+
+  /** Whether the torrent is being removed and added again for a network mode change. */
+  boolean isReAdding(String canonicalHash) {
+    return canonicalHash != null && reAdding.contains(canonicalHash);
+  }
+
+  /**
+   * Changes the network flags of a running torrent, which libtorrent reads only when it is added:
+   * saves its resume data, removes it keeping the files, and adds it again from that resume data
+   * with the flags of {@code mode}. The save path, file priorities and selection, trackers, paused
+   * state and progress come back from the resume data, the download extras stay in memory, and
+   * every {@link BTDownload} of the torrent moves to the new handle, so the rows that show them
+   * keep working. Blocks until libtorrent answers: engine threads only, never the EDT.
+   *
+   * <p>When the torrent cannot be added with the new flags it is added again with the old ones, so
+   * it is never lost.
+   *
+   * @return true when the torrent now runs with the flags of {@code mode}
+   */
+  boolean reAddWithNetworkMode(TorrentHandle th, String hash, TorrentNetworkMode mode) {
+    if (!reAdding.add(hash)) {
+      return false;
+    }
+    try {
+      byte[] resume = captureResumeData(th);
+      if (resume == null) {
+        LOG.warn("BTEngine: no resume data of " + hash + ", not changing its network mode");
+        return false;
+      }
+      if (!removeAndWait(th)) {
+        LOG.warn("BTEngine: " + hash + " did not leave the session, not changing its network mode");
+        return false;
+      }
+      if (isRemoved(hash)) {
+        return false; // the user removed it meanwhile
+      }
+      TorrentHandle added = addFromResumeData(resume, hash, TorrentFlagsOverride.of(mode));
+      boolean changed = added != null;
+      if (added == null) {
+        LOG.warn("BTEngine: cannot add " + hash + " as " + mode + ", adding it as it was");
+        added = addFromResumeData(resume, hash, TorrentFlagsOverride.KEEP);
+      }
+      if (added == null) {
+        LOG.error("BTEngine: " + hash + " could not be added again, it is gone from the session");
+        return false;
+      }
+      Set<BTDownload> downloads = liveDownloads.get(hash);
+      if (downloads != null) {
+        for (BTDownload dl : downloads) {
+          dl.rebind(added);
+        }
+      }
+      applyNetworkPolicy(added, hash);
+      return changed;
+    } catch (Throwable t) {
+      LOG.error("BTEngine.reAddWithNetworkMode() failed for " + hash, t);
+      return false;
+    } finally {
+      reAdding.remove(hash);
+    }
+  }
+
+  /** What to do with the network flags of resume data being added again. */
+  private record TorrentFlagsOverride(TorrentNetworkMode mode) {
+    static final TorrentFlagsOverride KEEP = new TorrentFlagsOverride(null);
+
+    static TorrentFlagsOverride of(TorrentNetworkMode mode) {
+      return new TorrentFlagsOverride(mode == null ? TorrentNetworkMode.DEFAULT : mode);
+    }
+  }
+
+  /** libtorrent's resume data of the torrent, with its info dictionary; null if it did not come. */
+  private byte[] captureResumeData(TorrentHandle th) {
+    final torrent_handle target = th.swig();
+    final java.util.concurrent.atomic.AtomicReference<byte[]> data =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    final CountDownLatch done = new CountDownLatch(1);
+    AlertListener listener =
+        new AlertListener() {
+          @Override
+          public int[] types() {
+            return new int[] {SAVE_RESUME_DATA.swig(), SAVE_RESUME_DATA_FAILED.swig()};
+          }
+
+          @Override
+          public void alert(Alert<?> alert) {
+            torrent_handle h = ((TorrentAlert<?>) alert).swig().getHandle();
+            if (h == null || !h.op_eq(target)) {
+              return;
+            }
+            if (alert.type().equals(SAVE_RESUME_DATA)) {
+              try {
+                add_torrent_params p = ((SaveResumeDataAlert) alert).params().swig();
+                data.set(
+                    Vectors.byte_vector2bytes(add_torrent_params.write_resume_data(p).bencode()));
+              } catch (Throwable e) {
+                LOG.error("Error serializing the resume data for a network change", e);
+              }
+            }
+            done.countDown();
+          }
+        };
+    addListener(listener);
+    try {
+      th.saveResumeData(TorrentHandle.SAVE_INFO_DICT);
+      if (!done.await(RE_ADD_WAIT_MS, TimeUnit.MILLISECONDS)) {
+        return null;
+      }
+      return data.get();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return null;
+    } finally {
+      removeListener(listener);
+    }
+  }
+
+  /** Removes the torrent keeping its files, and waits for libtorrent to say it is gone. */
+  private boolean removeAndWait(TorrentHandle th) {
+    final torrent_handle target = th.swig();
+    final CountDownLatch gone = new CountDownLatch(1);
+    AlertListener listener =
+        new AlertListener() {
+          @Override
+          public int[] types() {
+            return new int[] {TORRENT_REMOVED.swig()};
+          }
+
+          @Override
+          public void alert(Alert<?> alert) {
+            torrent_handle h = ((TorrentAlert<?>) alert).swig().getHandle();
+            if (h != null && h.op_eq(target)) {
+              gone.countDown();
+            }
+          }
+        };
+    addListener(listener);
+    try {
+      remove(th);
+      return gone.await(RE_ADD_WAIT_MS, TimeUnit.MILLISECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    } finally {
+      removeListener(listener);
+    }
+  }
+
+  /**
+   * Adds a torrent from resume data with its network flags set by {@code override}: the mode's, or
+   * the resume data's own for {@link TorrentFlagsOverride#KEEP}. Returns the new handle, or null
+   * when libtorrent refuses it.
+   */
+  private TorrentHandle addFromResumeData(
+      byte[] resume, String hash, TorrentFlagsOverride override) {
+    AddTorrentParams params = AddTorrentParams.readResumeData(resume);
+    torrent_flags_t flags = params.flags();
+    if (override.mode() != null) {
+      flags = TorrentNetworkFlags.overrideIn(flags, override.mode());
+      if (override.mode() == TorrentNetworkMode.I2P_ONLY && i2pBlockReason() != null) {
+        // Held back (no I2P to use): it never runs, not even for a moment.
+        flags = flags.or_(TorrentFlags.PAUSED).and_(TorrentFlags.AUTO_MANAGED.inv());
+      }
+    }
+    params.flags(flags);
+    reAddAlertsToSwallow.add(hash);
+    error_code ec = new error_code();
+    try {
+      torrent_handle h = swig().add_torrent(params.swig(), ec);
+      if (ec.value() != 0 || h == null || !h.is_valid()) {
+        reAddAlertsToSwallow.remove(hash);
+        LOG.warn("BTEngine: libtorrent refused " + hash + ": " + ec.message());
+        return null;
+      }
+      return new TorrentHandle(h);
+    } catch (Throwable t) {
+      reAddAlertsToSwallow.remove(hash);
+      LOG.warn("BTEngine: cannot add " + hash, t);
+      return null;
+    } finally {
+      ec.delete();
     }
   }
 
@@ -1737,6 +1840,14 @@ public final class BTEngine extends SessionManager {
       String hash = canonicalInfoHash(th.torrentFile());
       if (hash != null) {
         return hash;
+      }
+    } catch (Throwable ignored) {
+      // no metadata (yet): the handle's hashes, in the same v1-first order as above
+    }
+    try {
+      String fromHashes = canonicalInfoHash(th.infoHashes());
+      if (fromHashes != null) {
+        return fromHashes;
       }
     } catch (Throwable ignored) {
       // fall back to the handle hash
@@ -2161,6 +2272,71 @@ public final class BTEngine extends SessionManager {
     }
   }
 
+  /**
+   * Adds a torrent from its metadata and, when there is one, its resume data. Same as jlibtorrent's
+   * own, except for the network flags: libtorrent reads them only at the add and a resume file has
+   * its own, which would win, so the flags are set here from the torrent's mode in the policy store
+   * (authoritative: a resume file saved before the user changed the mode must not undo the change).
+   * The one exception is a policy file that could not be read at start: every torrent then looks
+   * like the default, which is not what the user chose, so the flags of the resume data stay and an
+   * I2P only torrent can never turn clearnet because of a damaged file.
+   */
+  @Override
+  public void download(
+      TorrentInfo ti,
+      File saveDir,
+      File resumeFile,
+      Priority[] priorities,
+      List<TcpEndpoint> peers,
+      torrent_flags_t flags) {
+    if (swig() == null) {
+      return;
+    }
+    if (!ti.isValid()) {
+      throw new IllegalArgumentException("torrent info not valid");
+    }
+    torrent_handle existing = swig().find_torrent(ti.swig().info_hash());
+    if (existing != null && existing.is_valid()) {
+      super.download(ti, saveDir, resumeFile, priorities, peers, flags); // only the priorities
+      return;
+    }
+    AddTorrentParams params = null;
+    if (resumeFile != null && resumeFile.isFile() && resumeFile.canRead()) {
+      try {
+        params = AddTorrentParams.readResumeData(FileUtils.readFileToByteArray(resumeFile));
+      } catch (Throwable e) {
+        LOG.warn("BTEngine.download(): unable to read the resume data " + resumeFile, e);
+      }
+    }
+    if (params == null) {
+      params = AddTorrentParams.createInstance();
+    }
+    add_torrent_params p = params.swig();
+    params.torrentInfo(ti);
+    if (saveDir != null) {
+      p.setSave_path(saveDir.getAbsolutePath());
+    }
+    if (peers != null && !peers.isEmpty()) {
+      tcp_endpoint_vector v = new tcp_endpoint_vector();
+      for (TcpEndpoint endpoint : peers) {
+        v.add(endpoint.swig());
+      }
+      p.set_peers(v);
+    }
+    torrent_flags_t all = p.getFlags().or_(flags);
+    String hash = canonicalInfoHash(ti);
+    if (!networkPolicyUnreadable()) {
+      PeerNetworks resumed = PeerNetworks.fromFlags(p.getFlags());
+      TorrentNetworkMode mode = getNetworkMode(hash);
+      all = TorrentNetworkFlags.overrideIn(all, mode);
+      if (TorrentNetworkFlags.needsReAdd(mode, resumed)) {
+        LOG.info("BTEngine.download(): " + hash + " resumes as " + mode + ", not as " + resumed);
+      }
+    }
+    p.setFlags(all);
+    swig().async_add_torrent(p);
+  }
+
   private void download(
       TorrentInfo ti,
       File saveDir,
@@ -2344,15 +2520,18 @@ public final class BTEngine extends SessionManager {
           TorrentAlert<?> torrentAlert = (TorrentAlert<?>) alert;
           // Before anyone hears of the torrent: restored and magnet torrents included.
           applyNetworkPolicy(torrentAlert.handle());
+          String addedHash = canonicalInfoHash(torrentAlert.handle());
+          if (addedHash != null && reAddAlertsToSwallow.remove(addedHash)) {
+            // The same download added again for a network mode change: its rows follow it, see
+            // BTDownload.rebind. Announcing it would show it twice.
+            break;
+          }
+          checkNetworkFlagsOfAdded(torrentAlert.handle(), addedHash);
           fireDownloadAdded(torrentAlert);
           runNextRestoreDownloadTask();
           break;
         case I2P:
           onI2pAlert((I2pAlert) alert);
-          break;
-        case METADATA_RECEIVED:
-          // A magnet's web seeds only exist once its metadata does.
-          applyNetworkPolicy(((TorrentAlert<?>) alert).handle());
           break;
         case LISTEN_SUCCEEDED:
           onListenSucceeded((ListenSucceededAlert) alert);
