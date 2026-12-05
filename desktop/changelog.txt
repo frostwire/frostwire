@@ -58,6 +58,7 @@ FrostWire 7.2.0 DEC/03/2026
    - fix:on Windows, FrostWire now recognizes a connected VPN from its network adapter (WireGuard based VPNs such as NordLynx, Mullvad, Proton, Surfshark and others, TAP and Wintun adapters, corporate clients), so VPN-Drop protection no longer holds BitTorrent back with "VPN Off: BitTorrent disabled" while your VPN is connected
    - fix:when VPN-Drop protection holds BitTorrent back, the message says that FrostWire does not detect a VPN connection (it used to say your VPN is disconnected, even when it was connected) and tells you to choose "Disable VPN-Drop protection" and where to turn it back on
    - fix:an I2P only torrent added right after choosing it can no longer reach the DHT or clearnet trackers for a moment while the I2P mixed mode setting is still on
+   - fix:the built-in I2P router no longer says it started, and points FrostWire at it, when another program already uses its local ports; it reports the port in use instead
    - fix:choosing I2P only for a torrent that is already downloading now ends its clearnet connections right away, so your address does not stay in the swarm under an 'I2P only' label
    - fix:an I2P only torrent held back because the I2P router was still starting now starts by itself once the router is up, instead of staying on hold until FrostWire is restarted
    - fix:a damaged or unreadable I2P/clearnet choice file no longer turns torrents you set to I2P only into clearnet torrents at the next start, and the file is replaced in one step so a crash cannot lose it

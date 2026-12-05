@@ -20,6 +20,26 @@ import org.junit.jupiter.api.io.TempDir;
 
 class EmbeddedI2pRunnerTest {
 
+  /**
+   * Another program on the SAM port: the runner must refuse before it starts a router, not report
+   * "started" because something answers on the port.
+   */
+  @Test
+  void startRefusesAPortThatAnotherProgramHolds(@TempDir File dir) throws Exception {
+    try (java.net.ServerSocket stranger =
+        new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+      EmbeddedI2pRunner runner = new EmbeddedI2pRunner(dir, stranger.getLocalPort(), 0);
+      try {
+        java.io.IOException e =
+            org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, runner::start);
+        assertTrue(e.getMessage().contains("already in use"), e.getMessage());
+        assertFalse(new File(dir, "hosts.txt").exists(), "nothing was set up");
+      } finally {
+        runner.stop();
+      }
+    }
+  }
+
   @Test
   void theResourceIndexListsTheReseedCertificatesAndHostsTxt() throws Exception {
     List<String> paths = EmbeddedI2pRunner.resourcePaths();

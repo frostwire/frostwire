@@ -64,6 +64,11 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
 
   @Override
   public synchronized void start() throws Exception {
+    // Before anything is started: if another program holds a port, the SAM bridge fails in its own
+    // thread, waitForPort() connects to that program and FrostWire would call the router started
+    // and point libtorrent (and the user's traffic) at a stranger.
+    requireFreePort(samPort, "SAM bridge");
+    requireFreePort(i2cpPort, "I2CP");
     prepareBaseDir(baseDir);
     String dir = baseDir.getAbsolutePath();
     for (String key :
@@ -165,6 +170,23 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
       }
     }
     return paths;
+  }
+
+  /**
+   * Fails when something already listens on {@code 127.0.0.1:port} (or the port cannot be bound).
+   *
+   * @param port the TCP port to probe
+   * @param what what the port is for, for the message
+   * @throws IOException if the port is taken
+   */
+  static void requireFreePort(int port, String what) throws IOException {
+    try (java.net.ServerSocket probe = new java.net.ServerSocket()) {
+      probe.setReuseAddress(false);
+      probe.bind(new InetSocketAddress("127.0.0.1", port));
+    } catch (IOException e) {
+      throw new IOException(
+          "The " + what + " port " + port + " is already in use by another program", e);
+    }
   }
 
   private static void waitForPort(int port, long timeoutMs) throws IOException {
