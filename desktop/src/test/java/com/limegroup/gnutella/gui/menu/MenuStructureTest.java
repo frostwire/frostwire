@@ -104,6 +104,12 @@ class MenuStructureTest {
   }
 
   @Test
+  void theHelpMenuOffersTheOpenSourceLicenses() throws Exception {
+    List<String> items = itemTexts(bar().getMenu(3));
+    assertTrue(items.contains("Open source licenses"), items.toString());
+  }
+
+  @Test
   void theViewMenuOffersTheDisplayToggles() throws Exception {
     JMenu view = bar().getMenu(1);
     List<String> items = itemTexts(view);

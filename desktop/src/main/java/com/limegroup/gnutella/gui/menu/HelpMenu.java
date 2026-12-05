@@ -21,6 +21,7 @@ package com.limegroup.gnutella.gui.menu;
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.OpenSourceNotices;
 import com.limegroup.gnutella.gui.TipOfTheDayMediator;
 import com.limegroup.gnutella.gui.actions.AbstractAction;
 import com.limegroup.gnutella.gui.actions.OpenLinkAction;
@@ -121,6 +122,7 @@ final class HelpMenu extends AbstractMenu {
             I18n.tr("&Did you pay for FrostWire?"),
             I18n.tr("Did you pay for FrostWire? FrostWire is Free as in Free Beer. Avoid Scams.")));
     addMenuItem(new ShowTipOfTheDayAction());
+    addMenuItem(new ShowOpenSourceLicensesAction());
     if (!OSUtils.isMacOSX()) {
       addSeparator();
       addMenuItem(new ShowAboutDialogAction());
@@ -144,6 +146,19 @@ final class HelpMenu extends AbstractMenu {
 
     public void actionPerformed(ActionEvent e) {
       TipOfTheDayMediator.instance().displayTipWindow();
+    }
+  }
+
+  /**
+   * Shows the notices of the third-party software FrostWire ships, same dialog as the About window.
+   */
+  private static class ShowOpenSourceLicensesAction extends AbstractAction {
+    ShowOpenSourceLicensesAction() {
+      super(I18n.tr("Open source licenses"));
+    }
+
+    public void actionPerformed(ActionEvent e) {
+      OpenSourceNotices.showDialog(GUIMediator.getAppFrame());
     }
   }
 
