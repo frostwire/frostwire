@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P Cổng cầu SAM (thường là 7656)</string>
     <string name="i2p_allow_mixed">Cho phép Chế độ hỗn hợp</string>
     <string name="i2p_allow_mixed_summary">Cho phép I2P torrent để kết nối với cả I2P và các thiết bị ngang hàng thông thường (ít ẩn danh hơn)</string>
+    <string name="transfer_network">Mạng</string>
+    <string name="network_mixed">Hỗn hợp</string>
+    <string name="network_i2p_only">Chỉ I2P</string>
+    <string name="network_clearnet_only">Chỉ internet thông thường</string>
+    <string name="network_held">đang chờ</string>
+    <string name="network_hold_i2p_off">Đang chờ: I2P đang tắt. Hãy bật trong cài đặt I2P.</string>
+    <string name="network_hold_bridge">Đang chờ: không kết nối được bộ định tuyến I2P. Hãy kiểm tra địa chỉ trong cài đặt I2P.</string>
     <string name="i2p_advanced_settings">Cài đặt đường hầm nâng cao</string>
     <string name="i2p_inbound_quantity">Đường hầm vào</string>
     <string name="i2p_inbound_quantity_summary">Số lượng đường hầm vào [1-16] (cao hơn = ẩn danh nhiều hơn, chậm hơn)</string>

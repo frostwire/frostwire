@@ -510,6 +510,13 @@
     <string name="i2p_sam_port_summary">I2P SAM порт мосту (зазвичай 7656)</string>
     <string name="i2p_allow_mixed">Дозволити змішаний режим</string>
     <string name="i2p_allow_mixed_summary">Дозволити торрентам I2P підключатися як до I2P, так і до звичайних вузлів (менш анонімних)</string>
+    <string name="transfer_network">Мережа</string>
+    <string name="network_mixed">Змішаний</string>
+    <string name="network_i2p_only">Лише I2P</string>
+    <string name="network_clearnet_only">Лише звичайний інтернет</string>
+    <string name="network_held">призупинено</string>
+    <string name="network_hold_i2p_off">Призупинено: I2P вимкнено. Увімкніть його в налаштуваннях I2P.</string>
+    <string name="network_hold_bridge">Призупинено: маршрутизатор I2P недоступний. Перевірте його адресу в налаштуваннях I2P.</string>
     <string name="i2p_advanced_settings">Розширені налаштування тунелю</string>
     <string name="i2p_inbound_quantity">Вхідні тунелі</string>
     <string name="i2p_inbound_quantity_summary">Кількість вхідних тунелів [1-16] (вище = більше анонімності, повільніше)</string>

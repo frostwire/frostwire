@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM broport (vanligvis 7656)</string>
     <string name="i2p_allow_mixed">Tillat blandet modus</string>
     <string name="i2p_allow_mixed_summary">Tillat I2P-torrenter å koble til både I2P og vanlige jevnaldrende (mindre anonyme)</string>
+    <string name="transfer_network">Nettverk</string>
+    <string name="network_mixed">Blandet</string>
+    <string name="network_i2p_only">Kun I2P</string>
+    <string name="network_clearnet_only">Kun vanlig internett</string>
+    <string name="network_held">satt på vent</string>
+    <string name="network_hold_i2p_off">På vent: I2P er av. Slå det på i I2P-innstillingene.</string>
+    <string name="network_hold_bridge">På vent: I2P-ruteren kan ikke nås. Sjekk adressen i I2P-innstillingene.</string>
     <string name="i2p_advanced_settings">Avanserte tunnelinnstillinger</string>
     <string name="i2p_inbound_quantity">Innkommende tunneler</string>
     <string name="i2p_inbound_quantity_summary">Antall innkommende tunneler [1-16] (høyere = mer anonymitet, tregere)</string>

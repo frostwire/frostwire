@@ -514,6 +514,13 @@
     <string name="i2p_sam_port_summary">I2P SAM 桥端口（通常为 7656）</string>
     <string name="i2p_allow_mixed">允许 混合模式</string>
     <string name="i2p_allow_mixed_summary">允许用于连接到 I2P 和常规对等点的 I2P 种子（匿名程度较低）</string>
+    <string name="transfer_network">网络</string>
+    <string name="network_mixed">混合</string>
+    <string name="network_i2p_only">仅 I2P</string>
+    <string name="network_clearnet_only">仅普通互联网</string>
+    <string name="network_held">已暂缓</string>
+    <string name="network_hold_i2p_off">已暂缓：I2P 已关闭。请在 I2P 设置中开启。</string>
+    <string name="network_hold_bridge">已暂缓：无法连接 I2P 路由器。请在 I2P 设置中检查其地址。</string>
     <string name="i2p_advanced_settings">高级隧道设置</string>
     <string name="i2p_inbound_quantity">入站隧道</string>
     <string name="i2p_inbound_quantity_summary">入站隧道数量 [1-16]（较高 = 匿名程度较高，速度较慢）</string>

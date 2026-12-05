@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM brugpoort (gewoonlik 7656)</string>
     <string name="i2p_allow_mixed">Laat gemengde modus toe</string>
     <string name="i2p_allow_mixed_summary">Laat I2P-torrente toe om aan beide I2P en gewone eweknieë te koppel (minder anoniem)</string>
+    <string name="transfer_network">Netwerk</string>
+    <string name="network_mixed">Gemeng</string>
+    <string name="network_i2p_only">Net I2P</string>
+    <string name="network_clearnet_only">Net gewone internet</string>
+    <string name="network_held">in die wagstaat</string>
+    <string name="network_hold_i2p_off">In die wagstaat: I2P is af. Skakel dit aan in die I2P-instellings.</string>
+    <string name="network_hold_bridge">In die wagstaat: die I2P-router is nie bereikbaar nie. Gaan sy adres na in die I2P-instellings.</string>
     <string name="i2p_advanced_settings">Gevorderde tonnelinstellings</string>
     <string name="i2p_inbound_quantity">Inkomende tonnels</string>
     <string name="i2p_inbound_quantity_summary">Aantal inkomende tonnels [1-16] (hoër = meer anonimiteit, stadiger)</string>

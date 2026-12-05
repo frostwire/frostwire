@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM پل پورٹ (عام طور پر 7656)</string>
     <string name="i2p_allow_mixed">مکسڈ موڈ کی اجازت دیں۔</string>
     <string name="i2p_allow_mixed_summary">I2P ٹورینٹ کو I2P اور ریگولر ساتھیوں (کم گمنام) دونوں سے جڑنے کی اجازت دیں</string>
+    <string name="transfer_network">نیٹ ورک</string>
+    <string name="network_mixed">مخلوط</string>
+    <string name="network_i2p_only">صرف I2P</string>
+    <string name="network_clearnet_only">صرف عام انٹرنیٹ</string>
+    <string name="network_held">روکا ہوا</string>
+    <string name="network_hold_i2p_off">روکا ہوا: I2P بند ہے۔ اسے I2P کی ترتیبات میں آن کریں۔</string>
+    <string name="network_hold_bridge">روکا ہوا: I2P راؤٹر تک رسائی نہیں ہو رہی۔ I2P کی ترتیبات میں اس کا پتہ چیک کریں۔</string>
     <string name="i2p_advanced_settings">اعلی درجے کی سرنگ کی ترتیبات</string>
     <string name="i2p_inbound_quantity">ان باؤنڈ سرنگیں۔</string>
     <string name="i2p_inbound_quantity_summary">اندر جانے والی سرنگوں کی تعداد [1-16] (زیادہ = زیادہ گمنامی، آہستہ)</string>

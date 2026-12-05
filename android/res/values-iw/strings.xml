@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">יציאת גשר I2P SAM (בדרך כלל 7656)</string>
     <string name="i2p_allow_mixed">אפשר מצב מעורב</string>
     <string name="i2p_allow_mixed_summary">אפשר לטורנטים I2P להתחבר גם ל-I2P וגם לעמיתים רגילים (פחות אנונימיים)</string>
+    <string name="transfer_network">רשת</string>
+    <string name="network_mixed">מעורב</string>
+    <string name="network_i2p_only">I2P בלבד</string>
+    <string name="network_clearnet_only">אינטרנט רגיל בלבד</string>
+    <string name="network_held">בהמתנה</string>
+    <string name="network_hold_i2p_off">בהמתנה: I2P כבוי. הפעילו אותו בהגדרות I2P.</string>
+    <string name="network_hold_bridge">בהמתנה: לא ניתן להגיע לנתב I2P. בדקו את הכתובת שלו בהגדרות I2P.</string>
     <string name="i2p_advanced_settings">הגדרות מנהרה מתקדמות</string>
     <string name="i2p_inbound_quantity">מנהרות נכנסות</string>
     <string name="i2p_inbound_quantity_summary">מספר המנהרות הנכנסות [1-16] (גבוה יותר = יותר אנונימיות, איטי יותר)</string>

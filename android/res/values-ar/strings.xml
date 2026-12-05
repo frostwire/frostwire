@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM منفذ الجسر (عادة 7656)</string>
     <string name="i2p_allow_mixed">السماح للوضع المختلط</string>
     <string name="i2p_allow_mixed_summary">السماح للتورنت I2P بالاتصال بكل من I2P والأقران العاديين (أقل مجهولين)</string>
+    <string name="transfer_network">الشبكة</string>
+    <string name="network_mixed">مختلط</string>
+    <string name="network_i2p_only">I2P فقط</string>
+    <string name="network_clearnet_only">الإنترنت العادي فقط</string>
+    <string name="network_held">قيد الانتظار</string>
+    <string name="network_hold_i2p_off">قيد الانتظار: I2P متوقف. شغّله من إعدادات I2P.</string>
+    <string name="network_hold_bridge">قيد الانتظار: لا يمكن الوصول إلى موجّه I2P. تحقق من عنوانه في إعدادات I2P.</string>
     <string name="i2p_advanced_settings">إعدادات النفق المتقدمة</string>
     <string name="i2p_inbound_quantity">الأنفاق الداخلية</string>
     <string name="i2p_inbound_quantity_summary">عدد الأنفاق الداخلية [1-16] (أعلى = مزيد من إخفاء الهوية، أبطأ)</string>

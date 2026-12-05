@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM port bridge (de obicei 7656)</string>
     <string name="i2p_allow_mixed">Permite modul mixt</string>
     <string name="i2p_allow_mixed_summary">Permiteți torenților I2P să se conecteze atât la I2P, cât și la colegii obișnuiți (mai puțin anonimi)</string>
+    <string name="transfer_network">Rețea</string>
+    <string name="network_mixed">Mixt</string>
+    <string name="network_i2p_only">Doar I2P</string>
+    <string name="network_clearnet_only">Doar internet obișnuit</string>
+    <string name="network_held">în așteptare</string>
+    <string name="network_hold_i2p_off">În așteptare: I2P este oprit. Pornește-l în setările I2P.</string>
+    <string name="network_hold_bridge">În așteptare: routerul I2P nu poate fi accesat. Verifică adresa lui în setările I2P.</string>
     <string name="i2p_advanced_settings">Setări avansate pentru tunel</string>
     <string name="i2p_inbound_quantity">Tuneluri de intrare</string>
     <string name="i2p_inbound_quantity_summary">Numărul de tuneluri de intrare [1-16] (mai mare = mai mult anonimat, mai lent)</string>

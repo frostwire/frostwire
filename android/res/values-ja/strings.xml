@@ -512,6 +512,13 @@
     <string name="i2p_sam_port_summary">I2P SAM ブリッジ ポート (通常は 7656)</string>
     <string name="i2p_allow_mixed">混合モードを許可</string>
     <string name="i2p_allow_mixed_summary">I2P トレントの両方への接続を許可I2P および通常のピア (匿名性が低い)</string>
+    <string name="transfer_network">ネットワーク</string>
+    <string name="network_mixed">混合</string>
+    <string name="network_i2p_only">I2Pのみ</string>
+    <string name="network_clearnet_only">通常のインターネットのみ</string>
+    <string name="network_held">保留中</string>
+    <string name="network_hold_i2p_off">保留中: I2P がオフです。I2P 設定でオンにしてください。</string>
+    <string name="network_hold_bridge">保留中: I2P ルーターに接続できません。I2P 設定でアドレスを確認してください。</string>
     <string name="i2p_advanced_settings">トンネルの詳細設定</string>
     <string name="i2p_inbound_quantity">受信トンネル</string>
     <string name="i2p_inbound_quantity_summary">受信トンネルの数 [1-16] (高い = 匿名性が高く、低速)</string>

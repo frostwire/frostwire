@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM θύρα γέφυρας (συνήθως 7656)</string>
     <string name="i2p_allow_mixed">Να επιτρέπεται η μικτή λειτουργία</string>
     <string name="i2p_allow_mixed_summary">Επιτρέψτε στα torrents I2P να συνδεθούν τόσο με το I2P όσο και με τα κανονικά peers (λιγότερο ανώνυμα)</string>
+    <string name="transfer_network">Δίκτυο</string>
+    <string name="network_mixed">Μικτό</string>
+    <string name="network_i2p_only">Μόνο I2P</string>
+    <string name="network_clearnet_only">Μόνο κανονικό διαδίκτυο</string>
+    <string name="network_held">σε αναμονή</string>
+    <string name="network_hold_i2p_off">Σε αναμονή: το I2P είναι απενεργοποιημένο. Ενεργοποιήστε το στις ρυθμίσεις I2P.</string>
+    <string name="network_hold_bridge">Σε αναμονή: ο δρομολογητής I2P δεν είναι προσβάσιμος. Ελέγξτε τη διεύθυνσή του στις ρυθμίσεις I2P.</string>
     <string name="i2p_advanced_settings">Προηγμένες ρυθμίσεις σήραγγας</string>
     <string name="i2p_inbound_quantity">Εισερχόμενες σήραγγες</string>
     <string name="i2p_inbound_quantity_summary">Αριθμός εισερχόμενων σηράγγων [1-16] (υψηλότερο = περισσότερη ανωνυμία, πιο αργή)</string>

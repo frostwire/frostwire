@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P พอร์ตบริดจ์ SAM (ปกติคือ 7656)</string>
     <string name="i2p_allow_mixed">อนุญาตโหมดผสม</string>
     <string name="i2p_allow_mixed_summary">อนุญาตให้ฝนตกหนัก I2P เชื่อมต่อกับทั้ง I2P และเพียร์ปกติ (น้อยกว่า ไม่ระบุชื่อ)</string>
+    <string name="transfer_network">เครือข่าย</string>
+    <string name="network_mixed">ผสม</string>
+    <string name="network_i2p_only">เฉพาะ I2P</string>
+    <string name="network_clearnet_only">เฉพาะอินเทอร์เน็ตทั่วไป</string>
+    <string name="network_held">ถูกพักไว้</string>
+    <string name="network_hold_i2p_off">ถูกพักไว้: I2P ปิดอยู่ เปิดได้ในการตั้งค่า I2P</string>
+    <string name="network_hold_bridge">ถูกพักไว้: เข้าถึงเราเตอร์ I2P ไม่ได้ ตรวจสอบที่อยู่ในการตั้งค่า I2P</string>
     <string name="i2p_advanced_settings">การตั้งค่าอุโมงค์ขั้นสูง</string>
     <string name="i2p_inbound_quantity">อุโมงค์ขาเข้า</string>
     <string name="i2p_inbound_quantity_summary">จำนวนอุโมงค์ขาเข้า [1-16] (สูงกว่า = ไม่เปิดเผยตัวตนมากขึ้น ช้าลง)</string>

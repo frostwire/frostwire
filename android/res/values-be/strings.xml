@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM порт моста (звычайна 7656)</string>
     <string name="i2p_allow_mixed">Дазволіць Змешаны рэжым</string>
     <string name="i2p_allow_mixed_summary">Дазволіць торэнтам I2P падключацца як да I2P, так і да звычайных піраў (менш ананімных)</string>
+    <string name="transfer_network">Сетка</string>
+    <string name="network_mixed">Змешаны</string>
+    <string name="network_i2p_only">Толькі I2P</string>
+    <string name="network_clearnet_only">Толькі звычайны інтэрнэт</string>
+    <string name="network_held">у чаканні</string>
+    <string name="network_hold_i2p_off">У чаканні: I2P выключаны. Уключыце яго ў наладах I2P.</string>
+    <string name="network_hold_bridge">У чаканні: маршрутызатар I2P недаступны. Праверце яго адрас у наладах I2P.</string>
     <string name="i2p_advanced_settings">Дадатковыя налады тунэля</string>
     <string name="i2p_inbound_quantity">Уваходныя тунэлі</string>
     <string name="i2p_inbound_quantity_summary">Колькасць уваходных тунэляў [1-16] (вышэй = большая ананімнасць, павольней)</string>

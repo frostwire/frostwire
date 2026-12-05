@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM hídport (általában 7656)</string>
     <string name="i2p_allow_mixed">Vegyes mód engedélyezése</string>
     <string name="i2p_allow_mixed_summary">Engedélyezze a I2P torrentek számára a csatlakozást a I2P-hez és a normál társokhoz (kevésbé névtelen)</string>
+    <string name="transfer_network">Hálózat</string>
+    <string name="network_mixed">Vegyes</string>
+    <string name="network_i2p_only">Csak I2P</string>
+    <string name="network_clearnet_only">Csak a hagyományos internet</string>
+    <string name="network_held">várakozik</string>
+    <string name="network_hold_i2p_off">Várakozik: az I2P ki van kapcsolva. Kapcsold be az I2P beállításokban.</string>
+    <string name="network_hold_bridge">Várakozik: az I2P router nem érhető el. Ellenőrizd a címét az I2P beállításokban.</string>
     <string name="i2p_advanced_settings">Speciális alagútbeállítások</string>
     <string name="i2p_inbound_quantity">Bejövő alagutak</string>
     <string name="i2p_inbound_quantity_summary">Bejövő alagutak száma [1-16] (nagyobb = nagyobb névtelenség, lassabb)</string>

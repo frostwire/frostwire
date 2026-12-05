@@ -516,6 +516,13 @@
     <string name="i2p_sam_port_summary">I2P Porta ponte SAM (geralmente 7656)</string>
     <string name="i2p_allow_mixed">Permitir modo misto</string>
     <string name="i2p_allow_mixed_summary">Permitir que torrents I2P se conectem a I2P e pares regulares (menos anônimos)</string>
+    <string name="transfer_network">Rede</string>
+    <string name="network_mixed">Misto</string>
+    <string name="network_i2p_only">Somente I2P</string>
+    <string name="network_clearnet_only">Somente internet comum</string>
+    <string name="network_held">em espera</string>
+    <string name="network_hold_i2p_off">Em espera: o I2P está desligado. Ative-o nas configurações do I2P.</string>
+    <string name="network_hold_bridge">Em espera: o roteador I2P está inacessível. Verifique o endereço dele nas configurações do I2P.</string>
     <string name="i2p_advanced_settings">Configurações avançadas de túnel</string>
     <string name="i2p_inbound_quantity">Túneis de entrada</string>
     <string name="i2p_inbound_quantity_summary">Número de túneis de entrada [1-16] (maior = mais anonimato, mais lento)</string>

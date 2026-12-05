@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM bryggport (vanligtvis 7656)</string>
     <string name="i2p_allow_mixed">Tillåt blandat läge</string>
     <string name="i2p_allow_mixed_summary">Tillåt I2P torrents att ansluta till både I2P och vanliga kamrater (mindre anonyma)</string>
+    <string name="transfer_network">Nätverk</string>
+    <string name="network_mixed">Blandat</string>
+    <string name="network_i2p_only">Endast I2P</string>
+    <string name="network_clearnet_only">Endast vanligt internet</string>
+    <string name="network_held">pausad</string>
+    <string name="network_hold_i2p_off">Pausad: I2P är av. Slå på det i I2P-inställningarna.</string>
+    <string name="network_hold_bridge">Pausad: I2P-routern går inte att nå. Kontrollera adressen i I2P-inställningarna.</string>
     <string name="i2p_advanced_settings">Avancerade tunnelinställningar</string>
     <string name="i2p_inbound_quantity">Inkommande tunnlar</string>
     <string name="i2p_inbound_quantity_summary">Antal inkommande tunnlar [1-16] (högre = mer anonymitet, långsammare)</string>

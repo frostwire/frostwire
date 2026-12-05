@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM port mosta (obično 7656)</string>
     <string name="i2p_allow_mixed">Dopusti mješoviti način rada</string>
     <string name="i2p_allow_mixed_summary">Dopusti I2P torrentima da se povežu i na I2P i na obične peerove (manje anonimne)</string>
+    <string name="transfer_network">Mreža</string>
+    <string name="network_mixed">Miješano</string>
+    <string name="network_i2p_only">Samo I2P</string>
+    <string name="network_clearnet_only">Samo obični internet</string>
+    <string name="network_held">na čekanju</string>
+    <string name="network_hold_i2p_off">Na čekanju: I2P je isključen. Uključite ga u I2P postavkama.</string>
+    <string name="network_hold_bridge">Na čekanju: I2P usmjerivač nije dostupan. Provjerite njegovu adresu u I2P postavkama.</string>
     <string name="i2p_advanced_settings">Napredne postavke tunela</string>
     <string name="i2p_inbound_quantity">Ulazni tuneli</string>
     <string name="i2p_inbound_quantity_summary">Broj ulaznih tunela [1-16] (veći = veća anonimnost, sporije)</string>

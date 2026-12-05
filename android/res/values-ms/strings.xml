@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM pelabuhan jambatan (biasanya 7656)</string>
     <string name="i2p_allow_mixed">Benarkan Mod Campuran</string>
     <string name="i2p_allow_mixed_summary">Benarkan torrents I2P menyambung kepada kedua-dua I2P dan rakan sebaya biasa (kurang tanpa nama)</string>
+    <string name="transfer_network">Rangkaian</string>
+    <string name="network_mixed">Campuran</string>
+    <string name="network_i2p_only">I2P sahaja</string>
+    <string name="network_clearnet_only">Internet biasa sahaja</string>
+    <string name="network_held">ditahan</string>
+    <string name="network_hold_i2p_off">Ditahan: I2P dimatikan. Hidupkannya dalam tetapan I2P.</string>
+    <string name="network_hold_bridge">Ditahan: penghala I2P tidak dapat dicapai. Semak alamatnya dalam tetapan I2P.</string>
     <string name="i2p_advanced_settings">Tetapan Terowong Lanjutan</string>
     <string name="i2p_inbound_quantity">Terowong Masuk</string>
     <string name="i2p_inbound_quantity_summary">Bilangan terowong masuk [1-16] (lebih tinggi = lebih tidak dikenali, lebih perlahan)</string>

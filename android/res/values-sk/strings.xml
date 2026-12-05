@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P Mostový port SAM (zvyčajne 7656)</string>
     <string name="i2p_allow_mixed">Povoliť zmiešaný režim</string>
     <string name="i2p_allow_mixed_summary">Povoliť torrentom I2P pripojiť sa k I2P aj k bežným partnerom (menej anonymným)</string>
+    <string name="transfer_network">Sieť</string>
+    <string name="network_mixed">Zmiešaná</string>
+    <string name="network_i2p_only">Iba I2P</string>
+    <string name="network_clearnet_only">Iba bežný internet</string>
+    <string name="network_held">pozastavené</string>
+    <string name="network_hold_i2p_off">Pozastavené: I2P je vypnuté. Zapnite ho v nastaveniach I2P.</string>
+    <string name="network_hold_bridge">Pozastavené: router I2P nie je dostupný. Skontrolujte jeho adresu v nastaveniach I2P.</string>
     <string name="i2p_advanced_settings">Rozšírené nastavenia tunela</string>
     <string name="i2p_inbound_quantity">Vstupné tunely</string>
     <string name="i2p_inbound_quantity_summary">Počet prichádzajúcich tunelov [1-16] (vyšší = väčšia anonymita, pomalší)</string>

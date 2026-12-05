@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM ब्रिज पोर्ट (सामान्यतः 7656)</string>
     <string name="i2p_allow_mixed">मिश्रित मोडला अनुमती द्या</string>
     <string name="i2p_allow_mixed_summary">I2P टॉरंटला I2P आणि नियमित समवयस्क (कमी निनावी) या दोहोंशी कनेक्ट होण्यासाठी अनुमती द्या</string>
+    <string name="transfer_network">नेटवर्क</string>
+    <string name="network_mixed">मिश्र</string>
+    <string name="network_i2p_only">फक्त I2P</string>
+    <string name="network_clearnet_only">फक्त सामान्य इंटरनेट</string>
+    <string name="network_held">थांबवलेले</string>
+    <string name="network_hold_i2p_off">थांबवलेले: I2P बंद आहे. I2P सेटिंग्जमध्ये ते चालू करा.</string>
+    <string name="network_hold_bridge">थांबवलेले: I2P राउटरपर्यंत पोहोचता येत नाही. I2P सेटिंग्जमध्ये त्याचा पत्ता तपासा.</string>
     <string name="i2p_advanced_settings">प्रगत टनेल सेटिंग्ज</string>
     <string name="i2p_inbound_quantity">अंतर्गामी बोगदे</string>
     <string name="i2p_inbound_quantity_summary">इनबाउंड बोगद्यांची संख्या [१-१६] (उच्च = अधिक निनावी, हळू)</string>

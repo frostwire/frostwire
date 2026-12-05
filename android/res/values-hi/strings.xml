@@ -514,6 +514,13 @@
     <string name="i2p_sam_port_summary">I2P SAM ब्रिज पोर्ट (आमतौर पर 7656)</string>
     <string name="i2p_allow_mixed">मिश्रित मोड की अनुमति दें</string>
     <string name="i2p_allow_mixed_summary">I2P टोरेंट को I2P और नियमित साथियों (कम गुमनाम) दोनों से कनेक्ट करने की अनुमति दें</string>
+    <string name="transfer_network">नेटवर्क</string>
+    <string name="network_mixed">मिश्रित</string>
+    <string name="network_i2p_only">केवल I2P</string>
+    <string name="network_clearnet_only">केवल सामान्य इंटरनेट</string>
+    <string name="network_held">रुका हुआ</string>
+    <string name="network_hold_i2p_off">रुका हुआ: I2P बंद है। इसे I2P सेटिंग्स में चालू करें।</string>
+    <string name="network_hold_bridge">रुका हुआ: I2P राउटर तक पहुँचा नहीं जा सकता। I2P सेटिंग्स में उसका पता जाँचें।</string>
     <string name="i2p_advanced_settings">उन्नत सुरंग सेटिंग्स</string>
     <string name="i2p_inbound_quantity">भीतरी सुरंगें</string>
     <string name="i2p_inbound_quantity_summary">आने वाली सुरंगों की संख्या [1-16] (उच्च = अधिक गुमनामी, धीमी)</string>

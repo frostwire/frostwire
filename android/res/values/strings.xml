@@ -336,6 +336,13 @@
     <string name="i2p_sam_port_summary">I2P SAM bridge port (usually 7656)</string>
     <string name="i2p_allow_mixed">Allow Mixed Mode</string>
     <string name="i2p_allow_mixed_summary">Allow I2P torrents to connect to both I2P and regular peers (less anonymous)</string>
+    <string name="transfer_network">Network</string>
+    <string name="network_mixed">Mixed</string>
+    <string name="network_i2p_only">I2P only</string>
+    <string name="network_clearnet_only">Clearnet only</string>
+    <string name="network_held">on hold</string>
+    <string name="network_hold_i2p_off">On hold: I2P is off. Turn it on in the I2P settings.</string>
+    <string name="network_hold_bridge">On hold: the I2P router is not reachable. Check its address in the I2P settings.</string>
     <string name="i2p_advanced_settings">Advanced Tunnel Settings</string>
     <string name="i2p_inbound_quantity">Inbound Tunnels</string>
     <string name="i2p_inbound_quantity_summary">Number of inbound tunnels [1-16] (higher = more anonymity, slower)</string>

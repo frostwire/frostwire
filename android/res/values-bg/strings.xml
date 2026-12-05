@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM мостов порт (обикновено 7656)</string>
     <string name="i2p_allow_mixed">Позволи Смесен режим</string>
     <string name="i2p_allow_mixed_summary">Разрешаване на I2P торенти да се свързват както с I2P, така и с обикновени връстници (по-малко анонимни)</string>
+    <string name="transfer_network">Мрежа</string>
+    <string name="network_mixed">Смесен</string>
+    <string name="network_i2p_only">Само I2P</string>
+    <string name="network_clearnet_only">Само обикновен интернет</string>
+    <string name="network_held">на изчакване</string>
+    <string name="network_hold_i2p_off">На изчакване: I2P е изключен. Включете го в настройките на I2P.</string>
+    <string name="network_hold_bridge">На изчакване: рутерът на I2P не е достъпен. Проверете адреса му в настройките на I2P.</string>
     <string name="i2p_advanced_settings">Разширени настройки на тунела</string>
     <string name="i2p_inbound_quantity">Входящи тунели</string>
     <string name="i2p_inbound_quantity_summary">Брой входящи тунели [1-16] (по-висок = повече анонимност, по-бавно)</string>

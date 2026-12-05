@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM bridge-poort (meestal 7656)</string>
     <string name="i2p_allow_mixed">Gemengde modus toestaan</string>
     <string name="i2p_allow_mixed_summary">Toestaan I2P torrents om verbinding te maken met zowel I2P als reguliere peers (minder anoniem)</string>
+    <string name="transfer_network">Netwerk</string>
+    <string name="network_mixed">Gemengd</string>
+    <string name="network_i2p_only">Alleen I2P</string>
+    <string name="network_clearnet_only">Alleen gewoon internet</string>
+    <string name="network_held">in de wacht</string>
+    <string name="network_hold_i2p_off">In de wacht: I2P staat uit. Zet het aan in de I2P-instellingen.</string>
+    <string name="network_hold_bridge">In de wacht: de I2P-router is onbereikbaar. Controleer het adres in de I2P-instellingen.</string>
     <string name="i2p_advanced_settings">Geavanceerde tunnelinstellingen</string>
     <string name="i2p_inbound_quantity">Inkomende tunnels</string>
     <string name="i2p_inbound_quantity_summary">Aantal inkomende tunnels [1-16] (hoger = meer anonimiteit, langzamer)</string>

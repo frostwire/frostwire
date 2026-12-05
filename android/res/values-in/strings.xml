@@ -511,6 +511,13 @@
     <string name="i2p_sam_port_summary">I2P SAM port jembatan (biasanya 7656)</string>
     <string name="i2p_allow_mixed">Izinkan Mode Campuran</string>
     <string name="i2p_allow_mixed_summary">Izinkan Torrent I2P untuk terhubung ke I2P dan rekan biasa (kurang anonim)</string>
+    <string name="transfer_network">Jaringan</string>
+    <string name="network_mixed">Campuran</string>
+    <string name="network_i2p_only">Hanya I2P</string>
+    <string name="network_clearnet_only">Hanya internet biasa</string>
+    <string name="network_held">ditahan</string>
+    <string name="network_hold_i2p_off">Ditahan: I2P mati. Aktifkan di pengaturan I2P.</string>
+    <string name="network_hold_bridge">Ditahan: router I2P tidak dapat dijangkau. Periksa alamatnya di pengaturan I2P.</string>
     <string name="i2p_advanced_settings">Pengaturan Tunnel Lanjutan</string>
     <string name="i2p_inbound_quantity">Terowongan Masuk</string>
     <string name="i2p_inbound_quantity_summary">Jumlah terowongan masuk [1-16] (lebih tinggi = lebih banyak anonimitas, lebih lambat)</string>
