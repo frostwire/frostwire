@@ -412,9 +412,9 @@ dependencies {
 
     // FrostWire's own embedded I2P router (net.i2p, public domain). The SAM bridge is not on Maven
     // Central: lib/jars/i2p-sam-2.7.0.jar is built from the i2p.i2p 2.7.0 source (ant buildSAM).
-    implementation 'net.i2p:i2p:2.7.0'
-    implementation 'net.i2p:router:2.7.0'
-    implementation 'net.i2p.client:streaming:2.7.0'
+    implementation 'net.i2p:i2p:2.14.1'
+    implementation 'net.i2p:router:2.14.1'
+    implementation 'net.i2p.client:streaming:2.14.1'
 
     // Netty for IceBridge relay daemon (shared by desktop control path and headless server fat jar)
     implementation 'io.netty:netty-all:4.2.21.Final'
