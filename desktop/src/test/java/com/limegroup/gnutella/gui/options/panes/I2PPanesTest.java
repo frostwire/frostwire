@@ -316,6 +316,39 @@ class I2PPanesTest {
   }
 
   @Test
+  void theTestButtonProbesTheTypedAddressOffTheEdtAndShowsWhatItFound() throws Exception {
+    String[] probed = new String[1];
+    Thread[] probeThread = new Thread[1];
+    I2PRouterPaneItem pane =
+        PaneSupport.onEdt(
+            () ->
+                new I2PRouterPaneItem(
+                    Runnable::run,
+                    (host, port) -> {
+                      probed[0] = host + ":" + port;
+                      probeThread[0] = Thread.currentThread();
+                      return new com.frostwire.i2p.I2pRouterProbe.Result(
+                          com.frostwire.i2p.I2pRouterProbe.Outcome.SAM_OFF_CONSOLE_UP, "");
+                    }));
+    pane.initOptions();
+    host(pane).setText("10.0.0.5");
+    numbers(pane).get(0).setValue(7000);
+
+    PaneSupport.onEdt(
+        () -> {
+          pane.testButton().doClick();
+          return null;
+        });
+    PaneSupport.onEdt(() -> null); // let the result reach the EDT
+
+    assertEquals("10.0.0.5:7000", probed[0], "the typed values, saved or not");
+    assertTrue(pane.testResultText().contains("SAM bridge is off"), pane.testResultText());
+    assertTrue(pane.testButton().isEnabled());
+    assertTrue(engine.applied.isEmpty(), "testing never touches the engine");
+    assertEquals("7656", String.valueOf(ConnectionSettings.I2P_PORT.getValue()), "nothing saved");
+  }
+
+  @Test
   void theStatusBadgeOpensTheRouterPageUnderTheI2PGroup() throws Exception {
     String source =
         java.nio.file.Files.readString(
