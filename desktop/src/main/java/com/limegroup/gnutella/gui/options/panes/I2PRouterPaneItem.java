@@ -69,25 +69,33 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     this.background = background;
     this.probe = probe;
 
-    // Either FrostWire's router or the user's own, never both
+    // Either FrostWire's router or the user's own, never both: the two choices sit side by side
     ButtonGroup group = new ButtonGroup();
     group.add(BUILTIN_RADIO);
     group.add(EXTERNAL_RADIO);
     BUILTIN_RADIO.addItemListener(e -> updateState());
     EXTERNAL_RADIO.addItemListener(e -> updateState());
+    BoxPanel choice = new BoxPanel(BoxPanel.X_AXIS);
+    choice.add(BUILTIN_RADIO);
+    choice.addHorizontalComponentGap();
+    choice.add(EXTERNAL_RADIO);
+    addRow(choice);
+    add(
+        TorrentNetworkChoice.plainNote(
+            I18n.tr(
+                "Choosing your own router stops the built-in one when you press Apply, and starting the built-in router switches this choice off.")));
+    add(getVerticalSeparator());
 
-    add(BUILTIN_RADIO);
+    // The built-in router's settings
+    add(subtitle(I18n.tr("Built-in I2P Router Settings")));
     addRow(routerPanel);
     add(
         TorrentNetworkChoice.plainNote(
             I18n.tr("It starts and stops at once; you do not need to press Apply.")));
-    add(getHorizontalSeparator());
+    add(getVerticalSeparator());
 
-    add(EXTERNAL_RADIO);
-    add(getHorizontalSeparator());
-    JButton openConsole = new JButton(I18n.tr("Open I2P console"));
-    openConsole.addActionListener(e -> I2PConsoleWindow.showConsole());
-
+    // The settings of a router the user runs
+    add(subtitle(I18n.tr("External Router Settings")));
     BoxPanel bridgePanel = new BoxPanel(BoxPanel.X_AXIS);
     bridgePanel.add(
         new LabeledComponent(
@@ -105,15 +113,21 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     testButton.addActionListener(e -> testConnection());
     BoxPanel testPanel = new BoxPanel(BoxPanel.X_AXIS);
     testPanel.add(testButton);
-    testPanel.addHorizontalComponentGap();
-    testPanel.add(openConsole);
     addRow(testPanel);
     add(testResult);
-    // What happens when both routers exist (BuiltinI2pRouter: the built-in one wins while it runs)
-    add(
-        TorrentNetworkChoice.plainNote(
-            I18n.tr(
-                "Choosing your own router stops the built-in one when you press Apply, and starting the built-in router switches this choice off.")));
+    add(getVerticalSeparator());
+
+    JButton openConsole = new JButton(I18n.tr("Open I2P console"));
+    openConsole.addActionListener(e -> I2PConsoleWindow.showConsole());
+    BoxPanel consoleRow = new BoxPanel(BoxPanel.X_AXIS);
+    consoleRow.add(openConsole);
+    addRow(consoleRow);
+  }
+
+  private static JLabel subtitle(String text) {
+    JLabel label = new JLabel(text);
+    label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD));
+    return label;
   }
 
   /**
