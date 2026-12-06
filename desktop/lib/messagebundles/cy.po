@@ -7063,3 +7063,79 @@ msgstr "Llwybrydd"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Tunnels"
 msgstr "Twnnel"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Test connection"
+msgstr "Profi'r cysylltiad"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Testing..."
+msgstr "Wrthi'n profi..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Connected: the I2P router answers on its SAM bridge. FrostWire can use it."
+msgstr "Wedi cysylltu: mae'r llwybrydd I2P yn ateb ar ei bont SAM. Gall FrostWire ei ddefnyddio."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "The I2P router is running but its SAM bridge is off. In the router's console open Client Configuration, tick Run at Startup for SAM application bridge and click Start."
+msgstr "Mae'r llwybrydd I2P yn rhedeg ond mae ei bont SAM wedi'i diffodd. Yng nghonsol y llwybrydd agorwch Client Configuration, ticiwch Run at Startup ar gyfer SAM application bridge a chlicio Start."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Nothing answers at this address and port. Start your I2P router and check that its SAM bridge is switched on, and that the address and port are right."
+msgstr "Does dim byd yn ateb ar y cyfeiriad a'r porth hwn. Cychwynnwch eich llwybrydd I2P a gwiriwch fod ei bont SAM wedi'i throi ymlaen, a bod y cyfeiriad a'r porth yn gywir."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Something answers at this address and port, but it is not an I2P SAM bridge. The SAM port of an I2P router is 7656 unless you changed it."
+msgstr "Mae rhywbeth yn ateb ar y cyfeiriad a'r porth hwn, ond nid pont I2P SAM ydyw. Porth SAM llwybrydd I2P yw 7656 oni bai eich bod wedi ei newid."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "The address did not answer. Check the address, the port and any firewall between FrostWire and the router."
+msgstr "Ni atebodd y cyfeiriad. Gwiriwch y cyfeiriad, y porth ac unrhyw wal dân rhwng FrostWire a'r llwybrydd."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P: its SAM bridge must be switched on."
+msgstr "Ar ddal: does dim modd cyrraedd y llwybrydd I2P. Cychwynnwch y llwybrydd I2P o'r bathodyn I2P yn y bar statws, neu gwiriwch y llwybrydd allanol yn Opsiynau > I2P: rhaid i'w bont SAM fod wedi'i throi ymlaen."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Choosing your own router stops the built-in one when you press Apply, and starting the built-in router switches this choice off."
+msgstr "Mae dewis eich llwybrydd eich hun yn atal yr un adeiledig pan fyddwch yn pwyso Defnyddio, ac mae cychwyn y llwybrydd adeiledig yn diffodd y dewis hwn."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Copy log"
+msgstr "Copïo'r log"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Copy report for support"
+msgstr "Copïo'r adroddiad ar gyfer cymorth"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "I2P &Console"
+msgstr "&Consol I2P"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "I2P Console"
+msgstr "Consol I2P"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "I2P console..."
+msgstr "Consol I2P..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Open I2P console"
+msgstr "Agor consol I2P"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Show what the I2P router and FrostWire's I2P connection are doing"
+msgstr "Dangos beth mae'r llwybrydd I2P a chysylltiad I2P FrostWire yn ei wneud"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Test now"
+msgstr "Profi nawr"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Use FrostWire's built-in I2P router"
+msgstr "Defnyddio llwybrydd I2P adeiledig FrostWire"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Use my own I2P router (external)"
+msgstr "Defnyddio fy llwybrydd I2P fy hun (allanol)"

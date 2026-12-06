@@ -7386,3 +7386,79 @@ msgstr "राउटर"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Tunnels"
 msgstr "टनल"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Test connection"
+msgstr "कनेक्शन जाँचें"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Testing..."
+msgstr "जाँच हो रही है..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Connected: the I2P router answers on its SAM bridge. FrostWire can use it."
+msgstr "कनेक्ट हो गया: I2P राउटर अपने SAM ब्रिज पर जवाब दे रहा है। FrostWire इसका उपयोग कर सकता है।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "The I2P router is running but its SAM bridge is off. In the router's console open Client Configuration, tick Run at Startup for SAM application bridge and click Start."
+msgstr "I2P राउटर चल रहा है, लेकिन उसका SAM ब्रिज बंद है। राउटर के कंसोल में Client Configuration खोलें, SAM application bridge के लिए Run at Startup पर टिक करें और Start पर क्लिक करें।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Nothing answers at this address and port. Start your I2P router and check that its SAM bridge is switched on, and that the address and port are right."
+msgstr "इस पते और पोर्ट पर कुछ जवाब नहीं दे रहा। अपना I2P राउटर शुरू करें और जाँचें कि उसका SAM ब्रिज चालू है और पता व पोर्ट सही हैं।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "Something answers at this address and port, but it is not an I2P SAM bridge. The SAM port of an I2P router is 7656 unless you changed it."
+msgstr "इस पते और पोर्ट पर कुछ जवाब दे रहा है, पर वह I2P SAM ब्रिज नहीं है। I2P राउटर का SAM पोर्ट 7656 होता है, जब तक आपने उसे बदला न हो।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "The address did not answer. Check the address, the port and any firewall between FrostWire and the router."
+msgstr "पते ने जवाब नहीं दिया। पता, पोर्ट और FrostWire व राउटर के बीच किसी भी फ़ायरवॉल की जाँच करें।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/frostwire/i2p/I2pRouterProbe.java
+msgid "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P: its SAM bridge must be switched on."
+msgstr "रोका गया: I2P राउटर तक पहुँचा नहीं जा सका। I2P राउटर को स्टेटस बार के I2P बैज से शुरू करें, या विकल्प > I2P में बाहरी राउटर जाँचें।: उसका SAM ब्रिज चालू होना चाहिए।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Choosing your own router stops the built-in one when you press Apply, and starting the built-in router switches this choice off."
+msgstr "अपना राउटर चुनने पर लागू करें दबाते ही बिल्ट-इन राउटर रुक जाता है, और बिल्ट-इन राउटर शुरू करने पर यह चयन बंद हो जाता है।"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Copy log"
+msgstr "लॉग कॉपी करें"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Copy report for support"
+msgstr "सपोर्ट के लिए रिपोर्ट कॉपी करें"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "I2P &Console"
+msgstr "I2P कंसोल (&C)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "I2P Console"
+msgstr "I2P कंसोल"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "I2P console..."
+msgstr "I2P कंसोल..."
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Open I2P console"
+msgstr "I2P कंसोल खोलें"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Show what the I2P router and FrostWire's I2P connection are doing"
+msgstr "दिखाएँ कि I2P राउटर और FrostWire का I2P कनेक्शन क्या कर रहे हैं"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Test now"
+msgstr "अभी जाँचें"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Use FrostWire's built-in I2P router"
+msgstr "FrostWire के बिल्ट-इन I2P राउटर का उपयोग करें"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
+msgid "Use my own I2P router (external)"
+msgstr "मेरे अपने I2P राउटर का उपयोग करें (बाहरी)"
