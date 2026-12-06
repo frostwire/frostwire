@@ -175,16 +175,24 @@ public final class I2PConsoleWindow {
   }
 
   private void append(I2pEventLog.Entry e) {
-    text.append(e.format() + "\n");
-    int over = text.getDocument().getLength() - MAX_CHARS;
+    prepend(text, e, MAX_CHARS);
+  }
+
+  /**
+   * Puts a line at the top of the console, so the newest news is what you see without scrolling,
+   * and drops the oldest lines (at the bottom) beyond {@code maxChars}.
+   */
+  static void prepend(JTextArea area, I2pEventLog.Entry e, int maxChars) {
+    area.insert(e.format() + "\n", 0);
+    int over = area.getDocument().getLength() - maxChars;
     if (over > 0) {
       try {
-        text.getDocument().remove(0, over);
+        area.getDocument().remove(maxChars, over);
       } catch (javax.swing.text.BadLocationException ignored) {
-        // the text changed under us; the next append trims again
+        // the text changed under us; the next line trims again
       }
     }
-    text.setCaretPosition(text.getDocument().getLength());
+    area.setCaretPosition(0);
   }
 
   private void refreshHeader() {

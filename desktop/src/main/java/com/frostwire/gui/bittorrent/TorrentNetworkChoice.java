@@ -106,6 +106,9 @@ public final class TorrentNetworkChoice {
     note.setLineWrap(true);
     note.setWrapStyleWord(true);
     note.setOpaque(false);
+    // The Nimbus skin paints a text area's background even when it is not opaque, which showed a
+    // lighter box behind every note: a fully transparent background lets the page show through.
+    note.setBackground(new java.awt.Color(0, 0, 0, 0));
     note.setBorder(null);
     note.setFont(UIManager.getFont("Label.font"));
     return note;

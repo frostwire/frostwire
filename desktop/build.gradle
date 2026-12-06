@@ -1243,6 +1243,7 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.VisibleCardLayoutTest"
         includeTestsMatching "com.limegroup.gnutella.gui.GridToolTipTest"
         includeTestsMatching "com.limegroup.gnutella.gui.I2PStatusButtonTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.I2PConsoleWindowTest"
         includeTestsMatching "com.limegroup.gnutella.gui.MainSplashImageTest"
         includeTestsMatching "com.limegroup.gnutella.gui.TipOfTheDayPreloadTest"
         includeTestsMatching "com.limegroup.gnutella.gui.AssociationCheckThreadTest"

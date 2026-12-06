@@ -107,6 +107,15 @@ public abstract class AbstractPaneItem implements PaneItem {
     CONTAINER.add(comp);
   }
 
+  /**
+   * Adds a row of controls that keeps the height it needs: in the pane's vertical box layout a row
+   * would otherwise take the spare room and stretch (a combo box as tall as the window).
+   */
+  final void addRow(JComponent row) {
+    GUIUtils.restrictSize(row, SizePolicy.RESTRICT_HEIGHT);
+    add(row);
+  }
+
   /** Tells the user why the options could not be applied. */
   static void reportError(String message) {
     errorReporter.accept(message);

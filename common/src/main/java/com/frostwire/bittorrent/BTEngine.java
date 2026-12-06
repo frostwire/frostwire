@@ -1349,12 +1349,31 @@ public final class BTEngine extends SessionManager {
     bridgeFailed(message);
   }
 
-  /** Records a SAM bridge error and holds I2P only torrents back until it expires. */
-  void bridgeFailed(String message) {
+  private volatile String lastLoggedBridgeError;
+  private volatile long lastLoggedBridgeErrorAt;
+
+  /**
+   * Tells the I2P console about a bridge error. libtorrent repeats the same error every second
+   * while the router is down: the same text is logged again only after a minute.
+   */
+  private void logBridgeError(String message) {
+    long now = System.currentTimeMillis();
+    if (message != null
+        && message.equals(lastLoggedBridgeError)
+        && now - lastLoggedBridgeErrorAt < 60_000) {
+      return;
+    }
+    lastLoggedBridgeError = message;
+    lastLoggedBridgeErrorAt = now;
     com.frostwire.i2p.I2pEventLog.instance()
         .error(
             com.frostwire.i2p.I2pEventLog.Source.ENGINE,
             "The SAM bridge reported an error, I2P only torrents are held back: " + message);
+  }
+
+  /** Records a SAM bridge error and holds I2P only torrents back until it expires. */
+  void bridgeFailed(String message) {
+    logBridgeError(message);
     i2pBridgeError = message;
     long serial = bridgeErrorSerial.incrementAndGet();
     networkPolicyQueue.execute(this::enforceAllNetworkPolicies);

@@ -41,13 +41,13 @@ public final class I2PTunnelsPaneItem extends AbstractPaneItem {
     super(
         TITLE,
         I18n.tr("Note: Tunnels [1-16], Hops [0-7]. Higher values = more anonymity, slower speed."));
-    add(
+    addRow(
         pair(
             I18n.tr("Inbound Tunnels:"),
             I2P_INBOUND_QUANTITY_FIELD,
             I18n.tr("Outbound Tunnels:"),
             I2P_OUTBOUND_QUANTITY_FIELD));
-    add(
+    addRow(
         pair(
             I18n.tr("Inbound Hops:"),
             I2P_INBOUND_LENGTH_FIELD,

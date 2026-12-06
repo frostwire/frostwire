@@ -401,6 +401,53 @@ class I2PPanesTest {
         source.contains("addOption(ADVANCED_KEY,I2P_KEY"), "I2P is no longer under Advanced");
   }
 
+  private static void layoutTree(Container c) {
+    c.doLayout();
+    for (java.awt.Component child : c.getComponents()) {
+      if (child instanceof Container) {
+        layoutTree((Container) child);
+      }
+    }
+  }
+
+  /**
+   * Lays a page out in a window as tall as the Options dialog and returns its controls' heights.
+   */
+  private static void laidOutTall(AbstractPaneItem pane) throws Exception {
+    PaneSupport.onEdt(
+        () -> {
+          Container c = pane.getContainer();
+          c.setSize(900, 620);
+          layoutTree(c);
+          return null;
+        });
+  }
+
+  @Test
+  void noControlIsStretchedToTheHeightOfThePage() throws Exception {
+    I2PTorrentsPaneItem torrents = torrents();
+    laidOutTall(torrents);
+    var combo =
+        PaneSupport.all(torrents.getContainer(), TorrentNetworkChoice.NetworkCombo.class).get(0);
+    assertTrue(combo.getHeight() < 60, "the combo box is " + combo.getHeight() + " px tall");
+
+    I2PRouterPaneItem router = router();
+    laidOutTall(router);
+    for (javax.swing.JButton b :
+        PaneSupport.all(router.getContainer(), javax.swing.JButton.class)) {
+      assertTrue(b.getHeight() < 60, b.getText() + " is " + b.getHeight() + " px tall");
+    }
+    for (WholeNumberField f : numbers(router)) {
+      assertTrue(f.getHeight() < 60, "the port field is " + f.getHeight() + " px tall");
+    }
+
+    I2PTunnelsPaneItem tunnels = tunnels();
+    laidOutTall(tunnels);
+    for (WholeNumberField f : numbers(tunnels)) {
+      assertTrue(f.getHeight() < 60, "a tunnel field is " + f.getHeight() + " px tall");
+    }
+  }
+
   @Test
   void aNoteIsNoTallerThanItsText() throws Exception {
     javax.swing.JTextArea note =
@@ -411,5 +458,8 @@ class I2PPanesTest {
           return null;
         });
     assertEquals(note.getPreferredSize().height, note.getMaximumSize().height);
+    assertFalse(note.isOpaque());
+    assertEquals(
+        0, note.getBackground().getAlpha(), "the page shows through, as it does behind labels");
   }
 }

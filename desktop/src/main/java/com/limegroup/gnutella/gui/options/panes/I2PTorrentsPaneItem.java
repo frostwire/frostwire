@@ -45,7 +45,7 @@ public final class I2PTorrentsPaneItem extends AbstractPaneItem {
                 LabeledComponent.NO_GLUE,
                 LabeledComponent.LEFT)
             .getComponent());
-    add(defaultNetworkPanel);
+    addRow(defaultNetworkPanel);
     add(TorrentNetworkChoice.plainNote(TorrentNetworkChoice.newTorrentDefaultLimitNote()));
     add(getHorizontalSeparator());
 

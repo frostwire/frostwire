@@ -77,7 +77,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     EXTERNAL_RADIO.addItemListener(e -> updateState());
 
     add(BUILTIN_RADIO);
-    add(routerPanel);
+    addRow(routerPanel);
     add(
         TorrentNetworkChoice.plainNote(
             I18n.tr("It starts and stops at once; you do not need to press Apply.")));
@@ -101,13 +101,13 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
         new LabeledComponent(
                 I18n.tr("Port:"), I2P_PORT_FIELD, LabeledComponent.NO_GLUE, LabeledComponent.LEFT)
             .getComponent());
-    add(bridgePanel);
+    addRow(bridgePanel);
     testButton.addActionListener(e -> testConnection());
     BoxPanel testPanel = new BoxPanel(BoxPanel.X_AXIS);
     testPanel.add(testButton);
     testPanel.addHorizontalComponentGap();
     testPanel.add(openConsole);
-    add(testPanel);
+    addRow(testPanel);
     add(testResult);
     // What happens when both routers exist (BuiltinI2pRouter: the built-in one wins while it runs)
     add(
