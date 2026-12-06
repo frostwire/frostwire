@@ -7060,3 +7060,11 @@ msgstr "Tenglar á .torrent skrár á vefsíðum eru enn sóttir um venjulega te
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
 msgid "Open source licenses"
 msgstr "Opinn hugbúnaðarleyfi"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Router"
+msgstr "Beinir"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Tunnels"
+msgstr "Göng"

@@ -7525,3 +7525,11 @@ msgstr "Ang mga link sa mga .torrent file sa mga website ay dina-download pa rin
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
 msgid "Open source licenses"
 msgstr "Mga lisensya ng open source"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Router"
+msgstr "Router"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Tunnels"
+msgstr "Mga tunnel"

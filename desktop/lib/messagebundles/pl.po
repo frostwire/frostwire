@@ -7500,3 +7500,11 @@ msgstr "Linki do plików .torrent na stronach internetowych nadal są pobierane 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
 msgid "Open source licenses"
 msgstr "Licencje open source"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Router"
+msgstr "Router"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Tunnels"
+msgstr "Tunele"

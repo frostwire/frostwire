@@ -6774,3 +6774,11 @@ msgstr "קישורים לקובצי .torrent באתרי אינטרנט עדיי�
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
 msgid "Open source licenses"
 msgstr "רישיונות קוד פתוח"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Router"
+msgstr "נתב"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Tunnels"
+msgstr "מנהרות"

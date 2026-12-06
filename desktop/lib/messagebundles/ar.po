@@ -7301,3 +7301,11 @@ msgstr "لا تزال الروابط المؤدية إلى ملفات .torrent �
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
 msgid "Open source licenses"
 msgstr "تراخيص المصدر المفتوح"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Router"
+msgstr "جهاز التوجيه"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Tunnels"
+msgstr "الأنفاق"

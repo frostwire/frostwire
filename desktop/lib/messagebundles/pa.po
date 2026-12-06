@@ -6964,3 +6964,11 @@ msgstr "ਵੈੱਬਸਾਈਟਾਂ ਉੱਤੇ .torrent ਫ਼ਾਈਲਾ�
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/OpenSourceNotices.java
 msgid "Open source licenses"
 msgstr "ਓਪਨ ਸੋਰਸ ਲਾਇਸੰਸ"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Router"
+msgstr "ਰਾਊਟਰ"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
+msgid "Tunnels"
+msgstr "ਟਨਲ"
