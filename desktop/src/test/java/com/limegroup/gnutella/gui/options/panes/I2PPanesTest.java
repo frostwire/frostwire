@@ -458,12 +458,21 @@ class I2PPanesTest {
     assertEquals(rowOf, external.getParent().getY() + external.getY(), "one row");
     assertTrue(external.getX() > builtin.getX());
     assertTrue(external.getX() - (builtin.getX() + builtin.getWidth()) < 80, "close together");
-    java.util.List<String> labels =
-        PaneSupport.all(pane.getContainer(), javax.swing.JLabel.class).stream()
-            .map(javax.swing.JLabel::getText)
-            .toList();
-    assertTrue(labels.contains("Built-in I2P Router Settings"), labels.toString());
-    assertTrue(labels.contains("External Router Settings"), labels.toString());
+    // each group of settings is a box of its own, one under the other
+    java.util.Map<String, javax.swing.JComponent> boxes = new java.util.HashMap<>();
+    for (javax.swing.JPanel p : PaneSupport.all(pane.getContainer(), javax.swing.JPanel.class)) {
+      if (p.getBorder() instanceof javax.swing.border.CompoundBorder cb
+          && cb.getOutsideBorder() instanceof javax.swing.border.TitledBorder tb) {
+        boxes.put(tb.getTitle(), p);
+      }
+    }
+    assertTrue(boxes.containsKey("Built-in I2P Router Settings"), boxes.keySet().toString());
+    assertTrue(boxes.containsKey("External Router Settings"), boxes.keySet().toString());
+    assertTrue(
+        boxes.get("External Router Settings").getY() + 1
+            > boxes.get("Built-in I2P Router Settings").getY()
+                + boxes.get("Built-in I2P Router Settings").getHeight(),
+        "the external box is under the built-in box");
   }
 
   @Test

@@ -86,16 +86,20 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
                 "Choosing your own router stops the built-in one when you press Apply, and starting the built-in router switches this choice off.")));
     add(getVerticalSeparator());
 
-    // The built-in router's settings
-    add(subtitle(I18n.tr("Built-in I2P Router Settings")));
-    addRow(routerPanel);
-    add(
-        TorrentNetworkChoice.plainNote(
-            I18n.tr("It starts and stops at once; you do not need to press Apply.")));
+    // The built-in router's settings, in a box of their own
+    BoxPanel builtIn = section(I18n.tr("Built-in I2P Router Settings"));
+    GUIUtils.restrictSize(routerPanel, SizePolicy.RESTRICT_HEIGHT);
+    leftAligned(routerPanel);
+    builtIn.add(routerPanel);
+    builtIn.add(
+        leftAligned(
+            TorrentNetworkChoice.plainNote(
+                I18n.tr("It starts and stops at once; you do not need to press Apply."))));
+    add(builtIn);
     add(getVerticalSeparator());
 
-    // The settings of a router the user runs
-    add(subtitle(I18n.tr("External Router Settings")));
+    // The settings of a router the user runs, in a box of their own
+    BoxPanel external = section(I18n.tr("External Router Settings"));
     BoxPanel bridgePanel = new BoxPanel(BoxPanel.X_AXIS);
     bridgePanel.add(
         new LabeledComponent(
@@ -109,25 +113,36 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
         new LabeledComponent(
                 I18n.tr("Port:"), I2P_PORT_FIELD, LabeledComponent.NO_GLUE, LabeledComponent.LEFT)
             .getComponent());
-    addRow(bridgePanel);
+    GUIUtils.restrictSize(bridgePanel, SizePolicy.RESTRICT_HEIGHT);
+    external.add(leftAligned(bridgePanel));
     testButton.addActionListener(e -> testConnection());
     BoxPanel testPanel = new BoxPanel(BoxPanel.X_AXIS);
     testPanel.add(testButton);
-    addRow(testPanel);
-    add(testResult);
-    add(getVerticalSeparator());
-
+    GUIUtils.restrictSize(testPanel, SizePolicy.RESTRICT_HEIGHT);
+    external.add(leftAligned(testPanel));
+    external.add(leftAligned(testResult));
     JButton openConsole = new JButton(I18n.tr("Open I2P console"));
     openConsole.addActionListener(e -> I2PConsoleWindow.showConsole());
     BoxPanel consoleRow = new BoxPanel(BoxPanel.X_AXIS);
     consoleRow.add(openConsole);
-    addRow(consoleRow);
+    GUIUtils.restrictSize(consoleRow, SizePolicy.RESTRICT_HEIGHT);
+    external.add(leftAligned(consoleRow));
+    add(external);
   }
 
-  private static JLabel subtitle(String text) {
-    JLabel label = new JLabel(text);
-    label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD));
-    return label;
+  /** A vertical box with a titled border: one group of settings. */
+  private static BoxPanel section(String title) {
+    BoxPanel box = new BoxPanel(BoxPanel.Y_AXIS);
+    box.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createTitledBorder(title), BorderFactory.createEmptyBorder(2, 6, 6, 6)));
+    box.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+    return box;
+  }
+
+  private static <T extends JComponent> T leftAligned(T c) {
+    c.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+    return c;
   }
 
   /**
