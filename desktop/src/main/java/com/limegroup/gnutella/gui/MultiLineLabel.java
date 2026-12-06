@@ -266,6 +266,24 @@ public class MultiLineLabel extends JTextArea {
     return sb.toString();
   }
 
+  /**
+   * Gives back the height the text no longer needs. {@code GUIUtils.restrictSize} freezes the
+   * minimum height at the height of the first wrapping, so a label that re-wraps into fewer lines
+   * on a wider window kept the blank lines under its text. Only a label that was restricted is
+   * adjusted.
+   */
+  void refitRestrictedHeight() {
+    if (!isMinimumSizeSet()) {
+      return;
+    }
+    Dimension pref = getPreferredSize();
+    setMinimumSize(new Dimension(pref.width, pref.height));
+    if (isMaximumSizeSet()) {
+      setMaximumSize(new Dimension(getMaximumSize().width, pref.height));
+    }
+    revalidate();
+  }
+
   private class ResizeHandler extends ComponentAdapter {
     private int lastWidth = -1;
 
@@ -275,6 +293,7 @@ public class MultiLineLabel extends JTextArea {
       if (width != lastWidth) {
         lastWidth = width;
         setText(getText(), getSize().width);
+        refitRestrictedHeight();
       }
     }
   }

@@ -1214,6 +1214,7 @@ test {
         includeTestsMatching "com.frostwire.mcp.*"
         includeTestsMatching "com.limegroup.gnutella.gui.search.*"
         includeTestsMatching "com.limegroup.gnutella.gui.icebridge.*"
+        includeTestsMatching "com.limegroup.gnutella.gui.MultiLineLabelRefitTest"
         includeTestsMatching "com.limegroup.gnutella.gui.ResourceManagerImageLoadingTest"
         includeTestsMatching "com.limegroup.gnutella.gui.RefreshTimerTest"
         includeTestsMatching "com.limegroup.gnutella.gui.ResourceManagerImageCacheTest"
