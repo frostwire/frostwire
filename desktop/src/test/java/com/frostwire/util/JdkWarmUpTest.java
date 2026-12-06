@@ -1139,6 +1139,18 @@ class JdkWarmUpTest {
   }
 
   /**
+   * SearchTableColumns names DisplayKarma as a class literal when the first Search tab is built, so
+   * its package must be preloaded (Icebase #e7c5d0da4e70).
+   */
+  @Test
+  void theKarmaColumnValueClassIsInAPreloadedPackage() throws Exception {
+    Class<?> c =
+        Class.forName(
+            "com.frostwire.search.relay.DisplayKarma", false, getClass().getClassLoader());
+    assertTrue(JdkWarmUp.APP_PACKAGES_TO_LOAD.contains(c.getPackageName()));
+  }
+
+  /**
    * SearchEngines' constructor names each web engine (YTSearchPattern...) and the first results are
    * ranked with PerformersHelper; none of their packages was listed, so a slow disk made the EDT
    * read them from the jar (Icebase #c8c6c219d279, #438732e6a1f0, #6034b4c025f0).
