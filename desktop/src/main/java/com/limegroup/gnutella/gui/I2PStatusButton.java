@@ -217,6 +217,9 @@ public final class I2PStatusButton extends JPanel {
     JMenuItem options = new SkinMenuItem(I18n.tr("I2P options..."));
     options.addActionListener(e -> openOptions.run());
     menu.add(options);
+    JMenuItem console = new SkinMenuItem(I18n.tr("I2P console..."));
+    console.addActionListener(e -> I2PConsoleWindow.showConsole());
+    menu.add(console);
     return menu;
   }
 }

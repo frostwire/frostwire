@@ -28,6 +28,8 @@ final class I2pRouterPanel extends JPanel {
   private final JLabel status = new JLabel();
   private final JButton button = new JButton();
   private final I2pRouterLink link;
+  private boolean allowed = true;
+  private I2pRouterView shown = I2pRouterView.off();
 
   I2pRouterPanel() {
     this(I2pRouterSwitch::builtin, BackgroundQueuedExecutorService::schedule);
@@ -46,9 +48,19 @@ final class I2pRouterPanel extends JPanel {
 
   /** Shows a view of the router. EDT. */
   void show(I2pRouterView view) {
+    shown = view;
     status.setText(view.statusText());
     button.setText(view.buttonText());
-    button.setEnabled(view.buttonEnabled());
+    button.setEnabled(allowed && view.buttonEnabled());
+  }
+
+  /**
+   * Whether the Start/Stop button may be used: not while the user chose an external router, which
+   * excludes the built-in one. A running router can always be stopped.
+   */
+  void setAllowed(boolean allowed) {
+    this.allowed = allowed;
+    show(shown);
   }
 
   String statusText() {

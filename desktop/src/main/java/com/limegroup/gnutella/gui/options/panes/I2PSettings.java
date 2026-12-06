@@ -35,6 +35,9 @@ final class I2PSettings {
    */
   static BooleanSupplier builtinRunning = BuiltinI2pRouter::isEngineOnBuiltin;
 
+  /** Stops FrostWire's router (the user chose an external one); tests replace it. */
+  static Runnable stopBuiltin = () -> BuiltinI2pRouter.instance().turnOff();
+
   private I2PSettings() {}
 
   /** Saves the default network of new torrents; the engine reads it when a torrent is added. */
@@ -76,11 +79,17 @@ final class I2PSettings {
     ConnectionSettings.I2P_OUTBOUND_QUANTITY.setValue(outboundQty);
     ConnectionSettings.I2P_INBOUND_LENGTH.setValue(inboundLen);
     ConnectionSettings.I2P_OUTBOUND_LENGTH.setValue(outboundLen);
+    if (builtinRunning.getAsBoolean() && i2pEnabled) {
+      // The user chose their own router: it excludes FrostWire's. Stopping the built-in router
+      // points the engine back at the settings just saved, the external router.
+      stopBuiltin.run();
+      return;
+    }
     EngineSettings.apply(
         settings -> {
           if (builtinRunning.getAsBoolean()) {
             // The built-in router is in use: it keeps the engine, with the mixed mode and tunnel
-            // options just applied. The external settings are saved and take over when it stops.
+            // options just applied.
             EngineSettings.fillI2p(
                 settings,
                 true,

@@ -121,7 +121,7 @@ class BuiltinI2pRouterTest {
   }
 
   @Test
-  void anExternalRouterTheUserSavedComesBackWhenTheBuiltinOneStops() throws Exception {
+  void theExternalRouterIsKeptButNotChosenAgainWhenTheBuiltinOneStops() throws Exception {
     ConnectionSettings.I2P_ENABLED.setValue(true);
     ConnectionSettings.I2P_HOSTNAME.setValue("192.168.1.9");
     ConnectionSettings.I2P_PORT.setValue(7656);
@@ -133,8 +133,11 @@ class BuiltinI2pRouterTest {
     await(State.OFF);
     awaitApplied(2);
 
-    assertEquals("192.168.1.9", host(applied.get(1)));
-    assertEquals(7656, port(applied.get(1)));
+    // Either one router or the other: starting the built-in one gave up the external choice,
+    // so stopping it leaves I2P off until the user chooses the external router again.
+    assertEquals("", host(applied.get(1)));
+    assertEquals("192.168.1.9", ConnectionSettings.I2P_HOSTNAME.getValue(), "still saved");
+    assertEquals(false, ConnectionSettings.I2P_ENABLED.getValue());
   }
 
   @Test
@@ -145,5 +148,37 @@ class BuiltinI2pRouterTest {
     Thread.sleep(100);
     assertEquals(0, appliedCount());
     assertEquals("boom", router.lifecycle().getLastError());
+  }
+
+  @Test
+  void startingTheBuiltInRouterGivesUpTheExternalChoice() throws Exception {
+    ConnectionSettings.I2P_ENABLED.setValue(true);
+    router.turnOn();
+    await(State.STARTED);
+    assertEquals(false, ConnectionSettings.I2P_ENABLED.getValue(), "either one, never both");
+    assertTrue(
+        I2pEventLog.instance().snapshot().stream()
+            .anyMatch(e -> e.text().contains("Switched to the built-in router")));
+  }
+
+  @Test
+  void theLifecycleOfTheBuiltInRouterIsLogged() throws Exception {
+    long before =
+        I2pEventLog.instance().since(0, 1).stream()
+            .mapToLong(I2pEventLog.Entry::id)
+            .max()
+            .orElse(0);
+    router.turnOn();
+    await(State.STARTED);
+    router.turnOff();
+    await(State.OFF);
+    String all =
+        I2pEventLog.instance().since(before, 50).stream()
+            .map(I2pEventLog.Entry::text)
+            .reduce("", (a, b) -> a + "\n" + b);
+    assertTrue(all.contains("Starting the built-in I2P router"), all);
+    assertTrue(all.contains("is running"), all);
+    assertTrue(all.contains("Stopping the built-in I2P router"), all);
+    assertTrue(all.contains("is off"), all);
   }
 }

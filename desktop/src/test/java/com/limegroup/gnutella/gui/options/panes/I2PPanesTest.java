@@ -42,7 +42,7 @@ class I2PPanesTest {
     ConnectionSettings.I2P_BUILTIN_SAM_PORT,
   };
 
-  private static final String EXTERNAL = "Use my own I2P router instead (external)";
+  private static final String EXTERNAL = "Use my own I2P router (external)";
   private static final String MIXED = "Allow mixed mode (I2P + regular peers)";
 
   private FakeEngine engine;
@@ -59,6 +59,7 @@ class I2PPanesTest {
   void restore() {
     engine.close();
     I2PSettings.builtinRunning = com.frostwire.i2p.BuiltinI2pRouter::isEngineOnBuiltin;
+    I2PSettings.stopBuiltin = () -> com.frostwire.i2p.BuiltinI2pRouter.instance().turnOff();
     for (Setting s : TOUCHED) {
       s.revertToDefault();
     }
@@ -100,6 +101,13 @@ class I2PPanesTest {
         .orElseThrow();
   }
 
+  private static javax.swing.JRadioButton radio(AbstractPaneItem pane, String text) {
+    return PaneSupport.all(pane.getContainer(), javax.swing.JRadioButton.class).stream()
+        .filter(b -> b.getText().equals(text))
+        .findFirst()
+        .orElseThrow();
+  }
+
   @Test
   void eachPageHoldsOnlyItsOwnControls() throws Exception {
     Container r = router().getContainer();
@@ -121,12 +129,12 @@ class I2PPanesTest {
   @Test
   void onlyTheExternalAddressWaitsForTheCheckbox() throws Exception {
     I2PRouterPaneItem pane = router();
-    assertFalse(box(pane, EXTERNAL).isSelected());
+    assertFalse(radio(pane, EXTERNAL).isSelected());
     assertFalse(host(pane).isEnabled());
     assertFalse(numbers(pane).get(0).isEnabled(), "the external port");
     assertFalse(pane.isDirty());
 
-    box(pane, EXTERNAL).setSelected(true);
+    radio(pane, EXTERNAL).setSelected(true);
     assertTrue(host(pane).isEnabled());
     assertTrue(numbers(pane).get(0).isEnabled());
     assertTrue(pane.isDirty());
@@ -203,22 +211,44 @@ class I2PPanesTest {
   }
 
   @Test
-  void applyingExternalSettingsWhileTheBuiltInRouterRunsDoesNotRepointTheEngine() throws Exception {
+  void choosingTheExternalRouterWhileTheBuiltInOneRunsStopsTheBuiltInOne() throws Exception {
     I2PSettings.builtinRunning = () -> true;
+    int[] stops = {0};
+    I2PSettings.stopBuiltin = () -> stops[0]++;
     I2PRouterPaneItem pane = router();
-    box(pane, EXTERNAL).setSelected(true);
+    radio(pane, EXTERNAL).setSelected(true);
     host(pane).setText("sam.example");
     numbers(pane).get(0).setValue(7000);
 
     pane.applyOptions();
 
-    assertEquals("sam.example", ConnectionSettings.I2P_HOSTNAME.getValue(), "saved for later");
-    assertEquals(
-        "127.0.0.1",
-        engine.applied.get(0).getString(settings_pack.string_types.i2p_hostname.swigValue()));
-    assertEquals(
-        ConnectionSettings.I2P_BUILTIN_SAM_PORT.getValue(),
-        engine.applied.get(0).getInteger(settings_pack.int_types.i2p_port.swigValue()));
+    assertEquals(1, stops[0], "either one router or the other, never both");
+    assertTrue(ConnectionSettings.I2P_ENABLED.getValue(), "saved before the built-in one stops");
+    assertEquals("sam.example", ConnectionSettings.I2P_HOSTNAME.getValue());
+    assertTrue(
+        engine.applied.isEmpty(),
+        "stopping the built-in router points the engine at the saved one");
+  }
+
+  @Test
+  void theBuiltInRoutersButtonWaitsWhileTheExternalRouterIsChosen() throws Exception {
+    I2PRouterPaneItem pane = router();
+    var start = PaneSupport.all(pane.getContainer(), javax.swing.JButton.class);
+    var builtinButton =
+        start.stream().filter(b -> b.getText().contains("Start")).findFirst().orElseThrow();
+    assertTrue(builtinButton.isEnabled());
+    PaneSupport.onEdt(
+        () -> {
+          radio(pane, EXTERNAL).setSelected(true);
+          return null;
+        });
+    assertFalse(builtinButton.isEnabled(), "it excludes the external router");
+    PaneSupport.onEdt(
+        () -> {
+          radio(pane, "Use FrostWire's built-in I2P router").setSelected(true);
+          return null;
+        });
+    assertTrue(builtinButton.isEnabled());
   }
 
   @Test
@@ -246,7 +276,7 @@ class I2PPanesTest {
   @Test
   void enablingTheExternalRouterAndApplyingSavesItAndConfiguresTheEngine() throws Exception {
     I2PRouterPaneItem pane = router();
-    box(pane, EXTERNAL).setSelected(true);
+    radio(pane, EXTERNAL).setSelected(true);
     host(pane).setText("127.0.0.1");
     numbers(pane).get(0).setValue(7657);
 
@@ -277,7 +307,7 @@ class I2PPanesTest {
     ConnectionSettings.I2P_ENABLED.setValue(true);
     ConnectionSettings.I2P_HOSTNAME.setValue("127.0.0.1");
     I2PRouterPaneItem pane = router();
-    box(pane, EXTERNAL).setSelected(false);
+    radio(pane, "Use FrostWire's built-in I2P router").setSelected(true);
     pane.applyOptions();
     assertFalse(ConnectionSettings.I2P_ENABLED.getValue());
     assertEquals(1, engine.applied.size());
@@ -331,6 +361,11 @@ class I2PPanesTest {
                           com.frostwire.i2p.I2pRouterProbe.Outcome.SAM_OFF_CONSOLE_UP, "");
                     }));
     pane.initOptions();
+    PaneSupport.onEdt(
+        () -> {
+          radio(pane, EXTERNAL).setSelected(true);
+          return null;
+        });
     host(pane).setText("10.0.0.5");
     numbers(pane).get(0).setValue(7000);
 

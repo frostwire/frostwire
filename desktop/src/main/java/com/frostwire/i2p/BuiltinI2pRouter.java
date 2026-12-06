@@ -51,7 +51,35 @@ public final class BuiltinI2pRouter {
     this.engine = engine;
     this.samPort = samPort;
     this.lifecycle = new I2pRouterLifecycle(runner);
-    lifecycle.addListener((state, error) -> onState(state));
+    lifecycle.addListener(
+        (state, error) -> {
+          logState(state, error);
+          onState(state);
+        });
+  }
+
+  private static void logState(State state, String error) {
+    I2pEventLog log = I2pEventLog.instance();
+    switch (state) {
+      case STARTING:
+        log.info(I2pEventLog.Source.BUILT_IN, "Starting the built-in I2P router...");
+        break;
+      case STARTED:
+        log.info(
+            I2pEventLog.Source.BUILT_IN,
+            "The built-in I2P router is running; torrents use it through its SAM bridge.");
+        break;
+      case STOPPING:
+        log.info(I2pEventLog.Source.BUILT_IN, "Stopping the built-in I2P router...");
+        break;
+      default:
+        if (error != null) {
+          log.error(I2pEventLog.Source.BUILT_IN, "The built-in I2P router failed: " + error);
+        } else {
+          log.info(I2pEventLog.Source.BUILT_IN, "The built-in I2P router is off.");
+        }
+        break;
+    }
   }
 
   /** The one built-in router of this FrostWire, created on first use (not started). */
@@ -97,6 +125,15 @@ public final class BuiltinI2pRouter {
 
   /** Turns the router on if it is off. */
   public boolean turnOn() {
+    if (ConnectionSettings.I2P_ENABLED.getValue()) {
+      // Either FrostWire's router or the user's own, never both: starting this one gives up the
+      // external choice (it stays configured, and comes back by choosing it in Options).
+      ConnectionSettings.I2P_ENABLED.setValue(false);
+      I2pEventLog.instance()
+          .info(
+              I2pEventLog.Source.BUILT_IN,
+              "Switched to the built-in router: the external router choice was turned off.");
+    }
     return lifecycle.start();
   }
 

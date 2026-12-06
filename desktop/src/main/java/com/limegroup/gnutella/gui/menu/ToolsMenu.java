@@ -82,6 +82,7 @@ final class ToolsMenu extends AbstractMenu {
     MENU.add(switchThemeMenu);
     addSeparator();
     addMenuItem(new IceBridgeConsoleAction());
+    addMenuItem(new I2PConsoleAction());
     addMenuItem(new PeerCatalogAction());
   }
 
@@ -111,6 +112,20 @@ final class ToolsMenu extends AbstractMenu {
     @Override
     public void actionPerformed(ActionEvent e) {
       IceBridgeConsoleWindow.showConsole();
+    }
+  }
+
+  private static class I2PConsoleAction extends AbstractAction {
+    I2PConsoleAction() {
+      super(I18n.tr("I2P &Console"));
+      putValue(
+          LONG_DESCRIPTION,
+          I18n.tr("Show what the I2P router and FrostWire's I2P connection are doing"));
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+      com.limegroup.gnutella.gui.I2PConsoleWindow.showConsole();
     }
   }
 

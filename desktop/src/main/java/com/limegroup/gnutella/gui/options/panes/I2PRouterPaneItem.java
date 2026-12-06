@@ -35,8 +35,10 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
           "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install.");
 
   private final I2pRouterPanel routerPanel = new I2pRouterPanel();
-  private final JCheckBox I2P_ENABLED_CHECKBOX =
-      new JCheckBox(I18n.tr("Use my own I2P router instead (external)"));
+  private final JRadioButton BUILTIN_RADIO =
+      new JRadioButton(I18n.tr("Use FrostWire's built-in I2P router"));
+  private final JRadioButton EXTERNAL_RADIO =
+      new JRadioButton(I18n.tr("Use my own I2P router (external)"));
   private final JTextField I2P_HOST_FIELD = new SizedTextField(12, SizePolicy.RESTRICT_HEIGHT);
   private final WholeNumberField I2P_PORT_FIELD =
       new SizedWholeNumberField(7656, 5, SizePolicy.RESTRICT_BOTH);
@@ -67,22 +69,24 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     this.background = background;
     this.probe = probe;
 
-    JLabel builtinTitle = new JLabel(I18n.tr("Built-in I2P router"));
-    builtinTitle.setFont(builtinTitle.getFont().deriveFont(java.awt.Font.BOLD));
-    add(builtinTitle);
+    // Either FrostWire's router or the user's own, never both
+    ButtonGroup group = new ButtonGroup();
+    group.add(BUILTIN_RADIO);
+    group.add(EXTERNAL_RADIO);
+    BUILTIN_RADIO.addItemListener(e -> updateState());
+    EXTERNAL_RADIO.addItemListener(e -> updateState());
+
+    add(BUILTIN_RADIO);
     add(routerPanel);
     add(
         TorrentNetworkChoice.plainNote(
             I18n.tr("It starts and stops at once; you do not need to press Apply.")));
     add(getHorizontalSeparator());
 
-    JLabel externalTitle = new JLabel(I18n.tr("External I2P router"));
-    externalTitle.setFont(externalTitle.getFont().deriveFont(java.awt.Font.BOLD));
-    add(externalTitle);
-
-    I2P_ENABLED_CHECKBOX.addItemListener(e -> updateState());
-    add(I2P_ENABLED_CHECKBOX);
+    add(EXTERNAL_RADIO);
     add(getHorizontalSeparator());
+    JButton openConsole = new JButton(I18n.tr("Open I2P console"));
+    openConsole.addActionListener(e -> I2PConsoleWindow.showConsole());
 
     BoxPanel bridgePanel = new BoxPanel(BoxPanel.X_AXIS);
     bridgePanel.add(
@@ -101,13 +105,15 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     testButton.addActionListener(e -> testConnection());
     BoxPanel testPanel = new BoxPanel(BoxPanel.X_AXIS);
     testPanel.add(testButton);
+    testPanel.addHorizontalComponentGap();
+    testPanel.add(openConsole);
     add(testPanel);
     add(testResult);
     // What happens when both routers exist (BuiltinI2pRouter: the built-in one wins while it runs)
     add(
         TorrentNetworkChoice.plainNote(
             I18n.tr(
-                "If the built-in router is running, FrostWire uses it. When you turn it off, FrostWire goes back to the external router set here, if there is one.")));
+                "Choosing your own router stops the built-in one when you press Apply, and starting the built-in router switches this choice off.")));
   }
 
   /**
@@ -126,7 +132,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
           SwingUtilities.invokeLater(
               () -> {
                 testResult.setText(text);
-                testButton.setEnabled(true);
+                testButton.setEnabled(EXTERNAL_RADIO.isSelected());
               });
         });
   }
@@ -143,7 +149,8 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
 
   @Override
   public void initOptions() {
-    I2P_ENABLED_CHECKBOX.setSelected(ConnectionSettings.I2P_ENABLED.getValue());
+    EXTERNAL_RADIO.setSelected(ConnectionSettings.I2P_ENABLED.getValue());
+    BUILTIN_RADIO.setSelected(!ConnectionSettings.I2P_ENABLED.getValue());
     I2P_HOST_FIELD.setText(ConnectionSettings.I2P_HOSTNAME.getValue());
     I2P_PORT_FIELD.setValue(ConnectionSettings.I2P_PORT.getValue());
     updateState();
@@ -152,20 +159,22 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
   @Override
   public boolean applyOptions() {
     I2PSettings.applyRouter(
-        I2P_ENABLED_CHECKBOX.isSelected(), I2P_HOST_FIELD.getText(), I2P_PORT_FIELD.getValue());
+        EXTERNAL_RADIO.isSelected(), I2P_HOST_FIELD.getText(), I2P_PORT_FIELD.getValue());
     return false;
   }
 
   /** Whether the external router's choices differ from what is saved. */
   public boolean isDirty() {
-    return ConnectionSettings.I2P_ENABLED.getValue() != I2P_ENABLED_CHECKBOX.isSelected()
+    return ConnectionSettings.I2P_ENABLED.getValue() != EXTERNAL_RADIO.isSelected()
         || !ConnectionSettings.I2P_HOSTNAME.getValue().equals(I2P_HOST_FIELD.getText())
         || ConnectionSettings.I2P_PORT.getValue() != I2P_PORT_FIELD.getValue();
   }
 
   private void updateState() {
-    boolean enabled = I2P_ENABLED_CHECKBOX.isSelected();
-    I2P_HOST_FIELD.setEnabled(enabled);
-    I2P_PORT_FIELD.setEnabled(enabled);
+    boolean external = EXTERNAL_RADIO.isSelected();
+    I2P_HOST_FIELD.setEnabled(external);
+    I2P_PORT_FIELD.setEnabled(external);
+    testButton.setEnabled(external);
+    routerPanel.setAllowed(!external);
   }
 }

@@ -1351,6 +1351,10 @@ public final class BTEngine extends SessionManager {
 
   /** Records a SAM bridge error and holds I2P only torrents back until it expires. */
   void bridgeFailed(String message) {
+    com.frostwire.i2p.I2pEventLog.instance()
+        .error(
+            com.frostwire.i2p.I2pEventLog.Source.ENGINE,
+            "The SAM bridge reported an error, I2P only torrents are held back: " + message);
     i2pBridgeError = message;
     long serial = bridgeErrorSerial.incrementAndGet();
     networkPolicyQueue.execute(this::enforceAllNetworkPolicies);
