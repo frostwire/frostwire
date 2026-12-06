@@ -64,7 +64,7 @@ class FrostWireMCPServerFactoryTest {
   void everyToolHasAUniqueNameADescriptionAndAValidSchema() {
     JsonArray tools = result("tools/list", null).getAsJsonArray("tools");
 
-    assertEquals(56, tools.size());
+    assertEquals(61, tools.size());
     Set<String> names = new HashSet<>();
     for (JsonElement element : tools) {
       JsonObject tool = element.getAsJsonObject();

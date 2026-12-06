@@ -21,6 +21,11 @@ import com.frostwire.mcp.desktop.tools.btengine.BTEngineStatusTool;
 import com.frostwire.mcp.desktop.tools.btengine.CreateTorrentTool;
 import com.frostwire.mcp.desktop.tools.cloud.CloudDownloadTool;
 import com.frostwire.mcp.desktop.tools.cloud.CloudSearchTool;
+import com.frostwire.mcp.desktop.tools.i2p.I2pLogsTool;
+import com.frostwire.mcp.desktop.tools.i2p.I2pReportTool;
+import com.frostwire.mcp.desktop.tools.i2p.I2pRouterTool;
+import com.frostwire.mcp.desktop.tools.i2p.I2pStatusTool;
+import com.frostwire.mcp.desktop.tools.i2p.I2pTestTool;
 import com.frostwire.mcp.desktop.tools.ipfilter.IPFilterAddTool;
 import com.frostwire.mcp.desktop.tools.ipfilter.IPFilterClearTool;
 import com.frostwire.mcp.desktop.tools.ipfilter.IPFilterImportTool;
@@ -146,6 +151,13 @@ public final class FrostWireMCPServerFactory {
 
     server.registerTool(new VPNStatusTool());
     server.registerTool(new VPNDropProtectionTool());
+
+    // I2P: which router is in use, its console, a SAM bridge test, start/stop, a support report
+    server.registerTool(new I2pStatusTool());
+    server.registerTool(new I2pLogsTool());
+    server.registerTool(new I2pTestTool());
+    server.registerTool(new I2pRouterTool());
+    server.registerTool(new I2pReportTool());
 
     server.registerTool(new IPFilterListTool());
     server.registerTool(new IPFilterAddTool());

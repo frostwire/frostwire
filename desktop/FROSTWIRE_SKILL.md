@@ -90,6 +90,14 @@ Allowed keys: `VPN_DROP_PROTECTION`, `ENABLE_DHT`, `I2P_ENABLED`, `I2P_HOSTNAME`
 - **`frostwire_vpn_status`** — Returns `active`, `vpnName` (if detected), `dropProtectionEnabled`.
 - **`frostwire_vpn_drop_protection`** — Toggle drop protection. Arg: `enabled`.
 
+### I2P (5 tools)
+
+- **`frostwire_i2p_status`** — Which router carries the torrents (`mode`: BUILT_IN, EXTERNAL or OFF), the built-in router's state and last error, the external router address, mixed mode, the default network for new torrents, tunnel settings and the last SAM bridge check. Arg: `probe` (check the SAM bridge now).
+- **`frostwire_i2p_logs`** — The I2P console lines: the built-in router's start, stop and own log, whether the external router answers, the engine's SAM bridge errors. Args: `afterId` (only newer lines), `limit`, `source` (BUILT_IN, EXTERNAL, ENGINE). Returns `lines` and `lastId`.
+- **`frostwire_i2p_test`** — Connects to a router's SAM bridge, says HELLO and reports `ok`, `outcome` and what to do. Args: `host`, `port` (default: the saved external router).
+- **`frostwire_i2p_router`** — Start or stop the built-in router. Arg: `action` (`start` or `stop`). Starting turns the external choice off: it is one router or the other.
+- **`frostwire_i2p_report`** — A text report (versions, state, settings, newest console lines) to paste for support. Arg: `lines`.
+
 ### IP Filter (4 tools)
 
 - **`frostwire_ipfilter_list`** — List blocked ranges. Args: `offset`, `limit`.
