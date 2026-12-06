@@ -11,11 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.bittorrent.TorrentNetworkMode;
+import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
 import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.limegroup.gnutella.gui.WholeNumberField;
 import com.limegroup.gnutella.gui.options.panes.PaneSupport.FakeEngine;
 import com.limegroup.gnutella.settings.ConnectionSettings;
+import java.awt.Container;
 import java.util.List;
+import java.util.function.Supplier;
 import javax.swing.JCheckBox;
 import javax.swing.JTextField;
 import org.junit.jupiter.api.AfterEach;
@@ -23,8 +27,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.limewire.setting.Setting;
 
-/** Options &gt; Connection &gt; I2P, built for real, headless. */
-class I2PPaneItemTest {
+/** Options &gt; I2P &gt; Router, Torrents and Tunnels, built for real, headless. */
+class I2PPanesTest {
   private static final Setting[] TOUCHED = {
     ConnectionSettings.I2P_ENABLED,
     ConnectionSettings.I2P_HOSTNAME,
@@ -37,6 +41,9 @@ class I2PPaneItemTest {
     ConnectionSettings.I2P_OUTBOUND_LENGTH,
     ConnectionSettings.I2P_BUILTIN_SAM_PORT,
   };
+
+  private static final String EXTERNAL = "Use my own I2P router instead (external)";
+  private static final String MIXED = "Allow mixed mode (I2P + regular peers)";
 
   private FakeEngine engine;
 
@@ -51,31 +58,42 @@ class I2PPaneItemTest {
   @AfterEach
   void restore() {
     engine.close();
-    I2PPaneItem.builtinRunning = com.frostwire.i2p.BuiltinI2pRouter::isEngineOnBuiltin;
+    I2PSettings.builtinRunning = com.frostwire.i2p.BuiltinI2pRouter::isEngineOnBuiltin;
     for (Setting s : TOUCHED) {
       s.revertToDefault();
     }
   }
 
-  private static I2PPaneItem open() throws Exception {
-    I2PPaneItem pane = PaneSupport.onEdt(I2PPaneItem::new);
+  private static <T extends AbstractPaneItem> T open(Supplier<T> constructor) throws Exception {
+    T pane = PaneSupport.onEdt(constructor::get);
     pane.initOptions();
     return pane;
   }
 
-  /** In the order they were added: port, inbound qty, outbound qty, inbound hops, outbound hops. */
-  private static List<WholeNumberField> numbers(I2PPaneItem pane) {
+  private static I2PRouterPaneItem router() throws Exception {
+    return open(I2PRouterPaneItem::new);
+  }
+
+  private static I2PTorrentsPaneItem torrents() throws Exception {
+    return open(I2PTorrentsPaneItem::new);
+  }
+
+  private static I2PTunnelsPaneItem tunnels() throws Exception {
+    return open(I2PTunnelsPaneItem::new);
+  }
+
+  private static List<WholeNumberField> numbers(AbstractPaneItem pane) {
     return PaneSupport.all(pane.getContainer(), WholeNumberField.class);
   }
 
-  private static JTextField host(I2PPaneItem pane) {
+  private static JTextField host(AbstractPaneItem pane) {
     return PaneSupport.all(pane.getContainer(), JTextField.class).stream()
         .filter(f -> !(f instanceof WholeNumberField))
         .findFirst()
         .orElseThrow();
   }
 
-  private static JCheckBox box(I2PPaneItem pane, String text) {
+  private static JCheckBox box(AbstractPaneItem pane, String text) {
     return PaneSupport.all(pane.getContainer(), JCheckBox.class).stream()
         .filter(b -> b.getText().equals(text))
         .findFirst()
@@ -83,20 +101,32 @@ class I2PPaneItemTest {
   }
 
   @Test
-  void onlyTheExternalAddressWaitsForTheCheckboxMixedModeAndTunnelsApplyToBothRouters()
-      throws Exception {
-    I2PPaneItem pane = open();
-    assertFalse(box(pane, "Use my own I2P router instead (external)").isSelected());
+  void eachPageHoldsOnlyItsOwnControls() throws Exception {
+    Container r = router().getContainer();
+    assertEquals(1, PaneSupport.all(r, WholeNumberField.class).size(), "the external port only");
+    assertTrue(
+        PaneSupport.all(r, JCheckBox.class).stream().noneMatch(b -> b.getText().equals(MIXED)));
+
+    I2PTorrentsPaneItem t = torrents();
+    assertTrue(numbers(t).isEmpty());
+    assertEquals(
+        1, PaneSupport.all(t.getContainer(), TorrentNetworkChoice.NetworkCombo.class).size());
+    box(t, MIXED);
+
+    I2PTunnelsPaneItem u = tunnels();
+    assertEquals(4, numbers(u).size());
+    assertTrue(PaneSupport.all(u.getContainer(), JCheckBox.class).isEmpty());
+  }
+
+  @Test
+  void onlyTheExternalAddressWaitsForTheCheckbox() throws Exception {
+    I2PRouterPaneItem pane = router();
+    assertFalse(box(pane, EXTERNAL).isSelected());
     assertFalse(host(pane).isEnabled());
     assertFalse(numbers(pane).get(0).isEnabled(), "the external port");
-    assertTrue(box(pane, "Allow mixed mode (I2P + regular peers)").isEnabled());
-    assertEquals(5, numbers(pane).size());
-    for (WholeNumberField field : numbers(pane).subList(1, 5)) {
-      assertTrue(field.isEnabled(), "tunnel options are for the built-in router too");
-    }
     assertFalse(pane.isDirty());
 
-    box(pane, "Use my own I2P router instead (external)").setSelected(true);
+    box(pane, EXTERNAL).setSelected(true);
     assertTrue(host(pane).isEnabled());
     assertTrue(numbers(pane).get(0).isEnabled());
     assertTrue(pane.isDirty());
@@ -105,18 +135,15 @@ class I2PPaneItemTest {
   @Test
   void theDefaultNetworkOfNewTorrentsIsMixedUntilTheUserChangesItAndNeedsNoEngine()
       throws Exception {
-    I2PPaneItem pane = open();
+    I2PTorrentsPaneItem pane = torrents();
     var combo =
-        PaneSupport.all(
-                pane.getContainer(),
-                com.frostwire.gui.bittorrent.TorrentNetworkChoice.NetworkCombo.class)
-            .get(0);
-    assertEquals(com.frostwire.bittorrent.TorrentNetworkMode.MIXED, combo.getMode());
+        PaneSupport.all(pane.getContainer(), TorrentNetworkChoice.NetworkCombo.class).get(0);
+    assertEquals(TorrentNetworkMode.MIXED, combo.getMode());
     assertFalse(pane.isDirty());
 
     PaneSupport.onEdt(
         () -> {
-          combo.setSelectedItem(com.frostwire.bittorrent.TorrentNetworkMode.I2P_ONLY);
+          combo.setSelectedItem(TorrentNetworkMode.I2P_ONLY);
           return null;
         });
     assertTrue(pane.isDirty(), "a changed default is a pending change");
@@ -125,19 +152,38 @@ class I2PPaneItemTest {
     pane.applyOptions();
 
     assertEquals("I2P_ONLY", ConnectionSettings.I2P_DEFAULT_NETWORK_MODE.getValue());
-    assertEquals(
-        com.frostwire.bittorrent.TorrentNetworkMode.I2P_ONLY,
-        com.frostwire.gui.bittorrent.TorrentNetworkChoice.newTorrentDefault());
+    assertEquals(TorrentNetworkMode.I2P_ONLY, TorrentNetworkChoice.newTorrentDefault());
     assertTrue(engine.applied.isEmpty(), "read at every add: the engine is not touched");
     assertFalse(pane.isDirty());
   }
 
   @Test
+  void mixedModeIsSavedAndAppliedWithoutTouchingTheRouterChoices() throws Exception {
+    ConnectionSettings.I2P_ENABLED.setValue(true);
+    ConnectionSettings.I2P_HOSTNAME.setValue("sam.example");
+    ConnectionSettings.I2P_PORT.setValue(7000);
+    I2PTorrentsPaneItem pane = torrents();
+    box(pane, MIXED).setSelected(!box(pane, MIXED).isSelected());
+    assertTrue(pane.isDirty());
+
+    pane.applyOptions();
+
+    assertEquals(box(pane, MIXED).isSelected(), ConnectionSettings.I2P_ALLOW_MIXED.getValue());
+    assertTrue(ConnectionSettings.I2P_ENABLED.getValue());
+    assertEquals("sam.example", ConnectionSettings.I2P_HOSTNAME.getValue());
+    assertEquals(7000, ConnectionSettings.I2P_PORT.getValue());
+    assertEquals(1, engine.applied.size());
+    assertEquals(
+        "sam.example",
+        engine.applied.get(0).getString(settings_pack.string_types.i2p_hostname.swigValue()));
+  }
+
+  @Test
   void applyingWhileTheBuiltInRouterRunsKeepsTheEngineOnIt() throws Exception {
-    I2PPaneItem.builtinRunning = () -> true;
+    I2PSettings.builtinRunning = () -> true;
     ConnectionSettings.I2P_BUILTIN_SAM_PORT.revertToDefault();
-    I2PPaneItem pane = open(); // external checkbox off
-    numbers(pane).get(1).setValue(5); // a tunnel option changes
+    I2PTunnelsPaneItem pane = tunnels(); // external checkbox off
+    numbers(pane).get(0).setValue(5); // a tunnel option changes
 
     assertFalse(pane.applyOptions());
 
@@ -158,9 +204,9 @@ class I2PPaneItemTest {
 
   @Test
   void applyingExternalSettingsWhileTheBuiltInRouterRunsDoesNotRepointTheEngine() throws Exception {
-    I2PPaneItem.builtinRunning = () -> true;
-    I2PPaneItem pane = open();
-    box(pane, "Use my own I2P router instead (external)").setSelected(true);
+    I2PSettings.builtinRunning = () -> true;
+    I2PRouterPaneItem pane = router();
+    box(pane, EXTERNAL).setSelected(true);
     host(pane).setText("sam.example");
     numbers(pane).get(0).setValue(7000);
 
@@ -185,29 +231,29 @@ class I2PPaneItemTest {
     ConnectionSettings.I2P_OUTBOUND_QUANTITY.setValue(6);
     ConnectionSettings.I2P_INBOUND_LENGTH.setValue(1);
     ConnectionSettings.I2P_OUTBOUND_LENGTH.setValue(2);
-    I2PPaneItem pane = open();
-    assertEquals("sam.example", host(pane).getText());
-    assertTrue(box(pane, "Allow mixed mode (I2P + regular peers)").isSelected());
-    assertEquals(
-        List.of(7000, 5, 6, 1, 2), numbers(pane).stream().map(WholeNumberField::getValue).toList());
-    assertFalse(pane.isDirty());
+    I2PRouterPaneItem r = router();
+    assertEquals("sam.example", host(r).getText());
+    assertEquals(7000, numbers(r).get(0).getValue());
+    assertFalse(r.isDirty());
+    I2PTorrentsPaneItem t = torrents();
+    assertTrue(box(t, MIXED).isSelected());
+    assertFalse(t.isDirty());
+    I2PTunnelsPaneItem u = tunnels();
+    assertEquals(List.of(5, 6, 1, 2), numbers(u).stream().map(WholeNumberField::getValue).toList());
+    assertFalse(u.isDirty());
   }
 
   @Test
-  void enablingI2PAndApplyingSavesItAndConfiguresTheEngine() throws Exception {
-    I2PPaneItem pane = open();
-    box(pane, "Use my own I2P router instead (external)").setSelected(true);
+  void enablingTheExternalRouterAndApplyingSavesItAndConfiguresTheEngine() throws Exception {
+    I2PRouterPaneItem pane = router();
+    box(pane, EXTERNAL).setSelected(true);
     host(pane).setText("127.0.0.1");
     numbers(pane).get(0).setValue(7657);
-    numbers(pane).get(1).setValue(4);
-    numbers(pane).get(3).setValue(0);
 
     assertFalse(pane.applyOptions());
     assertTrue(ConnectionSettings.I2P_ENABLED.getValue());
     assertEquals("127.0.0.1", ConnectionSettings.I2P_HOSTNAME.getValue());
     assertEquals(7657, ConnectionSettings.I2P_PORT.getValue());
-    assertEquals(4, ConnectionSettings.I2P_INBOUND_QUANTITY.getValue());
-    assertEquals(0, ConnectionSettings.I2P_INBOUND_LENGTH.getValue(), "zero hops is allowed");
     assertFalse(pane.isDirty());
     assertEquals(1, engine.applied.size());
     assertEquals(
@@ -218,11 +264,20 @@ class I2PPaneItemTest {
   }
 
   @Test
-  void disablingI2PClearsTheEngineHostname() throws Exception {
+  void zeroHopsIsAllowed() throws Exception {
+    I2PTunnelsPaneItem pane = tunnels();
+    numbers(pane).get(2).setValue(0);
+    assertFalse(pane.applyOptions());
+    assertEquals(0, ConnectionSettings.I2P_INBOUND_LENGTH.getValue());
+    assertFalse(pane.isDirty());
+  }
+
+  @Test
+  void disablingTheExternalRouterClearsTheEngineHostname() throws Exception {
     ConnectionSettings.I2P_ENABLED.setValue(true);
     ConnectionSettings.I2P_HOSTNAME.setValue("127.0.0.1");
-    I2PPaneItem pane = open();
-    box(pane, "Use my own I2P router instead (external)").setSelected(false);
+    I2PRouterPaneItem pane = router();
+    box(pane, EXTERNAL).setSelected(false);
     pane.applyOptions();
     assertFalse(ConnectionSettings.I2P_ENABLED.getValue());
     assertEquals(1, engine.applied.size());
@@ -233,16 +288,14 @@ class I2PPaneItemTest {
   @Test
   void tunnelQuantitiesOutsideOneToSixteenAreRefused() throws Exception {
     for (int[] bad : new int[][] {{0, 3}, {17, 3}, {3, 0}, {3, 17}}) {
-      I2PPaneItem pane = open();
-      box(pane, "Use my own I2P router instead (external)").setSelected(true);
-      host(pane).setText("127.0.0.1");
-      numbers(pane).get(1).setValue(bad[0]);
-      numbers(pane).get(2).setValue(bad[1]);
+      I2PTunnelsPaneItem pane = tunnels();
+      numbers(pane).get(0).setValue(bad[0]);
+      numbers(pane).get(1).setValue(bad[1]);
       try (PaneSupport.Errors errors = new PaneSupport.Errors()) {
         assertFalse(pane.applyOptions());
         assertEquals(List.of("Tunnel quantities must be between 1 and 16"), errors.shown);
       }
-      assertFalse(ConnectionSettings.I2P_ENABLED.getValue(), "nothing was saved");
+      assertEquals(3, ConnectionSettings.I2P_INBOUND_QUANTITY.getValue(), "nothing was saved");
     }
     assertTrue(engine.applied.isEmpty());
   }
@@ -250,17 +303,45 @@ class I2PPaneItemTest {
   @Test
   void tunnelHopsOutsideZeroToSevenAreRefused() throws Exception {
     for (int[] bad : new int[][] {{8, 3}, {3, 8}}) {
-      I2PPaneItem pane = open();
-      box(pane, "Use my own I2P router instead (external)").setSelected(true);
-      host(pane).setText("127.0.0.1");
-      numbers(pane).get(3).setValue(bad[0]);
-      numbers(pane).get(4).setValue(bad[1]);
+      I2PTunnelsPaneItem pane = tunnels();
+      numbers(pane).get(2).setValue(bad[0]);
+      numbers(pane).get(3).setValue(bad[1]);
       try (PaneSupport.Errors errors = new PaneSupport.Errors()) {
         assertFalse(pane.applyOptions());
         assertEquals(List.of("Tunnel hop lengths must be between 0 and 7"), errors.shown);
       }
-      assertFalse(ConnectionSettings.I2P_ENABLED.getValue());
+      assertEquals(3, ConnectionSettings.I2P_INBOUND_LENGTH.getValue());
     }
     assertTrue(engine.applied.isEmpty());
+  }
+
+  @Test
+  void theStatusBadgeOpensTheRouterPageUnderTheI2PGroup() throws Exception {
+    String source =
+        java.nio.file.Files.readString(
+                java.nio.file.Path.of(
+                    System.getProperty("user.dir"),
+                    "src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java"))
+            .replaceAll("\\s+", "");
+    assertTrue(
+        source.contains(
+            "addOption(I2P_GROUP_KEY,I2P_KEY,I18n.tr(\"Router\"),I2PRouterPaneItem.class)"));
+    assertTrue(
+        source.contains(
+            "addGroupTreeNode(OptionsMediator.ROOT_NODE_KEY,I2P_GROUP_KEY,I18n.tr(\"I2P\"))"));
+    assertFalse(
+        source.contains("addOption(ADVANCED_KEY,I2P_KEY"), "I2P is no longer under Advanced");
+  }
+
+  @Test
+  void aNoteIsNoTallerThanItsText() throws Exception {
+    javax.swing.JTextArea note =
+        PaneSupport.onEdt(() -> TorrentNetworkChoice.plainNote("A short note."));
+    PaneSupport.onEdt(
+        () -> {
+          note.setSize(400, 10);
+          return null;
+        });
+    assertEquals(note.getPreferredSize().height, note.getMaximumSize().height);
   }
 }

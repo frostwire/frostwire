@@ -149,14 +149,14 @@ class OptionsEngineApplyOffEdtTest {
   @Test
   void theI2PPageLeavesTheEngineAloneWhenNothingChanged() throws Exception {
     saveI2P();
-    onTheEdt(() -> I2PPaneItem.apply(true, "127.0.0.1", 7656, false, 3, 3, 3, 3));
+    onTheEdt(() -> I2PSettings.apply(true, "127.0.0.1", 7656, false, 3, 3, 3, 3));
     assertEquals(List.of(), calls);
   }
 
   @Test
   void theI2PPageAppliesAChangeInTheBackground() throws Exception {
     saveI2P();
-    onTheEdt(() -> I2PPaneItem.apply(true, "127.0.0.1", 7657, false, 3, 3, 3, 3));
+    onTheEdt(() -> I2PSettings.apply(true, "127.0.0.1", 7657, false, 3, 3, 3, 3));
     assertEquals(List.of("applySettings@" + BACKGROUND), calls);
     assertEquals(7657, ConnectionSettings.I2P_PORT.getValue());
   }

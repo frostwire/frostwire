@@ -92,7 +92,15 @@ public final class TorrentNetworkChoice {
 
   /** A read-only, wrapping plain-text note for an options pane (never an HTML label). */
   public static JTextArea plainNote(String text) {
-    JTextArea note = new JTextArea(text);
+    // Its height is what the text needs: in a vertical box layout a text area would otherwise
+    // take all the spare room and leave a blank gap under every note.
+    JTextArea note =
+        new JTextArea(text) {
+          @Override
+          public java.awt.Dimension getMaximumSize() {
+            return new java.awt.Dimension(super.getMaximumSize().width, getPreferredSize().height);
+          }
+        };
     note.setEditable(false);
     note.setFocusable(false);
     note.setLineWrap(true);

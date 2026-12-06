@@ -186,7 +186,7 @@ class TorrentNetworkChoiceTest {
         java.nio.file.Files.readString(
                 java.nio.file.Path.of(
                     System.getProperty("user.dir"),
-                    "src/main/java/com/limegroup/gnutella/gui/options/panes/I2PPaneItem.java"))
+                    "src/main/java/com/limegroup/gnutella/gui/options/panes/I2PTorrentsPaneItem.java"))
             .replaceAll("\\s+", "");
     assertTrue(source.contains("TorrentNetworkChoice.mixedModeNote()"));
   }

@@ -88,7 +88,11 @@ public final class OptionsConstructor {
   private static final String STARTUP_KEY = "OPTIONS_STARTUP_MAIN_TITLE";
   private static final String PROXY_KEY = "OPTIONS_PROXY_MAIN_TITLE";
 
-  /** The key of the Options > I2P page, for opening Options on it. */
+  private static final String I2P_GROUP_KEY = "OPTIONS_I2P_GROUP_TITLE";
+  private static final String I2P_TORRENTS_KEY = "OPTIONS_I2P_TORRENTS_TITLE";
+  private static final String I2P_TUNNELS_KEY = "OPTIONS_I2P_TUNNELS_TITLE";
+
+  /** The key of the Options &gt; I2P &gt; Router page, for opening Options on it. */
   public static final String I2P_KEY = "OPTIONS_I2P_MAIN_TITLE";
 
   private static final String MCP_KEY = "OPTIONS_MCP_MAIN_TITLE";
@@ -283,6 +287,11 @@ public final class OptionsConstructor {
     addGroupTreeNode(OptionsMediator.ROOT_NODE_KEY, FILTERS_KEY, I18n.tr("Filters"));
     addOption(FILTERS_KEY, IP_FILTER_KEY, I18n.tr("IP Filter"), IPFilterPaneItem.class);
     addOption(FILTERS_KEY, RESULTS_KEY, I18n.tr("Keywords"), IgnoreResultsPaneItem.class);
+    // I2P: its router, how torrents use it, and its tunnels
+    addGroupTreeNode(OptionsMediator.ROOT_NODE_KEY, I2P_GROUP_KEY, I18n.tr("I2P"));
+    addOption(I2P_GROUP_KEY, I2P_KEY, I18n.tr("Router"), I2PRouterPaneItem.class);
+    addOption(I2P_GROUP_KEY, I2P_TORRENTS_KEY, I18n.tr("Torrents"), I2PTorrentsPaneItem.class);
+    addOption(I2P_GROUP_KEY, I2P_TUNNELS_KEY, I18n.tr("Tunnels"), I2PTunnelsPaneItem.class);
     // advanced options
     addGroupTreeNode(OptionsMediator.ROOT_NODE_KEY, ADVANCED_KEY, I18n.tr("Advanced"));
     addOption(
@@ -293,7 +302,6 @@ public final class OptionsConstructor {
     addOption(ADVANCED_KEY, FIREWALL_KEY, I18n.tr("Firewall"), RouterConfigurationPaneItem.class);
     addOption(
         ADVANCED_KEY, PROXY_KEY, I18n.tr("Proxy"), ProxyPaneItem.class, ProxyLoginPaneItem.class);
-    addOption(ADVANCED_KEY, I2P_KEY, I18n.tr("I2P"), I2PPaneItem.class);
     addOption(
         ADVANCED_KEY,
         NETWORK_INTERFACE_KEY,
