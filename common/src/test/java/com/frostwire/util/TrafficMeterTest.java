@@ -5,7 +5,7 @@
  *     Licensed under GPL v3. See LICENSE file.
  */
 
-package com.frostwire.search.relay.icebridge;
+package com.frostwire.util;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,13 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
-class IceBridgeTrafficMeterTest {
+class TrafficMeterTest {
 
   private static final long SECOND = TimeUnit.SECONDS.toNanos(1);
 
   @Test
   void ratesAreBytesPerSecondBetweenSamples() {
-    IceBridgeTrafficMeter meter = new IceBridgeTrafficMeter();
+    TrafficMeter meter = new TrafficMeter();
     meter.sample(1_000, 500, 0);
     assertEquals(0, meter.bytesInPerSecond());
     meter.sample(3_048, 1_524, SECOND);
@@ -29,7 +29,7 @@ class IceBridgeTrafficMeterTest {
 
   @Test
   void ratesAverageTheLastFewSeconds() {
-    IceBridgeTrafficMeter meter = new IceBridgeTrafficMeter();
+    TrafficMeter meter = new TrafficMeter();
     meter.sample(0, 0, 0);
     meter.sample(10_000, 0, SECOND); // burst
     meter.sample(10_000, 0, 2 * SECOND); // idle
@@ -42,7 +42,7 @@ class IceBridgeTrafficMeterTest {
 
   @Test
   void totalsIncludeTrafficBeforeTheFirstSample() {
-    IceBridgeTrafficMeter meter = new IceBridgeTrafficMeter();
+    TrafficMeter meter = new TrafficMeter();
     meter.sample(4_096, 2_048, 0);
     assertEquals(4_096, meter.totalBytesIn());
     assertEquals(2_048, meter.totalBytesOut());
@@ -53,7 +53,7 @@ class IceBridgeTrafficMeterTest {
 
   @Test
   void totalsSurviveADaemonRestart() {
-    IceBridgeTrafficMeter meter = new IceBridgeTrafficMeter();
+    TrafficMeter meter = new TrafficMeter();
     meter.sample(10_000, 8_000, 0);
     // The daemon restarted: its counters began again from zero.
     meter.sample(300, 200, SECOND);
@@ -66,7 +66,7 @@ class IceBridgeTrafficMeterTest {
 
   @Test
   void historyHoldsOneRatePerIntervalOldestFirst() {
-    IceBridgeTrafficMeter meter = new IceBridgeTrafficMeter();
+    TrafficMeter meter = new TrafficMeter();
     meter.sample(0, 0, 0);
     assertEquals(0, meter.receiveHistory().length, "no interval before the second sample");
     meter.sample(1_000, 100, SECOND);
@@ -77,19 +77,19 @@ class IceBridgeTrafficMeterTest {
 
   @Test
   void historyKeepsTheLastFiveMinutes() {
-    IceBridgeTrafficMeter meter = new IceBridgeTrafficMeter();
-    for (int i = 0; i <= IceBridgeTrafficMeter.HISTORY_SIZE + 10; i++) {
+    TrafficMeter meter = new TrafficMeter();
+    for (int i = 0; i <= TrafficMeter.HISTORY_SIZE + 10; i++) {
       meter.sample(i * 10L, 0, i * SECOND); // 10 bytes/s
     }
     double[] history = meter.receiveHistory();
-    assertEquals(IceBridgeTrafficMeter.HISTORY_SIZE, history.length);
+    assertEquals(TrafficMeter.HISTORY_SIZE, history.length);
     assertEquals(10, history[0], 0.001);
     assertEquals(10, history[history.length - 1], 0.001);
     // A spike is the newest point.
     meter.sample(
-        (IceBridgeTrafficMeter.HISTORY_SIZE + 10) * 10L + 5_000,
+        (TrafficMeter.HISTORY_SIZE + 10) * 10L + 5_000,
         0,
-        (IceBridgeTrafficMeter.HISTORY_SIZE + 11) * SECOND);
+        (TrafficMeter.HISTORY_SIZE + 11) * SECOND);
     history = meter.receiveHistory();
     assertEquals(5_000, history[history.length - 1], 0.001);
     assertEquals(10, history[history.length - 2], 0.001);
@@ -97,7 +97,7 @@ class IceBridgeTrafficMeterTest {
 
   @Test
   void negativeReadingsAreIgnored() {
-    IceBridgeTrafficMeter meter = new IceBridgeTrafficMeter();
+    TrafficMeter meter = new TrafficMeter();
     meter.sample(-1, -1, 0);
     assertEquals(0, meter.totalBytesIn());
     assertEquals(0, meter.totalBytesOut());

@@ -5,9 +5,9 @@
  *     Licensed under GPL v3. See LICENSE file.
  */
 
-package com.limegroup.gnutella.gui.icebridge;
+package com.limegroup.gnutella.gui;
 
-import com.frostwire.search.relay.icebridge.IceBridgeTrafficMeter;
+import com.frostwire.util.TrafficMeter;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -19,13 +19,13 @@ import java.awt.geom.Path2D;
 import javax.swing.JComponent;
 
 /**
- * A small time series of IceBridge traffic: bytes received per second in blue and sent in red, over
- * the last {@link IceBridgeTrafficMeter#HISTORY_SIZE} polls (five minutes), newest on the right.
- * Both lines share one scale, the window's peak, so their heights compare.
+ * A small time series of network traffic (IceBridge, I2P): bytes received per second in blue and
+ * sent in red, over the last {@link TrafficMeter#HISTORY_SIZE} polls (five minutes), newest on the
+ * right. Both lines share one scale, the window's peak, so their heights compare.
  *
  * <p>EDT only: {@link #setHistory} replaces the data and repaints.
  */
-final class IceBridgeTrafficGraph extends JComponent {
+public final class TrafficGraph extends JComponent {
   static final Color RECEIVED = new Color(0x1E, 0x88, 0xE5);
   static final Color SENT = new Color(0xE5, 0x39, 0x35);
 
@@ -38,7 +38,7 @@ final class IceBridgeTrafficGraph extends JComponent {
   private double[] received = new double[0];
   private double[] sent = new double[0];
 
-  IceBridgeTrafficGraph() {
+  TrafficGraph() {
     setPreferredSize(new Dimension(WIDTH, HEIGHT));
     setMinimumSize(new Dimension(MIN_WIDTH, HEIGHT));
     setOpaque(false);
@@ -79,8 +79,8 @@ final class IceBridgeTrafficGraph extends JComponent {
    */
   static Path2D line(double[] values, double peak, int width, int height) {
     Path2D path = new Path2D.Double();
-    double step = width / (double) (IceBridgeTrafficMeter.HISTORY_SIZE - 1);
-    int first = IceBridgeTrafficMeter.HISTORY_SIZE - values.length;
+    double step = width / (double) (TrafficMeter.HISTORY_SIZE - 1);
+    int first = TrafficMeter.HISTORY_SIZE - values.length;
     for (int i = 0; i < values.length; i++) {
       double x = (first + i) * step;
       // One pixel of margin so the 1.5 px stroke isn't clipped at the top and bottom.

@@ -30,6 +30,7 @@ public final class BuiltinI2pRouter {
   private static BuiltinI2pRouter instance;
 
   private final I2pRouterLifecycle lifecycle;
+  private final java.util.function.Supplier<long[]> traffic;
   private final Consumer<Consumer<SettingsPack>> engine;
   private final IntSupplier samPort;
 
@@ -48,6 +49,22 @@ public final class BuiltinI2pRouter {
       I2pRouterLifecycle.Runner runner,
       Consumer<Consumer<SettingsPack>> engine,
       IntSupplier samPort) {
+    this(runner, engine, samPort, () -> null);
+  }
+
+  /**
+   * Like {@link #BuiltinI2pRouter(I2pRouterLifecycle.Runner, Consumer, IntSupplier)}, with the
+   * source of the router's traffic counters.
+   *
+   * @param traffic returns {received, sent} bytes since the router started, or null when it is not
+   *     running
+   */
+  public BuiltinI2pRouter(
+      I2pRouterLifecycle.Runner runner,
+      Consumer<Consumer<SettingsPack>> engine,
+      IntSupplier samPort,
+      java.util.function.Supplier<long[]> traffic) {
+    this.traffic = traffic;
     this.engine = engine;
     this.samPort = samPort;
     this.lifecycle = new I2pRouterLifecycle(runner);
@@ -86,16 +103,32 @@ public final class BuiltinI2pRouter {
   public static synchronized BuiltinI2pRouter instance() {
     if (instance == null) {
       File dir = new File(CommonUtils.getUserSettingsDir(), "i2p");
-      instance =
-          new BuiltinI2pRouter(
-              new EmbeddedI2pRunner(
-                  dir,
-                  ConnectionSettings.I2P_BUILTIN_SAM_PORT.getValue(),
-                  ConnectionSettings.I2P_BUILTIN_I2CP_PORT.getValue()),
-              EngineSettings::apply,
-              ConnectionSettings.I2P_BUILTIN_SAM_PORT::getValue);
+      instance = newWithRunner(dir);
     }
     return instance;
+  }
+
+  private static BuiltinI2pRouter newWithRunner(File dir) {
+    EmbeddedI2pRunner runner =
+        new EmbeddedI2pRunner(
+            dir,
+            ConnectionSettings.I2P_BUILTIN_SAM_PORT.getValue(),
+            ConnectionSettings.I2P_BUILTIN_I2CP_PORT.getValue());
+    return new BuiltinI2pRouter(
+        runner,
+        EngineSettings::apply,
+        ConnectionSettings.I2P_BUILTIN_SAM_PORT::getValue,
+        runner::trafficBytes);
+  }
+
+  /**
+   * The bytes the built-in router has received and sent since it started, or null while it is not
+   * running.
+   *
+   * @return {received, sent}, or null
+   */
+  public long[] trafficBytes() {
+    return traffic.get();
   }
 
   /**

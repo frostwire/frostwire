@@ -449,6 +449,24 @@ class I2PPanesTest {
   }
 
   @Test
+  void theTwoRouterChoicesSitSideBySideAboveTheirSettings() throws Exception {
+    I2PRouterPaneItem pane = router();
+    laidOutTall(pane);
+    var builtin = radio(pane, "Use FrostWire's built-in I2P router");
+    var external = radio(pane, EXTERNAL);
+    int rowOf = builtin.getParent().getY() + builtin.getY();
+    assertEquals(rowOf, external.getParent().getY() + external.getY(), "one row");
+    assertTrue(external.getX() > builtin.getX());
+    assertTrue(external.getX() - (builtin.getX() + builtin.getWidth()) < 80, "close together");
+    java.util.List<String> labels =
+        PaneSupport.all(pane.getContainer(), javax.swing.JLabel.class).stream()
+            .map(javax.swing.JLabel::getText)
+            .toList();
+    assertTrue(labels.contains("Built-in I2P Router Settings"), labels.toString());
+    assertTrue(labels.contains("External Router Settings"), labels.toString());
+  }
+
+  @Test
   void aNoteIsNoTallerThanItsText() throws Exception {
     javax.swing.JTextArea note =
         PaneSupport.onEdt(() -> TorrentNetworkChoice.plainNote("A short note."));

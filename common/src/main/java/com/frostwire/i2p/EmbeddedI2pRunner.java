@@ -131,6 +131,27 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     Runtime.getRuntime().addShutdownHook(exitHook);
   }
 
+  /**
+   * The bytes the router has sent and received since it started, over all its traffic (its own and
+   * the tunnels it carries for others), or null while it is not running.
+   *
+   * @return {received, sent}, or null
+   */
+  public synchronized long[] trafficBytes() {
+    Router r = router;
+    if (r == null) {
+      return null;
+    }
+    try {
+      var limiter = r.getContext().bandwidthLimiter();
+      return new long[] {
+        limiter.getTotalAllocatedInboundBytes(), limiter.getTotalAllocatedOutboundBytes()
+      };
+    } catch (RuntimeException notReady) {
+      return null; // the router is still starting or already stopping
+    }
+  }
+
   @Override
   public synchronized void stop() {
     if (exitHook != null) {

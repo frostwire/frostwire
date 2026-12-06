@@ -5,24 +5,24 @@
  *     Licensed under GPL v3. See LICENSE file.
  */
 
-package com.limegroup.gnutella.gui.icebridge;
+package com.limegroup.gnutella.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.frostwire.search.relay.icebridge.IceBridgeTrafficMeter;
+import com.frostwire.util.TrafficMeter;
 import java.awt.geom.PathIterator;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class IceBridgeTrafficGraphTest {
+class TrafficGraphTest {
 
   @Test
   void newestPointIsAtTheRightEdgeAndThePeakAtTheTop() {
     double[] values = {0, 50, 100};
-    List<double[]> points = points(IceBridgeTrafficGraph.line(values, 100, 299, 26));
+    List<double[]> points = points(TrafficGraph.line(values, 100, 299, 26));
     assertEquals(3, points.size());
     // A history still filling up grows in from the right: 3 of 300 slots, one pixel apart.
     assertEquals(297, points.get(0)[0], 0.001);
@@ -33,29 +33,29 @@ class IceBridgeTrafficGraphTest {
 
   @Test
   void drawsReceivedInBlueAndSentInRed() {
-    int n = IceBridgeTrafficMeter.HISTORY_SIZE;
+    int n = TrafficMeter.HISTORY_SIZE;
     double[] received = new double[n];
     double[] sent = new double[n];
     for (int i = 0; i < n; i++) {
       received[i] = 1_000;
       sent[i] = 200;
     }
-    IceBridgeTrafficGraph graph = new IceBridgeTrafficGraph();
+    TrafficGraph graph = new TrafficGraph();
     graph.setSize(180, 26);
     graph.setHistory(received, sent);
     BufferedImage image = new BufferedImage(180, 26, BufferedImage.TYPE_INT_ARGB);
     graph.paint(image.getGraphics());
-    assertTrue(contains(image, IceBridgeTrafficGraph.RECEIVED), "no blue received line");
-    assertTrue(contains(image, IceBridgeTrafficGraph.SENT), "no red sent line");
+    assertTrue(contains(image, TrafficGraph.RECEIVED), "no blue received line");
+    assertTrue(contains(image, TrafficGraph.SENT), "no red sent line");
   }
 
   @Test
   void linesStayInsideTheBorder() {
-    double[] received = new double[IceBridgeTrafficMeter.HISTORY_SIZE];
-    double[] sent = new double[IceBridgeTrafficMeter.HISTORY_SIZE];
+    double[] received = new double[TrafficMeter.HISTORY_SIZE];
+    double[] sent = new double[TrafficMeter.HISTORY_SIZE];
     java.util.Arrays.fill(received, 1_000);
     java.util.Arrays.fill(sent, 200);
-    IceBridgeTrafficGraph graph = new IceBridgeTrafficGraph();
+    TrafficGraph graph = new TrafficGraph();
     graph.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 16, 0, 16));
     graph.setSize(200, 16);
     graph.setHistory(received, sent);
@@ -68,7 +68,7 @@ class IceBridgeTrafficGraphTest {
         }
       }
     }
-    assertTrue(contains(image, IceBridgeTrafficGraph.RECEIVED), "no blue received line");
+    assertTrue(contains(image, TrafficGraph.RECEIVED), "no blue received line");
   }
 
   private static boolean contains(BufferedImage image, java.awt.Color color) {

@@ -10,18 +10,17 @@ package com.limegroup.gnutella.gui.icebridge;
 import com.frostwire.search.relay.MeshRequestContext;
 import com.frostwire.search.relay.event.IceBridgeEvent;
 import com.frostwire.search.relay.event.IceBridgeEventLog;
-import com.frostwire.search.relay.icebridge.IceBridgeTrafficMeter;
 import com.frostwire.search.relay.icebridge.client.IceBridgeClient;
 import com.frostwire.search.relay.icebridge.client.IceBridgeSearchTransport;
 import com.frostwire.util.Logger;
+import com.frostwire.util.TrafficMeter;
 import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.FileChooserHandler;
 import com.limegroup.gnutella.gui.GUIMediator;
-import com.limegroup.gnutella.gui.GUIUtils;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.ShellFolderWarmUp;
+import com.limegroup.gnutella.gui.TrafficBar;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.event.WindowAdapter;
@@ -47,7 +46,6 @@ import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -56,7 +54,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 import javax.swing.table.AbstractTableModel;
 
@@ -97,12 +94,10 @@ public final class IceBridgeConsoleWindow {
   private final AtomicBoolean flushScheduled = new AtomicBoolean();
   private final Consumer<IceBridgeEvent> listener = this::onEvent;
   private final List<IceBridgeEvent> all = new ArrayList<>();
-  // Received and sent rates, each after an arrow in its color on the graph.
-  private final JLabel receivedArrow = arrow("\u2193", IceBridgeTrafficGraph.RECEIVED);
-  private final JLabel receivedRate = new JLabel(" ");
-  private final JLabel sentArrow = arrow("\u2191", IceBridgeTrafficGraph.SENT);
-  private final JLabel sentRate = new JLabel(" ");
-  private final JLabel trafficTotals = new JLabel(" ");
+  private final TrafficBar trafficBar =
+      new TrafficBar(
+          I18n.tr("IceBridge network traffic, averaged over the last few seconds"),
+          I18n.tr("IceBridge network traffic since IceBridge started, packet payloads only"));
 
   /**
    * Reads the daemon's traffic counters once a second while the console is open: an HTTP call to
@@ -116,8 +111,7 @@ public final class IceBridgeConsoleWindow {
             return thread;
           });
 
-  private final IceBridgeTrafficMeter trafficMeter = new IceBridgeTrafficMeter();
-  private final IceBridgeTrafficGraph trafficGraph = new IceBridgeTrafficGraph();
+  private final TrafficMeter trafficMeter = new TrafficMeter();
   private boolean paused;
 
   private IceBridgeConsoleWindow() {
@@ -208,56 +202,9 @@ public final class IceBridgeConsoleWindow {
     frame.setLayout(new BorderLayout());
     frame.add(top, BorderLayout.NORTH);
     frame.add(new JScrollPane(table), BorderLayout.CENTER);
-    frame.add(trafficBar(), BorderLayout.SOUTH);
+    frame.add(trafficBar, BorderLayout.SOUTH);
     frame.setSize(new Dimension(1080, 600));
     frame.setLocationRelativeTo(null);
-  }
-
-  /**
-   * IceBridge network traffic: current rates on the left, the last 5 minutes graphed in the middle
-   * across the free width, totals on the right.
-   */
-  private JPanel trafficBar() {
-    JPanel bar = new JPanel(new BorderLayout());
-    bar.setBorder(
-        BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")),
-            BorderFactory.createEmptyBorder(3, 8, 3, 8)));
-    JPanel rates = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-    rates.setOpaque(false);
-    rates.add(receivedArrow);
-    rates.add(receivedRate);
-    rates.add(Box.createHorizontalStrut(16));
-    rates.add(sentArrow);
-    rates.add(sentRate);
-    String ratesTip = I18n.tr("IceBridge network traffic, averaged over the last few seconds");
-    for (JComponent c :
-        new JComponent[] {rates, receivedArrow, receivedRate, sentArrow, sentRate}) {
-      c.setToolTipText(ratesTip);
-    }
-    trafficTotals.setToolTipText(
-        I18n.tr("IceBridge network traffic since IceBridge started, packet payloads only"));
-    trafficGraph.setToolTipText(I18n.tr("Last 5 minutes: blue is received, red is sent"));
-    trafficGraph.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 16));
-    bar.add(rates, BorderLayout.WEST);
-    bar.add(trafficGraph, BorderLayout.CENTER);
-    bar.add(trafficTotals, BorderLayout.EAST);
-    return bar;
-  }
-
-  private static JLabel arrow(String text, Color color) {
-    JLabel arrow = new JLabel(text + " ");
-    arrow.setForeground(color);
-    return arrow;
-  }
-
-  /** Shows both rates after their arrows; with {@code sent} null, {@code received} is a message. */
-  private void showRates(String received, String sent) {
-    boolean running = sent != null;
-    receivedArrow.setVisible(running);
-    sentArrow.setVisible(running);
-    receivedRate.setText(received);
-    sentRate.setText(running ? sent : "");
   }
 
   private void pollTraffic() {
@@ -270,11 +217,7 @@ public final class IceBridgeConsoleWindow {
       traffic = client.trafficBytes(TRAFFIC_POLL_TIMEOUT_MS);
     }
     if (traffic == null) {
-      SwingUtilities.invokeLater(
-          () -> {
-            showRates(I18n.tr("IceBridge is not running"), null);
-            trafficTotals.setText(" ");
-          });
+      SwingUtilities.invokeLater(() -> trafficBar.showMessage(I18n.tr("IceBridge is not running")));
       return;
     }
     trafficMeter.sample(traffic.bytesIn(), traffic.bytesOut(), System.nanoTime());
@@ -285,27 +228,7 @@ public final class IceBridgeConsoleWindow {
     double[] receivedHistory = trafficMeter.receiveHistory();
     double[] sentHistory = trafficMeter.sendHistory();
     SwingUtilities.invokeLater(
-        () -> {
-          trafficGraph.setHistory(receivedHistory, sentHistory);
-          showRates(speed(in), speed(out));
-          trafficTotals.setText(
-              I18n.tr("Received")
-                  + ": "
-                  + GUIUtils.getBytesInHuman(totalIn)
-                  + "    "
-                  + I18n.tr("Sent")
-                  + ": "
-                  + GUIUtils.getBytesInHuman(totalOut)
-                  + "    "
-                  + I18n.tr("Total")
-                  + ": "
-                  + GUIUtils.getBytesInHuman(totalIn + totalOut));
-        });
-  }
-
-  /** A rate in KB/s, MB/s or GB/s, whichever reads best, like sizes elsewhere in the app. */
-  private static String speed(double bytesPerSecond) {
-    return GUIUtils.getBytesInHuman(bytesPerSecond) + "/s";
+        () -> trafficBar.update(in, out, totalIn, totalOut, receivedHistory, sentHistory));
   }
 
   private void seedFromLog() {

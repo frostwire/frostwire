@@ -5,7 +5,7 @@
  *     Licensed under GPL v3. See LICENSE file.
  */
 
-package com.frostwire.search.relay.icebridge;
+package com.frostwire.util;
 
 import java.util.ArrayDeque;
 import java.util.concurrent.TimeUnit;
@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Not thread-safe: one poller feeds it and reads it.
  */
-public final class IceBridgeTrafficMeter {
+public final class TrafficMeter {
 
   /** Rates average the samples taken within this long of the newest one. */
   static final long RATE_WINDOW_NANOS = TimeUnit.SECONDS.toNanos(3);

@@ -18,8 +18,10 @@
 
 package com.limegroup.gnutella.gui;
 
+import com.frostwire.i2p.BuiltinI2pRouter;
 import com.frostwire.i2p.I2pDiagnostics;
 import com.frostwire.i2p.I2pEventLog;
+import com.frostwire.util.TrafficMeter;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -30,6 +32,9 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -64,6 +69,13 @@ public final class I2PConsoleWindow {
   private final ConcurrentLinkedQueue<I2pEventLog.Entry> pending = new ConcurrentLinkedQueue<>();
   private final Consumer<I2pEventLog.Entry> listener = this::enqueue;
   private final Timer headerTimer;
+  private final TrafficBar trafficBar =
+      new TrafficBar(
+          I18n.tr("I2P router traffic, averaged over the last few seconds"),
+          I18n.tr(
+              "I2P router traffic since the built-in router started, tunnels for others included"));
+  private final TrafficMeter trafficMeter = new TrafficMeter();
+  private ScheduledExecutorService trafficPoller;
   private boolean flushScheduled;
   private boolean watching;
 
@@ -100,6 +112,7 @@ public final class I2PConsoleWindow {
     frame.getContentPane().setLayout(new BorderLayout());
     frame.getContentPane().add(top, BorderLayout.NORTH);
     frame.getContentPane().add(new JScrollPane(text), BorderLayout.CENTER);
+    frame.getContentPane().add(trafficBar, BorderLayout.SOUTH);
     frame.setPreferredSize(new Dimension(900, 520));
     frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
     frame.addWindowListener(
@@ -135,6 +148,7 @@ public final class I2PConsoleWindow {
       I2pEventLog.instance().addListener(listener);
       headerTimer.start();
       refreshHeader();
+      startTrafficPoller();
       // Probing and following the router's own log only while someone looks
       BackgroundQueuedExecutorService.schedule(() -> I2pDiagnostics.instance().watch());
     }
@@ -148,9 +162,47 @@ public final class I2PConsoleWindow {
     }
     watching = false;
     headerTimer.stop();
+    if (trafficPoller != null) {
+      trafficPoller.shutdownNow();
+      trafficPoller = null;
+    }
     I2pEventLog.instance().removeListener(listener);
     BackgroundQueuedExecutorService.schedule(() -> I2pDiagnostics.instance().unwatch());
     instance = null;
+  }
+
+  /**
+   * Reads the built-in router's byte counters once a second while the console is open, off the EDT
+   * (the router is created on first use). Only this thread touches the meter. An external router
+   * has no counters FrostWire can read, so only the built-in router is graphed.
+   */
+  private void startTrafficPoller() {
+    trafficPoller =
+        Executors.newSingleThreadScheduledExecutor(
+            r -> {
+              Thread t = new Thread(r, "i2p-console-traffic");
+              t.setDaemon(true);
+              return t;
+            });
+    trafficPoller.scheduleWithFixedDelay(this::pollTraffic, 0, 1, TimeUnit.SECONDS);
+  }
+
+  private void pollTraffic() {
+    long[] bytes = BuiltinI2pRouter.instance().trafficBytes();
+    if (bytes == null) {
+      SwingUtilities.invokeLater(
+          () -> trafficBar.showMessage(I18n.tr("The built-in I2P router is not running")));
+      return;
+    }
+    trafficMeter.sample(bytes[0], bytes[1], System.nanoTime());
+    double in = trafficMeter.bytesInPerSecond();
+    double out = trafficMeter.bytesOutPerSecond();
+    long totalIn = trafficMeter.totalBytesIn();
+    long totalOut = trafficMeter.totalBytesOut();
+    double[] receivedHistory = trafficMeter.receiveHistory();
+    double[] sentHistory = trafficMeter.sendHistory();
+    SwingUtilities.invokeLater(
+        () -> trafficBar.update(in, out, totalIn, totalOut, receivedHistory, sentHistory));
   }
 
   private void enqueue(I2pEventLog.Entry entry) {
