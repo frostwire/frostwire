@@ -7139,3 +7139,23 @@ msgstr "Defnyddio llwybrydd I2P adeiledig FrostWire"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
 msgid "Use my own I2P router (external)"
 msgstr "Defnyddio fy llwybrydd I2P fy hun (allanol)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "Built-in I2P Router Settings"
+msgstr "Gosodiadau'r llwybrydd I2P adeiledig"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "External Router Settings"
+msgstr "Gosodiadau'r llwybrydd allanol"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic, averaged over the last few seconds"
+msgstr "Traffig y llwybrydd I2P, cyfartaledd yr ychydig eiliadau diwethaf"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic since the built-in router started, tunnels for others included"
+msgstr "Traffig y llwybrydd I2P ers i'r llwybrydd adeiledig gychwyn, gan gynnwys twneli i eraill"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "The built-in I2P router is not running"
+msgstr "Nid yw'r llwybrydd I2P adeiledig yn rhedeg"

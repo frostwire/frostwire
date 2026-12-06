@@ -7584,3 +7584,23 @@ msgstr "Użyj wbudowanego routera I2P programu FrostWire"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
 msgid "Use my own I2P router (external)"
 msgstr "Użyj własnego routera I2P (zewnętrznego)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "Built-in I2P Router Settings"
+msgstr "Ustawienia wbudowanego routera I2P"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "External Router Settings"
+msgstr "Ustawienia routera zewnętrznego"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic, averaged over the last few seconds"
+msgstr "Ruch routera I2P, średnia z ostatnich kilku sekund"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic since the built-in router started, tunnels for others included"
+msgstr "Ruch routera I2P od uruchomienia wbudowanego routera, w tym tunele dla innych"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "The built-in I2P router is not running"
+msgstr "Wbudowany router I2P nie działa"

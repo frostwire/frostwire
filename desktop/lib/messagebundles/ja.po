@@ -7516,3 +7516,23 @@ msgstr "FrostWireの内蔵I2Pルーターを使用"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
 msgid "Use my own I2P router (external)"
 msgstr "自分のI2Pルーターを使用（外部）"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "Built-in I2P Router Settings"
+msgstr "内蔵I2Pルーターの設定"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "External Router Settings"
+msgstr "外部ルーターの設定"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic, averaged over the last few seconds"
+msgstr "I2Pルーターの通信量 (直近数秒間の平均)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic since the built-in router started, tunnels for others included"
+msgstr "内蔵ルーターの起動後のI2Pルーターの通信量 (他者向けトンネルを含む)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "The built-in I2P router is not running"
+msgstr "内蔵I2Pルーターは実行されていません"

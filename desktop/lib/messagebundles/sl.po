@@ -7529,3 +7529,23 @@ msgstr "Uporabi vgrajeni usmerjevalnik I2P programa FrostWire"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
 msgid "Use my own I2P router (external)"
 msgstr "Uporabi moj lastni usmerjevalnik I2P (zunanji)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "Built-in I2P Router Settings"
+msgstr "Nastavitve vgrajenega usmerjevalnika I2P"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "External Router Settings"
+msgstr "Nastavitve zunanjega usmerjevalnika"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic, averaged over the last few seconds"
+msgstr "Promet usmerjevalnika I2P, povprečje zadnjih nekaj sekund"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic since the built-in router started, tunnels for others included"
+msgstr "Promet usmerjevalnika I2P od zagona vgrajenega usmerjevalnika, vključno s tuneli za druge"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "The built-in I2P router is not running"
+msgstr "Vgrajeni usmerjevalnik I2P ne deluje"

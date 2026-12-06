@@ -7470,3 +7470,23 @@ msgstr "ใช้เราเตอร์ I2P ในตัวของ FrostWire
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
 msgid "Use my own I2P router (external)"
 msgstr "ใช้เราเตอร์ I2P ของฉันเอง (ภายนอก)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "Built-in I2P Router Settings"
+msgstr "การตั้งค่าเราเตอร์ I2P ในตัว"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "External Router Settings"
+msgstr "การตั้งค่าเราเตอร์ภายนอก"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic, averaged over the last few seconds"
+msgstr "ปริมาณข้อมูลของเราเตอร์ I2P เฉลี่ยในไม่กี่วินาทีล่าสุด"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic since the built-in router started, tunnels for others included"
+msgstr "ปริมาณข้อมูลของเราเตอร์ I2P ตั้งแต่เราเตอร์ในตัวเริ่มทำงาน รวมอุโมงค์สำหรับผู้อื่น"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "The built-in I2P router is not running"
+msgstr "เราเตอร์ I2P ในตัวไม่ได้ทำงานอยู่"

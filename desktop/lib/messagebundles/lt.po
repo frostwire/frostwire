@@ -6938,3 +6938,23 @@ msgstr "Naudoti FrostWire įmontuotąjį I2P maršrutizatorių"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
 msgid "Use my own I2P router (external)"
 msgstr "Naudoti savo I2P maršrutizatorių (išorinį)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "Built-in I2P Router Settings"
+msgstr "Įmontuotojo I2P maršrutizatoriaus nustatymai"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "External Router Settings"
+msgstr "Išorinio maršrutizatoriaus nustatymai"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic, averaged over the last few seconds"
+msgstr "I2P maršrutizatoriaus srautas, kelių paskutinių sekundžių vidurkis"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic since the built-in router started, tunnels for others included"
+msgstr "I2P maršrutizatoriaus srautas nuo įmontuotojo maršrutizatoriaus paleidimo, įskaitant tunelius kitiems"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "The built-in I2P router is not running"
+msgstr "Įmontuotasis I2P maršrutizatorius neveikia"

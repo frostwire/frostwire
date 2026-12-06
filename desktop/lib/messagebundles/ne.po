@@ -7301,3 +7301,23 @@ msgstr "FrostWire को बिल्ट-इन I2P राउटर प्रय
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
 msgid "Use my own I2P router (external)"
 msgstr "मेरो आफ्नै I2P राउटर प्रयोग गर्नुहोस् (बाह्य)"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "Built-in I2P Router Settings"
+msgstr "बिल्ट-इन I2P राउटरका सेटिङहरू"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "External Router Settings"
+msgstr "बाह्य राउटरका सेटिङहरू"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic, averaged over the last few seconds"
+msgstr "I2P राउटर ट्राफिक, पछिल्ला केही सेकेन्डको औसत"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "I2P router traffic since the built-in router started, tunnels for others included"
+msgstr "बिल्ट-इन राउटर सुरु भएदेखि I2P राउटर ट्राफिक, अरूका लागि टनेलसहित"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
+msgid "The built-in I2P router is not running"
+msgstr "बिल्ट-इन I2P राउटर चलिरहेको छैन"
