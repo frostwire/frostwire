@@ -1151,6 +1151,21 @@ class JdkWarmUpTest {
   }
 
   /**
+   * SearchSettings' static initializer names MediaType, and the header initializes SearchSettings
+   * on the EDT, so both packages must be preloaded (Icebase #d1a34438fab9).
+   */
+  @Test
+  void searchSettingsAndMediaTypeAreInPreloadedPackages() throws Exception {
+    for (String name :
+        new String[] {
+          "com.limegroup.gnutella.MediaType", "com.limegroup.gnutella.settings.SearchSettings"
+        }) {
+      Class<?> c = Class.forName(name, false, getClass().getClassLoader());
+      assertTrue(JdkWarmUp.APP_PACKAGES_TO_LOAD.contains(c.getPackageName()), name);
+    }
+  }
+
+  /**
    * SearchEngines' constructor names each web engine (YTSearchPattern...) and the first results are
    * ranked with PerformersHelper; none of their packages was listed, so a slow disk made the EDT
    * read them from the jar (Icebase #c8c6c219d279, #438732e6a1f0, #6034b4c025f0).

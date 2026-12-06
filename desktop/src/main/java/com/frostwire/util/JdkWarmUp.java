@@ -573,6 +573,11 @@ public final class JdkWarmUp {
           // DisplayKarma, the Karma column's value class: SearchTableColumns names it as a class
           // literal when the first Search tab is built (Icebase #e7c5d0da4e70).
           "com.frostwire.search.relay",
+          // MediaType, which SearchSettings' static initializer names, and the settings groups
+          // themselves: the header's schema listener initialized SearchSettings on the EDT and
+          // read MediaType from the jar (Icebase #d1a34438fab9).
+          "com.limegroup.gnutella",
+          "com.limegroup.gnutella.settings",
           // Transfers tab, built just after the main window (BTDownloadMediator,
           // TransferActionsRenderer), and its detail panes.
           "com.frostwire.gui.bittorrent",
