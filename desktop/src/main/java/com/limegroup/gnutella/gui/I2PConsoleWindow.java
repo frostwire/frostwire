@@ -110,6 +110,8 @@ public final class I2PConsoleWindow {
           }
         });
     headerTimer = new Timer(2000, e -> refreshHeader());
+    // A window nobody drops files on: no drop target, nothing native to register for it
+    DropTargets.removeAll(frame);
     frame.pack();
     frame.setLocationRelativeTo(GUIMediator.getAppFrame());
   }
