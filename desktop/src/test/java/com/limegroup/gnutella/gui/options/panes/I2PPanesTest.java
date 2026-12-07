@@ -44,7 +44,7 @@ class I2PPanesTest {
     ConnectionSettings.I2P_BUILTIN_SAM_PORT,
   };
 
-  private static final String EXTERNAL = "Use my own I2P router (external)";
+  private static final String EXTERNAL = "Use another I2P router";
   private static final String MIXED = "Allow mixed mode (I2P + regular peers)";
 
   private FakeEngine engine;
@@ -129,30 +129,29 @@ class I2PPanesTest {
   }
 
   @Test
-  void onlyTheSelectedRouterSectionIsEnabled() throws Exception {
+  void onlyTheSelectedRouterSectionIsVisible() throws Exception {
     I2PRouterPaneItem pane = router();
     var sections = routerSections(pane);
     var builtin = sections.get("Built-in I2P Router Settings");
     var external = sections.get("External Router Settings");
     assertFalse(radio(pane, EXTERNAL).isSelected());
-    assertTrue(builtin.isEnabled());
-    assertFalse(external.isEnabled());
-    assertTrue(
-        PaneSupport.all(external, javax.swing.JLabel.class).stream().noneMatch(l -> l.isEnabled()));
-    assertFalse(host(pane).isEnabled());
-    assertFalse(numbers(pane).get(0).isEnabled(), "the external port");
+    assertTrue(builtin.isVisible());
+    assertFalse(external.isVisible());
     assertFalse(pane.isDirty());
 
     radio(pane, EXTERNAL).setSelected(true);
-    assertFalse(builtin.isEnabled());
-    assertTrue(
-        PaneSupport.all(builtin, javax.swing.JLabel.class).stream().noneMatch(l -> l.isEnabled()));
-    assertTrue(external.isEnabled());
-    assertTrue(
-        PaneSupport.all(external, javax.swing.JLabel.class).stream().allMatch(l -> l.isEnabled()));
-    assertTrue(host(pane).isEnabled());
-    assertTrue(numbers(pane).get(0).isEnabled());
+    assertFalse(builtin.isVisible());
+    assertTrue(external.isVisible());
     assertTrue(pane.isDirty());
+
+    host(pane).setText("sam.example");
+    numbers(pane).getFirst().setValue(7000);
+    radio(pane, "Use FrostWire's built-in I2P router").setSelected(true);
+    assertTrue(builtin.isVisible());
+    assertFalse(external.isVisible());
+    radio(pane, EXTERNAL).setSelected(true);
+    assertEquals("sam.example", host(pane).getText());
+    assertEquals(7000, numbers(pane).getFirst().getValue());
   }
 
   @Test
@@ -534,9 +533,12 @@ class I2PPanesTest {
             .findFirst()
             .orElseThrow();
     assertTrue(note.getY() - (rowOf + builtin.getHeight()) >= 5, "gap below the router choices");
-    assertTrue(
-        externalSection.getY() - (builtInSection.getY() + builtInSection.getHeight()) >= 6,
-        "gap between the router sections");
+    int settingsY = builtInSection.getY();
+    assertTrue(settingsY - (note.getY() + note.getHeight()) >= 21, "room above the settings");
+
+    external.setSelected(true);
+    laidOutTall(pane);
+    assertEquals(settingsY, externalSection.getY(), "both sections start at the same height");
   }
 
   private static java.util.Map<String, javax.swing.JComponent> routerSections(

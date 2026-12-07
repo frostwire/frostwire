@@ -41,8 +41,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
   private final BoxPanel page = new BoxPanel(BoxPanel.Y_AXIS);
   private final JRadioButton BUILTIN_RADIO =
       new JRadioButton(I18n.tr("Use FrostWire's built-in I2P router"));
-  private final JRadioButton EXTERNAL_RADIO =
-      new JRadioButton(I18n.tr("Use my own I2P router (external)"));
+  private final JRadioButton EXTERNAL_RADIO = new JRadioButton(I18n.tr("Use another I2P router"));
   private final JTextField I2P_HOST_FIELD = new SizedTextField(12, SizePolicy.RESTRICT_HEIGHT);
   private final WholeNumberField I2P_PORT_FIELD =
       new SizedWholeNumberField(
@@ -91,7 +90,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
         TorrentNetworkChoice.plainNote(
             I18n.tr(
                 "Choosing your own router stops the built-in one when you press Apply, and starting the built-in router switches this choice off.")));
-    add(getVerticalSeparator());
+    add(Box.createVerticalStrut(21));
 
     // The built-in router's settings, in a box of their own
     GUIUtils.restrictSize(routerPanel, SizePolicy.RESTRICT_HEIGHT);
@@ -101,7 +100,6 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
             TorrentNetworkChoice.plainNote(
                 I18n.tr("It starts and stops at once; you do not need to press Apply."))));
     add(builtInSection);
-    add(Box.createVerticalStrut(10));
 
     // The settings of a router the user runs, in a box of their own
     BoxPanel bridgePanel = new BoxPanel(BoxPanel.X_AXIS);
@@ -237,18 +235,9 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
 
   private void updateState() {
     boolean external = EXTERNAL_RADIO.isSelected();
-    setSectionEnabled(builtInSection, !external);
+    builtInSection.setVisible(!external);
     routerPanel.setAllowed(!external);
-    setSectionEnabled(externalSection, external);
+    externalSection.setVisible(external);
     testButton.setEnabled(external && !testingConnection);
-  }
-
-  private static void setSectionEnabled(Component component, boolean enabled) {
-    component.setEnabled(enabled);
-    if (component instanceof Container container) {
-      for (Component child : container.getComponents()) {
-        setSectionEnabled(child, enabled);
-      }
-    }
   }
 }

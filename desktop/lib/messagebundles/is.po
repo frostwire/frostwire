@@ -7142,8 +7142,8 @@ msgid "Use FrostWire's built-in I2P router"
 msgstr "Nota innbyggða I2P bein FrostWire"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/I2PConsoleWindow.java
-msgid "Use my own I2P router (external)"
-msgstr "Nota minn eigin I2P bein (ytri)"
+msgid "Use another I2P router"
+msgstr "Nota annan I2P bein"
 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
 msgid "Built-in I2P Router Settings"

@@ -12,7 +12,7 @@ FrostWire 7.2.0 DEC/06/2026
    - new:the MCP server has I2P tools: frostwire_i2p_status, frostwire_i2p_logs, frostwire_i2p_test (checks a router's SAM bridge), frostwire_i2p_router (start or stop the built-in router) and frostwire_i2p_report (a text report to paste for support)
    - update:Options has its own I2P section on the left with three pages, Router (the built-in router and an external one), Torrents (mixed mode and the default network of new torrents) and Tunnels, instead of one long page under Advanced, and the notes no longer leave big blank gaps
    - new:Options > I2P > Router has a Test connection button that checks the external router's address and port and tells you what is wrong, for example that the router is running but its SAM bridge (switched off in a stock I2P router) must be turned on in its Client Configuration; the on hold message of an I2P only torrent now says the SAM bridge must be on
-   - update:Options has more room at the top of each page. The I2P Router page separates the two router configurations, lets you restore the external address and port to their defaults, and puts the I2P Console shortcut above the settings
+   - update:Options has more room at the top of each page. The I2P Router page shows only the selected router's settings, lets you restore the external address and port to their defaults, and puts the I2P Console shortcut above the settings
    - fix:right-click menus in Options no longer flash green on macOS
    - fix:MCP clients such as OpenCode can list FrostWire's tools after connecting over HTTP
    - update:the I2P indicator in the status bar reads "I2P" and a click opens a menu (state, Start, Stop, I2P options) instead of switching the router on or off
