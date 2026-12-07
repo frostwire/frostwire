@@ -21,8 +21,8 @@ package com.limegroup.gnutella.gui;
 
 import com.frostwire.bittorrent.BTEngine;
 import com.limegroup.gnutella.gui.util.BackgroundExecutorService;
-import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
  * Polls whether a VPN is active and tells the registered listeners. {@link #refresh()} is called
@@ -33,13 +33,13 @@ public class VPNStatusRefresher {
   private static VPNStatusRefresher instance;
   // volatile: throttled on the EDT, reset by the background check while the engine isn't set up
   private volatile long lastRefresh = 0;
-  private final Set<VPNStatusListener> clients = new HashSet<>();
+  private final Set<VPNStatusListener> clients = new CopyOnWriteArraySet<>();
   private boolean active = true;
 
   private VPNStatusRefresher() {}
 
-  /** Returns the singleton, creating it on first call. The lazy creation is not synchronized. */
-  public static VPNStatusRefresher getInstance() {
+  /** Returns the singleton, creating it on first call. The lazy creation is synchronized. */
+  public static synchronized VPNStatusRefresher getInstance() {
     if (instance == null) {
       instance = new VPNStatusRefresher();
     }
@@ -47,8 +47,8 @@ public class VPNStatusRefresher {
   }
 
   /**
-   * Registers a listener for VPN status results. The listener set is a plain {@code HashSet}, so
-   * register from the EDT before the first {@link #refresh()}.
+   * Registers a listener for VPN status results. Safe from any thread, also while a report is being
+   * delivered: the startup thread registers the VPN-Drop guard while the EDT may be notifying.
    *
    * @param listener called on the EDT with true when a VPN is active
    */
@@ -92,15 +92,20 @@ public class VPNStatusRefresher {
                   if (!active) {
                     return;
                   }
-                  for (VPNStatusListener client : clients) {
-                    try {
-                      client.onStatusUpdated(isVPNActive);
-                    } catch (Exception e) { // client messed up in some way, but we go on.
-                      e.printStackTrace();
-                    }
-                  }
+                  notifyListeners(isVPNActive);
                 });
           });
+    }
+  }
+
+  /** Tells every registered listener; one that throws does not stop the others. */
+  void notifyListeners(boolean isVPNActive) {
+    for (VPNStatusListener client : clients) {
+      try {
+        client.onStatusUpdated(isVPNActive);
+      } catch (Exception e) { // client messed up in some way, but we go on.
+        e.printStackTrace();
+      }
     }
   }
 
