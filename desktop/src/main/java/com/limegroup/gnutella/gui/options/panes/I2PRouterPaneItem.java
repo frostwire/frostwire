@@ -21,12 +21,14 @@ package com.limegroup.gnutella.gui.options.panes;
 import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
 import com.frostwire.gui.theme.ThemeMediator;
 import com.frostwire.i2p.I2pRouterProbe;
+import com.frostwire.util.InMemoryImageIO;
 import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import java.awt.Component;
 import java.awt.Container;
+import java.io.IOException;
 import java.util.function.Consumer;
 import javax.swing.*;
 
@@ -36,6 +38,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
   private static final String LABEL =
       I18n.tr(
           "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install.");
+  private static final String SAM_CLIENT_CONFIGURATION = "http://127.0.0.1:7657/configclients";
 
   private final I2pRouterPanel routerPanel = new I2pRouterPanel();
   private final BoxPanel page = new BoxPanel(BoxPanel.Y_AXIS);
@@ -51,6 +54,8 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
   private final BoxPanel externalSection = section(I18n.tr("External Router Settings"));
   private final JButton testButton = new JButton(I18n.tr("Test connection"));
   private final JTextArea testResult = TorrentNetworkChoice.plainNote("");
+  private final BoxPanel samHelp = new BoxPanel(BoxPanel.Y_AXIS);
+  private final JLabel samExample = new JLabel();
   private boolean testingConnection;
   private final Consumer<Runnable> background;
   private final I2pProbe probe;
@@ -125,6 +130,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
           I2P_HOST_FIELD.setText(ConnectionSettings.I2P_HOSTNAME.getDefaultValue());
           I2P_PORT_FIELD.setValue(ConnectionSettings.I2P_PORT.getDefaultValue());
           testResult.setText("");
+          samHelp.setVisible(false);
         });
     BoxPanel testPanel = new BoxPanel(BoxPanel.X_AXIS);
     testPanel.add(testButton);
@@ -133,6 +139,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     GUIUtils.restrictSize(testPanel, SizePolicy.RESTRICT_HEIGHT);
     externalSection.add(leftAligned(testPanel));
     externalSection.add(leftAligned(testResult));
+    addSamHelp();
     add(externalSection);
 
     JButton openConsole = new JButton(I18n.tr("Open I2P console"));
@@ -173,6 +180,48 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     return c;
   }
 
+  private void addSamHelp() {
+    // Use the same placeholder translators can move in the sentence, then put a plain Swing
+    // link in its place rather than creating and laying out an HTML document.
+    String[] introduction = I18n.tr("In the I2P router's {0}:").split("\\{0}", 2);
+    BoxPanel linkRow = new BoxPanel(BoxPanel.X_AXIS);
+    linkRow.add(new JLabel(introduction[0]));
+    linkRow.add(new URLLabel(SAM_CLIENT_CONFIGURATION, I18n.tr("configuration")));
+    if (introduction.length == 2) {
+      linkRow.add(new JLabel(introduction[1]));
+    }
+    GUIUtils.restrictSize(linkRow, SizePolicy.RESTRICT_HEIGHT);
+    samHelp.add(leftAligned(linkRow));
+    samHelp.add(
+        leftAligned(
+            TorrentNetworkChoice.plainNote(
+                I18n.tr(
+                    "Start the SAM application bridge (net.i2p.sam.SAMBridge), tick \"Run at Startup\", and then click \"Save Client Configuration\"."))));
+    samExample
+        .getAccessibleContext()
+        .setAccessibleName(I18n.tr("Example of the SAM application bridge settings"));
+    samHelp.addVerticalComponentGap();
+    samHelp.add(leftAligned(samExample));
+    samHelp.setVisible(false);
+    externalSection.add(leftAligned(samHelp));
+  }
+
+  private static ImageIcon loadSamExample() {
+    var screenshot =
+        I2PRouterPaneItem.class.getResource("/com/frostwire/i2p/sam-client-configuration.png");
+    if (screenshot != null) {
+      try {
+        var image = InMemoryImageIO.read(screenshot);
+        if (image != null) {
+          return new ImageIcon(image);
+        }
+      } catch (IOException ignored) {
+        // The text and configuration link are useful without the example.
+      }
+    }
+    return null;
+  }
+
   /**
    * Checks the address and port typed here (saved or not) against a router's SAM bridge, off the
    * EDT, and shows what was found.
@@ -183,18 +232,26 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     testingConnection = true;
     testButton.setEnabled(false);
     testResult.setText(I18n.tr("Testing..."));
+    samHelp.setVisible(false);
     background.accept(
         () -> {
           I2pRouterProbe.Result result = probe.run(host, port);
-          String text = I2pRouterProbe.describe(result, host, port);
+          boolean samOff = result.outcome() == I2pRouterProbe.Outcome.SAM_OFF_CONSOLE_UP;
+          String text =
+              samOff
+                  ? I18n.tr("The I2P router is running, but its SAM bridge is off.")
+                  : I2pRouterProbe.describe(result, host, port);
+          ImageIcon example = samOff ? loadSamExample() : null;
           SwingUtilities.invokeLater(
               () -> {
                 testingConnection = false;
-                testResult.setText(
+                boolean current =
                     host.equals(I2P_HOST_FIELD.getText().trim())
-                            && port == I2P_PORT_FIELD.getValue()
-                        ? text
-                        : "");
+                        && port == I2P_PORT_FIELD.getValue();
+                testResult.setText(current ? text : "");
+                samExample.setIcon(example);
+                samExample.setVisible(example != null);
+                samHelp.setVisible(current && samOff);
                 testButton.setEnabled(EXTERNAL_RADIO.isSelected());
               });
         });

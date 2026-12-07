@@ -9,16 +9,19 @@ package com.limegroup.gnutella.gui.options.panes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
 import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.limegroup.gnutella.gui.TitledPaddedPanel;
+import com.limegroup.gnutella.gui.URLLabel;
 import com.limegroup.gnutella.gui.WholeNumberField;
 import com.limegroup.gnutella.gui.options.panes.PaneSupport.FakeEngine;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import java.awt.Container;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.JCheckBox;
@@ -393,13 +396,14 @@ class I2PPanesTest {
 
   @Test
   void theTestButtonProbesTheTypedAddressOffTheEdtAndShowsWhatItFound() throws Exception {
+    var background = new ArrayList<Runnable>();
     String[] probed = new String[1];
     Thread[] probeThread = new Thread[1];
     I2PRouterPaneItem pane =
         PaneSupport.onEdt(
             () ->
                 new I2PRouterPaneItem(
-                    Runnable::run,
+                    background::add,
                     (host, port) -> {
                       probed[0] = host + ":" + port;
                       probeThread[0] = Thread.currentThread();
@@ -412,18 +416,33 @@ class I2PPanesTest {
           radio(pane, EXTERNAL).setSelected(true);
           return null;
         });
-    host(pane).setText("10.0.0.5");
+    host(pane).setText("127.0.0.2");
     numbers(pane).get(0).setValue(7000);
+    var configurationLink = PaneSupport.all(pane.getContainer(), URLLabel.class).getFirst();
+    var samHelp = configurationLink.getParent().getParent();
+    assertFalse(samHelp.isVisible(), "the extra guidance is hidden until it is needed");
 
     PaneSupport.onEdt(
         () -> {
           pane.testButton().doClick();
           return null;
         });
+    assertNull(probed[0], "clicking Test connection queues the probe");
+    background.removeFirst().run();
     PaneSupport.onEdt(() -> null); // let the result reach the EDT
 
-    assertEquals("10.0.0.5:7000", probed[0], "the typed values, saved or not");
-    assertTrue(pane.testResultText().contains("SAM bridge is off"), pane.testResultText());
+    assertEquals("127.0.0.2:7000", probed[0], "the typed values, saved or not");
+    assertEquals(Thread.currentThread(), probeThread[0], "the worker ran outside the EDT");
+    assertEquals("The I2P router is running, but its SAM bridge is off.", pane.testResultText());
+    assertEquals("configuration", configurationLink.getText());
+    assertEquals("http://127.0.0.1:7657/configclients", configurationLink.getToolTipText());
+    assertTrue(samHelp.isVisible());
+    assertTrue(
+        PaneSupport.all(samHelp, javax.swing.JTextArea.class).stream()
+            .anyMatch(note -> note.getText().contains("\"Save Client Configuration\"")));
+    assertTrue(
+        PaneSupport.all(samHelp, javax.swing.JLabel.class).stream()
+            .anyMatch(label -> label.getIcon() != null));
     assertTrue(pane.testButton().isEnabled());
     assertTrue(engine.applied.isEmpty(), "testing never touches the engine");
     assertEquals("7656", String.valueOf(ConnectionSettings.I2P_PORT.getValue()), "nothing saved");
