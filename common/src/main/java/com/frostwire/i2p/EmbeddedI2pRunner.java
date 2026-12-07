@@ -17,6 +17,8 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.TimeUnit;
+import net.i2p.router.ClientManagerFacade;
 import net.i2p.router.Router;
 import net.i2p.sam.SAMBridge;
 
@@ -35,6 +37,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
   public static final int DEFAULT_SAM_PORT = 7656;
 
   private static final String RESOURCE_ROOT = "/i2p/";
+  private static final long STARTUP_TIMEOUT_MS = 30_000;
 
   /** One path per line, relative to {@link #RESOURCE_ROOT}: the certificates and hosts.txt. */
   static final String RESOURCE_INDEX = RESOURCE_ROOT + "resources.txt";
@@ -116,6 +119,9 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     router = new Router(routerProperties(i2cpPort, mobile));
     router.setKillVMOnEnd(false);
     router.runRouter();
+    // SAM can answer HELLO before the Java router can create client sessions. In the same JVM
+    // it uses the internal I2CP client manager, which rejects those early sessions.
+    waitForClientManager(router.getContext().clientManager());
 
     Properties i2cp = new Properties();
     i2cp.setProperty("i2cp.tcp.host", "127.0.0.1");
@@ -126,7 +132,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     samThread = new Thread(sam, "I2P-SAM");
     samThread.setDaemon(true);
     samThread.start();
-    waitForPort(samPort, 30_000);
+    waitForPort(samPort, STARTUP_TIMEOUT_MS);
     exitHook = new Thread(this::stop, "I2P-router-exit");
     Runtime.getRuntime().addShutdownHook(exitHook);
   }
@@ -268,6 +274,27 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     try (java.net.ServerSocket probe = new java.net.ServerSocket()) {
       probe.bind(new InetSocketAddress("127.0.0.1", 0));
       return probe.getLocalPort();
+    }
+  }
+
+  private static void waitForClientManager(ClientManagerFacade clientManager) throws IOException {
+    long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STARTUP_TIMEOUT_MS);
+    while (true) {
+      // I2P 2.7 publishes its manager under the facade's startup monitor.
+      synchronized (clientManager) {
+        if (clientManager.isAlive()) {
+          return;
+        }
+      }
+      if (System.nanoTime() >= deadline) {
+        throw new IOException("The built-in I2P router did not start its client manager");
+      }
+      try {
+        Thread.sleep(50);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IOException("Interrupted while starting the I2P client manager", e);
+      }
     }
   }
 

@@ -19,12 +19,15 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import net.i2p.router.RouterContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Starts the real router and SAM bridge in this JVM: HELLO over SAM, then stop. Needs no network,
- * but it starts a real I2P router, so it only runs with {@code FROSTWIRE_I2P_LIVE=1}.
+ * Starts the real router and SAM bridge in this JVM, then opens a zero-hop stream session. Runs
+ * only with {@code FROSTWIRE_I2P_LIVE=1} because it starts a real I2P router.
  */
 class EmbeddedI2pRunnerLiveTest {
 
@@ -35,30 +38,49 @@ class EmbeddedI2pRunnerLiveTest {
   }
 
   @Test
-  void theRealRouterStartsAnswersSamHelloAndStops(@TempDir File dir) throws Exception {
+  void theRealRouterCanCreateASamSessionWhenItReportsStarted(@TempDir File dir) throws Exception {
     assumeTrue("1".equals(System.getenv("FROSTWIRE_I2P_LIVE")), "set FROSTWIRE_I2P_LIVE=1");
     int sam = freePort();
     I2pRouterLifecycle l = new I2pRouterLifecycle(new EmbeddedI2pRunner(dir, sam, freePort()));
 
+    var readyAtHandoff = new CompletableFuture<Boolean>();
+    l.addListener(
+        (state, error) -> {
+          if (state == State.STARTED) {
+            readyAtHandoff.complete(
+                RouterContext.listContexts().stream()
+                    .filter(context -> dir.equals(context.getRouterDir()))
+                    .anyMatch(context -> context.clientManager().isAlive()));
+          } else if (state == State.OFF && error != null) {
+            readyAtHandoff.completeExceptionally(new IllegalStateException(error));
+          }
+        });
+
     assertTrue(l.start());
-    long end = System.currentTimeMillis() + 60_000;
-    while (l.getState() == State.STARTING && System.currentTimeMillis() < end) {
-      Thread.sleep(50);
-    }
-    assertEquals(State.STARTED, l.getState(), l.getLastError());
-
-    try (Socket s = new Socket("127.0.0.1", sam)) {
-      s.setSoTimeout(10_000);
-      PrintWriter w = new PrintWriter(s.getOutputStream(), true);
-      BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream()));
-      w.println("HELLO VERSION MIN=3.0 MAX=3.3");
-      assertTrue(r.readLine().startsWith("HELLO REPLY RESULT=OK"));
-    }
-
-    assertTrue(l.stop());
-    end = System.currentTimeMillis() + 30_000;
-    while (l.getState() != State.OFF && System.currentTimeMillis() < end) {
-      Thread.sleep(50);
+    try {
+      assertTrue(
+          readyAtHandoff.get(75, TimeUnit.SECONDS),
+          "when STARTED hands SAM to libtorrent, its I2P client manager must accept sessions");
+      try (Socket s = new Socket("127.0.0.1", sam)) {
+        s.setSoTimeout(10_000);
+        PrintWriter w = new PrintWriter(s.getOutputStream(), true);
+        BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream()));
+        w.println("HELLO VERSION MIN=3.0 MAX=3.3");
+        assertTrue(r.readLine().startsWith("HELLO REPLY RESULT=OK"));
+        w.println(
+            "SESSION CREATE STYLE=STREAM ID=frostwire-startup DESTINATION=TRANSIENT"
+                + " SIGNATURE_TYPE=7 inbound.length=0 outbound.length=0 inbound.quantity=1"
+                + " outbound.quantity=1");
+        String reply = r.readLine();
+        assertTrue(
+            reply != null && reply.startsWith("SESSION STATUS RESULT=OK"), () -> "SAM: " + reply);
+      }
+    } finally {
+      l.stop();
+      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+      while (l.getState() != State.OFF && System.nanoTime() < end) {
+        Thread.sleep(50);
+      }
     }
     assertEquals(State.OFF, l.getState());
     assertNull(l.getLastError());
