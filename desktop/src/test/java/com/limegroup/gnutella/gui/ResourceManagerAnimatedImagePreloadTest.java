@@ -313,6 +313,28 @@ class ResourceManagerAnimatedImagePreloadTest {
   }
 
   /**
+   * Icebase #5ecd974a33c7: the first search painted a torrent result's Name icon on the EDT, which
+   * read "frosthires" from the jar there. The startup preload loads it.
+   */
+  @Test
+  void theSearchResultRowTorrentIconIsPreloadedOffTheEdt() throws Exception {
+    ResourceManager.SEARCH_RESULT_ROW_THEME_IMAGES.forEach(ResourceManager::forgetThemeImage);
+
+    Thread worker = new Thread(ResourceManager::preloadStartupThemeImages, "startup");
+    worker.start();
+    worker.join(30_000);
+
+    for (String name : ResourceManager.SEARCH_RESULT_ROW_THEME_IMAGES) {
+      assertTrue(ResourceManager.isThemeImageCached(name), name + " was not preloaded");
+    }
+    assertTrue(
+        java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/limegroup/gnutella/gui/IconManager.java"))
+            .contains("getThemeImage(\"frosthires\")"),
+        "IconManager no longer asks for frosthires: update the preload list");
+  }
+
+  /**
    * The Library's file table built its Payment Options renderer on the EDT, which read and decoded
    * its four icons from the jar there (Icebase #d4f9fdb2dd89, frostwire/frostwire#1578). The
    * startup preload loads them.

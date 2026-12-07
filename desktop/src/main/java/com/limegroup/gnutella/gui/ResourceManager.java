@@ -168,6 +168,13 @@ public final class ResourceManager {
           "1337_source");
 
   /**
+   * The torrent icon of the search results' Name column: IconManager answers it for every row whose
+   * extension ends in "torrent", so the first search painted it on the EDT and read it from the jar
+   * there, on a 2-CPU machine with 190 MB free (Icebase #5ecd974a33c7).
+   */
+  static final List<String> SEARCH_RESULT_ROW_THEME_IMAGES = List.of("frosthires");
+
+  /**
    * The buttons of the search results' button row (SearchButtons). The first search built them on
    * the EDT, and each icon was read from the jar and decoded there (Icebase #f071da08eef4,
    * frostwire/frostwire#1486).
@@ -233,11 +240,11 @@ public final class ResourceManager {
   /**
    * Loads {@link #TRAY_THEME_IMAGES}, {@link #ANIMATED_THEME_IMAGES}, {@link
    * #STATUS_BAR_THEME_IMAGES}, {@link #SEARCH_SOURCE_THEME_IMAGES}, {@link
-   * #LIBRARY_TABLE_THEME_IMAGES}, {@link #LIBRARY_TREE_THEME_IMAGES} and the theme images behind
-   * {@link #SEARCH_BUTTON_ICONS}, {@link #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS}
-   * into the theme-image cache. Call it off the EDT, at startup before the main window is built, so
-   * the EDT finds them cached. Only this synchronized cache is filled; the button icon cache stays
-   * EDT-only.
+   * #SEARCH_RESULT_ROW_THEME_IMAGES}, {@link #LIBRARY_TABLE_THEME_IMAGES}, {@link
+   * #LIBRARY_TREE_THEME_IMAGES} and the theme images behind {@link #SEARCH_BUTTON_ICONS}, {@link
+   * #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS} into the theme-image cache. Call it
+   * off the EDT, at startup before the main window is built, so the EDT finds them cached. Only
+   * this synchronized cache is filled; the button icon cache stays EDT-only.
    */
   static void preloadStartupThemeImages() {
     for (List<String> names :
@@ -246,6 +253,7 @@ public final class ResourceManager {
             ANIMATED_THEME_IMAGES,
             STATUS_BAR_THEME_IMAGES,
             SEARCH_SOURCE_THEME_IMAGES,
+            SEARCH_RESULT_ROW_THEME_IMAGES,
             LIBRARY_TABLE_THEME_IMAGES,
             LIBRARY_TREE_THEME_IMAGES)) {
       for (String name : names) {

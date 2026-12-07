@@ -85,6 +85,7 @@ FrostWire 7.2.0 DEC/06/2026
    - change:FrostWire's own sources are compiled as UTF-8 instead of Latin-1, so names with accents are no longer garbled in the program
    - fix:the window no longer freezes briefly at start-up on slow disks while the search box loads its settings
    - fix:opening the Transfers tab right after start-up no longer freezes the window on slow computers while it reads the transfer classes from disk, and the same for the I2P status button, the license selector and other windows
+   - fix:the first search results no longer freeze the window on slow computers while the torrent icon is read from disk: it is loaded in the background at startup
    - fix:FrostWire no longer reports an error at start-up when the VPN status listeners are registered while the status bar is being updated
    - fix:Options > I2P > Router: the two router choices sit right under the page description (it kept blank lines after its text on a wide window), and the built-in and external router settings are in boxes of their own
 
