@@ -1151,6 +1151,58 @@ class JdkWarmUpTest {
   }
 
   /**
+   * Building a Swing component reflects over its methods (Component.isCoalesceEventsOverriden) and
+   * loads every type they name, so the FrostWire types in the method signatures of every component
+   * in a preloaded package must be in a preloaded package too (Icebase #3f32f957188e:
+   * BTDownloadItem and TransferItem, named by the Transfers tab's renderers, were read from the jar
+   * on the EDT). The jlibtorrent classes live in their own jar, which the preload does not scan.
+   */
+  @Test
+  void typesInEveryPreloadedComponentsMethodSignaturesAreInPreloadedPackages() throws Exception {
+    java.nio.file.Path root =
+        java.nio.file.Path.of(
+            JdkWarmUp.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    java.util.Set<String> missing = new java.util.TreeSet<>();
+    try (var walk = java.nio.file.Files.walk(root)) {
+      for (java.nio.file.Path p :
+          (Iterable<java.nio.file.Path>)
+              walk.filter(x -> x.toString().endsWith(".class"))::iterator) {
+        String n = root.relativize(p).toString().replace('/', '.').replaceAll("\\.class$", "");
+        if (!JdkWarmUp.APP_PACKAGES_TO_LOAD.contains(
+            n.substring(0, Math.max(0, n.lastIndexOf('.'))))) {
+          continue;
+        }
+        Class<?> c;
+        try {
+          c = Class.forName(n, false, getClass().getClassLoader());
+        } catch (Throwable e) {
+          continue;
+        }
+        if (!java.awt.Component.class.isAssignableFrom(c)) {
+          continue;
+        }
+        for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+          java.util.List<Class<?>> types =
+              new java.util.ArrayList<>(java.util.List.of(m.getParameterTypes()));
+          types.add(m.getReturnType());
+          for (Class<?> t : types) {
+            while (t.isArray()) {
+              t = t.getComponentType();
+            }
+            String pkg = t.getPackageName();
+            if ((pkg.startsWith("com.frostwire") || pkg.startsWith("com.limegroup"))
+                && !pkg.startsWith("com.frostwire.jlibtorrent")
+                && !JdkWarmUp.APP_PACKAGES_TO_LOAD.contains(pkg)) {
+              missing.add(pkg + " (named by " + c.getName() + "." + m.getName() + ")");
+            }
+          }
+        }
+      }
+    }
+    assertTrue(missing.isEmpty(), "not preloaded: " + missing);
+  }
+
+  /**
    * SearchSettings' static initializer names MediaType, and the header initializes SearchSettings
    * on the EDT, so both packages must be preloaded (Icebase #d1a34438fab9).
    */

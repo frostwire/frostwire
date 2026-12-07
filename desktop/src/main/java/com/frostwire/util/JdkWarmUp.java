@@ -529,6 +529,13 @@ public final class JdkWarmUp {
           // (Icebase #628f10bffe90), and the first drag out of a table builds LimeTransferHandler,
           // the drag gesture listener and FileTransferable (Icebase #3315b9f6e6e7).
           "com.limegroup.gnutella.gui.dnd",
+          // The I2P badge and status button StatusLine builds with the main window, and the types
+          // other components name in method signatures (the license selector, the slideshow's
+          // HTTP types): building a Swing component reflects over its methods and loads every type
+          // they name (Icebase #3f32f957188e).
+          "com.frostwire.i2p",
+          "com.frostwire.licenses",
+          "com.frostwire.util.http",
           // The tab objects MainFrame.buildTabs creates first (SearchTab, LibraryTab).
           "com.frostwire.gui.tabs",
           // ApplicationHeader's search box and its update button.
@@ -578,6 +585,11 @@ public final class JdkWarmUp {
           // read MediaType from the jar (Icebase #d1a34438fab9).
           "com.limegroup.gnutella",
           "com.limegroup.gnutella.settings",
+          // BTDownloadItem and TransferItem, which the Transfers tab's renderers name in method
+          // signatures: building a Swing component reflects over its methods and loads every type
+          // they name (Icebase #3f32f957188e).
+          "com.frostwire.bittorrent",
+          "com.frostwire.transfers",
           // Transfers tab, built just after the main window (BTDownloadMediator,
           // TransferActionsRenderer), and its detail panes.
           "com.frostwire.gui.bittorrent",
