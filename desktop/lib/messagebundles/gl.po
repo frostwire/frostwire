@@ -6921,3 +6921,24 @@ msgstr "Tráfico do enrutador I2P desde que se iniciou o enrutador integrado, in
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
 msgid "The built-in I2P router is not running"
 msgstr "O enrutador I2P integrado non se está executando"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "The I2P router is running, but its SAM bridge is off."
+msgstr "O enrutador I2P está en funcionamento, pero a ponte SAM está desactivada."
+
+#. {0} is the linked word "configuration".
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "In the I2P router's {0}:"
+msgstr "Na {0} do enrutador I2P:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "configuration"
+msgstr "configuración"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Start the SAM application bridge (net.i2p.sam.SAMBridge), tick \"Run at Startup\", and then click \"Save Client Configuration\"."
+msgstr "Inicia a ponte de aplicacións SAM (net.i2p.sam.SAMBridge), marca «Run at Startup» e fai clic en «Save Client Configuration»."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Example of the SAM application bridge settings"
+msgstr "Exemplo da configuración da ponte SAM"

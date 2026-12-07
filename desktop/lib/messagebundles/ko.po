@@ -7461,3 +7461,24 @@ msgstr "내장 라우터가 시작된 이후의 I2P 라우터 트래픽(다른 �
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
 msgid "The built-in I2P router is not running"
 msgstr "내장 I2P 라우터가 실행 중이 아닙니다"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "The I2P router is running, but its SAM bridge is off."
+msgstr "I2P 라우터는 실행 중이지만 SAM 브리지는 꺼져 있습니다."
+
+#. {0} is the linked word "configuration".
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "In the I2P router's {0}:"
+msgstr "I2P 라우터 {0}에서:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "configuration"
+msgstr "설정"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Start the SAM application bridge (net.i2p.sam.SAMBridge), tick \"Run at Startup\", and then click \"Save Client Configuration\"."
+msgstr "SAM 애플리케이션 브리지(net.i2p.sam.SAMBridge)를 시작하고 \"Run at Startup\"을 선택한 다음 \"Save Client Configuration\"을 클릭하세요."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Example of the SAM application bridge settings"
+msgstr "SAM 브리지 설정 예시"

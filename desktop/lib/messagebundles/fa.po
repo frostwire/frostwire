@@ -6889,3 +6889,24 @@ msgstr "ترافیک مسیریاب I2P از زمان راه‌اندازی مس
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
 msgid "The built-in I2P router is not running"
 msgstr "مسیریاب I2P داخلی در حال اجرا نیست"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "The I2P router is running, but its SAM bridge is off."
+msgstr "مسیریاب I2P در حال اجراست، اما پل SAM آن خاموش است."
+
+#. {0} is the linked word "configuration".
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "In the I2P router's {0}:"
+msgstr "در {0} مسیریاب I2P:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "configuration"
+msgstr "تنظیمات"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Start the SAM application bridge (net.i2p.sam.SAMBridge), tick \"Run at Startup\", and then click \"Save Client Configuration\"."
+msgstr "پل برنامه‌های SAM (net.i2p.sam.SAMBridge) را راه‌اندازی کنید، «Run at Startup» را علامت بزنید و سپس روی «Save Client Configuration» کلیک کنید."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Example of the SAM application bridge settings"
+msgstr "نمونهٔ تنظیمات پل SAM"

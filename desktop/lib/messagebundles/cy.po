@@ -7159,3 +7159,24 @@ msgstr "Traffig y llwybrydd I2P ers i'r llwybrydd adeiledig gychwyn, gan gynnwys
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
 msgid "The built-in I2P router is not running"
 msgstr "Nid yw'r llwybrydd I2P adeiledig yn rhedeg"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "The I2P router is running, but its SAM bridge is off."
+msgstr "Mae’r llwybrydd I2P yn rhedeg, ond mae’r bont SAM wedi’i diffodd."
+
+#. {0} is the linked word "configuration".
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "In the I2P router's {0}:"
+msgstr "Yng {0} y llwybrydd I2P:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "configuration"
+msgstr "ngosodiadau"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Start the SAM application bridge (net.i2p.sam.SAMBridge), tick \"Run at Startup\", and then click \"Save Client Configuration\"."
+msgstr "Cychwynnwch bont cymwysiadau SAM (net.i2p.sam.SAMBridge), ticiwch \"Run at Startup\", ac yna cliciwch \"Save Client Configuration\"."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Example of the SAM application bridge settings"
+msgstr "Enghraifft o osodiadau’r bont SAM"

@@ -7532,3 +7532,24 @@ msgstr "Lưu lượng bộ định tuyến I2P kể từ khi bộ định tuyế
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
 msgid "The built-in I2P router is not running"
 msgstr "Bộ định tuyến I2P tích hợp không chạy"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "The I2P router is running, but its SAM bridge is off."
+msgstr "Bộ định tuyến I2P đang chạy, nhưng cầu nối SAM đã tắt."
+
+#. {0} is the linked word "configuration".
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "In the I2P router's {0}:"
+msgstr "Trong {0} của bộ định tuyến I2P:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "configuration"
+msgstr "cấu hình"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Start the SAM application bridge (net.i2p.sam.SAMBridge), tick \"Run at Startup\", and then click \"Save Client Configuration\"."
+msgstr "Khởi động cầu nối ứng dụng SAM (net.i2p.sam.SAMBridge), đánh dấu “Run at Startup” rồi bấm “Save Client Configuration”."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Example of the SAM application bridge settings"
+msgstr "Ví dụ về cài đặt cầu nối SAM"

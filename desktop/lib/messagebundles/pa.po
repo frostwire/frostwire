@@ -7068,3 +7068,24 @@ msgstr "ਬਿਲਟ-ਇਨ ਰਾਊਟਰ ਸ਼ੁਰੂ ਹੋਣ ਤੋਂ 
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/TrafficBar.java
 msgid "The built-in I2P router is not running"
 msgstr "ਬਿਲਟ-ਇਨ I2P ਰਾਊਟਰ ਨਹੀਂ ਚੱਲ ਰਿਹਾ"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "The I2P router is running, but its SAM bridge is off."
+msgstr "I2P ਰਾਊਟਰ ਚੱਲ ਰਿਹਾ ਹੈ, ਪਰ ਇਸ ਦਾ SAM ਬ੍ਰਿਜ ਬੰਦ ਹੈ।"
+
+#. {0} is the linked word "configuration".
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "In the I2P router's {0}:"
+msgstr "I2P ਰਾਊਟਰ ਦੀ {0} ਵਿੱਚ:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "configuration"
+msgstr "ਸੰਰਚਨਾ"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Start the SAM application bridge (net.i2p.sam.SAMBridge), tick \"Run at Startup\", and then click \"Save Client Configuration\"."
+msgstr "SAM ਐਪਲੀਕੇਸ਼ਨ ਬ੍ਰਿਜ (net.i2p.sam.SAMBridge) ਚਾਲੂ ਕਰੋ, “Run at Startup” ’ਤੇ ਟਿੱਕ ਲਾਓ ਅਤੇ ਫਿਰ “Save Client Configuration” ’ਤੇ ਕਲਿੱਕ ਕਰੋ।"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
+msgid "Example of the SAM application bridge settings"
+msgstr "SAM ਬ੍ਰਿਜ ਦੀਆਂ ਸੈਟਿੰਗਾਂ ਦੀ ਉਦਾਹਰਨ"
