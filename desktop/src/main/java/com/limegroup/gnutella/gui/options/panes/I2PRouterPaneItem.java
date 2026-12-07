@@ -138,6 +138,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     testPanel.add(restoreDefaults);
     GUIUtils.restrictSize(testPanel, SizePolicy.RESTRICT_HEIGHT);
     externalSection.add(leftAligned(testPanel));
+    externalSection.add(Box.createVerticalStrut(8));
     externalSection.add(leftAligned(testResult));
     addSamHelp();
     add(externalSection);
