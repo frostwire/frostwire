@@ -24,6 +24,7 @@ import java.awt.*;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.BorderFactory;
 
 /**
  * This class provides a skeletal implementation of the `OptionsPane` interface, providing common
@@ -38,7 +39,7 @@ final class OptionsPaneImpl implements OptionsPane {
   /**
    * Constant for the `Container` that elements are added to. This is implemented as a `BoxPanel`.
    */
-  private final Container CONTAINER = new BoxPanel();
+  private final BoxPanel CONTAINER = new BoxPanel();
 
   /**
    * Constant for the `ArrayList` that contains all of the `PaneItem` instances associated with this
@@ -60,6 +61,7 @@ final class OptionsPaneImpl implements OptionsPane {
    */
   OptionsPaneImpl(final String name) {
     _name = name;
+    CONTAINER.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
   }
 
   /**

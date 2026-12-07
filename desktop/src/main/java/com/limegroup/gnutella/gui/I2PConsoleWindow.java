@@ -24,6 +24,7 @@ import com.frostwire.i2p.I2pEventLog;
 import com.frostwire.util.TrafficMeter;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.BorderLayout;
+import java.awt.Dialog.ModalExclusionType;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -114,6 +115,8 @@ public final class I2PConsoleWindow {
     frame.getContentPane().add(new JScrollPane(text), BorderLayout.CENTER);
     frame.getContentPane().add(trafficBar, BorderLayout.SOUTH);
     frame.setPreferredSize(new Dimension(900, 520));
+    // Options is modal on Windows and Linux, but the diagnostics console remains interactive.
+    frame.setModalExclusionType(ModalExclusionType.APPLICATION_EXCLUDE);
     frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
     frame.addWindowListener(
         new WindowAdapter() {

@@ -19,11 +19,14 @@
 package com.limegroup.gnutella.gui.options.panes;
 
 import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
+import com.frostwire.gui.theme.ThemeMediator;
 import com.frostwire.i2p.I2pRouterProbe;
 import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import com.limegroup.gnutella.settings.ConnectionSettings;
+import java.awt.Component;
+import java.awt.Container;
 import java.util.function.Consumer;
 import javax.swing.*;
 
@@ -35,16 +38,21 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
           "FrostWire has its own I2P router built in: start it from the I2P badge in the status bar or from here, there is nothing else to install.");
 
   private final I2pRouterPanel routerPanel = new I2pRouterPanel();
+  private final BoxPanel page = new BoxPanel(BoxPanel.Y_AXIS);
   private final JRadioButton BUILTIN_RADIO =
       new JRadioButton(I18n.tr("Use FrostWire's built-in I2P router"));
   private final JRadioButton EXTERNAL_RADIO =
       new JRadioButton(I18n.tr("Use my own I2P router (external)"));
   private final JTextField I2P_HOST_FIELD = new SizedTextField(12, SizePolicy.RESTRICT_HEIGHT);
   private final WholeNumberField I2P_PORT_FIELD =
-      new SizedWholeNumberField(7656, 5, SizePolicy.RESTRICT_BOTH);
+      new SizedWholeNumberField(
+          ConnectionSettings.I2P_PORT.getDefaultValue(), 5, SizePolicy.RESTRICT_BOTH);
 
+  private final BoxPanel builtInSection = section(I18n.tr("Built-in I2P Router Settings"));
+  private final BoxPanel externalSection = section(I18n.tr("External Router Settings"));
   private final JButton testButton = new JButton(I18n.tr("Test connection"));
   private final JTextArea testResult = TorrentNetworkChoice.plainNote("");
+  private boolean testingConnection;
   private final Consumer<Runnable> background;
   private final I2pProbe probe;
 
@@ -73,13 +81,12 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     ButtonGroup group = new ButtonGroup();
     group.add(BUILTIN_RADIO);
     group.add(EXTERNAL_RADIO);
-    BUILTIN_RADIO.addItemListener(e -> updateState());
-    EXTERNAL_RADIO.addItemListener(e -> updateState());
     BoxPanel choice = new BoxPanel(BoxPanel.X_AXIS);
     choice.add(BUILTIN_RADIO);
     choice.addHorizontalComponentGap();
     choice.add(EXTERNAL_RADIO);
     addRow(choice);
+    add(getVerticalSeparator());
     add(
         TorrentNetworkChoice.plainNote(
             I18n.tr(
@@ -87,19 +94,16 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     add(getVerticalSeparator());
 
     // The built-in router's settings, in a box of their own
-    BoxPanel builtIn = section(I18n.tr("Built-in I2P Router Settings"));
     GUIUtils.restrictSize(routerPanel, SizePolicy.RESTRICT_HEIGHT);
-    leftAligned(routerPanel);
-    builtIn.add(routerPanel);
-    builtIn.add(
+    builtInSection.add(leftAligned(routerPanel));
+    builtInSection.add(
         leftAligned(
             TorrentNetworkChoice.plainNote(
                 I18n.tr("It starts and stops at once; you do not need to press Apply."))));
-    add(builtIn);
-    add(getVerticalSeparator());
+    add(builtInSection);
+    add(Box.createVerticalStrut(10));
 
     // The settings of a router the user runs, in a box of their own
-    BoxPanel external = section(I18n.tr("External Router Settings"));
     BoxPanel bridgePanel = new BoxPanel(BoxPanel.X_AXIS);
     bridgePanel.add(
         new LabeledComponent(
@@ -114,20 +118,45 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
                 I18n.tr("Port:"), I2P_PORT_FIELD, LabeledComponent.NO_GLUE, LabeledComponent.LEFT)
             .getComponent());
     GUIUtils.restrictSize(bridgePanel, SizePolicy.RESTRICT_HEIGHT);
-    external.add(leftAligned(bridgePanel));
+    externalSection.add(leftAligned(bridgePanel));
+    externalSection.addVerticalComponentGap();
     testButton.addActionListener(e -> testConnection());
+    JButton restoreDefaults = new JButton(I18n.tr("Restore Defaults"));
+    restoreDefaults.addActionListener(
+        e -> {
+          I2P_HOST_FIELD.setText(ConnectionSettings.I2P_HOSTNAME.getDefaultValue());
+          I2P_PORT_FIELD.setValue(ConnectionSettings.I2P_PORT.getDefaultValue());
+          testResult.setText("");
+        });
     BoxPanel testPanel = new BoxPanel(BoxPanel.X_AXIS);
     testPanel.add(testButton);
+    testPanel.addHorizontalComponentGap();
+    testPanel.add(restoreDefaults);
     GUIUtils.restrictSize(testPanel, SizePolicy.RESTRICT_HEIGHT);
-    external.add(leftAligned(testPanel));
-    external.add(leftAligned(testResult));
+    externalSection.add(leftAligned(testPanel));
+    externalSection.add(leftAligned(testResult));
+    add(externalSection);
+
     JButton openConsole = new JButton(I18n.tr("Open I2P console"));
     openConsole.addActionListener(e -> I2PConsoleWindow.showConsole());
     BoxPanel consoleRow = new BoxPanel(BoxPanel.X_AXIS);
+    consoleRow.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
     consoleRow.add(openConsole);
+    consoleRow.add(Box.createHorizontalGlue());
     GUIUtils.restrictSize(consoleRow, SizePolicy.RESTRICT_HEIGHT);
-    external.add(leftAligned(consoleRow));
-    add(external);
+    page.add(leftAligned(consoleRow));
+    page.add(Box.createVerticalStrut(10));
+    page.add(leftAligned((JComponent) super.getContainer()));
+
+    BUILTIN_RADIO.setSelected(true);
+    EXTERNAL_RADIO.addItemListener(e -> updateState());
+    updateState();
+  }
+
+  /** Returns the router settings page, with the console shortcut above the settings. */
+  @Override
+  public Container getContainer() {
+    return page;
   }
 
   /** A vertical box with a titled border: one group of settings. */
@@ -135,13 +164,14 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     BoxPanel box = new BoxPanel(BoxPanel.Y_AXIS);
     box.setBorder(
         BorderFactory.createCompoundBorder(
-            BorderFactory.createTitledBorder(title), BorderFactory.createEmptyBorder(2, 6, 6, 6)));
-    box.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-    return box;
+            BorderFactory.createTitledBorder(
+                ThemeMediator.createTitledBorder("").getBorder(), title),
+            BorderFactory.createEmptyBorder(4, 8, 8, 8)));
+    return leftAligned(box);
   }
 
   private static <T extends JComponent> T leftAligned(T c) {
-    c.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+    c.setAlignmentX(Component.LEFT_ALIGNMENT);
     return c;
   }
 
@@ -152,6 +182,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
   void testConnection() {
     final String host = I2P_HOST_FIELD.getText().trim();
     final int port = I2P_PORT_FIELD.getValue();
+    testingConnection = true;
     testButton.setEnabled(false);
     testResult.setText(I18n.tr("Testing..."));
     background.accept(
@@ -160,7 +191,12 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
           String text = I2pRouterProbe.describe(result, host, port);
           SwingUtilities.invokeLater(
               () -> {
-                testResult.setText(text);
+                testingConnection = false;
+                testResult.setText(
+                    host.equals(I2P_HOST_FIELD.getText().trim())
+                            && port == I2P_PORT_FIELD.getValue()
+                        ? text
+                        : "");
                 testButton.setEnabled(EXTERNAL_RADIO.isSelected());
               });
         });
@@ -201,9 +237,18 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
 
   private void updateState() {
     boolean external = EXTERNAL_RADIO.isSelected();
-    I2P_HOST_FIELD.setEnabled(external);
-    I2P_PORT_FIELD.setEnabled(external);
-    testButton.setEnabled(external);
+    setSectionEnabled(builtInSection, !external);
     routerPanel.setAllowed(!external);
+    setSectionEnabled(externalSection, external);
+    testButton.setEnabled(external && !testingConnection);
+  }
+
+  private static void setSectionEnabled(Component component, boolean enabled) {
+    component.setEnabled(enabled);
+    if (component instanceof Container container) {
+      for (Component child : container.getComponents()) {
+        setSectionEnabled(child, enabled);
+      }
+    }
   }
 }

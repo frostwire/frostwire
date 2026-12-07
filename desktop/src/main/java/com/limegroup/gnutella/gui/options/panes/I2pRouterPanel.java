@@ -56,7 +56,7 @@ final class I2pRouterPanel extends JPanel {
 
   /**
    * Whether the Start/Stop button may be used: not while the user chose an external router, which
-   * excludes the built-in one. A running router can always be stopped.
+   * excludes the built-in one.
    */
   void setAllowed(boolean allowed) {
     this.allowed = allowed;

@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
 import com.frostwire.jlibtorrent.swig.settings_pack;
+import com.limegroup.gnutella.gui.TitledPaddedPanel;
 import com.limegroup.gnutella.gui.WholeNumberField;
 import com.limegroup.gnutella.gui.options.panes.PaneSupport.FakeEngine;
 import com.limegroup.gnutella.settings.ConnectionSettings;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.JCheckBox;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -127,17 +129,62 @@ class I2PPanesTest {
   }
 
   @Test
-  void onlyTheExternalAddressWaitsForTheCheckbox() throws Exception {
+  void onlyTheSelectedRouterSectionIsEnabled() throws Exception {
     I2PRouterPaneItem pane = router();
+    var sections = routerSections(pane);
+    var builtin = sections.get("Built-in I2P Router Settings");
+    var external = sections.get("External Router Settings");
     assertFalse(radio(pane, EXTERNAL).isSelected());
+    assertTrue(builtin.isEnabled());
+    assertFalse(external.isEnabled());
+    assertTrue(
+        PaneSupport.all(external, javax.swing.JLabel.class).stream().noneMatch(l -> l.isEnabled()));
     assertFalse(host(pane).isEnabled());
     assertFalse(numbers(pane).get(0).isEnabled(), "the external port");
     assertFalse(pane.isDirty());
 
     radio(pane, EXTERNAL).setSelected(true);
+    assertFalse(builtin.isEnabled());
+    assertTrue(
+        PaneSupport.all(builtin, javax.swing.JLabel.class).stream().noneMatch(l -> l.isEnabled()));
+    assertTrue(external.isEnabled());
+    assertTrue(
+        PaneSupport.all(external, javax.swing.JLabel.class).stream().allMatch(l -> l.isEnabled()));
     assertTrue(host(pane).isEnabled());
     assertTrue(numbers(pane).get(0).isEnabled());
     assertTrue(pane.isDirty());
+  }
+
+  @Test
+  void restoringExternalDefaultsOnlyEditsThePendingAddressAndPort() throws Exception {
+    ConnectionSettings.I2P_ENABLED.setValue(true);
+    ConnectionSettings.I2P_HOSTNAME.setValue("sam.example");
+    ConnectionSettings.I2P_PORT.setValue(7000);
+    I2PRouterPaneItem pane = router();
+
+    PaneSupport.onEdt(
+        () -> {
+          PaneSupport.all(pane.getContainer(), javax.swing.JButton.class).stream()
+              .filter(button -> button.getText().equals("Restore Defaults"))
+              .findFirst()
+              .orElseThrow()
+              .doClick(0);
+          return null;
+        });
+
+    assertTrue(radio(pane, EXTERNAL).isSelected());
+    assertEquals("127.0.0.1", host(pane).getText());
+    assertEquals(7656, numbers(pane).get(0).getValue());
+    assertEquals("sam.example", ConnectionSettings.I2P_HOSTNAME.getValue());
+    assertEquals(7000, ConnectionSettings.I2P_PORT.getValue());
+    assertTrue(engine.applied.isEmpty());
+    assertTrue(pane.isDirty());
+
+    pane.applyOptions();
+
+    assertEquals("127.0.0.1", ConnectionSettings.I2P_HOSTNAME.getValue());
+    assertEquals(7656, ConnectionSettings.I2P_PORT.getValue());
+    assertFalse(pane.isDirty());
   }
 
   @Test
@@ -449,6 +496,26 @@ class I2PPanesTest {
   }
 
   @Test
+  void consoleShortcutSitsAboveTheRouterSettingsAndWorksInEitherMode() throws Exception {
+    I2PRouterPaneItem pane = router();
+    laidOutTall(pane);
+    var settings = PaneSupport.all(pane.getContainer(), TitledPaddedPanel.class).getFirst();
+    var console =
+        PaneSupport.all(pane.getContainer(), javax.swing.JButton.class).stream()
+            .filter(button -> button.getText().equals("Open I2P console"))
+            .findFirst()
+            .orElseThrow();
+
+    assertFalse(SwingUtilities.isDescendingFrom(console, settings));
+    assertTrue(settings.getY() > console.getParent().getY() + console.getParent().getHeight());
+    assertEquals(console.getParent().getX(), settings.getX());
+    assertEquals(pane.getContainer().getWidth(), settings.getWidth());
+    assertTrue(console.isEnabled());
+    radio(pane, EXTERNAL).setSelected(true);
+    assertTrue(console.isEnabled());
+  }
+
+  @Test
   void theTwoRouterChoicesSitSideBySideAboveTheirSettings() throws Exception {
     I2PRouterPaneItem pane = router();
     laidOutTall(pane);
@@ -458,7 +525,22 @@ class I2PPanesTest {
     assertEquals(rowOf, external.getParent().getY() + external.getY(), "one row");
     assertTrue(external.getX() > builtin.getX());
     assertTrue(external.getX() - (builtin.getX() + builtin.getWidth()) < 80, "close together");
-    // each group of settings is a box of its own, one under the other
+    var boxes = routerSections(pane);
+    var builtInSection = boxes.get("Built-in I2P Router Settings");
+    var externalSection = boxes.get("External Router Settings");
+    var note =
+        PaneSupport.all(pane.getContainer(), javax.swing.JTextArea.class).stream()
+            .filter(area -> area.getText().startsWith("Choosing your own router"))
+            .findFirst()
+            .orElseThrow();
+    assertTrue(note.getY() - (rowOf + builtin.getHeight()) >= 5, "gap below the router choices");
+    assertTrue(
+        externalSection.getY() - (builtInSection.getY() + builtInSection.getHeight()) >= 6,
+        "gap between the router sections");
+  }
+
+  private static java.util.Map<String, javax.swing.JComponent> routerSections(
+      I2PRouterPaneItem pane) {
     java.util.Map<String, javax.swing.JComponent> boxes = new java.util.HashMap<>();
     for (javax.swing.JPanel p : PaneSupport.all(pane.getContainer(), javax.swing.JPanel.class)) {
       if (p.getBorder() instanceof javax.swing.border.CompoundBorder cb
@@ -468,11 +550,7 @@ class I2PPanesTest {
     }
     assertTrue(boxes.containsKey("Built-in I2P Router Settings"), boxes.keySet().toString());
     assertTrue(boxes.containsKey("External Router Settings"), boxes.keySet().toString());
-    assertTrue(
-        boxes.get("External Router Settings").getY() + 1
-            > boxes.get("Built-in I2P Router Settings").getY()
-                + boxes.get("Built-in I2P Router Settings").getHeight(),
-        "the external box is under the built-in box");
+    return boxes;
   }
 
   @Test
