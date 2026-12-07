@@ -1184,6 +1184,9 @@ test {
     // without them, code that reaches into AWT or Swing internals runs a fallback path in tests.
     jvmArgs '--add-opens=java.desktop/java.awt=ALL-UNNAMED'
     jvmArgs '--add-opens=java.desktop/javax.swing=ALL-UNNAMED'
+    if (OperatingSystem.current().isMacOsX()) {
+        jvmArgs '--add-exports=java.desktop/com.apple.laf=ALL-UNNAMED'
+    }
     // Explicitly authorize JNI in the test worker, not the Gradle daemon.
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_24)) {
@@ -1365,6 +1368,7 @@ test {
         includeTestsMatching "com.frostwire.gui.theme.AsyncFileLookupCacheTest"
         includeTestsMatching "com.frostwire.gui.theme.SkinFileChooserNamesTest"
         includeTestsMatching "com.frostwire.gui.theme.SkinMenuWarmUpTest"
+        includeTestsMatching "com.frostwire.gui.theme.SkinAquaMenuTest"
         includeTestsMatching "com.limegroup.gnutella.gui.init.*"
         includeTestsMatching "com.limegroup.gnutella.gui.ImageManipulatorResizeCacheTest"
         includeTestsMatching "com.limegroup.gnutella.gui.LanguageUtilsDisplayableLocalesTest"

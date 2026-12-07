@@ -20,7 +20,13 @@ package com.frostwire.gui.theme;
 
 import com.apple.laf.AquaMenuItemUI;
 import com.frostwire.util.OSUtils;
+import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.SystemColor;
 import javax.swing.*;
+import javax.swing.border.AbstractBorder;
+import javax.swing.plaf.BorderUIResource;
+import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.synth.SynthMenuItemUI;
 
@@ -33,6 +39,29 @@ import javax.swing.plaf.synth.SynthMenuItemUI;
  * @author aldenml
  */
 public final class SkinMenuItemUI extends SynthMenuItemUI {
+  /**
+   * Supplies the defaults that Aqua's menu-item delegate normally gets from its own look and feel.
+   */
+  static void installAquaDefaults(UIDefaults defaults) {
+    // AquaMenuItemUI literally paints green (or black when armed) if this is false.
+    defaults.put("MenuItem.borderPainted", Boolean.TRUE);
+    defaults.put("MenuItem.background", SkinColors.LIGHT_BACKGROUND_COLOR);
+    defaults.put("PopupMenu.background", SkinColors.LIGHT_BACKGROUND_COLOR);
+    defaults.put("PopupMenu.border", new BorderUIResource.EmptyBorderUIResource(4, 0, 4, 0));
+    defaults.put(
+        "MenuItem.selectionForeground", new ColorUIResource(SystemColor.textHighlightText));
+    defaults.put("MenuItem.disabledForeground", new ColorUIResource(SystemColor.textInactiveText));
+    defaults.put(
+        "MenuItem.selectedBackgroundPainter",
+        new AbstractBorder() {
+          @Override
+          public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+            g.setColor(SystemColor.textHighlight);
+            g.fillRoundRect(x + 4, y + 1, width - 8, height - 2, 6, 6);
+          }
+        });
+  }
+
   /**
    * Creates the UI delegate for a menu item. Not called directly: {@code UIManager} (through {@code
    * UIDefaults.getUI}) looks this method up reflectively when a component's {@code updateUI()}

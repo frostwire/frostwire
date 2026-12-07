@@ -1063,6 +1063,9 @@ public final class ThemeMediator {
     defaults.put(
         "MenuItem[MouseOver].backgroundPainter",
         new SkinMenuItemBackgroundPainter(SkinMenuItemBackgroundPainter.State.MouseOver));
+    if (OSUtils.isMacOSX()) {
+      SkinMenuItemUI.installAquaDefaults(defaults);
+    }
     // textfield
     // defaults.put("TextField.contentMargins", new InsetsUIResource(0, 0, 0, 0));
     defaults.put(
