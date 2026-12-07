@@ -159,6 +159,58 @@ class StreamableHttpTransportProtocolTest {
   }
 
   @Test
+  void streamableHttpClientCanListToolsAfterInitializingOverPost() throws Exception {
+    transport = new StreamableHttpTransport("127.0.0.1", 0, new TlsConfig());
+    transport.start(new MCPServer("test")::handleRequest);
+    port = transport.getPort();
+
+    String accept = "application/json, text/event-stream";
+    HttpResponse<String> init =
+        post(
+            null,
+            accept,
+            """
+            {"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+              "protocolVersion":"2025-03-26","capabilities":{},
+              "clientInfo":{"name":"OpenCode","version":"test"}}}
+            """);
+    assertEquals(200, init.statusCode());
+    String session = init.headers().firstValue("Mcp-Session-Id").orElseThrow();
+
+    HttpResponse<String> ready =
+        post(session, accept, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+    HttpResponse<String> tools = post(session, accept, rpc(2, "tools/list"));
+    assertEquals(200, tools.statusCode(), "the answer must come back on this POST");
+    assertEquals(2, json(tools.body()).get("id").getAsInt());
+    assertTrue(json(tools.body()).getAsJsonObject("result").get("tools").isJsonArray());
+    assertEquals(202, ready.statusCode());
+    assertEquals("", ready.body());
+
+    var stream =
+        http.send(
+            request().header("Accept", "text/event-stream").GET().build(),
+            HttpResponse.BodyHandlers.ofInputStream());
+    String streamSession = stream.headers().firstValue("Mcp-Session-Id").orElseThrow();
+    try (InputStream events = stream.body()) {
+      tools =
+          send(
+              request()
+                  .header("Mcp-Session-Id", streamSession)
+                  .header("Accept", "text/event-stream")
+                  .header("Accept", "application/json")
+                  .header("Content-Type", "application/json")
+                  .POST(HttpRequest.BodyPublishers.ofString(rpc(3, "tools/list"))));
+      assertEquals(200, tools.statusCode(), "an open GET stream must not steal the POST response");
+      assertEquals(3, json(tools.body()).get("id").getAsInt());
+      assertEquals(0, events.available(), "GET need not carry a reply to the POST");
+    }
+
+    var sseOnly = post(null, "text/event-stream, application/json;q=0", rpc(4, "tools/list"));
+    assertEquals("text/event-stream", sseOnly.headers().firstValue("Content-Type").orElse(""));
+    assertTrue(sseOnly.body().contains("\"id\":4"));
+  }
+
+  @Test
   void postNamingAForeignSessionIsNotFound() throws Exception {
     start();
     HttpResponse<String> response =

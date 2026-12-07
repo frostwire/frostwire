@@ -25,6 +25,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 
@@ -34,6 +35,8 @@ import javax.net.ssl.SSLContext;
  * as server-sent events.
  */
 public class StreamableHttpTransport implements MCPTransport {
+  private static final Pattern REJECTED_MEDIA_RANGE =
+      Pattern.compile("(?i);\\s*q\\s*=\\s*0(?:\\.0{0,3})?\\s*(?:;|$)");
 
   private final String host;
   private final int port;
@@ -200,12 +203,26 @@ public class StreamableHttpTransport implements MCPTransport {
     activeSSEConnections.put(sessionId, conn);
     // The server holds the headers back until the body is flushed. Flushing an empty chunked body
     // sends them, with the session id, without sending any data.
-    os.flush();
+    try {
+      os.flush();
+    } catch (IOException e) {
+      activeSSEConnections.remove(sessionId, conn);
+      conn.close();
+      throw e;
+    }
     return conn;
   }
 
   boolean hasOpenStream(String sessionId) {
     return activeSSEConnections.containsKey(sessionId);
+  }
+
+  private static boolean explicitlyAccepts(String header, String mediaType) {
+    return Arrays.stream(header.split(","))
+        .anyMatch(
+            range ->
+                mediaType.equalsIgnoreCase(range.split(";", 2)[0].trim())
+                    && !REJECTED_MEDIA_RANGE.matcher(range).find());
   }
 
   private class McpHttpHandler implements HttpHandler {
@@ -281,7 +298,7 @@ public class StreamableHttpTransport implements MCPTransport {
       } catch (InterruptedException e) {
         // client disconnected
       } finally {
-        activeSSEConnections.remove(sessionId);
+        activeSSEConnections.remove(sessionId, conn);
         try {
           os.close();
         } catch (IOException ignored) {
@@ -299,8 +316,13 @@ public class StreamableHttpTransport implements MCPTransport {
         }
       }
 
-      String acceptHeader = exchange.getRequestHeaders().getFirst("Accept");
-      boolean wantsSSE = acceptHeader != null && acceptHeader.contains("text/event-stream");
+      String acceptHeader =
+          String.join(",", exchange.getRequestHeaders().getOrDefault("Accept", List.of()));
+      boolean acceptsEvents = explicitlyAccepts(acceptHeader, "text/event-stream");
+      boolean streamableHttp = acceptsEvents && explicitlyAccepts(acceptHeader, "application/json");
+      // Clients advertising both formats can get JSON directly on each POST. Keep the older
+      // SSE-only behavior for clients that request just an event stream.
+      boolean wantsSSE = acceptsEvents && !streamableHttp;
 
       String body = readRequestBody(exchange);
       JsonElement parsed;
@@ -333,14 +355,14 @@ public class StreamableHttpTransport implements MCPTransport {
                 + sessionId
                 + " id="
                 + (req.has("id") ? req.get("id") : "none"));
-        if ("notifications/initialized".equals(method)) {
+        if ("notifications/initialized".equals(method) && !streamableHttp) {
           LOG.info(
               "MCP: received notifications/initialized, wantsSSE="
                   + wantsSSE
                   + ", session="
                   + sessionId
                   + ", hasConn="
-                  + activeSSEConnections.containsKey(sessionId)
+                  + (sessionId != null && activeSSEConnections.containsKey(sessionId))
                   + " -> sending 200 + \"accepted\" body on POST (no ack push on stream)");
           if (sessionId == null) {
             sessionId = "mcp-session-" + sessionCounter.incrementAndGet();
@@ -395,7 +417,6 @@ public class StreamableHttpTransport implements MCPTransport {
           exchange.sendResponseHeaders(200, 0);
           OutputStream os = exchange.getResponseBody();
           targetConn = new SSEConnection(responseSessionId, os);
-          activeSSEConnections.put(responseSessionId, targetConn);
         }
 
         try {
@@ -412,13 +433,7 @@ public class StreamableHttpTransport implements MCPTransport {
             JsonObject req = parsed.getAsJsonObject();
             String method = req.has("method") ? req.get("method").getAsString() : "";
             JsonObject response = handler.handleRequest(req);
-            if ("notifications/initialized".equals(method)) {
-              LOG.info(
-                  "MCP: received notifications/initialized, sending accepted on SSE (existing="
-                      + usingExisting
-                      + ")");
-              targetConn.send("event: message\ndata: \"accepted\"\n\n");
-            } else if (response != null) {
+            if (response != null) {
               LOG.info("MCP: sending response via SSE for method=" + method);
               targetConn.send("event: message\ndata: " + GSON.toJson(response) + "\n\n");
             }
@@ -441,17 +456,13 @@ public class StreamableHttpTransport implements MCPTransport {
           }
           resultElement = responses;
         } else if (parsed.isJsonObject()) {
-          JsonObject req = parsed.getAsJsonObject();
-          String method = req.has("method") ? req.get("method").getAsString() : "";
-          JsonObject response = handler.handleRequest(req);
-          if ("notifications/initialized".equals(method)) {
-            LOG.info("MCP: received notifications/initialized, sending accepted as json");
-            // return plain "accepted" body via the helper (helper will json-escape to
-            // "\"accepted\"")
-            resultElement = new com.google.gson.JsonPrimitive("accepted");
-          } else {
-            resultElement = response != null ? response : new JsonObject();
+          JsonObject response = handler.handleRequest(parsed.getAsJsonObject());
+          if (streamableHttp && response == null) {
+            exchange.sendResponseHeaders(202, -1);
+            exchange.close();
+            return;
           }
+          resultElement = response != null ? response : new JsonObject();
         } else {
           resultElement = new JsonObject();
         }
