@@ -291,6 +291,9 @@ public final class JdkWarmUp {
           "javax.swing.plaf.basic.BasicHTML",
           "javax.swing.text.html.StyleSheet",
           "javax.swing.text.html.BlockView",
+          // The first HTML label built after the main window (the Options dialog's) initialized
+          // CSSBorder on the EDT (Icebase #72889fc2d8a8).
+          "javax.swing.text.html.CSSBorder",
           "java.awt.font.TextLayout",
           // The ranking of the first search result batch loaded PerformersHelper (common's jar)
           // on the EDT (Icebase #b3732fb24421). Its static state is a stopword set and a pattern.

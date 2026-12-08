@@ -678,6 +678,7 @@ class JdkWarmUpTest {
             "javax.swing.plaf.basic.BasicHTML",
             "javax.swing.text.html.StyleSheet",
             "javax.swing.text.html.BlockView",
+            "javax.swing.text.html.CSSBorder",
             "java.awt.font.TextLayout")) {
       assertTrue(
           JdkWarmUp.MAIN_WINDOW_CLASSES_TO_INITIALIZE.contains(className),
