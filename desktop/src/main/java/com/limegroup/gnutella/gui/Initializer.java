@@ -546,7 +546,13 @@ final class Initializer {
       relayIdentity =
           new DeferredRelayIdentity(
               () -> IdentityKeys.loadOrCreate(identityFile),
-              identity -> installRelayWithIdentity(localIndex, identity));
+              identity -> installRelayWithIdentity(localIndex, identity),
+              () -> {
+                com.frostwire.util.WarmUpProgress.Snapshot warmUp =
+                    com.frostwire.util.JdkWarmUp.progress();
+                return warmUp == null || warmUp.done();
+              },
+              DeferredRelayIdentity.MAX_WARM_UP_WAIT_MS);
     } catch (Exception e) {
       relayLog.warn("Failed to prepare local index; distributed search disabled", e);
     }
