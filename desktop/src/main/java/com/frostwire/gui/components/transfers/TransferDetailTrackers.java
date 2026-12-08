@@ -1,6 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml),
- *  *            Marcelina Knitter (@marcelinkaaa), Jose Molina (@votaguz)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -20,14 +19,23 @@
 package com.frostwire.gui.components.transfers;
 
 import com.frostwire.gui.bittorrent.BittorrentDownload;
-import com.frostwire.jlibtorrent.*;
+import com.frostwire.jlibtorrent.AnnounceEndpoint;
+import com.frostwire.jlibtorrent.AnnounceEntry;
+import com.frostwire.jlibtorrent.PeerInfo;
+import com.frostwire.jlibtorrent.TorrentFlags;
+import com.frostwire.jlibtorrent.TorrentHandle;
+import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.jlibtorrent.TorrentStatus;
 import com.frostwire.jlibtorrent.swig.announce_endpoint;
 import com.frostwire.jlibtorrent.swig.announce_infohash;
+import com.frostwire.jlibtorrent.swig.torrent_flags_t;
 import com.frostwire.util.Logger;
 import com.frostwire.util.SafeText;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.*;
+import java.util.Objects;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import net.miginfocom.swing.MigLayout;
 
 /**
@@ -52,6 +60,12 @@ public final class TransferDetailTrackers extends JPanel
         });
   }
 
+  /**
+   * Refreshes the trackers table for {@code btDownload}. Must be called off the EDT because it
+   * reads libtorrent JNI state before posting the UI update to Swing.
+   *
+   * @param btDownload the selected torrent transfer, or {@code null}
+   */
   @Override
   public void updateData(BittorrentDownload btDownload) {
     if (tableMediator == null || btDownload == null || btDownload.getDl() == null) {
@@ -66,6 +80,9 @@ public final class TransferDetailTrackers extends JPanel
       TorrentStatus status = torrentHandle.status();
       List<PeerInfo> peerInfos = torrentHandle.peerInfo();
       List<AnnounceEntry> items = torrentHandle.trackers();
+      TorrentInfo torrentInfo = torrentHandle.torrentFile();
+      boolean isPrivate = torrentInfo != null && torrentInfo.isPrivate();
+      boolean sessionOrTorrentPaused = btDownload.getDl().isPaused();
 
       // Build data holders off EDT
       List<TrackerItemHolder> announceEntries = new ArrayList<>();
@@ -75,12 +92,31 @@ public final class TransferDetailTrackers extends JPanel
           announceEntries.add(new TransferDetailTrackers.TrackerItemHolder(i++, item));
         }
       }
+      int specialBaseOffset = announceEntries.size();
       TrackerItemHolder dhtTrackerItemHolder =
-          getSpecialAnnounceEntry(SpecialAnnounceEntryType.DHT, status, peerInfos);
+          getSpecialAnnounceEntry(
+              SpecialAnnounceEntryType.DHT,
+              status,
+              peerInfos,
+              sessionOrTorrentPaused,
+              isPrivate,
+              specialBaseOffset);
       TrackerItemHolder lsdTrackerItemHolder =
-          getSpecialAnnounceEntry(SpecialAnnounceEntryType.LSD, status, peerInfos);
+          getSpecialAnnounceEntry(
+              SpecialAnnounceEntryType.LSD,
+              status,
+              peerInfos,
+              sessionOrTorrentPaused,
+              isPrivate,
+              specialBaseOffset);
       TrackerItemHolder pexTrackerItemHolder =
-          getSpecialAnnounceEntry(SpecialAnnounceEntryType.PEX, status, peerInfos);
+          getSpecialAnnounceEntry(
+              SpecialAnnounceEntryType.PEX,
+              status,
+              peerInfos,
+              sessionOrTorrentPaused,
+              isPrivate,
+              specialBaseOffset);
 
       // Update table on EDT
       SwingUtilities.invokeLater(
@@ -103,30 +139,42 @@ public final class TransferDetailTrackers extends JPanel
     }
   }
 
-  private TrackerItemHolder getSpecialAnnounceEntry(
-      SpecialAnnounceEntryType entryType, TorrentStatus status, List<PeerInfo> peerInfosCopy) {
-    boolean isActive = false;
+  /**
+   * Builds a {@link TrackerItemHolder} row for one of the special peer-discovery sources (DHT, LSD,
+   * or PEX).
+   *
+   * <p>The {@code isActive} state reflects whether the source is actually enabled and running for
+   * the torrent (not paused at either the torrent or session level, not checking files/resume data
+   * or finished/unknown; for PEX, non-private and without {@link TorrentFlags#DISABLE_PEX}), rather
+   * than requiring a currently connected peer discovered through that source. The seed, peer, and
+   * downloaded counters still tally currently connected peers attributed to that source.
+   *
+   * @param entryType which special source row to build (DHT, LSD, or PEX); must not be {@code null}
+   * @param status the torrent's current libtorrent status snapshot, or {@code null}
+   * @param peerInfosCopy snapshot of currently connected peers, or {@code null}
+   * @param sessionPaused {@code true} if the torrent or BitTorrent session is paused
+   * @param isPrivate {@code true} if the torrent's metadata marks it private (BEP 27)
+   * @param baseOffset starting table row offset past the torrent's tracker entries
+   * @return immutable row snapshot for the trackers table
+   */
+  static TrackerItemHolder getSpecialAnnounceEntry(
+      SpecialAnnounceEntryType entryType,
+      TorrentStatus status,
+      List<PeerInfo> peerInfosCopy,
+      boolean sessionPaused,
+      boolean isPrivate,
+      int baseOffset) {
+    Objects.requireNonNull(entryType, "entryType");
     int seeds = 0;
     int peers = 0;
     long downloaded = 0;
-    int trackerOffset = tableMediator.getSize();
-    if (status != null) {
-      switch (entryType) {
-        case DHT:
-          trackerOffset += 2;
-          isActive = status.announcingToDht();
-          break;
-        case LSD:
-          trackerOffset += 1;
-          isActive = status.announcingToLsd();
-          break;
-        case PEX:
-          // will be set to true if we find a single peer that came via PEX
-          isActive = false;
-          break;
-      }
+    int trackerOffset = baseOffset;
+    if (entryType == SpecialAnnounceEntryType.DHT) {
+      trackerOffset += 2;
+    } else if (entryType == SpecialAnnounceEntryType.LSD) {
+      trackerOffset += 1;
     }
-    if (!peerInfosCopy.isEmpty()) {
+    if (peerInfosCopy != null && !peerInfosCopy.isEmpty()) {
       for (PeerInfo peer : peerInfosCopy) {
         byte PEER_SOURCE_FLAG_DHT = 2;
         boolean entryDHTMatchesSource =
@@ -144,8 +192,6 @@ public final class TransferDetailTrackers extends JPanel
           int PEER_FLAG_SEED = 1024;
           if ((peer.flags() & PEER_FLAG_SEED) == PEER_FLAG_SEED) {
             seeds++;
-            // QUESTION for aldenml: shouldn't we consider seeds as peers too?
-            // qTorrent isn't but I was under the impression that peers were also counted as peers
           } else {
             peers++;
           }
@@ -153,22 +199,72 @@ public final class TransferDetailTrackers extends JPanel
         }
       }
     }
-    if (entryType == SpecialAnnounceEntryType.PEX) {
-      isActive = (peers > 0) || (seeds > 0);
+    boolean isActive = false;
+    if (status != null) {
+      torrent_flags_t flags = status.flags();
+      boolean paused = sessionPaused || hasFlag(flags, TorrentFlags.PAUSED);
+      boolean pexDisabled =
+          entryType == SpecialAnnounceEntryType.PEX && hasFlag(flags, TorrentFlags.DISABLE_PEX);
+      isActive =
+          isSpecialAnnounceActive(
+              entryType,
+              status.state(),
+              paused,
+              status.announcingToDht(),
+              status.announcingToLsd(),
+              pexDisabled,
+              isPrivate);
     }
-    boolean stateObjAvailable = status != null;
-    boolean activeState = false;
-    if (stateObjAvailable) {
-      TorrentStatus.State state = status.state();
-      activeState =
-          !state.equals(TorrentStatus.State.FINISHED) && !state.equals(TorrentStatus.State.UNKNOWN);
-    }
-    isActive = isActive && activeState;
     return new TrackerItemHolder(
         trackerOffset, isActive, seeds, peers, downloaded, entryType.name());
   }
 
-  private enum SpecialAnnounceEntryType {
+  private static boolean hasFlag(torrent_flags_t flags, torrent_flags_t mask) {
+    if (flags == null || mask == null) {
+      return false;
+    }
+    torrent_flags_t masked = flags.and_(mask);
+    try {
+      return masked.nonZero();
+    } finally {
+      masked.delete();
+    }
+  }
+
+  /**
+   * Returns whether the given special announce source (DHT, LSD, or PEX) is active for a torrent
+   * with the supplied status flags.
+   */
+  static boolean isSpecialAnnounceActive(
+      SpecialAnnounceEntryType entryType,
+      TorrentStatus.State state,
+      boolean paused,
+      boolean announcingToDht,
+      boolean announcingToLsd,
+      boolean pexDisabled,
+      boolean isPrivate) {
+    if (entryType == null
+        || state == null
+        || state == TorrentStatus.State.CHECKING_FILES
+        || state == TorrentStatus.State.CHECKING_RESUME_DATA
+        || state == TorrentStatus.State.FINISHED
+        || state == TorrentStatus.State.UNKNOWN
+        || paused) {
+      return false;
+    }
+    switch (entryType) {
+      case DHT:
+        return announcingToDht;
+      case LSD:
+        return announcingToLsd;
+      case PEX:
+        return !isPrivate && !pexDisabled;
+      default:
+        return false;
+    }
+  }
+
+  enum SpecialAnnounceEntryType {
     DHT,
     LSD,
     PEX
