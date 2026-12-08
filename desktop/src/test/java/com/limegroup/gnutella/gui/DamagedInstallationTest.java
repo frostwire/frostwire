@@ -22,8 +22,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * 6 Icebase reports of a ClassFormatError five seconds after start on one Windows machine
@@ -181,5 +188,152 @@ class DamagedInstallationTest {
     assertTrue(message.contains("fontmanager.dll"), message);
     assertTrue(message.contains("Smart App Control"), message);
     assertFalse(message.contains("download FrostWire again"), "a reinstall does not help here");
+  }
+
+  @Test
+  void clearSharedArchiveDeletesArchiveFromJvmFlag(@TempDir Path tempDir) throws Exception {
+    Path archive = tempDir.resolve("frostwire.jsa");
+    Files.writeString(archive, "stale cds bytes");
+
+    assertTrue(
+        DamagedInstallation.clearSharedArchive(
+            List.of("-Xmx512m", "-XX:SharedArchiveFile=" + archive), "Linux", null, null));
+    assertFalse(Files.exists(archive), "stale frostwire.jsa must be deleted");
+  }
+
+  @Test
+  void clearSharedArchiveDeletesQuotedAndPlatformFallbackPaths(@TempDir Path tempDir)
+      throws Exception {
+    Path quoted = tempDir.resolve("quoted").resolve("FrostWire.JSA");
+    Files.createDirectories(quoted.getParent());
+    Files.writeString(quoted, "quoted");
+
+    Path winFallback = tempDir.resolve("winLocalApp").resolve("FrostWire").resolve("frostwire.jsa");
+    Files.createDirectories(winFallback.getParent());
+    Files.writeString(winFallback, "win");
+
+    assertTrue(
+        DamagedInstallation.clearSharedArchive(
+            List.of("-XX:SharedArchiveFile=\"" + quoted + "\""),
+            "Windows 11",
+            tempDir.resolve("winLocalApp").toString(),
+            tempDir.toString()));
+    assertFalse(Files.exists(quoted), "quoted -XX:SharedArchiveFile target must be deleted");
+    assertFalse(Files.exists(winFallback), "Windows fallback frostwire.jsa must be deleted");
+
+    Path macFallback =
+        tempDir
+            .resolve("macHome")
+            .resolve("Library")
+            .resolve("Caches")
+            .resolve("FrostWire")
+            .resolve("frostwire.jsa");
+    Files.createDirectories(macFallback.getParent());
+    Files.writeString(macFallback, "mac");
+
+    assertTrue(
+        DamagedInstallation.clearSharedArchive(
+            List.of(), "Mac OS X", null, tempDir.resolve("macHome").toString()));
+    assertFalse(Files.exists(macFallback), "macOS fallback frostwire.jsa must be deleted");
+  }
+
+  @Test
+  void clearSharedArchiveRefusesUnrelatedFilesAndDirectories(@TempDir Path tempDir)
+      throws Exception {
+    Path unrelated = tempDir.resolve("other.jsa");
+    Files.writeString(unrelated, "keep me");
+
+    Path dirNamedJsa = tempDir.resolve("dir").resolve("frostwire.jsa");
+    Files.createDirectories(dirNamedJsa);
+
+    assertFalse(
+        DamagedInstallation.clearSharedArchive(
+            List.of(
+                "-XX:SharedArchiveFile=" + unrelated,
+                "-XX:SharedArchiveFile=" + dirNamedJsa,
+                "-XX:SharedArchiveFile=\0invalid"),
+            "Linux",
+            null,
+            null));
+    assertTrue(Files.exists(unrelated), "unrelated archive name must not be deleted");
+    assertTrue(Files.isDirectory(dirNamedJsa), "directory named frostwire.jsa must not be deleted");
+  }
+
+  @Test
+  void clearSharedArchiveRefusesSymlinks(@TempDir Path tempDir) throws Exception {
+    Path target = tempDir.resolve("real-target.txt");
+    Files.writeString(target, "do not follow symlink");
+    Path symlink = tempDir.resolve("sym").resolve("frostwire.jsa");
+    Files.createDirectories(symlink.getParent());
+    try {
+      Files.createSymbolicLink(symlink, target);
+    } catch (IOException | UnsupportedOperationException unsupported) {
+      assumeTrue(false, "symlinks require elevated privileges on this OS: " + unsupported);
+    }
+
+    assertFalse(
+        DamagedInstallation.clearSharedArchive(
+            List.of("-XX:SharedArchiveFile=" + symlink), "Linux", null, null));
+    assertTrue(Files.exists(target), "symlink target must not be deleted");
+    assertTrue(Files.isSymbolicLink(symlink), "symlink itself must not be deleted");
+  }
+
+  @Test
+  void clearSharedArchiveHandlesTwoArchiveFlagsSingleQuotesNullsAndDedup(@TempDir Path tempDir)
+      throws Exception {
+    Path unixTop = tempDir.resolve("unix-top").resolve("frostwire.jsa");
+    Files.createDirectories(unixTop.getParent());
+    Files.writeString(unixTop, "unix");
+    assertTrue(
+        DamagedInstallation.clearSharedArchive(
+            List.of("-XX:SharedArchiveFile=/opt/jre/classes.jsa:" + unixTop), "Linux", null, null));
+    assertFalse(Files.exists(unixTop), "top archive in Unix base:top flag must be deleted");
+
+    Path winTop = tempDir.resolve("win-top").resolve("frostwire.jsa");
+    Files.createDirectories(winTop.getParent());
+    Files.writeString(winTop, "win");
+    assertTrue(
+        DamagedInstallation.clearSharedArchive(
+            List.of("-XX:SharedArchiveFile=C:\\jre\\classes.jsa;" + winTop),
+            "Windows 11",
+            null,
+            null));
+    assertFalse(Files.exists(winTop), "top archive in Windows base;top flag must be deleted");
+
+    Path singleQuoted = tempDir.resolve("single").resolve("frostwire.jsa");
+    Files.createDirectories(singleQuoted.getParent());
+    Files.writeString(singleQuoted, "single");
+    assertTrue(
+        DamagedInstallation.clearSharedArchive(
+            List.of("-XX:SharedArchiveFile='" + singleQuoted + "'"), "Linux", null, null));
+    assertFalse(Files.exists(singleQuoted), "single-quoted archive path must be deleted");
+
+    // Deduplication and ordering when JVM flag matches platform path or repeats.
+    Path macPath =
+        tempDir
+            .resolve("home")
+            .resolve("Library")
+            .resolve("Caches")
+            .resolve("FrostWire")
+            .resolve("frostwire.jsa");
+    List<Path> candidates =
+        DamagedInstallation.sharedArchiveCandidates(
+            Arrays.asList(
+                null,
+                "-XX:SharedArchiveFile=",
+                "-XX:SharedArchiveFile=\"\"",
+                "-XX:SharedArchiveFile=" + macPath,
+                "-XX:SharedArchiveFile=" + macPath),
+            "Mac OS X",
+            "   ",
+            tempDir.resolve("home").toString());
+    assertEquals(List.of(macPath), candidates);
+
+    // Absent files, nulls, root path (null fileName), and blank env vars never throw.
+    assertFalse(DamagedInstallation.clearSharedArchive(null, null, null, null));
+    assertFalse(DamagedInstallation.clearSharedArchive(List.of(), "Mac OS X", "", "  "));
+    assertFalse(DamagedInstallation.deleteSharedArchive(null));
+    assertFalse(DamagedInstallation.deleteSharedArchive(Path.of("/")));
+    assertFalse(DamagedInstallation.deleteSharedArchive(tempDir.resolve("frostwire.jsa")));
   }
 }

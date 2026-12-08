@@ -20,7 +20,16 @@ package com.limegroup.gnutella.gui;
 
 import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
+import java.lang.management.ManagementFactory;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import javax.swing.JOptionPane;
 
 /**
@@ -36,6 +45,8 @@ import javax.swing.JOptionPane;
  */
 public final class DamagedInstallation {
   static final String DOWNLOAD_URL = "https://www.frostwire.com/download";
+  static final String SHARED_ARCHIVE_NAME = "frostwire.jsa";
+  private static final String SHARED_ARCHIVE_OPTION = "-XX:SharedArchiveFile=";
 
   private DamagedInstallation() {}
 
@@ -69,7 +80,7 @@ public final class DamagedInstallation {
     for (int depth = 0; problem != null && depth < 8; depth++) {
       String message = problem.getMessage();
       if (message != null) {
-        int at = message.toLowerCase(java.util.Locale.ROOT).indexOf(BLOCKED_PHRASE);
+        int at = message.toLowerCase(Locale.ROOT).indexOf(BLOCKED_PHRASE);
         if (at >= 0) {
           String file = message.substring(0, at).trim();
           return file.endsWith(":") ? file.substring(0, file.length() - 1).trim() : file;
@@ -164,8 +175,143 @@ public final class DamagedInstallation {
   }
 
   /**
-   * Shows the message with a button that opens the download page. Never throws and does nothing
-   * without a display.
+   * Removes the per-user AppCDS archive ({@code frostwire.jsa}) on a best-effort basis so the next
+   * launch rebuilds it cleanly.
+   *
+   * <p>The desktop launchers pass {@code -XX:SharedArchiveFile=<per-user>/frostwire.jsa} with
+   * {@code -XX:+AutoCreateSharedArchive} (Windows {@code %LOCALAPPDATA%\FrostWire}, macOS {@code
+   * ~/Library/Caches/FrostWire}). Because that archive lives in the user profile, it survives a
+   * reinstall, and HotSpot validates it by jar size and timestamp rather than content hash. On
+   * macOS and Linux an active mapping unlinks immediately; on Windows, deletion succeeds when the
+   * corrupt archive failed to map and is skipped silently if the running JVM still holds the file
+   * mapped. Never throws.
+   */
+  public static void clearSharedArchive() {
+    clearSharedArchive(
+        jvmInputArguments(),
+        System.getProperty("os.name", ""),
+        System.getenv("LOCALAPPDATA"),
+        System.getProperty("user.home", ""));
+  }
+
+  /**
+   * Deletes any regular {@code frostwire.jsa} files found among the JVM arguments or the platform's
+   * standard launcher cache location. Never throws.
+   *
+   * @param jvmArgs JVM input arguments (may be null)
+   * @param osName value of {@code os.name} (may be null)
+   * @param localAppData value of {@code LOCALAPPDATA} on Windows (may be null)
+   * @param userHome value of {@code user.home} (may be null)
+   * @return {@code true} if at least one regular {@code frostwire.jsa} file was deleted
+   */
+  static boolean clearSharedArchive(
+      List<String> jvmArgs, String osName, String localAppData, String userHome) {
+    boolean deleted = false;
+    for (Path candidate : sharedArchiveCandidates(jvmArgs, osName, localAppData, userHome)) {
+      if (deleteSharedArchive(candidate)) {
+        deleted = true;
+      }
+    }
+    return deleted;
+  }
+
+  /**
+   * Returns deduplicated candidate paths for {@code frostwire.jsa}: any matching path(s) passed via
+   * {@code -XX:SharedArchiveFile=} (including two-archive {@code base:top} / {@code base;top}
+   * values) followed by the platform's standard Windows or macOS launcher cache path. Paths whose
+   * file name is not {@code frostwire.jsa} are ignored so unrelated archives are never touched.
+   */
+  static List<Path> sharedArchiveCandidates(
+      List<String> jvmArgs, String osName, String localAppData, String userHome) {
+    Set<Path> candidates = new LinkedHashSet<>();
+    String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
+    boolean windows = os.contains("win");
+    String pathSep = windows ? ";" : ":";
+    if (jvmArgs != null) {
+      for (String arg : jvmArgs) {
+        if (arg == null || !arg.startsWith(SHARED_ARCHIVE_OPTION)) {
+          continue;
+        }
+        String raw = stripQuotes(arg.substring(SHARED_ARCHIVE_OPTION.length()).trim());
+        for (String part : raw.split(pathSep, -1)) {
+          Path parsed = toPathOrNull(stripQuotes(part.trim()));
+          if (hasSharedArchiveName(parsed)) {
+            candidates.add(parsed);
+          }
+        }
+      }
+    }
+    if (windows && localAppData != null && !localAppData.isBlank()) {
+      Path winPath = toPathOrNull(localAppData, "FrostWire", SHARED_ARCHIVE_NAME);
+      if (winPath != null) {
+        candidates.add(winPath);
+      }
+    } else if (os.contains("mac") && userHome != null && !userHome.isBlank()) {
+      Path macPath = toPathOrNull(userHome, "Library", "Caches", "FrostWire", SHARED_ARCHIVE_NAME);
+      if (macPath != null) {
+        candidates.add(macPath);
+      }
+    }
+    return List.copyOf(candidates);
+  }
+
+  /**
+   * Deletes {@code path} only if it is an existing regular file (not a directory or symlink) named
+   * {@code frostwire.jsa}. Never throws.
+   */
+  static boolean deleteSharedArchive(Path path) {
+    if (!hasSharedArchiveName(path)) {
+      return false;
+    }
+    try {
+      if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+        return false;
+      }
+      return Files.deleteIfExists(path);
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
+  private static List<String> jvmInputArguments() {
+    try {
+      return ManagementFactory.getRuntimeMXBean().getInputArguments();
+    } catch (Throwable unavailable) {
+      return List.of();
+    }
+  }
+
+  private static String stripQuotes(String value) {
+    if (value.length() >= 2
+        && ((value.startsWith("\"") && value.endsWith("\""))
+            || (value.startsWith("'") && value.endsWith("'")))) {
+      return value.substring(1, value.length() - 1).trim();
+    }
+    return value;
+  }
+
+  private static Path toPathOrNull(String first, String... more) {
+    if (first == null || first.isBlank()) {
+      return null;
+    }
+    try {
+      return Path.of(first, more);
+    } catch (InvalidPathException ignored) {
+      return null;
+    }
+  }
+
+  private static boolean hasSharedArchiveName(Path path) {
+    if (path == null) {
+      return false;
+    }
+    Path fileName = path.getFileName();
+    return fileName != null && SHARED_ARCHIVE_NAME.equalsIgnoreCase(fileName.toString());
+  }
+
+  /**
+   * Shows the message with a button that opens the download page, after clearing any stale {@code
+   * frostwire.jsa} archive. Never throws and does nothing without a display.
    */
   public static void show() {
     show(null);
@@ -173,10 +319,14 @@ public final class DamagedInstallation {
 
   /**
    * Like {@link #show()}, but says what Windows blocked when {@code problem} is that (a blocked
-   * runtime DLL, frostwire/frostwire#1620); otherwise the damaged-installation message.
+   * runtime DLL, frostwire/frostwire#1620); otherwise clears {@code frostwire.jsa} and shows the
+   * damaged-installation message.
    */
   public static void show(Throwable problem) {
     final String blocked = blockedFile(problem);
+    if (blocked == null) {
+      clearSharedArchive();
+    }
     final String text = blocked != null ? blockedMessage(blocked) : message();
     System.err.println(text);
     if (blocked != null) {
@@ -221,8 +371,7 @@ public final class DamagedInstallation {
   private static void showNatively(String text) {
     try {
       String title = tr("FrostWire can't start");
-      java.util.List<String> command =
-          nativeDialogCommand(System.getProperty("os.name", ""), title, text);
+      List<String> command = nativeDialogCommand(System.getProperty("os.name", ""), title, text);
       if (!command.isEmpty()) {
         ProcessBuilder dialog = new ProcessBuilder(command).redirectErrorStream(true);
         // The Windows script reads its text from the environment, so no quoting is involved.
@@ -239,16 +388,16 @@ public final class DamagedInstallation {
    * The command that shows {@code text} in a native dialog for {@code osName}; empty on a system
    * without a known one. Arguments, never a shell line: the text is not parsed by a shell.
    */
-  static java.util.List<String> nativeDialogCommand(String osName, String title, String text) {
-    String os = osName == null ? "" : osName.toLowerCase(java.util.Locale.ROOT);
+  static List<String> nativeDialogCommand(String osName, String title, String text) {
+    String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
     if (os.contains("win")) {
       String script =
           "Add-Type -AssemblyName PresentationFramework; "
               + "[System.Windows.MessageBox]::Show($env:FW_DIALOG_TEXT, $env:FW_DIALOG_TITLE) | Out-Null";
-      return java.util.List.of("powershell", "-NoProfile", "-NonInteractive", "-Command", script);
+      return List.of("powershell", "-NoProfile", "-NonInteractive", "-Command", script);
     }
     if (os.contains("mac")) {
-      return java.util.List.of(
+      return List.of(
           "osascript",
           "-e",
           "on run argv",
@@ -261,8 +410,8 @@ public final class DamagedInstallation {
           title);
     }
     if (os.contains("linux") || os.contains("nix") || os.contains("bsd")) {
-      return java.util.List.of("zenity", "--error", "--title=" + title, "--text=" + text);
+      return List.of("zenity", "--error", "--title=" + title, "--text=" + text);
     }
-    return java.util.List.of();
+    return List.of();
   }
 }
