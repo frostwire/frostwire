@@ -3,6 +3,7 @@ FrostWire 7.2.0 DEC/06/2026
    - fix:FrostWire no longer freezes for a few seconds while starting on a computer whose disk is slow to answer: the search settings and their folder are prepared before the main window is built
    - fix:opening Options for the first time in a session no longer freezes for a moment on a slow computer: the part of Java that draws formatted labels is prepared in the background while FrostWire starts
    - fix:when FrostWire detects a damaged installation at startup, it now clears its cached startup class archive (frostwire.jsa) so the next launch rebuilds it cleanly (#1541)
+   - fix:the Trackers tab in Transfer Details now shows PEX as active whenever peer exchange is enabled on an active public torrent, instead of showing it inactive when no currently connected peer arrived through PEX
    - fix:unpacking a zip file with a crafted entry name can no longer write files outside the folder it is unpacked into
    - fix:update checks and FrostWire's own web services are now verified with the computer's trusted certificates like a web browser does, so nobody on the network can tamper with an update; only the torrent search sites that use self-signed certificates keep the lenient check
    - new:FrostWire has its own I2P router, built in: a switch in the status bar (off until you turn it on) starts and stops it, and while it runs FrostWire connects to I2P through it, no separate I2P program needed; an external router can still be set in Options
