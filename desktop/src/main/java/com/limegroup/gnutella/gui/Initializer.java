@@ -404,6 +404,9 @@ final class Initializer {
     // Pre-load header button background images to avoid MediaTracker blocking the EDT during
     // MainFrame construction
     ApplicationHeader.preloadImages();
+    // The settings groups whose static initializers touch the disk (the header's schema listener
+    // initialized SearchSettings on the EDT, Icebase #362158dad9ae).
+    JdkWarmUp.initializeSettingsGroups();
     // The animated GIF icons wait for the image fetcher thread too (the Transfers tab's seeding
     // spinner, the search tab's spinner), and the status bar's icons are first set from refreshes
     // on the EDT.

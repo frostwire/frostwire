@@ -1018,6 +1018,34 @@ class JdkWarmUpTest {
     }
   }
 
+  /**
+   * Icebase #362158dad9ae: SearchSettings' static initializer ran File.isDirectory/mkdirs on the
+   * EDT (ApplicationHeader's schema listener). It is initialized off the EDT, by the startup thread
+   * before the main window is built.
+   */
+  @Test
+  public void searchSettingsAreInitializedByTheStartupThreadBeforeTheMainWindow()
+      throws IOException {
+    assertTrue(
+        JdkWarmUp.SETTINGS_GROUPS_TO_INITIALIZE.contains(
+            "com.limegroup.gnutella.settings.SearchSettings"));
+    String init =
+        Files.readString(
+                Path.of(System.getProperty("user.dir"))
+                    .resolve("src/main/java/com/limegroup/gnutella/gui/Initializer.java"))
+            .replaceAll("\\s+", "");
+    int early = init.indexOf("privatevoidinitializeEarlyUI(){");
+    int call = init.indexOf("JdkWarmUp.initializeSettingsGroups();");
+    assertTrue(
+        early > 0 && call > early, "initializeEarlyUI does not initialize the settings groups");
+    int nextMethod = init.indexOf("privatevoidstartSetupManager(", early);
+    assertTrue(call < nextMethod, "the settings groups are initialized outside initializeEarlyUI");
+    // initializeEarlyUI runs before the main window's UI is loaded.
+    assertTrue(
+        init.indexOf("initializeEarlyUI();") < init.indexOf("loadUI();"),
+        "the early UI step does not run before the main window is built");
+  }
+
   /** Icebase #4c2a010a8600: the shared ToolTipManager was first built on the EDT by a menu. */
   @Test
   public void mainWindowWarmUpBuildsTheSharedToolTipManager() throws IOException {

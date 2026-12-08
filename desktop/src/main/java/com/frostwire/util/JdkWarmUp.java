@@ -396,14 +396,27 @@ public final class JdkWarmUp {
    * The settings groups that read their properties file in a static initializer, on whichever
    * thread touches them first. QuestionsHandler's was the Options window's Associations pane on the
    * EDT, where the read waited on the disk (Icebase #692d1188f8b1); the others are built the same
-   * way.
+   * way. SearchSettings creates the smart search database folder in its static initializer ({@code
+   * File.isDirectory} and {@code mkdirs}), and the header's schema listener touched it first on the
+   * EDT while the disk was slow (Icebase #362158dad9ae).
    */
   static final List<String> SETTINGS_GROUPS_TO_INITIALIZE =
       List.of(
           "com.limegroup.gnutella.settings.LimeProps",
+          "com.limegroup.gnutella.settings.SearchSettings",
           "com.limegroup.gnutella.settings.InstallSettings",
           "com.limegroup.gnutella.settings.QuestionsHandler",
           "com.limegroup.gnutella.settings.TablesHandlerSettings");
+
+  /**
+   * Initializes the settings groups that read or create files in their static initializers. The
+   * startup thread calls it before the main window is built, so the EDT never runs them: the
+   * main-window warm-up does the same later, but it may not have started yet when the header is
+   * created.
+   */
+  public static void initializeSettingsGroups() {
+    initializeClasses(SETTINGS_GROUPS_TO_INITIALIZE);
+  }
 
   /** Initializes {@code classNames} in order, silently skipping those this JDK doesn't have. */
   static void initializeOptionalClasses(List<String> classNames) {
