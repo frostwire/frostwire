@@ -85,4 +85,49 @@ class EmbeddedI2pRunnerLiveTest {
     assertEquals(State.OFF, l.getState());
     assertNull(l.getLastError());
   }
+
+  /**
+   * Regression test: stopping the built-in router must release its SAM bridge and I2CP ports so
+   * starting it again in the same JVM on the same fixed ports succeeds instead of falsely reporting
+   * "already in use by another program".
+   */
+  @Test
+  void theRealRouterCanRestartOnTheSamePortsAfterStopping(@TempDir File dir) throws Exception {
+    assumeTrue("1".equals(System.getenv("FROSTWIRE_I2P_LIVE")), "set FROSTWIRE_I2P_LIVE=1");
+    int sam = freePort();
+    int i2cp = freePort();
+    EmbeddedI2pRunner runner = new EmbeddedI2pRunner(dir, sam, i2cp);
+    try {
+      runner.start();
+      // Keep the SAM connection open across runner.stop() so the server initiates active close,
+      // exercising active handler teardown and server-side TIME_WAIT on the SAM port.
+      try (Socket s = new Socket("127.0.0.1", sam)) {
+        s.setSoTimeout(10_000);
+        PrintWriter w = new PrintWriter(s.getOutputStream(), true);
+        BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream()));
+        w.println("HELLO VERSION MIN=3.0 MAX=3.3");
+        String reply = r.readLine();
+        assertTrue(
+            reply != null && reply.startsWith("HELLO REPLY RESULT=OK"), () -> "SAM: " + reply);
+
+        runner.stop();
+      }
+      // Port must be free immediately after stop() returns (even with TIME_WAIT on the SAM port).
+      EmbeddedI2pRunner.requireFreePort(sam, "SAM bridge");
+
+      // Second start in the same JVM on the exact same fixed ports must succeed.
+      runner.start();
+      try (Socket s = new Socket("127.0.0.1", sam)) {
+        s.setSoTimeout(10_000);
+        PrintWriter w = new PrintWriter(s.getOutputStream(), true);
+        BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream()));
+        w.println("HELLO VERSION MIN=3.0 MAX=3.3");
+        String reply = r.readLine();
+        assertTrue(
+            reply != null && reply.startsWith("HELLO REPLY RESULT=OK"), () -> "SAM: " + reply);
+      }
+    } finally {
+      runner.stop();
+    }
+  }
 }

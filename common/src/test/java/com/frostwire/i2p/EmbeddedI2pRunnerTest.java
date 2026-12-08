@@ -124,4 +124,117 @@ class EmbeddedI2pRunnerTest {
   void aFixedPortIsReportedAsIs(@TempDir File dir) {
     assertEquals(7656, new EmbeddedI2pRunner(dir, 7656, 7654).getSamPort());
   }
+
+  /**
+   * After a SAM bridge (ours or an external router's) stops while a client was connected, the OS
+   * keeps the closed TCP tuple in TIME_WAIT for 30-60 s. Nothing is listening on the port, so
+   * requireFreePort must accept it rather than falsely blaming another program.
+   */
+  @Test
+  void requireFreePortAcceptsAPortInTimeWaitAndRejectsWildcardListener() throws Exception {
+    int port;
+    try (java.net.ServerSocket server = new java.net.ServerSocket()) {
+      server.setReuseAddress(true);
+      server.bind(new java.net.InetSocketAddress("127.0.0.1", 0));
+      port = server.getLocalPort();
+      try (java.net.Socket client = new java.net.Socket("127.0.0.1", port);
+          java.net.Socket accepted = server.accept()) {
+        assertTrue(client.isConnected() && accepted.isConnected());
+        // Try-with-resources closes accepted (declared last) before client, so the server side
+        // initiates the active close and enters TIME_WAIT on 127.0.0.1:port.
+      }
+    }
+    // Listening socket is closed, only TIME_WAIT remains: must not be reported as in use.
+    EmbeddedI2pRunner.requireFreePort(port, "SAM bridge");
+
+    // A wildcard 0.0.0.0 listener still owns loopback connections and must be rejected.
+    try (java.net.ServerSocket wildcard = new java.net.ServerSocket()) {
+      wildcard.setReuseAddress(true);
+      wildcard.bind(new java.net.InetSocketAddress("0.0.0.0", 0));
+      int wildcardPort = wildcard.getLocalPort();
+      java.io.IOException e =
+          org.junit.jupiter.api.Assertions.assertThrows(
+              java.io.IOException.class,
+              () -> EmbeddedI2pRunner.requireFreePort(wildcardPort, "SAM bridge"));
+      assertTrue(e.getMessage().contains("already in use"), e.getMessage());
+    }
+  }
+
+  /**
+   * Regression test: {@link net.i2p.sam.SAMBridge#shutdown(String[])} does not interrupt an
+   * externally created thread (its internal {@code _runner} field is null). {@link
+   * EmbeddedI2pRunner#stopSamBridge} must interrupt and join the listener thread so the SAM port is
+   * released immediately and can be bound again in the same JVM — even when called from an already
+   * interrupted thread during failed-start cleanup.
+   */
+  @Test
+  void stopSamBridgeClosesListenerSocketAndReleasesPort(@TempDir File dir) throws Exception {
+    int port = EmbeddedI2pRunner.pickFreePort();
+    Properties i2cp = new Properties();
+    i2cp.setProperty("i2cp.tcp.host", "127.0.0.1");
+    i2cp.setProperty("i2cp.tcp.port", Integer.toString(EmbeddedI2pRunner.pickFreePort()));
+    net.i2p.sam.SAMBridge bridge =
+        new net.i2p.sam.SAMBridge(
+            "127.0.0.1", port, false, i2cp, new File(dir, "sam.keys").getPath(), dir);
+    Thread bridgeThread = new Thread(bridge, "I2P-SAM-test");
+    bridgeThread.setDaemon(true);
+    bridgeThread.start();
+    try {
+      // Wait for SAMBridge.run() to reach RUNNING and answer a SAM HELLO, proving it is blocked
+      // inside accept() rather than merely bound in the constructor.
+      long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+      while (bridge.getState() != net.i2p.app.ClientAppState.RUNNING) {
+        assertTrue(System.nanoTime() < deadline, "SAMBridge did not reach RUNNING");
+        Thread.sleep(10);
+      }
+      try (java.net.Socket s = new java.net.Socket("127.0.0.1", port)) {
+        s.setSoTimeout(5_000);
+        var w = new java.io.PrintWriter(s.getOutputStream(), true);
+        var r = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream()));
+        w.println("HELLO VERSION MIN=3.0 MAX=3.3");
+        String reply = r.readLine();
+        assertTrue(
+            reply != null && reply.startsWith("HELLO REPLY RESULT=OK"), () -> "SAM: " + reply);
+      }
+
+      // Simulate cleanup on an already-interrupted caller thread (e.g. interrupted waitForPort).
+      Thread.currentThread().interrupt();
+      try {
+        EmbeddedI2pRunner.stopSamBridge(bridge, bridgeThread);
+        assertTrue(Thread.interrupted(), "caller interrupt status must be preserved");
+      } finally {
+        Thread.interrupted(); // clear so test teardown is never poisoned
+      }
+      assertFalse(bridgeThread.isAlive(), "SAM bridge listener thread must exit on stop");
+      EmbeddedI2pRunner.requireFreePort(port, "SAM bridge");
+    } finally {
+      EmbeddedI2pRunner.stopSamBridge(bridge, bridgeThread);
+    }
+  }
+
+  /**
+   * If the SAM bridge thread exits immediately (for example after a bind race), {@link
+   * EmbeddedI2pRunner#waitForPort} must fail fast instead of waiting out the full startup timeout
+   * or accepting a connection to an unrelated process on that port.
+   */
+  @Test
+  void waitForPortFailsFastWhenBridgeThreadHasExitedEvenIfStrangerHoldsPort() throws Exception {
+    try (java.net.ServerSocket stranger =
+        new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+      Thread deadBridge = new Thread(() -> {}, "I2P-SAM-dead");
+      deadBridge.start();
+      deadBridge.join(5_000);
+      assertFalse(deadBridge.isAlive());
+
+      long start = System.nanoTime();
+      java.io.IOException e =
+          org.junit.jupiter.api.Assertions.assertThrows(
+              java.io.IOException.class,
+              () -> EmbeddedI2pRunner.waitForPort(stranger.getLocalPort(), deadBridge, 30_000));
+      long elapsedMs =
+          java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+      assertTrue(e.getMessage().contains("stopped before opening port"), e.getMessage());
+      assertTrue(elapsedMs < 2_000, "must fail fast, took " + elapsedMs + " ms");
+    }
+  }
 }

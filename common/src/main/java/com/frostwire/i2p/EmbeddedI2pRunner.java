@@ -38,6 +38,8 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
 
   private static final String RESOURCE_ROOT = "/i2p/";
   private static final long STARTUP_TIMEOUT_MS = 30_000;
+  private static final long STOP_TIMEOUT_MS = 5_000;
+  private static final int PORT_PROBE_CONNECT_TIMEOUT_MS = 200;
 
   /** One path per line, relative to {@link #RESOURCE_ROOT}: the certificates and hosts.txt. */
   static final String RESOURCE_INDEX = RESOURCE_ROOT + "resources.txt";
@@ -132,7 +134,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     samThread = new Thread(sam, "I2P-SAM");
     samThread.setDaemon(true);
     samThread.start();
-    waitForPort(samPort, STARTUP_TIMEOUT_MS);
+    waitForPort(samPort, samThread, STARTUP_TIMEOUT_MS);
     exitHook = new Thread(this::stop, "I2P-router-exit");
     Runtime.getRuntime().addShutdownHook(exitHook);
   }
@@ -168,17 +170,62 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
       }
       exitHook = null;
     }
-    if (sam != null) {
-      try {
-        sam.shutdown(null);
-      } catch (Throwable ignored) {
-        // the router goes down next either way
-      }
-      sam = null;
-    }
+    SAMBridge bridge = sam;
+    Thread bridgeThread = samThread;
+    sam = null;
+    samThread = null;
+    stopSamBridge(bridge, bridgeThread);
     if (router != null) {
       router.shutdown(Router.EXIT_HARD);
       router = null;
+    }
+  }
+
+  /**
+   * Stops a {@link SAMBridge} running on an externally created thread and waits up to {@link
+   * #STOP_TIMEOUT_MS} for that thread to exit and release its listening socket.
+   *
+   * <p>{@link SAMBridge#shutdown(String[])} only interrupts its internal {@code _runner} thread,
+   * which is {@code null} when the bridge is started via {@code new Thread(sam)} instead of {@code
+   * SAMBridge.startup()}. Without interrupting {@code bridgeThread}, it stays blocked in {@code
+   * ServerSocketChannel.accept()} and holds the SAM port open for the lifetime of the JVM.
+   *
+   * <p>If the calling thread is already interrupted (for example, {@link I2pRouterLifecycle}
+   * cleaning up after an interrupted {@link #start()}), the interrupt status is temporarily cleared
+   * while waiting for {@code bridgeThread} to close its socket and restored before returning.
+   *
+   * @param bridge the SAM bridge instance to shut down, or {@code null}
+   * @param bridgeThread the thread executing {@code bridge.run()}, or {@code null}
+   */
+  static void stopSamBridge(SAMBridge bridge, Thread bridgeThread) {
+    if (bridge != null) {
+      try {
+        bridge.shutdown(null);
+      } catch (Throwable ignored) {
+        // the router goes down next either way
+      }
+    }
+    if (bridgeThread != null) {
+      bridgeThread.interrupt();
+      boolean interrupted = Thread.interrupted();
+      long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS);
+      try {
+        while (bridgeThread.isAlive()) {
+          long remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+          if (remainingMs <= 0) {
+            break;
+          }
+          try {
+            bridgeThread.join(remainingMs);
+          } catch (InterruptedException e) {
+            interrupted = true;
+          }
+        }
+      } finally {
+        if (interrupted) {
+          Thread.currentThread().interrupt();
+        }
+      }
     }
   }
 
@@ -253,19 +300,40 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
   }
 
   /**
-   * Fails when something already listens on {@code 127.0.0.1:port} (or the port cannot be bound).
+   * Fails when something already listens on {@code 127.0.0.1:port} (or the port cannot be bound),
+   * while allowing leftover {@code TIME_WAIT} sockets from a recently stopped router or SAM bridge.
+   *
+   * <p>The bind check uses {@code SO_REUSEADDR=true} (matching {@link SAMBridge}'s {@code
+   * ServerSocketChannel}) so {@code TIME_WAIT} tuples do not trigger a false conflict, then follows
+   * with a loopback connect check so wildcard ({@code 0.0.0.0}) or Windows reusable listeners are
+   * still detected and rejected.
    *
    * @param port the TCP port to probe
-   * @param what what the port is for, for the message
-   * @throws IOException if the port is taken
+   * @param what what the port is for, for the error message
+   * @throws IOException if the port is actively in use or cannot be bound
    */
   static void requireFreePort(int port, String what) throws IOException {
     try (java.net.ServerSocket probe = new java.net.ServerSocket()) {
-      probe.setReuseAddress(false);
+      probe.setReuseAddress(true);
       probe.bind(new InetSocketAddress("127.0.0.1", port));
     } catch (IOException e) {
       throw new IOException(
           "The " + what + " port " + port + " is already in use by another program", e);
+    }
+    // bind() with SO_REUSEADDR=true succeeds when another program listens on 0.0.0.0:port (Unix)
+    // or on the same port (Windows); a loopback connect catches any active listener while an
+    // unbound port (even with TIME_WAIT sockets) fails with ConnectException (Unix/macOS/Android)
+    // or SocketTimeoutException within 200 ms (Windows, which retries SYN for ~1-2 s before RST).
+    boolean listening = false;
+    try (Socket probe = new Socket()) {
+      probe.connect(new InetSocketAddress("127.0.0.1", port), PORT_PROBE_CONNECT_TIMEOUT_MS);
+      listening = true;
+    } catch (IOException expectedWhenFree) {
+      // Expected ConnectException (or SocketTimeoutException on Windows) when nothing listens.
+    }
+    if (listening) {
+      throw new IOException(
+          "The " + what + " port " + port + " is already in use by another program");
     }
   }
 
@@ -298,14 +366,32 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     }
   }
 
-  private static void waitForPort(int port, long timeoutMs) throws IOException {
-    long end = System.currentTimeMillis() + timeoutMs;
+  /**
+   * Waits until the SAM bridge started on {@code bridgeThread} accepts loopback connections on
+   * {@code port}, failing fast if {@code bridgeThread} exits before the port opens.
+   *
+   * @param port the loopback TCP port the SAM bridge is expected to listen on
+   * @param bridgeThread the thread running {@link SAMBridge#run()}
+   * @param timeoutMs maximum time to wait in milliseconds
+   * @throws IOException if the bridge exits, times out, or the wait is interrupted
+   */
+  static void waitForPort(int port, Thread bridgeThread, long timeoutMs) throws IOException {
+    long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
     while (true) {
+      if (!bridgeThread.isAlive()) {
+        throw new IOException("The I2P SAM bridge stopped before opening port " + port);
+      }
       try (Socket s = new Socket()) {
         s.connect(new InetSocketAddress("127.0.0.1", port), 500);
+        if (!bridgeThread.isAlive()) {
+          throw new IOException("The I2P SAM bridge stopped before opening port " + port);
+        }
         return;
       } catch (IOException e) {
-        if (System.currentTimeMillis() > end) {
+        if (!bridgeThread.isAlive()) {
+          throw new IOException("The I2P SAM bridge stopped before opening port " + port, e);
+        }
+        if (System.nanoTime() >= deadline) {
           throw new IOException("The I2P SAM bridge did not open port " + port, e);
         }
       }
