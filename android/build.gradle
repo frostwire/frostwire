@@ -433,9 +433,9 @@ dependencies {
     // see docs/I2P_EMBEDDED_ROUTER_LICENSING.md), the same jars as the desktop. The SAM bridge is not
     // on Maven Central: ../desktop/lib/jars/i2p-sam-2.7.0.jar is built from the i2p.i2p 2.7.0 source
     // (ant buildSAM). streaming brings mstreaming, without which every SAM HELLO fails.
-    implementation 'net.i2p:i2p:2.7.0'
-    implementation 'net.i2p:router:2.7.0'
-    implementation 'net.i2p.client:streaming:2.7.0'
+    implementation 'net.i2p:i2p:2.14.1'
+    implementation 'net.i2p:router:2.14.1'
+    implementation 'net.i2p.client:streaming:2.14.1'
     implementation files('../desktop/lib/jars/i2p-sam-2.7.0.jar')
 
     // Netty for IceBridge rUDP transport (in-process daemon on Android)
