@@ -33,7 +33,7 @@ FrostWire 7.2.0 DEC/08/2026
    - fix:stopping the built-in I2P router now closes its SAM bridge port right away, and starting it after stopping another SAM bridge no longer falsely reports the port as still in use until FrostWire is restarted
    - fix:the built-in I2P router waits until it can accept SAM sessions before FrostWire starts using it, so I2P-only transfers are not held back by a failed connection during router startup
    - fix:an I2P only torrent held back because the I2P router was still starting now starts by itself once the router is up, instead of staying on hold until FrostWire is restarted
-   - update:Telluride 51, the cloud video and audio downloader, is now a native program rewritten in Rust instead of a bundled Python one: the executable is about 4 MB instead of 17 MB, starts instantly, uses far less memory, and checks the certificates of the sites it downloads from
+   - update:Telluride 52, the cloud video and audio downloader, is now a native program rewritten in Rust instead of a bundled Python one: the executable is about 4 MB instead of 17 MB, starts instantly, uses far less memory, and checks the certificates of the sites it downloads from
    - update:Telluride needs no ffmpeg or any other program: it merges the separate video and audio of a download, finishes streaming (HLS) downloads and saves audio-only downloads itself, so audio is saved as it is (an mp3 stays an mp3, AAC becomes .m4a) instead of being converted
    - update:Telluride understands many more sites by itself: Facebook, Instagram, Threads, X (Twitter), TikTok and many video sites, including the ones built on common player engines, next to YouTube, SoundCloud, Vimeo and the rest
    - update:Telluride tests the direct links it finds and offers only the ones the site answers, so a link that would fail with an error is no longer listed
@@ -43,6 +43,7 @@ FrostWire 7.2.0 DEC/08/2026
    - fix:the "(audio)" result of a page that only has one video file now downloads just the audio, as it is (m4a for an MP4, webm for a WebM) with no conversion, instead of the whole video; the row says which format
    - fix:links to sites whose files don't say what codecs they hold (Coub, Audius, Vocaroo, BandLab, AudioBoom, simplecast and others) show their results instead of an empty list
    - fix:Telluride recognises Bluesky at:// links with a DID, Streamable links with www., and links with percent-escapes in them; tries the next Audius server when one is down; and no longer lists an OK.ru link that cannot be downloaded
+   - fix:links to a video website that changed how it hides its video links show their results again (Telluride 52)
    - fix:titles with characters like ? or & no longer show as &quest; or &amp;
    - fix:a Telluride download that merges a video and an audio stream no longer ends in an error dialog when it is done: the transfer now finishes at the merged file, which is seeded and can be opened
    - fix:a Telluride search that never gets an answer from the site no longer keeps its search waiting forever: it is stopped after three minutes with an error
