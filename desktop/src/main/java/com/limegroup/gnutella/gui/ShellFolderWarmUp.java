@@ -7,12 +7,14 @@
 
 package com.limegroup.gnutella.gui;
 
+import com.frostwire.gui.PerformanceMode;
 import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.gui.util.WarmExecutors;
 import java.io.File;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import javax.swing.filechooser.FileSystemView;
@@ -28,7 +30,10 @@ import javax.swing.filechooser.FileSystemView;
  * of what Windows looks up stay warm, so making the same calls when a component with a Browse
  * button is created takes most of that wait off the click. Every class that opens a {@link
  * FileChooserHandler} chooser starts one when it is built, and the startup thread starts the first,
- * so the one-time shell setup is done before any click.
+ * so the one-time shell setup is done before any click. On low-core Windows machines in Lite mode,
+ * the shell calls wait for the main window's first paint so they don't compete with it (#1552). The
+ * worker itself is still started on the startup thread. The setup wizard may release the wait early
+ * if it needs to offer a folder chooser before the main window exists.
  */
 public final class ShellFolderWarmUp {
   private static final Logger LOG = Logger.getLogger(ShellFolderWarmUp.class);
@@ -38,6 +43,8 @@ public final class ShellFolderWarmUp {
 
   /** Ancestors deeper than this aren't walked; no real path is this deep. */
   private static final int MAX_DEPTH = 64;
+
+  private static final int MAX_CPUS_FOR_STARTUP_DEFERRAL = 2;
 
   private static final ShellFolderWarmUp INSTANCE =
       new ShellFolderWarmUp(
@@ -52,16 +59,59 @@ public final class ShellFolderWarmUp {
   /** When the last warm-up was started; 0 before the first. */
   private final AtomicLong lastWarmUp = new AtomicLong();
 
+  private final AtomicBoolean startupDeferred = new AtomicBoolean();
+
   ShellFolderWarmUp(Executor executor, Supplier<FileSystemView> view) {
     this.executor = executor;
     this.view = view;
   }
 
+  /** Starts the worker off the EDT and either queues or defers the initial Windows shell work. */
+  static void prepareAtStartup() {
+    if (OSUtils.isWindows()) {
+      INSTANCE.prepareAtStartup(
+          shouldDeferAtStartup(
+              PerformanceMode.isLite(), Runtime.getRuntime().availableProcessors()),
+          FileChooserHandler::getLastInputDirectory,
+          System.currentTimeMillis());
+    }
+  }
+
+  static boolean shouldDeferAtStartup(boolean lite, int processors) {
+    return lite && processors <= MAX_CPUS_FOR_STARTUP_DEFERRAL;
+  }
+
+  void prepareAtStartup(boolean defer, Supplier<File> startDirectory, long nowMillis) {
+    startupDeferred.set(defer);
+    if (!defer) {
+      warmUp(startDirectory, nowMillis);
+    }
+  }
+
+  static boolean isStartupDeferred() {
+    return INSTANCE.startupDeferred.get();
+  }
+
+  /**
+   * Releases deferred shell work after the first main-window paint, or before a setup page that
+   * needs the folder chooser. Only queues the work; the shell and disk lookups stay off the EDT.
+   */
+  public static void resumeDeferredStartup() {
+    INSTANCE.resumeDeferredStartup(
+        FileChooserHandler::getLastInputDirectory, System.currentTimeMillis());
+  }
+
+  void resumeDeferredStartup(Supplier<File> startDirectory, long nowMillis) {
+    if (startupDeferred.getAndSet(false)) {
+      warmUp(startDirectory, nowMillis);
+    }
+  }
+
   /**
    * On Windows, starts a background warm-up for a chooser opening at {@link
-   * FileChooserHandler#getLastInputDirectory()}, unless one ran in the last {@link
-   * #REFRESH_MILLIS}. Returns at once: that folder is looked up on the warm-up thread, since
-   * checking it touches the disk.
+   * FileChooserHandler#getLastInputDirectory()}, unless one ran in the last {@link #REFRESH_MILLIS}
+   * or startup work is still deferred. Returns at once: that folder is looked up on the warm-up
+   * thread, since checking it touches the disk.
    */
   public static void warmUpForDirectoryChooser() {
     if (OSUtils.isWindows()) {
@@ -71,6 +121,9 @@ public final class ShellFolderWarmUp {
 
   /** Whether a warm-up was started; {@code startDirectory} is read on the executor. */
   boolean warmUp(Supplier<File> startDirectory, long nowMillis) {
+    if (startupDeferred.get()) {
+      return false;
+    }
     long last = lastWarmUp.get();
     if (last != 0 && nowMillis - last < REFRESH_MILLIS) {
       return false;
