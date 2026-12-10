@@ -647,6 +647,13 @@ class BTEngineNetworkPolicyTest {
       await(() -> networksOf(dl) == PeerNetworks.CLEARNET_ONLY, "added again as clearnet only");
       TorrentHandle after = dl.getTorrentHandle();
       assertTrue(after.isValid());
+      // The flags are set when the torrent is added, but libtorrent reads its resume data (with
+      // the progress) afterwards: until then a slow machine sees a total of 0 for a moment.
+      await(
+          () ->
+              after.status(true).state()
+                  != com.frostwire.jlibtorrent.TorrentStatus.State.CHECKING_RESUME_DATA,
+          "the resume data read");
       assertFalse(before.isValid(), "the old torrent is gone from the session");
       assertEquals(1, local.engine.getTorrentHandles().length, "one torrent, not two");
       assertEquals(save.getAbsolutePath(), after.savePath());
