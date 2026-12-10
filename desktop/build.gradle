@@ -401,6 +401,8 @@ repositories {
     maven { url = 'https://dl.frostwire.com/maven' }
 }
 
+apply from: '../tools/build-scripts/relocate-i2p-bouncycastle.gradle'
+
 dependencies {
     // @Nullable cross-os annotation
     implementation 'org.jetbrains:annotations:26.1.0'
@@ -415,7 +417,9 @@ dependencies {
     // FrostWire's own embedded I2P router (net.i2p, public domain). The SAM bridge is not on Maven
     // Central: lib/jars/i2p-sam-2.7.0.jar is built from the i2p.i2p 2.7.0 source (ant buildSAM).
     implementation 'net.i2p:i2p:2.14.1'
-    implementation 'net.i2p:router:2.14.1'
+    // Relocated by ../tools/build-scripts/relocate-i2p-bouncycastle.gradle (bundled BouncyCastle clashes with bcprov/bcpkix).
+    i2pRouterRaw 'net.i2p:router:2.14.1'
+    implementation i2pRouterRelocated
     implementation 'net.i2p.client:streaming:2.14.1'
 
     // Netty for IceBridge relay daemon (shared by desktop control path and headless server fat jar)

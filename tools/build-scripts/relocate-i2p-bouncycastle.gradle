@@ -1,0 +1,125 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     Licensed under GPL v3. See LICENSE file.
+ */
+
+// Shared by desktop/build.gradle and android/build.gradle.
+//
+// Why: since I2P 2.14.1, net.i2p:router bundles 64 unsigned org.bouncycastle.{crypto,pqc,util}
+// classes (BouncyCastle's ML-KEM, used by net.i2p.router.crypto.pqc.MLKEM). We also depend on the
+// signed bcprov/bcpkix jars, so on the desktop the JVM throws "signer information does not match"
+// (SecurityException) and on Android checkPlus1ReleaseDuplicateClasses fails. bcprov 1.87 cannot
+// replace the bundled copy (it has no pqc/crypto/mlkem, BC moved it), so the router jar is rewritten
+// into build/i2p-router-relocated/ with org.bouncycastle.* -> net.i2p.shaded.org.bouncycastle.*
+// (classes and every reference to them), then used instead of the Maven router jar.
+//
+// Usage in the build file: apply this script, declare
+//     i2pRouterRaw 'net.i2p:router:<version>'
+// in dependencies {} and add `implementation i2pRouterRelocated`.
+//
+// Fails the build when a future router jar changes layout: unbundled org.bouncycastle references
+// (which must stay pointing at the signed jars) are reported, the output must hold no
+// org/bouncycastle entry and no unshaded org/bouncycastle or org.bouncycastle string in any class.
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.ow2.asm:asm-commons:9.9' }
+}
+
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
+import java.util.jar.JarEntry
+import java.util.jar.JarFile
+import java.util.jar.JarOutputStream
+
+configurations {
+    i2pRouterRaw { transitive = false; canBeConsumed = false }
+}
+
+def i2pRelocatedJar = layout.buildDirectory.file('i2p-router-relocated/i2p-router-relocated.jar')
+
+def relocateTask = tasks.register('relocateI2pRouterBouncyCastle') {
+    group = 'build'
+    description = 'Relocates the BouncyCastle classes bundled in the I2P router jar (see script header)'
+    inputs.files(configurations.i2pRouterRaw)
+    outputs.file(i2pRelocatedJar)
+    doLast {
+        final String FROM = 'org/bouncycastle/'
+        final String TO = 'net/i2p/shaded/org/bouncycastle/'
+        def jars = configurations.i2pRouterRaw.files
+        if (jars.size() != 1) {
+            throw new GradleException("i2pRouterRaw must resolve to exactly one router jar, got ${jars}")
+        }
+        def out = i2pRelocatedJar.get().asFile
+        out.parentFile.mkdirs()
+        def jar = new JarFile(jars.first())
+        try {
+            def bundled = new HashSet<String>()
+            jar.entries().each { e ->
+                if (e.name.startsWith(FROM)) {
+                    if (!e.isDirectory() && !e.name.endsWith('.class')) {
+                        throw new GradleException("Unexpected non-class bundled BouncyCastle entry ${e.name}")
+                    }
+                    if (e.name.endsWith('.class')) bundled << e.name.substring(0, e.name.length() - 6)
+                }
+            }
+            if (bundled.isEmpty()) {
+                throw new GradleException('The I2P router jar no longer bundles BouncyCastle: drop ' +
+                        'relocate-i2p-bouncycastle.gradle and use the plain Maven jar')
+            }
+            def unresolved = new TreeSet<String>()
+            def remapper = new Remapper() {
+                @Override
+                String map(String name) {
+                    if (!name.startsWith(FROM)) return name
+                    if (bundled.contains(name)) return TO + name.substring(FROM.length())
+                    unresolved << name
+                    return name
+                }
+            }
+            def problems = new TreeSet<String>()
+            out.withOutputStream { os ->
+                def jos = new JarOutputStream(os)
+                jar.entries().each { e ->
+                    String name = e.name.startsWith(FROM) ? TO + e.name.substring(FROM.length()) : e.name
+                    jos.putNextEntry(new JarEntry(name))
+                    if (!e.isDirectory()) {
+                        byte[] bytes = jar.getInputStream(e).bytes
+                        if (name.endsWith('.class')) {
+                            def cw = new ClassWriter(0)
+                            new ClassReader(bytes).accept(new ClassRemapper(cw, remapper), 0)
+                            bytes = cw.toByteArray()
+                            def text = new String(bytes, 'ISO-8859-1')
+                            if (text =~ /(?<!shaded[\/.])org[\/.]bouncycastle/) {
+                                problems << name
+                            }
+                        }
+                        jos.write(bytes)
+                    }
+                    jos.closeEntry()
+                }
+                jos.close()
+            }
+            // Unbundled references (e.g. org.bouncycastle.jce.*) must keep pointing at the signed jars,
+            // so they are not rewritten; report them and fail so a human decides.
+            if (!unresolved.isEmpty() || !problems.isEmpty()) {
+                out.delete()
+                throw new GradleException('I2P router layout changed: references to unbundled BouncyCastle ' +
+                        "classes ${unresolved}; classes still mentioning org.bouncycastle: ${problems}")
+            }
+            new JarFile(out).withCloseable { check ->
+                if (check.entries().any { it.name.startsWith(FROM) }) {
+                    throw new GradleException('Relocated router jar still has org/bouncycastle entries')
+                }
+            }
+        } finally {
+            jar.close()
+        }
+    }
+}
+
+ext.i2pRouterRelocated = files(i2pRelocatedJar).builtBy(relocateTask)
