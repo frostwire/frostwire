@@ -230,6 +230,13 @@ public final class GUIMediator {
             showDialogsForFirstVisibility();
             _visibleOnce = true;
           }
+          if (visible && ShellFolderWarmUp.isStartupDeferred() && getAppFrame().isShowing()) {
+            // Like JdkWarmUp in Initializer, wait through the show event's queued
+            // revalidation and paint work before giving the shell worker anything to do.
+            // This also covers a first show from the tray, without intercepting paint itself.
+            SwingUtilities.invokeLater(
+                () -> SwingUtilities.invokeLater(ShellFolderWarmUp::resumeDeferredStartup));
+          }
         });
   }
 

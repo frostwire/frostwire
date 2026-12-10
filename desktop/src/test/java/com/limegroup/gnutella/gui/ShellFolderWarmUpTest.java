@@ -101,6 +101,45 @@ class ShellFolderWarmUpTest {
   }
 
   @Test
+  void onlyLiteModeOnOneOrTwoProcessorsDefersStartup() {
+    assertTrue(ShellFolderWarmUp.shouldDeferAtStartup(true, 1));
+    assertTrue(ShellFolderWarmUp.shouldDeferAtStartup(true, 2));
+    assertFalse(ShellFolderWarmUp.shouldDeferAtStartup(true, 3));
+    assertFalse(ShellFolderWarmUp.shouldDeferAtStartup(false, 2));
+  }
+
+  @Test
+  void deferredStartupIgnoresEarlyChooserRequestsAndResumesOnlyOnce() {
+    CountingView view = new CountingView();
+    List<Runnable> background = new ArrayList<>();
+    ShellFolderWarmUp warmUp = new ShellFolderWarmUp(background::add, () -> view);
+
+    warmUp.prepareAtStartup(true, () -> null, 1_000L);
+    assertFalse(warmUp.warmUp(() -> null, 2_000L));
+    assertTrue(background.isEmpty(), "shell work queued before the first paint");
+    warmUp.resumeDeferredStartup(() -> null, 3_000L);
+    warmUp.resumeDeferredStartup(() -> null, 3_000L + ShellFolderWarmUp.REFRESH_MILLIS);
+    assertFalse(warmUp.warmUp(() -> null, 4_000L));
+    assertEquals(1, background.size(), "resume must release the startup wait exactly once");
+    assertEquals(0, view.comboBoxFiles.get(), "resume touched the shell on the caller");
+    background.get(0).run();
+    assertEquals(1, view.comboBoxFiles.get());
+  }
+
+  @Test
+  void nonDeferredStartupKeepsTheEagerBackgroundWarmUp() {
+    CountingView view = new CountingView();
+    List<Runnable> background = new ArrayList<>();
+    ShellFolderWarmUp warmUp = new ShellFolderWarmUp(background::add, () -> view);
+
+    warmUp.prepareAtStartup(false, () -> null, 1_000L);
+    assertEquals(1, background.size());
+    assertEquals(0, view.comboBoxFiles.get());
+    warmUp.resumeDeferredStartup(() -> null, 2_000L);
+    assertEquals(1, background.size());
+  }
+
+  @Test
   void aFailingShellIsHarmless() {
     ShellFolderWarmUp warmUp =
         new ShellFolderWarmUp(
@@ -145,6 +184,6 @@ class ShellFolderWarmUpTest {
     String initializer =
         Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/Initializer.java"))
             .replaceAll("\\s+", "");
-    assertTrue(initializer.contains("ShellFolderWarmUp.warmUpForDirectoryChooser();"));
+    assertTrue(initializer.contains("ShellFolderWarmUp.prepareAtStartup();"));
   }
 }

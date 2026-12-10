@@ -115,6 +115,10 @@ public final class SetupManager {
    */
   public void decidePages() {
     pages = decider.get();
+    if (pages.saveDirectory()) {
+      // The wizard's Browse button can be used before the main window is painted.
+      ShellFolderWarmUp.resumeDeferredStartup();
+    }
     // The social page's icons are read from the jar and decoded: here, not on the EDT (#1491).
     if (pages.socialPage()) {
       SocialRecommendationsWindow.preloadIcons();
