@@ -12,10 +12,10 @@ updates:
     schedule:
       interval: "weekly"
     ignore:
-      # A new google-java-format major reformats the whole tree; it is adopted on purpose, in
-      # spotless and in checkCommonFormat together, with one reformat commit.
+      # google-java-format is set twice in desktop/build.gradle (spotless and checkCommonFormat) and
+      # must be the same in both, and the spotless plugin must support it (spotless 8.12.0 cannot
+      # run 1.37.0): it is bumped by hand, together with spotless, never by Dependabot.
       - dependency-name: "com.google.googlejavaformat:google-java-format"
-        update-types: ["version-update:semver-major"]
     groups:
       desktop-minor-patch:
         update-types: ["minor", "patch"]
