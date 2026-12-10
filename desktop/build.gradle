@@ -45,7 +45,7 @@ configurations {
 dependencies {
     // Same version as spotless { java { googleJavaFormat(...) } } above: common/ and desktop/ must be
     // formatted by one formatter (a new major is adopted on purpose, with one reformat commit).
-    googleJavaFormat 'com.google.googlejavaformat:google-java-format:1.36.1'
+    googleJavaFormat 'com.google.googlejavaformat:google-java-format:1.37.0'
 }
 def commonJavaSources = fileTree('../common') {
     include 'src/main/java/**/*.java', 'src/test/java/**/*.java', 'fuzz/src/test/java/**/*.java'
