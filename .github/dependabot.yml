@@ -11,6 +11,11 @@ updates:
     directory: "/desktop"
     schedule:
       interval: "weekly"
+    ignore:
+      # A new google-java-format major reformats the whole tree; it is adopted on purpose, in
+      # spotless and in checkCommonFormat together, with one reformat commit.
+      - dependency-name: "com.google.googlejavaformat:google-java-format"
+        update-types: ["version-update:semver-major"]
     groups:
       desktop-minor-patch:
         update-types: ["minor", "patch"]
