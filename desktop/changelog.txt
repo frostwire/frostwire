@@ -28,6 +28,7 @@ FrostWire 7.2.0 DEC/10/2026
    - fix:cancelling or removing a Telluride download now stops it right away, even while it is fetching, merging or stuck, and no longer leaves its helper programs running; a Telluride that cannot start no longer leaves the row or the search waiting forever
    - fix:a Telluride search that never gets an answer from the site no longer keeps its search waiting forever: it is stopped after three minutes with an error
    - fix:resuming a partial HTTP download from a server that ignores the resume request no longer glues the whole file after the partial bytes (a corrupt file); the download restarts from the beginning instead
+   - fix:downloading a video found by Telluride no longer fails with a certificate error when the video is on a server FrostWire did not know (most sites keep their videos on another domain): any server with a valid certificate is accepted, checked the way a web browser checks it
    - fix:links to a video website that changed how it hides its video links show their results again (Telluride 52)
    - fix:a SoundCloud track, which only exists as streamed audio, can be downloaded as audio, kept in the format the site streams it in
    - fix:the "(audio)" result of a page that only has one video file now downloads just the audio, as it is (m4a for an MP4, webm for a WebM) with no conversion, instead of the whole video; the row says which format

@@ -44,11 +44,11 @@ import okio.Okio;
  *
  * <p>SECURITY AUDIT NOTE (C24): Crawl URLs and fetchBytes URLs are taken from search-result
  * HTML/JSON with no host validation at the HTTP client layer. The Ssl.FWHostnameVerifier domain
- * whitelist is enforced at TLS handshake time but not at the HTTP request layer. An allowlist check
+ * list only decides which hosts get the lenient TLS checks of the scraped search sites; every other
+ * host gets the browser's checks (trusted chain, certificate naming the host). An allowlist check
  * rejecting loopback/internal IPs (127.0.0.0/8, 10.0.0.0/8, 169.254.0.0/16) was considered but
- * intentionally left as-is — FrostWire only crawls known torrent sites and the hostname verifier
- * already restricts TLS connections to whitelisted domains. Do NOT add IP-range blocking without
- * verifying it doesn't break legitimate CDN/cloud-fronted sites.
+ * intentionally left as-is. Do NOT add IP-range blocking without verifying it doesn't break
+ * legitimate CDN/cloud-fronted sites.
  *
  * @author gubatron
  * @author aldenml
@@ -142,10 +142,10 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
 
   /**
    * Configures the builder's TLS: certificates are checked by {@link
-   * com.frostwire.util.Ssl#nullTrustManager()} instead of the platform trust store, only host names
-   * accepted by {@link com.frostwire.util.Ssl#fwHostnameVerifier()} are allowed, redirects between
-   * HTTP and HTTPS are followed, and clear text plus all TLS versions and cipher suites are
-   * enabled.
+   * com.frostwire.util.Ssl#nullTrustManager()} and host names by {@link
+   * com.frostwire.util.Ssl#fwHostnameVerifier()} (lenient for the scraped search sites, like a
+   * browser for every other host), redirects between HTTP and HTTPS are followed, and clear text
+   * plus all TLS versions and cipher suites are enabled.
    *
    * @param b the builder to configure
    * @return the same builder

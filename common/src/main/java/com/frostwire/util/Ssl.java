@@ -59,8 +59,8 @@ public final class Ssl {
   }
 
   /**
-   * Returns a hostname verifier instance that accepts only domain names that we trust for our
-   * operation
+   * Returns the hostname verifier of FrostWire's HTTP clients: the scraped search sites on its list
+   * are accepted as they are, every other host must present a certificate that names it
    *
    * <p>The instance returned is always the same and it's thread safe.
    *
@@ -189,14 +189,19 @@ public final class Ssl {
       }
     }
 
+    /**
+     * The scraped search sites on the list are accepted as they are. Every other host, FrostWire's
+     * own and the GitHub release hosts included, must present a certificate that names it (a
+     * wildcard covers one label), as a browser requires; the trust manager has already checked its
+     * chain against the platform trust store. Media links found by Telluride can be on any CDN, so
+     * a host off the list is verified, not refused.
+     */
     @Override
     public boolean verify(String s, SSLSession sslSession) {
-      if (!hostnameIsValid(s)) {
+      if (s == null || s.isEmpty()) {
         return false;
       }
-      if (isStrictHost(s)) {
-        // FrostWire's own hosts and the GitHub release hosts must present a certificate that names
-        // them; the trust manager has already checked the chain against the platform trust store
+      if (needsPlatformCheck(s)) {
         return certificateNamesHost(sslSession, s);
       }
       return true;
@@ -225,11 +230,13 @@ public final class Ssl {
     }
   }
 
-  // SECURITY NOTE (C17): the lenient check below applies to the scraped torrent search sites only
-  // (TPB mirrors, Nyaa, etc.), which use self-signed or expired certificates. FrostWire's own
-  // hosts and the GitHub release hosts (see isStrictHost) are checked against the platform trust
-  // store and the host name in the certificate, so the update message and the installer download
-  // cannot be tampered with in transit. Per-domain pinning for the scraped sites was considered
+  // SECURITY NOTE (C17): the lenient check below applies to the scraped torrent search sites on
+  // FWHostnameVerifier's list only (TPB mirrors, Nyaa, etc.), which use self-signed or expired
+  // certificates. Every other host (see needsPlatformCheck): FrostWire's own hosts and the GitHub
+  // release hosts, so the update message and the installer download cannot be tampered with in
+  // transit, and any CDN a downloaded video comes from, is checked against the platform trust
+  // store and the host name in the certificate, like a browser does. Per-domain pinning for the
+  // scraped sites was considered
   // and rejected because the mirrors change too often.
   private static final class NullTrustManager extends X509ExtendedTrustManager {
     private final List<X509Certificate> acceptedCertificates = new CopyOnWriteArrayList<>();
@@ -264,7 +271,7 @@ public final class Ssl {
     private void check(
         X509Certificate[] certs, String authType, String host, Socket socket, SSLEngine engine)
         throws CertificateException {
-      if (host == null || isStrictHost(host)) {
+      if (host == null || needsPlatformCheck(host)) {
         checkPlatform(certs, authType, socket, engine);
         return;
       }
@@ -338,6 +345,18 @@ public final class Ssl {
       LOG.warn("Could not load the platform trust store: " + e.getMessage());
     }
     return null;
+  }
+
+  /**
+   * Whether a host gets the browser's checks (a chain trusted by the platform, a certificate that
+   * names the host) instead of the lenient ones of the scraped search sites: FrostWire's own and
+   * the GitHub release hosts, and every host that is not on the scraped-site list.
+   *
+   * @param host the host name, not null
+   * @return true unless the host is a scraped search site
+   */
+  static boolean needsPlatformCheck(String host) {
+    return isStrictHost(host) || !FWHostnameVerifier.hostnameIsValid(host);
   }
 
   /**

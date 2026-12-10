@@ -250,6 +250,65 @@ public class SslTest {
         java.security.cert.CertificateException.class, () -> tm.checkServerTrusted(chain, "RSA"));
   }
 
+  /**
+   * A video's direct link can be on any CDN (Telluride finds them on many sites), so a host that is
+   * not on the scraped-site list is checked like a browser does instead of being refused: its
+   * certificate must name it (wildcards for one label) and, in the trust manager, chain to the
+   * platform's trusted roots. Before, such hosts were refused even with a valid certificate
+   * ("Hostname ip396432298.ahcdn.com not verified" for a certificate of *.ahcdn.com).
+   */
+  @Test
+  public void aHostOffTheListIsVerifiedLikeABrowserInsteadOfRefused() throws Exception {
+    X509Certificate wildcard = certificate("/wildcard-cdn-test.crt");
+    HostnameVerifier verifier = Ssl.fwHostnameVerifier();
+    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("ip396432298.cdn.example.test"));
+
+    assertTrue(verifier.verify("ip396432298.cdn.example.test", sessionWith(wildcard)));
+    assertTrue(verifier.verify("cdn.example.test", sessionWith(wildcard)));
+    // the certificate must name the host: one label for the wildcard, nothing else
+    assertFalse(verifier.verify("a.b.cdn.example.test", sessionWith(wildcard)));
+    assertFalse(verifier.verify("cdn.example.org", sessionWith(wildcard)));
+    // no certificate, no trust
+    assertFalse(verifier.verify("ip396432298.cdn.example.test", null));
+    // and checking it does not put the host on the scraped-site list
+    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("ip396432298.cdn.example.test"));
+  }
+
+  /** Off the list, the certificate chain must be trusted by the platform: no self-signed ones. */
+  @Test
+  public void aHostOffTheListGetsNoLenientCertificateCheck() throws Exception {
+    javax.net.ssl.X509ExtendedTrustManager tm =
+        (javax.net.ssl.X509ExtendedTrustManager) Ssl.nullTrustManager();
+    X509Certificate[] chain = {certificate("/wildcard-cdn-test.crt")};
+    javax.net.ssl.SSLEngine engine = engineFor("ip396432298.cdn.example.test");
+    assertThrows(
+        java.security.cert.CertificateException.class,
+        () -> tm.checkServerTrusted(chain, "RSA", engine));
+    // the scraped sites keep their lenient check
+    tm.checkServerTrusted(chain, "RSA", engineFor("apibay.org"));
+  }
+
+  private static X509Certificate certificate(String resource) throws Exception {
+    try (InputStream in = SslTest.class.getResourceAsStream(resource)) {
+      assertNotNull(in, resource);
+      return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(in);
+    }
+  }
+
+  /** An SSLSession whose only answer is the peer's certificate chain. */
+  private static javax.net.ssl.SSLSession sessionWith(X509Certificate cert) {
+    return (javax.net.ssl.SSLSession)
+        java.lang.reflect.Proxy.newProxyInstance(
+            SslTest.class.getClassLoader(),
+            new Class<?>[] {javax.net.ssl.SSLSession.class},
+            (proxy, method, args) -> {
+              if (method.getName().equals("getPeerCertificates")) {
+                return new java.security.cert.Certificate[] {cert};
+              }
+              throw new UnsupportedOperationException(method.getName());
+            });
+  }
+
   private static javax.net.ssl.SSLEngine engineFor(String host) throws Exception {
     javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
     ctx.init(null, null, null);
