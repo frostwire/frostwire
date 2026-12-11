@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Help > Send Feedback works again: the old feedback form sent your message to a server that no longer answered, so it was lost; now it opens a new post to @frostwire on X, where we read and answer it. The status bar and Help menu show FrostWire on X (with the new X logo) and Facebook; the Discord and Instagram links are gone
    - fix:starting FrostWire while another FrostWire is already running on the same computer no longer closes without a word (it looked like a crash): a message box, in your language, explains that only one FrostWire can run at a time and that you must close the open one first to start a new one
 
 FrostWire 7.2.0 DEC/10/2026

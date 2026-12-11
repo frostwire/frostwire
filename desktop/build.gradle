@@ -1242,6 +1242,7 @@ test {
         includeTestsMatching "com.limegroup.gnutella.ExternalControlForwardedUrlTest"
         includeTestsMatching "com.limegroup.gnutella.ExternalControlOtherInstanceTest"
         includeTestsMatching "com.limegroup.gnutella.gui.OtherInstanceNoticeTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.menu.SendFeedbackOnXTest"
         includeTestsMatching "com.frostwire.gui.searchfield.*"
         includeTestsMatching "com.frostwire.gui.HideExitDialogMessageTest"
         includeTestsMatching "com.frostwire.gui.PerformanceModeTest"

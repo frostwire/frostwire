@@ -26,14 +26,17 @@ public final class GUIConstants {
   /** Standard number of pixels that should separate many different types of gui components. */
   public static final int SEPARATOR = 6;
 
-  /** URL of the FrostWire profile on Twitter/X, opened from the social links of the UI. */
-  public static final String TWITTER_FROSTWIRE_URL = "https://twitter.com/frostwire";
+  /** URL of the FrostWire profile on X, opened from the social links of the UI. */
+  public static final String X_FROSTWIRE_URL = "https://x.com/frostwire";
+
+  /**
+   * Opens a new post on X that starts with "@frostwire ": FrostWire's feedback goes to the
+   * FrostWire account on X, where it can be answered in public.
+   */
+  public static final String X_FEEDBACK_URL = "https://x.com/intent/post?text=%40frostwire%20";
 
   /** URL of the official FrostWire page on Facebook, opened from the social links of the UI. */
   public static final String FACEBOOK_FROSTWIRE_URL = "https://www.facebook.com/FrostwireOfficial";
-
-  /** URL of the FrostWire community chat page on frostwire.com. */
-  public static final String FROSTWIRE_CHAT_URL = "https://www.frostwire.com/chat";
 
   static final String FROSTWIRE_64x64_ICON = "frostwire64x64";
   static final String FROSTWIRE_256x256_ICON = "frostwire256x256";
@@ -43,8 +46,6 @@ public final class GUIConstants {
 
   /** The number of pixels in the margin of a padded panel. */
   static final int OUTER_MARGIN = 6;
-
-  static final String INSTAGRAM_FROSTWIRE_URL = "https://instagram.com/frostwire";
 
   /**
    * Experimental features gated by {@link #enabled()}, switched on only when FrostWire runs from

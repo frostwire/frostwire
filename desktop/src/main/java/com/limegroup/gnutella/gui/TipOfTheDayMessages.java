@@ -35,15 +35,10 @@ class TipOfTheDayMessages {
       I18n.tr(
           "Tired of downloads stopping halfway through? It helps to pick search results with a higher number in the 'Seeds' column. The Seeds are the amount of unique places on the network that are hosting the file. The more sources, the better the chance of getting your torrent file!"),
       I18n.tr(
-          "<h2>Follow us</h2> We are on <a href=\"{0}\">Twitter</a>, <a href=\"{1}\">Instagram</a> and <a href=\"{2}\">Facebook</a>",
-          "https://twitter.com/frostwire",
-          "https://instagram.com/frostwire",
-          "https://www.facebook.com/FrostwireOfficial/"),
+          "<h2>Follow us</h2> We are on <a href=\"{0}\">X</a> and <a href=\"{1}\">Facebook</a>",
+          GUIConstants.X_FROSTWIRE_URL, GUIConstants.FACEBOOK_FROSTWIRE_URL),
       I18n.tr(
           "You can change the look and feel of FrostWire by going to View &gt; Use Small Icons, Show Icon Text and Increase-Decrease the Font Size."),
-      I18n.tr(
-          "<h2>Join the FrostWire Community</h2><ul><li><a href=\"{0}\">Discord Chat</a></li></ul>",
-          "https://www.frostwire.com/chat"),
       I18n.tr(
           "You can sort your search results by clicking on a column. The most useful column to sort by is the 'Seeds' column if you are looking for a torrent, Seeds represents an approximate number of computers that have the entire file and are online."),
       I18n.tr(

@@ -178,7 +178,7 @@ class SetupWizardOtherPagesTest {
           page.handleWindowOpeningEvent();
           assertTrue(texts(page).contains("Keep in Touch!"), texts(page));
           assertEquals(
-              List.of("SOCIAL_MEDIA_CHECK", "SOCIAL_WIZARD_TWITTER", "SOCIAL_WIZARD_FACEBOOK"),
+              List.of("SOCIAL_MEDIA_CHECK", "SOCIAL_WIZARD_X", "SOCIAL_WIZARD_FACEBOOK"),
               SocialRecommendationsWindow.ICONS);
         });
   }

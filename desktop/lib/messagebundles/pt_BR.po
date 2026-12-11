@@ -7693,3 +7693,16 @@ msgstr "O FrostWire já está em execução"
 #: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
 msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
 msgstr "O FrostWire já está em execução neste computador, então esta cópia será fechada.\n\nSó um FrostWire pode funcionar por vez no mesmo computador. Para iniciar um novo, primeiro feche o FrostWire que já está aberto e depois inicie o FrostWire novamente."
+
+#: src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java
+msgid "Follow us on X"
+msgstr "Siga-nos no X"
+
+#: src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java
+msgid "Write to @frostwire on X"
+msgstr "Escreva para @frostwire no X"
+
+#: src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMessages.java
+#, java-format
+msgid "<h2>Follow us</h2> We are on <a href=\"{0}\">X</a> and <a href=\"{1}\">Facebook</a>"
+msgstr "<h2>Siga-nos</h2> Estamos no <a href=\"{0}\">X</a> e no <a href=\"{1}\">Facebook</a>"

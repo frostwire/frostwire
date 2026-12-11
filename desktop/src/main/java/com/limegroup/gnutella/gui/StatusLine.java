@@ -135,11 +135,9 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
         }
       };
 
-  private IconButton twitterButton;
+  private IconButton xButton;
   private IconButton facebookButton;
-  private IconButton instagramButton;
   private IconButton seedingStatusButton;
-  private IconButton discordButton;
   private DonationButtons donationButtons;
   private IconButton settingsButton;
 
@@ -231,11 +229,8 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
           createBandwidthLabel();
           // make the social buttons
           GUIMediator.setSplashScreenString(I18n.tr("Learning to socialize on Facebook..."));
+          createXButton();
           createFacebookButton();
-          GUIMediator.setSplashScreenString(I18n.tr("Learning to socialize on Twitter..."));
-          createTwitterButton();
-          createInstagramButton();
-          createDiscordButton();
           createSettingsButton();
           // male Seeding status label
           GUIMediator.setSplashScreenString(I18n.tr("Painting seeding sign..."));
@@ -285,19 +280,9 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
     donationButtons = new DonationButtons();
   }
 
-  private void createTwitterButton() {
-    twitterButton = new IconButton("TWITTER", true);
-    initSocialButton(
-        twitterButton, I18n.tr("Follow us @frostwire"), GUIConstants.TWITTER_FROSTWIRE_URL);
-  }
-
-  private void createInstagramButton() {
-    instagramButton = new IconButton("INSTAGRAM", true);
-    initSocialButton(
-        instagramButton,
-        I18n.tr("Follow FrostWire on Instagram"),
-        GUIConstants.INSTAGRAM_FROSTWIRE_URL);
-    instagramButton.setPreferredSize(new Dimension(22, 16));
+  private void createXButton() {
+    xButton = new IconButton("X", true);
+    initSocialButton(xButton, I18n.tr("Follow us @frostwire"), GUIConstants.X_FROSTWIRE_URL);
   }
 
   private void createFacebookButton() {
@@ -307,14 +292,6 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
         I18n.tr(
             "Like FrostWire on Facebook and stay in touch with the community. Get Help and Help Others."),
         GUIConstants.FACEBOOK_FROSTWIRE_URL);
-  }
-
-  private void createDiscordButton() {
-    discordButton = new IconButton("DISCORD", true);
-    initSocialButton(
-        discordButton,
-        I18n.tr("Join the FrostWire community on Discord"),
-        GUIConstants.FROSTWIRE_CHAT_URL);
   }
 
   private void createSettingsButton() {
@@ -451,25 +428,18 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
         updateSeedingStatus();
         BAR.add(Box.createHorizontalStrut(GUIConstants.SEPARATOR), gbc);
       }
+      // FrostWire's accounts: X first, then Facebook
+      if (xButton != null) {
+        BAR.add(xButton, gbc);
+        BAR.add(Box.createHorizontalStrut(GUIConstants.SEPARATOR), gbc);
+      }
       if (facebookButton != null) {
         BAR.add(facebookButton, gbc);
-        BAR.add(Box.createHorizontalStrut(GUIConstants.SEPARATOR), gbc);
-      }
-      if (twitterButton != null) {
-        BAR.add(twitterButton, gbc);
-        BAR.add(Box.createHorizontalStrut(GUIConstants.SEPARATOR), gbc);
-      }
-      if (instagramButton != null) {
-        BAR.add(instagramButton, gbc);
         BAR.add(Box.createHorizontalStrut(GUIConstants.SEPARATOR), gbc);
       }
       Component sep = createSeparator();
       if (sep != null) {
         BAR.add(sep, gbc);
-        BAR.add(Box.createHorizontalStrut(GUIConstants.SEPARATOR), gbc);
-      }
-      if (discordButton != null) {
-        BAR.add(discordButton, gbc);
         BAR.add(Box.createHorizontalStrut(GUIConstants.SEPARATOR), gbc);
       }
       //  make center panel stretchy

@@ -44,11 +44,11 @@ public class SocialRecommendationsWindow extends SetupWindow {
   }
 
   private static final String CHECK_ICON = "SOCIAL_MEDIA_CHECK";
-  private static final String TWITTER_ICON = "SOCIAL_WIZARD_TWITTER";
+  private static final String X_ICON = "SOCIAL_WIZARD_X";
   private static final String FACEBOOK_ICON = "SOCIAL_WIZARD_FACEBOOK";
 
   /** The button icons this page shows. */
-  public static final List<String> ICONS = List.of(CHECK_ICON, TWITTER_ICON, FACEBOOK_ICON);
+  public static final List<String> ICONS = List.of(CHECK_ICON, X_ICON, FACEBOOK_ICON);
 
   /**
    * Reads and decodes this page's icons from the jar into the theme-image cache. Building the page
@@ -60,8 +60,8 @@ public class SocialRecommendationsWindow extends SetupWindow {
   }
 
   /**
-   * Builds the page: a check icon, a heading and buttons that open the Twitter and Facebook pages
-   * of FrostWire in the browser.
+   * Builds the page: a check icon, a heading and buttons that open the X and Facebook pages of
+   * FrostWire in the browser.
    */
   protected void createWindow() {
     super.createWindow();
@@ -72,8 +72,7 @@ public class SocialRecommendationsWindow extends SetupWindow {
         "center, span, wrap, height 40px");
     int socialButtonW = 100;
     mainPanel.add(
-        createSocialButton(TWITTER_ICON, GUIConstants.TWITTER_FROSTWIRE_URL, socialButtonW),
-        "alignx center");
+        createSocialButton(X_ICON, GUIConstants.X_FROSTWIRE_URL, socialButtonW), "alignx center");
     mainPanel.add(
         createSocialButton(FACEBOOK_ICON, GUIConstants.FACEBOOK_FROSTWIRE_URL, socialButtonW),
         "alignx center");

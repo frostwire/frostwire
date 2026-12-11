@@ -6956,3 +6956,16 @@ msgstr "FrostWire a ya en-dro dija"
 #: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
 msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
 msgstr "FrostWire a ya en-dro dija war an urzhiataer-mañ, setu e vo serret an eilskouerenn-mañ.\n\nN'hall ya en-dro nemet ur FrostWire hepken war ar memes urzhiataer war un dro. Evit loc'hañ unan nevez, serrit da gentañ ar FrostWire digor dija, ha loc'hit FrostWire en-dro goude."
+
+#: src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java
+msgid "Follow us on X"
+msgstr "Heuliit ac’hanomp war X"
+
+#: src/main/java/com/limegroup/gnutella/gui/menu/HelpMenu.java
+msgid "Write to @frostwire on X"
+msgstr "Skrivit da @frostwire war X"
+
+#: src/main/java/com/limegroup/gnutella/gui/TipOfTheDayMessages.java
+#, java-format
+msgid "<h2>Follow us</h2> We are on <a href=\"{0}\">X</a> and <a href=\"{1}\">Facebook</a>"
+msgstr "<h2>Heuliit ac’hanomp</h2> Emaomp war <a href=\"{0}\">X</a> ha <a href=\"{1}\">Facebook</a>"

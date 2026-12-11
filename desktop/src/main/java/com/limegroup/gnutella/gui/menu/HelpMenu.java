@@ -19,14 +19,15 @@
 package com.limegroup.gnutella.gui.menu;
 
 import com.frostwire.util.OSUtils;
+import com.limegroup.gnutella.gui.GUIConstants;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.OpenSourceNotices;
 import com.limegroup.gnutella.gui.TipOfTheDayMediator;
 import com.limegroup.gnutella.gui.actions.AbstractAction;
 import com.limegroup.gnutella.gui.actions.OpenLinkAction;
-import com.limegroup.gnutella.settings.UISettings;
 import java.awt.event.ActionEvent;
+import java.util.function.Consumer;
 import javax.swing.*;
 
 /**
@@ -35,7 +36,6 @@ import javax.swing.*;
  * friend", etc.
  */
 final class HelpMenu extends AbstractMenu {
-  private final ShowSendFeedbackDialogAction showSendFeedbackDialogAction;
 
   /**
    * Creates a new `HelpMenu`, using the `key` argument for setting the locale-specific title and
@@ -94,26 +94,15 @@ final class HelpMenu extends AbstractMenu {
             "FrostClick.com",
             I18n.tr("Free Legal Downloads")));
     addSeparator();
+    // FrostWire's accounts: X first, then Facebook
     addMenuItem(
         new OpenLinkAction(
-            "https://www.frostwire.com/chat",
-            I18n.tr("Discord Chat"),
-            I18n.tr("Talk to other users, get help and help others, talk to developers")));
+            GUIConstants.X_FROSTWIRE_URL, I18n.tr("Follow us on X"), I18n.tr("Follow us on X")));
     addMenuItem(
         new OpenLinkAction(
-            "https://twitter.com/frostwire",
-            I18n.tr("Follow us on Twitter"),
-            I18n.tr("Follow us on Twitter")));
-    addMenuItem(
-        new OpenLinkAction(
-            "https://www.facebook.com/pages/FrostWire/110265295669948",
+            GUIConstants.FACEBOOK_FROSTWIRE_URL,
             I18n.tr("Follow us on Facebook"),
             I18n.tr("Come and say hi to the community on Facebook")));
-    addMenuItem(
-        new OpenLinkAction(
-            "https://instagram.com/frostwire",
-            I18n.tr("Follow us on Instagram"),
-            I18n.tr("Follow us on Instagram")));
 
     addSeparator();
     addMenuItem(
@@ -127,13 +116,7 @@ final class HelpMenu extends AbstractMenu {
       addSeparator();
       addMenuItem(new ShowAboutDialogAction());
     }
-    showSendFeedbackDialogAction = new ShowSendFeedbackDialogAction();
-    addMenuItem(showSendFeedbackDialogAction);
-  }
-
-  @Override
-  protected void refresh() {
-    showSendFeedbackDialogAction.refresh();
+    addMenuItem(new SendFeedbackOnXAction());
   }
 
   /** Displays the TOTD window. */
@@ -175,42 +158,27 @@ final class HelpMenu extends AbstractMenu {
     }
   }
 
-  private static class ShowSendFeedbackDialogAction extends AbstractAction {
-    private final String SEND_FEEDBACK_STRING = I18n.tr("Send Feedback");
+  /**
+   * Send Feedback opens a new post to @frostwire on X: feedback is answered there, in public, and
+   * it brings FrostWire users to its X account (the old feedback form's server no longer answered).
+   */
+  static class SendFeedbackOnXAction extends AbstractAction {
+    private final Consumer<String> browser;
 
-    ShowSendFeedbackDialogAction() {
+    SendFeedbackOnXAction() {
+      this(GUIMediator::openURL);
+    }
+
+    /** {@code browser} opens a URL; tests pass a recorder instead of the system browser. */
+    SendFeedbackOnXAction(Consumer<String> browser) {
       super(I18n.tr("Send Feedback"));
-      putValue(LONG_DESCRIPTION, I18n.tr("Show Send Feedback Window"));
+      putValue(LONG_DESCRIPTION, I18n.tr("Write to @frostwire on X"));
+      this.browser = browser;
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
-      GUIMediator.showSendFeedbackDialog();
-    }
-
-    void refresh() {
-      long lastFeedbackSentTimestamp = UISettings.LAST_FEEDBACK_SENT_TIMESTAMP.getValue();
-      if (lastFeedbackSentTimestamp == 0) {
-        return;
-      }
-      long elapsedTime = System.currentTimeMillis() - lastFeedbackSentTimestamp;
-      int FIVE_MINUTES_IN_MILLISECONDS = 5 * 60 * 1000;
-      setEnabled(elapsedTime > FIVE_MINUTES_IN_MILLISECONDS);
-      if (!isEnabled()) {
-        String timeToWait;
-        long timeLeft = FIVE_MINUTES_IN_MILLISECONDS - elapsedTime;
-        if (timeLeft < 60000) {
-          int seconds = (int) timeLeft / 1000;
-          timeToWait = seconds + " " + ((seconds > 1) ? I18n.tr("seconds") : I18n.tr("second"));
-        } else {
-          int minutes = (int) timeLeft / 60000;
-          timeToWait = minutes + " " + ((minutes > 1) ? I18n.tr("minutes") : I18n.tr("minute"));
-        }
-        putValue(
-            NAME, SEND_FEEDBACK_STRING + " (" + I18n.tr("Please wait") + " " + timeToWait + ")");
-      } else {
-        putValue(NAME, SEND_FEEDBACK_STRING);
-      }
+      browser.accept(GUIConstants.X_FEEDBACK_URL);
     }
   }
 }

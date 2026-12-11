@@ -21,7 +21,6 @@ package com.limegroup.gnutella.settings;
 import java.awt.*;
 import org.limewire.setting.BooleanSetting;
 import org.limewire.setting.IntSetting;
-import org.limewire.setting.LongSetting;
 import org.limewire.setting.StringSetting;
 
 /** Settings to deal with UI. */
@@ -71,13 +70,6 @@ public final class UISettings extends LimeProps {
   /** Use Classic Search/Transfer tab, or new Search, Transfer tabs */
   public static final BooleanSetting UI_SEARCH_TRANSFERS_SPLIT_VIEW =
       FACTORY.createBooleanSetting("UI_SEARCH_TRANSFERS_SPLIT_VIEW", false);
-
-  /**
-   * Time, in milliseconds since the epoch, when the user last sent feedback from the feedback
-   * dialog; 0 if never.
-   */
-  public static final LongSetting LAST_FEEDBACK_SENT_TIMESTAMP =
-      FACTORY.createLongSetting("LAST_FEEDBACK_SENT_TIMESTAMP", 0);
 
   /** GENERAL -> "G" by default */
   public static final StringSetting LAST_SELECTED_TRANSFER_DETAIL_JPANEL =

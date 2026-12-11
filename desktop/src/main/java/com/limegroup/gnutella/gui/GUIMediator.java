@@ -593,11 +593,6 @@ public final class GUIMediator {
     new AboutWindow().showDialog();
   }
 
-  /** Shows the dialog where the user sends feedback to FrostWire. */
-  public static void showSendFeedbackDialog() {
-    new SendFeedbackDialog().showDialog();
-  }
-
   /**
    * Shows the user notification area. The user notification icon and tooltip created by the
    * NotifyUser object are not modified. Adding the tray icon is a native toolkit call, so it runs
