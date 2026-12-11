@@ -856,6 +856,13 @@ public final class Constants {
   /** URL of the official X (Twitter) profile. */
   public static final String SOCIAL_URL_TWITTER_PAGE = "https://x.com/frostwire";
 
+  /**
+   * Send feedback opens a new post on X that starts with "@frostwire ", so feedback reaches the
+   * FrostWire account on X and can be answered in public.
+   */
+  public static final String SOCIAL_URL_X_FEEDBACK =
+      "https://x.com/intent/post?text=%40frostwire%20";
+
   /** URL of the FrostWire GitHub repository. */
   public static final String SOCIAL_URL_GITHUB_PAGE = "https://github.com/frostwire/frostwire";
 

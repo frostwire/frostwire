@@ -182,6 +182,12 @@ public final class NavigationMenu {
     if (controller.getActivity() == null) {
       return;
     }
+    if (opensFeedbackOnX(menuItem.getItemId())) {
+      // opens X in the browser: the current screen stays selected and keeps its title
+      UIUtils.openURL(controller.getActivity(), Constants.SOCIAL_URL_X_FEEDBACK);
+      hide();
+      return;
+    }
     checkedNavViewMenuItemId = menuItem.getItemId();
     controller.syncNavigationMenu();
     menuItem.setChecked(true);
@@ -208,6 +214,11 @@ public final class NavigationMenu {
     }
 
     hide();
+  }
+
+  /** True for the Send Feedback item, which opens a new post to @frostwire on X. */
+  static boolean opensFeedbackOnX(int menuItemId) {
+    return menuItemId == R.id.menu_main_feedback;
   }
 
   private void onUpdateButtonClicked(MainActivity mainActivity) {

@@ -1,4 +1,5 @@
 FrostWire 3.3.1 build 783 UNRELEASED
+  - new:Send Feedback in the menu opens a new post to @frostwire on X, where we read and answer it
   - fix:downloading a video found by Telluride no longer fails with a certificate error when the video is on a server FrostWire did not know (most sites keep their videos on another domain): any server with a valid certificate is accepted, checked the way a web browser checks it
   - new:About has an Open source licenses entry that shows the licenses of the third-party software in the app (I2P, libtorrent, jlibtorrent and the libraries), with their full texts
   - new:a small I2P label in the status bar of the Transfers screen shows FrostWire's own I2P router: green running, amber starting or stopping, red when it could not start, grey off; tap it to open the I2P settings. The router stops when FrostWire's background service stops, and FrostWire now says so with a short message and keeps the label up

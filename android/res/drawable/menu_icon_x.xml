@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The X logo, sized and coloured like the other navigation menu icons (menu_icon_*.webp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="132"
+    android:viewportHeight="132">
+    <group
+        android:scaleX="3.4"
+        android:scaleY="3.4"
+        android:translateX="25.2"
+        android:translateY="25.2">
+        <path
+            android:fillAlpha="0.9"
+            android:fillColor="#FFFFFF"
+            android:pathData="M18.244,2.25h3.308l-7.227,8.26 8.502,11.24H16.17l-5.214,-6.817L4.99,21.75H1.68l7.73,-8.835L1.254,2.25H8.08l4.713,6.231zM17.083,19.77h1.833L7.084,4.126H5.117z" />
+    </group>
+</vector>

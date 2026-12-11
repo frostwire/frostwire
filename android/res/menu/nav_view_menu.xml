@@ -40,6 +40,10 @@
             <!--android:icon="@drawable/menu_icon_support"-->
             <!--android:title="@string/help"/>-->
         <item
+            android:id="@+id/menu_main_feedback"
+            android:icon="@drawable/menu_icon_x"
+            android:title="@string/send_feedback"/>
+        <item
             android:id="@+id/menu_main_settings"
             android:icon="@drawable/menu_icon_settings"
             android:title="@string/settings"/>
