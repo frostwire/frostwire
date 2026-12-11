@@ -7565,3 +7565,11 @@ msgstr "Nisni urën e aplikacioneve SAM (net.i2p.sam.SAMBridge), shënoni “Run
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
 msgid "Example of the SAM application bridge settings"
 msgstr "Shembull i cilësimeve të urës SAM"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running"
+msgstr "FrostWire po ekzekutohet tashmë"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
+msgstr "FrostWire po ekzekutohet tashmë në këtë kompjuter, prandaj kjo kopje do të mbyllet.\n\nNë të njëjtin kompjuter mund të ekzekutohet vetëm një FrostWire njëherësh. Për të nisur një të ri, mbyllni fillimisht FrostWire-in që është i hapur, pastaj nisni sërish FrostWire."

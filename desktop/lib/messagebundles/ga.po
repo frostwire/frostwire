@@ -7327,3 +7327,11 @@ msgstr "Tosaigh droichead feidhmchlár SAM (net.i2p.sam.SAMBridge), cuir tic le 
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
 msgid "Example of the SAM application bridge settings"
 msgstr "Sampla de shocruithe an droichid SAM"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running"
+msgstr "Tá FrostWire ag rith cheana féin"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
+msgstr "Tá FrostWire ag rith cheana féin ar an ríomhaire seo, mar sin dúnfar an chóip seo.\n\nNí féidir ach FrostWire amháin a rith ag an am céanna ar an ríomhaire céanna. Chun ceann nua a thosú, dún an FrostWire atá oscailte cheana féin ar dtús, agus ansin tosaigh FrostWire arís."

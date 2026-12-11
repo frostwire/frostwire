@@ -7090,3 +7090,11 @@ msgstr "Käivita SAM-rakendussild (net.i2p.sam.SAMBridge), märgi „Run at Star
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
 msgid "Example of the SAM application bridge settings"
 msgstr "SAM-silla seadistuse näide"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running"
+msgstr "FrostWire juba töötab"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
+msgstr "FrostWire juba töötab selles arvutis, seega see koopia suletakse.\n\nSamas arvutis saab korraga töötada ainult üks FrostWire. Uue käivitamiseks sulge esmalt juba avatud FrostWire ja seejärel käivita FrostWire uuesti."

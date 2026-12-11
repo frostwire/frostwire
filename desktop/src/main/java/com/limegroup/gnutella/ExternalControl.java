@@ -23,11 +23,14 @@ import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
 import com.frostwire.util.UrlUtils;
 import com.limegroup.gnutella.gui.GUIUtils;
+import com.limegroup.gnutella.gui.OtherInstanceNotice;
 import java.io.*;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.*;
+import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 import org.limewire.util.StringUtils;
 
 /**
@@ -45,6 +48,10 @@ public class ExternalControl {
   private static ExternalControl INSTANCE;
   private final ActivityCallback activityCallback;
   private volatile String enqueuedRequest = null;
+  // seams for tests: ask a running FrostWire, tell the user, end this process
+  Predicate<String> otherInstanceProbe = this::testForFrostWire;
+  Runnable otherInstanceNotice = OtherInstanceNotice::show;
+  IntConsumer exit = System::exit;
 
   ExternalControl(ActivityCallback activityCallback) {
     this.activityCallback = activityCallback;
@@ -232,27 +239,51 @@ public class ExternalControl {
   }
 
   /**
-   * Uses the magnet infrastructure to check if FrostWire is running. If it is, it is restored and
-   * this instance exits. Note that the already-running FrostWire is not checked for 'allow multiple
+   * Uses the magnet infrastructure to check if FrostWire is running. If it is, it is restored, the
+   * user is told in a message box that only one FrostWire can run at a time on a computer, and this
+   * instance exits. Note that the already-running FrostWire is not checked for 'allow multiple
    * instances' -- only the instance that was just started.
    */
   public void checkForActiveFrostWire() {
-    if (testForFrostWire(null)) {
-      System.exit(0);
+    if (otherInstanceProbe.test(null)) {
+      LOG.info("checkForActiveFrostWire: another FrostWire is running on this computer, exiting");
+      otherInstanceNotice.run();
+      exit.accept(0);
     }
   }
 
   /**
    * Asks a running instance on this machine to handle the given link or file, and exits this
-   * process with status 0 if one answered. Only acts on Windows and Linux.
+   * process with status 0 if one answered. A link or .torrent is handed over silently, that is what
+   * opening it asked for; any other argument gets the message box of {@link
+   * #checkForActiveFrostWire()}. Only acts on Windows and Linux.
    *
    * @param arg a magnet URI, an http(s) link or a path ending in {@code .torrent}; anything else
    *     just asks the running instance to show itself
    */
   public void checkForActiveFrostWire(String arg) {
-    if ((OSUtils.isWindows() || OSUtils.isLinux()) && testForFrostWire(arg)) {
-      System.exit(0);
+    if ((OSUtils.isWindows() || OSUtils.isLinux()) && otherInstanceProbe.test(arg)) {
+      LOG.info("checkForActiveFrostWire: handed over to the FrostWire already running, exiting");
+      if (!isDownloadRequest(arg)) {
+        otherInstanceNotice.run();
+      }
+      exit.accept(0);
     }
+  }
+
+  /**
+   * Whether a startup argument is something the running FrostWire downloads (a magnet, an http(s)
+   * link or a .torrent file) rather than a plain start.
+   *
+   * @param arg the argument, may be null
+   * @return true for a magnet URI, an http(s) link or a path ending in {@code .torrent}
+   */
+  static boolean isDownloadRequest(String arg) {
+    return arg != null
+        && (arg.startsWith("http://")
+            || arg.startsWith("https://")
+            || arg.startsWith("magnet:?")
+            || arg.endsWith(".torrent"));
   }
 
   /**
@@ -348,11 +379,7 @@ public class ExternalControl {
     try {
       // LOG.info("testForFrostWire(arg = ["+arg+"])");
       String urlParameter;
-      if (arg != null
-          && (arg.startsWith("http://")
-              || arg.startsWith("https://")
-              || arg.startsWith("magnet:?")
-              || arg.endsWith(".torrent"))) {
+      if (isDownloadRequest(arg)) {
         urlParameter = "/download?url=" + UrlUtils.encode(arg);
       } else {
         urlParameter = "/show";

@@ -6948,3 +6948,11 @@ msgstr "Loc’hit ar pont arloadoù SAM (net.i2p.sam.SAMBridge), askit \"Run at 
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
 msgid "Example of the SAM application bridge settings"
 msgstr "Skouer eus arventennoù ar pont SAM"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running"
+msgstr "FrostWire a ya en-dro dija"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
+msgstr "FrostWire a ya en-dro dija war an urzhiataer-mañ, setu e vo serret an eilskouerenn-mañ.\n\nN'hall ya en-dro nemet ur FrostWire hepken war ar memes urzhiataer war un dro. Evit loc'hañ unan nevez, serrit da gentañ ar FrostWire digor dija, ha loc'hit FrostWire en-dro goude."

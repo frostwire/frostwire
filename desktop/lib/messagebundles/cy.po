@@ -7180,3 +7180,11 @@ msgstr "Cychwynnwch bont cymwysiadau SAM (net.i2p.sam.SAMBridge), ticiwch \"Run 
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
 msgid "Example of the SAM application bridge settings"
 msgstr "Enghraifft o osodiadau’r bont SAM"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running"
+msgstr "Mae FrostWire eisoes yn rhedeg"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
+msgstr "Mae FrostWire eisoes yn rhedeg ar y cyfrifiadur hwn, felly bydd y copi hwn yn cau.\n\nDim ond un FrostWire all redeg ar y tro ar yr un cyfrifiadur. I ddechrau un newydd, caewch y FrostWire sydd eisoes ar agor yn gyntaf, yna dechreuwch FrostWire eto."

@@ -7617,3 +7617,11 @@ msgstr "Запустите мост приложений SAM (net.i2p.sam.SAMBri
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
 msgid "Example of the SAM application bridge settings"
 msgstr "Пример настроек моста SAM"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running"
+msgstr "FrostWire уже запущен"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
+msgstr "FrostWire уже запущен на этом компьютере, поэтому эта копия будет закрыта.\n\nНа одном компьютере одновременно может работать только один FrostWire. Чтобы запустить новый, сначала закройте уже открытый FrostWire, а затем снова запустите FrostWire."

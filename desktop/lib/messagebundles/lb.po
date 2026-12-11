@@ -7027,3 +7027,11 @@ msgstr "Start d'SAM-Applikatiounsbréck (net.i2p.sam.SAMBridge), markéier „Ru
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/I2PRouterPaneItem.java
 msgid "Example of the SAM application bridge settings"
 msgstr "Beispill vun den Astellunge vun der SAM-Bréck"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running"
+msgstr "FrostWire leeft schonn"
+
+#: src/main/java/com/limegroup/gnutella/gui/OtherInstanceNotice.java
+msgid "FrostWire is already running on this computer, so this copy will close.\n\nOnly one FrostWire can run at a time on the same computer. To start a new one, first close the FrostWire that is already open, then start FrostWire again."
+msgstr "FrostWire leeft schonn op dësem Computer, dofir gëtt dës Kopie zougemaach.\n\nOp deemselwechte Computer kann ëmmer nëmmen ee FrostWire lafen. Fir en neien ze starten, maacht als éischt de FrostWire zou, deen schonn op ass, a start dann FrostWire nach eng Kéier."
