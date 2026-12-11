@@ -398,7 +398,13 @@ tasks.named('run') {
 
 repositories {
     mavenCentral()
-    maven { url = 'https://dl.frostwire.com/maven' }
+    // com.frostwire (jlibtorrent) comes only from FrostWire's repository. Maven Central has only
+    // old 1.2.x builds, and when it rate-limits a CI runner (HTTP 429) instead of answering 404,
+    // Gradle stops there instead of trying the next repository.
+    exclusiveContent {
+        forRepository { maven { url = 'https://dl.frostwire.com/maven' } }
+        filter { includeGroup 'com.frostwire' }
+    }
 }
 
 apply from: '../tools/build-scripts/relocate-i2p-bouncycastle.gradle'
