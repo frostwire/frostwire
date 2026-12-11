@@ -90,6 +90,22 @@ class RudpSessionTest {
   }
 
   @Test
+  void receiveRemoteNeverAcceptsASequenceAcrossTheUnsignedWrap() throws Exception {
+    // icebridge-rs mirrors this rule in is_bufferable: sequences end at 0xFFFFFFFF, and a
+    // sequence at or behind receivedThroughRemote (unsigned) is old, never the next one.
+    RudpSession session =
+        new RudpSession(1, 2, new InetSocketAddress("127.0.0.1", 6000), null, false);
+    java.lang.reflect.Field field = RudpSession.class.getDeclaredField("receivedThroughRemote");
+    field.setAccessible(true);
+    ((java.util.concurrent.atomic.AtomicInteger) field.get(session)).set(-2); // 0xFFFFFFFE
+    assertFalse(session.receiveRemote(1), "1 is behind 0xFFFFFFFE, not 3 ahead of it");
+    assertTrue(session.receiveRemote(-1), "0xFFFFFFFF is the last sequence");
+    assertFalse(session.receiveRemote(0), "nothing follows 0xFFFFFFFF");
+    assertFalse(session.receiveRemote(1));
+    assertEquals(-1, session.receivedThroughRemote());
+  }
+
+  @Test
   void ackLocalUsesUnsignedComparison() {
     RudpSession session =
         new RudpSession(1, 2, new InetSocketAddress("127.0.0.1", 6000), null, true);
