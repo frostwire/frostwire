@@ -1,3 +1,5 @@
+FrostWire 7.2.1 UNRELEASED
+
 FrostWire 7.2.0 DEC/10/2026
    - update:Telluride 52, the cloud video and audio downloader, is now a native program rewritten in Rust instead of a bundled Python one: the executable is about 4 MB instead of 17 MB, starts instantly, uses far less memory, and checks the certificates of the sites it downloads from
    - new:FrostWire has its own I2P router, built in: a switch in the status bar (off until you turn it on) starts and stops it, and while it runs FrostWire connects to I2P through it, no separate I2P program needed; an external router can still be set in Options
