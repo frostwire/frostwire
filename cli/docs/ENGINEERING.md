@@ -57,14 +57,11 @@ on 127.0.0.1 only.
 fails under the floors in the Makefile. Floors only go up: when coverage rises, raise them in the
 same commit, and never lower one to land a change.
 
-| Metric | Floor | Measured (2026-12-13, macOS arm64) |
+| Metric | Floor | Measured (2026-12-13, Linux CI / macOS) |
 |---|---:|---:|
-| Lines | 91 | 91.8 |
-| Functions | 86 | 87.8 |
-| Regions | 86 | 87.6 |
-
-The floors sit a little under the macOS numbers because the coverage job runs on Linux, where
-`vpn::detect` takes other branches; they go up once CI's numbers are known.
+| Lines | 91 | 91.8 / 91.8 |
+| Functions | 87 | 87.8 / 87.8 |
+| Regions | 87 | 87.7 / 87.6 |
 
 What is not covered is mostly error paths that need a broken system to reach (no randomness, an
 unwritable home) and the Windows half of `vpn::detect`, which runs only on Windows. The pure
@@ -100,10 +97,13 @@ decision. Each new dependency is justified in its commit message.
 
 ## Windows
 
-The `windows` job builds frostwire-rlibtorrent with vcpkg's Boost and OpenSSL. This is the first
-attempt to build that crate on Windows, and its status is reported in the session that added it.
-If it fails because of the upstream crate's build script, the fix belongs in
-frostwire-rlibtorrent, not in a weakened gate here.
+The `windows` job builds frostwire-rlibtorrent with vcpkg's Boost and OpenSSL. It is red today
+because of an upstream bug, not because of fw. CMake configures fine, but MSBuild cannot open any
+libtorrent source (`error C1083: Cannot open source file: '\\?\C:\...\libtorrent\src\alert.cpp'`).
+The cause is `rlibtorrent-sys/build.rs:102`, which calls `fs::canonicalize` on the libtorrent
+directory. On Windows that returns a verbatim `\\?\` path, and MSBuild cannot use it. The fix
+belongs in frostwire-rlibtorrent (strip the prefix, or use `dunce::canonicalize`), followed by a
+0.2.1 release. The job stays red, and is not weakened, until then.
 
 ## Release
 

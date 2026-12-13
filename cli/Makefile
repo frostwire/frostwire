@@ -11,8 +11,8 @@ FUZZ_FLAGS=-s none
 # Coverage floors (percent). They only go up: raise them when coverage rises, never lower one to
 # land a change. docs/ENGINEERING.md has the measured numbers.
 COVERAGE_MIN_LINES?=91
-COVERAGE_MIN_FUNCTIONS?=86
-COVERAGE_MIN_REGIONS?=86
+COVERAGE_MIN_FUNCTIONS?=87
+COVERAGE_MIN_REGIONS?=87
 # Files the gate leaves out: none.
 COVERAGE_IGNORE=^$$
 COVERAGE_DIR=target/coverage
