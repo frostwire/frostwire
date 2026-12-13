@@ -59,9 +59,9 @@ same commit, and never lower one to land a change.
 
 | Metric | Floor | Measured (2026-12-13, macOS arm64) |
 |---|---:|---:|
-| Lines | 91 | 92.1 |
-| Functions | 86 | 87.9 |
-| Regions | 86 | 87.8 |
+| Lines | 91 | 91.8 |
+| Functions | 86 | 87.8 |
+| Regions | 86 | 87.6 |
 
 The floors sit a little under the macOS numbers because the coverage job runs on Linux, where
 `vpn::detect` takes other branches; they go up once CI's numbers are known.

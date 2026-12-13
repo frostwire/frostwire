@@ -57,7 +57,7 @@ $ fw stop
 ## For scripts and AI agents
 
 Every command takes `--json` (or `FW_JSON=1`) and then prints exactly one JSON document on
-stdout and nothing on stderr:
+stdout and nothing on stderr (exceptions are listed in docs/JSON.md):
 
 ```sh
 $ fw --json status
@@ -96,8 +96,9 @@ The home is `--home`, else `$FW_HOME`, else the platform data folder
 
 ## Status
 
-This is milestone 1. Remaining work is listed in [docs/ROADMAP.md](docs/ROADMAP.md): more search
-engines, an embedded I2P router, running an IceBridge node, and Windows CI.
+This is milestone 1. Remaining work is listed in [docs/ROADMAP.md](docs/ROADMAP.md): fast resume,
+more search engines, an embedded I2P router, and running an IceBridge node. Windows builds are
+being proven in CI.
 
 ## Development
 

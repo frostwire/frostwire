@@ -2,7 +2,10 @@
 
 This document is the contract for scripts and AI agents. Pass `--json` (or set `FW_JSON=1`) and
 every command prints **exactly one JSON document** on stdout, followed by a newline, and nothing
-on stderr. Without `--json`, the output is meant for people and may change at any time.
+on stderr. The exceptions: `--help` and `--version` always print text, and
+`fw start --foreground` logs the engine to stderr. `--json` is a flag and takes no value.
+`FW_JSON` accepts `1`, `true`, `yes`, `y` and `on`. A crash (a bug) is reported as `internal`.
+Without `--json`, the output is meant for people and may change at any time.
 
 ## The envelope
 
@@ -42,12 +45,12 @@ Failure:
 | 5 | `invalid_input` | an argument or value is not valid (a bad magnet, size or port, or an id that is too short) |
 | 6 | `network` | a network request failed (search, a .torrent URL, a video page) |
 | 7 | `io` | reading or writing a file failed |
-| 8 | `conflict` | the request conflicts with the current state: an ambiguous id prefix, an existing identity, another engine on this home, a wrong token |
+| 8 | `conflict` | the request conflicts with the current state: an ambiguous id prefix, another engine on this home, a wrong token |
 | 9 | `timeout` | `--wait` or engine start/stop took longer than allowed (the download keeps going) |
-| 10 | `vpn_required` | VPN-Drop protection is on and there is no VPN |
+| 10 | `vpn_required` | VPN-Drop protection is on and there is no VPN (`download`, `resume`) |
 | 11 | `i2p_unavailable` | no SAM bridge answers at the configured address (`fw i2p start` without `--force`) |
 | 12 | `engine` | libtorrent refused the request |
-| 13 | `unsupported` | understood but not supported yet |
+| 13 | `unsupported` | reserved: understood but not supported yet (no command returns it today) |
 
 `fw status` is not an error when the engine is stopped: it returns `ok: true` with
 `"running": false` and exit status 0. `fw stop` likewise reports `"was_running": false`.

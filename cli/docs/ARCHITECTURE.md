@@ -29,9 +29,12 @@
   the engine until it answers (30 s timeout, with the log path in the hint).
   `fw start --foreground` runs the engine in the current process instead, for service managers and
   containers.
-- The engine binds 127.0.0.1 on a random port, starts the session, restores transfers, and
-  writes `daemon.json` (`pid`, `port`, a 128-bit random `token`, `version`, `started_at`)
-  atomically with mode 0600. A second engine on the same home fails with `conflict`.
+- The engine binds 127.0.0.1 on a random port and then claims the home. It writes `daemon.json`
+  (`pid`, `port`, a 128-bit random `token`, `version`, `started_at`, mode 0600) in full under a
+  temporary name and hard-links it into place, which fails if the file already exists. Only after
+  that does it start the session and restore transfers. A second engine on the same home, even
+  one started at the same instant, fails with `conflict`. A `daemon.json` whose port nobody
+  listens on is left over from a crash and is replaced.
 - **Protocol:** one request per connection. The client sends one JSON line,
   `{"token": "...", "request": {"op": "status" | "add" | "list" | "get" | "pause" | "resume" |
   "remove" | "reload_settings" | "shutdown", ...}}`, and the engine answers with one line,
@@ -48,8 +51,9 @@
 ## The engine
 
 `Engine` (src/engine.rs) owns `SessionManager` behind `RwLock<Option<_>>`, which is `None` once
-the engine is stopping, and the settings behind a `Mutex`. Requests are handled on the accept
-thread, one at a time. Every operation is a short libtorrent call, so there is no queue to manage.
+the engine is stopping, and the settings behind a `Mutex`. Each connection is served on its own
+thread (at most 64 at once; more are closed). Request lines are capped at 64 KiB before the token
+is checked. Every operation is a short libtorrent call.
 
 - **Settings pack:** `listen_interfaces` (default `0.0.0.0:<port>,[::]:<port>`), peer fingerprint
   `FW` with the `FrostWire CLI <version>` user agent, rate limits, connection limit, DHT, LSD,
@@ -64,8 +68,10 @@ thread, one at a time. Every operation is a short libtorrent call, so there is n
   known, either at add time for .torrent sources or on the first look after a magnet's metadata
   arrives. At startup, each record is re-added (from the .torrent when there is one) and libtorrent
   rechecks the files on disk. Fast-resume data is on the roadmap.
-- **VPN-Drop protection:** when `vpn_required` is on, a watcher thread runs `vpn::detect()` every
-  5 s. If no VPN is found it pauses the whole session, and when one comes back it resumes it. This
+- **VPN-Drop protection:** when `vpn_required` is on, the engine checks for a VPN before it
+  restores any transfer, and pauses the session first if there is none. While it is blocked,
+  adding or resuming a transfer fails with `vpn_required` (exit 10). A watcher thread then runs
+  `vpn::detect()` every 5 s. If no VPN is found it pauses the whole session, and when one comes back it resumes it. This
   works like desktop's VPN-Drop guard.
 
 ## In-process commands
