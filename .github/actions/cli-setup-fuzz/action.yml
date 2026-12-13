@@ -1,0 +1,27 @@
+name: cli-setup-fuzz
+description: >
+  Nightly Rust, the native build dependencies of libtorrent, a cache for cli/fuzz's build and a
+  pinned cargo-fuzz. Every workflow that fuzzes fw (cli-ci.yml, cli-fuzz.yml) starts here, so the
+  toolchain and the cargo-fuzz version change in one place.
+
+runs:
+  using: composite
+  steps:
+    - name: Native build dependencies (libtorrent)
+      run: sudo apt-get update && sudo apt-get install -y cmake libboost-dev libssl-dev
+      shell: bash
+    - run: rustup toolchain install nightly --profile minimal
+      shell: bash
+    - uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: cli/fuzz
+    - name: Cache cargo-fuzz
+      id: cargo-fuzz
+      uses: actions/cache@v6
+      with:
+        path: ~/.cargo/bin/cargo-fuzz
+        key: cargo-fuzz-${{ runner.os }}-0.13.2
+    - name: Install cargo-fuzz
+      if: steps.cargo-fuzz.outputs.cache-hit != 'true'
+      run: cargo install cargo-fuzz --version 0.13.2 --locked
+      shell: bash

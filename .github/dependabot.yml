@@ -26,6 +26,15 @@ updates:
     groups:
       android-minor-patch:
         update-types: ["minor", "patch"]
+  - package-ecosystem: "cargo"
+    directories:
+      - "/cli"
+      - "/cli/fuzz"
+    schedule:
+      interval: "weekly"
+    groups:
+      cli-minor-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: "github-actions"
     directories:
       - "/"

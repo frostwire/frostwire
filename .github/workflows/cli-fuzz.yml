@@ -1,0 +1,63 @@
+name: cli fuzz
+
+# Time-boxed fuzzing of every fw target, weekly and on demand (cli-ci.yml replays the committed
+# corpora on every push). The matrix comes from `cargo fuzz list`, so a new target is fuzzed
+# without editing this file. cli/docs/ENGINEERING.md says what to do with a crash or a grown corpus.
+on:
+  schedule:
+    - cron: "29 4 * * 2"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds to fuzz each target
+        default: "300"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    working-directory: cli
+
+jobs:
+  targets:
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/cli-setup-fuzz
+      - id: list
+        run: echo "list=$(make --no-print-directory fuzz-targets)" >> "$GITHUB_OUTPUT"
+
+  fuzz:
+    needs: targets
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/cli-setup-fuzz
+      - name: Fuzz ${{ matrix.target }}
+        run: make fuzz TARGET=${{ matrix.target }} FUZZ_SECONDS=${{ inputs.seconds || 300 }}
+      - name: Upload crashes
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crashes-${{ matrix.target }}
+          path: cli/fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore
+      # The grown corpus: a human downloads it, runs `make fuzz-cmin` and commits what is new.
+      - name: Upload grown corpus
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-corpus-${{ matrix.target }}
+          path: cli/fuzz/corpus/${{ matrix.target }}
+          retention-days: 30
+          if-no-files-found: ignore

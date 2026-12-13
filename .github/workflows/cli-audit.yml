@@ -1,0 +1,32 @@
+name: cli audit
+
+# fw's dependency policy (cli/deny.toml): RustSec advisories, licenses, bans and sources. Daily as
+# well, because an advisory can land against a dependency that has not changed. `cd cli && make deny`.
+on:
+  push:
+    branches: [master]
+    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', '.github/workflows/cli-audit.yml']
+  pull_request:
+    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', '.github/workflows/cli-audit.yml']
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  deny:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.20.2
+      - run: make deny
