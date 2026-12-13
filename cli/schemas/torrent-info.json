@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw torrent-info --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/TorrentSummary"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "TorrentSummary": {
+      "description": "What a `.torrent` holds, as `fw create-torrent` and `fw torrent-info` report it.\n\n```\nlet i = frostwire::create::TorrentSummary::example();\nassert_eq!(i.files, 1);\n```",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The torrent's name.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The id (info hash, lower-case hex: v1 when present, else v2).",
+          "type": "string"
+        },
+        "info_hash_v1": {
+          "description": "The v1 info hash, when present.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "info_hash_v2": {
+          "description": "The v2 info hash, when present.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "magnet": {
+          "description": "The magnet link.",
+          "type": "string"
+        },
+        "total_bytes": {
+          "description": "Total size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "files": {
+          "description": "Number of files.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "pieces": {
+          "description": "Number of pieces.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "piece_size": {
+          "description": "Piece size in bytes.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "trackers": {
+          "description": "Tracker URLs.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "id",
+        "magnet",
+        "total_bytes",
+        "files",
+        "pieces",
+        "piece_size",
+        "trackers"
+      ]
+    }
+  }
+}

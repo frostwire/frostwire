@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw video --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/VideoDownload"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "VideoDownload": {
+      "description": "What `fw video` reports after a download.\n\n```\nlet d = frostwire::video::VideoDownload { title: \"t\".into(), file: \"/tmp/t.mp4\".into(), bytes: 3, audio_only: false };\nassert_eq!(d.bytes, 3);\n```",
+      "type": "object",
+      "properties": {
+        "title": {
+          "description": "The title.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The saved file.",
+          "type": "string"
+        },
+        "bytes": {
+          "description": "Its size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "audio_only": {
+          "description": "Whether only the audio was saved.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "title",
+        "file",
+        "bytes",
+        "audio_only"
+      ]
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw remove --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/RemoveResult"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "RemoveResult": {
+      "description": "The answer to a remove.\n\n```\nlet r = frostwire::engine::RemoveResult { id: \"ab\".into(), name: \"x\".into(), files_deleted: false };\nassert!(!r.files_deleted);\n```",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The removed transfer's id.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "files_deleted": {
+          "description": "Whether its files were deleted too.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "files_deleted"
+      ]
+    }
+  }
+}

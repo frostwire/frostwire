@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw status --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/StatusReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "StatusReport": {
+      "description": "`fw status`.",
+      "type": "object",
+      "properties": {
+        "running": {
+          "description": "Whether the engine runs.",
+          "type": "boolean"
+        },
+        "home": {
+          "description": "The home directory.",
+          "type": "string"
+        },
+        "engine": {
+          "description": "The engine's status, when it runs.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "running",
+        "home"
+      ]
+    },
+    "EngineStatus": {
+      "description": "What `fw status` reports about the engine.\n\n```\nlet s = frostwire::engine::EngineStatus::example();\nassert!(s.running);\n```",
+      "type": "object",
+      "properties": {
+        "running": {
+          "description": "Always `true` (a stopped engine answers nothing).",
+          "type": "boolean"
+        },
+        "pid": {
+          "description": "The engine's process id.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "version": {
+          "description": "The `fw` version.",
+          "type": "string"
+        },
+        "libtorrent_version": {
+          "description": "The libtorrent version.",
+          "type": "string"
+        },
+        "uptime_seconds": {
+          "description": "Seconds since the engine started.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "home": {
+          "description": "The home directory.",
+          "type": "string"
+        },
+        "save_dir": {
+          "description": "The default save folder.",
+          "type": "string"
+        },
+        "listen_port": {
+          "description": "The BitTorrent listen port (0 while not listening).",
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "dht_running": {
+          "description": "Whether the DHT runs.",
+          "type": "boolean"
+        },
+        "dht_nodes": {
+          "description": "Nodes in the DHT routing table.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "transfers": {
+          "description": "Number of transfers.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "download_rate": {
+          "description": "Session download speed, bytes per second.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "upload_rate": {
+          "description": "Session upload speed, bytes per second.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "vpn_required": {
+          "description": "Whether VPN-Drop protection is on.",
+          "type": "boolean"
+        },
+        "vpn_blocked": {
+          "description": "Whether BitTorrent is held back because VPN-Drop protection found no VPN.",
+          "type": "boolean"
+        },
+        "i2p_enabled": {
+          "description": "Whether the session uses the I2P router.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "running",
+        "pid",
+        "version",
+        "libtorrent_version",
+        "uptime_seconds",
+        "home",
+        "save_dir",
+        "listen_port",
+        "dht_running",
+        "dht_nodes",
+        "transfers",
+        "download_rate",
+        "upload_rate",
+        "vpn_required",
+        "vpn_blocked",
+        "i2p_enabled"
+      ]
+    }
+  }
+}

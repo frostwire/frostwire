@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw vpn --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/VpnReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "VpnReport": {
+      "description": "The answer of `fw vpn`.\n\n```\nlet r = frostwire::vpn::VpnReport { active: false, method: \"none\".into(), interfaces: vec![] };\nassert!(!r.active);\n```",
+      "type": "object",
+      "properties": {
+        "active": {
+          "description": "Whether the traffic goes through a VPN.",
+          "type": "boolean"
+        },
+        "method": {
+          "description": "What found it: `interfaces`, `ip_route`, `netstat`, `windows_routes`,\n`windows_adapters`, or `none`.",
+          "type": "string"
+        },
+        "interfaces": {
+          "description": "The interfaces that look like VPN tunnels.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "active",
+        "method",
+        "interfaces"
+      ]
+    }
+  }
+}

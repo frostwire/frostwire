@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw i2p status --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/I2pReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "I2pReport": {
+      "description": "`fw i2p status|start|stop`.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Whether BitTorrent uses I2P.",
+          "type": "boolean"
+        },
+        "host": {
+          "description": "The SAM bridge host.",
+          "type": "string"
+        },
+        "port": {
+          "description": "The SAM bridge port.",
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "probe": {
+          "description": "What the router probe found.",
+          "$ref": "#/$defs/ProbeResult"
+        },
+        "advice": {
+          "description": "What to do about it.",
+          "type": "string"
+        },
+        "engine_running": {
+          "description": "Whether the engine runs (and applied the change).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "host",
+        "port",
+        "probe",
+        "advice",
+        "engine_running"
+      ]
+    },
+    "ProbeResult": {
+      "description": "The result of one probe.\n\n```\nuse frostwire::i2p::{Outcome, ProbeResult};\nlet r = ProbeResult { outcome: Outcome::SamOk, sam_version: \"3.3\".into() };\nassert!(r.ok());\n```",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "description": "What was found.",
+          "$ref": "#/$defs/Outcome"
+        },
+        "sam_version": {
+          "description": "The SAM version the router answered with (only for [`Outcome::SamOk`]), else empty.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "sam_version"
+      ]
+    },
+    "Outcome": {
+      "description": "What the probe found.\n\n```\nassert_eq!(serde_json::to_string(&frostwire::i2p::Outcome::SamOk).unwrap(), \"\\\"sam_ok\\\"\");\n```",
+      "oneOf": [
+        {
+          "description": "A SAM bridge answered the HELLO.",
+          "type": "string",
+          "const": "sam_ok"
+        },
+        {
+          "description": "Nothing listens on the SAM address, but the router's console does: SAM is switched off.",
+          "type": "string",
+          "const": "sam_off_console_up"
+        },
+        {
+          "description": "Nothing listens on the address.",
+          "type": "string",
+          "const": "closed"
+        },
+        {
+          "description": "Something listens there but it does not speak SAM.",
+          "type": "string",
+          "const": "not_sam"
+        },
+        {
+          "description": "The address did not answer in time or could not be reached.",
+          "type": "string",
+          "const": "unreachable"
+        }
+      ]
+    }
+  }
+}

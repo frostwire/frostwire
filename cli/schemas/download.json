@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw download --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/DownloadReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "DownloadReport": {
+      "description": "`fw download`.",
+      "type": "object",
+      "properties": {
+        "added": {
+          "description": "`false` when the transfer already existed.",
+          "type": "boolean"
+        },
+        "waited": {
+          "description": "Whether the command waited for the end (`--wait`).",
+          "type": "boolean"
+        },
+        "transfer": {
+          "description": "The transfer (its final state with `--wait`).",
+          "$ref": "#/$defs/Transfer"
+        }
+      },
+      "required": [
+        "added",
+        "waited",
+        "transfer"
+      ]
+    },
+    "Transfer": {
+      "description": "One transfer, as every transfer command reports it.\n\n```\nlet t = frostwire::transfer::Transfer::example();\nassert_eq!(t.progress, 0.5);\nassert_eq!(t.eta_seconds, Some(10));\n```",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The id (info hash, lower-case hex).",
+          "type": "string"
+        },
+        "name": {
+          "description": "The torrent's name (the magnet's `dn` or the hash until the metadata arrives).",
+          "type": "string"
+        },
+        "state": {
+          "description": "The state.",
+          "$ref": "#/$defs/TransferState"
+        },
+        "progress": {
+          "description": "Progress from 0.0 to 1.0.",
+          "type": "number",
+          "format": "double"
+        },
+        "total_bytes": {
+          "description": "Bytes wanted (0 until the metadata arrives).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "done_bytes": {
+          "description": "Bytes of the wanted data on disk.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "download_rate": {
+          "description": "Download speed, bytes per second.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "upload_rate": {
+          "description": "Upload speed, bytes per second.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "peers": {
+          "description": "Connected peers (seeds included).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "seeds": {
+          "description": "Connected seeds.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "eta_seconds": {
+          "description": "Estimated seconds left, when it is downloading.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "save_path": {
+          "description": "The folder the files are saved in.",
+          "type": "string"
+        },
+        "magnet": {
+          "description": "The magnet link of the transfer.",
+          "type": "string"
+        },
+        "error": {
+          "description": "The error that stopped it, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "state",
+        "progress",
+        "total_bytes",
+        "done_bytes",
+        "download_rate",
+        "upload_rate",
+        "peers",
+        "seeds",
+        "save_path",
+        "magnet"
+      ]
+    },
+    "TransferState": {
+      "description": "The state of a transfer, as `fw` names it.\n\n```\nuse frostwire::transfer::TransferState;\nassert_eq!(serde_json::to_string(&TransferState::Metadata).unwrap(), \"\\\"metadata\\\"\");\nassert!(TransferState::Seeding.is_complete());\n```",
+      "oneOf": [
+        {
+          "description": "Checking the files on disk.",
+          "type": "string",
+          "const": "checking"
+        },
+        {
+          "description": "Fetching the torrent's metadata from peers (magnet links).",
+          "type": "string",
+          "const": "metadata"
+        },
+        {
+          "description": "Downloading.",
+          "type": "string",
+          "const": "downloading"
+        },
+        {
+          "description": "Every wanted file is complete (some files were skipped).",
+          "type": "string",
+          "const": "finished"
+        },
+        {
+          "description": "Complete and sharing.",
+          "type": "string",
+          "const": "seeding"
+        },
+        {
+          "description": "Paused by the user (`fw pause`).",
+          "type": "string",
+          "const": "paused"
+        },
+        {
+          "description": "Waiting for its turn in the queue.",
+          "type": "string",
+          "const": "queued"
+        },
+        {
+          "description": "Stopped by an error (see `error`).",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "A state this version does not know.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    }
+  }
+}

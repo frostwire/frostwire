@@ -1,0 +1,382 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! End to end through the real `fw` binary and two real engines on loopback: one seeds a
+//! torrent it created, the other downloads it (from the .torrent, a magnet link that needs the
+//! metadata exchange, and a URL), then pause, resume, restart and remove.
+
+mod common;
+
+use common::{HttpServer, Page, TestHome, wait_until, write_payload};
+use predicates::prelude::*;
+use std::path::PathBuf;
+use std::time::Duration;
+
+struct Seeder {
+    home: TestHome,
+    torrent: PathBuf,
+    id: String,
+    port: u16,
+    content: tempfile::TempDir,
+}
+
+fn seeder(size: usize) -> Seeder {
+    let home = TestHome::new();
+    home.start();
+    let content = tempfile::tempdir().unwrap();
+    let dir = content.path().join("album");
+    write_payload(&dir.join("one.bin"), size, 7);
+    write_payload(&dir.join("two.bin"), size / 3, 9);
+    let made = home.ok(&[
+        "create-torrent",
+        dir.to_str().unwrap(),
+        "--no-default-trackers",
+        "--seed",
+    ]);
+    let id = made["created"]["info"]["id"].as_str().unwrap().to_string();
+    assert_eq!(made["seeding"]["id"], id.as_str());
+    let torrent = PathBuf::from(made["created"]["torrent_file"].as_str().unwrap());
+    assert!(
+        wait_until(Duration::from_secs(30), || home.ok(&["show", &id])["state"]
+            == "seeding"),
+        "the seed never became a seed"
+    );
+    let port = home.listen_port();
+    Seeder {
+        home,
+        torrent,
+        id,
+        port,
+        content,
+    }
+}
+
+fn same_files(a: &std::path::Path, b: &std::path::Path) {
+    for f in ["one.bin", "two.bin"] {
+        assert_eq!(
+            std::fs::read(a.join("album").join(f)).unwrap(),
+            std::fs::read(b.join("album").join(f)).unwrap(),
+            "{f} differs"
+        );
+    }
+}
+
+#[test]
+fn a_torrent_file_downloads_from_a_local_seed_and_survives_a_restart() {
+    let seed = seeder(600_000);
+    let peer = format!("127.0.0.1:{}", seed.port);
+    let me = TestHome::new();
+    assert_eq!(me.ok(&["start"])["already_running"], false);
+    assert_eq!(me.ok(&["start"])["already_running"], true);
+    me.fw(&["start"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("already running"));
+
+    let got = me.ok(&[
+        "download",
+        seed.torrent.to_str().unwrap(),
+        "--peer",
+        &peer,
+        "--wait",
+        "--timeout",
+        "120",
+    ]);
+    assert_eq!(got["added"], true);
+    assert_eq!(got["waited"], true);
+    let t = &got["transfer"];
+    assert_eq!(t["id"], seed.id.as_str());
+    assert!(t["state"] == "seeding" || t["state"] == "finished", "{t}");
+    assert_eq!(t["progress"], 1.0);
+    let save = PathBuf::from(t["save_path"].as_str().unwrap());
+    same_files(seed.content.path(), &save);
+
+    // Adding it again changes nothing.
+    let again = me.ok(&["download", seed.torrent.to_str().unwrap()]);
+    assert_eq!(again["added"], false);
+    me.fw(&["download", seed.torrent.to_str().unwrap()])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("already there"));
+
+    let short = &seed.id[..6];
+    let list = me.ok(&["transfers"]);
+    assert_eq!(list["transfers"].as_array().unwrap().len(), 1);
+    me.fw(&["transfers"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("album"));
+    me.fw(&["show", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("magnet"));
+    let magnet = me.ok(&["magnet", "of", short]);
+    assert!(magnet["magnet"].as_str().unwrap().contains(&seed.id));
+
+    let paused = me.ok(&["pause", short]);
+    assert_eq!(paused["state"], "paused", "{paused}");
+    me.fw(&["pause", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("paused"));
+
+    // A restart keeps the transfer and its paused state.
+    let stopped = me.ok(&["stop"]);
+    assert_eq!(stopped["was_running"], true);
+    assert!(!me.path().join("daemon.json").exists());
+    me.start();
+    let back = me.ok(&["show", short]);
+    assert_eq!(back["state"], "paused", "{back}");
+    let resumed = me.ok(&["resume", short]);
+    assert_ne!(resumed["state"], "paused");
+    me.fw(&["resume", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("resumed"));
+    assert!(
+        wait_until(Duration::from_secs(60), || me.ok(&["show", short])["state"]
+            == "seeding"),
+        "the restarted transfer did not find its files again"
+    );
+
+    let status = me.ok(&["status"]);
+    let engine = &status["engine"];
+    assert_eq!(status["running"], true);
+    assert_eq!(engine["transfers"], 1);
+    assert_eq!(engine["dht_running"], false);
+    assert!(engine["listen_port"].as_u64().unwrap() > 0);
+    me.fw(&["status"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("running:"));
+
+    let removed = me.ok(&["remove", short, "--delete-files"]);
+    assert_eq!(removed["files_deleted"], true);
+    assert!(wait_until(Duration::from_secs(10), || !save
+        .join("album")
+        .join("one.bin")
+        .exists()));
+    assert_eq!(me.ok(&["transfers"])["transfers"], serde_json::json!([]));
+    me.fw(&["transfers"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("no transfers"));
+    let (e, code) = me.err(&["show", short]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("not_found", 4));
+    me.fw(&["stop"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("stopped"));
+}
+
+#[test]
+fn a_magnet_link_fetches_its_metadata_from_the_seed() {
+    let seed = seeder(300_000);
+    let me = TestHome::new();
+    me.start();
+    let magnet = format!("magnet:?xt=urn:btih:{}&dn=album", seed.id);
+    let added = me.ok(&[
+        "download",
+        &magnet,
+        "--peer",
+        &format!("127.0.0.1:{}", seed.port),
+        "--paused",
+    ]);
+    assert_eq!(added["transfer"]["state"], "paused");
+    me.ok(&["resume", &seed.id]);
+    let done = me.ok(&["download", &seed.id, "--wait", "--timeout", "120"]);
+    assert_eq!(done["added"], false);
+    assert_eq!(done["transfer"]["progress"], 1.0);
+    same_files(
+        seed.content.path(),
+        &PathBuf::from(done["transfer"]["save_path"].as_str().unwrap()),
+    );
+    // The metadata was saved, so a restart does not need the magnet's peers again.
+    assert!(wait_until(Duration::from_secs(10), || {
+        let _ = me.ok(&["transfers"]);
+        me.path()
+            .join("transfers")
+            .join(format!("{}.torrent", seed.id))
+            .exists()
+    }));
+    let _ = seed.home.ok(&["status"]);
+}
+
+#[test]
+fn a_torrent_url_is_fetched_and_added() {
+    let seed = seeder(200_000);
+    let server = HttpServer::start();
+    server.add(
+        "/album.torrent",
+        Page::new(
+            "application/x-bittorrent",
+            std::fs::read(&seed.torrent).unwrap(),
+        ),
+    );
+    server.add(
+        "/page.html",
+        Page::new("text/html", "<html>not a torrent</html>"),
+    );
+    let me = TestHome::new();
+    me.start();
+    let dir = me.path().join("elsewhere");
+    let got = me.ok(&[
+        "download",
+        &server.url("/album.torrent"),
+        "--dir",
+        dir.to_str().unwrap(),
+        "--peer",
+        &format!("127.0.0.1:{}", seed.port),
+        "-w",
+        "--timeout",
+        "120",
+    ]);
+    assert_eq!(got["transfer"]["save_path"], dir.to_str().unwrap());
+    same_files(seed.content.path(), &dir);
+    let leftovers = std::fs::read_dir(me.path().join("incoming"))
+        .unwrap()
+        .count();
+    assert_eq!(
+        leftovers, 0,
+        "the fetched .torrent is not kept in incoming/"
+    );
+    let (e, code) = me.err(&["download", &server.url("/page.html")]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("invalid_input", 5));
+    let (e, code) = me.err(&["download", &server.url("/missing.torrent")]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("network", 6));
+}
+
+#[test]
+fn errors_from_the_running_engine() {
+    let me = TestHome::new();
+    me.start();
+    let hash = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+    let (e, code) = me.err(&["download", hash, "--wait", "--timeout", "1"]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("timeout", 9));
+    assert!(e["hint"].as_str().unwrap().contains("background"));
+    me.fw(&["download", hash])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("already there"));
+    let (e, code) = me.err(&["pause", "ab"]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("invalid_input", 5));
+    let (e, code) = me.err(&["resume", "ffff"]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("not_found", 4));
+    let (_, code) = me.err(&["download", hash, "--peer", "nope"]);
+    assert_eq!(code, 5);
+    let bad = me.path().join("bad.torrent");
+    std::fs::write(&bad, b"garbage").unwrap();
+    let (e, _) = me.err(&["download", bad.to_str().unwrap()]);
+    assert_eq!(e["code"], "invalid_input");
+    me.fw(&["remove", "c12f"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("files kept"));
+
+    // Two transfers sharing a prefix make it ambiguous.
+    me.ok(&["download", "aaaa111111111111111111111111111111111111"]);
+    me.ok(&["download", "aaaa222222222222222222222222222222222222"]);
+    let (e, code) = me.err(&["pause", "aaaa"]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("conflict", 8));
+    me.ok(&["pause", "aaaa1"]);
+
+    // Settings reach the running engine.
+    let set = me.ok(&["settings", "set", "upload_limit", "1M"]);
+    assert_eq!(set["applied_to_engine"], true);
+    me.fw(&["settings", "set", "upload_limit", "0"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("applied"));
+    let reset = me.ok(&["settings", "reset", "upload_limit"]);
+    assert_eq!(reset["applied_to_engine"], true);
+
+    // VPN-Drop protection holds BitTorrent back exactly when there is no VPN.
+    me.ok(&["settings", "set", "vpn_required", "on"]);
+    let s = me.ok(&["status"]);
+    assert_eq!(s["engine"]["vpn_required"], true);
+    assert_eq!(s["engine"]["vpn_blocked"], !frostwire::vpn::detect().active);
+    me.fw(&["status"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("VPN-Drop protection on"));
+    me.ok(&["settings", "set", "vpn_required", "off"]);
+    assert_eq!(me.ok(&["status"])["engine"]["vpn_blocked"], false);
+
+    // I2P through a (fake) router reaches the engine's settings.
+    let sam = common::fake_sam("HELLO REPLY RESULT=OK VERSION=3.3\n").to_string();
+    let on = me.ok(&["i2p", "start", "--port", &sam]);
+    assert_eq!(on["engine_running"], true);
+    assert_eq!(me.ok(&["status"])["engine"]["i2p_enabled"], true);
+    me.fw(&["status"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("I2P        on"));
+    me.ok(&["i2p", "stop"]);
+
+    // A second engine for the same home is refused.
+    let out = me
+        .fw(&["--json", "start", "--foreground"])
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["data"]["already_running"], true, "{v}");
+    let out = me.fw(&["--json", "daemon"]).output().unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["error"]["code"], "conflict", "{v}");
+}
+
+#[test]
+fn a_wrong_token_or_a_stale_daemon_file_is_handled() {
+    let me = TestHome::new();
+    me.start();
+    let file = me.path().join("daemon.json");
+    let real = std::fs::read_to_string(&file).unwrap();
+    let mut info: serde_json::Value = serde_json::from_str(&real).unwrap();
+    info["token"] = "0".repeat(32).into();
+    std::fs::write(&file, info.to_string()).unwrap();
+    let (e, code) = me.err(&["transfers"]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("conflict", 8));
+    std::fs::write(&file, &real).unwrap();
+    me.ok(&["stop"]);
+
+    // A daemon.json left by a crash points nowhere: commands say "not running", start cleans up.
+    info["port"] = common::free_port().into();
+    std::fs::write(&file, info.to_string()).unwrap();
+    let (e, _) = me.err(&["transfers"]);
+    assert_eq!(e["code"], "daemon_not_running");
+    std::fs::write(&file, "not json").unwrap();
+    let (e, _) = me.err(&["transfers"]);
+    assert_eq!(e["code"], "daemon_not_running");
+    me.start();
+    me.ok(&["stop"]);
+    std::fs::write(&file, info.to_string()).unwrap();
+    assert_eq!(me.ok(&["stop"])["was_running"], false);
+    assert!(!file.exists(), "stop removes a stale daemon.json");
+}
+
+#[test]
+fn the_engine_runs_in_the_foreground() {
+    let me = TestHome::new();
+    let child = std::process::Command::new(assert_cmd::cargo::cargo_bin("fw"))
+        .args([
+            "--json",
+            "--home",
+            me.path().to_str().unwrap(),
+            "start",
+            "--foreground",
+        ])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    assert!(wait_until(Duration::from_secs(30), || me
+        .json(&["status"])
+        .0["data"]["running"]
+        == true));
+    me.ok(&["stop"]);
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["data"]["foreground"], true, "{v}");
+}

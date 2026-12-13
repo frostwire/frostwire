@@ -1,0 +1,179 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Search engines: parsers on fixtures, and `fw search` against a local server.
+
+mod common;
+
+use common::{HttpServer, Page, TestHome, fixture};
+use frostwire::search::{Engine, SearchResult, merge};
+
+fn read(name: &str) -> String {
+    std::fs::read_to_string(fixture(name)).unwrap()
+}
+
+#[test]
+fn apibay_rows_are_read_and_bad_rows_skipped() {
+    let r = Engine::ApiBay.parse(&read("apibay.json"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(r[0].name, "Sintel (2010) 1080p");
+    assert_eq!(r[0].info_hash, "08ada5a7a6183aae1e09d831df6748d566095a10");
+    assert_eq!(r[0].seeds, 57);
+    assert_eq!(r[0].size_bytes, 1_398_585_163);
+    assert_eq!(r[0].created_at, Some(1_700_000_000));
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://thepiratebay.org/description.php?id=76239893")
+    );
+    assert!(frostwire::magnet::Magnet::parse(&r[0].magnet).is_ok());
+    assert_eq!(r[1].created_at, None);
+    assert_eq!(r[2].seeds, 0, "negative numbers are 0");
+    assert_eq!(r[2].size_bytes, u64::MAX, "numbers past u64 saturate");
+}
+
+#[test]
+fn apibay_no_results_row_is_dropped() {
+    assert_eq!(Engine::ApiBay.parse(&read("apibay_none.json")).len(), 0);
+    assert_eq!(Engine::ApiBay.parse("{}").len(), 0);
+}
+
+#[test]
+fn torrentscsv_rows_are_read() {
+    let r = Engine::TorrentsCsv.parse(&read("torrentscsv.json"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(r[0].seeds, 474);
+    assert_eq!(r[0].size_bytes, 276_445_467);
+    assert_eq!(r[0].created_at, Some(1_385_932_800));
+    assert_eq!(r[1].info_hash, "c344a3ce02b06716a515e59a0277524d202cbba2");
+    assert_eq!(
+        r[2].magnet,
+        "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&dn=with%20magnet"
+    );
+    assert_eq!(Engine::TorrentsCsv.parse("[]").len(), 0);
+    assert_eq!(
+        Engine::TorrentsCsv
+            .parse(
+                r#"{"results":[{"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","title":"t"}]}"#
+            )
+            .len(),
+        1
+    );
+    assert_eq!(Engine::TorrentsCsv.parse(r#"{"x":1}"#).len(), 0);
+}
+
+#[test]
+fn names_are_cut_at_150_characters() {
+    let body = format!(
+        r#"[{{"name":"{}","info_hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a"}}]"#,
+        "n".repeat(400)
+    );
+    assert_eq!(Engine::ApiBay.parse(&body)[0].name.chars().count(), 150);
+}
+
+#[test]
+fn merging_keeps_the_best_copy_and_the_limit() {
+    let mk = |hash: &str, seeds| SearchResult {
+        info_hash: hash.into(),
+        seeds,
+        ..SearchResult::example()
+    };
+    let m = merge(vec![mk("a", 1), mk("b", 5), mk("a", 9), mk("c", 3)], 2);
+    assert_eq!(
+        m.iter()
+            .map(|r| (r.info_hash.as_str(), r.seeds))
+            .collect::<Vec<_>>(),
+        vec![("a", 9), ("b", 5)]
+    );
+}
+
+#[test]
+fn engines_are_found_by_name() {
+    assert_eq!(Engine::from_name(" APIBAY "), Some(Engine::ApiBay));
+    assert_eq!(Engine::ALL.len(), 2);
+}
+
+#[test]
+fn fw_search_merges_both_engines_from_a_mirror() {
+    let server = HttpServer::start();
+    server.add(
+        "/q.php?q=sintel%20movie&cat=0",
+        Page::new("application/json", read("apibay.json")),
+    );
+    server.add(
+        "/service/search?q=sintel%20movie&size=50",
+        Page::new("application/json", read("torrentscsv.json")),
+    );
+    let home = TestHome::bare();
+    let out = home
+        .fw(&["--json", "search", "sintel", "movie"])
+        .env("FW_SEARCH_APIBAY_URL", server.url(""))
+        .env("FW_SEARCH_TORRENTSCSV_URL", server.url("/"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let results = v["data"]["results"].as_array().unwrap();
+    assert_eq!(v["data"]["query"], "sintel movie");
+    assert_eq!(results[0]["seeds"], 474, "most seeds first: {v}");
+    let hashes: Vec<&str> = results
+        .iter()
+        .map(|r| r["info_hash"].as_str().unwrap())
+        .collect();
+    let mut unique = hashes.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(unique.len(), hashes.len(), "one result per hash");
+    assert_eq!(v["data"]["engines"].as_array().unwrap().len(), 2);
+
+    let human = home
+        .fw(&["search", "-e", "apibay", "-n", "1", "sintel", "movie"])
+        .env("FW_SEARCH_APIBAY_URL", server.url(""))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&human.stdout);
+    assert!(
+        text.contains("Sintel (2010) 1080p") && text.contains("fw download"),
+        "{text}"
+    );
+}
+
+#[test]
+fn fw_search_reports_failures() {
+    let server = HttpServer::start();
+    let home = TestHome::bare();
+    let (v, code) = {
+        let out = home
+            .fw(&["--json", "search", "--timeout", "3", "nothing"])
+            .env("FW_SEARCH_APIBAY_URL", server.url(""))
+            .env("FW_SEARCH_TORRENTSCSV_URL", server.url(""))
+            .output()
+            .unwrap();
+        (
+            serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap(),
+            out.status.code().unwrap(),
+        )
+    };
+    assert_eq!(code, 6, "{v}");
+    assert_eq!(v["error"]["code"], "network");
+    server.add("/q.php?q=half&cat=0", Page::new("application/json", "[]"));
+    let out = home
+        .fw(&["search", "half"])
+        .env("FW_SEARCH_APIBAY_URL", server.url(""))
+        .env("FW_SEARCH_TORRENTSCSV_URL", server.url(""))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success());
+    assert!(
+        text.contains("no results") && text.contains("torrentscsv failed"),
+        "{text}"
+    );
+    let (e, code) = home.err(&["search", "-e", "bogus", "x"]);
+    assert_eq!(code, 5);
+    assert!(e["hint"].as_str().unwrap().contains("apibay"));
+}

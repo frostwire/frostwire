@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw video info --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/VideoInfo"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "VideoInfo": {
+      "description": "What `fw video --info` reports about a page.\n\n```\nlet v = frostwire::video::VideoInfo { title: \"t\".into(), id: \"1\".into(), extractor: \"generic\".into(), webpage_url: \"https://x\".into(), duration_seconds: None, thumbnail: None, uploader: None, formats: vec![] };\nassert!(v.formats.is_empty());\n```",
+      "type": "object",
+      "properties": {
+        "title": {
+          "description": "The title.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The site's id of the media.",
+          "type": "string"
+        },
+        "extractor": {
+          "description": "The extractor that understood the page.",
+          "type": "string"
+        },
+        "webpage_url": {
+          "description": "The page URL.",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "description": "Length in seconds.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "thumbnail": {
+          "description": "Thumbnail URL.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uploader": {
+          "description": "Who uploaded it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "formats": {
+          "description": "The formats, worst to best.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FormatInfo"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "id",
+        "extractor",
+        "webpage_url",
+        "formats"
+      ]
+    },
+    "FormatInfo": {
+      "description": "One downloadable format, as `fw video --info` lists it.\n\n```\nlet f = frostwire::video::FormatInfo { format_id: \"18\".into(), ext: \"mp4\".into(), width: Some(640), height: Some(360), vcodec: \"avc1\".into(), acodec: \"mp4a\".into(), filesize: None, note: None };\nassert_eq!(f.height, Some(360));\n```",
+      "type": "object",
+      "properties": {
+        "format_id": {
+          "description": "The format id.",
+          "type": "string"
+        },
+        "ext": {
+          "description": "The file extension.",
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in pixels (video).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "height": {
+          "description": "Height in pixels (video).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "vcodec": {
+          "description": "Video codec (`none` for audio only).",
+          "type": "string"
+        },
+        "acodec": {
+          "description": "Audio codec (`none` for video only).",
+          "type": "string"
+        },
+        "filesize": {
+          "description": "Size in bytes, exact or approximate, when known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "note": {
+          "description": "The site's note (`720p`, `audio only`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "format_id",
+        "ext",
+        "vcodec",
+        "acodec"
+      ]
+    }
+  }
+}

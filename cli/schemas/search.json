@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw search --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/SearchReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "SearchReport": {
+      "description": "The answer of `fw search`.\n\n```\nlet s = frostwire::search::SearchReport { query: \"q\".into(), results: vec![], engines: vec![] };\nassert_eq!(s.query, \"q\");\n```",
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "The query.",
+          "type": "string"
+        },
+        "results": {
+          "description": "The merged results.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchResult"
+          }
+        },
+        "engines": {
+          "description": "What each engine did.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EngineReport"
+          }
+        }
+      },
+      "required": [
+        "query",
+        "results",
+        "engines"
+      ]
+    },
+    "SearchResult": {
+      "description": "One search result.\n\n```\nlet r = frostwire::search::SearchResult::example();\nassert!(r.magnet.starts_with(\"magnet:?\"));\n```",
+      "type": "object",
+      "properties": {
+        "engine": {
+          "description": "The engine that found it (`apibay`, `torrentscsv`).",
+          "type": "string"
+        },
+        "name": {
+          "description": "The torrent's name.",
+          "type": "string"
+        },
+        "size_bytes": {
+          "description": "Size in bytes (0 when unknown).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "seeds": {
+          "description": "Seeds the engine reports.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "info_hash": {
+          "description": "The info hash, lower-case hex.",
+          "type": "string"
+        },
+        "magnet": {
+          "description": "A magnet link to give to `fw download`.",
+          "type": "string"
+        },
+        "details_url": {
+          "description": "The engine's page about it, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "description": "When it was published, Unix seconds, when known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "engine",
+        "name",
+        "size_bytes",
+        "seeds",
+        "info_hash",
+        "magnet"
+      ]
+    },
+    "EngineReport": {
+      "description": "What one engine did, for the report.\n\n```\nlet e = frostwire::search::EngineReport { engine: \"apibay\".into(), results: 3, error: None };\nassert_eq!(e.results, 3);\n```",
+      "type": "object",
+      "properties": {
+        "engine": {
+          "description": "The engine.",
+          "type": "string"
+        },
+        "results": {
+          "description": "How many results it gave.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "error": {
+          "description": "Why it failed, when it did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "engine",
+        "results"
+      ]
+    }
+  }
+}
