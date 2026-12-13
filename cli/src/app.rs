@@ -471,14 +471,18 @@ fn stop(home: &Home) -> Result<Done> {
             },
             "the FrostWire engine stopped; transfers resume at the next `fw start`".into(),
         ),
-        Err(e) if e.code == ErrorCode::DaemonNotRunning => done(
-            "stop",
-            &StopReport {
-                was_running: false,
-                pid: None,
-            },
-            "the FrostWire engine was not running".into(),
-        ),
+        Err(e) if e.code == ErrorCode::DaemonNotRunning => {
+            // A daemon.json nobody answers for was left by a crash: clean it up.
+            let _ = std::fs::remove_file(home.daemon_file());
+            done(
+                "stop",
+                &StopReport {
+                    was_running: false,
+                    pid: None,
+                },
+                "the FrostWire engine was not running".into(),
+            )
+        }
         Err(e) => Err(e),
     }
 }

@@ -246,7 +246,7 @@ pub struct VideoArgs {
 pub struct CreateArgs {
     /// The file or folder to share.
     pub path: PathBuf,
-    /// Where to write the .torrent (default: <name>.torrent next to the content).
+    /// Where to write the .torrent (default: NAME.torrent next to the content).
     #[arg(long, short = 'o', value_name = "FILE")]
     pub output: Option<PathBuf>,
     /// A tracker URL; repeat for more (added before FrostWire's default trackers).

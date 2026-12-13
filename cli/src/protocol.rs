@@ -131,7 +131,7 @@ pub struct Envelope {
 /// The engine's answer: the data of a success, or an error.
 ///
 /// ```
-/// let ok = frostwire::protocol::Reply::Ok { data: serde_json::json!({"a": 1}) };
+/// let ok = frostwire::protocol::Reply::ok(serde_json::json!({"a": 1}));
 /// assert_eq!(serde_json::to_string(&ok).unwrap(), r#"{"ok":true,"data":{"a":1}}"#);
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

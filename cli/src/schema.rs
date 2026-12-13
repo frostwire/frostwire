@@ -13,7 +13,8 @@
 //! let all = frostwire::schema::schemas();
 //! assert!(all.contains_key("transfers"));
 //! assert!(all.contains_key("error"));
-//! assert_eq!(all["transfers"]["title"], "Envelope_for_TransfersReport");
+//! assert_eq!(all["transfers"]["title"], "fw transfers --json");
+//! assert_eq!(all["error"]["title"], "fw --json (failure)");
 //! ```
 
 use crate::app::{
@@ -71,6 +72,16 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
     ];
     entries
         .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
+        .map(|(name, mut schema)| {
+            let title = if name == "error" {
+                "fw --json (failure)".to_string()
+            } else {
+                format!("fw {} --json", name.replace('.', " "))
+            };
+            if let Some(map) = schema.as_object_mut() {
+                map.insert("title".into(), serde_json::Value::String(title));
+            }
+            (name.to_string(), schema)
+        })
         .collect()
 }
