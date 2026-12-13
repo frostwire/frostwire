@@ -1,0 +1,691 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The BitTorrent engine: one libtorrent session (through `frostwire-rlibtorrent`) owned by
+//! the background process, plus the records that let transfers survive restarts.
+//!
+//! Each transfer has `transfers/<id>.json` (where it saves, whether the user paused it, the
+//! magnet link) and, once the metadata is known, `transfers/<id>.torrent`. When the engine
+//! starts it adds them all back; libtorrent checks the files already on disk, so finished
+//! pieces are not downloaded again.
+//!
+//! ```
+//! use frostwire::{engine::settings_pack, settings::Settings};
+//! let mut s = Settings::default();
+//! s.listen_interfaces = "127.0.0.1:0".into();
+//! let pack = settings_pack(&s).unwrap();
+//! assert_eq!(pack.get_str(rlibtorrent::settings::strings::LISTEN_INTERFACES).unwrap(), "127.0.0.1:0");
+//! ```
+
+use crate::error::{ErrorCode, FwError, Result};
+use crate::magnet::Magnet;
+use crate::paths::{Home, write_atomic};
+use crate::protocol::AddSource;
+use crate::settings::Settings;
+use crate::transfer::{IdMatch, Transfer, derive_state, eta, resolve_id};
+use rlibtorrent::{
+    AddTorrentParams, RemoveFlags, SessionManager, SettingsPack, TorrentFlags, TorrentHandle,
+    settings,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, RwLock};
+use std::time::Instant;
+
+/// The user agent the engine announces.
+///
+/// ```
+/// assert!(frostwire::engine::user_agent().starts_with("FrostWire CLI/"));
+/// ```
+#[must_use]
+pub fn user_agent() -> String {
+    format!(
+        "FrostWire CLI/{} libtorrent/{}",
+        env!("CARGO_PKG_VERSION"),
+        rlibtorrent::libtorrent_version()
+    )
+}
+
+/// The libtorrent settings for `fw`'s settings.
+///
+/// # Errors
+/// [`ErrorCode::Engine`] when libtorrent refuses a setting.
+///
+/// ```
+/// use frostwire::{engine::settings_pack, settings::Settings};
+/// let mut s = Settings::default();
+/// s.listen_port = 6881;
+/// s.download_limit = 1024;
+/// let pack = settings_pack(&s).unwrap();
+/// assert_eq!(pack.get_str(rlibtorrent::settings::strings::LISTEN_INTERFACES).unwrap(), "0.0.0.0:6881,[::]:6881");
+/// assert_eq!(pack.get_int(rlibtorrent::settings::ints::DOWNLOAD_RATE_LIMIT).unwrap(), 1024);
+/// ```
+pub fn settings_pack(s: &Settings) -> Result<SettingsPack> {
+    let mut p = SettingsPack::new();
+    let interfaces = if s.listen_interfaces.trim().is_empty() {
+        format!("0.0.0.0:{0},[::]:{0}", s.listen_port)
+    } else {
+        s.listen_interfaces.trim().to_string()
+    };
+    p.set_str(settings::strings::LISTEN_INTERFACES, &interfaces)?;
+    p.set_str(
+        settings::strings::PEER_FINGERPRINT,
+        &SessionManager::peer_fingerprint("FW"),
+    )?;
+    p.set_str(settings::strings::USER_AGENT, &user_agent())?;
+    p.set_int(
+        settings::ints::DOWNLOAD_RATE_LIMIT,
+        i64::try_from(s.download_limit).unwrap_or(i64::MAX),
+    )?;
+    p.set_int(
+        settings::ints::UPLOAD_RATE_LIMIT,
+        i64::try_from(s.upload_limit).unwrap_or(i64::MAX),
+    )?;
+    p.set_int(
+        settings::ints::CONNECTIONS_LIMIT,
+        i64::from(s.max_connections),
+    )?;
+    p.set_bool(settings::bools::ENABLE_DHT, s.dht)?;
+    p.set_bool(settings::bools::ENABLE_LSD, s.lsd)?;
+    p.set_bool(settings::bools::ENABLE_UPNP, s.upnp)?;
+    p.set_bool(settings::bools::ENABLE_NATPMP, s.natpmp)?;
+    // Loopback peers (tests, a seed on the same machine) count as different peers.
+    p.set_bool(settings::bools::ALLOW_MULTIPLE_CONNECTIONS_PER_IP, true)?;
+    if s.i2p.enabled {
+        p.set_str(settings::strings::I2P_HOSTNAME, &s.i2p.host)?;
+        p.set_int(settings::ints::I2P_PORT, i64::from(s.i2p.port))?;
+        p.set_bool(settings::bools::ALLOW_I2P_MIXED, s.i2p.allow_mixed)?;
+    } else {
+        p.set_str(settings::strings::I2P_HOSTNAME, "")?;
+    }
+    Ok(p)
+}
+
+/// The persisted record of one transfer (`transfers/<id>.json`).
+///
+/// ```
+/// let r = frostwire::engine::Record { magnet: "magnet:?xt=urn:btih:00".into(), save_dir: "/tmp".into(), paused: false, added_at: 0 };
+/// assert!(!r.paused);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Record {
+    /// The transfer's magnet link (used when no `.torrent` was saved yet).
+    pub magnet: String,
+    /// Where it saves.
+    pub save_dir: PathBuf,
+    /// Whether the user paused it.
+    pub paused: bool,
+    /// When it was added, Unix seconds.
+    pub added_at: u64,
+}
+
+/// What `fw status` reports about the engine.
+///
+/// ```
+/// let s = frostwire::engine::EngineStatus::example();
+/// assert!(s.running);
+/// ```
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts reported as JSON"
+)]
+pub struct EngineStatus {
+    /// Always `true` (a stopped engine answers nothing).
+    pub running: bool,
+    /// The engine's process id.
+    pub pid: u32,
+    /// The `fw` version.
+    pub version: String,
+    /// The libtorrent version.
+    pub libtorrent_version: String,
+    /// Seconds since the engine started.
+    pub uptime_seconds: u64,
+    /// The home directory.
+    pub home: String,
+    /// The default save folder.
+    pub save_dir: String,
+    /// The BitTorrent listen port (0 while not listening).
+    pub listen_port: u16,
+    /// Whether the DHT runs.
+    pub dht_running: bool,
+    /// Nodes in the DHT routing table.
+    pub dht_nodes: u64,
+    /// Number of transfers.
+    pub transfers: usize,
+    /// Session download speed, bytes per second.
+    pub download_rate: u64,
+    /// Session upload speed, bytes per second.
+    pub upload_rate: u64,
+    /// Whether VPN-Drop protection is on.
+    pub vpn_required: bool,
+    /// Whether BitTorrent is held back because VPN-Drop protection found no VPN.
+    pub vpn_blocked: bool,
+    /// Whether the session uses the I2P router.
+    pub i2p_enabled: bool,
+}
+
+impl EngineStatus {
+    /// A filled-in status for documentation and tests.
+    ///
+    /// ```
+    /// assert_eq!(frostwire::engine::EngineStatus::example().transfers, 1);
+    /// ```
+    #[must_use]
+    pub fn example() -> Self {
+        EngineStatus {
+            running: true,
+            pid: 42,
+            version: env!("CARGO_PKG_VERSION").into(),
+            libtorrent_version: "2.1.0".into(),
+            uptime_seconds: 5,
+            home: "/home/me/.local/share/frostwire-cli".into(),
+            save_dir: "/home/me/FrostWire/Torrent Data".into(),
+            listen_port: 6881,
+            dht_running: true,
+            dht_nodes: 120,
+            transfers: 1,
+            download_rate: 1000,
+            upload_rate: 10,
+            vpn_required: false,
+            vpn_blocked: false,
+            i2p_enabled: false,
+        }
+    }
+}
+
+/// The answer to an add.
+///
+/// ```
+/// let r = frostwire::engine::AddResult { added: true, transfer: frostwire::transfer::Transfer::example() };
+/// assert!(r.added);
+/// ```
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct AddResult {
+    /// `false` when the transfer already existed (it is returned as it is).
+    pub added: bool,
+    /// The transfer.
+    pub transfer: Transfer,
+}
+
+/// The answer to a remove.
+///
+/// ```
+/// let r = frostwire::engine::RemoveResult { id: "ab".into(), name: "x".into(), files_deleted: false };
+/// assert!(!r.files_deleted);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RemoveResult {
+    /// The removed transfer's id.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// Whether its files were deleted too.
+    pub files_deleted: bool,
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn clamp_u64(v: i64) -> u64 {
+    u64::try_from(v).unwrap_or(0)
+}
+
+fn clamp_u32(v: i32) -> u32 {
+    u32::try_from(v).unwrap_or(0)
+}
+
+/// Builds a [`Transfer`] from a torrent handle.
+///
+/// # Errors
+/// [`ErrorCode::Engine`] when libtorrent cannot report the status.
+pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
+    let s = handle.status()?;
+    let id = s.info_hash.to_hex();
+    let magnet = handle.make_magnet_uri().unwrap_or_default();
+    let name = if s.name.is_empty() {
+        Magnet::parse(&magnet)
+            .ok()
+            .and_then(|m| m.name)
+            .unwrap_or_else(|| id.clone())
+    } else {
+        s.name.clone()
+    };
+    let total = clamp_u64(s.total_wanted);
+    let done = clamp_u64(s.total_wanted_done);
+    let rate = u64::from(clamp_u32(s.download_payload_rate));
+    let state = derive_state(
+        s.state,
+        s.flags.contains(TorrentFlags::PAUSED),
+        s.flags.contains(TorrentFlags::AUTO_MANAGED),
+        &s.error,
+    );
+    Ok(Transfer {
+        id,
+        name,
+        state,
+        progress: f64::from(s.progress.clamp(0.0, 1.0)),
+        total_bytes: total,
+        done_bytes: done,
+        download_rate: rate,
+        upload_rate: u64::from(clamp_u32(s.upload_payload_rate)),
+        peers: clamp_u32(s.num_peers),
+        seeds: clamp_u32(s.num_seeds),
+        eta_seconds: if state == crate::transfer::TransferState::Downloading {
+            eta(total, done, rate)
+        } else {
+            None
+        },
+        save_path: s.save_path.clone(),
+        magnet,
+        error: (!s.error.is_empty()).then(|| s.error.clone()),
+    })
+}
+
+/// The running engine.
+pub struct Engine {
+    home: Home,
+    settings: Mutex<Settings>,
+    manager: RwLock<Option<SessionManager>>,
+    started: Instant,
+    vpn_blocked: AtomicBool,
+}
+
+impl Engine {
+    /// Starts a session with the settings in `home` and adds back the saved transfers.
+    ///
+    /// # Errors
+    /// [`ErrorCode::Engine`] when libtorrent cannot start, [`ErrorCode::Io`] when the home
+    /// cannot be created.
+    pub fn start(home: Home) -> Result<Self> {
+        home.ensure()?;
+        let s = Settings::load(&home)?;
+        let manager = SessionManager::start(&settings_pack(&s)?)?;
+        let engine = Engine {
+            home,
+            settings: Mutex::new(s),
+            manager: RwLock::new(Some(manager)),
+            started: Instant::now(),
+            vpn_blocked: AtomicBool::new(false),
+        };
+        engine.restore();
+        Ok(engine)
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&SessionManager) -> Result<T>) -> Result<T> {
+        let guard = self
+            .manager
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match guard.as_ref() {
+            Some(m) => f(m),
+            None => Err(FwError::new(ErrorCode::Engine, "the engine is stopping")),
+        }
+    }
+
+    fn settings(&self) -> Settings {
+        self.settings
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    fn record_path(&self, id: &str) -> PathBuf {
+        self.home.transfers_dir().join(format!("{id}.json"))
+    }
+
+    fn torrent_path(&self, id: &str) -> PathBuf {
+        self.home.transfers_dir().join(format!("{id}.torrent"))
+    }
+
+    fn read_record(&self, id: &str) -> Option<Record> {
+        let bytes = std::fs::read(self.record_path(id)).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    fn write_record(&self, id: &str, record: &Record) -> Result<()> {
+        std::fs::create_dir_all(self.home.transfers_dir())
+            .map_err(|e| FwError::io("creating the transfers folder", &e))?;
+        let bytes = serde_json::to_vec_pretty(record)
+            .map_err(|e| FwError::internal(format!("encoding a transfer record: {e}")))?;
+        write_atomic(&self.record_path(id), &bytes, true)
+    }
+
+    /// Adds back every saved transfer; a record that cannot be added is logged and skipped.
+    fn restore(&self) {
+        let Ok(entries) = std::fs::read_dir(self.home.transfers_dir()) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let Some(id) = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            let Some(record) = self.read_record(&id) else {
+                eprintln!("fw daemon: skipping unreadable record {}", path.display());
+                continue;
+            };
+            let torrent = self.torrent_path(&id);
+            let params = if torrent.is_file() {
+                AddTorrentParams::from_file(&torrent)
+            } else {
+                AddTorrentParams::from_magnet(&record.magnet)
+            };
+            let result = params.map_err(FwError::from).and_then(|mut p| {
+                p.set_save_path(&record.save_dir.to_string_lossy())?;
+                if record.paused {
+                    let flags = (p.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED;
+                    p.set_flags(flags);
+                }
+                self.with(|m| Ok(m.session().add_torrent(&p)?))
+            });
+            if let Err(e) = result {
+                eprintln!("fw daemon: could not restore {id}: {e}");
+            }
+        }
+    }
+
+    /// The engine's status.
+    ///
+    /// # Errors
+    /// [`ErrorCode::Engine`] while the engine stops.
+    pub fn status(&self) -> Result<EngineStatus> {
+        let s = self.settings();
+        self.with(|m| {
+            let stats = m.stats();
+            Ok(EngineStatus {
+                running: true,
+                pid: std::process::id(),
+                version: env!("CARGO_PKG_VERSION").into(),
+                libtorrent_version: rlibtorrent::libtorrent_version(),
+                uptime_seconds: self.started.elapsed().as_secs(),
+                home: self.home.root().display().to_string(),
+                save_dir: s.save_dir.display().to_string(),
+                listen_port: m.session().listen_port(),
+                dht_running: m.session().is_dht_running(),
+                dht_nodes: clamp_u64(stats.dht_nodes),
+                transfers: m.session().torrents().len(),
+                download_rate: clamp_u64(stats.download_rate),
+                upload_rate: clamp_u64(stats.upload_rate),
+                vpn_required: s.vpn_required,
+                vpn_blocked: self.vpn_blocked.load(Ordering::SeqCst),
+                i2p_enabled: s.i2p.enabled,
+            })
+        })
+    }
+
+    /// Adds a transfer (or returns the existing one with the same info hash).
+    ///
+    /// # Errors
+    /// [`ErrorCode::InvalidInput`] for an unreadable torrent, [`ErrorCode::Engine`] when
+    /// libtorrent refuses it.
+    pub fn add(
+        &self,
+        source: &AddSource,
+        save_dir: Option<&Path>,
+        peers: &[String],
+        paused: bool,
+    ) -> Result<AddResult> {
+        let (mut params, magnet, bytes) = match source {
+            AddSource::Magnet(uri) => {
+                let m = Magnet::parse(uri)?;
+                let p = AddTorrentParams::from_magnet(uri).map_err(|e| {
+                    FwError::invalid(format!("libtorrent cannot read the magnet link: {e}"))
+                })?;
+                (p, m.to_uri(), None)
+            }
+            AddSource::TorrentFile(path) => {
+                let bytes = std::fs::read(path)
+                    .map_err(|e| FwError::io(&format!("reading {}", path.display()), &e))?;
+                let p = AddTorrentParams::from_bytes(&bytes).map_err(|e| {
+                    FwError::invalid(format!(
+                        "{} is not a valid .torrent file: {e}",
+                        path.display()
+                    ))
+                })?;
+                let magnet = p
+                    .torrent_info()
+                    .map(|i| i.make_magnet_uri())
+                    .unwrap_or_default();
+                (p, magnet, Some(bytes))
+            }
+        };
+        let id = params.info_hash().to_hex();
+        if let Some(existing) = self.with(|m| Ok(m.session().find_torrent(params.info_hash())))? {
+            return Ok(AddResult {
+                added: false,
+                transfer: transfer_of(&existing)?,
+            });
+        }
+        let dir = save_dir.map_or_else(|| self.settings().save_dir, Path::to_path_buf);
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| FwError::io(&format!("creating {}", dir.display()), &e))?;
+        params.set_save_path(&dir.to_string_lossy())?;
+        if paused {
+            let flags = (params.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED;
+            params.set_flags(flags);
+        }
+        for peer in peers {
+            let (host, port) = crate::input::parse_peer(peer)?;
+            params.add_peer(&host, port)?;
+        }
+        if let Some(bytes) = &bytes {
+            std::fs::create_dir_all(self.home.transfers_dir())
+                .map_err(|e| FwError::io("creating the transfers folder", &e))?;
+            write_atomic(&self.torrent_path(&id), bytes, true)?;
+        }
+        self.write_record(
+            &id,
+            &Record {
+                magnet,
+                save_dir: dir,
+                paused,
+                added_at: now_secs(),
+            },
+        )?;
+        let handle = self.with(|m| Ok(m.session().add_torrent(&params)?))?;
+        for peer in peers {
+            if let Ok((host, port)) = crate::input::parse_peer(peer) {
+                let _ = handle.connect_peer(&host, port, 0, 0);
+            }
+        }
+        Ok(AddResult {
+            added: true,
+            transfer: transfer_of(&handle)?,
+        })
+    }
+
+    fn handles(&self) -> Result<Vec<TorrentHandle>> {
+        self.with(|m| Ok(m.session().torrents()))
+    }
+
+    fn find(&self, prefix: &str) -> Result<TorrentHandle> {
+        let handles = self.handles()?;
+        let ids: Vec<String> = handles
+            .iter()
+            .map(|h| h.info_hash().map(|i| i.to_hex()).unwrap_or_default())
+            .collect();
+        match resolve_id(prefix, ids.iter().map(String::as_str)) {
+            IdMatch::One(id) => {
+                let index = ids.iter().position(|i| *i == id).unwrap_or_default();
+                handles
+                    .into_iter()
+                    .nth(index)
+                    .ok_or_else(|| FwError::internal("transfer vanished"))
+            }
+            IdMatch::None => Err(FwError::new(
+                ErrorCode::NotFound,
+                format!("no transfer has the id `{prefix}`"),
+            )
+            .with_hint("list the transfers and their ids with `fw transfers`")),
+            IdMatch::Ambiguous(many) => Err(FwError::new(
+                ErrorCode::Conflict,
+                format!("`{prefix}` matches {} transfers", many.len()),
+            )
+            .with_hint("type more characters of the id")),
+            IdMatch::TooShort => Err(FwError::invalid(format!(
+                "`{prefix}` is too short to be a transfer id"
+            ))
+            .with_hint("use at least 4 characters of the id shown by `fw transfers`")),
+        }
+    }
+
+    /// Saves the `.torrent` of a magnet transfer once its metadata arrived.
+    fn remember_metadata(&self, handle: &TorrentHandle, id: &str) {
+        let path = self.torrent_path(id);
+        if path.exists() || !self.record_path(id).exists() {
+            return;
+        }
+        if let Ok(Some(info)) = handle.torrent_file_with_hashes() {
+            let _ = write_atomic(&path, &info.to_torrent_bytes(), true);
+        }
+    }
+
+    /// Every transfer, in the session's order.
+    ///
+    /// # Errors
+    /// [`ErrorCode::Engine`] when libtorrent cannot report a status.
+    pub fn list(&self) -> Result<Vec<Transfer>> {
+        let mut out = Vec::new();
+        for h in self.handles()? {
+            if !h.is_valid() {
+                continue;
+            }
+            let t = transfer_of(&h)?;
+            if t.total_bytes > 0 {
+                self.remember_metadata(&h, &t.id);
+            }
+            out.push(t);
+        }
+        Ok(out)
+    }
+
+    /// One transfer by id or prefix.
+    ///
+    /// # Errors
+    /// [`ErrorCode::NotFound`], [`ErrorCode::Conflict`] for an ambiguous prefix.
+    pub fn get(&self, id: &str) -> Result<Transfer> {
+        let h = self.find(id)?;
+        let t = transfer_of(&h)?;
+        if t.total_bytes > 0 {
+            self.remember_metadata(&h, &t.id);
+        }
+        Ok(t)
+    }
+
+    fn set_paused_record(&self, id: &str, paused: bool) {
+        if let Some(mut r) = self.read_record(id) {
+            r.paused = paused;
+            let _ = self.write_record(id, &r);
+        }
+    }
+
+    /// Pauses a transfer: auto-management off first (or libtorrent's queue would resume it),
+    /// then pause, as FrostWire for Desktop does.
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    pub fn pause(&self, id: &str) -> Result<Transfer> {
+        let h = self.find(id)?;
+        h.unset_flags(TorrentFlags::AUTO_MANAGED)?;
+        h.pause()?;
+        let t = transfer_of(&h)?;
+        self.set_paused_record(&t.id, true);
+        Ok(t)
+    }
+
+    /// Resumes a transfer: auto-management back on, then resume.
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    pub fn resume(&self, id: &str) -> Result<Transfer> {
+        let h = self.find(id)?;
+        h.set_flags(TorrentFlags::AUTO_MANAGED)?;
+        h.resume()?;
+        let t = transfer_of(&h)?;
+        self.set_paused_record(&t.id, false);
+        Ok(t)
+    }
+
+    /// Removes a transfer, optionally with its files.
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    pub fn remove(&self, id: &str, delete_files: bool) -> Result<RemoveResult> {
+        let h = self.find(id)?;
+        let t = transfer_of(&h)?;
+        let flags = if delete_files {
+            RemoveFlags::DELETE_FILES
+        } else {
+            RemoveFlags::NONE
+        };
+        self.with(|m| Ok(m.session().remove_torrent(&h, flags)?))?;
+        let _ = std::fs::remove_file(self.record_path(&t.id));
+        let _ = std::fs::remove_file(self.torrent_path(&t.id));
+        Ok(RemoveResult {
+            id: t.id,
+            name: t.name,
+            files_deleted: delete_files,
+        })
+    }
+
+    /// Re-reads `settings.json` and applies it to the session.
+    ///
+    /// # Errors
+    /// As [`Settings::load`], and [`ErrorCode::Engine`].
+    pub fn reload_settings(&self) -> Result<()> {
+        let s = Settings::load(&self.home)?;
+        let pack = settings_pack(&s)?;
+        self.with(|m| Ok(m.session().apply_settings(&pack)?))?;
+        *self
+            .settings
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = s;
+        self.vpn_tick(None);
+        Ok(())
+    }
+
+    /// VPN-Drop protection: pauses the whole session while no VPN is connected and resumes it
+    /// when one is back. `vpn` overrides the detection (tests); `None` detects.
+    pub fn vpn_tick(&self, vpn: Option<bool>) {
+        let required = self.settings().vpn_required;
+        let blocked = required && !vpn.unwrap_or_else(|| crate::vpn::detect().active);
+        let was = self.vpn_blocked.swap(blocked, Ordering::SeqCst);
+        if blocked != was {
+            let _ = self.with(|m| {
+                if blocked {
+                    eprintln!("fw daemon: no VPN, holding BitTorrent back (VPN-Drop protection)");
+                    Ok(m.session().pause()?)
+                } else {
+                    eprintln!("fw daemon: VPN back (or protection off), resuming BitTorrent");
+                    Ok(m.session().resume()?)
+                }
+            });
+        }
+    }
+
+    /// Stops the session. Safe to call more than once.
+    pub fn shutdown(&self) {
+        let manager = self
+            .manager
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(m) = manager {
+            m.stop();
+        }
+    }
+}

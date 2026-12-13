@@ -1,0 +1,1221 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Runs a parsed command: the work, the JSON data and the text people read.
+//!
+//! [`run`] is the whole program after argument parsing; `main` only parses and prints. Every
+//! command returns a [`Done`]: its envelope name (`settings.get`), its JSON data and its human
+//! text. The report types here are the `data` of the JSON envelopes (`fw schema` prints them).
+//!
+//! ```
+//! use clap::Parser;
+//! let cli = frostwire::cli::Cli::try_parse_from(["fw", "magnet", "make", "c12fe1c06bba254a9dc9f519b335aa7c1367a88a"]).unwrap();
+//! let done = frostwire::app::run(&cli).unwrap();
+//! assert_eq!(done.command, "magnet.make");
+//! assert!(done.data["magnet"].as_str().unwrap().starts_with("magnet:?xt=urn:btih:c12f"));
+//! ```
+
+use crate::cli::{
+    Cli, Command, CreateArgs, DownloadArgs, I2pCommand, IcebridgeCommand, MagnetCommand,
+    SearchArgs, SettingsCommand, VideoArgs,
+};
+use crate::client;
+use crate::create::{CreateOptions, Created, Format, TorrentSummary};
+use crate::engine::{AddResult, EngineStatus, RemoveResult};
+use crate::error::{ErrorCode, FwError, Result};
+use crate::i2p::ProbeResult;
+use crate::input::{DownloadSource, classify};
+use crate::magnet::{Magnet, parse_info_hash};
+use crate::output::{Style, fit};
+use crate::paths::Home;
+use crate::protocol::{AddSource, Request};
+use crate::settings::{KEYS, Settings};
+use crate::transfer::{Transfer, TransferState};
+use crate::units::{format_bytes, format_duration, format_rate};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::fmt::Write as _;
+use std::io::{IsTerminal, Write};
+use std::time::{Duration, Instant};
+
+/// The largest `.torrent` fetched from a URL, in bytes.
+pub const MAX_TORRENT_DOWNLOAD: u64 = 16 * 1024 * 1024;
+
+/// A finished command.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Done {
+    /// The envelope's `command` (`transfers`, `settings.get`).
+    pub command: &'static str,
+    /// The envelope's `data`.
+    pub data: serde_json::Value,
+    /// What people read (without a trailing newline; empty prints nothing).
+    pub human: String,
+}
+
+/// `fw start`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct StartReport {
+    /// Whether an engine was already running (nothing was started).
+    pub already_running: bool,
+    /// Whether it ran in the foreground (and has stopped now).
+    pub foreground: bool,
+    /// The engine's process id.
+    pub pid: u32,
+    /// The engine's loopback command port.
+    pub port: u16,
+    /// The engine's version.
+    pub version: String,
+    /// The home directory.
+    pub home: String,
+    /// The engine's log file.
+    pub log_file: String,
+}
+
+/// `fw stop`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct StopReport {
+    /// Whether an engine was running.
+    pub was_running: bool,
+    /// Its process id, when it was running.
+    pub pid: Option<u32>,
+}
+
+/// `fw status`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StatusReport {
+    /// Whether the engine runs.
+    pub running: bool,
+    /// The home directory.
+    pub home: String,
+    /// The engine's status, when it runs.
+    pub engine: Option<EngineStatus>,
+}
+
+/// `fw download`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DownloadReport {
+    /// `false` when the transfer already existed.
+    pub added: bool,
+    /// Whether the command waited for the end (`--wait`).
+    pub waited: bool,
+    /// The transfer (its final state with `--wait`).
+    pub transfer: Transfer,
+}
+
+/// `fw transfers`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TransfersReport {
+    /// The transfers.
+    pub transfers: Vec<Transfer>,
+}
+
+/// One setting in `fw settings list`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SettingEntry {
+    /// The key.
+    pub key: String,
+    /// The value.
+    pub value: serde_json::Value,
+    /// The kind of value.
+    pub kind: String,
+    /// What it does.
+    pub description: String,
+}
+
+/// `fw settings list`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SettingsList {
+    /// The settings file.
+    pub file: String,
+    /// Every setting.
+    pub settings: Vec<SettingEntry>,
+}
+
+/// `fw settings get`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SettingValue {
+    /// The key.
+    pub key: String,
+    /// The value.
+    pub value: serde_json::Value,
+}
+
+/// `fw settings set` and `fw settings reset`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SettingsChange {
+    /// The changed keys and their new values.
+    pub changed: Vec<SettingValue>,
+    /// Whether the running engine applied them.
+    pub applied_to_engine: bool,
+}
+
+/// `fw settings path`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PathReport {
+    /// The path.
+    pub path: String,
+}
+
+/// `fw i2p status|start|stop`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct I2pReport {
+    /// Whether BitTorrent uses I2P.
+    pub enabled: bool,
+    /// The SAM bridge host.
+    pub host: String,
+    /// The SAM bridge port.
+    pub port: u16,
+    /// What the router probe found.
+    pub probe: ProbeResult,
+    /// What to do about it.
+    pub advice: String,
+    /// Whether the engine runs (and applied the change).
+    pub engine_running: bool,
+}
+
+/// `fw magnet parse|make|of`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MagnetReport {
+    /// The magnet link.
+    pub magnet: String,
+    /// What it holds.
+    pub parsed: Magnet,
+}
+
+/// `fw create-torrent`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct CreateReport {
+    /// The `.torrent` written and what it holds.
+    pub created: Created,
+    /// The seeding transfer, with `--seed`.
+    pub seeding: Option<Transfer>,
+}
+
+/// `fw version`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct VersionReport {
+    /// `fw`'s version.
+    pub fw: String,
+    /// The linked libtorrent.
+    pub libtorrent: String,
+    /// The operating system.
+    pub os: String,
+    /// The CPU architecture.
+    pub arch: String,
+}
+
+fn done<T: Serialize>(command: &'static str, data: &T, human: String) -> Result<Done> {
+    Ok(Done {
+        command,
+        data: serde_json::to_value(data)
+            .map_err(|e| FwError::internal(format!("encoding the result: {e}")))?,
+        human,
+    })
+}
+
+/// The envelope name of a command (also used for parse failures).
+#[must_use]
+pub fn command_name(cmd: &Command) -> &'static str {
+    match cmd {
+        Command::Start { .. } => "start",
+        Command::Stop => "stop",
+        Command::Status => "status",
+        Command::Download(_) => "download",
+        Command::Transfers => "transfers",
+        Command::Show { .. } => "show",
+        Command::Pause { .. } => "pause",
+        Command::Resume { .. } => "resume",
+        Command::Remove { .. } => "remove",
+        Command::Search(_) => "search",
+        Command::Video(v) if v.info => "video.info",
+        Command::Video(_) => "video",
+        Command::CreateTorrent(_) => "create-torrent",
+        Command::TorrentInfo { .. } => "torrent-info",
+        Command::Magnet(MagnetCommand::Parse { .. }) => "magnet.parse",
+        Command::Magnet(MagnetCommand::Make { .. }) => "magnet.make",
+        Command::Magnet(MagnetCommand::Of { .. }) => "magnet.of",
+        Command::Settings(SettingsCommand::List) => "settings.list",
+        Command::Settings(SettingsCommand::Get { .. }) => "settings.get",
+        Command::Settings(SettingsCommand::Set { .. }) => "settings.set",
+        Command::Settings(SettingsCommand::Reset { .. }) => "settings.reset",
+        Command::Settings(SettingsCommand::Path) => "settings.path",
+        Command::Vpn => "vpn",
+        Command::I2p(I2pCommand::Status) => "i2p.status",
+        Command::I2p(I2pCommand::Start { .. }) => "i2p.start",
+        Command::I2p(I2pCommand::Stop) => "i2p.stop",
+        Command::Icebridge(IcebridgeCommand::Identity { .. }) => "icebridge.identity",
+        Command::Schema { .. } => "schema",
+        Command::Version => "version",
+        Command::Daemon => "daemon",
+    }
+}
+
+/// Runs a command.
+///
+/// # Errors
+/// The command's [`FwError`].
+pub fn run(cli: &Cli) -> Result<Done> {
+    let home = Home::resolve(cli.home.as_deref())?;
+    let style = Style::for_stream(cli.color, false);
+    let progress = !cli.json;
+    match &cli.command {
+        Command::Start { foreground } => start(&home, *foreground),
+        Command::Stop => stop(&home),
+        Command::Status => status(&home, style),
+        Command::Download(a) => download(&home, a, style, progress),
+        Command::Transfers => {
+            let transfers: Vec<Transfer> = client::request_as(&home, &Request::List)?;
+            let human = render_transfers(&transfers, style);
+            done("transfers", &TransfersReport { transfers }, human)
+        }
+        Command::Show { id } => {
+            let t: Transfer = client::request_as(&home, &Request::Get { id: id.clone() })?;
+            let human = render_transfer_detail(&t, style);
+            done("show", &t, human)
+        }
+        Command::Pause { id } => {
+            let t: Transfer = client::request_as(&home, &Request::Pause { id: id.clone() })?;
+            let human = format!("{} {}", style.yellow("paused"), describe(&t, style));
+            done("pause", &t, human)
+        }
+        Command::Resume { id } => {
+            let t: Transfer = client::request_as(&home, &Request::Resume { id: id.clone() })?;
+            let human = format!("{} {}", style.green("resumed"), describe(&t, style));
+            done("resume", &t, human)
+        }
+        Command::Remove { id, delete_files } => remove(&home, id, *delete_files, style),
+        Command::Search(a) => search(a, style),
+        Command::Video(a) => video(&home, a, style, progress),
+        Command::CreateTorrent(a) => create_torrent(&home, a, style),
+        Command::TorrentInfo { file } => {
+            let s = crate::create::read_torrent(file)?;
+            let human = render_summary(&s, style);
+            done("torrent-info", &s, human)
+        }
+        Command::Magnet(m) => magnet(&home, m, style),
+        Command::Settings(s) => settings(&home, s, style),
+        Command::Vpn => vpn(style),
+        Command::I2p(c) => i2p(&home, c, style),
+        Command::Icebridge(IcebridgeCommand::Identity { create, file, bits }) => {
+            identity(&home, *create, file.as_deref(), *bits, style)
+        }
+        Command::Schema { command } => schema(command.as_deref()),
+        Command::Version => version(),
+        Command::Daemon => {
+            crate::daemon::run(&home)?;
+            done(
+                "daemon",
+                &serde_json::json!({"stopped": true}),
+                String::new(),
+            )
+        }
+    }
+}
+
+fn remove(home: &Home, id: &str, delete_files: bool, style: Style) -> Result<Done> {
+    let r: RemoveResult = client::request_as(
+        home,
+        &Request::Remove {
+            id: id.to_string(),
+            delete_files,
+        },
+    )?;
+    let human = format!(
+        "removed {} {}{}",
+        style.cyan(r.id.get(..8).unwrap_or(&r.id)),
+        r.name,
+        if r.files_deleted {
+            " (files deleted)"
+        } else {
+            " (files kept)"
+        }
+    );
+    done("remove", &r, human)
+}
+
+fn vpn(style: Style) -> Result<Done> {
+    let r = crate::vpn::detect();
+    let human = if r.active {
+        let via = if r.interfaces.is_empty() {
+            String::new()
+        } else {
+            format!(" through {}", r.interfaces.join(", "))
+        };
+        format!(
+            "{} VPN is connected{via} (found by {})",
+            style.green("yes:"),
+            r.method
+        )
+    } else {
+        format!(
+            "{} no VPN found. Turn on VPN-Drop protection with `fw settings set vpn_required on` to keep BitTorrent off without one.",
+            style.yellow("no:")
+        )
+    };
+    done("vpn", &r, human)
+}
+
+fn identity(
+    home: &Home,
+    create: bool,
+    file: Option<&std::path::Path>,
+    bits: u32,
+    style: Style,
+) -> Result<Done> {
+    let path = file.map_or_else(|| home.identity_file(), std::path::Path::to_path_buf);
+    let s = if create && !path.exists() {
+        crate::icebridge::create(&path, bits)?
+    } else {
+        crate::icebridge::read(&path)?
+    };
+    let human = format!(
+        "{}IceBridge identity {}\n  node id     {}\n  public key  {}\n  proof       {} bits{}",
+        if s.created { "created " } else { "" },
+        style.dim(&s.file.display().to_string()),
+        style.cyan(&s.node_id),
+        s.public_key,
+        s.pow_bits,
+        if s.valid {
+            String::new()
+        } else {
+            style.red(" (below the 20 FrostWire requires)")
+        }
+    );
+    done("icebridge.identity", &s, human)
+}
+
+fn schema(command: Option<&str>) -> Result<Done> {
+    let all = crate::schema::schemas();
+    let value = match command {
+        None => serde_json::to_value(&all).unwrap_or_default(),
+        Some(name) => all.get(name).cloned().ok_or_else(|| {
+            FwError::new(ErrorCode::NotFound, format!("no command `{name}`")).with_hint(format!(
+                "known: {}",
+                all.keys().cloned().collect::<Vec<_>>().join(", ")
+            ))
+        })?,
+    };
+    let human = serde_json::to_string_pretty(&value).unwrap_or_default();
+    done("schema", &value, human)
+}
+
+fn version() -> Result<Done> {
+    let v = VersionReport {
+        fw: env!("CARGO_PKG_VERSION").into(),
+        libtorrent: rlibtorrent::libtorrent_version(),
+        os: std::env::consts::OS.into(),
+        arch: std::env::consts::ARCH.into(),
+    };
+    let human = format!(
+        "fw {} (libtorrent {}, {} {})",
+        v.fw, v.libtorrent, v.os, v.arch
+    );
+    done("version", &v, human)
+}
+
+fn start(home: &Home, foreground: bool) -> Result<Done> {
+    let log_file = home.log_file().display().to_string();
+    if let Ok(info) = client::ping(home) {
+        let r = StartReport {
+            already_running: true,
+            foreground: false,
+            pid: info.pid,
+            port: info.port,
+            version: info.version,
+            home: home.root().display().to_string(),
+            log_file,
+        };
+        let human = format!("the FrostWire engine is already running (pid {})", r.pid);
+        return done("start", &r, human);
+    }
+    if foreground {
+        crate::daemon::run(home)?;
+        let r = StartReport {
+            already_running: false,
+            foreground: true,
+            pid: std::process::id(),
+            port: 0,
+            version: env!("CARGO_PKG_VERSION").into(),
+            home: home.root().display().to_string(),
+            log_file,
+        };
+        return done("start", &r, "the FrostWire engine stopped".into());
+    }
+    let exe = std::env::current_exe().map_err(|e| FwError::io("finding the fw program", &e))?;
+    let info = client::spawn(home, &exe)?;
+    let r = StartReport {
+        already_running: false,
+        foreground: false,
+        pid: info.pid,
+        port: info.port,
+        version: info.version,
+        home: home.root().display().to_string(),
+        log_file,
+    };
+    let human = format!(
+        "{} the FrostWire engine is running (pid {}). Try `fw search <words>` or `fw download <magnet>`.",
+        Style::for_stream(crate::output::ColorChoice::Auto, false).green("started:"),
+        r.pid
+    );
+    done("start", &r, human)
+}
+
+fn stop(home: &Home) -> Result<Done> {
+    match client::stop(home) {
+        Ok(info) => done(
+            "stop",
+            &StopReport {
+                was_running: true,
+                pid: Some(info.pid),
+            },
+            "the FrostWire engine stopped; transfers resume at the next `fw start`".into(),
+        ),
+        Err(e) if e.code == ErrorCode::DaemonNotRunning => done(
+            "stop",
+            &StopReport {
+                was_running: false,
+                pid: None,
+            },
+            "the FrostWire engine was not running".into(),
+        ),
+        Err(e) => Err(e),
+    }
+}
+
+fn status(home: &Home, style: Style) -> Result<Done> {
+    let engine: Option<EngineStatus> = match client::request_as(home, &Request::Status) {
+        Ok(s) => Some(s),
+        Err(e) if e.code == ErrorCode::DaemonNotRunning => None,
+        Err(e) => return Err(e),
+    };
+    let r = StatusReport {
+        running: engine.is_some(),
+        home: home.root().display().to_string(),
+        engine,
+    };
+    let human = match &r.engine {
+        None => format!(
+            "{} the FrostWire engine is not running. Start it with `fw start`.",
+            style.yellow("stopped:")
+        ),
+        Some(s) => {
+            let mut h = format!(
+                "{} FrostWire engine {} (pid {}, up {})\n",
+                style.green("running:"),
+                s.version,
+                s.pid,
+                format_duration(Some(s.uptime_seconds))
+            );
+            let _ = writeln!(
+                h,
+                "  transfers  {}   down {}   up {}",
+                s.transfers,
+                format_rate(s.download_rate),
+                format_rate(s.upload_rate)
+            );
+            let _ = writeln!(
+                h,
+                "  port       {}   DHT {}",
+                s.listen_port,
+                if s.dht_running {
+                    format!("on ({} nodes)", s.dht_nodes)
+                } else {
+                    "off".into()
+                }
+            );
+            let _ = writeln!(h, "  saving to  {}", s.save_dir);
+            let _ = write!(
+                h,
+                "  I2P        {}   VPN-Drop protection {}",
+                if s.i2p_enabled { "on" } else { "off" },
+                match (s.vpn_required, s.vpn_blocked) {
+                    (false, _) => "off".to_string(),
+                    (true, false) => "on".to_string(),
+                    (true, true) => style.red("on: no VPN, BitTorrent held back"),
+                }
+            );
+            h
+        }
+    };
+    done("status", &r, human)
+}
+
+fn add_source(home: &Home, source: &DownloadSource) -> Result<AddSource> {
+    Ok(match source {
+        DownloadSource::Magnet(m) => AddSource::Magnet(m.clone()),
+        DownloadSource::File(p) => AddSource::TorrentFile(p.clone()),
+        DownloadSource::Url(url) => {
+            let bytes =
+                crate::search::fetch_bytes(url, Duration::from_secs(60), MAX_TORRENT_DOWNLOAD)?;
+            rlibtorrent::TorrentInfo::from_bytes(&bytes).map_err(|e| {
+                FwError::invalid(format!("{url} did not return a .torrent file: {e}"))
+            })?;
+            std::fs::create_dir_all(home.incoming_dir())
+                .map_err(|e| FwError::io("creating the incoming folder", &e))?;
+            let name = format!(
+                "{}.torrent",
+                crate::daemon::new_token()?.get(..12).unwrap_or("download")
+            );
+            let path = home.incoming_dir().join(name);
+            crate::paths::write_atomic(&path, &bytes, true)?;
+            AddSource::TorrentFile(path)
+        }
+    })
+}
+
+fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Result<Done> {
+    let source = classify(&a.source)?;
+    for p in &a.peers {
+        crate::input::parse_peer(p)?;
+    }
+    client::daemon_info(home)?;
+    let add = add_source(home, &source)?;
+    let result: AddResult = client::request_as(
+        home,
+        &Request::Add {
+            source: add.clone(),
+            save_dir: a.dir.clone().map(crate::settings::absolute),
+            peers: a.peers.clone(),
+            paused: a.paused,
+        },
+    )?;
+    if let AddSource::TorrentFile(p) = &add
+        && p.starts_with(home.incoming_dir())
+    {
+        let _ = std::fs::remove_file(p);
+    }
+    let mut transfer = result.transfer;
+    if a.wait {
+        transfer = wait_for(
+            home,
+            &transfer.id,
+            a.timeout.map(Duration::from_secs),
+            progress,
+        )?;
+    }
+    let human = if a.wait {
+        format!(
+            "{} {} -> {}",
+            style.green("done:"),
+            describe(&transfer, style),
+            transfer.save_path
+        )
+    } else if result.added {
+        format!(
+            "{} {}\n  follow it with `fw transfers`, or wait for it with `fw download --wait`",
+            style.green("added:"),
+            describe(&transfer, style)
+        )
+    } else {
+        format!(
+            "{} {}",
+            style.yellow("already there:"),
+            describe(&transfer, style)
+        )
+    };
+    done(
+        "download",
+        &DownloadReport {
+            added: result.added,
+            waited: a.wait,
+            transfer,
+        },
+        human,
+    )
+}
+
+fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) -> Result<Transfer> {
+    let started = Instant::now();
+    let tty = progress && std::io::stderr().is_terminal();
+    let mut stderr = std::io::stderr();
+    loop {
+        let t: Transfer = client::request_as(home, &Request::Get { id: id.to_string() })?;
+        if tty {
+            let _ = write!(
+                stderr,
+                "\r\u{1b}[2K{} {:>5.1}%  {}  {} peers  eta {}",
+                fit(&t.name, 40),
+                t.progress * 100.0,
+                format_rate(t.download_rate),
+                t.peers,
+                format_duration(t.eta_seconds)
+            );
+            let _ = stderr.flush();
+        }
+        if t.state.is_complete() {
+            if tty {
+                let _ = writeln!(stderr);
+            }
+            return Ok(t);
+        }
+        if t.state == TransferState::Error {
+            if tty {
+                let _ = writeln!(stderr);
+            }
+            return Err(FwError::new(
+                ErrorCode::Engine,
+                format!(
+                    "the transfer stopped with an error: {}",
+                    t.error.unwrap_or_default()
+                ),
+            ));
+        }
+        if timeout.is_some_and(|limit| started.elapsed() > limit) {
+            if tty {
+                let _ = writeln!(stderr);
+            }
+            return Err(FwError::new(
+                ErrorCode::Timeout,
+                format!(
+                    "{} is not finished yet ({:.1}%)",
+                    t.name,
+                    t.progress * 100.0
+                ),
+            )
+            .with_hint("it keeps downloading in the background; see `fw transfers`"));
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+
+fn describe(t: &Transfer, style: Style) -> String {
+    format!(
+        "{} {} ({}, {:.1}% of {})",
+        style.cyan(t.short_id()),
+        t.name,
+        t.state.label(),
+        t.progress * 100.0,
+        if t.total_bytes == 0 {
+            "unknown size".to_string()
+        } else {
+            format_bytes(t.total_bytes)
+        }
+    )
+}
+
+/// The `fw transfers` table.
+#[must_use]
+pub fn render_transfers(transfers: &[Transfer], style: Style) -> String {
+    if transfers.is_empty() {
+        return "no transfers. Add one with `fw download <magnet|torrent|url>`".into();
+    }
+    let mut out = style.bold(&format!(
+        "{:<8}  {:<36}  {:<11}  {:>6}  {:>10}  {:>11}  {:>11}  {:>5}  {:>6}",
+        "ID", "NAME", "STATE", "DONE", "SIZE", "DOWN", "UP", "PEERS", "ETA"
+    ));
+    for t in transfers {
+        let state = match t.state {
+            TransferState::Seeding | TransferState::Finished => {
+                style.green(&fit(t.state.label(), 11))
+            }
+            TransferState::Paused | TransferState::Queued => {
+                style.yellow(&fit(t.state.label(), 11))
+            }
+            TransferState::Error => style.red(&fit(t.state.label(), 11)),
+            _ => fit(t.state.label(), 11),
+        };
+        let _ = write!(
+            out,
+            "\n{}  {}  {}  {:>5.1}%  {:>10}  {:>11}  {:>11}  {:>5}  {:>6}",
+            style.cyan(&fit(t.short_id(), 8)),
+            fit(&t.name, 36),
+            state,
+            t.progress * 100.0,
+            if t.total_bytes == 0 {
+                "?".to_string()
+            } else {
+                format_bytes(t.total_bytes)
+            },
+            format_rate(t.download_rate),
+            format_rate(t.upload_rate),
+            t.peers,
+            format_duration(t.eta_seconds)
+        );
+    }
+    out
+}
+
+fn render_transfer_detail(t: &Transfer, style: Style) -> String {
+    let mut h = format!("{}\n", style.bold(&t.name));
+    let _ = writeln!(h, "  id        {}", style.cyan(&t.id));
+    let _ = writeln!(h, "  state     {}", t.state.label());
+    let _ = writeln!(
+        h,
+        "  progress  {:.1}% ({} of {})",
+        t.progress * 100.0,
+        format_bytes(t.done_bytes),
+        format_bytes(t.total_bytes)
+    );
+    let _ = writeln!(
+        h,
+        "  speed     down {}  up {}",
+        format_rate(t.download_rate),
+        format_rate(t.upload_rate)
+    );
+    let _ = writeln!(h, "  peers     {} ({} seeds)", t.peers, t.seeds);
+    let _ = writeln!(h, "  eta       {}", format_duration(t.eta_seconds));
+    let _ = writeln!(h, "  saving to {}", t.save_path);
+    if let Some(e) = &t.error {
+        let _ = writeln!(h, "  error     {}", style.red(e));
+    }
+    let _ = write!(h, "  magnet    {}", t.magnet);
+    h
+}
+
+fn render_summary(s: &TorrentSummary, style: Style) -> String {
+    let mut h = format!("{}\n", style.bold(&s.name));
+    let _ = writeln!(h, "  id        {}", style.cyan(&s.id));
+    if let Some(v2) = &s.info_hash_v2 {
+        let _ = writeln!(h, "  v2 hash   {v2}");
+    }
+    let _ = writeln!(
+        h,
+        "  size      {} in {} file(s), {} pieces of {}",
+        format_bytes(s.total_bytes),
+        s.files,
+        s.pieces,
+        format_bytes(u64::from(s.piece_size))
+    );
+    let _ = writeln!(h, "  trackers  {}", s.trackers.len());
+    let _ = write!(h, "  magnet    {}", s.magnet);
+    h
+}
+
+fn search(a: &SearchArgs, style: Style) -> Result<Done> {
+    let engines = if a.engine.is_empty() {
+        crate::search::Engine::ALL.to_vec()
+    } else {
+        a.engine
+            .iter()
+            .map(|n| {
+                crate::search::Engine::from_name(n).ok_or_else(|| {
+                    FwError::invalid(format!("there is no search engine `{n}`")).with_hint(format!(
+                        "known engines: {}",
+                        crate::search::Engine::ALL
+                            .iter()
+                            .map(|e| e.name())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))
+                })
+            })
+            .collect::<Result<Vec<_>>>()?
+    };
+    let query = a.query.join(" ");
+    let r = crate::search::search(
+        &query,
+        &engines,
+        a.limit,
+        Duration::from_secs(a.timeout.max(1)),
+    )?;
+    let mut human = if r.results.is_empty() {
+        format!("no results for `{}`", r.query)
+    } else {
+        style.bold(&format!(
+            "{:>3}  {:>6}  {:>10}  {:<50}  {:<11}  {}",
+            "#", "SEEDS", "SIZE", "NAME", "ENGINE", "INFO HASH"
+        ))
+    };
+    for (i, x) in r.results.iter().enumerate() {
+        let _ = write!(
+            human,
+            "\n{:>3}  {:>6}  {:>10}  {}  {:<11}  {}",
+            i + 1,
+            x.seeds,
+            format_bytes(x.size_bytes),
+            fit(&x.name, 50),
+            x.engine,
+            style.cyan(&x.info_hash)
+        );
+    }
+    for e in r.engines.iter().filter(|e| e.error.is_some()) {
+        let _ = write!(
+            human,
+            "\n{} {} failed: {}",
+            style.yellow("note:"),
+            e.engine,
+            e.error.clone().unwrap_or_default()
+        );
+    }
+    if !r.results.is_empty() {
+        human.push_str(
+            "\ndownload one with `fw download <info hash>` (or its magnet in --json output)",
+        );
+    }
+    done("search", &r, human)
+}
+
+fn video(home: &Home, a: &VideoArgs, style: Style, progress: bool) -> Result<Done> {
+    if a.info {
+        let i = crate::video::info(&a.url)?;
+        let mut human = format!(
+            "{}\n  extractor {}  duration {}\n",
+            style.bold(&i.title),
+            i.extractor,
+            format_duration(i.duration_seconds)
+        );
+        for f in &i.formats {
+            let _ = writeln!(
+                human,
+                "  {:<12} {:<5} {:>9}  v:{:<12} a:{:<12} {}",
+                f.format_id,
+                f.ext,
+                match (f.width, f.height) {
+                    (Some(w), Some(h)) => format!("{w}x{h}"),
+                    (_, Some(h)) => format!("{h}p"),
+                    _ => "-".into(),
+                },
+                f.vcodec,
+                f.acodec,
+                f.filesize.map(format_bytes).unwrap_or_default()
+            );
+        }
+        let human = human.trim_end().to_string();
+        return done("video.info", &i, human);
+    }
+    let dir = match &a.dir {
+        Some(d) => crate::settings::absolute(d.clone()),
+        None => Settings::load(home)?.save_dir,
+    };
+    let mut stderr = std::io::stderr();
+    let sink: Option<&mut dyn Write> = if progress { Some(&mut stderr) } else { None };
+    let d = crate::video::download(&a.url, &dir, a.audio, sink)?;
+    let human = format!(
+        "{} {} ({}) -> {}",
+        style.green("saved:"),
+        d.title,
+        format_bytes(d.bytes),
+        d.file.display()
+    );
+    done("video", &d, human)
+}
+
+fn create_torrent(home: &Home, a: &CreateArgs, style: Style) -> Result<Done> {
+    if a.seed {
+        client::daemon_info(home)?;
+    }
+    let opts = CreateOptions {
+        output: a.output.clone(),
+        trackers: a.trackers.clone(),
+        default_trackers: !a.no_default_trackers,
+        web_seeds: a.web_seeds.clone(),
+        comment: a.comment.clone(),
+        private: a.private,
+        piece_size: a.piece_size.unwrap_or(0),
+        format: if a.v1_only {
+            Format::V1
+        } else if a.v2_only {
+            Format::V2
+        } else {
+            Format::Hybrid
+        },
+    };
+    let created = crate::create::create(&a.path, &opts)?;
+    let seeding = if a.seed {
+        let content = crate::settings::absolute(a.path.clone());
+        let parent = content.parent().map(std::path::Path::to_path_buf);
+        let r: AddResult = client::request_as(
+            home,
+            &Request::Add {
+                source: AddSource::TorrentFile(created.torrent_file.clone()),
+                save_dir: parent,
+                peers: vec![],
+                paused: false,
+            },
+        )?;
+        Some(r.transfer)
+    } else {
+        None
+    };
+    let mut human = format!(
+        "{} {}\n{}",
+        style.green("created:"),
+        created.torrent_file.display(),
+        render_summary(&created.info, style)
+    );
+    if seeding.is_some() {
+        human.push_str("\n  seeding it now (see `fw transfers`)");
+    }
+    done("create-torrent", &CreateReport { created, seeding }, human)
+}
+
+fn magnet(home: &Home, m: &MagnetCommand, style: Style) -> Result<Done> {
+    let (command, uri) = match m {
+        MagnetCommand::Parse { uri } => ("magnet.parse", uri.trim().to_string()),
+        MagnetCommand::Make {
+            hash,
+            name,
+            trackers,
+            default_trackers,
+        } => {
+            let h = parse_info_hash(hash).ok_or_else(|| {
+                FwError::invalid(format!("`{hash}` is not an info hash"))
+                    .with_hint("use 40 or 64 hex digits, or 32 base32 characters")
+            })?;
+            let mut all = trackers.clone();
+            if *default_trackers {
+                for t in crate::create::DEFAULT_TRACKERS {
+                    if !all.iter().any(|x| x == t) {
+                        all.push(t.to_string());
+                    }
+                }
+            }
+            let m = Magnet {
+                info_hash_v1: (h.len() == 40).then(|| h.clone()),
+                info_hash_v2: (h.len() == 64).then(|| h.clone()),
+                name: name.clone(),
+                trackers: all,
+                ..Magnet::default()
+            };
+            ("magnet.make", m.to_uri())
+        }
+        MagnetCommand::Of { id } => {
+            let t: Transfer = client::request_as(home, &Request::Get { id: id.clone() })?;
+            ("magnet.of", t.magnet)
+        }
+    };
+    let parsed = Magnet::parse(&uri)?;
+    let mut human = uri.clone();
+    if command == "magnet.parse" {
+        human = format!(
+            "{}\n  id        {}\n  trackers  {}\n  peers     {}{}",
+            style.bold(parsed.name.as_deref().unwrap_or("(no name)")),
+            style.cyan(parsed.id()),
+            parsed.trackers.len(),
+            parsed.peers.len(),
+            parsed
+                .info_hash_v2
+                .as_ref()
+                .map(|v| format!("\n  v2 hash   {v}"))
+                .unwrap_or_default()
+        );
+    }
+    done(
+        command,
+        &MagnetReport {
+            magnet: uri,
+            parsed,
+        },
+        human,
+    )
+}
+
+/// Tells the running engine to re-read the settings; `false` when it is not running.
+fn apply(home: &Home) -> Result<bool> {
+    match client::request(home, &Request::ReloadSettings) {
+        Ok(_) => Ok(true),
+        Err(e) if e.code == ErrorCode::DaemonNotRunning => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+fn show_value(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::String(s) if s.is_empty() => "(empty)".into(),
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn settings_list(home: &Home, s: &Settings, style: Style) -> Result<Done> {
+    let mut entries = Vec::new();
+    let mut human = String::new();
+    for k in KEYS {
+        let value = s.get(k.name)?;
+        let _ = writeln!(
+            human,
+            "{}  {:<26}  {}",
+            style.cyan(&fit(k.name, 18)),
+            show_value(&value),
+            style.dim(k.description)
+        );
+        entries.push(SettingEntry {
+            key: k.name.into(),
+            value,
+            kind: k.kind.into(),
+            description: k.description.into(),
+        });
+    }
+    done(
+        "settings.list",
+        &SettingsList {
+            file: home.settings_file().display().to_string(),
+            settings: entries,
+        },
+        human.trim_end().to_string(),
+    )
+}
+
+fn settings_reset(
+    home: &Home,
+    mut s: Settings,
+    key: Option<&str>,
+    all: bool,
+    style: Style,
+) -> Result<Done> {
+    let keys: Vec<&str> = if all {
+        KEYS.iter().map(|k| k.name).collect()
+    } else {
+        vec![key.unwrap_or_default()]
+    };
+    if all {
+        s = Settings::default();
+    } else {
+        for k in &keys {
+            s.reset_key(k)?;
+        }
+    }
+    s.save(home)?;
+    let applied = apply(home)?;
+    let changed = keys
+        .iter()
+        .map(|k| {
+            Ok(SettingValue {
+                key: (*k).to_string(),
+                value: s.get(k)?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let human = changed
+        .iter()
+        .map(|c| format!("{} = {}", style.cyan(&c.key), show_value(&c.value)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    done(
+        "settings.reset",
+        &SettingsChange {
+            changed,
+            applied_to_engine: applied,
+        },
+        human,
+    )
+}
+
+fn settings(home: &Home, c: &SettingsCommand, style: Style) -> Result<Done> {
+    let mut s = Settings::load(home)?;
+    match c {
+        SettingsCommand::List => settings_list(home, &s, style),
+        SettingsCommand::Get { key } => {
+            let value = s.get(key)?;
+            let human = show_value(&value);
+            done(
+                "settings.get",
+                &SettingValue {
+                    key: key.clone(),
+                    value,
+                },
+                human,
+            )
+        }
+        SettingsCommand::Set { key, value } => {
+            s.set(key, value)?;
+            s.save(home)?;
+            let applied = apply(home)?;
+            let new = s.get(key)?;
+            let human = format!(
+                "{} = {}{}",
+                style.cyan(key),
+                show_value(&new),
+                if applied {
+                    " (applied to the running engine)"
+                } else {
+                    ""
+                }
+            );
+            done(
+                "settings.set",
+                &SettingsChange {
+                    changed: vec![SettingValue {
+                        key: key.clone(),
+                        value: new,
+                    }],
+                    applied_to_engine: applied,
+                },
+                human,
+            )
+        }
+        SettingsCommand::Reset { key, all } => settings_reset(home, s, key.as_deref(), *all, style),
+        SettingsCommand::Path => {
+            let path = home.settings_file().display().to_string();
+            done("settings.path", &PathReport { path: path.clone() }, path)
+        }
+    }
+}
+
+fn i2p_report(home: &Home, s: &Settings, engine_running: bool) -> I2pReport {
+    let probe = crate::i2p::probe(&s.i2p.host, s.i2p.port, Duration::from_secs(3));
+    let _ = home;
+    I2pReport {
+        enabled: s.i2p.enabled,
+        host: s.i2p.host.clone(),
+        port: s.i2p.port,
+        advice: probe.outcome.advice().to_string(),
+        probe,
+        engine_running,
+    }
+}
+
+fn render_i2p(r: &I2pReport, style: Style) -> String {
+    format!(
+        "I2P {}  router {}:{} {}\n  {}",
+        if r.enabled {
+            style.green("on")
+        } else {
+            style.dim("off")
+        },
+        r.host,
+        r.port,
+        if r.probe.ok() {
+            style.green(&format!("answers (SAM {})", r.probe.sam_version))
+        } else {
+            style.yellow("does not answer")
+        },
+        r.advice
+    )
+}
+
+fn i2p(home: &Home, c: &I2pCommand, style: Style) -> Result<Done> {
+    let mut s = Settings::load(home)?;
+    match c {
+        I2pCommand::Status => {
+            let running = client::ping(home).is_ok();
+            let r = i2p_report(home, &s, running);
+            let human = render_i2p(&r, style);
+            done("i2p.status", &r, human)
+        }
+        I2pCommand::Start { host, port, force } => {
+            if let Some(h) = host {
+                s.set("i2p.host", h)?;
+            }
+            if let Some(p) = port {
+                s.i2p.port = *p;
+            }
+            let probe = crate::i2p::probe(&s.i2p.host, s.i2p.port, Duration::from_secs(3));
+            if !probe.ok() && !force {
+                return Err(FwError::new(
+                    ErrorCode::I2pUnavailable,
+                    format!("no I2P router answers on {}:{}", s.i2p.host, s.i2p.port),
+                )
+                .with_hint(format!(
+                    "{} (or turn it on anyway with --force)",
+                    probe.outcome.advice()
+                )));
+            }
+            s.i2p.enabled = true;
+            s.save(home)?;
+            let running = apply(home)?;
+            let r = i2p_report(home, &s, running);
+            let human = render_i2p(&r, style);
+            done("i2p.start", &r, human)
+        }
+        I2pCommand::Stop => {
+            s.i2p.enabled = false;
+            s.save(home)?;
+            let running = apply(home)?;
+            let r = i2p_report(home, &s, running);
+            let human = render_i2p(&r, style);
+            done("i2p.stop", &r, human)
+        }
+    }
+}

@@ -1,0 +1,223 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The local protocol between `fw` commands and the background engine.
+//!
+//! One TCP connection to `127.0.0.1` per request: the client writes one JSON line
+//! ([`Envelope`]: the secret token from `daemon.json` and a [`Request`]), the engine answers
+//! one JSON line ([`Reply`]). The token keeps other local users and web pages (which cannot
+//! read the private `daemon.json`) from driving the engine. Lines are capped at
+//! [`MAX_LINE`] bytes.
+//!
+//! ```
+//! use frostwire::protocol::{Envelope, Request};
+//! let line = serde_json::to_string(&Envelope { token: "t".into(), request: Request::Status }).unwrap();
+//! assert_eq!(line, r#"{"token":"t","request":{"op":"status"}}"#);
+//! ```
+
+use crate::error::FwError;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+/// The longest request or reply line, in bytes.
+pub const MAX_LINE: u64 = 8 * 1024 * 1024;
+
+/// What `daemon.json` holds: how to reach the running engine.
+///
+/// ```
+/// let d = frostwire::protocol::DaemonInfo { pid: 1, port: 2, token: "x".into(), version: "0".into(), started_at: 0 };
+/// assert_eq!(d.port, 2);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DaemonInfo {
+    /// The engine's process id.
+    pub pid: u32,
+    /// The loopback TCP port it listens on for commands.
+    pub port: u16,
+    /// The secret every request must carry.
+    pub token: String,
+    /// The `fw` version of the engine.
+    pub version: String,
+    /// When it started, Unix seconds.
+    pub started_at: u64,
+}
+
+/// Where the engine finds the torrent of a new transfer.
+///
+/// ```
+/// let s = frostwire::protocol::AddSource::Magnet("magnet:?xt=urn:btih:00".into());
+/// assert!(matches!(s, frostwire::protocol::AddSource::Magnet(_)));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AddSource {
+    /// A magnet link.
+    Magnet(String),
+    /// An absolute path to a `.torrent` file the engine can read.
+    TorrentFile(PathBuf),
+}
+
+/// A request to the engine.
+///
+/// ```
+/// let r = frostwire::protocol::Request::Pause { id: "c12f".into() };
+/// assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"op":"pause","id":"c12f"}"#);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum Request {
+    /// The engine's status ([`crate::engine::EngineStatus`]).
+    Status,
+    /// Adds a transfer ([`crate::engine::AddResult`]).
+    Add {
+        /// The torrent.
+        source: AddSource,
+        /// Where to save it (the `save_dir` setting when absent).
+        save_dir: Option<PathBuf>,
+        /// Peers to connect to right away (`host:port`).
+        #[serde(default)]
+        peers: Vec<String>,
+        /// Add it paused.
+        #[serde(default)]
+        paused: bool,
+    },
+    /// Lists the transfers (a list of [`crate::transfer::Transfer`]).
+    List,
+    /// One transfer by id or prefix ([`crate::transfer::Transfer`]).
+    Get {
+        /// The id or a unique prefix.
+        id: String,
+    },
+    /// Pauses a transfer (auto-management off first, so the queue does not resume it).
+    Pause {
+        /// The id or a unique prefix.
+        id: String,
+    },
+    /// Resumes a transfer (auto-management back on).
+    Resume {
+        /// The id or a unique prefix.
+        id: String,
+    },
+    /// Removes a transfer ([`crate::engine::RemoveResult`]).
+    Remove {
+        /// The id or a unique prefix.
+        id: String,
+        /// Also delete the downloaded files.
+        #[serde(default)]
+        delete_files: bool,
+    },
+    /// Re-reads `settings.json` and applies it to the running session.
+    ReloadSettings,
+    /// Saves state and stops the engine.
+    Shutdown,
+}
+
+/// A request with its token: one line on the wire.
+///
+/// ```
+/// let e: frostwire::protocol::Envelope = serde_json::from_str(r#"{"token":"a","request":{"op":"list"}}"#).unwrap();
+/// assert_eq!(e.request, frostwire::protocol::Request::List);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Envelope {
+    /// The secret from `daemon.json`.
+    pub token: String,
+    /// The request.
+    pub request: Request,
+}
+
+/// The engine's answer: the data of a success, or an error.
+///
+/// ```
+/// let ok = frostwire::protocol::Reply::Ok { data: serde_json::json!({"a": 1}) };
+/// assert_eq!(serde_json::to_string(&ok).unwrap(), r#"{"ok":true,"data":{"a":1}}"#);
+/// ```
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Reply {
+    /// Success.
+    Ok {
+        /// Always `true`.
+        #[serde(serialize_with = "ser_true", deserialize_with = "de_true")]
+        #[schemars(with = "bool")]
+        ok: (),
+        /// The result.
+        data: serde_json::Value,
+    },
+    /// Failure.
+    Err {
+        /// Always `false`.
+        #[serde(serialize_with = "ser_false", deserialize_with = "de_false")]
+        #[schemars(with = "bool")]
+        ok: (),
+        /// What went wrong.
+        error: FwError,
+    },
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn ser_true<S: serde::Serializer>(_: &(), s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_bool(true)
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn ser_false<S: serde::Serializer>(_: &(), s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_bool(false)
+}
+
+fn de_true<'de, D: serde::Deserializer<'de>>(d: D) -> Result<(), D::Error> {
+    if bool::deserialize(d)? {
+        Ok(())
+    } else {
+        Err(serde::de::Error::custom("expected true"))
+    }
+}
+
+fn de_false<'de, D: serde::Deserializer<'de>>(d: D) -> Result<(), D::Error> {
+    if bool::deserialize(d)? {
+        Err(serde::de::Error::custom("expected false"))
+    } else {
+        Ok(())
+    }
+}
+
+impl Reply {
+    /// A success carrying `data`.
+    ///
+    /// ```
+    /// let r = frostwire::protocol::Reply::ok(serde_json::json!(1));
+    /// assert!(matches!(r, frostwire::protocol::Reply::Ok { .. }));
+    /// ```
+    #[must_use]
+    pub fn ok(data: serde_json::Value) -> Self {
+        Reply::Ok { ok: (), data }
+    }
+
+    /// A failure.
+    ///
+    /// ```
+    /// let r = frostwire::protocol::Reply::err(frostwire::error::FwError::invalid("x"));
+    /// assert!(serde_json::to_string(&r).unwrap().starts_with(r#"{"ok":false"#));
+    /// ```
+    #[must_use]
+    pub fn err(error: FwError) -> Self {
+        Reply::Err { ok: (), error }
+    }
+
+    /// The data, or the error.
+    ///
+    /// # Errors
+    /// The engine's error.
+    ///
+    /// ```
+    /// assert_eq!(frostwire::protocol::Reply::ok(serde_json::json!(2)).into_result().unwrap(), serde_json::json!(2));
+    /// ```
+    pub fn into_result(self) -> Result<serde_json::Value, FwError> {
+        match self {
+            Reply::Ok { data, .. } => Ok(data),
+            Reply::Err { error, .. } => Err(error),
+        }
+    }
+}

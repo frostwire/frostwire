@@ -1,0 +1,395 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The command line: every command, flag and example `fw --help` shows.
+//!
+//! ```
+//! use clap::Parser;
+//! let cli = frostwire::cli::Cli::try_parse_from(["fw", "--json", "pause", "c12f"]).unwrap();
+//! assert!(cli.json);
+//! assert!(matches!(cli.command, frostwire::cli::Command::Pause { .. }));
+//! ```
+
+use crate::output::ColorChoice;
+use clap::{Args, Parser, Subcommand};
+use std::path::PathBuf;
+
+const ABOUT: &str = "FrostWire for the command line and for AI agents";
+
+const LONG_ABOUT: &str = "\
+FrostWire for the command line and for AI agents: search, BitTorrent downloads, magnet links,
+torrent creation, video and audio downloads, VPN detection and I2P.
+
+A background engine (`fw start`) keeps transfers going between commands; every other command
+talks to it. Add --json to any command for one machine-readable JSON document on stdout
+(schemas: `fw schema`); errors then carry a stable code and a nonzero exit status.";
+
+const AFTER_HELP: &str = "\
+Examples:
+  fw start                                   start the background engine
+  fw search ubuntu 24.04                     search for torrents
+  fw download 'magnet:?xt=urn:btih:...'      download a magnet link
+  fw download ./file.torrent --wait          download and wait until it finishes
+  fw transfers                               list transfers
+  fw pause c12f                              pause by id (any 4+ character prefix)
+  fw video https://example.com/watch?v=ID    download a video
+  fw create-torrent ./my-album               make a .torrent and a magnet link
+  fw settings set download_limit 2M          limit downloads to 2 MiB/s
+  fw --json status                           the engine's status, as JSON
+
+Exit status: 0 ok, 1 internal, 2 usage, 3 engine not running, 4 not found, 5 invalid input,
+6 network, 7 io, 8 conflict, 9 timeout, 10 VPN required, 11 I2P unavailable, 12 engine
+error, 13 unsupported. Docs: https://github.com/frostwire/frostwire/tree/master/cli";
+
+/// `fw`: the parsed command line.
+#[derive(Debug, Parser)]
+#[command(
+    name = "fw",
+    version,
+    about = ABOUT,
+    long_about = LONG_ABOUT,
+    after_help = AFTER_HELP,
+    propagate_version = true
+)]
+pub struct Cli {
+    /// Print one JSON document on stdout (for scripts and agents).
+    #[arg(long, global = true, env = "FW_JSON", value_parser = clap::builder::BoolishValueParser::new(), num_args = 0, default_missing_value = "true", default_value = "false")]
+    pub json: bool,
+
+    /// When to use colors in human output.
+    #[arg(long, global = true, value_enum, default_value_t = ColorChoice::Auto, value_name = "WHEN")]
+    pub color: ColorChoice,
+
+    /// The FrostWire home (settings, engine state). Default: $FW_HOME or the platform data folder.
+    #[arg(long, global = true, value_name = "DIR")]
+    pub home: Option<PathBuf>,
+
+    /// The command.
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+/// Every command.
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Start the background engine (it keeps transfers going).
+    #[command(
+        after_help = "Examples:\n  fw start\n  fw start --foreground   # run in this terminal (services, debugging)"
+    )]
+    Start {
+        /// Run the engine in this process instead of in the background.
+        #[arg(long)]
+        foreground: bool,
+    },
+    /// Stop the background engine (transfers resume at the next `fw start`).
+    #[command(after_help = "Example:\n  fw stop")]
+    Stop,
+    /// Show whether the engine runs, its speeds, port and transfers.
+    #[command(
+        after_help = "Examples:\n  fw status\n  fw --json status | jq .data.engine.listen_port"
+    )]
+    Status,
+    /// Download a magnet link, an info hash, a .torrent URL or a .torrent file.
+    #[command(
+        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600"
+    )]
+    Download(DownloadArgs),
+    /// List the transfers.
+    #[command(
+        visible_alias = "ls",
+        after_help = "Examples:\n  fw transfers\n  fw --json transfers | jq '.data.transfers[] | {id, state, progress}'"
+    )]
+    Transfers,
+    /// Show one transfer.
+    #[command(after_help = "Example:\n  fw show c12f")]
+    Show {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+    },
+    /// Pause a transfer.
+    #[command(after_help = "Example:\n  fw pause c12f")]
+    Pause {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+    },
+    /// Resume a paused transfer.
+    #[command(after_help = "Example:\n  fw resume c12f")]
+    Resume {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+    },
+    /// Remove a transfer (keeps the files unless --delete-files).
+    #[command(
+        visible_alias = "rm",
+        after_help = "Examples:\n  fw remove c12f\n  fw remove c12f --delete-files"
+    )]
+    Remove {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+        /// Also delete the downloaded files.
+        #[arg(long)]
+        delete_files: bool,
+    },
+    /// Search for torrents.
+    #[command(
+        after_help = "Examples:\n  fw search ubuntu 24.04\n  fw search --engine torrentscsv --limit 5 big buck bunny\n  fw --json search sintel | jq -r '.data.results[0].magnet'"
+    )]
+    Search(SearchArgs),
+    /// Download the video (or audio) of a web page with Telluride.
+    #[command(
+        after_help = "Examples:\n  fw video https://example.com/watch?v=ID\n  fw video --audio https://example.com/song\n  fw video --info https://example.com/watch?v=ID"
+    )]
+    Video(VideoArgs),
+    /// Create a .torrent (and a magnet link) from a file or a folder.
+    #[command(
+        after_help = "Examples:\n  fw create-torrent ./my-album\n  fw create-torrent movie.mp4 -o movie.torrent --tracker udp://tracker.example:1337/announce\n  fw create-torrent ./site --private --no-default-trackers --seed"
+    )]
+    CreateTorrent(CreateArgs),
+    /// Show what a .torrent file holds.
+    #[command(after_help = "Example:\n  fw torrent-info file.torrent")]
+    TorrentInfo {
+        /// The .torrent file.
+        file: PathBuf,
+    },
+    /// Read and build magnet links.
+    #[command(subcommand)]
+    Magnet(MagnetCommand),
+    /// Read and change settings (save folder, speed limits, ports, ...).
+    #[command(subcommand)]
+    Settings(SettingsCommand),
+    /// Tell whether the traffic goes through a VPN.
+    #[command(after_help = "Example:\n  fw vpn")]
+    Vpn,
+    /// Use an I2P router (i2pd or Java I2P) through its SAM bridge.
+    #[command(subcommand)]
+    I2p(I2pCommand),
+    /// IceBridge, FrostWire's peer-to-peer service mesh.
+    #[command(subcommand)]
+    Icebridge(IcebridgeCommand),
+    /// Print the JSON Schema of a command's --json output.
+    #[command(
+        after_help = "Examples:\n  fw schema            # every command\n  fw schema transfers"
+    )]
+    Schema {
+        /// The command (`transfers`, `settings.get`, ...); every command when absent.
+        command: Option<String>,
+    },
+    /// Print versions of fw and of its engines.
+    Version,
+    /// Run the engine (what `fw start` launches in the background).
+    #[command(hide = true)]
+    Daemon,
+}
+
+/// `fw download`.
+#[derive(Debug, Args)]
+pub struct DownloadArgs {
+    /// A magnet link, an info hash, an http(s) URL of a .torrent, or a .torrent file.
+    pub source: String,
+    /// Save into this folder instead of the `save_dir` setting.
+    #[arg(long, short = 'd', value_name = "DIR")]
+    pub dir: Option<PathBuf>,
+    /// Connect to this peer right away (host:port); repeat for more.
+    #[arg(long = "peer", value_name = "HOST:PORT")]
+    pub peers: Vec<String>,
+    /// Add it paused.
+    #[arg(long, conflicts_with = "wait")]
+    pub paused: bool,
+    /// Wait until the download finishes, showing progress.
+    #[arg(long, short = 'w')]
+    pub wait: bool,
+    /// With --wait: give up after this many seconds (exit status 9).
+    #[arg(long, value_name = "SECONDS", requires = "wait")]
+    pub timeout: Option<u64>,
+}
+
+/// `fw search`.
+#[derive(Debug, Args)]
+pub struct SearchArgs {
+    /// What to search for.
+    #[arg(required = true, num_args = 1..)]
+    pub query: Vec<String>,
+    /// Use only these engines (comma separated): apibay, torrentscsv.
+    #[arg(long, short = 'e', value_delimiter = ',', value_name = "NAMES")]
+    pub engine: Vec<String>,
+    /// The most results to show.
+    #[arg(long, short = 'n', default_value_t = 20)]
+    pub limit: usize,
+    /// Seconds to wait for each engine.
+    #[arg(long, default_value_t = 15, value_name = "SECONDS")]
+    pub timeout: u64,
+}
+
+/// `fw video`.
+#[derive(Debug, Args)]
+pub struct VideoArgs {
+    /// The page URL.
+    pub url: String,
+    /// Save only the best audio (as it is, never transcoded).
+    #[arg(long, short = 'a')]
+    pub audio: bool,
+    /// Only show what is on the page; download nothing.
+    #[arg(long, short = 'i', conflicts_with = "audio")]
+    pub info: bool,
+    /// Save into this folder instead of the `save_dir` setting.
+    #[arg(long, short = 'd', value_name = "DIR")]
+    pub dir: Option<PathBuf>,
+}
+
+/// `fw create-torrent`.
+#[derive(Debug, Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent command-line flags"
+)]
+pub struct CreateArgs {
+    /// The file or folder to share.
+    pub path: PathBuf,
+    /// Where to write the .torrent (default: <name>.torrent next to the content).
+    #[arg(long, short = 'o', value_name = "FILE")]
+    pub output: Option<PathBuf>,
+    /// A tracker URL; repeat for more (added before FrostWire's default trackers).
+    #[arg(long = "tracker", short = 't', value_name = "URL")]
+    pub trackers: Vec<String>,
+    /// Do not add FrostWire's default trackers.
+    #[arg(long)]
+    pub no_default_trackers: bool,
+    /// A web seed URL (BEP 19); repeat for more.
+    #[arg(long = "web-seed", value_name = "URL")]
+    pub web_seeds: Vec<String>,
+    /// A comment.
+    #[arg(long)]
+    pub comment: Option<String>,
+    /// A private torrent (no DHT, PEX or LSD; no default trackers).
+    #[arg(long)]
+    pub private: bool,
+    /// Piece size in bytes (a power of two, 16384 or more); libtorrent chooses by default.
+    #[arg(long, value_name = "BYTES")]
+    pub piece_size: Option<u32>,
+    /// Only v1 (SHA-1) metadata, for old clients.
+    #[arg(long, conflicts_with = "v2_only")]
+    pub v1_only: bool,
+    /// Only v2 (BEP 52) metadata.
+    #[arg(long)]
+    pub v2_only: bool,
+    /// Start seeding it right away (needs the engine).
+    #[arg(long)]
+    pub seed: bool,
+}
+
+/// `fw magnet ...`.
+#[derive(Debug, Subcommand)]
+pub enum MagnetCommand {
+    /// Show what a magnet link holds.
+    #[command(after_help = "Example:\n  fw magnet parse 'magnet:?xt=urn:btih:...&dn=name'")]
+    Parse {
+        /// The magnet link.
+        uri: String,
+    },
+    /// Build a magnet link from an info hash.
+    #[command(
+        after_help = "Example:\n  fw magnet make c12fe1c06bba254a9dc9f519b335aa7c1367a88a --name 'My file' --default-trackers"
+    )]
+    Make {
+        /// The info hash (40 or 64 hex digits, or 32 base32 characters).
+        hash: String,
+        /// The display name.
+        #[arg(long)]
+        name: Option<String>,
+        /// A tracker URL; repeat for more.
+        #[arg(long = "tracker", short = 't', value_name = "URL")]
+        trackers: Vec<String>,
+        /// Add FrostWire's default trackers.
+        #[arg(long)]
+        default_trackers: bool,
+    },
+    /// Print the magnet link of a transfer.
+    #[command(after_help = "Example:\n  fw magnet of c12f")]
+    Of {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+    },
+}
+
+/// `fw settings ...`.
+#[derive(Debug, Subcommand)]
+pub enum SettingsCommand {
+    /// List every setting with its value.
+    #[command(visible_alias = "ls")]
+    List,
+    /// Show one setting.
+    #[command(after_help = "Example:\n  fw settings get save_dir")]
+    Get {
+        /// The setting (see `fw settings list`).
+        key: String,
+    },
+    /// Change a setting (applied to the running engine at once).
+    #[command(
+        after_help = "Examples:\n  fw settings set save_dir ~/Downloads/FrostWire\n  fw settings set download_limit 2M\n  fw settings set upload_limit unlimited\n  fw settings set listen_port 6881\n  fw settings set vpn_required on"
+    )]
+    Set {
+        /// The setting (see `fw settings list`).
+        key: String,
+        /// The new value.
+        value: String,
+    },
+    /// Put a setting (or every setting) back to its default.
+    #[command(
+        after_help = "Examples:\n  fw settings reset download_limit\n  fw settings reset --all"
+    )]
+    Reset {
+        /// The setting.
+        #[arg(required_unless_present = "all")]
+        key: Option<String>,
+        /// Reset every setting.
+        #[arg(long, conflicts_with = "key")]
+        all: bool,
+    },
+    /// Print where the settings file is.
+    Path,
+}
+
+/// `fw i2p ...`.
+#[derive(Debug, Subcommand)]
+pub enum I2pCommand {
+    /// Show whether I2P is on and whether the router answers.
+    Status,
+    /// Use the I2P router for BitTorrent (it must already run, with SAM on).
+    #[command(
+        after_help = "Examples:\n  fw i2p start\n  fw i2p start --host 127.0.0.1 --port 7656"
+    )]
+    Start {
+        /// The SAM bridge host (saved as i2p.host).
+        #[arg(long)]
+        host: Option<String>,
+        /// The SAM bridge port (saved as i2p.port).
+        #[arg(long)]
+        port: Option<u16>,
+        /// Turn I2P on even when the router does not answer yet.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Stop using I2P.
+    Stop,
+}
+
+/// `fw icebridge ...`.
+#[derive(Debug, Subcommand)]
+pub enum IcebridgeCommand {
+    /// Show (or create) this machine's IceBridge identity.
+    #[command(
+        after_help = "Examples:\n  fw icebridge identity\n  fw icebridge identity --create\n  fw icebridge identity --file ~/.frostwire5/libtorrent/identity.dat"
+    )]
+    Identity {
+        /// Mine and save a new identity when there is none.
+        #[arg(long)]
+        create: bool,
+        /// Read this identity file instead of the one in the FrostWire home.
+        #[arg(long, value_name = "FILE")]
+        file: Option<PathBuf>,
+        /// Proof-of-work bits for --create (FrostWire requires 20).
+        #[arg(long, default_value_t = crate::icebridge::POW_BITS, hide = true)]
+        bits: u32,
+    },
+}

@@ -1,0 +1,3 @@
+# Product and protocol names that are words in FrostWire's docs and in `fw --help` (clap turns
+# doc comments into help text, so backticks would show to users).
+doc-valid-idents = ["FrostWire", "BitTorrent", "IceBridge", "TorrentsCSV", "ApiBay", "NO_COLOR", "FW_HOME", "FW_JSON", "..", "libtorrent", "rlibtorrent", "I2P", "VPN", "UPnP", "OpenVPN", "FrostWires"]

@@ -1,0 +1,220 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Where `fw` keeps its state: the home directory and the files in it.
+//!
+//! The home is `--home`, else `$FW_HOME`, else the platform data directory plus
+//! `frostwire-cli` (`~/.local/share/frostwire-cli` on Linux,
+//! `~/Library/Application Support/frostwire-cli` on macOS, `%APPDATA%\frostwire-cli` on
+//! Windows). Every engine has its own home, so two homes are two independent FrostWires (the
+//! tests run several at once).
+//!
+//! ```
+//! use frostwire::paths::Home;
+//! let home = Home::at("/tmp/fw-example");
+//! assert!(home.settings_file().ends_with("settings.json"));
+//! assert!(home.daemon_file().ends_with("daemon.json"));
+//! ```
+
+use crate::error::{FwError, Result};
+use std::path::{Path, PathBuf};
+
+/// The environment variable that selects the home directory.
+pub const HOME_ENV: &str = "FW_HOME";
+
+/// The state directory of one FrostWire CLI installation.
+///
+/// ```
+/// use frostwire::paths::Home;
+/// let home = Home::at("/tmp/x");
+/// assert_eq!(home.root(), std::path::Path::new("/tmp/x"));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Home {
+    root: PathBuf,
+}
+
+impl Home {
+    /// A home at an explicit directory (not created yet).
+    ///
+    /// ```
+    /// let home = frostwire::paths::Home::at("/tmp/y");
+    /// assert!(home.transfers_dir().starts_with("/tmp/y"));
+    /// ```
+    pub fn at(root: impl Into<PathBuf>) -> Self {
+        Home { root: root.into() }
+    }
+
+    /// Resolves the home: `explicit` (from `--home`), else `$FW_HOME`, else the platform default.
+    ///
+    /// # Errors
+    /// [`crate::error::ErrorCode::NotFound`] when there is no explicit home and the platform has
+    /// no data directory.
+    ///
+    /// ```
+    /// use frostwire::paths::Home;
+    /// let home = Home::resolve(Some(std::path::Path::new("/tmp/z"))).unwrap();
+    /// assert_eq!(home.root(), std::path::Path::new("/tmp/z"));
+    /// ```
+    pub fn resolve(explicit: Option<&Path>) -> Result<Self> {
+        if let Some(p) = explicit {
+            return Ok(Home::at(p));
+        }
+        if let Some(p) = std::env::var_os(HOME_ENV).filter(|v| !v.is_empty()) {
+            return Ok(Home::at(PathBuf::from(p)));
+        }
+        dirs::data_dir()
+            .map(|d| Home::at(d.join("frostwire-cli")))
+            .ok_or_else(|| {
+                FwError::new(
+                    crate::error::ErrorCode::NotFound,
+                    "this system has no data directory for the FrostWire home",
+                )
+                .with_hint("set FW_HOME or pass --home <DIR>")
+            })
+    }
+
+    /// The home directory.
+    ///
+    /// ```
+    /// assert_eq!(frostwire::paths::Home::at("/a").root(), std::path::Path::new("/a"));
+    /// ```
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Creates the home directory (and its private permissions on Unix) when missing.
+    ///
+    /// # Errors
+    /// [`crate::error::ErrorCode::Io`] when the directory cannot be created.
+    ///
+    /// ```
+    /// let dir = std::env::temp_dir().join(format!("fw-doc-home-{}", std::process::id()));
+    /// let home = frostwire::paths::Home::at(&dir);
+    /// home.ensure().unwrap();
+    /// assert!(dir.is_dir());
+    /// std::fs::remove_dir_all(dir).unwrap();
+    /// ```
+    pub fn ensure(&self) -> Result<()> {
+        std::fs::create_dir_all(&self.root)
+            .map_err(|e| FwError::io(&format!("creating {}", self.root.display()), &e))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&self.root, std::fs::Permissions::from_mode(0o700));
+        }
+        Ok(())
+    }
+
+    /// `settings.json`: the persisted [`crate::settings::Settings`].
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").settings_file().ends_with("settings.json"));
+    /// ```
+    #[must_use]
+    pub fn settings_file(&self) -> PathBuf {
+        self.root.join("settings.json")
+    }
+
+    /// `daemon.json`: how to reach the running engine (address, token, pid). Private (0600).
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").daemon_file().ends_with("daemon.json"));
+    /// ```
+    #[must_use]
+    pub fn daemon_file(&self) -> PathBuf {
+        self.root.join("daemon.json")
+    }
+
+    /// `daemon.log`: what the background engine prints.
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").log_file().ends_with("daemon.log"));
+    /// ```
+    #[must_use]
+    pub fn log_file(&self) -> PathBuf {
+        self.root.join("daemon.log")
+    }
+
+    /// `transfers/`: one record per transfer, so transfers survive engine restarts.
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").transfers_dir().ends_with("transfers"));
+    /// ```
+    #[must_use]
+    pub fn transfers_dir(&self) -> PathBuf {
+        self.root.join("transfers")
+    }
+
+    /// `incoming/`: `.torrent` files fetched from URLs before they are handed to the engine.
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").incoming_dir().ends_with("incoming"));
+    /// ```
+    #[must_use]
+    pub fn incoming_dir(&self) -> PathBuf {
+        self.root.join("incoming")
+    }
+
+    /// `identity.dat`: the IceBridge identity, in FrostWire's file format.
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").identity_file().ends_with("identity.dat"));
+    /// ```
+    #[must_use]
+    pub fn identity_file(&self) -> PathBuf {
+        self.root.join("identity.dat")
+    }
+}
+
+/// The default download folder, the same as FrostWire for Desktop: `~/FrostWire/Torrent Data`.
+///
+/// ```
+/// let dir = frostwire::paths::default_save_dir();
+/// assert!(dir.ends_with("Torrent Data"));
+/// ```
+#[must_use]
+pub fn default_save_dir() -> PathBuf {
+    dirs::home_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("FrostWire")
+        .join("Torrent Data")
+}
+
+/// Writes `bytes` to `path` atomically (a temporary file in the same folder, then a rename),
+/// private to the user on Unix when `private` is set.
+///
+/// # Errors
+/// [`crate::error::ErrorCode::Io`] when writing or renaming fails.
+///
+/// ```
+/// let p = std::env::temp_dir().join(format!("fw-doc-atomic-{}.txt", std::process::id()));
+/// frostwire::paths::write_atomic(&p, b"hello", true).unwrap();
+/// assert_eq!(std::fs::read(&p).unwrap(), b"hello");
+/// std::fs::remove_file(p).unwrap();
+/// ```
+pub fn write_atomic(path: &Path, bytes: &[u8], private: bool) -> Result<()> {
+    use std::io::Write;
+    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(if private { 0o600 } else { 0o644 });
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    let what = format!("writing {}", path.display());
+    let mut file = options.open(&tmp).map_err(|e| FwError::io(&what, &e))?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|e| FwError::io(&what, &e))?;
+    drop(file);
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        FwError::io(&what, &e)
+    })
+}

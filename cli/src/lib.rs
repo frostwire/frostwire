@@ -1,0 +1,150 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! # FrostWire for the command line (`fw`)
+//!
+//! A headless FrostWire built for people and for AI agents: torrent search, BitTorrent
+//! downloads (magnet links, `.torrent` files and URLs), transfer management, torrent creation,
+//! video and audio downloads from web pages, VPN detection and I2P, installed as the `fw`
+//! command (`cargo install frostwire`).
+//!
+//! ## How it fits together
+//!
+//! ```text
+//!  fw download/transfers/pause/...  --(one JSON line, 127.0.0.1, secret token)-->  fw daemon
+//!                                                                                    |
+//!  fw search, video, create-torrent, magnet, vpn, settings   (run in the command)    | Engine
+//!                                                                                    v
+//!                                                             libtorrent session (rlibtorrent)
+//! ```
+//!
+//! * [`daemon`] / [`engine`]: the background process `fw start` launches; it owns the
+//!   libtorrent session, so transfers keep going between commands and across restarts.
+//! * [`client`] / [`protocol`]: how commands reach it.
+//! * [`app`]: every command; [`cli`]: the command line; [`output`]: JSON envelopes and colors.
+//! * [`search`], [`video`] (Telluride), [`create`], [`magnet`], [`input`], [`vpn`], [`i2p`],
+//!   [`icebridge`], [`settings`]: the features, usable as a library too.
+//!
+//! ## For agents
+//!
+//! Every command takes `--json` and prints one document: `{"schema_version":1,"ok":true,
+//! "command":"...","data":{...}}` or `{"ok":false,...,"error":{"code":"...","message":"...",
+//! "hint":"..."}}` with a nonzero exit status per [`error::ErrorCode`]. `fw schema` prints
+//! the JSON Schema of each command.
+//!
+//! ```
+//! use frostwire::magnet::Magnet;
+//! let m = Magnet::parse("magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&dn=Sintel").unwrap();
+//! assert_eq!(m.name.as_deref(), Some("Sintel"));
+//! ```
+
+pub mod app;
+pub mod cli;
+pub mod client;
+pub mod create;
+pub mod daemon;
+pub mod engine;
+pub mod error;
+pub mod i2p;
+pub mod icebridge;
+pub mod input;
+pub mod magnet;
+pub mod output;
+pub mod paths;
+pub mod protocol;
+pub mod schema;
+pub mod search;
+pub mod settings;
+pub mod transfer;
+pub mod units;
+pub mod video;
+pub mod vpn;
+
+use clap::Parser;
+use std::io::Write;
+
+/// Runs `fw` with these arguments and returns the process exit status: parses, runs the
+/// command, prints the JSON document or the human text.
+///
+/// ```
+/// let code = frostwire::main_with_args(["fw", "--json", "magnet", "parse", "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a"]);
+/// assert_eq!(code, 0);
+/// ```
+pub fn main_with_args<I, T>(args: I) -> u8
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
+    let json_requested = args.iter().any(|a| a == "--json")
+        || std::env::var("FW_JSON").is_ok_and(|v| matches!(v.as_str(), "1" | "true" | "yes"));
+    let cli = match cli::Cli::try_parse_from(&args) {
+        Ok(cli) => cli,
+        Err(e) => {
+            use clap::error::ErrorKind;
+            if matches!(
+                e.kind(),
+                ErrorKind::DisplayHelp
+                    | ErrorKind::DisplayVersion
+                    | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+            ) && !(json_requested
+                && e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand)
+            {
+                let _ = e.print();
+                return if e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand {
+                    2
+                } else {
+                    0
+                };
+            }
+            if json_requested {
+                let err = error::FwError::new(error::ErrorCode::Usage, e.kind().to_string())
+                    .with_hint(first_line(&e.to_string()));
+                print_json(&output::failure_json("fw", &err));
+            } else {
+                let _ = e.print();
+            }
+            return error::ErrorCode::Usage.exit_code();
+        }
+    };
+    let name = app::command_name(&cli.command);
+    match app::run(&cli) {
+        Ok(done) => {
+            if cli.json {
+                print_json(&output::success_json(done.command, done.data));
+            } else if !done.human.is_empty() {
+                let mut out = std::io::stdout().lock();
+                let _ = writeln!(out, "{}", done.human);
+            }
+            0
+        }
+        Err(err) => {
+            if cli.json {
+                print_json(&output::failure_json(name, &err));
+            } else {
+                let style = output::Style::for_stream(cli.color, true);
+                let mut e = std::io::stderr().lock();
+                let _ = writeln!(e, "{} {}", style.red("error:"), err.message);
+                if let Some(h) = &err.hint {
+                    let _ = writeln!(e, "{} {h}", style.dim("hint:"));
+                }
+            }
+            err.code.exit_code()
+        }
+    }
+}
+
+fn first_line(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or_default()
+        .trim_start_matches("error: ")
+        .to_string()
+}
+
+fn print_json(value: &serde_json::Value) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{value}");
+}

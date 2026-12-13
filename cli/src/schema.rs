@@ -1,0 +1,76 @@
+// Created by Angel Leon (@gubatron)
+// Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! JSON Schemas of every command's `--json` output (`fw schema`).
+//!
+//! The schemas are generated from the Rust types the commands serialize, so they cannot drift
+//! from the output. They are also committed under `schemas/` and a test fails when the
+//! generated ones differ (`make schemas` rewrites them): a change to the JSON interface is
+//! always a visible diff.
+//!
+//! ```
+//! let all = frostwire::schema::schemas();
+//! assert!(all.contains_key("transfers"));
+//! assert!(all.contains_key("error"));
+//! assert_eq!(all["transfers"]["title"], "Envelope_for_TransfersReport");
+//! ```
+
+use crate::app::{
+    CreateReport, DownloadReport, I2pReport, MagnetReport, PathReport, SettingValue,
+    SettingsChange, SettingsList, StartReport, StatusReport, StopReport, TransfersReport,
+    VersionReport,
+};
+use crate::create::TorrentSummary;
+use crate::engine::RemoveResult;
+use crate::icebridge::IdentitySummary;
+use crate::output::{Envelope, Failure};
+use crate::search::SearchReport;
+use crate::transfer::Transfer;
+use crate::video::{VideoDownload, VideoInfo};
+use crate::vpn::VpnReport;
+use std::collections::BTreeMap;
+
+fn of<T: schemars::JsonSchema>() -> serde_json::Value {
+    serde_json::to_value(schemars::schema_for!(T)).unwrap_or(serde_json::Value::Null)
+}
+
+/// Every command's envelope schema by command name, plus `error` (the failure envelope).
+#[must_use]
+pub fn schemas() -> BTreeMap<String, serde_json::Value> {
+    let entries: Vec<(&str, serde_json::Value)> = vec![
+        ("error", of::<Failure>()),
+        ("start", of::<Envelope<StartReport>>()),
+        ("stop", of::<Envelope<StopReport>>()),
+        ("status", of::<Envelope<StatusReport>>()),
+        ("download", of::<Envelope<DownloadReport>>()),
+        ("transfers", of::<Envelope<TransfersReport>>()),
+        ("show", of::<Envelope<Transfer>>()),
+        ("pause", of::<Envelope<Transfer>>()),
+        ("resume", of::<Envelope<Transfer>>()),
+        ("remove", of::<Envelope<RemoveResult>>()),
+        ("search", of::<Envelope<SearchReport>>()),
+        ("video", of::<Envelope<VideoDownload>>()),
+        ("video.info", of::<Envelope<VideoInfo>>()),
+        ("create-torrent", of::<Envelope<CreateReport>>()),
+        ("torrent-info", of::<Envelope<TorrentSummary>>()),
+        ("magnet.parse", of::<Envelope<MagnetReport>>()),
+        ("magnet.make", of::<Envelope<MagnetReport>>()),
+        ("magnet.of", of::<Envelope<MagnetReport>>()),
+        ("settings.list", of::<Envelope<SettingsList>>()),
+        ("settings.get", of::<Envelope<SettingValue>>()),
+        ("settings.set", of::<Envelope<SettingsChange>>()),
+        ("settings.reset", of::<Envelope<SettingsChange>>()),
+        ("settings.path", of::<Envelope<PathReport>>()),
+        ("vpn", of::<Envelope<VpnReport>>()),
+        ("i2p.status", of::<Envelope<I2pReport>>()),
+        ("i2p.start", of::<Envelope<I2pReport>>()),
+        ("i2p.stop", of::<Envelope<I2pReport>>()),
+        ("icebridge.identity", of::<Envelope<IdentitySummary>>()),
+        ("version", of::<Envelope<VersionReport>>()),
+    ];
+    entries
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect()
+}
