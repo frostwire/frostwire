@@ -1,0 +1,43 @@
+# cargo-deny policy for the frostwire crate (fw). Run locally with `make deny`; CI runs the
+# same command in .github/workflows/cli-audit.yml. docs/ENGINEERING.md explains it.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+unmaintained = "all"
+# Each ignore carries the advisory ID, why it cannot hurt us and when to remove it. None today.
+ignore = []
+
+[licenses]
+version = 2
+# Everything the dependency tree uses today, nothing more. GPL-3.0-or-later is the crate's
+# own license (FrostWire's). Adding a license is a decision for a human.
+allow = [
+    "GPL-3.0-or-later",
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    # webpki-roots (Mozilla's root certificates, for rustls via ureq).
+    "CDLA-Permissive-2.0",
+    # option-ext (through dirs); file-level copyleft, compatible with the GPL.
+    "MPL-2.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
