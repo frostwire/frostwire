@@ -29,7 +29,7 @@ pub fn format_bytes(bytes: u64) -> String {
     if bytes < 1024 {
         return format!("{bytes} B");
     }
-    #[allow(clippy::cast_precision_loss)] // display only
+    #[expect(clippy::cast_precision_loss, reason = "display only")]
     let mut value = bytes as f64 / 1024.0;
     let mut unit = 0;
     while value >= 1024.0 && unit < UNITS.len() - 1 {
@@ -118,13 +118,17 @@ pub fn parse_size(text: &str) -> Result<u64> {
         return number.parse::<u64>().map_err(|_| bad_size(text));
     }
     let value: f64 = number.parse().map_err(|_| bad_size(text))?;
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "sizes are far below 2^53")]
     let bytes = value * multiplier as f64;
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "a bound check only")]
     if !bytes.is_finite() || bytes >= u64::MAX as f64 {
         return Err(bad_size(text));
     }
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked finite, non-negative and below u64::MAX above"
+    )]
     Ok(bytes.round() as u64)
 }
 

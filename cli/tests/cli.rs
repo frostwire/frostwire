@@ -100,9 +100,14 @@ fn usage_errors_are_json_with_exit_2() {
         assert_eq!(v["command"], "fw");
         assert!(out.stderr.is_empty(), "nothing on stderr in JSON mode");
     }
-    let out = fw().env("FW_JSON", "1").arg("bogus").output().unwrap();
-    assert_eq!(out.status.code(), Some(2));
-    assert!(serde_json::from_slice::<serde_json::Value>(&out.stdout).is_ok());
+    for value in ["1", "on", "Y", "yes", "true"] {
+        let out = fw().env("FW_JSON", value).arg("bogus").output().unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        assert!(
+            serde_json::from_slice::<serde_json::Value>(&out.stdout).is_ok(),
+            "FW_JSON={value}"
+        );
+    }
 }
 
 #[test]

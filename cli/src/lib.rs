@@ -78,7 +78,12 @@ where
 {
     let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
     let json_requested = args.iter().any(|a| a == "--json")
-        || std::env::var("FW_JSON").is_ok_and(|v| matches!(v.as_str(), "1" | "true" | "yes"));
+        || std::env::var("FW_JSON").is_ok_and(|v| {
+            matches!(
+                v.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "y" | "on"
+            )
+        });
     let cli = match cli::Cli::try_parse_from(&args) {
         Ok(cli) => cli,
         Err(e) => {
@@ -109,7 +114,12 @@ where
         }
     };
     let name = app::command_name(&cli.command);
-    match app::run(&cli) {
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app::run(&cli)))
+        .unwrap_or_else(|_| {
+            Err(error::FwError::internal("fw crashed (a bug)")
+                .with_hint("please report it at https://github.com/frostwire/frostwire/issues"))
+        });
+    match outcome {
         Ok(done) => {
             if cli.json {
                 print_json(&output::success_json(done.command, done.data));
