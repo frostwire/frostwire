@@ -7614,3 +7614,59 @@ msgstr "Очікування I2P"
 #: src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is getting ready (building its tunnels). This transfer resumes by itself."
 msgstr "Призупинено: маршрутизатор I2P готується (будує свої тунелі). Ця передача відновиться сама."
+
+#: src/main/java/com/frostwire/gui/components/transfers/TransferDetailFormat.java
+msgid "B"
+msgstr "б"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "Now"
+msgstr "Зараз"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "1h"
+msgstr "1 год"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "6h"
+msgstr "6 год"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "24h"
+msgstr "24 год"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "7d"
+msgstr "7 д"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Average"
+msgstr "Середнє"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Peak"
+msgstr "Пік"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Collecting speed data…"
+msgstr "Збираються дані про швидкість…"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} s ago"
+msgstr "{0} с тому"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} min ago"
+msgstr "{0} хв тому"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} h ago"
+msgstr "{0} год тому"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} d ago"
+msgstr "{0} д тому"

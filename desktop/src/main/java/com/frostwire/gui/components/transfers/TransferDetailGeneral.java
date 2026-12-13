@@ -22,7 +22,6 @@ package com.frostwire.gui.components.transfers;
 import com.frostwire.bittorrent.BTDownload;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.TorrentNetworkMode;
-import com.frostwire.gui.bittorrent.BTDownloadDataLine;
 import com.frostwire.gui.bittorrent.BittorrentDownload;
 import com.frostwire.gui.theme.ThemeMediator;
 import com.frostwire.jlibtorrent.TorrentHandle;
@@ -64,7 +63,8 @@ public final class TransferDetailGeneral extends JPanel
   private final JLabel timeLeftLabel;
   private final JLabel downloadSpeedLabel;
   private final JLabel downloadedLabel;
-  private final JLabel statusLabel;
+  private final StatusPill statusPill;
+  private final SpeedGraphPanel speedGraphPanel;
   private final JLabel downloadSpeedLimitLabel;
   private final JLabel uploadedLabel;
   private final JLabel seedsLabel;
@@ -102,6 +102,14 @@ public final class TransferDetailGeneral extends JPanel
   private ActionListener copyInfoHashActionListener;
   private ActionListener copyMagnetURLActionListener;
   private BTDownload btDownload;
+
+  /** The torrent the speed graph shows; set on the EDT, read by the graph when it paints. */
+  private BTDownload graphTarget;
+
+  /** The limits read off the EDT on the last refresh, so the limit dialogs make no native call. */
+  private volatile int lastDownloadLimit;
+
+  private volatile int lastUploadLimit;
 
   TransferDetailGeneral() {
     // MigLayout Notes:
@@ -148,8 +156,12 @@ public final class TransferDetailGeneral extends JPanel
     completionPercentageLabel.setFont(completionPercentageLabel.getFont().deriveFont(Font.BOLD));
     completionPercentageLabel.setText("0%");
     upperPanel.add(completionPercentageLabel, "left, gapright 5px");
-    upperPanel.add(completeLabel, "left, pushx, wrap");
-    upperPanel.add(completionPercentageProgressbar = new JProgressBar(), "span 5, growx");
+    upperPanel.add(completeLabel, "left, gapright 10px");
+    upperPanel.add(new JLabel("|"), "left, gapright 10px");
+    // The state as a colored badge, where it is seen first (it was a label far to the right).
+    statusPill = new StatusPill();
+    upperPanel.add(statusPill, "left, pushx, wrap");
+    upperPanel.add(completionPercentageProgressbar = new JProgressBar(), "span 7, growx");
     GUIUtils.setBoldText(nameLabel, I18n.tr("Name") + ":");
     GUIUtils.setBoldText(completeLabel, I18n.tr("complete"));
     // 2nd Section (TRANSFER)
@@ -157,15 +169,13 @@ public final class TransferDetailGeneral extends JPanel
     midPanel.setForeground(foregroundColor);
     midPanel.setBackground(backgroundColor.brighter());
     midPanel.setOpaque(true);
-    // time elapsed, time left, download speed, status
+    // time elapsed, time left, download speed
     midPanel.add(new JGrayLabel(I18n.tr("Time elapsed") + ":"), "split 2, gapright 10");
     midPanel.add(timeElapsedLabel = new SizeStableLabel(), "gapright 50");
     midPanel.add(new JGrayLabel(I18n.tr("Time left") + ":"), "split 2, gapright 10");
     midPanel.add(timeLeftLabel = new SizeStableLabel(), "gapright 50");
     midPanel.add(new JGrayLabel(I18n.tr("Download speed") + ":"), "split 2, gapright 10");
-    midPanel.add(downloadSpeedLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Status") + ":"), "split 2, gapright 10");
-    midPanel.add(statusLabel = new SizeStableLabel(), "gapright 50, wrap");
+    midPanel.add(downloadSpeedLabel = new SizeStableLabel(), "gapright 50, wrap");
     // Downloaded, seeds, download limit
     midPanel.add(new JGrayLabel(I18n.tr("Downloaded") + ":"), "split 2, gapright 10");
     midPanel.add(downloadedLabel = new SizeStableLabel(), "gapright 50");
@@ -187,7 +197,7 @@ public final class TransferDetailGeneral extends JPanel
     // Total Size, share ratio, upload limit
     midPanel.add(new JGrayLabel(I18n.tr("Total size") + ":"), "split 2, gapright 10");
     midPanel.add(totalSizeLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Share ratio")), "split 2, gapright 10");
+    midPanel.add(new JGrayLabel(I18n.tr("Share ratio") + ":"), "split 2, gapright 10");
     midPanel.add(shareRatioLabel = new SizeStableLabel(), "gapright 50");
     midPanel.add(new JGrayLabel(I18n.tr("Upload limit") + ":"), "split 3, gapright 10");
     midPanel.add(uploadSpeedLimitLabel = new SizeStableLabel(), "gapright 5");
@@ -217,6 +227,15 @@ public final class TransferDetailGeneral extends JPanel
     networkRow = new TransferNetworkRow();
     networkRow.onUserChange(this::onNetworkChosen);
     midPanel.add(networkRow, "span 3, gapright 50, wrap");
+    // The speed graph takes the room right of the transfer values, as tall as they are.
+    speedGraphPanel = new SpeedGraphPanel();
+    speedGraphPanel.setSource(() -> TransferSpeedSampler.instance().history(graphTarget));
+    JPanel transferPanel = new JPanel(new MigLayout("insets 0, gap 0, fill"));
+    transferPanel.setForeground(foregroundColor);
+    transferPanel.setBackground(backgroundColor.brighter());
+    transferPanel.setOpaque(true);
+    transferPanel.add(midPanel, "growy, top");
+    transferPanel.add(speedGraphPanel, "grow, push, w 300:600:, h 200:240:, gap 0 18 12 12");
     // 3rd Section, "GENERAL"
     // Save location
     // InfoHash
@@ -262,7 +281,7 @@ public final class TransferDetailGeneral extends JPanel
             BorderFactory.createEmptyBorder(10, 10, 10, 10),
             BorderFactory.createLineBorder(new Color(0x9297a1))));
     lowerPortionWhiteBGContainer.add(upperPanel, "top, growx, gapbottom 5px, wrap");
-    lowerPortionWhiteBGContainer.add(midPanel, "gap 0 0 0 0, growx, growprioy 0, wrap");
+    lowerPortionWhiteBGContainer.add(transferPanel, "gap 0 0 0 0, growx, growprioy 0, wrap");
     lowerPortionWhiteBGContainer.add(lowerPanel, "gap 0 0 0 0, grow");
     JScrollPane scrollPane =
         new JScrollPane(
@@ -334,13 +353,14 @@ public final class TransferDetailGeneral extends JPanel
     int connectedPeers = btDownload.getConnectedPeers();
     int totalPeers = btDownload.getTotalPeers();
     long uploadLimit = btDownload.getUploadRateLimit();
-    String shareRatio = guiBtDownload.getShareRatio();
+    String shareRatio = TransferDetailFormat.shareRatio(totalSent, totalReceived);
+    boolean sequential = btDownload.isSequentialDownload();
     String saveLocation = guiBtDownload.getSaveLocation().getAbsolutePath();
     // Resolved here, off the EDT: BTDownload.getName() and getSavePath() are libtorrent status
     // round-trips, so the click listener must not call them (Icebase #91036d0315e4).
     final File saveTarget = new File(btDownload.getSavePath(), btDownload.getName());
     String infoHash = btDownload.getInfoHash();
-    String created = btDownload.getCreated().toString();
+    String created = GUIUtils.getFullDateTimeFormat().format(btDownload.getCreated());
     String comment = (torrentInfo != null) ? torrentInfo.comment() : "";
     long eta = guiBtDownload.getETA();
     String magnetURI = btDownload.magnetUri();
@@ -355,6 +375,13 @@ public final class TransferDetailGeneral extends JPanel
           if (TransferDetailGeneral.this.btDownload != expectedBtDownload) {
             return;
           }
+          if (graphTarget != expectedBtDownload) {
+            graphTarget = expectedBtDownload;
+            speedGraphPanel.repaint();
+          }
+          lastDownloadLimit = (int) downloadLimit;
+          lastUploadLimit = (int) uploadLimit;
+          speedGraphPanel.setLimits(downloadLimit, uploadLimit);
           torrentNameLabel.setText(name);
           completionPercentageLabel.setText(progress + "%");
           completionPercentageProgressbar.setMaximum(100);
@@ -365,10 +392,10 @@ public final class TransferDetailGeneral extends JPanel
           } else {
             timeLeftLabel.setText("");
           }
-          downloadSpeedLabel.setText(GUIUtils.getBytesInHuman(downloadSpeed));
+          downloadSpeedLabel.setText(TransferDetailFormat.speed(downloadSpeed));
           downloadedLabel.setText(GUIUtils.getBytesInHuman(totalReceived));
-          statusLabel.setText(BTDownloadDataLine.TRANSFER_STATE_STRING_MAP.get(state));
-          downloadSpeedLimitLabel.setText(GUIUtils.getBytesInHuman(downloadLimit));
+          statusPill.setState(state);
+          downloadSpeedLimitLabel.setText(TransferDetailFormat.limit(downloadLimit));
           uploadedLabel.setText(GUIUtils.getBytesInHuman(totalSent));
           seedsLabel.setText(
               String.format(
@@ -378,7 +405,7 @@ public final class TransferDetailGeneral extends JPanel
                   I18n.tr("of"),
                   totalSeeds,
                   I18n.tr("total")));
-          uploadSpeedLabel.setText(GUIUtils.getBytesInHuman(uploadSpeed));
+          uploadSpeedLabel.setText(TransferDetailFormat.speed(uploadSpeed));
           totalSizeLabel.setText(GUIUtils.getBytesInHuman(size));
           peersLabel.setText(
               String.format(
@@ -388,8 +415,8 @@ public final class TransferDetailGeneral extends JPanel
                   I18n.tr("of"),
                   totalPeers,
                   I18n.tr("total")));
-          uploadSpeedLimitLabel.setText(GUIUtils.getBytesInHuman(uploadLimit));
-          sequentialDownloadCheckbox.setSelected(btDownload.isSequentialDownload());
+          uploadSpeedLimitLabel.setText(TransferDetailFormat.limit(uploadLimit));
+          sequentialDownloadCheckbox.setSelected(sequential);
           networkRow.show(networkMode, networkHold);
           if (recheckSnapshot.showProgress) {
             recheckCardLayout.show(recheckCardPanel, "progress");
@@ -438,7 +465,7 @@ public final class TransferDetailGeneral extends JPanel
     timeLeftLabel.setText("");
     downloadSpeedLabel.setText("");
     downloadedLabel.setText("");
-    statusLabel.setText("");
+    statusPill.setState(null);
     downloadSpeedLimitLabel.setText("");
     uploadedLabel.setText("");
     seedsLabel.setText("");
@@ -487,7 +514,9 @@ public final class TransferDetailGeneral extends JPanel
     if (btDownload == null) {
       return;
     }
-    int currentKBps = btDownload.getDownloadRateLimit() / 1024;
+    BTDownload target = btDownload;
+    // The limit read on the last refresh: reading it here would be a libtorrent call on the EDT.
+    int currentKBps = Math.max(0, lastDownloadLimit) / 1024;
     String input =
         DropTargets.showInputDialog(
             this,
@@ -501,7 +530,8 @@ public final class TransferDetailGeneral extends JPanel
         if (kbps < 0) {
           kbps = 0;
         }
-        btDownload.setDownloadRateLimit(kbps * 1024);
+        int limit = kbps * 1024;
+        BackgroundQueuedExecutorService.schedule(() -> target.setDownloadRateLimit(limit));
       } catch (NumberFormatException ignored) {
       }
     }
@@ -511,7 +541,8 @@ public final class TransferDetailGeneral extends JPanel
     if (btDownload == null) {
       return;
     }
-    int currentKBps = btDownload.getUploadRateLimit() / 1024;
+    BTDownload target = btDownload;
+    int currentKBps = Math.max(0, lastUploadLimit) / 1024;
     String input =
         DropTargets.showInputDialog(
             this,
@@ -525,7 +556,8 @@ public final class TransferDetailGeneral extends JPanel
         if (kbps < 0) {
           kbps = 0;
         }
-        btDownload.setUploadRateLimit(kbps * 1024);
+        int limit = kbps * 1024;
+        BackgroundQueuedExecutorService.schedule(() -> target.setUploadRateLimit(limit));
       } catch (NumberFormatException ignored) {
       }
     }

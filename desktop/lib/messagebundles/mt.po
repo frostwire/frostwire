@@ -7021,3 +7021,59 @@ msgstr "Qed jistenna l-I2P"
 #: src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is getting ready (building its tunnels). This transfer resumes by itself."
 msgstr "Fuq waqfa: ir-router I2P qed jipprepara ruħu (qed jibni l-mini tiegħu). Dan it-trasferiment jerġa' jibda waħdu."
+
+#: src/main/java/com/frostwire/gui/components/transfers/TransferDetailFormat.java
+msgid "B"
+msgstr "B"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "Now"
+msgstr "Issa"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "1h"
+msgstr "1 sgħ"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "6h"
+msgstr "6 sgħ"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "24h"
+msgstr "24 sgħ"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "7d"
+msgstr "7 j"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Average"
+msgstr "Medja"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Peak"
+msgstr "Quċċata"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Collecting speed data…"
+msgstr "Qed tinġabar data tal-veloċità…"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} s ago"
+msgstr "{0} s ilu"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} min ago"
+msgstr "{0} min ilu"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} h ago"
+msgstr "{0} siegħa ilu"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} d ago"
+msgstr "{0} jum ilu"

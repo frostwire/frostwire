@@ -20,6 +20,7 @@ package com.frostwire.gui.bittorrent;
 
 import com.frostwire.bittorrent.*;
 import com.frostwire.bittorrent.BTDownload;
+import com.frostwire.gui.components.transfers.TransferSpeedSampler;
 import com.frostwire.gui.library.LibraryMediator;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.transfers.TransferItem;
@@ -82,6 +83,8 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
   public BittorrentDownload(BTDownload dl) {
     this.dl = dl;
     this.dl.setListener(new StatusListener());
+    // Speed history from the start, for the General card's graph (memory only).
+    TransferSpeedSampler.instance().track(dl);
     this.displayName = dl.getDisplayName();
     // Initialize with default values to avoid EDT blocking on heavy I/O
     this.size = dl.getSize();
@@ -589,6 +592,7 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
 
     @Override
     public void removed(BTDownload dl, Set<File> incompleteFiles) {
+      TransferSpeedSampler.instance().untrack(dl);
       finalCleanup(incompleteFiles);
     }
   }

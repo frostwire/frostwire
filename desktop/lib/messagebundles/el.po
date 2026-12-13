@@ -7626,3 +7626,59 @@ msgstr "Αναμονή για I2P"
 #: src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
 msgid "On hold: the I2P router is getting ready (building its tunnels). This transfer resumes by itself."
 msgstr "Σε αναμονή: ο δρομολογητής I2P ετοιμάζεται (χτίζει τις σήραγγές του). Αυτή η μεταφορά θα συνεχιστεί από μόνη της."
+
+#: src/main/java/com/frostwire/gui/components/transfers/TransferDetailFormat.java
+msgid "B"
+msgstr "B"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "Now"
+msgstr "Τώρα"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "1h"
+msgstr "1 ώ"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "6h"
+msgstr "6 ώ"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "24h"
+msgstr "24 ώ"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphPanel.java
+msgid "7d"
+msgstr "7 ημ"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Average"
+msgstr "Μέσος όρος"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Peak"
+msgstr "Αιχμή"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraph.java
+msgid "Collecting speed data…"
+msgstr "Συλλογή δεδομένων ταχύτητας…"
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} s ago"
+msgstr "πριν από {0} δευτ."
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} min ago"
+msgstr "πριν από {0} λεπ."
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} h ago"
+msgstr "πριν από {0} ώρ."
+
+#: src/main/java/com/frostwire/gui/components/transfers/SpeedGraphGeometry.java
+#, java-format
+msgid "{0} d ago"
+msgstr "πριν από {0} ημ."

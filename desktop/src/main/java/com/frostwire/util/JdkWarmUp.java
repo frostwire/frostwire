@@ -606,6 +606,8 @@ public final class JdkWarmUp {
           // they name (Icebase #3f32f957188e).
           "com.frostwire.bittorrent",
           "com.frostwire.transfers",
+          // The General card's speed graph and status badge name the speed history types.
+          "com.frostwire.transfers.speed",
           // Transfers tab, built just after the main window (BTDownloadMediator,
           // TransferActionsRenderer), and its detail panes.
           "com.frostwire.gui.bittorrent",
