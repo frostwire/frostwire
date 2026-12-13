@@ -158,6 +158,10 @@ pub fn spawn(home: &Home, exe: &Path) -> Result<DaemonInfo> {
             return Ok(info);
         }
         if let Ok(Some(status)) = child.try_wait() {
+            // It may have lost a race with an engine started at the same moment.
+            if let Ok(info) = ping(home) {
+                return Ok(info);
+            }
             return Err(FwError::new(
                 ErrorCode::Engine,
                 format!("the engine exited at start ({status})"),

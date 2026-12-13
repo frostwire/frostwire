@@ -98,10 +98,14 @@ impl Home {
     /// std::fs::remove_dir_all(dir).unwrap();
     /// ```
     pub fn ensure(&self) -> Result<()> {
+        let existed = self.root.is_dir();
         std::fs::create_dir_all(&self.root)
             .map_err(|e| FwError::io(&format!("creating {}", self.root.display()), &e))?;
+        // Only a home fw creates is made private: `--home ~/Downloads` keeps its permissions.
+        #[cfg(not(unix))]
+        let _ = existed;
         #[cfg(unix)]
-        {
+        if !existed {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(&self.root, std::fs::Permissions::from_mode(0o700));
         }
@@ -197,9 +201,14 @@ pub fn default_save_dir() -> PathBuf {
 /// ```
 pub fn write_atomic(path: &Path, bytes: &[u8], private: bool) -> Result<()> {
     use std::io::Write;
-    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}-{n}.tmp", std::process::id()));
+    let tmp = path.with_file_name(name);
     let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
+    // create_new: never follow or reuse a file someone else put there.
+    options.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;

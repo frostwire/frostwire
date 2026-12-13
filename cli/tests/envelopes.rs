@@ -176,3 +176,46 @@ fn the_home_comes_from_fw_home() {
         "{v}"
     );
 }
+
+#[test]
+fn concurrent_atomic_writes_to_files_sharing_a_stem_do_not_mix() {
+    let dir = tempfile::tempdir().unwrap();
+    let json = dir.path().join("abcd.json");
+    let torrent = dir.path().join("abcd.torrent");
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                for _ in 0..200 {
+                    write_atomic(&json, br#"{"json":true}"#, true).unwrap();
+                }
+            });
+            s.spawn(|| {
+                for _ in 0..200 {
+                    write_atomic(&torrent, &[b'd'; 4096], true).unwrap();
+                }
+            });
+        }
+    });
+    assert_eq!(std::fs::read(&json).unwrap(), br#"{"json":true}"#);
+    assert_eq!(std::fs::read(&torrent).unwrap(), vec![b'd'; 4096]);
+    assert_eq!(
+        std::fs::read_dir(dir.path()).unwrap().count(),
+        2,
+        "no temporary files left"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn an_existing_home_keeps_its_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+    Home::at(dir.path()).ensure().unwrap();
+    let mode = std::fs::metadata(dir.path()).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o755);
+    let fresh = dir.path().join("new-home");
+    Home::at(&fresh).ensure().unwrap();
+    let mode = std::fs::metadata(&fresh).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+}

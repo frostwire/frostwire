@@ -380,3 +380,78 @@ fn the_engine_runs_in_the_foreground() {
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["data"]["foreground"], true, "{v}");
 }
+
+#[test]
+fn two_engines_never_share_a_home() {
+    let me = TestHome::new();
+    let spawn = || {
+        std::process::Command::new(assert_cmd::cargo::cargo_bin("fw"))
+            .args(["--json", "--home", me.path().to_str().unwrap(), "start"])
+            .env("NO_COLOR", "1")
+            .output()
+    };
+    let (a, b) = std::thread::scope(|s| {
+        let a = s.spawn(spawn);
+        let b = s.spawn(spawn);
+        (a.join().unwrap().unwrap(), b.join().unwrap().unwrap())
+    });
+    for out in [&a, &b] {
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+    let pid = |o: &std::process::Output| {
+        serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap()["data"]["pid"].clone()
+    };
+    assert_eq!(pid(&a), pid(&b), "both report the one engine");
+    me.ok(&["stop"]);
+    let log = std::fs::read_to_string(me.path().join("daemon.log")).unwrap();
+    assert_eq!(log.matches(" running, pid ").count(), 1, "{log}");
+}
+
+#[test]
+fn the_command_port_drops_oversized_requests_before_the_token() {
+    use std::io::{Read, Write};
+    let me = TestHome::new();
+    me.start();
+    let info: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(me.path().join("daemon.json")).unwrap()).unwrap();
+    let port = u16::try_from(info["port"].as_u64().unwrap()).unwrap();
+    let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let _ = s.write_all(&vec![b'x'; 200 * 1024]);
+    let mut reply = String::new();
+    let _ = s.read_to_string(&mut reply);
+    assert!(reply.len() < 1024, "{reply}");
+    assert!(!reply.contains(r#""ok":true"#));
+    assert_eq!(
+        me.ok(&["status"])["running"],
+        true,
+        "the engine is still up"
+    );
+}
+
+#[test]
+fn upper_case_magnets_are_accepted_and_vpn_drop_refuses_new_transfers() {
+    let me = TestHome::new();
+    me.start();
+    let added = me.ok(&[
+        "download",
+        "MAGNET:?xt=urn:btih:C12FE1C06BBA254A9DC9F519B335AA7C1367A88A&dn=x",
+    ]);
+    assert_eq!(
+        added["transfer"]["id"],
+        "c12fe1c06bba254a9dc9f519b335aa7c1367a88a"
+    );
+    me.ok(&["pause", "c12f"]);
+    me.ok(&["settings", "set", "vpn_required", "on"]);
+    if !frostwire::vpn::detect().active {
+        let (e, code) = me.err(&["download", "dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c"]);
+        assert_eq!((e["code"].as_str().unwrap(), code), ("vpn_required", 10));
+        let (e, _) = me.err(&["resume", "c12f"]);
+        assert_eq!(e["code"], "vpn_required");
+    }
+    me.ok(&["settings", "set", "vpn_required", "off"]);
+    me.ok(&["resume", "c12f"]);
+}

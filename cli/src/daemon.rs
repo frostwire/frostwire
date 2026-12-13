@@ -19,12 +19,19 @@ use crate::client;
 use crate::engine::Engine;
 use crate::error::{ErrorCode, FwError, Result};
 use crate::paths::{Home, write_atomic};
-use crate::protocol::{DaemonInfo, Envelope, MAX_LINE, Reply, Request};
+use crate::protocol::{DaemonInfo, Envelope, Reply, Request};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
+
+/// The longest request line the engine reads (before the token is checked). Requests carry
+/// paths and magnet links, never file contents, so this is plenty.
+pub const MAX_REQUEST: u64 = 64 * 1024;
+
+/// Connections served at once; more are closed right away.
+pub const MAX_CONNECTIONS: usize = 64;
 
 /// How often VPN-Drop protection looks at the VPN.
 pub const VPN_CHECK_INTERVAL: Duration = Duration::from_secs(5);
@@ -83,10 +90,64 @@ fn handle(engine: &Engine, request: Request) -> Reply {
     }
 }
 
+fn already_running(pid: u32) -> FwError {
+    FwError::new(
+        ErrorCode::Conflict,
+        format!("an engine already runs for this home (pid {pid})"),
+    )
+}
+
+/// Creates `daemon.json` only if no other engine holds it: the file is written in full under
+/// a private temporary name, then hard-linked into place, which fails when the name exists.
+/// A `daemon.json` whose port nobody listens on is left over from a crash and is replaced.
+fn claim(home: &Home, info: &DaemonInfo) -> Result<()> {
+    let bytes = serde_json::to_vec_pretty(info).map_err(|e| FwError::internal(format!("{e}")))?;
+    let tmp = home.root().join(format!("daemon.json.{}.claim", info.pid));
+    let _ = std::fs::remove_file(&tmp);
+    write_atomic(&tmp, &bytes, true)?;
+    let target = home.daemon_file();
+    let mut result = Ok(());
+    for _ in 0..2 {
+        match std::fs::hard_link(&tmp, &target) {
+            Ok(()) => {
+                result = Ok(());
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                let holder = std::fs::read(&target)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<DaemonInfo>(&b).ok());
+                let alive = holder.as_ref().is_some_and(|h| {
+                    TcpStream::connect_timeout(
+                        &std::net::SocketAddr::from(([127, 0, 0, 1], h.port)),
+                        Duration::from_secs(2),
+                    )
+                    .is_ok()
+                });
+                if alive {
+                    result = Err(already_running(holder.map_or(0, |h| h.pid)));
+                    break;
+                }
+                let _ = std::fs::remove_file(&target);
+                result = Err(FwError::new(
+                    ErrorCode::Conflict,
+                    "another engine is claiming this home",
+                ));
+            }
+            Err(e) => {
+                result = Err(FwError::io("writing daemon.json", &e));
+                break;
+            }
+        }
+    }
+    let _ = std::fs::remove_file(&tmp);
+    result
+}
+
 /// Reads one request, answers it; returns whether it asked to shut down.
 fn serve(engine: &Engine, token: &str, stream: &TcpStream) -> bool {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-    let mut reader = BufReader::new(stream.take(MAX_LINE));
+    let mut reader = BufReader::new(stream.take(MAX_REQUEST));
     let mut line = String::new();
     if reader.read_line(&mut line).unwrap_or(0) == 0 {
         return false;
@@ -126,10 +187,7 @@ fn serve(engine: &Engine, token: &str, stream: &TcpStream) -> bool {
 pub fn run(home: &Home) -> Result<()> {
     home.ensure()?;
     if let Ok(info) = client::ping(home) {
-        return Err(FwError::new(
-            ErrorCode::Conflict,
-            format!("an engine already runs for this home (pid {})", info.pid),
-        ));
+        return Err(already_running(info.pid));
     }
     let listener = TcpListener::bind("127.0.0.1:0")
         .map_err(|e| FwError::io("opening the command port", &e))?;
@@ -137,7 +195,6 @@ pub fn run(home: &Home) -> Result<()> {
         .local_addr()
         .map_err(|e| FwError::io("reading the command port", &e))?
         .port();
-    let engine = Arc::new(Engine::start(home.clone())?);
     let token = new_token()?;
     let info = DaemonInfo {
         pid: std::process::id(),
@@ -148,8 +205,15 @@ pub fn run(home: &Home) -> Result<()> {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs()),
     };
-    let bytes = serde_json::to_vec_pretty(&info).map_err(|e| FwError::internal(format!("{e}")))?;
-    write_atomic(&home.daemon_file(), &bytes, true)?;
+    // Claim the home before starting libtorrent, so two engines never share it.
+    claim(home, &info)?;
+    let engine = match Engine::start(home.clone()) {
+        Ok(e) => Arc::new(e),
+        Err(e) => {
+            let _ = std::fs::remove_file(home.daemon_file());
+            return Err(e);
+        }
+    };
     eprintln!(
         "fw daemon: engine {} running, pid {}, command port {port}",
         info.version, info.pid
@@ -173,21 +237,33 @@ pub fn run(home: &Home) -> Result<()> {
         })
     };
 
+    let active = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         if stopping.load(Ordering::SeqCst) {
             break;
         }
+        if active.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+            active.fetch_sub(1, Ordering::SeqCst);
+            continue;
+        }
         let engine = Arc::clone(&engine);
         let token = token.clone();
         let stopping = Arc::clone(&stopping);
-        std::thread::spawn(move || {
-            if serve(&engine, &token, &stream) {
-                stopping.store(true, Ordering::SeqCst);
-                // Wake the accept loop so it sees the flag.
-                let _ = TcpStream::connect(("127.0.0.1", port));
-            }
-        });
+        let done = Arc::clone(&active);
+        let spawned = std::thread::Builder::new()
+            .name("fw-request".into())
+            .spawn(move || {
+                if serve(&engine, &token, &stream) {
+                    stopping.store(true, Ordering::SeqCst);
+                    // Wake the accept loop so it sees the flag.
+                    let _ = TcpStream::connect(("127.0.0.1", port));
+                }
+                done.fetch_sub(1, Ordering::SeqCst);
+            });
+        if spawned.is_err() {
+            active.fetch_sub(1, Ordering::SeqCst);
+        }
     }
     let _ = watcher.join();
     engine.shutdown();
