@@ -21,6 +21,7 @@ package com.limegroup.gnutella.gui.options.panes;
 import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
 import com.frostwire.gui.theme.ThemeMediator;
 import com.frostwire.i2p.I2pRouterProbe;
+import com.frostwire.i2p.I2pSamProbe;
 import com.frostwire.util.InMemoryImageIO;
 import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
@@ -63,7 +64,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
   /** Runs one probe of an external router's SAM bridge; tests replace it. */
   @FunctionalInterface
   interface I2pProbe {
-    I2pRouterProbe.Result run(String host, int port);
+    I2pSamProbe.Result run(String host, int port);
   }
 
   /** Seconds the test waits for the router. */
@@ -73,7 +74,7 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
   public I2PRouterPaneItem() {
     this(
         BackgroundQueuedExecutorService::schedule,
-        (host, port) -> I2pRouterProbe.probe(host, port, PROBE_TIMEOUT_MS));
+        (host, port) -> I2pSamProbe.probe(host, port, PROBE_TIMEOUT_MS));
   }
 
   I2PRouterPaneItem(Consumer<Runnable> background, I2pProbe probe) {
@@ -236,8 +237,8 @@ public final class I2PRouterPaneItem extends AbstractPaneItem {
     samHelp.setVisible(false);
     background.accept(
         () -> {
-          I2pRouterProbe.Result result = probe.run(host, port);
-          boolean samOff = result.outcome() == I2pRouterProbe.Outcome.SAM_OFF_CONSOLE_UP;
+          I2pSamProbe.Result result = probe.run(host, port);
+          boolean samOff = result.outcome() == I2pSamProbe.Outcome.SAM_OFF_CONSOLE_UP;
           String text =
               samOff
                   ? I18n.tr("The I2P router is running, but its SAM bridge is off.")

@@ -407,8 +407,8 @@ class I2PPanesTest {
                     (host, port) -> {
                       probed[0] = host + ":" + port;
                       probeThread[0] = Thread.currentThread();
-                      return new com.frostwire.i2p.I2pRouterProbe.Result(
-                          com.frostwire.i2p.I2pRouterProbe.Outcome.SAM_OFF_CONSOLE_UP, "");
+                      return new com.frostwire.i2p.I2pSamProbe.Result(
+                          com.frostwire.i2p.I2pSamProbe.Outcome.SAM_OFF_CONSOLE_UP, "");
                     }));
     pane.initOptions();
     PaneSupport.onEdt(

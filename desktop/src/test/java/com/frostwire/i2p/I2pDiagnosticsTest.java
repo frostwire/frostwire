@@ -83,8 +83,8 @@ class I2pDiagnosticsTest {
   @Test
   void aProbeIsLoggedWhenTheAnswerChangesAndNotWhenItRepeats() {
     I2pDiagnostics d = I2pDiagnostics.instance();
-    var closed = new I2pRouterProbe.Result(I2pRouterProbe.Outcome.SAM_OFF_CONSOLE_UP, "");
-    var ok = new I2pRouterProbe.Result(I2pRouterProbe.Outcome.SAM_OK, "3.3");
+    var closed = new I2pSamProbe.Result(I2pSamProbe.Outcome.SAM_OFF_CONSOLE_UP, "");
+    var ok = new I2pSamProbe.Result(I2pSamProbe.Outcome.SAM_OK, "3.3");
     d.record(I2pDiagnostics.Mode.EXTERNAL, "127.0.0.1:7656", closed);
     d.record(I2pDiagnostics.Mode.EXTERNAL, "127.0.0.1:7656", closed);
     assertEquals(1, I2pEventLog.instance().snapshot().size());

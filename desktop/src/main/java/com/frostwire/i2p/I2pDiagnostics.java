@@ -54,9 +54,9 @@ public final class I2pDiagnostics {
   }
 
   private final I2pEventLog log = I2pEventLog.instance();
-  private I2pRouterProbe.Outcome lastOutcome;
+  private I2pSamProbe.Outcome lastOutcome;
   private String lastTarget = "";
-  private I2pRouterProbe.Result lastResult;
+  private I2pSamProbe.Result lastResult;
   private long lastProbeMillis;
   private int watchers;
   private boolean watchingForRestOfRun;
@@ -98,7 +98,7 @@ public final class I2pDiagnostics {
    *
    * @return the result, or null when I2P is off
    */
-  public I2pRouterProbe.Result probeNow() {
+  public I2pSamProbe.Result probeNow() {
     Mode mode = mode();
     if (mode == Mode.OFF) {
       return null;
@@ -112,13 +112,13 @@ public final class I2pDiagnostics {
       host = ConnectionSettings.I2P_HOSTNAME.getValue();
       port = ConnectionSettings.I2P_PORT.getValue();
     }
-    I2pRouterProbe.Result result = I2pRouterProbe.probe(host, port, PROBE_TIMEOUT_MS);
+    I2pSamProbe.Result result = I2pSamProbe.probe(host, port, PROBE_TIMEOUT_MS);
     record(mode, host + ":" + port, result);
     return result;
   }
 
   /** Remembers a probe result and logs it when the answer or the router changed. */
-  void record(Mode mode, String target, I2pRouterProbe.Result result) {
+  void record(Mode mode, String target, I2pSamProbe.Result result) {
     I2pEventLog.Source source =
         mode == Mode.BUILT_IN ? I2pEventLog.Source.BUILT_IN : I2pEventLog.Source.EXTERNAL;
     boolean changed;

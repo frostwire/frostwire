@@ -8,6 +8,7 @@
 package com.frostwire.mcp.desktop.tools.i2p;
 
 import com.frostwire.i2p.I2pRouterProbe;
+import com.frostwire.i2p.I2pSamProbe;
 import com.frostwire.mcp.MCPTool;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.settings.ConnectionSettings;
@@ -59,7 +60,7 @@ public class I2pTestTool implements MCPTool {
         arguments != null && arguments.has("port")
             ? arguments.get("port").getAsInt()
             : ConnectionSettings.I2P_PORT.getValue();
-    I2pRouterProbe.Result r = I2pRouterProbe.probe(host, port, 4000);
+    I2pSamProbe.Result r = I2pSamProbe.probe(host, port, 4000);
     JsonObject result = new JsonObject();
     result.addProperty("host", host);
     result.addProperty("port", port);
