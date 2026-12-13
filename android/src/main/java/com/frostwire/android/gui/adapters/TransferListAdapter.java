@@ -487,7 +487,9 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
       items.add(new OpenMenuAction(context, path, mimeType));
     }
     if (!bittorrentDownload.isComplete() && !bittorrentDownload.isSeeding()) {
-      if (!bittorrentDownload.isPaused()) {
+      // Waiting for I2P is paused only until I2P is back: Pause lets the user stop the wait.
+      if (!bittorrentDownload.isPaused()
+          || bittorrentDownload.getState() == TransferState.WAITING_FOR_I2P) {
         items.add(new PauseDownloadMenuAction(context, bittorrentDownload));
       } else {
         boolean wifiIsUp = NetworkManager.instance().isDataWIFIUp();

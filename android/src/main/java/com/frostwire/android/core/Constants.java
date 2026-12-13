@@ -149,6 +149,21 @@ public final class Constants {
       "frostwire.prefs.network.i2p_allow_mixed";
 
   /**
+   * String preference, default {@code MIXED}: the network torrents and magnets are added with when
+   * the user does not choose one for them (a {@code TorrentNetworkMode} name: MIXED, I2P_ONLY or
+   * CLEARNET_ONLY), like the desktop's Options > I2P > Default network for new torrents.
+   */
+  public static final String PREF_KEY_NETWORK_I2P_DEFAULT_NETWORK_MODE =
+      "frostwire.prefs.network.i2p_default_network_mode";
+
+  /** Key of the Settings entry that tests the third-party router's SAM bridge. Not persisted. */
+  public static final String PREF_KEY_NETWORK_I2P_TEST_CONNECTION =
+      "frostwire.prefs.network.i2p_test_connection";
+
+  /** Key of the Settings entry that shows the I2P log. Not persisted. */
+  public static final String PREF_KEY_NETWORK_I2P_LOG = "frostwire.prefs.network.i2p_log";
+
+  /**
    * String preference holding an integer, default {@code 3}: number of inbound I2P tunnels, passed
    * to the SAM session.
    */

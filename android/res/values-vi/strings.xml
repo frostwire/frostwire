@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Bộ định tuyến I2P không khởi động được: %1$s</string>
     <string name="i2p_router_stopped">Bộ định tuyến I2P đã dừng</string>
     <string name="open_source_licenses">Giấy phép mã nguồn mở</string>
+    <string name="transfer_state_waiting_for_i2p">Đang chờ I2P</string>
+    <string name="network_hold_i2p_getting_ready">Tạm giữ: bộ định tuyến I2P đang chuẩn bị (đang xây dựng các đường hầm). Lần truyền này sẽ tự tiếp tục.</string>
+    <string name="i2p_default_network">Mạng cho torrent mới</string>
+    <string name="i2p_test_connection">Kiểm tra kết nối</string>
+    <string name="i2p_test_connection_summary">Kiểm tra xem bộ định tuyến I2P có trả lời trên cầu SAM của nó không</string>
+    <string name="i2p_test_testing">Đang kiểm tra…</string>
+    <string name="i2p_test_ok">Đã kết nối: bộ định tuyến I2P trả lời trên cầu SAM. FrostWire có thể dùng nó.</string>
+    <string name="i2p_test_sam_off">Bộ định tuyến I2P đang chạy nhưng cầu SAM của nó đang tắt. Hãy bật cầu SAM trong cài đặt của bộ định tuyến.</string>
+    <string name="i2p_test_closed">Không có gì trả lời ở địa chỉ và cổng này. Hãy khởi động bộ định tuyến I2P, bật cầu SAM và kiểm tra địa chỉ và cổng.</string>
+    <string name="i2p_test_not_sam">Có thứ gì đó trả lời ở địa chỉ và cổng này, nhưng đó không phải là cầu SAM của I2P. Cổng SAM của bộ định tuyến I2P là 7656 trừ khi bạn đã đổi.</string>
+    <string name="i2p_test_unreachable">Địa chỉ không trả lời. Hãy kiểm tra địa chỉ, cổng và mạng của bạn.</string>
+    <string name="i2p_log">Nhật ký I2P</string>
+    <string name="i2p_log_summary">Những gì bộ định tuyến I2P và công cụ torrent đã làm, mới nhất trước</string>
+    <string name="i2p_log_empty">Chưa có gì được ghi lại.</string>
+    <string name="i2p_log_copy">Sao chép</string>
+    <string name="i2p_log_copied">Đã sao chép nhật ký I2P</string>
 </resources>

@@ -83,6 +83,9 @@ public class TorrentNetworkChoiceTest {
     assertNotEquals(0, off);
     assertNotEquals(0, bridge);
     assertNotEquals(off, bridge);
+    int ready = TorrentNetworkChoice.holdTextRes(BTEngine.NetworkHold.I2P_GETTING_READY);
+    assertEquals(R.string.network_hold_i2p_getting_ready, ready);
+    assertNotEquals(ready, bridge);
   }
 
   @Test

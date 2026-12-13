@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Маршрутызатар I2P не ўдалося запусціць: %1$s</string>
     <string name="i2p_router_stopped">Маршрутызатар I2P спынены</string>
     <string name="open_source_licenses">Ліцэнзіі адкрытага кода</string>
+    <string name="transfer_state_waiting_for_i2p">Чакае I2P</string>
+    <string name="network_hold_i2p_getting_ready">У чаканні: маршрутызатар I2P рыхтуецца (будуе свае тунэлі). Гэтая перадача адновіцца сама.</string>
+    <string name="i2p_default_network">Сетка для новых торэнтаў</string>
+    <string name="i2p_test_connection">Праверыць злучэнне</string>
+    <string name="i2p_test_connection_summary">Праверыць, што маршрутызатар I2P адказвае праз свой мост SAM</string>
+    <string name="i2p_test_testing">Праверка…</string>
+    <string name="i2p_test_ok">Злучана: маршрутызатар I2P адказвае праз мост SAM. FrostWire можа ім карыстацца.</string>
+    <string name="i2p_test_sam_off">Маршрутызатар I2P працуе, але яго мост SAM выключаны. Уключыце мост SAM у наладах маршрутызатара.</string>
+    <string name="i2p_test_closed">На гэтым адрасе і порце нічога не адказвае. Запусціце маршрутызатар I2P, уключыце яго мост SAM і праверце адрас і порт.</string>
+    <string name="i2p_test_not_sam">На гэтым адрасе і порце нешта адказвае, але гэта не мост I2P SAM. Порт SAM маршрутызатара I2P — 7656, калі вы яго не змянялі.</string>
+    <string name="i2p_test_unreachable">Адрас не адказаў. Праверце адрас, порт і вашу сетку.</string>
+    <string name="i2p_log">Журнал I2P</string>
+    <string name="i2p_log_summary">Што рабілі маршрутызатар I2P і рухавік торэнтаў, спачатку новае</string>
+    <string name="i2p_log_empty">Пакуль нічога не запісана.</string>
+    <string name="i2p_log_copy">Капіяваць</string>
+    <string name="i2p_log_copied">Журнал I2P скапіяваны</string>
 </resources>

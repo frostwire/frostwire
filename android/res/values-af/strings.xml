@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P-router kon nie begin nie: %1$s</string>
     <string name="i2p_router_stopped">I2P-router het gestop</string>
     <string name="open_source_licenses">Oopbronlisensies</string>
+    <string name="transfer_state_waiting_for_i2p">Wag vir I2P</string>
+    <string name="network_hold_i2p_getting_ready">Op wag: die I2P-roeteerder maak gereed (bou sy tonnels). Hierdie oordrag hervat vanself.</string>
+    <string name="i2p_default_network">Netwerk vir nuwe torrents</string>
+    <string name="i2p_test_connection">Toets verbinding</string>
+    <string name="i2p_test_connection_summary">Kyk of die I2P-roeteerder op sy SAM-brug antwoord</string>
+    <string name="i2p_test_testing">Toets tans…</string>
+    <string name="i2p_test_ok">Gekoppel: die I2P-roeteerder antwoord op sy SAM-brug. FrostWire kan dit gebruik.</string>
+    <string name="i2p_test_sam_off">Die I2P-roeteerder loop, maar sy SAM-brug is af. Skakel die SAM-brug in die roeteerder se instellings aan.</string>
+    <string name="i2p_test_closed">Niks antwoord op hierdie adres en poort nie. Begin jou I2P-roeteerder, skakel sy SAM-brug aan en kyk na die adres en poort.</string>
+    <string name="i2p_test_not_sam">Iets antwoord op hierdie adres en poort, maar dit is nie \'n I2P SAM-brug nie. Die SAM-poort van \'n I2P-roeteerder is 7656, tensy jy dit verander het.</string>
+    <string name="i2p_test_unreachable">Die adres het nie geantwoord nie. Kyk na die adres, die poort en jou netwerk.</string>
+    <string name="i2p_log">I2P-logboek</string>
+    <string name="i2p_log_summary">Wat die I2P-roeteerder en die torrent-enjin gedoen het, nuutste eerste</string>
+    <string name="i2p_log_empty">Nog niks aangeteken nie.</string>
+    <string name="i2p_log_copy">Kopieer</string>
+    <string name="i2p_log_copied">I2P-logboek gekopieer</string>
 </resources>

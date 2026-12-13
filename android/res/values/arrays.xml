@@ -30,6 +30,16 @@
     </string-array>
 
     <!-- IceBridge role: short labels shown in ListPreference (%s summary). -->
+    <string-array name="i2p_network_mode_entries">
+        <item>@string/network_mixed</item>
+        <item>@string/network_i2p_only</item>
+        <item>@string/network_clearnet_only</item>
+    </string-array>
+    <string-array name="i2p_network_mode_values" translatable="false">
+        <item>MIXED</item>
+        <item>I2P_ONLY</item>
+        <item>CLEARNET_ONLY</item>
+    </string-array>
     <string-array name="icebridge_role_entries">
         <item>@string/distributed_icebridge_role_both_label</item>
         <item>@string/distributed_icebridge_role_forwarder_label</item>

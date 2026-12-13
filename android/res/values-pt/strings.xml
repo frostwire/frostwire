@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Não foi possível iniciar o router I2P: %1$s</string>
     <string name="i2p_router_stopped">Router I2P parado</string>
     <string name="open_source_licenses">Licenças de código aberto</string>
+    <string name="transfer_state_waiting_for_i2p">Aguardando o I2P</string>
+    <string name="network_hold_i2p_getting_ready">Em espera: o roteador I2P está se preparando (construindo seus túneis). Esta transferência continuará sozinha.</string>
+    <string name="i2p_default_network">Rede para novos torrents</string>
+    <string name="i2p_test_connection">Testar conexão</string>
+    <string name="i2p_test_connection_summary">Verifica se o roteador I2P responde na sua ponte SAM</string>
+    <string name="i2p_test_testing">Testando…</string>
+    <string name="i2p_test_ok">Conectado: o roteador I2P responde na sua ponte SAM. O FrostWire pode usá-lo.</string>
+    <string name="i2p_test_sam_off">O roteador I2P está funcionando, mas a ponte SAM dele está desligada. Ligue a ponte SAM nas configurações do roteador.</string>
+    <string name="i2p_test_closed">Nada responde neste endereço e porta. Inicie seu roteador I2P, ligue a ponte SAM dele e verifique o endereço e a porta.</string>
+    <string name="i2p_test_not_sam">Algo responde neste endereço e porta, mas não é uma ponte SAM do I2P. A porta SAM de um roteador I2P é 7656, a menos que você a tenha alterado.</string>
+    <string name="i2p_test_unreachable">O endereço não respondeu. Verifique o endereço, a porta e sua rede.</string>
+    <string name="i2p_log">Registro do I2P</string>
+    <string name="i2p_log_summary">O que o roteador I2P e o mecanismo de torrents fizeram, mais recentes primeiro</string>
+    <string name="i2p_log_empty">Nada registrado ainda.</string>
+    <string name="i2p_log_copy">Copiar</string>
+    <string name="i2p_log_copied">Registro do I2P copiado</string>
 </resources>

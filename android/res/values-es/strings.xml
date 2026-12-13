@@ -739,4 +739,20 @@
     <string name="i2p_status_failed">El router I2P no pudo iniciarse: %1$s</string>
     <string name="i2p_router_stopped">El router I2P se detuvo</string>
     <string name="open_source_licenses">Licencias de código abierto</string>
+    <string name="transfer_state_waiting_for_i2p">Esperando a I2P</string>
+    <string name="network_hold_i2p_getting_ready">En espera: el enrutador I2P se está preparando (construye sus túneles). Esta transferencia se reanudará sola.</string>
+    <string name="i2p_default_network">Red para torrents nuevos</string>
+    <string name="i2p_test_connection">Probar conexión</string>
+    <string name="i2p_test_connection_summary">Comprueba que el enrutador I2P responde en su puente SAM</string>
+    <string name="i2p_test_testing">Probando…</string>
+    <string name="i2p_test_ok">Conectado: el enrutador I2P responde en su puente SAM. FrostWire puede usarlo.</string>
+    <string name="i2p_test_sam_off">El enrutador I2P está funcionando, pero su puente SAM está apagado. Activa el puente SAM en los ajustes del enrutador.</string>
+    <string name="i2p_test_closed">Nada responde en esta dirección y puerto. Inicia tu enrutador I2P, activa su puente SAM y revisa la dirección y el puerto.</string>
+    <string name="i2p_test_not_sam">Algo responde en esta dirección y puerto, pero no es un puente SAM de I2P. El puerto SAM de un enrutador I2P es 7656, a menos que lo hayas cambiado.</string>
+    <string name="i2p_test_unreachable">La dirección no respondió. Revisa la dirección, el puerto y tu red.</string>
+    <string name="i2p_log">Registro de I2P</string>
+    <string name="i2p_log_summary">Lo que hicieron el enrutador I2P y el motor de torrents, lo más reciente primero</string>
+    <string name="i2p_log_empty">Aún no hay nada registrado.</string>
+    <string name="i2p_log_copy">Copiar</string>
+    <string name="i2p_log_copied">Registro de I2P copiado</string>
 </resources>

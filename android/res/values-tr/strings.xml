@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P yönlendirici başlatılamadı: %1$s</string>
     <string name="i2p_router_stopped">I2P yönlendirici durdu</string>
     <string name="open_source_licenses">Açık kaynak lisansları</string>
+    <string name="transfer_state_waiting_for_i2p">I2P bekleniyor</string>
+    <string name="network_hold_i2p_getting_ready">Beklemede: I2P yönlendiricisi hazırlanıyor (tünellerini kuruyor). Bu aktarım kendiliğinden devam edecek.</string>
+    <string name="i2p_default_network">Yeni torrentler için ağ</string>
+    <string name="i2p_test_connection">Bağlantıyı test et</string>
+    <string name="i2p_test_connection_summary">I2P yönlendiricisinin SAM köprüsünden yanıt verip vermediğini denetler</string>
+    <string name="i2p_test_testing">Test ediliyor…</string>
+    <string name="i2p_test_ok">Bağlandı: I2P yönlendiricisi SAM köprüsünden yanıt veriyor. FrostWire onu kullanabilir.</string>
+    <string name="i2p_test_sam_off">I2P yönlendiricisi çalışıyor ama SAM köprüsü kapalı. Yönlendiricinin ayarlarından SAM köprüsünü açın.</string>
+    <string name="i2p_test_closed">Bu adres ve bağlantı noktasında hiçbir şey yanıt vermiyor. I2P yönlendiricinizi başlatın, SAM köprüsünü açın ve adresi ile bağlantı noktasını denetleyin.</string>
+    <string name="i2p_test_not_sam">Bu adres ve bağlantı noktasında bir şey yanıt veriyor ama bu bir I2P SAM köprüsü değil. Değiştirmediyseniz bir I2P yönlendiricisinin SAM bağlantı noktası 7656\'dır.</string>
+    <string name="i2p_test_unreachable">Adres yanıt vermedi. Adresi, bağlantı noktasını ve ağınızı denetleyin.</string>
+    <string name="i2p_log">I2P günlüğü</string>
+    <string name="i2p_log_summary">I2P yönlendiricisinin ve torrent motorunun yaptıkları, en yenisi önce</string>
+    <string name="i2p_log_empty">Henüz bir şey kaydedilmedi.</string>
+    <string name="i2p_log_copy">Kopyala</string>
+    <string name="i2p_log_copied">I2P günlüğü kopyalandı</string>
 </resources>

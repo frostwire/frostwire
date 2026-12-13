@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Penghala I2P tidak dapat dimulakan: %1$s</string>
     <string name="i2p_router_stopped">Penghala I2P berhenti</string>
     <string name="open_source_licenses">Lesen sumber terbuka</string>
+    <string name="transfer_state_waiting_for_i2p">Menunggu I2P</string>
+    <string name="network_hold_i2p_getting_ready">Ditahan: penghala I2P sedang bersedia (membina terowongnya). Pemindahan ini akan bersambung dengan sendirinya.</string>
+    <string name="i2p_default_network">Rangkaian untuk torrent baharu</string>
+    <string name="i2p_test_connection">Uji sambungan</string>
+    <string name="i2p_test_connection_summary">Semak bahawa penghala I2P menjawab pada jambatan SAM-nya</string>
+    <string name="i2p_test_testing">Menguji…</string>
+    <string name="i2p_test_ok">Bersambung: penghala I2P menjawab pada jambatan SAM-nya. FrostWire boleh menggunakannya.</string>
+    <string name="i2p_test_sam_off">Penghala I2P sedang berjalan tetapi jambatan SAM-nya dimatikan. Hidupkan jambatan SAM dalam tetapan penghala.</string>
+    <string name="i2p_test_closed">Tiada apa-apa yang menjawab pada alamat dan port ini. Mulakan penghala I2P anda, hidupkan jambatan SAM-nya dan semak alamat serta port.</string>
+    <string name="i2p_test_not_sam">Sesuatu menjawab pada alamat dan port ini, tetapi ia bukan jambatan SAM I2P. Port SAM penghala I2P ialah 7656 melainkan anda menukarnya.</string>
+    <string name="i2p_test_unreachable">Alamat tidak menjawab. Semak alamat, port dan rangkaian anda.</string>
+    <string name="i2p_log">Log I2P</string>
+    <string name="i2p_log_summary">Apa yang dilakukan oleh penghala I2P dan enjin torrent, yang terbaharu dahulu</string>
+    <string name="i2p_log_empty">Belum ada apa-apa yang dilog.</string>
+    <string name="i2p_log_copy">Salin</string>
+    <string name="i2p_log_copied">Log I2P disalin</string>
 </resources>

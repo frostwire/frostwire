@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P usmjerivač se nije uspio pokrenuti: %1$s</string>
     <string name="i2p_router_stopped">I2P usmjerivač je zaustavljen</string>
     <string name="open_source_licenses">Licence otvorenog koda</string>
+    <string name="transfer_state_waiting_for_i2p">Čeka I2P</string>
+    <string name="network_hold_i2p_getting_ready">Na čekanju: I2P usmjernik se priprema (gradi svoje tunele). Ovaj prijenos nastavit će se sam.</string>
+    <string name="i2p_default_network">Mreža za nove torrente</string>
+    <string name="i2p_test_connection">Testiraj vezu</string>
+    <string name="i2p_test_connection_summary">Provjerite odgovara li I2P usmjernik na svom SAM mostu</string>
+    <string name="i2p_test_testing">Testiranje…</string>
+    <string name="i2p_test_ok">Povezano: I2P usmjernik odgovara na svom SAM mostu. FrostWire ga može koristiti.</string>
+    <string name="i2p_test_sam_off">I2P usmjernik radi, ali mu je SAM most isključen. Uključite SAM most u postavkama usmjernika.</string>
+    <string name="i2p_test_closed">Na ovoj adresi i priključku ništa ne odgovara. Pokrenite I2P usmjernik, uključite njegov SAM most i provjerite adresu i priključak.</string>
+    <string name="i2p_test_not_sam">Nešto odgovara na ovoj adresi i priključku, ali to nije I2P SAM most. SAM priključak I2P usmjernika je 7656, osim ako ga niste promijenili.</string>
+    <string name="i2p_test_unreachable">Adresa nije odgovorila. Provjerite adresu, priključak i svoju mrežu.</string>
+    <string name="i2p_log">I2P zapisnik</string>
+    <string name="i2p_log_summary">Što su radili I2P usmjernik i torrent pogon, najnovije prvo</string>
+    <string name="i2p_log_empty">Još ništa nije zapisano.</string>
+    <string name="i2p_log_copy">Kopiraj</string>
+    <string name="i2p_log_copied">I2P zapisnik je kopiran</string>
 </resources>

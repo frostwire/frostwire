@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Der I2P-Router konnte nicht starten: %1$s</string>
     <string name="i2p_router_stopped">I2P-Router gestoppt</string>
     <string name="open_source_licenses">Open-Source-Lizenzen</string>
+    <string name="transfer_state_waiting_for_i2p">Wartet auf I2P</string>
+    <string name="network_hold_i2p_getting_ready">Angehalten: Der I2P-Router bereitet sich vor (baut seine Tunnel auf). Diese Übertragung wird von selbst fortgesetzt.</string>
+    <string name="i2p_default_network">Netzwerk für neue Torrents</string>
+    <string name="i2p_test_connection">Verbindung testen</string>
+    <string name="i2p_test_connection_summary">Prüfen, ob der I2P-Router über seine SAM-Brücke antwortet</string>
+    <string name="i2p_test_testing">Wird getestet …</string>
+    <string name="i2p_test_ok">Verbunden: Der I2P-Router antwortet über seine SAM-Brücke. FrostWire kann ihn nutzen.</string>
+    <string name="i2p_test_sam_off">Der I2P-Router läuft, aber seine SAM-Brücke ist aus. Schalte die SAM-Brücke in den Einstellungen des Routers ein.</string>
+    <string name="i2p_test_closed">An dieser Adresse und diesem Port antwortet nichts. Starte deinen I2P-Router, schalte seine SAM-Brücke ein und prüfe Adresse und Port.</string>
+    <string name="i2p_test_not_sam">An dieser Adresse und diesem Port antwortet etwas, aber es ist keine I2P-SAM-Brücke. Der SAM-Port eines I2P-Routers ist 7656, sofern du ihn nicht geändert hast.</string>
+    <string name="i2p_test_unreachable">Die Adresse hat nicht geantwortet. Prüfe Adresse, Port und dein Netzwerk.</string>
+    <string name="i2p_log">I2P-Protokoll</string>
+    <string name="i2p_log_summary">Was der I2P-Router und die Torrent-Engine getan haben, das Neueste zuerst</string>
+    <string name="i2p_log_empty">Noch nichts protokolliert.</string>
+    <string name="i2p_log_copy">Kopieren</string>
+    <string name="i2p_log_copied">I2P-Protokoll kopiert</string>
 </resources>

@@ -167,7 +167,8 @@ public final class TransferDetailFragment extends AbstractFragment {
     return uiBittorrentDownload != null
         && uiBittorrentDownload.getState() != TransferState.FINISHED
         && (!uiBittorrentDownload.isPaused()
-            || uiBittorrentDownload.getState() == TransferState.SEEDING);
+            || uiBittorrentDownload.getState() == TransferState.SEEDING
+            || uiBittorrentDownload.getState() == TransferState.WAITING_FOR_I2P);
   }
 
   private boolean isResumable() {

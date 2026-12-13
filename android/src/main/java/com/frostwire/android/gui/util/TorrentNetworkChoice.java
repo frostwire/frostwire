@@ -62,6 +62,8 @@ public final class TorrentNetworkChoice {
     switch (hold) {
       case I2P_NOT_ENABLED:
         return R.string.network_hold_i2p_off;
+      case I2P_GETTING_READY:
+        return R.string.network_hold_i2p_getting_ready;
       default:
         return R.string.network_hold_bridge;
     }

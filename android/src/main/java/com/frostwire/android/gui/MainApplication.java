@@ -37,6 +37,7 @@ import com.frostwire.android.util.StaleWorkManagerJobs;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTContext;
 import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.platform.Platforms;
 import com.frostwire.platform.SystemPaths;
 import com.frostwire.search.CrawlCacheManager;
@@ -317,6 +318,12 @@ public class MainApplication extends Application {
             parseI2PInt(cm.getString(Constants.PREF_KEY_NETWORK_I2P_INBOUND_LENGTH), 3);
         ctx.i2pOutboundLength =
             parseI2PInt(cm.getString(Constants.PREF_KEY_NETWORK_I2P_OUTBOUND_LENGTH), 3);
+        // Asked at every add, so a change in Settings applies to the next torrent
+        ctx.newTorrentNetworkMode =
+            () ->
+                TorrentNetworkMode.fromPersisted(
+                    ConfigurationManager.instance()
+                        .getString(Constants.PREF_KEY_NETWORK_I2P_DEFAULT_NETWORK_MODE));
         ctx.natpmpGateway = cm.getString(Constants.PREF_KEY_NETWORK_NATPMP_GATEWAY);
         ctx.natpmpLeaseDuration =
             parseI2PInt(cm.getString(Constants.PREF_KEY_NETWORK_NATPMP_LEASE_DURATION), 3600);

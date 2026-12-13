@@ -1,4 +1,8 @@
 FrostWire 3.3.1 build 783 UNRELEASED
+  - new:I2P only torrents that were downloading or seeding pause by themselves when the I2P router stops working (FrostWire's own or another router app) and resume by themselves when it works again, after its tunnels are built. They show "Waiting for I2P"; a torrent you paused stays paused. FrostWire remembers them across restarts (shared code)
+  - new:Settings, Torrent, I2P has the same tools as the desktop: Network for new torrents (Mixed, I2P only or Clearnet only), Test connection for a router app, and the I2P log, which you can copy for a support request
+  - fix:changing the I2P router address, port or tunnel settings applies at once instead of after a restart
+  - fix:after the I2P router comes back, FrostWire opens a new session with it at once instead of waiting until it retried by itself, which could take up to 5 minutes (shared code)
   - new:Send Feedback in the menu opens a new post to @frostwire on X, where we read and answer it
   - fix:downloading a video found by Telluride no longer fails with a certificate error when the video is on a server FrostWire did not know (most sites keep their videos on another domain): any server with a valid certificate is accepted, checked the way a web browser checks it
   - new:About has an Open source licenses entry that shows the licenses of the third-party software in the app (I2P, libtorrent, jlibtorrent and the libraries), with their full texts

@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P రూటర్ ప్రారంభించలేకపోయింది: %1$s</string>
     <string name="i2p_router_stopped">I2P రూటర్ ఆగిపోయింది</string>
     <string name="open_source_licenses">ఓపెన్ సోర్స్ లైసెన్సులు</string>
+    <string name="transfer_state_waiting_for_i2p">I2P కోసం వేచి ఉంది</string>
+    <string name="network_hold_i2p_getting_ready">నిలిపివేయబడింది: I2P రూటర్ సిద్ధమవుతోంది (దాని సొరంగాలను నిర్మిస్తోంది). ఈ బదిలీ దానంతట అదే మళ్లీ మొదలవుతుంది.</string>
+    <string name="i2p_default_network">కొత్త టొరెంట్‌ల కోసం నెట్‌వర్క్</string>
+    <string name="i2p_test_connection">కనెక్షన్‌ను పరీక్షించండి</string>
+    <string name="i2p_test_connection_summary">I2P రూటర్ దాని SAM బ్రిడ్జ్‌పై స్పందిస్తుందో లేదో తనిఖీ చేయండి</string>
+    <string name="i2p_test_testing">పరీక్షిస్తోంది…</string>
+    <string name="i2p_test_ok">కనెక్ట్ అయింది: I2P రూటర్ దాని SAM బ్రిడ్జ్‌పై స్పందిస్తోంది. FrostWire దాన్ని ఉపయోగించగలదు.</string>
+    <string name="i2p_test_sam_off">I2P రూటర్ నడుస్తోంది, కానీ దాని SAM బ్రిడ్జ్ ఆఫ్‌లో ఉంది. రూటర్ సెట్టింగ్‌లలో SAM బ్రిడ్జ్‌ను ఆన్ చేయండి.</string>
+    <string name="i2p_test_closed">ఈ చిరునామా మరియు పోర్ట్‌లో ఏదీ స్పందించడం లేదు. మీ I2P రూటర్‌ను ప్రారంభించి, దాని SAM బ్రిడ్జ్‌ను ఆన్ చేసి, చిరునామా మరియు పోర్ట్‌ను తనిఖీ చేయండి.</string>
+    <string name="i2p_test_not_sam">ఈ చిరునామా మరియు పోర్ట్‌లో ఏదో స్పందిస్తోంది, కానీ అది I2P SAM బ్రిడ్జ్ కాదు. మీరు మార్చకపోతే I2P రూటర్ SAM పోర్ట్ 7656.</string>
+    <string name="i2p_test_unreachable">చిరునామా స్పందించలేదు. చిరునామా, పోర్ట్ మరియు మీ నెట్‌వర్క్‌ను తనిఖీ చేయండి.</string>
+    <string name="i2p_log">I2P లాగ్</string>
+    <string name="i2p_log_summary">I2P రూటర్ మరియు టొరెంట్ ఇంజిన్ ఏమి చేశాయో, కొత్తవి ముందుగా</string>
+    <string name="i2p_log_empty">ఇంకా ఏమీ లాగ్ కాలేదు.</string>
+    <string name="i2p_log_copy">కాపీ చేయండి</string>
+    <string name="i2p_log_copied">I2P లాగ్ కాపీ అయింది</string>
 </resources>

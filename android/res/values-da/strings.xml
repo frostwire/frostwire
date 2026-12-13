@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P-routeren kunne ikke starte: %1$s</string>
     <string name="i2p_router_stopped">I2P-routeren stoppede</string>
     <string name="open_source_licenses">Open source-licenser</string>
+    <string name="transfer_state_waiting_for_i2p">Venter på I2P</string>
+    <string name="network_hold_i2p_getting_ready">I bero: I2P-routeren gør sig klar (bygger sine tunneler). Denne overførsel genoptages af sig selv.</string>
+    <string name="i2p_default_network">Netværk for nye torrents</string>
+    <string name="i2p_test_connection">Test forbindelsen</string>
+    <string name="i2p_test_connection_summary">Tjek at I2P-routeren svarer på sin SAM-bro</string>
+    <string name="i2p_test_testing">Tester…</string>
+    <string name="i2p_test_ok">Forbundet: I2P-routeren svarer på sin SAM-bro. FrostWire kan bruge den.</string>
+    <string name="i2p_test_sam_off">I2P-routeren kører, men dens SAM-bro er slået fra. Slå SAM-broen til i routerens indstillinger.</string>
+    <string name="i2p_test_closed">Intet svarer på denne adresse og port. Start din I2P-router, slå dens SAM-bro til, og tjek adressen og porten.</string>
+    <string name="i2p_test_not_sam">Noget svarer på denne adresse og port, men det er ikke en I2P SAM-bro. SAM-porten på en I2P-router er 7656, medmindre du har ændret den.</string>
+    <string name="i2p_test_unreachable">Adressen svarede ikke. Tjek adressen, porten og dit netværk.</string>
+    <string name="i2p_log">I2P-log</string>
+    <string name="i2p_log_summary">Hvad I2P-routeren og torrentmotoren har gjort, nyeste først</string>
+    <string name="i2p_log_empty">Intet logget endnu.</string>
+    <string name="i2p_log_copy">Kopiér</string>
+    <string name="i2p_log_copied">I2P-loggen er kopieret</string>
 </resources>

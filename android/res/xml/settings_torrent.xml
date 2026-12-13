@@ -41,6 +41,21 @@
             android:summary="@string/i2p_builtin_router_summary_off"
             android:title="@string/i2p_builtin_router"/>
 
+        <ListPreference
+            android:key="frostwire.prefs.network.i2p_default_network_mode"
+            android:defaultValue="MIXED"
+            android:dialogTitle="@string/i2p_default_network"
+            android:entries="@array/i2p_network_mode_entries"
+            android:entryValues="@array/i2p_network_mode_values"
+            android:summary="%s"
+            android:title="@string/i2p_default_network"/>
+
+        <Preference
+            android:key="frostwire.prefs.network.i2p_log"
+            android:persistent="false"
+            android:summary="@string/i2p_log_summary"
+            android:title="@string/i2p_log"/>
+
         <CheckBoxPreference
             android:key="frostwire.prefs.network.i2p_enabled"
             android:summary="@string/enable_i2p_summary"
@@ -60,6 +75,13 @@
             android:inputType="number"
             android:summary="@string/i2p_sam_port_summary"
             android:title="@string/i2p_sam_port"/>
+
+        <Preference
+            android:key="frostwire.prefs.network.i2p_test_connection"
+            android:dependency="frostwire.prefs.network.i2p_enabled"
+            android:persistent="false"
+            android:summary="@string/i2p_test_connection_summary"
+            android:title="@string/i2p_test_connection"/>
         
         <CheckBoxPreference
             android:key="frostwire.prefs.network.i2p_allow_mixed"

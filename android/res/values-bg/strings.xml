@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P рутерът не успя да стартира: %1$s</string>
     <string name="i2p_router_stopped">I2P рутерът спря</string>
     <string name="open_source_licenses">Лицензи на отворения код</string>
+    <string name="transfer_state_waiting_for_i2p">Изчаква I2P</string>
+    <string name="network_hold_i2p_getting_ready">На изчакване: I2P рутерът се подготвя (изгражда тунелите си). Този трансфер ще продължи сам.</string>
+    <string name="i2p_default_network">Мрежа за нови торенти</string>
+    <string name="i2p_test_connection">Проверка на връзката</string>
+    <string name="i2p_test_connection_summary">Проверете дали I2P рутерът отговаря на своя SAM мост</string>
+    <string name="i2p_test_testing">Проверява се…</string>
+    <string name="i2p_test_ok">Свързано: I2P рутерът отговаря на своя SAM мост. FrostWire може да го използва.</string>
+    <string name="i2p_test_sam_off">I2P рутерът работи, но SAM мостът му е изключен. Включете SAM моста в настройките на рутера.</string>
+    <string name="i2p_test_closed">Нищо не отговаря на този адрес и порт. Стартирайте I2P рутера, включете SAM моста му и проверете адреса и порта.</string>
+    <string name="i2p_test_not_sam">Нещо отговаря на този адрес и порт, но не е I2P SAM мост. SAM портът на I2P рутер е 7656, освен ако не сте го променили.</string>
+    <string name="i2p_test_unreachable">Адресът не отговори. Проверете адреса, порта и мрежата си.</string>
+    <string name="i2p_log">Журнал на I2P</string>
+    <string name="i2p_log_summary">Какво са направили I2P рутерът и торент двигателят, първо най-новото</string>
+    <string name="i2p_log_empty">Все още няма записи.</string>
+    <string name="i2p_log_copy">Копиране</string>
+    <string name="i2p_log_copied">Журналът на I2P е копиран</string>
 </resources>

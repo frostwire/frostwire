@@ -455,6 +455,7 @@ object ConfigurationRepository {
         m[Constants.PREF_KEY_NETWORK_I2P_HOSTNAME] = "127.0.0.1"
         m[Constants.PREF_KEY_NETWORK_I2P_PORT] = "7656"
         m[Constants.PREF_KEY_NETWORK_I2P_ALLOW_MIXED] = false
+        m[Constants.PREF_KEY_NETWORK_I2P_DEFAULT_NETWORK_MODE] = "MIXED"
         m[Constants.PREF_KEY_NETWORK_I2P_INBOUND_QUANTITY] = "3"
         m[Constants.PREF_KEY_NETWORK_I2P_OUTBOUND_QUANTITY] = "3"
         m[Constants.PREF_KEY_NETWORK_I2P_INBOUND_LENGTH] = "3"

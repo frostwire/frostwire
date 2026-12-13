@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Az I2P útválasztó nem tudott elindulni: %1$s</string>
     <string name="i2p_router_stopped">Az I2P útválasztó leállt</string>
     <string name="open_source_licenses">Nyílt forráskódú licencek</string>
+    <string name="transfer_state_waiting_for_i2p">I2P-re vár</string>
+    <string name="network_hold_i2p_getting_ready">Várakozik: az I2P útválasztó készülődik (építi az alagútjait). Ez az átvitel magától folytatódik.</string>
+    <string name="i2p_default_network">Hálózat az új torrentekhez</string>
+    <string name="i2p_test_connection">Kapcsolat tesztelése</string>
+    <string name="i2p_test_connection_summary">Ellenőrzi, hogy az I2P útválasztó válaszol-e a SAM hídján</string>
+    <string name="i2p_test_testing">Tesztelés…</string>
+    <string name="i2p_test_ok">Csatlakozva: az I2P útválasztó válaszol a SAM hídján. A FrostWire használhatja.</string>
+    <string name="i2p_test_sam_off">Az I2P útválasztó fut, de a SAM hídja ki van kapcsolva. Kapcsolja be a SAM hidat az útválasztó beállításaiban.</string>
+    <string name="i2p_test_closed">Ezen a címen és porton semmi sem válaszol. Indítsa el az I2P útválasztót, kapcsolja be a SAM hídját, és ellenőrizze a címet és a portot.</string>
+    <string name="i2p_test_not_sam">Valami válaszol ezen a címen és porton, de nem I2P SAM híd. Egy I2P útválasztó SAM portja 7656, hacsak meg nem változtatta.</string>
+    <string name="i2p_test_unreachable">A cím nem válaszolt. Ellenőrizze a címet, a portot és a hálózatát.</string>
+    <string name="i2p_log">I2P napló</string>
+    <string name="i2p_log_summary">Mit tett az I2P útválasztó és a torrentmotor, a legújabb elöl</string>
+    <string name="i2p_log_empty">Még nincs naplóbejegyzés.</string>
+    <string name="i2p_log_copy">Másolás</string>
+    <string name="i2p_log_copied">I2P napló vágólapra másolva</string>
 </resources>

@@ -737,4 +737,20 @@
     <string name="i2p_status_failed">נתב I2P לא הצליח להתחיל: %1$s</string>
     <string name="i2p_router_stopped">נתב I2P נעצר</string>
     <string name="open_source_licenses">רישיונות קוד פתוח</string>
+    <string name="transfer_state_waiting_for_i2p">ממתין ל-I2P</string>
+    <string name="network_hold_i2p_getting_ready">בהמתנה: נתב ה-I2P מתכונן (בונה את המנהרות שלו). העברה זו תתחדש מעצמה.</string>
+    <string name="i2p_default_network">רשת לטורנטים חדשים</string>
+    <string name="i2p_test_connection">בדיקת חיבור</string>
+    <string name="i2p_test_connection_summary">בודק שנתב ה-I2P עונה בגשר ה-SAM שלו</string>
+    <string name="i2p_test_testing">בודק…</string>
+    <string name="i2p_test_ok">מחובר: נתב ה-I2P עונה בגשר ה-SAM שלו. FrostWire יכול להשתמש בו.</string>
+    <string name="i2p_test_sam_off">נתב ה-I2P פועל, אבל גשר ה-SAM שלו כבוי. הפעילו את גשר ה-SAM בהגדרות הנתב.</string>
+    <string name="i2p_test_closed">שום דבר לא עונה בכתובת ובפורט האלה. הפעילו את נתב ה-I2P, הפעילו את גשר ה-SAM שלו ובדקו את הכתובת והפורט.</string>
+    <string name="i2p_test_not_sam">משהו עונה בכתובת ובפורט האלה, אבל זה לא גשר I2P SAM. פורט ה-SAM של נתב I2P הוא 7656, אלא אם שיניתם אותו.</string>
+    <string name="i2p_test_unreachable">הכתובת לא ענתה. בדקו את הכתובת, את הפורט ואת הרשת שלכם.</string>
+    <string name="i2p_log">יומן I2P</string>
+    <string name="i2p_log_summary">מה עשו נתב ה-I2P ומנוע הטורנטים, החדש ביותר קודם</string>
+    <string name="i2p_log_empty">עדיין לא נרשם דבר.</string>
+    <string name="i2p_log_copy">העתקה</string>
+    <string name="i2p_log_copied">יומן I2P הועתק</string>
 </resources>

@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P 路由器无法启动：%1$s</string>
     <string name="i2p_router_stopped">I2P 路由器已停止</string>
     <string name="open_source_licenses">开源许可证</string>
+    <string name="transfer_state_waiting_for_i2p">等待 I2P</string>
+    <string name="network_hold_i2p_getting_ready">已暂缓：I2P 路由器正在准备（正在建立隧道）。此传输会自动恢复。</string>
+    <string name="i2p_default_network">新种子的网络</string>
+    <string name="i2p_test_connection">测试连接</string>
+    <string name="i2p_test_connection_summary">检查 I2P 路由器是否在其 SAM 网桥上应答</string>
+    <string name="i2p_test_testing">正在测试…</string>
+    <string name="i2p_test_ok">已连接：I2P 路由器在其 SAM 网桥上应答。FrostWire 可以使用它。</string>
+    <string name="i2p_test_sam_off">I2P 路由器正在运行，但其 SAM 网桥已关闭。请在路由器的设置中打开 SAM 网桥。</string>
+    <string name="i2p_test_closed">此地址和端口没有任何应答。请启动 I2P 路由器，打开其 SAM 网桥，并检查地址和端口。</string>
+    <string name="i2p_test_not_sam">此地址和端口有应答，但不是 I2P SAM 网桥。除非您更改过，I2P 路由器的 SAM 端口是 7656。</string>
+    <string name="i2p_test_unreachable">地址没有应答。请检查地址、端口和您的网络。</string>
+    <string name="i2p_log">I2P 日志</string>
+    <string name="i2p_log_summary">I2P 路由器和种子引擎做了什么，最新的在前</string>
+    <string name="i2p_log_empty">尚无日志。</string>
+    <string name="i2p_log_copy">复制</string>
+    <string name="i2p_log_copied">已复制 I2P 日志</string>
 </resources>

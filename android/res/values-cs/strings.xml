@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Router I2P se nepodařilo spustit: %1$s</string>
     <string name="i2p_router_stopped">Router I2P se zastavil</string>
     <string name="open_source_licenses">Licence open source</string>
+    <string name="transfer_state_waiting_for_i2p">Čeká na I2P</string>
+    <string name="network_hold_i2p_getting_ready">Pozastaveno: směrovač I2P se připravuje (staví své tunely). Tento přenos se obnoví sám.</string>
+    <string name="i2p_default_network">Síť pro nové torrenty</string>
+    <string name="i2p_test_connection">Otestovat připojení</string>
+    <string name="i2p_test_connection_summary">Ověřit, že směrovač I2P odpovídá na svém mostu SAM</string>
+    <string name="i2p_test_testing">Testuje se…</string>
+    <string name="i2p_test_ok">Připojeno: směrovač I2P odpovídá na svém mostu SAM. FrostWire ho může používat.</string>
+    <string name="i2p_test_sam_off">Směrovač I2P běží, ale jeho most SAM je vypnutý. Zapněte most SAM v nastavení směrovače.</string>
+    <string name="i2p_test_closed">Na této adrese a portu nic neodpovídá. Spusťte směrovač I2P, zapněte jeho most SAM a zkontrolujte adresu a port.</string>
+    <string name="i2p_test_not_sam">Na této adrese a portu něco odpovídá, ale není to most I2P SAM. Port SAM směrovače I2P je 7656, pokud jste ho nezměnili.</string>
+    <string name="i2p_test_unreachable">Adresa neodpověděla. Zkontrolujte adresu, port a svou síť.</string>
+    <string name="i2p_log">Protokol I2P</string>
+    <string name="i2p_log_summary">Co dělal směrovač I2P a torrentový engine, nejnovější nahoře</string>
+    <string name="i2p_log_empty">Zatím nic zaznamenáno.</string>
+    <string name="i2p_log_copy">Kopírovat</string>
+    <string name="i2p_log_copied">Protokol I2P zkopírován</string>
 </resources>

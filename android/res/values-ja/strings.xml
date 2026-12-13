@@ -737,4 +737,20 @@
     <string name="i2p_status_failed">I2P ルーターを開始できませんでした: %1$s</string>
     <string name="i2p_router_stopped">I2P ルーターが停止しました</string>
     <string name="open_source_licenses">オープンソースライセンス</string>
+    <string name="transfer_state_waiting_for_i2p">I2P を待機中</string>
+    <string name="network_hold_i2p_getting_ready">保留中: I2P ルーターの準備中です（トンネルを構築しています）。この転送は自動的に再開されます。</string>
+    <string name="i2p_default_network">新しいトレントのネットワーク</string>
+    <string name="i2p_test_connection">接続をテスト</string>
+    <string name="i2p_test_connection_summary">I2P ルーターが SAM ブリッジで応答するか確認します</string>
+    <string name="i2p_test_testing">テスト中…</string>
+    <string name="i2p_test_ok">接続しました: I2P ルーターが SAM ブリッジで応答しています。FrostWire で使用できます。</string>
+    <string name="i2p_test_sam_off">I2P ルーターは動作していますが、SAM ブリッジがオフです。ルーターの設定で SAM ブリッジをオンにしてください。</string>
+    <string name="i2p_test_closed">このアドレスとポートでは何も応答しません。I2P ルーターを起動し、SAM ブリッジをオンにして、アドレスとポートを確認してください。</string>
+    <string name="i2p_test_not_sam">このアドレスとポートで何かが応答していますが、I2P の SAM ブリッジではありません。I2P ルーターの SAM ポートは、変更していなければ 7656 です。</string>
+    <string name="i2p_test_unreachable">アドレスが応答しませんでした。アドレス、ポート、ネットワークを確認してください。</string>
+    <string name="i2p_log">I2P ログ</string>
+    <string name="i2p_log_summary">I2P ルーターとトレントエンジンの動作（新しい順）</string>
+    <string name="i2p_log_empty">まだ何も記録されていません。</string>
+    <string name="i2p_log_copy">コピー</string>
+    <string name="i2p_log_copied">I2P ログをコピーしました</string>
 </resources>

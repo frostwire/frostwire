@@ -80,6 +80,7 @@ public final class TransferStateStrings {
     map.put(TransferState.FINISHED, c.getString(R.string.azureus_peer_manager_status_finished));
     map.put(TransferState.SEEDING, c.getString(R.string.azureus_manager_item_seeding));
     map.put(TransferState.PAUSED, c.getString(R.string.azureus_manager_item_paused));
+    map.put(TransferState.WAITING_FOR_I2P, c.getString(R.string.transfer_state_waiting_for_i2p));
     map.put(TransferState.ERROR, c.getString(R.string.azureus_manager_item_error));
     map.put(TransferState.ERROR_MOVING_INCOMPLETE, c.getString(R.string.error_moving_incomplete));
     map.put(TransferState.ERROR_HASH_MD5, c.getString(R.string.error_wrong_md5_hash));

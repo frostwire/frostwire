@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Не вдалося запустити маршрутизатор I2P: %1$s</string>
     <string name="i2p_router_stopped">Маршрутизатор I2P зупинено</string>
     <string name="open_source_licenses">Ліцензії відкритого коду</string>
+    <string name="transfer_state_waiting_for_i2p">Очікування I2P</string>
+    <string name="network_hold_i2p_getting_ready">Призупинено: маршрутизатор I2P готується (будує свої тунелі). Ця передача відновиться сама.</string>
+    <string name="i2p_default_network">Мережа для нових торентів</string>
+    <string name="i2p_test_connection">Перевірити з\'єднання</string>
+    <string name="i2p_test_connection_summary">Перевірити, що маршрутизатор I2P відповідає через свій міст SAM</string>
+    <string name="i2p_test_testing">Перевірка…</string>
+    <string name="i2p_test_ok">Підключено: маршрутизатор I2P відповідає через міст SAM. FrostWire може ним користуватися.</string>
+    <string name="i2p_test_sam_off">Маршрутизатор I2P працює, але його міст SAM вимкнено. Увімкніть міст SAM у налаштуваннях маршрутизатора.</string>
+    <string name="i2p_test_closed">За цією адресою і портом ніщо не відповідає. Запустіть маршрутизатор I2P, увімкніть його міст SAM і перевірте адресу та порт.</string>
+    <string name="i2p_test_not_sam">За цією адресою і портом щось відповідає, але це не міст I2P SAM. Порт SAM маршрутизатора I2P — 7656, якщо ви його не змінювали.</string>
+    <string name="i2p_test_unreachable">Адреса не відповіла. Перевірте адресу, порт і вашу мережу.</string>
+    <string name="i2p_log">Журнал I2P</string>
+    <string name="i2p_log_summary">Що робили маршрутизатор I2P і торент-рушій, спочатку нове</string>
+    <string name="i2p_log_empty">Поки нічого не записано.</string>
+    <string name="i2p_log_copy">Копіювати</string>
+    <string name="i2p_log_copied">Журнал I2P скопійовано</string>
 </resources>

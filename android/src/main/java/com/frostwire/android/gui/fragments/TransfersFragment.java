@@ -1182,7 +1182,8 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
         || state == TransferState.DOWNLOADING_TORRENT
         || state == TransferState.FINISHING
         || state == TransferState.PAUSING
-        || state == TransferState.PAUSED;
+        || state == TransferState.PAUSED
+        || state == TransferState.WAITING_FOR_I2P;
   }
 
   private boolean isSeeding(Transfer transfer) {

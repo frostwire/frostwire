@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P راؤٹر شروع نہیں ہو سکا: %1$s</string>
     <string name="i2p_router_stopped">I2P راؤٹر رک گیا</string>
     <string name="open_source_licenses">اوپن سورس لائسنس</string>
+    <string name="transfer_state_waiting_for_i2p">I2P کا انتظار</string>
+    <string name="network_hold_i2p_getting_ready">روکا ہوا: I2P راؤٹر تیار ہو رہا ہے (اپنی سرنگیں بنا رہا ہے)۔ یہ منتقلی خود بخود دوبارہ شروع ہو جائے گی۔</string>
+    <string name="i2p_default_network">نئے ٹورنٹس کے لیے نیٹ ورک</string>
+    <string name="i2p_test_connection">کنکشن جانچیں</string>
+    <string name="i2p_test_connection_summary">جانچیں کہ I2P راؤٹر اپنے SAM برج پر جواب دیتا ہے</string>
+    <string name="i2p_test_testing">جانچ ہو رہی ہے…</string>
+    <string name="i2p_test_ok">منسلک: I2P راؤٹر اپنے SAM برج پر جواب دیتا ہے۔ FrostWire اسے استعمال کر سکتا ہے۔</string>
+    <string name="i2p_test_sam_off">I2P راؤٹر چل رہا ہے لیکن اس کا SAM برج بند ہے۔ راؤٹر کی ترتیبات میں SAM برج آن کریں۔</string>
+    <string name="i2p_test_closed">اس پتے اور پورٹ پر کچھ بھی جواب نہیں دیتا۔ اپنا I2P راؤٹر شروع کریں، اس کا SAM برج آن کریں اور پتہ اور پورٹ جانچیں۔</string>
+    <string name="i2p_test_not_sam">اس پتے اور پورٹ پر کچھ جواب دیتا ہے، لیکن یہ I2P SAM برج نہیں ہے۔ اگر آپ نے نہیں بدلا تو I2P راؤٹر کا SAM پورٹ 7656 ہوتا ہے۔</string>
+    <string name="i2p_test_unreachable">پتے نے جواب نہیں دیا۔ پتہ، پورٹ اور اپنا نیٹ ورک جانچیں۔</string>
+    <string name="i2p_log">I2P لاگ</string>
+    <string name="i2p_log_summary">I2P راؤٹر اور ٹورنٹ انجن نے کیا کیا، تازہ ترین پہلے</string>
+    <string name="i2p_log_empty">ابھی تک کچھ لاگ نہیں ہوا۔</string>
+    <string name="i2p_log_copy">کاپی کریں</string>
+    <string name="i2p_log_copied">I2P لاگ کاپی ہو گیا</string>
 </resources>

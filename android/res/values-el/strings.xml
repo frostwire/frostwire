@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">Ο δρομολογητής I2P δεν μπόρεσε να ξεκινήσει: %1$s</string>
     <string name="i2p_router_stopped">Ο δρομολογητής I2P σταμάτησε</string>
     <string name="open_source_licenses">Άδειες ανοιχτού κώδικα</string>
+    <string name="transfer_state_waiting_for_i2p">Αναμονή για I2P</string>
+    <string name="network_hold_i2p_getting_ready">Σε αναμονή: ο δρομολογητής I2P ετοιμάζεται (χτίζει τις σήραγγές του). Αυτή η μεταφορά θα συνεχιστεί από μόνη της.</string>
+    <string name="i2p_default_network">Δίκτυο για νέα torrent</string>
+    <string name="i2p_test_connection">Δοκιμή σύνδεσης</string>
+    <string name="i2p_test_connection_summary">Έλεγχος ότι ο δρομολογητής I2P απαντά στη γέφυρα SAM του</string>
+    <string name="i2p_test_testing">Δοκιμή…</string>
+    <string name="i2p_test_ok">Συνδέθηκε: ο δρομολογητής I2P απαντά στη γέφυρα SAM του. Το FrostWire μπορεί να τον χρησιμοποιήσει.</string>
+    <string name="i2p_test_sam_off">Ο δρομολογητής I2P λειτουργεί, αλλά η γέφυρα SAM του είναι απενεργοποιημένη. Ενεργοποιήστε τη γέφυρα SAM στις ρυθμίσεις του δρομολογητή.</string>
+    <string name="i2p_test_closed">Τίποτα δεν απαντά σε αυτή τη διεύθυνση και θύρα. Ξεκινήστε τον δρομολογητή I2P, ενεργοποιήστε τη γέφυρα SAM του και ελέγξτε τη διεύθυνση και τη θύρα.</string>
+    <string name="i2p_test_not_sam">Κάτι απαντά σε αυτή τη διεύθυνση και θύρα, αλλά δεν είναι γέφυρα I2P SAM. Η θύρα SAM ενός δρομολογητή I2P είναι 7656, εκτός αν την αλλάξατε.</string>
+    <string name="i2p_test_unreachable">Η διεύθυνση δεν απάντησε. Ελέγξτε τη διεύθυνση, τη θύρα και το δίκτυό σας.</string>
+    <string name="i2p_log">Αρχείο καταγραφής I2P</string>
+    <string name="i2p_log_summary">Τι έκαναν ο δρομολογητής I2P και η μηχανή torrent, τα νεότερα πρώτα</string>
+    <string name="i2p_log_empty">Δεν έχει καταγραφεί τίποτα ακόμα.</string>
+    <string name="i2p_log_copy">Αντιγραφή</string>
+    <string name="i2p_log_copied">Το αρχείο καταγραφής I2P αντιγράφηκε</string>
 </resources>

@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">تعذّر بدء موجّه I2P: %1$s</string>
     <string name="i2p_router_stopped">توقف موجّه I2P</string>
     <string name="open_source_licenses">تراخيص المصدر المفتوح</string>
+    <string name="transfer_state_waiting_for_i2p">بانتظار I2P</string>
+    <string name="network_hold_i2p_getting_ready">معلّق: موجّه I2P يستعد (يبني أنفاقه). سيستأنف هذا النقل من تلقاء نفسه.</string>
+    <string name="i2p_default_network">الشبكة للتورنتات الجديدة</string>
+    <string name="i2p_test_connection">اختبار الاتصال</string>
+    <string name="i2p_test_connection_summary">تحقق من أن موجّه I2P يجيب عبر جسر SAM الخاص به</string>
+    <string name="i2p_test_testing">جارٍ الاختبار…</string>
+    <string name="i2p_test_ok">متصل: موجّه I2P يجيب عبر جسر SAM. يمكن لـ FrostWire استخدامه.</string>
+    <string name="i2p_test_sam_off">موجّه I2P يعمل لكن جسر SAM الخاص به متوقف. شغّل جسر SAM من إعدادات الموجّه.</string>
+    <string name="i2p_test_closed">لا شيء يجيب على هذا العنوان والمنفذ. شغّل موجّه I2P، وفعّل جسر SAM الخاص به، وتحقق من العنوان والمنفذ.</string>
+    <string name="i2p_test_not_sam">هناك ما يجيب على هذا العنوان والمنفذ، لكنه ليس جسر I2P SAM. منفذ SAM لموجّه I2P هو 7656 ما لم تغيّره.</string>
+    <string name="i2p_test_unreachable">لم يجب العنوان. تحقق من العنوان والمنفذ والشبكة.</string>
+    <string name="i2p_log">سجل I2P</string>
+    <string name="i2p_log_summary">ما قام به موجّه I2P ومحرك التورنت، الأحدث أولًا</string>
+    <string name="i2p_log_empty">لم يُسجَّل شيء بعد.</string>
+    <string name="i2p_log_copy">نسخ</string>
+    <string name="i2p_log_copied">تم نسخ سجل I2P</string>
 </resources>

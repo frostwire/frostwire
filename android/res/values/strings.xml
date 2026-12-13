@@ -737,4 +737,20 @@
     <string name="i2p_status_failed">I2P router could not start: %1$s</string>
     <string name="i2p_router_stopped">I2P router stopped</string>
     <string name="open_source_licenses">Open source licenses</string>
+    <string name="transfer_state_waiting_for_i2p">Waiting for I2P</string>
+    <string name="network_hold_i2p_getting_ready">On hold: the I2P router is getting ready (building its tunnels). This transfer resumes by itself.</string>
+    <string name="i2p_default_network">Network for new torrents</string>
+    <string name="i2p_test_connection">Test connection</string>
+    <string name="i2p_test_connection_summary">Check that the I2P router answers on its SAM bridge</string>
+    <string name="i2p_test_testing">Testing…</string>
+    <string name="i2p_test_ok">Connected: the I2P router answers on its SAM bridge. FrostWire can use it.</string>
+    <string name="i2p_test_sam_off">The I2P router is running but its SAM bridge is off. Turn on the SAM bridge in the router\'s settings.</string>
+    <string name="i2p_test_closed">Nothing answers at this address and port. Start your I2P router, turn on its SAM bridge and check the address and port.</string>
+    <string name="i2p_test_not_sam">Something answers at this address and port, but it is not an I2P SAM bridge. The SAM port of an I2P router is 7656 unless you changed it.</string>
+    <string name="i2p_test_unreachable">The address did not answer. Check the address, the port and your network.</string>
+    <string name="i2p_log">I2P log</string>
+    <string name="i2p_log_summary">What the I2P router and the torrent engine did, newest first</string>
+    <string name="i2p_log_empty">Nothing logged yet.</string>
+    <string name="i2p_log_copy">Copy</string>
+    <string name="i2p_log_copied">I2P log copied</string>
 </resources>

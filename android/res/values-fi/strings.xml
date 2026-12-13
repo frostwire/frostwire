@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P-reitittimen käynnistys epäonnistui: %1$s</string>
     <string name="i2p_router_stopped">I2P-reititin pysähtyi</string>
     <string name="open_source_licenses">Avoimen lähdekoodin lisenssit</string>
+    <string name="transfer_state_waiting_for_i2p">Odottaa I2P:tä</string>
+    <string name="network_hold_i2p_getting_ready">Odottaa: I2P-reititin valmistautuu (rakentaa tunneleitaan). Tämä siirto jatkuu itsestään.</string>
+    <string name="i2p_default_network">Verkko uusille torrenteille</string>
+    <string name="i2p_test_connection">Testaa yhteys</string>
+    <string name="i2p_test_connection_summary">Tarkista, että I2P-reititin vastaa SAM-sillassaan</string>
+    <string name="i2p_test_testing">Testataan…</string>
+    <string name="i2p_test_ok">Yhdistetty: I2P-reititin vastaa SAM-sillassaan. FrostWire voi käyttää sitä.</string>
+    <string name="i2p_test_sam_off">I2P-reititin on käynnissä, mutta sen SAM-silta on pois päältä. Ota SAM-silta käyttöön reitittimen asetuksista.</string>
+    <string name="i2p_test_closed">Tässä osoitteessa ja portissa ei vastaa mikään. Käynnistä I2P-reititin, ota sen SAM-silta käyttöön ja tarkista osoite ja portti.</string>
+    <string name="i2p_test_not_sam">Jokin vastaa tässä osoitteessa ja portissa, mutta se ei ole I2P:n SAM-silta. I2P-reitittimen SAM-portti on 7656, ellet ole muuttanut sitä.</string>
+    <string name="i2p_test_unreachable">Osoite ei vastannut. Tarkista osoite, portti ja verkkosi.</string>
+    <string name="i2p_log">I2P-loki</string>
+    <string name="i2p_log_summary">Mitä I2P-reititin ja torrent-moottori ovat tehneet, uusin ensin</string>
+    <string name="i2p_log_empty">Lokissa ei ole vielä mitään.</string>
+    <string name="i2p_log_copy">Kopioi</string>
+    <string name="i2p_log_copied">I2P-loki kopioitu</string>
 </resources>

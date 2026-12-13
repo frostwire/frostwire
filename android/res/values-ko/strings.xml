@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P 라우터를 시작하지 못했습니다: %1$s</string>
     <string name="i2p_router_stopped">I2P 라우터가 중지되었습니다</string>
     <string name="open_source_licenses">오픈 소스 라이선스</string>
+    <string name="transfer_state_waiting_for_i2p">I2P 대기 중</string>
+    <string name="network_hold_i2p_getting_ready">보류 중: I2P 라우터가 준비 중입니다(터널을 만드는 중). 이 전송은 자동으로 다시 시작됩니다.</string>
+    <string name="i2p_default_network">새 토렌트의 네트워크</string>
+    <string name="i2p_test_connection">연결 테스트</string>
+    <string name="i2p_test_connection_summary">I2P 라우터가 SAM 브리지에서 응답하는지 확인합니다</string>
+    <string name="i2p_test_testing">테스트 중…</string>
+    <string name="i2p_test_ok">연결됨: I2P 라우터가 SAM 브리지에서 응답합니다. FrostWire가 사용할 수 있습니다.</string>
+    <string name="i2p_test_sam_off">I2P 라우터는 실행 중이지만 SAM 브리지가 꺼져 있습니다. 라우터 설정에서 SAM 브리지를 켜세요.</string>
+    <string name="i2p_test_closed">이 주소와 포트에서 아무것도 응답하지 않습니다. I2P 라우터를 시작하고 SAM 브리지를 켠 다음 주소와 포트를 확인하세요.</string>
+    <string name="i2p_test_not_sam">이 주소와 포트에서 무언가 응답하지만 I2P SAM 브리지가 아닙니다. I2P 라우터의 SAM 포트는 변경하지 않았다면 7656입니다.</string>
+    <string name="i2p_test_unreachable">주소가 응답하지 않았습니다. 주소, 포트, 네트워크를 확인하세요.</string>
+    <string name="i2p_log">I2P 로그</string>
+    <string name="i2p_log_summary">I2P 라우터와 토렌트 엔진이 한 일, 최신 항목 먼저</string>
+    <string name="i2p_log_empty">아직 기록된 내용이 없습니다.</string>
+    <string name="i2p_log_copy">복사</string>
+    <string name="i2p_log_copied">I2P 로그를 복사했습니다</string>
 </resources>

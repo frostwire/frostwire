@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">I2P राउटर सुरू करता आला नाही: %1$s</string>
     <string name="i2p_router_stopped">I2P राउटर थांबला</string>
     <string name="open_source_licenses">ओपन सोर्स परवाने</string>
+    <string name="transfer_state_waiting_for_i2p">I2P ची प्रतीक्षा</string>
+    <string name="network_hold_i2p_getting_ready">थांबवलेले: I2P राउटर तयार होत आहे (आपले बोगदे बांधत आहे). हे हस्तांतरण आपोआप पुन्हा सुरू होईल.</string>
+    <string name="i2p_default_network">नवीन टॉरेंटसाठी नेटवर्क</string>
+    <string name="i2p_test_connection">कनेक्शन तपासा</string>
+    <string name="i2p_test_connection_summary">I2P राउटर त्याच्या SAM ब्रिजवर उत्तर देतो का ते तपासा</string>
+    <string name="i2p_test_testing">तपासत आहे…</string>
+    <string name="i2p_test_ok">कनेक्ट झाले: I2P राउटर त्याच्या SAM ब्रिजवर उत्तर देतो. FrostWire तो वापरू शकतो.</string>
+    <string name="i2p_test_sam_off">I2P राउटर चालू आहे, पण त्याचा SAM ब्रिज बंद आहे. राउटरच्या सेटिंग्जमध्ये SAM ब्रिज चालू करा.</string>
+    <string name="i2p_test_closed">या पत्त्यावर आणि पोर्टवर काहीही उत्तर देत नाही. तुमचा I2P राउटर सुरू करा, त्याचा SAM ब्रिज चालू करा आणि पत्ता व पोर्ट तपासा.</string>
+    <string name="i2p_test_not_sam">या पत्त्यावर आणि पोर्टवर काहीतरी उत्तर देते, पण तो I2P SAM ब्रिज नाही. तुम्ही बदलला नसल्यास I2P राउटरचा SAM पोर्ट 7656 असतो.</string>
+    <string name="i2p_test_unreachable">पत्त्याने उत्तर दिले नाही. पत्ता, पोर्ट आणि तुमचे नेटवर्क तपासा.</string>
+    <string name="i2p_log">I2P लॉग</string>
+    <string name="i2p_log_summary">I2P राउटर आणि टॉरेंट इंजिनने काय केले, सर्वात नवीन आधी</string>
+    <string name="i2p_log_empty">अजून काहीही लॉग झालेले नाही.</string>
+    <string name="i2p_log_copy">कॉपी करा</string>
+    <string name="i2p_log_copied">I2P लॉग कॉपी झाला</string>
 </resources>

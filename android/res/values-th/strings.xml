@@ -736,4 +736,20 @@
     <string name="i2p_status_failed">เริ่มเราเตอร์ I2P ไม่สำเร็จ: %1$s</string>
     <string name="i2p_router_stopped">เราเตอร์ I2P หยุดทำงาน</string>
     <string name="open_source_licenses">สัญญาอนุญาตโอเพนซอร์ส</string>
+    <string name="transfer_state_waiting_for_i2p">กำลังรอ I2P</string>
+    <string name="network_hold_i2p_getting_ready">พักไว้: เราเตอร์ I2P กำลังเตรียมพร้อม (กำลังสร้างอุโมงค์) การถ่ายโอนนี้จะทำต่อเอง</string>
+    <string name="i2p_default_network">เครือข่ายสำหรับทอร์เรนต์ใหม่</string>
+    <string name="i2p_test_connection">ทดสอบการเชื่อมต่อ</string>
+    <string name="i2p_test_connection_summary">ตรวจสอบว่าเราเตอร์ I2P ตอบกลับทางบริดจ์ SAM ของตน</string>
+    <string name="i2p_test_testing">กำลังทดสอบ…</string>
+    <string name="i2p_test_ok">เชื่อมต่อแล้ว: เราเตอร์ I2P ตอบกลับทางบริดจ์ SAM ของตน FrostWire ใช้งานได้</string>
+    <string name="i2p_test_sam_off">เราเตอร์ I2P ทำงานอยู่ แต่บริดจ์ SAM ปิดอยู่ เปิดบริดจ์ SAM ในการตั้งค่าของเราเตอร์</string>
+    <string name="i2p_test_closed">ไม่มีอะไรตอบกลับที่ที่อยู่และพอร์ตนี้ เริ่มเราเตอร์ I2P ของคุณ เปิดบริดจ์ SAM และตรวจสอบที่อยู่และพอร์ต</string>
+    <string name="i2p_test_not_sam">มีบางอย่างตอบกลับที่ที่อยู่และพอร์ตนี้ แต่ไม่ใช่บริดจ์ SAM ของ I2P พอร์ต SAM ของเราเตอร์ I2P คือ 7656 เว้นแต่คุณจะเปลี่ยน</string>
+    <string name="i2p_test_unreachable">ที่อยู่ไม่ตอบกลับ ตรวจสอบที่อยู่ พอร์ต และเครือข่ายของคุณ</string>
+    <string name="i2p_log">บันทึก I2P</string>
+    <string name="i2p_log_summary">สิ่งที่เราเตอร์ I2P และเอนจินทอร์เรนต์ทำ ล่าสุดก่อน</string>
+    <string name="i2p_log_empty">ยังไม่มีการบันทึก</string>
+    <string name="i2p_log_copy">คัดลอก</string>
+    <string name="i2p_log_copied">คัดลอกบันทึก I2P แล้ว</string>
 </resources>
