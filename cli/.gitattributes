@@ -1,0 +1,2 @@
+# Fuzz corpora are raw bytes: never convert line endings.
+fuzz/corpus/** -text
