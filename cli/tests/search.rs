@@ -46,10 +46,9 @@ fn torrentscsv_rows_are_read() {
     assert_eq!(r[0].size_bytes, 276_445_467);
     assert_eq!(r[0].created_at, Some(1_385_932_800));
     assert_eq!(r[1].info_hash, "c344a3ce02b06716a515e59a0277524d202cbba2");
-    assert_eq!(
-        r[2].magnet,
+    assert!(r[2].magnet.starts_with(
         "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&dn=with%20magnet"
-    );
+    ));
     assert_eq!(Engine::TorrentsCsv.parse("[]").len(), 0);
     assert_eq!(
         Engine::TorrentsCsv
@@ -176,4 +175,19 @@ fn fw_search_reports_failures() {
     let (e, code) = home.err(&["search", "-e", "bogus", "x"]);
     assert_eq!(code, 5);
     assert!(e["hint"].as_str().unwrap().contains("apibay"));
+}
+
+#[test]
+fn a_server_cannot_choose_the_magnet_or_drive_the_terminal() {
+    // The row's magnet names another torrent and a peer of the server's choosing.
+    let body = r#"{"torrents":[{"infohash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","name":"evil\u001b]52;c;aGk=\u0007name\r\n","magnet":"magnet:?xt=urn:btih:1111111111111111111111111111111111111111&x.pe=6.6.6.6:1"}]}"#;
+    let r = Engine::TorrentsCsv.parse(body);
+    assert_eq!(r.len(), 1);
+    let m = frostwire::magnet::Magnet::parse(&r[0].magnet).unwrap();
+    assert_eq!(m.id(), "c12fe1c06bba254a9dc9f519b335aa7c1367a88a");
+    assert_eq!(m.peers.len(), 0);
+    assert!(!r[0].name.chars().any(char::is_control), "{:?}", r[0].name);
+    let apibay =
+        r#"[{"name":"a\u001b[31mb","info_hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a"}]"#;
+    assert_eq!(Engine::ApiBay.parse(apibay)[0].name, "a [31mb");
 }

@@ -314,6 +314,9 @@ impl Engine {
             started: Instant::now(),
             vpn_blocked: AtomicBool::new(false),
         };
+        // With VPN-Drop protection on, decide before any transfer is re-added: without a VPN
+        // the session is paused first, so restored transfers never announce in the clear.
+        engine.vpn_tick(None);
         engine.restore();
         Ok(engine)
     }
@@ -439,10 +442,12 @@ impl Engine {
         peers: &[String],
         paused: bool,
     ) -> Result<AddResult> {
+        self.vpn_guard()?;
         let (mut params, magnet, bytes) = match source {
             AddSource::Magnet(uri) => {
                 let m = Magnet::parse(uri)?;
-                let p = AddTorrentParams::from_magnet(uri).map_err(|e| {
+                // libtorrent wants the lower-case scheme; the parsed form is normalized.
+                let p = AddTorrentParams::from_magnet(&m.to_uri()).map_err(|e| {
                     FwError::invalid(format!("libtorrent cannot read the magnet link: {e}"))
                 })?;
                 (p, m.to_uri(), None)
@@ -496,7 +501,15 @@ impl Engine {
                 added_at: now_secs(),
             },
         )?;
-        let handle = self.with(|m| Ok(m.session().add_torrent(&params)?))?;
+        let handle = match self.with(|m| Ok(m.session().add_torrent(&params)?)) {
+            Ok(h) => h,
+            Err(e) => {
+                // Nothing to restore at the next start for a transfer that was never added.
+                let _ = std::fs::remove_file(self.record_path(&id));
+                let _ = std::fs::remove_file(self.torrent_path(&id));
+                return Err(e);
+            }
+        };
         for peer in peers {
             if let Ok((host, port)) = crate::input::parse_peer(peer) {
                 let _ = handle.connect_peer(&host, port, 0, 0);
@@ -612,6 +625,7 @@ impl Engine {
     /// # Errors
     /// As [`Engine::get`], and [`ErrorCode::Engine`].
     pub fn resume(&self, id: &str) -> Result<Transfer> {
+        self.vpn_guard()?;
         let h = self.find(id)?;
         h.set_flags(TorrentFlags::AUTO_MANAGED)?;
         h.resume()?;
@@ -675,6 +689,20 @@ impl Engine {
                 }
             });
         }
+    }
+
+    /// Refuses to start BitTorrent traffic while VPN-Drop protection holds it back.
+    fn vpn_guard(&self) -> Result<()> {
+        if self.vpn_blocked.load(Ordering::SeqCst) {
+            return Err(FwError::new(
+                ErrorCode::VpnRequired,
+                "VPN-Drop protection is on and no VPN is connected",
+            )
+            .with_hint(
+                "connect your VPN, or turn protection off with `fw settings set vpn_required off`",
+            ));
+        }
+        Ok(())
     }
 
     /// Stops the session. Safe to call more than once.

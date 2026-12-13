@@ -192,8 +192,13 @@ fn number(row: &Value, keys: &[&str]) -> u64 {
     t.parse::<u64>().unwrap_or(u64::MAX)
 }
 
+/// Cuts a name to [`MAX_NAME_CHARS`] and replaces control characters (which could drive the
+/// terminal, such as escape sequences) with spaces: names come from untrusted servers.
 fn truncate(name: &str) -> String {
-    name.chars().take(MAX_NAME_CHARS).collect()
+    name.chars()
+        .take(MAX_NAME_CHARS)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 fn magnet_for(hash: &str, name: &str) -> String {
@@ -255,9 +260,9 @@ fn parse_torrentscsv(root: &Value) -> Vec<SearchResult> {
                 .and_then(|h| parse_info_hash(&h))
                 .filter(|h| h.len() == 40)?;
             let name = truncate(&name);
-            let magnet = text(row, &["magnet", "magnet_uri", "magnetUri"])
-                .filter(|m| Magnet::parse(m).is_ok())
-                .unwrap_or_else(|| magnet_for(&hash, &name));
+            // Built from the validated hash, never taken from the server: a server-supplied
+            // magnet could point at another torrent or carry peers of its choosing.
+            let magnet = magnet_for(&hash, &name);
             let created = number(row, &["created_unix", "created", "createdAt", "date"]);
             Some(SearchResult {
                 engine: Engine::TorrentsCsv.name().into(),
