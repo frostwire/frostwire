@@ -28,7 +28,7 @@ dirs = "6"
 getrandom = "0.4.4"
 icebridge-rs = "0.0.2"
 if-addrs = "0.16.0"
-rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.2.0" }
+rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.2.1" }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

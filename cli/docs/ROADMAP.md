@@ -11,9 +11,9 @@ The next milestones, in order:
 1. **Fast resume.** Save libtorrent resume data (`save_resume_data` on pause, stop and finish)
    next to `transfers/<id>.torrent`, so a restart does not recheck every file. Desktop does the
    same.
-2. **Windows in CI and in releases.** frostwire-rlibtorrent's native build has not been proven
-   on Windows yet (CMake, Boost and OpenSSL through vcpkg). cli-ci.yml has a Windows job for it,
-   and its status is in docs/ENGINEERING.md. Release binaries for macOS (arm64, x86-64), Linux
+2. **Windows in CI and in releases.** frostwire-rlibtorrent builds on Windows since 0.2.1
+   (CMake, Boost and OpenSSL through vcpkg), and cli-ci.yml builds and tests fw there (see
+   docs/ENGINEERING.md). Release binaries for macOS (arm64, x86-64), Linux
    (x86-64, arm64) and Windows come after that.
 3. **More search engines,** ported from `common/src/main/java/com/frostwire/search/`. In order of
    value: Internet Archive, Knaben, Bitsearch, Nyaa, 1337x, TPB (HTML), torrentz2, SoundCloud,

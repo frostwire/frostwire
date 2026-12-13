@@ -676,18 +676,18 @@ dependencies = [
 
 [[package]]
 name = "frostwire-rlibtorrent"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62382eebf66f53d1f39c523d62086c494392cd35380a8effa7069ab9380d1221"
+checksum = "53fa5b1612e42ef69b8f6a3046bfbb94d58b338bb1f79f09e10af2b1fc8255a3"
 dependencies = [
  "frostwire-rlibtorrent-sys",
 ]
 
 [[package]]
 name = "frostwire-rlibtorrent-sys"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6304b4128d69d1b3f28628c21fcd80cc9ef39e4d2437c0df28eaea719a2b478"
+checksum = "b16dec9c7afe72f42dadacdea89549d4697c8ce24ad5cb2ef1405d3caff335a4"
 
 [[package]]
 name = "getrandom"

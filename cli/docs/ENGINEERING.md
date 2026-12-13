@@ -97,13 +97,10 @@ decision. Each new dependency is justified in its commit message.
 
 ## Windows
 
-The `windows` job builds frostwire-rlibtorrent with vcpkg's Boost and OpenSSL. It is red today
-because of an upstream bug, not because of fw. CMake configures fine, but MSBuild cannot open any
-libtorrent source (`error C1083: Cannot open source file: '\\?\C:\...\libtorrent\src\alert.cpp'`).
-The cause is `rlibtorrent-sys/build.rs:102`, which calls `fs::canonicalize` on the libtorrent
-directory. On Windows that returns a verbatim `\\?\` path, and MSBuild cannot use it. The fix
-belongs in frostwire-rlibtorrent (strip the prefix, or use `dunce::canonicalize`), followed by a
-0.2.1 release. The job stays red, and is not weakened, until then.
+The `windows` job builds frostwire-rlibtorrent with vcpkg's Boost and OpenSSL (triplet
+`x64-windows-static-md`), then runs clippy and the tests in release mode. frostwire-rlibtorrent 0.2.1
+fixed the Windows build (it used to hand MSBuild a verbatim `\\?\` path, error C1083) and tests
+Windows in its own CI. A red `windows` job is a real failure: fix it, never weaken the job.
 
 ## Release
 
