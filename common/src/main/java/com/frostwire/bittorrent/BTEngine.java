@@ -36,9 +36,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -169,20 +167,42 @@ public final class BTEngine extends SessionManager {
   static volatile long RE_ADD_WAIT_MS = 15_000;
 
   /**
-   * The last SAM bridge error libtorrent reported; cleared when the I2P settings change and after
-   * {@link #BRIDGE_ERROR_TTL_MS}. libtorrent posts an i2p_alert only on failure and retries by
-   * itself, posting nothing when the retry works, so an error that never expired would hold I2P
-   * only torrents back forever after a router that was still starting came up.
+   * Whether the I2P router in use (built-in or third-party) is usable for I2P only torrents, fed by
+   * the periodic check ({@link #i2pCheck}) and libtorrent's I2P alerts.
    */
-  private volatile String i2pBridgeError;
+  private final com.frostwire.i2p.I2pAvailability i2pAvailability =
+      new com.frostwire.i2p.I2pAvailability();
 
   /**
-   * How long a SAM bridge error holds I2P only torrents back before the bridge gets a new chance.
+   * The I2P only torrents this engine paused because I2P became unusable while they were running;
+   * only they are resumed when it is usable again. Loaded at start, written in the background.
    */
-  static volatile long BRIDGE_ERROR_TTL_MS = 30_000;
+  private volatile I2pHoldStore i2pHolds;
 
-  private final AtomicLong bridgeErrorSerial = new AtomicLong();
-  private ScheduledExecutorService bridgeErrorTimer;
+  /**
+   * Whether FrostWire's built-in router has its client tunnels up, while the engine uses it; null
+   * when the engine uses a third-party router (or none). Set by the built-in router's controller.
+   */
+  private static volatile java.util.function.BooleanSupplier builtinI2pReadiness;
+
+  /** How long a third-party router must answer before it is usable (libtorrent says nothing). */
+  static volatile long I2P_CONFIRM_EXTERNAL_MS = 20_000;
+
+  /** How long the built-in router's tunnels must be up before it is usable. */
+  static volatile long I2P_CONFIRM_BUILTIN_MS = 5_000;
+
+  /** How often the router is checked while it is not usable. */
+  static volatile long I2P_CHECK_MS = 5_000;
+
+  /** How often the router is checked while it is usable (a SAM HELLO, cheap for any router). */
+  static volatile long I2P_CHECK_USABLE_MS = 30_000;
+
+  /** How long a check waits for the router's SAM bridge to answer. */
+  static volatile int I2P_PROBE_TIMEOUT_MS = 3_000;
+
+  private final Object i2pMonitorLock = new Object();
+  private java.util.concurrent.ScheduledExecutorService i2pMonitor;
+  private java.util.concurrent.ScheduledFuture<?> i2pNextCheck;
 
   /** Runs everything about the network policy that touches the file or libtorrent. */
   private final ExecutorService networkPolicyQueue =
@@ -358,6 +378,7 @@ public final class BTEngine extends SessionManager {
     // jlibtorrent 2.0.12.9 and older left a copy of the native library per start; see the class.
     StaleJlibtorrentCopies.deleteInBackground();
     loadNetworkPolicy();
+    loadI2pHolds();
     SessionParams params = loadSettings();
     settings_pack sp = params.swig().getSettings();
     sp.set_str(settings_pack.string_types.listen_interfaces.swigValue(), ctx.interfaces);
@@ -455,18 +476,15 @@ public final class BTEngine extends SessionManager {
           }
         },
         "BTEngine::onAfterStart() cache BTEngine's first paused state in the background");
+    startI2pMonitor();
     fireStarted();
   }
 
   @Override
   protected void onBeforeStop() {
-    synchronized (bridgeErrorSerial) {
-      if (bridgeErrorTimer != null) {
-        bridgeErrorTimer.shutdownNow();
-        bridgeErrorTimer = null;
-      }
-    }
+    stopI2pMonitor();
     flushNetworkPolicy();
+    flushI2pHolds();
     removeListener(innerListener);
     stateSaver.saveAndStop();
   }
@@ -1319,13 +1337,14 @@ public final class BTEngine extends SessionManager {
     explicitMixedChoices.remove(canonicalHash);
     // Added again later with another mode, the torrent must not still look held back.
     networkBlocked.remove(canonicalHash);
+    releaseI2pHold(canonicalHash);
     networkPolicyQueue.execute(this::flushNetworkPolicy);
   }
 
   /**
-   * Settings applied from the Options window and elsewhere. A new I2P router address gives I2P only
-   * torrents a new chance. The mixed mode setting is the user's own: it is not touched by the
-   * per-torrent network flags.
+   * Settings applied from the Options window and elsewhere. A new I2P router address is checked at
+   * once: it is not usable until it proved so, and the old one's holds no longer apply. The mixed
+   * mode setting is the user's own: it is not touched by the per-torrent network flags.
    */
   @Override
   public void applySettings(SettingsPack sp) {
@@ -1333,10 +1352,21 @@ public final class BTEngine extends SessionManager {
     if (sp != null
         && (sp.swig().has_val(settings_pack.string_types.i2p_hostname.swigValue())
             || sp.swig().has_val(settings_pack.int_types.i2p_port.swigValue()))) {
-      // A new bridge deserves a new chance; an I2P only torrent starts or stops accordingly.
-      i2pBridgeError = null;
-      networkPolicyQueue.execute(this::enforceAllNetworkPolicies);
+      checkI2pSoon();
     }
+  }
+
+  /**
+   * Tells the engine whether FrostWire's built-in router has its client tunnels up, for as long as
+   * the engine uses that router: a started router is not usable until then (tens of seconds). Pass
+   * null when the engine stops using it. Without one the engine checks the router it uses as a
+   * third-party router (its SAM bridge answers, and libtorrent reports no failure).
+   *
+   * @param ready true while the built-in router's client tunnels are up; called on the engine's I2P
+   *     check thread, must be cheap and must not block
+   */
+  public static void setBuiltinI2pReadiness(java.util.function.BooleanSupplier ready) {
+    builtinI2pReadiness = ready;
   }
 
   private void onI2pAlert(I2pAlert alert) {
@@ -1371,38 +1401,181 @@ public final class BTEngine extends SessionManager {
             "The SAM bridge reported an error, I2P only torrents are held back: " + message);
   }
 
-  /** Records a SAM bridge error and holds I2P only torrents back until it expires. */
+  /** libtorrent could not open its SAM session: the router is not usable until it proves so. */
   void bridgeFailed(String message) {
     logBridgeError(message);
-    i2pBridgeError = message;
-    long serial = bridgeErrorSerial.incrementAndGet();
-    networkPolicyQueue.execute(this::enforceAllNetworkPolicies);
-    synchronized (bridgeErrorSerial) {
-      if (bridgeErrorTimer == null) {
-        bridgeErrorTimer =
+    if (i2pAvailability.failure(message, monotonicMillis())) {
+      onI2pUsableChanged();
+    }
+  }
+
+  /**
+   * libtorrent's SAM accept (how incoming I2P peers reach us) dropped: unless FrostWire caused it a
+   * moment ago, the router went away, which libtorrent does not notice by itself.
+   */
+  private void i2pAcceptFailed(String message) {
+    if (i2pAvailability.acceptFailure(message, monotonicMillis())) {
+      com.frostwire.i2p.I2pEventLog.instance()
+          .error(
+              com.frostwire.i2p.I2pEventLog.Source.ENGINE,
+              "The I2P router closed FrostWire's SAM connection (" + message + "): it went away.");
+      onI2pUsableChanged();
+    }
+  }
+
+  /** The last failure libtorrent reported about the I2P router, or null. */
+  String bridgeError() {
+    return i2pAvailability.lastFailure();
+  }
+
+  /** Whether the I2P router in use is usable for I2P only torrents right now. Memory only. */
+  public boolean isI2pUsable() {
+    return i2pAvailability.isUsable();
+  }
+
+  private static long monotonicMillis() {
+    return System.nanoTime() / 1_000_000L;
+  }
+
+  private void startI2pMonitor() {
+    synchronized (i2pMonitorLock) {
+      if (i2pMonitor == null) {
+        i2pMonitor =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
                 r -> {
-                  Thread t = new Thread(r, "BTEngine-BridgeErrorExpiry");
+                  Thread t = new Thread(r, "BTEngine-I2pCheck");
                   t.setDaemon(true);
                   return t;
                 });
       }
-      bridgeErrorTimer.schedule(
-          () -> {
-            // A newer error has its own timer; one for another bridge was cleared already.
-            if (bridgeErrorSerial.get() == serial && i2pBridgeError != null) {
-              i2pBridgeError = null;
-              networkPolicyQueue.execute(this::enforceAllNetworkPolicies);
-            }
-          },
-          BRIDGE_ERROR_TTL_MS,
-          TimeUnit.MILLISECONDS);
+    }
+    // A restarted engine starts from scratch: nothing is usable until checked.
+    if (i2pAvailability.bridge(null, monotonicMillis())) {
+      onI2pUsableChanged();
+    }
+    checkI2pSoon();
+  }
+
+  private void stopI2pMonitor() {
+    synchronized (i2pMonitorLock) {
+      if (i2pMonitor != null) {
+        i2pMonitor.shutdownNow();
+        i2pMonitor = null;
+        i2pNextCheck = null;
+      }
     }
   }
 
-  /** The SAM bridge error holding I2P only torrents back, or null. */
-  String bridgeError() {
-    return i2pBridgeError;
+  /** Runs the I2P check now (in the background) instead of at its next turn. */
+  private void checkI2pSoon() {
+    scheduleI2pCheck(0);
+  }
+
+  private void scheduleI2pCheck(long delayMs) {
+    synchronized (i2pMonitorLock) {
+      if (i2pMonitor == null) {
+        return;
+      }
+      if (i2pNextCheck != null) {
+        i2pNextCheck.cancel(false);
+      }
+      try {
+        i2pNextCheck = i2pMonitor.schedule(this::i2pCheck, delayMs, TimeUnit.MILLISECONDS);
+      } catch (java.util.concurrent.RejectedExecutionException stopping) {
+        // the engine is stopping
+      }
+    }
+  }
+
+  /**
+   * One check of the I2P router in use, on its own thread: is a router configured, does its SAM
+   * bridge answer (a HELLO: cheap for any router, built-in or third-party), and for the built-in
+   * router, are its client tunnels up. libtorrent reports only failures, never success, so a
+   * third-party router counts as usable once it has answered for a while without libtorrent
+   * failing. When libtorrent lost its session to a router that came back, it is told to reconnect.
+   */
+  private void i2pCheck() {
+    boolean usableChanged = false;
+    try {
+      if (swig() == null) {
+        return;
+      }
+      String host = null;
+      int port = 0;
+      try {
+        SettingsPack sp = settings();
+        host = sp.getString(settings_pack.string_types.i2p_hostname.swigValue());
+        port = sp.getInteger(settings_pack.int_types.i2p_port.swigValue());
+      } catch (Throwable unreadable) {
+        // treated as no router: fail closed
+      }
+      long now = monotonicMillis();
+      boolean configured = host != null && !host.isEmpty();
+      usableChanged = i2pAvailability.bridge(configured ? host + ":" + port : null, now);
+      if (configured) {
+        boolean answers =
+            com.frostwire.i2p.I2pSamProbe.probe(host, port, I2P_PROBE_TIMEOUT_MS).ok();
+        java.util.function.BooleanSupplier builtin = builtinI2pReadiness;
+        boolean ready = answers && (builtin == null || readinessOf(builtin));
+        long confirm = builtin == null ? I2P_CONFIRM_EXTERNAL_MS : I2P_CONFIRM_BUILTIN_MS;
+        usableChanged |= i2pAvailability.check(answers, ready, confirm, monotonicMillis());
+        if (i2pAvailability.takeReconnect()) {
+          reopenI2pBridge(host, port);
+        }
+      }
+    } catch (Throwable t) {
+      LOG.warn("BTEngine.i2pCheck() failed", t);
+    } finally {
+      if (usableChanged) {
+        onI2pUsableChanged();
+      }
+      com.frostwire.i2p.I2pAvailability.Phase phase = i2pAvailability.phase();
+      if (phase != com.frostwire.i2p.I2pAvailability.Phase.NOT_CONFIGURED) {
+        scheduleI2pCheck(
+            phase == com.frostwire.i2p.I2pAvailability.Phase.AVAILABLE
+                ? I2P_CHECK_USABLE_MS
+                : I2P_CHECK_MS);
+      }
+    }
+  }
+
+  private static boolean readinessOf(java.util.function.BooleanSupplier builtin) {
+    try {
+      return builtin.getAsBoolean();
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
+  /**
+   * Makes libtorrent open a new SAM session on the same router: it does not by itself when the
+   * router went away and came back. Turning I2P off and on again is the only way libtorrent offers;
+   * it goes straight to the session manager so this engine's own reaction to a settings change
+   * (which would forget the router's state) is not triggered.
+   */
+  private void reopenI2pBridge(String host, int port) {
+    com.frostwire.i2p.I2pEventLog.instance()
+        .info(
+            com.frostwire.i2p.I2pEventLog.Source.ENGINE,
+            "The I2P router answers again: asking libtorrent for a new SAM session.");
+    super.applySettings(
+        new SettingsPack().setString(settings_pack.string_types.i2p_hostname.swigValue(), ""));
+    super.applySettings(
+        new SettingsPack()
+            .setString(settings_pack.string_types.i2p_hostname.swigValue(), host)
+            .setInteger(settings_pack.int_types.i2p_port.swigValue(), port));
+  }
+
+  /** The router became usable or stopped being so: every torrent's pause follows. */
+  private void onI2pUsableChanged() {
+    boolean usable = i2pAvailability.isUsable();
+    com.frostwire.i2p.I2pEventLog.instance()
+        .info(
+            com.frostwire.i2p.I2pEventLog.Source.ENGINE,
+            usable
+                ? "I2P is usable: I2P only transfers that were paused for it resume."
+                : "I2P is not usable: running I2P only transfers are paused until it is.");
+    networkPolicyQueue.execute(this::enforceAllNetworkPolicies);
   }
 
   /**
@@ -1423,9 +1596,11 @@ public final class BTEngine extends SessionManager {
   /**
    * Brings one torrent's pause in line with its network mode. The networks themselves are enforced
    * by libtorrent through the flags the torrent was added with; what is left for the engine is to
-   * fail closed: an I2P only torrent never runs while I2P is not configured or its SAM bridge is
-   * unusable, and a torrent held back earlier runs again when that ends (unless the user paused it
-   * by hand). Idempotent; runs on engine threads, never the EDT.
+   * fail closed: an I2P only torrent never runs while the I2P router in use is not usable. One that
+   * was running (or queued) when that happened is remembered as paused for I2P ({@link
+   * I2pHoldStore}) and resumed when the router is usable again or its mode changes; one that was
+   * already paused, for any reason, stays paused. Idempotent; runs on engine threads, never the
+   * EDT.
    */
   void applyNetworkPolicy(TorrentHandle th) {
     applyNetworkPolicy(th, th == null ? null : canonicalInfoHash(th));
@@ -1446,18 +1621,25 @@ public final class BTEngine extends SessionManager {
         String reason = i2pBlockReason();
         if (reason != null) {
           // Fail closed: no I2P to talk through means no talking at all, never the clearnet.
+          boolean wasRunning = runsOrIsQueued(th);
           if (networkBlocked.put(hash, reason) == null) {
             LOG.warn("I2P only torrent " + hash + " is held back: " + reason);
           }
+          if (wasRunning) {
+            holdForI2p(hash);
+          }
+          // Like a pause by hand (BTDownload.pause): off the queue, or libtorrent resumes it.
           th.unsetFlags(TorrentFlags.AUTO_MANAGED);
           th.pause();
           return;
         }
       }
-      if (hash != null && networkBlocked.remove(hash) != null) {
-        // We held it back and nothing does now (I2P came up, or the mode changed). A torrent the
-        // user paused by hand stays paused.
-        if (!isUserPaused(hash)) {
+      if (hash != null) {
+        networkBlocked.remove(hash);
+        if (releaseI2pHold(hash) && !isUserPaused(hash)) {
+          // Paused by us because I2P went away, and nothing holds it back now (I2P is usable, or
+          // its mode changed): it runs again. A torrent paused for any other reason is not here.
+          LOG.info("I2P only torrent " + hash + " resumes: I2P is usable again");
           th.setFlags(TorrentFlags.AUTO_MANAGED);
           th.resume();
         }
@@ -1476,9 +1658,19 @@ public final class BTEngine extends SessionManager {
     return store != null && store.wasUnreadable();
   }
 
+  /** Whether libtorrent would run this torrent: not paused, or paused but waiting in its queue. */
+  private static boolean runsOrIsQueued(TorrentHandle th) {
+    torrent_flags_t f = th.flags();
+    return !f.and_(TorrentFlags.PAUSED).nonZero() || f.and_(TorrentFlags.AUTO_MANAGED).nonZero();
+  }
+
+  /** Why an I2P only torrent waits while the router is getting ready (see {@link #blockReason}). */
+  static final String I2P_GETTING_READY_REASON =
+      "The I2P router is getting ready (building its tunnels); this torrent resumes by itself.";
+
   /**
    * Why an I2P only torrent must not run now, or null when it may: I2P is not configured (no SAM
-   * host), or libtorrent reported that the SAM bridge cannot be used.
+   * host), or the router cannot be used (libtorrent reported why, or it does not answer).
    */
   static String blockReason(boolean i2pConfigured, String bridgeError) {
     if (!i2pConfigured) {
@@ -1490,17 +1682,21 @@ public final class BTEngine extends SessionManager {
     return null;
   }
 
+  /** Why an I2P only torrent must not run now, from the router's availability; null when usable. */
   private String i2pBlockReason() {
-    boolean configured = false;
-    try {
-      SettingsPack sp = swig() == null ? null : settings();
-      configured =
-          sp != null
-              && !sp.getString(settings_pack.string_types.i2p_hostname.swigValue()).isEmpty();
-    } catch (Throwable unreadable) {
-      // not configured as far as we can tell: fail closed
+    com.frostwire.i2p.I2pAvailability a = i2pAvailability;
+    switch (a.phase()) {
+      case AVAILABLE:
+        return null;
+      case NOT_CONFIGURED:
+        return blockReason(false, null);
+      default:
+        if (a.isGettingReady()) {
+          return I2P_GETTING_READY_REASON;
+        }
+        String failure = a.lastFailure();
+        return blockReason(true, failure != null ? failure : "it does not answer");
     }
-    return blockReason(configured, i2pBridgeError);
   }
 
   /**
@@ -1508,7 +1704,61 @@ public final class BTEngine extends SessionManager {
    * only: UI threads may call it.
    */
   public String getNetworkBlockReason(String canonicalHash) {
-    return canonicalHash == null ? null : networkBlocked.get(canonicalHash);
+    if (canonicalHash == null || !networkBlocked.containsKey(canonicalHash)) {
+      return null;
+    }
+    String now = i2pBlockReason();
+    return now != null ? now : networkBlocked.get(canonicalHash);
+  }
+
+  /**
+   * Whether the engine paused this I2P only torrent because I2P became unusable while it was
+   * running (or the user asked it to run while I2P was unusable): it resumes by itself when I2P is
+   * usable again. Memory only: UI threads may call it.
+   */
+  public boolean isWaitingForI2p(String canonicalHash) {
+    I2pHoldStore holds = i2pHolds;
+    return holds != null && holds.contains(canonicalHash);
+  }
+
+  /** Remembers that this torrent waits for I2P to run, and writes it down in the background. */
+  void holdForI2p(String canonicalHash) {
+    I2pHoldStore holds = i2pHolds;
+    if (holds != null && holds.add(canonicalHash)) {
+      networkPolicyQueue.execute(this::flushI2pHolds);
+    }
+  }
+
+  /**
+   * Forgets that this torrent waits for I2P (it runs, the user took it over, or it is gone).
+   *
+   * @return true when it was waiting
+   */
+  boolean releaseI2pHold(String canonicalHash) {
+    I2pHoldStore holds = i2pHolds;
+    if (holds != null && holds.remove(canonicalHash)) {
+      networkPolicyQueue.execute(this::flushI2pHolds);
+      return true;
+    }
+    return false;
+  }
+
+  /** File of the torrents waiting for I2P, in the home folder next to the resume files. */
+  File i2pHoldsFile() {
+    return new File(ctx.homeDir, "i2p-holds.txt");
+  }
+
+  private void loadI2pHolds() {
+    I2pHoldStore holds = new I2pHoldStore(i2pHoldsFile());
+    holds.load();
+    i2pHolds = holds;
+  }
+
+  private void flushI2pHolds() {
+    I2pHoldStore holds = i2pHolds;
+    if (holds != null) {
+      holds.flushIfDirty();
+    }
   }
 
   boolean isNetworkBlocked(TorrentHandle th) {
@@ -1519,9 +1769,13 @@ public final class BTEngine extends SessionManager {
     return hash != null && networkBlocked.containsKey(hash);
   }
 
-  /** {@code th.resume()}, unless its network mode holds it back (see {@link #blockReason}). */
+  /**
+   * {@code th.resume()}, unless its network mode holds it back (see {@link #blockReason}): then it
+   * waits for I2P and runs when I2P is usable.
+   */
   void resumeUnlessNetworkBlocked(TorrentHandle th) {
     if (isNetworkBlocked(th)) {
+      holdForI2p(canonicalInfoHash(th));
       return;
     }
     th.resume();
@@ -1532,7 +1786,9 @@ public final class BTEngine extends SessionManager {
     /** No I2P router is configured. */
     I2P_NOT_ENABLED,
     /** One is configured, but libtorrent cannot use its SAM bridge. */
-    BRIDGE_NOT_USABLE
+    BRIDGE_NOT_USABLE,
+    /** One is configured and answers, but it is not ready yet (its tunnels are being built). */
+    I2P_GETTING_READY
   }
 
   /** The hold on the torrent with this canonical hash, or null. Memory only. */
@@ -1541,8 +1797,11 @@ public final class BTEngine extends SessionManager {
     if (reason == null) {
       return null;
     }
-    return reason.equals(blockReason(false, null))
-        ? NetworkHold.I2P_NOT_ENABLED
+    if (reason.equals(blockReason(false, null))) {
+      return NetworkHold.I2P_NOT_ENABLED;
+    }
+    return reason.equals(I2P_GETTING_READY_REASON)
+        ? NetworkHold.I2P_GETTING_READY
         : NetworkHold.BRIDGE_NOT_USABLE;
   }
 
@@ -1802,7 +2061,14 @@ public final class BTEngine extends SessionManager {
     if (override.mode() != null) {
       flags = TorrentNetworkFlags.overrideIn(flags, override.mode());
       if (override.mode() == TorrentNetworkMode.I2P_ONLY && i2pBlockReason() != null) {
-        // Held back (no I2P to use): it never runs, not even for a moment.
+        // Held back (no I2P to use): it never runs, not even for a moment; if it was running it
+        // waits for I2P and runs again when I2P is usable.
+        boolean wasRunning =
+            !flags.and_(TorrentFlags.PAUSED).nonZero()
+                || flags.and_(TorrentFlags.AUTO_MANAGED).nonZero();
+        if (wasRunning) {
+          holdForI2p(hash);
+        }
         flags = flags.or_(TorrentFlags.PAUSED).and_(TorrentFlags.AUTO_MANAGED.inv());
       }
     }
@@ -2254,6 +2520,9 @@ public final class BTEngine extends SessionManager {
     }
     LOG.info(
         "Listen failed on " + s + " op=" + op + " iface=" + iface + " (error: " + message + ")");
+    if (alert.socketType() == com.frostwire.jlibtorrent.alerts.SocketType.I2P) {
+      i2pAcceptFailed(error.message());
+    }
   }
 
   private File setupSaveDir(File saveDir) {

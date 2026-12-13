@@ -70,6 +70,13 @@ class TorrentNetworkChoiceTest {
   }
 
   @Test
+  void aRouterBuildingItsTunnelsSaysTheTransferResumesByItself() {
+    String gettingReady = TorrentNetworkChoice.holdText(BTEngine.NetworkHold.I2P_GETTING_READY);
+    assertTrue(gettingReady.contains("getting ready"), gettingReady);
+    assertTrue(gettingReady.contains("resumes by itself"), gettingReady);
+  }
+
+  @Test
   void aModeChosenInAnAddDialogIsRecordedBeforeTheAddAndTheDefaultIsNot() {
     List<String> recorded = new ArrayList<>();
     TorrentNetworkChoice.ModeSink sink =

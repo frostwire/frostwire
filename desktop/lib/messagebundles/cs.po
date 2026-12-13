@@ -7481,3 +7481,11 @@ msgstr "Napište @frostwire na X"
 #, java-format
 msgid "<h2>Follow us</h2> We are on <a href=\"{0}\">X</a> and <a href=\"{1}\">Facebook</a>"
 msgstr "<h2>Sledujte nás</h2> Jsme na <a href=\"{0}\">X</a> a <a href=\"{1}\">Facebooku</a>"
+
+#: src/main/java/com/frostwire/gui/bittorrent/BTDownloadDataLine.java
+msgid "Waiting for I2P"
+msgstr "Čeká na I2P"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "On hold: the I2P router is getting ready (building its tunnels). This transfer resumes by itself."
+msgstr "Pozastaveno: směrovač I2P se připravuje (staví své tunely). Tento přenos se obnoví sám."

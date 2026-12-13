@@ -78,6 +78,9 @@ public final class TorrentNetworkChoice {
       case I2P_NOT_ENABLED:
         return I18n.tr(
             "On hold: the I2P router is off. Start it from the I2P badge in the status bar or in Options > I2P.");
+      case I2P_GETTING_READY:
+        return I18n.tr(
+            "On hold: the I2P router is getting ready (building its tunnels). This transfer resumes by itself.");
       default:
         return I18n.tr(
             "On hold: the I2P router is not reachable. Start the I2P router from the I2P badge in the status bar, or check the external router in Options > I2P: its SAM bridge must be switched on.");

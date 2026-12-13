@@ -121,7 +121,7 @@ public class TransfersListTool implements MCPTool {
           }
           break;
         case "paused":
-          if (state == TransferState.PAUSED) {
+          if (state == TransferState.PAUSED || state == TransferState.WAITING_FOR_I2P) {
             result.add(dl);
           }
           break;

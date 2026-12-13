@@ -199,6 +199,7 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
     TRANSFER_STATE_STRING_MAP.put(TransferState.FINISHED, I18n.tr("Finished"));
     TRANSFER_STATE_STRING_MAP.put(TransferState.SEEDING, I18n.tr("Seeding"));
     TRANSFER_STATE_STRING_MAP.put(TransferState.PAUSED, I18n.tr("Paused"));
+    TRANSFER_STATE_STRING_MAP.put(TransferState.WAITING_FOR_I2P, I18n.tr("Waiting for I2P"));
     TRANSFER_STATE_STRING_MAP.put(TransferState.ERROR, I18n.tr("Error"));
     TRANSFER_STATE_STRING_MAP.put(
         TransferState.ERROR_MOVING_INCOMPLETE, I18n.tr("Error: Moving incomplete"));
@@ -325,7 +326,9 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
             || state == TransferState.DOWNLOADING
             || state == TransferState.DOWNLOADING_METADATA
             || state == TransferState.DOWNLOADING_TORRENT;
-    final boolean pausedButUnfinished = !initializer.isCompleted() && state == TransferState.PAUSED;
+    final boolean pausedButUnfinished =
+        !initializer.isCompleted()
+            && (state == TransferState.PAUSED || state == TransferState.WAITING_FOR_I2P);
     return downloading || pausedButUnfinished;
   }
 

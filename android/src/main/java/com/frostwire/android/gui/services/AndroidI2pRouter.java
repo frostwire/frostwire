@@ -60,7 +60,9 @@ public final class AndroidI2pRouter {
                   AndroidI2pRouter::applyToEngine,
                   runner::getSamPort,
                   AndroidI2pRouter::fillEmbedded,
-                  AndroidI2pRouter::fillSaved));
+                  AndroidI2pRouter::fillSaved,
+                  runner::clientTunnelsReady,
+                  BTEngine::setBuiltinI2pReadiness));
     }
     return instance;
   }
@@ -177,10 +179,27 @@ public final class AndroidI2pRouter {
   }
 
   /**
+   * Points the engine at the third-party router settings the user saved (or at no I2P), at once,
+   * like the desktop's Options do. Not while the engine uses the built-in router: they apply when
+   * it stops. Never creates the router.
+   */
+  public static void applySavedSettingsUnlessBuiltinInUse() {
+    AndroidI2pRouter r = peek();
+    if (r != null && r.router.isEngineOnEmbedded()) {
+      return;
+    }
+    applyToEngine(AndroidI2pRouter::fillSaved);
+  }
+
+  /**
    * Parses a number stored as text (an EditTextPreference persists strings); {@code fallback} when
    * it is not one.
+   *
+   * @param value the stored text, or null
+   * @param fallback what to return when it is not a number
+   * @return the number, or {@code fallback}
    */
-  static int parseInt(String value, int fallback) {
+  public static int parseInt(String value, int fallback) {
     if (value == null) {
       return fallback;
     }

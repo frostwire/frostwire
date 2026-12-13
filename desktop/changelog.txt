@@ -1,4 +1,6 @@
 FrostWire 7.2.1 UNRELEASED
+   - new:I2P only torrents that were downloading or seeding pause by themselves when the I2P router stops working (the built-in one or a router you run) and resume by themselves when it works again, after its tunnels are built. They show "Waiting for I2P" and a torrent you paused stays paused. FrostWire remembers them across restarts
+   - fix:after the I2P router comes back, FrostWire opens a new session with it at once instead of waiting until it retried by itself, which could take up to 5 minutes; an I2P error no longer disappears from a torrent after 30 seconds while the router is still down
    - fix:Help > Send Feedback works again: the old feedback form sent your message to a server that no longer answered, so it was lost; now it opens a new post to @frostwire on X, where we read and answer it. The status bar and Help menu show FrostWire on X (with the new X logo) and Facebook; the Discord and Instagram links are gone
    - fix:starting FrostWire while another FrostWire is already running on the same computer no longer closes without a word (it looked like a crash): a message box, in your language, explains that only one FrostWire can run at a time and that you must close the open one first to start a new one
 

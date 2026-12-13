@@ -1,0 +1,252 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     Licensed under GPL v3. See LICENSE file.
+ */
+
+package com.frostwire.bittorrent;
+
+import static com.frostwire.bittorrent.LocalEngine.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.frostwire.i2p.FakeSamBridge;
+import com.frostwire.jlibtorrent.SettingsPack;
+import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.jlibtorrent.swig.settings_pack;
+import com.frostwire.transfers.TransferState;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * I2P only transfers that were running when the I2P router became unusable are paused, and resumed
+ * when it is usable again; nothing else is touched. The router here is a third-party one (a fake
+ * SAM bridge that libtorrent really talks to), which is the case libtorrent tells FrostWire least
+ * about.
+ */
+@Timeout(180)
+class BTEngineI2pAutoPauseTest {
+
+  @TempDir Path dir;
+  private LocalEngine local;
+  private FakeSamBridge sam;
+
+  private long confirmExternal;
+  private long confirmBuiltin;
+  private long check;
+  private long checkUsable;
+
+  @BeforeEach
+  void quickChecks() {
+    confirmExternal = BTEngine.I2P_CONFIRM_EXTERNAL_MS;
+    confirmBuiltin = BTEngine.I2P_CONFIRM_BUILTIN_MS;
+    check = BTEngine.I2P_CHECK_MS;
+    checkUsable = BTEngine.I2P_CHECK_USABLE_MS;
+    BTEngine.I2P_CONFIRM_EXTERNAL_MS = 1_000;
+    BTEngine.I2P_CONFIRM_BUILTIN_MS = 500;
+    BTEngine.I2P_CHECK_MS = 300;
+    BTEngine.I2P_CHECK_USABLE_MS = 500;
+  }
+
+  @AfterEach
+  void stop() {
+    if (local != null) {
+      local.close();
+    }
+    if (sam != null) {
+      sam.close();
+    }
+    BTEngine.setBuiltinI2pReadiness(null);
+    BTEngine.I2P_CONFIRM_EXTERNAL_MS = confirmExternal;
+    BTEngine.I2P_CONFIRM_BUILTIN_MS = confirmBuiltin;
+    BTEngine.I2P_CHECK_MS = check;
+    BTEngine.I2P_CHECK_USABLE_MS = checkUsable;
+  }
+
+  private void useBridge(int port) {
+    local.engine.applySettings(
+        new SettingsPack()
+            .setString(settings_pack.string_types.i2p_hostname.swigValue(), "127.0.0.1")
+            .setInteger(settings_pack.int_types.i2p_port.swigValue(), port));
+  }
+
+  private void turnI2pOff() {
+    local.engine.applySettings(
+        new SettingsPack().setString(settings_pack.string_types.i2p_hostname.swigValue(), ""));
+  }
+
+  private BTDownload add(String name, TorrentNetworkMode mode) throws Exception {
+    TorrentInfo ti = album(name);
+    local.engine.setNetworkMode(local.engine.canonicalInfoHash(ti), mode);
+    local.engine.download(ti, dir.resolve("save-" + name).toFile(), null, null);
+    return LocalEngine.Events.next(local.events.added, name);
+  }
+
+  private String hash(BTDownload dl) {
+    return local.engine.canonicalInfoHash(dl.getTorrentHandle());
+  }
+
+  @Test
+  void aRunningI2pOnlyTorrentIsPausedWhenTheRouterDiesAndResumedWhenItComesBack() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    BTDownload i2p = add("dies", TorrentNetworkMode.I2P_ONLY);
+    BTDownload mixed = add("diesmixed", TorrentNetworkMode.MIXED);
+    await(() -> !LocalEngine.isPaused(i2p), "the I2P only torrent runs while the router is up");
+
+    sam.kill(); // the router process dies: libtorrent only sees its SAM accept drop
+
+    await(() -> LocalEngine.isPaused(i2p), "paused because the router went away");
+    assertTrue(local.engine.getNetworkBlockReason(hash(i2p)) != null, "it says why");
+    assertTrue(i2p.isWaitingForI2p(), "it waits for I2P");
+    await(() -> i2p.getState() == TransferState.WAITING_FOR_I2P, "the list says so");
+    assertFalse(LocalEngine.isPaused(mixed), "a Mixed torrent is never touched");
+    Thread.sleep(5_000);
+    assertTrue(LocalEngine.isPaused(i2p), "no flapping while the router is still gone");
+
+    sam.revive();
+
+    await(() -> !LocalEngine.isPaused(i2p), "resumed once the router is usable again");
+    assertFalse(LocalEngine.isPaused(mixed));
+    assertFalse(i2p.isWaitingForI2p());
+  }
+
+  @Test
+  void theTorrentsWaitingForI2pAreRememberedAcrossARestart() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    BTDownload i2p = add("restart", TorrentNetworkMode.I2P_ONLY);
+    String hash = hash(i2p);
+    await(() -> !LocalEngine.isPaused(i2p), "runs while I2P is up");
+    turnI2pOff();
+    await(() -> local.engine.isWaitingForI2p(hash), "waits for I2P");
+
+    local.restart(); // FrostWire quits and opens again, I2P still off
+    local.engine.restoreDownloads();
+    BTDownload restored = LocalEngine.Events.next(local.events.added, "restart");
+    assertTrue(local.engine.isWaitingForI2p(hash), "still waiting after the restart");
+    assertTrue(LocalEngine.isPaused(restored), "and still paused");
+
+    useBridge(sam.port());
+
+    await(() -> !LocalEngine.isPaused(restored), "resumed when I2P is usable");
+  }
+
+  @Test
+  void aBuiltInRouterThatStartedButHasNoTunnelsYetResumesNothing() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    BTDownload i2p = add("tunnels", TorrentNetworkMode.I2P_ONLY);
+    await(() -> i2p.isWaitingForI2p(), "added while I2P is off: it waits for I2P");
+    AtomicBoolean tunnels = new AtomicBoolean(false);
+    BTEngine.setBuiltinI2pReadiness(tunnels::get); // the built-in router has STARTED
+    useBridge(sam.port());
+
+    await(
+        () -> i2p.getNetworkHold() == BTEngine.NetworkHold.I2P_GETTING_READY,
+        "it says the router is getting ready");
+    Thread.sleep(2_000);
+    assertTrue(LocalEngine.isPaused(i2p), "STARTED is not ready: still paused");
+
+    tunnels.set(true);
+
+    await(() -> !LocalEngine.isPaused(i2p), "runs once the tunnels are up");
+    assertEquals(null, i2p.getNetworkHold());
+  }
+
+  @Test
+  void aWaitingTorrentTheUserPausesStaysPausedWhenI2pComesBack() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    BTDownload i2p = add("userpause", TorrentNetworkMode.I2P_ONLY);
+    await(() -> !LocalEngine.isPaused(i2p), "runs while I2P is up");
+    turnI2pOff();
+    await(i2p::isWaitingForI2p, "waits for I2P");
+
+    i2p.pause(); // the user takes it over
+
+    assertFalse(i2p.isWaitingForI2p());
+    useBridge(sam.port());
+    await(() -> local.engine.isI2pUsable(), "I2P is usable again");
+    Thread.sleep(1_500);
+    assertTrue(LocalEngine.isPaused(i2p), "the user's pause wins");
+    await(() -> i2p.getState() == TransferState.PAUSED, "shown as paused, not waiting");
+  }
+
+  @Test
+  void aTorrentTheUserResumesWhileI2pIsDownWaitsAndRunsWhenItIsBack() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    BTDownload i2p = add("userresume", TorrentNetworkMode.I2P_ONLY);
+    i2p.pause();
+    assertFalse(i2p.isWaitingForI2p());
+
+    i2p.resume(); // I2P is off: it cannot run yet
+
+    assertTrue(i2p.isWaitingForI2p(), "it waits for I2P instead of doing nothing");
+    assertTrue(LocalEngine.isPaused(i2p));
+    useBridge(sam.port());
+    await(() -> !LocalEngine.isPaused(i2p), "runs when I2P is usable");
+    assertFalse(i2p.wasPaused());
+  }
+
+  @Test
+  void aTorrentAlreadyPausedWhenI2pWentAwayStaysPausedWhenItComesBack() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    BTDownload running = add("wasrunning", TorrentNetworkMode.I2P_ONLY);
+    BTDownload paused = add("waspaused", TorrentNetworkMode.I2P_ONLY);
+    await(
+        () -> !LocalEngine.isPaused(running) && !LocalEngine.isPaused(paused),
+        "both run while I2P is up");
+    paused.pauseForPolicy(); // paused by the app (data saving, VPN), not by the user's hand
+    await(() -> LocalEngine.isPaused(paused), "paused before I2P went away");
+
+    turnI2pOff();
+    await(() -> LocalEngine.isPaused(running), "the running one is paused");
+
+    useBridge(sam.port());
+
+    await(() -> !LocalEngine.isPaused(running), "the running one comes back");
+    Thread.sleep(2000);
+    assertTrue(LocalEngine.isPaused(paused), "the one that was paused before stays paused");
+  }
+
+  /**
+   * A router that dies while no torrent uses its session gives libtorrent nothing but a dropped SAM
+   * accept, and libtorrent never reconnects to it by itself when it comes back: FrostWire has to
+   * notice and ask for the reconnect, or every I2P only torrent added later sits on a dead session.
+   */
+  @Test
+  void aRouterThatCameBackGetsANewSessionFromLibtorrent() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    await(() -> sam.accepts() == 1, "libtorrent has its session and waits for incoming peers");
+
+    sam.kill();
+    Thread.sleep(3000);
+    sam.revive();
+
+    await(() -> sam.sessions() >= 2, "libtorrent opened a new SAM session on the router");
+    BTDownload later = add("later", TorrentNetworkMode.I2P_ONLY);
+    await(() -> !LocalEngine.isPaused(later), "an I2P only torrent added now runs");
+  }
+
+  private TorrentInfo album(String name) throws Exception {
+    Path folder = dir.resolve("content").resolve(name);
+    LocalEngine.content(folder.resolve("one.mp3"), 64 * 1024, name.hashCode());
+    return LocalEngine.torrent(folder.toFile(), null);
+  }
+}

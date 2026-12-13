@@ -318,6 +318,10 @@ public final class BTDownload implements BittorrentDownload {
       return TransferState.DOWNLOADING;
     }
     final boolean isPaused = isPaused(status);
+    // memory only: the EDT may ask
+    if (isPaused && engine.isWaitingForI2p(canonicalHash)) {
+      return TransferState.WAITING_FOR_I2P;
+    }
     if (isPaused) {
       return TransferState.PAUSED;
     }
@@ -647,6 +651,15 @@ public final class BTDownload implements BittorrentDownload {
   }
 
   /**
+   * Whether this I2P only torrent is paused only until I2P is usable again: it was running when the
+   * I2P router became unusable (or was resumed while it was), and it resumes by itself. Memory
+   * only: the EDT may call it.
+   */
+  public boolean isWaitingForI2p() {
+    return engine.isWaitingForI2p(canonicalHash);
+  }
+
+  /**
    * Returns the torrent's info hash as lowercase hex, as reported by libtorrent, or {@code null} if
    * it cannot be read.
    */
@@ -712,6 +725,8 @@ public final class BTDownload implements BittorrentDownload {
     if (explicitlyPaused) {
       extra.put(WAS_PAUSED_EXTRA_KEY, Boolean.TRUE.toString());
     }
+    // Whoever pauses it now owns the pause: I2P coming back must not resume it.
+    engine.releaseI2pHold(canonicalHash);
     th.unsetFlags(TorrentFlags.AUTO_MANAGED);
     th.pause();
     invalidateStatusCache();
@@ -721,17 +736,24 @@ public final class BTDownload implements BittorrentDownload {
 
   /**
    * Resumes a paused torrent: sets the auto-managed flag, resumes it, records the {@link
-   * #wasPaused()} extra as {@code false} and saves resume data in the background. Does nothing when
-   * the torrent is restricted to I2P and no usable I2P router is available.
+   * #wasPaused()} extra as {@code false} and saves resume data in the background. When the torrent
+   * is restricted to I2P and no usable I2P router is available it stays paused and waits for I2P
+   * instead ({@link #isWaitingForI2p()}): it runs by itself once I2P is usable.
    */
   public void resume() {
     if (!th.isValid()) {
       return;
     }
     if (engine.isNetworkBlocked(th)) {
-      // I2P only without a usable I2P: the user's resume must not open the clearnet door.
+      // I2P only without a usable I2P: the resume must not open the clearnet door, it waits.
+      extra.put(WAS_PAUSED_EXTRA_KEY, Boolean.FALSE.toString());
+      engine.holdForI2p(canonicalHash);
+      invalidateStatusCache();
+      com.frostwire.concurrent.concurrent.ThreadExecutor.startThread(
+          () -> doResumeData(true), "BTDownload::resume() saveResumeData");
       return;
     }
+    engine.releaseI2pHold(canonicalHash);
     extra.put(WAS_PAUSED_EXTRA_KEY, Boolean.FALSE.toString());
     th.setFlags(TorrentFlags.AUTO_MANAGED);
     th.resume();

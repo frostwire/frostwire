@@ -7703,3 +7703,11 @@ msgstr "Scrivi a @frostwire su X"
 #, java-format
 msgid "<h2>Follow us</h2> We are on <a href=\"{0}\">X</a> and <a href=\"{1}\">Facebook</a>"
 msgstr "<h2>Seguici</h2> Siamo su <a href=\"{0}\">X</a> e <a href=\"{1}\">Facebook</a>"
+
+#: src/main/java/com/frostwire/gui/bittorrent/BTDownloadDataLine.java
+msgid "Waiting for I2P"
+msgstr "In attesa di I2P"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "On hold: the I2P router is getting ready (building its tunnels). This transfer resumes by itself."
+msgstr "In attesa: il router I2P si sta preparando (sta costruendo i suoi tunnel). Questo trasferimento riprenderà da solo."

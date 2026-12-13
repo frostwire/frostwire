@@ -108,7 +108,12 @@ public enum TransferState {
    */
   SCANNING,
   /** The connection timed out or failed its SSL handshake. */
-  ERROR_CONNECTION_TIMED_OUT;
+  ERROR_CONNECTION_TIMED_OUT,
+  /**
+   * An I2P only torrent paused because the I2P router it uses is not usable; it resumes by itself
+   * when the router is usable again.
+   */
+  WAITING_FOR_I2P;
 
   /**
    * Tells whether a state is one of the failure states: {@code ERROR} and every {@code ERROR_*}

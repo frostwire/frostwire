@@ -156,12 +156,14 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
 
   @Override
   public boolean isResumable() {
-    return dl.isPaused();
+    // Waiting for I2P resumes by itself: Resume would change nothing
+    return dl.isPaused() && !dl.isWaitingForI2p();
   }
 
   @Override
   public boolean isPausable() {
-    return !dl.isPaused();
+    // Pause stops the wait for I2P, so the torrent stays paused when I2P comes back
+    return !dl.isPaused() || dl.isWaitingForI2p();
   }
 
   @Override

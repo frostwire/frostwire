@@ -7503,3 +7503,11 @@ msgstr "X에서 @frostwire에게 글쓰기"
 #, java-format
 msgid "<h2>Follow us</h2> We are on <a href=\"{0}\">X</a> and <a href=\"{1}\">Facebook</a>"
 msgstr "<h2>팔로우하기</h2> <a href=\"{0}\">X</a>, <a href=\"{1}\">Facebook</a>에서 만나요"
+
+#: src/main/java/com/frostwire/gui/bittorrent/BTDownloadDataLine.java
+msgid "Waiting for I2P"
+msgstr "I2P 대기 중"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentNetworkChoice.java
+msgid "On hold: the I2P router is getting ready (building its tunnels). This transfer resumes by itself."
+msgstr "보류 중: I2P 라우터가 준비 중입니다(터널을 만드는 중). 이 전송은 자동으로 다시 시작됩니다."

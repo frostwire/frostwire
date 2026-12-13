@@ -51,6 +51,10 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
   private int samPort;
   private int i2cpPort;
   private Router router;
+
+  /** The running router, for {@link #clientTunnelsReady()}, which must not wait for a start. */
+  private volatile Router liveRouter;
+
   private SAMBridge sam;
   private Thread samThread;
 
@@ -135,6 +139,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     samThread.setDaemon(true);
     samThread.start();
     waitForPort(samPort, samThread, STARTUP_TIMEOUT_MS);
+    liveRouter = router;
     exitHook = new Thread(this::stop, "I2P-router-exit");
     Runtime.getRuntime().addShutdownHook(exitHook);
   }
@@ -160,8 +165,31 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     }
   }
 
+  /**
+   * Whether the router has client tunnels up in both directions for a local client: the SAM session
+   * libtorrent opened (the only client of FrostWire's router) can carry traffic. A started router
+   * has none for the first tens of seconds. Never blocks, any thread.
+   *
+   * @return true when a client session has inbound and outbound tunnels
+   */
+  public boolean clientTunnelsReady() {
+    Router r = liveRouter;
+    if (r == null) {
+      return false;
+    }
+    try {
+      var ctx = r.getContext();
+      return !ctx.clientManager().listClients().isEmpty()
+          && ctx.tunnelManager().getInboundClientTunnelCount() > 0
+          && ctx.tunnelManager().getOutboundClientTunnelCount() > 0;
+    } catch (RuntimeException notReady) {
+      return false; // starting or stopping
+    }
+  }
+
   @Override
   public synchronized void stop() {
+    liveRouter = null;
     if (exitHook != null) {
       try {
         Runtime.getRuntime().removeShutdownHook(exitHook);

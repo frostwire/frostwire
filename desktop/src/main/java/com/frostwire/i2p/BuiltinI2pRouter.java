@@ -33,6 +33,8 @@ public final class BuiltinI2pRouter {
   private final java.util.function.Supplier<long[]> traffic;
   private final Consumer<Consumer<SettingsPack>> engine;
   private final IntSupplier samPort;
+  private final java.util.function.BooleanSupplier readiness;
+  private final Consumer<java.util.function.BooleanSupplier> readinessSink;
 
   /** True while the engine points at the built-in bridge. */
   private boolean engineUsesBuiltin;
@@ -64,6 +66,26 @@ public final class BuiltinI2pRouter {
       Consumer<Consumer<SettingsPack>> engine,
       IntSupplier samPort,
       java.util.function.Supplier<long[]> traffic) {
+    this(runner, engine, samPort, traffic, () -> false, r -> {});
+  }
+
+  /**
+   * Like {@link #BuiltinI2pRouter(I2pRouterLifecycle.Runner, Consumer, IntSupplier,
+   * java.util.function.Supplier)}, telling the engine when the router can carry traffic.
+   *
+   * @param readiness true while the router's client tunnels are up
+   * @param readinessSink receives {@code readiness} while the engine uses this router, and null
+   *     when it stops using it ({@code BTEngine::setBuiltinI2pReadiness})
+   */
+  public BuiltinI2pRouter(
+      I2pRouterLifecycle.Runner runner,
+      Consumer<Consumer<SettingsPack>> engine,
+      IntSupplier samPort,
+      java.util.function.Supplier<long[]> traffic,
+      java.util.function.BooleanSupplier readiness,
+      Consumer<java.util.function.BooleanSupplier> readinessSink) {
+    this.readiness = readiness;
+    this.readinessSink = readinessSink;
     this.traffic = traffic;
     this.engine = engine;
     this.samPort = samPort;
@@ -118,7 +140,9 @@ public final class BuiltinI2pRouter {
         runner,
         EngineSettings::apply,
         ConnectionSettings.I2P_BUILTIN_SAM_PORT::getValue,
-        runner::trafficBytes);
+        runner::trafficBytes,
+        runner::clientTunnelsReady,
+        com.frostwire.bittorrent.BTEngine::setBuiltinI2pReadiness);
   }
 
   /**
@@ -181,6 +205,8 @@ public final class BuiltinI2pRouter {
         synchronized (this) {
           engineUsesBuiltin = true;
         }
+        // Before the engine is pointed here: STARTED is not ready, the tunnels say when it is.
+        readinessSink.accept(readiness);
         engine.accept(
             settings ->
                 EngineSettings.fillI2p(
@@ -213,6 +239,7 @@ public final class BuiltinI2pRouter {
       }
       engineUsesBuiltin = false;
     }
+    readinessSink.accept(null);
     engine.accept(EngineSettings::fillSavedI2p);
   }
 }

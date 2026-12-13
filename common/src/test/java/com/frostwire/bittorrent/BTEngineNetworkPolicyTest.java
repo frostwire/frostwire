@@ -262,40 +262,21 @@ class BTEngineNetworkPolicyTest {
   }
 
   /**
-   * libtorrent posts an i2p_alert only on failure and retries silently, so a router that was still
-   * starting when the first connect failed must not hold I2P only torrents back forever.
+   * libtorrent posts an i2p_alert only on failure and retries silently, so an error used to expire
+   * on a timer, which resumed I2P only torrents while the router was still down (and paused them
+   * again at the next error). Now only the router proving usable again ends it.
    */
   @Test
-  void aBridgeErrorExpiresSoARouterThatCameUpGetsAnotherChance() throws Exception {
-    long ttl = BTEngine.BRIDGE_ERROR_TTL_MS;
-    BTEngine.BRIDGE_ERROR_TTL_MS = 300;
-    try {
-      local = LocalEngine.start(dir);
-
-      local.engine.bridgeFailed("connection refused");
-
-      assertEquals("connection refused", local.engine.bridgeError());
-      await(() -> local.engine.bridgeError() == null, "the error expired");
-    } finally {
-      BTEngine.BRIDGE_ERROR_TTL_MS = ttl;
-    }
-  }
-
-  @Test
-  void aNewerBridgeErrorIsNotClearedByTheTimerOfAnOlderOne() throws Exception {
-    long ttl = BTEngine.BRIDGE_ERROR_TTL_MS;
-    BTEngine.BRIDGE_ERROR_TTL_MS = 1500;
-    try {
-      local = LocalEngine.start(dir);
-      local.engine.bridgeFailed("first");
-      Thread.sleep(1000);
-      local.engine.bridgeFailed("second");
-      Thread.sleep(900); // the first timer fired at 1500, the second one has 1100 ms to go
-
-      assertEquals("second", local.engine.bridgeError());
-    } finally {
-      BTEngine.BRIDGE_ERROR_TTL_MS = ttl;
-    }
+  void aBridgeErrorIsNotForgottenByTheClockOnlyByAUsableRouter() throws Exception {
+    local = LocalEngine.start(dir);
+    local.engine.applySettings(
+        new SettingsPack()
+            .setString(settings_pack.string_types.i2p_hostname.swigValue(), "127.0.0.1")
+            .setInteger(settings_pack.int_types.i2p_port.swigValue(), 1));
+    await(() -> local.engine.bridgeError() != null, "libtorrent reported the bridge failed");
+    Thread.sleep(1500);
+    assertTrue(local.engine.bridgeError() != null, "still failed: nothing answers");
+    assertFalse(local.engine.isI2pUsable());
   }
 
   @Test
@@ -576,11 +557,15 @@ class BTEngineNetworkPolicyTest {
     File seedData = dir.resolve("content").toFile();
     local = LocalEngine.start(dir);
     com.frostwire.jlibtorrent.SessionManager seeder = LocalEngine.seed(ti, seedData);
-    try (java.net.ServerSocket silentSam = new java.net.ServerSocket(0)) {
+    long confirm = BTEngine.I2P_CONFIRM_EXTERNAL_MS;
+    BTEngine.I2P_CONFIRM_EXTERNAL_MS = 300;
+    try (com.frostwire.i2p.FakeSamBridge sam = com.frostwire.i2p.FakeSamBridge.start()) {
+      // a usable third-party router (it answers SAM, libtorrent opens its session on it)
       local.engine.applySettings(
           new SettingsPack()
               .setString(settings_pack.string_types.i2p_hostname.swigValue(), "127.0.0.1")
-              .setInteger(settings_pack.int_types.i2p_port.swigValue(), silentSam.getLocalPort()));
+              .setInteger(settings_pack.int_types.i2p_port.swigValue(), sam.port()));
+      await(local.engine::isI2pUsable, "I2P is usable");
       var peer = LocalEngine.endpoint(seeder);
       String hash = local.engine.canonicalInfoHash(ti);
       local.engine.setNetworkMode(hash, TorrentNetworkMode.I2P_ONLY);
@@ -588,11 +573,12 @@ class BTEngineNetworkPolicyTest {
       local.engine.download(ti, dir.resolve("save").toFile(), null, java.util.List.of(peer));
 
       BTDownload dl = LocalEngine.Events.next(local.events.added, "closedpeer");
-      assertEquals(null, local.engine.getNetworkBlockReason(hash), "not held: I2P is set up");
+      await(() -> local.engine.getNetworkBlockReason(hash) == null, "not held: I2P is usable");
       Thread.sleep(3000);
       assertEquals(0, dl.getTorrentHandle().status(true).numPeers(), "no clearnet peer");
       assertFalse(dl.getTorrentHandle().status(true).isFinished());
     } finally {
+      BTEngine.I2P_CONFIRM_EXTERNAL_MS = confirm;
       seeder.stop();
     }
   }

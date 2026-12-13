@@ -9,6 +9,7 @@ package com.frostwire.i2p;
 
 import com.frostwire.i2p.I2pRouterLifecycle.State;
 import com.frostwire.jlibtorrent.SettingsPack;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 
@@ -29,6 +30,8 @@ public final class EmbeddedI2pRouter {
   private final IntSupplier samPort;
   private final EmbeddedSettings embeddedSettings;
   private final Consumer<SettingsPack> savedSettings;
+  private final Consumer<BooleanSupplier> readinessSink;
+  private final BooleanSupplier readiness;
 
   /** True while the engine points at the embedded bridge. */
   private boolean engineUsesEmbedded;
@@ -51,12 +54,64 @@ public final class EmbeddedI2pRouter {
       IntSupplier samPort,
       EmbeddedSettings embeddedSettings,
       Consumer<SettingsPack> savedSettings) {
+    this(runner, engine, samPort, embeddedSettings, savedSettings, () -> false, r -> {});
+  }
+
+  /**
+   * Like {@link #EmbeddedI2pRouter(I2pRouterLifecycle.Runner, Consumer, IntSupplier,
+   * EmbeddedSettings, Consumer)}, telling the engine when the router can carry traffic.
+   *
+   * @param readiness true while the router's client tunnels are up ({@link
+   *     EmbeddedI2pRunner#clientTunnelsReady()})
+   * @param readinessSink receives {@code readiness} while the engine uses this router, and null
+   *     when it stops using it ({@code BTEngine::setBuiltinI2pReadiness})
+   */
+  public EmbeddedI2pRouter(
+      I2pRouterLifecycle.Runner runner,
+      Consumer<Consumer<SettingsPack>> engine,
+      IntSupplier samPort,
+      EmbeddedSettings embeddedSettings,
+      Consumer<SettingsPack> savedSettings,
+      BooleanSupplier readiness,
+      Consumer<BooleanSupplier> readinessSink) {
+    this.readiness = readiness;
+    this.readinessSink = readinessSink;
     this.engine = engine;
     this.samPort = samPort;
     this.embeddedSettings = embeddedSettings;
     this.savedSettings = savedSettings;
     this.lifecycle = new I2pRouterLifecycle(runner);
-    lifecycle.addListener((state, error) -> onState(state));
+    lifecycle.addListener(
+        (state, error) -> {
+          logState(state, error);
+          onState(state);
+        });
+  }
+
+  /** Tells the I2P log (Settings > I2P log on the phone) what the router is doing. */
+  private static void logState(State state, String error) {
+    I2pEventLog log = I2pEventLog.instance();
+    switch (state) {
+      case STARTING:
+        log.info(I2pEventLog.Source.BUILT_IN, "Starting the built-in I2P router...");
+        break;
+      case STARTED:
+        log.info(
+            I2pEventLog.Source.BUILT_IN,
+            "The built-in I2P router is running; it builds its tunnels before torrents can use"
+                + " it.");
+        break;
+      case STOPPING:
+        log.info(I2pEventLog.Source.BUILT_IN, "Stopping the built-in I2P router...");
+        break;
+      default:
+        if (error != null) {
+          log.error(I2pEventLog.Source.BUILT_IN, "The built-in I2P router failed: " + error);
+        } else {
+          log.info(I2pEventLog.Source.BUILT_IN, "The built-in I2P router is off.");
+        }
+        break;
+    }
   }
 
   /** Fills a settings pack with the I2P settings of the embedded bridge on {@code port}. */
@@ -96,6 +151,8 @@ public final class EmbeddedI2pRouter {
         synchronized (this) {
           engineUsesEmbedded = true;
         }
+        // Before the engine is pointed here: STARTED is not ready, the tunnels say when it is.
+        readinessSink.accept(readiness);
         engine.accept(settings -> embeddedSettings.fill(settings, samPort.getAsInt()));
         break;
       case STOPPING:
@@ -116,6 +173,7 @@ public final class EmbeddedI2pRouter {
       }
       engineUsesEmbedded = false;
     }
+    readinessSink.accept(null);
     engine.accept(savedSettings);
   }
 }
