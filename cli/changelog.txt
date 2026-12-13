@@ -1,0 +1,22 @@
+fw (crate frostwire) changelog. Newest first; entries sorted by importance.
+
+UNRELEASED 0.1.0
+ - feature: fw, FrostWire for the command line and for AI agents. A background engine
+   (fw start/stop/status) owns the libtorrent session (frostwire-rlibtorrent 0.2.0) and keeps
+   transfers going between commands and across restarts.
+ - feature: fw download takes a magnet link, an info hash, a .torrent URL or a .torrent file,
+   with --peer, --dir, --paused and --wait; fw transfers, show, pause, resume, remove.
+ - feature: --json on every command: one envelope on stdout, stable error codes, distinct
+   exit statuses (docs/JSON.md); fw schema prints JSON Schemas, committed under schemas/.
+ - feature: fw search with ApiBay and TorrentsCSV (ported from common/), in parallel, merged by
+   info hash.
+ - feature: fw video [--audio|--info] through telluride-rs.
+ - feature: fw create-torrent (hybrid v1+v2, desktop's default trackers, --seed) and
+   fw torrent-info; fw magnet parse/make/of.
+ - feature: fw vpn (desktop's VPN detection, Windows rules included) and VPN-Drop protection
+   (settings vpn_required).
+ - feature: fw i2p status/start/stop against an external router's SAM bridge.
+ - feature: fw icebridge identity [--create] (desktop's identity.dat format).
+ - feature: fw settings list/get/set/reset/path, applied to a running engine.
+ - tests: unit, property, assert_cmd, schema snapshot, local-service and two-engine end-to-end
+   tests; eight cargo-fuzz targets with corpora; Criterion benches; coverage floor.

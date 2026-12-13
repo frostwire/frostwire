@@ -1,0 +1,94 @@
+# fw's JSON interface
+
+This document is the contract for scripts and AI agents. Pass `--json` (or set `FW_JSON=1`) and
+every command prints **exactly one JSON document** on stdout, followed by a newline, and nothing
+on stderr. Without `--json`, the output is meant for people and may change at any time.
+
+## The envelope
+
+Success:
+
+```json
+{"schema_version": 1, "ok": true, "command": "transfers", "data": {"transfers": []}}
+```
+
+Failure:
+
+```json
+{"schema_version": 1, "ok": false, "command": "pause",
+ "error": {"code": "not_found", "message": "no transfer has the id `abcd`",
+           "hint": "list the transfers and their ids with `fw transfers`"}}
+```
+
+- `schema_version` changes only on an incompatible change: a removed or renamed field, or a
+  changed type or meaning. New fields can be added at any time without a bump, so ignore fields
+  you do not know.
+- The key order is fixed (`schema_version`, `ok`, `command`, then `data` or `error`).
+- `command` is the command's dotted name: `status`, `download`, `settings.get`, `i2p.start`,
+  `magnet.parse`, `video.info`, and so on. A command line that does not parse reports `fw`.
+- `error.code` is stable and meant for programs to read. `error.message` and `error.hint` are for
+  people, and their wording can change.
+- `hint`, when present, is the next thing to try.
+
+## Error codes and exit statuses
+
+| Exit | `code` | Meaning |
+|---:|---|---|
+| 0 | | success (`ok: true`) |
+| 1 | `internal` | a bug or an unexpected condition |
+| 2 | `usage` | the command line could not be parsed |
+| 3 | `daemon_not_running` | the command needs the engine: run `fw start` |
+| 4 | `not_found` | a transfer, file, settings key or schema was not found |
+| 5 | `invalid_input` | an argument or value is not valid (a bad magnet, size or port, or an id that is too short) |
+| 6 | `network` | a network request failed (search, a .torrent URL, a video page) |
+| 7 | `io` | reading or writing a file failed |
+| 8 | `conflict` | the request conflicts with the current state: an ambiguous id prefix, an existing identity, another engine on this home, a wrong token |
+| 9 | `timeout` | `--wait` or engine start/stop took longer than allowed (the download keeps going) |
+| 10 | `vpn_required` | VPN-Drop protection is on and there is no VPN |
+| 11 | `i2p_unavailable` | no SAM bridge answers at the configured address (`fw i2p start` without `--force`) |
+| 12 | `engine` | libtorrent refused the request |
+| 13 | `unsupported` | understood but not supported yet |
+
+`fw status` is not an error when the engine is stopped: it returns `ok: true` with
+`"running": false` and exit status 0. `fw stop` likewise reports `"was_running": false`.
+
+## Schemas
+
+`fw schema` prints every schema, and `fw schema <command>` prints one, for example
+`fw schema settings.get`. They are JSON Schema documents generated from the Rust types that
+produce the output, so they cannot drift from it. They are also committed under
+[`../schemas/`](../schemas/). The test `tests/schemas.rs` fails when the generated schemas differ
+from the committed ones, so any change to the interface shows up as a diff in review. After an
+intended change, run `make schemas`.
+
+## Transfers
+
+The object behind `transfers`, `show`, `pause`, `resume` and `download.transfer`:
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | the v1 info hash in hex (the v2 hash for v2-only torrents). Any unique prefix of 4+ characters is accepted |
+| `name` | string | empty until the metadata arrives |
+| `state` | string | `checking`, `metadata`, `downloading`, `finished`, `seeding`, `paused`, `queued`, `error`, `unknown` |
+| `progress` | number | 0.0 to 1.0 |
+| `total_bytes`, `done_bytes` | integer | `total_bytes` is 0 until the metadata arrives |
+| `download_rate`, `upload_rate` | integer | bytes per second |
+| `peers`, `seeds` | integer | connected now |
+| `eta_seconds` | integer or null | |
+| `save_path` | string | the folder the content goes into |
+| `magnet` | string | |
+| `error` | string | present only when there is one |
+
+## Agent recipes
+
+```sh
+# Is the engine up? (exit 0 either way)
+fw --json status | jq .data.running
+
+# Search, then download the best result and wait for it
+hash=$(fw --json search --limit 1 "debian netinst" | jq -r '.data.results[0].info_hash')
+fw --json download "$hash" --wait --timeout 3600
+
+# Ask for structured help on any failure
+fw --json download nonsense || echo "failed with $?"
+```

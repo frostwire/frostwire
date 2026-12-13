@@ -1,0 +1,109 @@
+# fw architecture (design note, milestone 1)
+
+## Goals
+
+1. **Agent-first.** Every command has a stable, documented JSON output (`--json`), stable error
+   codes, distinct exit statuses, and examples in `--help`. Human output is friendly, but it is
+   the second consumer.
+2. **Transfers outlive commands.** A download keeps going after `fw download` returns, keeps going
+   between commands, and comes back after `fw stop` / `fw start`.
+3. **The same engines as FrostWire.** libtorrent through frostwire-rlibtorrent, Telluride through
+   telluride-rs, IceBridge identities through icebridge-rs, plus ports of desktop's VPN detection,
+   I2P SAM probe and search engines. There are no new protocol implementations here.
+4. **One binary, every platform.** No Unix-only IPC or shell tricks.
+
+## Processes
+
+```text
+ fw <command> ──(one JSON line over 127.0.0.1, token-authenticated)──▶ fw daemon (the engine)
+     │                                                                    │
+     ├─ search, video, create-torrent, magnet, vpn, settings,             ├─ libtorrent session
+     │  i2p probe, icebridge identity: in process                         ├─ transfers/ (persistence)
+     │                                                                    └─ VPN-Drop watcher (5 s)
+     └─ reads daemon.json {pid, port, token} from the home
+```
+
+- `fw start` spawns `fw --home <home> daemon` (a hidden subcommand), detached from the terminal:
+  a new process group on Unix, and `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP |
+  CREATE_NO_WINDOW` on Windows. Its stdout and stderr go to `daemon.log`. `fw start` then pings
+  the engine until it answers (30 s timeout, with the log path in the hint).
+  `fw start --foreground` runs the engine in the current process instead, for service managers and
+  containers.
+- The engine binds 127.0.0.1 on a random port, starts the session, restores transfers, and
+  writes `daemon.json` (`pid`, `port`, a 128-bit random `token`, `version`, `started_at`)
+  atomically with mode 0600. A second engine on the same home fails with `conflict`.
+- **Protocol:** one request per connection. The client sends one JSON line,
+  `{"token": "...", "request": {"op": "status" | "add" | "list" | "get" | "pause" | "resume" |
+  "remove" | "reload_settings" | "shutdown", ...}}`, and the engine answers with one line,
+  `{"ok": true, "data": ...}` or `{"ok": false, "error": {...}}`. Lines are capped at 8 MiB.
+  Tokens are compared in constant time.
+  - Why TCP on loopback plus a token, rather than a Unix socket? It works the same way on Windows,
+    and the token stops other local users and browsers from driving the engine (the file holding
+    it is private).
+- **Shutdown:** the `shutdown` request answers first, then the accept loop is woken by a
+  self-connection. The session stops, and `daemon.json` is removed. `fw stop` waits until the
+  engine no longer answers. A `daemon.json` left behind by a crash is detected (nothing answers)
+  and cleaned up by `fw start` or `fw stop`.
+
+## The engine
+
+`Engine` (src/engine.rs) owns `SessionManager` behind `RwLock<Option<_>>`, which is `None` once
+the engine is stopping, and the settings behind a `Mutex`. Requests are handled on the accept
+thread, one at a time. Every operation is a short libtorrent call, so there is no queue to manage.
+
+- **Settings pack:** `listen_interfaces` (default `0.0.0.0:<port>,[::]:<port>`), peer fingerprint
+  `FW` with the `FrostWire CLI <version>` user agent, rate limits, connection limit, DHT, LSD,
+  UPnP, NAT-PMP, and the I2P SAM host and port (`i2p_hostname` empty when off, plus
+  `allow_i2p_mixed`). `fw settings set` and `fw i2p start/stop` apply changes to a running engine
+  (`reload_settings`).
+- **Transfers:** the id is the info hash in hex. Pause unsets `AUTO_MANAGED` and then pauses;
+  resume sets it again and resumes. This is what desktop's `BTDownload` does, so the queue manager
+  does not undo a manual pause.
+- **Persistence:** `transfers/<id>.json` (`magnet`, `save_dir`, `paused`, `added_at`) is written
+  when a transfer is added, paused or resumed. `<id>.torrent` is written as soon as the metadata is
+  known, either at add time for .torrent sources or on the first look after a magnet's metadata
+  arrives. At startup, each record is re-added (from the .torrent when there is one) and libtorrent
+  rechecks the files on disk. Fast-resume data is on the roadmap.
+- **VPN-Drop protection:** when `vpn_required` is on, a watcher thread runs `vpn::detect()` every
+  5 s. If no VPN is found it pauses the whole session, and when one comes back it resumes it. This
+  works like desktop's VPN-Drop guard.
+
+## In-process commands
+
+| Command | Module | Notes |
+|---|---|---|
+| `search` | src/search.rs | ApiBay and TorrentsCSV queried in parallel threads, results merged by info hash (most seeds win), sorted by seeds. It fails only when every engine fails. Responses are capped at 8 MiB and names at 150 chars. Base URLs can be overridden with `FW_SEARCH_APIBAY_URL` and `FW_SEARCH_TORRENTSCSV_URL` (mirrors, tests) |
+| `video` | src/video.rs | `telluride::app::extract_video` + `download::download_with`; progress goes to stderr on a terminal |
+| `create-torrent` | src/create.rs | rlibtorrent `CreateTorrent`: hybrid v1+v2 by default, desktop's 20 default trackers (none for `--private`), `--seed` adds it to the engine with the content's parent as save path |
+| `vpn` | src/vpn.rs | port of `DesktopVPNMonitor`: on Unix, tunnel interface names with a real IPv4, then `ip route` defaults, then `netstat`. On Windows, the half-default routes, the PIA kill-switch route, and VPN adapters (37 signatures) that own the lowest-metric default route |
+| `i2p` | src/i2p.rs | port of `I2pSamProbe`: `HELLO VERSION` on the SAM port, with the router console port (7657) checked to tell "SAM is off" from "no router". Reads are capped at 4 KiB |
+| `icebridge identity` | src/icebridge.rs | reads, or creates with `--create`, desktop's 200-byte `identity.dat` with 20 bits of proof of work |
+| `settings` | src/settings.rs | 15 keys, typed parsing (sizes such as `2M`, booleans such as `on`), atomic 0600 writes |
+
+## Output
+
+src/output.rs builds the JSON envelopes (key order is fixed by `serde_json`'s `preserve_order`)
+and the styles. Colors are used only when the stream is a terminal and `NO_COLOR` is not set, or
+when `--color always` is given. src/lib.rs `main_with_args` is the entry point that tests and the
+binary share: clap errors become `usage` (exit 2), and in JSON mode they are a JSON failure too.
+src/app.rs runs each command and returns `Done { command, data, human }`, so each command has
+exactly one code path for both outputs.
+
+## Decisions
+
+- **`fw status` exits 0 when the engine is stopped.** "Is it running?" is a question, not an
+  error, and agents poll it.
+- **`fw i2p start` refuses without a working router** (`i2p_unavailable`) unless `--force` is
+  given. Enabling I2P against nothing would silently stall I2P torrents.
+- **Search engines run in process,** not in the engine: a search should not need `fw start`.
+- **Tests live in `tests/`** and go through the public API or the real binary (house rule).
+
+## Security notes
+
+- The command port listens only on 127.0.0.1, and requests need the token from a 0600 file in a
+  0700 home.
+- All untrusted inputs (magnet links, search JSON, SAM replies, route tables, .torrent files,
+  settings.json, protocol lines) have size caps, and the parsers that do not go through libtorrent
+  have fuzz targets (`fuzz/`).
+- Fetching a .torrent URL is capped at 16 MiB, and the file is deleted from `incoming/` once added.
+- `unsafe_code = "forbid"`.

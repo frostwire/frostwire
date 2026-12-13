@@ -1,0 +1,112 @@
+# fw: FrostWire for the command line and for AI agents
+
+`fw` searches for torrents, downloads them, creates them, saves the video or audio of a web
+page, tells you whether you are behind a VPN and uses an I2P router, from a terminal or a script.
+It is the crate `frostwire`, a standalone Cargo workspace in the FrostWire monorepo (outside the
+Gradle build), built on the same Rust engines as FrostWire:
+
+| Engine | Crate | Used for |
+|---|---|---|
+| libtorrent 2.1 | [frostwire-rlibtorrent](https://crates.io/crates/frostwire-rlibtorrent) | BitTorrent: downloads, seeding, torrent creation, I2P |
+| Telluride | [telluride-rs](https://crates.io/crates/telluride-rs) | video and audio downloads |
+| IceBridge | [icebridge-rs](https://crates.io/crates/icebridge-rs) | the IceBridge identity (`identity.dat`) |
+
+License: GPL-3.0-or-later, like FrostWire. Minimum Rust: 1.88.
+
+## Install
+
+Building needs a C++ toolchain, CMake, Boost headers and OpenSSL (for libtorrent):
+
+```sh
+# macOS
+brew install cmake boost openssl@3
+# Debian / Ubuntu
+sudo apt-get install cmake libboost-dev libssl-dev
+
+cd cli && make install        # or: cargo install --path . --locked
+```
+
+The crate is ready for crates.io (`make package-check`) but not published yet.
+
+## A session
+
+```text
+$ fw start
+started: the FrostWire engine is running (pid 78433). Try `fw search <words>` or `fw download <magnet>`.
+
+$ fw search --limit 3 big buck bunny
+  #   SEEDS        SIZE  NAME                                     ENGINE       INFO HASH
+  1     474   263.6 MiB  Big Buck Bunny                           torrentscsv  dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c
+  2       1   209.4 MiB  Big Buck Bunny (2008) 720p Bluray nHD …  apibay       a9df29de659e590a8ad3cb084407be38ec2ce4f2
+  3       1   885.7 MiB  Big.Buck.Bunny.1080p.Surround            apibay       9ee38ecc0105ed61b0ef93a875325afe784b6fb5
+download one with `fw download <info hash>` (or its magnet in --json output)
+
+$ fw download dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c --wait
+$ fw transfers
+ID        NAME              STATE          DONE        SIZE         DOWN           UP  PEERS     ETA
+dd8255ec  Big Buck Bunny    seeding      100.0%   263.6 MiB            -            -      3       -
+
+$ fw pause dd82 && fw resume dd82     # any unique prefix of 4+ characters
+$ fw create-torrent ~/Music/album --seed
+$ fw video --audio https://example.com/some-video-page
+$ fw vpn
+$ fw settings set download_limit 2M
+$ fw stop
+```
+
+## For scripts and AI agents
+
+Every command takes `--json` (or `FW_JSON=1`) and then prints exactly one JSON document on
+stdout and nothing on stderr:
+
+```sh
+$ fw --json status
+{"schema_version":1,"ok":true,"command":"status","data":{"running":false,"home":"...","engine":null}}
+
+$ fw --json pause zz
+{"schema_version":1,"ok":false,"command":"pause","error":{"code":"invalid_input","message":"`zz` is too short to be a transfer id","hint":"use at least 4 characters of the id shown by `fw transfers`"}}
+$ echo $?
+5
+```
+
+- The envelope, error codes and exit statuses are documented in [docs/JSON.md](docs/JSON.md).
+- `fw schema [command]` prints the JSON Schema of each command's output. The schemas are also
+  committed under [`schemas/`](schemas/), and a test fails when the code no longer matches them.
+- `fw <command> --help` gives examples for every command.
+- Colors appear only on a terminal. `NO_COLOR` and `--color never` turn them off.
+
+## How it works
+
+`fw start` launches a background engine that owns the libtorrent session. Other commands reach it
+over 127.0.0.1 using a secret token kept in a private file, so transfers keep running between
+commands and survive a restart. Search, video, torrent creation, magnet links, VPN detection and
+settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+| Path (in the home) | What |
+|---|---|
+| `settings.json` | settings (`fw settings path`) |
+| `daemon.json` | the engine's pid, port and token (0600), present while it runs |
+| `daemon.log` | the engine's log |
+| `transfers/<id>.json`, `<id>.torrent` | transfers, restored at `fw start` |
+| `identity.dat` | the IceBridge identity, same format as FrostWire desktop |
+
+The home is `--home`, else `$FW_HOME`, else the platform data folder
+(`~/Library/Application Support/frostwire-cli`, `~/.local/share/frostwire-cli`,
+`%APPDATA%\frostwire-cli`). Downloads go to `~/FrostWire/Torrent Data`, as in FrostWire desktop.
+
+## Status
+
+This is milestone 1. Remaining work is listed in [docs/ROADMAP.md](docs/ROADMAP.md): more search
+engines, an embedded I2P router, running an IceBridge node, and Windows CI.
+
+## Development
+
+```sh
+make help        # every target
+make gates       # what CI runs: fmt-check check clippy test doc
+make coverage    # fails under the floor
+make fuzz-replay # replays the fuzz corpora (nightly + cargo-fuzz)
+```
+
+[docs/ENGINEERING.md](docs/ENGINEERING.md) covers the gates, [AGENTS.md](AGENTS.md) the house
+rules, and [skills/](skills/) the engineering and release skills.

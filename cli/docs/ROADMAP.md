@@ -1,0 +1,47 @@
+# fw roadmap
+
+Milestone 1 (this crate, 0.1.0) ships the following: the engine and its lifecycle; downloads from
+magnets, info hashes, .torrent files and URLs; transfers, pause, resume and remove; torrent
+creation and seeding; magnet tools; video and audio downloads; settings; VPN detection and
+VPN-Drop protection; I2P through an external router; the IceBridge identity; search with two
+engines; and the JSON interface with schemas.
+
+The next milestones, in order:
+
+1. **Fast resume.** Save libtorrent resume data (`save_resume_data` on pause, stop and finish)
+   next to `transfers/<id>.torrent`, so a restart does not recheck every file. Desktop does the
+   same.
+2. **Windows in CI and in releases.** frostwire-rlibtorrent's native build has not been proven
+   on Windows yet (CMake, Boost and OpenSSL through vcpkg). cli-ci.yml has a Windows job for it,
+   and its status is in docs/ENGINEERING.md. Release binaries for macOS (arm64, x86-64), Linux
+   (x86-64, arm64) and Windows come after that.
+3. **More search engines,** ported from `common/src/main/java/com/frostwire/search/`. In order of
+   value: Internet Archive, Knaben, Bitsearch, Nyaa, 1337x, TPB (HTML), torrentz2, SoundCloud,
+   FrostClick, YouTube and Telluride-backed video search. Each engine gets a fixture test and a
+   fuzzed parser, as ApiBay and TorrentsCSV have now. After that, local search over finished
+   transfers.
+4. **File selection and priorities.** `fw download --only <glob>`, `fw files <id>`,
+   `fw priority`, and sequential download for streaming (`--sequential`).
+5. **Embedded I2P router.** Today fw talks to an external router (i2pd or Java I2P) over SAM.
+   An embedded router, as FrostWire desktop and Android are getting, is the next step. The
+   settings and JSON already have room for it (`i2p.enabled`, `i2p.host`, `i2p.port`).
+6. **IceBridge node.** `fw icebridge identity` creates and reads the identity. Running a node
+   (`fw icebridge start`), together with the distributed search it enables, waits for
+   icebridge-rs's node API.
+7. **Events stream.** `fw watch --json` printing one JSON line per state change (added, metadata,
+   finished, error), so agents can stop polling `fw transfers`.
+8. **Remote engines.** An optional `--engine host:port` with TLS and the token, to drive a
+   headless box.
+9. **Formal verification (Anneal).** No candidate today: fw has no integer kernel of the kind
+   frostwire-dht verifies (XOR distance, bucket index). The parsers are covered by fuzzing and
+   property tests instead. To be revisited if one appears.
+
+## Search engines, desktop vs fw
+
+| Engine (desktop) | fw |
+|---|---|
+| ApiBay (TPB API) | ported |
+| TorrentsCSV | ported |
+| Internet Archive, Knaben, Bitsearch, Nyaa, 1337x, TPB (HTML), torrentz2 | to do (item 3) |
+| SoundCloud, FrostClick, YouTube, Telluride search | to do (item 3) |
+| Local search, distributed (IceBridge) search | items 3 and 6 |
