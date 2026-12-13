@@ -1,0 +1,76 @@
+[package]
+name = "frostwire-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+frostwire = { path = ".." }
+clap = "4.5"
+serde_json = "1"
+
+# Its own workspace: keeps the fuzz crate out of the parent package's builds, clippy runs,
+# MSRV check and published tarball.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "magnet"
+path = "fuzz_targets/magnet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "input"
+path = "fuzz_targets/input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "search_json"
+path = "fuzz_targets/search_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cli_args"
+path = "fuzz_targets/cli_args.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vpn_routes"
+path = "fuzz_targets/vpn_routes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "i2p_reply"
+path = "fuzz_targets/i2p_reply.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "protocol"
+path = "fuzz_targets/protocol.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "settings"
+path = "fuzz_targets/settings.rs"
+test = false
+doc = false
+bench = false
