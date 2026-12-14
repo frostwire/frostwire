@@ -545,6 +545,92 @@ fn only_waits_for_a_magnets_metadata() {
     );
 }
 
+fn json_lines(out: &std::process::Output) -> Vec<serde_json::Value> {
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("not JSON ({e}): {l}")))
+        .collect()
+}
+
+#[test]
+fn watch_prints_one_envelope_per_event_then_a_summary() {
+    let me = TestHome::new();
+    // Without an engine there is nothing to watch.
+    assert_eq!(me.err(&["watch", "--timeout", "1"]).1, 3);
+    me.start();
+    assert_eq!(me.err(&["watch", "ffff"]).1, 4);
+    me.fw(&["watch", "--until-complete"]).assert().code(2);
+    me.fw(&["watch", "--interval", "0"]).assert().code(2);
+
+    let first = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+    let second = "c344a3ce02b06716a515e59a0277524d202cbba2";
+    me.ok(&["download", first, "--paused"]);
+    let child = std::process::Command::new(assert_cmd::cargo::cargo_bin("fw"))
+        .env_remove("FW_HOME")
+        .env_remove("FW_JSON")
+        .arg("--home")
+        .arg(me.path())
+        .args(["--json", "watch", "--timeout", "5", "--interval", "0.2"])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(1200));
+    me.ok(&["download", second, "--paused"]);
+    std::thread::sleep(Duration::from_millis(800));
+    me.ok(&["remove", first]);
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let lines = json_lines(&out);
+    let (last, events) = lines.split_last().unwrap();
+    assert_eq!(last["command"], "watch", "{last}");
+    assert_eq!(last["data"]["reason"], "timeout");
+    assert_eq!(last["data"]["events"], events.len());
+    let seen: Vec<(String, String)> = events
+        .iter()
+        .map(|e| {
+            assert_eq!(e["command"], "watch.event");
+            assert_eq!(e["ok"], true);
+            (
+                e["data"]["event"].as_str().unwrap().to_string(),
+                e["data"]["id"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        vec![
+            ("present".into(), first.into()),
+            ("added".into(), second.into()),
+            ("removed".into(), first.into()),
+        ]
+    );
+
+    // One transfer, until it completes: a seed is complete at once.
+    let source = seeder(50_000);
+    let out = source
+        .home
+        .fw(&[
+            "--json",
+            "watch",
+            &source.id[..6],
+            "--until-complete",
+            "--timeout",
+            "30",
+        ])
+        .output()
+        .unwrap();
+    let lines = json_lines(&out);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[0]["data"]["event"], "present");
+    assert_eq!(lines[1]["data"]["reason"], "complete");
+    source
+        .home
+        .fw(&["watch", &source.id[..6], "--until-complete"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("present").and(predicate::str::contains("complete")));
+}
+
 #[test]
 fn a_torrent_url_is_fetched_and_added() {
     let seed = seeder(200_000);

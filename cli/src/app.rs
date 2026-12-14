@@ -18,7 +18,7 @@
 
 use crate::cli::{
     Cli, Command, CreateArgs, DownloadArgs, I2pCommand, IcebridgeCommand, MagnetCommand,
-    SearchArgs, SettingsCommand, VideoArgs,
+    SearchArgs, SettingsCommand, VideoArgs, WatchArgs,
 };
 use crate::client;
 use crate::create::{CreateOptions, Created, Format, TorrentSummary};
@@ -231,6 +231,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Files { .. } => "files",
         Command::Priority { .. } => "priority",
         Command::Sequential { .. } => "sequential",
+        Command::Watch(_) => "watch",
         Command::Search(_) => "search",
         Command::Video(v) if v.info => "video.info",
         Command::Video(_) => "video",
@@ -289,6 +290,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
             done("resume", &t, human)
         }
         Command::Remove { id, delete_files } => remove(&home, id, *delete_files, style),
+        Command::Watch(a) => watch(&home, a, cli.json, style),
         Command::Files { id } => {
             let r: FilesReport = client::request_as(&home, &Request::Files { id: id.clone() })?;
             let human = render_files(&r, style);
@@ -809,6 +811,82 @@ fn render_transfer_detail(t: &Transfer, style: Style) -> String {
     }
     let _ = write!(h, "  magnet    {}", t.magnet);
     h
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// `fw watch`: prints events as they happen (one envelope per line with --json), then
+/// returns the summary.
+fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
+    use crate::watch::{EventKind, WatchReport, Watcher};
+    let only = match &a.id {
+        Some(id) => {
+            Some(client::request_as::<Transfer>(home, &Request::Get { id: id.clone() })?.id)
+        }
+        None => None,
+    };
+    let started = Instant::now();
+    let interval = Duration::from_secs_f64(a.interval);
+    let mut watcher = Watcher::default();
+    let mut count = 0u64;
+    let reason = loop {
+        let mut transfers: Vec<Transfer> = client::request_as(home, &Request::List)?;
+        if let Some(id) = &only {
+            transfers.retain(|t| &t.id == id);
+        }
+        let mut out = std::io::stdout().lock();
+        let mut end = None;
+        for e in watcher.look(&transfers, unix_now()) {
+            count += 1;
+            let line = if json {
+                serde_json::to_value(&e)
+                    .map(|v| crate::output::success_json("watch.event", v).to_string())
+                    .map_err(|err| FwError::internal(format!("encoding an event: {err}")))?
+            } else {
+                let mut text = format!(
+                    "{:<8}  {}  {}",
+                    e.event.label(),
+                    style.dim(e.transfer.short_id()),
+                    describe(&e.transfer, style)
+                );
+                if let Some(prev) = e.previous_state {
+                    let _ = write!(text, " (was {})", prev.label());
+                }
+                text
+            };
+            let _ = writeln!(out, "{line}");
+            if only.is_some() && e.event == EventKind::Removed {
+                end = Some("removed");
+            }
+        }
+        let _ = out.flush();
+        drop(out);
+        if end.is_none()
+            && a.until_complete
+            && transfers.first().is_some_and(|t| t.state.is_complete())
+        {
+            end = Some("complete");
+        }
+        if let Some(why) = end {
+            break why;
+        }
+        if a.timeout
+            .is_some_and(|t| started.elapsed() >= Duration::from_secs(t))
+        {
+            break "timeout";
+        }
+        std::thread::sleep(interval);
+    };
+    let report = WatchReport {
+        events: count,
+        reason: reason.to_string(),
+    };
+    let human = style.dim(&format!("{count} events; stopped: {reason}"));
+    done("watch", &report, human)
 }
 
 /// `fw files`: one line per file, number first (what `fw priority` takes).

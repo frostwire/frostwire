@@ -6,6 +6,9 @@ UNRELEASED 0.1.0
    transfers going between commands and across restarts.
  - feature: save fast-resume data on pause, stop and completion so restarts can skip
    full file checks. Recheck after an interrupted download.
+ - feature: fw watch [id] prints an event each time a transfer is added, gets its
+   metadata, changes state or is removed; with --json one watch.event envelope per line,
+   then a watch summary. --until-complete and --timeout end it.
  - feature: choose what to download: fw download --only <pattern> and --sequential,
    fw files <id>, fw priority <id> <skip|low|normal|high> <number|pattern>..., and
    fw sequential <id> on|off; all kept across restarts. A magnet applies --only when its

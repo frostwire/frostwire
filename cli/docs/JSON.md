@@ -2,8 +2,10 @@
 
 This document is the contract for scripts and AI agents. Pass `--json` (or set `FW_JSON=1`) and
 every command prints **exactly one JSON document** on stdout, followed by a newline, and nothing
-on stderr. The exceptions: `--help` and `--version` always print text, and
-`fw start --foreground` logs the engine to stderr. `--json` is a flag and takes no value.
+on stderr. The exceptions: `--help` and `--version` always print text,
+`fw start --foreground` logs the engine to stderr, and `fw watch` prints a stream: one
+`watch.event` envelope per line as events happen, then one `watch` envelope (why it stopped).
+Read it line by line; every line is a complete envelope. `--json` is a flag and takes no value.
 `FW_JSON` accepts `1`, `true`, `yes`, `y` and `on`. A crash (a bug) is reported as `internal`.
 Without `--json`, the output is meant for people and may change at any time.
 

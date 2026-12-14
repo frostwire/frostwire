@@ -13,6 +13,11 @@ engines; and the JSON interface with schemas.
 `fw files <id>`, `fw priority <id> <skip|low|normal|high> <number|pattern>...` and
 `fw sequential <id> <on|off>`, all kept across restarts.
 
+**Events stream — implemented.** `fw watch [id] [--until-complete] [--timeout]` prints one
+`watch.event` envelope per change (present, added, metadata, state, removed). It polls the
+engine once a second from the client; a push stream from the engine can replace the polling
+later without changing the output.
+
 The next milestones, in order:
 
 1. **Windows in CI and in releases.** frostwire-rlibtorrent builds on Windows since 0.2.1
@@ -30,11 +35,9 @@ The next milestones, in order:
 4. **IceBridge node.** `fw icebridge identity` creates and reads the identity. Running a node
    (`fw icebridge start`), together with the distributed search it enables, waits for
    icebridge-rs's node API.
-5. **Events stream.** `fw watch --json` printing one JSON line per state change (added, metadata,
-   finished, error), so agents can stop polling `fw transfers`.
-6. **Remote engines.** An optional `--engine host:port` with TLS and the token, to drive a
+5. **Remote engines.** An optional `--engine host:port` with TLS and the token, to drive a
    headless box.
-7. **Formal verification (Anneal).** No candidate today: fw has no integer kernel of the kind
+6. **Formal verification (Anneal).** No candidate today: fw has no integer kernel of the kind
    frostwire-dht verifies (XOR distance, bucket index). The parsers are covered by fuzzing and
    property tests instead. To be revisited if one appears.
 

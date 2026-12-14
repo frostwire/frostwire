@@ -63,6 +63,7 @@ pub mod transfer;
 pub mod units;
 pub mod video;
 pub mod vpn;
+pub mod watch;
 
 use clap::Parser;
 use std::io::Write;

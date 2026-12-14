@@ -34,6 +34,7 @@ Examples:
   fw transfers                               list transfers
   fw pause c12f                              pause by id (any 4+ character prefix)
   fw files c12f                              list a transfer's files
+  fw --json watch                            one JSON line per transfer event
   fw download ./show.torrent --only '*.mkv'  download only some files
   fw video https://example.com/watch?v=ID    download a video
   fw create-torrent ./my-album               make a .torrent and a magnet link
@@ -152,6 +153,12 @@ pub enum Command {
         #[arg(value_parser = parse_on_off, action = clap::ArgAction::Set)]
         mode: bool,
     },
+    /// Print an event each time a transfer is added, gets its metadata, changes state or is
+    /// removed (one JSON envelope per line with --json).
+    #[command(
+        after_help = "Examples:\n  fw watch\n  fw --json watch | jq -c 'select(.command == \"watch.event\") | .data | {event, id}'\n  fw watch c12f --until-complete --timeout 3600\n\nWith --json each event is a `watch.event` envelope on its own line, and a final `watch`\nenvelope says why it ended. The first events (`present`) are the transfers already there."
+    )]
+    Watch(WatchArgs),
     /// Remove a transfer (keeps the files unless --delete-files).
     #[command(
         visible_alias = "rm",
@@ -242,6 +249,31 @@ pub struct DownloadArgs {
     /// Download pieces in order, to play the file while it downloads.
     #[arg(long)]
     pub sequential: bool,
+}
+
+/// `fw watch`.
+#[derive(Debug, Args)]
+pub struct WatchArgs {
+    /// Only this transfer (an id, or a unique prefix of 4+ characters).
+    pub id: Option<String>,
+    /// Stop after this many seconds.
+    #[arg(long, value_name = "SECONDS")]
+    pub timeout: Option<u64>,
+    /// Stop once the transfer finishes (needs an id).
+    #[arg(long, requires = "id")]
+    pub until_complete: bool,
+    /// Seconds between looks at the engine.
+    #[arg(long, default_value_t = 1.0, value_name = "SECONDS", value_parser = parse_interval)]
+    pub interval: f64,
+}
+
+fn parse_interval(text: &str) -> Result<f64, String> {
+    match text.trim().parse::<f64>() {
+        Ok(v) if (0.1..=3600.0).contains(&v) => Ok(v),
+        _ => Err(format!(
+            "`{text}` is not a number of seconds from 0.1 to 3600"
+        )),
+    }
 }
 
 fn parse_priority(text: &str) -> Result<crate::files::Priority, String> {

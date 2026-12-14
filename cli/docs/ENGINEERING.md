@@ -70,9 +70,9 @@ same commit, and never lower one to land a change.
 
 | Metric | Floor | Measured (2026-12-14, macOS) |
 |---|---:|---:|
-| Lines | 92 | 92.50 |
-| Functions | 89 | 90.26 |
-| Regions | 87 | 87.84 |
+| Lines | 92 | 92.66 |
+| Functions | 89 | 90.36 |
+| Regions | 87.5 | 88.10 |
 
 What is not covered is mostly error paths that need a broken system to reach (no randomness, an
 unwritable home) and the Windows half of `vpn::detect`, which runs only on Windows. The pure

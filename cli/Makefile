@@ -12,7 +12,7 @@ FUZZ_FLAGS=-s none
 # land a change. docs/ENGINEERING.md has the measured numbers.
 COVERAGE_MIN_LINES?=92
 COVERAGE_MIN_FUNCTIONS?=89
-COVERAGE_MIN_REGIONS?=87
+COVERAGE_MIN_REGIONS?=87.5
 # Files the gate leaves out: none.
 COVERAGE_IGNORE=^$$
 COVERAGE_DIR=target/coverage

@@ -31,6 +31,7 @@ use crate::search::SearchReport;
 use crate::transfer::Transfer;
 use crate::video::{VideoDownload, VideoInfo};
 use crate::vpn::VpnReport;
+use crate::watch::{WatchEvent, WatchReport};
 use std::collections::BTreeMap;
 
 fn of<T: schemars::JsonSchema>() -> serde_json::Value {
@@ -54,6 +55,8 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("files", of::<Envelope<FilesReport>>()),
         ("priority", of::<Envelope<FilesReport>>()),
         ("sequential", of::<Envelope<FilesReport>>()),
+        ("watch", of::<Envelope<WatchReport>>()),
+        ("watch.event", of::<Envelope<WatchEvent>>()),
         ("search", of::<Envelope<SearchReport>>()),
         ("video", of::<Envelope<VideoDownload>>()),
         ("video.info", of::<Envelope<VideoInfo>>()),
