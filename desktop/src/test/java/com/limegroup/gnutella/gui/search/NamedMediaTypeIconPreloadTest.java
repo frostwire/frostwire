@@ -7,6 +7,7 @@
 
 package com.limegroup.gnutella.gui.search;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.limegroup.gnutella.MediaType;
@@ -37,7 +38,18 @@ class NamedMediaTypeIconPreloadTest {
    * cache, which can evict it before the Library needs it hours later.
    */
   @Test
-  void preloadPinsTheAnyTypeIcon() {
+  void preloadPinsTheAnyTypeIcon() throws Exception {
+    // Forget the cached instances other tests made, so this one starts without a loaded icon.
+    java.lang.reflect.Field cache = NamedMediaType.class.getDeclaredField("CACHED_TYPES");
+    cache.setAccessible(true);
+    java.util.Map<?, ?> types = (java.util.Map<?, ?>) cache.get(null);
+    synchronized (types) {
+      types.clear();
+    }
+    assertFalse(
+        NamedMediaType.getFromMediaType(MediaType.getAnyTypeMediaType()).isIconLoaded(),
+        "a fresh instance has no icon yet");
+
     NamedMediaType.preloadLibraryIcons();
 
     assertTrue(
