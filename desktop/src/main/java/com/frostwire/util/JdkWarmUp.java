@@ -385,7 +385,11 @@ public final class JdkWarmUp {
           "javax.swing.JProgressBar",
           "javax.swing.plaf.basic.BasicProgressBarUI",
           "javax.swing.plaf.synth.SynthProgressBarUI",
-          "javax.swing.Box");
+          "javax.swing.Box",
+          // The splash schedules its OS icon preload on BackgroundExecutorService, whose static
+          // initializer starts the queue's worker thread. First touched on the EDT, that thread
+          // start waited on a starved 2-CPU machine (Icebase #f9e369be3727, build 340).
+          "com.limegroup.gnutella.gui.util.BackgroundExecutorService");
 
   /**
    * Windows-only splash classes, initialized after {@link #SPLASH_CLASSES_TO_INITIALIZE}: the first
