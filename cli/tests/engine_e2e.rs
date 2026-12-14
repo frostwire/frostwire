@@ -455,3 +455,34 @@ fn upper_case_magnets_are_accepted_and_vpn_drop_refuses_new_transfers() {
     me.ok(&["settings", "set", "vpn_required", "off"]);
     me.ok(&["resume", "c12f"]);
 }
+
+/// `fw start` with its output captured returns as soon as the engine answers. On Windows the
+/// engine used to inherit the capturing pipes and keep them open, so the reader never saw
+/// end-of-file until the engine exited.
+#[test]
+fn start_returns_while_its_output_is_captured() {
+    use std::io::Read;
+    let me = TestHome::new();
+    let mut child = std::process::Command::new(assert_cmd::cargo::cargo_bin("fw"))
+        .args(["--json", "--home", me.path().to_str().unwrap(), "start"])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = child.stdout.take().unwrap();
+    let mut err = child.stderr.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = out.read_to_string(&mut text);
+        let mut ignored = String::new();
+        let _ = err.read_to_string(&mut ignored);
+        let _ = tx.send(text);
+    });
+    let text = rx
+        .recv_timeout(Duration::from_secs(45))
+        .expect("fw start's pipes stayed open: the engine inherited them");
+    assert!(child.wait().unwrap().success(), "{text}");
+    assert!(text.contains("\"ok\":true"), "{text}");
+    me.ok(&["stop"]);
+}

@@ -138,6 +138,22 @@ pub fn probe(host: &str, port: u16, timeout: Duration) -> ProbeResult {
     probe_with_console(host, port, CONSOLE_PORT, timeout)
 }
 
+/// Whether a failed connect means "nothing listens there". Loopback refuses at once on Unix,
+/// but Windows retries the SYN for about two seconds and then reports a timeout, so on loopback
+/// (where no packet is ever lost) a timeout means the same.
+///
+/// ```
+/// use std::io::ErrorKind::{ConnectionRefused, TimedOut};
+/// assert!(frostwire::i2p::is_closed_port(false, ConnectionRefused));
+/// assert!(frostwire::i2p::is_closed_port(true, TimedOut));
+/// assert!(!frostwire::i2p::is_closed_port(false, TimedOut));
+/// ```
+#[must_use]
+pub fn is_closed_port(loopback: bool, kind: std::io::ErrorKind) -> bool {
+    kind == std::io::ErrorKind::ConnectionRefused
+        || (loopback && kind == std::io::ErrorKind::TimedOut)
+}
+
 /// [`probe`] with an explicit console port (tests use a free port).
 ///
 /// ```
@@ -161,7 +177,7 @@ pub fn probe_with_console(
     };
     let stream = match TcpStream::connect_timeout(&addr, timeout) {
         Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
+        Err(e) if is_closed_port(addr.ip().is_loopback(), e.kind()) => {
             let console_up = addr.ip().is_loopback()
                 && resolve(host, console_port)
                     .is_some_and(|a| TcpStream::connect_timeout(&a, timeout).is_ok());

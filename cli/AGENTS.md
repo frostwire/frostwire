@@ -15,7 +15,7 @@ Gates: docs/ENGINEERING.md. Roadmap: docs/ROADMAP.md.
 - **Front door is the Makefile.** `make clippy` must be clean before every commit;
   `make gates` is what CI runs. `make help` lists everything.
 - **Zero warnings.** clippy pedantic with `-D warnings`; `missing_docs = "deny"`;
-  `unsafe_code = "forbid"`. Exceptions are `#[expect(lint, reason = "...")]`, never a bare allow.
+  `unsafe_code = "deny"` (one Windows-only module, src/inherit.rs, opts out). Exceptions are `#[expect(lint, reason = "...")]`, never a bare allow.
 - **Tests live in `tests/`**, never `#[cfg(test)]` in `src/`. Go through the public API or the
   real `fw` binary (`tests/common` has private homes, a local HTTP server and a fake SAM bridge).
   No test touches the internet.

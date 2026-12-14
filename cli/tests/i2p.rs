@@ -84,3 +84,17 @@ fn fw_i2p_start_refuses_without_a_router_and_works_with_one() {
         .success()
         .stdout(predicates::str::contains("I2P off"));
 }
+
+/// Windows reports a refused loopback connect as a timeout after about two seconds; Unix
+/// refuses at once. Both mean the port is closed, but a timeout on another host does not.
+#[test]
+fn a_loopback_timeout_counts_as_a_closed_port() {
+    use std::io::ErrorKind::{ConnectionRefused, TimedOut};
+    assert!(frostwire::i2p::is_closed_port(false, ConnectionRefused));
+    assert!(frostwire::i2p::is_closed_port(true, TimedOut));
+    assert!(!frostwire::i2p::is_closed_port(false, TimedOut));
+    assert!(!frostwire::i2p::is_closed_port(
+        true,
+        std::io::ErrorKind::PermissionDenied
+    ));
+}

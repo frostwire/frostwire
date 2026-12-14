@@ -27,7 +27,7 @@ warnings, tests on the platforms we ship, an independent review, coverage floors
 
 ## Lints
 
-`Cargo.toml` sets `[lints.rust] missing_docs = "deny"`, `unsafe_code = "forbid"`, rustdoc
+`Cargo.toml` sets `[lints.rust] missing_docs = "deny"`, `unsafe_code = "deny"`, rustdoc
 `broken_intra_doc_links = "deny"`, and clippy `pedantic` (with `module_name_repetitions`
 allowed). An exception is written as `#[expect(lint, reason = "...")]`, never as a bare
 `#[allow]`, so it fails once it is no longer needed. `clippy.toml` lists the proper nouns that

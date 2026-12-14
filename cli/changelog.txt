@@ -18,5 +18,7 @@ UNRELEASED 0.1.0
  - feature: fw i2p status/start/stop against an external router's SAM bridge.
  - feature: fw icebridge identity [--create] (desktop's identity.dat format).
  - feature: fw settings list/get/set/reset/path, applied to a running engine.
+ - fix: on Windows fw start no longer keeps the caller's output pipes open through the engine
+   (scripts and CI waited for it forever), and fw i2p reports a closed loopback port as closed.
  - tests: unit, property, assert_cmd, schema snapshot, local-service and two-engine end-to-end
    tests; eight cargo-fuzz targets with corpora; Criterion benches; coverage floor.

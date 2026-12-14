@@ -149,9 +149,13 @@ pub fn spawn(home: &Home, exe: &Path) -> Result<DaemonInfo> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
     }
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| FwError::io("starting the engine", &e))?;
+    // On Windows the engine must not inherit our own stdio pipes, or a caller that captures
+    // `fw start`'s output would wait for the engine to exit.
+    #[cfg(windows)]
+    let spawned = crate::inherit::without_inheritable_std_handles(|| cmd.spawn());
+    #[cfg(not(windows))]
+    let spawned = cmd.spawn();
+    let mut child = spawned.map_err(|e| FwError::io("starting the engine", &e))?;
     let deadline = Instant::now() + START_TIMEOUT;
     loop {
         if let Ok(info) = ping(home) {
