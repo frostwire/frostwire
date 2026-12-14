@@ -44,16 +44,12 @@ pub mod cli;
 pub mod client;
 pub mod create;
 pub mod daemon;
+#[cfg(windows)]
+mod detach;
 pub mod engine;
 pub mod error;
 pub mod i2p;
 pub mod icebridge;
-#[cfg(windows)]
-#[expect(
-    unsafe_code,
-    reason = "SetHandleInformation has no safe std counterpart; see the module docs"
-)]
-mod inherit;
 pub mod input;
 pub mod magnet;
 pub mod output;

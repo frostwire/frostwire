@@ -14,7 +14,7 @@ warnings, tests on the platforms we ship, an independent review, coverage floors
 | Security lints (unwrap, todo, dbg, mem_forget gate; panics/indexing/arithmetic reported) | `make clippy-security` | cli / verify |
 | Tests | `make test` | cli / verify (Linux, macOS), windows |
 | Rustdoc (`-D warnings`, `missing_docs = deny`, doc tests) | `make doc` (+ doc tests in `make test`) | cli / verify |
-| MSRV 1.88 | `make msrv` | cli / msrv |
+| MSRV 1.100 (latest stable; raised with each stable until the first release) | `make msrv` | cli / msrv |
 | Coverage floor | `make coverage` | cli / coverage |
 | Packaging | `make package-check` | cli / package |
 | Fuzz corpus replay | `make fuzz-replay` | cli / fuzz-replay |
@@ -27,7 +27,7 @@ warnings, tests on the platforms we ship, an independent review, coverage floors
 
 ## Lints
 
-`Cargo.toml` sets `[lints.rust] missing_docs = "deny"`, `unsafe_code = "deny"`, rustdoc
+`Cargo.toml` sets `[lints.rust] missing_docs = "deny"`, `unsafe_code = "forbid"`, rustdoc
 `broken_intra_doc_links = "deny"`, and clippy `pedantic` (with `module_name_repetitions`
 allowed). An exception is written as `#[expect(lint, reason = "...")]`, never as a bare
 `#[allow]`, so it fails once it is no longer needed. `clippy.toml` lists the proper nouns that

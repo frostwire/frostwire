@@ -112,4 +112,5 @@ exactly one code path for both outputs.
   settings.json, protocol lines) have size caps, and the parsers that do not go through libtorrent
   have fuzz targets (`fuzz/`).
 - Fetching a .torrent URL is capped at 16 MiB, and the file is deleted from `incoming/` once added.
-- `unsafe_code = "deny"`; the only `unsafe` is src/inherit.rs (Windows, one Win32 call).
+- `unsafe_code = "forbid"`. On Windows the engine is started through windows-spawn (src/detach.rs),
+  which hands it only `NUL` and daemon.log, never the caller's pipes.

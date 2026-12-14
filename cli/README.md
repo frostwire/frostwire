@@ -11,7 +11,7 @@ Gradle build), built on the same Rust engines as FrostWire:
 | Telluride | [telluride-rs](https://crates.io/crates/telluride-rs) | video and audio downloads |
 | IceBridge | [icebridge-rs](https://crates.io/crates/icebridge-rs) | the IceBridge identity (`identity.dat`) |
 
-License: GPL-3.0-or-later, like FrostWire. Minimum Rust: 1.88.
+License: GPL-3.0-or-later, like FrostWire. Minimum Rust: 1.100 (the latest stable).
 
 ## Install
 

@@ -2,7 +2,7 @@
 name = "frostwire"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.100"
 authors = ["Angel Leon <gubatron@gmail.com>"]
 description = "FrostWire for the command line and for AI agents: search, BitTorrent downloads, magnets, torrent creation, video and audio downloads, VPN detection and I2P, as the `fw` command"
 license = "GPL-3.0-or-later"
@@ -36,7 +36,7 @@ telluride = { package = "telluride-rs", version = "52.0.0" }
 ureq = { version = "3.5", default-features = false, features = ["rustls", "gzip"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation"] }
+windows-spawn = "0.1.0"
 
 [dev-dependencies]
 assert_cmd = "2"
@@ -51,7 +51,7 @@ harness = false
 
 [lints.rust]
 missing_docs = "deny"
-unsafe_code = "deny"
+unsafe_code = "forbid"
 
 [lints.rustdoc]
 broken_intra_doc_links = "deny"

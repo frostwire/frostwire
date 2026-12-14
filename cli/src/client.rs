@@ -17,7 +17,6 @@ use crate::protocol::{DaemonInfo, Envelope, MAX_LINE, Reply, Request};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// How long `fw start` waits for the engine to answer.
@@ -128,40 +127,52 @@ pub fn spawn(home: &Home, exe: &Path) -> Result<DaemonInfo> {
     let log2 = log
         .try_clone()
         .map_err(|e| FwError::io("opening daemon.log", &e))?;
-    let mut cmd = Command::new(exe);
-    cmd.arg("--home")
-        .arg(home.root())
-        .arg("daemon")
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(log))
-        .stderr(Stdio::from(log2));
-    #[cfg(unix)]
-    {
+    // Returns how the engine ended once it has exited, `None` while it runs.
+    #[cfg(not(windows))]
+    let mut exited = {
         use std::os::unix::process::CommandExt;
+        use std::process::{Command, Stdio};
+        let mut cmd = Command::new(exe);
+        cmd.arg("--home")
+            .arg(home.root())
+            .arg("daemon")
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(log))
+            .stderr(Stdio::from(log2));
         // Its own process group: Ctrl-C in the terminal that ran `fw start` does not stop it.
         cmd.process_group(0);
-    }
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| FwError::io("starting the engine", &e))?;
+        move || {
+            child
+                .try_wait()
+                .ok()
+                .flatten()
+                .map(|status| status.to_string())
+        }
+    };
+    // On Windows the engine must get only NUL and daemon.log, never our own stdio pipes, or a
+    // caller that captures `fw start`'s output would wait for the engine to exit.
     #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const DETACHED_PROCESS: u32 = 0x0000_0008;
-        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
-    }
-    // On Windows the engine must not inherit our own stdio pipes, or a caller that captures
-    // `fw start`'s output would wait for the engine to exit.
-    #[cfg(windows)]
-    let spawned = crate::inherit::without_inheritable_std_handles(|| cmd.spawn());
-    #[cfg(not(windows))]
-    let spawned = cmd.spawn();
-    let mut child = spawned.map_err(|e| FwError::io("starting the engine", &e))?;
+    let mut exited = {
+        drop(log2);
+        let mut child = crate::detach::spawn_engine(exe, home.root(), &log)
+            .map_err(|e| FwError::io("starting the engine", &e))?;
+        move || {
+            child
+                .try_wait()
+                .ok()
+                .flatten()
+                .map(|status| status.to_string())
+        }
+    };
     let deadline = Instant::now() + START_TIMEOUT;
     loop {
         if let Ok(info) = ping(home) {
             return Ok(info);
         }
-        if let Ok(Some(status)) = child.try_wait() {
+        if let Some(status) = exited() {
             // It may have lost a race with an engine started at the same moment.
             if let Ok(info) = ping(home) {
                 return Ok(info);

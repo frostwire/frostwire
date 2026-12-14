@@ -873,7 +873,7 @@ fn video(home: &Home, a: &VideoArgs, style: Style, progress: bool) -> Result<Don
                 },
                 f.vcodec,
                 f.acodec,
-                f.filesize.map(format_bytes).unwrap_or_default()
+                f.filesize.map_or_default(format_bytes)
             );
         }
         let human = human.trim_end().to_string();
@@ -992,8 +992,7 @@ fn magnet(home: &Home, m: &MagnetCommand, style: Style) -> Result<Done> {
             parsed
                 .info_hash_v2
                 .as_ref()
-                .map(|v| format!("\n  v2 hash   {v}"))
-                .unwrap_or_default()
+                .map_or_default(|v| format!("\n  v2 hash   {v}"))
         );
     }
     done(

@@ -4,7 +4,7 @@
 
 default: help
 CARGO_CMD=/usr/bin/env cargo
-MSRV?=1.88
+MSRV?=1.100
 FUZZ_SECONDS?=60
 # The crate forbids `unsafe`, so AddressSanitizer would only slow the fuzzers down; skip it.
 FUZZ_FLAGS=-s none

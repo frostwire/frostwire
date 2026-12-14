@@ -368,8 +368,7 @@ fn run(cmd: &str, arg: &str) -> String {
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default()
+        .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
 fn is_real_v4(ip: IpAddr) -> bool {

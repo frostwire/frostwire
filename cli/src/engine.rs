@@ -505,10 +505,7 @@ impl Engine {
                         path.display()
                     ))
                 })?;
-                let magnet = p
-                    .torrent_info()
-                    .map(|i| i.make_magnet_uri())
-                    .unwrap_or_default();
+                let magnet = p.torrent_info().map_or_default(|i| i.make_magnet_uri());
                 (p, magnet, Some(bytes))
             }
         };
@@ -573,7 +570,7 @@ impl Engine {
         let handles = self.handles()?;
         let ids: Vec<String> = handles
             .iter()
-            .map(|h| h.info_hash().map(|i| i.to_hex()).unwrap_or_default())
+            .map(|h| h.info_hash().map_or_default(|i| i.to_hex()))
             .collect();
         match resolve_id(prefix, ids.iter().map(String::as_str)) {
             IdMatch::One(id) => {
