@@ -13,10 +13,10 @@ UNRELEASED 0.1.0
    fw files <id>, fw priority <id> <skip|low|normal|high> <number|pattern>..., and
    fw sequential <id> on|off; all kept across restarts. A magnet applies --only when its
    metadata arrives, and its .torrent is saved right then.
- - feature: fw search adds Knaben (JSON API over many trackers), Nyaa (RSS feed) and the
-   Internet Archive (web-seeded by archive.org); every magnet is rebuilt from the validated
-   info hash, detail links must be http(s), and ties in seeds keep each engine's relevance.
- - tests: verify download --wait returns on cache flush before the 15-second timeout.
+ - feature: fw search adds Knaben (JSON API over many trackers), Nyaa (RSS feed), the
+   Internet Archive (web-seeded by archive.org) and Bitsearch (JSON API); every magnet is
+   rebuilt from the validated info hash, detail links must be http(s), and ties in seeds
+   keep each engine's relevance.
  - feature: fw download takes a magnet link, an info hash, a .torrent URL or a .torrent file,
    with --peer, --dir, --paused and --wait; fw transfers, show, pause, resume, remove.
  - feature: --json on every command: one envelope on stdout, stable error codes, distinct
@@ -35,4 +35,5 @@ UNRELEASED 0.1.0
    (scripts and CI waited for it forever), fw i2p reports a closed loopback port as closed, and
    fw download --wait returns only once the data is flushed to disk (the files read as zeros).
  - tests: unit, property, assert_cmd, schema snapshot, local-service and two-engine end-to-end
-   tests; eight cargo-fuzz targets with corpora; Criterion benches; coverage floor.
+   tests; ten cargo-fuzz targets with corpora; Criterion benches; coverage floor.
+ - tests: verify download --wait returns on cache flush before the 15-second timeout.

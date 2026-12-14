@@ -9,13 +9,14 @@
 //! results are merged, duplicates (same info hash) dropped, and sorted by seeds.
 //!
 //! Ported so far: **`ApiBay`** (The Pirate Bay's JSON API), **`TorrentsCSV`**, **Knaben** (a
-//! JSON API over many trackers, queried with a POST), **Nyaa** (its RSS feed) and the
-//! **Internet Archive** (its advanced search, which gives each item's info hash). The rest of
+//! JSON API over many trackers, queried with a POST), **Nyaa** (its RSS feed), the
+//! **Internet Archive** (its advanced search, which gives each item's info hash) and
+//! **Bitsearch** (its JSON API). The rest of
 //! desktop's engines are listed in `docs/ROADMAP.md`.
 //!
 //! Each engine's base URL can be replaced with an environment variable
 //! (`FW_SEARCH_APIBAY_URL`, `FW_SEARCH_TORRENTSCSV_URL`, `FW_SEARCH_KNABEN_URL`,
-//! `FW_SEARCH_NYAA_URL`, `FW_SEARCH_ARCHIVE_URL`) to use a mirror.
+//! `FW_SEARCH_NYAA_URL`, `FW_SEARCH_ARCHIVE_URL`, `FW_SEARCH_BITSEARCH_URL`) to use a mirror.
 //!
 //! ```
 //! use frostwire::search::Engine;
@@ -47,7 +48,8 @@ pub const MAX_BODY: u64 = 8 * 1024 * 1024;
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SearchResult {
-    /// The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`).
+    /// The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`,
+    /// `bitsearch`).
     pub engine: String,
     /// The torrent's name.
     pub name: String,
@@ -107,16 +109,19 @@ pub enum Engine {
     Nyaa,
     /// The Internet Archive's advanced search (`archive.org`).
     InternetArchive,
+    /// Bitsearch's JSON API (`bitsearch.eu`).
+    Bitsearch,
 }
 
 impl Engine {
     /// Every engine, in the default order.
-    pub const ALL: [Engine; 5] = [
+    pub const ALL: [Engine; 6] = [
         Engine::ApiBay,
         Engine::TorrentsCsv,
         Engine::Knaben,
         Engine::Nyaa,
         Engine::InternetArchive,
+        Engine::Bitsearch,
     ];
 
     /// The engine's name.
@@ -132,6 +137,7 @@ impl Engine {
             Engine::Knaben => "knaben",
             Engine::Nyaa => "nyaa",
             Engine::InternetArchive => "archive",
+            Engine::Bitsearch => "bitsearch",
         }
     }
 
@@ -154,6 +160,7 @@ impl Engine {
             Engine::Knaben => ("FW_SEARCH_KNABEN_URL", "https://api.knaben.org"),
             Engine::Nyaa => ("FW_SEARCH_NYAA_URL", "https://nyaa.si"),
             Engine::InternetArchive => ("FW_SEARCH_ARCHIVE_URL", "https://archive.org"),
+            Engine::Bitsearch => ("FW_SEARCH_BITSEARCH_URL", "https://bitsearch.eu"),
         };
         std::env::var(var)
             .ok()
@@ -179,6 +186,10 @@ impl Engine {
             Engine::Nyaa => format!("{}/?page=rss&f=0&c=0_0&q={q}", self.base_url()),
             Engine::InternetArchive => format!(
                 "{}/advancedsearch.php?q={q}{ARCHIVE_FIELDS}&rows={ARCHIVE_MAX}&output=json",
+                self.base_url()
+            ),
+            Engine::Bitsearch => format!(
+                "{}/api/v1/search?q={q}&limit={BITSEARCH_MAX}",
                 self.base_url()
             ),
         }
@@ -212,7 +223,11 @@ impl Engine {
                 })
                 .to_string(),
             ),
-            Engine::ApiBay | Engine::TorrentsCsv | Engine::Nyaa | Engine::InternetArchive => None,
+            Engine::ApiBay
+            | Engine::TorrentsCsv
+            | Engine::Nyaa
+            | Engine::InternetArchive
+            | Engine::Bitsearch => None,
         }
     }
 
@@ -234,6 +249,7 @@ impl Engine {
             Engine::TorrentsCsv => parse_torrentscsv(&root),
             Engine::Knaben => parse_knaben(&root),
             Engine::InternetArchive => parse_archive(&root),
+            Engine::Bitsearch => parse_bitsearch(&root),
             Engine::Nyaa => Vec::new(),
         }
     }
@@ -366,6 +382,43 @@ const ARCHIVE_TRACKERS: [&str; 2] = [
     "http://bt1.archive.org:6969/announce",
     "http://bt2.archive.org:6969/announce",
 ];
+
+/// The most results asked of Bitsearch, as desktop asks for.
+const BITSEARCH_MAX: usize = 20;
+
+fn parse_bitsearch(root: &Value) -> Vec<SearchResult> {
+    let Some(rows) = root.get("results").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    rows.iter()
+        .take(BITSEARCH_MAX)
+        .filter_map(|row| {
+            let name = text(row, &["title"]).filter(|n| !n.trim().is_empty())?;
+            let hash = text(row, &["infohash"])
+                .and_then(|h| parse_info_hash(&h))
+                .filter(|h| h.len() == 40 && h.bytes().any(|b| b != b'0'))?;
+            let name = truncate(&name);
+            // The page id goes into a URL: only plain ids are kept.
+            let details_url = text(row, &["id"])
+                .filter(|id| {
+                    !id.is_empty()
+                        && id.len() <= 64
+                        && id.bytes().all(|b| b.is_ascii_alphanumeric())
+                })
+                .map(|id| format!("https://bitsearch.eu/torrent/{id}"));
+            Some(SearchResult {
+                engine: Engine::Bitsearch.name().into(),
+                magnet: magnet_for(&hash, &name),
+                size_bytes: number(row, &["size"]),
+                seeds: number(row, &["seeders"]),
+                details_url,
+                created_at: None,
+                info_hash: hash,
+                name,
+            })
+        })
+        .collect()
+}
 
 /// An Internet Archive identifier: letters, digits, `.`, `_` and `-`, at most 100 characters.
 fn is_archive_identifier(id: &str) -> bool {

@@ -291,7 +291,8 @@ pub struct SearchArgs {
     /// What to search for.
     #[arg(required = true, num_args = 1..)]
     pub query: Vec<String>,
-    /// Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive.
+    /// Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive,
+    /// bitsearch.
     #[arg(long, short = 'e', value_delimiter = ',', value_name = "NAMES")]
     pub engine: Vec<String>,
     /// The most results to show.

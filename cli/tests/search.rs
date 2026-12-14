@@ -153,6 +153,32 @@ fn archive_items_are_read_and_bad_items_skipped() {
 }
 
 #[test]
+fn bitsearch_results_are_read_and_bad_results_skipped() {
+    let r = Engine::Bitsearch.parse(&read("bitsearch.json"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(r[0].engine, "bitsearch");
+    assert_eq!(r[0].name, "ubuntu-19.04-desktop-amd64.iso");
+    assert_eq!(r[0].info_hash, "d540fc48eb12f2833163eed6421d449dd8f1ce1f");
+    assert_eq!((r[0].seeds, r[0].size_bytes), (28, 2_097_152_000));
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://bitsearch.eu/torrent/5cb8afc48700981f3e5b00c4")
+    );
+    assert_eq!(
+        r[1].details_url, None,
+        "an id that is not plain makes no URL"
+    );
+    assert_eq!(r[1].seeds, 177);
+    assert_eq!((r[2].seeds, r[2].size_bytes), (0, 0));
+    assert_eq!(Engine::Bitsearch.parse(r#"{"results":{}}"#).len(), 0);
+    assert!(
+        Engine::Bitsearch
+            .search_url("a b")
+            .ends_with("/api/v1/search?q=a%20b&limit=20")
+    );
+}
+
+#[test]
 fn ties_keep_the_order_engines_gave() {
     let mk = |hash: &str, name: &str| SearchResult {
         info_hash: hash.into(),
@@ -198,7 +224,8 @@ fn engines_are_found_by_name() {
     assert_eq!(Engine::from_name("Knaben"), Some(Engine::Knaben));
     assert_eq!(Engine::from_name("nyaa"), Some(Engine::Nyaa));
     assert_eq!(Engine::from_name("archive"), Some(Engine::InternetArchive));
-    assert_eq!(Engine::ALL.len(), 5);
+    assert_eq!(Engine::from_name("bitsearch"), Some(Engine::Bitsearch));
+    assert_eq!(Engine::ALL.len(), 6);
 }
 
 #[test]
@@ -218,6 +245,10 @@ fn fw_search_merges_both_engines_from_a_mirror() {
         Page::new("application/json", read("archive.json")),
     );
     server.add(
+        "/api/v1/search?q=sintel%20movie&limit=20",
+        Page::new("application/json", read("bitsearch.json")),
+    );
+    server.add(
         "/?page=rss&f=0&c=0_0&q=sintel%20movie",
         Page::new("application/rss+xml", read("nyaa.xml")),
     );
@@ -229,6 +260,7 @@ fn fw_search_merges_both_engines_from_a_mirror() {
         .env("FW_SEARCH_KNABEN_URL", server.url(""))
         .env("FW_SEARCH_NYAA_URL", server.url("/"))
         .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
+        .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
         .output()
         .unwrap();
     assert!(
@@ -249,9 +281,9 @@ fn fw_search_merges_both_engines_from_a_mirror() {
     unique.dedup();
     assert_eq!(unique.len(), hashes.len(), "one result per hash");
     let engines = v["data"]["engines"].as_array().unwrap();
-    assert_eq!(engines.len(), 5, "{v}");
+    assert_eq!(engines.len(), 6, "{v}");
     assert!(engines.iter().all(|e| e["error"].is_null()), "{v}");
-    for engine in ["knaben", "nyaa", "archive"] {
+    for engine in ["knaben", "nyaa", "archive", "bitsearch"] {
         assert!(
             results.iter().any(|r| r["engine"] == engine),
             "{engine} merged: {v}"
@@ -287,6 +319,7 @@ fn fw_search_reports_failures() {
             .env("FW_SEARCH_KNABEN_URL", server.url(""))
             .env("FW_SEARCH_NYAA_URL", server.url(""))
             .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
+            .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
             .output()
             .unwrap();
         (
@@ -304,6 +337,7 @@ fn fw_search_reports_failures() {
         .env("FW_SEARCH_KNABEN_URL", server.url(""))
         .env("FW_SEARCH_NYAA_URL", server.url(""))
         .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
+        .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
