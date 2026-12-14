@@ -176,6 +176,8 @@ pub struct HttpServer {
     pub port: u16,
     pages: Arc<Mutex<HashMap<String, Page>>>,
     pub hits: Arc<Mutex<Vec<String>>>,
+    /// The bodies of the requests that carried one (POST), in arrival order.
+    pub bodies: Arc<Mutex<Vec<String>>>,
 }
 
 impl HttpServer {
@@ -184,14 +186,20 @@ impl HttpServer {
         let port = listener.local_addr().unwrap().port();
         let pages: Arc<Mutex<HashMap<String, Page>>> = Arc::default();
         let hits: Arc<Mutex<Vec<String>>> = Arc::default();
-        let (p, h) = (Arc::clone(&pages), Arc::clone(&hits));
+        let bodies: Arc<Mutex<Vec<String>>> = Arc::default();
+        let (p, h, b) = (Arc::clone(&pages), Arc::clone(&hits), Arc::clone(&bodies));
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                let (p, h) = (Arc::clone(&p), Arc::clone(&h));
-                std::thread::spawn(move || serve(&stream, &p, &h));
+                let (p, h, b) = (Arc::clone(&p), Arc::clone(&h), Arc::clone(&b));
+                std::thread::spawn(move || serve(&stream, &p, &h, &b));
             }
         });
-        HttpServer { port, pages, hits }
+        HttpServer {
+            port,
+            pages,
+            hits,
+            bodies,
+        }
     }
 
     pub fn url(&self, path: &str) -> String {
@@ -203,7 +211,12 @@ impl HttpServer {
     }
 }
 
-fn serve(stream: &TcpStream, pages: &Mutex<HashMap<String, Page>>, hits: &Mutex<Vec<String>>) {
+fn serve(
+    stream: &TcpStream,
+    pages: &Mutex<HashMap<String, Page>>,
+    hits: &Mutex<Vec<String>>,
+    bodies: &Mutex<Vec<String>>,
+) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
     let mut reader = BufReader::new(stream);
     let mut first = String::new();
@@ -211,6 +224,7 @@ fn serve(stream: &TcpStream, pages: &Mutex<HashMap<String, Page>>, hits: &Mutex<
         return;
     }
     let mut range: Option<(u64, Option<u64>)> = None;
+    let mut length = 0usize;
     loop {
         let mut line = String::new();
         if reader.read_line(&mut line).unwrap_or(0) == 0 || line.trim().is_empty() {
@@ -220,6 +234,18 @@ fn serve(stream: &TcpStream, pages: &Mutex<HashMap<String, Page>>, hits: &Mutex<
         if let Some(r) = lower.strip_prefix("range: bytes=") {
             let (a, b) = r.trim().split_once('-').unwrap_or((r.trim(), ""));
             range = a.parse().ok().map(|a| (a, b.parse().ok()));
+        }
+        if let Some(n) = lower.strip_prefix("content-length:") {
+            length = n.trim().parse().unwrap_or(0);
+        }
+    }
+    if length > 0 {
+        let mut body = vec![0; length.min(1 << 20)];
+        if reader.read_exact(&mut body).is_ok() {
+            bodies
+                .lock()
+                .unwrap()
+                .push(String::from_utf8_lossy(&body).into_owned());
         }
     }
     let mut parts = first.split_whitespace();

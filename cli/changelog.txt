@@ -6,6 +6,8 @@ UNRELEASED 0.1.0
    transfers going between commands and across restarts.
  - feature: save fast-resume data on pause, stop and completion so restarts can skip
    full file checks. Recheck after an interrupted download.
+ - feature: fw search adds Knaben (JSON API over many trackers) and Nyaa (RSS feed); every
+   magnet is rebuilt from the validated info hash and detail links must be http(s).
  - tests: verify download --wait returns on cache flush before the 15-second timeout.
  - feature: fw download takes a magnet link, an info hash, a .torrent URL or a .torrent file,
    with --peer, --dir, --paused and --wait; fw transfers, show, pause, resume, remove.

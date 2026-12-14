@@ -64,7 +64,7 @@
       "type": "object",
       "properties": {
         "engine": {
-          "description": "The engine that found it (`apibay`, `torrentscsv`).",
+          "description": "The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`).",
           "type": "string"
         },
         "name": {

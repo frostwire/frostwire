@@ -62,6 +62,65 @@ fn torrentscsv_rows_are_read() {
 }
 
 #[test]
+fn knaben_hits_are_read_and_bad_hits_skipped() {
+    let r = Engine::Knaben.parse(&read("knaben.json"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(r[0].engine, "knaben");
+    assert_eq!(r[0].name, "ubuntu-26.04-desktop-amd64.iso");
+    assert_eq!(r[0].info_hash, "dafc8c076ca2f3ed376eeae7c76a0d6be2415c45");
+    assert_eq!(r[0].seeds, 109);
+    assert_eq!(r[0].size_bytes, 6_517_612_871);
+    assert_eq!(r[0].created_at, Some(1_777_131_300));
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://knaben.xyz/thepiratebay/description.php?id=82917197")
+    );
+    // Fractions dropped, offset applied, sizes as strings, no script URLs, no escapes.
+    assert_eq!(r[1].created_at, Some(1_285_851_600));
+    assert_eq!(r[1].size_bytes, 1_398_585_163);
+    assert_eq!(r[1].details_url, None);
+    assert_eq!(r[1].name, "Sintel [31m (2010)");
+    // The server's magnet names another torrent and a peer: it is not used.
+    let m = frostwire::magnet::Magnet::parse(&r[1].magnet).unwrap();
+    assert_eq!(m.id(), "08ada5a7a6183aae1e09d831df6748d566095a10");
+    assert_eq!(m.peers.len(), 0);
+    assert_eq!((r[2].seeds, r[2].size_bytes, r[2].created_at), (0, 0, None));
+    assert_eq!(Engine::Knaben.parse("[]").len(), 0);
+    assert_eq!(Engine::Knaben.parse(r#"{"hits":{}}"#).len(), 0);
+}
+
+#[test]
+fn nyaa_feed_items_are_read_and_bad_items_skipped() {
+    let r = Engine::Nyaa.parse(&read("nyaa.xml"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(
+        r[0].name,
+        "Koha Live CD Release 3 (3.0.4 Ubuntu 9.10 Desktop x86)"
+    );
+    assert_eq!(r[0].info_hash, "45008e48c8800b7d7643337b2e70a634e4c69f6a");
+    assert_eq!(r[0].seeds, 3);
+    assert_eq!(r[0].size_bytes, 624 * 1024 * 1024);
+    assert_eq!(r[0].created_at, Some(1_257_231_780));
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://nyaa.si/view/96659")
+    );
+    assert_eq!(
+        r[1].name, "Tom & Jerry 's <Movie> &bogus; &#1114112; done",
+        "entities decoded, unknown ones kept"
+    );
+    assert_eq!(r[1].info_hash, "c12fe1c06bba254a9dc9f519b335aa7c1367a88a");
+    assert_eq!((r[1].seeds, r[1].size_bytes), (0, 0));
+    assert_eq!(r[1].created_at, Some(1_797_237_000), "+0130 applied");
+    assert_eq!(r[1].details_url, None);
+    assert_eq!(r[2].name, "CDATA & raw");
+    assert_eq!(r[2].size_bytes, 1_610_612_736);
+    assert_eq!(r[2].created_at, None, "31 February is not a date");
+    assert_eq!(Engine::Nyaa.parse("").len(), 0);
+    assert_eq!(Engine::Nyaa.parse("<item><title>x").len(), 0);
+}
+
+#[test]
 fn names_are_cut_at_150_characters() {
     let body = format!(
         r#"[{{"name":"{}","info_hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a"}}]"#,
@@ -89,7 +148,9 @@ fn merging_keeps_the_best_copy_and_the_limit() {
 #[test]
 fn engines_are_found_by_name() {
     assert_eq!(Engine::from_name(" APIBAY "), Some(Engine::ApiBay));
-    assert_eq!(Engine::ALL.len(), 2);
+    assert_eq!(Engine::from_name("Knaben"), Some(Engine::Knaben));
+    assert_eq!(Engine::from_name("nyaa"), Some(Engine::Nyaa));
+    assert_eq!(Engine::ALL.len(), 4);
 }
 
 #[test]
@@ -103,11 +164,18 @@ fn fw_search_merges_both_engines_from_a_mirror() {
         "/service/search?q=sintel%20movie&size=50",
         Page::new("application/json", read("torrentscsv.json")),
     );
+    server.add("/v1", Page::new("application/json", read("knaben.json")));
+    server.add(
+        "/?page=rss&f=0&c=0_0&q=sintel%20movie",
+        Page::new("application/rss+xml", read("nyaa.xml")),
+    );
     let home = TestHome::bare();
     let out = home
         .fw(&["--json", "search", "sintel", "movie"])
         .env("FW_SEARCH_APIBAY_URL", server.url(""))
         .env("FW_SEARCH_TORRENTSCSV_URL", server.url("/"))
+        .env("FW_SEARCH_KNABEN_URL", server.url(""))
+        .env("FW_SEARCH_NYAA_URL", server.url("/"))
         .output()
         .unwrap();
     assert!(
@@ -127,7 +195,20 @@ fn fw_search_merges_both_engines_from_a_mirror() {
     unique.sort_unstable();
     unique.dedup();
     assert_eq!(unique.len(), hashes.len(), "one result per hash");
-    assert_eq!(v["data"]["engines"].as_array().unwrap().len(), 2);
+    let engines = v["data"]["engines"].as_array().unwrap();
+    assert_eq!(engines.len(), 4, "{v}");
+    assert!(engines.iter().all(|e| e["error"].is_null()), "{v}");
+    for engine in ["knaben", "nyaa"] {
+        assert!(
+            results.iter().any(|r| r["engine"] == engine),
+            "{engine} merged: {v}"
+        );
+    }
+    let bodies = server.bodies.lock().unwrap().clone();
+    assert_eq!(bodies.len(), 1, "only Knaben POSTs: {bodies:?}");
+    let sent: serde_json::Value = serde_json::from_str(&bodies[0]).unwrap();
+    assert_eq!(sent["query"], "sintel movie");
+    assert_eq!(sent["hide_xxx"], true);
 
     let human = home
         .fw(&["search", "-e", "apibay", "-n", "1", "sintel", "movie"])
@@ -150,6 +231,8 @@ fn fw_search_reports_failures() {
             .fw(&["--json", "search", "--timeout", "3", "nothing"])
             .env("FW_SEARCH_APIBAY_URL", server.url(""))
             .env("FW_SEARCH_TORRENTSCSV_URL", server.url(""))
+            .env("FW_SEARCH_KNABEN_URL", server.url(""))
+            .env("FW_SEARCH_NYAA_URL", server.url(""))
             .output()
             .unwrap();
         (
@@ -164,6 +247,8 @@ fn fw_search_reports_failures() {
         .fw(&["search", "half"])
         .env("FW_SEARCH_APIBAY_URL", server.url(""))
         .env("FW_SEARCH_TORRENTSCSV_URL", server.url(""))
+        .env("FW_SEARCH_KNABEN_URL", server.url(""))
+        .env("FW_SEARCH_NYAA_URL", server.url(""))
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);

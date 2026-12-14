@@ -44,7 +44,7 @@ All tests live in `tests/` (house rule: no `#[cfg(test)]` in `src/`):
 | Property tests (proptest) | properties.rs: magnet and percent-coding round trips, size parsing, id resolution, and "never panics" over every text parser |
 | Command line (assert_cmd) | cli.rs: help with examples on every command, usage errors as JSON with exit 2, colors, `fw schema`, engine-required commands with exit 3 |
 | JSON schema snapshots | schemas.rs: `schemas/*.json` must equal the generated schemas (`make schemas` after an intended change) |
-| Local services | search.rs (both engines against a local HTTP mirror), i2p.rs (fake SAM bridges), video.rs (Telluride's generic extractor against a local server) |
+| Local services | search.rs (all four engines against a local HTTP mirror, Knaben's POST body checked), i2p.rs (fake SAM bridges), video.rs (Telluride's generic extractor against a local server) |
 | End to end | engine_e2e.rs: two real engines on loopback (details below) |
 | Doc tests | the examples in every module's rustdoc |
 
@@ -67,9 +67,9 @@ same commit, and never lower one to land a change.
 
 | Metric | Floor | Measured (2026-12-14, macOS) |
 |---|---:|---:|
-| Lines | 91.5 | 91.98 |
-| Functions | 88 | 88.84 |
-| Regions | 87 | 87.78 |
+| Lines | 92 | 92.41 |
+| Functions | 89 | 90.04 |
+| Regions | 87 | 87.82 |
 
 What is not covered is mostly error paths that need a broken system to reach (no randomness, an
 unwritable home) and the Windows half of `vpn::detect`, which runs only on Windows. The pure
@@ -78,7 +78,7 @@ Windows logic is covered by the ported tests.
 ## Fuzzing
 
 `fuzz/` is a cargo-fuzz crate in its own workspace, with these targets: `magnet`, `input`
-(download sources, peers, sizes), `search_json` (both engines), `cli_args` (the whole clap
+(download sources, peers, sizes), `search_json` (every engine's parser, JSON and Nyaa's RSS), `cli_args` (the whole clap
 parser), `vpn_routes`, `i2p_reply`, `protocol` (the engine's JSON lines), `settings`, and
 `resume_data` (libtorrent snapshot reader).
 The resume target uses the same `frostwire-rlibtorrent` version as the CLI to exercise
