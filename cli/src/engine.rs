@@ -24,16 +24,17 @@ use crate::paths::{Home, write_atomic};
 use crate::protocol::AddSource;
 use crate::settings::Settings;
 use crate::transfer::{IdMatch, Transfer, derive_state, eta, resolve_id};
+use rlibtorrent::manager::AlertListener;
 use rlibtorrent::{
-    AddTorrentParams, RemoveFlags, SessionManager, SettingsPack, TorrentFlags, TorrentHandle,
-    settings,
+    AddTorrentParams, Alert, RemoveFlags, SessionManager, SettingsPack, TorrentFlags,
+    TorrentHandle, settings,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, RwLock};
-use std::time::Instant;
+use std::sync::{Arc, Condvar, Mutex, RwLock};
+use std::time::{Duration, Instant};
 
 /// The user agent the engine announces.
 ///
@@ -288,6 +289,45 @@ pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
     })
 }
 
+/// libtorrent's `cache_flushed_alert` type id.
+const CACHE_FLUSHED_ALERT: i32 = 58;
+
+/// How long [`Engine::settle`] waits for libtorrent to say a torrent's cache is on disk.
+const SETTLE_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Remembers which torrents libtorrent has reported flushed to disk.
+#[derive(Default)]
+struct FlushWatch {
+    flushed: Mutex<std::collections::HashSet<String>>,
+    changed: Condvar,
+}
+
+impl FlushWatch {
+    fn lock(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<String>> {
+        self.flushed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl AlertListener for FlushWatch {
+    fn alert(&self, alert: &Alert) {
+        let id = alert
+            .torrent
+            .as_ref()
+            .and_then(|h| h.status().ok())
+            .map(|s| s.info_hash.to_hex());
+        if let Some(id) = id {
+            self.lock().insert(id);
+            self.changed.notify_all();
+        }
+    }
+
+    fn types(&self) -> Option<Vec<i32>> {
+        Some(vec![CACHE_FLUSHED_ALERT])
+    }
+}
+
 /// The running engine.
 pub struct Engine {
     home: Home,
@@ -295,6 +335,7 @@ pub struct Engine {
     manager: RwLock<Option<SessionManager>>,
     started: Instant,
     vpn_blocked: AtomicBool,
+    flushes: Arc<FlushWatch>,
 }
 
 impl Engine {
@@ -307,12 +348,15 @@ impl Engine {
         home.ensure()?;
         let s = Settings::load(&home)?;
         let manager = SessionManager::start(&settings_pack(&s)?)?;
+        let flushes = Arc::new(FlushWatch::default());
+        manager.add_listener(flushes.clone());
         let engine = Engine {
             home,
             settings: Mutex::new(s),
             manager: RwLock::new(Some(manager)),
             started: Instant::now(),
             vpn_blocked: AtomicBool::new(false),
+            flushes,
         };
         // With VPN-Drop protection on, decide before any transfer is re-added: without a VPN
         // the session is paused first, so restored transfers never announce in the clear.
@@ -597,6 +641,30 @@ impl Engine {
             self.remember_metadata(&h, &t.id);
         }
         Ok(t)
+    }
+
+    /// One transfer, once what it has downloaded is written to disk.
+    ///
+    /// libtorrent posts "finished" while the last blocks can still sit in its write cache, so a
+    /// caller that reads the files right away may find them empty (seen on Windows). This asks
+    /// for a flush and waits, up to [`SETTLE_TIMEOUT`], for libtorrent to confirm it.
+    ///
+    /// # Errors
+    /// As [`Engine::get`].
+    pub fn settle(&self, id: &str) -> Result<Transfer> {
+        let h = self.find(id)?;
+        let t = transfer_of(&h)?;
+        self.flushes.lock().remove(&t.id);
+        if h.flush_cache().is_ok() {
+            let guard = self.flushes.lock();
+            // A timeout is not an error: the data is most likely there, and the caller asked
+            // to be told when the transfer is complete, which it is.
+            let _ = self
+                .flushes
+                .changed
+                .wait_timeout_while(guard, SETTLE_TIMEOUT, |seen| !seen.contains(&t.id));
+        }
+        self.get(id)
     }
 
     fn set_paused_record(&self, id: &str, paused: bool) {

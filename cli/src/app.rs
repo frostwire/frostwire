@@ -651,7 +651,8 @@ fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) ->
             if tty {
                 let _ = writeln!(stderr);
             }
-            return Ok(t);
+            // Finished is not "on disk" yet: the engine flushes the write cache first.
+            return client::request_as(home, &Request::Settle { id: id.to_string() });
         }
         if t.state == TransferState::Error {
             if tty {

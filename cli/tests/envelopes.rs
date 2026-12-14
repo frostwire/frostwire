@@ -59,6 +59,7 @@ fn the_protocol_round_trips() {
         Request::Shutdown,
         Request::ReloadSettings,
         Request::Get { id: "a".into() },
+        Request::Settle { id: "a".into() },
         Request::Resume { id: "a".into() },
         Request::Remove {
             id: "a".into(),

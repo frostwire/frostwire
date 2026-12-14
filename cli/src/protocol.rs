@@ -90,6 +90,13 @@ pub enum Request {
         /// The id or a unique prefix.
         id: String,
     },
+    /// Waits until the transfer's downloaded data is on disk, then returns it like `Get`.
+    /// libtorrent reports a transfer finished while its last blocks may still be in the write
+    /// cache (on Windows the files then read as zeros), so `--wait` settles before it returns.
+    Settle {
+        /// The id or a unique prefix.
+        id: String,
+    },
     /// Pauses a transfer (auto-management off first, so the queue does not resume it).
     Pause {
         /// The id or a unique prefix.

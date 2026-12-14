@@ -82,6 +82,7 @@ fn handle(engine: &Engine, request: Request) -> Reply {
         } => to(engine.add(&source, save_dir.as_deref(), &peers, paused)),
         Request::List => to(engine.list()),
         Request::Get { id } => to(engine.get(&id)),
+        Request::Settle { id } => to(engine.settle(&id)),
         Request::Pause { id } => to(engine.pause(&id)),
         Request::Resume { id } => to(engine.resume(&id)),
         Request::Remove { id, delete_files } => to(engine.remove(&id, delete_files)),

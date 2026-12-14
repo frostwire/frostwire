@@ -19,6 +19,7 @@ UNRELEASED 0.1.0
  - feature: fw icebridge identity [--create] (desktop's identity.dat format).
  - feature: fw settings list/get/set/reset/path, applied to a running engine.
  - fix: on Windows fw start no longer keeps the caller's output pipes open through the engine
-   (scripts and CI waited for it forever), and fw i2p reports a closed loopback port as closed.
+   (scripts and CI waited for it forever), fw i2p reports a closed loopback port as closed, and
+   fw download --wait returns only once the data is flushed to disk (the files read as zeros).
  - tests: unit, property, assert_cmd, schema snapshot, local-service and two-engine end-to-end
    tests; eight cargo-fuzz targets with corpora; Criterion benches; coverage floor.
