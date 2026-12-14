@@ -32,6 +32,19 @@ class NamedMediaTypeIconPreloadTest {
     }
   }
 
+  /**
+   * The any-type icon ("lime") is pinned in its NamedMediaType, not left to the bounded theme-image
+   * cache, which can evict it before the Library needs it hours later.
+   */
+  @Test
+  void preloadPinsTheAnyTypeIcon() {
+    NamedMediaType.preloadLibraryIcons();
+
+    assertTrue(
+        NamedMediaType.getFromMediaType(MediaType.getAnyTypeMediaType()).isIconLoaded(),
+        "the any-type icon was not pinned");
+  }
+
   @Test
   void startupCallsThePreloadOffTheEdt() throws Exception {
     String initializer =

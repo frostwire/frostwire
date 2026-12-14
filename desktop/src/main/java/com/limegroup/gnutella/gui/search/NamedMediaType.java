@@ -156,10 +156,14 @@ public class NamedMediaType implements IconAndNameHolder, Comparable<NamedMediaT
   /**
    * Loads the icons of the media types the Library tree shows (frostwire/frostwire#1616). Call it
    * off the EDT, at startup: each is a PNG decoded from the jar, which the first paint of the tree
-   * did on the EDT.
+   * did on the EDT. Also the any-type icon ("lime"), the Library row icon of every extension
+   * without a media type: pinned here in the media type's own icon field, because the theme-image
+   * cache is a bounded insertion-ordered map that can drop "lime" hours before the Library asks.
    */
   public static void preloadLibraryIcons() {
-    for (MediaType type : LIBRARY_TREE_MEDIA_TYPES.get()) {
+    java.util.List<MediaType> types = new java.util.ArrayList<>(LIBRARY_TREE_MEDIA_TYPES.get());
+    types.add(MediaType.getAnyTypeMediaType());
+    for (MediaType type : types) {
       try {
         getFromMediaType(type).getIcon();
       } catch (RuntimeException e) {
