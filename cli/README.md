@@ -96,7 +96,8 @@ The home is `--home`, else `$FW_HOME`, else the platform data folder
 
 ## Status
 
-This is milestone 1. Remaining work is listed in [docs/ROADMAP.md](docs/ROADMAP.md): fast resume,
+Pause, stop and completion save fast-resume data so restarts can skip a full file recheck.
+Remaining work is listed in [docs/ROADMAP.md](docs/ROADMAP.md):
 more search engines, an embedded I2P router, and running an IceBridge node. Windows builds are
 being proven in CI.
 

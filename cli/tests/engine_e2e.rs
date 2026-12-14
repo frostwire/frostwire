@@ -62,6 +62,208 @@ fn same_files(a: &std::path::Path, b: &std::path::Path) {
     }
 }
 
+fn pause_and_restart(me: &TestHome, seed: &Seeder, snapshot: &std::path::Path, saved: impl Fn()) {
+    let short = &seed.id[..6];
+    let paused = me.ok(&["pause", short]);
+    assert_eq!(paused["state"], "paused", "{paused}");
+    me.fw(&["pause", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("paused"));
+
+    saved();
+    std::fs::remove_file(snapshot).unwrap();
+    // A restart keeps the transfer and its paused state.
+    let stopped = me.ok(&["stop"]);
+    assert_eq!(stopped["was_running"], true);
+    assert!(!me.path().join("daemon.json").exists());
+    saved();
+    seed.home.ok(&["stop"]);
+    // The embedded metadata alone must suffice, even with no live seed.
+    std::fs::rename(
+        me.path().join(format!("transfers/{}.torrent", seed.id)),
+        me.path().join("backup.torrent"),
+    )
+    .unwrap();
+    me.start();
+    let back = me.ok(&["show", short]);
+    assert_eq!(back["state"], "paused", "{back}");
+    std::fs::remove_file(snapshot).unwrap();
+    me.ok(&["pause", short]);
+    saved();
+}
+
+#[test]
+fn a_magnet_without_metadata_does_not_leave_rejected_snapshots() {
+    let me = TestHome::new();
+    me.start();
+    let id = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+    me.ok(&["download", id]);
+    me.ok(&["pause", id]);
+    me.ok(&["stop"]);
+    let file = me.path().join(format!("transfers/{id}.fastresume"));
+    assert!(!file.exists());
+    me.start();
+    assert_eq!(me.ok(&["show", id])["state"], "paused");
+    assert!(!file.with_extension("fastresume.rejected").exists());
+}
+
+#[test]
+fn wait_for_an_existing_seed_receives_the_flush_before_the_settle_timeout() {
+    let seed = seeder(100_000);
+    let start = std::time::Instant::now();
+    let done = seed.home.ok(&["download", &seed.id, "--wait"]);
+    assert_eq!(done["transfer"]["progress"], 1.0);
+    assert!(start.elapsed() < Duration::from_secs(15));
+}
+
+#[test]
+fn resumed_transfers_recheck_after_a_crash() {
+    let seed = seeder(600_000);
+    seed.home.ok(&["stop"]);
+    let me = TestHome::new();
+    let mut child = std::process::Command::new(assert_cmd::cargo::cargo_bin("fw"))
+        .arg("--home")
+        .arg(me.path())
+        .args(["start", "--foreground"])
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    assert!(wait_until(Duration::from_secs(30), || me
+        .json(&["status"])
+        .0["data"]["running"]
+        == true));
+    me.ok(&["download", seed.torrent.to_str().unwrap()]);
+    assert!(wait_until(Duration::from_secs(10), || me
+        .ok(&["show", &seed.id])["state"]
+        == "downloading"));
+    let snapshot = me.path().join(format!("transfers/{}.fastresume", seed.id));
+    me.ok(&["pause", &seed.id]);
+    assert!(snapshot.exists());
+    me.ok(&["resume", &seed.id]);
+    // Model pieces reaching disk after the last pause, without relying on loopback timing.
+    let album = me.path().join("downloads/album");
+    std::fs::create_dir_all(&album).unwrap();
+    std::fs::copy(
+        seed.content.path().join("album/one.bin"),
+        album.join("one.bin"),
+    )
+    .unwrap();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(!snapshot.exists());
+    me.start();
+    assert!(wait_until(Duration::from_secs(10), || me
+        .ok(&["show", &seed.id])["done_bytes"]
+        .as_u64()
+        .unwrap()
+        > 500_000));
+    me.ok(&["stop"]);
+    assert!(snapshot.exists());
+    me.start();
+    assert!(!snapshot.exists());
+}
+
+#[test]
+fn removing_a_just_finished_transfer_cancels_pending_saves() {
+    let seed = seeder(100_000);
+    let me = &seed.home;
+    let snapshot = me.path().join(format!("transfers/{}.fastresume", seed.id));
+    for _ in 0..3 {
+        me.ok(&["remove", &seed.id]);
+        assert!(!snapshot.exists());
+        me.ok(&[
+            "download",
+            seed.torrent.to_str().unwrap(),
+            "--dir",
+            seed.content.path().to_str().unwrap(),
+        ]);
+        assert!(wait_until(Duration::from_secs(10), || me
+            .ok(&["show", &seed.id])["state"]
+            == "seeding"));
+    }
+    me.ok(&["remove", &seed.id]);
+    me.ok(&["stop"]);
+    assert!(!snapshot.exists());
+    assert!(
+        !std::fs::read_to_string(me.path().join("daemon.log"))
+            .unwrap()
+            .contains("timed out saving")
+    );
+}
+
+#[test]
+fn a_valid_snapshot_skips_hashing_the_payload() {
+    let seed = seeder(100_000);
+    seed.home.ok(&["stop"]);
+    // A full recheck would reject the changed piece. Keep this offline fixture isolated.
+    let file = seed.content.path().join("album/one.bin");
+    let mut data = std::fs::read(&file).unwrap();
+    data[0] ^= 1;
+    std::fs::write(file, data).unwrap();
+    seed.home.start();
+    assert!(wait_until(Duration::from_secs(10), || seed
+        .home
+        .ok(&["show", &seed.id])["state"]
+        == "seeding"));
+}
+
+#[test]
+fn snapshot_write_failure_does_not_lose_the_transfer() {
+    let seed = seeder(120_000);
+    let me = &seed.home;
+    me.ok(&["stop"]);
+    let snapshot = me.path().join(format!("transfers/{}.fastresume", seed.id));
+    std::fs::remove_file(&snapshot).unwrap();
+    std::fs::create_dir(&snapshot).unwrap();
+    me.start();
+    me.ok(&["pause", &seed.id]);
+    me.ok(&["stop"]);
+    assert!(
+        std::fs::read_to_string(me.path().join("daemon.log"))
+            .unwrap()
+            .contains("saving resume data")
+    );
+    me.start();
+    assert_eq!(me.ok(&["show", &seed.id])["state"], "paused");
+}
+
+#[test]
+fn corrupt_and_foreign_snapshots_fall_back_to_the_original_torrent() {
+    let seed = seeder(100_000);
+    let other = seeder(80_000);
+    let snapshot = seed
+        .home
+        .path()
+        .join(format!("transfers/{}.fastresume", seed.id));
+    other.home.ok(&["stop"]);
+    let foreign = std::fs::read(
+        other
+            .home
+            .path()
+            .join(format!("transfers/{}.fastresume", other.id)),
+    )
+    .unwrap();
+    for data in [foreign, b"not bencoded".to_vec(), Vec::new()] {
+        seed.home.ok(&["stop"]);
+        if data.is_empty() {
+            std::fs::File::create(&snapshot)
+                .unwrap()
+                .set_len(32 * 1024 * 1024 + 1)
+                .unwrap();
+        } else {
+            std::fs::write(&snapshot, data).unwrap();
+        }
+        seed.home.start();
+        assert!(snapshot.with_extension("fastresume.rejected").is_file());
+        std::fs::remove_file(snapshot.with_extension("fastresume.rejected")).unwrap();
+        assert!(wait_until(Duration::from_secs(10), || seed
+            .home
+            .ok(&["show", &seed.id])["state"]
+            == "seeding"));
+    }
+}
+
 #[test]
 fn a_torrent_file_downloads_from_a_local_seed_and_survives_a_restart() {
     let seed = seeder(600_000);
@@ -92,6 +294,21 @@ fn a_torrent_file_downloads_from_a_local_seed_and_survives_a_restart() {
     let save = PathBuf::from(t["save_path"].as_str().unwrap());
     same_files(seed.content.path(), &save);
 
+    let snapshot = me.path().join(format!("transfers/{}.fastresume", seed.id));
+    let saved = || {
+        let bytes = std::fs::read(&snapshot).unwrap();
+        let params = rlibtorrent::AddTorrentParams::from_resume_data(&bytes).unwrap();
+        assert_eq!(params.info_hash().to_hex(), seed.id);
+        let info = params.torrent_info().unwrap();
+        let resume = rlibtorrent::Entry::decode(&bytes).unwrap();
+        let pieces = resume.get("pieces").unwrap().as_bytes().unwrap();
+        let have: u32 = pieces.iter().map(|byte| byte.count_ones()).sum();
+        assert_eq!(have, u32::try_from(info.num_pieces()).unwrap());
+    };
+    assert!(wait_until(Duration::from_secs(5), || snapshot.is_file()));
+    saved();
+    std::fs::remove_file(&snapshot).unwrap();
+
     // Adding it again changes nothing.
     let again = me.ok(&["download", seed.torrent.to_str().unwrap()]);
     assert_eq!(again["added"], false);
@@ -114,20 +331,7 @@ fn a_torrent_file_downloads_from_a_local_seed_and_survives_a_restart() {
     let magnet = me.ok(&["magnet", "of", short]);
     assert!(magnet["magnet"].as_str().unwrap().contains(&seed.id));
 
-    let paused = me.ok(&["pause", short]);
-    assert_eq!(paused["state"], "paused", "{paused}");
-    me.fw(&["pause", short])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("paused"));
-
-    // A restart keeps the transfer and its paused state.
-    let stopped = me.ok(&["stop"]);
-    assert_eq!(stopped["was_running"], true);
-    assert!(!me.path().join("daemon.json").exists());
-    me.start();
-    let back = me.ok(&["show", short]);
-    assert_eq!(back["state"], "paused", "{back}");
+    pause_and_restart(&me, &seed, &snapshot, saved);
     let resumed = me.ok(&["resume", short]);
     assert_ne!(resumed["state"], "paused");
     me.fw(&["resume", short])
@@ -152,6 +356,7 @@ fn a_torrent_file_downloads_from_a_local_seed_and_survives_a_restart() {
         .stdout(predicate::str::contains("running:"));
 
     let removed = me.ok(&["remove", short, "--delete-files"]);
+    assert!(!snapshot.exists());
     assert_eq!(removed["files_deleted"], true);
     assert!(wait_until(Duration::from_secs(10), || !save
         .join("album")

@@ -45,8 +45,16 @@ All tests live in `tests/` (house rule: no `#[cfg(test)]` in `src/`):
 | Command line (assert_cmd) | cli.rs: help with examples on every command, usage errors as JSON with exit 2, colors, `fw schema`, engine-required commands with exit 3 |
 | JSON schema snapshots | schemas.rs: `schemas/*.json` must equal the generated schemas (`make schemas` after an intended change) |
 | Local services | search.rs (both engines against a local HTTP mirror), i2p.rs (fake SAM bridges), video.rs (Telluride's generic extractor against a local server) |
-| End to end | engine_e2e.rs: two real engines on loopback. One creates and seeds a torrent and the other downloads it from the .torrent, from a magnet (metadata exchange) and from a URL, with the bytes compared. Also pause, restart with the paused state kept, resume, remove with files, ambiguous ids, live settings, VPN-Drop, I2P, a wrong token, a stale `daemon.json`, `--foreground` |
+| End to end | engine_e2e.rs: two real engines on loopback (details below) |
 | Doc tests | the examples in every module's rustdoc |
+
+The engine tests compare bytes downloaded from a `.torrent`, magnet and URL. They cover
+pause, offline restart, resume, removal, ambiguous IDs, live settings, VPN-Drop, I2P, wrong
+tokens, stale `daemon.json` and foreground operation. Fast-resume tests inspect the piece map,
+exercise missing metadata, corrupt, oversized and mismatched snapshots and write failures,
+and check that `download --wait` receives the flush before the 15-second timeout. They also
+kill a resumed engine and recover later pieces, remove and re-add just-finished torrents,
+and change a payload byte offline to prove a valid snapshot bypasses full hashing.
 
 Tests never touch the internet. The engine tests turn off DHT, LSD, UPnP and NAT-PMP, and listen
 on 127.0.0.1 only.
@@ -57,11 +65,11 @@ on 127.0.0.1 only.
 fails under the floors in the Makefile. Floors only go up: when coverage rises, raise them in the
 same commit, and never lower one to land a change.
 
-| Metric | Floor | Measured (2026-12-13, Linux CI / macOS) |
+| Metric | Floor | Measured (2026-12-14, macOS) |
 |---|---:|---:|
-| Lines | 91 | 91.8 / 91.8 |
-| Functions | 87 | 87.8 / 87.8 |
-| Regions | 87 | 87.7 / 87.6 |
+| Lines | 91.5 | 91.98 |
+| Functions | 88 | 88.84 |
+| Regions | 87 | 87.78 |
 
 What is not covered is mostly error paths that need a broken system to reach (no randomness, an
 unwritable home) and the Windows half of `vpn::detect`, which runs only on Windows. The pure
@@ -71,7 +79,14 @@ Windows logic is covered by the ported tests.
 
 `fuzz/` is a cargo-fuzz crate in its own workspace, with these targets: `magnet`, `input`
 (download sources, peers, sizes), `search_json` (both engines), `cli_args` (the whole clap
-parser), `vpn_routes`, `i2p_reply`, `protocol` (the engine's JSON lines), and `settings`.
+parser), `vpn_routes`, `i2p_reply`, `protocol` (the engine's JSON lines), `settings`, and
+`resume_data` (libtorrent snapshot reader).
+The resume target uses the same `frostwire-rlibtorrent` version as the CLI to exercise
+snapshot parsing and metadata access directly. Its corpus includes a real, path-redacted
+snapshot. The native library built by `rlibtorrent-sys` has no sanitizer or coverage
+instrumentation here. Fuzzing sees Rust-side branches, not native parser coverage; a clean
+run does not establish native memory safety.
+
 Each one has a minimized corpus committed under `fuzz/corpus/<target>`. CI replays the corpora on
 every push, and cli-fuzz.yml fuzzes each target for 300 s every week.
 

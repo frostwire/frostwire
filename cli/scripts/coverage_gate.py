@@ -58,7 +58,7 @@ def main():
             failed.append(f"{name} {value:.2f}% is below {need:.2f}%")
         emit(
             f"| {name} | {entry['covered']} | {entry['count']} | {value:.2f}% | "
-            f"{'' if need is None else f'{need:.0f}%'} | {'ok' if ok else '**FAIL**'} |"
+            f"{'' if need is None else f'{need:g}%'} | {'ok' if ok else '**FAIL**'} |"
         )
 
     files = sorted(

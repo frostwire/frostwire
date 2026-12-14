@@ -463,6 +463,7 @@ dependencies = [
  "serde_json",
  "telluride-rs",
  "ureq",
+ "windows-spawn",
 ]
 
 [[package]]
@@ -471,24 +472,25 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "frostwire",
+ "frostwire-rlibtorrent",
  "libfuzzer-sys",
  "serde_json",
 ]
 
 [[package]]
 name = "frostwire-rlibtorrent"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62382eebf66f53d1f39c523d62086c494392cd35380a8effa7069ab9380d1221"
+checksum = "53fa5b1612e42ef69b8f6a3046bfbb94d58b338bb1f79f09e10af2b1fc8255a3"
 dependencies = [
  "frostwire-rlibtorrent-sys",
 ]
 
 [[package]]
 name = "frostwire-rlibtorrent-sys"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6304b4128d69d1b3f28628c21fcd80cc9ef39e4d2437c0df28eaea719a2b478"
+checksum = "b16dec9c7afe72f42dadacdea89549d4697c8ce24ad5cb2ef1405d3caff335a4"
 
 [[package]]
 name = "getrandom"
@@ -1265,6 +1267,15 @@ name = "windows-link"
 version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
+name = "windows-spawn"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2de3bd5b666ddb82bdd91c438afbe6a413fc21725d10e3e0b8d1d1c4afdd91c6"
+dependencies = [
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "windows-sys"

@@ -66,8 +66,18 @@ is checked. Every operation is a short libtorrent call.
 - **Persistence:** `transfers/<id>.json` (`magnet`, `save_dir`, `paused`, `added_at`) is written
   when a transfer is added, paused or resumed. `<id>.torrent` is written as soon as the metadata is
   known, either at add time for .torrent sources or on the first look after a magnet's metadata
-  arrives. At startup, each record is re-added (from the .torrent when there is one) and libtorrent
-  rechecks the files on disk. Fast-resume data is on the roadmap.
+  arrives. Pause, completion and orderly shutdown request a disk flush for each torrent with
+  metadata. Only after `cache_flushed` does the listener request a libtorrent snapshot.
+  The alert listener atomically writes private `<id>.fastresume` files. Pause
+  and shutdown wait up to five seconds for replies (one deadline for all transfers on stop).
+  Startup uses a matching snapshot with metadata, overriding its location and pause flags from
+  the JSON record. Libtorrent validates the files and can recheck if needed. Missing, unreadable,
+  mismatched or rejected snapshots fall back to the `.torrent` or magnet and normal checking.
+  A resume or active restart consumes the snapshot before downloading, so a crash cannot hide
+  later pieces behind an old map. Invalid snapshots are logged and quarantined as
+  `.fastresume.rejected`; reads are limited to 32 MiB. Removal deletes the snapshot.
+  The flush alert confirms libtorrent has released the files; it cannot guarantee physical
+  media durability after power loss. `download --wait` also observes the flush notification.
 - **VPN-Drop protection:** when `vpn_required` is on, the engine checks for a VPN before it
   restores any transfer, and pauses the session first if there is none. While it is blocked,
   adding or resuming a transfer fails with `vpn_required` (exit 10). A watcher thread then runs

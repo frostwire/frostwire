@@ -10,6 +10,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.2.1" }
 frostwire = { path = ".." }
 clap = "4.5"
 serde_json = "1"
@@ -71,6 +72,13 @@ bench = false
 [[bin]]
 name = "settings"
 path = "fuzz_targets/settings.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "resume_data"
+path = "fuzz_targets/resume_data.rs"
 test = false
 doc = false
 bench = false

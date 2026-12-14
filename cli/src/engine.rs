@@ -7,8 +7,7 @@
 //!
 //! Each transfer has `transfers/<id>.json` (where it saves, whether the user paused it, the
 //! magnet link) and, once the metadata is known, `transfers/<id>.torrent`. When the engine
-//! starts it adds them all back; libtorrent checks the files already on disk, so finished
-//! pieces are not downloaded again.
+//! starts it prefers `<id>.fastresume` snapshots, falling back to normal file checking.
 //!
 //! ```
 //! use frostwire::{engine::settings_pack, settings::Settings};
@@ -24,6 +23,8 @@ use crate::paths::{Home, write_atomic};
 use crate::protocol::AddSource;
 use crate::settings::Settings;
 use crate::transfer::{IdMatch, Transfer, derive_state, eta, resolve_id};
+use rlibtorrent::ResumeDataFlags;
+use rlibtorrent::alert::AlertKind;
 use rlibtorrent::manager::AlertListener;
 use rlibtorrent::{
     AddTorrentParams, Alert, RemoveFlags, SessionManager, SettingsPack, TorrentFlags,
@@ -66,6 +67,10 @@ pub fn user_agent() -> String {
 /// ```
 pub fn settings_pack(s: &Settings) -> Result<SettingsPack> {
     let mut p = SettingsPack::new();
+    let mask = rlibtorrent::AlertCategory::ERROR
+        | rlibtorrent::AlertCategory::STATUS
+        | rlibtorrent::AlertCategory::STORAGE;
+    p.set_int(settings::ints::ALERT_MASK, i64::from(mask.bits()))?;
     let interfaces = if s.listen_interfaces.trim().is_empty() {
         format!("0.0.0.0:{0},[::]:{0}", s.listen_port)
     } else {
@@ -328,6 +333,217 @@ impl AlertListener for FlushWatch {
     }
 }
 
+const TORRENT_FINISHED_ALERT: i32 = 26;
+const SAVE_RESUME_DATA_ALERT: i32 = 37;
+const SAVE_RESUME_DATA_FAILED_ALERT: i32 = 38;
+const MAX_SNAPSHOT_BYTES: u64 = 32 * 1024 * 1024;
+
+struct SaveState {
+    id: String,
+    flushing: bool,
+    pending: usize,
+    // Ignore replies to requests made before the last resume, including late replies.
+    discard: usize,
+}
+
+// A native handle's hash becomes zero on expiration. Unindex it before native
+// removal, and only look up registered handles while the session is alive.
+type LiveTransfers = std::collections::HashMap<TorrentHandle, SaveState>;
+
+/// Coordinates cache-flush alerts, resume requests and atomic snapshot writes.
+/// Only pause and shutdown callers wait, with one deadline for the entire batch.
+/// Track exact handles: removing and re-adding the same hash creates a new generation.
+struct ResumeWatch {
+    dir: PathBuf,
+    live: Mutex<LiveTransfers>,
+    // Serialize invalidation with writes without holding the waiters' mutex during fsync.
+    files: Mutex<()>,
+    changed: Condvar,
+}
+
+impl ResumeWatch {
+    fn path(&self, id: &str) -> PathBuf {
+        self.dir.join(format!("{id}.fastresume"))
+    }
+
+    fn load(&self, id: &str) -> Option<AddTorrentParams> {
+        use std::io::Read;
+        let path = self.path(id);
+        if !path.is_file() {
+            return None;
+        }
+        let mut data = Vec::new();
+        std::fs::File::open(path)
+            .ok()?
+            .take(MAX_SNAPSHOT_BYTES + 1)
+            .read_to_end(&mut data)
+            .ok()?;
+        if data.len() as u64 > MAX_SNAPSHOT_BYTES {
+            return None;
+        }
+        let params = AddTorrentParams::from_resume_data(&data).ok()?;
+        (params.info_hash().to_hex() == id && params.torrent_info()?.info_hash().to_hex() == id)
+            .then_some(params)
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, LiveTransfers> {
+        self.live
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn files(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.files
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn add(&self, manager: &SessionManager, params: &AddTorrentParams) -> Result<TorrentHandle> {
+        // Register before an immediate finished alert can reach request().
+        let mut live = self.lock();
+        let h = manager.session().add_torrent(params)?;
+        live.entry(h.clone()).or_insert_with(|| SaveState {
+            id: params.info_hash().to_hex(),
+            flushing: false,
+            pending: 0,
+            discard: 0,
+        });
+        Ok(h)
+    }
+
+    fn request(&self, h: &TorrentHandle) {
+        let mut live = self.lock();
+        let Some(state) = live.get_mut(h) else { return };
+        // A magnet without metadata has neither pieces nor a useful info dictionary.
+        if !state.flushing && h.status().is_ok_and(|s| s.has_metadata) {
+            state.flushing = h.flush_cache().is_ok();
+        }
+    }
+
+    // Never block the dispatcher waiting for another alert. The native
+    // FLUSH_DISK_CACHE flag alone queues I/O but does not wait for it.
+    fn flushed(&self, h: &TorrentHandle) {
+        let mut live = self.lock();
+        let Some(state) = live.get_mut(h) else { return };
+        if std::mem::take(&mut state.flushing) {
+            if h.save_resume_data(ResumeDataFlags::SAVE_INFO_DICT).is_ok() {
+                state.pending += 1;
+            } else {
+                self.changed.notify_all();
+            }
+        }
+    }
+
+    fn wait(&self, handle: Option<&TorrentHandle>) {
+        let (_live, timeout) = self
+            .changed
+            .wait_timeout_while(self.lock(), Duration::from_secs(5), |live| {
+                handle.map_or_else(
+                    || live.values().any(|s| s.flushing || s.pending > 0),
+                    |h| live.get(h).is_some_and(|s| s.flushing || s.pending > 0),
+                )
+            })
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if timeout.timed_out() {
+            eprintln!("fw daemon: timed out saving resume data");
+        }
+    }
+
+    fn invalidate(&self, h: &TorrentHandle) -> Result<()> {
+        let _files = self.files();
+        if let Some(state) = self.lock().get_mut(h) {
+            state.flushing = false;
+            state.discard = state.pending;
+            self.unlink(&state.id)?;
+        }
+        Ok(())
+    }
+
+    fn unlink(&self, id: &str) -> Result<()> {
+        let path = self.path(id);
+        if path.is_file() {
+            std::fs::remove_file(&path).map_err(|e| FwError::io("invalidating resume data", &e))?;
+            crate::paths::sync_parent(&path);
+        }
+        Ok(())
+    }
+
+    fn remove(
+        &self,
+        manager: &SessionManager,
+        h: &TorrentHandle,
+        id: &str,
+        flags: RemoveFlags,
+    ) -> Result<()> {
+        let _files = self.files();
+        let mut live = self.lock();
+        // Native handle IDs (and thus Hash) expire with the torrent. Unindex first,
+        // keeping registration and alert delivery excluded until removal completes.
+        let state = live.remove(h);
+        if let Err(e) = manager.session().remove_torrent(h, flags) {
+            if let Some(state) = state {
+                live.insert(h.clone(), state);
+            }
+            return Err(e.into());
+        }
+        drop(live);
+        let _ = self.unlink(id);
+        let _ = std::fs::remove_file(self.path(id).with_extension("fastresume.rejected"));
+        self.changed.notify_all();
+        Ok(())
+    }
+}
+
+impl AlertListener for ResumeWatch {
+    fn types(&self) -> Option<Vec<i32>> {
+        Some(vec![
+            CACHE_FLUSHED_ALERT,
+            TORRENT_FINISHED_ALERT,
+            SAVE_RESUME_DATA_ALERT,
+            SAVE_RESUME_DATA_FAILED_ALERT,
+        ])
+    }
+
+    fn alert(&self, alert: &Alert) {
+        let Some(h) = &alert.torrent else { return };
+        if alert.type_id == CACHE_FLUSHED_ALERT {
+            self.flushed(h);
+            return;
+        }
+        if matches!(alert.kind, AlertKind::TorrentFinished) {
+            self.request(h);
+            return;
+        }
+        let _files = self.files();
+        let id = {
+            let mut live = self.lock();
+            let Some(state) = live.get_mut(h) else { return };
+            if state.discard > 0 {
+                state.discard -= 1;
+                state.pending -= 1;
+                self.changed.notify_all();
+                return;
+            }
+            state.id.clone()
+        };
+        if let AlertKind::SaveResumeData { params } = &alert.kind {
+            let result = params
+                .write_resume_data()
+                .map_err(FwError::from)
+                .and_then(|data| write_atomic(&self.path(&id), &data, true));
+            if let Err(e) = result {
+                eprintln!("fw daemon: saving resume data for {id}: {e}");
+            }
+        } else {
+            eprintln!("fw daemon: libtorrent could not save resume data for {id}");
+        }
+        if let Some(state) = self.lock().get_mut(h) {
+            state.pending = state.pending.saturating_sub(1);
+            self.changed.notify_all();
+        }
+    }
+}
+
 /// The running engine.
 pub struct Engine {
     home: Home,
@@ -336,6 +552,7 @@ pub struct Engine {
     started: Instant,
     vpn_blocked: AtomicBool,
     flushes: Arc<FlushWatch>,
+    snapshots: Arc<ResumeWatch>,
 }
 
 impl Engine {
@@ -350,7 +567,15 @@ impl Engine {
         let manager = SessionManager::start(&settings_pack(&s)?)?;
         let flushes = Arc::new(FlushWatch::default());
         manager.add_listener(flushes.clone());
+        let snapshots = Arc::new(ResumeWatch {
+            dir: home.transfers_dir(),
+            live: Mutex::default(),
+            files: Mutex::new(()),
+            changed: Condvar::new(),
+        });
+        manager.add_listener(snapshots.clone());
         let engine = Engine {
+            snapshots,
             home,
             settings: Mutex::new(s),
             manager: RwLock::new(Some(manager)),
@@ -425,20 +650,39 @@ impl Engine {
                 eprintln!("fw daemon: skipping unreadable record {}", path.display());
                 continue;
             };
-            let torrent = self.torrent_path(&id);
-            let params = if torrent.is_file() {
-                AddTorrentParams::from_file(&torrent)
-            } else {
-                AddTorrentParams::from_magnet(&record.magnet)
-            };
-            let result = params.map_err(FwError::from).and_then(|mut p| {
+            let add = |mut p: AddTorrentParams, paused: bool| {
                 p.set_save_path(&record.save_dir.to_string_lossy())?;
-                if record.paused {
-                    let flags = (p.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED;
-                    p.set_flags(flags);
+                let flags = if paused {
+                    (p.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED
+                } else {
+                    (p.flags() | TorrentFlags::AUTO_MANAGED) & !TorrentFlags::PAUSED
+                };
+                p.set_flags(flags);
+                self.with(|m| self.snapshots.add(m, &p))
+            };
+            let path = self.snapshots.path(&id);
+            if path.is_file() {
+                if let Some(params) = self.snapshots.load(&id) {
+                    // Consume before starting: a crash must never hide newer pieces on disk.
+                    if !record.paused
+                        && let Err(e) = self.snapshots.unlink(&id)
+                    {
+                        eprintln!("fw daemon: could not invalidate {id}: {e}");
+                        // Keep the transfer visible but do not advance behind a stale map.
+                        if add(params, true).is_ok() {
+                            continue;
+                        }
+                    } else if add(params, record.paused).is_ok() {
+                        continue;
+                    }
                 }
-                self.with(|m| Ok(m.session().add_torrent(&p)?))
-            });
+                eprintln!("fw daemon: rejected resume data for {id}; using original source");
+                let _ = std::fs::rename(&path, path.with_extension("fastresume.rejected"));
+            }
+            let result = AddTorrentParams::from_file(self.torrent_path(&id))
+                .or_else(|_| AddTorrentParams::from_magnet(&record.magnet))
+                .map_err(FwError::from)
+                .and_then(|p| add(p, record.paused));
             if let Err(e) = result {
                 eprintln!("fw daemon: could not restore {id}: {e}");
             }
@@ -542,7 +786,7 @@ impl Engine {
                 added_at: now_secs(),
             },
         )?;
-        let handle = match self.with(|m| Ok(m.session().add_torrent(&params)?)) {
+        let handle = match self.with(|m| self.snapshots.add(m, &params)) {
             Ok(h) => h,
             Err(e) => {
                 // Nothing to restore at the next start for a transfer that was never added.
@@ -672,7 +916,7 @@ impl Engine {
     }
 
     /// Pauses a transfer: auto-management off first (or libtorrent's queue would resume it),
-    /// then pause, as FrostWire for Desktop does.
+    /// then pause and wait up to five seconds for a resume snapshot.
     ///
     /// # Errors
     /// As [`Engine::get`], and [`ErrorCode::Engine`].
@@ -682,16 +926,19 @@ impl Engine {
         h.pause()?;
         let t = transfer_of(&h)?;
         self.set_paused_record(&t.id, true);
+        self.snapshots.request(&h);
+        self.snapshots.wait(Some(&h));
         Ok(t)
     }
 
-    /// Resumes a transfer: auto-management back on, then resume.
+    /// Invalidates the paused snapshot before re-enabling auto-management and resuming.
     ///
     /// # Errors
-    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    /// As [`Engine::get`], plus [`ErrorCode::Io`] if a stale snapshot cannot be removed.
     pub fn resume(&self, id: &str) -> Result<Transfer> {
         self.vpn_guard()?;
         let h = self.find(id)?;
+        self.snapshots.invalidate(&h)?;
         h.set_flags(TorrentFlags::AUTO_MANAGED)?;
         h.resume()?;
         let t = transfer_of(&h)?;
@@ -699,7 +946,7 @@ impl Engine {
         Ok(t)
     }
 
-    /// Removes a transfer, optionally with its files.
+    /// Removes a transfer and its resume snapshot, optionally deleting payload files.
     ///
     /// # Errors
     /// As [`Engine::get`], and [`ErrorCode::Engine`].
@@ -711,7 +958,7 @@ impl Engine {
         } else {
             RemoveFlags::NONE
         };
-        self.with(|m| Ok(m.session().remove_torrent(&h, flags)?))?;
+        self.with(|m| self.snapshots.remove(m, &h, &t.id, flags))?;
         let _ = std::fs::remove_file(self.record_path(&t.id));
         let _ = std::fs::remove_file(self.torrent_path(&t.id));
         Ok(RemoveResult {
@@ -770,7 +1017,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Stops the session. Safe to call more than once.
+    /// Requests snapshots and waits up to five seconds for the batch before stopping.
+    /// Safe to call more than once.
     pub fn shutdown(&self) {
         let manager = self
             .manager
@@ -778,6 +1026,12 @@ impl Engine {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
         if let Some(m) = manager {
+            // Freeze downloads before requesting the final batch.
+            let _ = m.session().pause();
+            for h in m.session().torrents() {
+                self.snapshots.request(&h);
+            }
+            self.snapshots.wait(None);
             m.stop();
         }
     }

@@ -4,6 +4,9 @@ UNRELEASED 0.1.0
  - feature: fw, FrostWire for the command line and for AI agents. A background engine
    (fw start/stop/status) owns the libtorrent session (frostwire-rlibtorrent 0.2.1) and keeps
    transfers going between commands and across restarts.
+ - feature: save fast-resume data on pause, stop and completion so restarts can skip
+   full file checks. Recheck after an interrupted download.
+ - tests: verify download --wait returns on cache flush before the 15-second timeout.
  - feature: fw download takes a magnet link, an info hash, a .torrent URL or a .torrent file,
    with --peer, --dir, --paused and --wait; fw transfers, show, pause, resume, remove.
  - feature: --json on every command: one envelope on stdout, stable error codes, distinct

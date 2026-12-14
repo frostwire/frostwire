@@ -218,12 +218,24 @@ pub fn write_atomic(path: &Path, bytes: &[u8], private: bool) -> Result<()> {
     let _ = private;
     let what = format!("writing {}", path.display());
     let mut file = options.open(&tmp).map_err(|e| FwError::io(&what, &e))?;
-    file.write_all(bytes)
-        .and_then(|()| file.sync_all())
-        .map_err(|e| FwError::io(&what, &e))?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        FwError::io(&what, &e)
-    })
+    written
+        .and_then(|()| std::fs::rename(&tmp, path))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            FwError::io(&what, &e)
+        })?;
+    sync_parent(path);
+    Ok(())
+}
+
+/// Best effort: not all filesystems support syncing directory entries.
+pub(crate) fn sync_parent(path: &Path) {
+    #[cfg(not(unix))]
+    let _ = path;
+    #[cfg(unix)]
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::File::open(dir).and_then(|file| file.sync_all());
+    }
 }
