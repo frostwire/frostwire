@@ -175,6 +175,15 @@ public final class ResourceManager {
   static final List<String> SEARCH_RESULT_ROW_THEME_IMAGES = List.of("frosthires");
 
   /**
+   * Theme images the first search tab and the Library table read on the EDT: the cancel icons of
+   * the search tab (CancelSearchIconProxy.updateTheme, built with every SearchResultDisplayer), and
+   * "lime", which NamedMediaType answers as the icon of the any-type media type and so of every
+   * Library row whose extension has no media type of its own (Icebase #dbb08378eb7a, #2d57485335b2,
+   * build 340: both read from the jar on the EDT on 2-4 CPU machines).
+   */
+  static final List<String> SEARCH_TAB_THEME_IMAGES = List.of("kill", "kill_on", "lime");
+
+  /**
    * The buttons of the search results' button row (SearchButtons). The first search built them on
    * the EDT, and each icon was read from the jar and decoded there (Icebase #f071da08eef4,
    * frostwire/frostwire#1486).
@@ -240,11 +249,12 @@ public final class ResourceManager {
   /**
    * Loads {@link #TRAY_THEME_IMAGES}, {@link #ANIMATED_THEME_IMAGES}, {@link
    * #STATUS_BAR_THEME_IMAGES}, {@link #SEARCH_SOURCE_THEME_IMAGES}, {@link
-   * #SEARCH_RESULT_ROW_THEME_IMAGES}, {@link #LIBRARY_TABLE_THEME_IMAGES}, {@link
-   * #LIBRARY_TREE_THEME_IMAGES} and the theme images behind {@link #SEARCH_BUTTON_ICONS}, {@link
-   * #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS} into the theme-image cache. Call it
-   * off the EDT, at startup before the main window is built, so the EDT finds them cached. Only
-   * this synchronized cache is filled; the button icon cache stays EDT-only.
+   * #SEARCH_RESULT_ROW_THEME_IMAGES}, {@link #SEARCH_TAB_THEME_IMAGES}, {@link
+   * #LIBRARY_TABLE_THEME_IMAGES}, {@link #LIBRARY_TREE_THEME_IMAGES} and the theme images behind
+   * {@link #SEARCH_BUTTON_ICONS}, {@link #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS}
+   * into the theme-image cache. Call it off the EDT, at startup before the main window is built, so
+   * the EDT finds them cached. Only this synchronized cache is filled; the button icon cache stays
+   * EDT-only.
    */
   static void preloadStartupThemeImages() {
     for (List<String> names :
@@ -254,6 +264,7 @@ public final class ResourceManager {
             STATUS_BAR_THEME_IMAGES,
             SEARCH_SOURCE_THEME_IMAGES,
             SEARCH_RESULT_ROW_THEME_IMAGES,
+            SEARCH_TAB_THEME_IMAGES,
             LIBRARY_TABLE_THEME_IMAGES,
             LIBRARY_TREE_THEME_IMAGES)) {
       for (String name : names) {

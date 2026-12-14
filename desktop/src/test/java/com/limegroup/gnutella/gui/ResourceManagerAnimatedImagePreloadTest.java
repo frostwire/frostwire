@@ -313,6 +313,38 @@ class ResourceManagerAnimatedImagePreloadTest {
   }
 
   /**
+   * Icebase #dbb08378eb7a and #2d57485335b2 (build 340): a new search tab's cancel icons ("kill",
+   * "kill_on") and the Library row icon of an extension without a media type ("lime", the any-type
+   * icon) were read from the jar and decoded on the EDT. The startup preload loads them.
+   */
+  @Test
+  void theSearchTabAndAnyTypeIconsArePreloadedOffTheEdt() throws Exception {
+    assertEquals(List.of("kill", "kill_on", "lime"), ResourceManager.SEARCH_TAB_THEME_IMAGES);
+    ResourceManager.SEARCH_TAB_THEME_IMAGES.forEach(ResourceManager::forgetThemeImage);
+
+    Thread worker = new Thread(ResourceManager::preloadStartupThemeImages, "startup");
+    worker.start();
+    worker.join(30_000);
+
+    for (String name : ResourceManager.SEARCH_TAB_THEME_IMAGES) {
+      assertTrue(ResourceManager.isThemeImageCached(name), name + " was not preloaded");
+    }
+    String proxy =
+        java.nio.file.Files.readString(
+                java.nio.file.Path.of(
+                    "src/main/java/com/limegroup/gnutella/gui/search/CancelSearchIconProxy.java"))
+            .replaceAll("\\s+", "");
+    assertTrue(proxy.contains("getThemeImage(\"kill\")"), "update the preload list");
+    assertTrue(proxy.contains("getThemeImage(\"kill_on\")"), "update the preload list");
+    assertTrue(
+        java.nio.file.Files.readString(
+                java.nio.file.Path.of(
+                    "src/main/java/com/limegroup/gnutella/gui/search/NamedMediaType.java"))
+            .contains("getThemeImage(\"lime\")"),
+        "NamedMediaType no longer asks for lime: update the preload list");
+  }
+
+  /**
    * Icebase #5ecd974a33c7: the first search painted a torrent result's Name icon on the EDT, which
    * read "frosthires" from the jar there. The startup preload loads it.
    */
