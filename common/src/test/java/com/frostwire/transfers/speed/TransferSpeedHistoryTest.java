@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Test;
 
 class TransferSpeedHistoryTest {
@@ -277,6 +278,11 @@ class TransferSpeedHistoryTest {
                   }
                   h.markers();
                   h.oldestMillis();
+                  // Every method locks the history and a Java monitor is not fair: a reader that
+                  // re-enters at once can keep the writer out for most of its 200 000 turns, and on
+                  // a loaded 2-CPU CI runner the test timed out (60 s). The graph reads once a
+                  // second; reading every 100 microseconds is still far faster than that.
+                  LockSupport.parkNanos(100_000);
                 }
               } catch (Throwable t) {
                 failure.set(t);
