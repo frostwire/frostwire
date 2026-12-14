@@ -443,32 +443,48 @@ public final class JdkWarmUp {
    * MagnetClipboardListener, in its static instance). Thread.start can wait on a starved machine,
    * so whichever thread first touches one of these must not be the EDT (Icebase #f9e369be3727,
    * build 340: BackgroundExecutorService; frostwire/frostwire#1700 for the rest). {@link
-   * #initializeExecutorHolders} initializes them on the startup thread before the main window is
-   * built. None of their static initializers creates a Swing component or needs the EDT.
-   * BackgroundExecutorService is in {@link #SPLASH_CLASSES_TO_INITIALIZE} (the splash needs it
-   * first); {@code WarmExecutorHoldersTest} requires every class that calls {@code
-   * WarmExecutors.serialQueue/pool} to be here or in its explicit exemptions.
+   * #initializeExecutorHolders} and {@link #initializeTranslatedExecutorHolders} initialize them on
+   * the startup thread before the main window is built. None of their static initializers creates a
+   * Swing component or needs the EDT. BackgroundExecutorService is in {@link
+   * #SPLASH_CLASSES_TO_INITIALIZE} (the splash needs it first); {@code WarmExecutorHoldersTest}
+   * requires every class that calls {@code WarmExecutors.serialQueue/pool} to be here or in its
+   * explicit exemptions.
    */
   static final List<String> EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE =
       List.of(
-          "com.limegroup.gnutella.gui.search.SearchMediator",
           "com.frostwire.gui.library.LibraryUtils",
           "com.frostwire.gui.components.transfers.TransferDetailFiles",
           "com.frostwire.gui.bittorrent.BittorrentDownload",
           "com.frostwire.gui.theme.SkinFileChooserUI",
           "com.frostwire.gui.theme.BaseFileChooserUI",
           "com.limegroup.gnutella.gui.NativeFolderChooser$Worker",
+          "com.limegroup.gnutella.gui.NativeFileIconController$LookupQueue",
           "com.limegroup.gnutella.gui.util.DesktopParallelExecutor",
           "com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService",
           "com.limegroup.gnutella.gui.search.MagnetClipboardListener");
 
   /**
-   * Initializes {@link #EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE}; call it off the EDT, after the
-   * setup wizard (SearchMediator's static strings are translated when it is initialized) and before
-   * the main window is built.
+   * Executor holders whose static initializer also translates strings: initialized after the setup
+   * wizard, where the user may pick the language, but before the main window is built.
+   */
+  static final List<String> TRANSLATED_EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE =
+      List.of("com.limegroup.gnutella.gui.search.SearchMediator");
+
+  /**
+   * Initializes {@link #EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE}; call it off the EDT, early, before
+   * the setup wizard: on a first run the wizard starts BackgroundQueuedExecutorService and opens
+   * the folder chooser on the EDT.
    */
   public static void initializeExecutorHolders() {
     initializeClasses(EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE);
+  }
+
+  /**
+   * Initializes {@link #TRANSLATED_EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE}; call it off the EDT
+   * after the setup wizard and before the main window is built.
+   */
+  public static void initializeTranslatedExecutorHolders() {
+    initializeClasses(TRANSLATED_EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE);
   }
 
   /** The classes {@link #initializeSplashClasses} initializes: Windows-only ones too if asked. */

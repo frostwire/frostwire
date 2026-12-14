@@ -90,7 +90,16 @@ public class NativeFileIconController implements FileIconController {
    * worker never times out: an idle queue would make the next paint start a thread.
    */
   static Executor newLookupQueue() {
-    return WarmExecutors.serialQueue("IconLoader");
+    return LookupQueue.INSTANCE;
+  }
+
+  /**
+   * The queue's holder: IconManager builds the controller on the EDT, and starting the worker there
+   * stalled like Icebase #f9e369be3727. JdkWarmUp initializes this class on the startup thread
+   * (frostwire/frostwire#1700), so the EDT finds the thread already running.
+   */
+  private static final class LookupQueue {
+    static final Executor INSTANCE = WarmExecutors.serialQueue("IconLoader");
   }
 
   /** Returns true if loading succeeded and the view hasn't screwed up. */

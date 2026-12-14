@@ -396,6 +396,9 @@ final class Initializer {
     // on a 2-CPU machine the EDT reached the SchemaBox first and decoded the PNGs itself (Icebase
     // #7e027a9f130e and #e623f2f7e124, build 339).
     NamedMediaType.preloadLibraryIcons();
+    // The executors that start a thread in their static initializer: start them here, not on the
+    // EDT that first touches them, the setup wizard or the main window (frostwire/frostwire#1700).
+    JdkWarmUp.initializeExecutorHolders();
     // Pre-load locales to avoid EDT violations when locales are later accessed on the EDT.
     // This must be done before SetupManager creates the LanguagePanel
     LanguageUtils.preloadLocales();
@@ -438,9 +441,9 @@ final class Initializer {
   /** Loads the UI. */
   private void loadUI() {
     GUIMediator.setSplashScreenString(I18n.tr("Loading User Interface..."));
-    // The executors that start a thread in their static initializer: start them here, not on the
-    // EDT as the main window first touches them (frostwire/frostwire#1700).
-    JdkWarmUp.initializeExecutorHolders();
+    // SearchMediator's executor, started here and not on the EDT (frostwire/frostwire#1700); it
+    // waits for the wizard because its static strings are translated when it is initialized.
+    JdkWarmUp.initializeTranslatedExecutorHolders();
     GUIMediator.safeInvokeAndWait(GUIMediator::instance);
     GUIMediator.setSplashScreenString(I18n.tr("Loading Core Components..."));
   }
