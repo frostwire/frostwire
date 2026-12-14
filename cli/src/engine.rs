@@ -184,7 +184,10 @@ impl Records {
 /// The priorities `--only` patterns give the files of `info`; `None` when no file matches.
 fn only_priorities(patterns: &[String], info: &rlibtorrent::TorrentInfo) -> Option<Vec<u8>> {
     let files = info.files();
-    let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    let paths: Vec<String> = files
+        .iter()
+        .map(|f| crate::files::portable_path(&f.path))
+        .collect();
     let mut priorities = crate::files::select(patterns, &paths);
     for (p, f) in priorities.iter_mut().zip(&files) {
         if f.flags & rlibtorrent::files::FLAG_PAD_FILE != 0 {
@@ -1094,7 +1097,7 @@ impl Engine {
             .map(|(i, f)| {
                 TransferFile::new(
                     i,
-                    f.path,
+                    crate::files::portable_path(&f.path),
                     f.size,
                     progress.get(i).copied().unwrap_or(0),
                     priorities.get(i).copied().unwrap_or(4),
@@ -1140,7 +1143,10 @@ impl Engine {
             .with_hint("try again once `fw files <id>` lists the files, or add it with --only"));
         };
         let files = info.files();
-        let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        let paths: Vec<String> = files
+            .iter()
+            .map(|f| crate::files::portable_path(&f.path))
+            .collect();
         let selectable: Vec<bool> = files
             .iter()
             .map(|f| f.flags & rlibtorrent::files::FLAG_PAD_FILE == 0)

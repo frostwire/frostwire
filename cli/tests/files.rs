@@ -35,6 +35,17 @@ fn a_pattern_matches_the_path_or_the_name() {
 }
 
 #[test]
+fn windows_paths_become_portable_before_matching() {
+    // libtorrent reports `\` separators on Windows (frostwire CI, af71d9a1f).
+    let paths: Vec<String> = ["album\\one.bin", "album\\two.bin"]
+        .iter()
+        .map(|p| frostwire::files::portable_path(p))
+        .collect();
+    assert_eq!(select(&["two.*".into()], &paths), vec![0, 4]);
+    assert_eq!(select(&["album/*".into()], &paths), vec![4, 4]);
+}
+
+#[test]
 fn only_selects_matching_files_and_skips_the_rest() {
     let paths = ["A/one.bin", "A/two.bin", "A/notes.txt"];
     assert_eq!(select(&["*.bin".into()], &paths), vec![4, 4, 0]);

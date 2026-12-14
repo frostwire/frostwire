@@ -145,6 +145,18 @@ pub fn glob_match(pattern: &str, text: &str) -> bool {
     p[pi..].iter().all(|&c| c == '*')
 }
 
+/// A torrent file path with `/` separators, whatever the platform: libtorrent reports
+/// `album\\one.bin` on Windows, and patterns, reports and docs all use `/`.
+///
+/// ```
+/// assert_eq!(frostwire::files::portable_path("album\\cd 1\\one.bin"), "album/cd 1/one.bin");
+/// assert_eq!(frostwire::files::portable_path("album/one.bin"), "album/one.bin");
+/// ```
+#[must_use]
+pub fn portable_path(path: &str) -> String {
+    path.replace('\\', "/")
+}
+
 /// Whether `pattern` matches the file at `path`: its whole path or its name.
 ///
 /// ```
