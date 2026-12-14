@@ -144,7 +144,7 @@ class NativeFileIconControllerTest {
    */
   @Test
   void theLookupQueueRunsOffTheEdtOnEveryPlatform() throws Exception {
-    Executor queue = NativeFileIconController.newLookupQueue();
+    Executor queue = NativeFileIconController.lookupQueue();
     AtomicReference<Boolean> onEdt = new AtomicReference<>();
     CountDownLatch ran = new CountDownLatch(1);
     queue.execute(

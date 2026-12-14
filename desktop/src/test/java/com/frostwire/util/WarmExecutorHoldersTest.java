@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -34,10 +35,7 @@ class WarmExecutorHoldersTest {
       Pattern.compile("WarmExecutors\\s*\\.\\s*(serialQueue|pool)\\(");
 
   /** Classes that call WarmExecutors but need no startup initialization, each with its reason. */
-  private static final Map<String, String> EXEMPT =
-      Map.of(
-          "com.limegroup.gnutella.gui.ShellFolderWarmUp",
-          "ShellFolderWarmUp.prepareAtStartup() runs on the startup thread");
+  private static final Map<String, String> EXEMPT = Map.of();
 
   /** The thread each listed holder starts, by the name its WarmExecutors call gives it. */
   private static final List<String> THREAD_NAMES =
@@ -49,6 +47,7 @@ class WarmExecutorHoldersTest {
           "FileChooserDirectoryDisplayLoader",
           "NativeFolderPicker",
           "IconLoader",
+          "ShellFolderWarmUp",
           "DesktopParallelExecutor",
           "BackgroundQueuedExecutor",
           "clipboard parser",
@@ -82,19 +81,49 @@ class WarmExecutorHoldersTest {
     }
   }
 
+  /**
+   * Runs in a fresh JVM: in the shared test JVM another test may already have started a queue's
+   * thread, which would make the check pass without the initialization.
+   */
   @Test
-  void initializingTheHoldersStartsEveryWorkerThread() {
-    JdkWarmUp.initializeExecutorHolders();
-    JdkWarmUp.initializeTranslatedExecutorHolders();
+  void initializingTheHoldersStartsEveryWorkerThread() throws Exception {
+    Process process =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djava.awt.headless=true",
+                "-cp",
+                System.getProperty("java.class.path"),
+                Probe.class.getName())
+            .redirectErrorStream(true)
+            .start();
+    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    assertTrue(process.waitFor(60, TimeUnit.SECONDS), output);
+    assertTrue(output.contains("before=[]"), "no worker exists before the holders: " + output);
+    assertTrue(output.contains("missing=[]"), "workers missing after the holders: " + output);
+  }
 
-    Set<String> alive = new HashSet<>();
-    for (Thread t : Thread.getAllStackTraces().keySet()) {
-      if (t.isAlive()) {
-        alive.add(t.getName());
-      }
+  /** Main of the fresh JVM: which holder threads are alive before and after the initialization. */
+  public static final class Probe {
+    public static void main(String[] args) {
+      System.out.println("before=" + present());
+      JdkWarmUp.initializeExecutorHolders();
+      JdkWarmUp.initializeTranslatedExecutorHolders();
+      List<String> missing = new ArrayList<>(THREAD_NAMES);
+      missing.removeAll(present());
+      System.out.println("missing=" + missing);
+      System.exit(0);
     }
-    for (String name : THREAD_NAMES) {
-      assertTrue(alive.contains(name), "no live thread named " + name);
+
+    private static List<String> present() {
+      Set<String> alive = new HashSet<>();
+      for (Thread t : Thread.getAllStackTraces().keySet()) {
+        if (t.isAlive()) {
+          alive.add(t.getName());
+        }
+      }
+      List<String> present = new ArrayList<>(THREAD_NAMES);
+      present.retainAll(alive);
+      return present;
     }
   }
 

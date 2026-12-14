@@ -148,6 +148,13 @@ public class NamedMediaType implements IconAndNameHolder, Comparable<NamedMediaT
     return _icon;
   }
 
+  /** Forgets every cached instance, and with it every loaded icon, so a test starts fresh. */
+  static void forgetCachedTypesForTests() {
+    synchronized (CACHED_TYPES) {
+      CACHED_TYPES.clear();
+    }
+  }
+
   /** Whether {@link #getIcon()} already loaded the icon. */
   boolean isIconLoaded() {
     return _icon != null;

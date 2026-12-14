@@ -66,7 +66,7 @@ public class NativeFileIconController implements FileIconController {
     this(
         getNativeFileView(),
         UISettings.PRELOAD_NATIVE_ICONS.getValue(),
-        newLookupQueue(),
+        lookupQueue(),
         new BasicFileIconController()::getIconForExtension);
   }
 
@@ -89,7 +89,7 @@ public class NativeFileIconController implements FileIconController {
    * The single background thread that runs native icon lookups. Paints feed it from the EDT, so its
    * worker never times out: an idle queue would make the next paint start a thread.
    */
-  static Executor newLookupQueue() {
+  static Executor lookupQueue() {
     return LookupQueue.INSTANCE;
   }
 

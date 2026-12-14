@@ -459,6 +459,7 @@ public final class JdkWarmUp {
           "com.frostwire.gui.theme.BaseFileChooserUI",
           "com.limegroup.gnutella.gui.NativeFolderChooser$Worker",
           "com.limegroup.gnutella.gui.NativeFileIconController$LookupQueue",
+          "com.limegroup.gnutella.gui.ShellFolderWarmUp",
           "com.limegroup.gnutella.gui.util.DesktopParallelExecutor",
           "com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService",
           "com.limegroup.gnutella.gui.search.MagnetClipboardListener");

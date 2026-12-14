@@ -37,12 +37,20 @@ class EdtFedQueuesStayWarmTest {
     queues.put(
         "IconLoader",
         (Executor)
-            staticMethod("com.limegroup.gnutella.gui.NativeFileIconController", "newLookupQueue"));
+            staticMethod("com.limegroup.gnutella.gui.NativeFileIconController", "lookupQueue"));
     queues.put(
         "FileChooserDirectoryDisplayLoader",
         (Executor)
             staticField("com.frostwire.gui.theme.BaseFileChooserUI", "DIRECTORY_DISPLAY_LOADER"));
     queues.put("LibraryUtils-Executor", LibraryUtils.getExecutor());
+    // Fed on every window activation; its owner is a singleton, so read the queue off the instance.
+    Object listener =
+        Class.forName("com.limegroup.gnutella.gui.search.MagnetClipboardListener")
+            .getMethod("getInstance")
+            .invoke(null);
+    Field parser = listener.getClass().getDeclaredField("clipboardParser");
+    parser.setAccessible(true);
+    queues.put("clipboard parser", (Executor) parser.get(listener));
 
     Map<String, Thread> before = new LinkedHashMap<>();
     for (Map.Entry<String, Executor> queue : queues.entrySet()) {
@@ -56,20 +64,6 @@ class EdtFedQueuesStayWarmTest {
       assertTrue(worker.isAlive(), queue.getKey() + "'s worker must survive an idle gap");
       assertSame(worker, workerOf(queue.getValue()), queue.getKey());
     }
-  }
-
-  /**
-   * The clipboard parser is fed on every window activation. Source check: the listener's class
-   * reads the system clipboard when it loads, which a headless test JVM can't.
-   */
-  @Test
-  void theClipboardParserKeepsItsWorker() throws Exception {
-    String source =
-        java.nio.file.Files.readString(
-                java.nio.file.Path.of(
-                    "src/main/java/com/limegroup/gnutella/gui/search/MagnetClipboardListener.java"))
-            .replaceAll("\\s+", "");
-    assertTrue(source.contains("clipboardParser=WarmExecutors.serialQueue(\"clipboardparser\")"));
   }
 
   private static Object staticMethod(String className, String name) throws Exception {
