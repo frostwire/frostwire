@@ -647,7 +647,7 @@ impl Engine {
     ///
     /// libtorrent posts "finished" while the last blocks can still sit in its write cache, so a
     /// caller that reads the files right away may find them empty (seen on Windows). This asks
-    /// for a flush and waits, up to [`SETTLE_TIMEOUT`], for libtorrent to confirm it.
+    /// for a flush and waits, up to 15 seconds, for libtorrent to confirm it.
     ///
     /// # Errors
     /// As [`Engine::get`].
