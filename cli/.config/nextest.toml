@@ -1,0 +1,4 @@
+# Used by the Windows CI job. A test that runs longer than 3 x 60 s is killed and reported.
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 3 }
+fail-fast = false

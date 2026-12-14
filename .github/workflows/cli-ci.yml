@@ -56,6 +56,7 @@ jobs:
   # from vcpkg (static libraries, dynamic CRT, as Rust's MSVC target links).
   windows:
     runs-on: windows-latest
+    timeout-minutes: 60
     env:
       VCPKG_TRIPLET: x64-windows-static-md
     steps:
@@ -75,7 +76,13 @@ jobs:
         with:
           workspaces: cli
       - run: cargo clippy --release --all-targets --all-features --locked -- -D warnings
-      - run: cargo test --release --all-features --locked
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      # nextest prints each test as it finishes and kills one that hangs (slow-timeout in
+      # cli/.config/nextest.toml); a plain `cargo test` hung the job for hours with no log.
+      - run: cargo nextest run --release --all-features --locked --no-fail-fast
+      - run: cargo test --release --all-features --locked --doc
 
   msrv:
     runs-on: ubuntu-24.04
