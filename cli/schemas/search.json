@@ -64,7 +64,7 @@
       "type": "object",
       "properties": {
         "engine": {
-          "description": "The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`).",
+          "description": "The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`).",
           "type": "string"
         },
         "name": {
@@ -78,7 +78,7 @@
           "minimum": 0
         },
         "seeds": {
-          "description": "Seeds the engine reports.",
+          "description": "Seeds the engine reports (0 when it reports none: the Internet Archive's torrents are\nweb-seeded by archive.org).",
           "type": "integer",
           "format": "uint64",
           "minimum": 0

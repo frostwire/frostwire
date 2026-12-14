@@ -9,12 +9,13 @@
 //! results are merged, duplicates (same info hash) dropped, and sorted by seeds.
 //!
 //! Ported so far: **`ApiBay`** (The Pirate Bay's JSON API), **`TorrentsCSV`**, **Knaben** (a
-//! JSON API over many trackers, queried with a POST) and **Nyaa** (its RSS feed). The rest of
+//! JSON API over many trackers, queried with a POST), **Nyaa** (its RSS feed) and the
+//! **Internet Archive** (its advanced search, which gives each item's info hash). The rest of
 //! desktop's engines are listed in `docs/ROADMAP.md`.
 //!
 //! Each engine's base URL can be replaced with an environment variable
 //! (`FW_SEARCH_APIBAY_URL`, `FW_SEARCH_TORRENTSCSV_URL`, `FW_SEARCH_KNABEN_URL`,
-//! `FW_SEARCH_NYAA_URL`) to use a mirror.
+//! `FW_SEARCH_NYAA_URL`, `FW_SEARCH_ARCHIVE_URL`) to use a mirror.
 //!
 //! ```
 //! use frostwire::search::Engine;
@@ -46,13 +47,14 @@ pub const MAX_BODY: u64 = 8 * 1024 * 1024;
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SearchResult {
-    /// The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`).
+    /// The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`).
     pub engine: String,
     /// The torrent's name.
     pub name: String,
     /// Size in bytes (0 when unknown).
     pub size_bytes: u64,
-    /// Seeds the engine reports.
+    /// Seeds the engine reports (0 when it reports none: the Internet Archive's torrents are
+    /// web-seeded by archive.org).
     pub seeds: u64,
     /// The info hash, lower-case hex.
     pub info_hash: String,
@@ -103,15 +105,18 @@ pub enum Engine {
     Knaben,
     /// Nyaa's RSS feed (`nyaa.si`).
     Nyaa,
+    /// The Internet Archive's advanced search (`archive.org`).
+    InternetArchive,
 }
 
 impl Engine {
     /// Every engine, in the default order.
-    pub const ALL: [Engine; 4] = [
+    pub const ALL: [Engine; 5] = [
         Engine::ApiBay,
         Engine::TorrentsCsv,
         Engine::Knaben,
         Engine::Nyaa,
+        Engine::InternetArchive,
     ];
 
     /// The engine's name.
@@ -126,6 +131,7 @@ impl Engine {
             Engine::TorrentsCsv => "torrentscsv",
             Engine::Knaben => "knaben",
             Engine::Nyaa => "nyaa",
+            Engine::InternetArchive => "archive",
         }
     }
 
@@ -147,6 +153,7 @@ impl Engine {
             Engine::TorrentsCsv => ("FW_SEARCH_TORRENTSCSV_URL", "https://torrents-csv.com"),
             Engine::Knaben => ("FW_SEARCH_KNABEN_URL", "https://api.knaben.org"),
             Engine::Nyaa => ("FW_SEARCH_NYAA_URL", "https://nyaa.si"),
+            Engine::InternetArchive => ("FW_SEARCH_ARCHIVE_URL", "https://archive.org"),
         };
         std::env::var(var)
             .ok()
@@ -170,6 +177,10 @@ impl Engine {
             Engine::TorrentsCsv => format!("{}/service/search?q={q}&size=50", self.base_url()),
             Engine::Knaben => format!("{}/v1", self.base_url()),
             Engine::Nyaa => format!("{}/?page=rss&f=0&c=0_0&q={q}", self.base_url()),
+            Engine::InternetArchive => format!(
+                "{}/advancedsearch.php?q={q}{ARCHIVE_FIELDS}&rows={ARCHIVE_MAX}&output=json",
+                self.base_url()
+            ),
         }
     }
 
@@ -201,7 +212,7 @@ impl Engine {
                 })
                 .to_string(),
             ),
-            Engine::ApiBay | Engine::TorrentsCsv | Engine::Nyaa => None,
+            Engine::ApiBay | Engine::TorrentsCsv | Engine::Nyaa | Engine::InternetArchive => None,
         }
     }
 
@@ -222,6 +233,7 @@ impl Engine {
             Engine::ApiBay => parse_apibay(&root),
             Engine::TorrentsCsv => parse_torrentscsv(&root),
             Engine::Knaben => parse_knaben(&root),
+            Engine::InternetArchive => parse_archive(&root),
             Engine::Nyaa => Vec::new(),
         }
     }
@@ -341,6 +353,72 @@ const KNABEN_MAX: usize = 50;
 
 /// The most results kept from Nyaa's feed (one page).
 const NYAA_MAX: usize = 75;
+
+/// The most items asked of the Internet Archive, as desktop asks for.
+const ARCHIVE_MAX: usize = 50;
+
+/// The advanced-search fields `fw` reads (`fl[]=...`, brackets encoded).
+const ARCHIVE_FIELDS: &str = "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=btih\
+&fl%5B%5D=item_size&fl%5B%5D=publicdate";
+
+/// archive.org's own trackers, which its torrents announce to.
+const ARCHIVE_TRACKERS: [&str; 2] = [
+    "http://bt1.archive.org:6969/announce",
+    "http://bt2.archive.org:6969/announce",
+];
+
+/// An Internet Archive identifier: letters, digits, `.`, `_` and `-`, at most 100 characters.
+fn is_archive_identifier(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 100
+        && !id.starts_with('.')
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+fn parse_archive(root: &Value) -> Vec<SearchResult> {
+    let Some(rows) = root
+        .get("response")
+        .and_then(|r| r.get("docs"))
+        .and_then(Value::as_array)
+    else {
+        return Vec::new();
+    };
+    rows.iter()
+        .take(ARCHIVE_MAX)
+        .filter_map(|row| {
+            let id = text(row, &["identifier"]).filter(|i| is_archive_identifier(i))?;
+            let hash = text(row, &["btih"])
+                .and_then(|h| parse_info_hash(&h))
+                .filter(|h| h.len() == 40 && h.bytes().any(|b| b != b'0'))?;
+            let name = text(row, &["title"])
+                .filter(|n| !n.trim().is_empty())
+                .unwrap_or_else(|| id.clone());
+            let name = truncate(&name);
+            // Every item's torrent is a folder named after the identifier, so archive.org's
+            // download root is a web seed for it (BEP 19).
+            let magnet = Magnet {
+                info_hash_v1: Some(hash.clone()),
+                name: Some(name.clone()),
+                trackers: ARCHIVE_TRACKERS.iter().map(|t| (*t).to_string()).collect(),
+                web_seeds: vec!["https://archive.org/download/".into()],
+                ..Magnet::default()
+            }
+            .to_uri();
+            Some(SearchResult {
+                engine: Engine::InternetArchive.name().into(),
+                size_bytes: number(row, &["item_size"]),
+                seeds: 0,
+                details_url: Some(format!("https://archive.org/details/{id}")),
+                created_at: text(row, &["publicdate"]).and_then(|d| parse_rfc3339(&d)),
+                info_hash: hash,
+                magnet,
+                name,
+            })
+        })
+        .collect()
+}
 
 fn is_web_url(url: &str) -> bool {
     (url.starts_with("https://") || url.starts_with("http://"))
@@ -573,7 +651,8 @@ fn parse_knaben(root: &Value) -> Vec<SearchResult> {
 /// ```
 #[must_use]
 pub fn merge(mut results: Vec<SearchResult>, limit: usize) -> Vec<SearchResult> {
-    results.sort_by(|a, b| b.seeds.cmp(&a.seeds).then_with(|| a.name.cmp(&b.name)));
+    // Stable: ties keep the order engines gave (relevance), engines in `Engine::ALL` order.
+    results.sort_by_key(|r| std::cmp::Reverse(r.seeds));
     let mut seen = std::collections::HashSet::new();
     results.retain(|r| seen.insert(r.info_hash.clone()));
     results.truncate(limit);

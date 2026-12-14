@@ -121,6 +121,53 @@ fn nyaa_feed_items_are_read_and_bad_items_skipped() {
 }
 
 #[test]
+fn archive_items_are_read_and_bad_items_skipped() {
+    let r = Engine::InternetArchive.parse(&read("archive.json"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(r[0].engine, "archive");
+    assert_eq!(r[0].name, "Blender Foundation (All Movies on DVD!)");
+    assert_eq!(r[0].info_hash, "4109d3dc5f2ce5a9b663989846dd698d7b206e01");
+    assert_eq!(r[0].seeds, 0);
+    assert_eq!(r[0].size_bytes, 1_095_623_147);
+    assert_eq!(r[0].created_at, Some(1_655_033_098));
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://archive.org/details/big-buck-bunny-2000")
+    );
+    let m = frostwire::magnet::Magnet::parse(&r[0].magnet).unwrap();
+    assert_eq!(m.web_seeds, vec!["https://archive.org/download/"]);
+    assert!(m.trackers.iter().all(|t| t.contains(".archive.org:6969")));
+    // No title: the identifier names it. An impossible date is dropped.
+    assert_eq!(r[1].name, "big_buck_bunny_720p_1mb.mp4");
+    assert_eq!(r[1].info_hash, "80bd46f3047cf4d0cc1f78a8b529f86a2d48d606");
+    assert_eq!((r[1].size_bytes, r[1].created_at), (14_457, None));
+    assert_eq!(r[2].name, "evil ]0;x ");
+    assert_eq!(r[2].size_bytes, 0);
+    assert_eq!(Engine::InternetArchive.parse("{}").len(), 0);
+    assert_eq!(
+        Engine::InternetArchive
+            .parse(r#"{"response":{"docs":{}}}"#)
+            .len(),
+        0
+    );
+}
+
+#[test]
+fn ties_keep_the_order_engines_gave() {
+    let mk = |hash: &str, name: &str| SearchResult {
+        info_hash: hash.into(),
+        name: name.into(),
+        seeds: 0,
+        ..SearchResult::example()
+    };
+    let m = merge(
+        vec![mk("a", "zz most relevant"), mk("b", "aa less relevant")],
+        5,
+    );
+    assert_eq!(m[0].info_hash, "a");
+}
+
+#[test]
 fn names_are_cut_at_150_characters() {
     let body = format!(
         r#"[{{"name":"{}","info_hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a"}}]"#,
@@ -150,7 +197,8 @@ fn engines_are_found_by_name() {
     assert_eq!(Engine::from_name(" APIBAY "), Some(Engine::ApiBay));
     assert_eq!(Engine::from_name("Knaben"), Some(Engine::Knaben));
     assert_eq!(Engine::from_name("nyaa"), Some(Engine::Nyaa));
-    assert_eq!(Engine::ALL.len(), 4);
+    assert_eq!(Engine::from_name("archive"), Some(Engine::InternetArchive));
+    assert_eq!(Engine::ALL.len(), 5);
 }
 
 #[test]
@@ -166,6 +214,10 @@ fn fw_search_merges_both_engines_from_a_mirror() {
     );
     server.add("/v1", Page::new("application/json", read("knaben.json")));
     server.add(
+        "/advancedsearch.php?q=sintel%20movie&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=btih&fl%5B%5D=item_size&fl%5B%5D=publicdate&rows=50&output=json",
+        Page::new("application/json", read("archive.json")),
+    );
+    server.add(
         "/?page=rss&f=0&c=0_0&q=sintel%20movie",
         Page::new("application/rss+xml", read("nyaa.xml")),
     );
@@ -176,6 +228,7 @@ fn fw_search_merges_both_engines_from_a_mirror() {
         .env("FW_SEARCH_TORRENTSCSV_URL", server.url("/"))
         .env("FW_SEARCH_KNABEN_URL", server.url(""))
         .env("FW_SEARCH_NYAA_URL", server.url("/"))
+        .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
         .output()
         .unwrap();
     assert!(
@@ -196,9 +249,9 @@ fn fw_search_merges_both_engines_from_a_mirror() {
     unique.dedup();
     assert_eq!(unique.len(), hashes.len(), "one result per hash");
     let engines = v["data"]["engines"].as_array().unwrap();
-    assert_eq!(engines.len(), 4, "{v}");
+    assert_eq!(engines.len(), 5, "{v}");
     assert!(engines.iter().all(|e| e["error"].is_null()), "{v}");
-    for engine in ["knaben", "nyaa"] {
+    for engine in ["knaben", "nyaa", "archive"] {
         assert!(
             results.iter().any(|r| r["engine"] == engine),
             "{engine} merged: {v}"
@@ -233,6 +286,7 @@ fn fw_search_reports_failures() {
             .env("FW_SEARCH_TORRENTSCSV_URL", server.url(""))
             .env("FW_SEARCH_KNABEN_URL", server.url(""))
             .env("FW_SEARCH_NYAA_URL", server.url(""))
+            .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
             .output()
             .unwrap();
         (
@@ -249,6 +303,7 @@ fn fw_search_reports_failures() {
         .env("FW_SEARCH_TORRENTSCSV_URL", server.url(""))
         .env("FW_SEARCH_KNABEN_URL", server.url(""))
         .env("FW_SEARCH_NYAA_URL", server.url(""))
+        .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);

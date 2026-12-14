@@ -16,9 +16,9 @@ The next milestones, in order:
    docs/ENGINEERING.md). Release binaries for macOS (arm64, x86-64), Linux
    (x86-64, arm64) and Windows come after that.
 2. **More search engines,** ported from `common/src/main/java/com/frostwire/search/`. In order of
-   value: Internet Archive, Bitsearch, 1337x, TPB (HTML), torrentz2, SoundCloud,
+   value: Bitsearch, 1337x, TPB (HTML), torrentz2, SoundCloud,
    FrostClick, YouTube and Telluride-backed video search. Each engine gets a fixture test and a
-   fuzzed parser, as ApiBay, TorrentsCSV, Knaben and Nyaa have now. After that, local search over finished
+   fuzzed parser, as ApiBay, TorrentsCSV, Knaben, Nyaa and the Internet Archive have now. After that, local search over finished
    transfers.
 3. **File selection and priorities.** `fw download --only <glob>`, `fw files <id>`,
    `fw priority`, and sequential download for streaming (`--sequential`).
@@ -44,6 +44,7 @@ The next milestones, in order:
 | TorrentsCSV | ported |
 | Knaben (JSON API) | ported |
 | Nyaa (RSS feed) | ported |
-| Internet Archive, Bitsearch, 1337x, TPB (HTML), torrentz2 | to do (item 2) |
+| Internet Archive (advanced search) | ported |
+| Bitsearch, 1337x, TPB (HTML), torrentz2 | to do (item 2) |
 | SoundCloud, FrostClick, YouTube, Telluride search | to do (item 2) |
 | Local search, distributed (IceBridge) search | items 2 and 5 |
