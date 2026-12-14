@@ -175,11 +175,12 @@ public final class ResourceManager {
   static final List<String> SEARCH_RESULT_ROW_THEME_IMAGES = List.of("frosthires");
 
   /**
-   * Theme images the first search tab and the Library table read on the EDT: the cancel icons of
-   * the search tab (CancelSearchIconProxy.updateTheme, built with every SearchResultDisplayer), and
-   * "lime", which NamedMediaType answers as the icon of the any-type media type and so of every
-   * Library row whose extension has no media type of its own (Icebase #dbb08378eb7a, #2d57485335b2,
-   * build 340: both read from the jar on the EDT on 2-4 CPU machines).
+   * Theme images the Search tab and the Library table read on the EDT: the cancel icons of the
+   * search tab (CancelSearchIconProxy.updateTheme, which runs once, from SearchResultDisplayer's
+   * constructor, when the Search tab is shown for the first time), and "lime", which NamedMediaType
+   * answers as the icon of the any-type media type and so of every Library row whose extension has
+   * no media type of its own (Icebase #dbb08378eb7a, #2d57485335b2, build 340: both read from the
+   * jar on the EDT on 2-4 CPU machines).
    */
   static final List<String> SEARCH_TAB_THEME_IMAGES = List.of("kill", "kill_on", "lime");
 

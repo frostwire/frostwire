@@ -329,19 +329,18 @@ class ResourceManagerAnimatedImagePreloadTest {
     for (String name : ResourceManager.SEARCH_TAB_THEME_IMAGES) {
       assertTrue(ResourceManager.isThemeImageCached(name), name + " was not preloaded");
     }
-    String proxy =
-        java.nio.file.Files.readString(
-                java.nio.file.Path.of(
-                    "src/main/java/com/limegroup/gnutella/gui/search/CancelSearchIconProxy.java"))
-            .replaceAll("\\s+", "");
+    // The production code still asks for exactly these names, so the list above is not stale.
+    String proxy = sourceWithoutWhitespace("search/CancelSearchIconProxy.java");
     assertTrue(proxy.contains("getThemeImage(\"kill\")"), "update the preload list");
     assertTrue(proxy.contains("getThemeImage(\"kill_on\")"), "update the preload list");
     assertTrue(
-        java.nio.file.Files.readString(
-                java.nio.file.Path.of(
-                    "src/main/java/com/limegroup/gnutella/gui/search/NamedMediaType.java"))
-            .contains("getThemeImage(\"lime\")"),
+        sourceWithoutWhitespace("search/NamedMediaType.java").contains("getThemeImage(\"lime\")"),
         "NamedMediaType no longer asks for lime: update the preload list");
+  }
+
+  private static String sourceWithoutWhitespace(String guiRelativePath) throws IOException {
+    return Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/", guiRelativePath))
+        .replaceAll("\\s+", "");
   }
 
   /**
