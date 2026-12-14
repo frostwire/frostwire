@@ -438,6 +438,9 @@ final class Initializer {
   /** Loads the UI. */
   private void loadUI() {
     GUIMediator.setSplashScreenString(I18n.tr("Loading User Interface..."));
+    // The executors that start a thread in their static initializer: start them here, not on the
+    // EDT as the main window first touches them (frostwire/frostwire#1700).
+    JdkWarmUp.initializeExecutorHolders();
     GUIMediator.safeInvokeAndWait(GUIMediator::instance);
     GUIMediator.setSplashScreenString(I18n.tr("Loading Core Components..."));
   }

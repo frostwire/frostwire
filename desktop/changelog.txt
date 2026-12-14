@@ -8,6 +8,7 @@ FrostWire 7.2.1 UNRELEASED
    - fix:Help > Send Feedback works again: the old feedback form sent your message to a server that no longer answered, so it was lost; now it opens a new post to @frostwire on X, where we read and answer it. The status bar and Help menu show FrostWire on X (with the new X logo) and Facebook; the Discord and Instagram links are gone
    - fix:starting FrostWire while another FrostWire is already running on the same computer no longer closes without a word (it looked like a crash): a message box, in your language, explains that only one FrostWire can run at a time and that you must close the open one first to start a new one
    - fix:starting FrostWire on a slow computer no longer freezes the splash screen while it starts the background worker thread that loads the splash's icons (the thread now starts before the splash is built)
+   - fix:FrostWire no longer freezes for a moment on slow computers the first time the search, the Library, the transfer details, the file chooser or the clipboard magnet check is used: the background worker threads behind them now start while FrostWire is loading instead of when you first use them (frostwire/frostwire#1700)
    - fix:opening a new search tab, or the Library with files of an unusual type, no longer freezes FrostWire for a moment on slow computers while the tab's cancel icons and the default file icon are read from disk (they now load at startup)
 
 FrostWire 7.2.0 DEC/10/2026

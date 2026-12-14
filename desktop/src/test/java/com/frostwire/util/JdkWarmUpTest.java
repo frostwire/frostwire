@@ -916,11 +916,19 @@ class JdkWarmUpTest {
    * #f9e369be3727). The splash pre-step initializes it on the startup thread instead.
    */
   @Test
-  void theSplashsBackgroundQueueIsInitializedBeforeTheSplash() {
+  void theSplashsBackgroundQueueIsInitializedBeforeTheSplash() throws IOException {
     assertTrue(
         JdkWarmUp.SPLASH_CLASSES_TO_INITIALIZE.contains(
             "com.limegroup.gnutella.gui.util.BackgroundExecutorService"),
         "the background queue's worker thread would be started on the EDT by the splash");
+    // The reason for the entry still holds: the splash schedules on that queue.
+    String splash =
+        Files.readString(
+            Path.of("src/main/java/com/limegroup/gnutella/gui/SplashWindow.java"),
+            StandardCharsets.UTF_8);
+    assertTrue(
+        splash.contains("BackgroundExecutorService.schedule("),
+        "SplashWindow no longer uses BackgroundExecutorService: drop the warm-up entry");
   }
 
   /** Icebase #ef148312442a: Lite reads the installed font list once, off the EDT. */
