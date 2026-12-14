@@ -9,6 +9,10 @@ engines; and the JSON interface with schemas.
 **Fast resume — implemented.** Pause, stop and completion save libtorrent snapshots in
 `transfers/<id>.fastresume`. Valid snapshots skip the full restart recheck.
 
+**File selection — implemented.** `fw download --only <pattern>` and `--sequential`,
+`fw files <id>`, `fw priority <id> <skip|low|normal|high> <number|pattern>...` and
+`fw sequential <id> <on|off>`, all kept across restarts.
+
 The next milestones, in order:
 
 1. **Windows in CI and in releases.** frostwire-rlibtorrent builds on Windows since 0.2.1
@@ -20,19 +24,17 @@ The next milestones, in order:
    FrostClick, YouTube and Telluride-backed video search. Each engine gets a fixture test and a
    fuzzed parser, as ApiBay, TorrentsCSV, Knaben, Nyaa and the Internet Archive have now. After that, local search over finished
    transfers.
-3. **File selection and priorities.** `fw download --only <glob>`, `fw files <id>`,
-   `fw priority`, and sequential download for streaming (`--sequential`).
-4. **Embedded I2P router.** Today fw talks to an external router (i2pd or Java I2P) over SAM.
+3. **Embedded I2P router.** Today fw talks to an external router (i2pd or Java I2P) over SAM.
    An embedded router, as FrostWire desktop and Android are getting, is the next step. The
    settings and JSON already have room for it (`i2p.enabled`, `i2p.host`, `i2p.port`).
-5. **IceBridge node.** `fw icebridge identity` creates and reads the identity. Running a node
+4. **IceBridge node.** `fw icebridge identity` creates and reads the identity. Running a node
    (`fw icebridge start`), together with the distributed search it enables, waits for
    icebridge-rs's node API.
-6. **Events stream.** `fw watch --json` printing one JSON line per state change (added, metadata,
+5. **Events stream.** `fw watch --json` printing one JSON line per state change (added, metadata,
    finished, error), so agents can stop polling `fw transfers`.
-7. **Remote engines.** An optional `--engine host:port` with TLS and the token, to drive a
+6. **Remote engines.** An optional `--engine host:port` with TLS and the token, to drive a
    headless box.
-8. **Formal verification (Anneal).** No candidate today: fw has no integer kernel of the kind
+7. **Formal verification (Anneal).** No candidate today: fw has no integer kernel of the kind
    frostwire-dht verifies (XOR distance, bucket index). The parsers are covered by fuzzing and
    property tests instead. To be revisited if one appears.
 
@@ -47,4 +49,4 @@ The next milestones, in order:
 | Internet Archive (advanced search) | ported |
 | Bitsearch, 1337x, TPB (HTML), torrentz2 | to do (item 2) |
 | SoundCloud, FrostClick, YouTube, Telluride search | to do (item 2) |
-| Local search, distributed (IceBridge) search | items 2 and 5 |
+| Local search, distributed (IceBridge) search | items 2 and 4 |

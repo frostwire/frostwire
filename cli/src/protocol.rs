@@ -82,6 +82,12 @@ pub enum Request {
         /// Add it paused.
         #[serde(default)]
         paused: bool,
+        /// Download only the files matching these patterns (every file when empty).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        only: Vec<String>,
+        /// Download pieces in order.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        sequential: bool,
     },
     /// Lists the transfers (a list of [`crate::transfer::Transfer`]).
     List,
@@ -106,6 +112,27 @@ pub enum Request {
     Resume {
         /// The id or a unique prefix.
         id: String,
+    },
+    /// The files of a transfer ([`crate::files::FilesReport`]).
+    Files {
+        /// The id or a unique prefix.
+        id: String,
+    },
+    /// Sets the priority of some files ([`crate::files::FilesReport`]).
+    Prioritize {
+        /// The id or a unique prefix.
+        id: String,
+        /// The new priority.
+        priority: crate::files::Priority,
+        /// File indexes (as `fw files` shows them) or patterns.
+        files: Vec<String>,
+    },
+    /// Turns in-order download on or off ([`crate::files::FilesReport`]).
+    Sequential {
+        /// The id or a unique prefix.
+        id: String,
+        /// On or off.
+        on: bool,
     },
     /// Removes a transfer ([`crate::engine::RemoveResult`]).
     Remove {

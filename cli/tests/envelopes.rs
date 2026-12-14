@@ -70,6 +70,18 @@ fn the_protocol_round_trips() {
             save_dir: Some("/d".into()),
             peers: vec!["1.2.3.4:5".into()],
             paused: true,
+            only: vec!["*.mkv".into()],
+            sequential: true,
+        },
+        Request::Files { id: "a".into() },
+        Request::Prioritize {
+            id: "a".into(),
+            priority: frostwire::files::Priority::Skip,
+            files: vec!["0".into(), "*.nfo".into()],
+        },
+        Request::Sequential {
+            id: "a".into(),
+            on: true,
         },
     ];
     for r in reqs {
@@ -82,7 +94,10 @@ fn the_protocol_round_trips() {
     }
     let minimal: Request =
         serde_json::from_str(r#"{"op":"add","source":{"magnet":"m"},"save_dir":null}"#).unwrap();
-    assert!(matches!(minimal, Request::Add { paused: false, .. }));
+    assert!(matches!(
+        minimal,
+        Request::Add { paused: false, sequential: false, ref only, .. } if only.is_empty()
+    ));
     let err = Reply::err(FwError::invalid("x"));
     let back: Reply = serde_json::from_str(&serde_json::to_string(&err).unwrap()).unwrap();
     assert_eq!(

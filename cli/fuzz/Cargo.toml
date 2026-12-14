@@ -82,3 +82,10 @@ path = "fuzz_targets/resume_data.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "files"
+path = "fuzz_targets/files.rs"
+test = false
+doc = false
+bench = false

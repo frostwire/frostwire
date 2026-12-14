@@ -24,6 +24,7 @@ use crate::app::{
 };
 use crate::create::TorrentSummary;
 use crate::engine::RemoveResult;
+use crate::files::FilesReport;
 use crate::icebridge::IdentitySummary;
 use crate::output::{Envelope, Failure};
 use crate::search::SearchReport;
@@ -50,6 +51,9 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("pause", of::<Envelope<Transfer>>()),
         ("resume", of::<Envelope<Transfer>>()),
         ("remove", of::<Envelope<RemoveResult>>()),
+        ("files", of::<Envelope<FilesReport>>()),
+        ("priority", of::<Envelope<FilesReport>>()),
+        ("sequential", of::<Envelope<FilesReport>>()),
         ("search", of::<Envelope<SearchReport>>()),
         ("video", of::<Envelope<VideoDownload>>()),
         ("video.info", of::<Envelope<VideoInfo>>()),

@@ -40,7 +40,7 @@ All tests live in `tests/` (house rule: no `#[cfg(test)]` in `src/`):
 
 | Kind | Files |
 |---|---|
-| Module tests through the public API | units, magnet, input, vpn (every case of desktop's `DesktopVPNMonitorWindowsTest`), transfer, settings, envelopes |
+| Module tests through the public API | units, magnet, input, vpn (every case of desktop's `DesktopVPNMonitorWindowsTest`), transfer, settings, envelopes, files (globs, `--only`, `fw priority` targets) |
 | Property tests (proptest) | properties.rs: magnet and percent-coding round trips, size parsing, id resolution, and "never panics" over every text parser |
 | Command line (assert_cmd) | cli.rs: help with examples on every command, usage errors as JSON with exit 2, colors, `fw schema`, engine-required commands with exit 3 |
 | JSON schema snapshots | schemas.rs: `schemas/*.json` must equal the generated schemas (`make schemas` after an intended change) |
@@ -55,6 +55,9 @@ exercise missing metadata, corrupt, oversized and mismatched snapshots and write
 and check that `download --wait` receives the flush before the 15-second timeout. They also
 kill a resumed engine and recover later pieces, remove and re-add just-finished torrents,
 and change a payload byte offline to prove a valid snapshot bypasses full hashing.
+File-selection tests download only the chosen file of a .torrent (and of a magnet, once its
+metadata arrives), change priorities and sequential mode, restart the engine to check that
+they are kept, then want the skipped file again and compare every byte.
 
 Tests never touch the internet. The engine tests turn off DHT, LSD, UPnP and NAT-PMP, and listen
 on 127.0.0.1 only.
@@ -67,9 +70,9 @@ same commit, and never lower one to land a change.
 
 | Metric | Floor | Measured (2026-12-14, macOS) |
 |---|---:|---:|
-| Lines | 92 | 92.51 |
-| Functions | 89 | 90.28 |
-| Regions | 87 | 87.99 |
+| Lines | 92 | 92.50 |
+| Functions | 89 | 90.26 |
+| Regions | 87 | 87.84 |
 
 What is not covered is mostly error paths that need a broken system to reach (no randomness, an
 unwritable home) and the Windows half of `vpn::detect`, which runs only on Windows. The pure
@@ -79,8 +82,9 @@ Windows logic is covered by the ported tests.
 
 `fuzz/` is a cargo-fuzz crate in its own workspace, with these targets: `magnet`, `input`
 (download sources, peers, sizes), `search_json` (every engine's parser, JSON and Nyaa's RSS), `cli_args` (the whole clap
-parser), `vpn_routes`, `i2p_reply`, `protocol` (the engine's JSON lines), `settings`, and
-`resume_data` (libtorrent snapshot reader).
+parser), `vpn_routes`, `i2p_reply`, `protocol` (the engine's JSON lines), `settings`,
+`resume_data` (libtorrent snapshot reader), and `files` (the glob matcher and `fw priority`
+targets over arbitrary paths).
 The resume target uses the same `frostwire-rlibtorrent` version as the CLI to exercise
 snapshot parsing and metadata access directly. Its corpus includes a real, path-redacted
 snapshot. The native library built by `rlibtorrent-sys` has no sanitizer or coverage

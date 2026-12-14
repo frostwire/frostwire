@@ -33,6 +33,8 @@ Examples:
   fw download ./file.torrent --wait          download and wait until it finishes
   fw transfers                               list transfers
   fw pause c12f                              pause by id (any 4+ character prefix)
+  fw files c12f                              list a transfer's files
+  fw download ./show.torrent --only '*.mkv'  download only some files
   fw video https://example.com/watch?v=ID    download a video
   fw create-torrent ./my-album               make a .torrent and a magnet link
   fw settings set download_limit 2M          limit downloads to 2 MiB/s
@@ -92,7 +94,7 @@ pub enum Command {
     Status,
     /// Download a magnet link, an info hash, a .torrent URL or a .torrent file.
     #[command(
-        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600"
+        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads"
     )]
     Download(DownloadArgs),
     /// List the transfers.
@@ -118,6 +120,37 @@ pub enum Command {
     Resume {
         /// The transfer id, or a unique prefix of 4+ characters.
         id: String,
+    },
+    /// List a transfer's files with their progress and priority.
+    #[command(
+        after_help = "Examples:\n  fw files c12f\n  fw --json files c12f | jq '.data.files[] | select(.priority != \"skip\") | .path'"
+    )]
+    Files {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+    },
+    /// Set the priority of some files of a transfer (skip to not download them).
+    #[command(
+        after_help = "Examples:\n  fw priority c12f skip '*.nfo' 'Sample/*'\n  fw priority c12f high 0 3\n  fw priority c12f normal '*'\n\nPriorities: skip, low, normal, high. Files are numbers from `fw files` or patterns\n(case-insensitive; * matches anything, ? one character; a pattern matches a file's path or name)."
+    )]
+    Priority {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+        /// skip, low, normal or high.
+        #[arg(value_parser = parse_priority)]
+        priority: crate::files::Priority,
+        /// File numbers (from `fw files`) or patterns.
+        #[arg(required = true, num_args = 1..)]
+        files: Vec<String>,
+    },
+    /// Download a transfer's pieces in order (to play it while it downloads), or not.
+    #[command(after_help = "Examples:\n  fw sequential c12f on\n  fw sequential c12f off")]
+    Sequential {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+        /// on or off.
+        #[arg(value_parser = parse_on_off, action = clap::ArgAction::Set)]
+        mode: bool,
     },
     /// Remove a transfer (keeps the files unless --delete-files).
     #[command(
@@ -202,6 +235,22 @@ pub struct DownloadArgs {
     /// With --wait: give up after this many seconds (exit status 9).
     #[arg(long, value_name = "SECONDS", requires = "wait")]
     pub timeout: Option<u64>,
+    /// Download only the files matching this pattern (`*.mkv`, `Season 1/*`); repeat for more.
+    /// For a magnet it applies when the file list arrives.
+    #[arg(long, value_name = "PATTERN")]
+    pub only: Vec<String>,
+    /// Download pieces in order, to play the file while it downloads.
+    #[arg(long)]
+    pub sequential: bool,
+}
+
+fn parse_priority(text: &str) -> Result<crate::files::Priority, String> {
+    crate::files::Priority::from_name(text)
+        .ok_or_else(|| format!("`{text}` is not a priority (skip, low, normal or high)"))
+}
+
+fn parse_on_off(text: &str) -> Result<bool, String> {
+    crate::units::parse_bool(text).map_err(|e| e.message)
 }
 
 /// `fw search`.

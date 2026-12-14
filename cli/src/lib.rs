@@ -48,6 +48,7 @@ pub mod daemon;
 mod detach;
 pub mod engine;
 pub mod error;
+pub mod files;
 pub mod i2p;
 pub mod icebridge;
 pub mod input;

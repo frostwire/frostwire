@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw priority --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/FilesReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "FilesReport": {
+      "description": "What `fw files`, `fw priority` and `fw sequential` report.\n\n```\nlet r = frostwire::files::FilesReport::example();\nassert!(r.metadata);\n```",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The transfer id.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The transfer's name.",
+          "type": "string"
+        },
+        "metadata": {
+          "description": "Whether the file list is known (a magnet's metadata may still be on its way).",
+          "type": "boolean"
+        },
+        "sequential": {
+          "description": "Whether pieces are downloaded in order (for playing while downloading).",
+          "type": "boolean"
+        },
+        "pending_only": {
+          "description": "The patterns given to `--only` that wait for the metadata, when there are any.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files": {
+          "description": "The files (pad files left out), in libtorrent's order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TransferFile"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "metadata",
+        "sequential",
+        "pending_only",
+        "files"
+      ]
+    },
+    "TransferFile": {
+      "description": "One file of a transfer.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "description": "libtorrent's file index (what `fw priority` takes).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "path": {
+          "description": "The path inside the save folder, `/`-separated, including the torrent's folder.",
+          "type": "string"
+        },
+        "size_bytes": {
+          "description": "Its size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "done_bytes": {
+          "description": "Bytes downloaded and verified.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "progress": {
+          "description": "`done_bytes / size_bytes`, 0.0-1.0 (1.0 for an empty file).",
+          "type": "number",
+          "format": "double"
+        },
+        "priority": {
+          "description": "How much it is wanted.",
+          "$ref": "#/$defs/Priority"
+        }
+      },
+      "required": [
+        "index",
+        "path",
+        "size_bytes",
+        "done_bytes",
+        "progress",
+        "priority"
+      ]
+    },
+    "Priority": {
+      "description": "How much libtorrent wants a file, in the four steps people use.\n\n```\nuse frostwire::files::Priority;\nassert_eq!(Priority::from_name(\"SKIP\"), Some(Priority::Skip));\nassert_eq!(Priority::Normal.level(), 4);\nassert_eq!(Priority::Low.name(), \"low\");\n```",
+      "oneOf": [
+        {
+          "description": "Not downloaded (libtorrent priority 0).",
+          "type": "string",
+          "const": "skip"
+        },
+        {
+          "description": "Downloaded after the others (1).",
+          "type": "string",
+          "const": "low"
+        },
+        {
+          "description": "The default (4).",
+          "type": "string",
+          "const": "normal"
+        },
+        {
+          "description": "Downloaded first (7).",
+          "type": "string",
+          "const": "high"
+        }
+      ]
+    }
+  }
+}

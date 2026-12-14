@@ -24,6 +24,7 @@ use crate::client;
 use crate::create::{CreateOptions, Created, Format, TorrentSummary};
 use crate::engine::{AddResult, EngineStatus, RemoveResult};
 use crate::error::{ErrorCode, FwError, Result};
+use crate::files::FilesReport;
 use crate::i2p::ProbeResult;
 use crate::input::{DownloadSource, classify};
 use crate::magnet::{Magnet, parse_info_hash};
@@ -227,6 +228,9 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Pause { .. } => "pause",
         Command::Resume { .. } => "resume",
         Command::Remove { .. } => "remove",
+        Command::Files { .. } => "files",
+        Command::Priority { .. } => "priority",
+        Command::Sequential { .. } => "sequential",
         Command::Search(_) => "search",
         Command::Video(v) if v.info => "video.info",
         Command::Video(_) => "video",
@@ -285,6 +289,43 @@ pub fn run(cli: &Cli) -> Result<Done> {
             done("resume", &t, human)
         }
         Command::Remove { id, delete_files } => remove(&home, id, *delete_files, style),
+        Command::Files { id } => {
+            let r: FilesReport = client::request_as(&home, &Request::Files { id: id.clone() })?;
+            let human = render_files(&r, style);
+            done("files", &r, human)
+        }
+        Command::Priority {
+            id,
+            priority,
+            files,
+        } => {
+            let r: FilesReport = client::request_as(
+                &home,
+                &Request::Prioritize {
+                    id: id.clone(),
+                    priority: *priority,
+                    files: files.clone(),
+                },
+            )?;
+            let human = render_files(&r, style);
+            done("priority", &r, human)
+        }
+        Command::Sequential { id, mode } => {
+            let r: FilesReport = client::request_as(
+                &home,
+                &Request::Sequential {
+                    id: id.clone(),
+                    on: *mode,
+                },
+            )?;
+            let human = format!(
+                "{} sequential download {} for {}",
+                style.green("ok:"),
+                if r.sequential { "on" } else { "off" },
+                r.name
+            );
+            done("sequential", &r, human)
+        }
         Command::Search(a) => search(a, style),
         Command::Video(a) => video(&home, a, style, progress),
         Command::CreateTorrent(a) => create_torrent(&home, a, style),
@@ -582,6 +623,8 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
             save_dir: a.dir.clone().map(crate::settings::absolute),
             peers: a.peers.clone(),
             paused: a.paused,
+            only: a.only.clone(),
+            sequential: a.sequential,
         },
     )?;
     if let AddSource::TorrentFile(p) = &add
@@ -768,6 +811,58 @@ fn render_transfer_detail(t: &Transfer, style: Style) -> String {
     h
 }
 
+/// `fw files`: one line per file, number first (what `fw priority` takes).
+#[must_use]
+pub fn render_files(r: &FilesReport, style: Style) -> String {
+    let mut out = String::new();
+    if !r.metadata {
+        let _ = write!(
+            out,
+            "{} the file list of {} is not known yet (its metadata has not arrived)",
+            style.yellow("waiting:"),
+            r.name
+        );
+        if !r.pending_only.is_empty() {
+            let _ = write!(out, "\n  --only {} applies then", r.pending_only.join(" "));
+        }
+        return out;
+    }
+    let _ = writeln!(
+        out,
+        "{}",
+        style.bold(&format!(
+            "{:>5}  {:<6}  {:>5}  {:>10}  PATH",
+            "#", "PRIO", "DONE", "SIZE"
+        ))
+    );
+    for f in &r.files {
+        let prio = match f.priority {
+            crate::files::Priority::Skip => style.dim(f.priority.name()),
+            _ => f.priority.name().to_string(),
+        };
+        let _ = writeln!(
+            out,
+            "{:>5}  {:<6}  {:>4.0}%  {:>10}  {}",
+            f.index,
+            prio,
+            f.progress * 100.0,
+            format_bytes(f.size_bytes),
+            f.path
+        );
+    }
+    let _ = write!(
+        out,
+        "{} files{}",
+        r.files.len(),
+        if r.sequential {
+            ", sequential download"
+        } else {
+            ""
+        }
+    );
+    out
+}
+
 fn render_summary(s: &TorrentSummary, style: Style) -> String {
     let mut h = format!("{}\n", style.bold(&s.name));
     let _ = writeln!(h, "  id        {}", style.cyan(&s.id));
@@ -927,6 +1022,8 @@ fn create_torrent(home: &Home, a: &CreateArgs, style: Style) -> Result<Done> {
                 save_dir: parent,
                 peers: vec![],
                 paused: false,
+                only: vec![],
+                sequential: false,
             },
         )?;
         Some(r.transfer)

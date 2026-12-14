@@ -83,6 +83,14 @@ is checked. Every operation is a short libtorrent call.
   adding or resuming a transfer fails with `vpn_required` (exit 10). A watcher thread then runs
   `vpn::detect()` every 5 s. If no VPN is found it pauses the whole session, and when one comes back it resumes it. This
   works like desktop's VPN-Drop guard.
+- **File selection:** `--only` patterns, `fw priority` and `fw sequential` are kept in the record
+  (`only`, `file_priorities`, `sequential`; left out when unset, so old records load unchanged).
+  A .torrent source gets its priorities in the add parameters, so skipped files never start, and
+  `--only` matching nothing is refused. A magnet keeps its patterns until a listener on
+  `metadata_received` applies them (and saves the `.torrent` at once); if they match nothing,
+  every file is skipped and the daemon log says so. Restores apply the saved priorities, whether
+  the transfer comes back from a snapshot, the `.torrent` or the magnet. Record updates from the
+  alert thread and from requests go through one lock, so neither loses the other's edit.
 
 ## In-process commands
 

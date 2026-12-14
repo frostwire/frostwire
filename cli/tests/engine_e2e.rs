@@ -408,6 +408,143 @@ fn a_magnet_link_fetches_its_metadata_from_the_seed() {
     let _ = seed.home.ok(&["status"]);
 }
 
+fn priority_of(files: &serde_json::Value, name: &str) -> String {
+    files["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["path"].as_str().unwrap().ends_with(name))
+        .unwrap_or_else(|| panic!("{name} not listed: {files}"))["priority"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn only_downloads_the_chosen_files_and_priorities_survive_a_restart() {
+    let seed = seeder(300_000);
+    let me = TestHome::new();
+    me.start();
+    let peer = format!("127.0.0.1:{}", seed.port);
+    let torrent = seed.torrent.to_str().unwrap();
+    // A pattern that matches nothing is refused before anything is added.
+    let (e, code) = me.err(&["download", torrent, "--only", "*.mkv", "--peer", &peer]);
+    assert_eq!(code, 5, "{e}");
+    assert!(
+        e["message"].as_str().unwrap().contains("matches none"),
+        "{e}"
+    );
+    assert_eq!(me.ok(&["transfers"])["transfers"], serde_json::json!([]));
+
+    let done = me.ok(&[
+        "download",
+        torrent,
+        "--only",
+        "TWO.*",
+        "--peer",
+        &peer,
+        "--sequential",
+        "--wait",
+        "--timeout",
+        "120",
+    ]);
+    assert_eq!(done["transfer"]["progress"], 1.0, "{done}");
+    let save = PathBuf::from(done["transfer"]["save_path"].as_str().unwrap());
+    assert_eq!(
+        std::fs::read(save.join("album/two.bin")).unwrap(),
+        std::fs::read(seed.content.path().join("album/two.bin")).unwrap()
+    );
+    let full = std::fs::metadata(seed.content.path().join("album/one.bin"))
+        .unwrap()
+        .len();
+    let one = std::fs::metadata(save.join("album/one.bin")).map_or(0, |m| m.len());
+    assert!(
+        one < full,
+        "one.bin was skipped but has {one} of {full} bytes"
+    );
+
+    let short = &seed.id[..6];
+    let files = me.ok(&["files", short]);
+    assert_eq!(files["metadata"], true);
+    assert_eq!(files["sequential"], true);
+    assert_eq!(priority_of(&files, "one.bin"), "skip");
+    assert_eq!(priority_of(&files, "two.bin"), "normal");
+    me.fw(&["files", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("two.bin").and(predicate::str::contains("skip")));
+
+    // Bad targets are refused; a good one changes the file and is saved.
+    assert_eq!(me.err(&["priority", short, "high", "99"]).1, 5);
+    assert_eq!(me.err(&["priority", short, "high", "*.avi"]).1, 5);
+    me.fw(&["priority", short, "urgent", "0"]).assert().code(2);
+    let changed = me.ok(&["priority", short, "high", "two.bin"]);
+    assert_eq!(priority_of(&changed, "two.bin"), "high");
+    let off = me.ok(&["sequential", short, "off"]);
+    assert_eq!(off["sequential"], false);
+
+    me.ok(&["stop"]);
+    me.start();
+    let back = me.ok(&["files", short]);
+    assert_eq!(priority_of(&back, "one.bin"), "skip", "{back}");
+    assert_eq!(priority_of(&back, "two.bin"), "high", "{back}");
+    assert_eq!(back["sequential"], false);
+
+    // Wanting the skipped file again downloads it.
+    me.ok(&["priority", short, "normal", "*"]);
+    let all = me.ok(&["download", &seed.id, "--wait", "--timeout", "120"]);
+    assert_eq!(all["transfer"]["progress"], 1.0, "{all}");
+    same_files(seed.content.path(), &save);
+}
+
+#[test]
+fn only_waits_for_a_magnets_metadata() {
+    // Without a peer the metadata never comes: the patterns wait, and priorities are refused.
+    let me = TestHome::new();
+    me.start();
+    let id = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+    me.ok(&["download", id, "--only", "*.iso", "--paused"]);
+    let files = me.ok(&["files", id]);
+    assert_eq!(files["metadata"], false);
+    assert_eq!(files["pending_only"], serde_json::json!(["*.iso"]));
+    assert_eq!(files["files"], serde_json::json!([]));
+    me.fw(&["files", id])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("not known yet").and(predicate::str::contains("*.iso")));
+    let (e, code) = me.err(&["priority", id, "skip", "0"]);
+    assert_eq!(code, 8, "{e}");
+
+    // With the seed, the metadata arrives and the patterns are applied.
+    let seed = seeder(300_000);
+    let other = TestHome::new();
+    other.start();
+    let magnet = format!("magnet:?xt=urn:btih:{}&dn=album", seed.id);
+    let done = other.ok(&[
+        "download",
+        &magnet,
+        "--only",
+        "one.bin",
+        "--peer",
+        &format!("127.0.0.1:{}", seed.port),
+        "--wait",
+        "--timeout",
+        "120",
+    ]);
+    assert_eq!(done["transfer"]["progress"], 1.0, "{done}");
+    let files = other.ok(&["files", &seed.id]);
+    assert_eq!(priority_of(&files, "one.bin"), "normal", "{files}");
+    assert_eq!(priority_of(&files, "two.bin"), "skip", "{files}");
+    assert_eq!(files["pending_only"], serde_json::json!([]));
+    // The metadata alert saved the .torrent without anyone listing the transfers.
+    assert!(
+        other
+            .path()
+            .join(format!("transfers/{}.torrent", seed.id))
+            .exists()
+    );
+}
+
 #[test]
 fn a_torrent_url_is_fetched_and_added() {
     let seed = seeder(200_000);

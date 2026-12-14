@@ -18,6 +18,7 @@
 //! ```
 
 use crate::error::{ErrorCode, FwError, Result};
+use crate::files::{FilesReport, Priority, Selection, TransferFile};
 use crate::magnet::Magnet;
 use crate::paths::{Home, write_atomic};
 use crate::protocol::AddSource;
@@ -113,8 +114,10 @@ pub fn settings_pack(s: &Settings) -> Result<SettingsPack> {
 /// The persisted record of one transfer (`transfers/<id>.json`).
 ///
 /// ```
-/// let r = frostwire::engine::Record { magnet: "magnet:?xt=urn:btih:00".into(), save_dir: "/tmp".into(), paused: false, added_at: 0 };
-/// assert!(!r.paused);
+/// let r: frostwire::engine::Record = serde_json::from_str(
+///     r#"{"magnet":"magnet:?xt=urn:btih:00","save_dir":"/tmp","paused":false,"added_at":0}"#,
+/// ).unwrap();
+/// assert!(!r.paused && r.only.is_empty() && r.file_priorities.is_none() && !r.sequential);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Record {
@@ -126,6 +129,114 @@ pub struct Record {
     pub paused: bool,
     /// When it was added, Unix seconds.
     pub added_at: u64,
+    /// The `--only` patterns it was added with.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub only: Vec<String>,
+    /// libtorrent's per-file priorities, once chosen (by `--only` or `fw priority`); `None`
+    /// keeps libtorrent's default, and with `only` set means the metadata has not arrived.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_priorities: Option<Vec<u8>>,
+    /// Whether pieces are downloaded in order.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sequential: bool,
+}
+
+/// Reads and writes `transfers/<id>.json`. Changes go through [`Records::update`], which holds
+/// a lock across read and write so the alert thread and requests never lose each other's edits.
+struct Records {
+    dir: PathBuf,
+    lock: Mutex<()>,
+}
+
+impl Records {
+    fn path(&self, id: &str) -> PathBuf {
+        self.dir.join(format!("{id}.json"))
+    }
+
+    fn read(&self, id: &str) -> Option<Record> {
+        let bytes = std::fs::read(self.path(id)).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    fn write(&self, id: &str, record: &Record) -> Result<()> {
+        std::fs::create_dir_all(&self.dir)
+            .map_err(|e| FwError::io("creating the transfers folder", &e))?;
+        let bytes = serde_json::to_vec_pretty(record)
+            .map_err(|e| FwError::internal(format!("encoding a transfer record: {e}")))?;
+        write_atomic(&self.path(id), &bytes, true)
+    }
+
+    /// Applies `change` to the record of `id`, when there is one, and saves it.
+    fn update(&self, id: &str, change: impl FnOnce(&mut Record)) {
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(mut record) = self.read(id) {
+            change(&mut record);
+            if let Err(e) = self.write(id, &record) {
+                eprintln!("fw daemon: saving the record of {id}: {e}");
+            }
+        }
+    }
+}
+
+/// The priorities `--only` patterns give the files of `info`; `None` when no file matches.
+fn only_priorities(patterns: &[String], info: &rlibtorrent::TorrentInfo) -> Option<Vec<u8>> {
+    let files = info.files();
+    let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    let mut priorities = crate::files::select(patterns, &paths);
+    for (p, f) in priorities.iter_mut().zip(&files) {
+        if f.flags & rlibtorrent::files::FLAG_PAD_FILE != 0 {
+            *p = 0;
+        }
+    }
+    priorities.iter().any(|&p| p > 0).then_some(priorities)
+}
+
+/// libtorrent's `metadata_received_alert` type id.
+const METADATA_RECEIVED_ALERT: i32 = 45;
+
+/// When a magnet's metadata arrives: saves its `.torrent` and applies pending `--only`
+/// patterns before more than a few pieces of unwanted files are requested.
+struct MetadataWatch {
+    records: Arc<Records>,
+}
+
+impl AlertListener for MetadataWatch {
+    fn types(&self) -> Option<Vec<i32>> {
+        Some(vec![METADATA_RECEIVED_ALERT])
+    }
+
+    fn alert(&self, alert: &Alert) {
+        let Some(h) = &alert.torrent else { return };
+        let Ok(id) = h.info_hash().map(|i| i.to_hex()) else {
+            return;
+        };
+        let torrent = self.records.dir.join(format!("{id}.torrent"));
+        if !torrent.exists()
+            && self.records.path(&id).exists()
+            && let Ok(Some(info)) = h.torrent_file_with_hashes()
+        {
+            let _ = write_atomic(&torrent, &info.to_torrent_bytes(), true);
+        }
+        self.records.update(&id, |r| {
+            if r.only.is_empty() || r.file_priorities.is_some() {
+                return;
+            }
+            let Ok(Some(info)) = h.torrent_info() else {
+                return;
+            };
+            // Nothing matched: download nothing rather than everything; `fw files` shows it.
+            let priorities = only_priorities(&r.only, &info).unwrap_or_else(|| {
+                eprintln!("fw daemon: --only matched no file of {id}; every file is skipped");
+                vec![0; info.files().len()]
+            });
+            if h.prioritize_files(&priorities).is_ok() {
+                r.file_priorities = Some(priorities);
+            }
+        });
+    }
 }
 
 /// What `fw status` reports about the engine.
@@ -553,6 +664,7 @@ pub struct Engine {
     vpn_blocked: AtomicBool,
     flushes: Arc<FlushWatch>,
     snapshots: Arc<ResumeWatch>,
+    records: Arc<Records>,
 }
 
 impl Engine {
@@ -574,8 +686,16 @@ impl Engine {
             changed: Condvar::new(),
         });
         manager.add_listener(snapshots.clone());
+        let records = Arc::new(Records {
+            dir: home.transfers_dir(),
+            lock: Mutex::new(()),
+        });
+        manager.add_listener(Arc::new(MetadataWatch {
+            records: Arc::clone(&records),
+        }));
         let engine = Engine {
             snapshots,
+            records,
             home,
             settings: Mutex::new(s),
             manager: RwLock::new(Some(manager)),
@@ -609,7 +729,7 @@ impl Engine {
     }
 
     fn record_path(&self, id: &str) -> PathBuf {
-        self.home.transfers_dir().join(format!("{id}.json"))
+        self.records.path(id)
     }
 
     fn torrent_path(&self, id: &str) -> PathBuf {
@@ -617,16 +737,11 @@ impl Engine {
     }
 
     fn read_record(&self, id: &str) -> Option<Record> {
-        let bytes = std::fs::read(self.record_path(id)).ok()?;
-        serde_json::from_slice(&bytes).ok()
+        self.records.read(id)
     }
 
     fn write_record(&self, id: &str, record: &Record) -> Result<()> {
-        std::fs::create_dir_all(self.home.transfers_dir())
-            .map_err(|e| FwError::io("creating the transfers folder", &e))?;
-        let bytes = serde_json::to_vec_pretty(record)
-            .map_err(|e| FwError::internal(format!("encoding a transfer record: {e}")))?;
-        write_atomic(&self.record_path(id), &bytes, true)
+        self.records.write(id, record)
     }
 
     /// Adds back every saved transfer; a record that cannot be added is logged and skipped.
@@ -657,7 +772,23 @@ impl Engine {
                 } else {
                     (p.flags() | TorrentFlags::AUTO_MANAGED) & !TorrentFlags::PAUSED
                 };
-                p.set_flags(flags);
+                p.set_flags(if record.sequential {
+                    flags | TorrentFlags::SEQUENTIAL_DOWNLOAD
+                } else {
+                    flags & !TorrentFlags::SEQUENTIAL_DOWNLOAD
+                });
+                if let Some(priorities) = &record.file_priorities {
+                    p.set_file_priorities(priorities);
+                } else if !record.only.is_empty()
+                    && let Some(info) = p.torrent_info()
+                {
+                    // The metadata arrived but the engine stopped before applying --only.
+                    let priorities = only_priorities(&record.only, &info)
+                        .unwrap_or_else(|| vec![0; info.files().len()]);
+                    p.set_file_priorities(&priorities);
+                    self.records
+                        .update(&id, |r| r.file_priorities = Some(priorities.clone()));
+                }
                 self.with(|m| self.snapshots.add(m, &p))
             };
             let path = self.snapshots.path(&id);
@@ -729,8 +860,10 @@ impl Engine {
         save_dir: Option<&Path>,
         peers: &[String],
         paused: bool,
+        selection: &Selection,
     ) -> Result<AddResult> {
         self.vpn_guard()?;
+        crate::files::check_patterns(&selection.only)?;
         let (mut params, magnet, bytes) = match source {
             AddSource::Magnet(uri) => {
                 let m = Magnet::parse(uri)?;
@@ -763,10 +896,28 @@ impl Engine {
         let dir = save_dir.map_or_else(|| self.settings().save_dir, Path::to_path_buf);
         std::fs::create_dir_all(&dir)
             .map_err(|e| FwError::io(&format!("creating {}", dir.display()), &e))?;
+        let mut file_priorities = None;
+        if !selection.only.is_empty()
+            && let Some(info) = params.torrent_info()
+        {
+            let priorities = only_priorities(&selection.only, &info).ok_or_else(|| {
+                FwError::invalid(format!(
+                    "--only matches none of the {} files of {}",
+                    info.num_files(),
+                    info.name()
+                ))
+                .with_hint("see its files with `fw torrent-info <file>`")
+            })?;
+            params.set_file_priorities(&priorities);
+            file_priorities = Some(priorities);
+        }
         params.set_save_path(&dir.to_string_lossy())?;
         if paused {
             let flags = (params.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED;
             params.set_flags(flags);
+        }
+        if selection.sequential {
+            params.set_flags(params.flags() | TorrentFlags::SEQUENTIAL_DOWNLOAD);
         }
         for peer in peers {
             let (host, port) = crate::input::parse_peer(peer)?;
@@ -784,6 +935,9 @@ impl Engine {
                 save_dir: dir,
                 paused,
                 added_at: now_secs(),
+                only: selection.only.clone(),
+                file_priorities,
+                sequential: selection.sequential,
             },
         )?;
         let handle = match self.with(|m| self.snapshots.add(m, &params)) {
@@ -909,10 +1063,117 @@ impl Engine {
     }
 
     fn set_paused_record(&self, id: &str, paused: bool) {
-        if let Some(mut r) = self.read_record(id) {
-            r.paused = paused;
-            let _ = self.write_record(id, &r);
+        self.records.update(id, |r| r.paused = paused);
+    }
+
+    /// The files of a transfer with their progress and priorities.
+    fn files_of(&self, h: &TorrentHandle) -> Result<FilesReport> {
+        let t = transfer_of(h)?;
+        let record = self.read_record(&t.id);
+        let pending_only = record
+            .filter(|r| r.file_priorities.is_none())
+            .map_or_else(Vec::new, |r| r.only);
+        let sequential = h.flags()?.contains(TorrentFlags::SEQUENTIAL_DOWNLOAD);
+        let Some(info) = h.torrent_info()? else {
+            return Ok(FilesReport {
+                id: t.id,
+                name: t.name,
+                metadata: false,
+                sequential,
+                pending_only,
+                files: Vec::new(),
+            });
+        };
+        let progress = h.file_progress(false)?;
+        let priorities = h.file_priorities()?;
+        let files = info
+            .files()
+            .into_iter()
+            .enumerate()
+            .filter(|(_, f)| f.flags & rlibtorrent::files::FLAG_PAD_FILE == 0)
+            .map(|(i, f)| {
+                TransferFile::new(
+                    i,
+                    f.path,
+                    f.size,
+                    progress.get(i).copied().unwrap_or(0),
+                    priorities.get(i).copied().unwrap_or(4),
+                )
+            })
+            .collect();
+        Ok(FilesReport {
+            id: t.id,
+            name: t.name,
+            metadata: true,
+            sequential,
+            pending_only,
+            files,
+        })
+    }
+
+    /// The files of a transfer: path, size, progress and priority of each.
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    pub fn files(&self, id: &str) -> Result<FilesReport> {
+        self.files_of(&self.find(id)?)
+    }
+
+    /// Sets the priority of the files `targets` name (indexes from `fw files`, or patterns),
+    /// and saves it in the record so it survives restarts.
+    ///
+    /// # Errors
+    /// As [`Engine::get`]; [`ErrorCode::Conflict`] while a magnet's file list is unknown;
+    /// [`ErrorCode::InvalidInput`] for a target that names no file.
+    pub fn prioritize(
+        &self,
+        id: &str,
+        priority: Priority,
+        targets: &[String],
+    ) -> Result<FilesReport> {
+        let h = self.find(id)?;
+        let Some(info) = h.torrent_info()? else {
+            return Err(FwError::new(
+                ErrorCode::Conflict,
+                "the file list is not known yet (the magnet's metadata has not arrived)",
+            )
+            .with_hint("try again once `fw files <id>` lists the files, or add it with --only"));
+        };
+        let files = info.files();
+        let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        let selectable: Vec<bool> = files
+            .iter()
+            .map(|f| f.flags & rlibtorrent::files::FLAG_PAD_FILE == 0)
+            .collect();
+        let chosen = crate::files::resolve_targets(targets, &paths, &selectable)?;
+        let mut priorities = h.file_priorities()?;
+        priorities.resize(files.len(), Priority::Normal.level());
+        for i in chosen {
+            if let Some(p) = priorities.get_mut(i) {
+                *p = priority.level();
+            }
         }
+        h.prioritize_files(&priorities)?;
+        let t = transfer_of(&h)?;
+        self.records
+            .update(&t.id, |r| r.file_priorities = Some(priorities.clone()));
+        self.files_of(&h)
+    }
+
+    /// Turns sequential (in-order) download on or off, and saves it in the record.
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    pub fn set_sequential(&self, id: &str, on: bool) -> Result<FilesReport> {
+        let h = self.find(id)?;
+        if on {
+            h.set_flags(TorrentFlags::SEQUENTIAL_DOWNLOAD)?;
+        } else {
+            h.unset_flags(TorrentFlags::SEQUENTIAL_DOWNLOAD)?;
+        }
+        let t = transfer_of(&h)?;
+        self.records.update(&t.id, |r| r.sequential = on);
+        self.files_of(&h)
     }
 
     /// Pauses a transfer: auto-management off first (or libtorrent's queue would resume it),
