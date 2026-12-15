@@ -939,3 +939,62 @@ fn start_returns_while_its_output_is_captured() {
     assert!(text.contains("\"ok\":true"), "{text}");
     me.ok(&["stop"]);
 }
+
+#[test]
+fn move_puts_the_files_in_another_folder_and_a_restart_keeps_it() {
+    let seed = seeder(200_000);
+    let me = TestHome::new();
+    me.start();
+    let peer = format!("127.0.0.1:{}", seed.port);
+    let done = me.ok(&[
+        "download",
+        seed.torrent.to_str().unwrap(),
+        "--peer",
+        &peer,
+        "--wait",
+        "--timeout",
+        "120",
+    ]);
+    let old = PathBuf::from(done["transfer"]["save_path"].as_str().unwrap());
+    let short = &seed.id[..6];
+    let target = tempfile::tempdir().unwrap();
+    let new = target.path().join("moved here");
+
+    let moved = me.ok(&["move", short, "--dir", new.to_str().unwrap()]);
+    assert_eq!(moved["moved"], true, "{moved}");
+    assert_eq!(moved["from"], old.to_str().unwrap());
+    same_files(seed.content.path(), &new);
+    assert!(
+        !old.join("album").join("one.bin").exists(),
+        "the old copy is gone"
+    );
+    assert_eq!(me.ok(&["show", short])["save_path"], new.to_str().unwrap());
+    let again = me.ok(&["move", short, "--save-dir", new.to_str().unwrap()]);
+    assert_eq!(again["moved"], false, "{again}");
+
+    me.ok(&["stop"]);
+    me.start();
+    assert_eq!(
+        me.ok(&["show", short])["save_path"],
+        new.to_str().unwrap(),
+        "a restart keeps the new folder"
+    );
+
+    // A folder that already has its files is refused, and nothing is replaced.
+    let taken = target.path().join("taken");
+    write_payload(&taken.join("album").join("one.bin"), 10, 1);
+    let (e, code) = me.err(&["move", short, "--dir", taken.to_str().unwrap()]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("conflict", 8), "{e}");
+    assert_eq!(
+        std::fs::metadata(taken.join("album").join("one.bin"))
+            .unwrap()
+            .len(),
+        10
+    );
+    me.fw(&["move", short, "--dir", target.path().to_str().unwrap()])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("moved"));
+    let (_, code) = me.err(&["move", "ffff", "--dir", "/tmp"]);
+    assert_eq!(code, 4);
+}

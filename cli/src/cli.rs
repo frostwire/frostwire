@@ -160,6 +160,20 @@ pub enum Command {
         after_help = "Examples:\n  fw watch\n  fw --json watch | jq -c 'select(.command == \"watch.event\") | .data | {event, id}'\n  fw watch c12f --until-complete --timeout 3600\n\nWith --json each event is a `watch.event` envelope on its own line, and a final `watch`\nenvelope says why it ended. The first events (`present`) are the transfers already there."
     )]
     Watch(WatchArgs),
+    /// Move a transfer's files to another folder; it keeps going from there.
+    #[command(
+        after_help = "Examples:\n  fw move c12f --dir ~/Movies\n  fw move c12f --save-dir /Volumes/big/torrents --timeout 7200\n\nFiles already in the folder with the same names are never replaced: move them away\nfirst. The new folder is kept across restarts."
+    )]
+    Move {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+        /// The folder to move into (created when missing).
+        #[arg(long, short = 'd', visible_alias = "save-dir", value_name = "DIR")]
+        dir: PathBuf,
+        /// The most seconds to wait for the move (it goes on in the engine after that).
+        #[arg(long, default_value_t = 3600, value_name = "SECONDS")]
+        timeout: u64,
+    },
     /// Stop a transfer and take it off the list (keeps its files unless asked).
     #[command(
         name = "rmtransfer",

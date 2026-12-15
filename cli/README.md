@@ -52,6 +52,7 @@ dd8255ec  Big Buck Bunny    seeding      100.0%   263.6 MiB            -        
 
 $ fw pause dd82 && fw resume dd82     # any unique prefix of 4+ characters
 $ fw download dd8255ec --dir ~/Movies   # or --save-dir: this transfer only (default: save_dir)
+$ fw move dd82 --dir /Volumes/big/movies   # move its files; it keeps going from there
 $ fw rmtransfer dd82 --delete-files --delete-torrent  # stop it and leave nothing behind
 $ fw download ./show.torrent --only '*.mkv' --sequential
 $ fw files dd82                       # each file's number, priority and progress

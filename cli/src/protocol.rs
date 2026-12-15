@@ -134,6 +134,15 @@ pub enum Request {
         /// On or off.
         on: bool,
     },
+    /// Moves a transfer's files to another folder ([`crate::engine::MoveResult`]).
+    Move {
+        /// The id or a unique prefix.
+        id: String,
+        /// The absolute folder to move into.
+        dir: std::path::PathBuf,
+        /// The most seconds to wait for the move to finish.
+        timeout_secs: u64,
+    },
     /// Removes a transfer ([`crate::engine::RemoveResult`]).
     Remove {
         /// The id or a unique prefix.

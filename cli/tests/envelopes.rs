@@ -84,6 +84,11 @@ fn the_protocol_round_trips() {
             id: "a".into(),
             on: true,
         },
+        Request::Move {
+            id: "a".into(),
+            dir: "/d".into(),
+            timeout_secs: 5,
+        },
     ];
     for r in reqs {
         let e = Envelope {

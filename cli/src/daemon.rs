@@ -100,6 +100,11 @@ fn handle(engine: &Engine, request: Request) -> Reply {
             files,
         } => to(engine.prioritize(&id, priority, &files)),
         Request::Sequential { id, on } => to(engine.set_sequential(&id, on)),
+        Request::Move {
+            id,
+            dir,
+            timeout_secs,
+        } => to(engine.move_to(&id, &dir, Duration::from_secs(timeout_secs))),
         Request::Remove {
             id,
             delete_files,

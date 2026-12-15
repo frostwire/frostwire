@@ -475,6 +475,75 @@ impl AlertListener for FlushWatch {
     }
 }
 
+const STORAGE_MOVED_ALERT: i32 = 33;
+const STORAGE_MOVED_FAILED_ALERT: i32 = 34;
+
+/// Outcomes of `move_storage`, by transfer id: the new folder, or why it failed. A move that
+/// worked is written to the transfer's record, so the next start uses the new folder.
+struct MoveWatch {
+    records: Arc<Records>,
+    outcomes: Mutex<std::collections::HashMap<String, std::result::Result<String, String>>>,
+    changed: Condvar,
+}
+
+impl MoveWatch {
+    fn lock(
+        &self,
+    ) -> std::sync::MutexGuard<
+        '_,
+        std::collections::HashMap<String, std::result::Result<String, String>>,
+    > {
+        self.outcomes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl AlertListener for MoveWatch {
+    fn types(&self) -> Option<Vec<i32>> {
+        Some(vec![STORAGE_MOVED_ALERT, STORAGE_MOVED_FAILED_ALERT])
+    }
+
+    fn alert(&self, alert: &Alert) {
+        let Some(h) = &alert.torrent else { return };
+        let Ok(id) = h.info_hash().map(|i| i.to_hex()) else {
+            return;
+        };
+        let outcome = match &alert.kind {
+            AlertKind::StorageMoved { path, .. } => {
+                let dir = PathBuf::from(path);
+                self.records.update(&id, |r| r.save_dir.clone_from(&dir));
+                Ok(path.clone())
+            }
+            _ => Err(alert.message.clone()),
+        };
+        self.lock().insert(id, outcome);
+        self.changed.notify_all();
+    }
+}
+
+/// The answer to `fw move`.
+///
+/// ```
+/// let r = frostwire::engine::MoveResult {
+///     id: "ab".into(), name: "x".into(), from: "/a".into(), to: "/b".into(), moved: true,
+/// };
+/// assert!(r.moved);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MoveResult {
+    /// The transfer's id.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// The folder it was in.
+    pub from: PathBuf,
+    /// The folder it is in now.
+    pub to: PathBuf,
+    /// Whether anything moved (`false` when it already was there).
+    pub moved: bool,
+}
+
 const TORRENT_FINISHED_ALERT: i32 = 26;
 const SAVE_RESUME_DATA_ALERT: i32 = 37;
 const SAVE_RESUME_DATA_FAILED_ALERT: i32 = 38;
@@ -696,6 +765,7 @@ pub struct Engine {
     flushes: Arc<FlushWatch>,
     snapshots: Arc<ResumeWatch>,
     records: Arc<Records>,
+    moves: Arc<MoveWatch>,
 }
 
 impl Engine {
@@ -724,9 +794,16 @@ impl Engine {
         manager.add_listener(Arc::new(MetadataWatch {
             records: Arc::clone(&records),
         }));
+        let moves = Arc::new(MoveWatch {
+            records: Arc::clone(&records),
+            outcomes: Mutex::default(),
+            changed: Condvar::new(),
+        });
+        manager.add_listener(moves.clone());
         let engine = Engine {
             snapshots,
             records,
+            moves,
             home,
             settings: Mutex::new(s),
             manager: RwLock::new(Some(manager)),
@@ -1095,6 +1172,78 @@ impl Engine {
                 .wait_timeout_while(guard, SETTLE_TIMEOUT, |seen| !seen.contains(&t.id));
         }
         self.get(id)
+    }
+
+    /// Moves a transfer's files into `dir` (created when missing) and saves there from then
+    /// on, waiting up to `timeout` for libtorrent to finish. Files already in `dir` with the
+    /// same names are never replaced.
+    ///
+    /// # Errors
+    /// As [`Engine::get`]; [`ErrorCode::InvalidInput`] for a relative folder,
+    /// [`ErrorCode::Conflict`] when `dir` already holds one of its files (checked first;
+    /// libtorrent's `fail_if_exist` guards the rest), [`ErrorCode::Io`] when the move fails, [`ErrorCode::Timeout`] when it is still moving (it goes on).
+    pub fn move_to(&self, id: &str, dir: &Path, timeout: Duration) -> Result<MoveResult> {
+        if !dir.is_absolute() {
+            return Err(FwError::invalid(format!(
+                "{} is not an absolute folder",
+                dir.display()
+            )));
+        }
+        let h = self.find(id)?;
+        let t = transfer_of(&h)?;
+        let from = PathBuf::from(&t.save_path);
+        let answer = |to: PathBuf, moved| MoveResult {
+            id: t.id.clone(),
+            name: t.name.clone(),
+            from: from.clone(),
+            to,
+            moved,
+        };
+        if from == dir {
+            return Ok(answer(dir.to_path_buf(), false));
+        }
+        if let Ok(Some(info)) = h.torrent_info()
+            && let Some(file) = info
+                .files()
+                .iter()
+                .find(|f| std::fs::symlink_metadata(dir.join(&f.path)).is_ok())
+        {
+            return Err(FwError::new(
+                ErrorCode::Conflict,
+                format!(
+                    "{} already has {}, a file of {}",
+                    dir.display(),
+                    crate::files::portable_path(&file.path),
+                    t.name
+                ),
+            )
+            .with_hint("move those files away, or pick another folder"));
+        }
+        std::fs::create_dir_all(dir)
+            .map_err(|e| FwError::io(&format!("creating {}", dir.display()), &e))?;
+        self.moves.lock().remove(&t.id);
+        h.move_storage(
+            &dir.to_string_lossy(),
+            rlibtorrent::enums::MoveFlags::FailIfExist.to_raw(),
+        )?;
+        let guard = self.moves.lock();
+        let (mut outcomes, _) = self
+            .moves
+            .changed
+            .wait_timeout_while(guard, timeout, |o| !o.contains_key(&t.id))
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match outcomes.remove(&t.id) {
+            Some(Ok(to)) => Ok(answer(PathBuf::from(to), true)),
+            Some(Err(why)) => Err(FwError::new(
+                ErrorCode::Io,
+                format!("moving {} failed: {why}", t.name),
+            )),
+            None => Err(FwError::new(
+                ErrorCode::Timeout,
+                format!("{} is still moving to {}", t.name, dir.display()),
+            )
+            .with_hint("it goes on in the engine; see where it is with `fw show <id>`")),
+        }
     }
 
     fn set_paused_record(&self, id: &str, paused: bool) {

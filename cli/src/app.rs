@@ -228,6 +228,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Pause { .. } => "pause",
         Command::Resume { .. } => "resume",
         Command::Remove { .. } => "rmtransfer",
+        Command::Move { .. } => "move",
         Command::Files { .. } => "files",
         Command::Priority { .. } => "priority",
         Command::Sequential { .. } => "sequential",
@@ -332,6 +333,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
             );
             done("sequential", &r, human)
         }
+        Command::Move { id, dir, timeout } => move_transfer(&home, id, dir, *timeout, style),
         Command::Search(a) => search(a, &home, style),
         Command::Video(a) => video(&home, a, style, progress),
         Command::CreateTorrent(a) => create_torrent(&home, a, style),
@@ -358,6 +360,40 @@ pub fn run(cli: &Cli) -> Result<Done> {
             )
         }
     }
+}
+
+fn move_transfer(
+    home: &Home,
+    id: &str,
+    dir: &std::path::Path,
+    timeout: u64,
+    style: Style,
+) -> Result<Done> {
+    let dir = crate::settings::absolute(dir.to_path_buf());
+    let reply = client::send(
+        &client::daemon_info(home)?,
+        &Request::Move {
+            id: id.to_string(),
+            dir,
+            timeout_secs: timeout,
+        },
+        Duration::from_secs(timeout.saturating_add(30)),
+    )?;
+    let r: crate::engine::MoveResult = serde_json::from_value(reply)
+        .map_err(|e| FwError::internal(format!("unexpected reply from the engine: {e}")))?;
+    let human = if r.moved {
+        format!(
+            "{} moved {} {}\n  from {}\n  to   {}",
+            style.green("ok:"),
+            style.cyan(r.id.get(..8).unwrap_or(&r.id)),
+            r.name,
+            r.from.display(),
+            r.to.display()
+        )
+    } else {
+        format!("{} is already in {}", r.name, r.to.display())
+    };
+    done("move", &r, human)
 }
 
 fn remove(
