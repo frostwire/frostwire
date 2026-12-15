@@ -131,6 +131,14 @@ fn delete_source_torrent(path: &Path, id: &str) -> bool {
     same && std::fs::remove_file(path).is_ok()
 }
 
+/// The local `.torrent` file a transfer is added from, if any.
+fn source_file(source: &AddSource) -> Option<PathBuf> {
+    match source {
+        AddSource::TorrentFile(path) => Some(path.clone()),
+        AddSource::Magnet(_) => None,
+    }
+}
+
 /// A new transfer's folder, pause, order and networks.
 fn configure_new(
     params: &mut AddTorrentParams,
@@ -188,6 +196,25 @@ pub struct Record {
     /// Paused by fw because it is I2P only and I2P went off; resumed when I2P is back.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub i2p_hold: bool,
+    /// Its own download limit, bytes per second (0: only the global limit).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub download_limit: u64,
+    /// Its own upload limit, bytes per second (0: only the global limit).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub upload_limit: u64,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// A limit for libtorrent, which takes `int` bytes per second (-1 or 0: none).
+fn limit_for_libtorrent(bytes_per_second: u64) -> i32 {
+    i32::try_from(bytes_per_second).unwrap_or(i32::MAX)
 }
 
 #[expect(
@@ -468,6 +495,16 @@ pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
         magnet,
         error: (!s.error.is_empty()).then(|| s.error.clone()),
         network: crate::network::NetworkMode::of(rlibtorrent::PeerNetworks::from_flags(s.flags)),
+        download_limit: handle
+            .download_limit()
+            .ok()
+            .and_then(|l| u64::try_from(l).ok())
+            .unwrap_or(0),
+        upload_limit: handle
+            .upload_limit()
+            .ok()
+            .and_then(|l| u64::try_from(l).ok())
+            .unwrap_or(0),
     })
 }
 
@@ -920,7 +957,14 @@ impl Engine {
             self.records
                 .update(id, |r| r.file_priorities = Some(priorities.clone()));
         }
-        self.with(|m| self.snapshots.add(m, &p))
+        let h = self.with(|m| self.snapshots.add(m, &p))?;
+        if record.download_limit > 0 {
+            let _ = h.set_download_limit(limit_for_libtorrent(record.download_limit));
+        }
+        if record.upload_limit > 0 {
+            let _ = h.set_upload_limit(limit_for_libtorrent(record.upload_limit));
+        }
+        Ok(h)
     }
 
     /// Adds back every saved transfer; a record that cannot be added is logged and skipped.
@@ -1100,12 +1144,11 @@ impl Engine {
                 only: selection.only.clone(),
                 file_priorities,
                 sequential: selection.sequential,
-                source: match source {
-                    AddSource::TorrentFile(path) => Some(path.clone()),
-                    AddSource::Magnet(_) => None,
-                },
+                source: source_file(source),
                 network,
                 i2p_hold: false,
+                download_limit: 0,
+                upload_limit: 0,
             },
         )?;
         let handle = match self.with(|m| self.snapshots.add(m, &params)) {
@@ -1524,6 +1567,106 @@ impl Engine {
         }
     }
 
+    /// Pauses every running transfer and waits up to five seconds for their resume data.
+    ///
+    /// # Errors
+    /// [`ErrorCode::Engine`].
+    pub fn pause_all(&self) -> Result<Vec<Transfer>> {
+        for h in self.handles()? {
+            let Ok(t) = transfer_of(&h) else { continue };
+            if t.state == crate::transfer::TransferState::Paused {
+                continue;
+            }
+            h.unset_flags(TorrentFlags::AUTO_MANAGED)?;
+            h.pause()?;
+            self.set_paused_record(&t.id, true);
+            self.snapshots.request(&h);
+        }
+        self.snapshots.wait(None);
+        self.list()
+    }
+
+    /// Resumes every paused transfer that may run: I2P only ones wait while I2P is off.
+    ///
+    /// # Errors
+    /// [`ErrorCode::VpnRequired`] while VPN-Drop protection holds BitTorrent back, and
+    /// [`ErrorCode::Engine`].
+    pub fn resume_all(&self) -> Result<Vec<Transfer>> {
+        self.vpn_guard()?;
+        for h in self.handles()? {
+            let Ok(t) = transfer_of(&h) else { continue };
+            if t.state != crate::transfer::TransferState::Paused {
+                continue;
+            }
+            match self.resume(&t.id) {
+                Ok(_) => {}
+                Err(e) if e.code == ErrorCode::I2pUnavailable => {
+                    self.records.update(&t.id, |r| {
+                        r.paused = false;
+                        r.i2p_hold = true;
+                    });
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        self.list()
+    }
+
+    /// Checks a transfer's files against its pieces again (after files changed on disk).
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    pub fn recheck(&self, id: &str) -> Result<Transfer> {
+        let h = self.find(id)?;
+        // The saved piece map is stale once a recheck starts.
+        self.snapshots.invalidate(&h)?;
+        h.force_recheck()?;
+        transfer_of(&h)
+    }
+
+    /// Announces a transfer to its trackers (and the DHT) now, to find peers sooner.
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    pub fn announce(&self, id: &str) -> Result<Transfer> {
+        let h = self.find(id)?;
+        h.force_reannounce(0, -1)?;
+        if self.settings().dht {
+            let _ = h.force_dht_announce();
+        }
+        transfer_of(&h)
+    }
+
+    /// Sets a transfer's own speed limits (bytes per second, 0 for none beyond the global
+    /// ones); `None` keeps a limit as it is. Kept across restarts.
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`].
+    pub fn set_limits(
+        &self,
+        id: &str,
+        download: Option<u64>,
+        upload: Option<u64>,
+    ) -> Result<Transfer> {
+        let h = self.find(id)?;
+        let t = transfer_of(&h)?;
+        if let Some(d) = download {
+            h.set_download_limit(limit_for_libtorrent(d))?;
+        }
+        if let Some(u) = upload {
+            h.set_upload_limit(limit_for_libtorrent(u))?;
+        }
+        self.records.update(&t.id, |r| {
+            if let Some(d) = download {
+                r.download_limit = d;
+            }
+            if let Some(u) = upload {
+                r.upload_limit = u;
+            }
+        });
+        transfer_of(&h)
+    }
+
     /// Refuses to start an I2P only transfer while I2P is off: it would have no peers, and
     /// fw never lets it fall back to the clearnet.
     fn i2p_guard(&self) -> Result<()> {
@@ -1555,6 +1698,8 @@ impl Engine {
             if !enabled && !record.paused && !record.i2p_hold {
                 let _ = h.unset_flags(TorrentFlags::AUTO_MANAGED);
                 let _ = h.pause();
+                // As a pause by hand: save its pieces, so a later re-add skips a full check.
+                self.snapshots.request(&h);
                 self.records.update(&t.id, |r| r.i2p_hold = true);
                 eprintln!(
                     "fw daemon: I2P is off, holding back I2P only transfer {}",

@@ -123,6 +123,39 @@ pub enum Command {
         /// The transfer id, or a unique prefix of 4+ characters.
         id: String,
     },
+    /// Pause every transfer.
+    #[command(name = "pause-all", after_help = "Example:\n  fw pause-all")]
+    PauseAll,
+    /// Resume every paused transfer (I2P only ones wait while I2P is off).
+    #[command(name = "resume-all", after_help = "Example:\n  fw resume-all")]
+    ResumeAll,
+    /// Check a transfer's files against its pieces again (after they changed on disk).
+    #[command(after_help = "Example:\n  fw recheck c12f")]
+    Recheck {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+    },
+    /// Announce a transfer to its trackers and the DHT now, to find peers sooner.
+    #[command(after_help = "Example:\n  fw announce c12f")]
+    Announce {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+    },
+    /// Set a transfer's own speed limits (kept across restarts).
+    #[command(
+        group(clap::ArgGroup::new("rate").required(true).multiple(true).args(["down", "up"])),
+        after_help = "Examples:\n  fw limit c12f --down 2M\n  fw limit c12f --up 100K --down unlimited\n\nThe global limits (fw settings set download_limit 5M) still apply on top."
+    )]
+    Limit {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+        /// Download limit (500K, 2M, unlimited).
+        #[arg(long, value_parser = parse_rate, value_name = "RATE")]
+        down: Option<u64>,
+        /// Upload limit (500K, 2M, unlimited).
+        #[arg(long, value_parser = parse_rate, value_name = "RATE")]
+        up: Option<u64>,
+    },
     /// List a transfer's files with their progress and priority.
     #[command(
         after_help = "Examples:\n  fw files c12f\n  fw --json files c12f | jq '.data.files[] | select(.priority != \"skip\") | .path'"
@@ -316,6 +349,10 @@ fn parse_interval(text: &str) -> Result<f64, String> {
 fn parse_priority(text: &str) -> Result<crate::files::Priority, String> {
     crate::files::Priority::from_name(text)
         .ok_or_else(|| format!("`{text}` is not a priority (skip, low, normal or high)"))
+}
+
+fn parse_rate(text: &str) -> Result<u64, String> {
+    crate::units::parse_size(text).map_err(|e| e.message)
 }
 
 fn parse_network(text: &str) -> Result<crate::network::NetworkMode, String> {

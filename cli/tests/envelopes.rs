@@ -85,6 +85,15 @@ fn the_protocol_round_trips() {
             id: "a".into(),
             on: true,
         },
+        Request::PauseAll,
+        Request::ResumeAll,
+        Request::Recheck { id: "a".into() },
+        Request::Announce { id: "a".into() },
+        Request::Limit {
+            id: "a".into(),
+            download: Some(1),
+            upload: None,
+        },
         Request::Network {
             id: "a".into(),
             mode: frostwire::network::NetworkMode::ClearnetOnly,

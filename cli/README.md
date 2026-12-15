@@ -51,6 +51,9 @@ ID        NAME              STATE          DONE        SIZE         DOWN        
 dd8255ec  Big Buck Bunny    seeding      100.0%   263.6 MiB            -            -      3       -
 
 $ fw pause dd82 && fw resume dd82     # any unique prefix of 4+ characters
+$ fw pause-all && fw resume-all
+$ fw limit dd82 --down 2M --up 200K   # this transfer's own limits (kept across restarts)
+$ fw recheck dd82 && fw announce dd82 # check its files again; ask trackers for peers now
 $ fw download dd8255ec --dir ~/Movies   # or --save-dir: this transfer only (default: save_dir)
 $ fw i2p start                        # use your I2P router (i2pd or Java I2P, SAM on)
 $ fw download <magnet> --network i2p  # I2P peers only; also clearnet or mixed (default)

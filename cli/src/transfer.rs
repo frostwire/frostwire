@@ -164,6 +164,12 @@ pub struct Transfer {
     /// The networks it may use.
     #[serde(default)]
     pub network: crate::network::NetworkMode,
+    /// Its own download limit, bytes per second (0: only the global limit).
+    #[serde(default)]
+    pub download_limit: u64,
+    /// Its own upload limit, bytes per second (0: only the global limit).
+    #[serde(default)]
+    pub upload_limit: u64,
 }
 
 impl Transfer {
@@ -190,6 +196,8 @@ impl Transfer {
             magnet: "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a".into(),
             error: None,
             network: crate::network::NetworkMode::Mixed,
+            download_limit: 0,
+            upload_limit: 0,
         }
     }
 

@@ -115,6 +115,20 @@
           "description": "The networks it may use.",
           "$ref": "#/$defs/NetworkMode",
           "default": "mixed"
+        },
+        "download_limit": {
+          "description": "Its own download limit, bytes per second (0: only the global limit).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "upload_limit": {
+          "description": "Its own upload limit, bytes per second (0: only the global limit).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
         }
       },
       "required": [

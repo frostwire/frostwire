@@ -92,6 +92,31 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         network: Option<crate::network::NetworkMode>,
     },
+    /// Pauses every transfer (a list of [`crate::transfer::Transfer`]).
+    PauseAll,
+    /// Resumes every paused transfer that may run (a list of [`crate::transfer::Transfer`]).
+    ResumeAll,
+    /// Checks a transfer's files again ([`crate::transfer::Transfer`]).
+    Recheck {
+        /// The id or a unique prefix.
+        id: String,
+    },
+    /// Announces a transfer to its trackers and the DHT now ([`crate::transfer::Transfer`]).
+    Announce {
+        /// The id or a unique prefix.
+        id: String,
+    },
+    /// Sets a transfer's own speed limits ([`crate::transfer::Transfer`]).
+    Limit {
+        /// The id or a unique prefix.
+        id: String,
+        /// Download limit, bytes per second (0: none); absent keeps it.
+        #[serde(default)]
+        download: Option<u64>,
+        /// Upload limit, bytes per second (0: none); absent keeps it.
+        #[serde(default)]
+        upload: Option<u64>,
+    },
     /// Changes the networks a transfer may use ([`crate::transfer::Transfer`]).
     Network {
         /// The id or a unique prefix.

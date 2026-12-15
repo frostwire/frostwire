@@ -18,6 +18,8 @@ UNRELEASED 0.1.0
  - feature: fw search asks YouTube too: its videos come after the torrents, with
    kind "video", url, views and duration_seconds (no magnet); download one with fw video.
    --limit applies to torrents and videos each.
+ - feature: fw pause-all, resume-all, recheck <id>, announce <id> (trackers and DHT) and
+   limit <id> --down/--up (per-transfer speed limits, kept across restarts, shown by show).
  - feature: per-transfer networks, as desktop (#1304): fw download --network
    mixed|i2p|clearnet, fw network <id> <mode>, and the i2p.default_network setting.
    libtorrent enforces them; an I2P only transfer fails closed: refused or paused while I2P

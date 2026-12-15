@@ -1068,7 +1068,13 @@ fn network_modes_are_kept_and_i2p_only_fails_closed() {
     let mixed = me.ok(&["network", short, "mixed"]);
     assert_eq!(mixed["network"], "mixed", "{mixed}");
     assert_ne!(mixed["state"], "paused", "{mixed}");
-    assert_eq!(mixed["progress"], 1.0, "{mixed}");
+    assert!(
+        wait_until(
+            Duration::from_secs(30),
+            || me.ok(&["show", short])["progress"] == 1.0
+        ),
+        "it keeps its data"
+    );
     let same = me.ok(&["network", short, "mixed"]);
     assert_eq!(same["network"], "mixed");
     me.fw(&["network", short, "tor"]).assert().code(2);
@@ -1081,4 +1087,80 @@ fn network_modes_are_kept_and_i2p_only_fails_closed() {
         "--paused",
     ]);
     assert_eq!(paused["transfer"]["network"], "i2p_only", "{paused}");
+}
+
+#[test]
+fn limits_recheck_announce_and_pausing_everything() {
+    let seed = seeder(100_000);
+    let me = TestHome::new();
+    me.start();
+    let peer = format!("127.0.0.1:{}", seed.port);
+    me.ok(&[
+        "download",
+        seed.torrent.to_str().unwrap(),
+        "--peer",
+        &peer,
+        "--wait",
+        "--timeout",
+        "120",
+    ]);
+    let short = &seed.id[..6];
+
+    let limited = me.ok(&["limit", short, "--down", "2M", "--up", "100K"]);
+    assert_eq!(limited["download_limit"], 2 * 1024 * 1024, "{limited}");
+    assert_eq!(limited["upload_limit"], 100 * 1024, "{limited}");
+    me.fw(&["limit", short]).assert().code(2);
+    me.fw(&["show", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("limits"));
+    me.ok(&["stop"]);
+    me.start();
+    let back = me.ok(&["show", short]);
+    assert_eq!(
+        back["upload_limit"],
+        100 * 1024,
+        "a restart keeps the limits: {back}"
+    );
+    let up_only = me.ok(&["limit", short, "--up", "unlimited"]);
+    assert_eq!(
+        (
+            up_only["download_limit"].as_u64(),
+            up_only["upload_limit"].as_u64()
+        ),
+        (Some(2 * 1024 * 1024), Some(0)),
+        "{up_only}"
+    );
+
+    me.ok(&["recheck", short]);
+    assert!(
+        wait_until(
+            Duration::from_secs(30),
+            || me.ok(&["show", short])["progress"] == 1.0
+                && me.ok(&["show", short])["state"] == "seeding"
+        ),
+        "a recheck finds every piece again"
+    );
+    me.ok(&["announce", short]);
+
+    let second = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+    me.ok(&["download", second]);
+    let paused = me.ok(&["pause-all"]);
+    let states: Vec<&str> = paused["transfers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["state"].as_str().unwrap())
+        .collect();
+    assert_eq!(states, vec!["paused", "paused"], "{paused}");
+    let resumed = me.ok(&["resume-all"]);
+    assert!(
+        resumed["transfers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t["state"] != "paused"),
+        "{resumed}"
+    );
+    assert_eq!(me.err(&["recheck", "ffff"]).1, 4);
 }

@@ -230,6 +230,11 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Remove { .. } => "rmtransfer",
         Command::Move { .. } => "move",
         Command::Network { .. } => "network",
+        Command::PauseAll => "pause-all",
+        Command::ResumeAll => "resume-all",
+        Command::Recheck { .. } => "recheck",
+        Command::Announce { .. } => "announce",
+        Command::Limit { .. } => "limit",
         Command::Files { .. } => "files",
         Command::Priority { .. } => "priority",
         Command::Sequential { .. } => "sequential",
@@ -281,16 +286,6 @@ pub fn run(cli: &Cli) -> Result<Done> {
             let human = render_transfer_detail(&t, style);
             done("show", &t, human)
         }
-        Command::Pause { id } => {
-            let t: Transfer = client::request_as(&home, &Request::Pause { id: id.clone() })?;
-            let human = format!("{} {}", style.yellow("paused"), describe(&t, style));
-            done("pause", &t, human)
-        }
-        Command::Resume { id } => {
-            let t: Transfer = client::request_as(&home, &Request::Resume { id: id.clone() })?;
-            let human = format!("{} {}", style.green("resumed"), describe(&t, style));
-            done("resume", &t, human)
-        }
         Command::Remove {
             id,
             delete_files,
@@ -336,6 +331,13 @@ pub fn run(cli: &Cli) -> Result<Done> {
         }
         Command::Move { id, dir, timeout } => move_transfer(&home, id, dir, *timeout, style),
         Command::Network { id, mode } => set_network(&home, id, *mode, style),
+        Command::Pause { .. }
+        | Command::Resume { .. }
+        | Command::PauseAll
+        | Command::ResumeAll
+        | Command::Recheck { .. }
+        | Command::Announce { .. }
+        | Command::Limit { .. } => transfer_action(&home, &cli.command, style),
         Command::Search(a) => search(a, &home, style),
         Command::Video(a) => video(&home, a, style, progress),
         Command::CreateTorrent(a) => create_torrent(&home, a, style),
@@ -361,6 +363,68 @@ pub fn run(cli: &Cli) -> Result<Done> {
                 String::new(),
             )
         }
+    }
+}
+
+/// `pause`, `resume`, `pause-all`, `resume-all`, `recheck`, `announce` and `limit`.
+fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done> {
+    let one = |request: Request| -> Result<Transfer> { client::request_as(home, &request) };
+    match command {
+        Command::Pause { id } => {
+            let t = one(Request::Pause { id: id.clone() })?;
+            let human = format!("{} {}", style.yellow("paused"), describe(&t, style));
+            done("pause", &t, human)
+        }
+        Command::Resume { id } => {
+            let t = one(Request::Resume { id: id.clone() })?;
+            let human = format!("{} {}", style.green("resumed"), describe(&t, style));
+            done("resume", &t, human)
+        }
+        Command::PauseAll | Command::ResumeAll => {
+            let all = matches!(command, Command::PauseAll);
+            let request = if all {
+                Request::PauseAll
+            } else {
+                Request::ResumeAll
+            };
+            let transfers: Vec<Transfer> = client::request_as(home, &request)?;
+            let human = render_transfers(&transfers, style);
+            let name = if all { "pause-all" } else { "resume-all" };
+            done(name, &TransfersReport { transfers }, human)
+        }
+        Command::Recheck { id } => {
+            let t = one(Request::Recheck { id: id.clone() })?;
+            let human = format!("{} {}", style.green("rechecking"), describe(&t, style));
+            done("recheck", &t, human)
+        }
+        Command::Announce { id } => {
+            let t = one(Request::Announce { id: id.clone() })?;
+            let human = format!("{} {}", style.green("announced"), describe(&t, style));
+            done("announce", &t, human)
+        }
+        Command::Limit { id, down, up } => {
+            let t = one(Request::Limit {
+                id: id.clone(),
+                download: *down,
+                upload: *up,
+            })?;
+            let shown = |n: u64| {
+                if n == 0 {
+                    "unlimited".to_string()
+                } else {
+                    format_rate(n)
+                }
+            };
+            let human = format!(
+                "{} {} limits: down {}, up {}",
+                style.green("ok:"),
+                describe(&t, style),
+                shown(t.download_limit),
+                shown(t.upload_limit)
+            );
+            done("limit", &t, human)
+        }
+        _ => Err(FwError::internal("not a transfer action")),
     }
 }
 
@@ -897,6 +961,21 @@ fn render_transfer_detail(t: &Transfer, style: Style) -> String {
     let _ = writeln!(h, "  eta       {}", format_duration(t.eta_seconds));
     let _ = writeln!(h, "  saving to {}", t.save_path);
     let _ = writeln!(h, "  network   {}", network_label(t.network));
+    if t.download_limit > 0 || t.upload_limit > 0 {
+        let shown = |n: u64| {
+            if n == 0 {
+                "unlimited".to_string()
+            } else {
+                format_rate(n)
+            }
+        };
+        let _ = writeln!(
+            h,
+            "  limits    down {}  up {}",
+            shown(t.download_limit),
+            shown(t.upload_limit)
+        );
+    }
     if let Some(e) = &t.error {
         let _ = writeln!(h, "  error     {}", style.red(e));
     }
