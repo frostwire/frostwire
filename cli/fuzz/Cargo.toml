@@ -89,3 +89,10 @@ path = "fuzz_targets/files.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "ipfilter"
+path = "fuzz_targets/ipfilter.rs"
+test = false
+doc = false
+bench = false

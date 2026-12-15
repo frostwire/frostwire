@@ -24,7 +24,7 @@
 //! * [`client`] / [`protocol`]: how commands reach it.
 //! * [`app`]: every command; [`cli`]: the command line; [`output`]: JSON envelopes and colors.
 //! * [`search`], [`video`] (Telluride), [`create`], [`magnet`], [`input`], [`vpn`], [`i2p`],
-//!   [`network`], [`icebridge`], [`settings`]: the features, usable as a library too.
+//!   [`network`], [`ipfilter`], [`icebridge`], [`settings`]: the features, usable as a library too.
 //!
 //! ## For agents
 //!
@@ -52,6 +52,7 @@ pub mod files;
 pub mod i2p;
 pub mod icebridge;
 pub mod input;
+pub mod ipfilter;
 pub mod magnet;
 pub mod network;
 pub mod output;

@@ -1164,3 +1164,43 @@ fn limits_recheck_announce_and_pausing_everything() {
     );
     assert_eq!(me.err(&["recheck", "ffff"]).1, 4);
 }
+
+#[test]
+fn the_ip_filter_blocks_a_peer_until_it_is_cleared() {
+    let seed = seeder(100_000);
+    let me = TestHome::new();
+    me.start();
+    let blocked = me.ok(&["ipfilter", "add", "127.0.0.1", "::1"]);
+    assert_eq!(
+        blocked["applied"], true,
+        "the running engine applies it: {blocked}"
+    );
+    let peer = format!("127.0.0.1:{}", seed.port);
+    let torrent = seed.torrent.to_str().unwrap();
+    let (e, code) = me.err(&[
+        "download",
+        torrent,
+        "--peer",
+        &peer,
+        "--wait",
+        "--timeout",
+        "4",
+    ]);
+    assert_eq!(code, 9, "the only peer is blocked, so it times out: {e}");
+    assert_eq!(me.ok(&["show", &seed.id[..6]])["progress"], 0.0);
+
+    let cleared = me.ok(&["ipfilter", "clear"]);
+    assert_eq!(cleared["applied"], true);
+    me.ok(&["stop"]);
+    me.start();
+    let done = me.ok(&[
+        "download",
+        torrent,
+        "--peer",
+        &peer,
+        "--wait",
+        "--timeout",
+        "120",
+    ]);
+    assert_eq!(done["transfer"]["progress"], 1.0, "{done}");
+}

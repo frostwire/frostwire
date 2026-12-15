@@ -131,6 +131,15 @@ fn delete_source_torrent(path: &Path, id: &str) -> bool {
     same && std::fs::remove_file(path).is_ok()
 }
 
+/// Connects `peers` (`host:port`, already validated) to a transfer.
+fn connect_peers(handle: &TorrentHandle, peers: &[String]) {
+    for peer in peers {
+        if let Ok((host, port)) = crate::input::parse_peer(peer) {
+            let _ = handle.connect_peer(&host, port, 0, 0);
+        }
+    }
+}
+
 /// The local `.torrent` file a transfer is added from, if any.
 fn source_file(source: &AddSource) -> Option<PathBuf> {
     match source {
@@ -886,6 +895,9 @@ impl Engine {
         // With VPN-Drop protection on, decide before any transfer is re-added: without a VPN
         // the session is paused first, so restored transfers never announce in the clear.
         engine.vpn_tick(None);
+        if let Err(e) = engine.apply_ip_filter() {
+            eprintln!("fw daemon: the IP filter was not applied: {e}");
+        }
         engine.restore();
         Ok(engine)
     }
@@ -1095,6 +1107,8 @@ impl Engine {
         };
         let id = params.info_hash().to_hex();
         if let Some(existing) = self.with(|m| Ok(m.session().find_torrent(params.info_hash())))? {
+            // Already there: the peers asked for still help it.
+            connect_peers(&existing, peers);
             return Ok(AddResult {
                 added: false,
                 transfer: transfer_of(&existing)?,
@@ -1160,11 +1174,7 @@ impl Engine {
                 return Err(e);
             }
         };
-        for peer in peers {
-            if let Ok((host, port)) = crate::input::parse_peer(peer) {
-                let _ = handle.connect_peer(&host, port, 0, 0);
-            }
-        }
+        connect_peers(&handle, peers);
         Ok(AddResult {
             added: true,
             transfer: transfer_of(&handle)?,
@@ -1565,6 +1575,21 @@ impl Engine {
                 }
             });
         }
+    }
+
+    /// Applies the IP filter kept in the home (`ip_filter.txt`) to the session, replacing the
+    /// one it had; returns how many ranges it applied.
+    ///
+    /// # Errors
+    /// As [`crate::ipfilter::load`], and [`ErrorCode::Engine`].
+    pub fn apply_ip_filter(&self) -> Result<usize> {
+        let ranges = crate::ipfilter::load(&self.home)?;
+        let (filter, refused) = crate::ipfilter::to_libtorrent(&ranges);
+        if refused > 0 {
+            eprintln!("fw daemon: libtorrent refused {refused} IP filter ranges");
+        }
+        self.with(|m| Ok(m.session().set_ip_filter(&filter)?))?;
+        Ok(ranges.len() - refused)
     }
 
     /// Pauses every running transfer and waits up to five seconds for their resume data.

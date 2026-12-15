@@ -152,6 +152,16 @@ impl Home {
         self.root.join("transfers")
     }
 
+    /// `ip_filter.txt`: the IP filter's ranges, one `first<TAB>last<TAB>description` a line.
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").ip_filter_file().ends_with("ip_filter.txt"));
+    /// ```
+    #[must_use]
+    pub fn ip_filter_file(&self) -> PathBuf {
+        self.root.join("ip_filter.txt")
+    }
+
     /// `incoming/`: `.torrent` files fetched from URLs before they are handed to the engine.
     ///
     /// ```

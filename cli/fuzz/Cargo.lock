@@ -454,6 +454,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "dirs",
+ "flate2",
  "frostwire-rlibtorrent",
  "getrandom 0.4.4",
  "icebridge-rs",

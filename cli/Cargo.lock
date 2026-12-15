@@ -660,6 +660,7 @@ dependencies = [
  "clap",
  "criterion",
  "dirs",
+ "flate2",
  "frostwire-rlibtorrent",
  "getrandom 0.4.4",
  "icebridge-rs",

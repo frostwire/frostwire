@@ -92,6 +92,8 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         network: Option<crate::network::NetworkMode>,
     },
+    /// Applies `ip_filter.txt` again (the number of ranges applied).
+    ReloadIpFilter,
     /// Pauses every transfer (a list of [`crate::transfer::Transfer`]).
     PauseAll,
     /// Resumes every paused transfer that may run (a list of [`crate::transfer::Transfer`]).

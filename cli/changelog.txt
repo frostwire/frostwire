@@ -18,6 +18,10 @@ UNRELEASED 0.1.0
  - feature: fw search asks YouTube too: its videos come after the torrents, with
    kind "video", url, views and duration_seconds (no magnet); download one with fw video.
    --limit applies to torrents and videos each.
+ - feature: fw ipfilter list|add|import|clear|check, from desktop's IP filter: eMule .dat,
+   P2P, CIDR, ranges and single addresses (IPv4 and IPv6), gzip lists from a file or URL;
+   kept in ip_filter.txt and applied by the engine at start and on every change. Fuzzed.
+ - fix: fw download of a transfer that is already there now connects the --peer peers.
  - feature: fw pause-all, resume-all, recheck <id>, announce <id> (trackers and DHT) and
    limit <id> --down/--up (per-transfer speed limits, kept across restarts, shown by show).
  - feature: per-transfer networks, as desktop (#1304): fw download --network

@@ -268,6 +268,9 @@ pub enum Command {
     /// Use an I2P router (i2pd or Java I2P) through its SAM bridge.
     #[command(subcommand)]
     I2p(I2pCommand),
+    /// Block address ranges: BitTorrent never talks to them.
+    #[command(subcommand, name = "ipfilter")]
+    IpFilter(IpFilterCommand),
     /// IceBridge, FrostWire's peer-to-peer service mesh.
     #[command(subcommand)]
     Icebridge(IcebridgeCommand),
@@ -509,6 +512,52 @@ pub enum SettingsCommand {
     },
     /// Print where the settings file is.
     Path,
+}
+
+/// `fw ipfilter ...`.
+#[derive(Debug, Subcommand)]
+pub enum IpFilterCommand {
+    /// Show the blocked ranges.
+    #[command(
+        after_help = "Examples:\n  fw ipfilter list\n  fw --json ipfilter list --limit 0 | jq .data.total"
+    )]
+    List {
+        /// Show at most this many ranges (0: only the count).
+        #[arg(long, short = 'n', default_value_t = 100)]
+        limit: usize,
+    },
+    /// Block ranges: first-last, a CIDR block or one address.
+    #[command(
+        after_help = "Examples:\n  fw ipfilter add 1.2.3.4\n  fw ipfilter add 10.0.0.0/8 192.168.1.10-192.168.1.20 --description 'lab'\n  fw ipfilter add 2001:db8::/32"
+    )]
+    Add {
+        /// The ranges.
+        #[arg(required = true)]
+        ranges: Vec<String>,
+        /// What they are.
+        #[arg(long, short = 'm', default_value = "")]
+        description: String,
+    },
+    /// Read a block list (eMule .dat, P2P, CIDR; gzip too) from a file or an http(s) URL.
+    #[command(
+        after_help = "Examples:\n  fw ipfilter import ~/Downloads/level1.dat\n  fw ipfilter import https://example.com/blocklist.p2p.gz --replace"
+    )]
+    Import {
+        /// The file or URL.
+        source: String,
+        /// Replace the ranges kept now instead of adding to them.
+        #[arg(long)]
+        replace: bool,
+    },
+    /// Remove every blocked range.
+    #[command(after_help = "Example:\n  fw ipfilter clear")]
+    Clear,
+    /// Tell whether an address is blocked, and by which range.
+    #[command(after_help = "Example:\n  fw ipfilter check 1.2.3.4")]
+    Check {
+        /// The address.
+        address: String,
+    },
 }
 
 /// `fw i2p ...`.

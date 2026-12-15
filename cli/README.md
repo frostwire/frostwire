@@ -58,6 +58,8 @@ $ fw download dd8255ec --dir ~/Movies   # or --save-dir: this transfer only (def
 $ fw i2p start                        # use your I2P router (i2pd or Java I2P, SAM on)
 $ fw download <magnet> --network i2p  # I2P peers only; also clearnet or mixed (default)
 $ fw network dd82 clearnet            # change it later; I2P only waits while I2P is off
+$ fw ipfilter import ~/Downloads/level1.dat  # block lists: eMule .dat, P2P, CIDR, gzip
+$ fw ipfilter add 10.0.0.0/8 && fw ipfilter check 10.1.2.3
 $ fw move dd82 --dir /Volumes/big/movies   # move its files; it keeps going from there
 $ fw rmtransfer dd82 --delete-files --delete-torrent  # stop it and leave nothing behind
 $ fw download ./show.torrent --only '*.mkv' --sequential

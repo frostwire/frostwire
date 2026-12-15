@@ -17,8 +17,8 @@
 //! ```
 
 use crate::cli::{
-    Cli, Command, CreateArgs, DownloadArgs, I2pCommand, IcebridgeCommand, MagnetCommand,
-    SearchArgs, SettingsCommand, VideoArgs, WatchArgs,
+    Cli, Command, CreateArgs, DownloadArgs, I2pCommand, IcebridgeCommand, IpFilterCommand,
+    MagnetCommand, SearchArgs, SettingsCommand, VideoArgs, WatchArgs,
 };
 use crate::client;
 use crate::create::{CreateOptions, Created, Format, TorrentSummary};
@@ -256,6 +256,11 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::I2p(I2pCommand::Status) => "i2p.status",
         Command::I2p(I2pCommand::Start { .. }) => "i2p.start",
         Command::I2p(I2pCommand::Stop) => "i2p.stop",
+        Command::IpFilter(IpFilterCommand::List { .. }) => "ipfilter.list",
+        Command::IpFilter(IpFilterCommand::Add { .. }) => "ipfilter.add",
+        Command::IpFilter(IpFilterCommand::Import { .. }) => "ipfilter.import",
+        Command::IpFilter(IpFilterCommand::Clear) => "ipfilter.clear",
+        Command::IpFilter(IpFilterCommand::Check { .. }) => "ipfilter.check",
         Command::Icebridge(IcebridgeCommand::Identity { .. }) => "icebridge.identity",
         Command::Schema { .. } => "schema",
         Command::Version => "version",
@@ -350,6 +355,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
         Command::Settings(s) => settings(&home, s, style),
         Command::Vpn => vpn(style),
         Command::I2p(c) => i2p(&home, c, style),
+        Command::IpFilter(c) => ipfilter(&home, c, style),
         Command::Icebridge(IcebridgeCommand::Identity { create, file, bits }) => {
             identity(&home, *create, file.as_deref(), *bits, style)
         }
@@ -450,6 +456,168 @@ fn set_network(
         t.state.label()
     );
     done("network", &t, human)
+}
+
+/// The human answer of the `fw ipfilter` commands that change or list the ranges.
+fn render_ipfilter(name: &str, report: &crate::ipfilter::IpFilterReport, style: Style) -> String {
+    let mut human = match name {
+        "ipfilter.list" => {
+            let mut h = format!("{} blocked ranges", report.total);
+            for r in &report.ranges {
+                let _ = write!(h, "\n  {:<39} {:<39} {}", r.first, r.last, r.description);
+            }
+            if report.total > report.ranges.len() {
+                let _ = write!(h, "\n  ... and {} more", report.total - report.ranges.len());
+            }
+            h
+        }
+        "ipfilter.clear" => format!("{} the IP filter is empty", style.green("ok:")),
+        _ => format!(
+            "{} added {} ranges ({} blocked in all{})",
+            style.green("ok:"),
+            report.added,
+            report.total,
+            if report.skipped > 0 {
+                format!(", {} lines skipped", report.skipped)
+            } else {
+                String::new()
+            }
+        ),
+    };
+    if name != "ipfilter.list" && !report.applied {
+        human.push_str("\nthe engine is not running: it applies the filter when it starts");
+    }
+    human
+}
+
+/// Asks the running engine to apply `ip_filter.txt` again; `false` when it is not running.
+fn reload_ip_filter(home: &Home) -> Result<bool> {
+    match client::request(home, &Request::ReloadIpFilter) {
+        Ok(_) => Ok(true),
+        Err(e) if e.code == ErrorCode::DaemonNotRunning => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// Reads a block list from a file or an http(s) URL.
+fn read_block_list(source: &str) -> Result<Vec<u8>> {
+    let limit = crate::ipfilter::MAX_LIST_BYTES;
+    let lower = source.get(..8).unwrap_or(source).to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return crate::search::fetch_bytes(source, Duration::from_secs(300), limit);
+    }
+    let path = crate::settings::absolute(std::path::PathBuf::from(source));
+    let len = std::fs::metadata(&path)
+        .map_err(|e| FwError::io(&format!("reading {}", path.display()), &e))?
+        .len();
+    if len > limit {
+        return Err(FwError::invalid(format!(
+            "{} is larger than {} MiB",
+            path.display(),
+            limit / 1024 / 1024
+        )));
+    }
+    std::fs::read(&path).map_err(|e| FwError::io(&format!("reading {}", path.display()), &e))
+}
+
+fn ipfilter(home: &Home, c: &IpFilterCommand, style: Style) -> Result<Done> {
+    use crate::ipfilter::{IpCheck, IpFilterReport, parse_line};
+    let mut ranges = crate::ipfilter::load(home)?;
+    let (name, mut report) = match c {
+        IpFilterCommand::List { limit } => {
+            let report = IpFilterReport {
+                total: ranges.len(),
+                ranges: ranges.iter().take(*limit).cloned().collect(),
+                ..IpFilterReport::default()
+            };
+            ("ipfilter.list", report)
+        }
+        IpFilterCommand::Check { address } => {
+            let address = crate::ipfilter::parse_address(address)
+                .ok_or_else(|| FwError::invalid(format!("`{address}` is not an IP address")))?;
+            let range = crate::ipfilter::blocking(&ranges, address).cloned();
+            let check = IpCheck {
+                address,
+                blocked: range.is_some(),
+                range,
+            };
+            let human = match &check.range {
+                Some(r) => format!(
+                    "{} {address} is blocked by {}-{}{}",
+                    style.red("blocked:"),
+                    r.first,
+                    r.last,
+                    if r.description.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({})", r.description)
+                    }
+                ),
+                None => format!("{} {address} is not blocked", style.green("ok:")),
+            };
+            return done("ipfilter.check", &check, human);
+        }
+        IpFilterCommand::Clear => {
+            crate::ipfilter::save(home, &[])?;
+            ("ipfilter.clear", IpFilterReport::default())
+        }
+        IpFilterCommand::Add {
+            ranges: texts,
+            description,
+        } => {
+            let mut added = Vec::new();
+            for t in texts {
+                let mut r = parse_line(t).filter(|_| !t.contains('\t')).ok_or_else(|| {
+                    FwError::invalid(format!("`{t}` is not an address, a range or a CIDR block"))
+                        .with_hint(
+                            "examples: 1.2.3.4, 1.2.3.0-1.2.3.255, 10.0.0.0/8, 2001:db8::/32",
+                        )
+                })?;
+                if !description.is_empty() {
+                    r = crate::ipfilter::IpRange::new(r.first, r.last, description).unwrap_or(r);
+                }
+                added.push(r);
+            }
+            let before = ranges.len();
+            ranges.extend(added.iter().cloned());
+            let total = crate::ipfilter::save(home, &ranges)?;
+            let report = IpFilterReport {
+                total,
+                added: total.saturating_sub(before),
+                ranges: added,
+                ..IpFilterReport::default()
+            };
+            ("ipfilter.add", report)
+        }
+        IpFilterCommand::Import { source, replace } => {
+            let parsed = crate::ipfilter::parse_list(&read_block_list(source)?)?;
+            if parsed.ranges.is_empty() {
+                return Err(FwError::invalid(format!(
+                    "{source} has no ranges fw can read ({} lines skipped)",
+                    parsed.skipped
+                ))
+                .with_hint("fw reads eMule .dat, P2P (name:first-last), CIDR and plain ranges"));
+            }
+            if *replace {
+                ranges.clear();
+            }
+            let before = ranges.len();
+            ranges.extend(parsed.ranges);
+            let total = crate::ipfilter::save(home, &ranges)?;
+            let report = IpFilterReport {
+                total,
+                added: total.saturating_sub(before),
+                skipped: parsed.skipped,
+                ..IpFilterReport::default()
+            };
+            ("ipfilter.import", report)
+        }
+    };
+    if name != "ipfilter.list" {
+        report.applied = reload_ip_filter(home)?;
+    }
+    let human = render_ipfilter(name, &report, style);
+    done(name, &report, human)
 }
 
 /// The words people read for a network mode.

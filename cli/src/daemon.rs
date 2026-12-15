@@ -94,6 +94,7 @@ fn handle(engine: &Engine, request: Request) -> Reply {
             },
         )),
         Request::Network { id, mode } => to(engine.set_network(&id, mode)),
+        Request::ReloadIpFilter => to(engine.apply_ip_filter()),
         Request::PauseAll => to(engine.pause_all()),
         Request::ResumeAll => to(engine.resume_all()),
         Request::Recheck { id } => to(engine.recheck(&id)),
