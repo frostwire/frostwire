@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! End to end through the real `fw` binary and two real engines on loopback: one seeds a
 //! torrent it created, the other downloads it (from the .torrent, a magnet link that needs the

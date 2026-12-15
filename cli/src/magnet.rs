@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! Magnet links: parsing (BEP 9, BEP 53 `btmh`, `x.pe` peers), building and info hashes.
 //!

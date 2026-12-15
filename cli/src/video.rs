@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! `fw video`: video and audio downloads from web pages, through Telluride (`telluride-rs`).
 //!

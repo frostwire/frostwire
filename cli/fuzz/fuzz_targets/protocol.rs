@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! The engine's command port reads JSON lines from local clients: requests and replies
 //! deserialize or fail cleanly, and what deserializes re-serializes.

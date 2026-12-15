@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! Plain HTTP(S) downloads of one file, `fw get` (desktop's HTTP downloads): streamed to
 //! `<name>.part` beside the final file, resumed with a byte range when that is there, then

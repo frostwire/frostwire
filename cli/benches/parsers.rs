@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! Criterion benchmarks of the parsers that read untrusted input on hot paths: magnet links,
 //! download sources, search engine answers, routing tables (VPN detection) and the I2P reply.

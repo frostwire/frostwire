@@ -1,10 +1,10 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! The library: the files in the save folder, by media type, with local search, open and
-//! delete (desktop's Library and its `Library*` MCP tools). Media types come from desktop's
-//! `MediaType` extension lists.
+//! delete (desktop's Library and its `Library*` MCP tools). Media types come from the
+//! extension lists below, written for `fw`.
 //!
 //! ```
 //! use frostwire::library::{MediaKind, kind_of};
@@ -26,35 +26,32 @@ pub const MAX_FILES: usize = 200_000;
 pub const MAX_DEPTH: usize = 32;
 
 const AUDIO: &[&str] = &[
-    "mp3", "mpa", "mp1", "mpga", "mp2", "ra", "rm", "ram", "rmj", "wma", "wav", "m4a", "m4p",
-    "lqt", "ogg", "med", "aif", "aiff", "aifc", "au", "snd", "s3m", "aud", "mid", "midi", "rmi",
-    "mod", "kar", "ac3", "shn", "fla", "flac", "cda", "mka", "aac", "opus",
+    "aac", "ac3", "aif", "aifc", "aiff", "alac", "amr", "ape", "au", "caf", "dsf", "dts", "eac3",
+    "flac", "kar", "m4a", "m4b", "m4p", "mid", "midi", "mka", "mp1", "mp2", "mp3", "mpc", "mpga",
+    "oga", "ogg", "opus", "ra", "snd", "spx", "tta", "wav", "wma", "wv",
 ];
 const VIDEO: &[&str] = &[
-    "mpg", "mpeg", "mpe", "mng", "mpv", "m1v", "vob", "mpv2", "mp2v", "m2p", "m2v", "mpgv", "vcd",
-    "mp4", "dv", "dvd", "div", "divx", "dvx", "smi", "smil", "rv", "rmm", "rmvb", "avi", "asf",
-    "asx", "wmv", "qt", "mov", "fli", "flc", "flx", "flv", "wml", "vrml", "swf", "dcr", "jve",
-    "nsv", "mkv", "ogm", "cdg", "srt", "sub", "idx", "webm", "3gp", "m4v", "ts",
+    "3g2", "3gp", "asf", "ass", "avi", "divx", "f4v", "flv", "idx", "m1v", "m2ts", "m2v", "m4v",
+    "mk3d", "mkv", "mov", "mp4", "mpe", "mpeg", "mpg", "mts", "mxf", "nsv", "ogm", "ogv", "qt",
+    "rm", "rmvb", "srt", "ssa", "sub", "ts", "vob", "vtt", "webm", "wmv", "y4m",
 ];
 const IMAGES: &[&str] = &[
-    "gif", "png", "jpg", "jpeg", "jpe", "jif", "jiff", "jfif", "tif", "tiff", "iff", "lbm", "ilbm",
-    "eps", "mac", "drw", "pct", "img", "bmp", "dib", "rle", "ico", "ani", "icl", "cur", "emf",
-    "wmf", "pcx", "pcd", "tga", "pic", "fig", "psd", "wpg", "dcx", "cpt", "mic", "pbm", "pnm",
-    "ppm", "xbm", "xpm", "xwd", "sgi", "fax", "rgb", "ras", "webp", "heic", "avif", "svg",
+    "ai", "avif", "bmp", "cr2", "cur", "dng", "emf", "eps", "gif", "heic", "heif", "ico", "jfif",
+    "jp2", "jpe", "jpeg", "jpg", "jxl", "nef", "pbm", "pcx", "pgm", "png", "pnm", "ppm", "psd",
+    "ras", "svg", "tga", "tif", "tiff", "webp", "wmf", "xbm", "xcf", "xpm",
 ];
 const DOCUMENTS: &[&str] = &[
-    "html", "htm", "xhtml", "mht", "mhtml", "xml", "txt", "ans", "asc", "diz", "eml", "pdf", "ps",
-    "epsf", "dvi", "rtf", "wri", "doc", "mcw", "wps", "xls", "wk1", "dif", "csv", "ppt", "tsv",
-    "hlp", "chm", "lit", "tex", "texi", "latex", "info", "man", "wp", "wpd", "wp5", "wk3", "wk4",
-    "shw", "sdd", "sdw", "sdp", "sdc", "sxd", "sxw", "sxp", "sxc", "abw", "kwd", "mobi", "azw",
-    "aeh", "lrf", "lrx", "cbr", "cbz", "cb7", "dnl", "djvu", "epub", "pdb", "fb2", "xeb", "ceb",
-    "prc", "pkg", "opf", "pdg", "tr2", "tr3", "cbt", "cba", "docx", "xlsx", "pptx", "odt", "ods",
-    "odp", "md",
+    "asc", "azw", "azw3", "cb7", "cba", "cbr", "cbt", "cbz", "chm", "csv", "djvu", "doc", "docx",
+    "eml", "epub", "fb2", "htm", "html", "info", "key", "lit", "log", "markdown", "md", "mht",
+    "mhtml", "mobi", "numbers", "odp", "ods", "odt", "opf", "org", "pages", "pdb", "pdf", "ppt",
+    "pptx", "prc", "ps", "rst", "rtf", "tex", "tsv", "txt", "wpd", "wps", "xhtml", "xls", "xlsx",
+    "xml",
 ];
 const PROGRAMS: &[&str] = &[
-    "exe", "zip", "jar", "cab", "msi", "msp", "arj", "rar", "ace", "lzh", "lha", "bin", "nrg",
-    "cue", "iso", "jnlp", "apk", "mdb", "sh", "csh", "awk", "pl", "rpm", "deb", "gz", "gzip", "z",
-    "bz2", "zoo", "tar", "tgz", "taz", "shar", "hqx", "sit", "dmg", "7z", "xz", "appimage",
+    "7z", "apk", "appimage", "bat", "bin", "bz2", "cab", "cmd", "com", "cue", "deb", "dmg", "exe",
+    "flatpak", "gz", "img", "ipa", "iso", "jar", "lz", "lz4", "lzma", "mdf", "msi", "msix", "nrg",
+    "pkg", "ps1", "rar", "rpm", "run", "sh", "snap", "tar", "tbz2", "tgz", "txz", "whl", "xpi",
+    "xz", "zip", "zst",
 ];
 
 /// A file's media type.

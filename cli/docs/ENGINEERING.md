@@ -110,7 +110,8 @@ are for comparing before and after a change to a hot path.
 
 `deny.toml` fails on advisories, yanked crates, unmaintained crates, licenses outside the list,
 and unknown sources. The license list is exactly what the dependency tree uses today.
-GPL-3.0-or-later is fw's own license. MPL-2.0 (option-ext, through dirs) and
+fw itself is MIT, so nothing under the GPL may be added, and no code or data that FrostWire's
+Java apps inherited from LimeWire may be ported. MPL-2.0 (option-ext, through dirs) and
 CDLA-Permissive-2.0 (webpki-roots) are the two that are less common. Adding a license is a human
 decision. Each new dependency is justified in its commit message.
 

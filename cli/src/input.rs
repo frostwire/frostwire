@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! What `fw download` was given: a magnet link, a bare info hash, a `.torrent` URL or file, or
 //! a peer address. Pure functions over untrusted text (fuzzed by `fuzz/fuzz_targets/input.rs`).

@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! The JSON interface is a committed contract: schemas/<command>.json must equal what the
 //! types generate. After an intended change, `make schemas` (which runs this test with

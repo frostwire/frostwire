@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! The IP filter: address ranges BitTorrent never talks to, ported from FrostWire desktop's
 //! IP filter (Options > IP Filter and its `IPFilter*` MCP tools).

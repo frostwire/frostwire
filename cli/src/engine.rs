@@ -1,6 +1,6 @@
 // Created by Angel Leon (@gubatron)
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! The BitTorrent engine: one libtorrent session (through `frostwire-rlibtorrent`) owned by
 //! the background process, plus the records that let transfers survive restarts.

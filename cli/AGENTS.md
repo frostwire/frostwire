@@ -30,7 +30,9 @@ Gates: docs/ENGINEERING.md. Roadmap: docs/ROADMAP.md.
 - Human output: colors only on a terminal, `NO_COLOR` respected, `--help` with examples on
   every command. In `--json` mode: one document on stdout, nothing on stderr.
 - File headers: `Created by Angel Leon (@gubatron)`, FrostWire copyright, SPDX
-  GPL-3.0-or-later. Name only Angel Leon.
+  MIT. Name only Angel Leon.
+- fw is MIT, the Java apps are GPL: never port code or data they inherited from LimeWire
+  (`com.limegroup`, `org.limewire`).
 - Commits: prefix `[cli]`, granular, explicit `git add` paths (the monorepo has untracked user
   files), pushed to `origin` and `gubatron`. Never force-push, never tag, **never
   `cargo publish`** unless the maintainer says so.

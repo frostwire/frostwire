@@ -3,7 +3,7 @@ name = "frostwire-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2024"
-license = "GPL-3.0-or-later"
+license = "MIT"
 
 [package.metadata]
 cargo-fuzz = true
