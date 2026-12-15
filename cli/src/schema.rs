@@ -87,6 +87,7 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("recheck", of::<Envelope<crate::transfer::Transfer>>()),
         ("announce", of::<Envelope<crate::transfer::Transfer>>()),
         ("peers", of::<Envelope<crate::peers::PeersReport>>()),
+        ("get", of::<Envelope<crate::fetch::FetchReport>>()),
         ("trackers", of::<Envelope<crate::peers::TrackersReport>>()),
         ("limit", of::<Envelope<crate::transfer::Transfer>>()),
         ("files", of::<Envelope<FilesReport>>()),

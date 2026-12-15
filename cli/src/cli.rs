@@ -262,6 +262,27 @@ pub enum Command {
         after_help = "Examples:\n  fw search ubuntu 24.04\n  fw search --engine torrentscsv --limit 5 big buck bunny\n  fw search -e youtube sintel                # videos only (download with fw video)\n  fw --json search sintel | jq -r '.data.results[0].magnet'\n  fw settings set search.engines apibay,nyaa   # the engines asked by default\n  fw settings set search.web off              # no web search engines"
     )]
     Search(SearchArgs),
+    /// Download one file over HTTP(S), resuming an interrupted one (not BitTorrent).
+    #[command(
+        visible_alias = "fetch",
+        after_help = "Examples:\n  fw get https://example.com/files/ubuntu.iso\n  fw get https://example.com/dl?id=7 --name report.pdf --dir ~/Documents\n\nThe file goes to <name>.part first; run the same fw get again to resume it.\nFor .torrent URLs and magnets use fw download."
+    )]
+    Get {
+        /// The http:// or https:// URL.
+        url: String,
+        /// Save in this folder (default: the `save_dir` setting).
+        #[arg(long, short = 'd', visible_alias = "save-dir", value_name = "DIR")]
+        dir: Option<PathBuf>,
+        /// Save as this file name (default: the server's, or the URL's).
+        #[arg(long, short = 'o', value_name = "NAME")]
+        name: Option<String>,
+        /// Replace a file of that name.
+        #[arg(long)]
+        overwrite: bool,
+        /// Give up after this many seconds.
+        #[arg(long, default_value_t = 3600)]
+        timeout: u64,
+    },
     /// Download the video (or audio) of a web page with Telluride.
     #[command(
         after_help = "Examples:\n  fw video https://example.com/watch?v=ID\n  fw video --audio https://example.com/song\n  fw video --info https://example.com/watch?v=ID"

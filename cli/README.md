@@ -58,6 +58,7 @@ $ fw download dd8255ec --dir ~/Movies   # or --save-dir: this transfer only (def
 $ fw i2p start                        # use your I2P router (i2pd or Java I2P, SAM on)
 $ fw download <magnet> --network i2p  # I2P peers only; also clearnet or mixed (default)
 $ fw network dd82 clearnet            # change it later; I2P only waits while I2P is off
+$ fw get https://example.com/files/ubuntu.iso     # a plain HTTP(S) file; resumes a .part
 $ fw peers dd82 && fw trackers dd82 --add udp://tracker.example:1337/announce
 $ fw library list --type video --sort size   # your files by type; also search, open, delete
 $ fw library search big buck bunny

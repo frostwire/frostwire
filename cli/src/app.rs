@@ -236,6 +236,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Recheck { .. } => "recheck",
         Command::Announce { .. } => "announce",
         Command::Peers { .. } => "peers",
+        Command::Get { .. } => "get",
         Command::Trackers { .. } => "trackers",
         Command::Limit { .. } => "limit",
         Command::Files { .. } => "files",
@@ -319,6 +320,21 @@ pub fn run(cli: &Cli) -> Result<Done> {
         | Command::Limit { .. } => transfer_action(&home, &cli.command, style),
         Command::Peers { .. } | Command::Trackers { .. } => swarm(&home, &cli.command, style),
         Command::Search(a) => search(a, &home, style),
+        Command::Get {
+            url,
+            dir,
+            name,
+            overwrite,
+            timeout,
+        } => {
+            let options = crate::fetch::FetchOptions {
+                dir: library_dir(&home, dir.as_deref())?,
+                name: name.clone(),
+                overwrite: *overwrite,
+                timeout: Duration::from_secs(*timeout),
+            };
+            get(url, &options, progress, style)
+        }
         Command::Video(a) => video(&home, a, style, progress),
         Command::CreateTorrent(a) => create_torrent(&home, a, style),
         Command::TorrentInfo { file } => {
@@ -352,6 +368,60 @@ pub fn run(cli: &Cli) -> Result<Done> {
             )
         }
     }
+}
+
+fn get(
+    url: &str,
+    options: &crate::fetch::FetchOptions,
+    progress: bool,
+    style: Style,
+) -> Result<Done> {
+    let tty = progress && std::io::stderr().is_terminal();
+    let mut last = Instant::now();
+    let started = Instant::now();
+    let mut stderr = std::io::stderr();
+    let mut show = |got: u64, total: Option<u64>| {
+        if !tty || last.elapsed() < Duration::from_millis(250) {
+            return;
+        }
+        last = Instant::now();
+        let rate = got / started.elapsed().as_secs().max(1);
+        let _ = match total {
+            Some(t) if t > 0 => write!(
+                stderr,
+                "\r\u{1b}[2K{:>3}.{}%  {} of {}  {}",
+                got.saturating_mul(100) / t,
+                got.saturating_mul(1000) / t % 10,
+                format_bytes(got),
+                format_bytes(t),
+                format_rate(rate)
+            ),
+            _ => write!(
+                stderr,
+                "\r\u{1b}[2K{}  {}",
+                format_bytes(got),
+                format_rate(rate)
+            ),
+        };
+        let _ = stderr.flush();
+    };
+    let r = crate::fetch::get(url, options, &mut show);
+    if tty {
+        let _ = writeln!(std::io::stderr());
+    }
+    let r = r?;
+    let human = format!(
+        "{} {} ({}{})",
+        style.green("saved:"),
+        r.path.display(),
+        format_bytes(r.size_bytes),
+        if r.resumed_bytes > 0 {
+            format!(", resumed after {}", format_bytes(r.resumed_bytes))
+        } else {
+            String::new()
+        }
+    );
+    done("get", &r, human)
 }
 
 /// `peers` and `trackers`.
@@ -1196,6 +1266,7 @@ fn add_source(home: &Home, source: &DownloadSource) -> Result<AddSource> {
                 crate::search::fetch_bytes(url, Duration::from_secs(60), MAX_TORRENT_DOWNLOAD)?;
             rlibtorrent::TorrentInfo::from_bytes(&bytes).map_err(|e| {
                 FwError::invalid(format!("{url} did not return a .torrent file: {e}"))
+                    .with_hint("to download a plain file over HTTP use `fw get <url>`")
             })?;
             std::fs::create_dir_all(home.incoming_dir())
                 .map_err(|e| FwError::io("creating the incoming folder", &e))?;
