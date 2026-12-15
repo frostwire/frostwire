@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw peers --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/PeersReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "PeersReport": {
+      "description": "What `fw peers` reports.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The transfer's id.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "peers": {
+          "description": "Its connected peers, fastest first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Peer"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "peers"
+      ]
+    },
+    "Peer": {
+      "description": "A connected peer.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "`ip:port`, `[ipv6]:port`, or the peer's `.b32.i2p` address.",
+          "type": "string"
+        },
+        "client": {
+          "description": "Its software, when it said.",
+          "type": "string"
+        },
+        "progress": {
+          "description": "How much of the transfer it has, 0 to 1.",
+          "type": "number",
+          "format": "float"
+        },
+        "seed": {
+          "description": "Whether it has everything.",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "`bittorrent` or `web seed`.",
+          "type": "string"
+        },
+        "transport": {
+          "description": "`tcp`, `utp`, `i2p` or `ssl`, and `, encrypted` when it is.",
+          "type": "string"
+        },
+        "sources": {
+          "description": "Where it was found: tracker, dht, pex, lsd, resume, incoming.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "download_rate": {
+          "description": "Download speed from it, bytes/s.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "upload_rate": {
+          "description": "Upload speed to it, bytes/s.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "downloaded_bytes": {
+          "description": "Bytes downloaded from it.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "uploaded_bytes": {
+          "description": "Bytes uploaded to it.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "address",
+        "client",
+        "progress",
+        "seed",
+        "kind",
+        "transport",
+        "sources",
+        "download_rate",
+        "upload_rate",
+        "downloaded_bytes",
+        "uploaded_bytes"
+      ]
+    }
+  }
+}

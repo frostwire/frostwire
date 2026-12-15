@@ -99,6 +99,8 @@ fn handle(engine: &Engine, request: Request) -> Reply {
         Request::ResumeAll => to(engine.resume_all()),
         Request::Recheck { id } => to(engine.recheck(&id)),
         Request::Announce { id } => to(engine.announce(&id)),
+        Request::Peers { id } => to(engine.peers(&id)),
+        Request::Trackers { id, add, remove } => to(engine.trackers(&id, &add, &remove)),
         Request::Limit {
             id,
             download,

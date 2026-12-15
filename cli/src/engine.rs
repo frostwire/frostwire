@@ -556,6 +556,46 @@ impl AlertListener for FlushWatch {
     }
 }
 
+const PEER_INFO_ALERT: i32 = 100;
+
+/// The latest `peer_info` answer of each transfer, by id.
+#[derive(Default)]
+struct PeerWatch {
+    answers: Mutex<std::collections::HashMap<String, Vec<rlibtorrent::PeerInfo>>>,
+    changed: Condvar,
+}
+
+impl PeerWatch {
+    fn lock(
+        &self,
+    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Vec<rlibtorrent::PeerInfo>>>
+    {
+        self.answers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl AlertListener for PeerWatch {
+    fn types(&self) -> Option<Vec<i32>> {
+        Some(vec![PEER_INFO_ALERT])
+    }
+
+    fn alert(&self, alert: &Alert) {
+        let (Some(h), AlertKind::PeerInfoList { peers }) = (&alert.torrent, &alert.kind) else {
+            return;
+        };
+        let Ok(id) = h.info_hash().map(|i| i.to_hex()) else {
+            return;
+        };
+        self.lock().insert(id, peers.clone());
+        self.changed.notify_all();
+    }
+}
+
+/// How long `fw peers` waits for libtorrent's answer.
+const PEERS_TIMEOUT: Duration = Duration::from_secs(10);
+
 const STORAGE_MOVED_ALERT: i32 = 33;
 const STORAGE_MOVED_FAILED_ALERT: i32 = 34;
 
@@ -847,6 +887,7 @@ pub struct Engine {
     snapshots: Arc<ResumeWatch>,
     records: Arc<Records>,
     moves: Arc<MoveWatch>,
+    peer_answers: Arc<PeerWatch>,
 }
 
 impl Engine {
@@ -881,7 +922,10 @@ impl Engine {
             changed: Condvar::new(),
         });
         manager.add_listener(moves.clone());
+        let peer_answers = Arc::new(PeerWatch::default());
+        manager.add_listener(peer_answers.clone());
         let engine = Engine {
+            peer_answers,
             snapshots,
             records,
             moves,
@@ -1660,6 +1704,96 @@ impl Engine {
             let _ = h.force_dht_announce();
         }
         transfer_of(&h)
+    }
+
+    /// The peers a transfer is connected to, fastest first.
+    ///
+    /// # Errors
+    /// As [`Engine::get`]; [`ErrorCode::Timeout`] when libtorrent does not answer in time.
+    pub fn peers(&self, id: &str) -> Result<crate::peers::PeersReport> {
+        let h = self.find(id)?;
+        let t = transfer_of(&h)?;
+        self.peer_answers.lock().remove(&t.id);
+        h.post_peer_info()?;
+        let guard = self.peer_answers.lock();
+        let (mut answers, _) = self
+            .peer_answers
+            .changed
+            .wait_timeout_while(guard, PEERS_TIMEOUT, |a| !a.contains_key(&t.id))
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(infos) = answers.remove(&t.id) else {
+            return Err(FwError::new(
+                ErrorCode::Timeout,
+                format!("the engine did not list the peers of {}", t.name),
+            ));
+        };
+        let mut peers: Vec<_> = infos.iter().map(crate::peers::Peer::from_info).collect();
+        peers.sort_by_key(|p| std::cmp::Reverse(p.download_rate + p.upload_rate));
+        Ok(crate::peers::PeersReport {
+            id: t.id,
+            name: t.name,
+            peers,
+        })
+    }
+
+    /// A transfer's trackers and web seeds, after adding `add` (in a new last tier) and
+    /// removing `remove`; changes are kept in its resume data and announced to at once.
+    ///
+    /// # Errors
+    /// As [`Engine::get`]; [`ErrorCode::InvalidInput`] for a URL that cannot be a tracker,
+    /// [`ErrorCode::NotFound`] for one to remove that it does not have.
+    pub fn trackers(
+        &self,
+        id: &str,
+        add: &[String],
+        remove: &[String],
+    ) -> Result<crate::peers::TrackersReport> {
+        let h = self.find(id)?;
+        if let Some(bad) = add.iter().find(|u| !crate::peers::valid_tracker(u)) {
+            return Err(FwError::invalid(format!("`{bad}` is not a tracker URL"))
+                .with_hint("trackers are http://, https:// or udp:// URLs"));
+        }
+        let mut list = h.trackers()?;
+        if let Some(missing) = remove.iter().find(|u| !list.iter().any(|t| &t.url == *u)) {
+            return Err(
+                FwError::new(ErrorCode::NotFound, format!("it has no tracker {missing}"))
+                    .with_hint("see its trackers with `fw trackers <id>`"),
+            );
+        }
+        if !add.is_empty() || !remove.is_empty() {
+            list.retain(|t| !remove.contains(&t.url));
+            let tier = list
+                .iter()
+                .map(|t| t.tier)
+                .max()
+                .map_or(0, |m| m.saturating_add(1));
+            for url in add {
+                if !list.iter().any(|t| &t.url == url) {
+                    list.push(rlibtorrent::Tracker {
+                        url: url.clone(),
+                        tier,
+                    });
+                }
+            }
+            h.replace_trackers(&list)?;
+            if !list.is_empty() {
+                let _ = h.force_reannounce(0, -1);
+            }
+            self.snapshots.request(&h);
+        }
+        let t = transfer_of(&h)?;
+        let mut trackers: Vec<_> = h
+            .announce_entries()?
+            .iter()
+            .map(crate::peers::TrackerState::from_entry)
+            .collect();
+        trackers.sort_by_key(|t| t.tier);
+        Ok(crate::peers::TrackersReport {
+            id: t.id,
+            name: t.name,
+            trackers,
+            web_seeds: h.url_seeds().unwrap_or_default(),
+        })
     }
 
     /// Sets a transfer's own speed limits (bytes per second, 0 for none beyond the global

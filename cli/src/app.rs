@@ -235,6 +235,8 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::ResumeAll => "resume-all",
         Command::Recheck { .. } => "recheck",
         Command::Announce { .. } => "announce",
+        Command::Peers { .. } => "peers",
+        Command::Trackers { .. } => "trackers",
         Command::Limit { .. } => "limit",
         Command::Files { .. } => "files",
         Command::Priority { .. } => "priority",
@@ -315,6 +317,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
         | Command::Recheck { .. }
         | Command::Announce { .. }
         | Command::Limit { .. } => transfer_action(&home, &cli.command, style),
+        Command::Peers { .. } | Command::Trackers { .. } => swarm(&home, &cli.command, style),
         Command::Search(a) => search(a, &home, style),
         Command::Video(a) => video(&home, a, style, progress),
         Command::CreateTorrent(a) => create_torrent(&home, a, style),
@@ -348,6 +351,71 @@ pub fn run(cli: &Cli) -> Result<Done> {
                 String::new(),
             )
         }
+    }
+}
+
+/// `peers` and `trackers`.
+fn swarm(home: &Home, command: &Command, style: Style) -> Result<Done> {
+    match command {
+        Command::Peers { id } => {
+            let r: crate::peers::PeersReport =
+                client::request_as(home, &Request::Peers { id: id.clone() })?;
+            let mut human = format!("{} peers of {}", r.peers.len(), style.bold(&r.name));
+            for p in &r.peers {
+                let _ = write!(
+                    human,
+                    "\n  {:<24} {:>5.1}%{} ↓{:>10} ↑{:>10}  {}  {}  [{}]",
+                    p.address,
+                    f64::from(p.progress) * 100.0,
+                    if p.seed { " seed" } else { "     " },
+                    format_rate(p.download_rate),
+                    format_rate(p.upload_rate),
+                    if p.client.is_empty() { "?" } else { &p.client },
+                    p.transport,
+                    p.sources.join(", ")
+                );
+            }
+            done("peers", &r, human)
+        }
+        Command::Trackers { id, add, remove } => {
+            let r: crate::peers::TrackersReport = client::request_as(
+                home,
+                &Request::Trackers {
+                    id: id.clone(),
+                    add: add.clone(),
+                    remove: remove.clone(),
+                },
+            )?;
+            let mut human = format!("{} trackers of {}", r.trackers.len(), style.bold(&r.name));
+            for t in &r.trackers {
+                let state = if t.working {
+                    style.green("working")
+                } else if t.updating {
+                    "announcing".to_string()
+                } else if t.fails > 0 {
+                    style.red(&format!("failed {}x", t.fails))
+                } else {
+                    "not contacted".to_string()
+                };
+                let _ = write!(
+                    human,
+                    "\n  tier {}  {}  {state}",
+                    t.tier,
+                    style.cyan(&t.url)
+                );
+                if t.seeds >= 0 || t.peers >= 0 {
+                    let _ = write!(human, "  seeds {} peers {}", t.seeds.max(0), t.peers.max(0));
+                }
+                if !t.message.is_empty() {
+                    let _ = write!(human, "  ({})", t.message);
+                }
+            }
+            for w in &r.web_seeds {
+                let _ = write!(human, "\n  web seed  {}", style.cyan(w));
+            }
+            done("trackers", &r, human)
+        }
+        _ => Err(FwError::internal("not a swarm command")),
     }
 }
 

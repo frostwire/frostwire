@@ -108,6 +108,23 @@ pub enum Request {
         /// The id or a unique prefix.
         id: String,
     },
+    /// The peers a transfer is connected to ([`crate::peers::PeersReport`]).
+    Peers {
+        /// The id or a unique prefix.
+        id: String,
+    },
+    /// A transfer's trackers, after adding and removing some
+    /// ([`crate::peers::TrackersReport`]).
+    Trackers {
+        /// The id or a unique prefix.
+        id: String,
+        /// Announce URLs to add (in a new last tier).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        add: Vec<String>,
+        /// Announce URLs to remove.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        remove: Vec<String>,
+    },
     /// Sets a transfer's own speed limits ([`crate::transfer::Transfer`]).
     Limit {
         /// The id or a unique prefix.

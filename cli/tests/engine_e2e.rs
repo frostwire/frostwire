@@ -1204,3 +1204,82 @@ fn the_ip_filter_blocks_a_peer_until_it_is_cleared() {
     ]);
     assert_eq!(done["transfer"]["progress"], 1.0, "{done}");
 }
+
+#[test]
+fn peers_and_trackers_of_a_transfer() {
+    let seed = seeder(2_000_000);
+    let me = TestHome::new();
+    me.start();
+    let peer = format!("127.0.0.1:{}", seed.port);
+    let short = &seed.id[..6];
+    me.ok(&["download", seed.torrent.to_str().unwrap(), "--peer", &peer]);
+    // Slow, so the peers stay connected while the test looks at them.
+    me.ok(&["limit", short, "--down", "20K"]);
+    assert!(
+        wait_until(Duration::from_secs(30), || {
+            me.ok(&["peers", short])["peers"]
+                .as_array()
+                .is_some_and(|p| {
+                    p.iter()
+                        .any(|p| p["address"] == peer.as_str() && p["seed"] == true)
+                })
+        }),
+        "the downloader lists the seed"
+    );
+    let mine = me.ok(&["peers", short]);
+    let theirs = &mine["peers"][0];
+    assert_eq!(theirs["seed"], true, "{mine}");
+    assert_eq!(theirs["kind"], "bittorrent");
+    let at_seed = seed.home.ok(&["peers", short]);
+    assert!(
+        at_seed["peers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["seed"] == false
+                && p["sources"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|s| s == "incoming")),
+        "the seed lists the downloader as an incoming peer: {at_seed}"
+    );
+    me.fw(&["peers", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(peer.as_str()));
+
+    let none = me.ok(&["trackers", short]);
+    assert_eq!(none["trackers"], serde_json::json!([]), "{none}");
+    let a = "udp://127.0.0.1:9/announce";
+    let b = "http://127.0.0.1:9/announce";
+    let added = me.ok(&["trackers", short, "--add", a, "--add", b, "--add", a]);
+    let urls: Vec<&str> = added["trackers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["url"].as_str().unwrap())
+        .collect();
+    assert_eq!(urls, vec![a, b], "{added}");
+    assert_eq!(me.err(&["trackers", short, "--add", "ftp://x/"]).1, 5);
+    assert_eq!(
+        me.err(&["trackers", short, "--remove", "udp://nope:1/a"]).1,
+        4
+    );
+    me.fw(&["trackers", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("tier 0"));
+    let left = me.ok(&["trackers", short, "--remove", a]);
+    assert_eq!(left["trackers"].as_array().unwrap().len(), 1, "{left}");
+    assert_eq!(left["trackers"][0]["url"], b);
+    me.ok(&["stop"]);
+    me.start();
+    let kept = me.ok(&["trackers", short]);
+    assert_eq!(
+        kept["trackers"].as_array().unwrap().len(),
+        1,
+        "a restart keeps them: {kept}"
+    );
+    assert_eq!(me.err(&["peers", "ffffffff"]).1, 4);
+}

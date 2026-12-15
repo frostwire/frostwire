@@ -141,6 +141,28 @@ pub enum Command {
         /// The transfer id, or a unique prefix of 4+ characters.
         id: String,
     },
+    /// The peers a transfer is connected to: address, client, progress, speeds, source.
+    #[command(
+        after_help = "Examples:\n  fw peers c12f\n  fw --json peers c12f | jq '.data.peers[].address'"
+    )]
+    Peers {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+    },
+    /// A transfer's trackers and how their announces go; add or remove trackers.
+    #[command(
+        after_help = "Examples:\n  fw trackers c12f\n  fw trackers c12f --add udp://tracker.example:1337/announce\n  fw trackers c12f --remove http://dead.example/announce"
+    )]
+    Trackers {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+        /// Add this tracker (http, https or udp); repeat for more.
+        #[arg(long, value_name = "URL")]
+        add: Vec<String>,
+        /// Remove this tracker; repeat for more.
+        #[arg(long, value_name = "URL")]
+        remove: Vec<String>,
+    },
     /// Set a transfer's own speed limits (kept across restarts).
     #[command(
         group(clap::ArgGroup::new("rate").required(true).multiple(true).args(["down", "up"])),

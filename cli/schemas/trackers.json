@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw trackers --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/TrackersReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "TrackersReport": {
+      "description": "What `fw trackers` reports.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The transfer's id.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "trackers": {
+          "description": "Its trackers, by tier.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrackerState"
+          }
+        },
+        "web_seeds": {
+          "description": "Its web seeds.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "trackers",
+        "web_seeds"
+      ]
+    },
+    "TrackerState": {
+      "description": "A tracker and how its announces go.",
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "The announce URL.",
+          "type": "string"
+        },
+        "tier": {
+          "description": "Its tier: lower tiers are tried first.",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "working": {
+          "description": "Whether its last announce worked.",
+          "type": "boolean"
+        },
+        "verified": {
+          "description": "Whether it ever answered.",
+          "type": "boolean"
+        },
+        "updating": {
+          "description": "Whether an announce is going on.",
+          "type": "boolean"
+        },
+        "fails": {
+          "description": "Announces that failed in a row.",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "message": {
+          "description": "Its last message or error, when any.",
+          "type": "string"
+        },
+        "seeds": {
+          "description": "Seeds it reported (-1 unknown).",
+          "type": "integer",
+          "format": "int32"
+        },
+        "peers": {
+          "description": "Peers still downloading it reported (-1 unknown).",
+          "type": "integer",
+          "format": "int32"
+        },
+        "next_announce": {
+          "description": "Seconds to its next announce, when known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      },
+      "required": [
+        "url",
+        "tier",
+        "working",
+        "verified",
+        "updating",
+        "fails",
+        "message",
+        "seeds",
+        "peers"
+      ]
+    }
+  }
+}

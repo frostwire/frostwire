@@ -89,6 +89,12 @@ fn the_protocol_round_trips() {
         Request::ResumeAll,
         Request::Recheck { id: "a".into() },
         Request::Announce { id: "a".into() },
+        Request::Peers { id: "a".into() },
+        Request::Trackers {
+            id: "a".into(),
+            add: vec!["udp://t:1/a".into()],
+            remove: vec![],
+        },
         Request::Limit {
             id: "a".into(),
             download: Some(1),

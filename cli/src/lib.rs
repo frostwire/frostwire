@@ -59,6 +59,7 @@ pub mod magnet;
 pub mod network;
 pub mod output;
 pub mod paths;
+pub mod peers;
 pub mod protocol;
 pub mod schema;
 pub mod search;
