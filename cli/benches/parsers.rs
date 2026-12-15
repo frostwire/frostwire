@@ -8,11 +8,12 @@
 
 use std::fmt::Write as _;
 
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
 use frostwire::input::classify;
 use frostwire::magnet::Magnet;
 use frostwire::search::Engine;
 use frostwire::vpn::{default_route_interfaces, windows_vpn_active};
+use std::hint::black_box;
 
 const MAGNET: &str = "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&dn=Sintel%20%282010%29&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce&tr=udp%3A%2F%2Fopen.stealth.si%3A80%2Fannounce&x.pe=127.0.0.1%3A6881";
 
