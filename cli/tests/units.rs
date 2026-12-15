@@ -57,3 +57,21 @@ fn bools_accept_the_usual_words() {
     }
     assert!(parse_bool("2").is_err());
 }
+
+#[test]
+fn network_names_and_peer_flags() {
+    use frostwire::network::NetworkMode;
+    use frostwire::peers::{sources, transport, valid_tracker};
+    for m in [
+        NetworkMode::Mixed,
+        NetworkMode::I2pOnly,
+        NetworkMode::ClearnetOnly,
+    ] {
+        assert_eq!(NetworkMode::parse(m.name()).unwrap(), m);
+    }
+    assert_eq!(transport(1 << 16), "i2p");
+    assert_eq!(transport(1 << 18 | 1 << 20), "ssl, encrypted");
+    assert_eq!(sources(4 | 8 | 16), vec!["pex", "lsd", "resume"]);
+    assert!(!valid_tracker("http://host/with space"));
+    assert!(!valid_tracker(&format!("http://h/{}", "a".repeat(3000))));
+}

@@ -155,3 +155,55 @@ fn links_are_never_deleted() {
     assert_eq!(code, 5);
     assert!(outside.path().join("precious.txt").exists());
 }
+
+#[test]
+fn media_kinds_scans_and_sorting() {
+    use frostwire::library::{MediaKind, SortBy, inside, kind_of, opener, scan, sort};
+    use std::path::Path;
+    for (word, kind) in [
+        ("Music", MediaKind::Audio),
+        ("video", MediaKind::Video),
+        ("pictures", MediaKind::Images),
+        ("docs", MediaKind::Documents),
+        ("applications", MediaKind::Programs),
+        ("torrent", MediaKind::Torrents),
+        ("other", MediaKind::Other),
+    ] {
+        assert_eq!(MediaKind::parse(word), Some(kind), "{word}");
+    }
+    assert_eq!(MediaKind::parse("everything"), None);
+    for (file, kind) in [
+        ("a.flac", MediaKind::Audio),
+        ("a.webm", MediaKind::Video),
+        ("a.PNG", MediaKind::Images),
+        ("a.epub", MediaKind::Documents),
+        ("a.dmg", MediaKind::Programs),
+        ("a.torrent", MediaKind::Torrents),
+        ("a.weird", MediaKind::Other),
+    ] {
+        assert_eq!(kind_of(Path::new(file)), kind, "{file}");
+    }
+
+    let lib = tempfile::tempdir().unwrap();
+    put(lib.path(), "old.txt", 1);
+    put(lib.path(), "deep/er/new.txt", 1);
+    let day_ago = std::time::SystemTime::now() - std::time::Duration::from_hours(24);
+    std::fs::File::options()
+        .write(true)
+        .open(lib.path().join("old.txt"))
+        .unwrap()
+        .set_modified(day_ago)
+        .unwrap();
+    put(lib.path(), ".hidden", 1);
+    let mut files = scan(lib.path());
+    assert_eq!(files.len(), 2);
+    sort(&mut files, SortBy::Date);
+    assert_eq!(files[0].relative, "deep/er/new.txt");
+    assert_eq!(scan(&lib.path().join("missing")), vec![]);
+
+    let other = tempfile::tempdir().unwrap();
+    put(other.path(), "x.txt", 1);
+    let e = inside(lib.path(), &other.path().join("x.txt")).unwrap_err();
+    assert_eq!(e.code.exit_code(), 5, "{e:?}");
+    assert_ne!(opener(), Vec::<String>::new());
+}

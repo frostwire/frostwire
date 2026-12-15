@@ -108,3 +108,49 @@ fn torrent_urls_that_are_not_torrents_point_to_get() {
     assert_eq!(code, 5);
     assert!(e["hint"].as_str().unwrap().contains("fw get"), "{e}");
 }
+
+#[test]
+fn a_body_that_ends_short_keeps_the_part_for_later() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for mut s in listener.incoming().flatten() {
+            let mut buf = [0u8; 2048];
+            let _ = s.read(&mut buf);
+            let _ = s.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\nonly this much",
+            );
+        }
+    });
+    let home = TestHome::bare();
+    let dir = tempfile::tempdir().unwrap();
+    let url = format!("http://127.0.0.1:{port}/cut.bin");
+    let (e, code) = home.err(&["get", &url, "--dir", dir.path().to_str().unwrap()]);
+    assert_eq!(code, 6, "{e}");
+    assert!(e["hint"].as_str().unwrap().contains("again"), "{e}");
+    assert!(dir.path().join("cut.bin.part").exists());
+    assert!(!dir.path().join("cut.bin").exists());
+}
+
+#[test]
+fn names_from_headers() {
+    use frostwire::fetch::{disposition_name, file_name, safe_file_name};
+    assert_eq!(
+        disposition_name("attachment; filename*=UTF-8''%E2%82%AC%20rates.txt").as_deref(),
+        Some("€ rates.txt")
+    );
+    assert_eq!(
+        disposition_name("attachment; filename*=UTF-8''; filename=\"b.txt\"").as_deref(),
+        Some("b.txt"),
+        "an empty filename* falls back to filename"
+    );
+    assert_eq!(disposition_name("attachment; filename=\"\""), None);
+    assert_eq!(file_name("https://h.example", None), "download");
+    assert_eq!(file_name("https://h.example/a/b/", None), "b");
+    assert_eq!(safe_file_name("con:tr<o>l?.txt. "), "control.txt");
+    assert_eq!(
+        safe_file_name(&"n".repeat(500)).len(),
+        frostwire::fetch::MAX_NAME_CHARS
+    );
+}

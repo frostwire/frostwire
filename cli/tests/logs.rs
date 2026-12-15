@@ -93,3 +93,31 @@ fn follow_prints_new_lines_and_a_big_log_is_rotated() {
     home.ok(&["logs", "--clear"]);
     assert!(!home.path().join("daemon.log.1").exists());
 }
+
+#[test]
+fn reading_the_end_of_a_big_log() {
+    use frostwire::logs::{MAX_READ_BYTES, matching, read_end, utc_timestamp};
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("daemon.log");
+    assert_eq!(read_end(&log).unwrap(), "", "no log yet");
+    let mut f = std::fs::File::create(&log).unwrap();
+    let line = format!("{}\n", "x".repeat(99));
+    for _ in 0..(MAX_READ_BYTES / 100 + 10) {
+        f.write_all(line.as_bytes()).unwrap();
+    }
+    writeln!(f, "last\u{7}\tline").unwrap();
+    drop(f);
+    let text = read_end(&log).unwrap();
+    assert!(text.len() as u64 <= MAX_READ_BYTES);
+    assert!(
+        text.starts_with('x') && text.lines().next().unwrap().len() == 99,
+        "starts on a whole line"
+    );
+    assert_eq!(matching(&text, Some("LAST"), 5), vec!["last \tline"]);
+    assert_eq!(utc_timestamp(951_782_400), "2000-02-29T00:00:00Z");
+    assert_eq!(utc_timestamp(4_107_542_399), "2100-02-28T23:59:59Z");
+    #[cfg(unix)]
+    {
+        assert!(read_end(dir.path()).is_err(), "a folder is not a log");
+    }
+}
