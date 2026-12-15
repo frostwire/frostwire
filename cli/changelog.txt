@@ -15,6 +15,9 @@ UNRELEASED 0.1.0
    Internet Archive (web-seeded by archive.org) and Bitsearch (JSON API); every magnet is
    rebuilt from the validated info hash, detail links must be http(s), and ties in seeds
    keep each engine's relevance.
+ - feature: settings search.web on|off turns fw search's web engines on or off, and
+   search.engines (all, or names) picks the ones asked by default; --engine overrides both.
+   Kept apart from IceBridge's distributed search.
  - feature: fw download takes a magnet link, an info hash, a .torrent URL or a .torrent file,
    with --peer, --dir, --paused and --wait; fw transfers, show, pause, resume, remove.
  - feature: --json on every command: one envelope on stdout, stable error codes, distinct

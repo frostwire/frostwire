@@ -55,6 +55,8 @@ $ fw create-torrent ~/Music/album --seed
 $ fw video --audio https://example.com/some-video-page
 $ fw vpn
 $ fw settings set download_limit 2M
+$ fw settings set search.engines apibay,nyaa  # web engines fw search asks (all by default)
+$ fw settings set search.web off      # no web search engines (IceBridge search is separate)
 $ fw stop
 ```
 

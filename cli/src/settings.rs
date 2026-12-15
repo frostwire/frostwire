@@ -55,6 +55,100 @@ impl Default for I2pSettings {
     }
 }
 
+/// Search settings: which web search engines `fw search` asks. Separate from IceBridge's
+/// distributed search, which has its own settings.
+///
+/// ```
+/// let search = frostwire::settings::SearchSettings::default();
+/// assert!(search.web);
+/// assert_eq!(search.engines, "all");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct SearchSettings {
+    /// Whether `fw search` asks web search engines at all. Off, it asks none unless
+    /// `--engine` names some.
+    pub web: bool,
+    /// The web search engines asked by default: `all`, or their names, comma separated
+    /// (`apibay,nyaa`).
+    pub engines: String,
+}
+
+impl Default for SearchSettings {
+    fn default() -> Self {
+        SearchSettings {
+            web: true,
+            engines: "all".to_string(),
+        }
+    }
+}
+
+impl SearchSettings {
+    /// The web search engines `fw search` asks when `--engine` is not given: none while
+    /// [`SearchSettings::web`] is off. Unknown names (from a hand-edited file) are skipped.
+    ///
+    /// ```
+    /// use frostwire::search::Engine;
+    /// let mut s = frostwire::settings::SearchSettings::default();
+    /// assert_eq!(s.enabled_engines(), Engine::ALL.to_vec());
+    /// s.engines = "nyaa, apibay, nope".into();
+    /// assert_eq!(s.enabled_engines(), vec![Engine::Nyaa, Engine::ApiBay]);
+    /// s.web = false;
+    /// assert_eq!(s.enabled_engines(), vec![]);
+    /// ```
+    #[must_use]
+    pub fn enabled_engines(&self) -> Vec<crate::search::Engine> {
+        if !self.web {
+            return Vec::new();
+        }
+        if self.engines.trim().eq_ignore_ascii_case("all") {
+            return crate::search::Engine::ALL.to_vec();
+        }
+        let mut out = Vec::new();
+        for e in self
+            .engines
+            .split(',')
+            .filter_map(crate::search::Engine::from_name)
+        {
+            if !out.contains(&e) {
+                out.push(e);
+            }
+        }
+        out
+    }
+}
+
+/// Reads a list of web search engine names typed by a person: `all`, or names separated by
+/// commas. Returns the text to store (`all`, or the canonical names).
+fn parse_engines(value: &str) -> Result<String> {
+    let v = value.trim();
+    if v.eq_ignore_ascii_case("all") {
+        return Ok("all".to_string());
+    }
+    let known = || {
+        crate::search::Engine::ALL
+            .iter()
+            .map(|e| e.name())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut names: Vec<&str> = Vec::new();
+    for part in v.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let e = crate::search::Engine::from_name(part).ok_or_else(|| {
+            FwError::invalid(format!("there is no search engine `{part}`"))
+                .with_hint(format!("known engines: {}, or all", known()))
+        })?;
+        if !names.contains(&e.name()) {
+            names.push(e.name());
+        }
+    }
+    if names.is_empty() {
+        return Err(FwError::invalid("name at least one search engine, or all")
+            .with_hint("to turn web search off, use `fw settings set search.web off`"));
+    }
+    Ok(names.join(","))
+}
+
 /// Everything `fw` remembers between runs.
 ///
 /// ```
@@ -94,6 +188,8 @@ pub struct Settings {
     pub vpn_required: bool,
     /// The I2P router.
     pub i2p: I2pSettings,
+    /// Web search engines.
+    pub search: SearchSettings,
 }
 
 impl Default for Settings {
@@ -111,6 +207,7 @@ impl Default for Settings {
             natpmp: true,
             vpn_required: false,
             i2p: I2pSettings::default(),
+            search: SearchSettings::default(),
         }
     }
 }
@@ -125,14 +222,14 @@ impl Default for Settings {
 pub struct Key {
     /// The stable name (`i2p.port`).
     pub name: &'static str,
-    /// `path`, `bytes_per_second`, `port`, `string`, `count` or `bool`.
+    /// `path`, `bytes_per_second`, `port`, `string`, `count`, `bool` or `engines`.
     pub kind: &'static str,
     /// One line for `fw settings list`.
     pub description: &'static str,
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 15] = [
+pub const KEYS: [Key; 17] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -207,6 +304,16 @@ pub const KEYS: [Key; 15] = [
         name: "i2p.allow_mixed",
         kind: "bool",
         description: "let torrents mix I2P and clearnet peers",
+    },
+    Key {
+        name: "search.web",
+        kind: "bool",
+        description: "fw search asks web search engines (off: none, unless --engine)",
+    },
+    Key {
+        name: "search.engines",
+        kind: "engines",
+        description: "web search engines asked by default: all, or names (apibay,nyaa)",
     },
 ];
 
@@ -293,6 +400,8 @@ impl Settings {
             "i2p.host" => json!(self.i2p.host),
             "i2p.port" => json!(self.i2p.port),
             "i2p.allow_mixed" => json!(self.i2p.allow_mixed),
+            "search.web" => json!(self.search.web),
+            "search.engines" => json!(self.search.engines),
             _ => return Err(unknown_key(key)),
         })
     }
@@ -342,6 +451,8 @@ impl Settings {
             }
             "i2p.port" => self.i2p.port = parse_port(value)?,
             "i2p.allow_mixed" => self.i2p.allow_mixed = parse_bool(value)?,
+            "search.web" => self.search.web = parse_bool(value)?,
+            "search.engines" => self.search.engines = parse_engines(value)?,
             _ => return Err(unknown_key(key)),
         }
         Ok(())

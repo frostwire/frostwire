@@ -365,3 +365,54 @@ fn a_server_cannot_choose_the_magnet_or_drive_the_terminal() {
         r#"[{"name":"a\u001b[31mb","info_hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a"}]"#;
     assert_eq!(Engine::ApiBay.parse(apibay)[0].name, "a [31mb");
 }
+
+#[test]
+fn settings_choose_the_engines_and_can_turn_web_search_off() {
+    let server = HttpServer::start();
+    server.add(
+        "/?page=rss&f=0&c=0_0&q=sintel",
+        Page::new("application/rss+xml", read("nyaa.xml")),
+    );
+    let home = TestHome::bare();
+    home.ok(&["settings", "set", "search.engines", "Nyaa, nyaa"]);
+    let v = home.ok(&["settings", "get", "search.engines"]);
+    assert_eq!(v["value"], "nyaa", "{v}");
+    let out = home
+        .fw(&["--json", "search", "sintel"])
+        .env("FW_SEARCH_NYAA_URL", server.url("/"))
+        .env("FW_SEARCH_APIBAY_URL", "http://127.0.0.1:9")
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let engines = v["data"]["engines"].as_array().unwrap();
+    assert_eq!(engines.len(), 1, "only the configured engine is asked: {v}");
+    assert_eq!(engines[0]["engine"], "nyaa");
+
+    let (e, code) = home.err(&["settings", "set", "search.engines", "nope"]);
+    assert_eq!(code, 5);
+    assert!(e["hint"].as_str().unwrap().contains("bitsearch"), "{e}");
+    let (e, code) = home.err(&["settings", "set", "search.engines", " , "]);
+    assert_eq!(code, 5);
+    assert!(
+        e["hint"].as_str().unwrap().contains("search.web off"),
+        "{e}"
+    );
+
+    home.ok(&["settings", "set", "search.web", "off"]);
+    let (e, code) = home.err(&["search", "sintel"]);
+    assert_eq!(code, 8, "{e}");
+    assert!(
+        e["message"].as_str().unwrap().contains("web search is off"),
+        "{e}"
+    );
+    assert!(e["hint"].as_str().unwrap().contains("search.web on"), "{e}");
+    let out = home
+        .fw(&["--json", "search", "-e", "nyaa", "sintel"])
+        .env("FW_SEARCH_NYAA_URL", server.url("/"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "--engine still works while web search is off"
+    );
+}

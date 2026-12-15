@@ -174,7 +174,7 @@ pub enum Command {
     },
     /// Search for torrents.
     #[command(
-        after_help = "Examples:\n  fw search ubuntu 24.04\n  fw search --engine torrentscsv --limit 5 big buck bunny\n  fw --json search sintel | jq -r '.data.results[0].magnet'"
+        after_help = "Examples:\n  fw search ubuntu 24.04\n  fw search --engine torrentscsv --limit 5 big buck bunny\n  fw --json search sintel | jq -r '.data.results[0].magnet'\n  fw settings set search.engines apibay,nyaa   # the engines asked by default\n  fw settings set search.web off              # no web search engines"
     )]
     Search(SearchArgs),
     /// Download the video (or audio) of a web page with Telluride.
@@ -295,7 +295,8 @@ pub struct SearchArgs {
     #[arg(required = true, num_args = 1..)]
     pub query: Vec<String>,
     /// Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive,
-    /// bitsearch.
+    /// bitsearch. Without it, the `search.engines` setting decides (all of them by default),
+    /// and `fw settings set search.web off` turns web search off.
     #[arg(long, short = 'e', value_delimiter = ',', value_name = "NAMES")]
     pub engine: Vec<String>,
     /// The most results to show.

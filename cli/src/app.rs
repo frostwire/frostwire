@@ -328,7 +328,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
             );
             done("sequential", &r, human)
         }
-        Command::Search(a) => search(a, style),
+        Command::Search(a) => search(a, &home, style),
         Command::Video(a) => video(&home, a, style, progress),
         Command::CreateTorrent(a) => create_torrent(&home, a, style),
         Command::TorrentInfo { file } => {
@@ -960,9 +960,27 @@ fn render_summary(s: &TorrentSummary, style: Style) -> String {
     h
 }
 
-fn search(a: &SearchArgs, style: Style) -> Result<Done> {
+fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
     let engines = if a.engine.is_empty() {
-        crate::search::Engine::ALL.to_vec()
+        let search = Settings::load(home)?.search;
+        let engines = search.enabled_engines();
+        if engines.is_empty() {
+            let (why, fix) = if search.web {
+                (
+                    "none of the engines in `search.engines` is known",
+                    "fw settings set search.engines all",
+                )
+            } else {
+                (
+                    "web search is off (`search.web`)",
+                    "fw settings set search.web on",
+                )
+            };
+            return Err(FwError::new(ErrorCode::Conflict, why).with_hint(format!(
+                "turn it on with `{fix}`, or name engines with --engine"
+            )));
+        }
+        engines
     } else {
         a.engine
             .iter()
