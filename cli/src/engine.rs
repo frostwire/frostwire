@@ -111,6 +111,26 @@ pub fn settings_pack(s: &Settings) -> Result<SettingsPack> {
     Ok(p)
 }
 
+/// The largest `.torrent` file `--delete-torrent` reads to check it.
+const MAX_SOURCE_TORRENT: u64 = 64 * 1024 * 1024;
+
+/// Deletes the `.torrent` file a transfer was added from, only while it is still that
+/// transfer's torrent: a regular file (not a link) whose info hash is `id`. The path comes from
+/// a record on disk, so a file since replaced by something else is left alone.
+fn delete_source_torrent(path: &Path, id: &str) -> bool {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return false;
+    };
+    if !meta.file_type().is_file() || meta.len() > MAX_SOURCE_TORRENT {
+        return false;
+    }
+    let Ok(bytes) = std::fs::read(path) else {
+        return false;
+    };
+    let same = AddTorrentParams::from_bytes(&bytes).is_ok_and(|p| p.info_hash().to_hex() == id);
+    same && std::fs::remove_file(path).is_ok()
+}
+
 /// The persisted record of one transfer (`transfers/<id>.json`).
 ///
 /// ```
@@ -139,6 +159,9 @@ pub struct Record {
     /// Whether pieces are downloaded in order.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sequential: bool,
+    /// The local `.torrent` file it was added from, for `fw rmtransfer --delete-torrent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<PathBuf>,
 }
 
 /// Reads and writes `transfers/<id>.json`. Changes go through [`Records::update`], which holds
@@ -334,7 +357,9 @@ pub struct AddResult {
 /// The answer to a remove.
 ///
 /// ```
-/// let r = frostwire::engine::RemoveResult { id: "ab".into(), name: "x".into(), files_deleted: false };
+/// let r = frostwire::engine::RemoveResult {
+///     id: "ab".into(), name: "x".into(), files_deleted: false, torrent_deleted: None,
+/// };
 /// assert!(!r.files_deleted);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -345,6 +370,9 @@ pub struct RemoveResult {
     pub name: String,
     /// Whether its files were deleted too.
     pub files_deleted: bool,
+    /// The `.torrent` file it was added from, when `--delete-torrent` deleted it.
+    #[serde(default)]
+    pub torrent_deleted: Option<PathBuf>,
 }
 
 fn now_secs() -> u64 {
@@ -941,6 +969,10 @@ impl Engine {
                 only: selection.only.clone(),
                 file_priorities,
                 sequential: selection.sequential,
+                source: match source {
+                    AddSource::TorrentFile(path) => Some(path.clone()),
+                    AddSource::Magnet(_) => None,
+                },
             },
         )?;
         let handle = match self.with(|m| self.snapshots.add(m, &params)) {
@@ -1217,7 +1249,12 @@ impl Engine {
     ///
     /// # Errors
     /// As [`Engine::get`], and [`ErrorCode::Engine`].
-    pub fn remove(&self, id: &str, delete_files: bool) -> Result<RemoveResult> {
+    pub fn remove(
+        &self,
+        id: &str,
+        delete_files: bool,
+        delete_torrent: bool,
+    ) -> Result<RemoveResult> {
         let h = self.find(id)?;
         let t = transfer_of(&h)?;
         let flags = if delete_files {
@@ -1225,13 +1262,20 @@ impl Engine {
         } else {
             RemoveFlags::NONE
         };
+        let source = self.read_record(&t.id).and_then(|r| r.source);
         self.with(|m| self.snapshots.remove(m, &h, &t.id, flags))?;
         let _ = std::fs::remove_file(self.record_path(&t.id));
         let _ = std::fs::remove_file(self.torrent_path(&t.id));
+        let torrent_deleted = if delete_torrent {
+            source.filter(|p| delete_source_torrent(p, &t.id))
+        } else {
+            None
+        };
         Ok(RemoveResult {
             id: t.id,
             name: t.name,
             files_deleted: delete_files,
+            torrent_deleted,
         })
     }
 

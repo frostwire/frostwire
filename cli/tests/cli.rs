@@ -29,7 +29,7 @@ fn help_lists_every_command_with_examples() {
         "show",
         "pause",
         "resume",
-        "remove",
+        "rmtransfer",
         "files",
         "priority",
         "sequential",
@@ -140,7 +140,7 @@ fn commands_that_need_the_engine_say_how_to_start_it() {
         vec!["show", "abcd"],
         vec!["pause", "abcd"],
         vec!["resume", "abcd"],
-        vec!["remove", "abcd"],
+        vec!["rmtransfer", "abcd"],
         vec!["magnet", "of", "abcd"],
         vec!["download", "c12fe1c06bba254a9dc9f519b335aa7c1367a88a"],
     ] {

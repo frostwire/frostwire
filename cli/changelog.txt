@@ -15,6 +15,10 @@ UNRELEASED 0.1.0
    Internet Archive (web-seeded by archive.org) and Bitsearch (JSON API); every magnet is
    rebuilt from the validated info hash, detail links must be http(s), and ties in seeds
    keep each engine's relevance.
+ - feature: fw rmtransfer <id> (aliases remove, rm) stops a transfer and takes it off the
+   list; --delete-files deletes its data and --delete-torrent the .torrent file it was added
+   from, only while that file still has the transfer's info hash. download and video take
+   --save-dir as another name for --dir.
  - feature: settings search.web on|off turns fw search's web engines on or off, and
    search.engines (all, or names) picks the ones asked by default; --engine overrides both.
    Kept apart from IceBridge's distributed search.

@@ -160,10 +160,11 @@ pub enum Command {
         after_help = "Examples:\n  fw watch\n  fw --json watch | jq -c 'select(.command == \"watch.event\") | .data | {event, id}'\n  fw watch c12f --until-complete --timeout 3600\n\nWith --json each event is a `watch.event` envelope on its own line, and a final `watch`\nenvelope says why it ended. The first events (`present`) are the transfers already there."
     )]
     Watch(WatchArgs),
-    /// Remove a transfer (keeps the files unless --delete-files).
+    /// Stop a transfer and take it off the list (keeps its files unless asked).
     #[command(
-        visible_alias = "rm",
-        after_help = "Examples:\n  fw remove c12f\n  fw remove c12f --delete-files"
+        name = "rmtransfer",
+        visible_aliases = ["remove", "rm"],
+        after_help = "Examples:\n  fw rmtransfer c12f\n  fw rmtransfer c12f --delete-files\n  fw rmtransfer c12f --delete-files --delete-torrent   # leave nothing behind"
     )]
     Remove {
         /// The transfer id, or a unique prefix of 4+ characters.
@@ -171,6 +172,10 @@ pub enum Command {
         /// Also delete the downloaded files.
         #[arg(long)]
         delete_files: bool,
+        /// Also delete the .torrent file it was added from (only while that file is still
+        /// this transfer's torrent). fw's own copy is always deleted.
+        #[arg(long)]
+        delete_torrent: bool,
     },
     /// Search for torrents.
     #[command(
@@ -231,7 +236,7 @@ pub struct DownloadArgs {
     /// its file list and peers come from the DHT, so rare torrents can take a while.
     pub source: String,
     /// Save into this folder instead of the `save_dir` setting.
-    #[arg(long, short = 'd', value_name = "DIR")]
+    #[arg(long, short = 'd', visible_alias = "save-dir", value_name = "DIR")]
     pub dir: Option<PathBuf>,
     /// Connect to this peer right away (host:port); repeat for more.
     #[arg(long = "peer", value_name = "HOST:PORT")]
@@ -319,7 +324,7 @@ pub struct VideoArgs {
     #[arg(long, short = 'i', conflicts_with = "audio")]
     pub info: bool,
     /// Save into this folder instead of the `save_dir` setting.
-    #[arg(long, short = 'd', value_name = "DIR")]
+    #[arg(long, short = 'd', visible_alias = "save-dir", value_name = "DIR")]
     pub dir: Option<PathBuf>,
 }
 

@@ -64,6 +64,7 @@ fn the_protocol_round_trips() {
         Request::Remove {
             id: "a".into(),
             delete_files: true,
+            delete_torrent: true,
         },
         Request::Add {
             source: AddSource::TorrentFile("/x.torrent".into()),

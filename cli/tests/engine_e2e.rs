@@ -62,6 +62,39 @@ fn same_files(a: &std::path::Path, b: &std::path::Path) {
     }
 }
 
+/// `fw rmtransfer --delete-files --delete-torrent` leaves nothing of the transfer behind.
+fn remove_everything(
+    me: &TestHome,
+    seed: &Seeder,
+    snapshot: &std::path::Path,
+    save: &std::path::Path,
+) {
+    let short = &seed.id[..6];
+    let removed = me.ok(&["rmtransfer", short, "--delete-files", "--delete-torrent"]);
+    assert!(!snapshot.exists());
+    assert_eq!(removed["files_deleted"], true);
+    assert_eq!(
+        removed["torrent_deleted"],
+        seed.torrent.to_str().unwrap(),
+        "{removed}"
+    );
+    assert!(
+        !seed.torrent.exists(),
+        "the .torrent it was added from is gone"
+    );
+    assert!(wait_until(Duration::from_secs(10), || !save
+        .join("album")
+        .join("one.bin")
+        .exists()));
+    assert_eq!(me.ok(&["transfers"])["transfers"], serde_json::json!([]));
+    me.fw(&["transfers"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("no transfers"));
+    let (e, code) = me.err(&["show", short]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("not_found", 4));
+}
+
 fn pause_and_restart(me: &TestHome, seed: &Seeder, snapshot: &std::path::Path, saved: impl Fn()) {
     let short = &seed.id[..6];
     let paused = me.ok(&["pause", short]);
@@ -355,20 +388,7 @@ fn a_torrent_file_downloads_from_a_local_seed_and_survives_a_restart() {
         .success()
         .stdout(predicate::str::contains("running:"));
 
-    let removed = me.ok(&["remove", short, "--delete-files"]);
-    assert!(!snapshot.exists());
-    assert_eq!(removed["files_deleted"], true);
-    assert!(wait_until(Duration::from_secs(10), || !save
-        .join("album")
-        .join("one.bin")
-        .exists()));
-    assert_eq!(me.ok(&["transfers"])["transfers"], serde_json::json!([]));
-    me.fw(&["transfers"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("no transfers"));
-    let (e, code) = me.err(&["show", short]);
-    assert_eq!((e["code"].as_str().unwrap(), code), ("not_found", 4));
+    remove_everything(&me, &seed, &snapshot, &save);
     me.fw(&["stop"])
         .assert()
         .success()
@@ -577,7 +597,12 @@ fn watch_prints_one_envelope_per_event_then_a_summary() {
     std::thread::sleep(Duration::from_millis(1200));
     me.ok(&["download", second, "--paused"]);
     std::thread::sleep(Duration::from_millis(800));
-    me.ok(&["remove", first]);
+    let removed = me.ok(&["remove", first, "--delete-torrent"]);
+    assert_eq!(
+        removed["torrent_deleted"],
+        serde_json::Value::Null,
+        "a magnet has no .torrent file to delete: {removed}"
+    );
     let out = child.wait_with_output().unwrap();
     assert!(out.status.success(), "{out:?}");
     let lines = json_lines(&out);

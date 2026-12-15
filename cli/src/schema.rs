@@ -51,7 +51,7 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("show", of::<Envelope<Transfer>>()),
         ("pause", of::<Envelope<Transfer>>()),
         ("resume", of::<Envelope<Transfer>>()),
-        ("remove", of::<Envelope<RemoveResult>>()),
+        ("rmtransfer", of::<Envelope<RemoveResult>>()),
         ("files", of::<Envelope<FilesReport>>()),
         ("priority", of::<Envelope<FilesReport>>()),
         ("sequential", of::<Envelope<FilesReport>>()),

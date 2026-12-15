@@ -100,7 +100,11 @@ fn handle(engine: &Engine, request: Request) -> Reply {
             files,
         } => to(engine.prioritize(&id, priority, &files)),
         Request::Sequential { id, on } => to(engine.set_sequential(&id, on)),
-        Request::Remove { id, delete_files } => to(engine.remove(&id, delete_files)),
+        Request::Remove {
+            id,
+            delete_files,
+            delete_torrent,
+        } => to(engine.remove(&id, delete_files, delete_torrent)),
         Request::ReloadSettings => to(engine.reload_settings().and_then(|()| engine.status())),
         Request::Shutdown => Reply::ok(serde_json::json!({"stopping": true})),
     }

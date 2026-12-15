@@ -141,6 +141,9 @@ pub enum Request {
         /// Also delete the downloaded files.
         #[serde(default)]
         delete_files: bool,
+        /// Also delete the `.torrent` file it was added from.
+        #[serde(default)]
+        delete_torrent: bool,
     },
     /// Re-reads `settings.json` and applies it to the running session.
     ReloadSettings,

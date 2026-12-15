@@ -227,7 +227,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Show { .. } => "show",
         Command::Pause { .. } => "pause",
         Command::Resume { .. } => "resume",
-        Command::Remove { .. } => "remove",
+        Command::Remove { .. } => "rmtransfer",
         Command::Files { .. } => "files",
         Command::Priority { .. } => "priority",
         Command::Sequential { .. } => "sequential",
@@ -289,7 +289,11 @@ pub fn run(cli: &Cli) -> Result<Done> {
             let human = format!("{} {}", style.green("resumed"), describe(&t, style));
             done("resume", &t, human)
         }
-        Command::Remove { id, delete_files } => remove(&home, id, *delete_files, style),
+        Command::Remove {
+            id,
+            delete_files,
+            delete_torrent,
+        } => remove(&home, id, *delete_files, *delete_torrent, style),
         Command::Watch(a) => watch(&home, a, cli.json, style),
         Command::Files { id } => {
             let r: FilesReport = client::request_as(&home, &Request::Files { id: id.clone() })?;
@@ -356,15 +360,22 @@ pub fn run(cli: &Cli) -> Result<Done> {
     }
 }
 
-fn remove(home: &Home, id: &str, delete_files: bool, style: Style) -> Result<Done> {
+fn remove(
+    home: &Home,
+    id: &str,
+    delete_files: bool,
+    delete_torrent: bool,
+    style: Style,
+) -> Result<Done> {
     let r: RemoveResult = client::request_as(
         home,
         &Request::Remove {
             id: id.to_string(),
             delete_files,
+            delete_torrent,
         },
     )?;
-    let human = format!(
+    let mut human = format!(
         "removed {} {}{}",
         style.cyan(r.id.get(..8).unwrap_or(&r.id)),
         r.name,
@@ -374,7 +385,14 @@ fn remove(home: &Home, id: &str, delete_files: bool, style: Style) -> Result<Don
             " (files kept)"
         }
     );
-    done("remove", &r, human)
+    if let Some(path) = &r.torrent_deleted {
+        let _ = write!(human, "\ndeleted {}", path.display());
+    } else if delete_torrent {
+        human.push_str(
+            "\nno .torrent file deleted: it was added from a magnet link or URL, or its file moved or changed",
+        );
+    }
+    done("rmtransfer", &r, human)
 }
 
 fn vpn(style: Style) -> Result<Done> {
