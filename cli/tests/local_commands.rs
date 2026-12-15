@@ -212,8 +212,15 @@ fn icebridge_identity_is_created_once_and_read_back() {
     assert_eq!((e["code"].as_str().unwrap(), code), ("not_found", 4));
     let created = home.ok(&["icebridge", "identity", "--create", "--bits", "8"]);
     assert_eq!(created["created"], true);
-    assert_eq!(created["valid"], false, "8 bits is below FrostWire's 20");
-    assert!(created["pow_bits"].as_u64().unwrap() >= 8);
+    let bits = created["pow_bits"].as_u64().unwrap();
+    assert!(bits >= 8);
+    // Asking for 8 bits can still land on 20 or more (about 1 key in 4096): valid follows
+    // the bits the key has, not the bits asked for.
+    assert_eq!(
+        created["valid"],
+        bits >= 20,
+        "valid means FrostWire's 20 bits: {created}"
+    );
     let read = home.ok(&["icebridge", "identity", "--create"]);
     assert_eq!(
         read["created"], false,
