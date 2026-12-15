@@ -30,6 +30,7 @@ Examples:
   fw start                                   start the background engine
   fw search ubuntu 24.04                     search for torrents
   fw download 'magnet:?xt=urn:btih:...'      download a magnet link
+  fw download c12fe1c06bba254a9dc9f519b...   download by info hash alone (found on the DHT)
   fw download ./file.torrent --wait          download and wait until it finishes
   fw transfers                               list transfers
   fw pause c12f                              pause by id (any 4+ character prefix)
@@ -95,7 +96,7 @@ pub enum Command {
     Status,
     /// Download a magnet link, an info hash, a .torrent URL or a .torrent file.
     #[command(
-        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads"
+        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a   # info hash alone, peers from the DHT\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads"
     )]
     Download(DownloadArgs),
     /// List the transfers.
@@ -225,7 +226,9 @@ pub enum Command {
 /// `fw download`.
 #[derive(Debug, Args)]
 pub struct DownloadArgs {
-    /// A magnet link, an info hash, an http(s) URL of a .torrent, or a .torrent file.
+    /// A magnet link, an http(s) URL of a .torrent, a .torrent file, or a bare info hash
+    /// (40 or 64 hex digits, or 32 base32 characters). A bare hash carries no trackers:
+    /// its file list and peers come from the DHT, so rare torrents can take a while.
     pub source: String,
     /// Save into this folder instead of the `save_dir` setting.
     #[arg(long, short = 'd', value_name = "DIR")]
