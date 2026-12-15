@@ -119,6 +119,7 @@ pub fn spawn(home: &Home, exe: &Path) -> Result<DaemonInfo> {
     if ping(home).is_err() {
         let _ = std::fs::remove_file(home.daemon_file());
     }
+    crate::logs::rotate(&home.log_file());
     let log = std::fs::OpenOptions::new()
         .create(true)
         .append(true)

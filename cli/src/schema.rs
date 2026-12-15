@@ -55,6 +55,7 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("move", of::<Envelope<crate::engine::MoveResult>>()),
         ("network", of::<Envelope<crate::transfer::Transfer>>()),
         ("pause-all", of::<Envelope<TransfersReport>>()),
+        ("logs", of::<Envelope<crate::logs::LogsReport>>()),
         (
             "ipfilter.list",
             of::<Envelope<crate::ipfilter::IpFilterReport>>(),

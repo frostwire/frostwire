@@ -268,6 +268,24 @@ pub enum Command {
     /// Use an I2P router (i2pd or Java I2P) through its SAM bridge.
     #[command(subcommand)]
     I2p(I2pCommand),
+    /// Show the engine's log (daemon.log): the last lines, matching ones, or as it grows.
+    #[command(
+        after_help = "Examples:\n  fw logs\n  fw logs -n 200 --grep vpn\n  fw logs --follow\n  fw logs --clear"
+    )]
+    Logs {
+        /// How many lines.
+        #[arg(long, short = 'n', default_value_t = 50)]
+        lines: usize,
+        /// Only lines containing this text (any case).
+        #[arg(long, short = 'g', value_name = "TEXT")]
+        grep: Option<String>,
+        /// Keep printing new lines as the engine writes them (Ctrl-C to stop).
+        #[arg(long, short = 'f', conflicts_with = "clear")]
+        follow: bool,
+        /// Empty the log.
+        #[arg(long)]
+        clear: bool,
+    },
     /// Block address ranges: BitTorrent never talks to them.
     #[command(subcommand, name = "ipfilter")]
     IpFilter(IpFilterCommand),

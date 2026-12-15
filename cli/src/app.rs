@@ -256,6 +256,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::I2p(I2pCommand::Status) => "i2p.status",
         Command::I2p(I2pCommand::Start { .. }) => "i2p.start",
         Command::I2p(I2pCommand::Stop) => "i2p.stop",
+        Command::Logs { .. } => "logs",
         Command::IpFilter(IpFilterCommand::List { .. }) => "ipfilter.list",
         Command::IpFilter(IpFilterCommand::Add { .. }) => "ipfilter.add",
         Command::IpFilter(IpFilterCommand::Import { .. }) => "ipfilter.import",
@@ -297,42 +298,8 @@ pub fn run(cli: &Cli) -> Result<Done> {
             delete_torrent,
         } => remove(&home, id, *delete_files, *delete_torrent, style),
         Command::Watch(a) => watch(&home, a, cli.json, style),
-        Command::Files { id } => {
-            let r: FilesReport = client::request_as(&home, &Request::Files { id: id.clone() })?;
-            let human = render_files(&r, style);
-            done("files", &r, human)
-        }
-        Command::Priority {
-            id,
-            priority,
-            files,
-        } => {
-            let r: FilesReport = client::request_as(
-                &home,
-                &Request::Prioritize {
-                    id: id.clone(),
-                    priority: *priority,
-                    files: files.clone(),
-                },
-            )?;
-            let human = render_files(&r, style);
-            done("priority", &r, human)
-        }
-        Command::Sequential { id, mode } => {
-            let r: FilesReport = client::request_as(
-                &home,
-                &Request::Sequential {
-                    id: id.clone(),
-                    on: *mode,
-                },
-            )?;
-            let human = format!(
-                "{} sequential download {} for {}",
-                style.green("ok:"),
-                if r.sequential { "on" } else { "off" },
-                r.name
-            );
-            done("sequential", &r, human)
+        Command::Files { .. } | Command::Priority { .. } | Command::Sequential { .. } => {
+            file_action(&home, &cli.command, style)
         }
         Command::Move { id, dir, timeout } => move_transfer(&home, id, dir, *timeout, style),
         Command::Network { id, mode } => set_network(&home, id, *mode, style),
@@ -356,6 +323,12 @@ pub fn run(cli: &Cli) -> Result<Done> {
         Command::Vpn => vpn(style),
         Command::I2p(c) => i2p(&home, c, style),
         Command::IpFilter(c) => ipfilter(&home, c, style),
+        Command::Logs {
+            lines,
+            grep,
+            follow,
+            clear,
+        } => logs(&home, *lines, grep.as_deref(), *follow, *clear, cli.json),
         Command::Icebridge(IcebridgeCommand::Identity { create, file, bits }) => {
             identity(&home, *create, file.as_deref(), *bits, style)
         }
@@ -369,6 +342,50 @@ pub fn run(cli: &Cli) -> Result<Done> {
                 String::new(),
             )
         }
+    }
+}
+
+/// `files`, `priority` and `sequential`.
+fn file_action(home: &Home, command: &Command, style: Style) -> Result<Done> {
+    match command {
+        Command::Files { id } => {
+            let r: FilesReport = client::request_as(home, &Request::Files { id: id.clone() })?;
+            let human = render_files(&r, style);
+            done("files", &r, human)
+        }
+        Command::Priority {
+            id,
+            priority,
+            files,
+        } => {
+            let r: FilesReport = client::request_as(
+                home,
+                &Request::Prioritize {
+                    id: id.clone(),
+                    priority: *priority,
+                    files: files.clone(),
+                },
+            )?;
+            let human = render_files(&r, style);
+            done("priority", &r, human)
+        }
+        Command::Sequential { id, mode } => {
+            let r: FilesReport = client::request_as(
+                home,
+                &Request::Sequential {
+                    id: id.clone(),
+                    on: *mode,
+                },
+            )?;
+            let human = format!(
+                "{} sequential download {} for {}",
+                style.green("ok:"),
+                if r.sequential { "on" } else { "off" },
+                r.name
+            );
+            done("sequential", &r, human)
+        }
+        _ => Err(FwError::internal("not a file action")),
     }
 }
 
@@ -488,6 +505,82 @@ fn render_ipfilter(name: &str, report: &crate::ipfilter::IpFilterReport, style: 
         human.push_str("\nthe engine is not running: it applies the filter when it starts");
     }
     human
+}
+
+fn logs(
+    home: &Home,
+    lines: usize,
+    grep: Option<&str>,
+    follow: bool,
+    clear: bool,
+    json: bool,
+) -> Result<Done> {
+    if clear {
+        crate::logs::clear(home)?;
+        let mut r = crate::logs::report(home, None, 0)?;
+        r.cleared = true;
+        return done("logs", &r, format!("emptied {}", r.file.display()));
+    }
+    let r = crate::logs::report(home, grep, lines)?;
+    if !follow {
+        let human = if r.lines.is_empty() {
+            format!("nothing in {}", r.file.display())
+        } else {
+            r.lines.join("\n")
+        };
+        return done("logs", &r, human);
+    }
+    if json {
+        return Err(
+            FwError::invalid("--follow prints lines as they come; it has no --json")
+                .with_hint("use fw --json watch for machine-readable events"),
+        );
+    }
+    for l in &r.lines {
+        println!("{l}");
+    }
+    follow_log(&r.file, grep)
+}
+
+/// Prints the log's new lines as they come, until interrupted.
+fn follow_log(file: &std::path::Path, grep: Option<&str>) -> Result<Done> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut seen = std::fs::metadata(file).map_or(0, |m| m.len());
+    let needle = grep.map(str::to_lowercase);
+    let mut partial = String::new();
+    loop {
+        std::thread::sleep(Duration::from_millis(500));
+        let len = std::fs::metadata(file).map_or(0, |m| m.len());
+        if len < seen {
+            seen = 0; // emptied or rotated
+        }
+        if len == seen {
+            continue;
+        }
+        let Ok(mut f) = std::fs::File::open(file) else {
+            continue;
+        };
+        if f.seek(SeekFrom::Start(seen)).is_err() {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        let _ = f.take(crate::logs::MAX_READ_BYTES).read_to_end(&mut bytes);
+        seen += bytes.len() as u64;
+        partial.push_str(&String::from_utf8_lossy(&bytes));
+        while let Some((line, rest)) = partial.split_once('\n') {
+            let shown: String = line
+                .chars()
+                .map(|c| if c.is_control() && c != '\t' { ' ' } else { c })
+                .collect();
+            if needle
+                .as_deref()
+                .is_none_or(|n| shown.to_lowercase().contains(n))
+            {
+                println!("{shown}");
+            }
+            partial = rest.to_string();
+        }
+    }
 }
 
 /// Asks the running engine to apply `ip_filter.txt` again; `false` when it is not running.

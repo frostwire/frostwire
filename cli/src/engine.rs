@@ -268,7 +268,7 @@ impl Records {
         if let Some(mut record) = self.read(id) {
             change(&mut record);
             if let Err(e) = self.write(id, &record) {
-                eprintln!("fw daemon: saving the record of {id}: {e}");
+                crate::daemon_log!("saving the record of {id}: {e}");
             }
         }
     }
@@ -325,7 +325,7 @@ impl AlertListener for MetadataWatch {
             };
             // Nothing matched: download nothing rather than everything; `fw files` shows it.
             let priorities = only_priorities(&r.only, &info).unwrap_or_else(|| {
-                eprintln!("fw daemon: --only matched no file of {id}; every file is skipped");
+                crate::daemon_log!("--only matched no file of {id}; every file is skipped");
                 vec![0; info.files().len()]
             });
             if h.prioritize_files(&priorities).is_ok() {
@@ -737,7 +737,7 @@ impl ResumeWatch {
             })
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if timeout.timed_out() {
-            eprintln!("fw daemon: timed out saving resume data");
+            crate::daemon_log!("timed out saving resume data");
         }
     }
 
@@ -824,10 +824,10 @@ impl AlertListener for ResumeWatch {
                 .map_err(FwError::from)
                 .and_then(|data| write_atomic(&self.path(&id), &data, true));
             if let Err(e) = result {
-                eprintln!("fw daemon: saving resume data for {id}: {e}");
+                crate::daemon_log!("saving resume data for {id}: {e}");
             }
         } else {
-            eprintln!("fw daemon: libtorrent could not save resume data for {id}");
+            crate::daemon_log!("libtorrent could not save resume data for {id}");
         }
         if let Some(state) = self.lock().get_mut(h) {
             state.pending = state.pending.saturating_sub(1);
@@ -896,7 +896,7 @@ impl Engine {
         // the session is paused first, so restored transfers never announce in the clear.
         engine.vpn_tick(None);
         if let Err(e) = engine.apply_ip_filter() {
-            eprintln!("fw daemon: the IP filter was not applied: {e}");
+            crate::daemon_log!("the IP filter was not applied: {e}");
         }
         engine.restore();
         Ok(engine)
@@ -997,7 +997,7 @@ impl Engine {
                 continue;
             };
             let Some(record) = self.read_record(&id) else {
-                eprintln!("fw daemon: skipping unreadable record {}", path.display());
+                crate::daemon_log!("skipping unreadable record {}", path.display());
                 continue;
             };
             // Fail closed: an I2P only transfer never starts while I2P is off.
@@ -1017,7 +1017,7 @@ impl Engine {
                     if !record.paused
                         && let Err(e) = self.snapshots.unlink(&id)
                     {
-                        eprintln!("fw daemon: could not invalidate {id}: {e}");
+                        crate::daemon_log!("could not invalidate {id}: {e}");
                         // Keep the transfer visible but do not advance behind a stale map.
                         if add(params, true).is_ok() {
                             continue;
@@ -1026,7 +1026,7 @@ impl Engine {
                         continue;
                     }
                 }
-                eprintln!("fw daemon: rejected resume data for {id}; using original source");
+                crate::daemon_log!("rejected resume data for {id}; using original source");
                 let _ = std::fs::rename(&path, path.with_extension("fastresume.rejected"));
             }
             let result = AddTorrentParams::from_file(self.torrent_path(&id))
@@ -1034,7 +1034,7 @@ impl Engine {
                 .map_err(FwError::from)
                 .and_then(|p| add(p, record.paused));
             if let Err(e) = result {
-                eprintln!("fw daemon: could not restore {id}: {e}");
+                crate::daemon_log!("could not restore {id}: {e}");
             }
         }
     }
@@ -1567,10 +1567,10 @@ impl Engine {
         if blocked != was {
             let _ = self.with(|m| {
                 if blocked {
-                    eprintln!("fw daemon: no VPN, holding BitTorrent back (VPN-Drop protection)");
+                    crate::daemon_log!("no VPN, holding BitTorrent back (VPN-Drop protection)");
                     Ok(m.session().pause()?)
                 } else {
-                    eprintln!("fw daemon: VPN back (or protection off), resuming BitTorrent");
+                    crate::daemon_log!("VPN back (or protection off), resuming BitTorrent");
                     Ok(m.session().resume()?)
                 }
             });
@@ -1586,7 +1586,7 @@ impl Engine {
         let ranges = crate::ipfilter::load(&self.home)?;
         let (filter, refused) = crate::ipfilter::to_libtorrent(&ranges);
         if refused > 0 {
-            eprintln!("fw daemon: libtorrent refused {refused} IP filter ranges");
+            crate::daemon_log!("libtorrent refused {refused} IP filter ranges");
         }
         self.with(|m| Ok(m.session().set_ip_filter(&filter)?))?;
         Ok(ranges.len() - refused)
@@ -1726,10 +1726,7 @@ impl Engine {
                 // As a pause by hand: save its pieces, so a later re-add skips a full check.
                 self.snapshots.request(&h);
                 self.records.update(&t.id, |r| r.i2p_hold = true);
-                eprintln!(
-                    "fw daemon: I2P is off, holding back I2P only transfer {}",
-                    t.id
-                );
+                crate::daemon_log!("I2P is off, holding back I2P only transfer {}", t.id);
             } else if enabled && record.i2p_hold {
                 self.records.update(&t.id, |r| r.i2p_hold = false);
                 if !record.paused && self.snapshots.invalidate(&h).is_ok() {

@@ -255,9 +255,10 @@ pub fn run(home: &Home) -> Result<()> {
             return Err(e);
         }
     };
-    eprintln!(
-        "fw daemon: engine {} running, pid {}, command port {port}",
-        info.version, info.pid
+    crate::daemon_log!(
+        "engine {} running, pid {}, command port {port}",
+        info.version,
+        info.pid
     );
 
     let stopping = Arc::new(AtomicBool::new(false));
@@ -309,6 +310,6 @@ pub fn run(home: &Home) -> Result<()> {
     let _ = watcher.join();
     engine.shutdown();
     let _ = std::fs::remove_file(home.daemon_file());
-    eprintln!("fw daemon: stopped");
+    crate::daemon_log!("stopped");
     Ok(())
 }
