@@ -39,7 +39,11 @@ $ fw search --limit 3 big buck bunny
   1     474   263.6 MiB  Big Buck Bunny                           torrentscsv  dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c
   2       1   209.4 MiB  Big Buck Bunny (2008) 720p Bluray nHD …  apibay       a9df29de659e590a8ad3cb084407be38ec2ce4f2
   3       1   885.7 MiB  Big.Buck.Bunny.1080p.Surround            apibay       9ee38ecc0105ed61b0ef93a875325afe784b6fb5
-download one with `fw download <info hash>` (or its magnet in --json output)
+
+  #          VIEWS    LENGTH  NAME                                                ENGINE       URL
+  1       37665552    10m35s  Animated Short Film "Big Buck Bunny", 4K, Full Le…  youtube      https://www.youtube.com/watch?v=f7NwyBnIRTE
+download a torrent with `fw download <info hash>` (or its magnet in --json output)
+download a video with `fw video <url>` (--audio for the sound only)
 
 $ fw download dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c --wait
 $ fw transfers

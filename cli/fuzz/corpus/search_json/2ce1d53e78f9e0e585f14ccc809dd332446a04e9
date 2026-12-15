@@ -1,0 +1,5 @@
+{"hits":[
+{"bytes":6517612871,"cachedOrigin":"The Piraps://example.org/x.torrent","seeders":5,"title":"no hash"},
+{"bytes":10,"hash":"0000000000000000000000000000000000001000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367`88a","seeders":-3,"t":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":3}}

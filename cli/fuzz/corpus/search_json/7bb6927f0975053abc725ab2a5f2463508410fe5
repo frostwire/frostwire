@@ -1,0 +1,5 @@
+{"hits":[
+{"bytes":6517612871,"cacyt„es":10,"hash":"0000000000000000000000000000000009551615","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","seeders":-3,"title":"   "},
+{"bytes":-1,"date":"1969-12-31T23:59:59Z","hash":"c344a3ce02b06716a515eÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ59a0277524d202cbba2","seeders":-3,"title":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":6}}

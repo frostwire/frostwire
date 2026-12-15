@@ -2,7 +2,7 @@
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `fw search`: torrent search engines, ported from FrostWire's `com.frostwire.search`.
+//! `fw search`: torrent and video search engines, ported from FrostWire's `com.frostwire.search`.
 //!
 //! Each engine is a URL for a query and a parser of the answer; parsers are pure and treat the
 //! body as untrusted (fuzzed by `fuzz/fuzz_targets/search_json.rs`). Engines run in parallel;
@@ -11,12 +11,14 @@
 //! Ported so far: **`ApiBay`** (The Pirate Bay's JSON API), **`TorrentsCSV`**, **Knaben** (a
 //! JSON API over many trackers, queried with a POST), **Nyaa** (its RSS feed), the
 //! **Internet Archive** (its advanced search, which gives each item's info hash) and
-//! **Bitsearch** (its JSON API). The rest of
+//! **Bitsearch** (its JSON API), and **`YouTube`** (its search page; results are videos for
+//! `fw video`, with `kind: "video"` and a `url` instead of a magnet). The rest of
 //! desktop's engines are listed in `docs/ROADMAP.md`.
 //!
 //! Each engine's base URL can be replaced with an environment variable
 //! (`FW_SEARCH_APIBAY_URL`, `FW_SEARCH_TORRENTSCSV_URL`, `FW_SEARCH_KNABEN_URL`,
-//! `FW_SEARCH_NYAA_URL`, `FW_SEARCH_ARCHIVE_URL`, `FW_SEARCH_BITSEARCH_URL`) to use a mirror.
+//! `FW_SEARCH_NYAA_URL`, `FW_SEARCH_ARCHIVE_URL`, `FW_SEARCH_BITSEARCH_URL`,
+//! `FW_SEARCH_YOUTUBE_URL`) to use a mirror.
 //!
 //! ```
 //! use frostwire::search::Engine;
@@ -40,28 +42,43 @@ pub const MAX_NAME_CHARS: usize = 150;
 /// The largest answer read from an engine, in bytes.
 pub const MAX_BODY: u64 = 8 * 1024 * 1024;
 
-/// One search result.
+/// One search result: a torrent, or a video (from `YouTube`).
 ///
 /// ```
 /// let r = frostwire::search::SearchResult::example();
 /// assert!(r.magnet.starts_with("magnet:?"));
+/// assert_eq!(r.kind, frostwire::search::ResultKind::Torrent);
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SearchResult {
     /// The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`,
-    /// `bitsearch`).
+    /// `bitsearch`, `youtube`).
     pub engine: String,
-    /// The torrent's name.
+    /// A torrent or a video.
+    #[serde(default)]
+    pub kind: ResultKind,
+    /// The torrent's or the video's name.
     pub name: String,
     /// Size in bytes (0 when unknown).
     pub size_bytes: u64,
     /// Seeds the engine reports (0 when it reports none: the Internet Archive's torrents are
     /// web-seeded by archive.org).
     pub seeds: u64,
-    /// The info hash, lower-case hex.
+    /// The info hash, lower-case hex (torrents only; absent for videos).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub info_hash: String,
-    /// A magnet link to give to `fw download`.
+    /// A magnet link to give to `fw download` (torrents only; absent for videos).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub magnet: String,
+    /// The video's page, to give to `fw video` (videos only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// How many times the video was watched, when known (videos only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub views: Option<u64>,
+    /// The video's length in seconds, when known (videos only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_seconds: Option<u64>,
     /// The engine's page about it, when there is one.
     pub details_url: Option<String>,
     /// When it was published, Unix seconds, when known.
@@ -86,8 +103,20 @@ impl SearchResult {
                 .into(),
             details_url: None,
             created_at: None,
+            ..SearchResult::default()
         }
     }
+}
+
+/// What a search result is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ResultKind {
+    /// A torrent: give its `magnet` (or `info_hash`) to `fw download`.
+    #[default]
+    Torrent,
+    /// A video page: give its `url` to `fw video`.
+    Video,
 }
 
 /// The search engines `fw` knows.
@@ -111,17 +140,20 @@ pub enum Engine {
     InternetArchive,
     /// Bitsearch's JSON API (`bitsearch.eu`).
     Bitsearch,
+    /// `YouTube`'s search page (videos, for `fw video`).
+    YouTube,
 }
 
 impl Engine {
     /// Every engine, in the default order.
-    pub const ALL: [Engine; 6] = [
+    pub const ALL: [Engine; 7] = [
         Engine::ApiBay,
         Engine::TorrentsCsv,
         Engine::Knaben,
         Engine::Nyaa,
         Engine::InternetArchive,
         Engine::Bitsearch,
+        Engine::YouTube,
     ];
 
     /// The engine's name.
@@ -138,6 +170,7 @@ impl Engine {
             Engine::Nyaa => "nyaa",
             Engine::InternetArchive => "archive",
             Engine::Bitsearch => "bitsearch",
+            Engine::YouTube => "youtube",
         }
     }
 
@@ -161,6 +194,7 @@ impl Engine {
             Engine::Nyaa => ("FW_SEARCH_NYAA_URL", "https://nyaa.si"),
             Engine::InternetArchive => ("FW_SEARCH_ARCHIVE_URL", "https://archive.org"),
             Engine::Bitsearch => ("FW_SEARCH_BITSEARCH_URL", "https://bitsearch.eu"),
+            Engine::YouTube => ("FW_SEARCH_YOUTUBE_URL", "https://www.youtube.com"),
         };
         std::env::var(var)
             .ok()
@@ -192,6 +226,7 @@ impl Engine {
                 "{}/api/v1/search?q={q}&limit={BITSEARCH_MAX}",
                 self.base_url()
             ),
+            Engine::YouTube => format!("{}/results?search_query={q}", self.base_url()),
         }
     }
 
@@ -227,7 +262,8 @@ impl Engine {
             | Engine::TorrentsCsv
             | Engine::Nyaa
             | Engine::InternetArchive
-            | Engine::Bitsearch => None,
+            | Engine::Bitsearch
+            | Engine::YouTube => None,
         }
     }
 
@@ -238,8 +274,10 @@ impl Engine {
     /// ```
     #[must_use]
     pub fn parse(self, body: &str) -> Vec<SearchResult> {
-        if self == Engine::Nyaa {
-            return parse_nyaa(body);
+        match self {
+            Engine::Nyaa => return parse_nyaa(body),
+            Engine::YouTube => return parse_youtube(body),
+            _ => {}
         }
         let Ok(root) = serde_json::from_str::<Value>(body.trim()) else {
             return Vec::new();
@@ -250,7 +288,7 @@ impl Engine {
             Engine::Knaben => parse_knaben(&root),
             Engine::InternetArchive => parse_archive(&root),
             Engine::Bitsearch => parse_bitsearch(&root),
-            Engine::Nyaa => Vec::new(),
+            Engine::Nyaa | Engine::YouTube => Vec::new(),
         }
     }
 }
@@ -323,6 +361,7 @@ fn parse_apibay(root: &Value) -> Vec<SearchResult> {
                 created_at: (added > 0).then_some(added),
                 info_hash: hash,
                 name,
+                ..SearchResult::default()
             })
         })
         .collect()
@@ -359,6 +398,7 @@ fn parse_torrentscsv(root: &Value) -> Vec<SearchResult> {
                 info_hash: hash,
                 magnet,
                 name,
+                ..SearchResult::default()
             })
         })
         .collect()
@@ -415,6 +455,7 @@ fn parse_bitsearch(root: &Value) -> Vec<SearchResult> {
                 created_at: None,
                 info_hash: hash,
                 name,
+                ..SearchResult::default()
             })
         })
         .collect()
@@ -468,6 +509,7 @@ fn parse_archive(root: &Value) -> Vec<SearchResult> {
                 info_hash: hash,
                 magnet,
                 name,
+                ..SearchResult::default()
             })
         })
         .collect()
@@ -657,9 +699,141 @@ fn parse_nyaa(body: &str) -> Vec<SearchResult> {
                 created_at: xml_tag(item, "pubDate").and_then(|d| parse_rfc2822(&d)),
                 info_hash: hash,
                 name,
+                ..SearchResult::default()
             })
         })
         .collect()
+}
+
+/// The most `YouTube` results read from one page.
+const YOUTUBE_MAX: usize = 50;
+
+/// `YouTube`'s search page embeds its results as JSON (`ytInitialData = {...};`); each video is
+/// a `videoRenderer` object somewhere inside. Desktop's `YTSearchPattern` reads the same.
+fn parse_youtube(body: &str) -> Vec<SearchResult> {
+    let Some(start) = body.find("ytInitialData") else {
+        return Vec::new();
+    };
+    let rest = &body[start + "ytInitialData".len()..];
+    // `ytInitialData = {` or `window["ytInitialData"] = {`: the object starts right after.
+    let Some(brace) = rest.find('{').filter(|&b| b <= 8) else {
+        return Vec::new();
+    };
+    let Some(Ok(root)) = serde_json::Deserializer::from_str(&rest[brace..])
+        .into_iter::<Value>()
+        .next()
+    else {
+        return Vec::new();
+    };
+    let mut renderers = Vec::new();
+    video_renderers(&root, &mut renderers);
+    let mut seen = std::collections::HashSet::new();
+    renderers
+        .into_iter()
+        .filter_map(youtube_result)
+        .filter(|r| seen.insert(r.url.clone()))
+        .take(YOUTUBE_MAX)
+        .collect()
+}
+
+/// Collects `videoRenderer` objects in document order (`serde_json`'s parser already bounds the
+/// nesting depth).
+fn video_renderers<'a>(v: &'a Value, out: &mut Vec<&'a Value>) {
+    if out.len() >= YOUTUBE_MAX * 4 {
+        return;
+    }
+    match v {
+        Value::Object(map) => {
+            for (key, x) in map {
+                if key == "videoRenderer" {
+                    out.push(x);
+                } else {
+                    video_renderers(x, out);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for x in items {
+                video_renderers(x, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `YouTube` text: `{"simpleText": "..."}` or `{"runs": [{"text": "..."}, ...]}`.
+fn yt_text(v: &Value) -> Option<String> {
+    if let Some(s) = v.get("simpleText").and_then(Value::as_str) {
+        return Some(s.to_string());
+    }
+    let runs = v.get("runs")?.as_array()?;
+    let joined: String = runs
+        .iter()
+        .filter_map(|r| r.get("text").and_then(Value::as_str))
+        .collect();
+    (!joined.is_empty()).then_some(joined)
+}
+
+/// A clock length (`10:35`, `1:02:03`) in seconds.
+///
+/// ```
+/// assert_eq!(frostwire::search::clock_seconds("10:35"), Some(635));
+/// assert_eq!(frostwire::search::clock_seconds("1:02:03"), Some(3723));
+/// assert_eq!(frostwire::search::clock_seconds("LIVE"), None);
+/// assert_eq!(frostwire::search::clock_seconds("1:2:3:4"), None);
+/// ```
+#[must_use]
+pub fn clock_seconds(text: &str) -> Option<u64> {
+    let parts: Vec<&str> = text.trim().split(':').collect();
+    if parts.len() > 3 {
+        return None;
+    }
+    let mut total: u64 = 0;
+    for p in parts {
+        if p.is_empty() || p.len() > 6 || !p.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        total = total.checked_mul(60)?.checked_add(p.parse::<u64>().ok()?)?;
+    }
+    Some(total)
+}
+
+fn youtube_result(v: &Value) -> Option<SearchResult> {
+    let id = v.get("videoId")?.as_str()?;
+    if id.len() != 11
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return None;
+    }
+    let name = v
+        .get("title")
+        .and_then(yt_text)
+        .filter(|n| !n.trim().is_empty())?;
+    let views = v.get("viewCountText").and_then(yt_text).and_then(|t| {
+        let digits: String = t.chars().filter(char::is_ascii_digit).collect();
+        if digits.is_empty() {
+            t.to_ascii_lowercase().contains("no views").then_some(0)
+        } else {
+            Some(count(&digits))
+        }
+    });
+    // Always the real site, whatever mirror answered the search.
+    let url = format!("https://www.youtube.com/watch?v={id}");
+    Some(SearchResult {
+        engine: Engine::YouTube.name().into(),
+        kind: ResultKind::Video,
+        name: truncate(&name),
+        details_url: Some(url.clone()),
+        url: Some(url),
+        views,
+        duration_seconds: v
+            .get("lengthText")
+            .and_then(yt_text)
+            .and_then(|t| clock_seconds(&t)),
+        ..SearchResult::default()
+    })
 }
 
 fn parse_knaben(root: &Value) -> Vec<SearchResult> {
@@ -684,13 +858,14 @@ fn parse_knaben(root: &Value) -> Vec<SearchResult> {
                 created_at: text(row, &["date"]).and_then(|d| parse_rfc3339(&d)),
                 info_hash: hash,
                 name,
+                ..SearchResult::default()
             })
         })
         .collect()
 }
 
-/// Merges results: one per info hash (the one with the most seeds), most seeds first, at most
-/// `limit`.
+/// Merges results: one per info hash (the one with the most seeds) or video URL, most seeds
+/// first; at most `limit` torrents, then at most `limit` videos.
 ///
 /// ```
 /// use frostwire::search::{merge, SearchResult};
@@ -707,9 +882,21 @@ pub fn merge(mut results: Vec<SearchResult>, limit: usize) -> Vec<SearchResult> 
     // Stable: ties keep the order engines gave (relevance), engines in `Engine::ALL` order.
     results.sort_by_key(|r| std::cmp::Reverse(r.seeds));
     let mut seen = std::collections::HashSet::new();
-    results.retain(|r| seen.insert(r.info_hash.clone()));
-    results.truncate(limit);
-    results
+    results.retain(|r| {
+        seen.insert(if r.info_hash.is_empty() {
+            r.url.clone().unwrap_or_default()
+        } else {
+            r.info_hash.clone()
+        })
+    });
+    // Videos have no seeds to rank them against torrents: each kind gets its own `limit`.
+    let (mut torrents, mut videos): (Vec<_>, Vec<_>) = results
+        .into_iter()
+        .partition(|r| r.kind == ResultKind::Torrent);
+    torrents.truncate(limit);
+    videos.truncate(limit);
+    torrents.extend(videos);
+    torrents
 }
 
 /// What one engine did, for the report.

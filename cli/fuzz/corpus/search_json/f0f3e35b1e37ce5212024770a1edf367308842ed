@@ -1,0 +1,12 @@
+{"hits":[
+{"bytes":6517612871,"cachedOrirs":5,"title":"no hash"},
+{"bytes":10,"hash":"000000000000000000000000000000000000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","seeders":-3,"title":"  ` "},
+{"bytes":-1,"date":"1969-12-31T23:59:59Z","hash":"c344a3ce0000000000000çÿÿÿ0000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe000000000o hash"},
+{"bytes":10,"hash":"00000 0000000000000000000000000000000000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","seeders":-3,"title":"  ` "},
+{"bytes":-1,"date":"1969-12-31T23:59:59Z","hash":"c344a3ce0000000000000çÿÿÿ0000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","seeders":-3,"title":" $ "},
+{"bytes":-1,"date":"1969-12-31T23:59:59Z","hash":"c344a3ce02b06716a515e59a027,524d202cbba2","seeders":-3,"title":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":6}}

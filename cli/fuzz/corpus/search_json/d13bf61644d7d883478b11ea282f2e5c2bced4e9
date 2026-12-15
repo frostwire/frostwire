@@ -1,0 +1,13 @@
+{"success":true,"query":"ubuntu","results":[
+ {"id":"5cb8afc48700981f3e5b00c4","infohash":"D540FC48EBÌ2F2833163EE`````````````````````````````````````````````````^````````B612DA3B6CC99BEED4ECB2admin?x=1","infohash":"A7838B75C42``````````````````````````````````````````````````````````B612DA3B6CC99BEED4ECB2D04CFF2","title":"ubuntu-22.04.2-desktop-amd64.iso","size":4927586304,"seeders":177,"leechers":331},
+ {"id":"a1","infohash":null,"title":"no hash","size":1,"seeders":1},
+ {"id":"a2","infohash":"00V00c000000000000Ê000000000D04CFF2","title":"ubuntu-22.04.2-desktop-amd64.iso","size":4927586304,"seeders":177,"leechers":331},
+ {"id":"a1","infohash":null,"title":"no hash","size":1,"seeders":1},
+ {"id":"a2","infohash":"0000c00000x=1","infohash":"A7838B75C42``````````````````````````````````````````````````````````B612DA3B6CC99BEED4ECB2D04CFF2","title":"ubuntu-22.04.2-desktop-amd64.iso","size":4927586304,"seeders":177,"leechers":331},
+ {"id":"a1","infohash":null,"title":"no hash","size":1,"seeders":1},
+ {"id":"a2","infohash":"00V00c000000000000Ê000000000D04CFF2","title":"ubuntu-22.04.2-desktop-amd64.iso","size":4927586304,"seeders":177,"leechers":331},
+ {"id":"a1","infohash":null,"title":"no hash","size":1,"seeders":1},
+ {"id":"a2","infohash":"0000c400000000000Ê00000000000000000000000","title":"zero","seede=s":1},
+ {"id":"a3","infohash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","title":"","seeders":1}, 
+{"id":"a4","infohash":"c34524d202cbba2","title":"bad numbers","size":"-1","seeders":"x"}
+],"pagination":{"page":1,"perPage":6,"total":4153,"totalPages":693,"hasNext":true,"hasPrev":false},"took":1}

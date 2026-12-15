@@ -7,7 +7,7 @@
 mod common;
 
 use common::{HttpServer, Page, TestHome, fixture};
-use frostwire::search::{Engine, SearchResult, merge};
+use frostwire::search::{Engine, ResultKind, SearchResult, merge};
 
 fn read(name: &str) -> String {
     std::fs::read_to_string(fixture(name)).unwrap()
@@ -179,6 +179,104 @@ fn bitsearch_results_are_read_and_bad_results_skipped() {
 }
 
 #[test]
+fn youtube_videos_are_read_and_bad_videos_skipped() {
+    let r = Engine::YouTube.parse(&read("youtube.html"));
+    let ids: Vec<&str> = r.iter().map(|x| x.url.as_deref().unwrap()).collect();
+    assert_eq!(
+        ids,
+        vec![
+            "https://www.youtube.com/watch?v=f7NwyBnIRTE",
+            "https://www.youtube.com/watch?v=YE7VzlLtp-4",
+            "https://www.youtube.com/watch?v=bbbbbbbbbbb",
+            "https://www.youtube.com/watch?v=aCpN5Rgx5GE",
+        ],
+        "document order; bad ids, missing titles and duplicates skipped: {r:#?}"
+    );
+    assert!(r.iter().all(|x| x.kind == ResultKind::Video
+        && x.engine == "youtube"
+        && x.info_hash.is_empty()
+        && x.magnet.is_empty()
+        && x.details_url == x.url));
+    assert_eq!(
+        r[0].name,
+        "Animated Short Film \"Big Buck Bunny\", 4K, Full Length"
+    );
+    assert_eq!(r[0].views, Some(37_665_534));
+    assert_eq!(r[0].duration_seconds, Some(635));
+    assert_eq!(
+        r[2].name, "no views yet [31m",
+        "control characters are blanked"
+    );
+    assert_eq!((r[2].views, r[2].duration_seconds), (Some(0), None));
+    for junk in [
+        "",
+        "ytInitialData",
+        "ytInitialData = [1]",
+        "ytInitialData = {\"videoRenderer\":",
+        "ytInitialData                    = {}",
+    ] {
+        assert_eq!(Engine::YouTube.parse(junk).len(), 0, "{junk}");
+    }
+    assert!(
+        Engine::YouTube
+            .search_url("a b")
+            .ends_with("/results?search_query=a%20b")
+    );
+    let json = serde_json::to_value(&r[0]).unwrap();
+    assert_eq!(json["kind"], "video");
+    assert!(
+        json.get("magnet").is_none() && json.get("info_hash").is_none(),
+        "{json}"
+    );
+}
+
+#[test]
+fn videos_and_torrents_each_get_the_limit() {
+    let video = |id: &str| SearchResult {
+        engine: "youtube".into(),
+        kind: ResultKind::Video,
+        url: Some(format!("https://www.youtube.com/watch?v={id}")),
+        ..SearchResult::default()
+    };
+    let torrent = |hash: &str, seeds| SearchResult {
+        info_hash: hash.into(),
+        seeds,
+        ..SearchResult::example()
+    };
+    let m = merge(
+        vec![
+            video("1"),
+            torrent("a", 1),
+            video("2"),
+            video("1"),
+            torrent("b", 9),
+            torrent("c", 5),
+            video("3"),
+        ],
+        2,
+    );
+    let order: Vec<String> = m
+        .iter()
+        .map(|r| {
+            if r.kind == ResultKind::Video {
+                r.url.clone().unwrap()
+            } else {
+                r.info_hash.clone()
+            }
+        })
+        .collect();
+    assert_eq!(
+        order,
+        vec![
+            "b",
+            "c",
+            "https://www.youtube.com/watch?v=1",
+            "https://www.youtube.com/watch?v=2"
+        ]
+    );
+}
+
+#[test]
 fn ties_keep_the_order_engines_gave() {
     let mk = |hash: &str, name: &str| SearchResult {
         info_hash: hash.into(),
@@ -225,7 +323,8 @@ fn engines_are_found_by_name() {
     assert_eq!(Engine::from_name("nyaa"), Some(Engine::Nyaa));
     assert_eq!(Engine::from_name("archive"), Some(Engine::InternetArchive));
     assert_eq!(Engine::from_name("bitsearch"), Some(Engine::Bitsearch));
-    assert_eq!(Engine::ALL.len(), 6);
+    assert_eq!(Engine::from_name("YouTube"), Some(Engine::YouTube));
+    assert_eq!(Engine::ALL.len(), 7);
 }
 
 #[test]
@@ -252,6 +351,10 @@ fn fw_search_merges_both_engines_from_a_mirror() {
         "/?page=rss&f=0&c=0_0&q=sintel%20movie",
         Page::new("application/rss+xml", read("nyaa.xml")),
     );
+    server.add(
+        "/results?search_query=sintel%20movie",
+        Page::new("text/html", read("youtube.html")),
+    );
     let home = TestHome::bare();
     let out = home
         .fw(&["--json", "search", "sintel", "movie"])
@@ -261,6 +364,7 @@ fn fw_search_merges_both_engines_from_a_mirror() {
         .env("FW_SEARCH_NYAA_URL", server.url("/"))
         .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
         .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
+        .env("FW_SEARCH_YOUTUBE_URL", server.url(""))
         .output()
         .unwrap();
     assert!(
@@ -274,14 +378,18 @@ fn fw_search_merges_both_engines_from_a_mirror() {
     assert_eq!(results[0]["seeds"], 474, "most seeds first: {v}");
     let hashes: Vec<&str> = results
         .iter()
+        .filter(|r| r["kind"] == "torrent")
         .map(|r| r["info_hash"].as_str().unwrap())
         .collect();
+    let videos = results.iter().filter(|r| r["kind"] == "video").count();
+    assert_eq!(videos, 4, "YouTube's videos come after the torrents: {v}");
+    assert_eq!(results.last().unwrap()["engine"], "youtube");
     let mut unique = hashes.clone();
     unique.sort_unstable();
     unique.dedup();
     assert_eq!(unique.len(), hashes.len(), "one result per hash");
     let engines = v["data"]["engines"].as_array().unwrap();
-    assert_eq!(engines.len(), 6, "{v}");
+    assert_eq!(engines.len(), 7, "{v}");
     assert!(engines.iter().all(|e| e["error"].is_null()), "{v}");
     for engine in ["knaben", "nyaa", "archive", "bitsearch"] {
         assert!(
@@ -305,6 +413,20 @@ fn fw_search_merges_both_engines_from_a_mirror() {
         text.contains("Sintel (2010) 1080p") && text.contains("fw download"),
         "{text}"
     );
+    let human = home
+        .fw(&["search", "-e", "youtube", "sintel", "movie"])
+        .env("FW_SEARCH_YOUTUBE_URL", server.url(""))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&human.stdout);
+    assert!(
+        text.contains("VIEWS")
+            && text.contains("watch?v=f7NwyBnIRTE")
+            && text.contains("10m35s")
+            && text.contains("fw video <url>")
+            && !text.contains("fw download"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -320,6 +442,7 @@ fn fw_search_reports_failures() {
             .env("FW_SEARCH_NYAA_URL", server.url(""))
             .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
             .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
+            .env("FW_SEARCH_YOUTUBE_URL", server.url(""))
             .output()
             .unwrap();
         (
@@ -338,6 +461,7 @@ fn fw_search_reports_failures() {
         .env("FW_SEARCH_NYAA_URL", server.url(""))
         .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
         .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
+        .env("FW_SEARCH_YOUTUBE_URL", server.url(""))
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);

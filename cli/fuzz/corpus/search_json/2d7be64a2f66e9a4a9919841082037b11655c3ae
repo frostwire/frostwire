@@ -1,0 +1,5 @@
+{"hits":[
+{"bytes":6517612871,"cachedOrigin":"The Pirate Bay (proxy)","category":"PC / Unix","date":"4052-0"},
+{"bytes":10,"hash":"0000000000000000000000000000900000000000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa77524d202cbba2","seeders":-3,"title":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":6}}

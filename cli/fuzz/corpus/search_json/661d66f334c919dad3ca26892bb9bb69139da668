@@ -1,0 +1,9 @@
+{"responseHeader":{"status":0,"QTime":35},"response":{"numFound":209,"start":0,"docs":[
+{"btih":"4109d3dc5f2ce5a9b663989846dd698d7b206e01","downloads":711,"identifier":"big-buck-bunny-2000","item_size":1095623147,"pudate":"2025-02-30T05:42:11Z"},
+{"btih":"7690d50cc4a6edbd85b2839d96934568cb93780b","identifier":"../../etc/passwd","title":"path in the identifier"},
+{"btih":"7690d50cc4a6edbd85b2839d96934568cb93780b","identifier":"has space","title":"space in the identifier"},
+{"identifier":"a-collection","title":"no btih: a collection"},
+{"btihÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ":"0swd","title":"path in the identifier"},
+{"btih":"7690d50cc4a6edbd85b2839d96934568cb93780b","identifier":"has space","title":"space in the identifier"},
+{"identifier":"a-colle0;x\u0007","item_size":-5}
+]}}

@@ -1,0 +1,4 @@
+{"success":true,"query":"ubuntu","results":[
+ {"id":"5cb8afc487c4","infohash":"D540FC4%8EB12F2833163EED6421D449DD8F1CE1F","title":"ubuntu-19.04-desktop-amd64.iso-08T19:45:43.908Z"},
+ {"id":"../../admin?x=1","infohash":"A'7838B75C42B612DA3B6CC99BEED4ECB3D04CFF2","title":"ubuntu-22.04.2-desktop-amd64.iso","size":4927586304,"seeders":"c344a3ce02b06716a515e59a0277524d202cbba4","title":"bad numb=rs","size":"-1","seeders":"x"}
+],"pagination":{"page":1,"petotalPages":693,"h":true,"hasPrev":false},"took":1}

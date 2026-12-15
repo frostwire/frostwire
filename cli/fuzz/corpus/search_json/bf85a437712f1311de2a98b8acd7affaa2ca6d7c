@@ -1,0 +1,7 @@
+{"responseHeader":{"status":0,"QTime":35},"response":{"numFound":209,"start":0,"docs":[
+{"btih":"34568cb93780b","identifier":"../../etc/passwd","title":"path in the identifier"},
+{"btih":"7690d50cc4a6edbd85b2839d96934568cb93780b","identifier":"has space","title":"space in the identifier"},
+{"identifier":"a-collection","title":"no btih: a collection"},
+{"btih":"000000000999999999e000000000073709551615","identifier":"zero","title":"zero hash"},
+{"btih":"c344a3ce02b06716a515e59a021b]0;x\u0007","item_size":-5}
+]}}

@@ -1,0 +1,13 @@
+{"hits":[
+{"bytes":6517612871,"cachedOrigin":"The ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ48d566095a10","magnetUrl":"magnet:?xt=urn:btih:1111111111ĞÎÎÎÎÎÎÎ1111111111111111111111&x.pe=6.6.6.ÿÿÿÿÿÿÿÿÿ48d566095a10","magnetUrl":"magnet:?xt=urn:btih:1111111111ĞÎÎÎÎÎÎÎ1111111111111111111111&x.pe=6.6.6.6:1","seeders":12,"title":"Sintel\u001b[31m (2010)"},
+{"bytes":10,"date":"nnt a date","hash":null,"link":"https://example.org/x.torrent","seeders":5,"title":"no hash"},
+{"bytes":10,"hash":"0000000000000000000000000000000000001000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367111111111ĞÎÎÎÎÎÎÎ111111111111111111111ÏÙ‡Øpe=6.6.6.6:1","seeders":12,"title":"Sintel\u001b[31m (2010)"},
+{"bytes":10,"date":"nnt a dat31m (2010)"},
+{"bytes":10,"date":"nnt a date","hash":null,"link":"https://example.org/x.torrent","seeders":5,"title":"no hash"},
+{"bytes":10,"hash":"0000000000000000000000000000000000001000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367111111111ĞÎÎÎÎÎÎÎ1111111111111111111111&x.pe=6.6.6.6:1","seeders":12,"title":"Sintel\u001b[31m (2010)"},
+{"bytes":10,"date":"nnt a date","hash":null,"link":"https://example.org/x.torrent","seeders":5,"title":"no hash"},
+{"bytes":10,"hash":"0000000000000000000000000000000000001000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367`88a","seeders":-3,"t":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":3}}

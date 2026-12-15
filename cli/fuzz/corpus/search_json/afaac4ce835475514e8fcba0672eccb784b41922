@@ -1,0 +1,6 @@
+{"hits":[
+{"bytes":6517612871,"cachedOrigin":"The Pirate Bay (proxyalert(1)","hash":"08ada5a7a6183aae1e09d831df6748d566095a10","magnetUrl":"magnet:?xt","seeders":5,"title":"no hash"},
+{"bytes":10,"hash":"0000000000000000000000000000000000000000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","seeders":-3,"title":"   "},
+{"bytes":-1,"date":"1969-12-31T23:59:59Z","hash":"c344a3ce02b06716a515e59a0277524d202cbba2","seeders":-3,"title":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":6}}

@@ -26,8 +26,9 @@ The next milestones, in order:
    (x86-64, arm64) and Windows come after that.
 2. **More search engines,** ported from `common/src/main/java/com/frostwire/search/`. In order of
    value: 1337x, TPB (HTML), torrentz2, SoundCloud,
-   FrostClick, YouTube and Telluride-backed video search. Each engine gets a fixture test and a
-   fuzzed parser, as ApiBay, TorrentsCSV, Knaben, Nyaa, the Internet Archive and Bitsearch have now. After that, local search over finished
+   FrostClick and Telluride-backed video search. Each engine gets a fixture test and a
+   fuzzed parser, as ApiBay, TorrentsCSV, Knaben, Nyaa, the Internet Archive, Bitsearch and
+   YouTube have now. After that, local search over finished
    transfers.
 3. **Embedded I2P router.** Today fw talks to an external router (i2pd or Java I2P) over SAM.
    An embedded router, as FrostWire desktop and Android are getting, is the next step. The
@@ -52,5 +53,6 @@ The next milestones, in order:
 | Internet Archive (advanced search) | ported |
 | Bitsearch (JSON API) | ported |
 | 1337x, TPB (HTML), torrentz2 | to do (item 2) |
-| SoundCloud, FrostClick, YouTube, Telluride search | to do (item 2) |
+| YouTube (search page; videos for `fw video`) | ported |
+| SoundCloud, FrostClick, Telluride search | to do (item 2) |
 | Local search, distributed (IceBridge) search | items 2 and 4 |

@@ -1,0 +1,8 @@
+{"success":true,"query":"ubuntu","results":[
+ {"id":"5cb8afc48700981f3e5b00c4","infohash":"D540FC48EBÌ2F2833163EED6421D449DD8F1CE1F","title":"ubuntu-19.04-desktop-amd64.iso","size":2097152000,"category":1,"subCategory":7,"seeders":28,"leechers":41,"downloads":0,"verified":false,"updatedAt":"2026-06-08T19:45:43.908Z"},
+ {"id":"../../admin?x=1","infohash":"A7838B75C42B612DA3B6CC99BEED4ECB2D04CFF2","title":"ubuntu-22.04.2-desktop-amd64.iso","size":4927586304,"seeders":177,"leechers":331},
+ {"id":"a1","infohash":null,"title":"no hash","size":1,"seeders":1},
+ {"id":"a2","infohash":"0000000000000000000000000000000000000000","title":"zero","seeders":1},
+ {"id":"a3","infohash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","title":"","seeders":1},
+ {"id":"a4","infohash":"c344a3ce02b06716a515e59a0277524d202cbba2","title":"bad numbers","size":"-1","seeders":"x"}
+],"pagination":{"page":1,"perPage":6,"total":4153,"totalPages":693,"hasNext":true,"hasPrev":false},"took":1}

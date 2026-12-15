@@ -1,0 +1,5 @@
+{"responseHeader":{"status":0,"QTime":35},"response":{"numFound":209,"start":0,"docs":[
+{"btih":"34568cb93780b","identifier":"../.lection"},
+{"btih":"000000000000000000e000000000073709551615","identifier":"zero","title":"zero hash"},
+{"btih":"c344a3ce02b06716a515e59a0277524d202cbba2","identifier":"evil","title":"evil\u001b]0;x\u0007","item_size":-5}
+]}}

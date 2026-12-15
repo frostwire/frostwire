@@ -60,15 +60,20 @@
       ]
     },
     "SearchResult": {
-      "description": "One search result.\n\n```\nlet r = frostwire::search::SearchResult::example();\nassert!(r.magnet.starts_with(\"magnet:?\"));\n```",
+      "description": "One search result: a torrent, or a video (from `YouTube`).\n\n```\nlet r = frostwire::search::SearchResult::example();\nassert!(r.magnet.starts_with(\"magnet:?\"));\nassert_eq!(r.kind, frostwire::search::ResultKind::Torrent);\n```",
       "type": "object",
       "properties": {
         "engine": {
-          "description": "The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`,\n`bitsearch`).",
+          "description": "The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`,\n`bitsearch`, `youtube`).",
           "type": "string"
         },
+        "kind": {
+          "description": "A torrent or a video.",
+          "$ref": "#/$defs/ResultKind",
+          "default": "torrent"
+        },
         "name": {
-          "description": "The torrent's name.",
+          "description": "The torrent's or the video's name.",
           "type": "string"
         },
         "size_bytes": {
@@ -84,12 +89,37 @@
           "minimum": 0
         },
         "info_hash": {
-          "description": "The info hash, lower-case hex.",
+          "description": "The info hash, lower-case hex (torrents only; absent for videos).",
           "type": "string"
         },
         "magnet": {
-          "description": "A magnet link to give to `fw download`.",
+          "description": "A magnet link to give to `fw download` (torrents only; absent for videos).",
           "type": "string"
+        },
+        "url": {
+          "description": "The video's page, to give to `fw video` (videos only).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "views": {
+          "description": "How many times the video was watched, when known (videos only).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "duration_seconds": {
+          "description": "The video's length in seconds, when known (videos only).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         },
         "details_url": {
           "description": "The engine's page about it, when there is one.",
@@ -112,9 +142,22 @@
         "engine",
         "name",
         "size_bytes",
-        "seeds",
-        "info_hash",
-        "magnet"
+        "seeds"
+      ]
+    },
+    "ResultKind": {
+      "description": "What a search result is.",
+      "oneOf": [
+        {
+          "description": "A torrent: give its `magnet` (or `info_hash`) to `fw download`.",
+          "type": "string",
+          "const": "torrent"
+        },
+        {
+          "description": "A video page: give its `url` to `fw video`.",
+          "type": "string",
+          "const": "video"
+        }
       ]
     },
     "EngineReport": {

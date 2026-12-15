@@ -1,0 +1,9 @@
+{"responseHeader":{"status":0,"QTime":35},"response":{"numFound":209,"start":0,"docs":[
+{"btih":"34568cb937780b","identifier":"hnas space","title":"space in the identifier"},
+{"identifier":"a-collection","title":"no btih: a collection"},
+{"btih":"0000000000000000000000000000147419103230","identifier":"zero","title":"zero hash"},
+{"btih":"c344a380b","identifier":"../../780b","identifier":"hnas space","title":"space in the identifier"},
+{"identifier":"a-collection","title":"no btih: a collection"},
+{"btih":"0000000000000000000000000000147419103230","identifier":"zero","title":"zero hash"},
+{"btih":"c344a3ce02b06716a515e59a0277524f202cbba2","identifier":"evil","title":"evil\u001b]0;x\u0007","item_size":-5}
+]}}

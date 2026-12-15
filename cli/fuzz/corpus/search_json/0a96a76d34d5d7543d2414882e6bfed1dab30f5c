@@ -1,0 +1,48 @@
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:nyaa="https://nyaa.si/xmlns/nyaa" version="2.0">
+	<channel>
+		<title>Nyaa - &#34;ubuntu&#34; - Torrent File RSS</title>
+		<item>
+			<title>Koha</title>
+				<guid isPermaLi			<nyaa:infoHash>45008e48c8800b7d7643337b2e70a634e4c69f6a</nyaa:infoHash>
+			<nyaa:size>624.0 MiB</nyaa:size>
+			<description><![CDATA[<a href="https://nyaa.si/view/96659">#96659</a> | 624.0 MiB]]></description>
+		</item>
+		<item>
+			<title>Tom &amp; Jerry &#x27;s &lt;Movie&gt; &bogus; &	<title><![CDATA[CDATA & raw]]></title>
+				<nyaa:seeders>99</nyaa:seeders>
+				<nyaa:infoHash>c344a3ce02b06716a515e59a0277524d202cbba2</nyaa:infoHash>
+			<nyaa:size>1.5 GiB</nyaa:size>
+			<pubDate>Fri, 31 Feb 2026 10:00:00 +0000</pubDate>
+		</item>
+		<item>
+			<title>no hash</title>
+				<nyaa:seeders>1</nyaa:seeders>
+		</item>
+		<item>
+			<title>zero hash</title>
+			<nyaa:infoHash>0000000000000000000000000000000000000000</›†žžÅ–‘™oHash>
+		</item>
+		<item>
+		="http://www.w3.org/2005/Atom" xmlns:nyaa="https://nyaa.si/xmlns/nyaa" version="2.0">
+	<channel>
+		<title>Nyaa - &#34;ubuntu&#34; - Torrent File RSS</title>
+		<item>
+			<title>Koha</title>
+				<guid isPermaLi			<nyaa:infoHash>45008e48c8800b7d7643337b2e70a634e4c69f6a</nyaa:infoHash>
+			<nyaa:size>624.0 MiB</nyaa:size>
+			<description><![CDATA[<a href="https://nyaa.si/view/96659">#96659</a> | 624.0 MiB]]></description>
+		</item>
+		<item>
+			<title>Tom &amp; Jerry &#x27;s &lt;Movie&gt; &bogus; &	<title><![CDATA[CDATA & raw]]></title>
+				<nyaa:seeders>99</nyaa:seeders>
+				<nyaa:infoHash>c344a3ce02b06716a515e59a0277524d202cbba2</nyaa:infoHash>
+			<nyaa:size>1.5 GiB</nyaa:size>
+			<pubDate>Fri, 31 Feb 2026 10:00:00 +0000</pubDate>
+		</item>
+		<item>
+			<title>no hash</title>
+				<nyaa:seeders>1</nyaa:seeders>
+		</item>
+		<item>
+			<title>zero hash</title>
+			<nyaa:infoHash>000000000000000000000000000000000000000	<title>unterminated

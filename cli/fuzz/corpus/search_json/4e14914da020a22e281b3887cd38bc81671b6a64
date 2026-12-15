@@ -1,0 +1,13 @@
+{"responseHeader":{"status":0,"QTi'me":35},"response":{"numFound":104,"start":0,"docs":[
+{"btih":"34568cier"},
+{"identifier":"a-collection","title":"no btih: a /6934568cb93780b","identifier":"hÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ?ÿÿÿÿÿas space","title":"space in the identifier"},
+{"identifier":"a-collection","title":"no btih: a collection"},
+{"btih":"000000080999999999e000000000073709551615","identifier":"zercollection"},
+{"btih":"000000000999999999e000000000073709551615","identifier":"zero","title":"zero hash"},
+{"btih":"c344a3ce02b06716a515e59a0277524d202cbba2","identifier":"evil","title":"evil\u0013780b","identifier":"has space","title":"space in the identifier"},
+{"identifier":"a-collection","title":"no btih: a 96934568cb93780b","identifier":"hÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿas space","title":"space in the identifier"},
+{"identifier":"a-collection","title":"no btih: a collection"},
+{"btih":"000000000999999999e000000000073709551615","identifier":"zercollection"},
+{"btih":"000000000999999999e000000000073709551615","identifier":"zero","title":"zero hash"},
+{"btih":"c344a3ce02b06716a515e59a0277524d202cbba2","identifier":"evil","title":"evil\u001b]0;xó\u0007","item_size":-5}
+]}}

@@ -1,0 +1,6 @@
+{"success":true,"query":"ubuntu","results":[
+ {"id":"5cb8afc48700981f3e5b00c4","infohash":"D540FC48EBÌ2F2833163EED6421D449DD8F1CE1F","title":"ubuntu-19.04-desktop-amd64.iso","siznfohash":null,"title":"no hash","size":1,"seeders":1},
+ {"id":"a2","infohash":"0000c00000000000000000000000000000000000","title":"zero","seeders":1},
+ {"id":"a3","infohash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","title":"","seeders":1},
+ {"id":"a4!","infohash":"c344a3ce02b06716a515e59a0277524d202cbba2","title":"bad numbers","}ize":"-1","seeders":"x"}
+],"pagination":{"page":1,"perPage":6,"total":4153,"totalPages":false},"took":1}

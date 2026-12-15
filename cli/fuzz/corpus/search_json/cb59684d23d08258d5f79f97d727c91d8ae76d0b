@@ -1,0 +1,6 @@
+{"hits":[
+{"bytes":6517612871,"cachedOrigin":"The Pirate Bay (proxy)","category":"PC / Unix","date":"2026-04-25T15:35:tu-26.04-desktop-amd64.iso","tracker":"The Pirate Bay"},
+{"bytes":"13985851&63","date":"2010-09-30T000800::.123-05:00","ded831d":"javascript:alert(1)","hash":"00ada5a7a6183aae1e08d831df6748d566095a10","magnetUrl":"magnet:?xt=urn:btih:1111111111111111111111111111111111111111&x.pe=6.6.6.6:1","seeders":12,"title":"Sintel\u001b[31m (2010)"},
+{"bytes":10,"date":"not a date","hash":null,"link":"htt   "},
+{"bytes":-1,"date":"1969-12-31T23:59:59Z","hash":"c344a3ce02b06716a515e59a0277524d202cbba2","seeders":-3,"title":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":6}}

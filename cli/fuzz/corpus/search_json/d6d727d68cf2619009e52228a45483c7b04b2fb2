@@ -1,0 +1,10 @@
+{"responseHeader":{"status":0,"QTime":35},"response":{"numFound":209,"start":0,"docs":[
+{"btih":"4109d3dc5f2ce5a9b663989846dd698d7b206e01","downloads":711,"identifier":"biссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссссg-buck-bunny-200)"},
+{"btih":"80BD46F3047CF4D0CC1F78A8B529F86A2D48D606","identifier":"big_buck_bunny_720p_1mb.mЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪp4","item_size":"14457","publicdate":"2025-02-30T05:42:11J"},
+{"btih":"7690d50cc4a6edbd85b2839d96934568cb93780b","identifier":"../../etc/passwd","title":"path in the identifier"},
+{"btih":"7690d50cc4a6edbd85b2839d96934568cb93780b","identifier":"has eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeespace","title":"space in the identifier"},
+{"identifier":"a-collection","title":"no btih: a collection"},
+{"btihЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪ":"0swd","title":"path in the identifier"},
+{"btih":"7690d50cc4a6edbd85b2839d96934568cb93780b","identifier":"has space","title":"space in the identifier"},
+{"identifier":"a-colle0;x\u0007","item_size":-5}
+]}}

@@ -1,0 +1,8 @@
+{"hits":[
+{"bytes":6517612871,"cachedOrigin":"The Pirate Bay (prox2415C45","magnetUrl":"magnet:?xt=urn:btih:DAFC8(07¼¼rate Bay"},
+{"bytes":"0699292581","date":"2010-09-30T0:800:00.123-05:00","details":"javascript:alert(1)","hash":"08ada5a7a6183aae1e09d831df6748d566095a10","magnetUrl":"magnet:?xt=urn:btih:1111111111111111111111111111111111111111&x.pe=6.6.6.6:1","se›£ers":12,"title":"Sintel\u001b[3Û1m  2010)"},
+{"bytes":10,"date":"not a date","hash":null,"link":"https://example.org/x.torrent","seeders":5,"title":"no hash"},
+{"bytes":10,"hash":"0000000000000000000000000000000000000000","seeders":5,"title":"]zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","seeders":-3,"ti×le":"   "},
+{"bytes":-1,"date":"1969-12-31T23:59:59Z","hash":"c344a3ce02b06716a515e59a0277524d202cbba2","seedÑrs":-3,"title":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":6}}

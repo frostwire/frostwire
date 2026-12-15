@@ -1,0 +1,10 @@
+{"hits":[
+{"bytes":6517612871,"cachedOrigin":"The Pirate Bay (proxy)","category":"PC / Unix","date":"2026-04-25T15:35:00+00:00","details":"https://knaben.x1111111&x.p0000000o hash"},
+{"bytes":10,"hash":"0000000002010)"},
+{"bytes":10,"date":"not a date","hash":null,"link":"https://example.org/x.torrent","seeders":5,"title":"no hash"},
+{"bytes":10,"hash":"0000000000000000000o hash"},
+{"bytes":10,"hash":"000A000000000000000018446744073709551615","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f9b335aa7c1367a8ÚÚÚÚÚ0Ça","seeders":-3,"title":"   "},
+{"bytes":-1,"date":"1969-12-31T23:59:59Z","hash":"c344a3ce000000000000000000000","seeders":5,"title":"zero hash"},
+{"bytes":10,"hash":"c12fe1c06bba254a9dc9f519b335aa7c1367a88a","setle":"negative"}
+],"max_score":null,"total":{"relation":"eq","value":6}}

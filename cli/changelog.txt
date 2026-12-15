@@ -15,6 +15,9 @@ UNRELEASED 0.1.0
    Internet Archive (web-seeded by archive.org) and Bitsearch (JSON API); every magnet is
    rebuilt from the validated info hash, detail links must be http(s), and ties in seeds
    keep each engine's relevance.
+ - feature: fw search asks YouTube too: its videos come after the torrents, with
+   kind "video", url, views and duration_seconds (no magnet); download one with fw video.
+   --limit applies to torrents and videos each.
  - feature: fw rmtransfer <id> (aliases remove, rm) stops a transfer and takes it off the
    list; --delete-files deletes its data and --delete-torrent the .torrent file it was added
    from, only while that file still has the transfer's info hash. download and video take

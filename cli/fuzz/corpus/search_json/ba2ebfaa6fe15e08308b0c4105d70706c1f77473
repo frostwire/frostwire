@@ -1,0 +1,3 @@
+{"success":true,"query":"ubuntu","results":[
+ {"id":"5cb8afc48700981f3e5b00c4","infohash":"D540FC48EB12F2833163EED6421D449DD8F1D4E16a515e59a0277524d202cbba2","title":"bad numbers","size":"-1","seeders":"x"}
+],"pagination":{"page":1,"perPage":6,"total":4153,"totalPages":693,"hasNext":true,"hasPrev":false},"took":1}

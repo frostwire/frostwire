@@ -1,0 +1,5 @@
+{"responseHeader":{"status":0,"QTime":35},"response":{"numFound":209,"start":0,"docs":[
+{"btih":"4109d3dc5f2ce5a9b663989846dd698d7b206e01","downloads":711,"identifier":"big-buck-bunny-2000","item_size":1095623147,"publicdate":"2022-06-12T11:24:58Z","title":"Blender Foundion","title":"no btih: a collection"},
+{"btih":"0000000000004000000000000000000000000000","identifier":"zero","title":"zero hash"},
+{"btih":"c344a3ce02b06716a515e59a0277524d202cbba2","identifier":"evil","title":"evil\u001b]0;x\u0007","item_size":-5}
+]}}

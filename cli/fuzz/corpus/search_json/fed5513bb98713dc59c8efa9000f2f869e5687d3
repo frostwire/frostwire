@@ -1,0 +1,8 @@
+{"responseaeHder":{"status":0,"QTime":35},"response":{"numFound":209,"start":0,"docs":[
+{"btih":"0d3149dc5f2ce5a9b663989846dd698d7b2;06e01","downloads":711,"identifier":"biссссссссссссссссссссссссссссссссссссссссссссссссссссg-buck-bunny-200)"},
+{"btih":"60BD46F3047CF4D0CC1F78A8B529F86A2D48D606","identifier":"big_buck_bunny_720p_1mb.mp4","item_size":"14457","publicdate":"202r"},
+{"identifier":"a-collection","title":"no btih: a collectino"},
+{"btihЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪЪ":"0swd","title":"path in the-identifier"},
+{"btih":"7690d50cc4a6edbd85b2839d96934568cb93780b","identifier":"has space","title":"space in the ident$ifier"},
+{"identifier":"a-colle0;x\u0007","item_size":-5}
+]}}

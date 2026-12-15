@@ -1023,26 +1023,81 @@ fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
         a.limit,
         Duration::from_secs(a.timeout.max(1)),
     )?;
-    let mut human = if r.results.is_empty() {
-        format!("no results for `{}`", r.query)
-    } else {
-        style.bold(&format!(
+    let human = render_search(&r, style);
+    done("search", &r, human)
+}
+
+/// The human answer of `fw search`: a torrents table, then a videos table.
+fn render_search(r: &crate::search::SearchReport, style: Style) -> String {
+    use crate::search::ResultKind;
+    if r.results.is_empty() {
+        let mut human = format!("no results for `{}`", r.query);
+        engine_notes(&mut human, r, style);
+        return human;
+    }
+    let mut human = String::new();
+    let torrents: Vec<_> = r
+        .results
+        .iter()
+        .filter(|x| x.kind == ResultKind::Torrent)
+        .collect();
+    let videos: Vec<_> = r
+        .results
+        .iter()
+        .filter(|x| x.kind == ResultKind::Video)
+        .collect();
+    if !torrents.is_empty() {
+        human.push_str(&style.bold(&format!(
             "{:>3}  {:>6}  {:>10}  {:<50}  {:<11}  {}",
             "#", "SEEDS", "SIZE", "NAME", "ENGINE", "INFO HASH"
-        ))
-    };
-    for (i, x) in r.results.iter().enumerate() {
-        let _ = write!(
-            human,
-            "\n{:>3}  {:>6}  {:>10}  {}  {:<11}  {}",
-            i + 1,
-            x.seeds,
-            format_bytes(x.size_bytes),
-            fit(&x.name, 50),
-            x.engine,
-            style.cyan(&x.info_hash)
+        )));
+        for (i, x) in torrents.iter().enumerate() {
+            let _ = write!(
+                human,
+                "\n{:>3}  {:>6}  {:>10}  {}  {:<11}  {}",
+                i + 1,
+                x.seeds,
+                format_bytes(x.size_bytes),
+                fit(&x.name, 50),
+                x.engine,
+                style.cyan(&x.info_hash)
+            );
+        }
+    }
+    if !videos.is_empty() {
+        if !human.is_empty() {
+            human.push_str("\n\n");
+        }
+        human.push_str(&style.bold(&format!(
+            "{:>3}  {:>13}  {:>8}  {:<50}  {:<11}  {}",
+            "#", "VIEWS", "LENGTH", "NAME", "ENGINE", "URL"
+        )));
+        for (i, x) in videos.iter().enumerate() {
+            let _ = write!(
+                human,
+                "\n{:>3}  {:>13}  {:>8}  {}  {:<11}  {}",
+                i + 1,
+                x.views.map_or_else(|| "-".to_string(), |v| v.to_string()),
+                format_duration(x.duration_seconds),
+                fit(&x.name, 50),
+                x.engine,
+                style.cyan(x.url.as_deref().unwrap_or_default())
+            );
+        }
+    }
+    engine_notes(&mut human, r, style);
+    if !torrents.is_empty() {
+        human.push_str(
+            "\ndownload a torrent with `fw download <info hash>` (or its magnet in --json output)",
         );
     }
+    if !videos.is_empty() {
+        human.push_str("\ndownload a video with `fw video <url>` (--audio for the sound only)");
+    }
+    human
+}
+
+fn engine_notes(human: &mut String, r: &crate::search::SearchReport, style: Style) {
     for e in r.engines.iter().filter(|e| e.error.is_some()) {
         let _ = write!(
             human,
@@ -1052,12 +1107,6 @@ fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
             e.error.clone().unwrap_or_default()
         );
     }
-    if !r.results.is_empty() {
-        human.push_str(
-            "\ndownload one with `fw download <info hash>` (or its magnet in --json output)",
-        );
-    }
-    done("search", &r, human)
 }
 
 fn video(home: &Home, a: &VideoArgs, style: Style, progress: bool) -> Result<Done> {

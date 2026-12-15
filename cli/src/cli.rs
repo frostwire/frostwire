@@ -28,7 +28,7 @@ talks to it. Add --json to any command for one machine-readable JSON document on
 const AFTER_HELP: &str = "\
 Examples:
   fw start                                   start the background engine
-  fw search ubuntu 24.04                     search for torrents
+  fw search ubuntu 24.04                     search torrents and videos
   fw download 'magnet:?xt=urn:btih:...'      download a magnet link
   fw download c12fe1c06bba254a9dc9f519b...   download by info hash alone (found on the DHT)
   fw download ./file.torrent --wait          download and wait until it finishes
@@ -177,9 +177,9 @@ pub enum Command {
         #[arg(long)]
         delete_torrent: bool,
     },
-    /// Search for torrents.
+    /// Search for torrents and videos.
     #[command(
-        after_help = "Examples:\n  fw search ubuntu 24.04\n  fw search --engine torrentscsv --limit 5 big buck bunny\n  fw --json search sintel | jq -r '.data.results[0].magnet'\n  fw settings set search.engines apibay,nyaa   # the engines asked by default\n  fw settings set search.web off              # no web search engines"
+        after_help = "Examples:\n  fw search ubuntu 24.04\n  fw search --engine torrentscsv --limit 5 big buck bunny\n  fw search -e youtube sintel                # videos only (download with fw video)\n  fw --json search sintel | jq -r '.data.results[0].magnet'\n  fw settings set search.engines apibay,nyaa   # the engines asked by default\n  fw settings set search.web off              # no web search engines"
     )]
     Search(SearchArgs),
     /// Download the video (or audio) of a web page with Telluride.
@@ -300,11 +300,11 @@ pub struct SearchArgs {
     #[arg(required = true, num_args = 1..)]
     pub query: Vec<String>,
     /// Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive,
-    /// bitsearch. Without it, the `search.engines` setting decides (all of them by default),
+    /// bitsearch, youtube. Without it, the `search.engines` setting decides (all of them by default),
     /// and `fw settings set search.web off` turns web search off.
     #[arg(long, short = 'e', value_delimiter = ',', value_name = "NAMES")]
     pub engine: Vec<String>,
-    /// The most results to show.
+    /// The most results to show of each kind (torrents, then videos).
     #[arg(long, short = 'n', default_value_t = 20)]
     pub limit: usize,
     /// Seconds to wait for each engine.

@@ -2,10 +2,11 @@
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Search engine replies are untrusted JSON: every engine's parser handles any body.
+//! Search engine replies are untrusted (JSON, RSS or HTML): every engine's parser handles any
+//! body.
 #![no_main]
 
-use frostwire::search::{Engine, merge};
+use frostwire::search::{Engine, ResultKind, merge};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
@@ -14,7 +15,16 @@ fuzz_target!(|data: &[u8]| {
     for e in Engine::ALL {
         for r in e.parse(&text) {
             assert!(r.name.chars().count() <= 150);
-            assert_eq!(r.info_hash.len(), 40);
+            assert!(!r.name.chars().any(char::is_control));
+            match r.kind {
+                ResultKind::Torrent => assert_eq!(r.info_hash.len(), 40),
+                ResultKind::Video => {
+                    let url = r.url.as_deref().unwrap();
+                    assert!(url.starts_with("https://www.youtube.com/watch?v="));
+                    assert_eq!(url.len(), "https://www.youtube.com/watch?v=".len() + 11);
+                    assert!(r.magnet.is_empty() && r.info_hash.is_empty());
+                }
+            }
             all.push(r);
         }
     }
