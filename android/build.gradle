@@ -135,7 +135,13 @@ if (isRootAssembleRelease && !androidSigningEnvKeyPassword) {
 android {
     namespace = "com.frostwire.android"
 
-    compileSdk = 37  // Android 17
+    // Android 17, minor API level 1 (37.1): coil 3.7.0 requires it. Only what we compile
+    // against changes; targetSdk (runtime behavior) and minSdk stay where they are.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId "com.frostwire.android"
