@@ -161,6 +161,9 @@ pub struct Transfer {
     /// The error that stopped it, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The networks it may use.
+    #[serde(default)]
+    pub network: crate::network::NetworkMode,
 }
 
 impl Transfer {
@@ -186,6 +189,7 @@ impl Transfer {
             save_path: "/tmp".into(),
             magnet: "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a".into(),
             error: None,
+            network: crate::network::NetworkMode::Mixed,
         }
     }
 

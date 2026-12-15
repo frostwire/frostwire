@@ -998,3 +998,87 @@ fn move_puts_the_files_in_another_folder_and_a_restart_keeps_it() {
     let (_, code) = me.err(&["move", "ffff", "--dir", "/tmp"]);
     assert_eq!(code, 4);
 }
+
+#[test]
+fn network_modes_are_kept_and_i2p_only_fails_closed() {
+    let seed = seeder(100_000);
+    let me = TestHome::new();
+    me.start();
+    let peer = format!("127.0.0.1:{}", seed.port);
+    let torrent = seed.torrent.to_str().unwrap();
+    // I2P is off: an I2P only download is refused unless added paused.
+    let (e, code) = me.err(&["download", torrent, "--network", "i2p"]);
+    assert_eq!(
+        (e["code"].as_str().unwrap(), code),
+        ("i2p_unavailable", 11),
+        "{e}"
+    );
+    assert!(e["hint"].as_str().unwrap().contains("fw i2p start"), "{e}");
+    assert_eq!(me.ok(&["transfers"])["transfers"], serde_json::json!([]));
+
+    let done = me.ok(&[
+        "download",
+        torrent,
+        "--network",
+        "clearnet",
+        "--peer",
+        &peer,
+        "--wait",
+        "--timeout",
+        "120",
+    ]);
+    assert_eq!(done["transfer"]["network"], "clearnet_only", "{done}");
+    let short = &seed.id[..6];
+
+    // Switching to I2P only while I2P is off holds it back, and resuming is refused.
+    let held = me.ok(&["network", short, "i2p"]);
+    assert_eq!(held["network"], "i2p_only", "{held}");
+    assert_eq!(held["state"], "paused", "{held}");
+    assert_eq!(me.err(&["resume", short]).1, 11);
+    me.fw(&["show", short])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("I2P only"));
+
+    // A restart keeps the network and the hold.
+    me.ok(&["stop"]);
+    me.start();
+    let back = me.ok(&["show", short]);
+    assert_eq!(
+        (back["network"].as_str(), back["state"].as_str()),
+        (Some("i2p_only"), Some("paused")),
+        "{back}"
+    );
+
+    // I2P on releases the hold; off holds it again.
+    me.ok(&["i2p", "start", "--force"]);
+    assert!(
+        wait_until(Duration::from_secs(10), || me.ok(&["show", short])["state"]
+            != "paused"),
+        "I2P on resumes the held transfer"
+    );
+    me.ok(&["i2p", "stop"]);
+    assert!(
+        wait_until(Duration::from_secs(10), || me.ok(&["show", short])["state"]
+            == "paused"),
+        "I2P off holds it again"
+    );
+
+    // Back to mixed: it runs again and keeps its data.
+    let mixed = me.ok(&["network", short, "mixed"]);
+    assert_eq!(mixed["network"], "mixed", "{mixed}");
+    assert_ne!(mixed["state"], "paused", "{mixed}");
+    assert_eq!(mixed["progress"], 1.0, "{mixed}");
+    let same = me.ok(&["network", short, "mixed"]);
+    assert_eq!(same["network"], "mixed");
+    me.fw(&["network", short, "tor"]).assert().code(2);
+
+    // The default for new transfers.
+    me.ok(&["settings", "set", "i2p.default_network", "i2p"]);
+    let paused = me.ok(&[
+        "download",
+        "c12fe1c06bba254a9dc9f519b335aa7c1367a88a",
+        "--paused",
+    ]);
+    assert_eq!(paused["transfer"]["network"], "i2p_only", "{paused}");
+}

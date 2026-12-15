@@ -88,6 +88,16 @@ pub enum Request {
         /// Download pieces in order.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         sequential: bool,
+        /// The networks it may use (the `i2p.default_network` setting when absent).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        network: Option<crate::network::NetworkMode>,
+    },
+    /// Changes the networks a transfer may use ([`crate::transfer::Transfer`]).
+    Network {
+        /// The id or a unique prefix.
+        id: String,
+        /// The networks.
+        mode: crate::network::NetworkMode,
     },
     /// Lists the transfers (a list of [`crate::transfer::Transfer`]).
     List,

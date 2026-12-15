@@ -131,6 +131,26 @@ fn delete_source_torrent(path: &Path, id: &str) -> bool {
     same && std::fs::remove_file(path).is_ok()
 }
 
+/// A new transfer's folder, pause, order and networks.
+fn configure_new(
+    params: &mut AddTorrentParams,
+    dir: &Path,
+    paused: bool,
+    sequential: bool,
+    network: crate::network::NetworkMode,
+) -> Result<()> {
+    params.set_save_path(&dir.to_string_lossy())?;
+    if paused {
+        let flags = (params.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED;
+        params.set_flags(flags);
+    }
+    if sequential {
+        params.set_flags(params.flags() | TorrentFlags::SEQUENTIAL_DOWNLOAD);
+    }
+    params.set_peer_networks(network.peer_networks());
+    Ok(())
+}
+
 /// The persisted record of one transfer (`transfers/<id>.json`).
 ///
 /// ```
@@ -162,6 +182,20 @@ pub struct Record {
     /// The local `.torrent` file it was added from, for `fw rmtransfer --delete-torrent`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<PathBuf>,
+    /// The networks it may use.
+    #[serde(default, skip_serializing_if = "is_mixed")]
+    pub network: crate::network::NetworkMode,
+    /// Paused by fw because it is I2P only and I2P went off; resumed when I2P is back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub i2p_hold: bool,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_mixed(mode: &crate::network::NetworkMode) -> bool {
+    *mode == crate::network::NetworkMode::Mixed
 }
 
 /// Reads and writes `transfers/<id>.json`. Changes go through [`Records::update`], which holds
@@ -433,6 +467,7 @@ pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
         save_path: s.save_path.clone(),
         magnet,
         error: (!s.error.is_empty()).then(|| s.error.clone()),
+        network: crate::network::NetworkMode::of(rlibtorrent::PeerNetworks::from_flags(s.flags)),
     })
 }
 
@@ -852,6 +887,42 @@ impl Engine {
         self.records.write(id, record)
     }
 
+    /// Adds a saved transfer back with its record's folder, pause, order, file choices and
+    /// networks (which libtorrent reads only when a torrent is added).
+    fn add_saved(
+        &self,
+        id: &str,
+        record: &Record,
+        mut p: AddTorrentParams,
+        paused: bool,
+    ) -> Result<TorrentHandle> {
+        p.set_save_path(&record.save_dir.to_string_lossy())?;
+        let flags = if paused {
+            (p.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED
+        } else {
+            (p.flags() | TorrentFlags::AUTO_MANAGED) & !TorrentFlags::PAUSED
+        };
+        p.set_flags(if record.sequential {
+            flags | TorrentFlags::SEQUENTIAL_DOWNLOAD
+        } else {
+            flags & !TorrentFlags::SEQUENTIAL_DOWNLOAD
+        });
+        p.set_peer_networks(record.network.peer_networks());
+        if let Some(priorities) = &record.file_priorities {
+            p.set_file_priorities(priorities);
+        } else if !record.only.is_empty()
+            && let Some(info) = p.torrent_info()
+        {
+            // The metadata arrived but the engine stopped before applying --only.
+            let priorities =
+                only_priorities(&record.only, &info).unwrap_or_else(|| vec![0; info.files().len()]);
+            p.set_file_priorities(&priorities);
+            self.records
+                .update(id, |r| r.file_priorities = Some(priorities.clone()));
+        }
+        self.with(|m| self.snapshots.add(m, &p))
+    }
+
     /// Adds back every saved transfer; a record that cannot be added is logged and skipped.
     fn restore(&self) {
         let Ok(entries) = std::fs::read_dir(self.home.transfers_dir()) else {
@@ -873,31 +944,15 @@ impl Engine {
                 eprintln!("fw daemon: skipping unreadable record {}", path.display());
                 continue;
             };
-            let add = |mut p: AddTorrentParams, paused: bool| {
-                p.set_save_path(&record.save_dir.to_string_lossy())?;
-                let flags = if paused {
-                    (p.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED
-                } else {
-                    (p.flags() | TorrentFlags::AUTO_MANAGED) & !TorrentFlags::PAUSED
-                };
-                p.set_flags(if record.sequential {
-                    flags | TorrentFlags::SEQUENTIAL_DOWNLOAD
-                } else {
-                    flags & !TorrentFlags::SEQUENTIAL_DOWNLOAD
-                });
-                if let Some(priorities) = &record.file_priorities {
-                    p.set_file_priorities(priorities);
-                } else if !record.only.is_empty()
-                    && let Some(info) = p.torrent_info()
-                {
-                    // The metadata arrived but the engine stopped before applying --only.
-                    let priorities = only_priorities(&record.only, &info)
-                        .unwrap_or_else(|| vec![0; info.files().len()]);
-                    p.set_file_priorities(&priorities);
-                    self.records
-                        .update(&id, |r| r.file_priorities = Some(priorities.clone()));
-                }
-                self.with(|m| self.snapshots.add(m, &p))
+            // Fail closed: an I2P only transfer never starts while I2P is off.
+            let held = record.network == crate::network::NetworkMode::I2pOnly
+                && !record.paused
+                && !self.settings().i2p.enabled;
+            if held && !record.i2p_hold {
+                self.records.update(&id, |r| r.i2p_hold = true);
+            }
+            let add = |p: AddTorrentParams, paused: bool| {
+                self.add_saved(&id, &record, p, paused || held).map(|_| ())
             };
             let path = self.snapshots.path(&id);
             if path.is_file() {
@@ -1019,14 +1074,13 @@ impl Engine {
             params.set_file_priorities(&priorities);
             file_priorities = Some(priorities);
         }
-        params.set_save_path(&dir.to_string_lossy())?;
-        if paused {
-            let flags = (params.flags() | TorrentFlags::PAUSED) & !TorrentFlags::AUTO_MANAGED;
-            params.set_flags(flags);
+        let network = selection
+            .network
+            .unwrap_or(self.settings().i2p.default_network);
+        if network == crate::network::NetworkMode::I2pOnly && !paused {
+            self.i2p_guard()?;
         }
-        if selection.sequential {
-            params.set_flags(params.flags() | TorrentFlags::SEQUENTIAL_DOWNLOAD);
-        }
+        configure_new(&mut params, &dir, paused, selection.sequential, network)?;
         for peer in peers {
             let (host, port) = crate::input::parse_peer(peer)?;
             params.add_peer(&host, port)?;
@@ -1050,6 +1104,8 @@ impl Engine {
                     AddSource::TorrentFile(path) => Some(path.clone()),
                     AddSource::Magnet(_) => None,
                 },
+                network,
+                i2p_hold: false,
             },
         )?;
         let handle = match self.with(|m| self.snapshots.add(m, &params)) {
@@ -1386,6 +1442,9 @@ impl Engine {
     pub fn resume(&self, id: &str) -> Result<Transfer> {
         self.vpn_guard()?;
         let h = self.find(id)?;
+        if transfer_of(&h)?.network == crate::network::NetworkMode::I2pOnly {
+            self.i2p_guard()?;
+        }
         self.snapshots.invalidate(&h)?;
         h.set_flags(TorrentFlags::AUTO_MANAGED)?;
         h.resume()?;
@@ -1436,11 +1495,13 @@ impl Engine {
         let s = Settings::load(&self.home)?;
         let pack = settings_pack(&s)?;
         self.with(|m| Ok(m.session().apply_settings(&pack)?))?;
+        let i2p = s.i2p.enabled;
         *self
             .settings
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = s;
         self.vpn_tick(None);
+        self.enforce_i2p(i2p);
         Ok(())
     }
 
@@ -1461,6 +1522,89 @@ impl Engine {
                 }
             });
         }
+    }
+
+    /// Refuses to start an I2P only transfer while I2P is off: it would have no peers, and
+    /// fw never lets it fall back to the clearnet.
+    fn i2p_guard(&self) -> Result<()> {
+        if self.settings().i2p.enabled {
+            return Ok(());
+        }
+        Err(FwError::new(
+            ErrorCode::I2pUnavailable,
+            "I2P is off, and this transfer is I2P only",
+        )
+        .with_hint(
+            "turn I2P on with `fw i2p start` (it resumes by itself), change its network with \
+             `fw network <id> mixed`, or add it with --paused",
+        ))
+    }
+
+    /// Fails I2P only transfers closed when I2P goes off (pausing the running ones, marked as
+    /// held), and resumes the held ones when it is back.
+    fn enforce_i2p(&self, enabled: bool) {
+        let Ok(handles) = self.handles() else { return };
+        for h in handles {
+            let Ok(t) = transfer_of(&h) else { continue };
+            let Some(record) = self.read_record(&t.id) else {
+                continue;
+            };
+            if record.network != crate::network::NetworkMode::I2pOnly {
+                continue;
+            }
+            if !enabled && !record.paused && !record.i2p_hold {
+                let _ = h.unset_flags(TorrentFlags::AUTO_MANAGED);
+                let _ = h.pause();
+                self.records.update(&t.id, |r| r.i2p_hold = true);
+                eprintln!(
+                    "fw daemon: I2P is off, holding back I2P only transfer {}",
+                    t.id
+                );
+            } else if enabled && record.i2p_hold {
+                self.records.update(&t.id, |r| r.i2p_hold = false);
+                if !record.paused && self.snapshots.invalidate(&h).is_ok() {
+                    let _ = h.set_flags(TorrentFlags::AUTO_MANAGED);
+                    let _ = h.resume();
+                }
+            }
+        }
+    }
+
+    /// Changes the networks a transfer may use. libtorrent reads them only when a torrent is
+    /// added, so the transfer is paused (saving its resume data), taken out and added back
+    /// with its pieces, files and choices; it runs again unless it was paused, or is now I2P
+    /// only while I2P is off (then it is held until I2P is back).
+    ///
+    /// # Errors
+    /// As [`Engine::get`], and [`ErrorCode::Engine`] when it cannot be added back.
+    pub fn set_network(&self, id: &str, mode: crate::network::NetworkMode) -> Result<Transfer> {
+        let h = self.find(id)?;
+        let t = transfer_of(&h)?;
+        if t.network == mode {
+            return Ok(t);
+        }
+        let was_paused = self.read_record(&t.id).is_none_or(|r| r.paused);
+        self.pause(&t.id)?;
+        let params = self.snapshots.load(&t.id);
+        self.with(|m| self.snapshots.remove(m, &h, &t.id, RemoveFlags::NONE))?;
+        let held = mode == crate::network::NetworkMode::I2pOnly
+            && !was_paused
+            && !self.settings().i2p.enabled;
+        self.records.update(&t.id, |r| {
+            r.network = mode;
+            r.paused = was_paused;
+            r.i2p_hold = held;
+        });
+        let record = self
+            .read_record(&t.id)
+            .ok_or_else(|| FwError::internal("the transfer's record vanished"))?;
+        let params = match params {
+            Some(p) => p,
+            None => AddTorrentParams::from_file(self.torrent_path(&t.id))
+                .or_else(|_| AddTorrentParams::from_magnet(&record.magnet))?,
+        };
+        let handle = self.add_saved(&t.id, &record, params, was_paused || held)?;
+        transfer_of(&handle)
     }
 
     /// Refuses to start BitTorrent traffic while VPN-Drop protection holds it back.

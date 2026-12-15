@@ -42,6 +42,8 @@ pub struct I2pSettings {
     pub port: u16,
     /// Whether torrents may mix I2P and clearnet peers.
     pub allow_mixed: bool,
+    /// The network new transfers use unless `fw download --network` says otherwise.
+    pub default_network: crate::network::NetworkMode,
 }
 
 impl Default for I2pSettings {
@@ -51,6 +53,7 @@ impl Default for I2pSettings {
             host: "127.0.0.1".to_string(),
             port: 7656,
             allow_mixed: true,
+            default_network: crate::network::NetworkMode::Mixed,
         }
     }
 }
@@ -222,14 +225,14 @@ impl Default for Settings {
 pub struct Key {
     /// The stable name (`i2p.port`).
     pub name: &'static str,
-    /// `path`, `bytes_per_second`, `port`, `string`, `count`, `bool` or `engines`.
+    /// `path`, `bytes_per_second`, `port`, `string`, `count`, `bool`, `engines` or `network`.
     pub kind: &'static str,
     /// One line for `fw settings list`.
     pub description: &'static str,
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 17] = [
+pub const KEYS: [Key; 18] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -304,6 +307,11 @@ pub const KEYS: [Key; 17] = [
         name: "i2p.allow_mixed",
         kind: "bool",
         description: "let torrents mix I2P and clearnet peers",
+    },
+    Key {
+        name: "i2p.default_network",
+        kind: "network",
+        description: "network of new transfers: mixed, i2p (only) or clearnet (only)",
     },
     Key {
         name: "search.web",
@@ -400,6 +408,7 @@ impl Settings {
             "i2p.host" => json!(self.i2p.host),
             "i2p.port" => json!(self.i2p.port),
             "i2p.allow_mixed" => json!(self.i2p.allow_mixed),
+            "i2p.default_network" => json!(self.i2p.default_network),
             "search.web" => json!(self.search.web),
             "search.engines" => json!(self.search.engines),
             _ => return Err(unknown_key(key)),
@@ -451,6 +460,9 @@ impl Settings {
             }
             "i2p.port" => self.i2p.port = parse_port(value)?,
             "i2p.allow_mixed" => self.i2p.allow_mixed = parse_bool(value)?,
+            "i2p.default_network" => {
+                self.i2p.default_network = crate::network::NetworkMode::parse(value)?;
+            }
             "search.web" => self.search.web = parse_bool(value)?,
             "search.engines" => self.search.engines = parse_engines(value)?,
             _ => return Err(unknown_key(key)),

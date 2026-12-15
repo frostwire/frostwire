@@ -229,6 +229,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Resume { .. } => "resume",
         Command::Remove { .. } => "rmtransfer",
         Command::Move { .. } => "move",
+        Command::Network { .. } => "network",
         Command::Files { .. } => "files",
         Command::Priority { .. } => "priority",
         Command::Sequential { .. } => "sequential",
@@ -334,6 +335,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
             done("sequential", &r, human)
         }
         Command::Move { id, dir, timeout } => move_transfer(&home, id, dir, *timeout, style),
+        Command::Network { id, mode } => set_network(&home, id, *mode, style),
         Command::Search(a) => search(a, &home, style),
         Command::Video(a) => video(&home, a, style, progress),
         Command::CreateTorrent(a) => create_torrent(&home, a, style),
@@ -359,6 +361,39 @@ pub fn run(cli: &Cli) -> Result<Done> {
                 String::new(),
             )
         }
+    }
+}
+
+fn set_network(
+    home: &Home,
+    id: &str,
+    mode: crate::network::NetworkMode,
+    style: Style,
+) -> Result<Done> {
+    let t: Transfer = client::request_as(
+        home,
+        &Request::Network {
+            id: id.to_string(),
+            mode,
+        },
+    )?;
+    let human = format!(
+        "{} {} {} now uses {} ({})",
+        style.green("ok:"),
+        style.cyan(t.short_id()),
+        t.name,
+        network_label(t.network),
+        t.state.label()
+    );
+    done("network", &t, human)
+}
+
+/// The words people read for a network mode.
+fn network_label(mode: crate::network::NetworkMode) -> &'static str {
+    match mode {
+        crate::network::NetworkMode::Mixed => "clearnet and I2P (mixed)",
+        crate::network::NetworkMode::I2pOnly => "I2P only",
+        crate::network::NetworkMode::ClearnetOnly => "clearnet only",
     }
 }
 
@@ -681,6 +716,7 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
             paused: a.paused,
             only: a.only.clone(),
             sequential: a.sequential,
+            network: a.network,
         },
     )?;
     if let AddSource::TorrentFile(p) = &add
@@ -860,6 +896,7 @@ fn render_transfer_detail(t: &Transfer, style: Style) -> String {
     let _ = writeln!(h, "  peers     {} ({} seeds)", t.peers, t.seeds);
     let _ = writeln!(h, "  eta       {}", format_duration(t.eta_seconds));
     let _ = writeln!(h, "  saving to {}", t.save_path);
+    let _ = writeln!(h, "  network   {}", network_label(t.network));
     if let Some(e) = &t.error {
         let _ = writeln!(h, "  error     {}", style.red(e));
     }
@@ -1223,6 +1260,7 @@ fn create_torrent(home: &Home, a: &CreateArgs, style: Style) -> Result<Done> {
                 paused: false,
                 only: vec![],
                 sequential: false,
+                network: None,
             },
         )?;
         Some(r.transfer)

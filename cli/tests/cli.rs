@@ -31,6 +31,7 @@ fn help_lists_every_command_with_examples() {
         "resume",
         "rmtransfer",
         "move",
+        "network",
         "files",
         "priority",
         "sequential",
@@ -143,6 +144,7 @@ fn commands_that_need_the_engine_say_how_to_start_it() {
         vec!["resume", "abcd"],
         vec!["rmtransfer", "abcd"],
         vec!["move", "abcd", "--dir", "/tmp"],
+        vec!["network", "abcd", "i2p"],
         vec!["magnet", "of", "abcd"],
         vec!["download", "c12fe1c06bba254a9dc9f519b335aa7c1367a88a"],
     ] {

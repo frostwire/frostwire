@@ -225,6 +225,11 @@
             "string",
             "null"
           ]
+        },
+        "network": {
+          "description": "The networks it may use.",
+          "$ref": "#/$defs/NetworkMode",
+          "default": "mixed"
         }
       },
       "required": [
@@ -289,6 +294,26 @@
           "description": "A state this version does not know.",
           "type": "string",
           "const": "unknown"
+        }
+      ]
+    },
+    "NetworkMode": {
+      "description": "The networks a transfer may use.",
+      "oneOf": [
+        {
+          "description": "Clearnet and I2P peers, as FrostWire always has (libtorrent's automatic policy, so the\n`i2p.allow_mixed` setting still applies to a torrent with `.i2p` trackers).",
+          "type": "string",
+          "const": "mixed"
+        },
+        {
+          "description": "I2P peers and trackers only; paused while I2P is off.",
+          "type": "string",
+          "const": "i2p_only"
+        },
+        {
+          "description": "Clearnet peers only; I2P peers are refused.",
+          "type": "string",
+          "const": "clearnet_only"
         }
       ]
     }

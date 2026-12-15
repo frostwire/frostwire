@@ -73,6 +73,7 @@ fn the_protocol_round_trips() {
             paused: true,
             only: vec!["*.mkv".into()],
             sequential: true,
+            network: Some(frostwire::network::NetworkMode::I2pOnly),
         },
         Request::Files { id: "a".into() },
         Request::Prioritize {
@@ -83,6 +84,10 @@ fn the_protocol_round_trips() {
         Request::Sequential {
             id: "a".into(),
             on: true,
+        },
+        Request::Network {
+            id: "a".into(),
+            mode: frostwire::network::NetworkMode::ClearnetOnly,
         },
         Request::Move {
             id: "a".into(),

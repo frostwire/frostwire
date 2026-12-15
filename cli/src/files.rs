@@ -281,6 +281,8 @@ pub struct Selection {
     pub only: Vec<String>,
     /// Download pieces in order.
     pub sequential: bool,
+    /// The networks it may use (the `i2p.default_network` setting when `None`).
+    pub network: Option<crate::network::NetworkMode>,
 }
 
 /// One file of a transfer.

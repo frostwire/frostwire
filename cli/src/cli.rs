@@ -96,7 +96,7 @@ pub enum Command {
     Status,
     /// Download a magnet link, an info hash, a .torrent URL or a .torrent file.
     #[command(
-        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a   # info hash alone, peers from the DHT\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads"
+        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a   # info hash alone, peers from the DHT\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads\n  fw download 'magnet:?xt=urn:btih:...' --network i2p   # I2P peers only (fw i2p start first)"
     )]
     Download(DownloadArgs),
     /// List the transfers.
@@ -160,6 +160,17 @@ pub enum Command {
         after_help = "Examples:\n  fw watch\n  fw --json watch | jq -c 'select(.command == \"watch.event\") | .data | {event, id}'\n  fw watch c12f --until-complete --timeout 3600\n\nWith --json each event is a `watch.event` envelope on its own line, and a final `watch`\nenvelope says why it ended. The first events (`present`) are the transfers already there."
     )]
     Watch(WatchArgs),
+    /// Choose the networks a transfer uses: mixed, i2p (only) or clearnet (only).
+    #[command(
+        after_help = "Examples:\n  fw network c12f i2p        # I2P peers and trackers only\n  fw network c12f clearnet   # no I2P peers\n  fw network c12f mixed      # both, as by default\n\nAn I2P only transfer is paused while I2P is off (fw i2p start), never run in the clear.\nNew transfers use the i2p.default_network setting unless fw download --network says."
+    )]
+    Network {
+        /// The transfer id, or a unique prefix of 4+ characters.
+        id: String,
+        /// mixed, i2p or clearnet.
+        #[arg(value_parser = parse_network)]
+        mode: crate::network::NetworkMode,
+    },
     /// Move a transfer's files to another folder; it keeps going from there.
     #[command(
         after_help = "Examples:\n  fw move c12f --dir ~/Movies\n  fw move c12f --save-dir /Volumes/big/torrents --timeout 7200\n\nFiles already in the folder with the same names are never replaced: move them away\nfirst. The new folder is kept across restarts."
@@ -271,6 +282,10 @@ pub struct DownloadArgs {
     /// Download pieces in order, to play the file while it downloads.
     #[arg(long)]
     pub sequential: bool,
+    /// The networks it may use: mixed, i2p (only) or clearnet (only). Default: the
+    /// `i2p.default_network` setting (mixed). An I2P only download needs I2P on.
+    #[arg(long, value_parser = parse_network, value_name = "NETWORK")]
+    pub network: Option<crate::network::NetworkMode>,
 }
 
 /// `fw watch`.
@@ -301,6 +316,10 @@ fn parse_interval(text: &str) -> Result<f64, String> {
 fn parse_priority(text: &str) -> Result<crate::files::Priority, String> {
     crate::files::Priority::from_name(text)
         .ok_or_else(|| format!("`{text}` is not a priority (skip, low, normal or high)"))
+}
+
+fn parse_network(text: &str) -> Result<crate::network::NetworkMode, String> {
+    crate::network::NetworkMode::parse(text).map_err(|e| e.message)
 }
 
 fn parse_on_off(text: &str) -> Result<bool, String> {
