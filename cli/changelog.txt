@@ -1,5 +1,3 @@
-fw (crate frostwire) changelog. Newest first; entries sorted by importance.
-
 UNRELEASED 0.1.0
  - feature: fw, FrostWire for the command line and for AI agents. A background engine
    (fw start/stop/status) owns the libtorrent session (frostwire-rlibtorrent 0.2.1) and keeps
