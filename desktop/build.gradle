@@ -1454,6 +1454,8 @@ tasks.named('processTestResources') {
 tasks.register('printCompileClasspath') {
     group = 'help'
     description = 'Prints the compile class path of desktop/ and common/ on one line'
+    // The relocated I2P router jar is built by a task: without this its path is printed but the file isn't there.
+    dependsOn sourceSets.main.compileClasspath
     doLast {
         println sourceSets.main.compileClasspath.asPath
     }
