@@ -268,6 +268,9 @@ pub enum Command {
     /// Use an I2P router (i2pd or Java I2P) through its SAM bridge.
     #[command(subcommand)]
     I2p(I2pCommand),
+    /// The files you have: list by media type, search, open and delete them.
+    #[command(subcommand)]
+    Library(LibraryCommand),
     /// Show the engine's log (daemon.log): the last lines, matching ones, or as it grows.
     #[command(
         after_help = "Examples:\n  fw logs\n  fw logs -n 200 --grep vpn\n  fw logs --follow\n  fw logs --clear"
@@ -530,6 +533,70 @@ pub enum SettingsCommand {
     },
     /// Print where the settings file is.
     Path,
+}
+
+/// `fw library ...`.
+#[derive(Debug, Subcommand)]
+pub enum LibraryCommand {
+    /// List the files in the save folder (or --dir).
+    #[command(
+        after_help = "Examples:\n  fw library list\n  fw library list --type video --sort size -n 10\n  fw --json library list --type audio | jq -r '.data.files[].path'"
+    )]
+    List(LibraryListArgs),
+    /// Find files whose path has every word (local search).
+    #[command(
+        after_help = "Examples:\n  fw library search big buck bunny\n  fw library search --type audio live"
+    )]
+    Search {
+        /// The words.
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// The listing options.
+        #[command(flatten)]
+        list: LibraryListArgs,
+    },
+    /// Open a file with its usual program (`FW_OPENER` when set).
+    #[command(after_help = "Example:\n  fw library open ~/FrostWire/'Torrent Data'/album/one.mp3")]
+    Open {
+        /// The file.
+        path: PathBuf,
+    },
+    /// Delete files from the library (only regular files inside it).
+    #[command(after_help = "Example:\n  fw library delete ~/FrostWire/'Torrent Data'/old.iso")]
+    Delete {
+        /// The files.
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+        /// The library folder (default: the `save_dir` setting).
+        #[arg(long, short = 'd', value_name = "DIR")]
+        dir: Option<PathBuf>,
+    },
+}
+
+/// What `fw library list` and `search` show.
+#[derive(Debug, Args)]
+pub struct LibraryListArgs {
+    /// Only this media type: audio, video, images, documents, programs, torrents, other.
+    #[arg(long, short = 't', value_parser = parse_kind, value_name = "TYPE")]
+    pub r#type: Option<crate::library::MediaKind>,
+    /// Order: name, size (biggest first) or date (newest first).
+    #[arg(long, short = 's', value_enum, default_value_t = crate::library::SortBy::Name)]
+    pub sort: crate::library::SortBy,
+    /// Show at most this many files.
+    #[arg(long, short = 'n', default_value_t = 100)]
+    pub limit: usize,
+    /// Skip this many first.
+    #[arg(long, default_value_t = 0)]
+    pub offset: usize,
+    /// The library folder (default: the `save_dir` setting).
+    #[arg(long, short = 'd', value_name = "DIR")]
+    pub dir: Option<PathBuf>,
+}
+
+fn parse_kind(text: &str) -> Result<crate::library::MediaKind, String> {
+    crate::library::MediaKind::parse(text).ok_or_else(|| {
+        format!("`{text}` is not a media type: audio, video, images, documents, programs, torrents or other")
+    })
 }
 
 /// `fw ipfilter ...`.

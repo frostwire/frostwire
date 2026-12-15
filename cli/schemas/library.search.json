@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw library search --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/LibraryReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "LibraryReport": {
+      "description": "What `fw library list` and `fw library search` report.",
+      "type": "object",
+      "properties": {
+        "dir": {
+          "description": "The library folder.",
+          "type": "string"
+        },
+        "total": {
+          "description": "How many files matched.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "total_bytes": {
+          "description": "Their size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "files": {
+          "description": "The files shown (after `--offset` and `--limit`).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LibraryFile"
+          }
+        }
+      },
+      "required": [
+        "dir",
+        "total",
+        "total_bytes",
+        "files"
+      ]
+    },
+    "LibraryFile": {
+      "description": "One file of the library.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Its absolute path.",
+          "type": "string"
+        },
+        "relative": {
+          "description": "Its path inside the library folder, `/`-separated.",
+          "type": "string"
+        },
+        "size_bytes": {
+          "description": "Its size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "modified": {
+          "description": "When it last changed, Unix seconds, when known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "kind": {
+          "description": "Its media type.",
+          "$ref": "#/$defs/MediaKind"
+        }
+      },
+      "required": [
+        "path",
+        "relative",
+        "size_bytes",
+        "kind"
+      ]
+    },
+    "MediaKind": {
+      "description": "A file's media type.",
+      "oneOf": [
+        {
+          "description": "Music and other sound.",
+          "type": "string",
+          "const": "audio"
+        },
+        {
+          "description": "Movies, shows, clips and subtitles.",
+          "type": "string",
+          "const": "video"
+        },
+        {
+          "description": "Pictures.",
+          "type": "string",
+          "const": "images"
+        },
+        {
+          "description": "Text, books, office files.",
+          "type": "string",
+          "const": "documents"
+        },
+        {
+          "description": "Programs, installers, archives and disk images.",
+          "type": "string",
+          "const": "programs"
+        },
+        {
+          "description": "`.torrent` files.",
+          "type": "string",
+          "const": "torrents"
+        },
+        {
+          "description": "Anything else.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    }
+  }
+}

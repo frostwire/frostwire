@@ -18,7 +18,8 @@
 
 use crate::cli::{
     Cli, Command, CreateArgs, DownloadArgs, I2pCommand, IcebridgeCommand, IpFilterCommand,
-    MagnetCommand, SearchArgs, SettingsCommand, VideoArgs, WatchArgs,
+    LibraryCommand, LibraryListArgs, MagnetCommand, SearchArgs, SettingsCommand, VideoArgs,
+    WatchArgs,
 };
 use crate::client;
 use crate::create::{CreateOptions, Created, Format, TorrentSummary};
@@ -257,6 +258,10 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::I2p(I2pCommand::Start { .. }) => "i2p.start",
         Command::I2p(I2pCommand::Stop) => "i2p.stop",
         Command::Logs { .. } => "logs",
+        Command::Library(LibraryCommand::List(_)) => "library.list",
+        Command::Library(LibraryCommand::Search { .. }) => "library.search",
+        Command::Library(LibraryCommand::Open { .. }) => "library.open",
+        Command::Library(LibraryCommand::Delete { .. }) => "library.delete",
         Command::IpFilter(IpFilterCommand::List { .. }) => "ipfilter.list",
         Command::IpFilter(IpFilterCommand::Add { .. }) => "ipfilter.add",
         Command::IpFilter(IpFilterCommand::Import { .. }) => "ipfilter.import",
@@ -323,6 +328,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
         Command::Vpn => vpn(style),
         Command::I2p(c) => i2p(&home, c, style),
         Command::IpFilter(c) => ipfilter(&home, c, style),
+        Command::Library(c) => library(&home, c, style),
         Command::Logs {
             lines,
             grep,
@@ -505,6 +511,117 @@ fn render_ipfilter(name: &str, report: &crate::ipfilter::IpFilterReport, style: 
         human.push_str("\nthe engine is not running: it applies the filter when it starts");
     }
     human
+}
+
+fn library_dir(home: &Home, dir: Option<&std::path::Path>) -> Result<std::path::PathBuf> {
+    Ok(match dir {
+        Some(d) => crate::settings::absolute(d.to_path_buf()),
+        None => Settings::load(home)?.save_dir,
+    })
+}
+
+fn library_listing(
+    home: &Home,
+    a: &LibraryListArgs,
+    query: Option<&str>,
+) -> Result<crate::library::LibraryReport> {
+    let dir = library_dir(home, a.dir.as_deref())?;
+    let mut files: Vec<_> = crate::library::scan(&dir)
+        .into_iter()
+        .filter(|f| a.r#type.is_none_or(|k| f.kind == k))
+        .filter(|f| query.is_none_or(|q| crate::library::matches(f, q)))
+        .collect();
+    crate::library::sort(&mut files, a.sort);
+    Ok(crate::library::LibraryReport {
+        dir,
+        total: files.len(),
+        total_bytes: files.iter().map(|f| f.size_bytes).sum(),
+        files: files.into_iter().skip(a.offset).take(a.limit).collect(),
+    })
+}
+
+fn library(home: &Home, c: &LibraryCommand, style: Style) -> Result<Done> {
+    let (name, r) = match c {
+        LibraryCommand::List(a) => ("library.list", library_listing(home, a, None)?),
+        LibraryCommand::Search { words, list } => (
+            "library.search",
+            library_listing(home, list, Some(&words.join(" ")))?,
+        ),
+        LibraryCommand::Open { path } => {
+            let path = crate::settings::absolute(path.clone());
+            if !path.exists() {
+                return Err(FwError::new(
+                    ErrorCode::NotFound,
+                    format!("{} does not exist", path.display()),
+                ));
+            }
+            let mut cmd = crate::library::opener();
+            let program = cmd.remove(0);
+            let status = std::process::Command::new(&program)
+                .args(&cmd)
+                .arg(&path)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map_err(|e| FwError::io(&format!("running {program}"), &e))?;
+            if !status.success() {
+                return Err(FwError::new(
+                    ErrorCode::Io,
+                    format!("{program} could not open {}", path.display()),
+                )
+                .with_hint("set FW_OPENER to the program that should open files"));
+            }
+            let opened = crate::library::Opened {
+                path: path.clone(),
+                opener: program,
+            };
+            return done(
+                "library.open",
+                &opened,
+                format!("opened {}", path.display()),
+            );
+        }
+        LibraryCommand::Delete { paths, dir } => {
+            let dir = library_dir(home, dir.as_deref())?;
+            // Check every path before deleting any.
+            let targets = paths
+                .iter()
+                .map(|p| crate::library::inside(&dir, &crate::settings::absolute(p.clone())))
+                .collect::<Result<Vec<_>>>()?;
+            let mut deleted = Vec::new();
+            for t in targets {
+                std::fs::remove_file(&t)
+                    .map_err(|e| FwError::io(&format!("deleting {}", t.display()), &e))?;
+                deleted.push(t);
+            }
+            let human = format!("{} deleted {} files", style.green("ok:"), deleted.len());
+            let r = crate::library::Deleted { dir, deleted };
+            return done("library.delete", &r, human);
+        }
+    };
+    let mut human = format!(
+        "{} files, {} in {}",
+        r.total,
+        format_bytes(r.total_bytes),
+        r.dir.display()
+    );
+    for f in &r.files {
+        let _ = write!(
+            human,
+            "\n  {:>10}  {:<9}  {}",
+            format_bytes(f.size_bytes),
+            serde_json::to_value(f.kind)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_string))
+                .unwrap_or_default(),
+            style.cyan(&f.relative)
+        );
+    }
+    if r.total > r.files.len() {
+        let _ = write!(human, "\n  ({} shown)", r.files.len());
+    }
+    done(name, &r, human)
 }
 
 fn logs(

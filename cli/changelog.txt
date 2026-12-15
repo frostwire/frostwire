@@ -18,6 +18,9 @@ UNRELEASED 0.1.0
  - feature: fw search asks YouTube too: its videos come after the torrents, with
    kind "video", url, views and duration_seconds (no magnet); download one with fw video.
    --limit applies to torrents and videos each.
+ - feature: fw library list|search|open|delete over the save folder: media types from
+   desktop's MediaType lists, sort by name, size or date, local search by words, open with
+   the system's program (FW_OPENER), delete only regular files inside the library.
  - feature: fw logs [-n N] [--grep TEXT] [--follow] [--clear] reads the engine's log; its
    lines now carry UTC timestamps, and it is rotated to daemon.log.1 at 10 MiB.
  - feature: fw ipfilter list|add|import|clear|check, from desktop's IP filter: eMule .dat,

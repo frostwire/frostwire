@@ -53,6 +53,7 @@ pub mod i2p;
 pub mod icebridge;
 pub mod input;
 pub mod ipfilter;
+pub mod library;
 pub mod logs;
 pub mod magnet;
 pub mod network;
