@@ -71,8 +71,12 @@
    ready. It knows the public I2P trackers by name, stops with the engine, and VPN-Drop
    protection holds it back while no VPN is connected. fw i2p start --external, --host or
    --port uses a router you already run (i2pd, Java I2P); settings i2p.router and i2p.reseed.
- - feature: opt-in IceBridge peer discovery, signed search and forwarding with fw icebridge
-   start, status, share, unshare and stop. Use fw search -e icebridge for mesh-only search.
+ - feature: opt-in IceBridge peer discovery, signed search and forwarding (icebridge-rs
+   0.0.3). Use fw icebridge start, status, share, unshare and stop. Use fw search -e
+   icebridge for mesh-only search. Search is public. For an I2P-only download, add the
+   publisher's I2P tracker to the result hash with fw magnet make.
+ - fix: I2P-only downloads refuse HTTP(S) torrent URLs. An explicit network that differs
+   from an existing transfer's network is rejected before any supplied peers are added.
    The daemon restores explicitly published listings. Private torrents are refused.
  - feature: fw icebridge identity [--create] (desktop's identity.dat format).
  - feature: fw settings list/get/set/reset/path, applied to a running engine.
