@@ -129,20 +129,24 @@ public final class VPNStatusButton extends JPanel implements VPNStatusRefresher.
   private void updateVPNIcon(boolean vpnIsOn) {
     lastVPNStatus = vpnIsOn;
     boolean showDropGuardLabel = !vpnIsOn && vpnDropGuardLabel.shouldBeShown();
-    if (shownVPNStatus == null) {
+    boolean firstReport = shownVPNStatus == null;
+    if (firstReport) {
       add(iconButton);
     }
-    if (shownVPNStatus == null || shownVPNStatus != vpnIsOn) {
+    if (firstReport || shownVPNStatus != vpnIsOn) {
       shownVPNStatus = vpnIsOn;
       updateIconAndToolTip(vpnIsOn);
     }
-    if (showDropGuardLabel != dropGuardLabelShown) {
+    boolean labelChanged = showDropGuardLabel != dropGuardLabelShown;
+    if (labelChanged) {
       dropGuardLabelShown = showDropGuardLabel;
       if (showDropGuardLabel) {
         add(vpnDropGuardLabel);
       } else {
         remove(vpnDropGuardLabel);
       }
+    }
+    if (firstReport || labelChanged) {
       revalidate();
       repaint();
     }

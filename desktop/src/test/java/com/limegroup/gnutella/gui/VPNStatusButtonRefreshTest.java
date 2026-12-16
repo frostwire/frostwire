@@ -8,6 +8,7 @@
 package com.limegroup.gnutella.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.limegroup.gnutella.settings.ConnectionSettings;
@@ -58,6 +59,26 @@ class VPNStatusButtonRefreshTest {
   @AfterEach
   void tearDown() {
     ConnectionSettings.VPN_DROP_PROTECTION.setValue(savedDropProtection);
+  }
+
+  @Test
+  void vpnReportsOnlyNeedTheFixedSizeIndicator() throws Exception {
+    ConnectionSettings.VPN_DROP_PROTECTION.setValue(true);
+    onEdt(
+        () -> {
+          var minimum = button.getMinimumSize();
+          var preferred = button.getPreferredSize();
+          for (boolean connected : new boolean[] {true, false, true}) {
+            button.onStatusUpdated(connected);
+            assertEquals(connected ? 1 : 2, button.getComponentCount());
+            assertEquals(minimum, button.getMinimumSize());
+            assertEquals(preferred, button.getPreferredSize());
+          }
+        });
+    // Icebase #3940f8a65487 and #1ff368753a67 both entered refresh via this listener.
+    assertFalse(
+        VPNStatusRefresher.VPNStatusListener.class.isAssignableFrom(StatusLine.class),
+        "VPN reports must not trigger a rebuild of the entire status bar");
   }
 
   @Test

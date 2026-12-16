@@ -41,7 +41,7 @@ import org.limewire.setting.BooleanSetting;
  * The component for the space at the bottom of the main application window, including the connected
  * status and the media player.
  */
-public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
+public final class StatusLine {
   /** Quiet period after the last window resize event before the bar is rebuilt. */
   private static final int RESIZE_REFRESH_DELAY_MS = 200;
 
@@ -161,9 +161,6 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
   /** The suggestion to try Lite mode while it shows, else null. */
   private Component performanceNotice;
 
-  /** Last VPN state the bar was built for; null until the first VPN check reports. */
-  private Boolean lastVpnStatus;
-
   /** Status bar width the indicators were last laid out for after a resize. */
   private int lastResizeRefreshWidth = -1;
 
@@ -206,8 +203,9 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
           vpnStatusButton = new VPNStatusButton();
           i2pStatusButton = new I2PStatusButton();
           vpnStatusRefresher = VPNStatusRefresher.getInstance();
+          // The indicator has a fixed footprint. Rebuilding the bar on a VPN result detaches
+          // unrelated controls and forces a synchronous layout of every indicator on the EDT.
           vpnStatusRefresher.addRefreshListener(vpnStatusButton);
-          vpnStatusRefresher.addRefreshListener(this);
           // VPN-Drop protection checkbox
           vpnDropProtectionCheckbox = new VPNDropProtectionCheckbox();
           vpnStatusRefresher.addRefreshListener(
@@ -888,16 +886,6 @@ public final class StatusLine implements VPNStatusRefresher.VPNStatusListener {
     } else {
       return StatusBarSettings.LANGUAGE_DISPLAY_ENABLED;
     }
-  }
-
-  @Override
-  public void onStatusUpdated(boolean vpnIsOn) {
-    // The VPN button updates itself; only rebuild the bar when the VPN state actually changed.
-    if (lastVpnStatus != null && lastVpnStatus == vpnIsOn) {
-      return;
-    }
-    lastVpnStatus = vpnIsOn;
-    refresh();
   }
 
   private void refreshAfterResize() {
