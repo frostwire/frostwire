@@ -120,6 +120,8 @@ The home is `--home`, else `$FW_HOME`, else `$XDG_CONFIG_HOME/frostwire` (defaul
 `~/.config/frostwire`) on Unix or `%APPDATA%\frostwire` on Windows.
 Downloads go to `~/Downloads/FrostWire`. The default folder for `.torrent` files created
 with `fw create-torrent` or saved with `fw get` is `~/Downloads/Torrents`.
+When you add a torrent URL or magnet, the engine also saves a copy there as
+`<info-hash>.torrent` once metadata is available. Removing the transfer leaves this copy intact.
 Use `--dir` for a download or `--output` for a new torrent to choose another location.
 
 ## Status

@@ -299,6 +299,36 @@ struct MetadataWatch {
     records: Arc<Records>,
 }
 
+// Keep a user copy independent of the private restart cache. Never trust a
+// peer-supplied path or replace a file already in the user's Downloads folder.
+fn export_torrent(id: &str, bytes: &[u8]) {
+    use std::io::Write;
+    let dir = crate::paths::torrents_dir();
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let path = dir.join(format!("{id}.torrent"));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    if let Ok(mut file) = options.open(&path)
+        && file.write_all(bytes).is_err()
+    {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+fn save_metadata(path: &Path, id: &str, bytes: &[u8]) {
+    if write_atomic(path, bytes, true).is_ok() {
+        export_torrent(id, bytes);
+    }
+}
+
 impl AlertListener for MetadataWatch {
     fn types(&self) -> Option<Vec<i32>> {
         Some(vec![METADATA_RECEIVED_ALERT])
@@ -314,7 +344,7 @@ impl AlertListener for MetadataWatch {
             && self.records.path(&id).exists()
             && let Ok(Some(info)) = h.torrent_file_with_hashes()
         {
-            let _ = write_atomic(&torrent, &info.to_torrent_bytes(), true);
+            save_metadata(&torrent, &id, &info.to_torrent_bytes());
         }
         self.records.update(&id, |r| {
             if r.only.is_empty() || r.file_priorities.is_some() {
@@ -1218,6 +1248,11 @@ impl Engine {
                 return Err(e);
             }
         };
+        if let (AddSource::TorrentFile(path), Some(data)) = (source, bytes)
+            && path.starts_with(self.home.incoming_dir())
+        {
+            export_torrent(&id, &data);
+        }
         connect_peers(&handle, peers);
         Ok(AddResult {
             added: true,
@@ -1267,7 +1302,7 @@ impl Engine {
             return;
         }
         if let Ok(Some(info)) = handle.torrent_file_with_hashes() {
-            let _ = write_atomic(&path, &info.to_torrent_bytes(), true);
+            save_metadata(&path, id, &info.to_torrent_bytes());
         }
     }
 

@@ -417,6 +417,14 @@ fn a_magnet_link_fetches_its_metadata_from_the_seed() {
         seed.content.path(),
         &PathBuf::from(done["transfer"]["save_path"].as_str().unwrap()),
     );
+    let exported = me
+        .path()
+        .join(format!("Downloads/Torrents/{}.torrent", seed.id));
+    assert!(wait_until(Duration::from_secs(10), || exported.is_file()));
+    assert_eq!(
+        me.ok(&["torrent-info", exported.to_str().unwrap()])["id"],
+        seed.id
+    );
     // The metadata was saved, so a restart does not need the magnet's peers again.
     assert!(wait_until(Duration::from_secs(10), || {
         let _ = me.ok(&["transfers"]);
@@ -687,6 +695,13 @@ fn a_torrent_url_is_fetched_and_added() {
     ]);
     assert_eq!(got["transfer"]["save_path"], dir.to_str().unwrap());
     same_files(seed.content.path(), &dir);
+    let exported = me
+        .path()
+        .join(format!("Downloads/Torrents/{}.torrent", seed.id));
+    assert_eq!(
+        std::fs::read(exported).unwrap(),
+        std::fs::read(&seed.torrent).unwrap()
+    );
     let leftovers = std::fs::read_dir(me.path().join("incoming"))
         .unwrap()
         .count();
