@@ -31,6 +31,10 @@ POSTS = SITE + "posts/"
 CONFIG = "com/frostwire/www/includes/config.php"
 
 
+def release_dir(version):
+    return Path.home() / "Downloads" / "FrostWire-CLI-Releases" / ("fw-v" + version)
+
+
 def require(condition, message):
     if not condition:
         raise SystemExit(message)
@@ -251,7 +255,7 @@ def wp(path, fields=None):
 
 def featured_media(version, slug):
     # Persist the attachment ID across retries after an interrupted post request.
-    work = ROOT / ".release" / ("fw-v" + version)
+    work = release_dir(version)
     marker = work / "wordpress-media"
     if marker.exists():
         media = wp("media/" + str(int(marker.read_text())))
@@ -422,12 +426,13 @@ def main():
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
     require(re.fullmatch(r"\d+\.\d+\.\d+", version), "Expected a stable version")
     tag = "fw-v" + version
-    work = ROOT / ".release" / tag
+    work = release_dir(version)
     work.mkdir(parents=True, exist_ok=True)
     title, markdown, blog = notes(version, (ROOT / "changelog.txt").read_text(),
                                   (ROOT / "releases" / f"{version}.txt").read_text(), args.phase == "preview")
     image = ROOT / "releases" / f"{version}.png"
     require(image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Expected PNG release artwork")
+    shutil.copyfile(image, work / image.name)
     (work / "release.md").write_text(markdown)
     (work / "blog.html").write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
@@ -437,7 +442,7 @@ def main():
         'h1,h2{font-family:system-ui;line-height:1.2}h2{margin-top:1.6em}img{width:100%}'
         'pre{background:#0e202b;color:#91ffc7;padding:1em;overflow:auto}code{font-size:.86em}'
         'a{color:#006a93}</style>'
-        f'<img src="{image.as_uri()}" alt="FrostWire CLI {version}"><h1>{html.escape(title)}</h1>'
+        f'<img src="{image.name}" alt="FrostWire CLI {version}"><h1>{html.escape(title)}</h1>'
         + blog + '</html>')
     print(title, work)
     if args.phase == "preview":

@@ -147,8 +147,8 @@ class ReleaseTest(unittest.TestCase):
     def test_media_reused_after_post_failure(self, wp):
         media = dict(ID=12, title="demo", mime_type="image/png")
         wp.side_effect = [{"media": [media]}, media, dict(media, title="other")]
-        with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
-            (Path(tmp) / ".release/fw-v1.0.0").mkdir(parents=True)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)):
+            (Path(tmp) / "Downloads/FrostWire-CLI-Releases/fw-v1.0.0").mkdir(parents=True)
             for _ in range(2):
                 self.assertEqual(release.featured_media("1.0.0", "demo"), 12)
             with self.assertRaises(SystemExit):

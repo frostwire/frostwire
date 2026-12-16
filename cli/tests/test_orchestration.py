@@ -125,8 +125,15 @@ class OrchestrationTest(unittest.TestCase):
         (self.work / "releases/1.0.0.png").write_bytes(b"\x89PNG\r\n\x1a\n")
         (self.work / "Cargo.toml").write_text('[package]\nversion = "1.0.0"')
         (self.work / "changelog.txt").write_text("1.0.0 2026-12-16\n - New")
-        with patch.object(r, "ROOT", self.work), patch.object(sys, "argv", ["fw", "release", "--version", "1.0.0"]):
+        home = self.work / "home"
+        with patch.object(r, "ROOT", self.work), patch.object(Path, "home", return_value=home), \
+                patch.object(sys, "argv", ["fw", "release", "--version", "1.0.0"]):
             r.main()
+        output = home / "Downloads/FrostWire-CLI-Releases/fw-v1.0.0"
+        self.assertFalse((self.work / ".release").exists())
+        self.assertTrue((output / "release.md").is_file())
+        self.assertIn('src="1.0.0.png"', (output / "blog.html").read_text())
+        self.assertEqual((output / "1.0.0.png").read_bytes(), (self.work / "releases/1.0.0.png").read_bytes())
         docs.assert_called_once_with("1.0.0", self.sha)
         self.gh.assert_any_call("edit", self.tag, "--draft=false", "--latest=false")
         crate.assert_called_once_with("1.0.0", self.sha)

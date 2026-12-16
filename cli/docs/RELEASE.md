@@ -51,14 +51,14 @@ temporary prefix for version and JSON status checks.
 
 Rerun the same command on the same commit after an interruption. It reuses matching
 tags, the tag push run, an existing draft or public release, and the saved WordPress
-attachment ID. Keep `.release/fw-vX.Y.Z/`. A conflicting tag, missing signed manifest
+attachment ID. Keep `~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/`. A conflicting tag, missing signed manifest
 on a draft, or mismatched downloads requires manual inspection. If an upload stopped
 before its ID was saved, check the WordPress media library before retrying.
 
 ## Rehearse without publishing
 
 Run `make release-test release-preview` from cli with Python 3.11 or newer. Review
-`.release/fw-vX.Y.Z/release.md` and `blog.html`. For all five builds run
+`~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/release.md` and `blog.html` with its local cover image. For all five builds run
 `gh workflow run cli-release.yml --ref master` and inspect the artifacts. Manual builds
 cannot be promoted by the draft command.
 
@@ -78,7 +78,7 @@ cannot be promoted by the draft command.
    The sibling frostwire-tools checkout supplies the Windows signing helper.
    Override its location with `FROSTWIRE_TOOLS_DIR`. Run
    `make release-draft VERSION=X.Y.Z RUN=123456`. Review the GitHub draft. Keep the local
-   `.release/fw-vX.Y.Z/SHA256SUMS.txt` until deployment is complete. If draft creation fails
+   `~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/SHA256SUMS.txt` until deployment is complete. If draft creation fails
    after signing, inspect GitHub for a partial draft before moving the local manifest aside.
 4. For approved publication, use `SKIP_BLOG=1` to keep the blog draft local or supply `FW_WORDPRESS_TOKEN` from a secret store, with posting
    access to the official WordPress.com site (2359367). Have PHP, a clean sibling
