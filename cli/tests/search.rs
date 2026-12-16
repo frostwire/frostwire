@@ -540,3 +540,24 @@ fn settings_choose_the_engines_and_can_turn_web_search_off() {
         "--engine still works while web search is off"
     );
 }
+
+#[test]
+fn icebridge_failure_preserves_results_from_explicit_web_engine() {
+    let server = HttpServer::start();
+    server.add(
+        "/?page=rss&f=0&c=0_0&q=sintel",
+        Page::new("application/rss+xml", read("nyaa.xml")),
+    );
+    let home = TestHome::new();
+    home.start();
+    let out = home
+        .fw(&["--json", "search", "-e", "icebridge,nyaa", "sintel"])
+        .env("FW_SEARCH_NYAA_URL", server.url("/"))
+        .output()
+        .unwrap();
+    let answer: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(out.status.success(), "{answer}");
+    assert_eq!(answer["data"]["results"][0]["engine"], "nyaa");
+    assert_eq!(answer["data"]["engines"][1]["engine"], "icebridge");
+    assert!(answer["data"]["engines"][1]["error"].is_string());
+}

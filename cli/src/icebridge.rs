@@ -7,8 +7,8 @@
 //! An IceBridge node is known by an Ed25519 key whose node id (`SHA-1` of the public key) has
 //! at least [`POW_BITS`] leading zero bits: a proof of work that makes identities costly to
 //! mass-produce. The identity lives in `identity.dat`, in the same format as FrostWire for
-//! Desktop and Android, so an identity can move between them. Running an IceBridge node from
-//! the CLI is on the roadmap.
+//! Desktop and Android, so an identity can move between them. The background node uses this
+//! identity after explicit activation with `fw icebridge start`.
 //!
 //! ```
 //! use icebridge::identity_file::IdentityFile;

@@ -1311,6 +1311,24 @@ fn mesh_key(home: &TestHome, n: u8) {
     std::fs::write(home.path().join("identity.dat"), id.encode()).unwrap();
     assert_eq!(home.ok(&["icebridge", "identity"])["valid"], true);
 }
+fn assert_web_failure_falls_back_to_mesh(asker: &TestHome, seed: &Seeder) {
+    let unavailable = asker
+        .fw(&[
+            "--json",
+            "search",
+            "-e",
+            "icebridge,nyaa",
+            "--timeout",
+            "1",
+            "album",
+        ])
+        .env("FW_SEARCH_NYAA_URL", "http://127.0.0.1:9")
+        .output()
+        .unwrap();
+    let mixed: serde_json::Value = serde_json::from_slice(&unavailable.stdout).unwrap();
+    assert_eq!(mixed["data"]["results"][0]["info_hash"], seed.id, "{mixed}");
+}
+
 #[test]
 fn icebridge_forwarded_search_download_and_withdrawal() {
     let seed = seeder(500_000);
@@ -1390,13 +1408,17 @@ fn icebridge_forwarded_search_download_and_withdrawal() {
         asker.ok(&["search", "album", "--timeout", "1"])["results"][0]["info_hash"],
         seed.id
     );
-    seed.home.ok(&["stop"]);
-    seed.home.start();
+    assert_web_failure_falls_back_to_mesh(&asker, &seed);
     assert_eq!(seed.home.ok(&status)["shared"], shared["shared"]);
+    assert_eq!(relay.ok(&search)["results"][0]["info_hash"], seed.id);
     seed.home.err(&["icebridge", "unshare", "bad"]);
     seed.home.ok(&["icebridge", "unshare", &seed.id]);
     assert_eq!(relay.ok(&search)["results"], serde_json::json!([]));
     assert_eq!(asker.ok(&search)["results"], serde_json::json!([]));
+    seed.home.ok(&share);
+    seed.home.ok(&["stop"]);
+    seed.home.start();
+    assert_eq!(seed.home.ok(&status)["shared"], shared["shared"]);
     assert_eq!(asker.ok(&["icebridge", "stop"])["running"], false);
     asker.err(&search);
 }
@@ -1496,4 +1518,33 @@ fn icebridge_discovers_peers_via_private_dht() {
         found["results"][0]["info_hash"], torrent["created"]["info"]["id"],
         "{found}"
     );
+}
+
+#[test]
+fn icebridge_rejects_corrupt_identity_and_weak_proof_and_recovers() {
+    let home = TestHome::new();
+    home.start();
+    let key = home.path().join("identity.dat");
+    let start = ["icebridge", "start", "--local"];
+    std::fs::write(&key, b"broken").unwrap();
+    home.err(&start);
+    assert_eq!(std::fs::read(&key).unwrap(), b"broken");
+    let weak = icebridge::identity_file::IdentityFile::new([7; 32], [9; 32]);
+    std::fs::write(&key, weak.encode()).unwrap();
+    let (err, _) = home.err(&start);
+    assert!(err["message"].as_str().unwrap().contains("20-bit"));
+    assert!(!home.path().join("icebridge.json").exists());
+    mesh_key(&home, 2);
+    home.ok(&start);
+    home.err(&["icebridge", "share", key.to_str().unwrap()]);
+    assert_eq!(
+        home.ok(&["icebridge", "status"])["shared"],
+        serde_json::json!([])
+    );
+    home.ok(&["stop"]);
+    std::fs::write(home.path().join("icebridge.json"), b"broken").unwrap();
+    home.start();
+    assert_eq!(home.ok(&["icebridge", "status"])["running"], false);
+    home.ok(&["icebridge", "stop"]);
+    home.ok(&start);
 }

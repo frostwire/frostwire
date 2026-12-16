@@ -1730,7 +1730,7 @@ fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
             .map(|n| {
                 crate::search::Engine::from_name(n).ok_or_else(|| {
                     FwError::invalid(format!("there is no search engine `{n}`")).with_hint(format!(
-                        "known engines: {}",
+                        "known engines: icebridge, {}",
                         crate::search::Engine::ALL
                             .iter()
                             .map(|e| e.name())

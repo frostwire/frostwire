@@ -136,6 +136,10 @@ fn save(home: &Home, opts: &Options) -> Result<()> {
 }
 
 fn entry(path: &std::path::Path) -> Result<Entry> {
+    let meta = std::fs::metadata(path).map_err(|e| FwError::io("checking torrent", &e))?;
+    if !meta.is_file() || meta.len() > 16 * 1024 * 1024 {
+        return Err(FwError::invalid("expected a torrent file up to 16 MiB"));
+    }
     let data = std::fs::read(path).map_err(|e| FwError::io("reading torrent", &e))?;
     let info = rlibtorrent::TorrentInfo::from_bytes(&data)?;
     if info.is_private() {
@@ -462,7 +466,7 @@ impl Node {
             running: true,
             local: self.options.local,
             port: self.handle.local_addr().port(),
-            peers: self.handle.peers(64, false).len(),
+            peers: self.handle.status().registry_size,
             shared: self.options.entries.iter().map(|e| hex(&e.hash)).collect(),
         }
     }
