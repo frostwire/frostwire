@@ -28,7 +28,8 @@ sudo apt-get install cmake libboost-dev libssl-dev
 cd cli && make install        # or: cargo install --path . --locked
 ```
 
-The crate is ready for crates.io (`make package-check`) but not published yet.
+After publication, install the `fw` executable from crates.io with `cargo install frostwire --locked`.
+The same native build dependencies apply. See the [API reference](https://docs.frostwire.com/frostwire-cli/latest/frostwire/index.html).
 
 ## A session
 

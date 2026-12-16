@@ -40,16 +40,12 @@ CI for the release commit must be green on every job (`gh run list --commit <sha
 ## Phase 3: publish (maintainer go-ahead only)
 
 ```sh
-cargo publish --locked          # from cli/, on the pushed commit
 git tag fw-v<version> && git push origin fw-v<version> && git push gubatron fw-v<version>
 ```
 
-## Binary distribution
-
-Follow [docs/RELEASE.md](../docs/RELEASE.md) for the CI matrix, signing, GitHub draft,
-downloads catalog and WordPress post. Preview the versioned release article before tagging.
-The binary pipeline is independent of crates.io. Every tag and public release still needs
-explicit maintainer approval.
+Follow [docs/RELEASE.md](../docs/RELEASE.md) for signing, public release, Cargo publication,
+documentation, website and blog. Use `make release-publish` after draft review. Use
+`SKIP_BLOG=1` unless the maintainer approves the post. Verify all destinations on a sync.
 
 ## Phase 4: verify
 

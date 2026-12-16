@@ -1,4 +1,4 @@
-UNRELEASED 0.1.0
+0.1.0 2026-12-16
  - feature: standalone fw downloads for Windows x86_64 and for macOS and Linux
    on x86_64 and arm64, with SHA-256 checksums.
  - feature: fw, FrostWire for the command line and for AI agents. A background engine
