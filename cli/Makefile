@@ -130,3 +130,12 @@ clean: ## Remove build artifacts (the crate's and the fuzz crate's)
 help tasks: ## Show this help message
 	@echo "Available commands:"
 	@grep -E '^[a-zA-Z_ -]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+.PHONY: portable-macos
+portable-macos: ## Build fw without Homebrew runtime dependencies
+	mkdir -p target/static
+	cp -f "$$(brew --prefix openssl@3)"/lib/libssl.a "$$(brew --prefix openssl@3)"/lib/libcrypto.a target/static/
+	${CARGO_CMD} rustc --release --locked --bin fw -- -L native=$(CURDIR)/target/static
+	codesign --force -s - target/release/fw
+	otool -L target/release/fw > target/fw-libraries.txt
+	@if tail -n +2 target/fw-libraries.txt | grep -Ev '^[[:space:]]+(/usr/lib/|/System/Library/)'; then exit 1; fi

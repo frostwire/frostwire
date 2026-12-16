@@ -1,4 +1,6 @@
 UNRELEASED 0.1.0
+ - feature: standalone fw downloads for Windows x86_64 and for macOS and Linux
+   on x86_64 and arm64, with SHA-256 checksums.
  - feature: fw, FrostWire for the command line and for AI agents. A background engine
    (fw start/stop/status) owns the libtorrent session (frostwire-rlibtorrent 0.2.1) and keeps
    transfers going between commands and across restarts.

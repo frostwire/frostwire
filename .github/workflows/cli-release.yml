@@ -1,0 +1,99 @@
+# Created by Angel Leon (@gubatron)
+# Copyright FrostWire, LLC. SPDX-License-Identifier: MIT
+name: cli release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['fw-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, asset: fw_linux.x86_64, arch: x86_64 }
+          - { os: ubuntu-24.04-arm, asset: fw_linux.arm64, arch: arm64 }
+          - { os: macos-15-intel, asset: fw_macos.x86_64, arch: x86_64 }
+          - { os: macos-15, asset: fw_macos.arm64, arch: arm64 }
+          - { os: windows-latest, asset: fw.exe, arch: x86_64 }
+    name: Build and test ${{ matrix.asset }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: cli
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check release identity
+        run: |
+          version=$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "fw-v$version"
+            test "$(head -1 changelog.txt | cut -d' ' -f1)" = "$version"
+            head -1 changelog.txt | grep -E '^[0-9]+\.[0-9]+\.[0-9]+ [0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          fi
+          echo "FW_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build static Linux executable on native musl
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src rust:alpine sh -ec '
+            apk add --no-cache build-base linux-headers cmake boost-dev openssl-dev openssl-libs-static perl
+            make build
+            file=target/release/fw
+            readelf -d "$file" > /tmp/deps
+            if grep NEEDED /tmp/deps; then exit 1; fi
+          '
+      - name: Build macOS executable with static OpenSSL
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake boost openssl@3
+          make portable-macos
+          test "$(lipo -archs target/release/fw)" = "${{ matrix.arch }}"
+      - name: Build Windows executable with static OpenSSL and CRT
+        if: runner.os == 'Windows'
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install --triplet x64-windows-static \
+            boost-asio boost-crc boost-multi-index boost-optional boost-system boost-variant \
+            boost-pool boost-logic boost-multiprecision boost-ptr-container boost-json openssl
+          export CMAKE_PREFIX_PATH="$VCPKG_INSTALLATION_ROOT/installed/x64-windows-static"
+          export BOOST_ROOT="$CMAKE_PREFIX_PATH" OPENSSL_ROOT_DIR="$CMAKE_PREFIX_PATH"
+          echo 'set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded" CACHE STRING "" FORCE)' > static.cmake
+          echo 'set(static_runtime ON CACHE BOOL "" FORCE)' >> static.cmake
+          export CMAKE_TOOLCHAIN_FILE
+          CMAKE_TOOLCHAIN_FILE="$(cygpath -m "$PWD/static.cmake")"
+          cargo build --release --locked
+          dumpbin=$(find "/c/Program Files/Microsoft Visual Studio" -ipath '*/Hostx64/x64/dumpbin.exe' -print -quit)
+          "$dumpbin" -dependents target/release/fw.exe > imports.txt
+          cat imports.txt
+          if grep -Ei '(msvcp[0-9]|vcruntime|libcrypto|libssl|boost_)' imports.txt; then exit 1; fi
+      - name: Smoke test the standalone file outside the build tree
+        run: |
+          case "$(uname -m)" in
+            arm64|aarch64) arch=arm64 ;;
+            x86_64) arch=x86_64 ;;
+            *) exit 1 ;;
+          esac
+          test "$arch" = "${{ matrix.arch }}"
+          bin=target/release/fw
+          if [[ "$RUNNER_OS" == Windows ]]; then bin=$bin.exe; fi
+          mkdir dist
+          cp "$bin" "dist/${{ matrix.asset }}"
+          cd dist
+          exe="./${{ matrix.asset }}"
+          test "$("$exe" --version)" = "fw $FW_VERSION"
+          "$exe" --home "$RUNNER_TEMP/fw-home" --json status | grep -F '"running":false'
+          "$exe" torrent-info --help
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: cli/dist/${{ matrix.asset }}
+          if-no-files-found: error
