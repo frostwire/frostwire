@@ -31,6 +31,11 @@ import java.lang.ref.WeakReference;
 
 /** Opens the file bound to a transfer row without querying libtorrent on the UI thread. */
 public final class OpenTransferFileClickListener extends ClickAdapter<Context> {
+  /**
+   * Creates a listener for the rows of one screen.
+   *
+   * @param context the screen the files are opened from; held weakly
+   */
   public OpenTransferFileClickListener(Context context) {
     super(context);
   }
