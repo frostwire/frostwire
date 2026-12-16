@@ -267,12 +267,141 @@ def wordpress(version, title, blog):
                 "Check the new WordPress featured image")
     require(post["status"] == "publish" and post["slug"] == slug and post["title"] == title
             and post.get("featured_image"), "Check the WordPress post manually before retrying")
+    require(post["featured_image"].startswith("https://"), "Invalid featured image URL")
+    require(post["URL"].startswith("https://blog.frostwire.com/"), "Unexpected WordPress site")
+    run("curl", "-fsSL", "-o", os.devnull, post["URL"])
+    run("curl", "-fsSL", "-o", os.devnull, post["featured_image"])
     print(post["URL"])
+
+
+def checkout(sha):
+    require(run("git", "rev-parse", "HEAD") == sha and
+            not run("git", "status", "--porcelain", "--", ".", "../.github/workflows/cli-*.yml"),
+            "Release checkout changed. Resume on the clean release commit.")
+
+
+def wait_for_run(workflow, sha, branch, tag_build=False):
+    endpoint = f"actions/workflows/{workflow}/runs?head_sha={sha}&branch={branch}"
+    for attempt in range(30):
+        runs = api(endpoint)["workflow_runs"]
+        matches = [r for r in runs if r["head_sha"] == sha and r["head_branch"] == branch
+                   and r["event"] in (("push",) if tag_build else ("push", "workflow_dispatch", "schedule"))]
+        if matches:
+            job = matches[0]
+            number = str(job["id"])
+            print(f"https://github.com/{REPO}/actions/runs/{number}", flush=True)
+            if job["status"] != "completed":
+                run("gh", "run", "watch", number, "--repo", REPO, "--interval", "30", "--exit-status")
+                job = api("actions/runs/" + number)
+            require(job["conclusion"] == "success", f"Resolve {workflow} run {number} before retrying")
+            if tag_build:
+                verify_run(job, branch, sha)
+            return number
+        if not attempt and not tag_build:
+            require(api("commits/master")["sha"] == sha, "Cannot dispatch checks on a different master")
+            run("gh", "workflow", "run", workflow, "--repo", REPO, "--ref", "master")
+        time.sleep(5)
+    raise SystemExit(f"Missing {workflow} for {branch}. Check GitHub Actions and retry.")
+
+
+def preflight(skip_blog):
+    if not skip_blog:
+        require(wp("")["ID"] == 2359367, "Check WordPress site access")
+        wp("media/?number=1&fields=ID")
+    tools = Path(os.getenv("FROSTWIRE_TOOLS_DIR", Path.home() / "workspace/frostwire-tools"))
+    require((tools / "installer_builders/windows/clean-installer-jdk/release.py").is_file(),
+            "Missing Windows signing helper in frostwire-tools")
+    for tool in ("php", "jq", "jsign", "cargo", "gh", "ssh", "codesign"):
+        require(shutil.which(tool), f"Missing {tool}")
+    run("xcrun", "notarytool", "history", "--keychain-profile",
+        os.getenv("NOTARY_KEYCHAIN_PROFILE") or "frostwire-notary")
+    signer = os.getenv("APP_SIGN_IDENTITY") or "Developer ID Application: FrostWire, LLC (KET68JTS3L)"
+    require(signer in run("security", "find-identity", "-v", "-p", "codesigning"), "Missing Developer ID")
+    if os.getenv("FW_CRATES_CI") == "1":
+        require("CARGO_REGISTRY_TOKEN" in run("gh", "secret", "list", "--repo", REPO, "--json", "name"),
+                "Set CARGO_REGISTRY_TOKEN for GitHub Actions")
+    else:
+        home = Path(os.getenv("CARGO_HOME", Path.home() / ".cargo"))
+        require(os.getenv("CARGO_REGISTRY_TOKEN") or any((home / f).exists() for f in ("credentials.toml", "credentials")),
+                "Configure Cargo registry credentials")
+    cloud = Path(os.getenv("FROSTWIRE_CLOUD_DIR", ROOT.parents[1] / "frostwire-cloud"))
+    require(run("git", "branch", "--show-current", cwd=cloud) == "master" and
+            not run("git", "status", "--porcelain", cwd=cloud), "Check frostwire-cloud master")
+    run("ssh", "-o", "BatchMode=yes", os.getenv("WEBSITE_HOST", "ubuntu@virginia1"),
+        "test -d /mnt/ebs/frostwire-files/frostwire-cloud/.git")
+
+
+def confirm(tag, action):
+    require(input(f"{action}. Type {tag} to confirm: ").strip() == tag, "Stopped by maintainer")
+
+
+def ensure_tags(tag, sha):
+    ref = "refs/tags/" + tag
+    local = run("git", "tag", "--list", tag)
+    require(not local or run("git", "rev-parse", ref) == sha, "Conflicting local tag")
+    missing = []
+    for remote, repo in (("origin", REPO), ("gubatron", "gubatron/frostwire")):
+        url = run("git", "remote", "get-url", "--push", remote).removesuffix(".git")
+        require(url in ("git@github.com:" + repo, "https://github.com/" + repo), "Check release remote " + remote)
+        existing = run("git", "ls-remote", "--refs", remote, ref)
+        require(not existing or existing == sha + "\t" + ref, "Conflicting tag on " + remote)
+        if not existing:
+            missing.append(remote)
+    if missing:
+        require(api("commits/master")["sha"] == sha, "Release commit must match master")
+        confirm(tag, f"Create and push {tag} at {sha}")
+        checkout(sha)
+        if not local:
+            run("git", "tag", tag, sha)
+        for remote in missing:
+            run("git", "push", remote, ref + ":" + ref)
+
+
+def prepare(work, version, tag, title, sha, skip_blog):
+    checkout(sha)
+    # Include drafts. An API failure must never be interpreted as permission to create one.
+    releases = json.loads(gh("list", "--limit", "100", "--json", "tagName,isDraft"))
+    existing = next((r for r in releases if r["tagName"] == tag), None)
+    if existing:
+        require(api("commits/" + tag)["sha"] == sha, "Check out the release tag to resume")
+        if not existing["isDraft"]:
+            confirm(tag, "Resume crate, docs and website publication" + ("" if skip_blog else " and WordPress post"))
+            return "sync"
+    else:
+        preflight(skip_blog)
+        require(not (work / CHECKSUMS).exists(), "Inspect previous signed manifest before retrying")
+        require(not registry_checksum(version), "Crate version already exists")
+        require(api("commits/master")["sha"] == sha, "Start on the current master commit")
+        for workflow in ("cli-ci.yml", "cli-audit.yml"):
+            wait_for_run(workflow, sha, "master")
+        run("make", "release-test", "publish-dry-run")
+        checkout(sha)
+        ensure_tags(tag, sha)
+        number = wait_for_run("cli-release.yml", sha, tag, tag_build=True)
+        checkout(sha)
+        require(api("commits/" + tag)["sha"] == sha, "Remote tag changed")
+        draft(work, tag, title, number, sha)
+    verify_files(work, tag, False)
+    print(gh("view", tag, "--json", "url", "--jq", ".url"))
+    print(f"Review the signed draft and {work / 'blog.html'}", flush=True)
+    confirm(tag, "Publish GitHub release, crate, docs and downloads" + ("" if skip_blog else " and WordPress post"))
+    checkout(sha)
+    return "publish"
+
+
+def verify_install(version):
+    with tempfile.TemporaryDirectory() as dest:
+        run("cargo", "install", "frostwire", "--locked", "--version", "=" + version, "--root", dest,
+            "--target-dir", str(ROOT / "target"))
+        binary = Path(dest) / "bin/fw"
+        require(run(binary, "--version") == "fw " + version, "Incorrect installed fw version")
+        status = json.loads(run(binary, "--home", Path(dest) / "home", "--json", "status"))
+        require(status["ok"], "Installed CLI status failed")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=["preview", "draft", "publish", "sync"])
+    parser.add_argument("phase", choices=["release", "preview", "draft", "publish", "sync"])
     parser.add_argument("--version")
     parser.add_argument("--run")
     parser.add_argument("--skip-blog", action="store_true", help="Keep the generated article as a local draft")
@@ -293,8 +422,10 @@ def main():
         return
     require(args.version == version, f"Confirm with --version {version}")
     sha = run("git", "rev-parse", "HEAD")
-    require(not run("git", "status", "--porcelain", "--", ".", "../.github/workflows/cli-release.yml")
-            and api(f"commits/{tag}")["sha"] == sha, "Use the clean, tagged release checkout")
+    if args.phase == "release":
+        args.phase = prepare(work, version, tag, title, sha, args.skip_blog)
+    checkout(sha)
+    require(api(f"commits/{tag}")["sha"] == sha, "Use the clean, tagged release checkout")
     if args.phase == "draft":
         require(args.run and args.run.isdigit(), "Provide --run ID for the tag build")
         for workflow in ("cli-ci.yml", "cli-audit.yml"):
@@ -307,14 +438,18 @@ def main():
     if args.phase == "publish":
         verify_files(work, tag, False)
         publish_docs(version, sha)
+        checkout(sha)
         print(gh("edit", tag, "--draft=false", "--latest=false"))
     verify_files(work, tag, True)
+    checkout(sha)
     publish_crate(version, sha)
+    verify_install(version)
     if args.phase == "sync":
         publish_docs(version, sha)
     website(version)
     if not args.skip_blog:
         wordpress(version, title, blog)
+    print(f"Verified FrostWire CLI {version} release")
 
 
 if __name__ == "__main__":

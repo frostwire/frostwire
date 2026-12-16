@@ -5,8 +5,7 @@ set -euo pipefail
 tools=${FROSTWIRE_TOOLS_DIR:-"$HOME/workspace/frostwire-tools"}
 signer="$tools/installer_builders/windows/clean-installer-jdk/release.py"
 identity=${APP_SIGN_IDENTITY:-"Developer ID Application: FrostWire, LLC (KET68JTS3L)"}
-# shellcheck disable=SC1091
-source "$tools/installer_builders/macosx/frostwire-dmg-jre/notarytool-auth.sh"
+NOTARY_AUTH_ARGS=(--keychain-profile "${NOTARY_KEYCHAIN_PROFILE:-frostwire-notary}")
 for arch in arm64 x86_64; do
     file="$1/fw_macos.$arch"
     test "$(lipo -archs "$file")" = "$arch"

@@ -32,7 +32,12 @@ build: ## Build fw in release mode (target/release/fw)
 install: ## Install fw into ~/.cargo/bin from this checkout
 	${CARGO_CMD} install --path . --locked
 
+ifneq ($(origin VERSION),command line)
 release: fmt check clippy build test doc ## fmt, check, clippy, build, test, doc
+else
+release: ## Prepare and publish an approved CLI release on the signing Mac
+	python3 scripts/release.py release --version "$$VERSION" $(if $(filter 1,$(SKIP_BLOG)),--skip-blog)
+endif
 
 gates ci: fmt-check check clippy test doc ## Exactly what CI's verify job runs (no source rewrites)
 

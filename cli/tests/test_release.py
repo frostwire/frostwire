@@ -73,9 +73,10 @@ class ReleaseTest(unittest.TestCase):
 
     @patch.dict("os.environ", FW_WORDPRESS_TOKEN="fake")
     @patch("urllib.request.urlopen")
+    @patch.object(release, "run")
     @patch.object(release, "featured_media", return_value=42)
-    def test_blog_post_is_published_once(self, media, request):
-        post = dict(featured_image="cover.png", post_thumbnail={"ID": 42}, status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="https://example.org")
+    def test_blog_post_is_published_once(self, media, command, request):
+        post = dict(featured_image="https://example.org/cover.png", post_thumbnail={"ID": 42}, status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="https://blog.frostwire.com/example")
         request.side_effect = [HTTPError("test", 404, "missing", {}, io.BytesIO(b'{"error":"unknown_post"}')),
                                io.BytesIO(json.dumps(post).encode()), io.BytesIO(json.dumps(post).encode())]
         for _ in range(2):
