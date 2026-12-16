@@ -63,6 +63,10 @@ clippy-security: ## Gate on unwrap/todo/dbg lints in shipped code; report panics
 test: ## All tests: integration (assert_cmd), property, schema snapshot, e2e, doc tests
 	${CARGO_CMD} test --release --all-features --locked
 
+.PHONY: icebridge-interop
+icebridge-interop: build ## Exchange signed search results with the production Java classes on loopback
+	python3 tests/icebridge_interop.py
+
 doc: ## Rustdoc; warnings and broken intra-doc links fail
 	RUSTDOCFLAGS="-D warnings" ${CARGO_CMD} doc --release --all-features --no-deps --locked
 

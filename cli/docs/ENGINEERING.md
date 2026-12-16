@@ -127,3 +127,18 @@ Windows in its own CI. A red `windows` job is a real failure: fix it, never weak
 
 See [skills/release-pipeline.md](../skills/release-pipeline.md). fw is never published to
 crates.io without the maintainer's go-ahead.
+
+
+## IceBridge compatibility
+
+The standard Rust integration tests start real CLI daemons in temporary homes. They cover
+loopback DHT discovery, a three-node forwarding chain, withdrawing listings, invalid identities,
+private torrents, independent web search failures, and a byte comparison after downloading
+the returned magnet. A supplied BitTorrent loopback seed keeps the payload test offline.
+
+Run `make icebridge-interop` in the monorepo to check both directions against FrostWire's
+Java transport and search implementation. This separate check needs Python 3, JDK 27, the
+desktop Gradle dependencies cached locally, and the sibling `icebridge-rs` checkout or
+`ICEBRIDGE_RS_DIR` pointing to it. The harness uses a temporary home and the Java fixture
+under `tools/interop`. Both peers listen on loopback. Java checks the signed CLI response,
+then the CLI must accept Java's result and produce the exact expected magnet.
