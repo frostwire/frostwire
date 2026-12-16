@@ -50,10 +50,34 @@ jobs:
             readelf -d "$file" > /tmp/deps
             if grep NEEDED /tmp/deps; then exit 1; fi
           '
+      - name: Apple Silicon dependencies
+        if: matrix.asset == 'fw_macos.arm64'
+        run: brew install cmake boost openssl@3
+      # Homebrew no longer provides Intel bottles. libtorrent only needs the Boost headers.
+      - name: Intel Mac dependencies
+        if: matrix.asset == 'fw_macos.x86_64'
+        working-directory: ${{ runner.temp }}
+        run: |
+          export MACOSX_DEPLOYMENT_TARGET=11.0
+          cmake --version
+          curl --retry 3 -fsSL https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.bz2 -o boost.tar.bz2
+          echo '5c1d40cb8e19adbf740a4ec2da35b3e58f3f5804b1dce44deb53df72193cbc6c  boost.tar.bz2' | shasum -a 256 -c -
+          tar -xjf boost.tar.bz2 boost_1_92_0/boost
+          curl --retry 3 -fsSL https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz -o ssl.tar.gz
+          echo '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  ssl.tar.gz' | shasum -a 256 -c -
+          tar -xzf ssl.tar.gz
+          cd openssl-3.5.10
+          ./Configure darwin64-x86_64-cc no-shared no-tests --prefix="$RUNNER_TEMP/ssl" --libdir=lib
+          make -j4 build_libs
+          make install_dev
+          {
+            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
+            echo "OPENSSL_ROOT_DIR=$RUNNER_TEMP/ssl"
+            echo "BOOST_ROOT=$RUNNER_TEMP/boost_1_92_0"
+          } >> "$GITHUB_ENV"
       - name: Build macOS executable with static OpenSSL
         if: runner.os == 'macOS'
         run: |
-          brew install cmake boost openssl@3
           make portable-macos
           test "$(lipo -archs target/release/fw)" = "${{ matrix.arch }}"
       - name: Build Windows executable with static OpenSSL and CRT

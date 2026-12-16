@@ -220,8 +220,9 @@ def wordpress(version, title, blog):
                                     timeout=30) as response:
             post = json.load(response)
     except urllib.error.HTTPError as error:
-        if error.code != 404 or json.load(error).get("error") != "unknown_post":
-            raise
+        with error:
+            if error.code != 404 or json.load(error).get("error") != "unknown_post":
+                raise
         data = urllib.parse.urlencode(dict(title=title, content=blog, slug=slug, status="publish")).encode()
         with urllib.request.urlopen(urllib.request.Request(POSTS + "new", data, headers), timeout=30) as response:
             post = json.load(response)

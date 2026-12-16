@@ -134,7 +134,8 @@ help tasks: ## Show this help message
 .PHONY: portable-macos
 portable-macos: ## Build fw without Homebrew runtime dependencies
 	mkdir -p target/static
-	cp -f "$$(brew --prefix openssl@3)"/lib/libssl.a "$$(brew --prefix openssl@3)"/lib/libcrypto.a target/static/
+	prefix="$${OPENSSL_ROOT_DIR:-$$(brew --prefix openssl@3)}" && \
+	    cp -f "$$prefix/lib/libssl.a" "$$prefix/lib/libcrypto.a" target/static/
 	${CARGO_CMD} rustc --release --locked --bin fw -- -L native=$(CURDIR)/target/static
 	codesign --force -s - target/release/fw
 	otool -L target/release/fw > target/fw-libraries.txt
@@ -142,7 +143,7 @@ portable-macos: ## Build fw without Homebrew runtime dependencies
 
 .PHONY: release-test release-preview release-draft release-publish release-sync
 release-test: ## Test release tooling offline
-	python3 -B -m unittest discover -s tests -p test_release.py
+	python3 -B -m unittest discover -s tests -p 'test_*.py'
 release-preview: ## Preview the blog and GitHub notes without publishing
 	python3 scripts/release.py preview
 release-draft: ## Sign the tagged CI artifacts and draft a release (VERSION=... RUN=...)
