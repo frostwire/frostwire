@@ -174,3 +174,27 @@ fn default_download_directories() {
     ]);
     assert!(home.path().join("test.torrent").is_file());
 }
+
+#[test]
+fn unavailable_download_folders_report_io_errors_without_falling_back() {
+    let home = TestHome::bare();
+    let server = HttpServer::start();
+    server.add("/data.bin", Page::new("application/octet-stream", body()));
+    let downloads = home.path().join("Downloads");
+    std::fs::create_dir(&downloads).unwrap();
+    let blocked = downloads.join("Torrents");
+    std::fs::write(&blocked, b"keep me").unwrap();
+    let url = server.url("/data.bin");
+    let (error, code) = home.err(&["get", &url, "--name", "album.TORRENT"]);
+    assert_eq!(code, 7, "{error}");
+    assert!(!downloads.join("FrostWire/album.TORRENT").exists());
+    let (error, code) = home.err(&["create-torrent", blocked.to_str().unwrap()]);
+    assert_eq!(code, 7, "{error}");
+    assert_eq!(std::fs::read(blocked).unwrap(), b"keep me");
+
+    let folder = downloads.join("FrostWire");
+    std::fs::create_dir_all(folder.join("data.bin.part")).unwrap();
+    let (error, code) = home.err(&["get", &url]);
+    assert_eq!(code, 7, "{error}");
+    assert!(!folder.join("data.bin").exists());
+}
