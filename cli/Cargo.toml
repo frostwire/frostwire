@@ -1,6 +1,6 @@
 [package]
 name = "frostwire"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.100"
 authors = ["Angel Leon <gubatron@gmail.com>"]
@@ -27,7 +27,7 @@ clap = { version = "4.5", features = ["derive", "env", "wrap_help"] }
 dirs = "7"
 flate2 = "1.1"
 getrandom = "0.4.4"
-icebridge-rs = "0.0.2"
+icebridge-rs = { version = "0.0.2", features = ["dht"] }
 if-addrs = "0.16.0"
 rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.2.1" }
 schemars = "1"

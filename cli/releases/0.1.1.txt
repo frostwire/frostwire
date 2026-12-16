@@ -1,8 +1,8 @@
-Introducing FrostWire CLI 0.1.0, built for AI agents and the next generation of BitTorrent clients
+Introducing FrostWire CLI 0.1.1, built for AI agents and the next generation of BitTorrent clients
 
 For years, when we sat down to design a FrostWire feature, we could picture someone on the other side of the screen. This time, the first user we designed for might never see a screen at all.
 
-Today we’re releasing FrostWire CLI 0.1.0, our first command-line client. We call it `fw`. We designed it first for AI agents. Along the way, we made it possible for anyone building a BitTorrent client to use FrostWire as the backend. That includes us.
+Today we’re releasing FrostWire CLI 0.1.1, our first command-line client. We call it `fw`. We designed it first for AI agents. Along the way, we made it possible for anyone building a BitTorrent client to use FrostWire as the backend. That includes us.
 
 ## What would you ask your agent to do?
 
@@ -37,7 +37,7 @@ Those are two clients we’d like to build. What ships today is the foundation f
 
 ## What about IceBridge?
 
-In 0.1.0, `fw search` queries web search engines when you ask it to. You can create an IceBridge identity with `fw icebridge identity --create` and inspect it with `fw icebridge identity`. Joining the IceBridge network, searching it and serving other peers as a background node are still on our roadmap.
+In 0.1.1, `fw search` queries web search engines when you ask it to. You can create an IceBridge identity with `fw icebridge identity --create` and inspect it with `fw icebridge identity`. Joining the IceBridge network, searching it and serving other peers as a background node are still on our roadmap.
 
 ## Try the first release
 

@@ -1,6 +1,6 @@
 # fw roadmap
 
-Milestone 1 (this crate, 0.1.0) ships the following: the engine and its lifecycle; downloads from
+Milestone 1 (this crate, 0.1.1) ships the following: the engine and its lifecycle; downloads from
 magnets, info hashes, .torrent files and URLs; transfers, pause, resume and rmtransfer; torrent
 creation and seeding; magnet tools; video and audio downloads; settings; VPN detection and
 VPN-Drop protection; I2P through an external router; the IceBridge identity; search with two

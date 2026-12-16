@@ -28,7 +28,7 @@ After explicit approval for the version, from a clean CLI checkout on master, ru
 
 ```sh
 cd cli
-make release VERSION=0.1.0
+make release VERSION=0.1.1
 ```
 
 Include `SKIP_BLOG=1` unless publication of the article was approved too. Bare
