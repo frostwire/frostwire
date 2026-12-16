@@ -40,12 +40,12 @@ CI for the release commit must be green on every job (`gh run list --commit <sha
 ## Phase 3: publish (maintainer go-ahead only)
 
 ```sh
-git tag fw-v<version> && git push origin fw-v<version> && git push gubatron fw-v<version>
+make release VERSION=X.Y.Z SKIP_BLOG=1
 ```
 
-Follow [docs/RELEASE.md](../docs/RELEASE.md) for signing, public release, Cargo publication,
-documentation, website and blog. Use `make release-publish` after draft review. Use
-`SKIP_BLOG=1` unless the maintainer approves the post. Verify all destinations on a sync.
+Prepare the versioned story and PNG before tagging. Omit SKIP_BLOG only with approval
+for the post. Follow [docs/RELEASE.md](../docs/RELEASE.md) for prerequisites, tag and
+draft review, signing, publication and recovery. Verify all destinations on a sync.
 
 ## Phase 4: verify
 

@@ -17,6 +17,44 @@ The builds check runtime dependencies, version, help and offline JSON status. On
 rename the file to `fw`, run `chmod +x fw` and put it on PATH. Using I2P still requires a
 router with SAM enabled. Some media formats may need external processing tools.
 
+## One command on the signing Mac
+
+Prepare and commit `releases/X.Y.Z.txt` and a matching `releases/X.Y.Z.png`. The image
+is public in the repository. The tagged PNG appears in GitHub release notes and WordPress
+imports it into the media library as the featured image. Keep it out of the crate and
+the signed binary manifest. Run the engineering gates and review the local previews first.
+
+After explicit approval for the version, from a clean CLI checkout on master, run
+
+```sh
+cd cli
+make release VERSION=0.1.0
+```
+
+Include `SKIP_BLOG=1` unless publication of the article was approved too. Bare
+`make release` still runs local development checks. Only a command-line VERSION
+selects the publishing flow.
+
+Set up the tools and access listed below. Store the WordPress.com OAuth token as a
+generic password in macOS Keychain under the service `frostwire-cli-wordpress` or
+supply `FW_WORDPRESS_TOKEN` via a secret manager. It needs media and publishing
+access on the official blog. The Apple notary profile defaults to `frostwire-notary`.
+Use `NOTARY_KEYCHAIN_PROFILE` to select another profile. Connect the DigiCert token
+before starting. A credential presence check cannot prove signing or upload permission.
+
+The command checks prerequisites, waits for CLI CI and audit on the exact commit,
+dispatches missing checks, and rehearses packaging. Type the displayed tag to push it
+to both repositories. Keep master and this checkout on that commit while Actions builds.
+Review the signed draft and blog preview before typing the tag again to publish.
+After publication it checks the registry archive and installs the exact version in a
+temporary prefix for version and JSON status checks.
+
+Rerun the same command on the same commit after an interruption. It reuses matching
+tags, the tag push run, an existing draft or public release, and the saved WordPress
+attachment ID. Keep `.release/fw-vX.Y.Z/`. A conflicting tag, missing signed manifest
+on a draft, or mismatched downloads requires manual inspection. If an upload stopped
+before its ID was saved, check the WordPress media library before retrying.
+
 ## Rehearse without publishing
 
 Run `make release-test release-preview` from cli with Python 3.11 or newer. Review
@@ -24,7 +62,7 @@ Run `make release-test release-preview` from cli with Python 3.11 or newer. Revi
 `gh workflow run cli-release.yml --ref master` and inspect the artifacts. Manual builds
 cannot be promoted by the draft command.
 
-## Release checklist
+## Individual steps and recovery
 
 1. Follow [the release skill](../skills/release-pipeline.md) for gates and maintainer
    approval. Match Cargo.toml and Cargo.lock. Start changelog.txt with `X.Y.Z YYYY-MM-DD`.
@@ -36,7 +74,7 @@ cannot be promoted by the draft command.
    The pipeline never creates tags. Run `make publish-dry-run` before tagging.
 3. On the clean tagged checkout, use an authenticated `gh`, jq, the FrostWire Developer ID
    identity, the Apple notary keychain profile and the DigiCert token with jsign and SafeNet.
-   The sibling frostwire-tools checkout supplies the same signing helpers used by Telluride.
+   The sibling frostwire-tools checkout supplies the Windows signing helper.
    Override its location with `FROSTWIRE_TOOLS_DIR`. Run
    `make release-draft VERSION=X.Y.Z RUN=123456`. Review the GitHub draft. Keep the local
    `.release/fw-vX.Y.Z/SHA256SUMS.txt` until deployment is complete. If draft creation fails
