@@ -3,3 +3,4 @@
 /fuzz/artifacts/
 /fuzz/coverage/
 *.profraw
+/.release/

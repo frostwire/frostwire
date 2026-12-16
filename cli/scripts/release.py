@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+# Created by Angel Leon (@gubatron)
+# Copyright FrostWire, LLC. SPDX-License-Identifier: MIT
+"""Prepare, sign and publish a tagged fw release from the maintainer's Mac."""
+import argparse
+import datetime
+import hashlib
+import html
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = "frostwire/frostwire"
+ASSETS = ("fw.exe", "fw_macos.arm64", "fw_macos.x86_64", "fw_linux.arm64", "fw_linux.x86_64")
+CHECKSUMS = "SHA256SUMS.txt"
+DOWNLOADS = "https://www.frostwire.com/downloads"
+POSTS = "https://public-api.wordpress.com/rest/v1.1/sites/2359367/posts/"
+CONFIG = "com/frostwire/www/includes/config.php"
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def run(*args, cwd=ROOT):
+    env = os.environ.copy()
+    env.pop("FW_WORDPRESS_TOKEN", None)
+    return subprocess.check_output(args, cwd=cwd, text=True, env=env).strip()
+
+
+def gh(*args):
+    return run("gh", "release", *args, "--repo", REPO)
+
+
+def api(path):
+    return json.loads(run("gh", "api", f"repos/{REPO}/{path}"))
+
+
+def notes(version, changelog, article, preview=False):
+    header, body = changelog.split("\n", 1)
+    if not (preview and header == f"UNRELEASED {version}"):
+        name, date = header.split()
+        require(name == version and str(datetime.date.fromisoformat(date)) == date,
+                "Expected VERSION YYYY-MM-DD at the top of changelog.txt")
+    section = re.split(r"(?m)^\d+\.\d+\.\d+ ", body, maxsplit=1)[0].rstrip()
+    require(section.startswith(" - "), "Missing changelog entries")
+    title, *paragraphs = article.strip().split("\n\n")
+    require(version in title and paragraphs, "Write a version-specific title and release story")
+    url = f"https://github.com/{REPO}/releases/tag/fw-v{version}"
+    blog = "\n".join(f"<p>{html.escape(p)}</p>" for p in paragraphs)
+    blog += f'<p><a href="{DOWNLOADS}#fw">Download FrostWire CLI</a> · <a href="{url}">Full changelog and checksums</a></p>'
+    markdown = "\n\n".join(paragraphs) + f"\n\n[Downloads]({DOWNLOADS}#fw) · [CLI guide](https://github.com/{REPO}/tree/fw-v{version}/cli)\n\n## Changelog\n\n" + section + "\n"
+    return title, markdown, blog
+
+
+def checksums(folder):
+    lines = []
+    for name in ASSETS:
+        path = folder / name
+        require(path.is_file() and not path.is_symlink() and path.stat().st_size > 0, f"Missing {name}")
+        with path.open("rb") as stream:
+            lines.append(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {name}\n")
+    return "".join(lines)
+
+
+def verify_run(data, tag, sha):
+    require(data["path"] == ".github/workflows/cli-release.yml" and data["event"] == "push"
+            and data["head_sha"] == sha and data["head_branch"] == tag
+            and data["conclusion"] == "success", "Expected the successful release run for this tag and HEAD")
+
+
+def draft(work, tag, title, run_id, sha):
+    require(not (work / CHECKSUMS).exists(), "A signed manifest exists. Inspect the draft before retrying.")
+    verify_run(api(f"actions/runs/{int(run_id)}"), tag, sha)
+    with tempfile.TemporaryDirectory(dir=work) as temp:
+        dist = Path(temp) / "dist"
+        dist.mkdir()
+        run("gh", "run", "download", run_id, "--repo", REPO, "--dir", temp)
+        for asset in ASSETS:
+            src = Path(temp) / asset / asset
+            require(src.is_file() and not src.is_symlink(), f"Missing CI artifact {asset}")
+            shutil.copyfile(src, dist / asset)
+            (dist / asset).chmod(0o755)
+        print(run("bash", "scripts/sign-release.sh", dist))
+        (dist / CHECKSUMS).write_text(checksums(dist))
+        shutil.copyfile(dist / CHECKSUMS, work / CHECKSUMS)
+        print(gh("create", tag, "--draft", "--verify-tag", "--latest=false", "--title", title,
+                 "--notes-file", work / "release.md", *(dist / name for name in (*ASSETS, CHECKSUMS))))
+
+
+def verify_files(work, tag, public):
+    details = json.loads(gh("view", tag, "--json", "isDraft,isPrerelease,assets"))
+    require(details["isDraft"] != public and not details["isPrerelease"], "Unexpected publication state")
+    require(sorted(a["name"] for a in details["assets"]) == sorted((*ASSETS, CHECKSUMS)),
+            "Unexpected release files")
+    with tempfile.TemporaryDirectory(dir=work) as temp:
+        gh("download", tag, "--dir", temp)
+        files = Path(temp)
+        require(checksums(files) == (files / CHECKSUMS).read_text() == (work / CHECKSUMS).read_text(),
+                "Downloads differ from signed files")
+
+
+def update_config(source, version):
+    pattern = r"(?m)^\$FW_CLI_VERSION = '([^']*)';$"
+    found = re.findall(pattern, source)
+    require(len(found) == 1, "Expected one CLI version in website config")
+    if found[0]:
+        require(tuple(map(int, found[0].split("."))) <= tuple(map(int, version.split("."))),
+                "Refusing to downgrade the website")
+    return re.sub(pattern, f"$FW_CLI_VERSION = '{version}';", source)
+
+
+def website(version):
+    cloud = Path(os.getenv("FROSTWIRE_CLOUD_DIR", ROOT.parents[1] / "frostwire-cloud"))
+    def git(*args):
+        return run("git", *args, cwd=cloud)
+    require(git("branch", "--show-current") == "master" and not git("status", "--porcelain"),
+            "Use a clean frostwire-cloud master")
+    git("fetch", "origin")
+    git("merge", "--ff-only", "origin/master")
+    require(git("rev-parse", "HEAD") == git("rev-parse", "origin/master"), "Unpushed cloud commits")
+    config = cloud / CONFIG
+    old = config.read_text()
+    new = update_config(old, version)
+    if old != new:
+        config.write_text(new)
+        try:
+            run("php", "-l", CONFIG, cwd=cloud)
+            run("bash", "tests/www/run_tests.sh", "unit", cwd=cloud)
+        except subprocess.CalledProcessError as error:
+            config.write_text(old)
+            raise SystemExit(error.output) from error
+        git("commit", "-m", f"[www] Offer FrostWire CLI {version}", "--", CONFIG)
+        git("push", "origin", "master")
+    run("ssh", os.getenv("WEBSITE_HOST", "ubuntu@virginia1"),
+        "cd /mnt/ebs/frostwire-files/frostwire-cloud && git fetch origin && git merge --ff-only origin/master")
+    page = run("curl", "-fsSL", DOWNLOADS)
+    require(f"/releases/tag/fw-v{version}\"" in page and page.count("/download/?tool=fw-") == 5,
+            "Check the deployed downloads page, then retry sync")
+
+
+def wordpress(version, title, blog):
+    slug = "frostwire-cli-" + version.replace(".", "-")
+    headers = {"Authorization": "Bearer " + os.environ["FW_WORDPRESS_TOKEN"]}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(POSTS + "slug:" + slug, headers=headers),
+                                    timeout=30) as response:
+            post = json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code != 404 or json.load(error).get("error") != "unknown_post":
+            raise
+        data = urllib.parse.urlencode(dict(title=title, content=blog, slug=slug, status="publish")).encode()
+        with urllib.request.urlopen(urllib.request.Request(POSTS + "new", data, headers), timeout=30) as response:
+            post = json.load(response)
+    require(post["status"] == "publish" and post["slug"] == slug and post["title"] == title,
+            "Check the WordPress post manually before retrying")
+    print(post["URL"])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("phase", choices=["preview", "draft", "publish", "sync"])
+    parser.add_argument("--version")
+    parser.add_argument("--run")
+    args = parser.parse_args()
+    version = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
+    require(re.fullmatch(r"\d+\.\d+\.\d+", version), "Expected a stable version")
+    tag = "fw-v" + version
+    work = ROOT / ".release" / tag
+    work.mkdir(parents=True, exist_ok=True)
+    title, markdown, blog = notes(version, (ROOT / "changelog.txt").read_text(),
+                                  (ROOT / "releases" / f"{version}.txt").read_text(), args.phase == "preview")
+    (work / "release.md").write_text(markdown)
+    (work / "blog.html").write_text(blog)
+    print(title, work)
+    if args.phase == "preview":
+        return
+    require(args.version == version, f"Confirm with --version {version}")
+    sha = run("git", "rev-parse", "HEAD")
+    require(not run("git", "status", "--porcelain", "--", ".", "../.github/workflows/cli-release.yml")
+            and api(f"commits/{tag}")["sha"] == sha, "Use the clean, tagged release checkout")
+    if args.phase == "draft":
+        require(args.run and args.run.isdigit(), "Provide --run ID for the tag build")
+        for workflow in ("cli-ci.yml", "cli-audit.yml"):
+            runs = api(f"actions/workflows/{workflow}/runs?head_sha={sha}&branch=master")["workflow_runs"]
+            require(runs and runs[0]["conclusion"] == "success", f"Run {workflow} successfully on {sha}")
+        draft(work, tag, title, args.run, sha)
+        return
+    require(os.getenv("FW_WORDPRESS_TOKEN"), "Set FW_WORDPRESS_TOKEN before publishing")
+    if args.phase == "publish":
+        verify_files(work, tag, False)
+        print(gh("edit", tag, "--draft=false", "--latest=false"))
+    verify_files(work, tag, True)
+    website(version)
+    wordpress(version, title, blog)
+
+
+if __name__ == "__main__":
+    main()

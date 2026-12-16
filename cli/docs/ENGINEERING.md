@@ -16,6 +16,7 @@ warnings, tests on the platforms we ship, an independent review, coverage floors
 | Rustdoc (`-D warnings`, `missing_docs = deny`, doc tests) | `make doc` (+ doc tests in `make test`) | cli / verify |
 | MSRV 1.100 (latest stable; raised with each stable until the first release) | `make msrv` | cli / msrv |
 | Coverage floor | `make coverage` | cli / coverage |
+| [Release tooling](RELEASE.md) | `make release-test` | cli / verify (Linux) |
 | Packaging | `make package-check` | cli / package |
 | Fuzz corpus replay | `make fuzz-replay` | cli / fuzz-replay |
 | Time-boxed fuzzing (300 s per target) | `make fuzz TARGET=...` | cli fuzz (weekly) |

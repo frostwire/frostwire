@@ -1,0 +1,105 @@
+# Created by Angel Leon (@gubatron)
+# Copyright FrostWire, LLC. SPDX-License-Identifier: MIT
+"""Offline tests for the maintainer's release tooling."""
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.parse import parse_qs
+
+from scripts import release
+
+
+class ReleaseTest(unittest.TestCase):
+    def test_only_current_changelog_and_escaped_article(self):
+        changes = "1.2.0 2026-12-16\n - feature: current\n1.1.0 2026-11-01\n - fix: older"
+        article = "FrostWire 1.2.0\n\nTry fw download <magnet>"
+        _, notes, blog = release.notes("1.2.0", changes, article)
+        self.assertIn("current", notes)
+        self.assertNotIn("older", notes)
+        self.assertIn("&lt;magnet&gt;", blog)
+        self.assertIn("releases/tag/fw-v1.2.0", blog)
+        for header in ("UNRELEASED 1.2.0", "1.1.0 2026-12-16"):
+            with self.assertRaises(SystemExit):
+                release.notes("1.2.0", header + "\n - feature: current", article)
+
+    def test_only_successful_tag_build_of_exact_commit(self):
+        run = dict(path=".github/workflows/cli-release.yml", head_branch="fw-v1.2.0",
+                   head_sha="abc", event="push", conclusion="success")
+        release.verify_run(run, "fw-v1.2.0", "abc")
+        for key in run:
+            with self.subTest(key=key), self.assertRaises(SystemExit):
+                release.verify_run({**run, key: "other"}, "fw-v1.2.0", "abc")
+
+    def test_site_change_is_scoped_and_repeatable(self):
+        config = "$FW_CLI_VERSION = '';\n$TELLURIDE_BUILD = '52';\n"
+        new = release.update_config(config, "1.10.0")
+        self.assertEqual(new, config.replace("''", "'1.10.0'"))
+        self.assertEqual(new, release.update_config(new, "1.10.0"))
+        for bad in ("", new, config * 2):
+            with self.assertRaises(SystemExit):
+                release.update_config(bad, "1.9.0")
+
+    def test_downloads_must_match_local_signed_files_even_if_checksums_replaced(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            def fixtures(path):
+                for name in release.ASSETS:
+                    (path / name).write_bytes(name.encode())
+                (path / release.CHECKSUMS).write_text(release.checksums(path))
+            with self.assertRaises(SystemExit):
+                release.checksums(work)
+            fixtures(work)
+            def github(action, *args):
+                if action == "view":
+                    return json.dumps(dict(isDraft=True, isPrerelease=False,
+                                           assets=[dict(name=n) for n in (*release.ASSETS, release.CHECKSUMS)]))
+                self.assertEqual(action, "download")
+                dest = Path(args[-1])
+                fixtures(dest)
+                if modified:
+                    (dest / "fw.exe").write_bytes(b"different")
+                    (dest / release.CHECKSUMS).write_text(release.checksums(dest))
+            with patch.object(release, "gh", github):
+                modified = False
+                release.verify_files(work, "fw-v1.2.0", False)
+                modified = True
+                with self.assertRaises(SystemExit):
+                    release.verify_files(work, "fw-v1.2.0", False)
+
+    @patch.dict("os.environ", FW_WORDPRESS_TOKEN="fake")
+    @patch("urllib.request.urlopen")
+    def test_blog_post_is_published_once(self, request):
+        post = dict(status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="https://example.org")
+        request.side_effect = [HTTPError("test", 404, "missing", {}, io.BytesIO(b'{"error":"unknown_post"}')),
+                               io.BytesIO(json.dumps(post).encode()), io.BytesIO(json.dumps(post).encode())]
+        for _ in range(2):
+            release.wordpress("1.2.0", "New fw", "body")
+        calls = [call.args[0] for call in request.call_args_list]
+        self.assertEqual(["GET", "POST", "GET"], [req.get_method() for req in calls])
+        self.assertEqual(["publish"], parse_qs(calls[1].data.decode())["status"])
+        self.assertEqual(release.POSTS + "new", calls[1].full_url)
+
+    @patch("scripts.release.run")
+    def test_website_deploys_only_cli_version_after_tests(self, command):
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", FROSTWIRE_CLOUD_DIR=folder):
+            config = Path(folder) / release.CONFIG
+            config.parent.mkdir(parents=True)
+            config.write_text("$FW_CLI_VERSION = '';\n")
+            def fake(*args, **kwargs):
+                if args[0] == "curl":
+                    return '/releases/tag/fw-v1.2.0"' + "/download/?tool=fw-" * 5
+                if args[1] == "branch":
+                    return "master"
+                return ""
+            command.side_effect = fake
+            release.website("1.2.0")
+            self.assertEqual(config.read_text(), "$FW_CLI_VERSION = '1.2.0';\n")
+            calls = [item.args[:2] for item in command.call_args_list]
+            self.assertLess(calls.index(("bash", "tests/www/run_tests.sh")), calls.index(("git", "push")))
+            command.reset_mock()
+            release.website("1.2.0")
+            self.assertNotIn(("git", "push"), [item.args[:2] for item in command.call_args_list])

@@ -45,6 +45,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: cli
+      - name: Offline release tooling tests
+        if: runner.os == 'Linux'
+        run: make release-test
       - run: make fmt-check
       - run: make check
       - run: make clippy
@@ -68,9 +71,11 @@ jobs:
             boost-asio boost-crc boost-multi-index boost-optional boost-system boost-variant \
             boost-pool boost-logic boost-multiprecision boost-ptr-container boost-json openssl
           root="$VCPKG_INSTALLATION_ROOT/installed/$VCPKG_TRIPLET"
-          echo "CMAKE_PREFIX_PATH=$root" >> "$GITHUB_ENV"
-          echo "BOOST_ROOT=$root" >> "$GITHUB_ENV"
-          echo "OPENSSL_ROOT_DIR=$root" >> "$GITHUB_ENV"
+          {
+            echo "CMAKE_PREFIX_PATH=$root"
+            echo "BOOST_ROOT=$root"
+            echo "OPENSSL_ROOT_DIR=$root"
+          } >> "$GITHUB_ENV"
       - run: rustup toolchain install stable --profile minimal --component clippy
       - uses: Swatinem/rust-cache@v2
         with:

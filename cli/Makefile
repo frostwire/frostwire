@@ -139,3 +139,15 @@ portable-macos: ## Build fw without Homebrew runtime dependencies
 	codesign --force -s - target/release/fw
 	otool -L target/release/fw > target/fw-libraries.txt
 	@if tail -n +2 target/fw-libraries.txt | grep -Ev '^[[:space:]]+(/usr/lib/|/System/Library/)'; then exit 1; fi
+
+.PHONY: release-test release-preview release-draft release-publish release-sync
+release-test: ## Test release tooling offline
+	python3 -B -m unittest discover -s tests -p test_release.py
+release-preview: ## Preview the blog and GitHub notes without publishing
+	python3 scripts/release.py preview
+release-draft: ## Sign the tagged CI artifacts and draft a release (VERSION=... RUN=...)
+	python3 scripts/release.py draft --version "$(VERSION)" --run "$(RUN)"
+release-publish: ## Verify and publish the draft, update downloads and blog (VERSION=...)
+	python3 scripts/release.py publish --version "$(VERSION)"
+release-sync: ## Retry the website and blog for a public release (VERSION=...)
+	python3 scripts/release.py sync --version "$(VERSION)"

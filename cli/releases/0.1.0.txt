@@ -1,0 +1,9 @@
+FrostWire CLI 0.1.0 brings peer-to-peer sharing to the terminal
+
+A training run just finished on one machine. How do you get the checkpoint to the other machines that need it? With FrostWire CLI, start the engine with fw start, then run fw create-torrent ./checkpoint --seed. Send the magnet link to a teammate or another agent. On the receiving machine, start the engine and run fw download "$MAGNET" --wait. As peers finish downloading, they can help distribute the next copy.
+
+This first release gives scripts the same controls you use at the prompt. Run fw --json transfers to read progress or fw --json watch to react to transfer events. The background engine keeps working when your terminal closes. You can pause a download, select individual files or set an upload limit without restarting it.
+
+Use fw search to find torrents, fw get to resume an HTTP download and fw video to save a video from a supported page. For BitTorrent, fw vpn reports the detected connection. If you already run an I2P router with SAM enabled, fw i2p start lets you choose I2P peers for a transfer with --network i2p.
+
+Download the executable for your platform and verify it against SHA256SUMS.txt. On macOS or Linux, rename it to fw, run chmod +x fw and try ./fw --help. On Windows, open PowerShell in the download folder and run .\fw.exe --help.

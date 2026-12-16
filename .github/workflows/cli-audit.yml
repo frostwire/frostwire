@@ -5,9 +5,9 @@ name: cli audit
 on:
   push:
     branches: [master]
-    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', '.github/workflows/cli-audit.yml']
+    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', 'cli/changelog.txt', '.github/workflows/cli-audit.yml']
   pull_request:
-    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', '.github/workflows/cli-audit.yml']
+    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', 'cli/changelog.txt', '.github/workflows/cli-audit.yml']
   schedule:
     - cron: "41 5 * * *"
   workflow_dispatch:

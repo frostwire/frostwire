@@ -44,6 +44,13 @@ cargo publish --locked          # from cli/, on the pushed commit
 git tag fw-v<version> && git push origin fw-v<version> && git push gubatron fw-v<version>
 ```
 
+## Binary distribution
+
+Follow [docs/RELEASE.md](../docs/RELEASE.md) for the CI matrix, signing, GitHub draft,
+downloads catalog and WordPress post. Preview the versioned release article before tagging.
+The binary pipeline is independent of crates.io. Every tag and public release still needs
+explicit maintainer approval.
+
 ## Phase 4: verify
 
 - `cargo install frostwire --locked` in a clean environment; `fw --version`, `fw --json status`.

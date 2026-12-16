@@ -15,6 +15,8 @@ License: MIT, see [LICENSE](LICENSE) (the FrostWire apps in this repository are 
 
 ## Install
 
+See [binary releases](docs/RELEASE.md) for the five standalone builds and release checklist.
+
 Building needs a C++ toolchain, CMake, Boost headers and OpenSSL (for libtorrent):
 
 ```sh
