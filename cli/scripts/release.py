@@ -26,7 +26,8 @@ REPO = "frostwire/frostwire"
 ASSETS = ("fw.exe", "fw_macos.arm64", "fw_macos.x86_64", "fw_linux.arm64", "fw_linux.x86_64")
 CHECKSUMS = "SHA256SUMS.txt"
 DOWNLOADS = "https://www.frostwire.com/downloads"
-POSTS = "https://public-api.wordpress.com/rest/v1.1/sites/2359367/posts/"
+SITE = "https://public-api.wordpress.com/rest/v1.1/sites/2359367/"
+POSTS = SITE + "posts/"
 CONFIG = "com/frostwire/www/includes/config.php"
 
 
@@ -49,6 +50,10 @@ def api(path):
     return json.loads(run("gh", "api", f"repos/{REPO}/{path}"))
 
 
+def cover(version):
+    return f"https://raw.githubusercontent.com/{REPO}/fw-v{version}/cli/releases/{version}.png"
+
+
 def notes(version, changelog, article, preview=False):
     header, body = changelog.split("\n", 1)
     if not (preview and header == f"UNRELEASED {version}"):
@@ -63,6 +68,7 @@ def notes(version, changelog, article, preview=False):
     blog = "\n".join(f"<p>{html.escape(p)}</p>" for p in paragraphs)
     blog += f'<p><a href="{DOWNLOADS}#fw">Download FrostWire CLI</a> · <a href="{url}">Full changelog and checksums</a></p>'
     markdown = "\n\n".join(paragraphs) + f"\n\n[Downloads]({DOWNLOADS}#fw) · [CLI guide](https://github.com/{REPO}/tree/fw-v{version}/cli)\n\n## Changelog\n\n" + section + "\n"
+    markdown = f"![FrostWire CLI {version}]({cover(version)})\n\n" + markdown
     return title, markdown, blog
 
 
@@ -212,22 +218,55 @@ def website(version):
             "Check the deployed downloads page, then retry sync")
 
 
+def wp_token():
+    token = os.getenv("FW_WORDPRESS_TOKEN")
+    if not token:
+        try:
+            token = run("security", "find-generic-password", "-s", "frostwire-cli-wordpress", "-w")
+        except (FileNotFoundError, subprocess.CalledProcessError):
+            raise SystemExit("Set FW_WORDPRESS_TOKEN or add frostwire-cli-wordpress in Keychain") from None
+    require(token, "Empty WordPress token")
+    return token
+
+
+def wp(path, fields=None):
+    data = urllib.parse.urlencode(fields).encode() if fields else None
+    req = urllib.request.Request(SITE + path, data, {"Authorization": "Bearer " + wp_token()})
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return json.load(response)
+
+
+def featured_media(version, slug):
+    # Persist the attachment ID across retries after an interrupted post request.
+    work = ROOT / ".release" / ("fw-v" + version)
+    marker = work / "wordpress-media"
+    if marker.exists():
+        media = wp("media/" + str(int(marker.read_text())))
+    else:
+        result = wp("media/new", {"media_urls[0]": cover(version), "attrs[0][title]": slug,
+                                  "attrs[0][alt]": f"FrostWire CLI {version} on a CRT monitor"})
+        require(not result.get("media_errors") and len(result["media"]) == 1, "Check WordPress media upload")
+        media = result["media"][0]
+        marker.write_text(str(int(media["ID"])))
+    require(media["title"] == slug and media["mime_type"] == "image/png", "Check release artwork in WordPress")
+    return int(media["ID"])
+
+
 def wordpress(version, title, blog):
     slug = "frostwire-cli-" + version.replace(".", "-")
-    headers = {"Authorization": "Bearer " + os.environ["FW_WORDPRESS_TOKEN"]}
     try:
-        with urllib.request.urlopen(urllib.request.Request(POSTS + "slug:" + slug, headers=headers),
-                                    timeout=30) as response:
-            post = json.load(response)
+        post = wp("posts/slug:" + slug)
     except urllib.error.HTTPError as error:
         with error:
             if error.code != 404 or json.load(error).get("error") != "unknown_post":
                 raise
-        data = urllib.parse.urlencode(dict(title=title, content=blog, slug=slug, status="publish")).encode()
-        with urllib.request.urlopen(urllib.request.Request(POSTS + "new", data, headers), timeout=30) as response:
-            post = json.load(response)
-    require(post["status"] == "publish" and post["slug"] == slug and post["title"] == title,
-            "Check the WordPress post manually before retrying")
+        attachment = featured_media(version, slug)
+        post = wp("posts/new", dict(title=title, content=blog, slug=slug, status="publish",
+                                    featured_image=attachment, publicize="false"))
+        require((post.get("post_thumbnail") or {}).get("ID") == attachment,
+                "Check the new WordPress featured image")
+    require(post["status"] == "publish" and post["slug"] == slug and post["title"] == title
+            and post.get("featured_image"), "Check the WordPress post manually before retrying")
     print(post["URL"])
 
 
@@ -245,8 +284,10 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     title, markdown, blog = notes(version, (ROOT / "changelog.txt").read_text(),
                                   (ROOT / "releases" / f"{version}.txt").read_text(), args.phase == "preview")
+    image = ROOT / "releases" / f"{version}.png"
+    require(image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Expected PNG release artwork")
     (work / "release.md").write_text(markdown)
-    (work / "blog.html").write_text(blog)
+    (work / "blog.html").write_text(f'<meta charset="utf-8"><img width="800" src="{image.as_uri()}" alt="FrostWire CLI {version}"><h1>{html.escape(title)}</h1>' + blog)
     print(title, work)
     if args.phase == "preview":
         return
@@ -261,7 +302,8 @@ def main():
             require(runs and runs[0]["conclusion"] == "success", f"Run {workflow} successfully on {sha}")
         draft(work, tag, title, args.run, sha)
         return
-    require(args.skip_blog or os.getenv("FW_WORDPRESS_TOKEN"), "Set FW_WORDPRESS_TOKEN before publishing")
+    if not args.skip_blog:
+        wp_token()
     if args.phase == "publish":
         verify_files(work, tag, False)
         publish_docs(version, sha)

@@ -18,6 +18,7 @@ class ReleaseTest(unittest.TestCase):
         changes = "1.2.0 2026-12-16\n - feature: current\n1.1.0 2026-11-01\n - fix: older"
         article = "FrostWire 1.2.0\n\nTry fw download <magnet>"
         _, notes, blog = release.notes("1.2.0", changes, article)
+        self.assertIn("/fw-v1.2.0/cli/releases/1.2.0.png", notes)
         self.assertIn("current", notes)
         self.assertNotIn("older", notes)
         self.assertIn("&lt;magnet&gt;", blog)
@@ -72,8 +73,9 @@ class ReleaseTest(unittest.TestCase):
 
     @patch.dict("os.environ", FW_WORDPRESS_TOKEN="fake")
     @patch("urllib.request.urlopen")
-    def test_blog_post_is_published_once(self, request):
-        post = dict(status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="https://example.org")
+    @patch.object(release, "featured_media", return_value=42)
+    def test_blog_post_is_published_once(self, media, request):
+        post = dict(featured_image="cover.png", post_thumbnail={"ID": 42}, status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="https://example.org")
         request.side_effect = [HTTPError("test", 404, "missing", {}, io.BytesIO(b'{"error":"unknown_post"}')),
                                io.BytesIO(json.dumps(post).encode()), io.BytesIO(json.dumps(post).encode())]
         for _ in range(2):
@@ -81,6 +83,8 @@ class ReleaseTest(unittest.TestCase):
         calls = [call.args[0] for call in request.call_args_list]
         self.assertEqual(["GET", "POST", "GET"], [req.get_method() for req in calls])
         self.assertEqual(["publish"], parse_qs(calls[1].data.decode())["status"])
+        media.assert_called_once()
+        self.assertEqual(["42"], parse_qs(calls[1].data.decode())["featured_image"])
         self.assertEqual(release.POSTS + "new", calls[1].full_url)
 
     @patch("scripts.release.run")
@@ -137,3 +141,15 @@ class ReleaseTest(unittest.TestCase):
         dispatch.assert_called_once_with("frostwire/frostwire-cloud", "docs.yml", "project=frostwire-cli")
         with self.assertRaises(SystemExit):
             release.publish_docs("1.2.0", "abc")
+
+    @patch.object(release, "wp")
+    def test_media_reused_after_post_failure(self, wp):
+        media = dict(ID=12, title="demo", mime_type="image/png")
+        wp.side_effect = [{"media": [media]}, media, dict(media, title="other")]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
+            (Path(tmp) / ".release/fw-v1.0.0").mkdir(parents=True)
+            for _ in range(2):
+                self.assertEqual(release.featured_media("1.0.0", "demo"), 12)
+            with self.assertRaises(SystemExit):
+                release.featured_media("1.0.0", "demo")
+        self.assertEqual([c.args[0] for c in wp.call_args_list], ["media/new", "media/12", "media/12"])
