@@ -1,9 +1,48 @@
-FrostWire CLI 0.1.0 brings peer-to-peer sharing to the terminal
+Introducing FrostWire CLI 0.1.0, built for AI agents and the next generation of BitTorrent clients
 
-A training run just finished on one machine. How do you get the checkpoint to the other machines that need it? With FrostWire CLI, start the engine with fw start, then run fw create-torrent ./checkpoint --seed. Send the magnet link to a teammate or another agent. On the receiving machine, start the engine and run fw download "$MAGNET" --wait. As peers finish downloading, they can help distribute the next copy.
+For years, when we sat down to design a FrostWire feature, we could picture someone on the other side of the screen. This time, the first user we designed for might never see a screen at all.
 
-This first release gives scripts the same controls you use at the prompt. Run fw --json transfers to read progress or fw --json watch to react to transfer events. The background engine keeps working when your terminal closes. You can pause a download, select individual files or set an upload limit without restarting it.
+Today we’re releasing FrostWire CLI 0.1.0, our first command-line client. We call it `fw`. We designed it first for AI agents. Along the way, we made it possible for anyone building a BitTorrent client to use FrostWire as the backend. That includes us.
 
-Use fw search to find torrents, fw get to resume an HTTP download and fw video to save a video from a supported page. For BitTorrent, fw vpn reports the detected connection. If you already run an I2P router with SAM enabled, fw i2p start lets you choose I2P peers for a transfer with --network i2p.
+## What would you ask your agent to do?
 
-Download the executable for your platform and verify it against SHA256SUMS.txt. On macOS or Linux, rename it to fw, run chmod +x fw and try ./fw --help. On Windows, open PowerShell in the download folder and run .\fw.exe --help.
+“Grab the audio from last night’s show. Skip the camera footage. Let me know when the tracks are ready to mix.”
+
+Imagine your band recorded a live set. The crew shared a torrent with the multitrack WAV files and 80 GB of video. You’re on a laptop with 12 GB free. Your agent has the torrent file and a very good reason to be selective.
+
+```sh
+fw start
+fw --json download ./show.torrent --only "*.wav" --wait
+```
+
+You give the agent the request in plain English. The agent chooses the commands. FrostWire handles the transfer and reports the result in a form the agent can read. When the audio is ready, the agent can open your mixing software or send you a notification.
+
+That last step matters. For a person, a progress bar reaching 100% is a cue to get back to work. For an agent, it’s the signal to start the next job.
+
+## What happens when you close the terminal?
+
+The download keeps going. A background process owns the BitTorrent session. The command that started the transfer can exit, and another program can come along later and ask how it’s going.
+
+Try `fw --json transfers` to see the queue, or `fw --json watch` to follow events as they happen. We publish the JSON schemas and document the error codes so developers can build on those answers. You can even ask the tool itself for the format with `fw schema transfers`.
+
+That separation between the engine and the interface is the part we’re most excited about. An agent can read a transfer’s progress to decide when to act. A graphical client can read the same information to draw a progress bar. Both can use `fw` as their backend.
+
+## Two FrostWire clients we can build from here
+
+FrostWire Light could put a modern web interface on top of a small local service that runs `fw`. Open a browser, search for a torrent, pick the files you want and close the tab. Come back later and the same queue is waiting for you.
+
+FrostWire NAS could run the engine right on your network storage drive. Imagine starting a download from your phone, shutting down your laptop and waking up to find the files already on your NAS. The device that stores the files could keep seeding them, too.
+
+Those are two clients we’d like to build. What ships today is the foundation for both, and it’s open source. If you’ve been thinking about building your own BitTorrent client, you can start in the same place we will.
+
+## What about IceBridge?
+
+In 0.1.0, `fw search` queries web search engines when you ask it to. You can create an IceBridge identity with `fw icebridge identity --create` and inspect it with `fw icebridge identity`. Joining the IceBridge network, searching it and serving other peers as a background node are still on our roadmap.
+
+## Try the first release
+
+Download a standalone executable for Windows, macOS or Linux. If you use Cargo, install it with `cargo install frostwire --locked`.
+
+Run `fw --help` to explore the commands. You can search, download, create a torrent and seed your own files. If you’re building an agent, try giving it `fw --help` and a job you’d normally do by hand.
+
+We’d love to hear what you build with it. And if you could put FrostWire on one device where you don’t have it today, which one would you choose?
