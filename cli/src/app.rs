@@ -328,6 +328,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
             timeout,
         } => {
             let options = crate::fetch::FetchOptions {
+                sort_torrents: dir.is_none(),
                 dir: library_dir(&home, dir.as_deref())?,
                 name: name.clone(),
                 overwrite: *overwrite,

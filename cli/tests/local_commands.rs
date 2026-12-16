@@ -57,7 +57,10 @@ fn create_torrent_variants_and_torrent_info() {
         .as_str()
         .unwrap()
         .to_string();
-    assert!(file.ends_with("album.torrent"));
+    assert_eq!(
+        std::path::Path::new(&file),
+        home.path().join("Downloads/Torrents/album.torrent")
+    );
     assert!(hybrid["created"]["info"]["info_hash_v1"].is_string());
     assert!(hybrid["created"]["info"]["info_hash_v2"].is_string());
     assert_eq!(

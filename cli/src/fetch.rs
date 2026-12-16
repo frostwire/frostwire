@@ -114,6 +114,8 @@ pub struct FetchReport {
 pub struct FetchOptions {
     /// The folder to save in.
     pub dir: PathBuf,
+    /// Use the dedicated torrent folder for .torrent files unless --dir was given.
+    pub sort_torrents: bool,
     /// The file name, instead of the server's or the URL's.
     pub name: Option<String>,
     /// Replace a file that is already there.
@@ -140,8 +142,6 @@ pub fn get(
         return Err(FwError::invalid(format!("`{url}` is not an http(s) URL")));
     }
     let started = Instant::now();
-    std::fs::create_dir_all(&options.dir)
-        .map_err(|e| FwError::io(&format!("creating {}", options.dir.display()), &e))?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(options.timeout))
         .user_agent(crate::engine::user_agent())
@@ -173,7 +173,14 @@ pub fn get(
         },
         safe_file_name,
     );
-    let target = options.dir.join(&name);
+    let dir = if options.sort_torrents && name.to_ascii_lowercase().ends_with(".torrent") {
+        crate::paths::torrents_dir()
+    } else {
+        options.dir.clone()
+    };
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| FwError::io(&format!("creating {}", dir.display()), &e))?;
+    let target = dir.join(&name);
     if target.exists() && !options.overwrite {
         return Err(FwError::new(
             ErrorCode::Conflict,
@@ -181,7 +188,7 @@ pub fn get(
         )
         .with_hint("pass --overwrite to replace it, or --name to save it as another file"));
     }
-    let part = options.dir.join(format!("{name}.part"));
+    let part = dir.join(format!("{name}.part"));
     let have = std::fs::metadata(&part).map_or(0, |m| m.len());
     let ranges =
         header(&response, "accept-ranges").is_some_and(|v| v.eq_ignore_ascii_case("bytes"));

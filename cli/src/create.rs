@@ -75,7 +75,7 @@ pub enum Format {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CreateOptions {
-    /// Where to write the `.torrent` (`<name>.torrent` next to the content when `None`).
+    /// Where to write the `.torrent` (`<name>.torrent` in `~/Downloads/Torrents` when `None`).
     pub output: Option<PathBuf>,
     /// Extra tracker URLs, before the defaults.
     pub trackers: Vec<String>,
@@ -276,11 +276,14 @@ pub fn create(path: &Path, opts: &CreateOptions) -> Result<Created> {
     })?;
     let info = TorrentInfo::from_bytes(&bytes)?;
     let summary = TorrentSummary::of(&info);
-    let output = opts.output.clone().unwrap_or_else(|| {
-        let name = format!("{}.torrent", summary.name);
-        path.parent()
-            .map_or_else(|| PathBuf::from(&name), |p| p.join(&name))
-    });
+    let output = if let Some(output) = &opts.output {
+        output.clone()
+    } else {
+        let dir = crate::paths::torrents_dir();
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| FwError::io(&format!("creating {}", dir.display()), &e))?;
+        dir.join(format!("{}.torrent", summary.name))
+    };
     let output = crate::settings::absolute(output);
     std::fs::write(&output, &bytes)
         .map_err(|e| FwError::io(&format!("writing {}", output.display()), &e))?;

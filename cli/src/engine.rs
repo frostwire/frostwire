@@ -396,7 +396,7 @@ impl EngineStatus {
             libtorrent_version: "2.1.0".into(),
             uptime_seconds: 5,
             home: "/home/me/.config/frostwire".into(),
-            save_dir: "/home/me/FrostWire/Torrent Data".into(),
+            save_dir: "/home/me/Downloads/FrostWire".into(),
             listen_port: 6881,
             dht_running: true,
             dht_nodes: 120,

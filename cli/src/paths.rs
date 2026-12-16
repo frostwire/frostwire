@@ -187,18 +187,30 @@ impl Home {
     }
 }
 
-/// The default download folder, the same as FrostWire for Desktop: `~/FrostWire/Torrent Data`.
+fn downloads_dir() -> PathBuf {
+    #[cfg(windows)]
+    let home = std::env::var_os("USERPROFILE")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(dirs::home_dir);
+    #[cfg(not(windows))]
+    let home = dirs::home_dir();
+    home.unwrap_or_else(|| PathBuf::from(".")).join("Downloads")
+}
+
+/// Default folder for downloaded content: `~/Downloads/FrostWire`.
 ///
 /// ```
-/// let dir = frostwire::paths::default_save_dir();
-/// assert!(dir.ends_with("Torrent Data"));
+/// assert!(frostwire::paths::default_save_dir().ends_with("Downloads/FrostWire"));
 /// ```
 #[must_use]
 pub fn default_save_dir() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("FrostWire")
-        .join("Torrent Data")
+    downloads_dir().join("FrostWire")
+}
+
+/// Default folder for user-visible torrent files.
+pub(crate) fn torrents_dir() -> PathBuf {
+    downloads_dir().join("Torrents")
 }
 
 /// Writes `bytes` to `path` atomically (a temporary file in the same folder, then a rename),

@@ -154,3 +154,23 @@ fn names_from_headers() {
         frostwire::fetch::MAX_NAME_CHARS
     );
 }
+
+#[test]
+fn default_download_directories() {
+    let home = TestHome::bare();
+    let server = HttpServer::start();
+    server.add("/data.bin", Page::new("application/octet-stream", body()));
+    server.add("/meta", Page::new("application/x-bittorrent\r\nContent-Disposition: attachment; filename=\"test.torrent\"", body()));
+    let downloads = home.path().join("Downloads");
+    home.ok(&["get", &server.url("/data.bin")]);
+    assert!(downloads.join("FrostWire/data.bin").is_file());
+    home.ok(&["get", &server.url("/meta")]);
+    assert!(downloads.join("Torrents/test.torrent").is_file());
+    home.ok(&[
+        "get",
+        &server.url("/meta"),
+        "--dir",
+        home.path().to_str().unwrap(),
+    ]);
+    assert!(home.path().join("test.torrent").is_file());
+}

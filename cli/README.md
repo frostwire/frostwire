@@ -118,7 +118,9 @@ settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](d
 
 The home is `--home`, else `$FW_HOME`, else `$XDG_CONFIG_HOME/frostwire` (default
 `~/.config/frostwire`) on Unix or `%APPDATA%\frostwire` on Windows.
-Downloads go to `~/FrostWire/Torrent Data`, as in FrostWire desktop.
+Downloads go to `~/Downloads/FrostWire`. The default folder for `.torrent` files created
+with `fw create-torrent` or saved with `fw get` is `~/Downloads/Torrents`.
+Use `--dir` for a download or `--output` for a new torrent to choose another location.
 
 ## Status
 

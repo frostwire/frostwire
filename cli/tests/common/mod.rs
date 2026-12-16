@@ -57,6 +57,8 @@ impl TestHome {
     pub fn fw(&self, args: &[&str]) -> Command {
         let mut c = Command::cargo_bin("fw").expect("fw binary");
         c.env_remove("FW_HOME")
+            .env("HOME", self.path())
+            .env("USERPROFILE", self.path())
             .env_remove("FW_JSON")
             .env("NO_COLOR", "1")
             .arg("--home")

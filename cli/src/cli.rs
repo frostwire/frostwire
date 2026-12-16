@@ -474,7 +474,7 @@ pub struct VideoArgs {
 pub struct CreateArgs {
     /// The file or folder to share.
     pub path: PathBuf,
-    /// Where to write the .torrent (default: NAME.torrent next to the content).
+    /// Where to write the .torrent (default: ~/Downloads/Torrents/NAME.torrent).
     #[arg(long, short = 'o', value_name = "FILE")]
     pub output: Option<PathBuf>,
     /// A tracker URL; repeat for more (added before FrostWire's default trackers).
@@ -599,13 +599,13 @@ pub enum LibraryCommand {
         list: LibraryListArgs,
     },
     /// Open a file with its usual program (`FW_OPENER` when set).
-    #[command(after_help = "Example:\n  fw library open ~/FrostWire/'Torrent Data'/album/one.mp3")]
+    #[command(after_help = "Example:\n  fw library open ~/Downloads/FrostWire/album/one.mp3")]
     Open {
         /// The file.
         path: PathBuf,
     },
     /// Delete files from the library (only regular files inside it).
-    #[command(after_help = "Example:\n  fw library delete ~/FrostWire/'Torrent Data'/old.iso")]
+    #[command(after_help = "Example:\n  fw library delete ~/Downloads/FrostWire/old.iso")]
     Delete {
         /// The files.
         #[arg(required = true)]
