@@ -103,3 +103,37 @@ class ReleaseTest(unittest.TestCase):
             command.reset_mock()
             release.website("1.2.0")
             self.assertNotIn(("git", "push"), [item.args[:2] for item in command.call_args_list])
+
+    @patch("urllib.request.urlopen")
+    @patch.object(release, "registry_checksum")
+    @patch.object(release, "dispatch")
+    @patch.dict("os.environ", FW_CRATES_CI="1")
+    def test_publish_once_then_verify_the_registry_package(self, dispatch, registry, request):
+        import hashlib
+        import tarfile
+        data = io.BytesIO()
+        info = json.dumps({"git": {"sha1": "abc"}, "path_in_vcs": "cli"}).encode()
+        with tarfile.open(fileobj=data, mode="w:gz") as archive:
+            entry = tarfile.TarInfo("frostwire-1.2.0/.cargo_vcs_info.json")
+            entry.size = len(info)
+            archive.addfile(entry, io.BytesIO(info))
+        checksum = hashlib.sha256(data.getvalue()).hexdigest()
+        registry.side_effect = [None, checksum, checksum, "wrong"]
+        request.side_effect = [io.BytesIO(data.getvalue()) for _ in range(3)]
+        release.publish_crate("1.2.0", "abc")
+        for sha in ["other", "abc"]:
+            with self.assertRaises(SystemExit):
+                release.publish_crate("1.2.0", sha)
+        dispatch.assert_called_once_with(release.REPO, "cli-publish.yml", "version=1.2.0")
+
+    @patch.object(release, "api", return_value={"sha": "abc"})
+    @patch.object(release, "dispatch")
+    @patch.object(release, "run")
+    def test_docs_checks_exact_commit_version_and_gate(self, run, dispatch, api):
+        good = json.dumps({"frostwire-cli": {"commit": "abc", "gate": "ok", "version": "1.2.0"}})
+        run.side_effect = ["{}", good, "", "", good, "", "", "{}", good.replace("ok", "FAIL")]
+        release.publish_docs("1.2.0", "abc")
+        release.publish_docs("1.2.0", "abc")
+        dispatch.assert_called_once_with("frostwire/frostwire-cloud", "docs.yml", "project=frostwire-cli")
+        with self.assertRaises(SystemExit):
+            release.publish_docs("1.2.0", "abc")

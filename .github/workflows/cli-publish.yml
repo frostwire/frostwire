@@ -1,0 +1,46 @@
+# Created by Angel Leon (@gubatron)
+# Copyright FrostWire, LLC. SPDX-License-Identifier: MIT
+name: cli publish crate
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published fw release version without the tag prefix
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency: cli-crates-io
+jobs:
+  publish:
+    if: github.repository == 'frostwire/frostwire' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Verify a public, stable CLI release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "fw-v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets |
+            jq -e '(.isDraft == false and .isPrerelease == false) and ([.assets[].name] | sort == ["SHA256SUMS.txt","fw.exe","fw_linux.arm64","fw_linux.x86_64","fw_macos.arm64","fw_macos.x86_64"])'
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/fw-v${{ inputs.version }}
+          persist-credentials: false
+      - name: Verify package and install build dependencies
+        working-directory: cli
+        run: |
+          cargo metadata --locked --format-version 1 --no-deps | jq -e --arg v "$VERSION" '.packages | length == 1 and .[0].name == "frostwire" and .[0].version == $v'
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y cmake libboost-dev libssl-dev
+          rustup toolchain install stable --profile minimal
+          cargo +stable publish --locked --dry-run
+      - name: Publish the verified package
+        working-directory: cli
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          test -n "$CARGO_REGISTRY_TOKEN"
+          cargo +stable publish --locked --no-verify

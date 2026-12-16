@@ -148,6 +148,6 @@ release-preview: ## Preview the blog and GitHub notes without publishing
 release-draft: ## Sign the tagged CI artifacts and draft a release (VERSION=... RUN=...)
 	python3 scripts/release.py draft --version "$(VERSION)" --run "$(RUN)"
 release-publish: ## Verify and publish the draft, update downloads and blog (VERSION=...)
-	python3 scripts/release.py publish --version "$(VERSION)"
+	python3 scripts/release.py publish --version "$(VERSION)" $(if $(filter 1,$(SKIP_BLOG)),--skip-blog)
 release-sync: ## Retry the website and blog for a public release (VERSION=...)
-	python3 scripts/release.py sync --version "$(VERSION)"
+	python3 scripts/release.py sync --version "$(VERSION)" $(if $(filter 1,$(SKIP_BLOG)),--skip-blog)

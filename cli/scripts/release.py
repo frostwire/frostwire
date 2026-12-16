@@ -6,13 +6,16 @@ import argparse
 import datetime
 import hashlib
 import html
+import io
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
+import time
 import tomllib
 import urllib.error
 import urllib.parse
@@ -120,6 +123,66 @@ def update_config(source, version):
     return re.sub(pattern, f"$FW_CLI_VERSION = '{version}';", source)
 
 
+def dispatch(repository, workflow, field):
+    result = run("gh", "workflow", "run", workflow, "--repo", repository, "--ref", "master", "-f", field)
+    match = re.search(r"/actions/runs/(\d+)", result)
+    require(match, f"Check the {workflow} dispatch before retrying: {result}")
+    print(result, flush=True)
+    run("gh", "run", "watch", match[1], "--repo", repository, "--interval", "30", "--exit-status")
+
+
+def registry_checksum(version):
+    request = urllib.request.Request("https://index.crates.io/fr/os/frostwire",
+                                     headers={"User-Agent": "frostwire-cli-release"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            for line in response:
+                record = json.loads(line)
+                if record["vers"] == version:
+                    require(not record["yanked"], "The crate version was yanked")
+                    return record["cksum"]
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+    return None
+
+
+def publish_crate(version, sha):
+    checksum = registry_checksum(version)
+    if not checksum:
+        if os.getenv("FW_CRATES_CI") == "1":
+            dispatch(REPO, "cli-publish.yml", "version=" + version)
+        else:
+            run("cargo", "publish", "--locked")
+        for _ in range(24):
+            checksum = registry_checksum(version)
+            if checksum:
+                break
+            time.sleep(5)
+    require(checksum, "Wait for the crates.io index, then retry sync")
+    package = f"frostwire-{version}"
+    with urllib.request.urlopen(f"https://static.crates.io/crates/frostwire/{package}.crate", timeout=60) as response:
+        data = response.read()
+    require(hashlib.sha256(data).hexdigest() == checksum, "Published crate checksum mismatch")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        info = json.load(archive.extractfile(package + "/.cargo_vcs_info.json"))
+    require(info["git"]["sha1"] == sha and info["path_in_vcs"] == "cli" and not info["git"].get("dirty"),
+            "Published crate does not match the clean release commit")
+
+
+def publish_docs(version, sha):
+    site = "https://docs.frostwire.com"
+    def current():
+        state = json.loads(run("curl", "-fsSL", site + "/state.json")).get("frostwire-cli", {})
+        return (state.get("version"), state.get("commit"), state.get("gate")) == (version, sha, "ok")
+    if not current():
+        require(api("commits/master")["sha"] == sha, "Docs build follows master. Check the release commit.")
+        dispatch("frostwire/frostwire-cloud", "docs.yml", "project=frostwire-cli")
+        require(current(), "Check CLI documentation version, commit and gate before retrying")
+    for path in (version, "latest"):
+        run("curl", "-fsSL", "-o", os.devnull, f"{site}/frostwire-cli/{path}/frostwire/index.html")
+
+
 def website(version):
     cloud = Path(os.getenv("FROSTWIRE_CLOUD_DIR", ROOT.parents[1] / "frostwire-cloud"))
     def git(*args):
@@ -172,6 +235,7 @@ def main():
     parser.add_argument("phase", choices=["preview", "draft", "publish", "sync"])
     parser.add_argument("--version")
     parser.add_argument("--run")
+    parser.add_argument("--skip-blog", action="store_true", help="Keep the generated article as a local draft")
     args = parser.parse_args()
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
     require(re.fullmatch(r"\d+\.\d+\.\d+", version), "Expected a stable version")
@@ -196,13 +260,18 @@ def main():
             require(runs and runs[0]["conclusion"] == "success", f"Run {workflow} successfully on {sha}")
         draft(work, tag, title, args.run, sha)
         return
-    require(os.getenv("FW_WORDPRESS_TOKEN"), "Set FW_WORDPRESS_TOKEN before publishing")
+    require(args.skip_blog or os.getenv("FW_WORDPRESS_TOKEN"), "Set FW_WORDPRESS_TOKEN before publishing")
     if args.phase == "publish":
         verify_files(work, tag, False)
+        publish_docs(version, sha)
         print(gh("edit", tag, "--draft=false", "--latest=false"))
     verify_files(work, tag, True)
+    publish_crate(version, sha)
+    if args.phase == "sync":
+        publish_docs(version, sha)
     website(version)
-    wordpress(version, title, blog)
+    if not args.skip_blog:
+        wordpress(version, title, blog)
 
 
 if __name__ == "__main__":
