@@ -54,6 +54,8 @@ public final class I2PStatusButton extends JPanel {
   /** The badge: a button that paints its own word, so it scales with the font and the screen. */
   static final class Badge extends JButton {
     private I2pRouterView view = I2pRouterView.off();
+    private Font baseFont;
+    private Font labelFont;
 
     Badge() {
       super(LABEL);
@@ -78,8 +80,15 @@ public final class I2PStatusButton extends JPanel {
     }
 
     private Font badgeFont() {
-      Font base = getFont() == null ? PlatformFonts.dialog(Font.PLAIN, 12) : getFont();
-      return base.deriveFont(Font.BOLD, Math.max(9f, base.getSize2D() - 2f));
+      // Deriving a bold composite font can rebuild its fallback list. Share it across
+      // measurement, layout and paint until the look and feel supplies a different font.
+      Font current = getFont();
+      if (labelFont == null || current != baseFont) {
+        Font base = current == null ? PlatformFonts.dialog(Font.PLAIN, 12) : current;
+        labelFont = base.deriveFont(Font.BOLD, Math.max(9f, base.getSize2D() - 2f));
+        baseFont = current;
+      }
+      return labelFont;
     }
 
     @Override

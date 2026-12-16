@@ -15,6 +15,7 @@ import com.frostwire.i2p.FakeRouterSwitch;
 import com.frostwire.i2p.I2pRouterLifecycle.State;
 import com.frostwire.i2p.I2pRouterView;
 import java.awt.Color;
+import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -54,6 +55,32 @@ class I2PStatusButtonTest {
     JPopupMenu[] menu = new JPopupMenu[1];
     SwingUtilities.invokeAndWait(() -> menu[0] = button.buildMenu());
     return menu[0];
+  }
+
+  @Test
+  void statusBarMeasurementAndLayoutShareTheBadgeFontUntilTheFontChanges() throws Exception {
+    build();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          AtomicInteger derivations = new AtomicInteger();
+          button.badge.setFont(
+              new Font(Font.DIALOG, Font.PLAIN, 14) {
+                @Override
+                public Font deriveFont(int style, float size) {
+                  derivations.incrementAndGet();
+                  return super.deriveFont(style, size);
+                }
+              });
+          // StatusLine checks the minimum width before validating the bar.
+          button.setSize(button.badge.getMinimumSize());
+          button.doLayout();
+          assertEquals(button.badge.getPreferredSize(), button.badge.getSize());
+          int height = button.badge.getHeight();
+          assertTrue(height > 0);
+          assertEquals(1, derivations.get());
+          button.badge.setFont(new Font(Font.DIALOG, Font.PLAIN, 32));
+          assertTrue(button.badge.getPreferredSize().height > height);
+        });
   }
 
   @Test
