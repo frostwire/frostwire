@@ -57,6 +57,7 @@ pub mod ipfilter;
 pub mod library;
 pub mod logs;
 pub mod magnet;
+mod mesh;
 pub mod network;
 pub mod output;
 pub mod paths;

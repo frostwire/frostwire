@@ -271,6 +271,11 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::IpFilter(IpFilterCommand::Clear) => "ipfilter.clear",
         Command::IpFilter(IpFilterCommand::Check { .. }) => "ipfilter.check",
         Command::Icebridge(IcebridgeCommand::Identity { .. }) => "icebridge.identity",
+        Command::Icebridge(IcebridgeCommand::Start { .. }) => "icebridge.start",
+        Command::Icebridge(IcebridgeCommand::Status) => "icebridge.status",
+        Command::Icebridge(IcebridgeCommand::Stop) => "icebridge.stop",
+        Command::Icebridge(IcebridgeCommand::Share { .. }) => "icebridge.share",
+        Command::Icebridge(IcebridgeCommand::Unshare { .. }) => "icebridge.unshare",
         Command::Schema { .. } => "schema",
         Command::Version => "version",
         Command::Daemon => "daemon",
@@ -358,6 +363,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
         Command::Icebridge(IcebridgeCommand::Identity { create, file, bits }) => {
             identity(&home, *create, file.as_deref(), *bits, style)
         }
+        Command::Icebridge(cmd) => mesh_command(&home, cmd),
         Command::Schema { command } => schema(command.as_deref()),
         Command::Version => version(),
         Command::Daemon => {
@@ -1648,11 +1654,53 @@ fn render_summary(s: &TorrentSummary, style: Style) -> String {
     h
 }
 
+fn mesh_command(home: &Home, cmd: &IcebridgeCommand) -> Result<Done> {
+    use crate::mesh::Action;
+    let (name, action) = match cmd {
+        IcebridgeCommand::Start { local, port, peer } => (
+            "icebridge.start",
+            Action::Start {
+                local: *local,
+                port: *port,
+                peers: peer.clone(),
+            },
+        ),
+        IcebridgeCommand::Stop => ("icebridge.stop", Action::Stop),
+        IcebridgeCommand::Status => ("icebridge.status", Action::Status),
+        IcebridgeCommand::Share { file } => (
+            "icebridge.share",
+            Action::Share(
+                std::fs::canonicalize(file).map_err(|e| FwError::io("finding torrent", &e))?,
+            ),
+        ),
+        IcebridgeCommand::Unshare { hash } => ("icebridge.unshare", Action::Unshare(hash.clone())),
+        IcebridgeCommand::Identity { .. } => return Err(FwError::invalid("use identity")),
+    };
+    let r: crate::mesh::Report = client::request_as(home, &Request::Icebridge { action })?;
+    let human = if r.running {
+        format!(
+            "IceBridge UDP {} · {} peers · {} shared\n{}",
+            r.port,
+            r.peers,
+            r.shared.len(),
+            r.shared.join("\n")
+        )
+    } else {
+        "IceBridge stopped".into()
+    };
+    done(name, &r, human)
+}
+
 fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
+    let mesh = if a.engine.is_empty() {
+        crate::mesh::enabled(home)
+    } else {
+        a.engine.iter().any(|n| n.eq_ignore_ascii_case("icebridge"))
+    };
     let engines = if a.engine.is_empty() {
         let search = Settings::load(home)?.search;
         let engines = search.enabled_engines();
-        if engines.is_empty() {
+        if engines.is_empty() && !mesh {
             let (why, fix) = if search.web {
                 (
                     "none of the engines in `search.engines` is known",
@@ -1672,6 +1720,7 @@ fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
     } else {
         a.engine
             .iter()
+            .filter(|n| !n.eq_ignore_ascii_case("icebridge"))
             .map(|n| {
                 crate::search::Engine::from_name(n).ok_or_else(|| {
                     FwError::invalid(format!("there is no search engine `{n}`")).with_hint(format!(
@@ -1687,12 +1736,50 @@ fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
             .collect::<Result<Vec<_>>>()?
     };
     let query = a.query.join(" ");
-    let r = crate::search::search(
+    let web = crate::search::search(
         &query,
         &engines,
         a.limit,
         Duration::from_secs(a.timeout.max(1)),
-    )?;
+    );
+    let r = if mesh {
+        use crate::search::{EngineReport, SearchReport};
+        let action = crate::mesh::Action::Search {
+            query: query.clone(),
+            limit: a.limit,
+            seconds: a.timeout.min(3),
+        };
+        let reply: Result<Vec<crate::search::SearchResult>> =
+            client::request_as(home, &Request::Icebridge { action });
+        let mut r = match web {
+            Ok(r) => r,
+            Err(e) if reply.is_ok() => SearchReport {
+                query,
+                results: vec![],
+                engines: vec![EngineReport {
+                    engine: "web".into(),
+                    results: 0,
+                    error: Some(e.message),
+                }],
+            },
+            Err(e) => return Err(e),
+        };
+        let (rows, error) = match reply {
+            Ok(rows) => (rows, None),
+            Err(e) if !engines.is_empty() => (vec![], Some(e.message)),
+            Err(e) => return Err(e),
+        };
+        r.engines.push(EngineReport {
+            engine: "icebridge".into(),
+            results: rows.len(),
+            error,
+        });
+        r.results.extend(rows);
+        r.results = crate::search::merge(r.results, a.limit);
+        r
+    } else {
+        web?
+    };
     let human = render_search(&r, style);
     done("search", &r, human)
 }

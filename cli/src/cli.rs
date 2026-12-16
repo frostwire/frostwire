@@ -437,7 +437,7 @@ pub struct SearchArgs {
     #[arg(required = true, num_args = 1..)]
     pub query: Vec<String>,
     /// Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive,
-    /// bitsearch, youtube. Without it, the `search.engines` setting decides (all of them by default),
+    /// bitsearch, youtube, icebridge. Without it, the `search.engines` setting decides (all of them by default),
     /// and `fw settings set search.web off` turns web search off.
     #[arg(long, short = 'e', value_delimiter = ',', value_name = "NAMES")]
     pub engine: Vec<String>,
@@ -715,6 +715,32 @@ pub enum I2pCommand {
 /// `fw icebridge ...`.
 #[derive(Debug, Subcommand)]
 pub enum IcebridgeCommand {
+    /// Enable background distributed search and forwarding (public UDP and DHT by default).
+    Start {
+        /// Bind only to loopback and skip public discovery.
+        #[arg(long)]
+        local: bool,
+        /// UDP listening port, random when zero.
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        /// Explicit IceBridge peer (IPv4:port). Repeatable.
+        #[arg(long)]
+        peer: Vec<std::net::SocketAddr>,
+    },
+    /// Disable the node and clear its published index.
+    Stop,
+    /// Show port, peer count and explicitly shared hashes.
+    Status,
+    /// Publish a public torrent's name, size and hash to IceBridge search.
+    Share {
+        /// Local .torrent path, v1 or hybrid. Seed the files separately.
+        file: PathBuf,
+    },
+    /// Withdraw a previously shared torrent.
+    Unshare {
+        /// Full v1 info hash.
+        hash: String,
+    },
     /// Show (or create) this machine's IceBridge identity.
     #[command(
         after_help = "Examples:\n  fw icebridge identity\n  fw icebridge identity --create\n  fw icebridge identity --file ~/.frostwire5/libtorrent/identity.dat"

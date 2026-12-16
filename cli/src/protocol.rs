@@ -68,6 +68,11 @@ pub enum AddSource {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Request {
+    /// Local IceBridge command.
+    Icebridge {
+        /// The authenticated operation.
+        action: crate::mesh::Action,
+    },
     /// The engine's status ([`crate::engine::EngineStatus`]).
     Status,
     /// Adds a transfer ([`crate::engine::AddResult`]).

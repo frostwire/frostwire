@@ -63,7 +63,7 @@ pub fn same_token(a: &str, b: &str) -> bool {
             == 0
 }
 
-fn handle(engine: &Engine, request: Request) -> Reply {
+fn handle(engine: &Engine, mesh: &crate::mesh::Mesh, request: Request) -> Reply {
     fn to<T: serde::Serialize>(r: Result<T>) -> Reply {
         match r.and_then(|v| {
             serde_json::to_value(v).map_err(|e| FwError::internal(format!("encoding: {e}")))
@@ -73,6 +73,7 @@ fn handle(engine: &Engine, request: Request) -> Reply {
         }
     }
     match request {
+        Request::Icebridge { action } => to(mesh.request(action)),
         Request::Status => to(engine.status()),
         Request::Add {
             source,
@@ -188,7 +189,7 @@ fn claim(home: &Home, info: &DaemonInfo) -> Result<()> {
 }
 
 /// Reads one request, answers it; returns whether it asked to shut down.
-fn serve(engine: &Engine, token: &str, stream: &TcpStream) -> bool {
+fn serve(engine: &Engine, mesh: &crate::mesh::Mesh, token: &str, stream: &TcpStream) -> bool {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
     let mut reader = BufReader::new(stream.take(MAX_REQUEST));
     let mut line = String::new();
@@ -209,7 +210,7 @@ fn serve(engine: &Engine, token: &str, stream: &TcpStream) -> bool {
         ),
         Ok(env) => {
             let shutdown = env.request == Request::Shutdown;
-            (handle(engine, env.request), shutdown)
+            (handle(engine, mesh, env.request), shutdown)
         }
     };
     let mut writer = stream;
@@ -281,6 +282,7 @@ pub fn run(home: &Home) -> Result<()> {
         })
     };
 
+    let mesh = Arc::new(crate::mesh::Mesh::new(home));
     let active = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
@@ -292,13 +294,14 @@ pub fn run(home: &Home) -> Result<()> {
             continue;
         }
         let engine = Arc::clone(&engine);
+        let mesh = Arc::clone(&mesh);
         let token = token.clone();
         let stopping = Arc::clone(&stopping);
         let done = Arc::clone(&active);
         let spawned = std::thread::Builder::new()
             .name("fw-request".into())
             .spawn(move || {
-                if serve(&engine, &token, &stream) {
+                if serve(&engine, &mesh, &token, &stream) {
                     stopping.store(true, Ordering::SeqCst);
                     // Wake the accept loop so it sees the flag.
                     let _ = TcpStream::connect(("127.0.0.1", port));

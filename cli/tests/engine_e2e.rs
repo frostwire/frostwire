@@ -1298,3 +1298,141 @@ fn peers_and_trackers_of_a_transfer() {
     );
     assert_eq!(me.err(&["peers", "ffffffff"]).1, 4);
 }
+
+// Deterministic 20-bit proof fixtures for isolated loopback nodes only.
+fn mesh_key(home: &TestHome, n: u8) {
+    let mut seed = [n; 32];
+    seed[29..].copy_from_slice(&match n {
+        1 => [23, 111, 153],
+        2 => [5, 211, 28],
+        _ => [8, 10, 134],
+    });
+    let id = icebridge::identity_file::IdentityFile::new(seed, [n; 32]);
+    std::fs::write(home.path().join("identity.dat"), id.encode()).unwrap();
+    assert_eq!(home.ok(&["icebridge", "identity"])["valid"], true);
+}
+#[test]
+fn icebridge_forwarded_search_download_and_withdrawal() {
+    let seed = seeder(500_000);
+    let relay = TestHome::new();
+    relay.start();
+    let asker = TestHome::new();
+    asker.start();
+    mesh_key(&relay, 1);
+    mesh_key(&seed.home, 2);
+    mesh_key(&asker, 3);
+    let reserve = || std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let sockets = [reserve(), reserve(), reserve()];
+    let [central, source, client] = sockets.each_ref().map(|s| s.local_addr().unwrap());
+    drop(sockets);
+    let addr = central.to_string();
+    let launch = |home: &TestHome, port: u16| {
+        home.ok(&[
+            "icebridge",
+            "start",
+            "--local",
+            "--peer",
+            &addr,
+            "--port",
+            &port.to_string(),
+        ]);
+    };
+    let status = ["icebridge", "status"];
+    let search = ["search", "--engine", "icebridge", "--timeout", "1", "album"];
+    asker.err(&search);
+    relay.ok(&[
+        "icebridge",
+        "start",
+        "--local",
+        "--port",
+        &central.port().to_string(),
+        "--peer",
+        &source.to_string(),
+        "--peer",
+        &client.to_string(),
+    ]);
+    launch(&seed.home, source.port());
+    launch(&asker, client.port());
+    assert!(wait_until(
+        Duration::from_secs(12),
+        || relay.ok(&status)["peers"] == 2
+            && asker.ok(&status)["peers"] == 1
+            && seed.home.ok(&status)["peers"] == 1
+    ));
+    assert_eq!(asker.ok(&status)["peers"], 1);
+    assert_eq!(seed.home.ok(&status)["peers"], 1);
+    assert_eq!(asker.ok(&search)["results"], serde_json::json!([]));
+    let share = ["icebridge", "share", seed.torrent.to_str().unwrap()];
+    let shared = seed.home.ok(&share);
+    assert_eq!(seed.home.ok(&share)["shared"], shared["shared"]);
+    assert_eq!(shared["shared"][0], seed.id);
+    let result = asker.ok(&search);
+    assert_eq!(result["results"][0]["info_hash"], seed.id, "{result}");
+    assert_eq!(result["results"][0]["engine"], "icebridge");
+    assert_eq!(asker.ok(&status)["peers"], 1);
+    let peer = format!("127.0.0.1:{}", seed.port);
+    let got = asker.ok(&[
+        "download",
+        result["results"][0]["magnet"].as_str().unwrap(),
+        "--peer",
+        &peer,
+        "--wait",
+        "--timeout",
+        "60",
+    ]);
+    assert_eq!(got["transfer"]["progress"], 1.0);
+    same_files(
+        seed.content.path(),
+        std::path::Path::new(got["transfer"]["save_path"].as_str().unwrap()),
+    );
+    asker.ok(&["settings", "set", "search.web", "off"]);
+    assert_eq!(
+        asker.ok(&["search", "album", "--timeout", "1"])["results"][0]["info_hash"],
+        seed.id
+    );
+    seed.home.ok(&["stop"]);
+    seed.home.start();
+    assert_eq!(seed.home.ok(&status)["shared"], shared["shared"]);
+    seed.home.err(&["icebridge", "unshare", "bad"]);
+    seed.home.ok(&["icebridge", "unshare", &seed.id]);
+    assert_eq!(relay.ok(&search)["results"], serde_json::json!([]));
+    assert_eq!(asker.ok(&search)["results"], serde_json::json!([]));
+    assert_eq!(asker.ok(&["icebridge", "stop"])["running"], false);
+    asker.err(&search);
+}
+#[test]
+fn icebridge_disabled_and_private_by_default() {
+    let home = TestHome::new();
+    home.start();
+    assert_eq!(home.ok(&["icebridge", "status"])["running"], false);
+    mesh_key(&home, 1);
+    home.err(&["icebridge", "start", "--local", "--peer", "192.0.2.1:9999"]);
+    home.ok(&["icebridge", "start", "--local"]);
+    home.err(&["icebridge", "start", "--local"]);
+    home.err(&["search", "-e", "icebridge", "query"]);
+    let file = home.path().join("private.bin");
+    write_payload(&file, 256, 1);
+    let private = home.ok(&[
+        "create-torrent",
+        file.to_str().unwrap(),
+        "--private",
+        "--no-default-trackers",
+    ]);
+    let (error, _) = home.err(&[
+        "icebridge",
+        "share",
+        private["created"]["torrent_file"].as_str().unwrap(),
+    ]);
+    assert!(
+        error["message"].as_str().unwrap().contains("private"),
+        "{error}"
+    );
+    assert_eq!(
+        home.ok(&["icebridge", "status"])["shared"],
+        serde_json::json!([])
+    );
+    home.ok(&["icebridge", "stop"]);
+    home.ok(&["stop"]);
+    home.start();
+    assert_eq!(home.ok(&["icebridge", "status"])["running"], false);
+}

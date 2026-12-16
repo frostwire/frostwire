@@ -112,6 +112,11 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("i2p.status", of::<Envelope<I2pReport>>()),
         ("i2p.start", of::<Envelope<I2pReport>>()),
         ("i2p.stop", of::<Envelope<I2pReport>>()),
+        ("icebridge.start", of::<Envelope<crate::mesh::Report>>()),
+        ("icebridge.stop", of::<Envelope<crate::mesh::Report>>()),
+        ("icebridge.status", of::<Envelope<crate::mesh::Report>>()),
+        ("icebridge.share", of::<Envelope<crate::mesh::Report>>()),
+        ("icebridge.unshare", of::<Envelope<crate::mesh::Report>>()),
         ("icebridge.identity", of::<Envelope<IdentitySummary>>()),
         ("version", of::<Envelope<VersionReport>>()),
     ];
