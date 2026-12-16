@@ -54,6 +54,16 @@ def cover(version):
     return f"https://raw.githubusercontent.com/{REPO}/fw-v{version}/cli/releases/{version}.png"
 
 
+def blog_block(block):
+    """Render the small Markdown subset used in release stories, escaping all author text."""
+    if block.startswith("```sh\n") and block.endswith("\n```"):
+        return f"<pre><code>{html.escape(block[6:-4])}</code></pre>"
+    tag = "h2" if block.startswith("## ") else "p"
+    text = html.escape(block.removeprefix("## "))
+    text = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", text)
+    return f"<{tag}>{text}</{tag}>"
+
+
 def notes(version, changelog, article, preview=False):
     header, body = changelog.split("\n", 1)
     if not (preview and header == f"UNRELEASED {version}"):
@@ -65,9 +75,12 @@ def notes(version, changelog, article, preview=False):
     title, *paragraphs = article.strip().split("\n\n")
     require(version in title and paragraphs, "Write a version-specific title and release story")
     url = f"https://github.com/{REPO}/releases/tag/fw-v{version}"
-    blog = "\n".join(f"<p>{html.escape(p)}</p>" for p in paragraphs)
-    blog += f'<p><a href="{DOWNLOADS}#fw">Download FrostWire CLI</a> · <a href="{url}">Full changelog and checksums</a></p>'
-    markdown = "\n\n".join(paragraphs) + f"\n\n[Downloads]({DOWNLOADS}#fw) · [CLI guide](https://github.com/{REPO}/tree/fw-v{version}/cli)\n\n## Changelog\n\n" + section + "\n"
+    blog = "\n".join(blog_block(p) for p in paragraphs)
+    guide = f"https://github.com/{REPO}/tree/fw-v{version}/cli"
+    blog += (f'<p><a href="{DOWNLOADS}#fw">Download FrostWire CLI</a> · '
+             f'<a href="{guide}">Source and CLI guide</a> · '
+             f'<a href="{url}">Full changelog and checksums</a></p>')
+    markdown = "\n\n".join(paragraphs) + f"\n\n[Downloads]({DOWNLOADS}#fw) · [CLI guide]({guide})\n\n## Changelog\n\n" + section + "\n"
     markdown = f"![FrostWire CLI {version}]({cover(version)})\n\n" + markdown
     return title, markdown, blog
 
@@ -416,7 +429,16 @@ def main():
     image = ROOT / "releases" / f"{version}.png"
     require(image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Expected PNG release artwork")
     (work / "release.md").write_text(markdown)
-    (work / "blog.html").write_text(f'<meta charset="utf-8"><img width="800" src="{image.as_uri()}" alt="FrostWire CLI {version}"><h1>{html.escape(title)}</h1>' + blog)
+    (work / "blog.html").write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>{html.escape(title)}</title>'
+        '<style>body{max-width:44rem;margin:2rem auto;padding:0 5%;font:19px/1.6 Georgia;color:#172532}'
+        'h1,h2{font-family:system-ui;line-height:1.2}h2{margin-top:1.6em}img{width:100%}'
+        'pre{background:#0e202b;color:#91ffc7;padding:1em;overflow:auto}code{font-size:.86em}'
+        'a{color:#006a93}</style>'
+        f'<img src="{image.as_uri()}" alt="FrostWire CLI {version}"><h1>{html.escape(title)}</h1>'
+        + blog + '</html>')
     print(title, work)
     if args.phase == "preview":
         return

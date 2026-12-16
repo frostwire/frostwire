@@ -154,3 +154,13 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.featured_media("1.0.0", "demo")
         self.assertEqual([c.args[0] for c in wp.call_args_list], ["media/new", "media/12", "media/12"])
+
+    def test_story_headings_commands_and_literal_markup(self):
+        article = "fw 1.0.0\n\n## First steps\n\nUse `fw --help` & <try>\n\n```sh\nfw start\nfw <show>\n```"
+        _, notes, blog = release.notes("1.0.0", "1.0.0 2026-12-16\n - first", article)
+        self.assertIn("## First steps", notes)
+        self.assertIn("```sh\nfw start", notes)
+        self.assertIn("<h2>First steps</h2>", blog)
+        self.assertIn("Use <code>fw --help</code> &amp; &lt;try&gt;", blog)
+        self.assertIn("<pre><code>fw start\nfw &lt;show&gt;</code></pre>", blog)
+        self.assertNotIn("`", blog)
