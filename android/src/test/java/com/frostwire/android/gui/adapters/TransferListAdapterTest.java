@@ -35,6 +35,7 @@ import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.gui.NetworkManager;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.views.MenuAdapter;
+import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.PaymentOptions;
 import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.HttpDownload;
@@ -734,6 +735,32 @@ public class TransferListAdapterTest {
     return org.mockito.ArgumentMatchers.anyLong();
   }
 
+  private static void tapAndWaitForItemLookup(View play) {
+    java.util.concurrent.atomic.AtomicReference<Thread> lookup =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    try (MockedStatic<SystemUtils> utils = mockStatic(SystemUtils.class)) {
+      utils
+          .when(() -> SystemUtils.postToHandler(any(), any()))
+          .thenAnswer(
+              call -> {
+                Thread worker = new Thread((Runnable) call.getArgument(1));
+                lookup.set(worker);
+                worker.start();
+                return null;
+              });
+      play.performClick();
+      assertNotNull(lookup.get());
+      try {
+        lookup.get().join(10000);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new AssertionError(e);
+      }
+      assertFalse(lookup.get().isAlive());
+    }
+    shadowOf(Looper.getMainLooper()).idle();
+  }
+
   @Test
   public void playButtonOnATransferItemTagPlaysCompletedItemsAndIgnoresIncompleteOnes() {
     TransferListAdapter adapter = new TransferListAdapter(activity, null);
@@ -754,11 +781,11 @@ public class TransferListAdapterTest {
         mockStatic(com.frostwire.android.gui.util.UIUtils.class)) {
       ui.when(() -> com.frostwire.android.gui.util.UIUtils.isAudioFile(any())).thenReturn(false);
       play.setTag(complete);
-      play.performClick();
+      tapAndWaitForItemLookup(play);
       ui.verify(
           () -> com.frostwire.android.gui.util.UIUtils.openFile(activity, new File("/tmp/a.mkv")));
       play.setTag(incomplete);
-      play.performClick();
+      tapAndWaitForItemLookup(play);
       ui.verify(
           () ->
               com.frostwire.android.gui.util.UIUtils.openFile(any(Context.class), any(File.class)),
@@ -790,7 +817,7 @@ public class TransferListAdapterTest {
               com.andrew.apollo.utils.MusicUtils.playFileFromUserItemClick(
                   activity, new File("/tmp/song.mp3")));
       play.setTag(complete);
-      play.performClick();
+      tapAndWaitForItemLookup(play);
       music.verify(
           () ->
               com.andrew.apollo.utils.MusicUtils.playFileFromUserItemClick(

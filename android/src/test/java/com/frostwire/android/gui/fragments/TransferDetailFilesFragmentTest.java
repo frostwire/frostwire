@@ -11,8 +11,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -166,6 +169,35 @@ public class TransferDetailFilesFragmentTest {
   }
 
   @Test
+  public void recyclingACompleteRowClearsThePlayableFile() throws Exception {
+    TransferDetailFilesFragment fragment = launch();
+    List<TransferItem> items = new ArrayList<>();
+    items.add(item("done.pdf", 100, true));
+    items.add(item("partial.pdf", 10, false));
+    fragment.bindToTransfer(download(HASH, items));
+    shadowOf(Looper.getMainLooper()).idle();
+    FragmentTestHost.settleUntil(() -> count(fragment) == 2);
+    RecyclerView list = recycler(fragment);
+    RecyclerView.Adapter<?> adapter = list.getAdapter();
+    checkRebind(list, adapter);
+  }
+
+  private <T extends RecyclerView.ViewHolder> void checkRebind(
+      RecyclerView list, RecyclerView.Adapter<T> adapter) {
+    T holder = adapter.onCreateViewHolder(list, adapter.getItemViewType(0));
+    adapter.onBindViewHolder(holder, 0);
+    shadowOf(Looper.getMainLooper()).idle();
+    View play = holder.itemView.findViewById(R.id.fragment_transfer_detail_files_file_play_icon);
+    assertEquals(View.VISIBLE, play.getVisibility());
+    adapter.onBindViewHolder(holder, 1);
+    shadowOf(Looper.getMainLooper()).idle();
+    assertEquals(View.GONE, play.getVisibility());
+    int before = openJobs;
+    play.performClick();
+    assertEquals(before, openJobs);
+  }
+
+  @Test
   public void aRowShowsItsProgressAndSize() throws Exception {
     List<TransferItem> items = new ArrayList<>();
     items.add(item("half.txt", 50, false));
@@ -214,7 +246,10 @@ public class TransferDetailFilesFragmentTest {
             .findViewById(R.id.fragment_transfer_detail_files_file_play_icon);
     assertEquals(View.VISIBLE, play.getVisibility());
     int before = openJobs;
+    // Binding already checked completion on the worker. A second check blocks on fileProgress.
+    clearInvocations(items.get(0));
     play.performClick();
+    verify(items.get(0), never()).isComplete();
     shadowOf(Looper.getMainLooper()).idle();
     // a tap posts one job to open the file
     assertEquals(before + 1, openJobs);

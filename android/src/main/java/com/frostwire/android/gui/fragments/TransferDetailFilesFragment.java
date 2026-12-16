@@ -19,7 +19,6 @@
 
 package com.frostwire.android.gui.fragments;
 
-import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -41,9 +40,8 @@ import com.frostwire.android.R;
 import com.frostwire.android.core.MediaType;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
-import com.frostwire.android.gui.views.ClickAdapter;
+import com.frostwire.android.gui.views.OpenTransferFileClickListener;
 import com.frostwire.android.util.SystemUtils;
-import com.frostwire.bittorrent.BTDownloadItem;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.util.Logger;
 import java.io.File;
@@ -211,8 +209,7 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
     private TextView fileProgressTextView;
     private TextView fileSizeTextView;
     private ImageButton playButtonImageView;
-    private TransferItem currentTransferItem;
-    private String currentTransferItemKey;
+    private long bindingGeneration;
 
     TransferDetailFilesTransferItemViewHolder(RelativeLayout itemView) {
       super(itemView);
@@ -222,8 +219,7 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
       if (playButtonImageView == null) {
         initComponents();
       }
-      currentTransferItem = transferItem;
-      currentTransferItemKey = transferItemKey(transferItem);
+      long generation = ++bindingGeneration;
       if (fileNameTextView != null) {
         fileNameTextView.setText(transferItem.getName());
       }
@@ -233,16 +229,16 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
                 FilenameUtils.getExtension(transferItem.getFile().getAbsolutePath())));
       }
       if (playButtonImageView != null) {
+        playButtonImageView.setTag(null);
         playButtonImageView.setVisibility(View.GONE);
       }
       final Bundle bundle = new Bundle();
-      final String transferItemKey = currentTransferItemKey;
       SystemUtils.postToHandler(
           SystemUtils.HandlerThreadName.HIGH_PRIORITY,
           () -> {
             updateTransferDataTask(transferItem, bundle);
             SystemUtils.postToUIThread(
-                () -> updateTransferDataPost(this, transferItem, transferItemKey, bundle));
+                () -> updateTransferDataPost(this, transferItem, generation, bundle));
           });
     }
 
@@ -262,16 +258,14 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
               + "/"
               + UIUtils.getBytesInHuman(transferItem.getSize()));
       bundleResult.putBoolean("isComplete", transferItem.isComplete());
-      // Don't serialize File objects to Bundle to prevent TransactionTooLargeException.
-      // PreviewFile will be recalculated in updateTransferDataPost if needed.
     }
 
     private static void updateTransferDataPost(
         TransferDetailFilesTransferItemViewHolder holder,
         TransferItem transferItem,
-        String transferItemKey,
+        long generation,
         Bundle bundle) {
-      if (!holder.isStillBoundTo(transferItem, transferItemKey)) {
+      if (holder.bindingGeneration != generation) {
         return;
       }
       if (holder.fileTypeImageView != null) {
@@ -290,18 +284,14 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
       if (holder.fileSizeTextView != null) {
         holder.fileSizeTextView.setText(bundle.getString("downloadedPercentage"));
       }
-      boolean isComplete = bundle.getBoolean("isComplete");
-      File previewFile =
-          isComplete
-              ? (transferItem instanceof BTDownloadItem
-                  ? previewFile((BTDownloadItem) transferItem)
-                  : null)
-              : null;
-      holder.updatePlayButtonVisibility(isComplete, previewFile);
-    }
-
-    private boolean isStillBoundTo(TransferItem transferItem, String transferItemKey) {
-      return currentTransferItem == transferItem || transferItemKey.equals(currentTransferItemKey);
+      // isComplete() queries native file progress. Use the worker result even on a Play tap.
+      if (holder.playButtonImageView != null && bundle.getBoolean("isComplete")) {
+        File file = transferItem.getFile();
+        if (file != null) {
+          holder.playButtonImageView.setTag(file);
+          holder.playButtonImageView.setVisibility(View.VISIBLE);
+        }
+      }
     }
 
     private void initComponents() {
@@ -315,31 +305,9 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
       playButtonImageView =
           itemView.findViewById(R.id.fragment_transfer_detail_files_file_play_icon);
       if (playButtonImageView != null) {
-        playButtonImageView.setOnClickListener(new OpenOnClickListener(this));
+        playButtonImageView.setOnClickListener(
+            new OpenTransferFileClickListener(itemView.getContext()));
       }
-    }
-
-    private void updatePlayButtonVisibility(boolean isComplete, File previewFile) {
-      if (playButtonImageView == null) {
-        return;
-      }
-      if (isComplete) {
-        playButtonImageView.setVisibility(View.VISIBLE);
-      } else {
-        playButtonImageView.setVisibility(previewFile != null ? View.VISIBLE : View.GONE);
-      }
-    }
-
-    TransferItem getCurrentTransferItem() {
-      return currentTransferItem;
-    }
-
-    private static String transferItemKey(TransferItem transferItem) {
-      File file = transferItem.getFile();
-      if (file != null) {
-        return file.getAbsolutePath();
-      }
-      return transferItem.getName() + ":" + transferItem.getSize();
     }
   }
 
@@ -417,9 +385,6 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
           mainHandler.post(pendingLoadMoreRunnable);
         }
       }
-      if (viewHolder.playButtonImageView != null) {
-        viewHolder.playButtonImageView.setTag(transferItem);
-      }
       viewHolder.updateTransferItem(transferItem);
     }
 
@@ -486,49 +451,5 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
       return oldItem.getProgress() == newItem.getProgress()
           && oldItem.isComplete() == newItem.isComplete();
     }
-  }
-
-  private static final class OpenOnClickListener extends ClickAdapter<Context> {
-    private final TransferDetailFilesTransferItemViewHolder holderRef;
-
-    OpenOnClickListener(TransferDetailFilesTransferItemViewHolder holder) {
-      super(holder.itemView.getContext());
-      this.holderRef = holder;
-    }
-
-    public void onClick(Context ctx, View v) {
-      TransferItem item = holderRef.getCurrentTransferItem();
-      if (item != null) {
-        File path = item.isComplete() ? item.getFile() : null;
-        if (path == null && item instanceof BTDownloadItem) {
-          path = previewFile((BTDownloadItem) item);
-        }
-        if (path != null) {
-          // Use MusicUtils.playFile() for audio files - same code path as My Music
-          // This ensures consistent, fast playback without ephemeral playlist delays
-          if (UIUtils.isAudioFile(path.getAbsolutePath())) {
-            com.andrew.apollo.utils.MusicUtils.playFileFromUserItemClick(ctx, path);
-          } else {
-            UIUtils.openFile(ctx, path);
-          }
-        }
-      }
-    }
-  }
-
-  private static File previewFile(BTDownloadItem item) {
-    if (item != null) {
-      long downloaded = item.getSequentialDownloaded();
-      long size = item.getSize();
-      if (size > 0) {
-        long percent = (100 * downloaded) / size;
-        if (percent > 30 || downloaded > 10 * 1024 * 1024) {
-          return item.getFile();
-        } else {
-          return null;
-        }
-      }
-    }
-    return null;
   }
 }

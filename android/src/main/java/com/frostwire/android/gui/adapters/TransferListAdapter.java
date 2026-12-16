@@ -66,7 +66,7 @@ import com.frostwire.android.gui.views.ClickAdapter;
 import com.frostwire.android.gui.views.MenuAction;
 import com.frostwire.android.gui.views.MenuAdapter;
 import com.frostwire.android.gui.views.MenuBuilder;
-import com.frostwire.bittorrent.BTDownloadItem;
+import com.frostwire.android.gui.views.OpenTransferFileClickListener;
 import com.frostwire.bittorrent.PaymentOptions;
 import com.frostwire.search.StreamableUtils;
 import com.frostwire.transfers.BaseHttpDownload;
@@ -108,7 +108,7 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
   private final WeakReference<Context> contextRef;
   private final ViewOnClickListener viewOnClickListener;
   private final ViewOnLongClickListener viewOnLongClickListener;
-  private final OpenOnClickListener openOnClickListener;
+  private final OpenTransferFileClickListener openOnClickListener;
   private final TransferDetailsClickListener transferDetailsClickListener;
 
   /** Keep track of all dialogs ever opened so we dismiss when we leave to avoid memory leaks */
@@ -135,7 +135,7 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     this.dialogs = new ArrayList<>();
     viewOnClickListener = new ViewOnClickListener();
     viewOnLongClickListener = new ViewOnLongClickListener();
-    openOnClickListener = new OpenOnClickListener(context);
+    openOnClickListener = new OpenTransferFileClickListener(context);
     transferDetailsClickListener = new TransferDetailsClickListener(context);
     submitList(list == null ? Collections.emptyList() : new ArrayList<>(list));
   }
@@ -651,7 +651,7 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     private WeakReference<TransferListAdapter> adapterRef;
     private OnClickListener viewOnClickListener;
     private ViewOnLongClickListener viewOnLongClickListener;
-    private OpenOnClickListener playOnClickListener;
+    private OpenTransferFileClickListener playOnClickListener;
     private TransferDetailsClickListener transferDetailsClickListener;
     private final TransferStateStrings transferStateStrings;
 
@@ -690,7 +690,7 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
         View itemView,
         ViewOnClickListener viewOnClickListener,
         ViewOnLongClickListener viewOnLongClickListener,
-        OpenOnClickListener openOnClickListener,
+        OpenTransferFileClickListener openOnClickListener,
         TransferDetailsClickListener transferDetailsClickListener) {
       super(itemView);
       this.resourcesRef = Ref.weak(context.getResources());
@@ -942,67 +942,6 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     }
   }
 
-  private static final class OpenOnClickListener extends ClickAdapter<Context> {
-
-    public OpenOnClickListener(Context ctx) {
-      super(ctx);
-    }
-
-    public void onClick(Context ctx, View v) {
-      LOG.info("OpenOnClickListener.onClick() BEGIN");
-      Object tag = v.getTag();
-      if (tag instanceof TransferItem) {
-        LOG.info("OpenOnClickListener.onClick() tag is TransferItem");
-        TransferItem item = (TransferItem) tag;
-        File path = item.isComplete() ? item.getFile() : null;
-        LOG.info(
-            "OpenOnClickListener.onClick() isComplete="
-                + item.isComplete()
-                + " path="
-                + (path != null ? path.getAbsolutePath() : "null"));
-        if (path == null && item instanceof BTDownloadItem) {
-          path = previewFile((BTDownloadItem) item);
-          LOG.info(
-              "OpenOnClickListener.onClick() previewFile path="
-                  + (path != null ? path.getAbsolutePath() : "null"));
-        }
-        if (path != null) {
-          // Use MusicUtils.playFile() for audio - same code path as My Music
-          // Avoids UIUtils.openFile() ephemeral playlist delays
-          if (UIUtils.isAudioFile(path.getAbsolutePath())) {
-            LOG.info(
-                "OpenOnClickListener.onClick() calling MusicUtils.playFileFromUserItemClick (audio): "
-                    + path.getAbsolutePath());
-            com.andrew.apollo.utils.MusicUtils.playFileFromUserItemClick(ctx, path);
-          } else {
-            LOG.info(
-                "OpenOnClickListener.onClick() calling UIUtils.openFile (non-audio): "
-                    + path.getAbsolutePath());
-            UIUtils.openFile(ctx, path);
-          }
-          LOG.info("OpenOnClickListener.onClick() play method returned");
-        }
-      } else if (tag instanceof File) {
-        File file = (File) tag;
-        LOG.info("OpenOnClickListener.onClick() tag is File: " + file.getAbsolutePath());
-        // Use MusicUtils.playFile() for audio - same code path as My Music
-        if (UIUtils.isAudioFile(file.getAbsolutePath())) {
-          LOG.info(
-              "OpenOnClickListener.onClick() calling MusicUtils.playFileFromUserItemClick (audio): "
-                  + file.getAbsolutePath());
-          com.andrew.apollo.utils.MusicUtils.playFileFromUserItemClick(ctx, file);
-        } else {
-          LOG.info(
-              "OpenOnClickListener.onClick() calling UIUtils.openFile (non-audio): "
-                  + file.getAbsolutePath());
-          UIUtils.openFile(ctx, file);
-        }
-        LOG.info("OpenOnClickListener.onClick() play method returned");
-      }
-      LOG.info("OpenOnClickListener.onClick() END");
-    }
-  }
-
   private static final class TransferDetailsClickListener extends ClickAdapter<Context> {
     public TransferDetailsClickListener(Context owner) {
       super(owner);
@@ -1018,22 +957,6 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
             .onClick();
       }
     }
-  }
-
-  private static File previewFile(BTDownloadItem item) {
-    if (item != null) {
-      long downloaded = item.getSequentialDownloaded();
-      long size = item.getSize();
-      if (size > 0) {
-        long percent = (100 * downloaded) / size;
-        if (percent > 30 || downloaded > 10 * 1024 * 1024) {
-          return item.getFile();
-        } else {
-          return null;
-        }
-      }
-    }
-    return null;
   }
 
   /**
