@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Opening the search window no longer waits for the first setup of the overlay URL — prepare it during startup
    - update:jlibtorrent 2.1.3.4 restores incoming I2P connections after a router restart, limits torrents to 500 trackers and updates OpenSSL to 4.1.1
    - new:Transfer Details > General shows a speed graph of the torrent: download (blue) and upload (green) speed every 30 seconds for the last 7 days, with each moment's peak as a faint band, round scale in B/s to GB/s, pauses, resumes, finishing, I2P holds and errors marked on the timeline, your speed limits as dashed lines, and the average, peak and total of what you see. Zoom with the mouse wheel or the 1h, 6h, 24h and 7d buttons, drag to look back, Now (or a double click) returns to live, and hovering shows the time and both speeds. It is recorded for every torrent from the moment FrostWire starts, in memory only
    - new:the torrent's state is now a colored badge next to its name and progress in Transfer Details > General: green seeding, blue downloading, gray paused, amber checking or queued, purple waiting for I2P, red error
