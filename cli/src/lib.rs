@@ -23,8 +23,8 @@
 //!   libtorrent session, so transfers keep going between commands and across restarts.
 //! * [`client`] / [`protocol`]: how commands reach it.
 //! * [`app`]: every command; [`cli`]: the command line; [`output`]: JSON envelopes and colors.
-//! * [`search`], [`video`] (Telluride), [`create`], [`magnet`], [`input`], [`vpn`], [`i2p`],
-//!   [`network`], [`ipfilter`], [`icebridge`], [`settings`]: the features, usable as a library too.
+//! * [`search`], [`video`] (Telluride), [`create`], [`magnet`], [`input`], [`vpn`], [`mod@i2p`],
+//!   [`router`] (the built-in I2P router), [`network`], [`ipfilter`], [`icebridge`], [`settings`]: the features, usable as a library too.
 //!
 //! ## For agents
 //!
@@ -63,6 +63,7 @@ pub mod output;
 pub mod paths;
 pub mod peers;
 pub mod protocol;
+pub mod router;
 pub mod schema;
 pub mod search;
 pub mod settings;

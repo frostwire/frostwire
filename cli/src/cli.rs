@@ -308,7 +308,7 @@ pub enum Command {
     /// Tell whether the traffic goes through a VPN.
     #[command(after_help = "Example:\n  fw vpn")]
     Vpn,
-    /// Use an I2P router (i2pd or Java I2P) through its SAM bridge.
+    /// Use I2P, with fw's own router or another one (i2pd, Java I2P).
     #[command(subcommand)]
     I2p(I2pCommand),
     /// The files you have: list by media type, search, open and delete them.
@@ -693,18 +693,24 @@ pub enum IpFilterCommand {
 pub enum I2pCommand {
     /// Show whether I2P is on and whether the router answers.
     Status,
-    /// Use the I2P router for BitTorrent (it must already run, with SAM on).
+    /// Use I2P for BitTorrent, with fw's own router (experimental) or one you already run.
     #[command(
-        after_help = "Examples:\n  fw i2p start\n  fw i2p start --host 127.0.0.1 --port 7656"
+        after_help = "Examples:\n  fw i2p start              # fw's own router, inside the engine\n  fw i2p start --external   # i2pd or Java I2P on this computer, with SAM on\n  fw i2p start --host 127.0.0.1 --port 7656\n\nfw remembers the router you chose. Its own router needs a minute or more the first time:\nfw i2p status shows when it is ready. Nobody has reviewed it for anonymity yet: do not rely\non it where that matters."
     )]
     Start {
-        /// The SAM bridge host (saved as i2p.host).
+        /// Use fw's own router (the default until you choose another).
+        #[arg(long, conflicts_with_all = ["external", "host", "port", "force"])]
+        builtin: bool,
+        /// Use a router that already runs, at i2p.host and i2p.port.
+        #[arg(long)]
+        external: bool,
+        /// The external router's SAM bridge host (saved as i2p.host; implies --external).
         #[arg(long)]
         host: Option<String>,
-        /// The SAM bridge port (saved as i2p.port).
+        /// The external router's SAM bridge port (saved as i2p.port; implies --external).
         #[arg(long)]
         port: Option<u16>,
-        /// Turn I2P on even when the router does not answer yet.
+        /// Turn I2P on even when the external router does not answer yet.
         #[arg(long)]
         force: bool,
     },

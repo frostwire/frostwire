@@ -3,7 +3,7 @@
 Milestone 1 (this crate, 0.1.1) ships the following: the engine and its lifecycle; downloads from
 magnets, info hashes, .torrent files and URLs; transfers, pause, resume and rmtransfer; torrent
 creation and seeding; magnet tools; video and audio downloads; settings; VPN detection and
-VPN-Drop protection; I2P through an external router; an opt-in IceBridge node with distributed search and forwarding; web search; and the JSON interface with schemas.
+VPN-Drop protection; I2P through fw's own router or an external one; an opt-in IceBridge node with distributed search and forwarding; web search; and the JSON interface with schemas.
 
 **Fast resume — implemented.** Pause, stop and completion save libtorrent snapshots in
 `transfers/<id>.fastresume`. Valid snapshots skip the full restart recheck.
@@ -29,9 +29,9 @@ The next milestones, in order:
    fuzzed parser, as ApiBay, TorrentsCSV, Knaben, Nyaa, the Internet Archive, Bitsearch and
    YouTube have now. After that, local search over finished
    transfers.
-3. **Embedded I2P router.** Today fw talks to an external router (i2pd or Java I2P) over SAM.
-   An embedded router, as FrostWire desktop and Android are getting, is the next step. The
-   settings and JSON already have room for it (`i2p.enabled`, `i2p.host`, `i2p.port`).
+3. **Embedded I2P router — implemented.** `fw i2p start` runs frostwire-i2p inside the engine.
+   Further work: an anonymity review of the router, accepting links from other routers, and a
+   way to add names to its address book.
 4. **IceBridge node — implemented.** The daemon runs signed distributed searches,
    forwards queries and serves explicitly shared names. Further work includes public
    network interoperability testing with Desktop and Android, catalog browsing and

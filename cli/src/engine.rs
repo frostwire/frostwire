@@ -22,6 +22,7 @@ use crate::files::{FilesReport, Priority, Selection, TransferFile};
 use crate::magnet::Magnet;
 use crate::paths::{Home, write_atomic};
 use crate::protocol::AddSource;
+use crate::router::{Builtin, RouterKind, RouterStatus, Want};
 use crate::settings::Settings;
 use crate::transfer::{IdMatch, Transfer, derive_state, eta, resolve_id};
 use rlibtorrent::ResumeDataFlags;
@@ -33,6 +34,7 @@ use rlibtorrent::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
@@ -67,6 +69,26 @@ pub fn user_agent() -> String {
 /// assert_eq!(pack.get_int(rlibtorrent::settings::ints::DOWNLOAD_RATE_LIMIT).unwrap(), 1024);
 /// ```
 pub fn settings_pack(s: &Settings) -> Result<SettingsPack> {
+    settings_pack_with(s, None)
+}
+
+/// As [`settings_pack`], with the SAM address of the built-in I2P router once it is ready.
+/// Until then libtorrent has no I2P, and I2P only transfers find no peers.
+///
+/// # Errors
+/// As [`settings_pack`].
+///
+/// ```
+/// use frostwire::{engine::settings_pack_with, settings::Settings};
+/// use rlibtorrent::settings::{ints::I2P_PORT, strings::I2P_HOSTNAME};
+/// let mut s = Settings::default();
+/// s.i2p.enabled = true;
+/// assert_eq!(settings_pack_with(&s, None).unwrap().get_str(I2P_HOSTNAME).unwrap(), "");
+/// let pack = settings_pack_with(&s, Some("127.0.0.1:4000".parse().unwrap())).unwrap();
+/// assert_eq!(pack.get_str(I2P_HOSTNAME).unwrap(), "127.0.0.1");
+/// assert_eq!(pack.get_int(I2P_PORT).unwrap(), 4000);
+/// ```
+pub fn settings_pack_with(s: &Settings, builtin: Option<SocketAddr>) -> Result<SettingsPack> {
     let mut p = SettingsPack::new();
     let mask = rlibtorrent::AlertCategory::ERROR
         | rlibtorrent::AlertCategory::STATUS
@@ -101,14 +123,23 @@ pub fn settings_pack(s: &Settings) -> Result<SettingsPack> {
     p.set_bool(settings::bools::ENABLE_NATPMP, s.natpmp)?;
     // Loopback peers (tests, a seed on the same machine) count as different peers.
     p.set_bool(settings::bools::ALLOW_MULTIPLE_CONNECTIONS_PER_IP, true)?;
-    if s.i2p.enabled {
-        p.set_str(settings::strings::I2P_HOSTNAME, &s.i2p.host)?;
-        p.set_int(settings::ints::I2P_PORT, i64::from(s.i2p.port))?;
+    let sam = match s.i2p.router {
+        _ if !s.i2p.enabled => None,
+        RouterKind::External => Some((s.i2p.host.clone(), s.i2p.port)),
+        RouterKind::Builtin => builtin.map(|a| (a.ip().to_string(), a.port())),
+    };
+    if let Some((host, port)) = sam {
+        p.set_str(settings::strings::I2P_HOSTNAME, &host)?;
+        p.set_int(settings::ints::I2P_PORT, i64::from(port))?;
         p.set_bool(settings::bools::ALLOW_I2P_MIXED, s.i2p.allow_mixed)?;
     } else {
         p.set_str(settings::strings::I2P_HOSTNAME, "")?;
     }
     Ok(p)
+}
+
+fn uses_builtin(s: &Settings) -> bool {
+    s.i2p.enabled && s.i2p.router == RouterKind::Builtin
 }
 
 /// The largest `.torrent` file `--delete-torrent` reads to check it.
@@ -918,6 +949,9 @@ pub struct Engine {
     records: Arc<Records>,
     moves: Arc<MoveWatch>,
     peer_answers: Arc<PeerWatch>,
+    router: Builtin,
+    /// The built-in router's SAM address as libtorrent knows it. Held while that changes.
+    router_sam: Mutex<Option<SocketAddr>>,
 }
 
 impl Engine {
@@ -959,6 +993,8 @@ impl Engine {
             snapshots,
             records,
             moves,
+            router: Builtin::new(home.i2p_dir()),
+            router_sam: Mutex::new(None),
             home,
             settings: Mutex::new(s),
             manager: RwLock::new(Some(manager)),
@@ -1625,13 +1661,19 @@ impl Engine {
     /// As [`Settings::load`], and [`ErrorCode::Engine`].
     pub fn reload_settings(&self) -> Result<()> {
         let s = Settings::load(&self.home)?;
-        let pack = settings_pack(&s)?;
-        self.with(|m| Ok(m.session().apply_settings(&pack)?))?;
         let i2p = s.i2p.enabled;
-        *self
-            .settings
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = s;
+        {
+            let mut sam = self.router_sam();
+            if !uses_builtin(&s) {
+                *sam = None;
+            }
+            let pack = settings_pack_with(&s, *sam)?;
+            self.with(|m| Ok(m.session().apply_settings(&pack)?))?;
+            *self
+                .settings
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = s;
+        }
         self.vpn_tick(None);
         self.enforce_i2p(i2p);
         Ok(())
@@ -1654,6 +1696,57 @@ impl Engine {
                 }
             });
         }
+        self.router_tick();
+    }
+
+    fn router_sam(&self) -> std::sync::MutexGuard<'_, Option<SocketAddr>> {
+        self.router_sam
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Starts, stops or revives the built-in I2P router to match the settings and VPN-Drop
+    /// protection, and tells libtorrent when it became ready or went away.
+    pub fn router_tick(&self) {
+        let mut known = self.router_sam();
+        let s = self.settings();
+        let want = if !uses_builtin(&s) {
+            Want::Off
+        } else if self.vpn_blocked.load(Ordering::SeqCst) {
+            Want::NoVpn
+        } else {
+            Want::On {
+                reseed: s.i2p.reseed,
+            }
+        };
+        let sam = self.router.sync(want);
+        if sam == *known {
+            return;
+        }
+        let applied = settings_pack_with(&s, sam)
+            .and_then(|pack| self.with(|m| Ok(m.session().apply_settings(&pack)?)));
+        match applied {
+            Ok(()) => *known = sam,
+            Err(e) => crate::daemon_log!("libtorrent did not take the I2P router: {e}"),
+        }
+        if *known == sam && sam.is_some() {
+            self.announce_on_i2p();
+        }
+    }
+
+    /// Asks I2P trackers again: they could not be reached before the router was ready.
+    fn announce_on_i2p(&self) {
+        for h in self.handles().unwrap_or_default() {
+            if transfer_of(&h).is_ok_and(|t| t.magnet.contains(".i2p")) {
+                let _ = h.force_reannounce(0, -1);
+            }
+        }
+    }
+
+    /// What the built-in I2P router is doing.
+    #[must_use]
+    pub fn router_status(&self) -> RouterStatus {
+        self.router.status()
     }
 
     /// Applies the IP filter kept in the home (`ip_filter.txt`) to the session, replacing the
@@ -1974,5 +2067,6 @@ impl Engine {
             self.snapshots.wait(None);
             m.stop();
         }
+        self.router.sync(Want::Off);
     }
 }

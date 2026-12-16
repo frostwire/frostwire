@@ -215,6 +215,8 @@ pub enum Request {
     },
     /// Re-reads `settings.json` and applies it to the running session.
     ReloadSettings,
+    /// The built-in I2P router's status ([`crate::router::RouterStatus`]).
+    Router,
     /// Saves state and stops the engine.
     Shutdown,
 }

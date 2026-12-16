@@ -14,8 +14,8 @@ credentials, WordPress token and server access off GitHub runners.
 | fw_linux.x86_64 | Linux x86_64, static musl |
 
 The builds check runtime dependencies, version, help and offline JSON status. On Unix,
-rename the file to `fw`, run `chmod +x fw` and put it on PATH. Using I2P still requires a
-router with SAM enabled. Some media formats may need external processing tools.
+rename the file to `fw`, run `chmod +x fw` and put it on PATH. I2P needs nothing
+else: fw brings its own router. Some media formats may need external processing tools.
 
 ## One command on the signing Mac
 

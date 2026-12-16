@@ -24,21 +24,27 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// I2P settings: the external router's SAM bridge FrostWire talks to.
+/// I2P settings: which router FrostWire uses, and how to reach one it does not run itself.
 ///
 /// ```
 /// let i2p = frostwire::settings::I2pSettings::default();
 /// assert_eq!(i2p.port, 7656);
 /// assert!(!i2p.enabled);
+/// assert_eq!(i2p.router, frostwire::router::RouterKind::Builtin);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct I2pSettings {
     /// Whether BitTorrent uses the I2P router (`fw i2p start` / `fw i2p stop`).
     pub enabled: bool,
-    /// The SAM bridge host.
+    /// FrostWire's own router, or one that already runs.
+    pub router: crate::router::RouterKind,
+    /// Whether the built-in router may fetch its first routers over HTTPS when it knows too
+    /// few. Without it, a new router finds nobody.
+    pub reseed: bool,
+    /// The external router's SAM bridge host.
     pub host: String,
-    /// The SAM bridge port (7656 on a stock router).
+    /// The external router's SAM bridge port (7656 on a stock router).
     pub port: u16,
     /// Whether torrents may mix I2P and clearnet peers.
     pub allow_mixed: bool,
@@ -50,6 +56,8 @@ impl Default for I2pSettings {
     fn default() -> Self {
         I2pSettings {
             enabled: false,
+            router: crate::router::RouterKind::Builtin,
+            reseed: true,
             host: "127.0.0.1".to_string(),
             port: 7656,
             allow_mixed: true,
@@ -232,7 +240,7 @@ pub struct Key {
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 18] = [
+pub const KEYS: [Key; 20] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -294,14 +302,24 @@ pub const KEYS: [Key; 18] = [
         description: "use the I2P router (fw i2p start/stop)",
     },
     Key {
+        name: "i2p.router",
+        kind: "router",
+        description: "which I2P router: builtin (FrostWire's own) or external (i2p.host, i2p.port)",
+    },
+    Key {
+        name: "i2p.reseed",
+        kind: "bool",
+        description: "let the built-in I2P router fetch its first routers over HTTPS",
+    },
+    Key {
         name: "i2p.host",
         kind: "string",
-        description: "I2P SAM bridge host",
+        description: "SAM bridge host of the external I2P router",
     },
     Key {
         name: "i2p.port",
         kind: "port",
-        description: "I2P SAM bridge port",
+        description: "SAM bridge port of the external I2P router",
     },
     Key {
         name: "i2p.allow_mixed",
@@ -405,6 +423,8 @@ impl Settings {
             "natpmp" => json!(self.natpmp),
             "vpn_required" => json!(self.vpn_required),
             "i2p.enabled" => json!(self.i2p.enabled),
+            "i2p.router" => json!(self.i2p.router),
+            "i2p.reseed" => json!(self.i2p.reseed),
             "i2p.host" => json!(self.i2p.host),
             "i2p.port" => json!(self.i2p.port),
             "i2p.allow_mixed" => json!(self.i2p.allow_mixed),
@@ -452,6 +472,8 @@ impl Settings {
             "natpmp" => self.natpmp = parse_bool(value)?,
             "vpn_required" => self.vpn_required = parse_bool(value)?,
             "i2p.enabled" => self.i2p.enabled = parse_bool(value)?,
+            "i2p.router" => self.i2p.router = crate::router::RouterKind::parse(value)?,
+            "i2p.reseed" => self.i2p.reseed = parse_bool(value)?,
             "i2p.host" => {
                 if value.trim().is_empty() {
                     return Err(FwError::invalid("the I2P host cannot be empty"));

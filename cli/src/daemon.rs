@@ -6,8 +6,8 @@
 //!
 //! It owns the [`crate::engine::Engine`], listens on a random loopback TCP port and writes
 //! `daemon.json` (port, secret token, pid; private to the user) so commands can find it. One
-//! thread answers each connection; a VPN-Drop watcher checks the VPN every few seconds when the
-//! protection is on. On `Shutdown` it stops the session, removes `daemon.json` and exits.
+//! thread answers each connection; a watcher checks the VPN every few seconds when VPN-Drop
+//! protection is on, and looks after the built-in I2P router. On `Shutdown` it stops the session, removes `daemon.json` and exits.
 //!
 //! ```
 //! let token = frostwire::daemon::new_token().unwrap();
@@ -35,6 +35,9 @@ pub const MAX_CONNECTIONS: usize = 64;
 
 /// How often VPN-Drop protection looks at the VPN.
 pub const VPN_CHECK_INTERVAL: Duration = Duration::from_secs(5);
+
+/// How often the engine looks after its own I2P router.
+pub const ROUTER_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
 /// A random 128-bit token in hex.
 ///
@@ -130,6 +133,7 @@ fn handle(engine: &Engine, mesh: &crate::mesh::Mesh, request: Request) -> Reply 
             delete_torrent,
         } => to(engine.remove(&id, delete_files, delete_torrent)),
         Request::ReloadSettings => to(engine.reload_settings().and_then(|()| engine.status())),
+        Request::Router => to(Ok(engine.router_status())),
         Request::Shutdown => Reply::ok(serde_json::json!({"stopping": true})),
     }
 }
@@ -272,10 +276,15 @@ pub fn run(home: &Home) -> Result<()> {
             let mut last = Instant::now()
                 .checked_sub(VPN_CHECK_INTERVAL)
                 .unwrap_or_else(Instant::now);
+            let mut router = Instant::now();
             while !stopping.load(Ordering::SeqCst) {
                 if last.elapsed() >= VPN_CHECK_INTERVAL {
                     engine.vpn_tick(None);
                     last = Instant::now();
+                }
+                if router.elapsed() >= ROUTER_CHECK_INTERVAL {
+                    engine.router_tick();
+                    router = Instant::now();
                 }
                 std::thread::sleep(Duration::from_millis(200));
             }

@@ -1066,7 +1066,7 @@ fn network_modes_are_kept_and_i2p_only_fails_closed() {
     );
 
     // I2P on releases the hold; off holds it again.
-    me.ok(&["i2p", "start", "--force"]);
+    me.ok(&["i2p", "start", "--external", "--force"]);
     assert!(
         wait_until(Duration::from_secs(10), || me.ok(&["show", short])["state"]
             != "paused"),

@@ -176,6 +176,16 @@ impl Home {
         self.root.join("incoming")
     }
 
+    /// `i2p/`: the built-in I2P router's keys and the routers it knows.
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").i2p_dir().ends_with("i2p"));
+    /// ```
+    #[must_use]
+    pub fn i2p_dir(&self) -> PathBuf {
+        self.root.join("i2p")
+    }
+
     /// `identity.dat`: the IceBridge identity, in FrostWire's file format.
     ///
     /// ```

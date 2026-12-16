@@ -50,7 +50,7 @@ Failure:
 | 8 | `conflict` | the request conflicts with the current state: an ambiguous id prefix, another engine on this home, a wrong token |
 | 9 | `timeout` | `--wait` or engine start/stop took longer than allowed (the download keeps going) |
 | 10 | `vpn_required` | VPN-Drop protection is on and there is no VPN (`download`, `resume`) |
-| 11 | `i2p_unavailable` | no SAM bridge answers at the configured address (`fw i2p start` without `--force`) |
+| 11 | `i2p_unavailable` | no SAM bridge answers at the external router's address (`fw i2p start --external` without `--force`) |
 | 12 | `engine` | libtorrent refused the request |
 | 13 | `unsupported` | reserved: understood but not supported yet (no command returns it today) |
 

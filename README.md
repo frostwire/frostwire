@@ -16,7 +16,7 @@ Here you will find the sources necessary to build [FrostWire for Android](http:/
 * **Download** magnet links, info hashes, `.torrent` files, plain HTTP(S) files, and the video or audio of a web page.
 * **Manage transfers:** pick files, set priorities and speed limits, pause, move, recheck. A background engine keeps them going between commands and after a restart.
 * **Create** `.torrent` files and magnet links, and seed them.
-* **Privacy:** VPN detection, IP filters, and I2P-only or clearnet-only transfers (I2P needs a router such as i2pd or Java I2P running).
+* **Privacy:** VPN detection, IP filters, and I2P-only or clearnet-only transfers, with an I2P router of its own (experimental) or one you already run.
 * **Made for agents:** add `--json` to any command to get JSON with stable error codes and published schemas.
 
 ```bash

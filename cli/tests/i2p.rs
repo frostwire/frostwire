@@ -2,13 +2,15 @@
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! The I2P SAM probe against fake bridges, and `fw i2p`.
+//! The I2P SAM probe against fake bridges, `fw i2p`, and the built-in router. The router never
+//! reseeds here, so it stays offline and never gets tunnels.
 
 mod common;
 
 use common::{TestHome, fake_sam, free_port};
 use frostwire::i2p::{Outcome, probe, probe_with_console};
-use std::time::Duration;
+use frostwire::router::{Builtin, Phase, RETRY_AFTER, Want};
+use std::time::{Duration, Instant};
 
 const T: Duration = Duration::from_secs(2);
 
@@ -75,6 +77,8 @@ fn fw_i2p_start_refuses_without_a_router_and_works_with_one() {
     let on = home.ok(&["i2p", "start", "--host", "127.0.0.1", "--port", &port]);
     assert_eq!(on["probe"]["outcome"], "sam_ok");
     assert_eq!(on["probe"]["sam_version"], "3.3");
+    assert_eq!(on["router"], "external");
+    assert!(on["builtin"].is_null(), "{on}");
     let status = home.ok(&["i2p", "status"]);
     assert_eq!(status["enabled"], true);
     let off = home.ok(&["i2p", "stop"]);
@@ -97,4 +101,151 @@ fn a_loopback_timeout_counts_as_a_closed_port() {
         true,
         std::io::ErrorKind::PermissionDenied
     ));
+}
+
+/// Every address we ship is a whole destination, as the router reads them.
+#[test]
+fn the_shipped_tracker_addresses_are_valid() {
+    let names: Vec<&str> = frostwire::router::TRACKERS
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| {
+            let (name, address) = l.split_once('=').expect(l);
+            let to = ::i2p::data::Destination::from_base64(address);
+            assert!(to.is_ok(), "{name}: {:?}", to.err());
+            name
+        })
+        .collect();
+    assert!(names.len() >= 5, "{names:?}");
+    let unique: std::collections::HashSet<&&str> = names.iter().collect();
+    assert_eq!(unique.len(), names.len());
+}
+
+/// Waits for the built-in router to reach `phase`, and returns the report.
+fn wait_for_phase(home: &TestHome, phase: &str) -> serde_json::Value {
+    let end = Instant::now() + Duration::from_secs(20);
+    loop {
+        let r = home.ok(&["i2p", "status"]);
+        if r["builtin"]["phase"] == phase {
+            return r;
+        }
+        assert!(Instant::now() < end, "never {phase}: {r}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
+fn the_built_in_router_lives_and_dies_with_the_engine() {
+    let home = TestHome::new();
+    home.ok(&["settings", "set", "i2p.reseed", "off"]);
+
+    // Without an engine the choice is saved, and the report says what is missing.
+    let saved = home.ok(&["i2p", "start"]);
+    assert_eq!(saved["router"], "builtin");
+    assert_eq!(saved["enabled"], true);
+    assert_eq!(saved["engine_running"], false);
+    assert_eq!(saved["builtin"]["phase"], "off");
+    assert!(saved["advice"].as_str().unwrap().contains("fw start"));
+
+    home.start();
+    let up = wait_for_phase(&home, "starting");
+    // Without an address book, the router would find no I2P tracker by name.
+    let book = std::fs::read_to_string(home.path().join("i2p/hosts.txt")).unwrap();
+    assert!(book.contains("tracker2.postman.i2p="), "{book}");
+    assert_eq!(up["probe"]["outcome"], "sam_ok", "{up}");
+    let port = u16::try_from(up["port"].as_u64().unwrap()).unwrap();
+    assert!(probe("127.0.0.1", port, T).ok());
+    home.fw(&["i2p", "status"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("built-in router starting"));
+
+    let off = home.ok(&["i2p", "stop"]);
+    assert_eq!(off["builtin"]["phase"], "off");
+    assert!(!probe("127.0.0.1", port, T).ok(), "its SAM bridge is gone");
+
+    // An external router replaces it, and --builtin brings it back.
+    home.ok(&["i2p", "start"]);
+    wait_for_phase(&home, "starting");
+    let sam = fake_sam("HELLO REPLY RESULT=OK VERSION=3.3\n").to_string();
+    assert_eq!(
+        home.ok(&["i2p", "start", "--port", &sam])["router"],
+        "external"
+    );
+    home.ok(&["i2p", "start", "--builtin"]);
+    let again = wait_for_phase(&home, "starting");
+    let port = u16::try_from(again["port"].as_u64().unwrap()).unwrap();
+    home.ok(&["stop"]);
+    assert!(
+        !probe("127.0.0.1", port, T).ok(),
+        "it ended with the engine"
+    );
+}
+
+/// The router talks to the internet by itself, so VPN-Drop protection must stop it as well.
+#[test]
+fn vpn_drop_protection_stops_the_built_in_router() {
+    let home = TestHome::new();
+    let root = frostwire::paths::Home::at(home.path());
+    let mut s = frostwire::settings::Settings {
+        listen_interfaces: "127.0.0.1:0".into(),
+        dht: false,
+        lsd: false,
+        upnp: false,
+        natpmp: false,
+        vpn_required: true,
+        ..Default::default()
+    };
+    s.i2p.enabled = true;
+    s.i2p.reseed = false;
+    s.save(&root).unwrap();
+    let engine = frostwire::engine::Engine::start(root).unwrap();
+
+    engine.vpn_tick(Some(false));
+    let held = engine.router_status();
+    assert_eq!(
+        (held.phase, held.sam_address),
+        (Phase::NoVpn, None),
+        "{held:?}"
+    );
+    engine.vpn_tick(Some(true));
+    let sam = engine.router_status().sam_address.expect("it runs");
+    engine.vpn_tick(Some(false));
+    assert_eq!(engine.router_status().phase, Phase::NoVpn);
+    assert!(!probe("127.0.0.1", sam.port(), T).ok());
+    engine.shutdown();
+}
+
+#[test]
+fn a_router_that_cannot_start_says_why_and_is_not_retried_at_once() {
+    let home = TestHome::new();
+    let file = home.path().join("a-file");
+    std::fs::write(&file, "x").unwrap();
+    let router = Builtin::new(&file);
+    let on = Want::On { reseed: false };
+    assert_eq!(router.sync(on), None);
+    let failed = router.status();
+    assert_eq!(failed.phase, Phase::Failed);
+    assert!(failed.last_error.is_some());
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(router.sync(on), None);
+    assert_eq!(
+        router.status().phase,
+        Phase::Failed,
+        "waits {RETRY_AFTER:?}"
+    );
+    // Turning it off and on again tries at once.
+    router.sync(Want::Off);
+    router.sync(on);
+    assert_eq!(router.status().phase, Phase::Starting);
+    router.sync(Want::Off);
+    for p in [
+        Phase::Off,
+        Phase::Starting,
+        Phase::Ready,
+        Phase::NoVpn,
+        Phase::Failed,
+    ] {
+        assert_ne!(p.advice(), "");
+    }
 }

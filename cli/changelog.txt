@@ -64,7 +64,11 @@
    fw torrent-info; fw magnet parse/make/of.
  - feature: fw vpn (desktop's VPN detection, Windows rules included) and VPN-Drop protection
    (settings vpn_required).
- - feature: fw i2p status/start/stop against an external router's SAM bridge.
+ - feature: I2P with nothing else to install: fw i2p start runs fw's own router
+   (frostwire-i2p 0.1.1, experimental) inside the engine, and fw i2p status shows when it is
+   ready. It knows the public I2P trackers by name, stops with the engine, and VPN-Drop
+   protection holds it back while no VPN is connected. fw i2p start --external, --host or
+   --port uses a router you already run (i2pd, Java I2P); settings i2p.router and i2p.reseed.
  - feature: opt-in IceBridge peer discovery, signed search and forwarding with fw icebridge
    start, status, share, unshare and stop. Use fw search -e icebridge for mesh-only search.
    The daemon restores explicitly published listings. Private torrents are refused.

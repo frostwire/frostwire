@@ -1,7 +1,8 @@
 # fw: FrostWire for the command line and for AI agents
 
 `fw` searches for torrents, downloads them, creates them, saves the video or audio of a web
-page, tells you whether you are behind a VPN and uses an I2P router, from a terminal or a script.
+page, tells you whether you are behind a VPN and downloads over I2P with its own router, from a
+terminal or a script.
 It is the crate `frostwire`, a standalone Cargo workspace in the FrostWire monorepo (outside the
 Gradle build), built on the same Rust engines as FrostWire:
 
@@ -9,6 +10,7 @@ Gradle build), built on the same Rust engines as FrostWire:
 |---|---|---|
 | libtorrent 2.1 | [frostwire-rlibtorrent](https://crates.io/crates/frostwire-rlibtorrent) | BitTorrent: downloads, seeding, torrent creation, I2P |
 | Telluride | [telluride-rs](https://crates.io/crates/telluride-rs) | video and audio downloads |
+| I2P | [frostwire-i2p](https://crates.io/crates/frostwire-i2p) | fw's own I2P router (experimental: nobody has reviewed it for anonymity yet) |
 | IceBridge | [icebridge-rs](https://crates.io/crates/icebridge-rs) | identity, DHT discovery, signed search and forwarding |
 
 License: MIT, see [LICENSE](LICENSE) (the FrostWire apps in this repository are GPL-3.0). Minimum Rust: 1.100 (the latest stable).
@@ -58,7 +60,8 @@ $ fw pause-all && fw resume-all
 $ fw limit dd82 --down 2M --up 200K   # this transfer's own limits (kept across restarts)
 $ fw recheck dd82 && fw announce dd82 # check its files again; ask trackers for peers now
 $ fw download dd8255ec --dir ~/Movies   # or --save-dir: this transfer only (default: save_dir)
-$ fw i2p start                        # use your I2P router (i2pd or Java I2P, SAM on)
+$ fw i2p start                        # fw's own I2P router (--external: one you already run)
+$ fw i2p status                       # ready once it has tunnels, usually within a minute
 $ fw download <magnet> --network i2p  # I2P peers only; also clearnet or mixed (default)
 $ fw network dd82 clearnet            # change it later; I2P only waits while I2P is off
 $ fw get https://example.com/files/ubuntu.iso     # a plain HTTP(S) file; resumes a .part
@@ -176,7 +179,7 @@ Use `--dir` for a download or `--output` for a new torrent to choose another loc
 
 Pause, stop and completion save fast-resume data so restarts can skip a full file recheck.
 Remaining work is listed in [docs/ROADMAP.md](docs/ROADMAP.md):
-more search engines, an embedded I2P router and remote engine control.
+more search engines and remote engine control.
 
 ## Development
 

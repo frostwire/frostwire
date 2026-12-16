@@ -9,7 +9,7 @@
    between commands, and comes back after `fw stop` / `fw start`.
 3. **The same engines as FrostWire.** libtorrent through frostwire-rlibtorrent, Telluride through
    telluride-rs, IceBridge identities and the UDP mesh through icebridge-rs, plus ports of desktop's VPN detection,
-   I2P SAM probe and search engines. There are no new protocol implementations here.
+   I2P SAM probe and search engines. I2P itself comes from frostwire-i2p. There are no new protocol implementations here.
 4. **One binary, every platform.** No Unix-only IPC or shell tricks.
 
 ## Processes
@@ -19,7 +19,8 @@
      │                                                                    │
      ├─ web search, video, create-torrent, magnet, vpn, settings,             ├─ libtorrent session
      │  i2p probe, icebridge identity: in process                         ├─ transfers/ (persistence)
-     │                                                                    └─ VPN-Drop watcher (5 s)
+     │                                                                    ├─ I2P router (when on)
+     │                                                                    └─ watcher: VPN-Drop (5 s), router (1 s)
      └─ reads daemon.json {pid, port, token} from the home
 ```
 
@@ -60,6 +61,13 @@ is checked. Every operation is a short libtorrent call.
   UPnP, NAT-PMP, and the I2P SAM host and port (`i2p_hostname` empty when off, plus
   `allow_i2p_mixed`). `fw settings set` and `fw i2p start/stop` apply changes to a running engine
   (`reload_settings`).
+- **Built-in I2P router** (src/router.rs, the frostwire-i2p crate): the watcher thread calls
+  `router_tick` every second, which makes the router match the settings and VPN-Drop protection
+  (the router makes its own clearnet connections, so it stops without a VPN), and starts a
+  crashed one again after 30 s. Its SAM bridge takes a free loopback port, given to libtorrent
+  only once the router has tunnels; torrents with I2P trackers are then announced again. Its
+  files are in `i2p/`; `hosts.txt` there gets the public trackers of src/i2p_trackers.txt,
+  without which their names cannot be found.
 - **Transfers:** the id is the info hash in hex. Pause unsets `AUTO_MANAGED` and then pauses;
   resume sets it again and resumes. This is what desktop's `BTDownload` does, so the queue manager
   does not undo a manual pause.
@@ -125,9 +133,9 @@ use independent CLI homes, real 20-bit identities and real UDP and BitTorrent se
 | `video` | src/video.rs | `telluride::app::extract_video` + `download::download_with`; progress goes to stderr on a terminal |
 | `create-torrent` | src/create.rs | rlibtorrent `CreateTorrent`: hybrid v1+v2 by default, desktop's 20 default trackers (none for `--private`), `--seed` adds it to the engine with the content's parent as save path |
 | `vpn` | src/vpn.rs | port of `DesktopVPNMonitor`: on Unix, tunnel interface names with a real IPv4, then `ip route` defaults, then `netstat`. On Windows, the half-default routes, the PIA kill-switch route, and VPN adapters (37 signatures) that own the lowest-metric default route |
-| `i2p` | src/i2p.rs | port of `I2pSamProbe`: `HELLO VERSION` on the SAM port, with the router console port (7657) checked to tell "SAM is off" from "no router". Reads are capped at 4 KiB |
+| `i2p` | src/i2p.rs, src/router.rs | fw's own router, see below; for an external one, a port of `I2pSamProbe`: `HELLO VERSION` on the SAM port, with the router console port (7657) checked to tell "SAM is off" from "no router". Reads are capped at 4 KiB |
 | `icebridge identity` | src/icebridge.rs | reads, or creates with `--create`, desktop's 200-byte `identity.dat` with 20 bits of proof of work |
-| `settings` | src/settings.rs | 15 keys, typed parsing (sizes such as `2M`, booleans such as `on`), atomic 0600 writes |
+| `settings` | src/settings.rs | 20 keys, typed parsing (sizes such as `2M`, booleans such as `on`), atomic 0600 writes |
 
 ## Output
 
@@ -142,8 +150,8 @@ exactly one code path for both outputs.
 
 - **`fw status` exits 0 when the engine is stopped.** "Is it running?" is a question, not an
   error, and agents poll it.
-- **`fw i2p start` refuses without a working router** (`i2p_unavailable`) unless `--force` is
-  given. Enabling I2P against nothing would silently stall I2P torrents.
+- **`fw i2p start --external` refuses without a working router** (`i2p_unavailable`) unless
+  `--force` is given. Enabling I2P against nothing would silently stall I2P torrents.
 - **Search engines run in process,** not in the engine: a search should not need `fw start`.
 - **Tests live in `tests/`** and go through the public API or the real binary (house rule).
 

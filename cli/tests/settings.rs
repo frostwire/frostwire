@@ -20,6 +20,7 @@ fn every_key_can_be_read_set_and_reset() {
             "count" => "7".to_string(),
             "engines" => "nyaa,apibay".to_string(),
             "network" => "i2p".to_string(),
+            "router" => "external".to_string(),
             "bool" => (!before.as_bool().unwrap()).to_string(),
             _ => "127.0.0.2:0".to_string(),
         };
@@ -47,6 +48,8 @@ fn bad_values_and_unknown_keys_are_refused() {
         ("search.engines", ","),
         ("search.web", "maybe"),
         ("i2p.default_network", "tor"),
+        ("i2p.router", "tor"),
+        ("i2p.reseed", "maybe"),
     ] {
         assert_eq!(
             s.set(k, v).unwrap_err().code,

@@ -38,12 +38,27 @@
           "description": "Whether BitTorrent uses I2P.",
           "type": "boolean"
         },
+        "router": {
+          "description": "Which router is used.",
+          "$ref": "#/$defs/RouterKind"
+        },
+        "builtin": {
+          "description": "The built-in router's status (absent with an external router).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RouterStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "host": {
           "description": "The SAM bridge host.",
           "type": "string"
         },
         "port": {
-          "description": "The SAM bridge port.",
+          "description": "The SAM bridge port (0 while the built-in router does not run).",
           "type": "integer",
           "format": "uint16",
           "minimum": 0,
@@ -64,11 +79,112 @@
       },
       "required": [
         "enabled",
+        "router",
         "host",
         "port",
         "probe",
         "advice",
         "engine_running"
+      ]
+    },
+    "RouterKind": {
+      "description": "Which router `fw` uses.\n\n```\nuse frostwire::router::RouterKind;\nassert_eq!(RouterKind::default(), RouterKind::Builtin);\nassert_eq!(RouterKind::parse(\"External\").unwrap(), RouterKind::External);\nassert!(RouterKind::parse(\"tor\").is_err());\n```",
+      "oneOf": [
+        {
+          "description": "FrostWire's own router, inside the engine.",
+          "type": "string",
+          "const": "builtin"
+        },
+        {
+          "description": "A router somebody else runs (i2pd, Java I2P), reached at `i2p.host` and `i2p.port`.",
+          "type": "string",
+          "const": "external"
+        }
+      ]
+    },
+    "RouterStatus": {
+      "description": "The built-in router at one moment.\n\n```\nlet s = frostwire::router::RouterStatus::default();\nassert!(s.sam_address.is_none() && s.peers == 0);\n```",
+      "type": "object",
+      "properties": {
+        "phase": {
+          "description": "What it is doing.",
+          "$ref": "#/$defs/Phase"
+        },
+        "sam_address": {
+          "description": "Where its SAM bridge listens, on loopback, while it runs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "peers": {
+          "description": "Routers it is linked to.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "known_routers": {
+          "description": "Routers it knows.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "inbound_tunnels": {
+          "description": "Tunnels into it that are up.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "outbound_tunnels": {
+          "description": "Tunnels out of it that are up.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "last_error": {
+          "description": "The last thing that went wrong, if anything did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "phase",
+        "peers",
+        "known_routers",
+        "inbound_tunnels",
+        "outbound_tunnels"
+      ]
+    },
+    "Phase": {
+      "description": "What the built-in router is doing.\n\n```\nassert!(frostwire::router::Phase::Ready.advice().contains(\"ready\"));\n```",
+      "oneOf": [
+        {
+          "description": "It does not run.",
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "description": "It looks for other routers and builds tunnels.",
+          "type": "string",
+          "const": "starting"
+        },
+        {
+          "description": "It can carry traffic, and BitTorrent uses it.",
+          "type": "string",
+          "const": "ready"
+        },
+        {
+          "description": "VPN-Drop protection holds it back until a VPN is connected.",
+          "type": "string",
+          "const": "no_vpn"
+        },
+        {
+          "description": "It could not start, or crashed. The engine tries again after [`RETRY_AFTER`].",
+          "type": "string",
+          "const": "failed"
+        }
       ]
     },
     "ProbeResult": {

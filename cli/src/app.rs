@@ -32,6 +32,7 @@ use crate::magnet::{Magnet, parse_info_hash};
 use crate::output::{Style, fit};
 use crate::paths::Home;
 use crate::protocol::{AddSource, Request};
+use crate::router::{Phase, RouterKind, RouterStatus};
 use crate::settings::{KEYS, Settings};
 use crate::transfer::{Transfer, TransferState};
 use crate::units::{format_bytes, format_duration, format_rate};
@@ -164,9 +165,13 @@ pub struct PathReport {
 pub struct I2pReport {
     /// Whether BitTorrent uses I2P.
     pub enabled: bool,
+    /// Which router is used.
+    pub router: RouterKind,
+    /// The built-in router's status (absent with an external router).
+    pub builtin: Option<RouterStatus>,
     /// The SAM bridge host.
     pub host: String,
-    /// The SAM bridge port.
+    /// The SAM bridge port (0 while the built-in router does not run).
     pub port: u16,
     /// What the router probe found.
     pub probe: ProbeResult,
@@ -2172,26 +2177,81 @@ fn settings(home: &Home, c: &SettingsCommand, style: Style) -> Result<Done> {
 }
 
 fn i2p_report(home: &Home, s: &Settings, engine_running: bool) -> I2pReport {
-    let probe = crate::i2p::probe(&s.i2p.host, s.i2p.port, Duration::from_secs(3));
-    let _ = home;
+    if s.i2p.router == RouterKind::External {
+        let probe = crate::i2p::probe(&s.i2p.host, s.i2p.port, Duration::from_secs(3));
+        return I2pReport {
+            enabled: s.i2p.enabled,
+            router: s.i2p.router,
+            builtin: None,
+            host: s.i2p.host.clone(),
+            port: s.i2p.port,
+            advice: probe.outcome.advice().to_string(),
+            probe,
+            engine_running,
+        };
+    }
+    let status = if engine_running {
+        client::request_as::<RouterStatus>(home, &Request::Router).unwrap_or_default()
+    } else {
+        RouterStatus::default()
+    };
+    let probe = status.sam_address.map_or_else(
+        || ProbeResult {
+            outcome: crate::i2p::Outcome::Closed,
+            sam_version: String::new(),
+        },
+        |a| crate::i2p::probe(&a.ip().to_string(), a.port(), Duration::from_secs(3)),
+    );
     I2pReport {
         enabled: s.i2p.enabled,
-        host: s.i2p.host.clone(),
-        port: s.i2p.port,
-        advice: probe.outcome.advice().to_string(),
+        router: s.i2p.router,
+        host: "127.0.0.1".to_string(),
+        port: status.sam_address.map_or(0, |a| a.port()),
+        advice: if s.i2p.enabled {
+            status.phase.advice().to_string()
+        } else {
+            "turn I2P on with `fw i2p start`".to_string()
+        },
+        builtin: Some(status),
         probe,
         engine_running,
     }
 }
 
+fn render_router(r: &I2pReport, status: &RouterStatus, style: Style) -> String {
+    let phase = match status.phase {
+        Phase::Off => style.dim("not running"),
+        Phase::Starting => style.yellow("starting"),
+        Phase::Ready => style.green("ready"),
+        Phase::NoVpn => style.red("held back, no VPN"),
+        Phase::Failed => style.red("failed"),
+    };
+    let mut h = format!("built-in router {phase}");
+    if let Some(sam) = status.sam_address {
+        let _ = write!(
+            h,
+            "\n  {} peers, {} routers known, tunnels {} in and {} out, SAM at {sam}",
+            status.peers, status.known_routers, status.inbound_tunnels, status.outbound_tunnels
+        );
+    }
+    if let (Some(e), true) = (&status.last_error, status.phase != Phase::Ready) {
+        let _ = write!(h, "\n  last error: {e}");
+    }
+    let _ = write!(h, "\n  {}", r.advice);
+    h
+}
+
 fn render_i2p(r: &I2pReport, style: Style) -> String {
+    let on = if r.enabled {
+        style.green("on")
+    } else {
+        style.dim("off")
+    };
+    if let Some(status) = &r.builtin {
+        return format!("I2P {on}  {}", render_router(r, status, style));
+    }
     format!(
-        "I2P {}  router {}:{} {}\n  {}",
-        if r.enabled {
-            style.green("on")
-        } else {
-            style.dim("off")
-        },
+        "I2P {on}  router {}:{} {}\n  {}",
         r.host,
         r.port,
         if r.probe.ok() {
@@ -2203,47 +2263,58 @@ fn render_i2p(r: &I2pReport, style: Style) -> String {
     )
 }
 
+/// Refuses an external router that does not answer.
+fn check_external(s: &Settings) -> Result<()> {
+    let probe = crate::i2p::probe(&s.i2p.host, s.i2p.port, Duration::from_secs(3));
+    if probe.ok() {
+        return Ok(());
+    }
+    Err(FwError::new(
+        ErrorCode::I2pUnavailable,
+        format!("no I2P router answers on {}:{}", s.i2p.host, s.i2p.port),
+    )
+    .with_hint(format!(
+        "{} (or turn it on anyway with --force, or use fw's own router with --builtin)",
+        probe.outcome.advice()
+    )))
+}
+
 fn i2p(home: &Home, c: &I2pCommand, style: Style) -> Result<Done> {
     let mut s = Settings::load(home)?;
-    match c {
-        I2pCommand::Status => {
-            let running = client::ping(home).is_ok();
-            let r = i2p_report(home, &s, running);
-            let human = render_i2p(&r, style);
-            done("i2p.status", &r, human)
-        }
-        I2pCommand::Start { host, port, force } => {
+    let (command, running) = match c {
+        I2pCommand::Status => ("i2p.status", client::ping(home).is_ok()),
+        I2pCommand::Start {
+            builtin,
+            external,
+            host,
+            port,
+            force,
+        } => {
             if let Some(h) = host {
                 s.set("i2p.host", h)?;
             }
             if let Some(p) = port {
                 s.i2p.port = *p;
             }
-            let probe = crate::i2p::probe(&s.i2p.host, s.i2p.port, Duration::from_secs(3));
-            if !probe.ok() && !force {
-                return Err(FwError::new(
-                    ErrorCode::I2pUnavailable,
-                    format!("no I2P router answers on {}:{}", s.i2p.host, s.i2p.port),
-                )
-                .with_hint(format!(
-                    "{} (or turn it on anyway with --force)",
-                    probe.outcome.advice()
-                )));
+            if *builtin {
+                s.i2p.router = RouterKind::Builtin;
+            } else if *external || host.is_some() || port.is_some() {
+                s.i2p.router = RouterKind::External;
+            }
+            if s.i2p.router == RouterKind::External && !force {
+                check_external(&s)?;
             }
             s.i2p.enabled = true;
             s.save(home)?;
-            let running = apply(home)?;
-            let r = i2p_report(home, &s, running);
-            let human = render_i2p(&r, style);
-            done("i2p.start", &r, human)
+            ("i2p.start", apply(home)?)
         }
         I2pCommand::Stop => {
             s.i2p.enabled = false;
             s.save(home)?;
-            let running = apply(home)?;
-            let r = i2p_report(home, &s, running);
-            let human = render_i2p(&r, style);
-            done("i2p.stop", &r, human)
+            ("i2p.stop", apply(home)?)
         }
-    }
+    };
+    let r = i2p_report(home, &s, running);
+    let human = render_i2p(&r, style);
+    done(command, &r, human)
 }
