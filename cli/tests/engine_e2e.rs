@@ -1387,6 +1387,7 @@ fn icebridge_forwarded_search_download_and_withdrawal() {
     let result = asker.ok(&search);
     assert_eq!(result["results"][0]["info_hash"], seed.id, "{result}");
     assert_eq!(result["results"][0]["engine"], "icebridge");
+    check_i2p_handoff(&relay, &result["results"][0]);
     assert_eq!(asker.ok(&status)["peers"], 1);
     let peer = format!("127.0.0.1:{}", seed.port);
     let got = asker.ok(&[
@@ -1603,4 +1604,25 @@ fn network_boundary_rejects_conflicting_duplicate_downloads() {
         assert_eq!(result["added"], false);
         assert_eq!(result["transfer"]["network"], "clearnet_only");
     }
+}
+
+/// A search result carries a hash. The I2P tracker comes from the publisher separately.
+/// Keep the transfer paused so this checks the handoff without touching a public network.
+fn check_i2p_handoff(home: &TestHome, row: &serde_json::Value) {
+    let id = row["info_hash"].as_str().unwrap();
+    assert_eq!(row["magnet"], format!("magnet:?xt=urn:btih:{id}"));
+    let tracker = "http://tracker.example.i2p/announce";
+    let made = home.ok(&["magnet", "make", id, "--tracker", tracker]);
+    let added = home.ok(&[
+        "download",
+        made["magnet"].as_str().unwrap(),
+        "--network",
+        "i2p",
+        "--paused",
+    ]);
+    assert_eq!(added["transfer"]["id"], id);
+    assert_eq!(added["transfer"]["network"], "i2p_only");
+    assert_eq!(added["transfer"]["state"], "paused");
+    let list = home.ok(&["trackers", id]);
+    assert_eq!(list["trackers"][0]["url"], tracker, "{list}");
 }

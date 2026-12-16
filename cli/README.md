@@ -144,6 +144,25 @@ the chosen magnet to `fw download "$MAGNET" --wait`. IceBridge handles discovery
 BitTorrent still needs reachable peers with the content. Signatures authenticate answers,
 not ownership or safety of the files.
 
+### Use an IceBridge result for an I2P-only transfer
+
+IceBridge search is public. The result magnet carries only the info hash. An I2P-only
+transfer cannot use the clearnet DHT to find peers. Ask the publisher for the I2P tracker
+used by the seed, or get the original local torrent file with that tracker. Set `HASH` to
+the verified result's `info_hash` and `TRACKER` to the publisher's I2P announce URL.
+
+```sh
+fw i2p start
+fw i2p status
+# Once the router is ready
+MAGNET=$(fw magnet make "$HASH" --tracker "$TRACKER")
+fw download "$MAGNET" --network i2p
+```
+
+An I2P-only download refuses HTTP(S) torrent URLs because the HTTP client connects
+outside I2P. If an existing transfer uses another network, change it explicitly with
+`fw network <id> i2p`. Changing modes cannot undo prior public activity.
+
 By default, an enabled node adds IceBridge to configured web engines. Use
 `fw settings set search.web off` to keep default searches on the mesh. An explicit
 `--engine` overrides defaults. The IceBridge search window is up to three seconds.
