@@ -112,7 +112,11 @@ impl TestHome {
             if port != 0 {
                 return u16::try_from(port).unwrap();
             }
-            assert!(Instant::now() < deadline, "the engine never listened");
+            assert!(
+                Instant::now() < deadline,
+                "the engine never listened; its log:\n{}",
+                std::fs::read_to_string(self.path().join("daemon.log")).unwrap_or_default()
+            );
             std::thread::sleep(Duration::from_millis(100));
         }
     }

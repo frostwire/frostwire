@@ -284,6 +284,7 @@ pub fn run(home: &Home) -> Result<()> {
                 }
                 if router.elapsed() >= ROUTER_CHECK_INTERVAL {
                     engine.router_tick();
+                    engine.listen_tick();
                     router = Instant::now();
                 }
                 std::thread::sleep(Duration::from_millis(200));

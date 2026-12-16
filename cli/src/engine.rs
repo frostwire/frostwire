@@ -937,6 +937,43 @@ impl AlertListener for ResumeWatch {
     }
 }
 
+/// How long the engine waits before it tries a failed BitTorrent port again; each further try
+/// waits twice as long, up to [`LISTEN_RETRY_MAX`].
+pub const LISTEN_RETRY: Duration = Duration::from_secs(2);
+
+/// The longest wait between two tries to open the BitTorrent port.
+pub const LISTEN_RETRY_MAX: Duration = Duration::from_secs(60);
+
+const LISTEN_FAILED_ALERT: i32 = 48;
+
+/// Logs why libtorrent could not open a port.
+struct ListenWatch;
+
+impl AlertListener for ListenWatch {
+    fn types(&self) -> Option<Vec<i32>> {
+        Some(vec![LISTEN_FAILED_ALERT])
+    }
+
+    fn alert(&self, alert: &Alert) {
+        crate::daemon_log!("no BitTorrent port: {}", alert.message);
+    }
+}
+
+/// When to try the BitTorrent port again.
+struct ListenRetry {
+    at: Instant,
+    wait: Duration,
+}
+
+impl ListenRetry {
+    fn new() -> Self {
+        ListenRetry {
+            at: Instant::now() + LISTEN_RETRY,
+            wait: LISTEN_RETRY,
+        }
+    }
+}
+
 /// The running engine.
 pub struct Engine {
     home: Home,
@@ -952,6 +989,7 @@ pub struct Engine {
     router: Builtin,
     /// The built-in router's SAM address as libtorrent knows it. Held while that changes.
     router_sam: Mutex<Option<SocketAddr>>,
+    listen_retry: Mutex<ListenRetry>,
 }
 
 impl Engine {
@@ -986,6 +1024,7 @@ impl Engine {
             changed: Condvar::new(),
         });
         manager.add_listener(moves.clone());
+        manager.add_listener(Arc::new(ListenWatch));
         let peer_answers = Arc::new(PeerWatch::default());
         manager.add_listener(peer_answers.clone());
         let engine = Engine {
@@ -995,6 +1034,7 @@ impl Engine {
             moves,
             router: Builtin::new(home.i2p_dir()),
             router_sam: Mutex::new(None),
+            listen_retry: Mutex::new(ListenRetry::new()),
             home,
             settings: Mutex::new(s),
             manager: RwLock::new(Some(manager)),
@@ -1720,10 +1760,21 @@ impl Engine {
             }
         };
         let sam = self.router.sync(want);
+        self.use_router(&s, sam, &mut known);
+    }
+
+    /// Tells libtorrent where the built-in router's SAM bridge is (`None`: nowhere), as
+    /// [`Engine::router_tick`] does when the router becomes ready or goes away.
+    pub fn set_router_address(&self, sam: Option<SocketAddr>) {
+        let mut known = self.router_sam();
+        self.use_router(&self.settings(), sam, &mut known);
+    }
+
+    fn use_router(&self, s: &Settings, sam: Option<SocketAddr>, known: &mut Option<SocketAddr>) {
         if sam == *known {
             return;
         }
-        let applied = settings_pack_with(&s, sam)
+        let applied = settings_pack_with(s, sam)
             .and_then(|pack| self.with(|m| Ok(m.session().apply_settings(&pack)?)));
         match applied {
             Ok(()) => *known = sam,
@@ -1731,6 +1782,31 @@ impl Engine {
         }
         if *known == sam && sam.is_some() {
             self.announce_on_i2p();
+        }
+    }
+
+    /// Opens the BitTorrent port again when there is none. libtorrent tries only once, so a port
+    /// that was taken for a moment would leave the engine without incoming connections for good.
+    pub fn listen_tick(&self) {
+        let mut retry = self
+            .listen_retry
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if Instant::now() < retry.at {
+            return;
+        }
+        let listening = self.with(|m| {
+            let listening = m.session().is_listening();
+            if !listening {
+                m.session().reopen_network_sockets(false)?;
+            }
+            Ok(listening)
+        });
+        if listening.unwrap_or(true) {
+            *retry = ListenRetry::new();
+        } else {
+            retry.at = Instant::now() + retry.wait;
+            retry.wait = (retry.wait * 2).min(LISTEN_RETRY_MAX);
         }
     }
 

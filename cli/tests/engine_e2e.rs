@@ -1548,3 +1548,23 @@ fn icebridge_rejects_corrupt_identity_and_weak_proof_and_recovers() {
     home.ok(&["icebridge", "stop"]);
     home.ok(&start);
 }
+
+/// libtorrent tries a port once. On a busy machine that left engines that nobody could reach.
+#[test]
+fn a_bittorrent_port_that_failed_is_tried_again() {
+    let me = TestHome::new();
+    // An address of documentation (RFC 5737), which no computer has.
+    me.ok(&["settings", "set", "listen_interfaces", "192.0.2.1:0"]);
+    me.start();
+    let failures = || {
+        std::fs::read_to_string(me.path().join("daemon.log"))
+            .unwrap_or_default()
+            .matches("no BitTorrent port: ")
+            .count()
+    };
+    assert!(wait_until(Duration::from_secs(15), || failures() >= 2));
+    assert_eq!(me.ok(&["status"])["engine"]["listen_port"], 0);
+    // It listens once it can.
+    me.ok(&["settings", "set", "listen_interfaces", "127.0.0.1:0"]);
+    assert_ne!(me.listen_port(), 0);
+}

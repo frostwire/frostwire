@@ -36,6 +36,8 @@
  - feature: fw ipfilter list|add|import|clear|check, from desktop's IP filter: eMule .dat,
    P2P, CIDR, ranges and single addresses (IPv4 and IPv6), gzip lists from a file or URL;
    kept in ip_filter.txt and applied by the engine at start and on every change. Fuzzed.
+ - fix: when the BitTorrent port cannot be opened, the engine logs why and keeps trying; it
+   used to run on without incoming connections until it was restarted.
  - fix: fw download of a transfer that is already there now connects the --peer peers.
  - feature: fw pause-all, resume-all, recheck <id>, announce <id> (trackers and DHT) and
    limit <id> --down/--up (per-transfer speed limits, kept across restarts, shown by show).

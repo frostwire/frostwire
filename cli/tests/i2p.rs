@@ -249,3 +249,38 @@ fn a_router_that_cannot_start_says_why_and_is_not_retried_at_once() {
         assert_ne!(p.advice(), "");
     }
 }
+
+/// Once the router is ready, libtorrent opens its I2P session there, and leaves with it.
+#[test]
+fn libtorrent_connects_to_the_router_when_it_is_ready() {
+    let home = TestHome::new();
+    let root = frostwire::paths::Home::at(home.path());
+    let mut s = frostwire::settings::Settings::load(&root).unwrap();
+    s.i2p.enabled = true;
+    s.i2p.reseed = false;
+    s.save(&root).unwrap();
+    let engine = frostwire::engine::Engine::start(root).unwrap();
+    let magnet = "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&tr=http://tracker2.postman.i2p/announce.php";
+    engine
+        .add(
+            &frostwire::protocol::AddSource::Magnet(magnet.to_string()),
+            None,
+            &[],
+            false,
+            &frostwire::files::Selection::default(),
+        )
+        .unwrap();
+
+    let sam = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    sam.set_nonblocking(true).unwrap();
+    let address = sam.local_addr().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(sam.accept().is_err(), "nobody told libtorrent yet");
+    engine.set_router_address(Some(address));
+    assert!(
+        common::wait_until(Duration::from_secs(10), || sam.accept().is_ok()),
+        "libtorrent opens its I2P session on the router"
+    );
+    engine.set_router_address(None);
+    engine.shutdown();
+}
