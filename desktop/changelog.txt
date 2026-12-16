@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Avoid a freeze when the VPN status changes by updating the indicator in place
    - fix:Refreshing the status bar reuses the I2P badge font instead of rebuilding it while laying out the buttons
    - fix:Opening the search window no longer waits for the first setup of the overlay URL — prepare it during startup
    - update:jlibtorrent 2.1.3.4 restores incoming I2P connections after a router restart, limits torrents to 500 trackers and updates OpenSSL to 4.1.1
