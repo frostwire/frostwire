@@ -1,11 +1,33 @@
 # The FrostWire Monorepo
 
 Welcome to the main FrostWire repository. 
-Here you will find the sources necessary to build [FrostWire for Android](http://www.frostwire.com/android/?from=github) and [FrostWire for Desktop](http://www.frostwire.com/downloads/?from=github)
+Here you will find the sources necessary to build [FrostWire for Android](http://www.frostwire.com/android/?from=github) and [FrostWire for Desktop](http://www.frostwire.com/downloads/?from=github), and [`fw`](#frostwire-for-the-command-line-fw), FrostWire for the command line and for AI agents.
 
  * [/android](https://github.com/frostwire/frostwire/tree/master/android) Sources for FrostWire for Android
  * [/desktop](https://github.com/frostwire/frostwire/tree/master/desktop) Sources for FrostWire for Desktop (Windows, Mac, Linux)
  * [/common](https://github.com/frostwire/frostwire/tree/master/common) Common sources for the desktop and android client
+ * [/cli](https://github.com/frostwire/frostwire/tree/master/cli) Sources for `fw`, FrostWire for the command line and for AI agents (Rust)
+
+# FrostWire for the command line: fw
+
+`fw` is FrostWire without a window: use it from a terminal, a server, a script or an AI agent. It is a new program written in Rust, in the [`cli`](/cli) folder. It doesn't need Java or the desktop app.
+
+* **Search** for torrents and videos on several search engines at once.
+* **Download** magnet links, info hashes, `.torrent` files, plain HTTP(S) files, and the video or audio of a web page.
+* **Manage transfers:** pick files, set priorities and speed limits, pause, move, recheck. A background engine keeps them going between commands and after a restart.
+* **Create** `.torrent` files and magnet links, and seed them.
+* **Privacy:** VPN detection, IP filters, and I2P-only or clearnet-only transfers (I2P needs a router such as i2pd or Java I2P running).
+* **Made for agents:** add `--json` to any command to get JSON with stable error codes and published schemas.
+
+```bash
+fw start                                   # start the background engine
+fw search big buck bunny                   # search torrents and videos
+fw download <magnet or info hash> --wait   # download and wait until it finishes
+fw transfers                               # list your transfers
+fw --json status                           # the engine's status as JSON, for scripts and agents
+```
+
+`fw` is in development and not released yet, so for now you [build it from the sources](#command-line-fw). The [`cli` README](/cli/README.md) has a complete session, the JSON format and the roadmap.
 
 # Coding Guidelines
 
@@ -76,7 +98,7 @@ be part of the development team._
 
 # How to build
 
-The root `Makefile` is the short way to everything below: run `make` to list the commands.
+The root `Makefile` is the short way to build desktop and Android: run `make` to list the commands.
 
 ```bash
 make check                # formatting and compiling, desktop and Android: what a commit must pass
@@ -86,7 +108,7 @@ make android-release      # release FrostWire for Android in one step: shows the
 make desktop-release      # release FrostWire Desktop (the installers and their release live in frostwire-tools)
 ```
 
-To build you will need the [Java Developer Kit 19](https://jdk.java.net/19/)
+To build desktop or Android you will need the [Java Developer Kit 19](https://jdk.java.net/19/)
 
 ### Desktop
 Go inside the [`desktop`](/desktop) directory and follow the build instructions in the [README.md](/desktop/README.md) file.
@@ -116,6 +138,22 @@ We also recommend you use [git for window's terminal](https://git-scm.com/downlo
 ### Android
 Build with Android studio or go inside the `android` directory and type:
 `./gradlew assembleDebug`, debug builds will be created inside the `android/build` folder.
+
+### Command line (fw)
+You will need the latest stable [Rust](https://rustup.rs), a C++ toolchain, CMake, the Boost headers and OpenSSL. You don't need Java.
+
+```bash
+# macOS
+brew install cmake boost openssl@3
+# Debian / Ubuntu
+sudo apt-get install build-essential cmake libboost-dev libssl-dev
+
+cd cli
+make install    # builds fw and installs it in ~/.cargo/bin
+fw --help
+```
+
+Run `make help` inside `cli` for the rest, and `make gates` before you commit: it runs what CI runs.
 
 
 ### IceBridge Distributed Search
@@ -221,9 +259,14 @@ The desktop client exposes identity management via **Options > Identity**, showi
 
 Frostwire Desktop and Frostwire Android are offered under the [GNU General Public License Version 3 (GPL 3.0)](https://www.gnu.org/licenses/gpl-3.0.txt).
 
+`fw`, the command line program in [`cli`](/cli), is offered under the [MIT License](/cli/LICENSE).
+
 ### Other important FrostWire repositories
 [JLibTorrent](https://github.com/frostwire/frostwire-jlibtorrent) | 
-[Telluride Cloud Video Downloader](https://github.com/frostwire/telluride)
+[Telluride Cloud Video Downloader](https://github.com/frostwire/telluride) |
+[rlibtorrent](https://github.com/frostwire/frostwire-rlibtorrent) |
+[icebridge-rs](https://github.com/frostwire/icebridge-rs) |
+[frostwire-dht](https://github.com/frostwire/frostwire-dht)
 
 ### Official FrostWire sites
 
