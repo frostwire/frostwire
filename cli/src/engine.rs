@@ -395,7 +395,7 @@ impl EngineStatus {
             version: env!("CARGO_PKG_VERSION").into(),
             libtorrent_version: "2.1.0".into(),
             uptime_seconds: 5,
-            home: "/home/me/.local/share/frostwire-cli".into(),
+            home: "/home/me/.config/frostwire".into(),
             save_dir: "/home/me/FrostWire/Torrent Data".into(),
             listen_port: 6881,
             dht_running: true,

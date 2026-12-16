@@ -116,9 +116,9 @@ settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](d
 | `transfers/<id>.json`, `<id>.torrent` | transfers, restored at `fw start` |
 | `identity.dat` | the IceBridge identity, same format as FrostWire desktop |
 
-The home is `--home`, else `$FW_HOME`, else the platform data folder
-(`~/Library/Application Support/frostwire-cli`, `~/.local/share/frostwire-cli`,
-`%APPDATA%\frostwire-cli`). Downloads go to `~/FrostWire/Torrent Data`, as in FrostWire desktop.
+The home is `--home`, else `$FW_HOME`, else `$XDG_CONFIG_HOME/frostwire` (default
+`~/.config/frostwire`) on Unix or `%APPDATA%\frostwire` on Windows.
+Downloads go to `~/FrostWire/Torrent Data`, as in FrostWire desktop.
 
 ## Status
 

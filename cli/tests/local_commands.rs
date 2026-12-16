@@ -252,3 +252,28 @@ fn a_full_strength_identity_is_valid() {
     assert!(s.valid);
     assert!(s.pow_bits >= 20);
 }
+
+#[cfg(unix)]
+#[test]
+fn default_private_home() {
+    let dir = tempfile::tempdir().unwrap();
+    for (xdg, root) in [
+        ("", ".config"),
+        ("relative", ".config"),
+        (dir.path().to_str().unwrap(), ""),
+    ] {
+        let expected = dir.path().join(root).join("frostwire/settings.json");
+        assert_cmd::Command::cargo_bin("fw")
+            .unwrap()
+            .env_remove("FW_HOME")
+            .env_remove("FW_JSON")
+            .env("HOME", dir.path())
+            .env("XDG_CONFIG_HOME", xdg)
+            .args(["settings", "path"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains(
+                expected.to_string_lossy().as_ref(),
+            ));
+    }
+}

@@ -65,7 +65,7 @@ pub struct Cli {
     #[arg(long, global = true, value_enum, default_value_t = ColorChoice::Auto, value_name = "WHEN")]
     pub color: ColorChoice,
 
-    /// The FrostWire home (settings, engine state). Default: $FW_HOME or the platform data folder.
+    /// The FrostWire home (settings, engine state). Default: $FW_HOME or the platform configuration folder under frostwire.
     #[arg(long, global = true, value_name = "DIR")]
     pub home: Option<PathBuf>,
 

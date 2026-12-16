@@ -4,11 +4,8 @@
 
 //! Where `fw` keeps its state: the home directory and the files in it.
 //!
-//! The home is `--home`, else `$FW_HOME`, else the platform data directory plus
-//! `frostwire-cli` (`~/.local/share/frostwire-cli` on Linux,
-//! `~/Library/Application Support/frostwire-cli` on macOS, `%APPDATA%\frostwire-cli` on
-//! Windows). Every engine has its own home, so two homes are two independent FrostWires (the
-//! tests run several at once).
+//! The home is `--home`, else `$FW_HOME`, else the configuration directory plus
+//! `frostwire`. Each home runs an independent engine.
 //!
 //! ```
 //! use frostwire::paths::Home;
@@ -50,7 +47,7 @@ impl Home {
     ///
     /// # Errors
     /// [`crate::error::ErrorCode::NotFound`] when there is no explicit home and the platform has
-    /// no data directory.
+    /// no configuration directory.
     ///
     /// ```
     /// use frostwire::paths::Home;
@@ -64,12 +61,19 @@ impl Home {
         if let Some(p) = std::env::var_os(HOME_ENV).filter(|v| !v.is_empty()) {
             return Ok(Home::at(PathBuf::from(p)));
         }
-        dirs::data_dir()
-            .map(|d| Home::at(d.join("frostwire-cli")))
+        #[cfg(windows)]
+        let config = dirs::config_dir();
+        #[cfg(not(windows))]
+        let config = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .or_else(|| dirs::home_dir().map(|home| home.join(".config")));
+        config
+            .map(|d| Home::at(d.join("frostwire")))
             .ok_or_else(|| {
                 FwError::new(
                     crate::error::ErrorCode::NotFound,
-                    "this system has no data directory for the FrostWire home",
+                    "this system has no configuration directory for the FrostWire home",
                 )
                 .with_hint("set FW_HOME or pass --home <DIR>")
             })
