@@ -30,8 +30,12 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
+import com.frostwire.android.core.DataStoreManager;
 import com.frostwire.android.util.FWImageLoader;
+import com.frostwire.android.util.PreviousAnrReporter;
 import com.frostwire.android.util.SavedStateSizes;
+import com.frostwire.android.util.StaleWorkManagerJobs;
+import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTContext;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.platform.Platform;
@@ -55,6 +59,33 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class MainApplicationHelpersTest {
+
+  @Test
+  public void slowConfigurationDoesNotTimeOutBackgroundStartup() throws Exception {
+    MainApplication app = new MainApplication();
+    try (MockedStatic<StaleWorkManagerJobs> jobs = mockStatic(StaleWorkManagerJobs.class);
+        MockedStatic<PreviousAnrReporter> reports = mockStatic(PreviousAnrReporter.class);
+        MockedStatic<DataStoreManager> store = mockStatic(DataStoreManager.class);
+        MockedStatic<ConfigurationManager> config = mockStatic(ConfigurationManager.class);
+        MockedStatic<SystemUtils> handlers = mockStatic(SystemUtils.class)) {
+      // Hold publication until after the startup task returns, as on a slow DataStore sync.
+      config.when(ConfigurationManager::instance).thenThrow(new RuntimeException("timed out"));
+      java.lang.reflect.Method start =
+          MainApplication.class.getDeclaredMethod("initializeInBackground");
+      start.setAccessible(true);
+      start.invoke(app);
+      jobs.verify(() -> StaleWorkManagerJobs.remove(app));
+      reports.verify(() -> PreviousAnrReporter.reportPreviousAnrs(app));
+      store.verify(() -> DataStoreManager.initialize(app));
+      config.verify(ConfigurationManager::instance, never());
+      handlers.verifyNoInteractions();
+      ArgumentCaptor<Runnable> ready = ArgumentCaptor.forClass(Runnable.class);
+      config.verify(() -> ConfigurationManager.create(eq(app), ready.capture()));
+      ready.getValue().run();
+      handlers.verify(
+          () -> SystemUtils.postToHandler(eq(SystemUtils.HandlerThreadName.MISC), any()));
+    }
+  }
 
   @Test
   public void theImageLoaderIsCheckedWhenTheFirstActivityStartsAndOnEveryResume() {

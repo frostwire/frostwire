@@ -122,13 +122,16 @@ public class MainApplication extends Application {
 
     // Initialize DataStore + ConfigurationRepository (reads preferences from DataStore)
     DataStoreManager.initialize(this);
-    ConfigurationManager.create(this);
+    // A DataStore sync can outlast instance()'s timeout. Resume on the same handler only
+    // after the creator has published the migrated preferences.
+    ConfigurationManager.create(
+        this,
+        () ->
+            SystemUtils.postToHandler(
+                SystemUtils.HandlerThreadName.MISC, this::onConfigurationReady));
+  }
 
-    // CRITICAL: Wait for ConfigurationManager to be fully initialized before using it
-    // This prevents race condition where BTEngineInitializer reads preferences before they're
-    // loaded
-    ConfigurationManager.instance();
-
+  private void onConfigurationReady() {
     // Set menu icons visible
     AbstractActivity.setMenuIconsVisible(true);
 

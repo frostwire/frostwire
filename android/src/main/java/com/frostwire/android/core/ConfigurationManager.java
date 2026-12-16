@@ -38,8 +38,8 @@ public final class ConfigurationManager {
   private static final CountDownLatch creationLatch;
   private static final Logger LOG = Logger.getLogger(ConfigurationManager.class);
 
-  private static ConfigurationManager instance;
-  private static Thread creatorThread;
+  private static volatile ConfigurationManager instance;
+  private static volatile Thread creatorThread;
 
   static {
     creationLatch = new CountDownLatch(1);
@@ -52,10 +52,15 @@ public final class ConfigurationManager {
    * creation to finish.
    *
    * @param context used to initialize the underlying repository
-   * @throws RuntimeException if called a second time after the instance exists
+   * @throws RuntimeException if creation is in progress or the instance already exists
    */
   public static void create(@NonNull Context context) {
-    if (instance != null) {
+    create(context, () -> {});
+  }
+
+  /** Runs onReady on the creator thread after publishing the fully migrated preferences. */
+  public static synchronized void create(@NonNull Context context, @NonNull Runnable onReady) {
+    if ((creatorThread != null && creatorThread.isAlive()) || instance != null) {
       throw new RuntimeException(
           "CHECK YOUR LOGIC: ConfigurationManager.create(ctx) can only be called once.");
     }
@@ -65,6 +70,7 @@ public final class ConfigurationManager {
               ConfigurationRepository.initialize(context);
               instance = new ConfigurationManager();
               creationLatch.countDown();
+              onReady.run();
             });
     creatorThread.setName("ConfigurationManager::creator");
     creatorThread.setPriority(Thread.MAX_PRIORITY);

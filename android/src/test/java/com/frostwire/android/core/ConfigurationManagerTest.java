@@ -21,6 +21,8 @@ import android.content.Context;
 import androidx.test.core.app.ApplicationProvider;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -39,14 +41,19 @@ public class ConfigurationManagerTest {
   private ConfigurationManager cm;
 
   @Before
-  public void createOrReuseTheManager() {
+  public void createOrReuseTheManager() throws Exception {
     Context context = ApplicationProvider.getApplicationContext();
+    CompletableFuture<ConfigurationManager> published = new CompletableFuture<>();
     try {
-      ConfigurationManager.create(context);
+      ConfigurationManager.create(
+          context, () -> published.complete(ConfigurationManager.instance()));
     } catch (RuntimeException alreadyCreatedByAnEarlierTest) {
       // create() is once per JVM class loader; the instance is shared by this class's tests.
+      cm = ConfigurationManager.instance();
+      return;
     }
     cm = ConfigurationManager.instance();
+    assertSame(cm, published.get(10, TimeUnit.SECONDS));
   }
 
   @Test
