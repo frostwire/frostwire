@@ -27,6 +27,7 @@ import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
 import com.frostwire.android.core.Telluride;
+import com.frostwire.android.gui.services.BackgroundTimeLimit;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.views.AbstractActivity;
 import com.frostwire.android.util.FWImageLoader;
@@ -410,6 +411,7 @@ public class MainApplication extends Application {
       activityCount++;
       // When first activity starts, ensure FWImageLoader is healthy
       if (activityCount == 1) {
+        BackgroundTimeLimit.onAppForegrounded();
         LOG.info("App coming to foreground, ensuring FWImageLoader is healthy");
         try {
           FWImageLoader.ensureHealthyInstance(activity.getApplicationContext());
@@ -440,6 +442,7 @@ public class MainApplication extends Application {
       // When the last activity stops, free the image memory cache; the disk cache stays.
       if (activityCount == 0) {
         FWImageLoader.onAppBackgrounded();
+        BackgroundTimeLimit.onAppBackgrounded();
       }
     }
 

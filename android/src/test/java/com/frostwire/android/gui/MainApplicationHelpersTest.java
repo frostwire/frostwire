@@ -31,6 +31,7 @@ import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
+import com.frostwire.android.gui.services.BackgroundTimeLimit;
 import com.frostwire.android.util.FWImageLoader;
 import com.frostwire.android.util.PreviousAnrReporter;
 import com.frostwire.android.util.SavedStateSizes;
@@ -108,6 +109,26 @@ public class MainApplicationHelpersTest {
       loader.verify(FWImageLoader::onAppBackgrounded);
       callbacks.onActivityPaused(first);
       callbacks.onActivityDestroyed(first);
+    }
+  }
+
+  @Test
+  public void theBackgroundTimeLimitFollowsTheFirstAndLastActivity() {
+    // frostwire/frostwire#1702
+    MainApplication.ImageLoaderLifecycleCallbacks callbacks =
+        new MainApplication.ImageLoaderLifecycleCallbacks();
+    Activity first = Robolectric.buildActivity(Activity.class).get();
+    Activity second = Robolectric.buildActivity(Activity.class).get();
+    try (MockedStatic<FWImageLoader> loader = mockStatic(FWImageLoader.class);
+        MockedStatic<BackgroundTimeLimit> limit = mockStatic(BackgroundTimeLimit.class)) {
+      callbacks.onActivityStarted(first);
+      limit.verify(BackgroundTimeLimit::onAppForegrounded);
+      callbacks.onActivityStarted(second);
+      callbacks.onActivityStopped(first);
+      limit.verify(BackgroundTimeLimit::onAppBackgrounded, never());
+      callbacks.onActivityStopped(second);
+      limit.verify(BackgroundTimeLimit::onAppBackgrounded);
+      loader.verify(FWImageLoader::onAppBackgrounded);
     }
   }
 

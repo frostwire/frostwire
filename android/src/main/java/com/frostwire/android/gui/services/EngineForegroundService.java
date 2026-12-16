@@ -187,6 +187,7 @@ public class EngineForegroundService extends Service implements IEngineService {
 
     // Initialize state
     updateState(STATE_UNSTARTED);
+    BackgroundTimeLimit.onServiceCreated();
 
     // Initialize helpers
 
@@ -283,6 +284,9 @@ public class EngineForegroundService extends Service implements IEngineService {
    * the app) is queued on the downloader thread by {@link #stopServices(boolean)}, and the engine's
    * own flags, which keep the service from being started again, are set from a background thread,
    * because {@link Engine#stopServices(boolean)} waits for the engine's lock.
+   *
+   * <p>This is the last resort: some phones call it too late to matter (#1702), so {@link
+   * BackgroundTimeLimit} normally stops the service before the limit.
    */
   @Override
   public void onTimeout(int startId, int fgsType) {
