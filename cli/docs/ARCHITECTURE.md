@@ -8,7 +8,7 @@
 2. **Transfers outlive commands.** A download keeps going after `fw download` returns, keeps going
    between commands, and comes back after `fw stop` / `fw start`.
 3. **The same engines as FrostWire.** libtorrent through frostwire-rlibtorrent, Telluride through
-   telluride-rs, IceBridge identities through icebridge-rs, plus ports of desktop's VPN detection,
+   telluride-rs, IceBridge identities and the UDP mesh through icebridge-rs, plus ports of desktop's VPN detection,
    I2P SAM probe and search engines. There are no new protocol implementations here.
 4. **One binary, every platform.** No Unix-only IPC or shell tricks.
 
@@ -17,7 +17,7 @@
 ```text
  fw <command> ──(one JSON line over 127.0.0.1, token-authenticated)──▶ fw daemon (the engine)
      │                                                                    │
-     ├─ search, video, create-torrent, magnet, vpn, settings,             ├─ libtorrent session
+     ├─ web search, video, create-torrent, magnet, vpn, settings,             ├─ libtorrent session
      │  i2p probe, icebridge identity: in process                         ├─ transfers/ (persistence)
      │                                                                    └─ VPN-Drop watcher (5 s)
      └─ reads daemon.json {pid, port, token} from the home
@@ -101,6 +101,21 @@ alone are not events. It needs no long-lived engine connection, so it cannot exh
 engine's connection limit or keep it from stopping; when the engine goes away the stream ends
 with a `daemon_not_running` failure envelope. `--until-complete` and `--timeout` end it with a
 final `watch` envelope.
+
+## IceBridge
+
+The authenticated daemon API owns `src/mesh.rs`. It loads `icebridge.json` only after
+explicit activation. The node uses the same 20-bit identity format as desktop. A separate
+DHT socket advertises the UDP port under the peers and relays topics. The service sends
+capabilities and keyword digests, forwards signed searches and answers from the explicit
+index. It never serves raw metainfo or an unrestricted catalog. Requests consume the
+service event queue serially and match the signed nonce before constructing hash-only
+magnets. The CLI merges those results with the selected web engines.
+
+For local tests use `fw icebridge start --local --port PORT --peer 127.0.0.1:OTHER` with
+reciprocal endpoints, or `--local --bootstrap 127.0.0.1:PORT` with a private DHT router.
+The latter discovers peers without explicit IceBridge addresses. The integration tests
+use independent CLI homes, real 20-bit identities and real UDP and BitTorrent sessions.
 
 ## In-process commands
 

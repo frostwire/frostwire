@@ -3,8 +3,7 @@
 Milestone 1 (this crate, 0.1.1) ships the following: the engine and its lifecycle; downloads from
 magnets, info hashes, .torrent files and URLs; transfers, pause, resume and rmtransfer; torrent
 creation and seeding; magnet tools; video and audio downloads; settings; VPN detection and
-VPN-Drop protection; I2P through an external router; the IceBridge identity; search with two
-engines; and the JSON interface with schemas.
+VPN-Drop protection; I2P through an external router; an opt-in IceBridge node with distributed search and forwarding; web search; and the JSON interface with schemas.
 
 **Fast resume — implemented.** Pause, stop and completion save libtorrent snapshots in
 `transfers/<id>.fastresume`. Valid snapshots skip the full restart recheck.
@@ -33,9 +32,10 @@ The next milestones, in order:
 3. **Embedded I2P router.** Today fw talks to an external router (i2pd or Java I2P) over SAM.
    An embedded router, as FrostWire desktop and Android are getting, is the next step. The
    settings and JSON already have room for it (`i2p.enabled`, `i2p.host`, `i2p.port`).
-4. **IceBridge node.** `fw icebridge identity` creates and reads the identity. Running a node
-   (`fw icebridge start`), together with the distributed search it enables, waits for
-   icebridge-rs's node API.
+4. **IceBridge node — implemented.** The daemon runs signed distributed searches,
+   forwards queries and serves explicitly shared names. Further work includes public
+   network interoperability testing with Desktop and Android, catalog browsing and
+   selective metadata exchange.
 5. **Remote engines.** An optional `--engine host:port` with TLS and the token, to drive a
    headless box.
 6. **Formal verification (Anneal).** No candidate today: fw has no integer kernel of the kind

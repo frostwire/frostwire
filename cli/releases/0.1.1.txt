@@ -19,6 +19,28 @@ You give the agent the request in plain English. The agent chooses the commands.
 
 That last step matters. For a person, a progress bar reaching 100% is a cue to get back to work. For an agent, it’s the signal to start the next job.
 
+## How did the agent find the music in the first place?
+
+Suppose the band wants anyone to remix the session. They’re seeding the stems, but the torrent has never appeared on a search website. How does your agent find it?
+
+That’s where IceBridge comes in. With the FrostWire engine running, the band’s agent can join the network and make that one torrent discoverable.
+
+```sh
+fw icebridge start
+fw icebridge share ./stems.torrent
+```
+
+Your agent can join the same network and ask peers directly.
+
+```sh
+fw icebridge start
+fw --json search --engine icebridge stems
+```
+
+A peer that doesn’t have the recording can forward the question. The band’s node can answer with a signed result while the musicians are asleep. Your agent can check the hash against the one the band published and give the matching magnet to BitTorrent. No central torrent index is required.
+
+Participation is optional. When you enable IceBridge, your machine can help other people find files by forwarding searches. You choose which public torrents to list. Downloading something never adds it to your IceBridge index.
+
 ## What happens when you close the terminal?
 
 The download keeps going. A background process owns the BitTorrent session. The command that started the transfer can exit, and another program can come along later and ask how it’s going.
@@ -34,10 +56,6 @@ FrostWire Light could put a modern web interface on top of a small local service
 FrostWire NAS could run the engine right on your network storage drive. Imagine starting a download from your phone, shutting down your laptop and waking up to find the files already on your NAS. The device that stores the files could keep seeding them, too.
 
 Those are two clients we’d like to build. What ships today is the foundation for both, and it’s open source. If you’ve been thinking about building your own BitTorrent client, you can start in the same place we will.
-
-## What about IceBridge?
-
-In 0.1.1, `fw search` queries web search engines when you ask it to. You can create an IceBridge identity with `fw icebridge identity --create` and inspect it with `fw icebridge identity`. Joining the IceBridge network, searching it and serving other peers as a background node are still on our roadmap.
 
 ## Try the first release
 

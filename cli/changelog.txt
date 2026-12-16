@@ -65,6 +65,9 @@
  - feature: fw vpn (desktop's VPN detection, Windows rules included) and VPN-Drop protection
    (settings vpn_required).
  - feature: fw i2p status/start/stop against an external router's SAM bridge.
+ - feature: opt-in IceBridge peer discovery, signed search and forwarding with fw icebridge
+   start, status, share, unshare and stop. Use fw search -e icebridge for mesh-only search.
+   The daemon restores explicitly published listings. Private torrents are refused.
  - feature: fw icebridge identity [--create] (desktop's identity.dat format).
  - feature: fw settings list/get/set/reset/path, applied to a running engine.
  - fix: on Windows fw start no longer keeps the caller's output pipes open through the engine

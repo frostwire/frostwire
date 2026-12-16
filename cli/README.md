@@ -9,7 +9,7 @@ Gradle build), built on the same Rust engines as FrostWire:
 |---|---|---|
 | libtorrent 2.1 | [frostwire-rlibtorrent](https://crates.io/crates/frostwire-rlibtorrent) | BitTorrent: downloads, seeding, torrent creation, I2P |
 | Telluride | [telluride-rs](https://crates.io/crates/telluride-rs) | video and audio downloads |
-| IceBridge | [icebridge-rs](https://crates.io/crates/icebridge-rs) | the IceBridge identity (`identity.dat`) |
+| IceBridge | [icebridge-rs](https://crates.io/crates/icebridge-rs) | identity, DHT discovery, signed search and forwarding |
 
 License: MIT, see [LICENSE](LICENSE) (the FrostWire apps in this repository are GPL-3.0). Minimum Rust: 1.100 (the latest stable).
 
@@ -104,11 +104,55 @@ $ echo $?
 - `fw <command> --help` gives examples for every command.
 - Colors appear only on a terminal. `NO_COLOR` and `--color never` turn them off.
 
+## Find a torrent through peers
+
+IceBridge is opt-in. Start the engine and enable the public UDP node on each machine.
+
+```sh
+fw start
+fw icebridge start
+fw --json icebridge status
+```
+
+The first start creates an identity if needed. Allow time to find peers via the Mainline DHT.
+Public mode advertises your IP and UDP port and forwards queries. Queries and shared names
+are visible to peers. IceBridge uses its own sockets, separate from BitTorrent's I2P and
+VPN-Drop settings. Use `--local` for a loopback-only node.
+
+To publish your own authorized material, create and seed the files, then explicitly
+list the resulting public torrent. Set the output path so it matches the share command.
+
+```sh
+fw create-torrent ./stems --output ./stems.torrent --seed
+fw icebridge share ./stems.torrent
+```
+
+Only the name, size, file count and v1 info hash are indexed. Private and v2-only torrents
+are rejected. No folder is scanned. Sharing a listing does not start a seed.
+
+On another machine with a running node, search the mesh alone.
+
+```sh
+fw --json search --engine icebridge stems
+```
+
+Inspect `data.results`, check the hash against the publisher's expected hash, then pass
+the chosen magnet to `fw download "$MAGNET" --wait`. IceBridge handles discovery.
+BitTorrent still needs reachable peers with the content. Signatures authenticate answers,
+not ownership or safety of the files.
+
+By default, an enabled node adds IceBridge to configured web engines. Use
+`fw settings set search.web off` to keep default searches on the mesh. An explicit
+`--engine` overrides defaults. The IceBridge search window is up to three seconds.
+`fw icebridge unshare <full-v1-hash>` withdraws one listing. It cannot recall existing
+copies. `fw stop` stops the daemon and `fw start` restores the node and listings.
+`fw icebridge stop` disables the node and clears its index without stopping BitTorrent.
+
 ## How it works
 
 `fw start` launches a background engine that owns the libtorrent session. Other commands reach it
 over 127.0.0.1 using a secret token kept in a private file, so transfers keep running between
-commands and survive a restart. Search, video, torrent creation, magnet links, VPN detection and
+commands and survive a restart. Web search, video, torrent creation, magnet links, VPN detection and
 settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Path (in the home) | What |
@@ -117,6 +161,7 @@ settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](d
 | `daemon.json` | the engine's pid, port and token (0600), present while it runs |
 | `daemon.log` | the engine's log |
 | `transfers/<id>.json`, `<id>.torrent` | transfers, restored at `fw start` |
+| `icebridge.json` | enabled node settings and explicit public listings |
 | `identity.dat` | the IceBridge identity, same format as FrostWire desktop |
 
 The home is `--home`, else `$FW_HOME`, else `$XDG_CONFIG_HOME/frostwire` (default
@@ -131,8 +176,7 @@ Use `--dir` for a download or `--output` for a new torrent to choose another loc
 
 Pause, stop and completion save fast-resume data so restarts can skip a full file recheck.
 Remaining work is listed in [docs/ROADMAP.md](docs/ROADMAP.md):
-more search engines, an embedded I2P router, and running an IceBridge node. Windows builds are
-being proven in CI.
+more search engines, an embedded I2P router and remote engine control.
 
 ## Development
 
