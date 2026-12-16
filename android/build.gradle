@@ -433,8 +433,13 @@ dependencies {
         def jlibtorrentDir = project.findProperty('localJlibtorrentDir') ?: '../../frostwire-jlibtorrent/build/libs'
         logger.lifecycle("Using jlibtorrent AAR from ${jlibtorrentDir}")
         implementation files("${jlibtorrentDir}/jlibtorrent-android-${jlibtorrentVersion}.aar")
+        // JVM tests need the host native library from the same local build.
+        testImplementation files("${jlibtorrentDir}/jlibtorrent-${jlibtorrentVersion}.jar",
+                "${jlibtorrentDir}/jlibtorrent-${jlibtorrentHostNative()}-${jlibtorrentVersion}.jar")
     } else {
         implementation "com.frostwire:jlibtorrent-android:${jlibtorrentVersion}@aar"
+        testImplementation "com.frostwire:jlibtorrent:${jlibtorrentVersion}"
+        testImplementation "com.frostwire:jlibtorrent-${jlibtorrentHostNative()}:${jlibtorrentVersion}"
     }
 
     // FrostWire's own embedded I2P router (net.i2p, public domain plus GPLv2+/LGPL/Apache/BSD parts:
@@ -460,10 +465,6 @@ dependencies {
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
 
     testImplementation 'junit:junit:4.13.2'
-    // The desktop jlibtorrent (Java wrappers + the host OS's native library) lets unit tests create real
-    // libtorrent objects (BTDownload, TorrentHandle, ...) on the JVM, where the Android AAR's .so files cannot load.
-    testImplementation "com.frostwire:jlibtorrent:${jlibtorrentVersion}"
-    testImplementation "com.frostwire:jlibtorrent-${jlibtorrentHostNative()}:${jlibtorrentVersion}"
     testImplementation 'org.robolectric:robolectric:4.18.1'
     testImplementation 'androidx.test:core:1.7.0'
     testImplementation 'androidx.test.ext:junit:1.3.0'
