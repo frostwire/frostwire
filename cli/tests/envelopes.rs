@@ -261,3 +261,63 @@ fn an_existing_home_keeps_its_permissions() {
     let mode = std::fs::metadata(&fresh).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o700);
 }
+
+#[test]
+fn private_home_with_stale_daemon_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = Home::at(dir.path());
+    std::fs::write(home.daemon_file(), b"partial").unwrap();
+    assert_eq!(
+        frostwire::client::ping(&home).unwrap_err().code,
+        ErrorCode::DaemonNotRunning
+    );
+    let error = frostwire::client::spawn(&home, &dir.path().join("missing-fw")).unwrap_err();
+    assert_eq!(error.code, ErrorCode::NotFound);
+    assert!(!home.daemon_file().exists());
+}
+
+#[test]
+fn engine_reply_errors_distinguish_closed_invalid_and_timed_out_connections() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    for (reply, expected) in [
+        (Some(""), ErrorCode::DaemonNotRunning),
+        (Some("bad json\n"), ErrorCode::Internal),
+        (None, ErrorCode::Timeout),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let info = DaemonInfo {
+            pid: 0,
+            port: listener.local_addr().unwrap().port(),
+            token: "local".into(),
+            version: "test".into(),
+            started_at: 0,
+        };
+        let (done, wait) = std::sync::mpsc::channel();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Envelope>(&line).unwrap().token,
+                "local"
+            );
+            if let Some(text) = reply {
+                stream.write_all(text.as_bytes()).unwrap();
+            } else {
+                let _ = wait.recv_timeout(Duration::from_secs(5));
+            }
+        });
+        let timeout = if reply.is_some() {
+            Duration::from_secs(5)
+        } else {
+            Duration::from_millis(100)
+        };
+        let result = frostwire::client::send(&info, &Request::Status, timeout);
+        let _ = done.send(());
+        server.join().unwrap();
+        assert_eq!(result.unwrap_err().code, expected);
+    }
+}
