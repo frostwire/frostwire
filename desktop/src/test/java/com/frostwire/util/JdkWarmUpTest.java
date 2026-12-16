@@ -1051,6 +1051,10 @@ class JdkWarmUpTest {
     assertTrue(
         JdkWarmUp.SETTINGS_GROUPS_TO_INITIALIZE.contains(
             "com.limegroup.gnutella.settings.SearchSettings"));
+    // SearchResultDisplayer needs the overlay settings before it can build its first tab.
+    assertTrue(
+        JdkWarmUp.SETTINGS_GROUPS_TO_INITIALIZE.contains(
+            "com.limegroup.gnutella.settings.UpdateManagerSettings"));
     String init =
         Files.readString(
                 Path.of(System.getProperty("user.dir"))

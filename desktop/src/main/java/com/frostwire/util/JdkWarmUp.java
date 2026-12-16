@@ -411,15 +411,17 @@ public final class JdkWarmUp {
       List.of(
           "com.limegroup.gnutella.settings.LimeProps",
           "com.limegroup.gnutella.settings.SearchSettings",
+          // SearchResultDisplayer otherwise initializes URLEncoder on the EDT while building
+          // the overlay URL, before the asynchronous warm-up can finish (Icebase #526d39fe4e14).
+          "com.limegroup.gnutella.settings.UpdateManagerSettings",
           "com.limegroup.gnutella.settings.InstallSettings",
           "com.limegroup.gnutella.settings.QuestionsHandler",
           "com.limegroup.gnutella.settings.TablesHandlerSettings");
 
   /**
-   * Initializes the settings groups that read or create files in their static initializers. The
-   * startup thread calls it before the main window is built, so the EDT never runs them: the
-   * main-window warm-up does the same later, but it may not have started yet when the header is
-   * created.
+   * Initializes settings groups that access files or build the search overlay URL. The startup
+   * thread calls it before the main window is built, so the EDT never runs them: the main-window
+   * warm-up does the same later, but it may not have started yet when the header is created.
    */
   public static void initializeSettingsGroups() {
     initializeClasses(SETTINGS_GROUPS_TO_INITIALIZE);
