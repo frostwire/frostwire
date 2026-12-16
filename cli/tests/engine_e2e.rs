@@ -1568,3 +1568,39 @@ fn a_bittorrent_port_that_failed_is_tried_again() {
     me.ok(&["settings", "set", "listen_interfaces", "127.0.0.1:0"]);
     assert_ne!(me.listen_port(), 0);
 }
+
+#[test]
+fn network_boundary_refuses_to_fetch_torrent_urls_over_http_for_i2p() {
+    let me = TestHome::new();
+    me.start();
+    let server = HttpServer::start();
+    let url = server.url("/album.torrent");
+    let (_, explicit) = me.err(&["download", &url, "--network", "i2p", "--paused"]);
+    me.ok(&["settings", "set", "i2p.default_network", "i2p"]);
+    let (_, implicit) = me.err(&["download", &url]);
+    assert!(server.hits.lock().unwrap().is_empty());
+    assert_eq!((explicit, implicit), (5, 5));
+    assert_eq!(me.err(&["download", &url, "--network", "clearnet"]).1, 6);
+    assert_eq!(server.hits.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn network_boundary_rejects_conflicting_duplicate_downloads() {
+    let me = TestHome::new();
+    me.start();
+    let id = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+    me.ok(&["download", id, "--network", "clearnet", "--paused"]);
+    for mode in ["i2p", "mixed"] {
+        let (err, code) = me.err(&["download", id, "--network", mode]);
+        assert_eq!(code, 5, "{err}");
+        assert!(err["hint"].as_str().unwrap().contains("fw network"));
+    }
+    for args in [
+        &["download", id][..],
+        &["download", id, "--network", "clearnet"],
+    ] {
+        let result = me.ok(args);
+        assert_eq!(result["added"], false);
+        assert_eq!(result["transfer"]["network"], "clearnet_only");
+    }
+}

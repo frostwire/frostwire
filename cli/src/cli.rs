@@ -96,7 +96,7 @@ pub enum Command {
     Status,
     /// Download a magnet link, an info hash, a .torrent URL or a .torrent file.
     #[command(
-        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a   # info hash alone, peers from the DHT\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads\n  fw download 'magnet:?xt=urn:btih:...' --network i2p   # I2P peers only (fw i2p start first)"
+        after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a   # info hash alone, peers from the DHT\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads\n  fw download ./album.torrent --network i2p   # needs an I2P tracker and fw i2p start"
     )]
     Download(DownloadArgs),
     /// List the transfers.
@@ -383,7 +383,7 @@ pub struct DownloadArgs {
     #[arg(long)]
     pub sequential: bool,
     /// The networks it may use: mixed, i2p (only) or clearnet (only). Default: the
-    /// `i2p.default_network` setting (mixed). An I2P only download needs I2P on.
+    /// `i2p.default_network` setting (mixed). I2P only requires a local torrent or magnet, not an HTTP URL.
     #[arg(long, value_parser = parse_network, value_name = "NETWORK")]
     pub network: Option<crate::network::NetworkMode>,
 }

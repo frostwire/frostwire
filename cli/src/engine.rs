@@ -171,6 +171,33 @@ fn connect_peers(handle: &TorrentHandle, peers: &[String]) {
     }
 }
 
+/// Reject a conflicting explicit network before adding peers to an existing torrent.
+fn existing_download(
+    handle: &TorrentHandle,
+    peers: &[String],
+    network: Option<crate::network::NetworkMode>,
+) -> Result<AddResult> {
+    let transfer = transfer_of(handle)?;
+    if let Some(mode) = network
+        && transfer.network != mode
+    {
+        return Err(FwError::invalid(format!(
+            "this transfer already uses {}",
+            transfer.network.name()
+        ))
+        .with_hint(format!(
+            "change it explicitly with fw network {} {}",
+            transfer.id,
+            mode.name()
+        )));
+    }
+    connect_peers(handle, peers);
+    Ok(AddResult {
+        added: false,
+        transfer,
+    })
+}
+
 /// The local `.torrent` file a transfer is added from, if any.
 fn source_file(source: &AddSource) -> Option<PathBuf> {
     match source {
@@ -1257,12 +1284,7 @@ impl Engine {
         };
         let id = params.info_hash().to_hex();
         if let Some(existing) = self.with(|m| Ok(m.session().find_torrent(params.info_hash())))? {
-            // Already there: the peers asked for still help it.
-            connect_peers(&existing, peers);
-            return Ok(AddResult {
-                added: false,
-                transfer: transfer_of(&existing)?,
-            });
+            return existing_download(&existing, peers, selection.network);
         }
         let dir = save_dir.map_or_else(|| self.settings().save_dir, Path::to_path_buf);
         std::fs::create_dir_all(&dir)

@@ -1299,6 +1299,18 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
         crate::input::parse_peer(p)?;
     }
     client::daemon_info(home)?;
+    if matches!(source, DownloadSource::Url(_)) {
+        let network = match a.network {
+            Some(mode) => mode,
+            None => Settings::load(home)?.i2p.default_network,
+        };
+        if network == crate::network::NetworkMode::I2pOnly {
+            return Err(FwError::invalid(
+                "I2P-only downloads cannot fetch a .torrent URL over HTTP",
+            )
+            .with_hint("use a local .torrent file or a magnet with an I2P tracker"));
+        }
+    }
     let add = add_source(home, &source)?;
     let result: AddResult = client::request_as(
         home,
