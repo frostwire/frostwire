@@ -464,6 +464,7 @@ dependencies = [
  "clap",
  "dirs",
  "flate2",
+ "frostwire-dht",
  "frostwire-rlibtorrent",
  "getrandom 0.4.4",
  "icebridge-rs",

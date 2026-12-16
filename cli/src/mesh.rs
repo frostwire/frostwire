@@ -33,6 +33,7 @@ use std::{
 pub enum Action {
     Start {
         local: bool,
+        bootstrap: Option<SocketAddr>,
         port: u16,
         peers: Vec<SocketAddr>,
     },
@@ -66,6 +67,8 @@ struct Entry {
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Options {
+    #[serde(default)]
+    bootstrap: Option<SocketAddr>,
     local: bool,
     port: u16,
     peers: Vec<SocketAddr>,
@@ -79,6 +82,9 @@ struct Index {
 impl LocalIndex for Index {
     fn search(&self, keywords: &str, limit: usize) -> Vec<LocalTorrent> {
         let query = keywords.to_lowercase();
+        if query.trim().is_empty() {
+            return vec![];
+        }
         self.entries
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -178,7 +184,12 @@ impl Mesh {
             .lock()
             .map_err(|_| FwError::internal("IceBridge lock"))?;
         match action {
-            Action::Start { local, port, peers } => {
+            Action::Start {
+                local,
+                port,
+                peers,
+                bootstrap,
+            } => {
                 if slot.is_some() {
                     return Err(FwError::new(
                         ErrorCode::Conflict,
@@ -188,6 +199,7 @@ impl Mesh {
                 let n = Node::start(
                     &self.home,
                     Options {
+                        bootstrap,
                         local,
                         port,
                         peers,
@@ -282,16 +294,36 @@ fn announce(handle: &Handle, client: &Client<Index>, known: &mut HashSet<[u8; 32
     }
 }
 
-fn discover(weak: &Weak<Handle>, port: u16) {
+fn discover(
+    weak: &Weak<Handle>,
+    port: u16,
+    bootstrap: Option<SocketAddr>,
+    tx: &std::sync::mpsc::SyncSender<SocketAddr>,
+) {
     use icebridge::dht::Rendezvous;
-    let Ok(dht) = Rendezvous::bind((Ipv4Addr::UNSPECIFIED, 0).into()) else {
+    let local = bootstrap.is_some();
+    let bind = if local {
+        let settings = frostwire_dht::settings::DhtSettings {
+            restrict_routing_ips: false,
+            restrict_search_ips: false,
+            ignore_dark_internet: false,
+            ..Default::default()
+        };
+        Rendezvous::bind_with((Ipv4Addr::LOCALHOST, 0).into(), settings)
+    } else {
+        Rendezvous::bind((Ipv4Addr::UNSPECIFIED, 0).into())
+    };
+    let Ok(dht) = bind else {
         crate::daemon_log!("IceBridge DHT bind failed");
         return;
     };
-    if dht
-        .bootstrap(&["router.bittorrent.com:6881", "dht.libtorrent.org:25401"])
-        .is_err()
-    {
+    let failed = if let Some(router) = bootstrap {
+        dht.bootstrap_endpoints(vec![router]).is_err()
+    } else {
+        dht.bootstrap(&["router.bittorrent.com:6881", "dht.libtorrent.org:25401"])
+            .is_err()
+    };
+    if failed {
         crate::daemon_log!("IceBridge bootstrap failed");
     }
     while weak.strong_count() > 0 {
@@ -305,21 +337,22 @@ fn discover(weak: &Weak<Handle>, port: u16) {
             let Ok(peers) = dht.announce(topic, port) else {
                 continue;
             };
-            let Some(h) = weak.upgrade() else { return };
+
             for peer in peers.into_iter().take(32) {
                 if let std::net::IpAddr::V4(ip) = peer.ip()
+                    && local == ip.is_loopback()
+                    && peer.port() != 0
                     && !ip.is_private()
-                    && !ip.is_loopback()
                     && !ip.is_link_local()
                     && !ip.is_multicast()
                     && !ip.is_unspecified()
                     && !ip.is_broadcast()
                 {
-                    let _ = h.probe(peer, false);
+                    let _ = tx.try_send(peer);
                 }
             }
         }
-        for _ in 0..120 {
+        for _ in 0..if local { 2 } else { 120 } {
             if weak.strong_count() == 0 {
                 return;
             }
@@ -330,7 +363,9 @@ fn discover(weak: &Weak<Handle>, port: u16) {
 
 impl Node {
     fn start(home: &Home, options: Options) -> Result<Self> {
-        if options.peers.len() > 64
+        if options.bootstrap.is_some_and(|b| {
+            !options.local || !b.is_ipv4() || !b.ip().is_loopback() || b.port() == 0
+        }) || options.peers.len() > 64
             || options
                 .peers
                 .iter()
@@ -375,23 +410,28 @@ impl Node {
             .map_err(|e| FwError::io("starting IceBridge", &e))?,
         );
         let weak = Arc::downgrade(&handle);
-        if !options.local {
+        let (tx, rx) = std::sync::mpsc::sync_channel(64);
+        if !options.local || options.bootstrap.is_some() {
             let w = weak.clone();
             let port = handle.local_addr().port();
-            std::thread::spawn(move || discover(&w, port));
+            let bootstrap = options.bootstrap;
+            std::thread::spawn(move || discover(&w, port, bootstrap, &tx));
         }
         let peers = options.peers.clone();
         let sender = client.clone();
         std::thread::spawn(move || {
             let mut known = HashSet::new();
+            let mut candidates = HashSet::new();
             for tick in 0u64.. {
                 let Some(h) = weak.upgrade() else { break };
                 if tick % 120 == 0 {
                     known.clear();
+                    candidates.clear();
                 }
                 // The runtime deliberately never adds loopback endpoints to its registry.
-                // Register only explicitly configured peers after the signed handshake.
-                for &addr in &peers {
+                // Record local endpoints only after a signed handshake.
+                candidates.extend(rx.try_iter().take(64usize.saturating_sub(candidates.len())));
+                for &addr in peers.iter().chain(&candidates) {
                     if let icebridge::node::ProbeState::Established(key) = h.probe(addr, false)
                         && addr.ip().is_loopback()
                         && h.lookup(key).is_none()

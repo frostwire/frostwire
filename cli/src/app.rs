@@ -1657,10 +1657,16 @@ fn render_summary(s: &TorrentSummary, style: Style) -> String {
 fn mesh_command(home: &Home, cmd: &IcebridgeCommand) -> Result<Done> {
     use crate::mesh::Action;
     let (name, action) = match cmd {
-        IcebridgeCommand::Start { local, port, peer } => (
+        IcebridgeCommand::Start {
+            local,
+            port,
+            peer,
+            bootstrap,
+        } => (
             "icebridge.start",
             Action::Start {
                 local: *local,
+                bootstrap: *bootstrap,
                 port: *port,
                 peers: peer.clone(),
             },

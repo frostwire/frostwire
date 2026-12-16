@@ -1436,3 +1436,64 @@ fn icebridge_disabled_and_private_by_default() {
     home.start();
     assert_eq!(home.ok(&["icebridge", "status"])["running"], false);
 }
+
+#[test]
+fn icebridge_discovers_peers_via_private_dht() {
+    use icebridge::dht::Rendezvous;
+    let settings = frostwire_dht::settings::DhtSettings {
+        restrict_routing_ips: false,
+        restrict_search_ips: false,
+        ignore_dark_internet: false,
+        ..Default::default()
+    };
+    let bind = || Rendezvous::bind_with("127.0.0.1:0".parse().unwrap(), settings.clone()).unwrap();
+    let router = bind();
+    let addr = router.local_addr();
+    let _network: Vec<_> = (0..4)
+        .map(|_| {
+            let d = bind();
+            d.bootstrap_endpoints(vec![addr]).unwrap();
+            d
+        })
+        .collect();
+    let a = TestHome::new();
+    let b = TestHome::new();
+    a.start();
+    b.start();
+    mesh_key(&a, 1);
+    mesh_key(&b, 2);
+    let boot = addr.to_string();
+    let args = ["icebridge", "start", "--local", "--bootstrap", &boot];
+    a.err(&[
+        "icebridge",
+        "start",
+        "--local",
+        "--bootstrap",
+        "192.0.2.1:1234",
+    ]);
+    let path = a.path().join("discovery.bin");
+    write_payload(&path, 1024, 5);
+    let torrent = a.ok(&[
+        "create-torrent",
+        path.to_str().unwrap(),
+        "--no-default-trackers",
+    ]);
+    a.ok(&args);
+    a.ok(&[
+        "icebridge",
+        "share",
+        torrent["created"]["torrent_file"].as_str().unwrap(),
+    ]);
+    b.ok(&args);
+    let status = ["icebridge", "status"];
+    assert!(
+        wait_until(Duration::from_secs(40), || a.ok(&status)["peers"] == 1
+            && b.ok(&status)["peers"] == 1),
+        "DHT peers not found"
+    );
+    let found = b.ok(&["search", "-e", "icebridge", "--timeout", "1", "discovery"]);
+    assert_eq!(
+        found["results"][0]["info_hash"], torrent["created"]["info"]["id"],
+        "{found}"
+    );
+}

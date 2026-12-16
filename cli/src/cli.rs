@@ -720,6 +720,9 @@ pub enum IcebridgeCommand {
         /// Bind only to loopback and skip public discovery.
         #[arg(long)]
         local: bool,
+        /// Bootstrap a private loopback DHT instead of supplying IceBridge peers.
+        #[arg(long, requires = "local")]
+        bootstrap: Option<std::net::SocketAddr>,
         /// UDP listening port, random when zero.
         #[arg(long, default_value_t = 0)]
         port: u16,
