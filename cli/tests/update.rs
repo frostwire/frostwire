@@ -161,3 +161,96 @@ fn verifies_before_replacement() {
         assert_eq!(exe.metadata().unwrap().permissions().mode() & 0o777, 0o751);
     }
 }
+
+#[test]
+fn only_explicit_commands_contact_the_release_api() {
+    use std::{
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        time::Duration,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", proxy.local_addr().unwrap());
+    let fw = |args: &[&str]| {
+        let mut cmd = assert_cmd::Command::cargo_bin("fw").unwrap();
+        cmd.arg("--home")
+            .arg(dir.path())
+            .arg("--json")
+            .args(args)
+            .env("ALL_PROXY", &address)
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .timeout(Duration::from_secs(10));
+        cmd
+    };
+    proxy.set_nonblocking(true).unwrap();
+    for args in [
+        &["version"][..],
+        &["status"],
+        &["skill"],
+        &["schema", "upgrade"],
+    ] {
+        fw(args).assert().success().stderr("");
+        assert_eq!(
+            proxy.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
+    for args in [&["upgrade", "--check"][..], &["update"]] {
+        let listener = proxy.try_clone().unwrap();
+        let server = std::thread::spawn(move || {
+            for _ in 0..500 {
+                if let Ok((mut stream, _)) = listener.accept() {
+                    stream
+                        .set_read_timeout(Some(Duration::from_secs(3)))
+                        .unwrap();
+                    let mut line = String::new();
+                    BufReader::new(&stream).read_line(&mut line).unwrap();
+                    stream
+                        .write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+                        .unwrap();
+                    return line;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            panic!("no update request");
+        });
+        let output = fw(args).assert().code(6).stderr("");
+        let report: Value = serde_json::from_slice(&output.get_output().stdout).unwrap();
+        assert_eq!(report["command"], "update");
+        assert_eq!(report["error"]["code"], "network");
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("CONNECT api.github.com:443 ")
+        );
+    }
+}
+
+#[test]
+fn incomplete_listing_and_unwritable_destination_never_install() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("absent/fw");
+    let full = serde_json::to_vec(&vec![release("fw-v9.0.0"); 100]).unwrap();
+    let mut calls = 0;
+    assert!(
+        update_with(false, &missing, |url, _| {
+            assert!(url.starts_with("https://api.github.com/"));
+            calls += 1;
+            Ok(full.clone())
+        })
+        .is_err()
+    );
+    assert_eq!(calls, 10);
+    let result = update_with(false, &missing, |url, _| {
+        Ok(if url.starts_with("https://api.github.com/") {
+            json!([release("fw-v9.0.0")]).to_string().into_bytes()
+        } else {
+            b"abc".to_vec()
+        })
+    });
+    assert!(result.unwrap_err().to_string().contains("replace fw"));
+    assert!(!missing.exists());
+}
