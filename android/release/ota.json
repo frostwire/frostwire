@@ -3,7 +3,7 @@
   "build": "783",
   "highlights": [
     "FrostWire {version} BUILD {build} {date} is out. Highlights since 3.3.0:",
-    "New: FrostWire can run its own I2P router, so you can use I2P torrents without installing another app. It is off until you turn it on in Settings, Torrent.",
+    "New: FrostWire can run its own I2P router, so you can use I2P torrents without installing another app. It is off until you turn it on in Settings, I2P Settings.",
     "New: choose the networks of each torrent: Mixed, I2P only or Clearnet only. An I2P only torrent waits when I2P is not available, and resumes by itself when it is back.",
     "Fixed: videos found from links no longer fail to download with a certificate error when they are stored on another server.",
     "Fixed: Android 15 and later no longer kill FrostWire after six hours in the background.",

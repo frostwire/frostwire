@@ -1,6 +1,6 @@
 # FrostWire 3.3.1 for Android: I2P torrents without another app
 
-**FrostWire can now run its own I2P router.** I2P is a network that hides the address of the people who share a torrent from each other. Until now you had to install and set up a separate router app to use it. Now you can turn on "Built-in I2P router" in Settings, Torrent. It is off until you turn it on and it never starts by itself, because it uses battery and data while it runs. Give it a few minutes to connect the first time. A small label on the Transfers screen shows whether it is running. If you prefer your own router app, that still works.
+**FrostWire can now run its own I2P router.** I2P is a network that hides the address of the people who share a torrent from each other. Until now you had to install and set up a separate router app to use it. Now you can turn on "Built-in I2P router" in Settings, I2P Settings. It is off until you turn it on and it never starts by itself, because it uses battery and data while it runs. Give it a few minutes to connect the first time. A small label on the Transfers screen shows whether it is running. If you prefer your own router app, that still works.
 
 **You choose the networks of each torrent.** Set a torrent to Mixed, I2P only or Clearnet only when you add it, or later from its menu. An I2P only torrent never falls back to the normal internet: if I2P is not available it shows "Waiting for I2P", and it resumes by itself when I2P is back.
 
