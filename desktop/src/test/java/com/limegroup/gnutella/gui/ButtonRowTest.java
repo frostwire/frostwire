@@ -150,6 +150,50 @@ class ButtonRowTest {
   }
 
   @Test
+  void searchToolbarUsesCachedIconsAndKeepsListeners() throws Exception {
+    DesktopGlyph.preload();
+    List<String> keys = List.of("SEARCH_DOWNLOAD", "TORRENT_DETAILS", "SEARCH_STOP");
+    for (String key : keys) {
+      DesktopGlyph glyph = DesktopGlyph.searchAction(key);
+      assertNull(DesktopGlyph.transferAction(key));
+      for (boolean dark : new boolean[] {true, false}) {
+        assertEquals(16, glyph.toolbar(true, dark, false).getIconWidth());
+        assertEquals(24, glyph.toolbar(false, dark, false).getIconWidth());
+        assertSame(glyph.toolbar(false, dark, true), glyph.toolbar(false, !dark, true));
+      }
+    }
+    assertNull(DesktopGlyph.searchAction("MAGNET"));
+    onEdt(
+        () -> {
+          List<String> clicked = new ArrayList<>();
+          ButtonRow row =
+              ButtonRow.searchToolbar(
+                  new String[] {"Download", "Details", "Stop"},
+                  new String[] {null, null, "Stop current search"},
+                  new EventListener[] {
+                    (ActionListener) e -> clicked.add(keys.get(0)),
+                    (ActionListener) e -> clicked.add(keys.get(1)),
+                    (ActionListener) e -> clicked.add(keys.get(2))
+                  },
+                  keys.toArray(new String[0]));
+          boolean small = com.limegroup.gnutella.settings.UISettings.SMALL_ICONS.getValue();
+          boolean dark = com.frostwire.gui.theme.ThemeMediator.isDarkLafThemeOn();
+          for (int i = 0; i < keys.size(); i++) {
+            JButton button = row.getButtonAtIndex(i);
+            DesktopGlyph glyph = DesktopGlyph.searchAction(keys.get(i));
+            assertSame(glyph.toolbar(small, dark, false), button.getIcon());
+            assertSame(glyph.toolbar(small, dark, true), button.getDisabledIcon());
+            row.setButtonEnabled(i, false);
+            button.doClick(0);
+            row.setButtonEnabled(i, true);
+            button.doClick(0);
+          }
+          assertEquals("Stop current search", row.getButtonAtIndex(2).getToolTipText());
+          assertEquals(keys, clicked);
+        });
+  }
+
+  @Test
   void buttonsGetTheirLabelsTooltipsAndListeners() throws Exception {
     onEdt(
         () -> {

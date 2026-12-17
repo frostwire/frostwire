@@ -64,6 +64,11 @@ public class IconButton extends JButton {
 
   /** Constructs a new IconButton with the given text & icon name. */
   IconButton(String text, String iconName) {
+    this(text, iconName, ButtonRow.Artwork.DEFAULT);
+  }
+
+  IconButton(String text, String iconName, ButtonRow.Artwork artwork) {
+    this.artwork = artwork;
     setRolloverEnabled(true);
     this.iconName = iconName;
     this.message = text;
@@ -192,6 +197,7 @@ public class IconButton extends JButton {
         switch (artwork) {
           case TRANSFERS -> DesktopGlyph.transferAction(iconName);
           case LIBRARY -> DesktopGlyph.libraryAction(iconName);
+          case SEARCH -> DesktopGlyph.searchAction(iconName);
           case DEFAULT -> null;
         };
     if (glyph != null) {

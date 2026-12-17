@@ -35,7 +35,7 @@ final class SearchButtons {
       rp.DOWNLOAD_LISTENER, rp.TORRENT_DETAILS_LISTENER, rp.STOP_SEARCH_LISTENER
     };
     String[] iconNames = {"SEARCH_DOWNLOAD", "TORRENT_DETAILS", "SEARCH_STOP"};
-    BUTTONS = new ButtonRow(buttonLabelKeys, buttonTipKeys, buttonListeners, iconNames);
+    BUTTONS = ButtonRow.searchToolbar(buttonLabelKeys, buttonTipKeys, buttonListeners, iconNames);
   }
 
   /**

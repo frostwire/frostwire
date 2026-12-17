@@ -58,7 +58,14 @@ public final class ButtonRow extends JPanel {
    */
   public ButtonRow(
       String[] labelKeys, String[] toolTipKeys, EventListener[] listeners, String[] iconNames) {
-    this(labelKeys, toolTipKeys, listeners, iconNames, X_AXIS, NO_GLUE);
+    this(labelKeys, toolTipKeys, listeners, iconNames, X_AXIS, NO_GLUE, Artwork.DEFAULT);
+  }
+
+  /** Use search artwork only for the search results row; other icon names keep their images. */
+  public static ButtonRow searchToolbar(
+      String[] labelKeys, String[] toolTipKeys, EventListener[] listeners, String[] iconNames) {
+    return new ButtonRow(
+        labelKeys, toolTipKeys, listeners, iconNames, X_AXIS, NO_GLUE, Artwork.SEARCH);
   }
 
   /**
@@ -80,7 +87,7 @@ public final class ButtonRow extends JPanel {
       EventListener[] listeners,
       int orientation,
       int glue) {
-    this(labelKeys, toolTipKeys, listeners, null, orientation, glue);
+    this(labelKeys, toolTipKeys, listeners, null, orientation, glue, Artwork.DEFAULT);
   }
 
   private ButtonRow(
@@ -89,7 +96,8 @@ public final class ButtonRow extends JPanel {
       EventListener[] listeners,
       String[] iconNames,
       int orientation,
-      int glue) {
+      int glue,
+      Artwork artwork) {
     if ((labelKeys.length != listeners.length) || (toolTipKeys.length != listeners.length)) {
       throw new IllegalArgumentException(
           "invalid ButtonRow constructor: " + "array lengths must be equal");
@@ -105,7 +113,7 @@ public final class ButtonRow extends JPanel {
       String label = "";
       if (!"".equals(labelKeys[i])) label = I18n.tr(labelKeys[i]);
       if (iconNames != null && iconNames[i] != null)
-        _buttons[i] = new IconButton(label, iconNames[i]);
+        _buttons[i] = new IconButton(label, iconNames[i], artwork);
       else _buttons[i] = new JButton(label);
       if (toolTipKeys[i] != null) {
         String tip = I18n.tr(toolTipKeys[i]);
@@ -173,7 +181,8 @@ public final class ButtonRow extends JPanel {
   enum Artwork {
     DEFAULT,
     TRANSFERS,
-    LIBRARY
+    LIBRARY,
+    SEARCH
   }
 
   private ButtonRow(Action[] actions, int orientation, int glue, Artwork artwork) {

@@ -18,7 +18,10 @@ enum DesktopGlyph {
   REMOVE,
   LAUNCH,
   SEND,
-  CLEAR;
+  CLEAR,
+  DOWNLOAD,
+  DETAILS,
+  STOP;
 
   private final Icon[] navigation = new Icon[2];
   private final Icon[] toolbar = new Icon[6];
@@ -32,8 +35,8 @@ enum DesktopGlyph {
       if (glyph != SEARCH && glyph != TRANSFERS) {
         int[] colors =
             switch (glyph) {
-              case RESUME, LAUNCH -> new int[] {0x007C64, 0x55DAB3};
-              case REMOVE -> new int[] {0xB74651, 0xFF9299};
+              case RESUME, LAUNCH, DOWNLOAD -> new int[] {0x007C64, 0x55DAB3};
+              case REMOVE, STOP -> new int[] {0xB74651, 0xFF9299};
               default -> new int[] {0x236597, 0x80D5F7};
             };
         for (int i = 0; i < 6; i++) {
@@ -76,6 +79,16 @@ enum DesktopGlyph {
       case "LIBRARY_EXPLORE" -> FOLDER;
       case "LIBRARY_SEND" -> SEND;
       case "LIBRARY_DELETE" -> REMOVE;
+      default -> null;
+    };
+  }
+
+  static DesktopGlyph searchAction(String key) {
+    if (key == null) return null;
+    return switch (key) {
+      case "SEARCH_DOWNLOAD" -> DOWNLOAD;
+      case "TORRENT_DETAILS" -> DETAILS;
+      case "SEARCH_STOP" -> STOP;
       default -> null;
     };
   }
@@ -161,6 +174,20 @@ enum DesktopGlyph {
           line(g, 3, 11, 13, 11);
           line(g, 3, 17, 9, 17);
           line(g, 13, 17, 16, 20, 22, 13);
+        }
+        case DOWNLOAD -> {
+          g.drawLine(12, 3, 12, 15);
+          line(g, 7, 10, 12, 15, 17, 10);
+          line(g, 4, 16, 4, 20, 20, 20, 20, 16);
+        }
+        case DETAILS -> {
+          g.drawOval(2, 2, 20, 20);
+          g.drawLine(12, 11, 12, 17);
+          g.fill(new Ellipse2D.Float(10.75f, 6.25f, 2.5f, 2.5f));
+        }
+        case STOP -> {
+          g.drawOval(2, 2, 20, 20);
+          g.fillRoundRect(8, 8, 8, 8, 2, 2);
         }
       }
     } finally {
