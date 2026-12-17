@@ -161,3 +161,7 @@ release-publish: ## Verify and publish the draft, update downloads and blog (VER
 	python3 scripts/release.py publish --version "$(VERSION)" $(if $(filter 1,$(SKIP_BLOG)),--skip-blog)
 release-sync: ## Retry the website and blog for a public release (VERSION=...)
 	python3 scripts/release.py sync --version "$(VERSION)" $(if $(filter 1,$(SKIP_BLOG)),--skip-blog)
+
+.PHONY: skill
+skill: ## Refresh the CLI agent skill from clap, then review the examples
+	FW_UPDATE_CLI_SKILL=1 ${CARGO_CMD} test --release --locked --test skill
