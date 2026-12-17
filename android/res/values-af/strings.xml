@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Gebruik TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">I2P-instellings</string>
-    <string name="enable_i2p">Aktiveer I2P-ondersteuning</string>
-    <string name="enable_i2p_summary">Anonieme torrenting deur I2P-netwerk (vereis dat I2P-roeteerder loop)</string>
+    <string name="enable_i2p">Aktiveer I2P</string>
+    <string name="enable_i2p_summary">Anonieme torrents oor die I2P-netwerk (vereis \'n I2P-roeteerder wat loop)</string>
     <string name="i2p_sam_bridge">SAM-brug</string>
-    <string name="i2p_sam_hostname">SAM Gasheernaam</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM brugadres</string>
+    <string name="i2p_sam_hostname">SAM-gasheernaam</string>
+    <string name="i2p_sam_hostname_summary">Adres van die I2P SAM-brug</string>
     <string name="i2p_sam_port">SAM-poort</string>
-    <string name="i2p_sam_port_summary">I2P SAM brugpoort (gewoonlik 7656)</string>
+    <string name="i2p_sam_port_summary">Poort van die I2P SAM-brug (gewoonlik 7656)</string>
     <string name="i2p_allow_mixed">Laat gemengde modus toe</string>
-    <string name="i2p_allow_mixed_summary">Laat I2P-torrente toe om aan beide I2P en gewone eweknieë te koppel (minder anoniem)</string>
+    <string name="i2p_allow_mixed_summary">Laat I2P-torrents met I2P- sowel as gewone eweknieë koppel (minder anoniem)</string>
     <string name="transfer_network">Netwerk</string>
     <string name="network_mixed">Gemeng</string>
     <string name="network_i2p_only">Net I2P</string>
@@ -521,13 +521,13 @@
     <string name="i2p_network_choice_note">Torrents wat op net I2P of net gewone internet gestel is, hou hul eie netwerk, ongeag die gemengde modus-instelling hier.</string>
     <string name="i2p_advanced_settings">Gevorderde tonnelinstellings</string>
     <string name="i2p_inbound_quantity">Inkomende tonnels</string>
-    <string name="i2p_inbound_quantity_summary">Aantal inkomende tonnels [1-16] (hoër = meer anonimiteit, stadiger)</string>
+    <string name="i2p_inbound_quantity_summary">Aantal inkomende tonnels [1-16] (hoër = meer anoniem, stadiger)</string>
     <string name="i2p_outbound_quantity">Uitgaande tonnels</string>
-    <string name="i2p_outbound_quantity_summary">Aantal uitgaande tonnels [1-16] (hoër = meer anonimiteit, stadiger)</string>
-    <string name="i2p_inbound_length">Inkomende hop</string>
-    <string name="i2p_inbound_length_summary">Hoptelling vir inkomende tonnels [0-7] (hoër = meer anonimiteit, stadiger)</string>
-    <string name="i2p_outbound_length">Uitgaande hop</string>
-    <string name="i2p_outbound_length_summary">Hoptelling vir uitgaande tonnels [0-7] (hoër = meer anonimiteit, stadiger)</string>
+    <string name="i2p_outbound_quantity_summary">Aantal uitgaande tonnels [1-16] (hoër = meer anoniem, stadiger)</string>
+    <string name="i2p_inbound_length">Spronge in inkomende tonnels</string>
+    <string name="i2p_inbound_length_summary">Aantal spronge per inkomende tonnel [0-7] (hoër = meer anoniem, stadiger)</string>
+    <string name="i2p_outbound_length">Spronge in uitgaande tonnels</string>
+    <string name="i2p_outbound_length_summary">Aantal spronge per uitgaande tonnel [0-7] (hoër = meer anoniem, stadiger)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
