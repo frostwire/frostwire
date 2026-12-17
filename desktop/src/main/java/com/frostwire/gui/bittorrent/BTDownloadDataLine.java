@@ -48,7 +48,7 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
   private static final int COLUMN_COUNT;
   private static final LimeTableColumn FILE_COLUMN;
   private static final LimeTableColumn SIZE_COLUMN;
-  private static final LimeTableColumn STATUS_COLUMN;
+  static final LimeTableColumn STATUS_COLUMN;
   private static final LimeTableColumn PROGRESS_COLUMN;
   private static final LimeTableColumn BYTES_DOWNLOADED_COLUMN;
   private static final LimeTableColumn BYTES_UPLOADED_COLUMN;
@@ -92,7 +92,7 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
     columns.add(SIZE_COLUMN);
     STATUS_COLUMN =
         new LimeTableColumn(
-            columns.size(), "DOWNLOAD_STATUS_COLUMN", I18n.tr("Status"), 56, true, String.class);
+            columns.size(), "DOWNLOAD_STATUS_COLUMN", I18n.tr("Status"), 124, true, String.class);
     columns.add(STATUS_COLUMN);
     PROGRESS_COLUMN =
         new LimeTableColumn(

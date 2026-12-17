@@ -973,6 +973,8 @@ public final class BTDownloadMediator
   @Override
   protected void setDefaultRenderers() {
     super.setDefaultRenderers();
+    BTDownloadDataLine.STATUS_COLUMN.setCellRenderer(
+        new TransferStatusRenderer(BTDownloadDataLine.TRANSFER_STATE_STRING_MAP));
     TABLE.setDefaultRenderer(PaymentOptions.class, new PaymentOptionsRenderer());
     TABLE.setDefaultRenderer(TransferHolder.class, new TransferActionsRenderer());
     TABLE.setDefaultRenderer(SeedingHolder.class, new TransferSeedingRenderer());
