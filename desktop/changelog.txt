@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:Transfer Detail tabs highlight the selected view with an underline and leave room for translated names.
    - update:Transfer Details pairs download and upload figures with the speed graph, keeps progress visible in smaller windows and groups actions and network controls.
    - update:The transfer speed graph stops its refresh timer while hidden, reducing idle work on the UI thread.
    - update:Transfer Details now uses the Transfers list’s color-coded status badges for active and inactive trackers, DHT, LSD and PEX.

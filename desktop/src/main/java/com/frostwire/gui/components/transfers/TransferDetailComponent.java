@@ -98,6 +98,7 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
   static JPanel header(JLabel title, JLabel hideLink) {
     JPanel labelAndLink = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 5));
     hideLink.setBorder(BorderFactory.createEmptyBorder(2, 8, 0, 0));
+    title.setFont(title.getFont().deriveFont(Font.BOLD));
     labelAndLink.add(title);
     labelAndLink.add(hideLink);
     return labelAndLink;
@@ -164,30 +165,16 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
   private JPanel createDetailSwitcherButtons() {
     JPanel detailSwitcherButtonsPanel = new JPanel(new MigLayout("align right, ins 0 0 0 8"));
     ButtonGroup switcherButtonsGroup = new ButtonGroup();
-    generalButton = new JToggleButton(I18n.tr("General"), false);
-    filesButton = new JToggleButton(I18n.tr("Files"), true);
-    piecesButton = new JToggleButton(I18n.tr("Pieces"), false);
-    trackersButton = new JToggleButton(I18n.tr("Trackers"), false);
-    peersButton = new JToggleButton(I18n.tr("Peers"), false);
+    generalButton = new DetailTab(I18n.tr("General"), false);
+    filesButton = new DetailTab(I18n.tr("Files"), true);
+    piecesButton = new DetailTab(I18n.tr("Pieces"), false);
+    trackersButton = new DetailTab(I18n.tr("Trackers"), false);
+    peersButton = new DetailTab(I18n.tr("Peers"), false);
     generalButton.addActionListener(e -> showDetailComponent(GENERAL_CARD));
     filesButton.addActionListener(e -> showDetailComponent(FILES_CARD));
     piecesButton.addActionListener(e -> showDetailComponent(PIECES_CARD));
     trackersButton.addActionListener(e -> showDetailComponent(TRACKERS_CARD));
     peersButton.addActionListener(e -> showDetailComponent(PEERS_CARD));
-    // Defer font loading and dimension setting to avoid EDT violation
-    SwingUtilities.invokeLater(
-        () -> {
-          final Font smallFont = PlatformFonts.sansSerif(Font.PLAIN, 11);
-          final Dimension buttonDimension = new Dimension(80, 24);
-          applyFontAndDimensionToFilterToggleButtons(
-              smallFont,
-              buttonDimension,
-              generalButton,
-              filesButton,
-              piecesButton,
-              trackersButton,
-              peersButton);
-        });
     switcherButtonsGroup.add(generalButton);
     switcherButtonsGroup.add(filesButton);
     switcherButtonsGroup.add(piecesButton);
@@ -214,13 +201,36 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
     }
   }
 
-  private void applyFontAndDimensionToFilterToggleButtons(
-      Font font, Dimension dimension, JToggleButton... buttons) {
-    for (JToggleButton button : buttons) {
-      button.setFont(font);
-      button.setMinimumSize(dimension);
-      button.setMaximumSize(dimension);
-      button.setPreferredSize(dimension);
+  /**
+   * Let the look and feel draw the text and focus indicator. Reserve the underline for selection.
+   */
+  static final class DetailTab extends JToggleButton {
+    private final Color accent;
+    private final Color tint;
+
+    DetailTab(String text, boolean selected) {
+      super(text, selected);
+      boolean dark = UIManager.getColor("Panel.background").getGreen() < 128;
+      accent = new Color(dark ? 0x79CFFF : 0x1674B3);
+      tint = new Color(dark ? 0x293D50 : 0xDEEFFB);
+      setContentAreaFilled(false);
+      setOpaque(false);
+      setRolloverEnabled(true);
+      setBorder(BorderFactory.createEmptyBorder(5, 12, 6, 12));
+      setMinimumSize(new Dimension(72, 28));
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+      if (isSelected() || getModel().isRollover() || isFocusOwner()) {
+        g.setColor(tint);
+        g.fillRect(0, 0, getWidth(), getHeight());
+      }
+      super.paintComponent(g);
+      if (isSelected()) {
+        g.setColor(accent);
+        g.fillRect(0, getHeight() - 3, getWidth(), 3);
+      }
     }
   }
 
