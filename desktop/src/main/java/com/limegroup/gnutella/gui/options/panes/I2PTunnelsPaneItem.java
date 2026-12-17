@@ -22,6 +22,7 @@ import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import javax.swing.*;
+import net.miginfocom.swing.MigLayout;
 
 /** Options &gt; I2P &gt; Tunnels: how many tunnels the router builds and how long they are. */
 public final class I2PTunnelsPaneItem extends AbstractPaneItem {
@@ -41,31 +42,21 @@ public final class I2PTunnelsPaneItem extends AbstractPaneItem {
     super(
         TITLE,
         I18n.tr("Note: Tunnels [1-16], Hops [0-7]. Higher values = more anonymity, slower speed."));
-    addRow(
-        pair(
-            I18n.tr("Inbound Tunnels:"),
-            I2P_INBOUND_QUANTITY_FIELD,
-            I18n.tr("Outbound Tunnels:"),
-            I2P_OUTBOUND_QUANTITY_FIELD));
-    addRow(
-        pair(
-            I18n.tr("Inbound Hops:"),
-            I2P_INBOUND_LENGTH_FIELD,
-            I18n.tr("Outbound Hops:"),
-            I2P_OUTBOUND_LENGTH_FIELD));
+    JPanel fields =
+        new JPanel(new MigLayout("insets 4 0 0 0, wrap 4, gap 8 10", "[][pref!]24[][pref!]"));
+    fields.setOpaque(false);
+    addField(fields, I18n.tr("Inbound Tunnels:"), I2P_INBOUND_QUANTITY_FIELD);
+    addField(fields, I18n.tr("Outbound Tunnels:"), I2P_OUTBOUND_QUANTITY_FIELD);
+    addField(fields, I18n.tr("Inbound Hops:"), I2P_INBOUND_LENGTH_FIELD);
+    addField(fields, I18n.tr("Outbound Hops:"), I2P_OUTBOUND_LENGTH_FIELD);
+    addRow(fields);
   }
 
-  private static BoxPanel pair(
-      String label1, WholeNumberField f1, String label2, WholeNumberField f2) {
-    BoxPanel panel = new BoxPanel(BoxPanel.X_AXIS);
-    panel.add(
-        new LabeledComponent(label1, f1, LabeledComponent.NO_GLUE, LabeledComponent.LEFT)
-            .getComponent());
-    panel.addHorizontalComponentGap();
-    panel.add(
-        new LabeledComponent(label2, f2, LabeledComponent.NO_GLUE, LabeledComponent.LEFT)
-            .getComponent());
-    return panel;
+  private static void addField(JPanel fields, String text, WholeNumberField field) {
+    JLabel label = new JLabel(text);
+    label.setLabelFor(field);
+    fields.add(label);
+    fields.add(field);
   }
 
   @Override
