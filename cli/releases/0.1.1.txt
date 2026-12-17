@@ -59,7 +59,7 @@ Those are two clients we’d like to build. What ships today is the foundation f
 
 ## Try the first release
 
-Download a standalone executable for Windows, macOS or Linux. If you use Cargo, install it with `cargo install frostwire --locked`.
+Choose your build on the FrostWire downloads page. On macOS and Linux, extract the ZIP and run `./fw --help`. On Windows, run `fw.exe --help` in Command Prompt. If you use Cargo, install it with `cargo install frostwire --locked`.
 
 Run `fw --help` to explore the commands. You can search, download, create a torrent and seed your own files. If you’re building an agent, try giving it `fw --help` and a job you’d normally do by hand.
 

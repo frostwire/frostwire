@@ -17,7 +17,10 @@ License: MIT, see [LICENSE](LICENSE) (the FrostWire apps in this repository are 
 
 ## Install
 
-See [binary releases](docs/RELEASE.md) for the five standalone builds and release checklist.
+[Download FrostWire CLI](https://www.frostwire.com/downloads#fw) for your platform.
+On macOS and Linux, extract the ZIP and run `./fw --help`. On Windows, run
+`fw.exe --help` from Command Prompt. See [binary releases](docs/RELEASE.md)
+for checksums and the release checklist.
 
 Building needs a C++ toolchain, CMake, Boost headers and OpenSSL (for libtorrent):
 

@@ -1,6 +1,6 @@
 # FrostWire CLI binary releases
 
-A release has one version, one tag (`fw-vX.Y.Z`) and five single-file downloads. The
+A release has one version, one tag (`fw-vX.Y.Z`) and five platform builds. The
 `cli release` workflow builds on native runners. It has read-only permissions. Signing,
 publication and deployment run on the maintainer's Mac. Keep the Windows token, Apple
 credentials, WordPress token and server access off GitHub runners.
@@ -8,14 +8,35 @@ credentials, WordPress token and server access off GitHub runners.
 | Download | Build |
 |---|---|
 | fw.exe | Windows x86_64, MSVC with static CRT and OpenSSL |
-| fw_macos.arm64 | Apple Silicon with static OpenSSL |
-| fw_macos.x86_64 | Intel Mac with static OpenSSL |
-| fw_linux.arm64 | Linux arm64, static musl |
-| fw_linux.x86_64 | Linux x86_64, static musl |
+| fw_macos.arm64.zip | Apple Silicon with static OpenSSL |
+| fw_macos.x86_64.zip | Intel Mac with static OpenSSL |
+| fw_linux.arm64.zip | Linux arm64, static musl |
+| fw_linux.x86_64.zip | Linux x86_64, static musl |
 
-The builds check runtime dependencies, version, help and offline JSON status. On Unix,
-rename the file to `fw`, run `chmod +x fw` and put it on PATH. I2P needs nothing
-else: fw brings its own router. Some media formats may need external processing tools.
+## Install a binary
+
+Choose your platform on the [downloads page](https://www.frostwire.com/downloads#fw).
+Windows users can run `fw.exe --help` from Command Prompt. On macOS and Linux,
+extract the ZIP into a new folder. It contains one executable named `fw`.
+Run `./fw --help` there. If your extractor discarded the execute bit, run
+`chmod +x fw` first. To run it from any directory, put `fw` on your PATH.
+
+## Packaging and verification
+
+Each build checks runtime dependencies, version, help and offline JSON status.
+After signing and notarization, the release script packages the four Unix binaries
+with mode 0755. It checks that each ZIP contains only `fw` and that its bytes match
+the corresponding platform build. The four raw Unix binaries keep their unique
+names on GitHub for `fw update` and existing direct links. Windows uses the same
+`fw.exe` for both paths.
+
+Use `ZIP_SHA256SUMS.txt` to verify the ZIP files and `SHA256SUMS.txt` for the
+five raw executables. For example, on Apple silicon, download the ZIP and its
+manifest into the same directory and run the following before extraction.
+
+```sh
+grep '  fw_macos.arm64.zip$' ZIP_SHA256SUMS.txt | shasum -a 256 -c -
+```
 
 ## One command on the signing Mac
 
@@ -51,9 +72,19 @@ temporary prefix for version and JSON status checks.
 
 Rerun the same command on the same commit after an interruption. It reuses matching
 tags, the tag push run, an existing draft or public release, and the saved WordPress
-attachment ID. Keep `~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/`. A conflicting tag, missing signed manifest
+attachment ID. Keep `~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/`. A conflicting tag, missing checksum manifest
 on a draft, or mismatched downloads requires manual inspection. If an upload stopped
 before its ID was saved, check the WordPress media library before retrying.
+
+### Verifying the original 0.1.1 release
+
+The ZIPs were added after tagging 0.1.1. Its tagged verifier expects only the original
+six assets. For this release only, verify the expanded asset set from the updated
+`cli/` checkout with both local manifests present. This is a read-only check.
+
+```sh
+python3 -B -c 'from scripts import release as r; r.verify_files(r.release_dir("0.1.1"), "fw-v0.1.1", True)'
+```
 
 ## Rehearse without publishing
 
@@ -77,14 +108,14 @@ cannot be promoted by the draft command.
    identity, the Apple notary keychain profile and the DigiCert token with jsign and SafeNet.
    The sibling frostwire-tools checkout supplies the Windows signing helper.
    Override its location with `FROSTWIRE_TOOLS_DIR`. Run
-   `make release-draft VERSION=X.Y.Z RUN=123456`. Review the GitHub draft. Keep the local
-   `~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/SHA256SUMS.txt` until deployment is complete. If draft creation fails
-   after signing, inspect GitHub for a partial draft before moving the local manifest aside.
+   `make release-draft VERSION=X.Y.Z RUN=123456`. Review the GitHub draft. Keep both local checksum manifests
+   in `~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/` until deployment is complete. If draft creation fails
+   after signing, inspect GitHub for a partial draft before moving the local manifests aside.
 4. For approved publication, use `SKIP_BLOG=1` to keep the blog draft local or supply `FW_WORDPRESS_TOKEN` from a secret store, with posting
    access to the official WordPress.com site (2359367). Have PHP, a clean sibling
    frostwire-cloud master (`FROSTWIRE_CLOUD_DIR`) and SSH access to `ubuntu@virginia1`
    (`WEBSITE_HOST`). Run `make release-publish VERSION=X.Y.Z`. This verifies the draft
-   downloads against the signed manifest and refreshes the frostwire-cli project with the
+   downloads against both local manifests and refreshes the frostwire-cli project with the
    frostwire-cloud docs workflow if needed. Keep master at the release commit during the build.
    Both the versioned and latest API pages must be live with a passing gate. Publication leaves
    the monorepo Latest badge alone. After verifying public files, the pipeline publishes the
