@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">În așteptare: routerul I2P nu poate fi accesat. Verifică adresa lui în setările I2P.</string>
     <string name="i2p_network_choice_note">Torrentele setate pe doar I2P sau doar internet obișnuit își păstrează propria rețea, indiferent de setarea modului mixt de aici.</string>
     <string name="i2p_advanced_settings">Setări avansate pentru tuneluri</string>
+    <string name="i2p_other_router_app">Altă aplicație de router I2P</string>
     <string name="i2p_inbound_quantity">Tuneluri de intrare</string>
     <string name="i2p_inbound_quantity_summary">Numărul de tuneluri de intrare [1-16] (mai multe = mai anonim, mai lent)</string>
     <string name="i2p_outbound_quantity">Tuneluri de ieșire</string>
