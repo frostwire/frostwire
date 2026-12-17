@@ -500,16 +500,16 @@
     <string name="use_apibay">Використовувати ApiBay</string>
     <string name="use_torrentscsv">Використовувати TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P Налаштування</string>
-    <string name="enable_i2p">Увімкнути I2P Підтримка</string>
-    <string name="enable_i2p_summary">Анонімний торрент через мережу I2P (потрібно запустити маршрутизатор I2P)</string>
+    <string name="i2p_settings">Налаштування I2P</string>
+    <string name="enable_i2p">Увімкнути I2P</string>
+    <string name="enable_i2p_summary">Анонімні торренти через мережу I2P (потрібен запущений маршрутизатор I2P)</string>
     <string name="i2p_sam_bridge">SAM Міст</string>
-    <string name="i2p_sam_hostname">SAM Ім’я хосту</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM адреса мосту</string>
-    <string name="i2p_sam_port">SAM Порт</string>
-    <string name="i2p_sam_port_summary">I2P SAM порт мосту (зазвичай 7656)</string>
+    <string name="i2p_sam_hostname">Ім\'я хоста SAM</string>
+    <string name="i2p_sam_hostname_summary">Адреса мосту SAM в I2P</string>
+    <string name="i2p_sam_port">Порт SAM</string>
+    <string name="i2p_sam_port_summary">Порт мосту SAM в I2P (зазвичай 7656)</string>
     <string name="i2p_allow_mixed">Дозволити змішаний режим</string>
-    <string name="i2p_allow_mixed_summary">Дозволити торрентам I2P підключатися як до I2P, так і до звичайних вузлів (менш анонімних)</string>
+    <string name="i2p_allow_mixed_summary">Торренти I2P можуть підключатися і до пірів I2P, і до звичайних пірів (менш анонімно)</string>
     <string name="transfer_network">Мережа</string>
     <string name="network_mixed">Змішаний</string>
     <string name="network_i2p_only">Лише I2P</string>
@@ -518,15 +518,15 @@
     <string name="network_hold_i2p_off">Призупинено: I2P вимкнено. Увімкніть його в налаштуваннях I2P.</string>
     <string name="network_hold_bridge">Призупинено: маршрутизатор I2P недоступний. Перевірте його адресу в налаштуваннях I2P.</string>
     <string name="i2p_network_choice_note">Торенти, налаштовані лише на I2P або лише на звичайний інтернет, зберігають свою мережу незалежно від налаштування змішаного режиму тут.</string>
-    <string name="i2p_advanced_settings">Розширені налаштування тунелю</string>
+    <string name="i2p_advanced_settings">Розширені налаштування тунелів</string>
     <string name="i2p_inbound_quantity">Вхідні тунелі</string>
-    <string name="i2p_inbound_quantity_summary">Кількість вхідних тунелів [1-16] (вище = більше анонімності, повільніше)</string>
-    <string name="i2p_outbound_quantity">Вихідний Тунелі</string>
-    <string name="i2p_outbound_quantity_summary">Кількість вихідних тунелів [1-16] (більше = більше анонімності, повільніше)</string>
-    <string name="i2p_inbound_length">Вхідні переходи</string>
-    <string name="i2p_inbound_length_summary">Кількість переходів для вхідних тунелів [0-7] (вище = більше анонімності, повільніше)</string>
-    <string name="i2p_outbound_length">Вихідні переходи</string>
-    <string name="i2p_outbound_length_summary">Кількість переходів для вихідних тунелів [0-7] (вище = більше анонімності, повільніше)</string>
+    <string name="i2p_inbound_quantity_summary">Кількість вхідних тунелів [1-16] (більше = анонімніше, повільніше)</string>
+    <string name="i2p_outbound_quantity">Вихідні тунелі</string>
+    <string name="i2p_outbound_quantity_summary">Кількість вихідних тунелів [1-16] (більше = анонімніше, повільніше)</string>
+    <string name="i2p_inbound_length">Переходи вхідних тунелів</string>
+    <string name="i2p_inbound_length_summary">Кількість переходів у кожному вхідному тунелі [0-7] (більше = анонімніше, повільніше)</string>
+    <string name="i2p_outbound_length">Переходи вихідних тунелів</string>
+    <string name="i2p_outbound_length_summary">Кількість переходів у кожному вихідному тунелі [0-7] (більше = анонімніше, повільніше)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
