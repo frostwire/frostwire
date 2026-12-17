@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Gunakan TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Tetapan I2P</string>
-    <string name="enable_i2p">Dayakan Sokongan I2P</string>
-    <string name="enable_i2p_summary">Torrenting tanpa nama melalui rangkaian I2P (memerlukan penghala I2P berjalan)</string>
+    <string name="enable_i2p">Hidupkan I2P</string>
+    <string name="enable_i2p_summary">Torrent tanpa nama melalui rangkaian I2P (memerlukan penghala I2P yang sedang berjalan)</string>
     <string name="i2p_sam_bridge">Jambatan SAM</string>
-    <string name="i2p_sam_hostname">SAM Nama Hos</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM alamat jambatan</string>
-    <string name="i2p_sam_port">Pelabuhan SAM</string>
-    <string name="i2p_sam_port_summary">I2P SAM pelabuhan jambatan (biasanya 7656)</string>
-    <string name="i2p_allow_mixed">Benarkan Mod Campuran</string>
-    <string name="i2p_allow_mixed_summary">Benarkan torrents I2P menyambung kepada kedua-dua I2P dan rakan sebaya biasa (kurang tanpa nama)</string>
+    <string name="i2p_sam_hostname">Nama hos SAM</string>
+    <string name="i2p_sam_hostname_summary">Alamat jambatan SAM I2P</string>
+    <string name="i2p_sam_port">Port SAM</string>
+    <string name="i2p_sam_port_summary">Port jambatan SAM I2P (biasanya 7656)</string>
+    <string name="i2p_allow_mixed">Benarkan mod campuran</string>
+    <string name="i2p_allow_mixed_summary">Torrent I2P boleh bersambung kepada rakan I2P dan rakan biasa (kurang tanpa nama)</string>
     <string name="transfer_network">Rangkaian</string>
     <string name="network_mixed">Campuran</string>
     <string name="network_i2p_only">I2P sahaja</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">Ditahan: I2P dimatikan. Hidupkannya dalam tetapan I2P.</string>
     <string name="network_hold_bridge">Ditahan: penghala I2P tidak dapat dicapai. Semak alamatnya dalam tetapan I2P.</string>
     <string name="i2p_network_choice_note">Torrent yang ditetapkan kepada I2P sahaja atau internet biasa sahaja mengekalkan rangkaian mereka sendiri, walau apa pun tetapan mod campuran di sini.</string>
-    <string name="i2p_advanced_settings">Tetapan Terowong Lanjutan</string>
-    <string name="i2p_inbound_quantity">Terowong Masuk</string>
-    <string name="i2p_inbound_quantity_summary">Bilangan terowong masuk [1-16] (lebih tinggi = lebih tidak dikenali, lebih perlahan)</string>
-    <string name="i2p_outbound_quantity">Terowong Keluar</string>
-    <string name="i2p_outbound_quantity_summary">Bilangan terowong keluar [1-16] (lebih tinggi = lebih tidak dikenali, lebih perlahan)</string>
-    <string name="i2p_inbound_length">Hop Masuk</string>
-    <string name="i2p_inbound_length_summary">Kiraan lompatan untuk terowong masuk [0-7] (lebih tinggi = lebih tidak dikenali, lebih perlahan)</string>
-    <string name="i2p_outbound_length">Hop Keluar</string>
-    <string name="i2p_outbound_length_summary">Kiraan lompatan untuk terowong keluar [0-7] (lebih tinggi = lebih tidak dikenali, lebih perlahan)</string>
+    <string name="i2p_advanced_settings">Tetapan terowong lanjutan</string>
+    <string name="i2p_inbound_quantity">Terowong masuk</string>
+    <string name="i2p_inbound_quantity_summary">Bilangan terowong masuk [1-16] (lebih banyak = lebih tanpa nama, lebih perlahan)</string>
+    <string name="i2p_outbound_quantity">Terowong keluar</string>
+    <string name="i2p_outbound_quantity_summary">Bilangan terowong keluar [1-16] (lebih banyak = lebih tanpa nama, lebih perlahan)</string>
+    <string name="i2p_inbound_length">Lompatan terowong masuk</string>
+    <string name="i2p_inbound_length_summary">Bilangan lompatan dalam setiap terowong masuk [0-7] (lebih banyak = lebih tanpa nama, lebih perlahan)</string>
+    <string name="i2p_outbound_length">Lompatan terowong keluar</string>
+    <string name="i2p_outbound_length_summary">Bilangan lompatan dalam setiap terowong keluar [0-7] (lebih banyak = lebih tanpa nama, lebih perlahan)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
