@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -18,17 +18,22 @@
 
 package com.frostwire.gui.theme;
 
-import java.awt.*;
-import javax.swing.*;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import javax.swing.JComponent;
 
 /**
- * Paints the highlight of a hovered menu item: a rectangle one pixel in from each side, filled with
- * the selected-row color. Registered under {@code MenuItem[MouseOver].backgroundPainter}.
- *
- * @author gubatron
- * @author aldenml
+ * Paints the highlight of a hovered menu item: a rounded inset pill filled with the theme's hover
+ * tint. Registered for hovered {@code MenuItem}, {@code CheckBoxMenuItem} and {@code
+ * RadioButtonMenuItem} states and the selected {@code Menu} state in Nimbus, together with dark
+ * text colors so the label stays readable on the light pill. Painting allocates nothing: it draws
+ * on the graphics copy that {@code AbstractRegionPainter.paint} already made.
  */
 public final class SkinMenuItemBackgroundPainter extends AbstractSkinPainter {
+  private static final int HORIZONTAL_INSET = 4;
+  private static final int VERTICAL_INSET = 1;
+  private static final int CORNER_ARC = 6;
+
   /**
    * Creates the painter.
    *
@@ -43,12 +48,15 @@ public final class SkinMenuItemBackgroundPainter extends AbstractSkinPainter {
   }
 
   private void paintBackground(Graphics2D g, int width, int height) {
-    int x = 1;
-    int w = width - 2;
-    if (testValid(x, 0, w, height)) {
-      Shape s = shapeGenerator.createRectangle(x, 0, w, height);
-      g.setPaint(SkinColors.TABLE_SELECTED_BACKGROUND_ROW_COLOR);
-      fillShapeNoAA(g, s);
+    int insetX = width > HORIZONTAL_INSET * 2 ? HORIZONTAL_INSET : 1;
+    int insetY = height > VERTICAL_INSET * 2 ? VERTICAL_INSET : 0;
+    int w = width - insetX * 2;
+    int h = height - insetY * 2;
+    if (testValid(insetX, insetY, w, h)) {
+      // g is already a private copy made by AbstractRegionPainter.paint, nothing to restore.
+      g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+      g.setColor(SkinColors.MENU_ITEM_HOVER_BACKGROUND);
+      g.fillRoundRect(insetX, insetY, w, h, CORNER_ARC, CORNER_ARC);
     }
   }
 

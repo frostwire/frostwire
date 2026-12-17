@@ -122,6 +122,11 @@ public final class ThemeMediator {
     "ToolTipUI" // never builds an HTML view (frostwire/frostwire#1580)
   };
 
+  /** Default-key prefixes of FlatLaf's menu components. */
+  private static final String[] FLAT_MENU_PREFIXES = {
+    "MenuItem", "Menu", "CheckBoxMenuItem", "RadioButtonMenuItem"
+  };
+
   private ThemeMediator() {}
 
   /** Available UI themes. */
@@ -406,15 +411,15 @@ public final class ThemeMediator {
     // Developer defaults survive a look-and-feel switch. Keep this palette local to FlatDarkLaf.
     UIDefaults defaults = UIManager.getLookAndFeelDefaults();
     Color base = new ColorUIResource(APP_REALLY_DARK_COLOR);
-    Color surface = new ColorUIResource(0x20272E);
-    Color selection = new ColorUIResource(0x2F4A5C);
+    Color surface = SkinColors.DARK_SURFACE_COLOR;
+    Color selection = SkinColors.DARK_SELECTION_BACKGROUND;
     defaults.put("Panel.background", base);
     defaults.put("OptionPane.background", base);
     defaults.put("ScrollPane.background", base);
     defaults.put("Viewport.background", base);
     defaults.put("Table.background", surface);
-    defaults.put("Table.foreground", new ColorUIResource(0xE3EFF7));
-    defaults.put("Table.alternateRowColor", new ColorUIResource(0x242C34));
+    defaults.put("Table.foreground", SkinColors.DARK_FOREGROUND_COLOR);
+    defaults.put("Table.alternateRowColor", SkinColors.DARK_ALTERNATE_ROW_COLOR);
     defaults.put("Table.selectionBackground", selection);
     defaults.put("Table.selectionForeground", new ColorUIResource(Color.WHITE));
     defaults.put("ToggleButton.background", surface);
@@ -434,13 +439,13 @@ public final class ThemeMediator {
 
   private static void installFlatControls(boolean dark) {
     UIDefaults defaults = UIManager.getLookAndFeelDefaults();
-    Color accent = dark ? new ColorUIResource(0x77DFFF) : SkinColors.BLUE_ACCENT;
+    Color accent = dark ? SkinColors.DARK_ACCENT_COLOR : SkinColors.BLUE_ACCENT;
     defaults.put("Button.arc", 8);
     defaults.put("TabbedPane.underlineColor", accent);
     defaults.put("TabbedPane.inactiveUnderlineColor", accent);
     defaults.put(
         "TabbedPane.selectedBackground",
-        dark ? new ColorUIResource(0x293643) : SkinColors.TABLE_HEADER_BACKGROUND);
+        dark ? SkinColors.DARK_HEADER_SURFACE_COLOR : SkinColors.TABLE_HEADER_BACKGROUND);
     defaults.put("ScrollBar.track", dark ? new ColorUIResource(0x252D34) : SkinColors.SCROLL_TRACK);
     defaults.put("ScrollBar.thumb", dark ? new ColorUIResource(0x7891A4) : SkinColors.SCROLL_THUMB);
     defaults.put(
@@ -450,13 +455,14 @@ public final class ThemeMediator {
     defaults.put("TableHeader.height", 28);
     defaults.put(
         "TableHeader.background",
-        dark ? new ColorUIResource(0x293643) : SkinColors.TABLE_HEADER_BACKGROUND);
+        dark ? SkinColors.DARK_HEADER_SURFACE_COLOR : SkinColors.TABLE_HEADER_BACKGROUND);
     defaults.put(
         "TableHeader.foreground",
-        dark ? new ColorUIResource(0xE3EFF7) : SkinColors.TEXT_FONT_FOREGROUND_COLOR);
-    Color border = dark ? new ColorUIResource(0x425362) : SkinColors.TABLE_HEADER_BORDER_COLOR;
+        dark ? SkinColors.DARK_FOREGROUND_COLOR : SkinColors.TEXT_FONT_FOREGROUND_COLOR);
+    Color border = dark ? SkinColors.DARK_BORDER_COLOR : SkinColors.TABLE_HEADER_BORDER_COLOR;
     defaults.put("TableHeader.separatorColor", border);
     defaults.put("TableHeader.bottomSeparatorColor", border);
+    installFlatMenuDefaults(defaults, dark);
   }
 
   private static void installFlatLightLafDefaults() {
@@ -1085,10 +1091,7 @@ public final class ThemeMediator {
         "PopupMenu[Enabled].backgroundPainter",
         new SkinPopupMenuBackgroundPainter(SkinPopupMenuBackgroundPainter.State.Enabled));
     // menuitem
-    defaults.put("MenuItem[Enabled].textForeground", SkinColors.TEXT_FONT_FOREGROUND_COLOR);
-    defaults.put(
-        "MenuItem[MouseOver].backgroundPainter",
-        new SkinMenuItemBackgroundPainter(SkinMenuItemBackgroundPainter.State.MouseOver));
+    installNimbusMenuDefaults(defaults);
     if (OSUtils.isMacOSX()) {
       SkinMenuItemUI.installAquaDefaults(defaults);
     }
@@ -1230,6 +1233,77 @@ public final class ThemeMediator {
         "PopupMenuSeparator[Enabled].backgroundPainter",
         new SkinPopupMenuSeparatorPainter(SkinPopupMenuSeparatorPainter.State.Enabled));
     return defaults;
+  }
+
+  /**
+   * Nimbus menu states. Nimbus paints hovered items with white text and white check marks and menu
+   * arrows, which vanish on the light hover pill, so every hovered or selected state gets dark text
+   * and the check mark or arrow of its non-hovered state. Disabled text is muted but readable.
+   */
+  static void installNimbusMenuDefaults(UIDefaults defaults) {
+    SkinMenuItemBackgroundPainter hover =
+        new SkinMenuItemBackgroundPainter(SkinMenuItemBackgroundPainter.State.MouseOver);
+    Color text = SkinColors.TEXT_FONT_FOREGROUND_COLOR;
+    Color selected = SkinColors.MENU_ITEM_SELECTED_FOREGROUND;
+    Color disabled = SkinColors.MENU_ITEM_DISABLED_FOREGROUND;
+    Color accelerator = SkinColors.MENU_ITEM_ACCELERATOR_FOREGROUND;
+    for (String item : new String[] {"MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+      defaults.put(item + "[Enabled].textForeground", text);
+      defaults.put(item + "[Disabled].textForeground", disabled);
+      defaults.put(item + "[MouseOver].textForeground", selected);
+      defaults.put(item + "[MouseOver].backgroundPainter", hover);
+      defaults.put(item + ":MenuItemAccelerator[Disabled].textForeground", disabled);
+      defaults.put(item + ":MenuItemAccelerator[MouseOver].textForeground", accelerator);
+    }
+    for (String item : new String[] {"CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+      defaults.put(item + "[Disabled+Selected].textForeground", disabled);
+      defaults.put(item + "[MouseOver+Selected].textForeground", selected);
+      defaults.put(item + "[MouseOver+Selected].backgroundPainter", hover);
+      defaults.put(
+          item + "[MouseOver+Selected].checkIconPainter",
+          sameDefaultAs(item + "[Enabled+Selected].checkIconPainter"));
+    }
+    defaults.put("Menu[Disabled].textForeground", disabled);
+    defaults.put("Menu[Enabled+Selected].textForeground", selected);
+    defaults.put("Menu[Enabled+Selected].backgroundPainter", hover);
+    defaults.put(
+        "Menu[Enabled+Selected].arrowIconPainter", sameDefaultAs("Menu[Enabled].arrowIconPainter"));
+  }
+
+  /**
+   * A default that resolves, on first use, to the value of another key. Nimbus' own painters are
+   * lazy too; resolving one here would build it before Nimbus is the installed look and feel.
+   */
+  private static UIDefaults.LazyValue sameDefaultAs(String sourceKey) {
+    return table -> (table != null ? table : UIManager.getLookAndFeelDefaults()).get(sourceKey);
+  }
+
+  /**
+   * FlatLaf menus matched to the default theme: a rounded inset selection pill, readable selected
+   * and disabled text, and the theme's slate borders and separators. Values are read when a
+   * component installs its UI, never while painting.
+   */
+  static void installFlatMenuDefaults(UIDefaults defaults, boolean dark) {
+    Color selection =
+        dark ? SkinColors.DARK_SELECTION_BACKGROUND : SkinColors.MENU_ITEM_HOVER_BACKGROUND;
+    Color selected =
+        dark ? SkinColors.DARK_FOREGROUND_COLOR : SkinColors.MENU_ITEM_SELECTED_FOREGROUND;
+    Color disabled =
+        dark ? SkinColors.DARK_MUTED_FOREGROUND_COLOR : SkinColors.MENU_ITEM_DISABLED_FOREGROUND;
+    Color accelerator =
+        dark ? SkinColors.DARK_MUTED_FOREGROUND_COLOR : SkinColors.MENU_ITEM_ACCELERATOR_FOREGROUND;
+    Color border = dark ? SkinColors.DARK_BORDER_COLOR : SkinColors.POPUP_MENU_BORDER_COLOR;
+    for (String item : FLAT_MENU_PREFIXES) {
+      defaults.put(item + ".selectionBackground", selection);
+      defaults.put(item + ".selectionForeground", selected);
+      defaults.put(item + ".disabledForeground", disabled);
+      defaults.put(item + ".acceleratorForeground", accelerator);
+      defaults.put(item + ".acceleratorSelectionForeground", selected);
+    }
+    defaults.put("MenuItem.selectionInsets", new InsetsUIResource(1, 4, 1, 4));
+    defaults.put("MenuItem.selectionArc", 6);
+    defaults.put("PopupMenu.borderColor", border);
+    defaults.put("PopupMenuSeparator.foreground", border);
   }
 
   private static Font setupTableFont(UIDefaults defaults) {

@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -18,13 +18,10 @@
 
 package com.frostwire.gui.theme;
 
-import java.awt.*;
+import java.awt.Color;
 import javax.swing.plaf.ColorUIResource;
 
-/**
- * @author gubatron
- * @author aldenml
- */
+/** Palette tokens shared by FrostWire's desktop look-and-feel delegates and painters. */
 final class SkinColors {
   public static final Color PROGRESS_BAR_ENABLED_COLOR1 = new ColorUIResource(158, 200, 224);
   public static final Color PROGRESS_BAR_ENABLED_COLOR2 = new ColorUIResource(124, 175, 204);
@@ -77,17 +74,47 @@ final class SkinColors {
   public static final Color LIGHT_BORDER_COLOR = SkinColors.GENERAL_BORDER_COLOR;
   public static final Color APPLICATION_HEADER_SEPARATOR_COLOR_DEFAULT = new Color(0x295164);
   public static final Color APPLICATION_HEADER_SEPARATOR_COLOR_DARK = SkinColors.LIGHT_BORDER_COLOR;
-  ;
 
   public static final Color APPLICATION_HEADER_COLOR1 = new ColorUIResource(64, 113, 155);
   public static final Color APPLICATION_HEADER_COLOR2 = new ColorUIResource(49, 88, 120);
   public static final Color[] APPLICATION_HEADER_GRADIENT_COLORS =
       new Color[] {APPLICATION_HEADER_COLOR1, APPLICATION_HEADER_COLOR2};
   public static final Color TEXT_FONT_FOREGROUND_COLOR = new ColorUIResource(55, 69, 82);
+  public static final Color LIGHT_MUTED_FOREGROUND_COLOR = new ColorUIResource(0x6E7F8F);
+  public static final Color LIGHT_BUTTON_BORDER_COLOR = new ColorUIResource(0x9CB0BF);
+  public static final Color POPUP_MENU_BACKGROUND = new ColorUIResource(Color.WHITE);
+  public static final Color POPUP_MENU_BORDER_COLOR = TABLE_HEADER_BORDER_COLOR;
+  public static final Color MENU_ITEM_HOVER_BACKGROUND = TABLE_HEADER_HOVER;
+
+  /** Text of a hovered or armed menu item, dark on the light hover pill (about 8:1). */
+  public static final Color MENU_ITEM_SELECTED_FOREGROUND = TEXT_FONT_FOREGROUND_COLOR;
+
+  /** Text of a disabled menu item: muted but still readable on white and on the hover pill. */
+  public static final Color MENU_ITEM_DISABLED_FOREGROUND = LIGHT_MUTED_FOREGROUND_COLOR;
+
+  /** Accelerator (shortcut) text of menu items, quieter than the item's label. */
+  public static final Color MENU_ITEM_ACCELERATOR_FOREGROUND = LIGHT_MUTED_FOREGROUND_COLOR;
+
   public static final Color TRANSPARENT_COLOR = new ColorUIResource(new Color(255, 255, 255, 0));
   public static final Color APPLICATION_HEADER_DARK_MODE_GRADIENT_COLOR_TOP = new Color(0x263039);
   public static final Color APPLICATION_HEADER_DARK_MODE_GRADIENT_COLOR_BOTTOM =
       new Color(0x1A2026);
+  // FlatLaf Dark slate surfaces, borders and controls
+  public static final Color DARK_SURFACE_COLOR = new ColorUIResource(0x20272E);
+  public static final Color DARK_ELEVATED_SURFACE_COLOR = new ColorUIResource(0x252E37);
+  public static final Color DARK_ALTERNATE_ROW_COLOR = new ColorUIResource(0x242C34);
+  public static final Color DARK_HEADER_SURFACE_COLOR = new ColorUIResource(0x293643);
+  public static final Color DARK_SELECTION_BACKGROUND = new ColorUIResource(0x2F4A5C);
+  public static final Color DARK_FOREGROUND_COLOR = new ColorUIResource(0xE3EFF7);
+  public static final Color DARK_MUTED_FOREGROUND_COLOR = new ColorUIResource(0x8FA3B5);
+  public static final Color DARK_BORDER_COLOR = new ColorUIResource(0x425362);
+  public static final Color DARK_ACCENT_COLOR = new ColorUIResource(0x77DFFF);
+  public static final Color DARK_BUTTON_BACKGROUND = new ColorUIResource(0x27323D);
+  public static final Color DARK_BUTTON_HOVER_BACKGROUND = new ColorUIResource(0x303E4B);
+  public static final Color DARK_BUTTON_PRESSED_BACKGROUND = new ColorUIResource(0x384A5A);
+  public static final Color DARK_DEFAULT_BUTTON_BACKGROUND = new ColorUIResource(0x245674);
+  public static final Color DARK_DEFAULT_BUTTON_HOVER_BACKGROUND = new ColorUIResource(0x2C6688);
+  public static final Color DARK_DEFAULT_BUTTON_PRESSED_BACKGROUND = new ColorUIResource(0x1E4963);
 
   private SkinColors() {}
 }

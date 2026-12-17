@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -18,16 +18,13 @@
 
 package com.frostwire.gui.theme;
 
-import java.awt.*;
-import javax.swing.*;
+import java.awt.Graphics2D;
+import javax.swing.JComponent;
 
 /**
- * Paints a popup menu's background: the light background color filled over the whole popup,
- * outlined by the general border color. Registered under {@code
- * PopupMenu[Enabled].backgroundPainter} and {@code PopupMenu[Disabled].backgroundPainter}.
- *
- * @author gubatron
- * @author aldenml
+ * Paints a popup menu's background: a crisp light surface outlined by the theme's slate border
+ * color. Registered under {@code PopupMenu[Enabled].backgroundPainter} and {@code
+ * PopupMenu[Disabled].backgroundPainter}.
  */
 public final class SkinPopupMenuBackgroundPainter extends AbstractSkinPainter {
   /**
@@ -47,12 +44,10 @@ public final class SkinPopupMenuBackgroundPainter extends AbstractSkinPainter {
     int w = width - 1;
     int h = height - 1;
     if (testValid(0, 0, w, h)) {
-      Shape s = shapeGenerator.createRectangle(0, 0, w, h);
-      g.setPaint(SkinColors.LIGHT_BACKGROUND_COLOR);
-      fillShapeNoAA(g, s);
-      // border
-      g.setPaint(SkinColors.GENERAL_BORDER_COLOR);
-      drawShapeNoAA(g, s);
+      g.setColor(SkinColors.POPUP_MENU_BACKGROUND);
+      g.fillRect(0, 0, width, height);
+      g.setColor(SkinColors.POPUP_MENU_BORDER_COLOR);
+      g.drawRect(0, 0, w, h);
     }
   }
 

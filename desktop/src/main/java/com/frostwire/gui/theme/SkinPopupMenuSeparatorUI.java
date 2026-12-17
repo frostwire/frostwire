@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -20,20 +20,21 @@ package com.frostwire.gui.theme;
 
 import com.apple.laf.AquaPopupMenuSeparatorUI;
 import com.frostwire.util.OSUtils;
-import java.awt.*;
-import javax.swing.*;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import javax.swing.JComponent;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicPopupMenuSeparatorUI;
 
 /**
- * Popup menu separator delegate ({@code PopupMenuSeparatorUI} key) that paints a one-pixel
- * horizontal line in the general border color across the top of the separator. On macOS only {@link
+ * Popup menu separator delegate ({@code PopupMenuSeparatorUI} key) that paints a centered, inset
+ * one-pixel horizontal line in the popup border color. On macOS only {@link
  * SkinPopupMenu.Separator} instances use it, others keep the Aqua look.
- *
- * @author gubatron
- * @author aldenml
  */
 public final class SkinPopupMenuSeparatorUI extends BasicPopupMenuSeparatorUI {
+  private static final int PREFERRED_HEIGHT = 9;
+  private static final int HORIZONTAL_INSET = 8;
+
   /**
    * Creates the UI delegate for a popup menu separator. Not called directly: {@code UIManager}
    * (through {@code UIDefaults.getUI}) looks this method up reflectively when a component's {@code
@@ -56,9 +57,16 @@ public final class SkinPopupMenuSeparatorUI extends BasicPopupMenuSeparatorUI {
   }
 
   @Override
+  public Dimension getPreferredSize(JComponent c) {
+    return new Dimension(0, PREFERRED_HEIGHT);
+  }
+
+  @Override
   public void paint(Graphics g, JComponent c) {
-    // super.paint(g, c);
-    ((Graphics2D) g).setPaint(SkinColors.GENERAL_BORDER_COLOR);
-    g.drawLine(0, 0, c.getWidth(), 0);
+    int width = c.getWidth();
+    int y = c.getHeight() / 2;
+    int inset = width > HORIZONTAL_INSET * 2 ? HORIZONTAL_INSET : 0;
+    g.setColor(SkinColors.POPUP_MENU_BORDER_COLOR);
+    g.drawLine(inset, y, Math.max(inset, width - inset - 1), y);
   }
 }

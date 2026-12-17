@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -18,18 +18,17 @@
 
 package com.frostwire.gui.theme;
 
-import java.awt.*;
-import javax.swing.*;
+import java.awt.Graphics2D;
+import javax.swing.JComponent;
 
 /**
- * Paints a popup menu separator as a one-pixel horizontal line across the top of its region, in
- * {@code ThemeMediator.LIGHT_BORDER_COLOR}. Registered under {@code
+ * Paints a popup menu separator as a vertically centered, inset one-pixel horizontal rule in {@code
+ * SkinColors.POPUP_MENU_BORDER_COLOR}. Registered under {@code
  * PopupMenuSeparator[Enabled].backgroundPainter}.
- *
- * @author gubatron
- * @author aldenml
  */
 public final class SkinPopupMenuSeparatorPainter extends AbstractSkinPainter {
+  private static final int HORIZONTAL_INSET = 8;
+
   /**
    * Creates the painter.
    *
@@ -40,8 +39,10 @@ public final class SkinPopupMenuSeparatorPainter extends AbstractSkinPainter {
   @Override
   protected void doPaint(
       Graphics2D g, JComponent c, int width, int height, Object[] extendedCacheKeys) {
-    g.setPaint(ThemeMediator.LIGHT_BORDER_COLOR);
-    g.drawLine(0, 0, width, 0);
+    int y = height / 2;
+    int inset = width > HORIZONTAL_INSET * 2 ? HORIZONTAL_INSET : 0;
+    g.setColor(SkinColors.POPUP_MENU_BORDER_COLOR);
+    g.drawLine(inset, y, Math.max(inset, width - inset - 1), y);
   }
 
   /** The Nimbus states this painter is registered for. */
