@@ -9,9 +9,10 @@ Use the standalone `fw` executable for terminal workflows. To control an existin
 
 ## Start with the installed build
 
-This guide follows master, which can be ahead of public releases. Check `fw --version` and `fw <command> --help` locally. If needed, build from the [CLI source and prerequisites](https://github.com/frostwire/frostwire/tree/master/cli) with `cargo install --path cli --locked` from the repository root.
+Run `fw skill` offline for the guide bundled with your installed version. Use `fw --json skill` for `data.version` and `data.markdown`. The website tracks master and may be ahead of your build. Check `fw --version` and `fw <command> --help` locally. If needed, build from the [CLI source and prerequisites](https://github.com/frostwire/frostwire/tree/master/cli) with `cargo install --path cli --locked` from the repository root.
 
 ```sh
+fw skill
 fw --json status
 fw --json settings path
 fw schema download
@@ -81,60 +82,636 @@ I2P-only downloads reject HTTP(S) torrent URLs. On a duplicate with a conflictin
 
 ## Command reference for fw 0.1.1 (JSON schema 1)
 
-- **`fw start`** `--foreground` — Start the background engine (it keeps transfers going)
-- **`fw stop`**  — Stop the background engine (transfers resume at the next `fw start`)
-- **`fw status`**  — Show whether the engine runs, its speeds, port and transfers
-- **`fw download`** `<SOURCE>` `--dir <DIR>` `--peer <HOST:PORT>` `--paused` `--wait` `--timeout <SECONDS>` `--only <PATTERN>` `--sequential` `--network <NETWORK>` — Download a magnet link, an info hash, a .torrent URL or a .torrent file
-- **`fw transfers`**  — List the transfers
-- **`fw show`** `<ID>` — Show one transfer
-- **`fw pause`** `<ID>` — Pause a transfer
-- **`fw resume`** `<ID>` — Resume a paused transfer
-- **`fw pause-all`**  — Pause every transfer
-- **`fw resume-all`**  — Resume every paused transfer (I2P only ones wait while I2P is off)
-- **`fw recheck`** `<ID>` — Check a transfer's files against its pieces again (after they changed on disk)
-- **`fw announce`** `<ID>` — Announce a transfer to its trackers and the DHT now, to find peers sooner
-- **`fw peers`** `<ID>` — The peers a transfer is connected to: address, client, progress, speeds, source
-- **`fw trackers`** `<ID>` `--add <URL>` `--remove <URL>` — A transfer's trackers and how their announces go; add or remove trackers
-- **`fw limit`** `<ID>` `--down <RATE>` `--up <RATE>` — Set a transfer's own speed limits (kept across restarts)
-- **`fw files`** `<ID>` — List a transfer's files with their progress and priority
-- **`fw priority`** `<ID>` `<PRIORITY>` `<FILES>...` — Set the priority of some files of a transfer (skip to not download them)
-- **`fw sequential`** `<ID>` `<MODE>` — Download a transfer's pieces in order (to play it while it downloads), or not
-- **`fw watch`** `[ID]` `--timeout <SECONDS>` `--until-complete` `--interval <SECONDS>` — Print an event each time a transfer is added, gets its metadata, changes state or is removed (one JSON envelope per line with --json)
-- **`fw network`** `<ID>` `<MODE>` — Choose the networks a transfer uses: mixed, i2p (only) or clearnet (only)
-- **`fw move`** `<ID>` `--dir <DIR>` `--timeout <SECONDS>` — Move a transfer's files to another folder; it keeps going from there
-- **`fw rmtransfer`** `<ID>` `--delete-files` `--delete-torrent` — Stop a transfer and take it off the list (keeps its files unless asked)
-- **`fw search`** `<QUERY>...` `--engine <NAMES>` `--limit <LIMIT>` `--timeout <SECONDS>` — Search for torrents and videos
-- **`fw get`** `<URL>` `--dir <DIR>` `--name <NAME>` `--overwrite` `--timeout <TIMEOUT>` — Download one file over HTTP(S), resuming an interrupted one (not BitTorrent)
-- **`fw video`** `<URL>` `--audio` `--info` `--dir <DIR>` — Download the video (or audio) of a web page with Telluride
-- **`fw create-torrent`** `<PATH>` `--output <FILE>` `--tracker <URL>` `--no-default-trackers` `--web-seed <URL>` `--comment <COMMENT>` `--private` `--piece-size <BYTES>` `--v1-only` `--v2-only` `--seed` — Create a .torrent (and a magnet link) from a file or a folder
-- **`fw torrent-info`** `<FILE>` — Show what a .torrent file holds
-- **`fw magnet parse`** `<URI>` — Show what a magnet link holds
-- **`fw magnet make`** `<HASH>` `--name <NAME>` `--tracker <URL>` `--default-trackers` — Build a magnet link from an info hash
-- **`fw magnet of`** `<ID>` — Print the magnet link of a transfer
-- **`fw settings list`**  — List every setting with its value
-- **`fw settings get`** `<KEY>` — Show one setting
-- **`fw settings set`** `<KEY>` `<VALUE>` — Change a setting (applied to the running engine at once)
-- **`fw settings reset`** `[KEY]` `--all` — Put a setting (or every setting) back to its default
-- **`fw settings path`**  — Print where the settings file is
-- **`fw vpn`**  — Tell whether the traffic goes through a VPN
-- **`fw i2p status`**  — Show whether I2P is on and whether the router answers
-- **`fw i2p start`** `--builtin` `--external` `--host <HOST>` `--port <PORT>` `--force` — Use I2P for BitTorrent, with fw's own router (experimental) or one you already run
-- **`fw i2p stop`**  — Stop using I2P
-- **`fw library list`** `--type <TYPE>` `--sort <SORT>` `--limit <LIMIT>` `--offset <OFFSET>` `--dir <DIR>` — List the files in the save folder (or --dir)
-- **`fw library search`** `<WORDS>...` `--type <TYPE>` `--sort <SORT>` `--limit <LIMIT>` `--offset <OFFSET>` `--dir <DIR>` — Find files whose path has every word (local search)
-- **`fw library open`** `<PATH>` — Open a file with its usual program (`FW_OPENER` when set)
-- **`fw library delete`** `<PATHS>...` `--dir <DIR>` — Delete files from the library (only regular files inside it)
-- **`fw logs`** `--lines <LINES>` `--grep <TEXT>` `--follow` `--clear` — Show the engine's log (daemon.log): the last lines, matching ones, or as it grows
-- **`fw ipfilter list`** `--limit <LIMIT>` — Show the blocked ranges
-- **`fw ipfilter add`** `<RANGES>...` `--description <DESCRIPTION>` — Block ranges: first-last, a CIDR block or one address
-- **`fw ipfilter import`** `<SOURCE>` `--replace` — Read a block list (eMule .dat, P2P, CIDR; gzip too) from a file or an http(s) URL
-- **`fw ipfilter clear`**  — Remove every blocked range
-- **`fw ipfilter check`** `<ADDRESS>` — Tell whether an address is blocked, and by which range
-- **`fw icebridge start`** `--local` `--bootstrap <BOOTSTRAP>` `--port <PORT>` `--peer <PEER>` — Enable background distributed search and forwarding (public UDP and DHT by default)
-- **`fw icebridge stop`**  — Disable the node and clear its published index
-- **`fw icebridge status`**  — Show port, peer count and explicitly shared hashes
-- **`fw icebridge share`** `<FILE>` — Publish a public torrent's name, size and hash to IceBridge search
-- **`fw icebridge unshare`** `<HASH>` — Withdraw a previously shared torrent
-- **`fw icebridge identity`** `--create` `--file <FILE>` — Show (or create) this machine's IceBridge identity
-- **`fw schema`** `[COMMAND]` — Print the JSON Schema of a command's --json output
-- **`fw version`**  — Print versions of fw and of its engines
+### Global options
+
+```text
+      --json          Print one JSON document on stdout (for scripts and agents) [env: FW_JSON]
+      --color <WHEN>  When to use colors in human output [default: auto] [possible values: auto, always, never]
+      --home <DIR>    The FrostWire home (settings, engine state). Default: $FW_HOME or the platform configuration folder under frostwire
+```
+
+### `fw start`
+
+Start the background engine (it keeps transfers going)
+
+```text
+fw start [OPTIONS]
+      --foreground  Run the engine in this process instead of in the background
+```
+
+### `fw stop`
+
+Stop the background engine (transfers resume at the next `fw start`)
+
+```text
+fw stop
+```
+
+### `fw status`
+
+Show whether the engine runs, its speeds, port and transfers
+
+```text
+fw status
+```
+
+### `fw download`
+
+Download a magnet link, an info hash, a .torrent URL or a .torrent file
+
+```text
+fw download [OPTIONS] <SOURCE>
+  <SOURCE>  A magnet link, an http(s) URL of a .torrent, a .torrent file, or a bare info hash (40 or 64 hex digits, or 32 base32 characters). A bare hash carries no trackers: its file list and peers come from the DHT, so rare torrents can take a while
+  -d, --dir <DIR>          Save into this folder instead of the `save_dir` setting [alias: --save-dir]
+      --peer <HOST:PORT>   Connect to this peer right away (host:port); repeat for more
+      --paused             Add it paused
+  -w, --wait               Wait until the download finishes, showing progress
+      --timeout <SECONDS>  With --wait: give up after this many seconds (exit status 9)
+      --only <PATTERN>     Download only the files matching this pattern (`*.mkv`, `Season 1/*`); repeat for more. For a magnet it applies when the file list arrives
+      --sequential         Download pieces in order, to play the file while it downloads
+      --network <NETWORK>  The networks it may use: mixed, i2p (only) or clearnet (only). Default: the `i2p.default_network` setting (mixed). I2P only requires a local torrent or magnet, not an HTTP URL
+```
+
+### `fw transfers` · `ls`
+
+List the transfers
+
+```text
+fw transfers
+```
+
+### `fw show`
+
+Show one transfer
+
+```text
+fw show <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+```
+
+### `fw pause`
+
+Pause a transfer
+
+```text
+fw pause <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+```
+
+### `fw resume`
+
+Resume a paused transfer
+
+```text
+fw resume <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+```
+
+### `fw pause-all`
+
+Pause every transfer
+
+```text
+fw pause-all
+```
+
+### `fw resume-all`
+
+Resume every paused transfer (I2P only ones wait while I2P is off)
+
+```text
+fw resume-all
+```
+
+### `fw recheck`
+
+Check a transfer's files against its pieces again (after they changed on disk)
+
+```text
+fw recheck <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+```
+
+### `fw announce`
+
+Announce a transfer to its trackers and the DHT now, to find peers sooner
+
+```text
+fw announce <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+```
+
+### `fw peers`
+
+The peers a transfer is connected to: address, client, progress, speeds, source
+
+```text
+fw peers <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+```
+
+### `fw trackers`
+
+A transfer's trackers and how their announces go; add or remove trackers
+
+```text
+fw trackers [OPTIONS] <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+      --add <URL>     Add this tracker (http, https or udp); repeat for more
+      --remove <URL>  Remove this tracker; repeat for more
+```
+
+### `fw limit`
+
+Set a transfer's own speed limits (kept across restarts)
+
+```text
+fw limit <--down <RATE>|--up <RATE>> <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+      --down <RATE>  Download limit (500K, 2M, unlimited)
+      --up <RATE>    Upload limit (500K, 2M, unlimited)
+```
+
+### `fw files`
+
+List a transfer's files with their progress and priority
+
+```text
+fw files <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+```
+
+### `fw priority`
+
+Set the priority of some files of a transfer (skip to not download them)
+
+```text
+fw priority <ID> <PRIORITY> <FILES>...
+  <ID>        The transfer id, or a unique prefix of 4+ characters
+  <PRIORITY>  skip, low, normal or high
+  <FILES>...  File numbers (from `fw files`) or patterns
+```
+
+### `fw sequential`
+
+Download a transfer's pieces in order (to play it while it downloads), or not
+
+```text
+fw sequential <ID> <MODE>
+  <ID>    The transfer id, or a unique prefix of 4+ characters
+  <MODE>  on or off
+```
+
+### `fw watch`
+
+Print an event each time a transfer is added, gets its metadata, changes state or is removed (one JSON envelope per line with --json)
+
+```text
+fw watch [OPTIONS] [ID]
+  [ID]  Only this transfer (an id, or a unique prefix of 4+ characters)
+      --timeout <SECONDS>   Stop after this many seconds
+      --until-complete      Stop once the transfer finishes (needs an id)
+      --interval <SECONDS>  Seconds between looks at the engine [default: 1]
+```
+
+### `fw network`
+
+Choose the networks a transfer uses: mixed, i2p (only) or clearnet (only)
+
+```text
+fw network <ID> <MODE>
+  <ID>    The transfer id, or a unique prefix of 4+ characters
+  <MODE>  mixed, i2p or clearnet
+```
+
+### `fw move`
+
+Move a transfer's files to another folder; it keeps going from there
+
+```text
+fw move [OPTIONS] --dir <DIR> <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+  -d, --dir <DIR>          The folder to move into (created when missing) [alias: --save-dir]
+      --timeout <SECONDS>  The most seconds to wait for the move (it goes on in the engine after that) [default: 3600]
+```
+
+### `fw rmtransfer` · `remove` · `rm`
+
+Stop a transfer and take it off the list (keeps its files unless asked)
+
+```text
+fw rmtransfer [OPTIONS] <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+      --delete-files    Also delete the downloaded files
+      --delete-torrent  Also delete the .torrent file it was added from (only while that file is still this transfer's torrent). fw's own copy is always deleted
+```
+
+### `fw search`
+
+Search for torrents and videos
+
+```text
+fw search [OPTIONS] <QUERY>...
+  <QUERY>...  What to search for
+  -e, --engine <NAMES>     Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive, bitsearch, youtube, icebridge. Without it, the `search.engines` setting decides (all of them by default), and `fw settings set search.web off` turns web search off
+  -n, --limit <LIMIT>      The most results to show of each kind (torrents, then videos) [default: 20]
+      --timeout <SECONDS>  Seconds to wait for each engine [default: 15]
+```
+
+### `fw get` · `fetch`
+
+Download one file over HTTP(S), resuming an interrupted one (not BitTorrent)
+
+```text
+fw get [OPTIONS] <URL>
+  <URL>  The http:// or https:// URL
+  -d, --dir <DIR>          Save in this folder (default: the `save_dir` setting) [alias: --save-dir]
+  -o, --name <NAME>        Save as this file name (default: the server's, or the URL's)
+      --overwrite          Replace a file of that name
+      --timeout <TIMEOUT>  Give up after this many seconds [default: 3600]
+```
+
+### `fw video`
+
+Download the video (or audio) of a web page with Telluride
+
+```text
+fw video [OPTIONS] <URL>
+  <URL>  The page URL
+  -a, --audio      Save only the best audio (as it is, never transcoded)
+  -i, --info       Only show what is on the page; download nothing
+  -d, --dir <DIR>  Save into this folder instead of the `save_dir` setting [alias: --save-dir]
+```
+
+### `fw create-torrent`
+
+Create a .torrent (and a magnet link) from a file or a folder
+
+```text
+fw create-torrent [OPTIONS] <PATH>
+  <PATH>  The file or folder to share
+  -o, --output <FILE>        Where to write the .torrent (default: ~/Downloads/Torrents/NAME.torrent)
+  -t, --tracker <URL>        A tracker URL; repeat for more (added before FrostWire's default trackers)
+      --no-default-trackers  Do not add FrostWire's default trackers
+      --web-seed <URL>       A web seed URL (BEP 19); repeat for more
+      --comment <COMMENT>    A comment
+      --private              A private torrent (no DHT, PEX or LSD; no default trackers)
+      --piece-size <BYTES>   Piece size in bytes (a power of two, 16384 or more); libtorrent chooses by default
+      --v1-only              Only v1 (SHA-1) metadata, for old clients
+      --v2-only              Only v2 (BEP 52) metadata
+      --seed                 Start seeding it right away (needs the engine)
+```
+
+### `fw torrent-info`
+
+Show what a .torrent file holds
+
+```text
+fw torrent-info <FILE>
+  <FILE>  The .torrent file
+```
+
+### `fw magnet`
+
+Read and build magnet links
+
+```text
+fw magnet <COMMAND>
+```
+
+### `fw magnet parse`
+
+Show what a magnet link holds
+
+```text
+fw magnet parse <URI>
+  <URI>  The magnet link
+```
+
+### `fw magnet make`
+
+Build a magnet link from an info hash
+
+```text
+fw magnet make [OPTIONS] <HASH>
+  <HASH>  The info hash (40 or 64 hex digits, or 32 base32 characters)
+      --name <NAME>       The display name
+  -t, --tracker <URL>     A tracker URL; repeat for more
+      --default-trackers  Add FrostWire's default trackers
+```
+
+### `fw magnet of`
+
+Print the magnet link of a transfer
+
+```text
+fw magnet of <ID>
+  <ID>  The transfer id, or a unique prefix of 4+ characters
+```
+
+### `fw settings`
+
+Read and change settings (save folder, speed limits, ports, ...)
+
+```text
+fw settings <COMMAND>
+```
+
+### `fw settings list` · `ls`
+
+List every setting with its value
+
+```text
+fw settings list
+```
+
+### `fw settings get`
+
+Show one setting
+
+```text
+fw settings get <KEY>
+  <KEY>  The setting (see `fw settings list`)
+```
+
+### `fw settings set`
+
+Change a setting (applied to the running engine at once)
+
+```text
+fw settings set <KEY> <VALUE>
+  <KEY>    The setting (see `fw settings list`)
+  <VALUE>  The new value
+```
+
+### `fw settings reset`
+
+Put a setting (or every setting) back to its default
+
+```text
+fw settings reset [OPTIONS] [KEY]
+  [KEY]  The setting
+      --all  Reset every setting
+```
+
+### `fw settings path`
+
+Print where the settings file is
+
+```text
+fw settings path
+```
+
+### `fw vpn`
+
+Tell whether the traffic goes through a VPN
+
+```text
+fw vpn
+```
+
+### `fw i2p`
+
+Use I2P, with fw's own router or another one (i2pd, Java I2P)
+
+```text
+fw i2p <COMMAND>
+```
+
+### `fw i2p status`
+
+Show whether I2P is on and whether the router answers
+
+```text
+fw i2p status
+```
+
+### `fw i2p start`
+
+Use I2P for BitTorrent, with fw's own router (experimental) or one you already run
+
+```text
+fw i2p start [OPTIONS]
+      --builtin      Use fw's own router (the default until you choose another)
+      --external     Use a router that already runs, at i2p.host and i2p.port
+      --host <HOST>  The external router's SAM bridge host (saved as i2p.host; implies --external)
+      --port <PORT>  The external router's SAM bridge port (saved as i2p.port; implies --external)
+      --force        Turn I2P on even when the external router does not answer yet
+```
+
+### `fw i2p stop`
+
+Stop using I2P
+
+```text
+fw i2p stop
+```
+
+### `fw library`
+
+The files you have: list by media type, search, open and delete them
+
+```text
+fw library <COMMAND>
+```
+
+### `fw library list`
+
+List the files in the save folder (or --dir)
+
+```text
+fw library list [OPTIONS]
+  -t, --type <TYPE>      Only this media type: audio, video, images, documents, programs, torrents, other
+  -s, --sort <SORT>      Order: name, size (biggest first) or date (newest first) [default: name] [possible values: name, size, date]
+  -n, --limit <LIMIT>    Show at most this many files [default: 100]
+      --offset <OFFSET>  Skip this many first [default: 0]
+  -d, --dir <DIR>        The library folder (default: the `save_dir` setting)
+```
+
+### `fw library search`
+
+Find files whose path has every word (local search)
+
+```text
+fw library search [OPTIONS] <WORDS>...
+  <WORDS>...  The words
+  -t, --type <TYPE>      Only this media type: audio, video, images, documents, programs, torrents, other
+  -s, --sort <SORT>      Order: name, size (biggest first) or date (newest first) [default: name] [possible values: name, size, date]
+  -n, --limit <LIMIT>    Show at most this many files [default: 100]
+      --offset <OFFSET>  Skip this many first [default: 0]
+  -d, --dir <DIR>        The library folder (default: the `save_dir` setting)
+```
+
+### `fw library open`
+
+Open a file with its usual program (`FW_OPENER` when set)
+
+```text
+fw library open <PATH>
+  <PATH>  The file
+```
+
+### `fw library delete`
+
+Delete files from the library (only regular files inside it)
+
+```text
+fw library delete [OPTIONS] <PATHS>...
+  <PATHS>...  The files
+  -d, --dir <DIR>  The library folder (default: the `save_dir` setting)
+```
+
+### `fw logs`
+
+Show the engine's log (daemon.log): the last lines, matching ones, or as it grows
+
+```text
+fw logs [OPTIONS]
+  -n, --lines <LINES>  How many lines [default: 50]
+  -g, --grep <TEXT>    Only lines containing this text (any case)
+  -f, --follow         Keep printing new lines as the engine writes them (Ctrl-C to stop)
+      --clear          Empty the log
+```
+
+### `fw ipfilter`
+
+Block address ranges: BitTorrent never talks to them
+
+```text
+fw ipfilter <COMMAND>
+```
+
+### `fw ipfilter list`
+
+Show the blocked ranges
+
+```text
+fw ipfilter list [OPTIONS]
+  -n, --limit <LIMIT>  Show at most this many ranges (0: only the count) [default: 100]
+```
+
+### `fw ipfilter add`
+
+Block ranges: first-last, a CIDR block or one address
+
+```text
+fw ipfilter add [OPTIONS] <RANGES>...
+  <RANGES>...  The ranges
+  -m, --description <DESCRIPTION>  What they are [default: ""]
+```
+
+### `fw ipfilter import`
+
+Read a block list (eMule .dat, P2P, CIDR; gzip too) from a file or an http(s) URL
+
+```text
+fw ipfilter import [OPTIONS] <SOURCE>
+  <SOURCE>  The file or URL
+      --replace  Replace the ranges kept now instead of adding to them
+```
+
+### `fw ipfilter clear`
+
+Remove every blocked range
+
+```text
+fw ipfilter clear
+```
+
+### `fw ipfilter check`
+
+Tell whether an address is blocked, and by which range
+
+```text
+fw ipfilter check <ADDRESS>
+  <ADDRESS>  The address
+```
+
+### `fw icebridge`
+
+IceBridge, FrostWire's peer-to-peer service mesh
+
+```text
+fw icebridge <COMMAND>
+```
+
+### `fw icebridge start`
+
+Enable background distributed search and forwarding (public UDP and DHT by default)
+
+```text
+fw icebridge start [OPTIONS]
+      --local                  Bind only to loopback and skip public discovery
+      --bootstrap <BOOTSTRAP>  Bootstrap a private loopback DHT instead of supplying IceBridge peers
+      --port <PORT>            UDP listening port, random when zero [default: 0]
+      --peer <PEER>            Explicit IceBridge peer (IPv4:port). Repeatable
+```
+
+### `fw icebridge stop`
+
+Disable the node and clear its published index
+
+```text
+fw icebridge stop
+```
+
+### `fw icebridge status`
+
+Show port, peer count and explicitly shared hashes
+
+```text
+fw icebridge status
+```
+
+### `fw icebridge share`
+
+Publish a public torrent's name, size and hash to IceBridge search
+
+```text
+fw icebridge share <FILE>
+  <FILE>  Local .torrent path, v1 or hybrid. Seed the files separately
+```
+
+### `fw icebridge unshare`
+
+Withdraw a previously shared torrent
+
+```text
+fw icebridge unshare <HASH>
+  <HASH>  Full v1 info hash
+```
+
+### `fw icebridge identity`
+
+Show (or create) this machine's IceBridge identity
+
+```text
+fw icebridge identity [OPTIONS]
+      --create       Mine and save a new identity when there is none
+      --file <FILE>  Read this identity file instead of the one in the FrostWire home
+```
+
+### `fw skill`
+
+Print the offline Markdown guide for agents, including commands and options
+
+```text
+fw skill
+```
+
+### `fw schema`
+
+Print the JSON Schema of a command's --json output
+
+```text
+fw schema [COMMAND]
+  [COMMAND]  The command (`transfers`, `settings.get`, ...); every command when absent
+```
+
+### `fw version`
+
+Print versions of fw and of its engines
+
+```text
+fw version
+```

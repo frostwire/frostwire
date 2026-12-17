@@ -50,6 +50,7 @@ fn help_lists_every_command_with_examples() {
         "vpn",
         "i2p",
         "icebridge",
+        "skill",
         "schema",
         "version",
     ] {
@@ -62,6 +63,7 @@ fn help_lists_every_command_with_examples() {
 #[test]
 fn every_subcommand_has_help() {
     for path in [
+        vec!["skill"],
         vec!["start"],
         vec!["download"],
         vec!["files"],
@@ -248,4 +250,33 @@ fn in_process_entry_point() {
         ]),
         0
     );
+}
+#[test]
+fn standalone_skill_is_the_exact_guide_in_markdown_and_json() {
+    let empty = tempfile::tempdir().unwrap();
+    let home = empty.path().join("unused");
+    let expected = include_str!("../FROSTWIRE_CLI_SKILL.md");
+    let mut command = Command::cargo_bin("fw").unwrap();
+    command
+        .current_dir(empty.path())
+        .env("FW_HOME", &home)
+        .env_remove("FW_JSON")
+        .args(["--color", "always", "skill"])
+        .assert()
+        .success()
+        .stderr("")
+        .stdout(expected);
+    let mut json = Command::cargo_bin("fw").unwrap();
+    let result = json
+        .current_dir(empty.path())
+        .env("FW_HOME", &home)
+        .args(["--json", "skill"])
+        .assert()
+        .success()
+        .stderr("");
+    let report: serde_json::Value = serde_json::from_slice(&result.get_output().stdout).unwrap();
+    assert_eq!(report["command"], "skill");
+    assert_eq!(report["data"]["markdown"], expected);
+    assert_eq!(report["data"]["version"], env!("CARGO_PKG_VERSION"));
+    assert!(!home.exists());
 }

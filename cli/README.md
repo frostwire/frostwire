@@ -88,7 +88,9 @@ $ fw stop
 
 ## For scripts and AI agents
 
-Start with the [CLI skill](FROSTWIRE_CLI_SKILL.md). When commands or defaults change, review the workflows above the generated marker and run `make skill`. The skill tests compare the reference with the parser and check example syntax without executing commands.
+Run `fw skill` to read the [agent guide](FROSTWIRE_CLI_SKILL.md) embedded in your executable. It works offline without a running engine. Save it with `fw skill > SKILL.md` or read `data.markdown` and `data.version` from `fw --json skill`.
+
+When commands or defaults change, review the workflows above the generated marker and run `make skill`. The executable derives its command reference from the parser. Tests compare its output with the website source and parse the examples without executing them.
 
 Every command takes `--json` (or `FW_JSON=1`) and then prints exactly one JSON document on
 stdout and nothing on stderr (exceptions are listed in docs/JSON.md):

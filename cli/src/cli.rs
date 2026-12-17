@@ -21,12 +21,13 @@ const LONG_ABOUT: &str = "\
 FrostWire for the command line and for AI agents: search, BitTorrent downloads, magnet links,
 torrent creation, video and audio downloads, VPN detection and I2P.
 
-A background engine (`fw start`) keeps transfers going between commands; every other command
-talks to it. Add --json to any command for one machine-readable JSON document on stdout
+A background engine (`fw start`) keeps transfers going between commands. Use `fw skill`
+for the offline agent guide. Add --json for machine-readable output on stdout
 (schemas: `fw schema`); errors then carry a stable code and a nonzero exit status.";
 
 const AFTER_HELP: &str = "\
 Examples:
+  fw skill                                   print the bundled Markdown guide for agents
   fw start                                   start the background engine
   fw search ubuntu 24.04                     search torrents and videos
   fw download 'magnet:?xt=urn:btih:...'      download a magnet link
@@ -338,6 +339,9 @@ pub enum Command {
     /// IceBridge, FrostWire's peer-to-peer service mesh.
     #[command(subcommand)]
     Icebridge(IcebridgeCommand),
+    /// Print the offline Markdown guide for agents, including commands and options.
+    #[command(after_help = "Examples:\n  fw skill\n  fw skill > SKILL.md\n  fw --json skill")]
+    Skill,
     /// Print the JSON Schema of a command's --json output.
     #[command(
         after_help = "Examples:\n  fw schema            # every command\n  fw schema transfers"

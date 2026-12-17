@@ -9,6 +9,12 @@ Read it line by line; every line is a complete envelope. `--json` is a flag and 
 `FW_JSON` accepts `1`, `true`, `yes`, `y` and `on`. A crash (a bug) is reported as `internal`.
 Without `--json`, the output is meant for people and may change at any time.
 
+## Offline agent guide
+
+`fw --json skill` returns the executable version in `data.version` and the complete
+UTF-8 Markdown guide in `data.markdown`, including the final newline. Use
+`fw schema skill` for its schema. Plain `fw skill` prints just the Markdown.
+
 ## The envelope
 
 Success:

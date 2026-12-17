@@ -118,6 +118,7 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("icebridge.share", of::<Envelope<crate::mesh::Report>>()),
         ("icebridge.unshare", of::<Envelope<crate::mesh::Report>>()),
         ("icebridge.identity", of::<Envelope<IdentitySummary>>()),
+        ("skill", of::<Envelope<crate::skill::SkillReport>>()),
         ("version", of::<Envelope<VersionReport>>()),
     ];
     entries

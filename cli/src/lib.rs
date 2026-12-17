@@ -28,6 +28,7 @@
 //!
 //! ## For agents
 //!
+//! Run `fw skill` for the offline guide and command reference for this build.
 //! Every command takes `--json` and prints one document: `{"schema_version":1,"ok":true,
 //! "command":"...","data":{...}}` or `{"ok":false,...,"error":{"code":"...","message":"...",
 //! "hint":"..."}}` with a nonzero exit status per [`error::ErrorCode`]. `fw schema` prints
@@ -67,6 +68,7 @@ pub mod router;
 pub mod schema;
 pub mod search;
 pub mod settings;
+mod skill;
 pub mod transfer;
 pub mod units;
 pub mod video;

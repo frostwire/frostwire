@@ -281,6 +281,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Icebridge(IcebridgeCommand::Stop) => "icebridge.stop",
         Command::Icebridge(IcebridgeCommand::Share { .. }) => "icebridge.share",
         Command::Icebridge(IcebridgeCommand::Unshare { .. }) => "icebridge.unshare",
+        Command::Skill => "skill",
         Command::Schema { .. } => "schema",
         Command::Version => "version",
         Command::Daemon => "daemon",
@@ -369,6 +370,11 @@ pub fn run(cli: &Cli) -> Result<Done> {
             identity(&home, *create, file.as_deref(), *bits, style)
         }
         Command::Icebridge(cmd) => mesh_command(&home, cmd),
+        Command::Skill => {
+            let report = crate::skill::report();
+            let human = report.markdown.trim_end_matches('\n').to_owned();
+            done("skill", &report, human)
+        }
         Command::Schema { command } => schema(command.as_deref()),
         Command::Version => version(),
         Command::Daemon => {
