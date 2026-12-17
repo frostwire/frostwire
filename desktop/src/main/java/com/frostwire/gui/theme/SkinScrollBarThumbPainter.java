@@ -22,8 +22,7 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
- * Paints the draggable thumb of a scroll bar: a border-colored rectangle with a vertical gradient
- * inset by one pixel. Registered under {@code ScrollBar:ScrollBarThumb[...].backgroundPainter}.
+ * Insets only the painted thumb so the full drag target stays available.
  *
  * @author gubatron
  * @author aldenml
@@ -43,28 +42,15 @@ public final class SkinScrollBarThumbPainter extends AbstractSkinPainter {
   @Override
   protected void doPaint(
       Graphics2D g, JComponent c, int width, int height, Object[] extendedCacheKeys) {
-    if (testValid(0, 0, width - 2, height - 2)) {
-      Shape s1 = shapeGenerator.createRectangle(0, 0, width, height);
-      g.setColor(SkinColors.SCROLL_THUMB_BORDER_COLOR);
-      fillShapeNoAA(g, s1);
-      Shape s2 = shapeGenerator.createRectangle(1, 1, width - 2, height - 1);
-      g.setPaint(getScrollBarThumbPaint(s2));
-      fillShapeNoAA(g, s2);
-    }
-  }
-
-  private Paint getScrollBarThumbPaint(Shape s) {
-    switch (state) {
-      case Enabled:
-        return createVerticalGradient(s, SkinColors.SCROLL_THUMB_ENABLED_COLORS);
-      case MouseOver:
-        return createVerticalGradient(s, SkinColors.SCROLL_THUMB_MOUSEOVER_COLORS);
-      case Pressed:
-        // gubatron: this one never happens
-        return createVerticalGradient(s, SkinColors.SCROLL_THUMB_PRESSED_COLORS);
-      default:
-        throw new IllegalArgumentException("Not supported state");
-    }
+    if (width <= 4 || height <= 4) return;
+    g.setColor(
+        switch (state) {
+          case Enabled -> SkinColors.SCROLL_THUMB;
+          case MouseOver -> SkinColors.SCROLL_THUMB_HOVER;
+          case Pressed -> SkinColors.BLUE_ACCENT;
+        });
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g.fillRoundRect(2, 2, width - 4, height - 4, 12, 12);
   }
 
   /** The scroll bar thumb states with a registered painter. */

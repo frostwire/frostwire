@@ -403,7 +403,7 @@ public final class ThemeMediator {
 
   private static void installFlatDarkLafDefaults() {
     ColorUIResource reallyDark = new ColorUIResource(APP_REALLY_DARK_COLOR);
-    installFlatTableHeader(true);
+    installFlatControls(true);
     UIManager.put("Table.background", reallyDark);
     UIManager.put("Table.alternateRowColor", reallyDark);
     // text fields should always have white background
@@ -431,8 +431,20 @@ public final class ThemeMediator {
     installSearchFieldDefaults();
   }
 
-  private static void installFlatTableHeader(boolean dark) {
+  private static void installFlatControls(boolean dark) {
     UIDefaults defaults = UIManager.getLookAndFeelDefaults();
+    Color accent = dark ? new ColorUIResource(0x77DFFF) : SkinColors.BLUE_ACCENT;
+    defaults.put("TabbedPane.underlineColor", accent);
+    defaults.put("TabbedPane.inactiveUnderlineColor", accent);
+    defaults.put(
+        "TabbedPane.selectedBackground",
+        dark ? new ColorUIResource(0x293643) : SkinColors.TABLE_HEADER_BACKGROUND);
+    defaults.put("ScrollBar.track", dark ? new ColorUIResource(0x252D34) : SkinColors.SCROLL_TRACK);
+    defaults.put("ScrollBar.thumb", dark ? new ColorUIResource(0x7891A4) : SkinColors.SCROLL_THUMB);
+    defaults.put(
+        "ScrollBar.hoverThumbColor",
+        dark ? new ColorUIResource(0xA7C9DF) : SkinColors.SCROLL_THUMB_HOVER);
+    defaults.put("ScrollBar.pressedThumbColor", accent);
     defaults.put("TableHeader.height", 28);
     defaults.put(
         "TableHeader.background",
@@ -446,7 +458,7 @@ public final class ThemeMediator {
   }
 
   private static void installFlatLightLafDefaults() {
-    installFlatTableHeader(false);
+    installFlatControls(false);
     // text fields should always have white background
     ColorUIResource white = new ColorUIResource(Color.WHITE);
     UIManager.put("TextField.background", white);
@@ -1004,7 +1016,7 @@ public final class ThemeMediator {
         "TabbedPane:TabbedPaneTabArea[Enabled].backgroundPainter",
         new SkinTabbedPaneTabAreaBackgroundPainter(
             SkinTabbedPaneTabAreaBackgroundPainter.State.Enable));
-    defaults.put("TabbedPane:TabbedPaneTab.contentMargins", new InsetsUIResource(3, 4, 4, 8));
+    defaults.put("TabbedPane:TabbedPaneTab.contentMargins", new InsetsUIResource(6, 9, 7, 9));
     defaults.put(
         "TabbedPane:TabbedPaneTab[Disabled+Selected].backgroundPainter",
         new SkinTabbedPaneTabBackgroundPainter(

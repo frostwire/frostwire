@@ -61,59 +61,10 @@ final class SkinColors {
   // scrollbar
   public static final Color SCROLL_BUTTON_ARROW_DISABLED_COLOR = new ColorUIResource(199, 199, 199);
   public static final Color SCROLL_BUTTON_ARROW_ENABLED_COLOR = new ColorUIResource(36, 66, 92);
-  public static final Color SCROLL_BUTTON_ARROW_BOX_DISABLED_COLOR1 =
-      new ColorUIResource(245, 246, 246);
-  public static final Color SCROLL_BUTTON_ARROW_BOX_DISABLED_COLOR2 =
-      new ColorUIResource(234, 236, 237);
-  public static final Color[] SCROLL_BUTTON_ARROW_BOX_DISABLED_COLORS =
-      new Color[] {
-        SCROLL_BUTTON_ARROW_BOX_DISABLED_COLOR1, SCROLL_BUTTON_ARROW_BOX_DISABLED_COLOR2
-      };
-  public static final Color SCROLL_BUTTON_ARROW_BOX_ENABLED_COLOR1 =
-      new ColorUIResource(245, 246, 246);
-  public static final Color SCROLL_BUTTON_ARROW_BOX_ENABLED_COLOR2 =
-      new ColorUIResource(234, 236, 237);
-  public static final Color[] SCROLL_BUTTON_ARROW_BOX_ENABLED_COLORS =
-      new Color[] {SCROLL_BUTTON_ARROW_BOX_ENABLED_COLOR1, SCROLL_BUTTON_ARROW_BOX_ENABLED_COLOR2};
-  public static final Color SCROLL_BUTTON_ARROW_BOX_MOUSEOVER_COLOR1 =
-      new ColorUIResource(221, 222, 225);
-  public static final Color SCROLL_BUTTON_ARROW_BOX_MOUSEOVER_COLOR2 =
-      new ColorUIResource(201, 203, 205);
-  public static final Color[] SCROLL_BUTTON_ARROW_BOX_MOUSEOVER_COLORS =
-      new Color[] {
-        SCROLL_BUTTON_ARROW_BOX_MOUSEOVER_COLOR1, SCROLL_BUTTON_ARROW_BOX_MOUSEOVER_COLOR2
-      };
-  public static final Color SCROLL_BUTTON_ARROW_BOX_PRESSED_COLOR1 =
-      new ColorUIResource(221, 222, 225);
-  public static final Color SCROLL_BUTTON_ARROW_BOX_PRESSED_COLOR2 =
-      new ColorUIResource(201, 203, 205);
-  public static final Color[] SCROLL_BUTTON_ARROW_BOX_PRESSED_COLORS =
-      new Color[] {SCROLL_BUTTON_ARROW_BOX_PRESSED_COLOR1, SCROLL_BUTTON_ARROW_BOX_PRESSED_COLOR2};
-  public static final Color SCROLL_BUTTON_ARROW_BOX_BORDER_COLOR =
-      new ColorUIResource(208, 208, 209);
-  public static final Color SCROLL_TRACK_DISABLED_COLOR1 = new ColorUIResource(234, 236, 237);
-  public static final Color SCROLL_TRACK_DISABLED_COLOR2 = new ColorUIResource(246, 247, 247);
-  public static final Color[] SCROLL_TRACK_DISABLED_COLORS =
-      new Color[] {SCROLL_TRACK_DISABLED_COLOR1, SCROLL_TRACK_DISABLED_COLOR2};
-  // COLOR1 = left side gradient, COLOR2 = right side gradient.
-  public static final Color SCROLL_TRACK_ENABLED_COLOR1 = new ColorUIResource(245, 246, 246);
-  public static final Color SCROLL_TRACK_ENABLED_COLOR2 = new ColorUIResource(234, 236, 237);
-  public static final Color[] SCROLL_TRACK_ENABLED_COLORS =
-      new Color[] {SCROLL_TRACK_ENABLED_COLOR1, SCROLL_TRACK_ENABLED_COLOR2};
-  public static final Color SCROLL_TRACK_BORDER_COLOR = new ColorUIResource(208, 208, 209);
-  public static final Color SCROLL_THUMB_ENABLED_COLOR1 = new ColorUIResource(201, 211, 216);
-  public static final Color SCROLL_THUMB_ENABLED_COLOR2 = new ColorUIResource(169, 187, 197);
-  public static final Color[] SCROLL_THUMB_ENABLED_COLORS =
-      new Color[] {SCROLL_THUMB_ENABLED_COLOR1, SCROLL_THUMB_ENABLED_COLOR2};
-  public static final Color SCROLL_THUMB_MOUSEOVER_COLOR1 = new ColorUIResource(183, 195, 201);
-  public static final Color SCROLL_THUMB_MOUSEOVER_COLOR2 = new ColorUIResource(157, 173, 182);
-  public static final Color[] SCROLL_THUMB_MOUSEOVER_COLORS =
-      new Color[] {SCROLL_THUMB_MOUSEOVER_COLOR1, SCROLL_THUMB_MOUSEOVER_COLOR2};
-  public static final Color SCROLL_THUMB_PRESSED_COLOR1 = new ColorUIResource(183, 195, 201);
-  public static final Color SCROLL_THUMB_PRESSED_COLOR2 = new ColorUIResource(157, 173, 182);
-  public static final Color[] SCROLL_THUMB_PRESSED_COLORS =
-      new Color[] {SCROLL_THUMB_PRESSED_COLOR1, SCROLL_THUMB_PRESSED_COLOR2};
-  public static final Color SCROLL_THUMB_BORDER_COLOR = new ColorUIResource(179, 193, 200);
+  public static final Color SCROLL_TRACK = new ColorUIResource(0xEFF3F6);
+  public static final Color SCROLL_THUMB = new ColorUIResource(0x748C9F);
+  public static final Color SCROLL_THUMB_HOVER = new ColorUIResource(0x477999);
+  public static final Color BLUE_ACCENT = new ColorUIResource(0x147DB6);
   public static final Color TABLE_HEADER_BACKGROUND = new ColorUIResource(0xEAF1F6);
   public static final Color TABLE_HEADER_HOVER = new ColorUIResource(0xDCEAF4);
   public static final Color TABLE_HEADER_PRESSED = new ColorUIResource(0xC7DFEE);

@@ -22,9 +22,7 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
- * Paints a scroll bar arrow button: a vertical-gradient box with a border and a small arrow
- * centered in it, with colors per state. The same left-pointing arrow shape is drawn for every
- * button. Registered under {@code ScrollBar:"ScrollBar.button"[...].foregroundPainter}.
+ * Paints the Nimbus scroll arrows on the same surface as the track.
  *
  * @author gubatron
  * @author aldenml
@@ -44,64 +42,19 @@ public final class SkinScrollBarButtonPainter extends AbstractSkinPainter {
   @Override
   protected void doPaint(
       Graphics2D g, JComponent c, int width, int height, Object[] extendedCacheKeys) {
-    paintBox(g, width, height);
-    paintArrowButton(g, width / 2.0 - 4, height / 2.0 - 4);
-  }
-
-  private void paintBox(Graphics2D g, int width, int height) {
-    if (testValid(0, 0, width - 1, height)) {
-      Shape s = shapeGenerator.createRectangle(0, 0, width - 1, height);
-      g.setPaint(getScrollBarButtonBoxPaint(s));
-      fillShapeNoAA(g, s);
-      g.setPaint(getScrollBarButtonBoxBorderColor());
-      drawShapeNoAA(g, s);
-    }
-  }
-
-  private void paintArrowButton(Graphics2D g, double x, double y) {
-    Shape s = shapeGenerator.createArrowLeft(x, y, 7, 8);
-    g.setPaint(getScrollBarButtonArrowColor());
-    fillShapeNoAA(g, s);
-  }
-
-  private Color getScrollBarButtonArrowColor() {
-    switch (state) {
-      case Disabled:
-        return SkinColors.SCROLL_BUTTON_ARROW_DISABLED_COLOR;
-      case Enabled:
-      case Pressed:
-      case MouseOver:
-        return SkinColors.SCROLL_BUTTON_ARROW_ENABLED_COLOR;
-      default:
-        throw new IllegalArgumentException("Not supported state");
-    }
-  }
-
-  private Paint getScrollBarButtonBoxPaint(Shape s) {
-    switch (state) {
-      case Disabled:
-        return createVerticalGradient(s, SkinColors.SCROLL_BUTTON_ARROW_BOX_DISABLED_COLORS);
-      case Enabled:
-        return createVerticalGradient(s, SkinColors.SCROLL_BUTTON_ARROW_BOX_ENABLED_COLORS);
-      case MouseOver:
-        return createVerticalGradient(s, SkinColors.SCROLL_BUTTON_ARROW_BOX_MOUSEOVER_COLORS);
-      case Pressed:
-        return createVerticalGradient(s, SkinColors.SCROLL_BUTTON_ARROW_BOX_PRESSED_COLORS);
-      default:
-        throw new IllegalArgumentException("Not supported state");
-    }
-  }
-
-  private Paint getScrollBarButtonBoxBorderColor() {
-    switch (state) {
-      case Disabled:
-      case Pressed:
-      case MouseOver:
-      case Enabled:
-        return SkinColors.SCROLL_BUTTON_ARROW_BOX_BORDER_COLOR;
-      default:
-        throw new IllegalArgumentException("Not supported state");
-    }
+    g.setColor(
+        switch (state) {
+          case Disabled -> SkinColors.LIGHT_BACKGROUND_COLOR;
+          case Enabled -> SkinColors.SCROLL_TRACK;
+          case MouseOver -> SkinColors.TABLE_HEADER_HOVER;
+          case Pressed -> SkinColors.TABLE_HEADER_PRESSED;
+        });
+    g.fillRect(0, 0, width, height);
+    g.setColor(
+        state == State.Disabled
+            ? SkinColors.SCROLL_BUTTON_ARROW_DISABLED_COLOR
+            : SkinColors.SCROLL_BUTTON_ARROW_ENABLED_COLOR);
+    fillShapeNoAA(g, shapeGenerator.createArrowLeft((width - 6) / 2.0, (height - 8) / 2.0, 6, 8));
   }
 
   /** The scroll bar button states with a registered painter. */

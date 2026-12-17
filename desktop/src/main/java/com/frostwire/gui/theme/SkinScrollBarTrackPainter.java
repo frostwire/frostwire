@@ -22,8 +22,7 @@ import java.awt.*;
 import javax.swing.*;
 
 /**
- * Paints the track a scroll bar thumb slides in: a vertical gradient outlined with the track border
- * color. Registered under {@code ScrollBar:ScrollBarTrack[...].backgroundPainter}.
+ * Paints the flat Nimbus scroll track.
  *
  * @author gubatron
  * @author aldenml
@@ -43,24 +42,9 @@ public final class SkinScrollBarTrackPainter extends AbstractSkinPainter {
   @Override
   protected void doPaint(
       Graphics2D g, JComponent c, int width, int height, Object[] extendedCacheKeys) {
-    if (testValid(0, 0, width, height)) {
-      Shape s = shapeGenerator.createRectangle(0, 0, width, height);
-      g.setPaint(getScrollBarTrackPaint(s));
-      fillShapeNoAA(g, s);
-      g.setColor(SkinColors.SCROLL_TRACK_BORDER_COLOR);
-      drawShapeNoAA(g, s);
-    }
-  }
-
-  private Paint getScrollBarTrackPaint(Shape s) {
-    switch (state) {
-      case Disabled:
-        return createVerticalGradient(s, SkinColors.SCROLL_TRACK_DISABLED_COLORS);
-      case Enabled:
-        return createVerticalGradient(s, SkinColors.SCROLL_TRACK_ENABLED_COLORS);
-      default:
-        throw new IllegalArgumentException("Not supported state");
-    }
+    g.setColor(
+        state == State.Disabled ? SkinColors.LIGHT_BACKGROUND_COLOR : SkinColors.SCROLL_TRACK);
+    g.fillRect(0, 0, width, height);
   }
 
   /** The scroll bar track states with a registered painter. */

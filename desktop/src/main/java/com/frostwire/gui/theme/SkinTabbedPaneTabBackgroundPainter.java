@@ -19,14 +19,10 @@
 package com.frostwire.gui.theme;
 
 import java.awt.*;
-import java.awt.geom.Path2D;
 import javax.swing.*;
 
 /**
- * Paints one tab of a tabbed pane. Selected states (any value ending in {@code Selected}) get the
- * light background with an open-bottomed border, so the tab merges with the content; every other
- * state gets a border-colored tab that is four pixels narrower than its region, with the same
- * border outline. Registered under {@code TabbedPane:TabbedPaneTab[...].backgroundPainter}.
+ * Shows the current tab with a blue underline and gives keyboard focus its own outline.
  *
  * @author gubatron
  * @author aldenml
@@ -46,52 +42,32 @@ public final class SkinTabbedPaneTabBackgroundPainter extends AbstractSkinPainte
   @Override
   protected void doPaint(
       Graphics2D g, JComponent c, int width, int height, Object[] extendedCacheKeys) {
-    switch (state) {
-      case FocusedMouseOverSelected:
-      case FocusedPressedSelected:
-      case FocusedSelected:
-      case MouseOverSelected:
-      case PressedSelected:
-      case Selected:
-        paintSelectedTab(g, width, height);
-        break;
-      default:
-        paintDefaultTab(g, width, height);
-        break;
+    boolean selected =
+        switch (state) {
+          case Enabled, EnabledMouseOver, EnabledPressed, Disabled -> false;
+          default -> true;
+        };
+    Color background =
+        switch (state) {
+          case EnabledMouseOver, MouseOverSelected, FocusedMouseOverSelected ->
+              SkinColors.TABLE_HEADER_HOVER;
+          case EnabledPressed, PressedSelected, FocusedPressedSelected ->
+              SkinColors.TABLE_HEADER_PRESSED;
+          default ->
+              selected ? SkinColors.TABLE_HEADER_BACKGROUND : SkinColors.LIGHT_BACKGROUND_COLOR;
+        };
+    g.setColor(background);
+    g.fillRect(0, 0, width, height);
+    if (selected) {
+      g.setColor(
+          state == State.DisabledSelected ? SkinColors.SCROLL_THUMB : SkinColors.BLUE_ACCENT);
+      g.fillRect(0, height - 3, width, 3);
     }
-  }
-
-  private void paintSelectedTab(Graphics2D g, int width, int height) {
-    if (testValid(0, 0, width, height)) {
-      Shape s = shapeGenerator.createRectangle(0, 0, width, height);
-      g.setPaint(SkinColors.LIGHT_BACKGROUND_COLOR);
-      fillShapeNoAA(g, s);
-      paintBorder(g, width, height);
+    if (state == State.FocusedSelected
+        || state == State.FocusedMouseOverSelected
+        || state == State.FocusedPressedSelected) {
+      g.drawRect(2, 2, width - 5, height - 7);
     }
-  }
-
-  private void paintDefaultTab(Graphics2D g, int width, int height) {
-    int w = width - 4;
-    if (testValid(0, 0, w, height)) {
-      Shape s = shapeGenerator.createRectangle(0, 0, w, height);
-      g.setPaint(SkinColors.GENERAL_BORDER_COLOR);
-      fillShapeNoAA(g, s);
-      paintBorder(g, width, height);
-    }
-  }
-
-  private void paintBorder(Graphics2D g, int width, int height) {
-    Path2D path = new Path2D.Double(Path2D.WIND_EVEN_ODD);
-    path.reset();
-    int w = width - 4;
-    int h = height - 1;
-    path.moveTo(0, h);
-    path.lineTo(0, 0);
-    path.lineTo(w, 0);
-    path.lineTo(w, h);
-    path.lineTo(width, h);
-    g.setPaint(SkinColors.GENERAL_BORDER_COLOR);
-    drawShapeNoAA(g, path);
   }
 
   /** The tab states with a registered painter. */
