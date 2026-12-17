@@ -506,16 +506,16 @@
     <string name="bittorrent" translatable="false">BitTorrent</string>
     <string name="use_torrentscsv">Usar TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P Configurações</string>
-    <string name="enable_i2p">Ativar suporte I2P</string>
-    <string name="enable_i2p_summary">Torrent anônimo através da rede I2P (requer roteador I2P em execução)</string>
+    <string name="i2p_settings">Configurações do I2P</string>
+    <string name="enable_i2p">Ativar I2P</string>
+    <string name="enable_i2p_summary">Torrents anônimos pela rede I2P (requer um roteador I2P em execução)</string>
     <string name="i2p_sam_bridge">Ponte SAM</string>
-    <string name="i2p_sam_hostname">SAM Nome do host</string>
-    <string name="i2p_sam_hostname_summary">I2P Endereço da ponte SAM</string>
+    <string name="i2p_sam_hostname">Nome do host SAM</string>
+    <string name="i2p_sam_hostname_summary">Endereço da ponte SAM do I2P</string>
     <string name="i2p_sam_port">Porta SAM</string>
-    <string name="i2p_sam_port_summary">I2P Porta ponte SAM (geralmente 7656)</string>
+    <string name="i2p_sam_port_summary">Porta da ponte SAM do I2P (geralmente 7656)</string>
     <string name="i2p_allow_mixed">Permitir modo misto</string>
-    <string name="i2p_allow_mixed_summary">Permitir que torrents I2P se conectem a I2P e pares regulares (menos anônimos)</string>
+    <string name="i2p_allow_mixed_summary">Os torrents I2P podem se conectar a pares I2P e a pares comuns (menos anônimo)</string>
     <string name="transfer_network">Rede</string>
     <string name="network_mixed">Misto</string>
     <string name="network_i2p_only">Somente I2P</string>
@@ -524,15 +524,15 @@
     <string name="network_hold_i2p_off">Em espera: o I2P está desligado. Ative-o nas configurações do I2P.</string>
     <string name="network_hold_bridge">Em espera: o roteador I2P está inacessível. Verifique o endereço dele nas configurações do I2P.</string>
     <string name="i2p_network_choice_note">Torrents definidos como somente I2P ou somente internet comum mantêm a sua própria rede, seja qual for a definição do modo misto aqui.</string>
-    <string name="i2p_advanced_settings">Configurações avançadas de túnel</string>
+    <string name="i2p_advanced_settings">Configurações avançadas de túneis</string>
     <string name="i2p_inbound_quantity">Túneis de entrada</string>
-    <string name="i2p_inbound_quantity_summary">Número de túneis de entrada [1-16] (maior = mais anonimato, mais lento)</string>
+    <string name="i2p_inbound_quantity_summary">Número de túneis de entrada [1-16] (mais = mais anônimo, mais lento)</string>
     <string name="i2p_outbound_quantity">Túneis de saída</string>
-    <string name="i2p_outbound_quantity_summary">Número de túneis de saída [1-16] (maior = mais anonimato, mais lento)</string>
-    <string name="i2p_inbound_length">Lúpulos de entrada</string>
-    <string name="i2p_inbound_length_summary">Contagem de saltos para túneis de entrada [0-7] (maior = mais anonimato, mais lento)</string>
-    <string name="i2p_outbound_length">Lúpulos de saída</string>
-    <string name="i2p_outbound_length_summary">Contagem de saltos para túneis de saída [0-7] (maior = mais anonimato, mais lento)</string>
+    <string name="i2p_outbound_quantity_summary">Número de túneis de saída [1-16] (mais = mais anônimo, mais lento)</string>
+    <string name="i2p_inbound_length">Saltos dos túneis de entrada</string>
+    <string name="i2p_inbound_length_summary">Número de saltos de cada túnel de entrada [0-7] (mais = mais anônimo, mais lento)</string>
+    <string name="i2p_outbound_length">Saltos dos túneis de saída</string>
+    <string name="i2p_outbound_length_summary">Número de saltos de cada túnel de saída [0-7] (mais = mais anônimo, mais lento)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
