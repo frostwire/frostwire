@@ -26,11 +26,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.search.engines.SearchEngineID;
 import com.limegroup.gnutella.MediaType;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.JViewport;
+import javax.swing.KeyStroke;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.metal.MetalLookAndFeel;
+import net.miginfocom.swing.MigLayout;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -125,6 +146,247 @@ class SearchResultMediatorTest {
     assertTrue(SearchResultMediator.sortsLive(false, false));
     assertTrue(SearchResultMediator.sortsLive(true, false));
     assertFalse(SearchResultMediator.sortsLive(false, true));
+  }
+
+  /** Lays out a field under the welcome constraints in a panel {@code width} pixels wide. */
+  private static int welcomeSearchBoxWidth(int width) throws Exception {
+    int[] result = new int[1];
+    onEdt(
+        () -> {
+          JPanel panel = new JPanel(new MigLayout("fill, wrap"));
+          JTextField field = new JTextField();
+          panel.add(field, SearchResultMediator.WELCOME_SEARCH_BOX_CONSTRAINTS);
+          panel.setSize(width, 120);
+          panel.doLayout();
+          result[0] = field.getWidth();
+        });
+    return result[0];
+  }
+
+  @Test
+  void welcomeSearchBoxKeepsItsWidthWhenThereIsRoom() throws Exception {
+    assertEquals(570, welcomeSearchBoxWidth(800));
+  }
+
+  @Test
+  void welcomeSearchBoxShrinksToFitASmallWindow() throws Exception {
+    int width = welcomeSearchBoxWidth(420);
+    assertTrue(width <= 420, "the box must stay inside the panel, was " + width);
+    assertTrue(width >= 280, "the box keeps a usable width, was " + width);
+  }
+
+  @Test
+  void welcomeLinksShowAHandCursorOnTheirOwnBackground() throws Exception {
+    Color background = new Color(6, 76, 92);
+    onEdt(
+        () -> {
+          JLabel link =
+              SearchResultMediator.welcomeLink("Link", background, "https://www.frostwire.com/");
+          assertEquals(Cursor.HAND_CURSOR, link.getCursor().getType());
+          assertTrue(link.isOpaque());
+          assertEquals(background, link.getBackground());
+          assertEquals(Color.WHITE, link.getForeground());
+        });
+  }
+
+  /** The welcome screen with a slideshow the size of the real slides, in its real scroll pane. */
+  private static final class Welcome {
+    final JPanel slideshow = new JPanel();
+    final JTextField searchBox = new JTextField();
+    final AtomicInteger supportOpened = new AtomicInteger();
+    final AtomicInteger androidOpened = new AtomicInteger();
+    final JLabel support;
+    final JLabel android;
+    final SearchResultMediator.WelcomePanel panel;
+    final JScrollPane scrollPane;
+
+    Welcome(int width, int height) {
+      Dimension slide = new Dimension(717, 380);
+      slideshow.setMinimumSize(slide);
+      slideshow.setPreferredSize(slide);
+      support =
+          SearchResultMediator.welcomeLink(
+              "Support FrostWire",
+              SearchResultMediator.SUPPORT_LINK_BACKGROUND,
+              supportOpened::incrementAndGet);
+      android =
+          SearchResultMediator.welcomeLink(
+              "FrostWire Plus for Android",
+              SearchResultMediator.ANDROID_LINK_BACKGROUND,
+              androidOpened::incrementAndGet);
+      panel = SearchResultMediator.createWelcomePanel(slideshow, searchBox, support, android);
+      scrollPane = SearchResultMediator.createWelcomeScrollPane(panel);
+      scrollPane.setSize(width, height);
+      // validate() needs a native peer, so lay the tree out by hand, twice to settle scroll bars.
+      layOut(scrollPane);
+      layOut(scrollPane);
+    }
+
+    private static void layOut(Component c) {
+      if (c instanceof Container) {
+        Container container = (Container) c;
+        container.doLayout();
+        for (Component child : container.getComponents()) {
+          layOut(child);
+        }
+      }
+    }
+
+    /** {@code c}'s bounds in the welcome panel's coordinates. */
+    Rectangle boundsInPanel(Component c) {
+      return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), panel);
+    }
+
+    void assertInsidePanel(Component c) {
+      Rectangle r = boundsInPanel(c);
+      assertTrue(r.x >= 0 && r.y >= 0, "starts inside the panel: " + r);
+      assertTrue(r.x + r.width <= panel.getWidth(), "not clipped on the right: " + r);
+      assertTrue(r.y + r.height <= panel.getHeight(), "not clipped at the bottom: " + r);
+    }
+
+    /**
+     * Tells the welcome focus listener that {@code c} got the keyboard focus. Only that listener is
+     * called: a text field's caret would start blinking and read the system selection.
+     */
+    void focus(Component c) {
+      assertTrue(
+          List.of(c.getFocusListeners()).contains(SearchResultMediator.WELCOME_FOCUS),
+          c + " listens for the keyboard focus");
+      SearchResultMediator.WELCOME_FOCUS.focusGained(new FocusEvent(c, FocusEvent.FOCUS_GAINED));
+    }
+
+    void assertVisibleAfterFocus(Component c) {
+      focus(c);
+      Rectangle view = scrollPane.getViewport().getViewRect();
+      assertTrue(view.contains(boundsInPanel(c)), c + " is scrolled into " + view);
+    }
+  }
+
+  /** The welcome area of an 800x480 window, below the header and tabs and above the status bar. */
+  private static final int SMALL_WINDOW_WELCOME_HEIGHT = 330;
+
+  @Test
+  void welcomeScreenScrollsVerticallyInAnEightHundredByFourEightyWindow() throws Exception {
+    onEdt(
+        () -> {
+          Welcome w = new Welcome(800, SMALL_WINDOW_WELCOME_HEIGHT);
+          JViewport viewport = w.scrollPane.getViewport();
+          assertSame(w.panel, viewport.getView());
+          assertTrue(w.scrollPane.getVerticalScrollBar().isVisible(), "too short: scrolls");
+          assertFalse(w.scrollPane.getHorizontalScrollBar().isVisible(), "wide enough");
+          assertEquals(viewport.getExtentSize().width, w.panel.getWidth(), "follows the width");
+          assertTrue(w.panel.getHeight() >= w.panel.getPreferredSize().height, "never squeezed");
+          assertTrue(w.panel.getHeight() > viewport.getExtentSize().height);
+          int field = w.searchBox.getWidth();
+          assertTrue(field >= 280 && field <= 570, "search box width " + field);
+          for (Component c : new Component[] {w.slideshow, w.searchBox, w.support, w.android}) {
+            w.assertInsidePanel(c);
+          }
+          w.assertVisibleAfterFocus(w.android);
+          w.assertVisibleAfterFocus(w.support);
+          w.assertVisibleAfterFocus(w.searchBox);
+        });
+  }
+
+  @Test
+  void welcomeScreenScrollsBothWaysInANarrowWindow() throws Exception {
+    onEdt(
+        () -> {
+          Welcome w = new Welcome(420, SMALL_WINDOW_WELCOME_HEIGHT);
+          assertTrue(w.scrollPane.getHorizontalScrollBar().isVisible(), "slides do not fit");
+          assertTrue(w.scrollPane.getVerticalScrollBar().isVisible());
+          assertTrue(w.panel.getWidth() >= w.panel.getMinimumSize().width, "never squeezed");
+          assertTrue(w.searchBox.getWidth() >= 280, "search box keeps a usable width");
+          for (Component c : new Component[] {w.slideshow, w.searchBox, w.support, w.android}) {
+            w.assertInsidePanel(c);
+          }
+          w.assertVisibleAfterFocus(w.android);
+          w.assertVisibleAfterFocus(w.searchBox);
+        });
+  }
+
+  @Test
+  void welcomeScreenFillsALargeWindowWithoutScrollBars() throws Exception {
+    onEdt(
+        () -> {
+          Welcome w = new Welcome(1280, 800);
+          JViewport viewport = w.scrollPane.getViewport();
+          assertFalse(w.scrollPane.getVerticalScrollBar().isVisible());
+          assertFalse(w.scrollPane.getHorizontalScrollBar().isVisible());
+          assertEquals(viewport.getExtentSize(), w.panel.getSize(), "fills the viewport");
+          assertEquals(570, w.searchBox.getWidth());
+          w.assertInsidePanel(w.android);
+        });
+  }
+
+  @Test
+  void welcomeLinksOpenOnClickAndFromTheKeyboard() throws Exception {
+    onEdt(
+        () -> {
+          Welcome w = new Welcome(800, SMALL_WINDOW_WELCOME_HEIGHT);
+          assertTrue(w.support.isFocusable(), "Tab reaches the link");
+          MouseEvent click =
+              new MouseEvent(
+                  w.support, MouseEvent.MOUSE_CLICKED, 0L, 0, 4, 4, 1, false, MouseEvent.BUTTON1);
+          for (MouseListener l : w.support.getMouseListeners()) {
+            l.mouseClicked(click);
+          }
+          assertEquals(1, w.supportOpened.get(), "a click opens the link");
+          for (int key : new int[] {KeyEvent.VK_ENTER, KeyEvent.VK_SPACE}) {
+            Object name =
+                w.android.getInputMap(JComponent.WHEN_FOCUSED).get(KeyStroke.getKeyStroke(key, 0));
+            assertEquals(SearchResultMediator.WELCOME_LINK_OPEN, name);
+            w.android
+                .getActionMap()
+                .get(name)
+                .actionPerformed(new ActionEvent(w.android, ActionEvent.ACTION_PERFORMED, ""));
+          }
+          assertEquals(2, w.androidOpened.get(), "Enter and Space open the link");
+          assertEquals(1, w.supportOpened.get());
+        });
+  }
+
+  @Test
+  void aFocusedWelcomeLinkShowsARingWithoutMoving() throws Exception {
+    onEdt(
+        () -> {
+          Welcome w = new Welcome(800, SMALL_WINDOW_WELCOME_HEIGHT);
+          Insets before = w.support.getInsets();
+          w.focus(w.support);
+          assertSame(SearchResultMediator.WELCOME_LINK_FOCUSED_BORDER, w.support.getBorder());
+          assertEquals(before, w.support.getInsets(), "the ring keeps the same insets");
+          SearchResultMediator.WELCOME_FOCUS.focusLost(
+              new FocusEvent(w.support, FocusEvent.FOCUS_LOST));
+          assertSame(SearchResultMediator.WELCOME_LINK_BORDER, w.support.getBorder());
+        });
+  }
+
+  @Test
+  void welcomeLinkTextMeetsTheWcagContrastRatio() {
+    for (Color background :
+        new Color[] {
+          SearchResultMediator.SUPPORT_LINK_BACKGROUND, SearchResultMediator.ANDROID_LINK_BACKGROUND
+        }) {
+      double ratio = contrast(Color.WHITE, background);
+      assertTrue(ratio >= 4.5, background + " has a contrast ratio of " + ratio);
+    }
+  }
+
+  private static double contrast(Color a, Color b) {
+    double la = luminance(a);
+    double lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  private static double luminance(Color c) {
+    return 0.2126 * channel(c.getRed())
+        + 0.7152 * channel(c.getGreen())
+        + 0.0722 * channel(c.getBlue());
+  }
+
+  private static double channel(int value) {
+    double v = value / 255.0;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   }
 
   @Test

@@ -419,6 +419,11 @@ public final class SearchMediator {
     return getSearchResultDisplayer().getResultPanelForGUID(token);
   }
 
+  private static Color placeholderBackground() {
+    Color panelBg = UIManager.getColor("Panel.background");
+    return panelBg != null ? panelBg : Color.WHITE;
+  }
+
   /**
    * Returns the `JComponent` instance containing all of the search result UI components. Returns a
    * placeholder immediately to avoid blocking EDT. The real component is created asynchronously.
@@ -430,7 +435,7 @@ public final class SearchMediator {
       // Return a placeholder panel immediately to avoid EDT blocking
       RESULT_COMPONENT_PLACEHOLDER = new JPanel();
       RESULT_COMPONENT_PLACEHOLDER.setLayout(new BorderLayout());
-      RESULT_COMPONENT_PLACEHOLDER.setBackground(Color.WHITE);
+      RESULT_COMPONENT_PLACEHOLDER.setBackground(placeholderBackground());
 
       // Defer the real SearchResultDisplayer creation to avoid EDT blocking with class loading
       SwingUtilities.invokeLater(
@@ -464,7 +469,7 @@ public final class SearchMediator {
           if (RESULT_COMPONENT_PLACEHOLDER == null) {
             RESULT_COMPONENT_PLACEHOLDER = new JPanel();
             RESULT_COMPONENT_PLACEHOLDER.setLayout(new BorderLayout());
-            RESULT_COMPONENT_PLACEHOLDER.setBackground(Color.WHITE);
+            RESULT_COMPONENT_PLACEHOLDER.setBackground(placeholderBackground());
           }
           // Create SearchResultDisplayer and update placeholder if needed
           RESULT_DISPLAYER = new SearchResultDisplayer();

@@ -25,6 +25,7 @@ import com.frostwire.gui.bittorrent.TorrentUtil;
 import com.frostwire.gui.components.slides.MultimediaSlideshowPanel;
 import com.frostwire.gui.filters.TableLineFilter;
 import com.frostwire.gui.searchfield.GoogleSearchField;
+import com.frostwire.gui.searchfield.SearchField;
 import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.gui.theme.SkinMenu;
 import com.frostwire.gui.theme.SkinMenuItem;
@@ -52,6 +53,10 @@ import com.limegroup.gnutella.util.QueryUtils;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.LinkedList;
@@ -672,27 +677,20 @@ public final class SearchResultMediator
     }
     background.setLayout(new OverlayLayout(background));
 
-    JPanel centerPanel = new JPanel();
-    centerPanel.setOpaque(false);
-    centerPanel.setLayout(new MigLayout("fill, wrap"));
-    centerPanel.add(slideShowPanel, "center");
-
     // Search Box
     GoogleSearchField searchBox = new GoogleSearchField();
     searchBox.setPrompt(
         I18n.tr(
             "Search something or paste a torrent URL, magnet URL or video page URL. (Search hints provided by Google)"));
-    centerPanel.add(searchBox, "center, w 570px!, growx 0");
+    SearchField.applyModernStyle(searchBox, WELCOME_SEARCH_BOX_HEIGHT);
 
-    // Support FrostWire / FrostWire for Android Buttons
-    JPanel southButtonsPanel = new JPanel();
-    southButtonsPanel.setLayout(new MigLayout("fill, gap 0 0, ins 0", "[grow 161][shrink]"));
-    southButtonsPanel.add(supportFrostWireButton(), "grow");
-    if (!OSUtils.isWindowsAppStoreInstall()) {
-      southButtonsPanel.add(frostwire4AndroidButton(), "w 250px!, wrap");
-    }
-
-    centerPanel.add(southButtonsPanel, "south");
+    // Support FrostWire / FrostWire for Android links
+    WelcomePanel centerPanel =
+        createWelcomePanel(
+            slideShowPanel,
+            searchBox,
+            supportFrostWireButton(),
+            OSUtils.isWindowsAppStoreInstall() ? null : frostwire4AndroidButton());
 
     // Defer JScrollPane creation to avoid EDT violation during initialization
     JComponent table = getScrolledTablePane();
@@ -701,56 +699,239 @@ public final class SearchResultMediator
     MAIN_PANEL.add(background);
     SwingUtilities.invokeLater(
         () -> {
-          JScrollPane scrollPane = new JScrollPane(centerPanel);
-          scrollPane.setOpaque(false);
-          scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
-          scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-          scrollPane.getViewport().setOpaque(false);
-          scrollPane.getViewport().setBackground(Color.WHITE);
-          scrollPane.setBorder(BorderFactory.createEmptyBorder(28, 10, 4, 10));
-          background.add(scrollPane, 0); // Insert at the beginning
+          background.add(createWelcomeScrollPane(centerPanel), 0); // Insert at the beginning
           background.revalidate();
           background.repaint();
         });
     addButtonRow();
   }
 
-  private Component supportFrostWireButton() {
-    Color blue = new Color(70, 179, 232);
-    JLabel browseAll = new JLabel(tr("Support FrostWire"));
-    browseAll.setBackground(blue);
-    browseAll.setForeground(Color.WHITE);
-    browseAll.setOpaque(true);
-    // Defer font loading to avoid EDT violation
-    SwingUtilities.invokeLater(() -> browseAll.setFont(PlatformFonts.sansSerif(Font.BOLD, 12)));
-    browseAll.setBorder(new EmptyBorder(5, 20, 5, 20));
-    browseAll.addMouseListener(
-        new MouseAdapter() {
-          @Override
-          public void mouseClicked(MouseEvent e) {
-            GUIMediator.openURL("https://www.frostwire.com/give");
+  /**
+   * The welcome search box: 570px wide when there is room, shrinking to 280px so it never pushes
+   * past the edge of a small (800x480) window.
+   */
+  static final String WELCOME_SEARCH_BOX_CONSTRAINTS = "center, w 280:570:570, growx 0";
+
+  /** The Android link next to Support FrostWire: 250px wide, shrinking with the window. */
+  static final String WELCOME_ANDROID_LINK_CONSTRAINTS = "w 160:250:250, wrap";
+
+  /** Target height of the welcome search box, the same as the header search box. */
+  static final int WELCOME_SEARCH_BOX_HEIGHT = 38;
+
+  /** Support FrostWire link background; white text on it has a 5.5:1 contrast ratio. */
+  static final Color SUPPORT_LINK_BACKGROUND = new Color(26, 111, 160);
+
+  /** FrostWire Plus for Android link background; white text on it has a 9.6:1 contrast ratio. */
+  static final Color ANDROID_LINK_BACKGROUND = new Color(6, 76, 92);
+
+  static final Border WELCOME_LINK_BORDER = new EmptyBorder(5, 20, 5, 20);
+
+  /** Same insets as {@link #WELCOME_LINK_BORDER}, drawn with a white focus ring. */
+  static final Border WELCOME_LINK_FOCUSED_BORDER =
+      BorderFactory.createCompoundBorder(
+          BorderFactory.createLineBorder(Color.WHITE, 2), new EmptyBorder(3, 18, 3, 18));
+
+  /** Action map key of the keyboard action that opens a welcome link. */
+  static final String WELCOME_LINK_OPEN = "welcomeLinkOpen";
+
+  /**
+   * Scrolls a welcome control into view when it gets the keyboard focus, and rings focused links.
+   */
+  static final FocusListener WELCOME_FOCUS =
+      new FocusAdapter() {
+        @Override
+        public void focusGained(FocusEvent e) {
+          JComponent c = (JComponent) e.getComponent();
+          if (c instanceof JLabel) {
+            c.setBorder(WELCOME_LINK_FOCUSED_BORDER);
           }
-        });
-    return browseAll;
+          // Ask the parent: JTextField overrides scrollRectToVisible to scroll its own text, so
+          // calling it on the field would never move the enclosing viewport.
+          if (c.getParent() instanceof JComponent parent) {
+            parent.scrollRectToVisible(c.getBounds());
+          } else {
+            c.scrollRectToVisible(new Rectangle(c.getWidth(), c.getHeight()));
+          }
+        }
+
+        @Override
+        public void focusLost(FocusEvent e) {
+          if (e.getComponent() instanceof JLabel) {
+            ((JLabel) e.getComponent()).setBorder(WELCOME_LINK_BORDER);
+          }
+        }
+      };
+
+  /**
+   * Lays out the welcome screen: the slideshow, the search box under it and the links docked at the
+   * bottom. {@code androidLink} may be {@code null}. Call on the EDT.
+   */
+  static WelcomePanel createWelcomePanel(
+      Component slideshow, JComponent searchBox, JComponent supportLink, JComponent androidLink) {
+    WelcomePanel centerPanel = new WelcomePanel();
+    centerPanel.add(slideshow, "center");
+    searchBox.addFocusListener(WELCOME_FOCUS);
+    centerPanel.add(searchBox, WELCOME_SEARCH_BOX_CONSTRAINTS);
+    centerPanel.searchBox = searchBox;
+    JPanel southButtonsPanel = new JPanel();
+    southButtonsPanel.setLayout(new MigLayout("fill, gap 0 0, ins 0", "[grow 161][shrink]"));
+    southButtonsPanel.add(supportLink, "grow");
+    if (androidLink != null) {
+      southButtonsPanel.add(androidLink, WELCOME_ANDROID_LINK_CONSTRAINTS);
+    }
+    centerPanel.add(southButtonsPanel, "south");
+    return centerPanel;
   }
 
-  private Component frostwire4AndroidButton() {
-    Color blue = new Color(6, 76, 92);
-    JLabel browseAll = new JLabel(tr("FrostWire Plus for Android"));
-    browseAll.setBackground(blue);
-    browseAll.setForeground(Color.WHITE);
-    browseAll.setOpaque(true);
+  /**
+   * Wraps the welcome screen in a transparent scroll pane that shows scroll bars only when the
+   * window is too small for it. Creating a JScrollPane can be slow on first use, so startup calls
+   * this from a deferred EDT task.
+   */
+  static JScrollPane createWelcomeScrollPane(WelcomePanel centerPanel) {
+    JScrollPane scrollPane = new JScrollPane(centerPanel);
+    scrollPane.setOpaque(false);
+    scrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+    scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+    scrollPane.getViewport().setOpaque(false);
+    scrollPane.getViewport().setBackground(Color.WHITE);
+    scrollPane.setBorder(BorderFactory.createEmptyBorder(28, 10, 4, 10));
+    return scrollPane;
+  }
+
+  /**
+   * The welcome screen's content. It follows the viewport's width down to its minimum width, so the
+   * search box and links shrink first, and fills the viewport's height when it fits; below those
+   * sizes the scroll pane scrolls it instead of clipping it.
+   */
+  static final class WelcomePanel extends JPanel implements Scrollable {
+    private static final int UNIT_INCREMENT = 16;
+
+    /** Space kept free on each side of the search box when it is narrowed to the viewport. */
+    private static final int SEARCH_BOX_VIEWPORT_MARGIN = 8;
+
+    /**
+     * Narrowest and widest search box, as in {@link
+     * SearchResultMediator#WELCOME_SEARCH_BOX_CONSTRAINTS}.
+     */
+    private static final int SEARCH_BOX_MIN_WIDTH = 280;
+
+    private static final int SEARCH_BOX_MAX_WIDTH = 570;
+
+    /** The welcome search box, kept within the visible width; {@code null} until it is added. */
+    private JComponent searchBox;
+
+    WelcomePanel() {
+      super(new MigLayout("fill, wrap"));
+      setOpaque(false);
+    }
+
+    /**
+     * Lays the panel out, then narrows the search box to the viewport's visible width (never below
+     * 280px), centered where the layout put it. When the slides make the panel wider than the
+     * viewport, the whole box then fits on screen and focusing it scrolls all of it into view.
+     */
+    @Override
+    public void doLayout() {
+      super.doLayout();
+      JComponent box = searchBox;
+      Container parent = SwingUtilities.getUnwrappedParent(this);
+      if (box == null || box.getParent() != this || !(parent instanceof JViewport)) {
+        return;
+      }
+      int visible = parent.getWidth() - 2 * SEARCH_BOX_VIEWPORT_MARGIN;
+      int target = Math.max(SEARCH_BOX_MIN_WIDTH, Math.min(SEARCH_BOX_MAX_WIDTH, visible));
+      int width = box.getWidth();
+      if (width > target) {
+        box.setBounds(box.getX() + (width - target) / 2, box.getY(), target, box.getHeight());
+      }
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+      return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+      return UNIT_INCREMENT;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+      int extent = orientation == SwingConstants.VERTICAL ? visibleRect.height : visibleRect.width;
+      return Math.max(UNIT_INCREMENT, extent - UNIT_INCREMENT);
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+      Container parent = SwingUtilities.getUnwrappedParent(this);
+      return parent instanceof JViewport && parent.getWidth() >= getMinimumSize().width;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+      Container parent = SwingUtilities.getUnwrappedParent(this);
+      return parent instanceof JViewport && parent.getHeight() >= getPreferredSize().height;
+    }
+  }
+
+  private JLabel supportFrostWireButton() {
+    return welcomeLink(
+        tr("Support FrostWire"), SUPPORT_LINK_BACKGROUND, "https://www.frostwire.com/give");
+  }
+
+  private JLabel frostwire4AndroidButton() {
+    return welcomeLink(
+        tr("FrostWire Plus for Android"),
+        ANDROID_LINK_BACKGROUND,
+        "https://www.frostwire.com/android");
+  }
+
+  /**
+   * A colored welcome-screen link that shows a hand cursor and opens {@code url} when clicked. Its
+   * own background keeps it readable on every theme.
+   */
+  static JLabel welcomeLink(String text, Color background, String url) {
+    return welcomeLink(text, background, () -> GUIMediator.openURL(url));
+  }
+
+  /**
+   * A colored welcome-screen link that runs {@code open} when clicked, or when Enter or Space is
+   * pressed while it has the keyboard focus. Tab reaches it, and a white ring shows its focus.
+   */
+  static JLabel welcomeLink(String text, Color background, Runnable open) {
+    JLabel link = new JLabel(text);
+    link.setBackground(background);
+    link.setForeground(Color.WHITE);
+    link.setOpaque(true);
+    link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     // Defer font loading to avoid EDT violation
-    SwingUtilities.invokeLater(() -> browseAll.setFont(PlatformFonts.sansSerif(Font.BOLD, 12)));
-    browseAll.setBorder(new EmptyBorder(5, 20, 5, 20));
-    browseAll.addMouseListener(
+    SwingUtilities.invokeLater(() -> link.setFont(PlatformFonts.sansSerif(Font.BOLD, 12)));
+    link.setBorder(WELCOME_LINK_BORDER);
+    link.setFocusable(true);
+    link.getAccessibleContext().setAccessibleName(text);
+    link.addFocusListener(WELCOME_FOCUS);
+    link.addMouseListener(
         new MouseAdapter() {
           @Override
           public void mouseClicked(MouseEvent e) {
-            GUIMediator.openURL("https://www.frostwire.com/android");
+            open.run();
           }
         });
-    return browseAll;
+    InputMap keys = link.getInputMap(JComponent.WHEN_FOCUSED);
+    keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), WELCOME_LINK_OPEN);
+    keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), WELCOME_LINK_OPEN);
+    link.getActionMap()
+        .put(
+            WELCOME_LINK_OPEN,
+            new javax.swing.AbstractAction() {
+              @Override
+              public void actionPerformed(ActionEvent e) {
+                open.run();
+              }
+            });
+    return link;
   }
 
   /** Adds the button row and the Spam Button */
