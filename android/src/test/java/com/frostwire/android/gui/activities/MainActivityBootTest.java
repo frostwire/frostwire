@@ -627,6 +627,13 @@ public class MainActivityBootTest {
     assertNotNull(activity.getSupportFragmentManager().findFragmentByTag(YES_NO_TAG));
   }
 
+  /** Phones use the layout-sw360dp-port header; without a size Robolectric is a 320dp screen. */
+  @Test
+  @Config(qualifiers = "w360dp-h792dp-port")
+  public void navigationHeaderLinksWorkOnPhoneScreens() {
+    navigationHeaderLinksToTheDonationPageAndTheAboutScreen();
+  }
+
   @Test
   public void navigationHeaderLinksToTheDonationPageAndTheAboutScreen() {
     MainActivity activity = boot();

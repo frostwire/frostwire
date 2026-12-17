@@ -74,8 +74,8 @@
             android:id="@+id/nav_view_header_main_update"
             android:layout_width="20dp"
             android:layout_height="20dp"
-            android:layout_alignParentEnd="true"
-            android:layout_marginTop="10dp"
+            android:layout_centerVertical="true"
+            android:layout_toStartOf="@+id/nav_view_header_donate"
             android:background="@color/transparent"
             android:clickable="true"
             android:elevation="1dp"
@@ -83,6 +83,14 @@
             android:src="@drawable/menu_update"
             app:tint="@color/basic_green"
             android:focusable="true" />
+
+        <ImageButton
+            android:id="@+id/nav_view_header_donate"
+            style="@style/DonateHeart"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:layout_marginVertical="-7dp"
+            app:tint="#FF94B2" />
 
     </RelativeLayout>
 
