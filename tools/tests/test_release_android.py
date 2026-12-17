@@ -1,6 +1,7 @@
 """Tests for tools/release_android.py (run: python3 -m unittest discover -s tools/tests -v)."""
 import datetime
 import json
+import re
 import os
 import subprocess
 import sys
@@ -121,15 +122,16 @@ class OtaPage(unittest.TestCase):
         return json.loads(out[out.index("{"):])
 
     def test_the_page_still_answers_valid_json_for_the_new_version(self):
+        version, build = self.ota["version"], self.ota["build"]
         data = self.answer(ra.edit_ota_php(self.original, self.ota, self.label))
-        self.assertEqual("3.3.0", data["v"])
-        self.assertTrue(data["vc"].endswith("0782"))
+        self.assertEqual(version, data["v"])
+        self.assertTrue(data["vc"].endswith(build.zfill(4)))
         self.assertIn("DEC/03/2026", data["changelog"][0])
-        self.assertIn("BUILD 782", data["changelog"][0])
+        self.assertIn(f"BUILD {build}", data["changelog"][0])
         self.assertEqual(len(self.ota["highlights"]), len(data["changelog"]))
         for lang in ("en", "es", "pt", "fr"):
-            self.assertIn("3.3.0", data["updateMessages"][lang])
-            self.assertIn("3.3.0", data["marketMessages"][lang])
+            self.assertIn(version, data["updateMessages"][lang])
+            self.assertIn(version, data["marketMessages"][lang])
             self.assertNotIn("{version}", data["updateMessages"][lang])
 
     def test_the_config_block_and_the_download_link_are_untouched(self):
@@ -314,6 +316,19 @@ class Blog(unittest.TestCase):
             r.phase_blog()
         self.assertIn("HUMAN STEP", str(cm.exception))
         self.assertTrue((r.state / "blog-post.html").exists())
+
+    def test_links_in_the_post_become_html_links(self):
+        self.assertEqual(
+            '<p><strong>Read <a href="https://example.com/a#b">this</a>.</strong></p>\n',
+            ra.render_html("**Read [this](https://example.com/a#b).**"),
+        )
+
+    def test_the_blog_title_is_the_first_line_of_the_post(self):
+        self.assertEqual("FrostWire 9.9.9: news", ra.post_title("\n# FrostWire 9.9.9: news\n\nText.\n"))
+        r = self.release()
+        title = ra.post_title((ra.ROOT / "android/release/post.md").read_text())
+        with self.assertRaisesRegex(ra.ReleaseError, re.escape(title)):
+            r.phase_blog()
 
     def test_skip_blog_writes_the_html_and_does_not_stop(self):
         r = self.release(skip_blog=True)

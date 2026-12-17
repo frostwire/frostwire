@@ -164,10 +164,16 @@ def edit_ota_php(text, ota, label):
     return out
 
 
+def post_title(post_md):
+    """The blog post's title: its first line, without the '#'."""
+    return post_md.strip().split("\n", 1)[0].lstrip("# ").strip()
+
+
 def render_html(markdown):
-    """The few Markdown forms the post uses (heading, paragraph, bullet list, **bold**) as HTML."""
+    """The few Markdown forms the post uses (heading, paragraph, list, **bold**, link) as HTML."""
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    bold = lambda s: re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc(s))
+    link = lambda s: re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', esc(s))
+    bold = lambda s: re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", link(s))
     out, items = [], []
 
     def flush():
@@ -558,7 +564,8 @@ class Release:
 
     def phase_blog(self):
         self.state.mkdir(parents=True, exist_ok=True)
-        html = render_html((ROOT / "android/release/post.md").read_text())
+        post = (ROOT / "android/release/post.md").read_text()
+        html = render_html(post)
         (self.state / "blog-post.html").write_text(html)
         if self.args.blog_url:
             (self.state / "blog-url.txt").write_text(self.args.blog_url + "\n")
@@ -571,7 +578,7 @@ class Release:
             return
         raise ReleaseError(
             f"HUMAN STEP: post {self.state / 'blog-post.html'} on blog.frostwire.com in the browser "
-            f"(title: 'FrostWire {self.version} for Android: video search that feels instant'), "
+            f"(title: {post_title(post)!r}), "
             f"then run: tools/release_android.py --go --blog-url <the post's URL>"
         )
 

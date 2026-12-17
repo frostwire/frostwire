@@ -1,25 +1,29 @@
 FrostWire 3.3.1 build 783 UNRELEASED
-  - fix:Android 15 and later no longer kill FrostWire after six hours in the background on phones that announce the time limit too late: FrostWire now stops its background service by itself after five and a half hours, and the transfers resume when you open the app (#1702)
-  - fix:FrostWire no longer gives up during background startup when saving migrated settings takes longer than expected
-  - fix:Tapping Play in the Files tab of transfer details no longer freezes the app while it checks download progress
-  - update:jlibtorrent 2.1.3.4 restores incoming I2P connections after a router restart, limits torrents to 500 trackers and updates OpenSSL to 4.1.1
+  - new:FrostWire can run its own I2P router and use it for I2P torrents instead of an external router app: turn on Built-in I2P router in Settings, Torrent, when you want it. It never starts by itself, uses battery and data while it runs, and stops when FrostWire shuts down; turned off, FrostWire goes back to the external router settings. The app grows by about 1.4 MB for it
+  - new:choose the networks a torrent may use, as on the desktop: Mixed, I2P only or Clearnet only, from the transfer's menu; the transfers list tags torrents that are not Mixed and says when an I2P only torrent is on hold because I2P is off or its router is not reachable
   - new:I2P only torrents that were downloading or seeding pause by themselves when the I2P router stops working (FrostWire's own or another router app) and resume by themselves when it works again, after its tunnels are built. They show "Waiting for I2P"; a torrent you paused stays paused. FrostWire remembers them across restarts (shared code)
   - new:Settings, Torrent, I2P has the same tools as the desktop: Network for new torrents (Mixed, I2P only or Clearnet only), Test connection for a router app, and the I2P log, which you can copy for a support request
+  - fix:downloading a video found by Telluride no longer fails with a certificate error when the video is on a server FrostWire did not know (most sites keep their videos on another domain): any server with a valid certificate is accepted, checked the way a web browser checks it
+  - fix:Android 15 and later no longer kill FrostWire after six hours in the background on phones that announce the time limit too late: FrostWire now stops its background service by itself after five and a half hours, and the transfers resume when you open the app (#1702)
+  - fix:Music screens no longer crash when you swipe between pages with more than one finger, and the artist, album and playlist pages no longer stop answering swipes after Android cancels a touch on their header (#1704)
+  - fix:FrostWire no longer gives up during background startup when saving migrated settings takes longer than expected
+  - fix:Tapping Play in the Files tab of transfer details no longer freezes the app while it checks download progress
+  - fix:update checks and FrostWire's own web services are now verified with the phone's trusted certificates like a web browser does, so nobody on the network can tamper with them; only the torrent search sites that use self-signed certificates keep the lenient check (shared code)
+  - fix:jlibtorrent keeps torrent metadata alive after a torrent is removed or the session stops to prevent native crashes (#1531), keeps the BitTorrent alerts loop running after an unexpected error (#1559), reports the I2P address of an I2P peer for the Android transfer details, and has libtorrent's per-torrent network flags (allow I2P peers, allow clearnet peers) (shared code)
+  - update:jlibtorrent 2.1.3.4 restores incoming I2P connections after a router restart, limits torrents to 500 trackers and updates OpenSSL to 4.1.1
+  - update:Telluride 52, the engine that finds the videos behind links: a video website that changed how it hides its video links works again, and a damaged video file can no longer crash it
+  - update:the built-in I2P router and streaming libraries from 2.7.0 to 2.14.1
+  - change:Clearnet only is now enforced, and an I2P only torrent no longer turns mixed mode off for your other torrents; the I2P settings say that each torrent set to I2P only or Clearnet only keeps its own network
+  - new:choose Mixed, I2P only or Clearnet only when you pick the files of a torrent to download
+  - new:the Details tab of a transfer shows its network (Mixed, I2P only or Clearnet only), lets you change it, and says why an I2P only torrent is on hold
+  - new:the Peers tab of a transfer shows the I2P address (.b32.i2p) of the peers that are on I2P, and tells them apart (shared code)
+  - new:a small I2P label in the status bar of the Transfers screen shows FrostWire's own I2P router: green running, amber starting or stopping, red when it could not start, grey off; tap it to open the I2P settings. The router stops when FrostWire's background service stops, and FrostWire now says so with a short message and keeps the label up
   - fix:changing the I2P router address, port or tunnel settings applies at once instead of after a restart
   - fix:after the I2P router comes back, FrostWire opens a new session with it at once instead of waiting until it retried by itself, which could take up to 5 minutes (shared code)
-  - new:Send Feedback in the menu opens a new post to @frostwire on X, where we read and answer it
-  - fix:downloading a video found by Telluride no longer fails with a certificate error when the video is on a server FrostWire did not know (most sites keep their videos on another domain): any server with a valid certificate is accepted, checked the way a web browser checks it
-  - new:About has an Open source licenses entry that shows the licenses of the third-party software in the app (I2P, libtorrent, jlibtorrent and the libraries), with their full texts
-  - new:a small I2P label in the status bar of the Transfers screen shows FrostWire's own I2P router: green running, amber starting or stopping, red when it could not start, grey off; tap it to open the I2P settings. The router stops when FrostWire's background service stops, and FrostWire now says so with a short message and keeps the label up
-  - new:FrostWire can run its own I2P router and use it for I2P torrents instead of an external router app: turn on Built-in I2P router in Settings, Torrent, when you want it. It never starts by itself, uses battery and data while it runs, and stops when FrostWire shuts down; turned off, FrostWire goes back to the external router settings. The app grows by about 1.4 MB for it
-  - update:the built-in I2P router and streaming libraries from 2.7.0 to 2.14.1
   - fix:stopping the built-in I2P router now closes its SAM bridge listener thread and port right away instead of leaving them open until FrostWire exits (shared code)
-  - fix:jlibtorrent keeps torrent metadata alive after a torrent is removed or the session stops to prevent native crashes (#1531), keeps the BitTorrent alerts loop running after an unexpected error (#1559), reports the I2P address of an I2P peer for the Android transfer details, and has libtorrent's per-torrent network flags (allow I2P peers, allow clearnet peers) (shared code)
-  - new:choose the networks a torrent may use, as on the desktop: Mixed, I2P only or Clearnet only, from the transfer's menu; the transfers list tags torrents that are not Mixed and says when an I2P only torrent is on hold because I2P is off or its router is not reachable
-  - new:the Peers tab of a transfer shows the I2P address (.b32.i2p) of the peers that are on I2P, and tells them apart (shared code)
-  - new:the Details tab of a transfer shows its network (Mixed, I2P only or Clearnet only), lets you change it, and says why an I2P only torrent is on hold
-  - new:choose Mixed, I2P only or Clearnet only when you pick the files of a torrent to download
-  - change:Clearnet only is now enforced, and an I2P only torrent no longer turns mixed mode off for your other torrents; the I2P settings say that each torrent set to I2P only or Clearnet only keeps its own network
+  - new:Send Feedback in the menu opens a new post to @frostwire on X, where we read and answer it
+  - new:a donation heart in the menu and on the About screen (not in the Google Play version's menu)
+  - new:About has an Open source licenses entry that shows the licenses of the third-party software in the app (I2P, libtorrent, jlibtorrent and the libraries), with their full texts
 
 FrostWire 3.3.0 build 782 DEC/03/2026
   - update:Telluride, the video and audio extractor behind pasted links, is rewritten in Rust and replaces the embedded Python runtime: the app is about 38 MB smaller, starts faster because it no longer unpacks Python on first use, and a YouTube link resolves in about a second with much less memory

@@ -1,19 +1,20 @@
-# FrostWire 3.3.0 for Android: video search that feels instant
+# FrostWire 3.3.1 for Android: I2P torrents without another app
 
-**A much faster way to find the video behind a link.** Telluride is the engine FrostWire uses to work out what you can download from a link you paste or find in a search: videos from many video websites and social media websites that happen to contain media, and audio from music websites. We rewrote it as a small native program and it replaces the Python runtime that used to start inside the app. In practice a video link resolves in about a second, cloud video search no longer waits for a runtime to unpack itself, and the engine needs much less memory and does less work in the background, so it is easier on your battery. The app is also about 38 MB smaller.
+**FrostWire can now run its own I2P router.** I2P is a network that hides the address of the people who share a torrent from each other. Until now you had to install and set up a separate router app to use it. Now you can turn on "Built-in I2P router" in Settings, Torrent. It is off until you turn it on and it never starts by itself, because it uses battery and data while it runs. Give it a few minutes to connect the first time. A small label on the Transfers screen shows whether it is running. If you prefer your own router app, that still works.
 
-**Telluride is a video backup tool. Use it for your own videos and for videos that are in the public domain, under a Creative Commons license, or otherwise legal for you to download. Please read the [Legal section](https://github.com/frostwire/telluride#legal).**
+**You choose the networks of each torrent.** Set a torrent to Mixed, I2P only or Clearnet only when you add it, or later from its menu. An I2P only torrent never falls back to the normal internet: if I2P is not available it shows "Waiting for I2P", and it resumes by itself when I2P is back.
 
+**Video downloads that failed now work.** Many websites keep their videos on a server with a different name, and FrostWire refused to download from servers it did not know. It now accepts any server with a valid certificate, the way a web browser does. The links of a video website that had stopped working show their results again too.
 
-**More sites, fewer dead links.** Telluride now understands many more video websites and social media websites that happen to contain media by itself, next to the ones it already supported. It also tests the direct links it finds and only lists the ones the site really answers, so a result no longer fails with an error when you tap it. (Pages whose only working video is a stream still need the desktop app.)
-
-**Safer.** This release carries libtorrent 2.1.3 (jlibtorrent 2.1.3.0) with the security fixes made since 2.1.2: the IP filter now applies to WebRTC peers, a bug in the disk cache is fixed, and peer, tracker, DHT and web seed input is handled more carefully. A zip file with a crafted entry name can no longer write files outside the folder it is unpacked into.
+**Telluride, the engine that finds the videos behind links, is a video backup tool. Use it for your own videos and for videos that are in the public domain, under a Creative Commons license, or otherwise legal for you to download. Please read the [Legal section](https://github.com/frostwire/telluride#legal).**
 
 **Fixes you may notice**
 
-- Android 16 no longer kills FrostWire in the background after a long download or seeding session: the service now steps out of the foreground and stops first, and pauses your transfers afterwards.
-- A torrent you picked only some files of shows the right time remaining instead of "infinite".
-- Transfers paused by the Wi-Fi-only, data-saver or battery rules tell their trackers when they resume, so they find peers sooner.
-- The Files tab of a transfer with thousands of files opens quickly, and very large torrents list their files as you scroll.
-- Fewer crashes: the Transfers screen, the music player, the magnet and download dialogs, the music download confirmation and the ringtone, queue and playlist actions.
-- The DHT switch in the BitTorrent settings really turns DHT on and off, and AAC and Matroska audio files are recognized as audio.
+- Android 15 and later no longer kill FrostWire after six hours in the background. FrostWire stops its background work by itself after five and a half hours, and your transfers resume when you open the app.
+- The music screens no longer crash when you swipe with more than one finger.
+- Tapping Play in the Files tab of a transfer no longer freezes the app.
+- FrostWire no longer gives up while starting in the background when the phone is slow to save its settings.
+- Update checks are verified with your phone's trusted certificates, so nobody on your network can tamper with them.
+- This release carries jlibtorrent 2.1.3.4, with OpenSSL 4.1.1 and fixes for crashes when a torrent is removed.
+
+**Also new:** "Send Feedback" in the menu opens a post to @frostwire on X, where we read and answer it, and the About screen lists the licenses of the open source software in the app.
