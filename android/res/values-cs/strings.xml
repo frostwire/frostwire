@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">Pozastaveno: router I2P není dostupný. Zkontrolujte jeho adresu v nastavení I2P.</string>
     <string name="i2p_network_choice_note">Torrenty nastavené na pouze I2P nebo pouze běžný internet si ponechávají vlastní síť, bez ohledu na nastavení smíšeného režimu zde.</string>
     <string name="i2p_advanced_settings">Pokročilé nastavení tunelů</string>
+    <string name="i2p_other_router_app">Jiná aplikace směrovače I2P</string>
     <string name="i2p_inbound_quantity">Příchozí tunely</string>
     <string name="i2p_inbound_quantity_summary">Počet příchozích tunelů [1-16] (více = větší anonymita, pomalejší)</string>
     <string name="i2p_outbound_quantity">Odchozí tunely</string>
