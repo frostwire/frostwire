@@ -402,34 +402,31 @@ public final class ThemeMediator {
   }
 
   private static void installFlatDarkLafDefaults() {
-    ColorUIResource reallyDark = new ColorUIResource(APP_REALLY_DARK_COLOR);
     installFlatControls(true);
-    UIManager.put("Table.background", reallyDark);
-    UIManager.put("Table.alternateRowColor", reallyDark);
-    // text fields should always have white background
-    ColorUIResource white = new ColorUIResource(Color.WHITE);
-    UIManager.put("TextField.background", white);
-    // FlatLaf Dark normally assumes a dark field. Our white fields need dark text and caret.
+    // Developer defaults survive a look-and-feel switch. Keep this palette local to FlatDarkLaf.
     UIDefaults defaults = UIManager.getLookAndFeelDefaults();
-    defaults.put("TextField.foreground", SkinColors.TEXT_FONT_FOREGROUND_COLOR);
-    defaults.put("TextField.caretForeground", SkinColors.TEXT_FONT_FOREGROUND_COLOR);
-    UIManager.put("TextPane.background", white);
-    UIManager.put("EditorPane.background", white);
-
-    // Delete dialog buttons background gets fixed with this
-    UIManager.put("OptionPane.background", reallyDark);
-
-    // everything that is a JPanel will now be dark:
-    UIManager.put("Panel.background", reallyDark);
-    // any JScrollPane border / background:
-    UIManager.put("ScrollPane.background", reallyDark);
-    // the viewport inside the scroll-pane:
-    UIManager.put("Viewport.background", reallyDark);
-
-    // all JToggleButtons get this bg:
-    UIManager.put("ToggleButton.background", reallyDark);
-    // when they are "selected":
-    UIManager.put("ToggleButton.select", reallyDark.darker());
+    Color base = new ColorUIResource(APP_REALLY_DARK_COLOR);
+    Color surface = new ColorUIResource(0x20272E);
+    Color selection = new ColorUIResource(0x2F4A5C);
+    defaults.put("Panel.background", base);
+    defaults.put("OptionPane.background", base);
+    defaults.put("ScrollPane.background", base);
+    defaults.put("Viewport.background", base);
+    defaults.put("Table.background", surface);
+    defaults.put("Table.foreground", new ColorUIResource(0xE3EFF7));
+    defaults.put("Table.alternateRowColor", new ColorUIResource(0x242C34));
+    defaults.put("Table.selectionBackground", selection);
+    defaults.put("Table.selectionForeground", new ColorUIResource(Color.WHITE));
+    defaults.put("ToggleButton.background", surface);
+    defaults.put("ToggleButton.select", selection);
+    defaults.put("ToggleButton.selectedBackground", selection);
+    // FrostWire keeps white editing surfaces in both FlatLaf themes.
+    Color white = new ColorUIResource(Color.WHITE);
+    for (String type : new String[] {"TextField", "TextPane", "EditorPane"}) {
+      defaults.put(type + ".background", white);
+      defaults.put(type + ".foreground", SkinColors.TEXT_FONT_FOREGROUND_COLOR);
+      defaults.put(type + ".caretForeground", SkinColors.TEXT_FONT_FOREGROUND_COLOR);
+    }
 
     // Restore search field defaults for dark theme to match default LAF
     installSearchFieldDefaults();
@@ -464,13 +461,11 @@ public final class ThemeMediator {
 
   private static void installFlatLightLafDefaults() {
     installFlatControls(false);
-    // text fields should always have white background
-    ColorUIResource white = new ColorUIResource(Color.WHITE);
-    UIManager.put("TextField.background", white);
-    UIManager.put("TextPane.background", white);
-    UIManager.put("EditorPane.background", white);
-    // Reset label background to transparent (don't override FlatLaf's default)
-    UIManager.put("Label.background", null);
+    UIDefaults defaults = UIManager.getLookAndFeelDefaults();
+    Color white = new ColorUIResource(Color.WHITE);
+    defaults.put("TextField.background", white);
+    defaults.put("TextPane.background", white);
+    defaults.put("EditorPane.background", white);
     installSearchFieldDefaults();
   }
 

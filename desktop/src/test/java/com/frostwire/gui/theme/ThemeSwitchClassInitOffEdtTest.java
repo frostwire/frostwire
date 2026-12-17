@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -135,6 +136,42 @@ public class ThemeSwitchClassInitOffEdtTest {
   static final class DelegateProbe {
     public static void main(String[] args) {
       ThemeSwitcher.initializeLookAndFeelClasses(ThemeMediator.ThemeEnum.DARK_FLAT_LAF);
+    }
+  }
+
+  @Test
+  void darkDefaultsDoNotLeakIntoLightTheme() throws Exception {
+    Process probe =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djava.awt.headless=true",
+                "-cp",
+                System.getProperty("java.class.path"),
+                PaletteProbe.class.getName())
+            .inheritIO()
+            .start();
+    try {
+      assertTrue(probe.waitFor(60, TimeUnit.SECONDS), "theme switch timed out");
+      assertEquals(0, probe.exitValue());
+    } finally {
+      probe.destroyForcibly();
+    }
+  }
+
+  // Isolate global Swing state from the rest of the desktop tests.
+  static final class PaletteProbe {
+    public static void main(String[] args) {
+      ThemeMediator.loadFlatLightLafTheme();
+      var panel = UIManager.getColor("Panel.background");
+      var table = UIManager.getColor("Table.background");
+      ThemeMediator.loadFlatDarkLafTheme();
+      assertFalse(panel.equals(UIManager.getColor("Panel.background")));
+      assertFalse(
+          UIManager.getColor("Table.background")
+              .equals(UIManager.getColor("Table.alternateRowColor")));
+      ThemeMediator.loadFlatLightLafTheme();
+      assertEquals(panel, UIManager.getColor("Panel.background"));
+      assertEquals(table, UIManager.getColor("Table.background"));
     }
   }
 
