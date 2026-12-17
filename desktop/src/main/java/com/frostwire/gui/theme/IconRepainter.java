@@ -58,7 +58,7 @@ public class IconRepainter {
   /**
    * Returns {@code original} brightened by {@code scaleFactor}, filtered once per icon and factor.
    */
-  static Icon brighten(Icon original, float scaleFactor) {
+  public static Icon brighten(Icon original, float scaleFactor) {
     Map<Float, Icon> copies = BRIGHTENED.computeIfAbsent(original, k -> new ConcurrentHashMap<>());
     return copies.computeIfAbsent(scaleFactor, f -> filter(original, f));
   }

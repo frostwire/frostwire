@@ -42,6 +42,21 @@ class SearchMediaTypeTabTest {
   }
 
   @Test
+  void aChangingResultCountKeepsTheMediaTypeAccessible() throws Exception {
+    SchemaBox box = newBox();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var audio = box.buttonFor(AUDIO);
+          audio.setText("123");
+          org.junit.jupiter.api.Assertions.assertEquals(
+              AUDIO.getName(), audio.getAccessibleContext().getAccessibleName());
+          box.resetCounters();
+          org.junit.jupiter.api.Assertions.assertEquals(
+              AUDIO.getName(), audio.getAccessibleContext().getAccessibleName());
+        });
+  }
+
+  @Test
   void aSearchOpensOnTorrentsUntilATabIsClicked() throws Exception {
     SearchSettings.LAST_MEDIA_TYPE_CLICKED.revertToDefault();
     assertTrue(newBox().buttonFor(TORRENTS).isSelected());

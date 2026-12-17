@@ -18,7 +18,7 @@
 
 package com.limegroup.gnutella.gui.search;
 
-import com.frostwire.gui.theme.AbstractSkinPainter;
+import com.frostwire.gui.theme.IconRepainter;
 import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.ImageManipulator;
@@ -33,8 +33,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.*;
-import javax.swing.plaf.synth.SynthContext;
-import javax.swing.plaf.synth.SynthRadioButtonUI;
 import net.miginfocom.swing.MigLayout;
 
 /** A group of radio buttons for each schema. */
@@ -52,11 +50,8 @@ public final class SchemaBox extends JPanel {
     this.tooltipPlaceHolders = new HashMap<>();
     setLayout(new BorderLayout());
     addSchemas();
-    setBorder(BorderFactory.createEmptyBorder(3, 4, 0, 0));
-    Dimension dim = new Dimension(10, 30);
-    setPreferredSize(dim);
-    setMinimumSize(dim);
-    setMaximumSize(new Dimension(100000, 30));
+    setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 4));
+    setOpaque(false);
   }
 
   private static String safeTooltipFormat(String str, String val) {
@@ -131,6 +126,7 @@ public final class SchemaBox extends JPanel {
       if (icon != null) {
         ImageManipulator.darken(icon);
         ImageManipulator.brighten(icon);
+        IconRepainter.brighten(icon, 3f);
       }
     }
   }
@@ -138,11 +134,8 @@ public final class SchemaBox extends JPanel {
   /** Adds the given schemas as radio buttons. */
   private void addSchemas() {
     NamedMediaType nmt;
-    JPanel panel = new JPanel(new MigLayout("insets 0, fillx"));
-    Dimension dim = new Dimension(400, 30);
-    panel.setPreferredSize(dim);
-    panel.setMinimumSize(dim);
-    panel.setMaximumSize(new Dimension(100000, 30));
+    JPanel panel = new JPanel(new MigLayout("insets 0, gap 4, hidemode 3"));
+    panel.setOpaque(false);
     // Then add 'Audio'
     nmt = NamedMediaType.getFromDescription(MediaType.SCHEMA_AUDIO);
     tooltipPlaceHolders.put(
@@ -179,45 +172,22 @@ public final class SchemaBox extends JPanel {
     add(panel, BorderLayout.LINE_START);
   }
 
-  /**
-   * Adds the given NamedMediaType.
-   *
-   * <p>Marks the 'Any Type' as selected.
-   */
   private void addMediaType(JPanel panel, NamedMediaType type, String toolTip) {
     Icon icon = type.getIcon();
-    Icon disabledIcon = null;
-    Icon rolloverIcon = null;
-    JToggleButton button = new CounterButton("0");
-    if (icon != null) {
-      disabledIcon = ImageManipulator.darken(icon);
-      rolloverIcon = ImageManipulator.brighten(icon);
-    }
-    button.setIcon(disabledIcon);
-    button.setRolloverIcon(rolloverIcon);
-    button.setRolloverSelectedIcon(rolloverIcon);
-    button.setPressedIcon(rolloverIcon);
-    button.setSelectedIcon(rolloverIcon); // use the right icon here
+    JToggleButton button = new CounterButton("0", icon);
+    button.getAccessibleContext().setAccessibleName(type.getName());
     button.setBorderPainted(false);
     button.setFocusPainted(false);
     button.setContentAreaFilled(false);
-    button.setMargin(new Insets(4, 6, 4, 6));
-    // Dimension d = new Dimension(60, 20);
-    // button.setPreferredSize(d);
-    // button.setMinimumSize(d);
+    button.setBorder(BorderFactory.createEmptyBorder(4, 9, 4, 9));
+    button.setHorizontalAlignment(SwingConstants.CENTER);
+    button.setIconTextGap(7);
     button.setOpaque(false);
     if (toolTip != null) {
       button.setToolTipText(toolTip);
     }
     buttonGroup.add(button);
-    // Install custom Synth UI only if Synth L&F is active
-    if (UIManager.getLookAndFeel() instanceof javax.swing.plaf.synth.SynthLookAndFeel) {
-      button.setUI(new SchemaButtonUI(button));
-    } else {
-      // Use default UI for current LookAndFeel
-      button.updateUI();
-    }
-    panel.add(button);
+    panel.add(button, "wmin 60, hmin 30");
     button.addActionListener(new SchemaButtonActionListener(type));
     button.setSelected(isMediaTypeSelected(type));
     buttonsMap.put(type, button);
@@ -301,28 +271,6 @@ public final class SchemaBox extends JPanel {
     buttonsMap.get(NamedMediaType.getFromMediaType(MediaType.getVideoMediaType())).setVisible(true);
   }
 
-  private static final class SchemaButtonBackgroundPainter extends AbstractSkinPainter {
-    private static final Color STROKE = new Color(161, 195, 214);
-    private static final Color LIGHT = new Color(203, 224, 236);
-    private static final Color DARK = new Color(182, 206, 220);
-    private static final Color[] BACKGROUND = new Color[] {LIGHT, DARK};
-
-    @Override
-    protected void doPaint(
-        Graphics2D g, JComponent c, int width, int height, Object[] extendedCacheKeys) {
-      int w = width - 2;
-      int h = height - 1;
-      if (testValid(0, 0, w, h)) {
-        Shape s = shapeGenerator.createRectangle(0, 0, w, h);
-        Paint background = createVerticalGradient(s, BACKGROUND);
-        g.setPaint(background);
-        g.fill(s);
-        g.setPaint(STROKE);
-        g.draw(s);
-      }
-    }
-  }
-
   /**
    * A media type button whose result counter goes up with each search result. The count only asks
    * for a layout when its new digits change the button's size (frostwire/frostwire#1342).
@@ -331,8 +279,52 @@ public final class SchemaBox extends JPanel {
     /** Null while JRadioButton's constructor runs. */
     private final SizeStableRevalidation revalidation = new SizeStableRevalidation();
 
+    private static final Color DARK_TINT = new Color(0x304B60);
+    private static final Color LIGHT_TINT = new Color(0xDCEEF9);
+    private static final Color DARK_ACCENT = new Color(0x77DFFF);
+    private static final Color LIGHT_ACCENT = new Color(0x1674B3);
+
+    @Override
+    protected void paintComponent(Graphics g) {
+      if (isSelected() || getModel().isRollover() || isFocusOwner()) {
+        boolean dark = getBackground().getGreen() < 128;
+        g.setColor(dark ? DARK_TINT : LIGHT_TINT);
+        g.fillRect(0, 0, getWidth(), getHeight());
+        if (isSelected() || isFocusOwner()) {
+          g.setColor(dark ? DARK_ACCENT : LIGHT_ACCENT);
+          g.fillRect(0, getHeight() - 3, getWidth(), 3);
+        }
+      }
+      super.paintComponent(g);
+    }
+
+    private final Icon source;
+
     CounterButton(String count) {
+      this(count, null);
+    }
+
+    CounterButton(String count, Icon icon) {
       super(count);
+      source = icon;
+      installIcons();
+    }
+
+    @Override
+    public void updateUI() {
+      super.updateUI();
+      installIcons();
+    }
+
+    private void installIcons() {
+      if (source == null) return;
+      boolean dark = UIManager.getColor("Panel.background").getGreen() < 128;
+      Icon active = dark ? IconRepainter.brighten(source, 3f) : ImageManipulator.brighten(source);
+      setIcon(dark ? active : ImageManipulator.darken(source));
+      setRolloverIcon(active);
+      setRolloverSelectedIcon(active);
+      setPressedIcon(active);
+      setSelectedIcon(active);
     }
 
     @Override
@@ -349,25 +341,6 @@ public final class SchemaBox extends JPanel {
       if (revalidation == null || revalidation.allowsRevalidate(this)) {
         super.revalidate();
       }
-    }
-  }
-
-  private static final class SchemaButtonUI extends SynthRadioButtonUI {
-    final SchemaButtonBackgroundPainter backgroundPainter;
-    private final JToggleButton button;
-
-    SchemaButtonUI(JToggleButton button) {
-      this.button = button;
-      this.backgroundPainter = new SchemaButtonBackgroundPainter();
-    }
-
-    @Override
-    protected void paint(SynthContext context, Graphics g) {
-      if (button.isSelected()) {
-        backgroundPainter.doPaint(
-            (Graphics2D) g, button, button.getWidth(), button.getHeight(), null);
-      }
-      super.paint(context, g);
     }
   }
 
