@@ -1405,6 +1405,8 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.GUIUtilsDateFormatWarmUpTest"
         includeTestsMatching "com.limegroup.gnutella.gui.FileChooserLastDirectoryTest"
         includeTestsMatching "com.limegroup.gnutella.gui.StatusLineSeedingToolTipTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.StatusLineIndicatorTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.StatusGlyphTest"
         includeTestsMatching "com.limegroup.gnutella.gui.DonationButtonsTest"
         includeTestsMatching "com.limegroup.gnutella.gui.actions.OpenUrlSearchActionTest"
         includeTestsMatching "com.limegroup.gnutella.gui.SplashWindowFailedInitializeTest"

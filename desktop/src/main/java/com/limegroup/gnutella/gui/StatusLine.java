@@ -18,16 +18,20 @@
 
 package com.limegroup.gnutella.gui;
 
+import com.formdev.flatlaf.FlatLaf;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.gui.bittorrent.BTDownloadMediator;
 import com.frostwire.gui.theme.IconRepainter;
 import com.frostwire.gui.theme.SkinCheckBoxMenuItem;
 import com.frostwire.gui.theme.SkinPopupMenu;
+import com.frostwire.gui.theme.ThemeMediator;
 import com.frostwire.gui.theme.ToolTipText;
+import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.actions.LimeAction;
 import com.limegroup.gnutella.gui.options.OptionsConstructor;
 import com.limegroup.gnutella.gui.options.OptionsMediator;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
+import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.gui.util.SwingDebouncer;
 import com.limegroup.gnutella.settings.ApplicationSettings;
 import com.limegroup.gnutella.settings.SharingSettings;
@@ -35,6 +39,7 @@ import com.limegroup.gnutella.settings.StatusBarSettings;
 import java.awt.*;
 import java.awt.event.*;
 import javax.swing.*;
+import javax.swing.border.Border;
 import org.limewire.setting.BooleanSetting;
 
 /**
@@ -42,6 +47,8 @@ import org.limewire.setting.BooleanSetting;
  * status and the media player.
  */
 public final class StatusLine {
+  private static final Logger LOG = Logger.getLogger(StatusLine.class);
+
   /** Quiet period after the last window resize event before the bar is rebuilt. */
   private static final int RESIZE_REFRESH_DELAY_MS = 200;
 
@@ -171,10 +178,36 @@ public final class StatusLine {
 
   private boolean previousSeedingStatus;
 
+  /**
+   * The indicator glyphs, see {@link StatusGlyph#rasterize()}, or null until a worker has drawn
+   * them; until then the preloaded theme images show. EDT only.
+   */
+  private Icon[][] glyphs;
+
+  /** The quality and DHT node count the meter shows, -1 before its first update. EDT only. */
+  private int shownQuality = -1;
+
+  private long shownDhtNodes = -1;
+
+  /** The last firewall reading, null until the engine has answered. EDT only. */
+  private Boolean shownNotFirewalled;
+
   /** Creates a new status line in the disconnected state. */
   StatusLine() {
     // Create the BAR panel immediately so it can be added to the layout
     getComponent();
+    // Draw the indicator glyphs on a worker, never on the EDT; the theme images show meanwhile.
+    DesktopParallelExecutor.execute(
+        () -> {
+          final Icon[][] icons;
+          try {
+            icons = StatusGlyph.rasterize();
+          } catch (RuntimeException e) {
+            LOG.warn("Could not draw the status bar glyphs, keeping the theme images", e);
+            return;
+          }
+          SwingUtilities.invokeLater(() -> applyGlyphs(icons));
+        });
 
     // Defer all expensive initialization to avoid EDT violation
     // StatusLine initialization triggers >2 second EDT blocking during startup
@@ -319,13 +352,37 @@ public final class StatusLine {
   private void createSeedingStatusLabel() {
     seedingStatusButton =
         new IconButton("", "SEEDING", true) {
+          /** Widest width asked for so far, see {@link SteadyLabel}. */
+          private int widest;
+
           @Override
           public String getToolTipText() {
             return seedingToolTipText(SharingSettings.SEED_FINISHED_TORRENTS.getValue());
           }
+
+          @Override
+          public Dimension getPreferredSize() {
+            Dimension size = super.getPreferredSize();
+            widest = Math.max(widest, size.width);
+            size.width = widest;
+            return size;
+          }
+
+          /**
+           * A theme switch or the Small Icons toggle puts IconButton's mapped SEEDING icon back:
+           * show the current state's icon and rollover again. JButton's constructor calls this
+           * before the button is assigned, when there is no state to show yet.
+           */
+          @Override
+          public void updateUI() {
+            super.updateUI();
+            if (seedingStatusButton == this) {
+              showSeedingIcon(previousSeedingStatus);
+            }
+          }
         };
     seedingStatusButton.setText(I18n.tr("Not Seeding")); // Default text
-    seedingStatusButton.setIcon(GUIMediator.getThemeImage("not_seeding_small")); // Default icon
+    showSeedingIcon(false); // after setText, which puts the button's mapped icon back
     previousSeedingStatus = false; // Set default value
     seedingStatusButton.addActionListener(
         e ->
@@ -490,27 +547,80 @@ public final class StatusLine {
   private static final int DIVIDER_WIDTH = 2;
   private static final Color DIVIDER = new Color(128, 149, 166, 104);
 
+  /** The dark theme's divider: the light themes' slate disappears into its background. */
+  private static final Color DARK_DIVIDER = new Color(255, 255, 255, 46);
+
+  /** Borders are stateless, so every divider of a theme shares one: refresh() builds several. */
+  private static final Border DIVIDER_LINE = BorderFactory.createMatteBorder(0, 1, 0, 0, DIVIDER);
+
+  private static final Border DARK_DIVIDER_LINE =
+      BorderFactory.createMatteBorder(0, 1, 0, 0, DARK_DIVIDER);
+
+  /** The divider color for the light themes (default and FlatLaf Light) or the dark one. */
+  static Color dividerColor(boolean dark) {
+    return dark ? DARK_DIVIDER : DIVIDER;
+  }
+
+  /** The bar's top line in the divider color with its padding, one per theme like the dividers. */
+  private static final Border STATUS_PANEL_BORDER = statusPanelBorder(DIVIDER);
+
+  private static final Border DARK_STATUS_PANEL_BORDER = statusPanelBorder(DARK_DIVIDER);
+
+  private static Border statusPanelBorder(Color line) {
+    return BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(1, 0, 0, 0, line),
+        BorderFactory.createEmptyBorder(2, 0, 2, 0));
+  }
+
+  /**
+   * Whether the installed look and feel is dark. A theme switch updates the components' UI before
+   * {@link ThemeMediator#getCurrentTheme()} names the new theme, so this asks the look and feel.
+   */
+  static boolean darkUi() {
+    return FlatLaf.isLafDark();
+  }
+
+  static Border dividerLine(boolean dark) {
+    return dark ? DARK_DIVIDER_LINE : DIVIDER_LINE;
+  }
+
+  static Border statusPanelBorder(boolean dark) {
+    return dark ? DARK_STATUS_PANEL_BORDER : STATUS_PANEL_BORDER;
+  }
+
   static Component createSeparator() {
+    return createSeparator(darkUi());
+  }
+
+  static Component createSeparator(boolean dark) {
     // Preserve the width used by refresh() when fitting indicators into a narrow window.
     Dimension size = new Dimension(DIVIDER_WIDTH, 18);
     Box.Filler divider = new Box.Filler(size, size, size);
-    divider.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, DIVIDER));
+    divider.setBorder(dividerLine(dark));
     return divider;
   }
 
-  static JPanel createStatusPanel() {
-    JPanel panel = new JPanel(new GridBagLayout());
-    panel.setBorder(
-        BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(1, 0, 0, 0, DIVIDER),
-            BorderFactory.createEmptyBorder(2, 0, 2, 0)));
-    return panel;
+  /**
+   * Gives the bar's top line and the dividers it holds the {@code dark} or light color. Struts and
+   * indicators are left alone; nothing is added or removed, so no layout follows.
+   */
+  static void retint(JComponent bar, boolean dark) {
+    bar.setBorder(statusPanelBorder(dark));
+    Border line = dividerLine(dark);
+    for (Component c : bar.getComponents()) {
+      if (c instanceof Box.Filler divider) {
+        Border border = divider.getBorder();
+        if (border == DIVIDER_LINE || border == DARK_DIVIDER_LINE) {
+          divider.setBorder(line);
+        }
+      }
+    }
   }
 
   /** Sets up connectionQualityMeter's icons - defers image loading to avoid EDT blocking */
   private void createConnectionQualityPanel() {
     // Create the label first without images to avoid EDT blocking
-    connectionQualityMeter = new JLabel();
+    connectionQualityMeter = new SteadyLabel(null);
     connectionQualityMeter.setOpaque(false);
     connectionQualityMeter.setMinimumSize(new Dimension(34, 20));
     connectionQualityMeter.setMaximumSize(new Dimension(90, 30));
@@ -541,12 +651,8 @@ public final class StatusLine {
 
   /** _lwsStatus = new JLabel(); Sets up the 'Bandwidth Usage' label. */
   private void createBandwidthLabel() {
-    // Load icons (this was deferred to avoid EDT blocking with file I/O)
-    ImageIcon downloadIcon =
-        (ImageIcon)
-            IconRepainter.brightenIfDarkTheme(GUIMediator.getThemeImage("downloading_small"));
-    ImageIcon uploadIcon =
-        (ImageIcon) IconRepainter.brightenIfDarkTheme(GUIMediator.getThemeImage("uploading_small"));
+    Icon downloadIcon = bandwidthIcon(true);
+    Icon uploadIcon = bandwidthIcon(false);
 
     // Update existing placeholder labels with real icons
     if (bandwidthUsageDown != null) {
@@ -714,30 +820,23 @@ public final class StatusLine {
 
     // Only update if there's a change in the seeding status
     if (seedingStatus != previousSeedingStatus) {
-      // Update the label text and icon
-      String newText = seedingStatus ? I18n.tr("Seeding") : I18n.tr("Not Seeding");
-      ImageIcon newIcon =
-          seedingStatus
-              ? GUIMediator.getThemeImage("seeding_small")
-              : GUIMediator.getThemeImage("not_seeding_small");
-      newIcon = (ImageIcon) IconRepainter.brightenIfDarkTheme(newIcon);
-
-      // Avoid flicker by checking if the content is already the same
-      if (seedingStatusButton.getText() != null && !seedingStatusButton.getText().equals(newText)) {
-        seedingStatusButton.setText(newText);
-      }
-
-      if (seedingStatusButton.getIcon() != null && !seedingStatusButton.getIcon().equals(newIcon)) {
-        seedingStatusButton.setIcon(newIcon);
-      }
-
-      // Force a re-layout of the component to ensure proper sizing
-      seedingStatusButton.revalidate();
-      seedingStatusButton.repaint();
-
-      // Update previous seeding status
+      // setText and setIcon revalidate and repaint the button when the value changes
+      seedingStatusButton.setText(seedingStatus ? I18n.tr("Seeding") : I18n.tr("Not Seeding"));
+      // IconButton.setText puts its mapped icon back, so the state's icon goes after it
+      showSeedingIcon(seedingStatus);
       previousSeedingStatus = seedingStatus;
     }
+  }
+
+  /** Shows the seeding state's icon, also on hover: IconButton's rollover is the mapped icon. */
+  private void showSeedingIcon(boolean seeding) {
+    Icon icon =
+        glyphs != null
+            ? glyph(seeding ? StatusGlyph.SEEDING : StatusGlyph.NOT_SEEDING)
+            : IconRepainter.brightenIfDarkTheme(
+                GUIMediator.getThemeImage(seeding ? "seeding_small" : "not_seeding_small"));
+    seedingStatusButton.setIcon(icon);
+    seedingStatusButton.setRolloverIcon(icon);
   }
 
   /** Updates the status text. */
@@ -749,13 +848,17 @@ public final class StatusLine {
 
   /** Updates the firewall text. */
   private void updateFirewallLabel(boolean notFirewalled) {
+    shownNotFirewalled = notFirewalled;
     String iconName = "firewall";
     String tooltip = I18n.tr("FrostWire has detected a firewall");
     if (notFirewalled) {
       iconName = "firewall_no";
       tooltip = I18n.tr("FrostWire has not detected a firewall");
     }
-    firewallStatus.setIcon(IconRepainter.brightenIfDarkTheme(GUIMediator.getThemeImage(iconName)));
+    firewallStatus.setIcon(
+        glyphs != null
+            ? glyph(notFirewalled ? StatusGlyph.NOT_FIREWALLED : StatusGlyph.FIREWALLED)
+            : IconRepainter.brightenIfDarkTheme(GUIMediator.getThemeImage(iconName)));
     firewallStatus.setToolTipText(tooltip);
   }
 
@@ -825,24 +928,92 @@ public final class StatusLine {
           GUIMediator.getThemeImage("connect_small_0");
       _connectionQualityMeterIcons[StatusLine.STATUS_TURBOCHARGED] =
           GUIMediator.getThemeImage("connect_small_6");
-      // Trigger UI refresh to display the newly loaded icons
-      if (connectionQualityMeter != null) {
-        connectionQualityMeter.revalidate();
-        connectionQualityMeter.repaint();
+      // setConnectionQuality() skips unchanged readings: show the loaded icon for the current one
+      if (connectionQualityMeter != null && shownQuality >= 0) {
+        connectionQualityMeter.setIcon(connectionIcon(shownQuality));
       }
-    } catch (Exception e) {
-      // Log error but don't crash if theme loading fails
-      e.printStackTrace();
+    } catch (RuntimeException e) {
+      LOG.warn("Could not load the connection quality icons", e);
     }
   }
 
-  /** Alters the displayed connection quality. */
+  /**
+   * Switches the indicators to the glyphs drawn off the EDT. Labels not built yet pick the glyphs
+   * up when they are; the rest show them from their current reading. EDT only.
+   */
+  private void applyGlyphs(Icon[][] icons) {
+    glyphs = icons;
+    showIcons();
+  }
+
+  /**
+   * The look and feel changed (theme switch): gives the top line, the dividers and every indicator
+   * the new theme's colors, from the cached glyphs or theme images. Indicators the bar does not
+   * show right now are included, so refresh() adds them back in the right colors. EDT only.
+   */
+  private void applyTheme() {
+    retint(BAR, darkUi());
+    showIcons();
+  }
+
+  /** Shows each built indicator's icon for its current reading and the current theme. */
+  private void showIcons() {
+    if (bandwidthUsageDown != null) {
+      bandwidthUsageDown.setIcon(bandwidthIcon(true));
+    }
+    if (bandwidthUsageUp != null) {
+      bandwidthUsageUp.setIcon(bandwidthIcon(false));
+    }
+    if (connectionQualityMeter != null && shownQuality >= 0) {
+      connectionQualityMeter.setIcon(connectionIcon(shownQuality));
+    }
+    if (firewallStatus != null && shownNotFirewalled != null) {
+      updateFirewallLabel(shownNotFirewalled);
+    }
+    if (seedingStatusButton != null) {
+      showSeedingIcon(previousSeedingStatus);
+    }
+  }
+
+  /** The glyph's variant for the current theme. Only once {@link #glyphs} is set. */
+  private Icon glyph(StatusGlyph glyph) {
+    return glyphs[darkUi() ? 1 : 0][glyph.ordinal()];
+  }
+
+  /** The glyphs if they are drawn already, else the theme images the startup preload cached. */
+  private Icon bandwidthIcon(boolean down) {
+    if (glyphs != null) {
+      return glyph(down ? StatusGlyph.DOWNLOAD : StatusGlyph.UPLOAD);
+    }
+    return IconRepainter.brightenIfDarkTheme(
+        GUIMediator.getThemeImage(down ? "downloading_small" : "uploading_small"));
+  }
+
+  /** The meter's icon for {@code quality}; null until its theme image or glyph is loaded. */
+  private Icon connectionIcon(int quality) {
+    if (glyphs != null) {
+      return glyph(
+          quality == STATUS_DISCONNECTED ? StatusGlyph.DISCONNECTED : StatusGlyph.CONNECTED);
+    }
+    return _connectionQualityMeterIcons[quality];
+  }
+
+  /**
+   * Alters the displayed connection quality. GUIMediator calls it every second; an unchanged
+   * reading changes nothing, so it returns before building the tooltip.
+   */
   void setConnectionQuality(int quality) {
     // make sure we don't go over our bounds.
     if (quality >= _connectionQualityMeterIcons.length) {
       quality = _connectionQualityMeterIcons.length - 1;
     }
-    connectionQualityMeter.setIcon(_connectionQualityMeterIcons[quality]);
+    long dhtNodes = dhtNodesIfEngineReady();
+    if (quality == shownQuality && dhtNodes == shownDhtNodes) {
+      return;
+    }
+    shownQuality = quality;
+    shownDhtNodes = dhtNodes;
+    connectionQualityMeter.setIcon(connectionIcon(quality));
     String status = null;
     String tip = null;
     switch (quality) {
@@ -855,7 +1026,6 @@ public final class StatusLine {
         tip = I18n.tr("Your connection to the network is extremely strong");
         break;
     }
-    long dhtNodes = dhtNodesIfEngineReady();
     if (dhtNodes > 0) {
       String updatedToolTip = tip + ". (DHT: " + dhtNodes + " " + I18n.tr("nodes") + ")";
       connectionQualityMeter.setToolTipText(updatedToolTip);
@@ -882,7 +1052,21 @@ public final class StatusLine {
    */
   public JComponent getComponent() {
     if (BAR == null) {
-      BAR = createStatusPanel();
+      BAR =
+          new JPanel(new GridBagLayout()) {
+            /**
+             * A theme switch updates the bar before its children: recolor what it drew in the old
+             * theme. JPanel's constructor calls this before the bar is assigned.
+             */
+            @Override
+            public void updateUI() {
+              super.updateUI();
+              if (BAR == this) {
+                applyTheme();
+              }
+            }
+          };
+      BAR.setBorder(statusPanelBorder(darkUi()));
     }
     return BAR;
   }
@@ -1042,9 +1226,38 @@ public final class StatusLine {
         new String[] {I18n.tr("Total Upstream:"), totalUp});
   }
 
-  /** Bandwidth labels: their text changes every second, see {@link SizeStableLabel}. */
-  private class LazyTooltip extends SizeStableLabel {
-    LazyTooltip(ImageIcon icon) {
+  /**
+   * A status label whose width never shrinks: a shorter reading ("0 @ 0 B/s" after "12 @ 1.4 MB/s",
+   * "Turbo-Charged" after "Disconnected") would otherwise shift every indicator to its right. The
+   * width it has needed is kept and the bar lays out again only when a reading needs more, see
+   * {@link SizeStableLabel}.
+   */
+  static class SteadyLabel extends SizeStableLabel {
+    /** Widest preferred width so far; 0 while JLabel's constructor runs. */
+    private int widest;
+
+    SteadyLabel(Icon icon) {
+      super(icon);
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+      Dimension size = super.getPreferredSize();
+      widest = Math.max(widest, size.width);
+      size.width = widest;
+      return size;
+    }
+
+    /** The UI's maximum is the unwidened preferred size; keep it in step for the layout. */
+    @Override
+    public Dimension getMaximumSize() {
+      return isMaximumSizeSet() ? super.getMaximumSize() : getPreferredSize();
+    }
+  }
+
+  /** Bandwidth labels: their text changes every second, see {@link SteadyLabel}. */
+  private class LazyTooltip extends SteadyLabel {
+    LazyTooltip(Icon icon) {
       super(icon);
       setOpaque(false);
       ToolTipManager.sharedInstance().registerComponent(this);

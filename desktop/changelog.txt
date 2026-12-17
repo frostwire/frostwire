@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:Status indicators now use high-resolution icons and stable speed labels. Seeding and connectivity indicators keep their colors when the theme changes.
    - update:The Library results count is vertically centered and aligned with the folder list.
    - update:Search results keep alternating rows and clearer sources and actions in dark mode. Seeds and Type have more room.
    - update:Search uses high-resolution Download, Details and Stop icons in both toolbar sizes.
