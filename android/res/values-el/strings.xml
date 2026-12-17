@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Χρησιμοποιήστε το TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Ρυθμίσεις I2P</string>
-    <string name="enable_i2p">Ενεργοποιήστε την υποστήριξη I2P</string>
-    <string name="enable_i2p_summary">Ανώνυμη torrenting μέσω του δικτύου I2P (απαιτείται η εκτέλεση του δρομολογητή I2P)</string>
+    <string name="enable_i2p">Ενεργοποίηση I2P</string>
+    <string name="enable_i2p_summary">Ανώνυμα torrent μέσω του δικτύου I2P (απαιτεί δρομολογητή I2P σε λειτουργία)</string>
     <string name="i2p_sam_bridge">Γέφυρα SAM</string>
-    <string name="i2p_sam_hostname">SAM Όνομα κεντρικού υπολογιστή</string>
-    <string name="i2p_sam_hostname_summary">I2P Διεύθυνση γέφυρας SAM</string>
+    <string name="i2p_sam_hostname">Όνομα κεντρικού υπολογιστή SAM</string>
+    <string name="i2p_sam_hostname_summary">Διεύθυνση της γέφυρας SAM του I2P</string>
     <string name="i2p_sam_port">Θύρα SAM</string>
-    <string name="i2p_sam_port_summary">I2P SAM θύρα γέφυρας (συνήθως 7656)</string>
+    <string name="i2p_sam_port_summary">Θύρα της γέφυρας SAM του I2P (συνήθως 7656)</string>
     <string name="i2p_allow_mixed">Να επιτρέπεται η μικτή λειτουργία</string>
-    <string name="i2p_allow_mixed_summary">Επιτρέψτε στα torrents I2P να συνδεθούν τόσο με το I2P όσο και με τα κανονικά peers (λιγότερο ανώνυμα)</string>
+    <string name="i2p_allow_mixed_summary">Τα torrent I2P συνδέονται τόσο με ομότιμους I2P όσο και με κανονικούς ομότιμους (λιγότερο ανώνυμα)</string>
     <string name="transfer_network">Δίκτυο</string>
     <string name="network_mixed">Μικτό</string>
     <string name="network_i2p_only">Μόνο I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">Σε αναμονή: το I2P είναι απενεργοποιημένο. Ενεργοποιήστε το στις ρυθμίσεις I2P.</string>
     <string name="network_hold_bridge">Σε αναμονή: ο δρομολογητής I2P δεν είναι προσβάσιμος. Ελέγξτε τη διεύθυνσή του στις ρυθμίσεις I2P.</string>
     <string name="i2p_network_choice_note">Τα torrents που έχουν οριστεί σε μόνο I2P ή μόνο κανονικό διαδίκτυο διατηρούν το δικό τους δίκτυο, ανεξάρτητα από τη ρύθμιση της μικτής λειτουργίας εδώ.</string>
-    <string name="i2p_advanced_settings">Προηγμένες ρυθμίσεις σήραγγας</string>
+    <string name="i2p_advanced_settings">Ρυθμίσεις σηράγγων για προχωρημένους</string>
     <string name="i2p_inbound_quantity">Εισερχόμενες σήραγγες</string>
-    <string name="i2p_inbound_quantity_summary">Αριθμός εισερχόμενων σηράγγων [1-16] (υψηλότερο = περισσότερη ανωνυμία, πιο αργή)</string>
+    <string name="i2p_inbound_quantity_summary">Αριθμός εισερχόμενων σηράγγων [1-16] (περισσότερες = πιο ανώνυμα, πιο αργά)</string>
     <string name="i2p_outbound_quantity">Εξερχόμενες σήραγγες</string>
-    <string name="i2p_outbound_quantity_summary">Αριθμός εξερχόμενων σηράγγων [1-16] (υψηλότερο = περισσότερη ανωνυμία, πιο αργή)</string>
-    <string name="i2p_inbound_length">Εισερχόμενοι λυκίσκοι</string>
-    <string name="i2p_inbound_length_summary">Πλήθος αναπήδησης για εισερχόμενες σήραγγες [0-7] (υψηλότερο = περισσότερη ανωνυμία, πιο αργή)</string>
-    <string name="i2p_outbound_length">Hop Hops1XB εξερχόμενες σήραγγες [0-7] (υψηλότερη = περισσότερη ανωνυμία, πιο αργή)</string>
-    <string name="i2p_outbound_length_summary">[αριθμός κατασκευής]</string>
+    <string name="i2p_outbound_quantity_summary">Αριθμός εξερχόμενων σηράγγων [1-16] (περισσότερες = πιο ανώνυμα, πιο αργά)</string>
+    <string name="i2p_inbound_length">Άλματα εισερχόμενων σηράγγων</string>
+    <string name="i2p_inbound_length_summary">Αριθμός αλμάτων σε κάθε εισερχόμενη σήραγγα [0-7] (περισσότερα = πιο ανώνυμα, πιο αργά)</string>
+    <string name="i2p_outbound_length">Άλματα εξερχόμενων σηράγγων</string>
+    <string name="i2p_outbound_length_summary">Αριθμός αλμάτων σε κάθε εξερχόμενη σήραγγα [0-7] (περισσότερα = πιο ανώνυμα, πιο αργά)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
