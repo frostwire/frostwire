@@ -157,15 +157,26 @@ public final class ButtonRow extends JPanel {
    *     LEFT_GLUE, RIGHT_GLUE, or NO_GLUE@param orientation
    */
   public ButtonRow(Action[] actions, int orientation, int glue) {
-    this(actions, orientation, glue, false);
+    this(actions, orientation, glue, Artwork.DEFAULT);
   }
 
   /** Use transfer artwork only here. The same MAGNET key elsewhere means sharing, not retry. */
   public static ButtonRow transferToolbar(Action[] actions) {
-    return new ButtonRow(actions, X_AXIS, NO_GLUE, true);
+    return new ButtonRow(actions, X_AXIS, NO_GLUE, Artwork.TRANSFERS);
   }
 
-  private ButtonRow(Action[] actions, int orientation, int glue, boolean transferToolbar) {
+  /** Use Library artwork only for the file actions row. */
+  public static ButtonRow libraryToolbar(Action[] actions) {
+    return new ButtonRow(actions, X_AXIS, NO_GLUE, Artwork.LIBRARY);
+  }
+
+  enum Artwork {
+    DEFAULT,
+    TRANSFERS,
+    LIBRARY
+  }
+
+  private ButtonRow(Action[] actions, int orientation, int glue, Artwork artwork) {
     BoxLayout bl = new BoxLayout(this, orientation);
     setLayout(bl);
     final int sepLength = Math.max(0, actions.length - 1);
@@ -173,7 +184,7 @@ public final class ButtonRow extends JPanel {
     Component[] separators = new Component[sepLength];
     for (int i = 0; i < actions.length; i++) {
       if (actions[i].getValue(LimeAction.ICON_NAME) != null) {
-        _buttons[i] = new IconButton(actions[i], transferToolbar);
+        _buttons[i] = new IconButton(actions[i], artwork);
       } else {
         _buttons[i] = new JButton(actions[i]);
       }

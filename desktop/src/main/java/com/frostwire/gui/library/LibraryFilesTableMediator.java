@@ -180,7 +180,7 @@ public final class LibraryFilesTableMediator
     TABLE = new LimeJTable(DATA_MODEL);
     Action[] aa =
         new Action[] {LAUNCH_ACTION, OPEN_IN_FOLDER_ACTION, SEND_TO_FRIEND_ACTION, DELETE_ACTION};
-    BUTTON_ROW = new ButtonRow(aa, ButtonRow.X_AXIS, ButtonRow.NO_GLUE);
+    BUTTON_ROW = ButtonRow.libraryToolbar(aa);
   }
 
   // inherit doc comment

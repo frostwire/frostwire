@@ -16,6 +16,8 @@ enum DesktopGlyph {
   RETRY,
   FOLDER,
   REMOVE,
+  LAUNCH,
+  SEND,
   CLEAR;
 
   private final Icon[] navigation = new Icon[2];
@@ -30,7 +32,7 @@ enum DesktopGlyph {
       if (glyph != SEARCH && glyph != TRANSFERS) {
         int[] colors =
             switch (glyph) {
-              case RESUME -> new int[] {0x007C64, 0x55DAB3};
+              case RESUME, LAUNCH -> new int[] {0x007C64, 0x55DAB3};
               case REMOVE -> new int[] {0xB74651, 0xFF9299};
               default -> new int[] {0x236597, 0x80D5F7};
             };
@@ -63,6 +65,17 @@ enum DesktopGlyph {
       case "LIBRARY_EXPLORE" -> FOLDER;
       case "DOWNLOAD_KILL" -> REMOVE;
       case "DOWNLOAD_CLEAR_INACTIVE" -> CLEAR;
+      default -> null;
+    };
+  }
+
+  static DesktopGlyph libraryAction(String key) {
+    if (key == null) return null;
+    return switch (key) {
+      case "LIBRARY_LAUNCH" -> LAUNCH;
+      case "LIBRARY_EXPLORE" -> FOLDER;
+      case "LIBRARY_SEND" -> SEND;
+      case "LIBRARY_DELETE" -> REMOVE;
       default -> null;
     };
   }
@@ -122,6 +135,15 @@ enum DesktopGlyph {
         case RETRY -> {
           g.draw(new Arc2D.Double(3, 3, 18, 18, 140, 310, Arc2D.OPEN));
           line(g, 3, 2, 3, 8, 9, 8);
+        }
+        case LAUNCH -> {
+          line(g, 10, 5, 4, 5, 4, 20, 19, 20, 19, 14);
+          line(g, 13, 4, 20, 4, 20, 11);
+          g.drawLine(10, 14, 20, 4);
+        }
+        case SEND -> {
+          line(g, 3, 11, 21, 3, 14, 21, 11, 13, 3, 11);
+          g.drawLine(11, 13, 21, 3);
         }
         case FOLDER -> {
           line(g, 2, 18, 2, 5, 9, 5, 11, 7, 20, 7, 20, 10);

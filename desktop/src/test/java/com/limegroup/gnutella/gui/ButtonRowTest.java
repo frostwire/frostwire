@@ -117,6 +117,39 @@ class ButtonRowTest {
   }
 
   @Test
+  void libraryToolbarUsesCachedIconsAndPreservesActions() throws Exception {
+    DesktopGlyph.preload();
+    assertNull(DesktopGlyph.libraryAction("MAGNET"));
+    assertNull(DesktopGlyph.transferAction("LIBRARY_SEND"));
+    SwingUtilities.invokeAndWait(
+        () -> {
+          List<String> calls = new ArrayList<>();
+          List<String> keys =
+              List.of("LIBRARY_LAUNCH", "LIBRARY_EXPLORE", "LIBRARY_SEND", "LIBRARY_DELETE");
+          for (String key : keys) {
+            Action action =
+                new AbstractAction(key) {
+                  public void actionPerformed(ActionEvent event) {
+                    calls.add(key);
+                  }
+                };
+            action.putValue(com.limegroup.gnutella.gui.actions.LimeAction.ICON_NAME, key);
+            JButton button = ButtonRow.libraryToolbar(new Action[] {action}).getButtonAtIndex(0);
+            DesktopGlyph glyph = DesktopGlyph.libraryAction(key);
+            boolean small = com.limegroup.gnutella.settings.UISettings.SMALL_ICONS.getValue();
+            boolean dark = com.frostwire.gui.theme.ThemeMediator.isDarkLafThemeOn();
+            assertSame(glyph.toolbar(small, dark, false), button.getIcon());
+            action.setEnabled(false);
+            assertSame(glyph.toolbar(small, dark, true), button.getDisabledIcon());
+            button.doClick(0);
+            action.setEnabled(true);
+            button.doClick(0);
+          }
+          assertEquals(keys, calls);
+        });
+  }
+
+  @Test
   void buttonsGetTheirLabelsTooltipsAndListeners() throws Exception {
     onEdt(
         () -> {

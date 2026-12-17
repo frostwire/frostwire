@@ -108,12 +108,12 @@ public class IconButton extends JButton {
    * @param action
    */
   public IconButton(Action action) {
-    this(action, false);
+    this(action, ButtonRow.Artwork.DEFAULT);
   }
 
-  IconButton(Action action, boolean transferToolbar) {
+  IconButton(Action action, ButtonRow.Artwork artwork) {
     super(action);
-    this.transferToolbar = transferToolbar;
+    this.artwork = artwork;
     setRolloverEnabled(true);
     initialized = true;
     useTransparentBackground = true;
@@ -183,12 +183,17 @@ public class IconButton extends JButton {
     updateButton();
   }
 
-  private boolean transferToolbar;
+  private ButtonRow.Artwork artwork = ButtonRow.Artwork.DEFAULT;
 
   /** Updates the button. */
   private void updateButton() {
     if (!initialized) return;
-    DesktopGlyph glyph = transferToolbar ? DesktopGlyph.transferAction(iconName) : null;
+    DesktopGlyph glyph =
+        switch (artwork) {
+          case TRANSFERS -> DesktopGlyph.transferAction(iconName);
+          case LIBRARY -> DesktopGlyph.libraryAction(iconName);
+          case DEFAULT -> null;
+        };
     if (glyph != null) {
       boolean small = UISettings.SMALL_ICONS.getValue();
       Icon icon = glyph.toolbar(small, ThemeMediator.isDarkLafThemeOn(), false);
