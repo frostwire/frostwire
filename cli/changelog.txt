@@ -10,12 +10,11 @@
    protection holds it back while no VPN is connected. fw i2p start --external, --host or
    --port uses a router you already run (i2pd, Java I2P); settings i2p.router and i2p.reseed.
  - feature: opt-in IceBridge peer discovery, signed search and forwarding (icebridge-rs
-   0.0.3). Use fw icebridge start, status, share, unshare and stop. Use fw search -e
+   0.0.4). Use fw icebridge start, status, share, unshare and stop. Use fw search -e
    icebridge for mesh-only search. Search is public. For an I2P-only download, add the
    publisher's I2P tracker to the result hash with fw magnet make.
- - IceBridge uses icebridge-rs 0.0.4 and frostwire-dht 0.2.0. Discover bootstrap
-   endpoints before waiting for announcements. Show DHT and UDP diagnostics
-   in icebridge status and the JSON reports.
+ - feature: fw icebridge status shows how peer discovery is going: DHT nodes, candidates,
+   packets and the last error, in the JSON reports too.
  - feature: save fast-resume data on pause, stop and completion so restarts can skip
    full file checks. Recheck after an interrupted download.
  - feature: fw watch [id] prints an event each time a transfer is added, gets its
