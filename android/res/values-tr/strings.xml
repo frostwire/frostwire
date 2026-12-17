@@ -501,16 +501,16 @@
     <string name="use_apibay">ApiBay Kullan</string>
     <string name="use_torrentscsv">Torrent Kullan CSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P Ayarlar</string>
-    <string name="enable_i2p">I2P\'yi Etkinleştir</string>
-    <string name="enable_i2p_summary">\'yi Destekleyin I2P ağı üzerinden anonim torrent (I2P yönlendiricinin çalışmasını gerektirir)</string>
+    <string name="i2p_settings">I2P ayarları</string>
+    <string name="enable_i2p">I2P\'yi aç</string>
+    <string name="enable_i2p_summary">I2P ağı üzerinden anonim torrent (çalışan bir I2P yönlendiricisi gerekir)</string>
     <string name="i2p_sam_bridge">SAM Köprü</string>
-    <string name="i2p_sam_hostname">SAM Ana Bilgisayar Adı</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM köprü adresi</string>
-    <string name="i2p_sam_port">SAM Bağlantı Noktası</string>
-    <string name="i2p_sam_port_summary">I2P SAM köprü bağlantı noktası (genellikle 7656)</string>
-    <string name="i2p_allow_mixed">Karma Moda İzin Ver</string>
-    <string name="i2p_allow_mixed_summary">I2P torrentlerinin hem I2P\'ye hem de normal eşlere (daha az anonim) bağlanmasına izin ver</string>
+    <string name="i2p_sam_hostname">SAM ana bilgisayar adı</string>
+    <string name="i2p_sam_hostname_summary">I2P SAM köprüsünün adresi</string>
+    <string name="i2p_sam_port">SAM bağlantı noktası</string>
+    <string name="i2p_sam_port_summary">I2P SAM köprüsünün bağlantı noktası (genellikle 7656)</string>
+    <string name="i2p_allow_mixed">Karma moda izin ver</string>
+    <string name="i2p_allow_mixed_summary">I2P torrentleri hem I2P eşlerine hem de normal eşlere bağlanabilir (daha az anonim)</string>
     <string name="transfer_network">Ağ</string>
     <string name="network_mixed">Karma</string>
     <string name="network_i2p_only">Yalnızca I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">Beklemede: I2P kapalı. I2P ayarlarından açın.</string>
     <string name="network_hold_bridge">Beklemede: I2P yönlendiricisine ulaşılamıyor. Adresini I2P ayarlarından kontrol edin.</string>
     <string name="i2p_network_choice_note">Yalnızca I2P veya yalnızca normal internet olarak ayarlanan torrentler, burada karma mod nasıl ayarlanmış olursa olsun kendi ağını korur.</string>
-    <string name="i2p_advanced_settings">Gelişmiş Tünel Ayarları</string>
-    <string name="i2p_inbound_quantity">Gelen Tüneller</string>
-    <string name="i2p_inbound_quantity_summary">Gelen tünel sayısı [1-16] (daha yüksek = daha fazla anonimlik, daha yavaş)</string>
-    <string name="i2p_outbound_quantity">Giden Tüneller</string>
-    <string name="i2p_outbound_quantity_summary">Giden tünel sayısı [1-16] (daha yüksek = daha fazla anonimlik, daha yavaş)</string>
-    <string name="i2p_inbound_length">Gelen Atlamalar</string>
-    <string name="i2p_inbound_length_summary">Gelen tüneller için atlama sayısı [0-7] (daha yüksek = daha fazla anonimlik, daha yavaş)</string>
-    <string name="i2p_outbound_length">Giden Atlamalar</string>
-    <string name="i2p_outbound_length_summary">için atlama sayısı giden tüneller [0-7] (daha yüksek = daha fazla anonimlik, daha yavaş)</string>
+    <string name="i2p_advanced_settings">Gelişmiş tünel ayarları</string>
+    <string name="i2p_inbound_quantity">Gelen tüneller</string>
+    <string name="i2p_inbound_quantity_summary">Gelen tünel sayısı [1-16] (daha çok = daha anonim, daha yavaş)</string>
+    <string name="i2p_outbound_quantity">Giden tüneller</string>
+    <string name="i2p_outbound_quantity_summary">Giden tünel sayısı [1-16] (daha çok = daha anonim, daha yavaş)</string>
+    <string name="i2p_inbound_length">Gelen tünel atlamaları</string>
+    <string name="i2p_inbound_length_summary">Her gelen tüneldeki atlama sayısı [0-7] (daha çok = daha anonim, daha yavaş)</string>
+    <string name="i2p_outbound_length">Giden tünel atlamaları</string>
+    <string name="i2p_outbound_length_summary">Her giden tüneldeki atlama sayısı [0-7] (daha çok = daha anonim, daha yavaş)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
