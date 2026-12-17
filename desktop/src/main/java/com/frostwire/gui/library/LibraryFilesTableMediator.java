@@ -166,6 +166,9 @@ public final class LibraryFilesTableMediator
             }
           }
         });
+    // Rows added or removed after a listing (a delete, an extracted audio file) show or hide the
+    // empty hint's accessible description; the hint itself is repainted with the table.
+    DATA_MODEL.addTableModelListener(e -> emptyHint.syncAccessibility(TABLE));
   }
 
   /** Set up the constants */
@@ -177,7 +180,17 @@ public final class LibraryFilesTableMediator
     // so user can quickly find newest files.
     DATA_MODEL.sort(LibraryFilesTableDataLine.MODIFICATION_TIME_IDX);
     DATA_MODEL.sort(LibraryFilesTableDataLine.MODIFICATION_TIME_IDX);
-    TABLE = new LimeJTable(DATA_MODEL);
+    // Assigned here, not by an initializer: this runs inside the superclass constructor.
+    emptyHint = new LibraryEmptyHint(I18n.tr("The folder you selected is empty."));
+    final LibraryEmptyHint hint = emptyHint;
+    TABLE =
+        new LimeJTable(DATA_MODEL) {
+          @Override
+          protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            hint.paint(this, g);
+          }
+        };
     Action[] aa =
         new Action[] {LAUNCH_ACTION, OPEN_IN_FOLDER_ACTION, SEND_TO_FRIEND_ACTION, DELETE_ACTION};
     BUTTON_ROW = ButtonRow.libraryToolbar(aa);
@@ -313,9 +326,33 @@ public final class LibraryFilesTableMediator
               () -> {
                 if (view == viewGeneration) {
                   forceResort();
+                  listingFinished();
                 }
               });
         });
+  }
+
+  /**
+   * The muted "folder is empty" line painted in the table's viewport. Set in {@link
+   * #setupConstants}, which runs inside the superclass constructor.
+   */
+  private LibraryEmptyHint emptyHint;
+
+  /**
+   * The folder listing for the current view is complete: from now on an empty table means the view
+   * has no files, so the empty hint may show. EDT only.
+   */
+  void listingFinished() {
+    emptyHint.setListed(true);
+    emptyHint.syncAccessibility(TABLE);
+    if (DATA_MODEL.getRowCount() == 0) {
+      TABLE.repaint();
+    }
+  }
+
+  /** The empty hint, for tests. */
+  LibraryEmptyHint emptyHint() {
+    return emptyHint;
   }
 
   /**
@@ -325,10 +362,16 @@ public final class LibraryFilesTableMediator
    */
   private volatile int viewGeneration;
 
+  /**
+   * Starts a new view. Until a folder listing finishes, an empty table means "not loaded yet" (or a
+   * search still running), never "empty folder", so the empty hint hides.
+   */
   @Override
   public void clearTable() {
     viewGeneration++;
+    emptyHint.setListed(false);
     super.clearTable();
+    emptyHint.syncAccessibility(TABLE);
   }
 
   /**

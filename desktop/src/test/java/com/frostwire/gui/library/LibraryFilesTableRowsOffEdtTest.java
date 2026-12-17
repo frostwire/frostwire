@@ -131,8 +131,10 @@ class LibraryFilesTableRowsOffEdtTest {
     assertTrue(
         mediator.contains("()->{if(view!=viewGeneration){return;}addResolvedFiles(resolved);"),
         "an EDT batch from another view is added");
-    assertTrue(mediator.contains("if(view==viewGeneration){forceResort();}"));
-    assertTrue(mediator.contains("publicvoidclearTable(){viewGeneration++;super.clearTable();}"));
+    assertTrue(mediator.contains("if(view==viewGeneration){forceResort();listingFinished();}"));
+    assertTrue(
+        mediator.contains(
+            "publicvoidclearTable(){viewGeneration++;emptyHint.setListed(false);super.clearTable();"));
   }
 
   private static String source(Path path) throws IOException {
