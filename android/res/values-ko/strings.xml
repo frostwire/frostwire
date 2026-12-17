@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">TorrentsCSV 사용</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">I2P 설정</string>
-    <string name="enable_i2p">I2P 지원 활성화</string>
-    <string name="enable_i2p_summary">I2P 네트워크를 통한 익명 토렌트(I2P 라우터 실행 필요)</string>
+    <string name="enable_i2p">I2P 사용</string>
+    <string name="enable_i2p_summary">I2P 네트워크를 통한 익명 토렌트(실행 중인 I2P 라우터 필요)</string>
     <string name="i2p_sam_bridge">SAM 브리지</string>
     <string name="i2p_sam_hostname">SAM 호스트 이름</string>
     <string name="i2p_sam_hostname_summary">I2P SAM 브리지 주소</string>
     <string name="i2p_sam_port">SAM 포트</string>
-    <string name="i2p_sam_port_summary">I2P SAM 브리지 포트(일반적으로 7656)</string>
+    <string name="i2p_sam_port_summary">I2P SAM 브리지 포트(보통 7656)</string>
     <string name="i2p_allow_mixed">혼합 모드 허용</string>
-    <string name="i2p_allow_mixed_summary">허용 I2P 토렌트는 I2P 및 일반 피어(덜 익명성) 모두에 연결합니다.</string>
+    <string name="i2p_allow_mixed_summary">I2P 토렌트가 I2P 피어와 일반 피어 모두에 연결할 수 있습니다(익명성 낮음)</string>
     <string name="transfer_network">네트워크</string>
     <string name="network_mixed">혼합</string>
     <string name="network_i2p_only">I2P만</string>
@@ -520,14 +520,14 @@
     <string name="network_hold_bridge">대기 중: I2P 라우터에 연결할 수 없습니다. I2P 설정에서 주소를 확인하세요.</string>
     <string name="i2p_network_choice_note">I2P만 또는 일반 인터넷만으로 설정된 토렌트는 여기서 혼합 모드를 어떻게 설정하든 자신의 네트워크를 유지합니다.</string>
     <string name="i2p_advanced_settings">고급 터널 설정</string>
-    <string name="i2p_inbound_quantity">인바운드 터널</string>
-    <string name="i2p_inbound_quantity_summary">인바운드 터널 수 [1-16](높을수록 익명성이 높음, 느림)</string>
-    <string name="i2p_outbound_quantity">아웃바운드 터널</string>
-    <string name="i2p_outbound_quantity_summary">아웃바운드 터널 수[1-16](높을수록 익명성이 높음, 느림)</string>
-    <string name="i2p_inbound_length">인바운드 홉</string>
-    <string name="i2p_inbound_length_summary">인바운드 터널의 홉 수[0-7](높을수록 익명성이 높음, 느림)</string>
-    <string name="i2p_outbound_length">아웃바운드 홉</string>
-    <string name="i2p_outbound_length_summary">아웃바운드의 홉 수 터널 [0-7] (높을수록 익명성이 높음, 느림)</string>
+    <string name="i2p_inbound_quantity">인바운드 터널 수</string>
+    <string name="i2p_inbound_quantity_summary">인바운드 터널 수 [1-16](많을수록 익명성이 높고 느림)</string>
+    <string name="i2p_outbound_quantity">아웃바운드 터널 수</string>
+    <string name="i2p_outbound_quantity_summary">아웃바운드 터널 수 [1-16](많을수록 익명성이 높고 느림)</string>
+    <string name="i2p_inbound_length">인바운드 터널 홉 수</string>
+    <string name="i2p_inbound_length_summary">인바운드 터널마다의 홉 수 [0-7](많을수록 익명성이 높고 느림)</string>
+    <string name="i2p_outbound_length">아웃바운드 터널 홉 수</string>
+    <string name="i2p_outbound_length_summary">아웃바운드 터널마다의 홉 수 [0-7](많을수록 익명성이 높고 느림)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
