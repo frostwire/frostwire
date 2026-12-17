@@ -501,16 +501,16 @@
     <string name="use_apibay">Använd ApiBay</string>
     <string name="use_torrentscsv">Använd TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P Inställningar</string>
-    <string name="enable_i2p">Aktivera I2P Support</string>
-    <string name="enable_i2p_summary">Anonym torrenting genom I2P-nätverket (kräver att en I2P-router körs)</string>
+    <string name="i2p_settings">I2P-inställningar</string>
+    <string name="enable_i2p">Slå på I2P</string>
+    <string name="enable_i2p_summary">Anonyma torrents genom I2P-nätverket (kräver en I2P-router som körs)</string>
     <string name="i2p_sam_bridge">SAM Bridge</string>
-    <string name="i2p_sam_hostname">SAM Värdnamn</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM bryggadress</string>
+    <string name="i2p_sam_hostname">SAM-värdnamn</string>
+    <string name="i2p_sam_hostname_summary">Adressen till I2P:s SAM-brygga</string>
     <string name="i2p_sam_port">SAM-port</string>
-    <string name="i2p_sam_port_summary">I2P SAM bryggport (vanligtvis 7656)</string>
+    <string name="i2p_sam_port_summary">Porten till I2P:s SAM-brygga (oftast 7656)</string>
     <string name="i2p_allow_mixed">Tillåt blandat läge</string>
-    <string name="i2p_allow_mixed_summary">Tillåt I2P torrents att ansluta till både I2P och vanliga kamrater (mindre anonyma)</string>
+    <string name="i2p_allow_mixed_summary">I2P-torrents får ansluta till både I2P-noder och vanliga noder (mindre anonymt)</string>
     <string name="transfer_network">Nätverk</string>
     <string name="network_mixed">Blandat</string>
     <string name="network_i2p_only">Endast I2P</string>
@@ -521,13 +521,13 @@
     <string name="i2p_network_choice_note">Torrenter inställda på endast I2P eller endast vanligt internet behåller sitt eget nätverk, oavsett hur blandat läge är inställt här.</string>
     <string name="i2p_advanced_settings">Avancerade tunnelinställningar</string>
     <string name="i2p_inbound_quantity">Inkommande tunnlar</string>
-    <string name="i2p_inbound_quantity_summary">Antal inkommande tunnlar [1-16] (högre = mer anonymitet, långsammare)</string>
+    <string name="i2p_inbound_quantity_summary">Antal inkommande tunnlar [1-16] (fler = mer anonymt, långsammare)</string>
     <string name="i2p_outbound_quantity">Utgående tunnlar</string>
-    <string name="i2p_outbound_quantity_summary">Antal utgående tunnlar [1-16] (högre = mer anonymitet, långsammare)</string>
-    <string name="i2p_inbound_length">Inkommande humle</string>
-    <string name="i2p_inbound_length_summary">Hoppräkning för inkommande tunnlar [0-7] (högre = mer anonymitet, långsammare)</string>
-    <string name="i2p_outbound_length">Utgående humle</string>
-    <string name="i2p_outbound_length_summary">Hoppräkning för utgående tunnlar [0-7] (högre = mer anonymitet, långsammare)</string>
+    <string name="i2p_outbound_quantity_summary">Antal utgående tunnlar [1-16] (fler = mer anonymt, långsammare)</string>
+    <string name="i2p_inbound_length">Hopp i inkommande tunnlar</string>
+    <string name="i2p_inbound_length_summary">Antal hopp i varje inkommande tunnel [0-7] (fler = mer anonymt, långsammare)</string>
+    <string name="i2p_outbound_length">Hopp i utgående tunnlar</string>
+    <string name="i2p_outbound_length_summary">Antal hopp i varje utgående tunnel [0-7] (fler = mer anonymt, långsammare)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
