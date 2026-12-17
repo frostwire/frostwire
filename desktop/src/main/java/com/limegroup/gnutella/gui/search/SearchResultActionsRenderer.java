@@ -28,11 +28,13 @@ import com.frostwire.search.internetarchive.InternetArchiveTorrentSearchResult;
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
 import com.frostwire.search.telluride.TellurideSearchResult;
 import com.frostwire.search.torrent.TorrentSearchResult;
+import com.frostwire.util.Logger;
 import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.VPNDropGuard;
 import com.limegroup.gnutella.gui.icebridge.PeerCatalogWindow;
+import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -49,48 +51,97 @@ import javax.swing.*;
  * @author aldenml
  */
 public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCellRenderer {
-  private static final float BUTTONS_TRANSPARENCY = 0.85f;
-  // Lazy-loaded icons to avoid EDT blocking during class loading
-  private static ImageIcon play_solid;
-  private static AlphaIcon play_transparent;
-  private static ImageIcon download_solid;
-  private static AlphaIcon download_transparent;
-  private static ImageIcon details_solid;
-  private static AlphaIcon details_transparent;
-  private static ImageIcon browse_solid;
-  private static AlphaIcon browse_transparent;
-  private static volatile boolean iconsLoaded = false;
+  private static final Logger LOG = Logger.getLogger(SearchResultActionsRenderer.class);
+  private static final float REST_ALPHA_LIGHT = 0.68f;
+  private static final float REST_ALPHA_DARK = 0.72f;
+  private static final float DARK_BRIGHTEN_FACTOR = 3.5f;
 
-  /** Lazy load icons on first access to avoid EDT blocking during class loading */
-  private static synchronized void ensureIconsLoaded() {
-    if (iconsLoaded) {
-      return;
+  /**
+   * The four action icons, solid and faded. Immutable, so a set built on one thread can be read on
+   * the EDT once published through a volatile field.
+   */
+  static final class IconSet {
+    static final IconSet EMPTY = new IconSet(null, null, null, null, 1f);
+
+    final Icon playSolid;
+    final Icon playRest;
+    final Icon downloadSolid;
+    final Icon downloadRest;
+    final Icon detailsSolid;
+    final Icon detailsRest;
+    final Icon browseSolid;
+    final Icon browseRest;
+
+    IconSet(Icon play, Icon download, Icon details, Icon browse, float restAlpha) {
+      playSolid = play;
+      playRest = faded(play, restAlpha);
+      downloadSolid = download;
+      downloadRest = faded(download, restAlpha);
+      detailsSolid = details;
+      detailsRest = faded(details, restAlpha);
+      browseSolid = browse;
+      browseRest = faded(browse, restAlpha);
+    }
+
+    private static Icon faded(Icon icon, float alpha) {
+      return icon == null ? null : new AlphaIcon(icon, alpha);
+    }
+
+    /** The brightened copy for dark tables. Runs the image filters: call it off the EDT. */
+    IconSet brightened() {
+      return new IconSet(
+          brighten(playSolid),
+          brighten(downloadSolid),
+          brighten(detailsSolid),
+          brighten(browseSolid),
+          REST_ALPHA_DARK);
+    }
+
+    private static Icon brighten(Icon icon) {
+      return icon == null ? null : IconRepainter.brighten(icon, DARK_BRIGHTEN_FACTOR);
+    }
+  }
+
+  /**
+   * Icons for light tables. Set once, on the EDT, by the first renderer; the images come from the
+   * theme-image cache the startup thread filled (ResourceManager.SEARCH_RESULT_ROW_THEME_IMAGES).
+   */
+  private static IconSet lightIcons;
+
+  /**
+   * Icons for dark tables, or {@code null} until the background queue has built them. Their image
+   * filters run off the EDT; until then dark tables show the light set.
+   */
+  private static volatile IconSet darkIcons;
+
+  /** Loads the light set on the EDT (cached images, no decoding) and queues the dark one. */
+  private static IconSet loadLightIcons() {
+    if (lightIcons != null) {
+      return lightIcons;
     }
     try {
-      play_solid =
-          (ImageIcon)
-              IconRepainter.brightenIfDarkTheme(
-                  GUIMediator.getThemeImage("search_result_play_over"));
-      play_transparent = new AlphaIcon(play_solid, BUTTONS_TRANSPARENCY);
-      download_solid =
-          (ImageIcon)
-              IconRepainter.brightenIfDarkTheme(
-                  GUIMediator.getThemeImage("search_result_download_over"));
-      download_transparent = new AlphaIcon(download_solid, BUTTONS_TRANSPARENCY);
-      details_solid =
-          (ImageIcon)
-              IconRepainter.brightenIfDarkTheme(
-                  GUIMediator.getThemeImage("search_result_details_over"));
-      details_transparent = new AlphaIcon(details_solid, BUTTONS_TRANSPARENCY);
-      browse_solid =
-          (ImageIcon)
-              IconRepainter.brightenIfDarkTheme(
-                  GUIMediator.getThemeImage("search_result_browse_over"));
-      browse_transparent = new AlphaIcon(browse_solid, BUTTONS_TRANSPARENCY);
-      iconsLoaded = true;
+      lightIcons =
+          new IconSet(
+              GUIMediator.getThemeImage("search_result_play_over"),
+              GUIMediator.getThemeImage("search_result_download_over"),
+              GUIMediator.getThemeImage("search_result_details_over"),
+              GUIMediator.getThemeImage("search_result_browse_over"),
+              REST_ALPHA_LIGHT);
     } catch (Exception e) {
-      e.printStackTrace();
+      LOG.warn("Could not load search result action icons", e);
+      lightIcons = IconSet.EMPTY;
+      return lightIcons;
     }
+    final IconSet light = lightIcons;
+    BackgroundQueuedExecutorService.schedule(
+        () -> {
+          try {
+            darkIcons = light.brightened();
+          } catch (Throwable t) {
+            LOG.warn("Could not brighten search result action icons", t);
+          }
+        });
+    return lightIcons;
   }
 
   private JLabel labelPlay;
@@ -100,6 +151,7 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
   private UISearchResult uiSearchResult;
   private byte[] browsableHolderPub;
   private boolean showSolid;
+  private IconSet icons = IconSet.EMPTY;
 
   /**
    * Creates the renderer and its four icon labels; the icons are loaded from the theme on first
@@ -110,9 +162,11 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
   }
 
   private void setupUI() {
-    ensureIconsLoaded(); // Ensure icons are loaded on first use
+    icons = loadLightIcons();
     setLayout(new GridBagLayout());
-    labelPlay = new JLabel(play_transparent);
+    Cursor hand = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR);
+    labelPlay = new JLabel(icons.playRest);
+    labelPlay.setCursor(hand);
     labelPlay.setToolTipText(I18n.tr("Play/Preview"));
     labelPlay.addMouseListener(
         new MouseAdapter() {
@@ -123,24 +177,27 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
         });
     GridBagConstraints c = new GridBagConstraints();
     c.gridx = GridBagConstraints.RELATIVE;
-    c.ipadx = 3;
+    c.ipadx = 4;
     add(labelPlay, c);
-    labelDownload = new JLabel(download_transparent);
+    labelDownload = new JLabel(icons.downloadRest);
+    labelDownload.setCursor(hand);
     labelDownload.setToolTipText(I18n.tr("Download"));
 
     labelDownload.addMouseListener(newDownloadAdapter());
     c = new GridBagConstraints();
     c.gridx = GridBagConstraints.RELATIVE;
-    c.ipadx = 3;
+    c.ipadx = 4;
     add(labelDownload, c);
-    labelPartialDownload = new JLabel(details_solid);
+    labelPartialDownload = new JLabel(icons.detailsRest);
+    labelPartialDownload.setCursor(hand);
     labelPartialDownload.setToolTipText(I18n.tr("Select content to download from this torrent."));
     labelPartialDownload.addMouseListener(newDownloadAdapter());
     c = new GridBagConstraints();
     c.gridx = GridBagConstraints.RELATIVE;
-    c.ipadx = 3;
+    c.ipadx = 4;
     add(labelPartialDownload, c);
-    labelBrowse = new JLabel(browse_transparent);
+    labelBrowse = new JLabel(icons.browseRest);
+    labelBrowse.setCursor(hand);
     labelBrowse.setToolTipText(I18n.tr("Browse Shared Torrents"));
     labelBrowse.addMouseListener(
         new MouseAdapter() {
@@ -151,7 +208,7 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
         });
     c = new GridBagConstraints();
     c.gridx = GridBagConstraints.RELATIVE;
-    c.ipadx = 3;
+    c.ipadx = 4;
     add(labelBrowse, c);
     setEnabled(true);
   }
@@ -179,9 +236,13 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
     if (uiSearchResult == null) {
       return;
     }
+    Color tableBg = table != null ? table.getBackground() : null;
+    IconSet dark = tableBg != null && tableBg.getGreen() < 128 ? darkIcons : null;
+    icons = dark != null ? dark : lightIcons != null ? lightIcons : IconSet.EMPTY;
     showSolid = mouseIsOverRow(table, row);
-    labelPlay.setVisible(isSearchResultPlayable());
-    if (labelPlay.isVisible()) {
+    boolean playable = isSearchResultPlayable();
+    setVisibleIfChanged(labelPlay, playable);
+    if (playable) {
       updatePlayButton();
     }
     SearchResult sr = uiSearchResult.getSearchResult();
@@ -191,18 +252,30 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
             || sr instanceof CrawlableSearchResult
             || sr instanceof InternetArchiveTorrentSearchResult;
 
-    labelDownload.setIcon(showSolid ? download_solid : download_transparent);
-    labelDownload.setVisible(!isPreliminary);
+    setIconIfChanged(labelDownload, showSolid ? icons.downloadSolid : icons.downloadRest);
+    setVisibleIfChanged(labelDownload, !isPreliminary);
 
     // [+] Preliminary Download - shows format/content selection
-    labelPartialDownload.setIcon(showSolid ? details_solid : details_transparent);
-    labelPartialDownload.setVisible(isPreliminary);
+    setIconIfChanged(labelPartialDownload, showSolid ? icons.detailsSolid : icons.detailsRest);
+    setVisibleIfChanged(labelPartialDownload, isPreliminary);
 
     // Browse Shared Torrents: only when the holder opted in to sharing its catalog
     browsableHolderPub =
         BrowsableHolder.advertisedPub(sr.getSource(), uiSearchResult.getDetailsUrl());
-    labelBrowse.setIcon(showSolid ? browse_solid : browse_transparent);
-    labelBrowse.setVisible(browsableHolderPub != null);
+    setIconIfChanged(labelBrowse, showSolid ? icons.browseSolid : icons.browseRest);
+    setVisibleIfChanged(labelBrowse, browsableHolderPub != null);
+  }
+
+  private static void setVisibleIfChanged(JComponent component, boolean visible) {
+    if (component.isVisible() != visible) {
+      component.setVisible(visible);
+    }
+  }
+
+  private static void setIconIfChanged(JLabel label, Icon icon) {
+    if (label.getIcon() != icon) {
+      label.setIcon(icon);
+    }
   }
 
   private boolean isSearchResultPlayable() {
@@ -236,11 +309,11 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
   }
 
   private void updatePlayButton() {
-    labelPlay.setIcon((showSolid) ? play_solid : play_transparent);
+    setIconIfChanged(labelPlay, showSolid ? icons.playSolid : icons.playRest);
   }
 
   private void labelPlay_mouseReleased(MouseEvent e) {
-    if (e.getButton() == MouseEvent.BUTTON1) {
+    if (e.getButton() == MouseEvent.BUTTON1 && uiSearchResult != null) {
       SearchResult searchResult = uiSearchResult.getSearchResult();
       if (searchResult instanceof StreamableSearchResult
           || searchResult instanceof TellurideSearchResult
@@ -266,7 +339,7 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
 
   /** Handles both preliminary and direct downloads */
   private void labelDownloadAction_mouseReleased(MouseEvent e) {
-    if (e.getButton() == MouseEvent.BUTTON1) {
+    if (e.getButton() == MouseEvent.BUTTON1 && uiSearchResult != null) {
       SearchResult sr = uiSearchResult.getSearchResult();
       boolean isTorrent = sr instanceof TorrentSearchResult || sr instanceof CrawlableSearchResult;
       // Check VPN-Drop protection for torrent transfers

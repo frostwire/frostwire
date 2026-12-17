@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:Search results keep alternating rows and clearer sources and actions in dark mode. Seeds and Type have more room.
    - update:Search uses high-resolution Download, Details and Stop icons in both toolbar sizes.
    - update:Library folders have a clearer selection bar, consistent spacing and hover feedback that follows the active theme.
    - update:Library file actions now use cached, high-resolution icons for opening, revealing, sharing and deleting files.

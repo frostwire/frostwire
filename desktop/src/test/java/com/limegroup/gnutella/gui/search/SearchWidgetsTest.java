@@ -20,11 +20,20 @@ package com.limegroup.gnutella.gui.search;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.gui.AlphaIcon;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.image.BufferedImage;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.LookAndFeel;
@@ -140,5 +149,68 @@ class SearchWidgetsTest {
           assertTrue(renderer.isOpaque());
           assertFalse(renderer.getCursor().getType() == java.awt.Cursor.DEFAULT_CURSOR);
         });
+  }
+
+  @Test
+  void theSourceIconComesFromTheNameBeforeTheDashAndIsReusedAcrossPaints() throws Exception {
+    assertSame(SourceRenderer.resolveIcon("tpb"), SourceRenderer.resolveIcon("TPB - movies"));
+    assertSame(SourceRenderer.resolveIcon("default"), SourceRenderer.resolveIcon("Unknown engine"));
+    onEdt(
+        () -> {
+          SourceRenderer renderer = new SourceRenderer();
+          JTable table = new JTable(2, 1);
+          renderer.getTableCellRendererComponent(
+              table, holderFor("1337x - movies"), false, false, 0, 0);
+          Icon first = renderer.getIcon();
+          renderer.getTableCellRendererComponent(
+              table, holderFor("1337x - movies"), false, false, 1, 0);
+          assertSame(first, renderer.getIcon());
+          assertSame(SourceRenderer.resolveIcon("1337x"), first);
+        });
+  }
+
+  @Test
+  void theSourceCellUsesTheAlternateRowColorAndALightLinkOnDarkTables() throws Exception {
+    Object previousAlt = UIManager.get("Table.alternateRowColor");
+    try {
+      Color alt = new Color(0x202830);
+      UIManager.put("Table.alternateRowColor", alt);
+      onEdt(
+          () -> {
+            SourceRenderer renderer = new SourceRenderer();
+            JTable table = new JTable(2, 1);
+            table.setBackground(new Color(0x1A1F24));
+            renderer.getTableCellRendererComponent(table, holderFor("TPB"), false, false, 1, 0);
+            assertEquals(alt, renderer.getBackground());
+            Color darkLink = renderer.getForeground();
+            table.setBackground(Color.WHITE);
+            renderer.getTableCellRendererComponent(table, holderFor("TPB"), false, false, 0, 0);
+            assertEquals(Color.WHITE, renderer.getBackground());
+            assertNotEquals(darkLink, renderer.getForeground());
+          });
+    } finally {
+      UIManager.put("Table.alternateRowColor", previousAlt);
+    }
+  }
+
+  @Test
+  void theDarkActionIconsAreBrightenedCopiesWithFadedRestStates() {
+    BufferedImage image = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
+    image.setRGB(3, 3, 0xFF336699);
+    Icon solid = new ImageIcon(image);
+    SearchResultActionsRenderer.IconSet light =
+        new SearchResultActionsRenderer.IconSet(solid, solid, solid, null, 0.5f);
+    assertSame(solid, light.playSolid);
+    assertTrue(light.playRest instanceof AlphaIcon);
+    assertNull(light.browseSolid);
+    assertNull(light.browseRest);
+
+    SearchResultActionsRenderer.IconSet dark = light.brightened();
+    assertNotNull(dark.downloadSolid);
+    assertNotSame(solid, dark.downloadSolid);
+    assertSame(dark.downloadSolid, light.brightened().downloadSolid, "filtered once per icon");
+    assertTrue(dark.detailsRest instanceof AlphaIcon);
+    assertNull(dark.browseSolid);
+    assertNull(SearchResultActionsRenderer.IconSet.EMPTY.brightened().playSolid);
   }
 }

@@ -81,13 +81,14 @@ public abstract class FWAbstractJPanelTableCellRenderer extends JPanel
       setBackground(table.getSelectionBackground());
       setForeground(table.getSelectionForeground());
     } else {
-      //            /* Alternate rows: try UIManager key first, fall back to table bg */
-      //            Color alt = UIManager.getColor("Table.alternateRowColor");
-      //            if (alt == null) {
-      //                alt = table.getBackground().darker();
-      //            }
-      //            setBackground((row & 1) == 1 ? alt : table.getBackground());
-      setBackground(table.getBackground());
+      Color bg = table.getBackground();
+      if ((row & 1) == 1) {
+        Color alt = UIManager.getColor("Table.alternateRowColor");
+        if (alt != null) {
+          bg = alt;
+        }
+      }
+      setBackground(bg);
       setForeground(table.getForeground());
     }
   }

@@ -52,9 +52,9 @@ final class SearchTableColumns {
           true,
           SearchResultActionsHolder.class);
   private final LimeTableColumn COUNT_COLUMN =
-      new SearchColumn(COUNT_IDX, "RESULT_PANEL_COUNT", I18n.tr("Seeds"), 24, true, Integer.class);
+      new SearchColumn(COUNT_IDX, "RESULT_PANEL_COUNT", I18n.tr("Seeds"), 52, true, Integer.class);
   private final LimeTableColumn TYPE_COLUMN =
-      new SearchColumn(TYPE_IDX, "RESULT_PANEL_ICON", I18n.tr("Type"), 18, true, Icon.class);
+      new SearchColumn(TYPE_IDX, "RESULT_PANEL_ICON", I18n.tr("Type"), 28, true, Icon.class);
   private final LimeTableColumn NAME_COLUMN =
       new SearchColumn(
           NAME_IDX, "RESULT_PANEL_NAME", I18n.tr("Name"), 272, true, SearchResultNameHolder.class);
