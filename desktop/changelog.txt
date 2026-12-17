@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:Library folders have a clearer selection bar, consistent spacing and hover feedback that follows the active theme.
    - update:Library file actions now use cached, high-resolution icons for opening, revealing, sharing and deleting files.
    - update:Search tools now shows when the sidebar is open and groups search engines, size and seed filters with room for longer labels.
    - update:Search highlights the active media filter across themes, improves dark icon contrast and keeps media names accessible as result counts change.

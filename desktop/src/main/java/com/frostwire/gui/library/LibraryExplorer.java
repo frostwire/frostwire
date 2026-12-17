@@ -49,7 +49,6 @@ import java.util.concurrent.RejectedExecutionException;
 import javax.swing.*;
 import javax.swing.event.TreeSelectionEvent;
 import javax.swing.event.TreeSelectionListener;
-import javax.swing.plaf.basic.BasicTreeUI;
 import javax.swing.tree.*;
 
 /**
@@ -63,7 +62,7 @@ import javax.swing.tree.*;
  */
 public class LibraryExplorer extends AbstractLibraryListPanel {
   private DefaultTreeModel model;
-  private JTree tree;
+  private LibraryIconTree tree;
   private TextNode root;
   private final Action refreshAction = new RefreshAction();
   private final Action exploreAction = new ExploreAction();
@@ -169,7 +168,10 @@ public class LibraryExplorer extends AbstractLibraryListPanel {
     GUIMediator.addRefreshListener(this);
     setupModel();
     setupTree();
-    add(new JScrollPane(tree));
+    JScrollPane scrollPane = new JScrollPane(tree);
+    // The space below the last entry matches the sidebar instead of the panel behind it.
+    tree.syncViewportBackground();
+    add(scrollPane);
     revalidate();
     repaint();
     treeReady.set(tree);
@@ -198,15 +200,15 @@ public class LibraryExplorer extends AbstractLibraryListPanel {
 
   private void setupTree() {
     tree = new LibraryIconTree(model);
-    tree.setRowHeight(TableSettings.DEFAULT_TABLE_ROW_HEIGHT.getValue());
+    // The tree restyles itself on theme changes, from the installed look and feel.
+    tree.applySidebarStyle(LibraryIconTree.isDarkLookAndFeel());
+    tree.fitRowHeight(TableSettings.DEFAULT_TABLE_ROW_HEIGHT.getValue());
     tree.setRootVisible(false);
     tree.setShowsRootHandles(false);
     tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
     tree.setCellRenderer(new NodeRenderer());
     DNDUtils.enableDrag(tree);
     tree.setTransferHandler(new LibraryFilesTransferHandler(tree));
-    ((BasicTreeUI) tree.getUI()).setExpandedIcon(null);
-    ((BasicTreeUI) tree.getUI()).setCollapsedIcon(null);
     SkinPopupMenu popup = new SkinPopupMenu();
     popup.add(new SkinMenuItem(refreshAction));
     popup.add(new SkinMenuItem(exploreAction));

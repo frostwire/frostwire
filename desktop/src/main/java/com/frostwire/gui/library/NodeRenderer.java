@@ -21,19 +21,34 @@ package com.frostwire.gui.library;
 import com.frostwire.gui.theme.IconRepainter;
 import java.awt.*;
 import javax.swing.*;
-import javax.swing.border.AbstractBorder;
+import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
 import javax.swing.tree.DefaultTreeCellRenderer;
 
 /**
+ * Renders the entries of the Library's folder tree: the holder's icon and name, with room on the
+ * left for the selected row's accent bar ({@link LibraryIconTree}) and the same padding on every
+ * row, whatever kind of icon the entry has.
+ *
  * @author gubatron
  * @author aldenml
  */
 class NodeRenderer extends DefaultTreeCellRenderer {
-  private static final AbstractBorder DIRECTORY_HOLDER_NODE_BORDER = new EmptyBorder(5, 5, 5, 5);
+  /** Left padding, clear of the selected row's accent bar. */
+  static final int LEFT_PADDING = LibraryIconTree.ACCENT_BAR_WIDTH + 9;
 
-  public NodeRenderer() {
+  /** Space between an entry's icon and its name. */
+  static final int ICON_TEXT_GAP = 8;
+
+  /**
+   * Shared by every row. Vertical padding is left to the tree's row height, so the text and icon
+   * stay centered whatever the font size.
+   */
+  static final Border ENTRY_BORDER = new EmptyBorder(0, LEFT_PADDING, 0, 10);
+
+  NodeRenderer() {
     super();
+    setIconTextGap(ICON_TEXT_GAP);
   }
 
   @Override
@@ -46,6 +61,9 @@ class NodeRenderer extends DefaultTreeCellRenderer {
       int row,
       boolean hasFocus) {
     super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
+    // Set on every call: this component is reused for each row, and a border set only for some
+    // entries used to stick to the others painted after them.
+    setBorder(ENTRY_BORDER);
     if (value instanceof DirectoryHolderNode) {
       DirectoryHolderNode node = (DirectoryHolderNode) value;
       DirectoryHolder dh = node.getDirectoryHolder();
@@ -53,8 +71,8 @@ class NodeRenderer extends DefaultTreeCellRenderer {
       setToolTipText(dh.getDescription());
       Icon icon = dh.getIcon();
       if (icon instanceof ImageIcon) {
+        // Filtered once per icon and cached by IconRepainter.
         setIcon(IconRepainter.brightenIfDarkTheme((ImageIcon) icon));
-        setBorder(DIRECTORY_HOLDER_NODE_BORDER);
       }
     }
     return this;
