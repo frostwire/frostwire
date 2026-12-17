@@ -18,62 +18,74 @@
 
 package com.limegroup.gnutella.gui;
 
-import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.gui.theme.ThemeMediator;
-import com.frostwire.util.OSUtils;
 import java.awt.*;
+import java.awt.geom.Path2D;
 import javax.swing.*;
-import net.miginfocom.swing.MigLayout;
 
-/**
- * @author gubatron
- * @author aldenml
- */
+/** Compact, keyboard-accessible link to the FrostWire donation page. */
 class DonationButtons extends JPanel {
-  private static final Color FONT_COLOR = new Color(0x1F3545);
-  private static final Color FONT_COLOR_DARK_THEME = new Color(0xFFFFFF);
-
   DonationButtons() {
-    setLayout(new MigLayout("insets 0, nogrid, ltr, gapx 6", "", "[align center]"));
-    // Single simplified donate button
-    int donateButtonWidth = (OSUtils.isLinux()) ? 70 : 60;
-    add(
-        new DonationButton(
-            I18n.tr("Donate"),
-            "https://www.frostwire.com/give",
-            I18n.tr("Support FrostWire development with a donation")),
-        "w " + donateButtonWidth + "px:pref, h 18px!");
+    super(new BorderLayout());
+    setOpaque(false);
+    JButton donate = new JButton(new HeartIcon());
+    donate.setPreferredSize(new Dimension(28, 22));
+    donate.setBorder(BorderFactory.createEmptyBorder());
+    donate.setContentAreaFilled(false);
+    donate.setOpaque(false);
+    donate.setRolloverEnabled(true);
+    donate.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    donate.getAccessibleContext().setAccessibleName(I18n.tr("Donate"));
+    donate.setToolTipText(I18n.tr("Support FrostWire development with a donation"));
+    donate.addActionListener(e -> GUIMediator.openURL("https://www.frostwire.com/give"));
+    add(donate);
   }
 
-  private class DonationButton extends JButton {
-    DonationButton(String text, String donationURL, String tipText) {
-      initComponent(text, donationURL, tipText);
-    }
+  /** Same 24-unit outline as Android's ic_donate_heart, scaled by Swing for HiDPI. */
+  private static final class HeartIcon implements Icon {
+    private static final int SIZE = 18;
+    private final Path2D heart = new Path2D.Double();
 
-    private void initComponent(String text, final String donationURL, String tipText) {
-      boolean isDarkTheme = ThemeMediator.isDarkLafThemeOn();
-      setCursor(new Cursor(Cursor.HAND_CURSOR));
-      setBorder(isDarkTheme ? BorderFactory.createLineBorder(Color.BLACK) : null);
-      setContentAreaFilled(false);
-      setOpaque(false);
-      // Defer font loading to avoid EDT violation
-      SwingUtilities.invokeLater(() -> setFont(PlatformFonts.DIALOG_BOLD));
-      setForeground(isDarkTheme ? FONT_COLOR_DARK_THEME : FONT_COLOR);
-      setBackground(isDarkTheme ? Color.darkGray : new Color(0xedf1f4));
-      setText(text);
-      setHorizontalTextPosition(SwingConstants.CENTER);
-      setVerticalTextPosition(SwingConstants.CENTER);
-      setToolTipText(tipText);
-      addActionListener(e -> GUIMediator.openURL(donationURL));
+    HeartIcon() {
+      heart.moveTo(12, 21);
+      heart.curveTo(10.5, 20, 2, 14.25, 2, 8.5);
+      heart.curveTo(2, 3.2, 8.5, 1.4, 12, 6);
+      heart.curveTo(15.5, 1.4, 22, 3.2, 22, 8.5);
+      heart.curveTo(22, 14.25, 13.5, 20, 12, 21);
+      heart.closePath();
     }
 
     @Override
-    protected void paintComponent(Graphics g) {
-      g.setColor(getBackground());
-      g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 2, 2);
-      g.setColor(new Color(0xe4e8ea));
-      g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 2, 2);
-      super.paintComponent(g);
+    public int getIconWidth() {
+      return SIZE;
+    }
+
+    @Override
+    public int getIconHeight() {
+      return SIZE;
+    }
+
+    @Override
+    public void paintIcon(Component c, Graphics g, int x, int y) {
+      Graphics2D graphics = (Graphics2D) g.create();
+      try {
+        graphics.translate(x, y);
+        graphics.scale(SIZE / 24.0, SIZE / 24.0);
+        graphics.setRenderingHint(
+            RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        graphics.setColor(
+            ThemeMediator.isDarkLafThemeOn() ? new Color(0xFF749B) : new Color(0xEF1651));
+        graphics.setStroke(new BasicStroke(1.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        if (c instanceof AbstractButton button
+            && (button.getModel().isRollover()
+                || button.getModel().isPressed()
+                || button.hasFocus())) {
+          graphics.fill(heart);
+        }
+        graphics.draw(heart);
+      } finally {
+        graphics.dispose();
+      }
     }
   }
 }

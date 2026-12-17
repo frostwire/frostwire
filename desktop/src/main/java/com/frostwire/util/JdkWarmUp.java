@@ -1357,7 +1357,7 @@ public final class JdkWarmUp {
    * The fonts whose fallback slot strikes the sweep creates: the {@link #textFonts}, their bold
    * (captions and matches bolded with deriveFont: GUIUtils.setBoldText,
    * TransferDetailPieces.boldCaption, MatchHighlightingCellRenderer) and the {@link
-   * #mainWindowPlatformFonts} (the header's tabs, the donation buttons).
+   * #mainWindowPlatformFonts} (the header's tabs, the transfer details link).
    */
   static Set<Font> slotStrikeFonts(UIDefaults defaults) {
     Set<Font> fonts = new LinkedHashSet<>();
@@ -1526,8 +1526,6 @@ public final class JdkWarmUp {
     return List.of(
         PlatformFonts.sansSerif(Font.BOLD, 10),
         PlatformFonts.sansSerif(Font.PLAIN, 12),
-        // The donation buttons (frostwire/frostwire#1467).
-        PlatformFonts.DIALOG_BOLD,
         // The transfer details' "hide" link (frostwire/frostwire#1537).
         PlatformFonts.TRANSFER_DETAIL_LINK);
   }

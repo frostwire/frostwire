@@ -46,10 +46,7 @@ public final class PlatformFonts {
   static final List<String> MAC_DIALOG_SUBSTITUTES =
       List.of("Helvetica Neue", "Helvetica", "Arial");
 
-  /**
-   * The donation buttons' font, bold 12 pt Dialog. The startup warm-up rasterizes it (JdkWarmUp),
-   * or the main window's first paint did that on the EDT (frostwire/frostwire#1467).
-   */
+  /** Bold 12 pt Dialog using the platform's available fonts. */
   public static final Font DIALOG_BOLD = dialog(Font.BOLD, 12);
 
   /**
