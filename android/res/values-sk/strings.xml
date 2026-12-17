@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Použite torrenty CSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Nastavenia I2P</string>
-    <string name="enable_i2p">Povoliť podporu I2P</string>
-    <string name="enable_i2p_summary">Anonymné torrentovanie cez sieť I2P (vyžaduje spustený smerovač I2P)</string>
+    <string name="enable_i2p">Zapnúť I2P</string>
+    <string name="enable_i2p_summary">Anonymné torrenty cez sieť I2P (vyžaduje spustený smerovač I2P)</string>
     <string name="i2p_sam_bridge">Most SAM</string>
-    <string name="i2p_sam_hostname">SAM Názov hostiteľa</string>
-    <string name="i2p_sam_hostname_summary">Adresa mostíka I2P SAM</string>
+    <string name="i2p_sam_hostname">Názov hostiteľa SAM</string>
+    <string name="i2p_sam_hostname_summary">Adresa mosta SAM v I2P</string>
     <string name="i2p_sam_port">Port SAM</string>
-    <string name="i2p_sam_port_summary">I2P Mostový port SAM (zvyčajne 7656)</string>
+    <string name="i2p_sam_port_summary">Port mosta SAM v I2P (zvyčajne 7656)</string>
     <string name="i2p_allow_mixed">Povoliť zmiešaný režim</string>
-    <string name="i2p_allow_mixed_summary">Povoliť torrentom I2P pripojiť sa k I2P aj k bežným partnerom (menej anonymným)</string>
+    <string name="i2p_allow_mixed_summary">Torrenty I2P sa môžu pripájať k peerom v I2P aj k bežným peerom (menej anonymné)</string>
     <string name="transfer_network">Sieť</string>
     <string name="network_mixed">Zmiešaná</string>
     <string name="network_i2p_only">Iba I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">Pozastavené: I2P je vypnuté. Zapnite ho v nastaveniach I2P.</string>
     <string name="network_hold_bridge">Pozastavené: router I2P nie je dostupný. Skontrolujte jeho adresu v nastaveniach I2P.</string>
     <string name="i2p_network_choice_note">Torrenty nastavené na iba I2P alebo iba bežný internet si ponechávajú vlastnú sieť, bez ohľadu na nastavenie zmiešaného režimu tu.</string>
-    <string name="i2p_advanced_settings">Rozšírené nastavenia tunela</string>
-    <string name="i2p_inbound_quantity">Vstupné tunely</string>
-    <string name="i2p_inbound_quantity_summary">Počet prichádzajúcich tunelov [1-16] (vyšší = väčšia anonymita, pomalší)</string>
-    <string name="i2p_outbound_quantity">Výstupné tunely</string>
-    <string name="i2p_outbound_quantity_summary">Počet odchádzajúcich tunelov [1-16] (vyšší = väčšia anonymita, pomalší)</string>
-    <string name="i2p_inbound_length">Prichádzajúci chmeľ</string>
-    <string name="i2p_inbound_length_summary">Počet skokov pre prichádzajúce tunely [0-7] (vyššie = väčšia anonymita, pomalšie)</string>
-    <string name="i2p_outbound_length">Odchádzajúci chmeľ</string>
-    <string name="i2p_outbound_length_summary">Počet skokov pre odchádzajúce tunely [0-7] (vyššie = väčšia anonymita, pomalšie)</string>
+    <string name="i2p_advanced_settings">Rozšírené nastavenia tunelov</string>
+    <string name="i2p_inbound_quantity">Prichádzajúce tunely</string>
+    <string name="i2p_inbound_quantity_summary">Počet prichádzajúcich tunelov [1-16] (viac = väčšia anonymita, pomalšie)</string>
+    <string name="i2p_outbound_quantity">Odchádzajúce tunely</string>
+    <string name="i2p_outbound_quantity_summary">Počet odchádzajúcich tunelov [1-16] (viac = väčšia anonymita, pomalšie)</string>
+    <string name="i2p_inbound_length">Skoky prichádzajúcich tunelov</string>
+    <string name="i2p_inbound_length_summary">Počet skokov v každom prichádzajúcom tuneli [0-7] (viac = väčšia anonymita, pomalšie)</string>
+    <string name="i2p_outbound_length">Skoky odchádzajúcich tunelov</string>
+    <string name="i2p_outbound_length_summary">Počet skokov v každom odchádzajúcom tuneli [0-7] (viac = väčšia anonymita, pomalšie)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
