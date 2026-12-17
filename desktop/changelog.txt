@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:Search tools now shows when the sidebar is open and groups search engines, size and seed filters with room for longer labels.
    - update:Search highlights the active media filter across themes, improves dark icon contrast and keeps media names accessible as result counts change.
    - update:Dark mode uses slate surfaces, striped tables and clearer selections. Switching back to Light restores light panels and tables.
    - update:Transfer Detail tabs highlight the selected view with an underline and leave room for translated names.

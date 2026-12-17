@@ -48,18 +48,20 @@ final class SearchOptionsPanel extends JPanel {
   public SearchOptionsPanel(SearchResultMediator resultPanel) {
     this.resultPanel = resultPanel;
     engineCheckboxes = new HashMap<>();
-    setLayout(new MigLayout("insets 0, fillx"));
-    this.textFieldKeywords = createNameFilter();
-    add(textFieldKeywords, "gapx 3, gaptop 4px, wrap");
-    add(new JSeparator(SwingConstants.HORIZONTAL), "growx, wrap");
-    add(createSearchEnginesFilter(), "wrap");
-    add(new JSeparator(SwingConstants.HORIZONTAL), "growx, wrap");
-    this.sliderSize = createSizeFilter();
-    add(sliderSize, "gapx 3, wrap");
-    add(new JSeparator(SwingConstants.HORIZONTAL), "growx, wrap");
-    this.sliderSeeds = createSeedsFilter();
-    add(sliderSeeds, "gapx 3, wrap");
-    add(new JSeparator(SwingConstants.HORIZONTAL), "growx, wrap");
+    setLayout(new MigLayout("insets 10, gap 0 9, wrap 1", "[grow,fill]"));
+    textFieldKeywords = createNameFilter();
+    add(textFieldKeywords);
+    add(new JSeparator());
+    JLabel engines = new JLabel(I18n.tr("Search Engines"));
+    engines.setFont(engines.getFont().deriveFont(java.awt.Font.BOLD));
+    add(engines);
+    add(createSearchEnginesFilter());
+    add(new JSeparator());
+    sliderSize = createSizeFilter();
+    add(sliderSize);
+    add(new JSeparator());
+    sliderSeeds = createSeedsFilter();
+    add(sliderSeeds);
     resetFilters();
   }
 
@@ -110,7 +112,8 @@ final class SearchOptionsPanel extends JPanel {
 
   private JComponent createSearchEnginesFilter() {
     JPanel panel = new JPanel();
-    panel.setLayout(new MigLayout("insets 3, wrap 2"));
+    panel.setOpaque(false);
+    panel.setLayout(new MigLayout("insets 0, gap 6 4, wrap 2", "[grow][grow]"));
     List<SearchEngine> searchEngines = DesktopSearchEngines.all();
     setupCheckboxes(searchEngines, panel);
     return panel;
@@ -155,6 +158,7 @@ final class SearchOptionsPanel extends JPanel {
         };
     for (SearchEngine se : searchEngines) {
       JCheckBox cBox = new JCheckBox(se.getName());
+      cBox.setOpaque(false);
       cBox.setSelected(se.isEnabled());
       cBox.setEnabled(se.isEnabled());
       if (!cBox.isEnabled()) {

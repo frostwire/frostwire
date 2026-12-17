@@ -590,44 +590,29 @@ public final class SearchResultMediator
     JPanel panel = new JPanel();
     panel.setLayout(new BoxLayout(panel, BoxLayout.LINE_AXIS));
     panel.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeMediator.LIGHT_BORDER_COLOR));
-    final String strShowOpts = tr("Search tools");
-    final String strHideOpts = tr("Search tools");
-    // reusing schema box panel for more options button
-    // minor optimization to keep the layout as flat as possible
-    final JButton buttonOptions = new JButton(strShowOpts);
-    buttonOptions.setContentAreaFilled(false);
-    // buttonOptions.setBorderPainted(false);
-    buttonOptions.setOpaque(false);
-    Dimension dim = new Dimension(140, 30);
-    buttonOptions.setMinimumSize(dim);
-    buttonOptions.setMaximumSize(dim);
-    buttonOptions.setPreferredSize(dim);
-    buttonOptions.setSize(dim);
+    JToggleButton buttonOptions = new JToggleButton(tr("Search tools"));
+    buttonOptions.setMargin(new Insets(4, 12, 4, 12));
     buttonOptions.setIcon(GUIMediator.getThemeImage("search_tools_left"));
-    buttonOptions.setHorizontalTextPosition(SwingConstants.RIGHT);
-    // buttonOptions.setMargin(new Insets(0, 0, 0, 0));
-    // buttonOptions.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0,
-    // ThemeMediator.LIGHT_BORDER_COLOR));
+    buttonOptions.setSelectedIcon(GUIMediator.getThemeImage("search_tools_right"));
     buttonOptions.addActionListener(
         e -> {
-          scrollPaneSearchOptions.setVisible(!scrollPaneSearchOptions.isVisible());
-          buttonOptions.setText(scrollPaneSearchOptions.isVisible() ? strHideOpts : strShowOpts);
-          buttonOptions.setIcon(
-              !scrollPaneSearchOptions.isVisible()
-                  ? GUIMediator.getThemeImage("search_tools_left")
-                  : GUIMediator.getThemeImage("search_tools_right"));
-          buttonOptions.setHorizontalTextPosition(
-              !scrollPaneSearchOptions.isVisible() ? SwingConstants.RIGHT : SwingConstants.LEFT);
-          if (scrollPaneSearchOptions.isVisible() && searchOptionsPanel != null) {
-            searchOptionsPanel.onOptionsPanelShown();
+          // Creation of the options pane is deferred to the next EDT turn.
+          if (scrollPaneSearchOptions == null) {
+            buttonOptions.setSelected(false);
+            return;
           }
+          boolean visible = buttonOptions.isSelected();
+          scrollPaneSearchOptions.setVisible(visible);
+          if (visible) searchOptionsPanel.onOptionsPanelShown();
         });
     JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
     sep.setMaximumSize(new Dimension(2, 100));
     panel.add(schemaBox);
     panel.add(Box.createHorizontalGlue());
     panel.add(sep);
+    panel.add(Box.createHorizontalStrut(8));
     panel.add(buttonOptions);
+    panel.add(Box.createHorizontalStrut(8));
     return panel;
   }
 
@@ -654,8 +639,8 @@ public final class SearchResultMediator
             BorderFactory.createEmptyBorder(),
             BorderFactory.createMatteBorder(0, 1, 1, 0, ThemeMediator.LIGHT_BORDER_COLOR));
     sp.setBorder(border);
-    sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-    Dimension d = new Dimension(250, 70000);
+    sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+    Dimension d = new Dimension(284, 70000);
     sp.setPreferredSize(d);
     sp.setMaximumSize(d);
     return sp;
