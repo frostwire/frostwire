@@ -526,6 +526,7 @@
     <string name="network_hold_bridge">Angehalten: Der I2P-Router ist nicht erreichbar. Prüfe seine Adresse in den I2P-Einstellungen.</string>
     <string name="i2p_network_choice_note">Torrents mit Nur I2P oder Nur normales Internet behalten ihr eigenes Netzwerk, egal wie der gemischte Modus hier eingestellt ist.</string>
     <string name="i2p_advanced_settings">Erweiterte Tunneleinstellungen</string>
+    <string name="i2p_other_router_app">Andere I2P-Router-App</string>
     <string name="i2p_inbound_quantity">Eingehende Tunnel</string>
     <string name="i2p_inbound_quantity_summary">Anzahl eingehender Tunnel [1-16] (mehr = anonymer, langsamer)</string>
     <string name="i2p_outbound_quantity">Ausgehende Tunnel</string>
