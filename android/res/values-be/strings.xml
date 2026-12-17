@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">У чаканні: маршрутызатар I2P недаступны. Праверце яго адрас у наладах I2P.</string>
     <string name="i2p_network_choice_note">Торэнты, пазначаныя «Толькі I2P» або «Толькі звычайны інтэрнэт», захоўваюць сваю сетку, незалежна ад налады змешанага рэжыму тут.</string>
     <string name="i2p_advanced_settings">Дадатковыя налады тунэляў</string>
+    <string name="i2p_other_router_app">Іншая праграма-маршрутызатар I2P</string>
     <string name="i2p_inbound_quantity">Уваходныя тунэлі</string>
     <string name="i2p_inbound_quantity_summary">Колькасць уваходных тунэляў [1-16] (больш = больш ананімна, павольней)</string>
     <string name="i2p_outbound_quantity">Выходныя тунэлі</string>
