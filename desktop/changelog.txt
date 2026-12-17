@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:The Transfers toolbar has new icons for resume, pause, retry, library, folder, remove and clear, in both small and large sizes.
    - update:A deeper blue header pairs the FrostWire sphere with a wordmark, larger navigation labels and crisp icons prepared before the window opens.
    - update:I2P tunnel and hop settings line up in inbound and outbound columns, with each label linked to its field.
    - update:Settings has roomier navigation, a page heading that stays visible as you scroll, and lighter section dividers. Restore Defaults now sits apart from the save buttons.

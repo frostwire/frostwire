@@ -29,7 +29,7 @@ final class BTDownloadButtons {
   private final ButtonRow BUTTONS;
 
   BTDownloadButtons(final BTDownloadMediator dm) {
-    BUTTONS = new ButtonRow(dm.getActions(), ButtonRow.X_AXIS, ButtonRow.NO_GLUE);
+    BUTTONS = ButtonRow.transferToolbar(dm.getActions());
   }
 
   ButtonRow getComponent() {

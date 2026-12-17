@@ -74,6 +74,49 @@ class ButtonRowTest {
   }
 
   @Test
+  void transferArtworkIsCachedAcrossSizesAndStatesAndStillRunsTheAction() throws Exception {
+    DesktopGlyph.preload();
+    for (boolean small : new boolean[] {true, false}) {
+      for (boolean dark : new boolean[] {true, false}) {
+        for (String key :
+            List.of(
+                "DOWNLOAD_PAUSE",
+                "DOWNLOAD_FILE_MORE_SOURCES",
+                "MAGNET",
+                "LIBRARY_EXPLORE",
+                "DOWNLOAD_SHOW_IN_LIBRARY",
+                "DOWNLOAD_KILL",
+                "DOWNLOAD_CLEAR_INACTIVE")) {
+          DesktopGlyph glyph = DesktopGlyph.transferAction(key);
+          var icon = glyph.toolbar(small, dark, false);
+          assertEquals(small ? 16 : 24, icon.getIconWidth());
+          assertSame(icon, glyph.toolbar(small, dark, false));
+          assertEquals(icon.getIconWidth(), glyph.toolbar(small, dark, true).getIconWidth());
+        }
+      }
+    }
+    SwingUtilities.invokeAndWait(
+        () -> {
+          List<String> calls = new ArrayList<>();
+          Action action =
+              new AbstractAction("Retry") {
+                public void actionPerformed(ActionEvent event) {
+                  calls.add("retry");
+                }
+              };
+          action.putValue(com.limegroup.gnutella.gui.actions.LimeAction.ICON_NAME, "MAGNET");
+          JButton button = ButtonRow.transferToolbar(new Action[] {action}).getButtonAtIndex(0);
+          var icon = button.getIcon();
+          action.setEnabled(false);
+          assertFalse(button.isEnabled());
+          action.setEnabled(true);
+          assertSame(icon, button.getIcon());
+          button.doClick(0);
+          assertEquals(List.of("retry"), calls);
+        });
+  }
+
+  @Test
   void buttonsGetTheirLabelsTooltipsAndListeners() throws Exception {
     onEdt(
         () -> {

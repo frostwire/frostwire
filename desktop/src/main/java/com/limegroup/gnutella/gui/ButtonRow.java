@@ -157,10 +157,15 @@ public final class ButtonRow extends JPanel {
    *     LEFT_GLUE, RIGHT_GLUE, or NO_GLUE@param orientation
    */
   public ButtonRow(Action[] actions, int orientation, int glue) {
-    this(actions, orientation, glue, null);
+    this(actions, orientation, glue, false);
   }
 
-  private ButtonRow(Action[] actions, int orientation, int glue, JComponent extraComponent) {
+  /** Use transfer artwork only here. The same MAGNET key elsewhere means sharing, not retry. */
+  public static ButtonRow transferToolbar(Action[] actions) {
+    return new ButtonRow(actions, X_AXIS, NO_GLUE, true);
+  }
+
+  private ButtonRow(Action[] actions, int orientation, int glue, boolean transferToolbar) {
     BoxLayout bl = new BoxLayout(this, orientation);
     setLayout(bl);
     final int sepLength = Math.max(0, actions.length - 1);
@@ -168,7 +173,7 @@ public final class ButtonRow extends JPanel {
     Component[] separators = new Component[sepLength];
     for (int i = 0; i < actions.length; i++) {
       if (actions[i].getValue(LimeAction.ICON_NAME) != null) {
-        _buttons[i] = new IconButton(actions[i]);
+        _buttons[i] = new IconButton(actions[i], transferToolbar);
       } else {
         _buttons[i] = new JButton(actions[i]);
       }
@@ -204,9 +209,6 @@ public final class ButtonRow extends JPanel {
     if (glue == BOTTOM_GLUE && orientation == Y_AXIS) add(Box.createVerticalGlue());
     else if (glue == RIGHT_GLUE && orientation == X_AXIS) add(Box.createHorizontalGlue());
     else if (glue == NO_GLUE && orientation == X_AXIS) add(Box.createHorizontalGlue());
-    if (extraComponent != null) {
-      add(extraComponent);
-    }
   }
 
   /**

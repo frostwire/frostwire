@@ -1,6 +1,7 @@
 package com.limegroup.gnutella.gui;
 
 import com.frostwire.gui.theme.IconRepainter;
+import com.frostwire.gui.theme.ThemeMediator;
 import com.limegroup.gnutella.gui.actions.LimeAction;
 import com.limegroup.gnutella.settings.UISettings;
 import java.awt.*;
@@ -107,7 +108,12 @@ public class IconButton extends JButton {
    * @param action
    */
   public IconButton(Action action) {
+    this(action, false);
+  }
+
+  IconButton(Action action, boolean transferToolbar) {
     super(action);
+    this.transferToolbar = transferToolbar;
     setRolloverEnabled(true);
     initialized = true;
     useTransparentBackground = true;
@@ -177,9 +183,21 @@ public class IconButton extends JButton {
     updateButton();
   }
 
+  private boolean transferToolbar;
+
   /** Updates the button. */
   private void updateButton() {
     if (!initialized) return;
+    DesktopGlyph glyph = transferToolbar ? DesktopGlyph.transferAction(iconName) : null;
+    if (glyph != null) {
+      boolean small = UISettings.SMALL_ICONS.getValue();
+      Icon icon = glyph.toolbar(small, ThemeMediator.isDarkLafThemeOn(), false);
+      setIcon(icon);
+      setDisabledIcon(glyph.toolbar(small, false, true));
+      setRolloverIcon(icon);
+      configurePresentation(icon);
+      return;
+    }
     Icon icon = IconManager.instance().getIconForButton(iconName);
     if (icon == null) {
       super.setText(message);
@@ -207,38 +225,42 @@ public class IconButton extends JButton {
         rollover = IconRepainter.brightenIfDarkTheme(rollover);
       }
       setRolloverIcon(rollover);
-      if (!horizontalText) {
-        setVerticalTextPosition(SwingConstants.BOTTOM);
-        setHorizontalTextPosition(SwingConstants.CENTER);
-      } else {
-        setVerticalTextPosition(SwingConstants.CENTER);
-        setHorizontalTextPosition(SwingConstants.TRAILING);
+      configurePresentation(icon);
+    }
+  }
+
+  private void configurePresentation(Icon icon) {
+    if (!horizontalText) {
+      setVerticalTextPosition(SwingConstants.BOTTOM);
+      setHorizontalTextPosition(SwingConstants.CENTER);
+    } else {
+      setVerticalTextPosition(SwingConstants.CENTER);
+      setHorizontalTextPosition(SwingConstants.TRAILING);
+    }
+    if (useTransparentBackground) {
+      setBorderPainted(false);
+      setOpaque(false);
+      setContentAreaFilled(false);
+    } else {
+      setBorderPainted(true);
+      setOpaque(false);
+      setContentAreaFilled(true);
+    }
+    if (!iconOnly
+        && UISettings.TEXT_WITH_ICONS.getValue()
+        && message != null
+        && !message.isEmpty()) {
+      super.setText(message);
+      setPreferredSize(null);
+    } else {
+      super.setText(null);
+      int height = icon.getIconHeight();
+      int width = icon.getIconWidth();
+      if (message == null || !message.isEmpty()) {
+        height += 15;
+        width += 15;
       }
-      if (useTransparentBackground) {
-        setBorderPainted(false);
-        setOpaque(false);
-        setContentAreaFilled(false);
-      } else {
-        setBorderPainted(true);
-        setOpaque(false);
-        setContentAreaFilled(true);
-      }
-      if (!iconOnly
-          && UISettings.TEXT_WITH_ICONS.getValue()
-          && message != null
-          && !message.isEmpty()) {
-        super.setText(message);
-        setPreferredSize(null);
-      } else {
-        super.setText(null);
-        int height = icon.getIconHeight();
-        int width = icon.getIconWidth();
-        if (message == null || !message.isEmpty()) {
-          height += 15;
-          width += 15;
-        }
-        setPreferredSize(new Dimension(width, height));
-      }
+      setPreferredSize(new Dimension(width, height));
     }
   }
 }
