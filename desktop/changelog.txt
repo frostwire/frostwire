@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:The status bar has shorter dividers, a fine top border and more breathing room. Toolbar icons highlight when hovered or pressed.
    - update:Transfers and file details show slim progress bars with aligned percentages. Narrow columns keep the percentage visible, and the bars follow the reading direction.
    - update:Table headers have more vertical space, softer dividers and colors that match the navigation bar in all three themes.
    - update:Desktop navigation has larger labels, a cyan underline on the active tab and clearer hover and keyboard focus indicators. Search boxes have more room and softer hint text across all three themes.

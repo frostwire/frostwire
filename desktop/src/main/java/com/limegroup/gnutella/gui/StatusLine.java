@@ -343,7 +343,7 @@ public final class StatusLine {
     if (getComponent() != null) {
       getComponent().removeAll();
       //  figure out remaining width, and do not add indicators if no room
-      int sepWidth = Math.max(2, createSeparator().getWidth());
+      int sepWidth = DIVIDER_WIDTH;
       int remainingWidth = BAR.getWidth();
       if (remainingWidth <= 0) remainingWidth = ApplicationSettings.APP_WIDTH.getValue();
       //  subtract player as needed
@@ -487,13 +487,24 @@ public final class StatusLine {
     return remainingWidth;
   }
 
-  /** Creates a vertical separator for visually separating status bar elements */
-  private Component createSeparator() {
-    JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
-    //  separators need preferred size in GridBagLayout
-    sep.setPreferredSize(new Dimension(2, 30));
-    sep.setMinimumSize(new Dimension(2, 30));
-    return sep;
+  private static final int DIVIDER_WIDTH = 2;
+  private static final Color DIVIDER = new Color(128, 149, 166, 104);
+
+  static Component createSeparator() {
+    // Preserve the width used by refresh() when fitting indicators into a narrow window.
+    Dimension size = new Dimension(DIVIDER_WIDTH, 18);
+    Box.Filler divider = new Box.Filler(size, size, size);
+    divider.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, DIVIDER));
+    return divider;
+  }
+
+  static JPanel createStatusPanel() {
+    JPanel panel = new JPanel(new GridBagLayout());
+    panel.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 0, 0, 0, DIVIDER),
+            BorderFactory.createEmptyBorder(2, 0, 2, 0)));
+    return panel;
   }
 
   /** Sets up connectionQualityMeter's icons - defers image loading to avoid EDT blocking */
@@ -871,7 +882,7 @@ public final class StatusLine {
    */
   public JComponent getComponent() {
     if (BAR == null) {
-      BAR = new JPanel(new GridBagLayout());
+      BAR = createStatusPanel();
     }
     return BAR;
   }

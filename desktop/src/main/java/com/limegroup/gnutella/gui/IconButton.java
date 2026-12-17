@@ -9,6 +9,28 @@ import javax.swing.*;
 
 /** A JButton that uses an Icon. */
 public class IconButton extends JButton {
+  private static final Color HOVER = new Color(68, 157, 214, 40);
+  private static final Color PRESSED = new Color(68, 157, 214, 76);
+
+  @Override
+  protected void paintComponent(Graphics g) {
+    ButtonModel model = getModel();
+    if (isEnabled()
+        && !isContentAreaFilled()
+        && (model.isRollover() || (model.isArmed() && model.isPressed()))) {
+      Graphics2D background = (Graphics2D) g.create();
+      try {
+        background.setRenderingHint(
+            RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        background.setColor(model.isArmed() && model.isPressed() ? PRESSED : HOVER);
+        background.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+      } finally {
+        background.dispose();
+      }
+    }
+    super.paintComponent(g);
+  }
+
   private String message;
   private String iconName;
   private String rollOverIconName;
