@@ -502,16 +502,16 @@
     <string name="use_apibay">ApiBay を使用</string>
     <string name="use_torrentscsv">TorrentsCSV を使用</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P 設定</string>
-    <string name="enable_i2p">I2P のサポートを有効にする</string>
-    <string name="enable_i2p_summary">I2P ネットワークを介した匿名トレント (I2P ルーターの実行が必要)</string>
+    <string name="i2p_settings">I2P の設定</string>
+    <string name="enable_i2p">I2P を有効にする</string>
+    <string name="enable_i2p_summary">I2P ネットワーク経由の匿名トレント (I2P ルーターの起動が必要)</string>
     <string name="i2p_sam_bridge">SAM ブリッジ</string>
     <string name="i2p_sam_hostname">SAM ホスト名</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM ブリッジ アドレス</string>
+    <string name="i2p_sam_hostname_summary">I2P の SAM ブリッジのアドレス</string>
     <string name="i2p_sam_port">SAM ポート</string>
-    <string name="i2p_sam_port_summary">I2P SAM ブリッジ ポート (通常は 7656)</string>
+    <string name="i2p_sam_port_summary">I2P の SAM ブリッジのポート (通常は 7656)</string>
     <string name="i2p_allow_mixed">混合モードを許可</string>
-    <string name="i2p_allow_mixed_summary">I2P トレントの両方への接続を許可I2P および通常のピア (匿名性が低い)</string>
+    <string name="i2p_allow_mixed_summary">I2P トレントが I2P のピアと通常のピアの両方に接続できるようにします (匿名性が下がります)</string>
     <string name="transfer_network">ネットワーク</string>
     <string name="network_mixed">混合</string>
     <string name="network_i2p_only">I2Pのみ</string>
@@ -521,14 +521,14 @@
     <string name="network_hold_bridge">保留中: I2P ルーターに接続できません。I2P 設定でアドレスを確認してください。</string>
     <string name="i2p_network_choice_note">I2Pのみまたは通常のインターネットのみに設定されたトレントは、ここでの混合モードの設定に関係なく、それぞれのネットワークを維持します。</string>
     <string name="i2p_advanced_settings">トンネルの詳細設定</string>
-    <string name="i2p_inbound_quantity">受信トンネル</string>
-    <string name="i2p_inbound_quantity_summary">受信トンネルの数 [1-16] (高い = 匿名性が高く、低速)</string>
-    <string name="i2p_outbound_quantity">送信トンネル</string>
-    <string name="i2p_outbound_quantity_summary">送信トンネルの数 [1-16] (高いほど匿名性が高く、遅い)</string>
-    <string name="i2p_inbound_length">受信ホップ</string>
-    <string name="i2p_inbound_length_summary">受信トンネルのホップ数 [0-7] (高いほど匿名性が高く、遅い)</string>
-    <string name="i2p_outbound_length">送信ホップ</string>
-    <string name="i2p_outbound_length_summary">送信トンネルのホップ数[0-7] (高いほど匿名性が高く、遅い)</string>
+    <string name="i2p_inbound_quantity">受信トンネル数</string>
+    <string name="i2p_inbound_quantity_summary">受信トンネルの数 [1-16] (多いほど匿名性が高く、遅くなります)</string>
+    <string name="i2p_outbound_quantity">送信トンネル数</string>
+    <string name="i2p_outbound_quantity_summary">送信トンネルの数 [1-16] (多いほど匿名性が高く、遅くなります)</string>
+    <string name="i2p_inbound_length">受信トンネルのホップ数</string>
+    <string name="i2p_inbound_length_summary">各受信トンネルのホップ数 [0-7] (多いほど匿名性が高く、遅くなります)</string>
+    <string name="i2p_outbound_length">送信トンネルのホップ数</string>
+    <string name="i2p_outbound_length_summary">各送信トンネルのホップ数 [0-7] (多いほど匿名性が高く、遅くなります)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
