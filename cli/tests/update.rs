@@ -59,7 +59,9 @@ fn check_only_selects_stable_cli() {
         calls += 1;
         assert!(url.starts_with("https://api.github.com/repos/frostwire/frostwire/releases?"));
         Ok(if calls == 1 {
-            serde_json::to_vec(&vec![release("desktop-99"); 100]).unwrap()
+            let mut first = vec![release("desktop-99"); 100];
+            first[0] = release("fw-v9.8.1");
+            serde_json::to_vec(&first).unwrap()
         } else {
             assert!(url.ends_with("page=2"));
             json!([

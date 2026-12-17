@@ -132,9 +132,15 @@ pub fn update_with(
                 (!r.draft && !r.prerelease && v.pre.is_empty() && v.build.is_empty())
                     .then_some((v, r))
             })
+            .chain(latest)
             .max_by(|a, b| a.0.cmp(&b.0));
-        if last || latest.is_some() {
+        if last {
             break;
+        }
+        if page == 10 {
+            return Err(network(
+                "too many GitHub releases to verify the newest version",
+            ));
         }
     }
     let mut report = UpdateReport {
