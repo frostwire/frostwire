@@ -39,7 +39,23 @@
           "type": "string"
         },
         "libtorrent": {
-          "description": "The linked libtorrent.",
+          "description": "The linked native libtorrent engine.",
+          "type": "string"
+        },
+        "frostwire_rlibtorrent": {
+          "description": "FrostWire's Rust wrapper for libtorrent.",
+          "type": "string"
+        },
+        "frostwire_dht": {
+          "description": "The Mainline DHT driver used by IceBridge.",
+          "type": "string"
+        },
+        "icebridge_rs": {
+          "description": "The FrostWire IceBridge mesh and search library.",
+          "type": "string"
+        },
+        "frostwire_i2p": {
+          "description": "The built-in I2P router.",
           "type": "string"
         },
         "os": {
@@ -54,6 +70,10 @@
       "required": [
         "fw",
         "libtorrent",
+        "frostwire_rlibtorrent",
+        "frostwire_dht",
+        "icebridge_rs",
+        "frostwire_i2p",
         "os",
         "arch"
       ]

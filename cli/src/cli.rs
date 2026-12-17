@@ -350,7 +350,7 @@ pub enum Command {
         /// The command (`transfers`, `settings.get`, ...); every command when absent.
         command: Option<String>,
     },
-    /// Print versions of fw and of its engines.
+    /// Print fw, libtorrent, Rust wrapper, DHT, IceBridge and I2P versions.
     Version,
     /// Run the engine (what `fw start` launches in the background).
     #[command(hide = true)]

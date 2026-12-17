@@ -92,15 +92,37 @@ fn version_flag_and_command() {
     fw().arg("--version")
         .assert()
         .success()
-        .stdout(predicate::str::starts_with("fw "));
+        .stdout(format!("fw {}\n", env!("CARGO_PKG_VERSION")));
     let home = TestHome::bare();
     let v = home.ok(&["version"]);
     assert_eq!(v["fw"], env!("CARGO_PKG_VERSION"));
     assert!(v["libtorrent"].as_str().unwrap().starts_with("2."));
-    home.fw(&["version"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("libtorrent"));
+    let output = home.fw(&["version"]).assert().success().stderr("");
+    let text = std::str::from_utf8(&output.get_output().stdout).unwrap();
+    assert!(text.contains(&format!("libtorrent {}", v["libtorrent"].as_str().unwrap())));
+    let schema = home.ok(&["schema", "version"]);
+    for name in [
+        "frostwire-rlibtorrent",
+        "frostwire-dht",
+        "icebridge-rs",
+        "frostwire-i2p",
+    ] {
+        let field = name.replace('-', "_");
+        let version = v[&field]
+            .as_str()
+            .unwrap_or_else(|| panic!("missing {field}"));
+        assert!(
+            include_str!("../Cargo.lock")
+                .contains(&format!("name = \"{name}\"\nversion = \"{version}\"")),
+            "unexpected {name} version {version}"
+        );
+        assert!(text.contains(&format!("{name} {version}")), "{text}");
+        assert!(
+            schema["$defs"]["VersionReport"]["properties"]
+                .get(&field)
+                .is_some()
+        );
+    }
 }
 
 #[test]

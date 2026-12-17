@@ -9,6 +9,14 @@ Read it line by line; every line is a complete envelope. `--json` is a flag and 
 `FW_JSON` accepts `1`, `true`, `yes`, `y` and `on`. A crash (a bug) is reported as `internal`.
 Without `--json`, the output is meant for people and may change at any time.
 
+## Component versions
+
+`fw --json version` returns `fw`, `os`, `arch` and the native `libtorrent` version.
+The same data object reports the Rust wrapper (`frostwire_rlibtorrent`), IceBridge
+(`icebridge_rs`), its DHT driver (`frostwire_dht`) and the built-in router
+(`frostwire_i2p`). These are the executable's build versions, even when the
+engine is stopped or a feature is disabled. Older builds omit these four fields.
+
 ## Offline agent guide
 
 `fw --json skill` returns the executable version in `data.version` and the complete

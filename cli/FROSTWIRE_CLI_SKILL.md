@@ -13,6 +13,7 @@ Run `fw skill` offline for the guide bundled with your installed version. Use `f
 
 ```sh
 fw skill
+fw --json version
 fw --json status
 fw --json settings path
 fw schema download
@@ -710,7 +711,7 @@ fw schema [COMMAND]
 
 ### `fw version`
 
-Print versions of fw and of its engines
+Print fw, libtorrent, Rust wrapper, DHT, IceBridge and I2P versions
 
 ```text
 fw version

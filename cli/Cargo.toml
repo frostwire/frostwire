@@ -12,7 +12,7 @@ documentation = "https://docs.frostwire.com/frostwire-cli/latest/frostwire/index
 readme = "README.md"
 keywords = ["bittorrent", "torrent", "cli", "agents", "frostwire"]
 categories = ["command-line-utilities", "network-programming"]
-include = ["/src", "/tests", "/benches", "/schemas", "/docs", "/README.md", "/FROSTWIRE_CLI_SKILL.md", "/changelog.txt", "/LICENSE"]
+include = ["/build.rs", "/src", "/tests", "/benches", "/schemas", "/docs", "/README.md", "/FROSTWIRE_CLI_SKILL.md", "/changelog.txt", "/LICENSE"]
 
 [lib]
 name = "frostwire"

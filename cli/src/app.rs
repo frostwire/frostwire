@@ -204,8 +204,16 @@ pub struct CreateReport {
 pub struct VersionReport {
     /// `fw`'s version.
     pub fw: String,
-    /// The linked libtorrent.
+    /// The linked native libtorrent engine.
     pub libtorrent: String,
+    /// FrostWire's Rust wrapper for libtorrent.
+    pub frostwire_rlibtorrent: String,
+    /// The Mainline DHT driver used by IceBridge.
+    pub frostwire_dht: String,
+    /// The FrostWire IceBridge mesh and search library.
+    pub icebridge_rs: String,
+    /// The built-in I2P router.
+    pub frostwire_i2p: String,
     /// The operating system.
     pub os: String,
     /// The CPU architecture.
@@ -1134,12 +1142,23 @@ fn version() -> Result<Done> {
     let v = VersionReport {
         fw: env!("CARGO_PKG_VERSION").into(),
         libtorrent: rlibtorrent::libtorrent_version(),
+        frostwire_rlibtorrent: env!("FW_RLIBTORRENT_VERSION").into(),
+        frostwire_dht: env!("FW_DHT_VERSION").into(),
+        icebridge_rs: env!("FW_ICEBRIDGE_VERSION").into(),
+        frostwire_i2p: env!("FW_I2P_VERSION").into(),
         os: std::env::consts::OS.into(),
         arch: std::env::consts::ARCH.into(),
     };
     let human = format!(
-        "fw {} (libtorrent {}, {} {})",
-        v.fw, v.libtorrent, v.os, v.arch
+        "fw {} (libtorrent {}, {} {})\n  frostwire-rlibtorrent {}\n  frostwire-dht {}\n  icebridge-rs {} (FrostWire IceBridge)\n  frostwire-i2p {}",
+        v.fw,
+        v.libtorrent,
+        v.os,
+        v.arch,
+        v.frostwire_rlibtorrent,
+        v.frostwire_dht,
+        v.icebridge_rs,
+        v.frostwire_i2p
     );
     done("version", &v, human)
 }
