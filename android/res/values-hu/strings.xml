@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Használja a TorrentsCSV-t</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">I2P beállítások</string>
-    <string name="enable_i2p">I2P támogatás engedélyezése</string>
-    <string name="enable_i2p_summary">Névtelen torrentezés a I2P hálózaton keresztül (a I2P router futását igényli)</string>
+    <string name="enable_i2p">I2P bekapcsolása</string>
+    <string name="enable_i2p_summary">Névtelen torrentezés az I2P hálózaton át (futó I2P útválasztó kell hozzá)</string>
     <string name="i2p_sam_bridge">SAM híd</string>
     <string name="i2p_sam_hostname">SAM gazdagépnév</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM hídcím</string>
+    <string name="i2p_sam_hostname_summary">Az I2P SAM hídjának címe</string>
     <string name="i2p_sam_port">SAM port</string>
-    <string name="i2p_sam_port_summary">I2P SAM hídport (általában 7656)</string>
+    <string name="i2p_sam_port_summary">Az I2P SAM hídjának portja (általában 7656)</string>
     <string name="i2p_allow_mixed">Vegyes mód engedélyezése</string>
-    <string name="i2p_allow_mixed_summary">Engedélyezze a I2P torrentek számára a csatlakozást a I2P-hez és a normál társokhoz (kevésbé névtelen)</string>
+    <string name="i2p_allow_mixed_summary">Az I2P torrentek I2P-s és hagyományos társakhoz is kapcsolódhatnak (kevésbé névtelen)</string>
     <string name="transfer_network">Hálózat</string>
     <string name="network_mixed">Vegyes</string>
     <string name="network_i2p_only">Csak I2P</string>
@@ -521,13 +521,13 @@
     <string name="i2p_network_choice_note">A csak I2P vagy csak hagyományos internet módra állított torrentek megtartják a saját hálózatukat, bármi is legyen itt a vegyes mód beállítása.</string>
     <string name="i2p_advanced_settings">Speciális alagútbeállítások</string>
     <string name="i2p_inbound_quantity">Bejövő alagutak</string>
-    <string name="i2p_inbound_quantity_summary">Bejövő alagutak száma [1-16] (nagyobb = nagyobb névtelenség, lassabb)</string>
+    <string name="i2p_inbound_quantity_summary">Bejövő alagutak száma [1-16] (több = névtelenebb, lassabb)</string>
     <string name="i2p_outbound_quantity">Kimenő alagutak</string>
-    <string name="i2p_outbound_quantity_summary">Kimenő alagutak száma [1-16] (nagyobb = nagyobb névtelenség, lassabb)</string>
-    <string name="i2p_inbound_length">Bejövő komló</string>
-    <string name="i2p_inbound_length_summary">Ugrásszám bejövő alagutaknál [0-7] (magasabb = több névtelenség, lassabb)</string>
-    <string name="i2p_outbound_length">Kimenő komló</string>
-    <string name="i2p_outbound_length_summary">Ugrások száma kimenő alagutaknál [0-7] (magasabb = több névtelenség, lassabb)</string>
+    <string name="i2p_outbound_quantity_summary">Kimenő alagutak száma [1-16] (több = névtelenebb, lassabb)</string>
+    <string name="i2p_inbound_length">Bejövő alagutak ugrásai</string>
+    <string name="i2p_inbound_length_summary">Ugrások száma bejövő alagutanként [0-7] (több = névtelenebb, lassabb)</string>
+    <string name="i2p_outbound_length">Kimenő alagutak ugrásai</string>
+    <string name="i2p_outbound_length_summary">Ugrások száma kimenő alagutanként [0-7] (több = névtelenebb, lassabb)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
