@@ -94,6 +94,31 @@ public class I2pPreferenceFragmentTest {
   }
 
   @Test
+  public void everyGroupOnTheScreenHasAHeading() {
+    // a group without a title still takes the height of one: it showed as empty gaps
+    TestI2pPreferenceFragment fragment = launch();
+    androidx.preference.PreferenceScreen screen = fragment.getPreferenceScreen();
+    List<String> untitled = new ArrayList<>();
+    for (int i = 0; i < screen.getPreferenceCount(); i++) {
+      Preference p = screen.getPreference(i);
+      if (p instanceof androidx.preference.PreferenceCategory
+          && (p.getTitle() == null || p.getTitle().toString().trim().isEmpty())) {
+        untitled.add(String.valueOf(p.getKey()));
+      }
+    }
+    assertTrue("groups without a heading: " + untitled, untitled.isEmpty());
+  }
+
+  @Test
+  public void theOtherRouterSettingsHaveTheirOwnHeading() {
+    TestI2pPreferenceFragment fragment = launch();
+    Preference group = fragment.findPreference("frostwire.prefs.i2p.other_router_category");
+    assertNotNull(group);
+    assertEquals(fragment.getString(R.string.i2p_other_router_app), group.getTitle());
+    assertEquals(group, fragment.findPreference(Constants.PREF_KEY_NETWORK_I2P_PORT).getParent());
+  }
+
+  @Test
   public void theTunnelSettingsHaveTheirOwnHeading() {
     TestI2pPreferenceFragment fragment = launch();
     Preference tunnels = fragment.findPreference("frostwire.prefs.i2p.tunnels_category");

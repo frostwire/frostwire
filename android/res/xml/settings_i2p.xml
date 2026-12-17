@@ -6,30 +6,31 @@
 
 <!-- see I2pPreferenceFragment -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <PreferenceCategory android:key="frostwire.prefs.i2p.builtin_category">
-        <SwitchPreference
-            android:key="frostwire.prefs.network.i2p_builtin_router"
-            android:persistent="false"
-            android:summary="@string/i2p_builtin_router_summary_off"
-            android:title="@string/i2p_builtin_router"/>
+    <!-- FrostWire's own router: at the top, without a heading -->
+    <SwitchPreference
+        android:key="frostwire.prefs.network.i2p_builtin_router"
+        android:persistent="false"
+        android:summary="@string/i2p_builtin_router_summary_off"
+        android:title="@string/i2p_builtin_router"/>
 
-        <ListPreference
-            android:key="frostwire.prefs.network.i2p_default_network_mode"
-            android:defaultValue="MIXED"
-            android:dialogTitle="@string/i2p_default_network"
-            android:entries="@array/i2p_network_mode_entries"
-            android:entryValues="@array/i2p_network_mode_values"
-            android:summary="%s"
-            android:title="@string/i2p_default_network"/>
+    <ListPreference
+        android:key="frostwire.prefs.network.i2p_default_network_mode"
+        android:defaultValue="MIXED"
+        android:dialogTitle="@string/i2p_default_network"
+        android:entries="@array/i2p_network_mode_entries"
+        android:entryValues="@array/i2p_network_mode_values"
+        android:summary="%s"
+        android:title="@string/i2p_default_network"/>
 
-        <Preference
-            android:key="frostwire.prefs.network.i2p_log"
-            android:persistent="false"
-            android:summary="@string/i2p_log_summary"
-            android:title="@string/i2p_log"/>
-    </PreferenceCategory>
+    <Preference
+        android:key="frostwire.prefs.network.i2p_log"
+        android:persistent="false"
+        android:summary="@string/i2p_log_summary"
+        android:title="@string/i2p_log"/>
 
-    <PreferenceCategory android:key="frostwire.prefs.i2p.other_router_category">
+    <PreferenceCategory
+        android:key="frostwire.prefs.i2p.other_router_category"
+        android:title="@string/i2p_other_router_app">
         <CheckBoxPreference
             android:key="frostwire.prefs.network.i2p_enabled"
             android:summary="@string/enable_i2p_summary"
