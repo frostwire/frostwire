@@ -519,6 +519,7 @@
     <string name="network_hold_bridge">Призупинено: маршрутизатор I2P недоступний. Перевірте його адресу в налаштуваннях I2P.</string>
     <string name="i2p_network_choice_note">Торенти, налаштовані лише на I2P або лише на звичайний інтернет, зберігають свою мережу незалежно від налаштування змішаного режиму тут.</string>
     <string name="i2p_advanced_settings">Розширені налаштування тунелів</string>
+    <string name="i2p_other_router_app">Інший застосунок-маршрутизатор I2P</string>
     <string name="i2p_inbound_quantity">Вхідні тунелі</string>
     <string name="i2p_inbound_quantity_summary">Кількість вхідних тунелів [1-16] (більше = анонімніше, повільніше)</string>
     <string name="i2p_outbound_quantity">Вихідні тунелі</string>
