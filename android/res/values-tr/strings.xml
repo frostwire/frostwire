@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">Beklemede: I2P yönlendiricisine ulaşılamıyor. Adresini I2P ayarlarından kontrol edin.</string>
     <string name="i2p_network_choice_note">Yalnızca I2P veya yalnızca normal internet olarak ayarlanan torrentler, burada karma mod nasıl ayarlanmış olursa olsun kendi ağını korur.</string>
     <string name="i2p_advanced_settings">Gelişmiş tünel ayarları</string>
+    <string name="i2p_other_router_app">Başka bir I2P yönlendirici uygulaması</string>
     <string name="i2p_inbound_quantity">Gelen tüneller</string>
     <string name="i2p_inbound_quantity_summary">Gelen tünel sayısı [1-16] (daha çok = daha anonim, daha yavaş)</string>
     <string name="i2p_outbound_quantity">Giden tüneller</string>
