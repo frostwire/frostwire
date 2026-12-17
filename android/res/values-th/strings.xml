@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">ถูกพักไว้: เข้าถึงเราเตอร์ I2P ไม่ได้ ตรวจสอบที่อยู่ในการตั้งค่า I2P</string>
     <string name="i2p_network_choice_note">ทอร์เรนต์ที่ตั้งเป็นเฉพาะ I2P หรือเฉพาะอินเทอร์เน็ตทั่วไปจะคงเครือข่ายของตัวเองไว้ ไม่ว่าจะตั้งโหมดผสมไว้อย่างไรที่นี่</string>
     <string name="i2p_advanced_settings">การตั้งค่าอุโมงค์ขั้นสูง</string>
+    <string name="i2p_other_router_app">แอปเราเตอร์ I2P อื่น</string>
     <string name="i2p_inbound_quantity">อุโมงค์ขาเข้า</string>
     <string name="i2p_inbound_quantity_summary">จำนวนอุโมงค์ขาเข้า [1-16] (มากขึ้น = ไม่ระบุตัวตนมากขึ้น ช้าลง)</string>
     <string name="i2p_outbound_quantity">อุโมงค์ขาออก</string>
