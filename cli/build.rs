@@ -4,37 +4,29 @@
 
 //! Record resolved component versions, including IceBridge's transitive DHT.
 //! Only the version strings go into fw. Running it never needs Cargo or a checkout.
-use std::{env, process::Command};
 
 fn main() {
     println!("cargo::rerun-if-changed=Cargo.lock");
     println!("cargo::rerun-if-changed=Cargo.toml");
-    let tree = Command::new(env::var_os("CARGO").expect("Cargo executable"))
-        .args([
-            "tree", "--frozen", "--edges", "normal", "--prefix", "none", "--format", "{p}",
-            "--target",
-        ])
-        .arg(env::var_os("TARGET").expect("target triple"))
-        .output()
-        .expect("read resolved fw dependencies");
-    assert!(
-        tree.status.success(),
-        "cargo tree: {}",
-        String::from_utf8_lossy(&tree.stderr)
-    );
-    let packages = String::from_utf8(tree.stdout).expect("Cargo package names and versions");
+    // Release, install and fuzz builds are locked. A nested cargo tree here
+    // would also resolve dev-dependencies missing from a clean fuzz runner.
+    let packages = include_str!("Cargo.lock");
     for (name, key) in [
         ("frostwire-rlibtorrent", "FW_RLIBTORRENT_VERSION"),
         ("frostwire-dht", "FW_DHT_VERSION"),
         ("icebridge-rs", "FW_ICEBRIDGE_VERSION"),
         ("frostwire-i2p", "FW_I2P_VERSION"),
     ] {
-        let mut versions = packages.lines().filter_map(|line| {
-            let mut fields = line.split_whitespace();
-            if fields.next()? != name {
+        let header = format!("name = \"{name}\"");
+        let mut versions = packages.split("[[package]]").filter_map(|record| {
+            let mut lines = record.trim().lines();
+            if lines.next()? != header {
                 return None;
             }
-            fields.next()?.strip_prefix('v')
+            lines
+                .next()?
+                .strip_prefix("version = \"")?
+                .strip_suffix('"')
         });
         let version = versions
             .next()
