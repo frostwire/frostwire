@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">На изчакване: рутерът на I2P не е достъпен. Проверете адреса му в настройките на I2P.</string>
     <string name="i2p_network_choice_note">Торентите, зададени само за I2P или само за обикновен интернет, запазват собствената си мрежа, независимо от настройката за смесен режим тук.</string>
     <string name="i2p_advanced_settings">Разширени настройки на тунелите</string>
+    <string name="i2p_other_router_app">Друго приложение за I2P рутер</string>
     <string name="i2p_inbound_quantity">Входящи тунели</string>
     <string name="i2p_inbound_quantity_summary">Брой входящи тунели [1-16] (повече = по-анонимно, по-бавно)</string>
     <string name="i2p_outbound_quantity">Изходящи тунели</string>
