@@ -524,6 +524,7 @@
     <string name="network_hold_bridge">Wstrzymane: router I2P jest nieosiągalny. Sprawdź jego adres w ustawieniach I2P.</string>
     <string name="i2p_network_choice_note">Torrenty ustawione na tylko I2P lub tylko zwykły internet zachowują własną sieć, niezależnie od ustawienia trybu mieszanego tutaj.</string>
     <string name="i2p_advanced_settings">Zaawansowane ustawienia tuneli</string>
+    <string name="i2p_other_router_app">Inna aplikacja routera I2P</string>
     <string name="i2p_inbound_quantity">Tunele przychodzące</string>
     <string name="i2p_inbound_quantity_summary">Liczba tuneli przychodzących [1-16] (więcej = anonimowiej, wolniej)</string>
     <string name="i2p_outbound_quantity">Tunele wychodzące</string>
