@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Gunakan TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Pengaturan I2P</string>
-    <string name="enable_i2p">Aktifkan I2P Dukungan</string>
-    <string name="enable_i2p_summary">Torrenting anonim melalui jaringan I2P (memerlukan router I2P yang berjalan)</string>
+    <string name="enable_i2p">Aktifkan I2P</string>
+    <string name="enable_i2p_summary">Torrent anonim melalui jaringan I2P (memerlukan router I2P yang berjalan)</string>
     <string name="i2p_sam_bridge">SAM Bridge</string>
-    <string name="i2p_sam_hostname">SAM Nama Host</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM alamat jembatan</string>
-    <string name="i2p_sam_port">SAM Port</string>
-    <string name="i2p_sam_port_summary">I2P SAM port jembatan (biasanya 7656)</string>
-    <string name="i2p_allow_mixed">Izinkan Mode Campuran</string>
-    <string name="i2p_allow_mixed_summary">Izinkan Torrent I2P untuk terhubung ke I2P dan rekan biasa (kurang anonim)</string>
+    <string name="i2p_sam_hostname">Nama host SAM</string>
+    <string name="i2p_sam_hostname_summary">Alamat jembatan SAM I2P</string>
+    <string name="i2p_sam_port">Port SAM</string>
+    <string name="i2p_sam_port_summary">Port jembatan SAM I2P (biasanya 7656)</string>
+    <string name="i2p_allow_mixed">Izinkan mode campuran</string>
+    <string name="i2p_allow_mixed_summary">Torrent I2P boleh terhubung ke peer I2P maupun peer biasa (kurang anonim)</string>
     <string name="transfer_network">Jaringan</string>
     <string name="network_mixed">Campuran</string>
     <string name="network_i2p_only">Hanya I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">Ditahan: I2P mati. Aktifkan di pengaturan I2P.</string>
     <string name="network_hold_bridge">Ditahan: router I2P tidak dapat dijangkau. Periksa alamatnya di pengaturan I2P.</string>
     <string name="i2p_network_choice_note">Torrent yang diatur ke hanya I2P atau hanya internet biasa tetap memakai jaringannya sendiri, apa pun pengaturan mode campuran di sini.</string>
-    <string name="i2p_advanced_settings">Pengaturan Tunnel Lanjutan</string>
-    <string name="i2p_inbound_quantity">Terowongan Masuk</string>
-    <string name="i2p_inbound_quantity_summary">Jumlah terowongan masuk [1-16] (lebih tinggi = lebih banyak anonimitas, lebih lambat)</string>
-    <string name="i2p_outbound_quantity">Terowongan Keluar</string>
-    <string name="i2p_outbound_quantity_summary">Jumlah terowongan keluar [1-16] (lebih tinggi = lebih banyak anonimitas, lebih lambat)</string>
-    <string name="i2p_inbound_length">Hop Masuk</string>
-    <string name="i2p_inbound_length_summary">Jumlah hop untuk terowongan masuk [0-7] (lebih tinggi = lebih banyak anonimitas, lebih lambat)</string>
-    <string name="i2p_outbound_length">Hop Keluar</string>
-    <string name="i2p_outbound_length_summary">Jumlah hop untuk terowongan keluar [0-7] (lebih tinggi = anonimitas lebih banyak, lebih lambat)</string>
+    <string name="i2p_advanced_settings">Pengaturan terowongan lanjutan</string>
+    <string name="i2p_inbound_quantity">Terowongan masuk</string>
+    <string name="i2p_inbound_quantity_summary">Jumlah terowongan masuk [1-16] (lebih banyak = lebih anonim, lebih lambat)</string>
+    <string name="i2p_outbound_quantity">Terowongan keluar</string>
+    <string name="i2p_outbound_quantity_summary">Jumlah terowongan keluar [1-16] (lebih banyak = lebih anonim, lebih lambat)</string>
+    <string name="i2p_inbound_length">Hop terowongan masuk</string>
+    <string name="i2p_inbound_length_summary">Jumlah hop di setiap terowongan masuk [0-7] (lebih banyak = lebih anonim, lebih lambat)</string>
+    <string name="i2p_outbound_length">Hop terowongan keluar</string>
+    <string name="i2p_outbound_length_summary">Jumlah hop di setiap terowongan keluar [0-7] (lebih banyak = lebih anonim, lebih lambat)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
