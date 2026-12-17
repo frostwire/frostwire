@@ -530,15 +530,15 @@
     <string name="use_torrentscsv">Usar TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Configuración de I2P</string>
-    <string name="enable_i2p">Habilitar soporte para I2P</string>
-    <string name="enable_i2p_summary">Torrent anónimo a través de la red I2P (requiere enrutador I2P en ejecución)</string>
+    <string name="enable_i2p">Activar I2P</string>
+    <string name="enable_i2p_summary">Torrents anónimos a través de la red I2P (requiere un enrutador I2P en marcha)</string>
     <string name="i2p_sam_bridge">SAM Puente</string>
-    <string name="i2p_sam_hostname">SAM Nombre de host</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM Dirección de puente</string>
-    <string name="i2p_sam_port">SAM Puerto</string>
-    <string name="i2p_sam_port_summary">I2P Puerto de puente SAM (generalmente 7656)</string>
+    <string name="i2p_sam_hostname">Nombre de host SAM</string>
+    <string name="i2p_sam_hostname_summary">Dirección del puente SAM de I2P</string>
+    <string name="i2p_sam_port">Puerto SAM</string>
+    <string name="i2p_sam_port_summary">Puerto del puente SAM de I2P (normalmente 7656)</string>
     <string name="i2p_allow_mixed">Permitir modo mixto</string>
-    <string name="i2p_allow_mixed_summary">Permitir que los torrents I2P se conecten tanto a I2P como a pares regulares (menos anónimos)</string>
+    <string name="i2p_allow_mixed_summary">Los torrents I2P pueden conectarse a pares de I2P y a pares normales (menos anónimo)</string>
     <string name="transfer_network">Red</string>
     <string name="network_mixed">Mixto</string>
     <string name="network_i2p_only">Solo I2P</string>
@@ -549,13 +549,13 @@
     <string name="i2p_network_choice_note">Los torrents configurados en solo I2P o solo internet normal conservan su propia red, sea cual sea el ajuste del modo mixto aquí.</string>
     <string name="i2p_advanced_settings">Configuración avanzada de túneles</string>
     <string name="i2p_inbound_quantity">Túneles de entrada</string>
-    <string name="i2p_inbound_quantity_summary">Número de túneles de entrada [1-16] (mayor = más anonimato, más lento)</string>
+    <string name="i2p_inbound_quantity_summary">Número de túneles de entrada [1-16] (más = más anónimo, más lento)</string>
     <string name="i2p_outbound_quantity">Túneles de salida</string>
-    <string name="i2p_outbound_quantity_summary">Número de túneles de salida [1-16] (mayor = más anonimato, más lento)</string>
-    <string name="i2p_inbound_length">Saltos de entrada</string>
-    <string name="i2p_inbound_length_summary">Recuento de saltos para túneles de entrada [0-7] (mayor = más anonimato, más lento)</string>
-    <string name="i2p_outbound_length">Saltos de salida</string>
-    <string name="i2p_outbound_length_summary">Recuento de saltos para túneles de salida [0-7] (mayor = más anonimato, más lento)</string>
+    <string name="i2p_outbound_quantity_summary">Número de túneles de salida [1-16] (más = más anónimo, más lento)</string>
+    <string name="i2p_inbound_length">Saltos de los túneles de entrada</string>
+    <string name="i2p_inbound_length_summary">Número de saltos de cada túnel de entrada [0-7] (más = más anónimo, más lento)</string>
+    <string name="i2p_outbound_length">Saltos de los túneles de salida</string>
+    <string name="i2p_outbound_length_summary">Número de saltos de cada túnel de salida [0-7] (más = más anónimo, más lento)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
