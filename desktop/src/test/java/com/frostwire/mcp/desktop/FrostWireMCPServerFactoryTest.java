@@ -23,10 +23,12 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,6 +93,75 @@ class FrostWireMCPServerFactoryTest {
             "frostwire_settings_set",
             "frostwire_mcp_control")) {
       assertTrue(names.contains(expected), expected);
+    }
+  }
+
+  private static List<JsonObject> ordered(JsonArray entries, String key) {
+    var sorted = new TreeMap<String, JsonObject>();
+    for (JsonElement entry : entries) {
+      JsonObject item = entry.getAsJsonObject();
+      sorted.put(item.get(key).getAsString(), item);
+    }
+    assertEquals(entries.size(), sorted.size());
+    return List.copyOf(sorted.values());
+  }
+
+  @Test
+  void publishedSkillMatchesTheServer() throws Exception {
+    Path file = Path.of("FROSTWIRE_SKILL.md");
+    String actual = Files.readString(file).replace("\r\n", "\n");
+    String marker = "<!-- generated from Desktop MCP -->";
+    assertTrue(actual.contains(marker));
+    StringBuilder guide =
+        new StringBuilder(actual.substring(0, actual.indexOf(marker))).append(marker);
+    JsonArray resources = result("resources/list", null).getAsJsonArray("resources");
+    guide.append("\n\n## Read-only resources (").append(resources.size()).append(")\n\n");
+    for (JsonObject resource : ordered(resources, "uri")) {
+      guide
+          .append("- `")
+          .append(resource.get("uri").getAsString())
+          .append("` — ")
+          .append(resource.get("description").getAsString())
+          .append("\n");
+    }
+    JsonArray tools = result("tools/list", null).getAsJsonArray("tools");
+    guide
+        .append("\n## MCP tools (")
+        .append(tools.size())
+        .append(")\n\n")
+        .append(
+            "A question mark marks an optional argument. Check `tools/list` for full constraints.\n\n");
+    for (JsonObject tool : ordered(tools, "name")) {
+      JsonObject schema = tool.getAsJsonObject("inputSchema");
+      Set<String> required = new HashSet<>();
+      if (schema.has("required")) {
+        for (JsonElement key : schema.getAsJsonArray("required")) required.add(key.getAsString());
+      }
+      var args = new TreeMap<String, String>();
+      if (schema.has("properties")) {
+        for (var entry : schema.getAsJsonObject("properties").entrySet()) {
+          String key = entry.getKey();
+          JsonObject prop = entry.getValue().getAsJsonObject();
+          String type = prop.has("type") ? prop.get("type").getAsString() : "any";
+          args.put(key, key + (required.contains(key) ? "" : "?") + ": " + type);
+        }
+      }
+      guide
+          .append("- `")
+          .append(tool.get("name").getAsString())
+          .append("(")
+          .append(String.join(", ", args.values()))
+          .append(")` — ")
+          .append(tool.get("description").getAsString().replace('\n', ' '))
+          .append("\n");
+    }
+    if ("1".equals(System.getenv("FW_UPDATE_DESKTOP_SKILL"))) {
+      Files.writeString(file, guide);
+    } else {
+      assertEquals(
+          guide.toString(),
+          actual,
+          "Review the workflows and regenerate with FW_UPDATE_DESKTOP_SKILL=1");
     }
   }
 

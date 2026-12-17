@@ -230,3 +230,14 @@ Frostwire Desktop is offered under the [GNU General Public License Version 3 (GP
 [Tumblr](http://tumblr.frostwire.com)
 
 [Git Repository at GitHub.com](https://github.com/frostwire/frostwire.git)
+
+## Desktop agent skill
+
+When changing MCP behavior, review the workflows in [FROSTWIRE_SKILL.md](FROSTWIRE_SKILL.md).
+To refresh the resource and tool lists from the registry, run this in `desktop/` and inspect the diff.
+
+```sh
+FW_UPDATE_DESKTOP_SKILL=1 ./gradlew test --tests '*FrostWireMCPServerFactoryTest.publishedSkillMatchesTheServer'
+```
+
+The same test checks the committed guide during ordinary test runs.

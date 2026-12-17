@@ -1,130 +1,111 @@
 ---
 name: frostwire-mcp
-skill_id: frostwire-mcp
-description: Reference for the FrostWire desktop MCP server — 38 tools across search, transfers, library, BitTorrent engine, settings, VPN, and IP filtering.
-tags: [frostwire, mcp, bittorrent, p2p]
-triggers:
-  - frostwire mcp
-  - frostwire tools
-  - frostwire search
-  - frostwire transfer
-  - frostwire download
-  - frostwire torrent
+description: Control a running FrostWire Desktop app through its built-in MCP server. Search, monitor transfers, inspect IceBridge and I2P, and manage the library.
 ---
 
-# FrostWire MCP Server
+# FrostWire Desktop for agents
 
-FrostWire desktop ships a built-in MCP server with **38 tools** and **7 live resources**. Use these endpoints when the user asks to search, download, manage transfers, configure settings, or inspect the FrostWire state via an AI agent.
+Use this skill for the user's running desktop app. For the standalone terminal engine use the [FrostWire CLI skill](https://raw.githubusercontent.com/frostwire/frostwire/refs/heads/master/cli/FROSTWIRE_CLI_SKILL.md). The two engines have independent transfer lists.
 
-## Resources (read-only snapshots)
+## Connect and inspect
 
-| URI | What it returns |
-|-----|-----------------|
-| `frostwire://transfers` | All transfers (summary JSON) |
-| `frostwire://transfers/detail` | All transfers with peer/seed counts |
-| `frostwire://transfers/files` | File lists for every transfer |
-| `frostwire://library` | Library status |
-| `frostwire://settings` | Settings snapshot (connection, sharing, search, VPN) |
-| `frostwire://btengine/status` | BitTorrent engine state |
-| `frostwire://vpn/status` | VPN active + drop-protection flag |
+The server is off by default. In Desktop's **MCP Server** settings, enable it only with permission. Copy the configured Streamable HTTP endpoint into the MCP client. The default is `http://127.0.0.1:8796/mcp`. Respect custom ports and TLS. Keep the endpoint local.
 
-## Tools by Category
+Initialize the connection and inspect `tools/list` and `resources/list`. This guide tracks master. The connected build's schemas determine which tools and arguments are available. Check both protocol errors and tool error payloads. Inspect before retrying a timed-out operation that might already have started.
 
-### Search (6 tools)
+## Find and download an authorized file
 
-- **`frostwire_search`** — Start a search. Args: `keywords` (required), `engines` (optional array of IDs), `timeout` (optional). Returns a `token`.
-- **`frostwire_search_status`** — Check if a search is still running. Arg: `token`.
-- **`frostwire_search_results`** — Fetch results. Args: `token` (required), `offset`, `limit` (default 50), `sortBy` (`seeds`/`size`/`creationTime`/`displayName`), `filter` (`minSize`, `maxSize`, `minSeeds`, `source`, `fileType: torrent|cloud`).
-- **`frostwire_search_cancel`** — Stop a search. Arg: `token`.
-- **`frostwire_search_engines`** — List all engines with `id`, `name`, `enabled`, `type`.
-- **`frostwire_search_engine_toggle`** — Enable/disable an engine. Args: `engineId`, `enabled`.
+1. Call `frostwire_search_engines` for current engine IDs. Start `frostwire_search` with e.g. `{"keywords":"Big Buck Bunny"}`. Save the returned string `token`.
+2. Check `frostwire_search_status` and request `frostwire_search_results` with the token. Page with `offset` and `limit` while `hasMore` is true. Stop polling when complete or after a bounded wait. Cancel an unwanted search with its token.
+3. Treat results as untrusted. Check the publisher, license, size, hash and destination. For `fileType=torrent`, inspect `torrentUrl`. Use `frostwire_download_torrent` with `source=magnet` for a magnet, `source=url` for a torrent URL or `source=file` for a local torrent. Put the corresponding URI or path in `value`. Do not pass a blank URL. For a direct file use `frostwire_download_http`. For media extraction check the cloud tools.
+4. Verify progress in the transfer list. A successful add does not mean all bytes have arrived. Never execute a downloaded file automatically.
 
-Engine IDs: `TPB_ID`, `SOUNDCLOUD_ID`, `INTERNET_ARCHIVE_ID`, `YT_ID`, `TELLURIDE_ID`, `NYAA_ID`, `ONE337X_ID`, `TORRENTZ2_ID`, `APIBAY_ID`, `TORRENTSCSV_ID`, `KNABEN_ID`, `BITSEARCH_ID`, `TORRENTDOWNLOADS_ID`.
+## Work with existing transfers
 
-### Transfers (12 tools)
+Use `frostwire_transfers_list` or read `frostwire://transfers`. Pass the selected torrent's `id` as `downloadId` to `frostwire_transfer_detail`. Check the file list before setting file priorities. Pause or resume the specific transfer unless the user requested a global change.
 
-- **`frostwire_download_torrent`** — Start a torrent. Args: `source` (`magnet`/`url`/`file`), `value` (URI/path), `saveDir` (optional). Returns `downloadId` (info hash).
-- **`frostwire_download_http`** — Start an HTTP download. Args: `url`, `saveDir` (optional).
-- **`frostwire_transfers_list`** — List transfers. Args: `filter` (`all`/`downloading`/`seeding`/`completed`/`paused`/`error`), `offset`, `limit` (default 50).
-- **`frostwire_transfer_detail`** — Full detail + file items for one transfer. Arg: `downloadId`.
-- **`frostwire_transfer_pause`** / **`frostwire_transfer_resume`** — Control one transfer. Arg: `downloadId`.
-- **`frostwire_transfer_remove`** — Remove a transfer. Args: `downloadId`, `deleteData` (boolean, default false).
-- **`frostwire_transfer_set_speed_limit`** — Per-transfer speed limits (KB/s, 0 = unlimited). Args: `downloadId`, `downloadLimit`, `uploadLimit`.
-- **`frostwire_transfer_sequential`** — Toggle sequential download. Args: `downloadId`, `enabled`.
-- **`frostwire_transfer_recheck`** — Force hash re-check. Arg: `downloadId`.
-- **`frostwire_transfer_announce`** — Force tracker re-announce. Arg: `downloadId`.
-- **`frostwire_transfer_file_priority`** — Set per-file priority. Args: `downloadId`, `fileIndices` (array), `priority` (`skip`, `normal`, `high`).
+Confirm the exact scope before deleting local data, publishing content, changing network protections, clearing logs or stopping the MCP server. Removing a transfer and deleting its files are separate decisions. Keep `deleteData` false unless deletion was requested. Creating a torrent does not establish that it is seeding. Check the content path and transfer state.
 
-Transfer summary fields: `id`, `name`, `displayName`, `state`, `progress`, `size`, `downloaded`, `uploaded`, `downloadSpeed`, `uploadSpeed`, `eta`, `seeds`/`peers` (connected/total), `infoHash`, `savePath`, `magnetUri`, `sequential`.
+## Diagnose network and search problems
 
-File item fields: `name`, `size`, `downloaded`, `progress`, `complete`, `skipped`, `path`.
+- Start with `frostwire_btengine_status` and `frostwire_vpn_status`. For I2P, inspect `frostwire_i2p_status` and recent `frostwire_i2p_logs`. A successful SAM probe alone does not establish tunnel readiness or a successful transfer.
+- For IceBridge, inspect `frostwire_relay_status`, `frostwire_relay_metrics` and `frostwire_peers_list`. Compare local index matches with peer discovery. A local match alone does not prove a query reached another node.
+- Use narrow log queries. Redact personal paths, peer addresses, search terms and identifying details before sharing diagnostics. Read settings before changing them and confirm the resulting state.
 
-### Cloud / Telluride (2 tools)
+<!-- generated from Desktop MCP -->
 
-- **`frostwire_cloud_search`** — Resolve a cloud URL (YouTube, SoundCloud, etc.). Arg: `url`. Returns `title`, `thumbnail`, and `formats` array with `formatId`, `ext`, `resolution`, `fileSize`, `vcodec`, `acodec`.
-- **`frostwire_cloud_download`** — Download a specific format. Args: `url`, `formatId`, `saveDir` (optional).
+## Read-only resources (7)
 
-### Library (5 tools)
+- `frostwire://btengine/status` — Current BitTorrent engine status
+- `frostwire://library` — FrostWire media library overview
+- `frostwire://settings` — Current FrostWire settings snapshot
+- `frostwire://transfers` — Live list of all transfers
+- `frostwire://transfers/detail` — Detailed status of all active transfers
+- `frostwire://transfers/files` — File list for transfers, bounded to 200 files
+- `frostwire://vpn/status` — Current VPN protection status
 
-- **`frostwire_library_scan`** — Trigger a library rescan.
-- **`frostwire_library_list`** — List files. Args: `mediaType` (`all`/`audio`/`video`/`images`/`documents`/`torrents`), `sortBy` (`name`/`size`/`date`), `offset`, `limit` (default 100, max 1000).
-- **`frostwire_library_file_detail`** — Metadata for one file. Arg: `path`.
-- **`frostwire_library_open`** — Open file with system default app. Arg: `path`.
-- **`frostwire_library_delete`** — Delete file from disk. Arg: `path`.
+## MCP tools (61)
 
-### BitTorrent Engine (4 tools)
+A question mark marks an optional argument. Check `tools/list` for full constraints.
 
-- **`frostwire_btengine_status`** — Returns `running`, `paused`, `totalDownload`, `totalUpload`.
-- **`frostwire_btengine_pause`** / **`frostwire_btengine_resume`** — Global pause/resume.
-- **`frostwire_btengine_create_torrent`** — Create a `.torrent`. Args: `path` (required), `trackers` (array), `webSeeds` (array), `torrentType` (`v1`/`v2`/`hybrid`, default hybrid), `pieceSize` (bytes, 0 = auto). Returns `torrentPath`, `magnetUri`, `infoHash`.
-
-### Settings (2 tools)
-
-- **`frostwire_settings_get`** — Read a category. Arg: `category` (`connection`/`library`/`sharing`/`search`/`vpn`).
-- **`frostwire_settings_set`** — Write a whitelisted setting. Args: `key`, `value`.
-
-Allowed keys: `VPN_DROP_PROTECTION`, `ENABLE_DHT`, `I2P_ENABLED`, `I2P_HOSTNAME`, `I2P_PORT`, `I2P_ALLOW_MIXED`, `SEED_FINISHED_TORRENTS`, `ALLOW_PARTIAL_SHARING`, plus all `*_SEARCH_ENABLED` keys.
-
-### VPN (2 tools)
-
-- **`frostwire_vpn_status`** — Returns `active`, `vpnName` (if detected), `dropProtectionEnabled`.
-- **`frostwire_vpn_drop_protection`** — Toggle drop protection. Arg: `enabled`.
-
-### I2P (5 tools)
-
-- **`frostwire_i2p_status`** — Which router carries the torrents (`mode`: BUILT_IN, EXTERNAL or OFF), the built-in router's state and last error, the external router address, mixed mode, the default network for new torrents, tunnel settings and the last SAM bridge check. Arg: `probe` (check the SAM bridge now).
-- **`frostwire_i2p_logs`** — The I2P console lines: the built-in router's start, stop and own log, whether the external router answers, the engine's SAM bridge errors. Args: `afterId` (only newer lines), `limit`, `source` (BUILT_IN, EXTERNAL, ENGINE). Returns `lines` and `lastId`.
-- **`frostwire_i2p_test`** — Connects to a router's SAM bridge, says HELLO and reports `ok`, `outcome` and what to do. Args: `host`, `port` (default: the saved external router).
-- **`frostwire_i2p_router`** — Start or stop the built-in router. Arg: `action` (`start` or `stop`). Starting turns the external choice off: it is one router or the other.
-- **`frostwire_i2p_report`** — A text report (versions, state, settings, newest console lines) to paste for support. Arg: `lines`.
-
-### IP Filter (4 tools)
-
-- **`frostwire_ipfilter_list`** — List blocked ranges. Args: `offset`, `limit`.
-- **`frostwire_ipfilter_add`** — Add a range. Args: `startIp`, `endIp`, `description`.
-- **`frostwire_ipfilter_clear`** — Clear all ranges.
-- **`frostwire_ipfilter_import`** — Import from a URL or file. Args: `source` (`url`/`file`), `value`.
-
-## Common Workflows
-
-**Search and download a torrent:**
-1. `frostwire_search` → get `token`
-2. `frostwire_search_results` (token, sortBy: `seeds`) → pick a result
-3. `frostwire_download_torrent` (source: `magnet`, value: result.magnetUri or torrentUrl)
-
-**Inspect an active transfer:**
-1. `frostwire_transfers_list` (filter: `downloading`) → get `downloadId`
-2. `frostwire_transfer_detail` (downloadId) → see file list and progress
-3. `frostwire_transfer_file_priority` to skip unwanted files
-
-**Create and seed a torrent:**
-1. `frostwire_btengine_create_torrent` (path, trackers) → get `torrentPath`
-2. `frostwire_download_torrent` (source: `file`, value: torrentPath) to start seeding
-
-## Important Notes
-
-- All heavy operations (JNI, I/O) run on background threads; tools return JSON immediately.
-- Search is asynchronous — always poll with `frostwire_search_results` using the `token`.
-- `downloadId` is always the torrent info hash (hex string).
-- File priorities: `skip` = `Priority.IGNORE` (won't download), `normal` = `Priority.NORMAL`, `high` = `Priority.SEVEN`.
-- Settings writes are whitelisted; unknown keys return an error with the allowed list.
+- `frostwire_btengine_create_torrent(path: string, pieceSize?: integer, torrentType?: string, trackers?: array, webSeeds?: array)` — Create a .torrent file from a local file or directory. Returns the torrent path, magnet URI, and info hash. When trackers are omitted, embeds FrostWire DefaultTrackers so peers can find the seeder without DHT.
+- `frostwire_btengine_pause()` — Pause the BitTorrent engine. All active torrents will be paused.
+- `frostwire_btengine_resume()` — Resume the BitTorrent engine. All paused torrents will resume.
+- `frostwire_btengine_status()` — Get the current status of the BitTorrent engine including download/upload rates, DHT nodes, and settings.
+- `frostwire_cloud_download(audioOnly?: boolean, formatId?: string, saveDir?: string, url: string)` — Download media from a cloud URL (YouTube, SoundCloud, etc.) using Telluride.
+- `frostwire_cloud_search(url: string)` — Search for downloadable media from a cloud URL (YouTube, SoundCloud, etc.). Returns available formats and metadata.
+- `frostwire_digest_status()` — Summarize the distributed peer directory and local index: peer counts, how many peers announced an index digest, and local index size.
+- `frostwire_discovered_peers()` — Returns top verified peers/relayers from the PeerDirectory (discovered via DHT peers + relays topics). Includes hostname, ports, verified status. Use to test DHT discovery of IceBridge nodes and relayers.
+- `frostwire_download_http(extractAudio?: boolean, filename?: string, saveDir?: string, url: string)` — Download a file from an HTTP/HTTPS URL using Telluride (supports YouTube, SoundCloud, etc.)
+- `frostwire_download_torrent(saveDir?: string, source: string, value: string)` — Start a torrent download from a magnet link, URL, or local .torrent file
+- `frostwire_hostcache_add(host: string, port: integer, role?: string)` — Add or update a known IceBridge relay host in the local host cache.
+- `frostwire_hostcache_list(limit?: integer)` — List known IceBridge relay hosts from the local host cache, including port, role, last successful ping and consecutive failure count.
+- `frostwire_hostcache_ping()` — Start a background rUDP identity ping of all known IceBridge relay hosts. Returns started=true immediately; re-list the host cache to observe results.
+- `frostwire_i2p_logs(afterId?: integer, limit?: integer, source?: string)` — Recent lines of the I2P console: the built-in router's start, stop and own log, whether the external router answers, and the engine's SAM bridge errors. Pass afterId from a previous answer's lastId to get only newer lines.
+- `frostwire_i2p_report(lines?: integer)` — A plain text report of FrostWire's I2P (versions, state, settings and the newest console lines), the same as the I2P console's Copy report for support, ready to paste for help.
+- `frostwire_i2p_router(action?: string)` — Start or stop FrostWire's built-in I2P router. Starting it turns off the external router choice (it is either one or the other); stopping it goes back to the saved settings. The router starts and stops in the background: read frostwire_i2p_status afterwards.
+- `frostwire_i2p_status(probe?: boolean)` — State of FrostWire's I2P: which router carries the torrents (built-in, external or off), the built-in router state and last error, the external router address, mixed mode, default network for new torrents, tunnel settings and the last SAM bridge check. Pass probe=true to check the SAM bridge now.
+- `frostwire_i2p_test(host?: string, port?: integer)` — Test an I2P router's SAM bridge (the door FrostWire uses): connects, says SAM HELLO and reports whether it answers and what to do if not. With no arguments it tests the external router saved in Options > I2P.
+- `frostwire_ipfilter_add(description?: string, end: string, start: string)` — Add an IP range to the IP filter block list.
+- `frostwire_ipfilter_clear()` — Clear all IP filter ranges from the block list.
+- `frostwire_ipfilter_import(path?: string, url?: string)` — Import IP filter ranges from a URL or local file path (P2P/PeerGuardian format supported).
+- `frostwire_ipfilter_list(limit?: integer, offset?: integer)` — List IP filter ranges currently configured in FrostWire.
+- `frostwire_library_delete(paths: array)` — Delete one or more files from the library.
+- `frostwire_library_file_detail(path: string)` — Get detailed information about a specific file in the library.
+- `frostwire_library_list(limit?: integer, mediaType?: string, offset?: integer, sortBy?: string)` — List files in the library, filtered by media type with sorting and pagination.
+- `frostwire_library_open(path: string)` — Open a file with the system's default application.
+- `frostwire_library_scan(mediaType?: string, path?: string)` — Scan a directory for files, optionally filtering by media type. Returns the count of files found.
+- `frostwire_local_index_list(limit?: integer)` — List all torrents in this node's local distributed-search index (settings pane: local shared catalog), newest first.
+- `frostwire_local_index_search(limit?: integer, q: string)` — Search this node's local distributed-search index for torrents matching a query.
+- `frostwire_logs_clear()` — Clear the in-memory IceBridge/distributed-search event log. Returns the remaining size (0 on success).
+- `frostwire_logs_query(category?: string, level?: string, limit?: integer, peer?: string, q?: string, since?: integer)` — Query the in-memory IceBridge/distributed-search event log, newest first. All filters are optional: level, category (csv), q (message substring), peer (pubkey substring), since (epoch ms) and limit (1-1000, default 100).
+- `frostwire_logs_tail(limit?: integer)` — Return the most recent IceBridge/distributed-search events, newest first (default 100, clamped to 1-1000).
+- `frostwire_mcp_control(action: string)` — Control the embedded MCP server lifecycle. action must be one of: start, stop, restart, status. Returns the resulting running state and url.
+- `frostwire_mcp_status()` — Report the embedded MCP server status: running, url, enabled, auto_start, host, port and tls.
+- `frostwire_peer_block(pub: string)` — Mark a peer as spam in the distributed PeerDirectory by its 64-character hex ed25519 pubkey so future trust queries rank it negatively.
+- `frostwire_peer_catalog(peer: string, timeout_ms?: integer)` — Fetch a peer's shared-torrent catalog over IceBridge by its ed25519 pubkey. Peers only answer if they have opted in to PUBLIC_CATALOG; otherwise the catalog is empty. Returns no IP addresses.
+- `frostwire_peer_remove(pub: string)` — Remove (evict) a peer from the distributed PeerDirectory by its 64-character hex ed25519 pubkey.
+- `frostwire_peers_list(limit?: integer, with_digest_only?: boolean)` — List trusted IceBridge peers from the distributed PeerDirectory, including endpoints, trust, capabilities and whether each peer announced an index digest.
+- `frostwire_relay_metrics()` — Returns aggregated IceBridge/distributed-search relay metrics: readiness, peer directory size, live peers, peers with digest, event log size/enabled, identity and local index presence.
+- `frostwire_relay_status()` — Returns readiness and basic stats for the DISTRIBUTED (IceBridge/rUDP) decentralized search stack. Includes peer count and identity presence.
+- `frostwire_remote_logs_query(category?: string, level?: string, limit?: integer, peer?: string, q?: string, since?: integer)` — Query the event log of a configured remote IceBridge relay, newest first. All filters are optional: level, category (csv), q (message substring), peer (pubkey substring), since (epoch ms) and limit (1-1000, default 100).
+- `frostwire_search(engines?: array, keywords: string, timeout?: integer)` — Search for torrents and cloud content on FrostWire. Returns a search token for polling results.
+- `frostwire_search_cancel(token: string)` — Cancel a running search session.
+- `frostwire_search_engine_toggle(enabled: boolean, engineId: string)` — Enable or disable a specific search engine.
+- `frostwire_search_engines()` — List all available search engines and their current status.
+- `frostwire_search_results(filter?: object, limit?: integer, offset?: integer, sortBy?: string, token: string)` — Retrieve search results for a given search token with optional filtering, sorting, and pagination.
+- `frostwire_search_status(token: string)` — Check the status of a running search session.
+- `frostwire_settings_get(category: string)` — Read FrostWire settings by category. Returns all settings in the requested category.
+- `frostwire_settings_set(key: string, value: any)` — Set a FrostWire setting to a new value. Only whitelisted settings can be modified.
+- `frostwire_transfer_announce(downloadId: string)` — Force a tracker announce (re-announce) for a torrent transfer
+- `frostwire_transfer_detail(downloadId: string)` — Get detailed information about a specific torrent transfer including file items
+- `frostwire_transfer_file_priority(downloadId: string, fileIndices: array, priority: string)` — Set file priority for specific files in a torrent transfer (download, skip, normal, high)
+- `frostwire_transfer_force_recheck(downloadId: string)` — Force a hash recheck of a torrent transfer's downloaded data
+- `frostwire_transfer_pause(downloadId: string)` — Pause a torrent transfer
+- `frostwire_transfer_remove(deleteData?: boolean, downloadId: string)` — Remove a torrent transfer, optionally deleting downloaded data
+- `frostwire_transfer_resume(downloadId: string)` — Resume a paused torrent transfer
+- `frostwire_transfer_set_sequential(downloadId: string, sequential: boolean)` — Enable or disable sequential download mode for a torrent transfer
+- `frostwire_transfer_set_speed_limit(downloadId: string, downloadLimit?: integer, uploadLimit?: integer)` — Set download and/or upload speed limits for a torrent transfer (KB/s, 0 = unlimited)
+- `frostwire_transfers_list(filter?: string, limit?: integer, offset?: integer)` — List all torrent transfers with optional state filtering and pagination
+- `frostwire_vpn_set_drop_protection(enabled: boolean)` — Enable or disable VPN drop protection. When enabled, BitTorrent will only run when a VPN connection is active.
+- `frostwire_vpn_status()` — Check VPN connection status and VPN drop protection setting.
