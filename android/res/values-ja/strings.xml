@@ -521,6 +521,7 @@
     <string name="network_hold_bridge">保留中: I2P ルーターに接続できません。I2P 設定でアドレスを確認してください。</string>
     <string name="i2p_network_choice_note">I2Pのみまたは通常のインターネットのみに設定されたトレントは、ここでの混合モードの設定に関係なく、それぞれのネットワークを維持します。</string>
     <string name="i2p_advanced_settings">トンネルの詳細設定</string>
+    <string name="i2p_other_router_app">別の I2P ルーターアプリ</string>
     <string name="i2p_inbound_quantity">受信トンネル数</string>
     <string name="i2p_inbound_quantity_summary">受信トンネルの数 [1-16] (多いほど匿名性が高く、遅くなります)</string>
     <string name="i2p_outbound_quantity">送信トンネル数</string>
