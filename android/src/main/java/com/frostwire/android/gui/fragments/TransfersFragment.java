@@ -51,6 +51,7 @@ import com.frostwire.android.gui.activities.VPNStatusDetailActivity;
 import com.frostwire.android.gui.adapters.TransferListAdapter;
 import com.frostwire.android.gui.adapters.menu.SeedAction;
 import com.frostwire.android.gui.dialogs.HandpickedTorrentDownloadDialogOnFetch;
+import com.frostwire.android.gui.fragments.preference.I2pPreferenceFragment;
 import com.frostwire.android.gui.fragments.preference.TorrentPreferenceFragment;
 import com.frostwire.android.gui.services.AndroidI2pRouter;
 import com.frostwire.android.gui.services.Engine;
@@ -1109,11 +1110,8 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
         v13 -> {
           Context ctx = v13.getContext();
           Intent i = new Intent(ctx, SettingsActivity.class);
-          i.putExtra(
-              SettingsActivity.EXTRA_SHOW_FRAGMENT, TorrentPreferenceFragment.class.getName());
-          i.putExtra(
-              SettingsActivity.EXTRA_SHOW_FRAGMENT_TITLE,
-              getString(R.string.torrent_preferences_header));
+          i.putExtra(SettingsActivity.EXTRA_SHOW_FRAGMENT, I2pPreferenceFragment.class.getName());
+          i.putExtra(SettingsActivity.EXTRA_SHOW_FRAGMENT_TITLE, getString(R.string.i2p_settings));
           ctx.startActivity(i);
         });
     textDownloads = findView(v, R.id.fragment_transfers_text_downloads);

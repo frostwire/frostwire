@@ -44,6 +44,7 @@ import com.frostwire.android.gui.NetworkManager;
 import com.frostwire.android.gui.activities.MainActivity;
 import com.frostwire.android.gui.activities.SettingsActivity;
 import com.frostwire.android.gui.activities.VPNStatusDetailActivity;
+import com.frostwire.android.gui.fragments.preference.I2pPreferenceFragment;
 import com.frostwire.android.gui.fragments.preference.TorrentPreferenceFragment;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.tasks.AsyncDownloadSoundcloudFromUrl;
@@ -567,6 +568,23 @@ public class TransfersFragmentTest {
     assertEquals(
         TorrentPreferenceFragment.class.getName(),
         torrentSettings.getStringExtra(SettingsActivity.EXTRA_SHOW_FRAGMENT));
+  }
+
+  @Test
+  public void tappingTheI2pLabelOpensTheI2pSettings() {
+    TestTransfersFragment fragment = launch();
+    shadowOf(Looper.getMainLooper()).idle();
+
+    fragment.requireView().findViewById(R.id.fragment_transfers_i2p_status).performClick();
+    Intent settings =
+        shadowOf((Application) ApplicationProvider.getApplicationContext())
+            .getNextStartedActivity();
+    assertEquals(
+        I2pPreferenceFragment.class.getName(),
+        settings.getStringExtra(SettingsActivity.EXTRA_SHOW_FRAGMENT));
+    assertEquals(
+        fragment.getString(R.string.i2p_settings),
+        settings.getStringExtra(SettingsActivity.EXTRA_SHOW_FRAGMENT_TITLE));
   }
 
   /** The list's refreshes run on the calling thread, where the test's mocks are. */

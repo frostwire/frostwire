@@ -134,6 +134,15 @@ public class ApplicationPreferencesFragmentTest {
   }
 
   @Test
+  public void theMainSettingsHaveAnI2pEntryThatOpensTheI2pScreen() {
+    ApplicationPreferencesFragment fragment = launch();
+    Preference i2p = fragment.findPreference("frostwire.prefs.i2p_settings");
+    assertNotNull(i2p);
+    assertEquals(fragment.getString(R.string.i2p_settings), i2p.getTitle().toString());
+    assertEquals(I2pPreferenceFragment.class.getName(), i2p.getFragment());
+  }
+
+  @Test
   public void theConnectSwitchShowsTheEngineState() {
     when(engine.isStarted()).thenReturn(true);
     ApplicationPreferencesFragment fragment = launch();

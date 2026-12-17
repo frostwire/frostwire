@@ -57,6 +57,10 @@
         <Preference
                 android:fragment="com.frostwire.android.gui.fragments.preference.TorrentPreferenceFragment"
                 android:title="@string/torrent_preferences_header" />
+        <Preference
+                android:fragment="com.frostwire.android.gui.fragments.preference.I2pPreferenceFragment"
+                android:key="frostwire.prefs.i2p_settings"
+                android:title="@string/i2p_settings" />
     </PreferenceCategory>
 
     <PreferenceCategory
