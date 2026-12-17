@@ -53,6 +53,11 @@ import org.limewire.util.StringUtils;
  * @author aldenml
  */
 public class LibrarySearch extends JPanel {
+  /** Height of the status line above the files table (the number of search results). */
+  static final int STATUS_HEIGHT = 24;
+
+  static final int STATUS_LEFT_PADDING = 12;
+
   private JLabel statusLabel;
   private SearchField searchField;
   private final OnceReady<SearchField> searchFieldReady = new OnceReady<>();
@@ -68,10 +73,12 @@ public class LibrarySearch extends JPanel {
   LibrarySearch(java.util.function.Consumer<Runnable> createFieldLater) {
     setLayout(new BorderLayout());
     setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
-    setMinimumSize(new Dimension(200, 20));
-    setPreferredSize(new Dimension(200, 20));
+    setMinimumSize(new Dimension(200, STATUS_HEIGHT));
+    setPreferredSize(new Dimension(200, STATUS_HEIGHT));
     statusLabel = new JLabel();
-    statusLabel.setBorder(BorderFactory.createEmptyBorder(5, 10, 0, 0));
+    // Vertically centered in the line instead of pushed down by a top-only padding.
+    statusLabel.setVerticalAlignment(SwingConstants.CENTER);
+    statusLabel.setBorder(BorderFactory.createEmptyBorder(0, STATUS_LEFT_PADDING, 0, 10));
     add(statusLabel, BorderLayout.CENTER);
     // Defer SearchField creation to avoid EDT violation
     // SearchField class loading and initialization blocks EDT (>2 second EDT block)
