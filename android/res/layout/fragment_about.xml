@@ -73,15 +73,12 @@
                 android:textSize="@dimen/text_x_medium" />
 
 
-            <Button
+            <ImageButton
                 android:id="@+id/fragment_about_love_frostwire"
-                style="@style/PreferencesBlueButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/DonateHeart"
                 android:layout_gravity="center"
                 android:layout_marginBottom="15dp"
-                android:layout_marginTop="30dp"
-                android:text="@string/love_frostwire" />
+                android:layout_marginTop="30dp" />
 
             <LinearLayout
                 android:layout_width="wrap_content"

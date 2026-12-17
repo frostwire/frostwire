@@ -94,6 +94,17 @@ public class AboutFragmentTest {
     assertEquals(Intent.ACTION_VIEW, intent.getAction());
     assertEquals(Constants.CHANGELOG_URL, intent.getDataString());
 
+    if (!Constants.IS_GOOGLE_PLAY_DISTRIBUTION) {
+      android.widget.ImageButton heart = root.findViewById(R.id.fragment_about_love_frostwire);
+      assertNotNull(heart.getDrawable());
+      assertEquals(
+          app.getString(R.string.support_offer_donation_action), heart.getContentDescription());
+      assertTrue(heart.performClick());
+      intent = nextStartedActivity(app);
+      assertNotNull("no donation intent", intent);
+      assertEquals(Constants.FROSTWIRE_GIVE_URL + "plus-about", intent.getDataString());
+    }
+
     root.findViewById(R.id.fragment_about_github_button).performClick();
     intent = nextStartedActivity(app);
     assertNotNull("no browser intent", intent);

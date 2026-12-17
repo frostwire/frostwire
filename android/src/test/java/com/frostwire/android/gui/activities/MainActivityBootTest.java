@@ -636,6 +636,20 @@ public class MainActivityBootTest {
             .getHeaderView(0);
     header.findViewById(R.id.nav_view_header_main_app_logo).performClick();
     ui.verify(() -> UIUtils.openURL(any(android.content.Context.class), anyString()));
+    android.widget.ImageButton heart = header.findViewById(R.id.nav_view_header_donate);
+    assertNotNull(heart.getDrawable());
+    assertEquals(
+        activity.getString(R.string.support_offer_donation_action), heart.getContentDescription());
+    if (Constants.IS_GOOGLE_PLAY_DISTRIBUTION) {
+      assertEquals(android.view.View.GONE, heart.getVisibility());
+    } else {
+      assertTrue(heart.performClick());
+      ui.verify(
+          () ->
+              UIUtils.openURL(
+                  any(android.content.Context.class),
+                  eq(Constants.FROSTWIRE_GIVE_URL + "android")));
+    }
     header.findViewById(R.id.nav_view_header_main_title).performClick();
     assertEquals(
         AboutActivity.class.getName(),

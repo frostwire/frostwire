@@ -22,7 +22,9 @@
     android:layout_height="wrap_content"
     android:background="@color/app_toolbar_background"
     android:orientation="horizontal"
-    android:padding="14dp">
+    android:paddingStart="14dp"
+    android:paddingEnd="6dp"
+    android:paddingVertical="11dp">
 
     <ImageView
         android:id="@+id/nav_view_header_main_app_logo"
@@ -33,8 +35,10 @@
         android:src="@drawable/app_icon" />
 
     <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
         android:gravity="center_vertical">
 
         <TextView
@@ -78,21 +82,22 @@
             android:textColor="@color/app_text_white"
             android:textSize="@dimen/text_size_micro" />
 
-        <ImageView
-            android:id="@+id/nav_view_header_main_update"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_alignParentEnd="true"
-            android:layout_gravity="center_vertical"
-            android:layout_marginTop="8dp"
-            android:background="@color/transparent"
-            android:clickable="true"
-            android:elevation="1dp"
-            android:gravity="end"
-            android:src="@drawable/menu_update"
-            app:tint="@color/basic_green"
-            android:focusable="true" />
-
     </RelativeLayout>
+
+    <ImageView
+        android:id="@+id/nav_view_header_main_update"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center_vertical"
+        android:clickable="true"
+        android:focusable="true"
+        android:src="@drawable/menu_update"
+        app:tint="@color/basic_green" />
+
+    <ImageButton
+        android:id="@+id/nav_view_header_donate"
+        style="@style/DonateHeart"
+        android:layout_gravity="center_vertical"
+        app:tint="#FF94B2" />
 
 </LinearLayout>

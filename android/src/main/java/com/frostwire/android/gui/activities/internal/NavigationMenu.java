@@ -145,6 +145,14 @@ public final class NavigationMenu {
       navLogo.setOnClickListener(
           v -> UIUtils.openURL(v.getContext(), Constants.FROSTWIRE_GIVE_URL));
 
+      View donate = navViewHeader.findViewById(R.id.nav_view_header_donate);
+      if (Constants.IS_GOOGLE_PLAY_DISTRIBUTION) {
+        donate.setVisibility(View.GONE);
+      } else {
+        donate.setOnClickListener(
+            v -> UIUtils.openURL(v.getContext(), Constants.FROSTWIRE_GIVE_URL + "android"));
+      }
+
       // Prep title and version
       TextView title = navViewHeader.findViewById(R.id.nav_view_header_main_title);
       TextView version = navViewHeader.findViewById(R.id.nav_view_header_main_version);

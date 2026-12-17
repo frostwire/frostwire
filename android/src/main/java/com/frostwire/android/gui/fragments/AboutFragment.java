@@ -25,7 +25,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.Html;
 import android.view.View;
-import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -103,7 +102,7 @@ public final class AboutFragment extends AbstractFragment {
     setupClickUrl(changelog, Constants.CHANGELOG_URL);
 
     // Love FrostWire button and social media icons
-    Button loveFrostWireButton = findView(rootView, R.id.fragment_about_love_frostwire);
+    ImageButton loveFrostWireButton = findView(rootView, R.id.fragment_about_love_frostwire);
     setupClickUrl(loveFrostWireButton, Constants.FROSTWIRE_GIVE_URL + "plus-about");
 
     ImageButton facebookButton = findView(rootView, R.id.fragment_about_facebook_button);
