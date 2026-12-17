@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">Ditahan: penghala I2P tidak dapat dicapai. Semak alamatnya dalam tetapan I2P.</string>
     <string name="i2p_network_choice_note">Torrent yang ditetapkan kepada I2P sahaja atau internet biasa sahaja mengekalkan rangkaian mereka sendiri, walau apa pun tetapan mod campuran di sini.</string>
     <string name="i2p_advanced_settings">Tetapan terowong lanjutan</string>
+    <string name="i2p_other_router_app">Aplikasi penghala I2P lain</string>
     <string name="i2p_inbound_quantity">Terowong masuk</string>
     <string name="i2p_inbound_quantity_summary">Bilangan terowong masuk [1-16] (lebih banyak = lebih tanpa nama, lebih perlahan)</string>
     <string name="i2p_outbound_quantity">Terowong keluar</string>
