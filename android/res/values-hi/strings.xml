@@ -523,6 +523,7 @@
     <string name="network_hold_bridge">रुका हुआ: I2P राउटर तक पहुँचा नहीं जा सकता। I2P सेटिंग्स में उसका पता जाँचें।</string>
     <string name="i2p_network_choice_note">केवल I2P या केवल सामान्य इंटरनेट पर सेट टोरेंट अपना नेटवर्क बनाए रखते हैं, चाहे यहाँ मिश्रित मोड कैसा भी सेट हो।</string>
     <string name="i2p_advanced_settings">टनल की उन्नत सेटिंग्स</string>
+    <string name="i2p_other_router_app">कोई दूसरा I2P राउटर ऐप</string>
     <string name="i2p_inbound_quantity">आने वाली टनल</string>
     <string name="i2p_inbound_quantity_summary">आने वाली टनल की संख्या [1-16] (ज़्यादा = ज़्यादा गुमनाम, धीमा)</string>
     <string name="i2p_outbound_quantity">जाने वाली टनल</string>
