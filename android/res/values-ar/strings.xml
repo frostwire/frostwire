@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">استخدام TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">إعدادات I2P</string>
-    <string name="enable_i2p">تمكين I2P دعم</string>
-    <string name="enable_i2p_summary">التورنت المجهول من خلال شبكة I2P (يتطلب جهاز التوجيه I2P قيد التشغيل)</string>
+    <string name="enable_i2p">تفعيل I2P</string>
+    <string name="enable_i2p_summary">تورنت مجهول الهوية عبر شبكة I2P (يتطلب موجّه I2P قيد التشغيل)</string>
     <string name="i2p_sam_bridge">SAM Bridge</string>
-    <string name="i2p_sam_hostname">SAM اسم المضيف</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM عنوان الجسر</string>
-    <string name="i2p_sam_port">SAM المنفذ</string>
-    <string name="i2p_sam_port_summary">I2P SAM منفذ الجسر (عادة 7656)</string>
-    <string name="i2p_allow_mixed">السماح للوضع المختلط</string>
-    <string name="i2p_allow_mixed_summary">السماح للتورنت I2P بالاتصال بكل من I2P والأقران العاديين (أقل مجهولين)</string>
+    <string name="i2p_sam_hostname">اسم مضيف SAM</string>
+    <string name="i2p_sam_hostname_summary">عنوان جسر SAM الخاص بـ I2P</string>
+    <string name="i2p_sam_port">منفذ SAM</string>
+    <string name="i2p_sam_port_summary">منفذ جسر SAM الخاص بـ I2P (عادةً 7656)</string>
+    <string name="i2p_allow_mixed">السماح بالوضع المختلط</string>
+    <string name="i2p_allow_mixed_summary">السماح لتورنتات I2P بالاتصال بأقران I2P والأقران العاديين معًا (إخفاء هوية أقل)</string>
     <string name="transfer_network">الشبكة</string>
     <string name="network_mixed">مختلط</string>
     <string name="network_i2p_only">I2P فقط</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">قيد الانتظار: I2P متوقف. شغّله من إعدادات I2P.</string>
     <string name="network_hold_bridge">قيد الانتظار: لا يمكن الوصول إلى موجّه I2P. تحقق من عنوانه في إعدادات I2P.</string>
     <string name="i2p_network_choice_note">التورنتات المضبوطة على I2P فقط أو الإنترنت العادي فقط تحتفظ بشبكتها الخاصة، مهما كان إعداد الوضع المختلط هنا.</string>
-    <string name="i2p_advanced_settings">إعدادات النفق المتقدمة</string>
-    <string name="i2p_inbound_quantity">الأنفاق الداخلية</string>
-    <string name="i2p_inbound_quantity_summary">عدد الأنفاق الداخلية [1-16] (أعلى = مزيد من إخفاء الهوية، أبطأ)</string>
+    <string name="i2p_advanced_settings">إعدادات الأنفاق المتقدمة</string>
+    <string name="i2p_inbound_quantity">الأنفاق الواردة</string>
+    <string name="i2p_inbound_quantity_summary">عدد الأنفاق الواردة [1-16] (أعلى = إخفاء هوية أكبر، أبطأ)</string>
     <string name="i2p_outbound_quantity">الأنفاق الصادرة</string>
-    <string name="i2p_outbound_quantity_summary">عدد الأنفاق الصادرة [1-16] (أعلى = المزيد من إخفاء الهوية، أبطأ)</string>
-    <string name="i2p_inbound_length">القفزات الداخلية</string>
-    <string name="i2p_inbound_length_summary">عدد القفزات للداخل الأنفاق [0-7] (أعلى = مزيد من إخفاء الهوية، أبطأ)</string>
-    <string name="i2p_outbound_length">القفزات الصادرة</string>
-    <string name="i2p_outbound_length_summary">عدد القفزات للأنفاق الصادرة [0-7] (أعلى = مزيد من إخفاء الهوية، أبطأ)</string>
+    <string name="i2p_outbound_quantity_summary">عدد الأنفاق الصادرة [1-16] (أعلى = إخفاء هوية أكبر، أبطأ)</string>
+    <string name="i2p_inbound_length">قفزات الأنفاق الواردة</string>
+    <string name="i2p_inbound_length_summary">عدد القفزات في كل نفق وارد [0-7] (أعلى = إخفاء هوية أكبر، أبطأ)</string>
+    <string name="i2p_outbound_length">قفزات الأنفاق الصادرة</string>
+    <string name="i2p_outbound_length_summary">عدد القفزات في كل نفق صادر [0-7] (أعلى = إخفاء هوية أكبر، أبطأ)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
