@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">TorrentsCSV वापरा</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">I2P सेटिंग्ज</string>
-    <string name="enable_i2p">I2P सपोर्ट सक्षम करा</string>
-    <string name="enable_i2p_summary">I2P नेटवर्कद्वारे निनावी टोरेंटिंग (I2P राउटर चालू असणे आवश्यक आहे)</string>
+    <string name="enable_i2p">I2P सुरू करा</string>
+    <string name="enable_i2p_summary">I2P नेटवर्कद्वारे निनावी टोरेंट (चालू असलेला I2P राउटर आवश्यक)</string>
     <string name="i2p_sam_bridge">SAM ब्रिज</string>
     <string name="i2p_sam_hostname">SAM होस्टनाव</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM पुलाचा पत्ता</string>
+    <string name="i2p_sam_hostname_summary">I2P च्या SAM ब्रिजचा पत्ता</string>
     <string name="i2p_sam_port">SAM पोर्ट</string>
-    <string name="i2p_sam_port_summary">I2P SAM ब्रिज पोर्ट (सामान्यतः 7656)</string>
-    <string name="i2p_allow_mixed">मिश्रित मोडला अनुमती द्या</string>
-    <string name="i2p_allow_mixed_summary">I2P टॉरंटला I2P आणि नियमित समवयस्क (कमी निनावी) या दोहोंशी कनेक्ट होण्यासाठी अनुमती द्या</string>
+    <string name="i2p_sam_port_summary">I2P च्या SAM ब्रिजचा पोर्ट (सहसा 7656)</string>
+    <string name="i2p_allow_mixed">मिश्र मोडला अनुमती द्या</string>
+    <string name="i2p_allow_mixed_summary">I2P टोरेंट I2P पीअर आणि सामान्य पीअर दोन्हींशी जोडले जाऊ शकतात (कमी निनावी)</string>
     <string name="transfer_network">नेटवर्क</string>
     <string name="network_mixed">मिश्र</string>
     <string name="network_i2p_only">फक्त I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">थांबवलेले: I2P बंद आहे. I2P सेटिंग्जमध्ये ते चालू करा.</string>
     <string name="network_hold_bridge">थांबवलेले: I2P राउटरपर्यंत पोहोचता येत नाही. I2P सेटिंग्जमध्ये त्याचा पत्ता तपासा.</string>
     <string name="i2p_network_choice_note">«फक्त I2P» किंवा «फक्त सामान्य इंटरनेट» वर सेट केलेले टोरेंट येथे मिश्र मोड कसाही सेट केला तरी आपले स्वतःचे नेटवर्क राखतात.</string>
-    <string name="i2p_advanced_settings">प्रगत टनेल सेटिंग्ज</string>
-    <string name="i2p_inbound_quantity">अंतर्गामी बोगदे</string>
-    <string name="i2p_inbound_quantity_summary">इनबाउंड बोगद्यांची संख्या [१-१६] (उच्च = अधिक निनावी, हळू)</string>
-    <string name="i2p_outbound_quantity">आउटबाउंड बोगदे</string>
-    <string name="i2p_outbound_quantity_summary">आउटबाउंड बोगद्यांची संख्या [१-१६] (उच्च = अधिक निनावी, हळू)</string>
-    <string name="i2p_inbound_length">इनबाउंड हॉप्स</string>
-    <string name="i2p_inbound_length_summary">इनबाउंड बोगद्यांसाठी हॉप काउंट [0-7] (उच्च = अधिक निनावी, हळू)</string>
-    <string name="i2p_outbound_length">आउटबाउंड हॉप्स</string>
-    <string name="i2p_outbound_length_summary">आउटबाउंड बोगद्यांसाठी हॉप संख्या [0-7] (उच्च = अधिक निनावी, हळू)</string>
+    <string name="i2p_advanced_settings">टनेलच्या प्रगत सेटिंग्ज</string>
+    <string name="i2p_inbound_quantity">येणारे टनेल</string>
+    <string name="i2p_inbound_quantity_summary">येणाऱ्या टनेलची संख्या [1-16] (जास्त = अधिक निनावी, हळू)</string>
+    <string name="i2p_outbound_quantity">जाणारे टनेल</string>
+    <string name="i2p_outbound_quantity_summary">जाणाऱ्या टनेलची संख्या [1-16] (जास्त = अधिक निनावी, हळू)</string>
+    <string name="i2p_inbound_length">येणाऱ्या टनेलचे हॉप</string>
+    <string name="i2p_inbound_length_summary">प्रत्येक येणाऱ्या टनेलमधील हॉपची संख्या [0-7] (जास्त = अधिक निनावी, हळू)</string>
+    <string name="i2p_outbound_length">जाणाऱ्या टनेलचे हॉप</string>
+    <string name="i2p_outbound_length_summary">प्रत्येक जाणाऱ्या टनेलमधील हॉपची संख्या [0-7] (जास्त = अधिक निनावी, हळू)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
