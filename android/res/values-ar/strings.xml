@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">قيد الانتظار: لا يمكن الوصول إلى موجّه I2P. تحقق من عنوانه في إعدادات I2P.</string>
     <string name="i2p_network_choice_note">التورنتات المضبوطة على I2P فقط أو الإنترنت العادي فقط تحتفظ بشبكتها الخاصة، مهما كان إعداد الوضع المختلط هنا.</string>
     <string name="i2p_advanced_settings">إعدادات الأنفاق المتقدمة</string>
+    <string name="i2p_other_router_app">تطبيق موجّه I2P آخر</string>
     <string name="i2p_inbound_quantity">الأنفاق الواردة</string>
     <string name="i2p_inbound_quantity_summary">عدد الأنفاق الواردة [1-16] (أعلى = إخفاء هوية أكبر، أبطأ)</string>
     <string name="i2p_outbound_quantity">الأنفاق الصادرة</string>
