@@ -535,6 +535,7 @@
     <string name="network_hold_bridge">En attente : le routeur I2P est injoignable. Vérifiez son adresse dans les paramètres I2P.</string>
     <string name="i2p_network_choice_note">Les torrents réglés sur I2P uniquement ou Internet normal uniquement gardent leur propre réseau, quel que soit le réglage du mode mixte ici.</string>
     <string name="i2p_advanced_settings">Paramètres avancés des tunnels</string>
+    <string name="i2p_other_router_app">Autre application de routeur I2P</string>
     <string name="i2p_inbound_quantity">Tunnels entrants</string>
     <string name="i2p_inbound_quantity_summary">Nombre de tunnels entrants [1-16] (plus = plus anonyme, plus lent)</string>
     <string name="i2p_outbound_quantity">Tunnels sortants</string>
