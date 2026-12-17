@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Sử dụng TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Cài đặt I2P</string>
-    <string name="enable_i2p">Kích hoạt I2P Hỗ trợ</string>
-    <string name="enable_i2p_summary">Tải torrent ẩn danh qua mạng I2P (yêu cầu chạy bộ định tuyến I2P)</string>
+    <string name="enable_i2p">Bật I2P</string>
+    <string name="enable_i2p_summary">Torrent ẩn danh qua mạng I2P (cần một bộ định tuyến I2P đang chạy)</string>
     <string name="i2p_sam_bridge">SAM Bridge</string>
-    <string name="i2p_sam_hostname">SAM Tên máy chủ</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM địa chỉ cầu</string>
-    <string name="i2p_sam_port">SAM Cổng</string>
-    <string name="i2p_sam_port_summary">I2P Cổng cầu SAM (thường là 7656)</string>
-    <string name="i2p_allow_mixed">Cho phép Chế độ hỗn hợp</string>
-    <string name="i2p_allow_mixed_summary">Cho phép I2P torrent để kết nối với cả I2P và các thiết bị ngang hàng thông thường (ít ẩn danh hơn)</string>
+    <string name="i2p_sam_hostname">Tên máy chủ SAM</string>
+    <string name="i2p_sam_hostname_summary">Địa chỉ cầu SAM của I2P</string>
+    <string name="i2p_sam_port">Cổng SAM</string>
+    <string name="i2p_sam_port_summary">Cổng của cầu SAM của I2P (thường là 7656)</string>
+    <string name="i2p_allow_mixed">Cho phép chế độ hỗn hợp</string>
+    <string name="i2p_allow_mixed_summary">Torrent I2P có thể kết nối với cả máy ngang hàng I2P lẫn máy ngang hàng thông thường (kém ẩn danh hơn)</string>
     <string name="transfer_network">Mạng</string>
     <string name="network_mixed">Hỗn hợp</string>
     <string name="network_i2p_only">Chỉ I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">Đang chờ: I2P đang tắt. Hãy bật trong cài đặt I2P.</string>
     <string name="network_hold_bridge">Đang chờ: không kết nối được bộ định tuyến I2P. Hãy kiểm tra địa chỉ trong cài đặt I2P.</string>
     <string name="i2p_network_choice_note">Torrent được đặt là chỉ I2P hoặc chỉ internet thông thường giữ mạng riêng của mình, bất kể chế độ hỗn hợp được đặt thế nào ở đây.</string>
-    <string name="i2p_advanced_settings">Cài đặt đường hầm nâng cao</string>
+    <string name="i2p_advanced_settings">Cài đặt nâng cao cho đường hầm</string>
     <string name="i2p_inbound_quantity">Đường hầm vào</string>
-    <string name="i2p_inbound_quantity_summary">Số lượng đường hầm vào [1-16] (cao hơn = ẩn danh nhiều hơn, chậm hơn)</string>
-    <string name="i2p_outbound_quantity">Đường hầm đi</string>
-    <string name="i2p_outbound_quantity_summary">Số lượng đường hầm đi [1-16] (cao hơn = ẩn danh nhiều hơn, chậm hơn)</string>
-    <string name="i2p_inbound_length">Số bước nhảy vào</string>
-    <string name="i2p_inbound_length_summary">Số lần nhảy cho các đường hầm vào [0-7] (cao hơn = ẩn danh nhiều hơn, chậm hơn)</string>
-    <string name="i2p_outbound_length">Số bước nhảy đi</string>
-    <string name="i2p_outbound_length_summary">Số bước nhảy cho các đường hầm đi [0-7] (cao hơn = ẩn danh nhiều hơn, chậm hơn)</string>
+    <string name="i2p_inbound_quantity_summary">Số đường hầm vào [1-16] (nhiều hơn = ẩn danh hơn, chậm hơn)</string>
+    <string name="i2p_outbound_quantity">Đường hầm ra</string>
+    <string name="i2p_outbound_quantity_summary">Số đường hầm ra [1-16] (nhiều hơn = ẩn danh hơn, chậm hơn)</string>
+    <string name="i2p_inbound_length">Số bước nhảy của đường hầm vào</string>
+    <string name="i2p_inbound_length_summary">Số bước nhảy trong mỗi đường hầm vào [0-7] (nhiều hơn = ẩn danh hơn, chậm hơn)</string>
+    <string name="i2p_outbound_length">Số bước nhảy của đường hầm ra</string>
+    <string name="i2p_outbound_length_summary">Số bước nhảy trong mỗi đường hầm ra [0-7] (nhiều hơn = ẩn danh hơn, chậm hơn)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
