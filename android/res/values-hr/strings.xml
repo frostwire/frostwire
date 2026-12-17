@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">Na čekanju: I2P usmjerivač nije dostupan. Provjerite njegovu adresu u I2P postavkama.</string>
     <string name="i2p_network_choice_note">Torrenti postavljeni na samo I2P ili samo obični internet zadržavaju vlastitu mrežu, bez obzira na to kako je ovdje postavljen miješani način.</string>
     <string name="i2p_advanced_settings">Napredne postavke tunela</string>
+    <string name="i2p_other_router_app">Druga aplikacija I2P usmjernika</string>
     <string name="i2p_inbound_quantity">Ulazni tuneli</string>
     <string name="i2p_inbound_quantity_summary">Broj ulaznih tunela [1-16] (više = anonimnije, sporije)</string>
     <string name="i2p_outbound_quantity">Izlazni tuneli</string>
