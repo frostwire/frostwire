@@ -503,16 +503,16 @@
     <string name="use_apibay">Користи ApiBay</string>
     <string name="use_torrentscsv">Користите ТоррентсЦСВ</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P подешавања</string>
-    <string name="enable_i2p">Омогући I2P подршку</string>
-    <string name="enable_i2p_summary">Анонимно торентовање преко I2P мреже (захтева покренут I2P рутер)</string>
+    <string name="i2p_settings">Подешавања за I2P</string>
+    <string name="enable_i2p">Укључи I2P</string>
+    <string name="enable_i2p_summary">Анонимни торенти кроз I2P мрежу (потребан је покренут I2P рутер)</string>
     <string name="i2p_sam_bridge">SAM мост</string>
-    <string name="i2p_sam_hostname">SAM име хоста</string>
+    <string name="i2p_sam_hostname">Име хоста за SAM</string>
     <string name="i2p_sam_hostname_summary">Адреса I2P SAM моста</string>
-    <string name="i2p_sam_port">SAM порт</string>
+    <string name="i2p_sam_port">Порт за SAM</string>
     <string name="i2p_sam_port_summary">Порт I2P SAM моста (обично 7656)</string>
     <string name="i2p_allow_mixed">Дозволи мешовити режим</string>
-    <string name="i2p_allow_mixed_summary">Дозволи I2P торентима да се повежу и са I2P и са редовним учесницима (мање анонимно)</string>
+    <string name="i2p_allow_mixed_summary">I2P торенти могу да се повежу и са I2P учесницима и са обичним учесницима (мање анонимно)</string>
     <string name="transfer_network">Мрежа</string>
     <string name="network_mixed">Мешовито</string>
     <string name="network_i2p_only">Само I2P</string>
@@ -523,13 +523,13 @@
     <string name="i2p_network_choice_note">Торенти подешени на само I2P или само обичан интернет задржавају своју мрежу, без обзира на то како је овде подешен мешовити режим.</string>
     <string name="i2p_advanced_settings">Напредна подешавања тунела</string>
     <string name="i2p_inbound_quantity">Долазни тунели</string>
-    <string name="i2p_inbound_quantity_summary">Број улазних тунела [1-16] (већи = више анонимности, спорије)</string>
-    <string name="i2p_outbound_quantity">Оутбоунд Туннелс</string>
-    <string name="i2p_outbound_quantity_summary">Број излазних тунела [1-16] (већи = више анонимности, спорије)</string>
-    <string name="i2p_inbound_length">Инбоунд Хопс</string>
-    <string name="i2p_inbound_length_summary">Број скокова за улазне тунеле [0-7] (већи = већа анонимност, спорији)</string>
-    <string name="i2p_outbound_length">Оутбоунд Хопс</string>
-    <string name="i2p_outbound_length_summary">Број скокова за излазне тунеле [0-7] (већи = већа анонимност, спорији)</string>
+    <string name="i2p_inbound_quantity_summary">Број долазних тунела [1-16] (више = анонимније, спорије)</string>
+    <string name="i2p_outbound_quantity">Одлазни тунели</string>
+    <string name="i2p_outbound_quantity_summary">Број одлазних тунела [1-16] (више = анонимније, спорије)</string>
+    <string name="i2p_inbound_length">Скокови долазних тунела</string>
+    <string name="i2p_inbound_length_summary">Број скокова у сваком долазном тунелу [0-7] (више = анонимније, спорије)</string>
+    <string name="i2p_outbound_length">Скокови одлазних тунела</string>
+    <string name="i2p_outbound_length_summary">Број скокова у сваком одлазном тунелу [0-7] (више = анонимније, спорије)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
