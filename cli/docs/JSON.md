@@ -97,3 +97,16 @@ fw --json download "$hash" --wait --timeout 3600
 # Ask for structured help on any failure
 fw --json download nonsense || echo "failed with $?"
 ```
+
+## IceBridge discovery
+
+In `icebridge.status`, `data.peers` counts registered IceBridge peers. The optional
+`data.dht` snapshot is null when discovery is disabled. Its UDP `port` differs from the
+IceBridge service port. `phase` describes the current operation. `routing_nodes` counts
+known DHT endpoints at the last snapshot and is null until available. `rounds` counts
+completed discovery passes. `candidates` counts addresses queued since startup,
+deduplicated within a pass. `last_error` reports a failure in the current or most
+recent pass. A completed announce does not guarantee a reachable peer.
+
+`data.packets_in`, `data.packets_out` and `data.hello_rejected` count IceBridge
+traffic since the node started, excluding DHT packets. Older engines omit these fields.

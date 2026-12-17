@@ -1,4 +1,7 @@
 0.1.1 2026-12-16
+ - IceBridge uses icebridge-rs 0.0.4 and frostwire-dht 0.2.0. Discover bootstrap
+   endpoints before waiting for announcements. Show DHT and UDP diagnostics
+   in icebridge status and the JSON reports.
  - feature: standalone fw downloads for Windows x86_64 and for macOS and Linux
    on x86_64 and arm64, with SHA-256 checksums.
  - feature: fw, FrostWire for the command line and for AI agents. A background engine

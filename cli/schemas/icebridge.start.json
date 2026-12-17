@@ -55,6 +55,35 @@
           "items": {
             "type": "string"
           }
+        },
+        "dht": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Discovery"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "packets_in": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "packets_out": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "hello_rejected": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
         }
       },
       "required": [
@@ -63,6 +92,50 @@
         "port",
         "peers",
         "shared"
+      ]
+    },
+    "Discovery": {
+      "type": "object",
+      "properties": {
+        "phase": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "routing_nodes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "rounds": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "candidates": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "last_error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "phase",
+        "port",
+        "rounds",
+        "candidates"
       ]
     }
   }

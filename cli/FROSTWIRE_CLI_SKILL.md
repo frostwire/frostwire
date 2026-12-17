@@ -49,6 +49,8 @@ fw --json create-torrent ./stems --output ./stems.torrent --seed
 fw --json icebridge share ./stems.torrent
 ```
 
+Check `data.peers` before searching. If zero, inspect `data.dht.phase`, `routing_nodes`, `candidates`, `last_error` and the top-level packet counters in `data`. Routing nodes and candidates do not prove an authenticated IceBridge connection. Recheck with a bounded wait. Respect local-only mode and avoid sending the query to web engines on failure.
+
 On another enabled node, search the mesh without querying web engines.
 
 ```sh

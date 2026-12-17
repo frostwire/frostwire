@@ -55,6 +55,24 @@ pub struct Report {
     pub port: u16,
     pub peers: usize,
     pub shared: Vec<String>,
+    #[serde(default)]
+    pub dht: Option<Discovery>,
+    #[serde(default)]
+    pub packets_in: u64,
+    #[serde(default)]
+    pub packets_out: u64,
+    #[serde(default)]
+    pub hello_rejected: u64,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct Discovery {
+    pub phase: String,
+    pub port: u16,
+    pub routing_nodes: Option<usize>,
+    pub rounds: u64,
+    pub candidates: u64,
+    pub last_error: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -118,6 +136,7 @@ struct Node {
     options: Options,
     handle: Arc<Handle>,
     client: Client<Index>,
+    discovery: Option<Arc<Mutex<Discovery>>>,
 }
 pub(crate) struct Mesh {
     home: Home,
@@ -298,13 +317,51 @@ fn announce(handle: &Handle, client: &Client<Index>, known: &mut HashSet<[u8; 32
     }
 }
 
+// Keep a bounded set of distinct, usable candidates per discovery pass.
+// The runtime still has to authenticate each endpoint before it becomes a peer.
+fn queue_candidates(
+    peers: Vec<SocketAddr>,
+    local: bool,
+    seen: &mut HashSet<SocketAddr>,
+    tx: &std::sync::mpsc::SyncSender<SocketAddr>,
+) -> u64 {
+    let mut queued = 0;
+    for peer in peers {
+        if queued >= 24 || seen.len() >= 64 {
+            break;
+        }
+        if let std::net::IpAddr::V4(ip) = peer.ip()
+            && local == ip.is_loopback()
+            && peer.port() != 0
+            && !ip.is_private()
+            && !ip.is_link_local()
+            && !ip.is_multicast()
+            && !ip.is_unspecified()
+            && !ip.is_broadcast()
+            && !seen.contains(&peer)
+            && tx.try_send(peer).is_ok()
+        {
+            seen.insert(peer);
+            queued += 1;
+        }
+    }
+    queued
+}
+
 fn discover(
     weak: &Weak<Handle>,
     port: u16,
     bootstrap: Option<SocketAddr>,
     tx: &std::sync::mpsc::SyncSender<SocketAddr>,
+    discovery: &Mutex<Discovery>,
 ) {
     use icebridge::dht::Rendezvous;
+    use icebridge::rendezvous::{TOPIC_BOOTSTRAP, TOPIC_PEERS, TOPIC_RELAYS};
+    let status = || {
+        discovery
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    };
     let local = bootstrap.is_some();
     let bind = if local {
         let settings = icebridge::dht::DhtSettings {
@@ -317,45 +374,70 @@ fn discover(
     } else {
         Rendezvous::bind((Ipv4Addr::UNSPECIFIED, 0).into())
     };
-    let Ok(dht) = bind else {
-        crate::daemon_log!("IceBridge DHT bind failed");
-        return;
+    let dht = match bind {
+        Ok(dht) => dht,
+        Err(e) => {
+            let mut state = status();
+            state.phase = "failed".into();
+            state.last_error = Some(format!("bind: {}", e.kind()));
+            return;
+        }
     };
-    let failed = if let Some(router) = bootstrap {
-        dht.bootstrap_endpoints(vec![router]).is_err()
-    } else {
-        dht.bootstrap(&["router.bittorrent.com:6881", "dht.libtorrent.org:25401"])
-            .is_err()
-    };
-    if failed {
-        crate::daemon_log!("IceBridge bootstrap failed");
-    }
+    status().port = dht.local_addr().port();
     while weak.strong_count() > 0 {
-        for topic in [
-            icebridge::rendezvous::TOPIC_PEERS,
-            icebridge::rendezvous::TOPIC_RELAYS,
+        status().last_error = None;
+        if dht.routing_nodes().unwrap_or_default() == 0 {
+            status().phase = "bootstrapping".into();
+            let error = if let Some(router) = bootstrap {
+                dht.bootstrap_endpoints(vec![router])
+                    .err()
+                    .map(|e| e.to_string())
+            } else {
+                dht.bootstrap(&["router.bittorrent.com:6881", "dht.libtorrent.org:25401"])
+                    .err()
+                    .map(|e| e.kind().to_string())
+            };
+            let nodes = dht.routing_nodes();
+            let mut state = status();
+            state.routing_nodes = nodes;
+            state.last_error = error.map(|e| format!("bootstrap: {e}"));
+            if nodes == Some(0) && state.last_error.is_none() {
+                state.last_error = Some("bootstrap returned no routing nodes".into());
+            }
+        }
+        let mut seen = HashSet::new();
+        // Crowded topics can take minutes to finish announcing. Try the small
+        // bootstrap topic first, then use early results from the public topics.
+        for (topic, announce) in [
+            (TOPIC_BOOTSTRAP, false),
+            (TOPIC_RELAYS, false),
+            (TOPIC_PEERS, false),
+            (TOPIC_PEERS, true),
+            (TOPIC_RELAYS, true),
         ] {
             if weak.strong_count() == 0 {
                 return;
             }
-            let Ok(peers) = dht.announce(topic, port) else {
-                continue;
-            };
-
-            for peer in peers.into_iter().take(32) {
-                if let std::net::IpAddr::V4(ip) = peer.ip()
-                    && local == ip.is_loopback()
-                    && peer.port() != 0
-                    && !ip.is_private()
-                    && !ip.is_link_local()
-                    && !ip.is_multicast()
-                    && !ip.is_unspecified()
-                    && !ip.is_broadcast()
-                {
-                    let _ = tx.try_send(peer);
+            status().phase = format!("{} {topic}", if announce { "announce" } else { "find" });
+            let peers = if announce {
+                match dht.announce(topic, port) {
+                    Ok(peers) => peers,
+                    Err(e) => {
+                        status().last_error = Some(format!("announce {topic}: {e}"));
+                        continue;
+                    }
                 }
-            }
+            } else {
+                dht.find(topic, Duration::from_secs(3))
+            };
+            let count = queue_candidates(peers, local, &mut seen, tx);
+            let nodes = dht.routing_nodes();
+            let mut state = status();
+            state.candidates += count;
+            state.routing_nodes = nodes;
         }
+        status().rounds += 1;
+        status().phase = "waiting".into();
         for _ in 0..if local { 2 } else { 120 } {
             if weak.strong_count() == 0 {
                 return;
@@ -415,12 +497,20 @@ impl Node {
         );
         let weak = Arc::downgrade(&handle);
         let (tx, rx) = std::sync::mpsc::sync_channel(64);
-        if !options.local || options.bootstrap.is_some() {
+        let discovery = if !options.local || options.bootstrap.is_some() {
             let w = weak.clone();
             let port = handle.local_addr().port();
             let bootstrap = options.bootstrap;
-            std::thread::spawn(move || discover(&w, port, bootstrap, &tx));
-        }
+            let state = Arc::new(Mutex::new(Discovery {
+                phase: "binding".into(),
+                ..Discovery::default()
+            }));
+            let worker = Arc::clone(&state);
+            std::thread::spawn(move || discover(&w, port, bootstrap, &tx, &worker));
+            Some(state)
+        } else {
+            None
+        };
         let peers = options.peers.clone();
         let sender = client.clone();
         std::thread::spawn(move || {
@@ -459,14 +549,24 @@ impl Node {
             options,
             handle,
             client,
+            discovery,
         })
     }
     fn report(&self) -> Report {
+        let status = self.handle.status();
         Report {
+            dht: self.discovery.as_ref().map(|d| {
+                d.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone()
+            }),
+            packets_in: status.metrics.packets_in,
+            packets_out: status.metrics.packets_out,
+            hello_rejected: status.metrics.hello_rejected,
             running: true,
             local: self.options.local,
             port: self.handle.local_addr().port(),
-            peers: self.handle.status().registry_size,
+            peers: status.registry_size,
             shared: self.options.entries.iter().map(|e| hex(&e.hash)).collect(),
         }
     }
@@ -478,10 +578,10 @@ impl Node {
             .map(|p| p.public)
             .collect::<Vec<_>>();
         if targets.is_empty() {
-            return Err(FwError::new(
-                ErrorCode::Network,
-                "IceBridge has no peers yet",
-            ));
+            return Err(
+                FwError::new(ErrorCode::Network, "IceBridge has no peers yet")
+                    .with_hint("Run `fw icebridge status` to check DHT discovery and UDP traffic."),
+            );
         }
         let timeout = Duration::from_secs(seconds.clamp(1, 10));
         let nonce = self

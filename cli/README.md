@@ -124,6 +124,13 @@ Public mode advertises your IP and UDP port and forwards queries. Queries and sh
 are visible to peers. IceBridge uses its own sockets, separate from BitTorrent's I2P and
 VPN-Drop settings. Use `--local` for a loopback-only node.
 
+Run `fw icebridge status` to follow discovery. The DHT port and routing nodes belong
+to IceBridge, separate from the torrent engine shown by `fw status`. A bootstrap
+with no routing nodes warrants checking DNS and outbound UDP. Candidates are
+addresses queued for a handshake. If packets go out but none come back, addresses
+may be stale or unreachable. Wait for peers before searching. A local node without
+a bootstrap address needs an explicit peer.
+
 To publish your own authorized material, create and seed the files, then explicitly
 list the resulting public torrent. Set the output path so it matches the share command.
 

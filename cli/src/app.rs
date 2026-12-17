@@ -1700,18 +1700,47 @@ fn mesh_command(home: &Home, cmd: &IcebridgeCommand) -> Result<Done> {
         IcebridgeCommand::Identity { .. } => return Err(FwError::invalid("use identity")),
     };
     let r: crate::mesh::Report = client::request_as(home, &Request::Icebridge { action })?;
-    let human = if r.running {
-        format!(
-            "IceBridge UDP {} · {} peers · {} shared\n{}",
-            r.port,
-            r.peers,
-            r.shared.len(),
-            r.shared.join("\n")
-        )
-    } else {
-        "IceBridge stopped".into()
-    };
+    let human = mesh_status(&r);
     done(name, &r, human)
+}
+
+fn mesh_status(r: &crate::mesh::Report) -> String {
+    if !r.running {
+        return "IceBridge stopped".into();
+    }
+    let mut out = format!(
+        "IceBridge UDP {} · {} peer{} · {} shared",
+        r.port,
+        r.peers,
+        if r.peers == 1 { "" } else { "s" },
+        r.shared.len()
+    );
+    if let Some(d) = &r.dht {
+        let nodes = d
+            .routing_nodes
+            .map_or_else(|| "unknown".into(), |n| n.to_string());
+        let _ = write!(
+            out,
+            "\nDHT UDP {} · {} · {nodes} routing nodes · candidates queued {} · rounds completed {}",
+            d.port, d.phase, d.candidates, d.rounds
+        );
+        if let Some(error) = &d.last_error {
+            let _ = write!(out, "\nDHT error: {error}");
+        }
+    } else if r.local {
+        out.push_str("\nLocal only · DHT disabled");
+    } else {
+        out.push_str("\nDHT diagnostics unavailable · restart the engine to update");
+    }
+    let _ = write!(
+        out,
+        "\nIceBridge packets · {} in · {} out · {} rejected HELLOs",
+        r.packets_in, r.packets_out, r.hello_rejected
+    );
+    for hash in &r.shared {
+        let _ = write!(out, "\n{hash}");
+    }
+    out
 }
 
 fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {

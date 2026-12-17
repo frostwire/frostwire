@@ -1432,7 +1432,9 @@ fn icebridge_disabled_and_private_by_default() {
     home.err(&["icebridge", "start", "--local", "--peer", "192.0.2.1:9999"]);
     home.ok(&["icebridge", "start", "--local"]);
     home.err(&["icebridge", "start", "--local"]);
-    home.err(&["search", "-e", "icebridge", "query"]);
+    let (error, _) = home.err(&["search", "-e", "icebridge", "query"]);
+    assert!(error["hint"].as_str().unwrap().contains("icebridge status"));
+    assert!(home.ok(&["icebridge", "status"])["dht"].is_null());
     let file = home.path().join("private.bin");
     write_payload(&file, 256, 1);
     let private = home.ok(&[
@@ -1514,10 +1516,68 @@ fn icebridge_discovers_peers_via_private_dht() {
             && b.ok(&status)["peers"] == 1),
         "DHT peers not found"
     );
+    let report = b.ok(&status);
+    assert!(
+        report["dht"]["routing_nodes"].as_u64().unwrap() > 0,
+        "{report}"
+    );
+    assert!(report["packets_in"].as_u64().unwrap() > 0, "{report}");
+    assert!(report["packets_out"].as_u64().unwrap() > 0, "{report}");
+    b.fw(&status)
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("routing nodes"));
     let found = b.ok(&["search", "-e", "icebridge", "--timeout", "1", "discovery"]);
     assert_eq!(
         found["results"][0]["info_hash"], torrent["created"]["info"]["id"],
         "{found}"
+    );
+}
+
+#[test]
+fn icebridge_finds_a_peer_advertised_only_on_the_bootstrap_topic() {
+    use icebridge::dht::{DhtSettings, Rendezvous};
+    let bind = || {
+        Rendezvous::bind_with(
+            "127.0.0.1:0".parse().unwrap(),
+            DhtSettings {
+                restrict_routing_ips: false,
+                restrict_search_ips: false,
+                ignore_dark_internet: false,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let router = bind();
+    let addr = router.local_addr();
+    let publisher = bind();
+    publisher.bootstrap_endpoints(vec![addr]).unwrap();
+    let seed = TestHome::new();
+    let client = TestHome::new();
+    seed.start();
+    client.start();
+    mesh_key(&seed, 1);
+    mesh_key(&client, 2);
+    let port = seed.ok(&["icebridge", "start", "--local"])["port"]
+        .as_u64()
+        .unwrap();
+    publisher
+        .announce_bootstrap(u16::try_from(port).unwrap())
+        .unwrap();
+    client.ok(&[
+        "icebridge",
+        "start",
+        "--local",
+        "--bootstrap",
+        &addr.to_string(),
+    ]);
+    assert!(
+        wait_until(Duration::from_secs(12), || {
+            let r = client.ok(&["icebridge", "status"]);
+            r["peers"] == 1 && r["dht"]["candidates"].as_u64().unwrap() > 0
+        }),
+        "no handshake with the bootstrap-only seed"
     );
 }
 
