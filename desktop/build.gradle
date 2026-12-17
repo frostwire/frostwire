@@ -1380,6 +1380,7 @@ test {
         includeTestsMatching "com.frostwire.gui.theme.ThemeStartupFallbackTest"
         includeTestsMatching "com.frostwire.gui.theme.ThemeFallbackNoticeTest"
         includeTestsMatching "com.frostwire.gui.theme.DisabledIconsTest"
+        includeTestsMatching "com.frostwire.gui.theme.SkinButtonPainterTest"
         includeTestsMatching "com.frostwire.gui.theme.MacLogicalFontsTest"
         includeTestsMatching "com.frostwire.gui.theme.BaseFileChooserUIDirectoryComboTest"
         includeTestsMatching "com.frostwire.gui.theme.IconRepainterCacheTest"

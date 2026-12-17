@@ -434,6 +434,7 @@ public final class ThemeMediator {
   private static void installFlatControls(boolean dark) {
     UIDefaults defaults = UIManager.getLookAndFeelDefaults();
     Color accent = dark ? new ColorUIResource(0x77DFFF) : SkinColors.BLUE_ACCENT;
+    defaults.put("Button.arc", 8);
     defaults.put("TabbedPane.underlineColor", accent);
     defaults.put("TabbedPane.inactiveUnderlineColor", accent);
     defaults.put(
@@ -898,6 +899,7 @@ public final class ThemeMediator {
   }
 
   private static UIDefaults modifyNimbusDefaults(UIDefaults defaults) {
+    SkinButtonPainter.install(defaults);
     defaults.put("control", SkinColors.LIGHT_BACKGROUND_COLOR);
     // defaults.put("nimbusBase", new Color(SkinColors.GENERAL_BORDER_COLOR.getRGB()));
     defaults.put("nimbusSelection", SkinColors.TABLE_SELECTED_BACKGROUND_ROW_COLOR);
