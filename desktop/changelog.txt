@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:Progress bars reuse percentage labels and skip redundant painting on queued and completed transfers.
    - update:The Transfers toolbar has new icons for resume, pause, retry, library, folder, remove and clear, in both small and large sizes.
    - update:A deeper blue header pairs the FrostWire sphere with a wordmark, larger navigation labels and crisp icons prepared before the window opens.
    - update:I2P tunnel and hop settings line up in inbound and outbound columns, with each label linked to its field.

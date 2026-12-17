@@ -34,6 +34,12 @@ class ProgressBarRenderer extends JProgressBar implements TableCellRenderer {
   private static final Color LIGHT_TRACK = new Color(255, 255, 255, 48);
   private static final Color DARK_TRACK = new Color(23, 61, 87, 36);
 
+  private static final String[] PERCENTAGES = new String[101];
+
+  static {
+    for (int i = 0; i < PERCENTAGES.length; i++) PERCENTAGES[i] = i + " %";
+  }
+
   ProgressBarRenderer() {
     setStringPainted(true);
     setBorderPainted(false);
@@ -46,11 +52,13 @@ class ProgressBarRenderer extends JProgressBar implements TableCellRenderer {
     // progress value & text -------------------------------------------------
     int pct = value == null ? 0 : (Integer) value;
     setValue(Math.min(100, pct));
-    setString(pct + " %");
+    setString(pct >= 0 && pct <= 100 ? PERCENTAGES[pct] : pct + " %");
 
     // font sync -------------------------------------------------------------
     setFont(table.getFont());
-    setComponentOrientation(table.getComponentOrientation());
+    if (getComponentOrientation() != table.getComponentOrientation()) {
+      setComponentOrientation(table.getComponentOrientation());
+    }
 
     // background / foreground colours ---------------------------------------
     Color rowBg;
@@ -97,10 +105,15 @@ class ProgressBarRenderer extends JProgressBar implements TableCellRenderer {
       Graphics2D bar = (Graphics2D) g.create();
       try {
         bar.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        bar.setColor(dark ? LIGHT_TRACK : DARK_TRACK);
-        bar.fillRoundRect(x, y, trackWidth, height, height, height);
-        bar.setColor(dark ? CYAN : BLUE);
-        bar.fillRoundRect(ltr ? x : x + trackWidth - fill, y, fill, height, height, height);
+        // Finished/seeding rows need only the foreground. Queued rows need only the track.
+        if (fill < trackWidth) {
+          bar.setColor(dark ? LIGHT_TRACK : DARK_TRACK);
+          bar.fillRoundRect(x, y, trackWidth, height, height, height);
+        }
+        if (fill > 0) {
+          bar.setColor(dark ? CYAN : BLUE);
+          bar.fillRoundRect(ltr ? x : x + trackWidth - fill, y, fill, height, height, height);
+        }
       } finally {
         bar.dispose();
       }
