@@ -505,15 +505,15 @@
     <string name="use_torrentscsv">使用 TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">I2P 设置</string>
-    <string name="enable_i2p">启用 I2P 支持</string>
-    <string name="enable_i2p_summary">通过 I2P 网络匿名洪流（需要运行 I2P 路由器）</string>
+    <string name="enable_i2p">启用 I2P</string>
+    <string name="enable_i2p_summary">通过 I2P 网络匿名下载种子（需要正在运行的 I2P 路由器）</string>
     <string name="i2p_sam_bridge">SAM 桥接器</string>
     <string name="i2p_sam_hostname">SAM 主机名</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM 桥地址</string>
+    <string name="i2p_sam_hostname_summary">I2P SAM 网桥的地址</string>
     <string name="i2p_sam_port">SAM 端口</string>
-    <string name="i2p_sam_port_summary">I2P SAM 桥端口（通常为 7656）</string>
-    <string name="i2p_allow_mixed">允许 混合模式</string>
-    <string name="i2p_allow_mixed_summary">允许用于连接到 I2P 和常规对等点的 I2P 种子（匿名程度较低）</string>
+    <string name="i2p_sam_port_summary">I2P SAM 网桥的端口（通常为 7656）</string>
+    <string name="i2p_allow_mixed">允许混合模式</string>
+    <string name="i2p_allow_mixed_summary">I2P 种子可同时连接 I2P 节点和普通节点（匿名性较低）</string>
     <string name="transfer_network">网络</string>
     <string name="network_mixed">混合</string>
     <string name="network_i2p_only">仅 I2P</string>
@@ -523,14 +523,14 @@
     <string name="network_hold_bridge">已暂缓：无法连接 I2P 路由器。请在 I2P 设置中检查其地址。</string>
     <string name="i2p_network_choice_note">设为仅 I2P 或仅普通互联网的种子会保留各自的网络，无论此处的混合模式如何设置。</string>
     <string name="i2p_advanced_settings">高级隧道设置</string>
-    <string name="i2p_inbound_quantity">入站隧道</string>
-    <string name="i2p_inbound_quantity_summary">入站隧道数量 [1-16]（较高 = 匿名程度较高，速度较慢）</string>
-    <string name="i2p_outbound_quantity">出站隧道</string>
-    <string name="i2p_outbound_quantity_summary">出站隧道数量 [1-16]（较高 = 匿名性更强，速度较慢）</string>
-    <string name="i2p_inbound_length">入站跃点</string>
-    <string name="i2p_inbound_length_summary">入站隧道的跳数 [0-7]（较高 = 匿名性较高，速度较慢）</string>
-    <string name="i2p_outbound_length">出站跃点</string>
-    <string name="i2p_outbound_length_summary">出站隧道的跳数[0-7]（更高 = 匿名性更强，速度更慢）</string>
+    <string name="i2p_inbound_quantity">入站隧道数</string>
+    <string name="i2p_inbound_quantity_summary">入站隧道的数量 [1-16]（越多 = 越匿名，越慢）</string>
+    <string name="i2p_outbound_quantity">出站隧道数</string>
+    <string name="i2p_outbound_quantity_summary">出站隧道的数量 [1-16]（越多 = 越匿名，越慢）</string>
+    <string name="i2p_inbound_length">入站隧道跳数</string>
+    <string name="i2p_inbound_length_summary">每条入站隧道的跳数 [0-7]（越多 = 越匿名，越慢）</string>
+    <string name="i2p_outbound_length">出站隧道跳数</string>
+    <string name="i2p_outbound_length_summary">每条出站隧道的跳数 [0-7]（越多 = 越匿名，越慢）</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
