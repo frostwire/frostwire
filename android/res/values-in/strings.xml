@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">Ditahan: router I2P tidak dapat dijangkau. Periksa alamatnya di pengaturan I2P.</string>
     <string name="i2p_network_choice_note">Torrent yang diatur ke hanya I2P atau hanya internet biasa tetap memakai jaringannya sendiri, apa pun pengaturan mode campuran di sini.</string>
     <string name="i2p_advanced_settings">Pengaturan terowongan lanjutan</string>
+    <string name="i2p_other_router_app">Aplikasi router I2P lain</string>
     <string name="i2p_inbound_quantity">Terowongan masuk</string>
     <string name="i2p_inbound_quantity_summary">Jumlah terowongan masuk [1-16] (lebih banyak = lebih anonim, lebih lambat)</string>
     <string name="i2p_outbound_quantity">Terowongan keluar</string>
