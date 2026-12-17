@@ -37,6 +37,9 @@ import javax.swing.tree.TreePath;
  */
 @SuppressWarnings("unused")
 public final class SkinTreeUI extends SynthTreeUI {
+  /** Client property for navigation trees with a single background and accented selection. */
+  public static final String NAVIGATION_TREE = "FrostWire.navigationTree";
+
   private SkinMouseListener mouseListener;
 
   /**
@@ -72,7 +75,9 @@ public final class SkinTreeUI extends SynthTreeUI {
       TreePath path = getClosestPathForLocation(tree, 0, y);
       int row = treeState.getRowForPath(path);
       boolean selected = tree.isRowSelected(row);
-      if (selected) {
+      if (Boolean.TRUE.equals(tree.getClientProperty(NAVIGATION_TREE))) {
+        g.setColor(selected ? SkinColors.TABLE_HEADER_HOVER : tree.getBackground());
+      } else if (selected) {
         g.setColor(SkinColors.TABLE_SELECTED_BACKGROUND_ROW_COLOR);
       } else if (row % 2 == 1) {
         g.setColor(SkinColors.TABLE_ALTERNATE_ROW_COLOR);

@@ -186,39 +186,47 @@ public final class OptionsConstructor {
             }
           }
         });
-    PaddedPanel mainPanel = new PaddedPanel();
-    Box splitBox = new Box(BoxLayout.X_AXIS);
-    BoxPanel treePanel = new BoxPanel(BoxLayout.Y_AXIS);
-    BoxPanel filterPanel = new BoxPanel(BoxLayout.X_AXIS);
-    treePanel.add(filterPanel);
     filterTextField = new SearchField();
-    filterTextField.setPrompt(I18n.tr("Search here"));
-    filterTextField.setMinimumSize(new Dimension(100, 27));
     filterTextField.addActionListener(e -> filter());
-    filterPanel.add(filterTextField);
-    filterPanel.add(Box.createHorizontalStrut(2));
-    treePanel.add(Box.createVerticalStrut(3));
-    Component treeComponent = TREE_MANAGER.getComponent();
-    treePanel.add(treeComponent);
-
-    Component paneComponent = paneManager.getComponent();
-
-    // Setup the settings content
-    JScrollPane scrollPanel = new JScrollPane(paneComponent);
-    splitBox.add(treePanel);
-    splitBox.add(scrollPanel);
-
-    mainPanel.add(splitBox);
-    mainPanel.add(Box.createVerticalStrut(17));
-    mainPanel.add(new OptionsButtonPanel().getComponent());
-    DIALOG.getContentPane().add(mainPanel);
+    DIALOG.getContentPane().add(createContent(filterTextField, treeManager, paneManager));
     OptionsTreeNode node = initializePanels();
     // Measure after the localized nodes exist, including children in collapsed branches.
     TREE_MANAGER.sizeToFitLabels();
-    Dimension pref = treePanel.getPreferredSize();
-    treePanel.setMaximumSize(new Dimension(pref.width, Integer.MAX_VALUE));
     paneManager.show(node);
   }
+
+  static JPanel createContent(
+      SearchField filter, OptionsTreeManager tree, OptionsPaneManager panes) {
+    filter.setPrompt(I18n.tr("Search here"));
+    filter.getAccessibleContext().setAccessibleName(I18n.tr("Search here"));
+    filter.putClientProperty("promptForeground", new Color(0x596F80));
+    filter.setMargin(new Insets(0, 6, 0, 6));
+    int padding = Math.max(0, (34 - filter.getPreferredSize().height) / 2);
+    filter.setMargin(new Insets(padding, 6, padding, 6));
+
+    JPanel navigation = new JPanel(new BorderLayout(0, 10));
+    navigation.setOpaque(true);
+    navigation.setBackground(tree.getComponent().getBackground());
+    navigation.setBorder(BorderFactory.createEmptyBorder(14, 12, 12, 12));
+    navigation.add(filter, BorderLayout.NORTH);
+    navigation.add(tree.getComponent(), BorderLayout.CENTER);
+
+    JScrollPane scroll = new JScrollPane(panes.getComponent());
+    scroll.setBorder(BorderFactory.createEmptyBorder());
+    scroll.getVerticalScrollBar().setUnitIncrement(16);
+    JPanel page = new JPanel(new BorderLayout());
+    page.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, DIVIDER));
+    page.add(panes.getHeading(), BorderLayout.NORTH);
+    page.add(scroll, BorderLayout.CENTER);
+
+    JPanel content = new JPanel(new BorderLayout());
+    content.add(navigation, BorderLayout.LINE_START);
+    content.add(page, BorderLayout.CENTER);
+    content.add(new OptionsButtonPanel().getComponent(), BorderLayout.SOUTH);
+    return content;
+  }
+
+  static final Color DIVIDER = new Color(128, 149, 166, 86);
 
   @SuppressWarnings({"unchecked"})
   private OptionsTreeNode initializePanels() {

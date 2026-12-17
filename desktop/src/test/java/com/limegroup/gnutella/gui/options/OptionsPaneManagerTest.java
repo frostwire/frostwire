@@ -74,6 +74,27 @@ class OptionsPaneManagerTest {
   }
 
   @Test
+  void headingUsesLocalizedNamesAndFollowsNestedAndTopLevelSelections() throws Exception {
+    OptionsPaneManager manager = manager();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          OptionsTreeNode root = new OptionsTreeNode("ROOT", "Options");
+          OptionsTreeNode group = new OptionsTreeNode("NET", "Réseau");
+          OptionsTreeNode child = node("BASIC", List.of(DetailsPaneItem.class));
+          OptionsTreeNode top = node("Library", List.of(DetailsPaneItem.class));
+          root.add(group);
+          group.add(child);
+          root.add(top);
+          manager.show(child);
+          assertEquals("Réseau  /  BASIC", manager.getHeading().getText());
+          manager.show(top);
+          assertEquals("Library", manager.getHeading().getText());
+          manager.show(child);
+          assertEquals("Réseau  /  BASIC", manager.getHeading().getText());
+        });
+  }
+
+  @Test
   void aNodeWithoutPanesCannotBeShown() throws Exception {
     OptionsPaneManager manager = manager();
     OptionsTreeNode empty = new OptionsTreeNode("EMPTY", "Empty");

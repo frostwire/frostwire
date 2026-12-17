@@ -1,6 +1,5 @@
 package com.limegroup.gnutella.gui.options;
 
-import com.limegroup.gnutella.gui.BoxPanel;
 import com.limegroup.gnutella.gui.ButtonRow;
 import com.limegroup.gnutella.gui.I18n;
 import java.awt.*;
@@ -37,13 +36,13 @@ final class OptionsButtonPanel {
 
   /** Returns the `Component` that contains the `ButtonRow`. */
   Component getComponent() {
-    JPanel box = new BoxPanel(BoxPanel.X_AXIS);
-    box.add(Box.createHorizontalStrut(50));
-    box.add(_revertRow);
-    // box.add(Box.createHorizontalGlue());
-    _buttonRow.setAlignmentX(1f);
-    box.add(_buttonRow);
-    // box.add(Box.createHorizontalGlue());
+    JPanel box = new JPanel(new BorderLayout(12, 0));
+    box.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 0, 0, 0, OptionsConstructor.DIVIDER),
+            BorderFactory.createEmptyBorder(12, 14, 12, 14)));
+    box.add(_revertRow, BorderLayout.LINE_START);
+    box.add(_buttonRow, BorderLayout.LINE_END);
     return box;
   }
 

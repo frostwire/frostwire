@@ -18,6 +18,7 @@
 
 package com.limegroup.gnutella.gui.options;
 
+import com.frostwire.gui.theme.SkinTreeUI;
 import com.frostwire.gui.theme.ThemeMediator;
 import com.limegroup.gnutella.gui.trees.FilteredTreeModel;
 import java.awt.*;
@@ -53,17 +54,27 @@ public final class OptionsTreeManager {
   /** The constructor constructs the `JTree`, the `TreeModel`, and the `JScrollPane`. */
   OptionsTreeManager() {
     TREE = new JTree();
-    boolean opaquePanel = ThemeMediator.isLightThemeOn();
-    TREE.setOpaque(opaquePanel);
+    Color sidebar = ThemeMediator.isDarkLafThemeOn() ? new Color(0x232D37) : Color.WHITE;
+    TREE.setOpaque(true);
+    TREE.setBackground(sidebar);
+    TREE.putClientProperty(SkinTreeUI.NAVIGATION_TREE, true);
+    TREE.putClientProperty(
+        "FlatLaf.style",
+        ThemeMediator.isDarkLafThemeOn()
+            ? "selectionBackground: #23516B; selectionInactiveBackground: #214359; selectionForeground: #FFFFFF"
+            : "selectionBackground: #C7DFEE; selectionInactiveBackground: #DCEAF4; selectionForeground: #184061");
     TREE.setEditable(false);
     TREE.setShowsRootHandles(true);
     TREE.setRootVisible(false);
     TREE.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
     TREE.addTreeSelectionListener(new OptionsTreeSelectionListener(TREE));
-    // TREE.setCellRenderer(new LimeTreeCellRenderer());
+    TREE.setRowHeight(Math.max(30, TREE.getFontMetrics(TREE.getFont()).getHeight() + 12));
+    TREE.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
     TREE.setModel(FILTERED_TREE_MODEL);
     SCROLL_PANE = new JScrollPane(TREE);
-    SCROLL_PANE.setOpaque(opaquePanel);
+    SCROLL_PANE.setBackground(sidebar);
+    SCROLL_PANE.getViewport().setBackground(sidebar);
+    SCROLL_PANE.setBorder(BorderFactory.createEmptyBorder());
     SCROLL_PANE.setPreferredSize(new Dimension(150, 2000));
     SCROLL_PANE.setMinimumSize(new Dimension(150, 300));
   }
@@ -132,7 +143,7 @@ public final class OptionsTreeManager {
     Insets scrollInsets = SCROLL_PANE.getInsets();
     int width =
         Math.max(
-            150,
+            184,
             contentWidth
                 + treeInsets.left
                 + treeInsets.right

@@ -57,8 +57,22 @@ public final class OptionsPaneManager {
 
   private final RestartDialogGate restartDialogGate = new RestartDialogGate();
 
+  private final JLabel heading = new JLabel();
+
+  JLabel getHeading() {
+    return heading;
+  }
+
   /** The constructor sets the layout and adds all of the `OptionPane` instances. */
   OptionsPaneManager() {
+    heading.setOpaque(true);
+    heading.setBackground(UIManager.getColor("TableHeader.background"));
+    heading.setForeground(UIManager.getColor("TableHeader.foreground"));
+    heading.setFont(heading.getFont().deriveFont(Font.BOLD, heading.getFont().getSize2D() + 6));
+    heading.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, OptionsConstructor.DIVIDER),
+            BorderFactory.createEmptyBorder(16, 20, 14, 16)));
     MAIN_PANEL.setLayout(CARD_LAYOUT);
   }
 
@@ -81,6 +95,7 @@ public final class OptionsPaneManager {
       }
       addPane(pane);
     }
+    heading.setText(node.getLevel() > 1 ? node.getParent() + "  /  " + node : node.toString());
     CARD_LAYOUT.show(MAIN_PANEL, node.getTitleKey());
   }
 

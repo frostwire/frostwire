@@ -29,8 +29,8 @@ import javax.swing.*;
  * This class provides a skeletal implementation of the `PaneItem` interface.
  *
  * <p>It provides the basic implementation for displaying one option within a larger window of
- * options. Each `AbstractPaneItem` has a titled border and a label describing the option. The label
- * is followed by standardized spacing.
+ * options. Each `AbstractPaneItem` has a heading and a label describing the option. The label is
+ * followed by standardized spacing.
  *
  * <p>It includes several convenience methods that subclasses may us to simplify panel construction.
  *
