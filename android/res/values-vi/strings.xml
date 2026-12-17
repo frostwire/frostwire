@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">Đang chờ: không kết nối được bộ định tuyến I2P. Hãy kiểm tra địa chỉ trong cài đặt I2P.</string>
     <string name="i2p_network_choice_note">Torrent được đặt là chỉ I2P hoặc chỉ internet thông thường giữ mạng riêng của mình, bất kể chế độ hỗn hợp được đặt thế nào ở đây.</string>
     <string name="i2p_advanced_settings">Cài đặt nâng cao cho đường hầm</string>
+    <string name="i2p_other_router_app">Ứng dụng bộ định tuyến I2P khác</string>
     <string name="i2p_inbound_quantity">Đường hầm vào</string>
     <string name="i2p_inbound_quantity_summary">Số đường hầm vào [1-16] (nhiều hơn = ẩn danh hơn, chậm hơn)</string>
     <string name="i2p_outbound_quantity">Đường hầm ra</string>
