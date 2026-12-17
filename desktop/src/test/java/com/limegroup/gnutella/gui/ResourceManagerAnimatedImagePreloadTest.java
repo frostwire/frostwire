@@ -221,13 +221,12 @@ class ResourceManagerAnimatedImagePreloadTest {
   @Test
   void theHeaderImagesArePreloadedOffTheEdt() throws Exception {
     Set<String> read = new TreeSet<>();
-    Matcher m =
-        THEME_IMAGE_LITERAL.matcher(
-            Files.readString(
-                Path.of("src/main/java/com/limegroup/gnutella/gui/ApplicationHeader.java"),
-                StandardCharsets.UTF_8));
-    while (m.find()) {
-      read.add(m.group(1));
+    Path gui = Path.of("src/main/java/com/limegroup/gnutella/gui");
+    for (String source : new String[] {"ApplicationHeader.java", "LogoPanel.java"}) {
+      Matcher m = THEME_IMAGE_LITERAL.matcher(Files.readString(gui.resolve(source)));
+      while (m.find()) {
+        read.add(m.group(1));
+      }
     }
     assertFalse(read.isEmpty());
     assertTrue(

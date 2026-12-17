@@ -19,16 +19,14 @@
 package com.frostwire.gui.theme;
 
 import java.awt.*;
-import java.awt.geom.Point2D;
 import javax.swing.*;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicPanelUI;
 
 /**
  * Panel delegate for the application header ({@code ApplicationHeaderUI} key, registered in {@code
- * ThemeMediator}'s static initializer and for Synth look and feels). Its {@code update} fills the
- * component with a top-to-bottom linear gradient, the dark-mode colors when the dark theme is on,
- * with anti-aliasing off for speed.
+ * ThemeMediator}'s static initializer and for Synth look and feels). The navigation buttons paint
+ * their states over this shared surface.
  *
  * @author gubatron
  * @author aldenml
@@ -49,30 +47,13 @@ public final class SkinApplicationHeaderUI extends BasicPanelUI {
     return new SkinApplicationHeaderUI();
   }
 
+  private static final Color BLUE = new Color(0x27577C);
+  private static final Color CHARCOAL = new Color(0x232D37);
+
   @Override
   public void update(Graphics g, JComponent c) {
-    Point2D start = new Point2D.Float(0, 0);
-    Point2D end = new Point2D.Float(0, c.getHeight());
-    float[] dist = {0.0f, 1.0f};
-    Color[] colors = SkinColors.APPLICATION_HEADER_GRADIENT_COLORS;
-
-    if (ThemeMediator.isDarkLafThemeOn()) {
-      // dark mode gradient
-      colors =
-          new Color[] {
-            SkinColors.APPLICATION_HEADER_DARK_MODE_GRADIENT_COLOR_TOP,
-            SkinColors.APPLICATION_HEADER_DARK_MODE_GRADIENT_COLOR_BOTTOM
-          };
-    }
-
-    LinearGradientPaint paint = new LinearGradientPaint(start, end, dist, colors);
-    Graphics2D graphics = (Graphics2D) g.create();
-    // optimization - do not call fillRect on graphics
-    // with anti-alias turned on
-    graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-    graphics.setPaint(paint);
-    graphics.fillRect(0, 0, c.getWidth(), c.getHeight());
-    graphics.dispose();
+    g.setColor(ThemeMediator.isDarkLafThemeOn() ? CHARCOAL : BLUE);
+    g.fillRect(0, 0, c.getWidth(), c.getHeight());
     super.paint(g, c);
   }
 }

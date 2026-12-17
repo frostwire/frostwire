@@ -69,12 +69,6 @@ public final class ApplicationHeader extends JPanel {
     return CLICK_FORWARDER;
   }
 
-  /** Button background for selected button */
-  private final Image headerButtonBackgroundSelected;
-
-  /** Button background for unselected button */
-  private final Image headerButtonBackgroundUnselected;
-
   private GoogleSearchField cloudSearchField;
   private final JPanel searchPanels;
   private SearchField librarySearchField;
@@ -83,10 +77,6 @@ public final class ApplicationHeader extends JPanel {
   ApplicationHeader(Map<Tabs, Tab> tabs) {
     setMinimumSize(new Dimension(1000, 54));
     setLayout(new MigLayout("ins 0 0 0 10, ay 50%, filly,", "[][][grow]", "[top, pref!]"));
-    headerButtonBackgroundSelected =
-        GUIMediator.getThemeImage("selected_header_button_background").getImage();
-    headerButtonBackgroundUnselected =
-        GUIMediator.getThemeImage("unselected_header_button_background").getImage();
 
     // Setup the program logo
     JPanel logoPanelContainer = new JPanel();
@@ -119,6 +109,7 @@ public final class ApplicationHeader extends JPanel {
 
   private void initializeSearchFields(ActionListener schemaListener) {
     cloudSearchField = new GoogleSearchField();
+    styleHeaderSearch(cloudSearchField);
     CardLayout cl = (CardLayout) searchPanels.getLayout();
     searchPanels.add(cloudSearchField, CLOUD_SEARCH_FIELD);
     cl.show(searchPanels, CLOUD_SEARCH_FIELD);
@@ -135,6 +126,7 @@ public final class ApplicationHeader extends JPanel {
               .whenSearchFieldReady(
                   field -> {
                     librarySearchField = field;
+                    styleHeaderSearch(field);
                     searchPanels.add(librarySearchField, LIBRARY_SEARCH_FIELD);
                     searchPanels.revalidate();
                     searchPanels.repaint();
@@ -142,6 +134,15 @@ public final class ApplicationHeader extends JPanel {
         });
 
     schemaListener.actionPerformed(null);
+  }
+
+  private static void styleHeaderSearch(SearchField field) {
+    field.putClientProperty("promptForeground", new Color(0x596F80));
+    field.setMargin(new Insets(0, 7, 0, 7));
+    // Nimbus and FlatLaf supply different insets. Leave large fonts room to grow.
+    int padding = Math.max(0, (34 - field.getPreferredSize().height) / 2);
+    field.setMargin(new Insets(padding, 7, padding, 7));
+    field.setMaximumSize(new Dimension(Integer.MAX_VALUE, field.getPreferredSize().height));
   }
 
   private JPanel createSearchPanel() {
@@ -180,7 +181,6 @@ public final class ApplicationHeader extends JPanel {
     JPanel buttonContainer = new JPanel(new MigLayout("insets 0, gap 0"));
     buttonContainer.setOpaque(false);
     ButtonGroup group = new ButtonGroup();
-    buttonContainer.add(ThemeMediator.createAppHeaderSeparator(), "growy");
 
     for (Tabs t : GUIMediator.Tabs.values()) {
       final Tabs finalTab = t; // java...
@@ -189,7 +189,7 @@ public final class ApplicationHeader extends JPanel {
       }
       AbstractButton button = createTabButton(tabs.get(t));
       // Defer font loading to avoid EDT violation
-      SwingUtilities.invokeLater(() -> button.setFont(PlatformFonts.sansSerif(Font.BOLD, 10)));
+      SwingUtilities.invokeLater(() -> button.setFont(PlatformFonts.sansSerif(Font.BOLD, 11)));
       button.addActionListener(
           new ActionListener() {
             @Override
@@ -227,7 +227,6 @@ public final class ApplicationHeader extends JPanel {
           });
       group.add(button);
       buttonContainer.add(button);
-      buttonContainer.add(ThemeMediator.createAppHeaderSeparator(), "growy, w 0px");
       button.setSelected(t.equals(GUIMediator.Tabs.SEARCH));
     }
     return buttonContainer;
@@ -272,6 +271,11 @@ public final class ApplicationHeader extends JPanel {
     }
   }
 
+  private static final Color ACTIVE_TAB = new Color(255, 255, 255, 32);
+  private static final Color HOVER_TAB = new Color(255, 255, 255, 18);
+  private static final Color PRESSED_TAB = new Color(0, 0, 0, 44);
+  private static final Color TAB_ACCENT = new Color(0x77DFFF);
+
   private AbstractButton createTabButton(Tab t) {
     Icon icon = t.getIcon();
     Icon disabledIcon = null;
@@ -279,10 +283,23 @@ public final class ApplicationHeader extends JPanel {
     final JRadioButton button =
         new JRadioButton(I18n.tr(t.getTitle())) {
           protected void paintComponent(Graphics g) {
+            ButtonModel model = getModel();
+            int w = getWidth();
+            int h = getHeight();
+            if (model.isPressed() && model.isArmed()) {
+              g.setColor(PRESSED_TAB);
+              g.fillRect(0, 0, w, h);
+            } else if (isSelected() || model.isRollover()) {
+              g.setColor(isSelected() ? ACTIVE_TAB : HOVER_TAB);
+              g.fillRect(0, 0, w, h);
+            }
             if (isSelected()) {
-              g.drawImage(headerButtonBackgroundSelected, 0, 0, null);
-            } else {
-              g.drawImage(headerButtonBackgroundUnselected, 0, 0, null);
+              g.setColor(TAB_ACCENT);
+              g.fillRect(0, h - 3, w, 3);
+            }
+            if (hasFocus()) {
+              g.setColor(Color.WHITE);
+              g.drawRect(2, 2, w - 5, h - 7);
             }
             super.paintComponent(g);
           }
@@ -299,6 +316,8 @@ public final class ApplicationHeader extends JPanel {
     button.setSelectedIcon(disabledIcon);
     button.setRolloverIcon(rolloverIcon);
     button.setRolloverSelectedIcon(rolloverIcon);
+    button.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
+    button.setRolloverEnabled(true);
     button.setBorderPainted(false);
     button.setFocusPainted(false);
     button.setContentAreaFilled(false);
@@ -309,7 +328,7 @@ public final class ApplicationHeader extends JPanel {
     button.setVerticalTextPosition(SwingConstants.BOTTOM);
     button.setHorizontalAlignment(SwingConstants.CENTER);
     button.setForeground(ThemeMediator.TAB_BUTTON_FOREGROUND_COLOR);
-    Dimension buttonDim = new Dimension(65, 55);
+    Dimension buttonDim = new Dimension(76, 55);
     button.setPreferredSize(buttonDim);
     button.setMinimumSize(buttonDim);
     button.setMaximumSize(buttonDim);
@@ -399,8 +418,7 @@ public final class ApplicationHeader extends JPanel {
    * Every theme image the header reads while it is built, preloaded by {@link #preloadImages} so
    * the EDT finds them cached (frostwire/frostwire#1494).
    */
-  static final List<String> THEME_IMAGES =
-      List.of("selected_header_button_background", "unselected_header_button_background");
+  static final List<String> THEME_IMAGES = List.of("logo_header");
 
   /**
    * Decodes the header's theme images into the theme-image cache. Call it off the EDT, at startup
