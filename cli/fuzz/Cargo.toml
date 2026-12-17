@@ -103,3 +103,10 @@ path = "fuzz_targets/fetch_name.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "update"
+path = "fuzz_targets/update.rs"
+test = false
+doc = false
+bench = false

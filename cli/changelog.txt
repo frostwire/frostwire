@@ -1,4 +1,5 @@
 0.1.1 2026-12-16
+ - feature: fw update (alias upgrade) installs a verified GitHub release on request. Use --check to compare only.
  - feature: fw version reports the Rust wrapper, DHT, IceBridge and I2P crate versions.
  - feature: fw skill prints the embedded agent guide and command reference offline.
  - feature: fw, FrostWire for the command line and for AI agents. A background engine

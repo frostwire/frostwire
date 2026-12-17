@@ -342,6 +342,16 @@ pub enum Command {
     /// Print the offline Markdown guide for agents, including commands and options.
     #[command(after_help = "Examples:\n  fw skill\n  fw skill > SKILL.md\n  fw --json skill")]
     Skill,
+    /// Check GitHub and install a newer stable fw release if available.
+    #[command(
+        visible_alias = "upgrade",
+        after_help = "Examples:\n  fw update --check\n  fw update\n  fw upgrade"
+    )]
+    Update {
+        /// Only compare versions. Skip download and installation.
+        #[arg(long)]
+        check: bool,
+    },
     /// Print the JSON Schema of a command's --json output.
     #[command(
         after_help = "Examples:\n  fw schema            # every command\n  fw schema transfers"

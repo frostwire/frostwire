@@ -71,6 +71,7 @@ pub mod settings;
 mod skill;
 pub mod transfer;
 pub mod units;
+pub mod update;
 pub mod video;
 pub mod vpn;
 pub mod watch;

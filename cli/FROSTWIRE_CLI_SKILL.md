@@ -9,6 +9,8 @@ Use the standalone `fw` executable for terminal workflows. To control an existin
 
 ## Start with the installed build
 
+Update checks are opt-in. Only when asked, run `fw --json update --check` to compare versions on GitHub. With permission to install, run `fw update` or `fw upgrade`. Both verify and replace the executable if a newer stable release exists. Restart a running engine separately when convenient.
+
 Run `fw skill` offline for the guide bundled with your installed version. Use `fw --json skill` for `data.version` and `data.markdown`. The website tracks master and may be ahead of your build. Check `fw --version` and `fw <command> --help` locally. If needed, build from the [CLI source and prerequisites](https://github.com/frostwire/frostwire/tree/master/cli) with `cargo install --path cli --locked` from the repository root.
 
 ```sh
@@ -698,6 +700,15 @@ Print the offline Markdown guide for agents, including commands and options
 
 ```text
 fw skill
+```
+
+### `fw update` · `upgrade`
+
+Check GitHub and install a newer stable fw release if available
+
+```text
+fw update [OPTIONS]
+      --check  Only compare versions. Skip download and installation
 ```
 
 ### `fw schema`

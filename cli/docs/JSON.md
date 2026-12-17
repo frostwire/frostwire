@@ -124,3 +124,10 @@ recent pass. A completed announce does not guarantee a reachable peer.
 
 `data.packets_in`, `data.packets_out` and `data.hello_rejected` count IceBridge
 traffic since the node started, excluding DHT packets. Older engines omit these fields.
+
+## Manual updates
+
+Both `fw --json update` and `fw --json upgrade` return command `update`.
+The data includes the invoking `current` version, `latest` stable CLI version
+(null if none was found), `update_available` at invocation and `installed`.
+Use `--check` to fetch only release metadata. Checks are always opt-in.

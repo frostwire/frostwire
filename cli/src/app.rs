@@ -289,6 +289,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Icebridge(IcebridgeCommand::Stop) => "icebridge.stop",
         Command::Icebridge(IcebridgeCommand::Share { .. }) => "icebridge.share",
         Command::Icebridge(IcebridgeCommand::Unshare { .. }) => "icebridge.unshare",
+        Command::Update { .. } => "update",
         Command::Skill => "skill",
         Command::Schema { .. } => "schema",
         Command::Version => "version",
@@ -378,6 +379,10 @@ pub fn run(cli: &Cli) -> Result<Done> {
             identity(&home, *create, file.as_deref(), *bits, style)
         }
         Command::Icebridge(cmd) => mesh_command(&home, cmd),
+        Command::Update { check } => {
+            let report = crate::update::run(*check)?;
+            done("update", &report, report.to_string())
+        }
         Command::Skill => {
             let report = crate::skill::report();
             let human = report.markdown.trim_end_matches('\n').to_owned();
@@ -1124,6 +1129,11 @@ fn identity(
 }
 
 fn schema(command: Option<&str>) -> Result<Done> {
+    let command = if command == Some("upgrade") {
+        Some("update")
+    } else {
+        command
+    };
     let all = crate::schema::schemas();
     let value = match command {
         None => serde_json::to_value(&all).unwrap_or_default(),

@@ -64,3 +64,5 @@ Download a standalone executable for Windows, macOS or Linux. If you use Cargo, 
 Run `fw --help` to explore the commands. You can search, download, create a torrent and seed your own files. If you’re building an agent, try giving it `fw --help` and a job you’d normally do by hand.
 
 We’d love to hear what you build with it. And if you could put FrostWire on one device where you don’t have it today, which one would you choose?
+
+Updates are opt-in. Run `fw update --check` to compare versions on GitHub. Run `fw update` or `fw upgrade` to download a newer stable build, verify its size and SHA-256 digest, and replace the executable. Restart a running engine separately with `fw stop` and `fw start` when convenient.

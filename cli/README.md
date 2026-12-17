@@ -33,6 +33,8 @@ cd cli && make install        # or: cargo install --path . --locked
 After publication, install the `fw` executable from crates.io with `cargo install frostwire --locked`.
 The same native build dependencies apply. See the [API reference](https://docs.frostwire.com/frostwire-cli/latest/frostwire/index.html).
 
+Updates are opt-in. Run `fw update --check` to compare versions on GitHub. Run `fw update` or `fw upgrade` to download a newer stable build, verify its size and SHA-256 digest, and replace the executable. Restart a running engine separately with `fw stop` and `fw start` when convenient.
+
 ## A session
 
 ```text
