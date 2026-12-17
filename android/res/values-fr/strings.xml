@@ -517,15 +517,15 @@
     <string name="use_torrentscsv">Utiliser TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Paramètres I2P</string>
-    <string name="enable_i2p">Activer la prise en charge de I2P</string>
-    <string name="enable_i2p_summary">Torrent anonyme via le réseau I2P (nécessite Routeur I2P en cours d\'exécution) Pont</string>
+    <string name="enable_i2p">Activer I2P</string>
+    <string name="enable_i2p_summary">Torrents anonymes via le réseau I2P (nécessite un routeur I2P en marche)</string>
     <string name="i2p_sam_bridge">SAM</string>
-    <string name="i2p_sam_hostname">SAM Nom d\'hôte</string>
-    <string name="i2p_sam_hostname_summary">I2P Adresse du pont SAM</string>
+    <string name="i2p_sam_hostname">Nom d\'hôte SAM</string>
+    <string name="i2p_sam_hostname_summary">Adresse du pont SAM d\'I2P</string>
     <string name="i2p_sam_port">Port SAM</string>
-    <string name="i2p_sam_port_summary">I2P SAM port de pont (généralement 7656)</string>
+    <string name="i2p_sam_port_summary">Port du pont SAM d\'I2P (généralement 7656)</string>
     <string name="i2p_allow_mixed">Autoriser le mode mixte</string>
-    <string name="i2p_allow_mixed_summary">Autoriser les torrents I2P à se connecter à la fois à I2P et à des homologues réguliers (moins anonymes)</string>
+    <string name="i2p_allow_mixed_summary">Les torrents I2P peuvent se connecter aux pairs I2P et aux pairs ordinaires (moins anonyme)</string>
     <string name="transfer_network">Réseau</string>
     <string name="network_mixed">Mixte</string>
     <string name="network_i2p_only">I2P uniquement</string>
@@ -534,15 +534,15 @@
     <string name="network_hold_i2p_off">En attente : I2P est désactivé. Activez-le dans les paramètres I2P.</string>
     <string name="network_hold_bridge">En attente : le routeur I2P est injoignable. Vérifiez son adresse dans les paramètres I2P.</string>
     <string name="i2p_network_choice_note">Les torrents réglés sur I2P uniquement ou Internet normal uniquement gardent leur propre réseau, quel que soit le réglage du mode mixte ici.</string>
-    <string name="i2p_advanced_settings">Paramètres de tunnel avancés</string>
+    <string name="i2p_advanced_settings">Paramètres avancés des tunnels</string>
     <string name="i2p_inbound_quantity">Tunnels entrants</string>
-    <string name="i2p_inbound_quantity_summary">Nombre de tunnels entrants [1-16] (plus élevé = plus d\'anonymat, plus lent)</string>
+    <string name="i2p_inbound_quantity_summary">Nombre de tunnels entrants [1-16] (plus = plus anonyme, plus lent)</string>
     <string name="i2p_outbound_quantity">Tunnels sortants</string>
-    <string name="i2p_outbound_quantity_summary">Nombre de tunnels sortants [1-16] (plus élevé = plus d\'anonymat, plus lent)</string>
-    <string name="i2p_inbound_length">Hops entrants</string>
-    <string name="i2p_inbound_length_summary">Nombre de sauts pour les tunnels entrants [0-7] (plus élevé = plus d\'anonymat, plus lent)</string>
-    <string name="i2p_outbound_length">Hops sortants</string>
-    <string name="i2p_outbound_length_summary">Nombre de sauts pour les tunnels sortants [0-7] (plus élevé = plus d\'anonymat, plus lent)</string>
+    <string name="i2p_outbound_quantity_summary">Nombre de tunnels sortants [1-16] (plus = plus anonyme, plus lent)</string>
+    <string name="i2p_inbound_length">Sauts des tunnels entrants</string>
+    <string name="i2p_inbound_length_summary">Nombre de sauts de chaque tunnel entrant [0-7] (plus = plus anonyme, plus lent)</string>
+    <string name="i2p_outbound_length">Sauts des tunnels sortants</string>
+    <string name="i2p_outbound_length_summary">Nombre de sauts de chaque tunnel sortant [0-7] (plus = plus anonyme, plus lent)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
