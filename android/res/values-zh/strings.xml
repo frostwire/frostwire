@@ -523,6 +523,7 @@
     <string name="network_hold_bridge">已暂缓：无法连接 I2P 路由器。请在 I2P 设置中检查其地址。</string>
     <string name="i2p_network_choice_note">设为仅 I2P 或仅普通互联网的种子会保留各自的网络，无论此处的混合模式如何设置。</string>
     <string name="i2p_advanced_settings">高级隧道设置</string>
+    <string name="i2p_other_router_app">其他 I2P 路由器应用</string>
     <string name="i2p_inbound_quantity">入站隧道数</string>
     <string name="i2p_inbound_quantity_summary">入站隧道的数量 [1-16]（越多 = 越匿名，越慢）</string>
     <string name="i2p_outbound_quantity">出站隧道数</string>
