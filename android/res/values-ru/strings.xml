@@ -579,16 +579,16 @@
     <string name="natpmp_lease_duration_summary">Запрошенный срок действия сопоставления портов в секундах. По умолчанию: 3600</string>
     <string name="natpmp_lease_duration_invalid">Продолжительность аренды NAT-PMP должна быть больше 0 секунд.</string>
     <string name="use_torrentscsv">Использовать TorrentsCSV</string>
-    <string name="i2p_settings">I2P Настройки</string>
-    <string name="enable_i2p">Включить I2P Поддержка</string>
-    <string name="enable_i2p_summary">Анонимная передача торрентов через сеть I2P (требуется маршрутизатор I2P) работает)</string>
+    <string name="i2p_settings">Настройки I2P</string>
+    <string name="enable_i2p">Включить I2P</string>
+    <string name="enable_i2p_summary">Анонимные торренты через сеть I2P (нужен запущенный маршрутизатор I2P)</string>
     <string name="i2p_sam_bridge">SAM Мост</string>
-    <string name="i2p_sam_hostname">SAM Имя хоста</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM Адрес моста</string>
-    <string name="i2p_sam_port">SAM Порт</string>
-    <string name="i2p_sam_port_summary">I2P Порт моста SAM (обычно 7656)</string>
+    <string name="i2p_sam_hostname">Имя хоста SAM</string>
+    <string name="i2p_sam_hostname_summary">Адрес моста SAM в I2P</string>
+    <string name="i2p_sam_port">Порт SAM</string>
+    <string name="i2p_sam_port_summary">Порт моста SAM в I2P (обычно 7656)</string>
     <string name="i2p_allow_mixed">Разрешить смешанный режим</string>
-    <string name="i2p_allow_mixed_summary">Разрешить торрентам I2P подключаться как к I2P, так и к обычным узлам (менее анонимным)</string>
+    <string name="i2p_allow_mixed_summary">Торренты I2P могут подключаться и к пирам I2P, и к обычным пирам (менее анонимно)</string>
     <string name="transfer_network">Сеть</string>
     <string name="network_mixed">Смешанный</string>
     <string name="network_i2p_only">Только I2P</string>
@@ -597,15 +597,15 @@
     <string name="network_hold_i2p_off">Приостановлено: I2P выключен. Включите его в настройках I2P.</string>
     <string name="network_hold_bridge">Приостановлено: маршрутизатор I2P недоступен. Проверьте его адрес в настройках I2P.</string>
     <string name="i2p_network_choice_note">Торренты, настроенные только на I2P или только на обычный интернет, сохраняют свою сеть независимо от настройки смешанного режима здесь.</string>
-    <string name="i2p_advanced_settings">Расширенные настройки туннеля</string>
+    <string name="i2p_advanced_settings">Расширенные настройки туннелей</string>
     <string name="i2p_inbound_quantity">Входящие туннели</string>
-    <string name="i2p_inbound_quantity_summary">Количество входящих туннелей [1-16] (выше = больше анонимности, медленнее)</string>
+    <string name="i2p_inbound_quantity_summary">Число входящих туннелей [1-16] (больше = анонимнее, медленнее)</string>
     <string name="i2p_outbound_quantity">Исходящие туннели</string>
-    <string name="i2p_outbound_quantity_summary">Количество исходящих туннелей [1-16] (выше = больше анонимности, медленнее)</string>
-    <string name="i2p_inbound_length">Входящие переходы</string>
-    <string name="i2p_inbound_length_summary">Число переходов для входящих туннелей [0-7] (выше = больше анонимности, медленнее)</string>
-    <string name="i2p_outbound_length">Исходящие переходы</string>
-    <string name="i2p_outbound_length_summary">Число переходов для исходящих туннелей [0-7] (выше = больше анонимности, медленнее)</string>
+    <string name="i2p_outbound_quantity_summary">Число исходящих туннелей [1-16] (больше = анонимнее, медленнее)</string>
+    <string name="i2p_inbound_length">Переходы входящих туннелей</string>
+    <string name="i2p_inbound_length_summary">Число переходов в каждом входящем туннеле [0-7] (больше = анонимнее, медленнее)</string>
+    <string name="i2p_outbound_length">Переходы исходящих туннелей</string>
+    <string name="i2p_outbound_length_summary">Число переходов в каждом исходящем туннеле [0-7] (больше = анонимнее, медленнее)</string>
     <string name="bittorrent_off_vpn_required">«BitTorrent выключен (VPN Guard Active)»</string>
     <string name="vpn_suggestion_pia" translatable="false">Private Internet Access</string>
 
