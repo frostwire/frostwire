@@ -1,12 +1,21 @@
 0.1.1 2026-12-16
- - IceBridge uses icebridge-rs 0.0.4 and frostwire-dht 0.2.0. Discover bootstrap
-   endpoints before waiting for announcements. Show DHT and UDP diagnostics
-   in icebridge status and the JSON reports.
- - feature: standalone fw downloads for Windows x86_64 and for macOS and Linux
-   on x86_64 and arm64, with SHA-256 checksums.
  - feature: fw, FrostWire for the command line and for AI agents. A background engine
    (fw start/stop/status) owns the libtorrent session (frostwire-rlibtorrent 0.2.1) and keeps
    transfers going between commands and across restarts.
+ - feature: standalone fw downloads for Windows x86_64 and for macOS and Linux
+   on x86_64 and arm64, with SHA-256 checksums.
+ - feature: I2P with nothing else to install: fw i2p start runs fw's own router
+   (frostwire-i2p 0.1.3, experimental) inside the engine, and fw i2p status shows when it is
+   ready. It knows the public I2P trackers by name, stops with the engine, and VPN-Drop
+   protection holds it back while no VPN is connected. fw i2p start --external, --host or
+   --port uses a router you already run (i2pd, Java I2P); settings i2p.router and i2p.reseed.
+ - feature: opt-in IceBridge peer discovery, signed search and forwarding (icebridge-rs
+   0.0.3). Use fw icebridge start, status, share, unshare and stop. Use fw search -e
+   icebridge for mesh-only search. Search is public. For an I2P-only download, add the
+   publisher's I2P tracker to the result hash with fw magnet make.
+ - IceBridge uses icebridge-rs 0.0.4 and frostwire-dht 0.2.0. Discover bootstrap
+   endpoints before waiting for announcements. Show DHT and UDP diagnostics
+   in icebridge status and the JSON reports.
  - feature: save fast-resume data on pause, stop and completion so restarts can skip
    full file checks. Recheck after an interrupted download.
  - feature: fw watch [id] prints an event each time a transfer is added, gets its
@@ -69,15 +78,6 @@
    fw torrent-info; fw magnet parse/make/of.
  - feature: fw vpn (desktop's VPN detection, Windows rules included) and VPN-Drop protection
    (settings vpn_required).
- - feature: I2P with nothing else to install: fw i2p start runs fw's own router
-   (frostwire-i2p 0.1.3, experimental) inside the engine, and fw i2p status shows when it is
-   ready. It knows the public I2P trackers by name, stops with the engine, and VPN-Drop
-   protection holds it back while no VPN is connected. fw i2p start --external, --host or
-   --port uses a router you already run (i2pd, Java I2P); settings i2p.router and i2p.reseed.
- - feature: opt-in IceBridge peer discovery, signed search and forwarding (icebridge-rs
-   0.0.3). Use fw icebridge start, status, share, unshare and stop. Use fw search -e
-   icebridge for mesh-only search. Search is public. For an I2P-only download, add the
-   publisher's I2P tracker to the result hash with fw magnet make.
  - fix: I2P-only downloads refuse HTTP(S) torrent URLs. An explicit network that differs
    from an existing transfer's network is rejected before any supplied peers are added.
    The daemon restores explicitly published listings. Private torrents are refused.
