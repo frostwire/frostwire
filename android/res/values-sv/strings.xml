@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">Pausad: I2P-routern går inte att nå. Kontrollera adressen i I2P-inställningarna.</string>
     <string name="i2p_network_choice_note">Torrenter inställda på endast I2P eller endast vanligt internet behåller sitt eget nätverk, oavsett hur blandat läge är inställt här.</string>
     <string name="i2p_advanced_settings">Avancerade tunnelinställningar</string>
+    <string name="i2p_other_router_app">En annan I2P-routerapp</string>
     <string name="i2p_inbound_quantity">Inkommande tunnlar</string>
     <string name="i2p_inbound_quantity_summary">Antal inkommande tunnlar [1-16] (fler = mer anonymt, långsammare)</string>
     <string name="i2p_outbound_quantity">Utgående tunnlar</string>
