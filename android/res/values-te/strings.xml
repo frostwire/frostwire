@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">నిలిపివేయబడింది: I2P రూటర్‌ను చేరుకోలేకపోతున్నాం. I2P సెట్టింగ్‌లలో దాని చిరునామాను తనిఖీ చేయండి.</string>
     <string name="i2p_network_choice_note">«I2P మాత్రమే» లేదా «సాధారణ ఇంటర్నెట్ మాత్రమే»కి సెట్ చేసిన టోరెంట్లు ఇక్కడ మిశ్రమ మోడ్ ఎలా సెట్ చేసినా తమ సొంత నెట్‌వర్క్‌ను కొనసాగిస్తాయి.</string>
     <string name="i2p_advanced_settings">టన్నెల్ అధునాతన సెట్టింగ్‌లు</string>
+    <string name="i2p_other_router_app">మరొక I2P రూటర్ యాప్</string>
     <string name="i2p_inbound_quantity">లోపలికి వచ్చే టన్నెల్‌లు</string>
     <string name="i2p_inbound_quantity_summary">లోపలికి వచ్చే టన్నెల్‌ల సంఖ్య [1-16] (ఎక్కువ = మరింత అనామకం, నెమ్మది)</string>
     <string name="i2p_outbound_quantity">బయటికి వెళ్లే టన్నెల్‌లు</string>
