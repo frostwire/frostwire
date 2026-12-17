@@ -525,6 +525,7 @@
     <string name="network_hold_bridge">Em espera: o roteador I2P está inacessível. Verifique o endereço dele nas configurações do I2P.</string>
     <string name="i2p_network_choice_note">Torrents definidos como somente I2P ou somente internet comum mantêm a sua própria rede, seja qual for a definição do modo misto aqui.</string>
     <string name="i2p_advanced_settings">Configurações avançadas de túneis</string>
+    <string name="i2p_other_router_app">Outro app de roteador I2P</string>
     <string name="i2p_inbound_quantity">Túneis de entrada</string>
     <string name="i2p_inbound_quantity_summary">Número de túneis de entrada [1-16] (mais = mais anônimo, mais lento)</string>
     <string name="i2p_outbound_quantity">Túneis de saída</string>
