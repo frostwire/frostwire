@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">Σε αναμονή: ο δρομολογητής I2P δεν είναι προσβάσιμος. Ελέγξτε τη διεύθυνσή του στις ρυθμίσεις I2P.</string>
     <string name="i2p_network_choice_note">Τα torrents που έχουν οριστεί σε μόνο I2P ή μόνο κανονικό διαδίκτυο διατηρούν το δικό τους δίκτυο, ανεξάρτητα από τη ρύθμιση της μικτής λειτουργίας εδώ.</string>
     <string name="i2p_advanced_settings">Ρυθμίσεις σηράγγων για προχωρημένους</string>
+    <string name="i2p_other_router_app">Άλλη εφαρμογή δρομολογητή I2P</string>
     <string name="i2p_inbound_quantity">Εισερχόμενες σήραγγες</string>
     <string name="i2p_inbound_quantity_summary">Αριθμός εισερχόμενων σηράγγων [1-16] (περισσότερες = πιο ανώνυμα, πιο αργά)</string>
     <string name="i2p_outbound_quantity">Εξερχόμενες σήραγγες</string>
