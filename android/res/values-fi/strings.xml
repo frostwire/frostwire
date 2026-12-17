@@ -501,16 +501,16 @@
     <string name="use_apibay">Käytä ApiBay</string>
     <string name="use_torrentscsv">Käytä TorrentsCSV:tä</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P Asetukset</string>
-    <string name="enable_i2p">Ota I2P-tuki käyttöön</string>
-    <string name="enable_i2p_summary">Nimetön torrentointi I2P-verkon kautta (vaatii I2P-reitittimen olevan käynnissä)</string>
+    <string name="i2p_settings">I2P-asetukset</string>
+    <string name="enable_i2p">Ota I2P käyttöön</string>
+    <string name="enable_i2p_summary">Anonyymit torrentit I2P-verkon kautta (vaatii käynnissä olevan I2P-reitittimen)</string>
     <string name="i2p_sam_bridge">SAM silta</string>
-    <string name="i2p_sam_hostname">SAM Isäntänimi</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM sillan osoite</string>
-    <string name="i2p_sam_port">Portti SAM</string>
-    <string name="i2p_sam_port_summary">I2P SAM siltaportti (yleensä 7656)</string>
+    <string name="i2p_sam_hostname">SAM-isäntänimi</string>
+    <string name="i2p_sam_hostname_summary">I2P:n SAM-sillan osoite</string>
+    <string name="i2p_sam_port">SAM-portti</string>
+    <string name="i2p_sam_port_summary">I2P:n SAM-sillan portti (yleensä 7656)</string>
     <string name="i2p_allow_mixed">Salli sekatila</string>
-    <string name="i2p_allow_mixed_summary">Salli I2P-torrenttien muodostaa yhteys sekä I2P:hen että tavallisiin vertaisiin (vähemmän anonyymejä)</string>
+    <string name="i2p_allow_mixed_summary">I2P-torrentit saavat yhdistää sekä I2P-vertaisiin että tavallisiin vertaisiin (vähemmän anonyymi)</string>
     <string name="transfer_network">Verkko</string>
     <string name="network_mixed">Sekoitettu</string>
     <string name="network_i2p_only">Vain I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">Odottaa: I2P on pois päältä. Ota se käyttöön I2P-asetuksissa.</string>
     <string name="network_hold_bridge">Odottaa: I2P-reititintä ei tavoiteta. Tarkista sen osoite I2P-asetuksista.</string>
     <string name="i2p_network_choice_note">Vain I2P:lle tai vain tavalliselle internetille asetetut torrentit pitävät oman verkkonsa riippumatta siitä, miten sekoitettu tila on tässä asetettu.</string>
-    <string name="i2p_advanced_settings">Tunnelin lisäasetukset</string>
+    <string name="i2p_advanced_settings">Tunnelien lisäasetukset</string>
     <string name="i2p_inbound_quantity">Saapuvat tunnelit</string>
-    <string name="i2p_inbound_quantity_summary">Saapuvien tunnelien määrä [1-16] (suurempi = enemmän nimettömyyttä, hitaampi)</string>
+    <string name="i2p_inbound_quantity_summary">Saapuvien tunnelien määrä [1-16] (enemmän = anonyymimpi, hitaampi)</string>
     <string name="i2p_outbound_quantity">Lähtevät tunnelit</string>
-    <string name="i2p_outbound_quantity_summary">Lähtevien tunneleiden määrä [1–16] (suurempi = enemmän nimettömyyttä, hitaampi)</string>
-    <string name="i2p_inbound_length">Saapuva humala</string>
-    <string name="i2p_inbound_length_summary">Hyppymäärä saapuville tunneleille [0-7] (suurempi = enemmän nimettömyyttä, hitaampi)</string>
-    <string name="i2p_outbound_length">Lähtevät humalat</string>
-    <string name="i2p_outbound_length_summary">Lähtevien tunneleiden hyppymäärä [0-7] (suurempi = enemmän nimettömyyttä, hitaampi)</string>
+    <string name="i2p_outbound_quantity_summary">Lähtevien tunnelien määrä [1-16] (enemmän = anonyymimpi, hitaampi)</string>
+    <string name="i2p_inbound_length">Saapuvien tunnelien hypyt</string>
+    <string name="i2p_inbound_length_summary">Hyppyjen määrä kussakin saapuvassa tunnelissa [0-7] (enemmän = anonyymimpi, hitaampi)</string>
+    <string name="i2p_outbound_length">Lähtevien tunnelien hypyt</string>
+    <string name="i2p_outbound_length_summary">Hyppyjen määrä kussakin lähtevässä tunnelissa [0-7] (enemmän = anonyymimpi, hitaampi)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
