@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Použijte torrenty CSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Nastavení I2P</string>
-    <string name="enable_i2p">Povolit podporu I2P</string>
-    <string name="enable_i2p_summary">Anonymní torrentování přes síť I2P (vyžaduje spuštěný router I2P)</string>
+    <string name="enable_i2p">Zapnout I2P</string>
+    <string name="enable_i2p_summary">Anonymní torrenty přes síť I2P (vyžaduje spuštěný směrovač I2P)</string>
     <string name="i2p_sam_bridge">Most SAM</string>
-    <string name="i2p_sam_hostname">SAM Název hostitele</string>
-    <string name="i2p_sam_hostname_summary">Adresa mostu I2P SAM</string>
+    <string name="i2p_sam_hostname">Název hostitele SAM</string>
+    <string name="i2p_sam_hostname_summary">Adresa mostu SAM v I2P</string>
     <string name="i2p_sam_port">Port SAM</string>
-    <string name="i2p_sam_port_summary">I2P Mostový port SAM (obvykle 7656)</string>
+    <string name="i2p_sam_port_summary">Port mostu SAM v I2P (obvykle 7656)</string>
     <string name="i2p_allow_mixed">Povolit smíšený režim</string>
-    <string name="i2p_allow_mixed_summary">Povolit torrentům I2P připojit se k I2P i běžným kolegům (méně anonymní)</string>
+    <string name="i2p_allow_mixed_summary">Torrenty I2P se mohou připojit k peerům v I2P i k běžným peerům (méně anonymní)</string>
     <string name="transfer_network">Síť</string>
     <string name="network_mixed">Smíšená</string>
     <string name="network_i2p_only">Pouze I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">Pozastaveno: I2P je vypnuté. Zapněte ho v nastavení I2P.</string>
     <string name="network_hold_bridge">Pozastaveno: router I2P není dostupný. Zkontrolujte jeho adresu v nastavení I2P.</string>
     <string name="i2p_network_choice_note">Torrenty nastavené na pouze I2P nebo pouze běžný internet si ponechávají vlastní síť, bez ohledu na nastavení smíšeného režimu zde.</string>
-    <string name="i2p_advanced_settings">Pokročilé nastavení tunelu</string>
+    <string name="i2p_advanced_settings">Pokročilé nastavení tunelů</string>
     <string name="i2p_inbound_quantity">Příchozí tunely</string>
-    <string name="i2p_inbound_quantity_summary">Počet příchozích tunelů [1-16] (vyšší = větší anonymita, pomalejší)</string>
+    <string name="i2p_inbound_quantity_summary">Počet příchozích tunelů [1-16] (více = větší anonymita, pomalejší)</string>
     <string name="i2p_outbound_quantity">Odchozí tunely</string>
-    <string name="i2p_outbound_quantity_summary">Počet odchozích tunelů [1-16] (vyšší = větší anonymita, pomalejší)</string>
-    <string name="i2p_inbound_length">Příchozí chmel</string>
-    <string name="i2p_inbound_length_summary">Počet skoků pro příchozí tunely [0-7] (vyšší = větší anonymita, pomalejší)</string>
-    <string name="i2p_outbound_length">Odchozí chmel</string>
-    <string name="i2p_outbound_length_summary">Počet skoků pro odchozí tunely [0-7] (vyšší = větší anonymita, pomalejší)</string>
+    <string name="i2p_outbound_quantity_summary">Počet odchozích tunelů [1-16] (více = větší anonymita, pomalejší)</string>
+    <string name="i2p_inbound_length">Skoky příchozích tunelů</string>
+    <string name="i2p_inbound_length_summary">Počet skoků v každém příchozím tunelu [0-7] (více = větší anonymita, pomalejší)</string>
+    <string name="i2p_outbound_length">Skoky odchozích tunelů</string>
+    <string name="i2p_outbound_length_summary">Počet skoků v každém odchozím tunelu [0-7] (více = větší anonymita, pomalejší)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
