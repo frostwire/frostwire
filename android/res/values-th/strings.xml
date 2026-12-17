@@ -501,16 +501,16 @@
     <string name="use_apibay">ใช้ ApiBay</string>
     <string name="use_torrentscsv">ใช้ TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P การตั้งค่า</string>
-    <string name="enable_i2p">เปิดใช้งาน I2P รองรับ</string>
-    <string name="enable_i2p_summary">ฝนตกหนักแบบไม่ระบุชื่อผ่านเครือข่าย I2P (ต้องใช้เราเตอร์ I2P ทำงาน)</string>
+    <string name="i2p_settings">การตั้งค่า I2P</string>
+    <string name="enable_i2p">เปิดใช้ I2P</string>
+    <string name="enable_i2p_summary">ทอร์เรนต์แบบไม่ระบุตัวตนผ่านเครือข่าย I2P (ต้องมีเราเตอร์ I2P ที่ทำงานอยู่)</string>
     <string name="i2p_sam_bridge">SAM Bridge</string>
-    <string name="i2p_sam_hostname">SAM ชื่อโฮสต์</string>
-    <string name="i2p_sam_hostname_summary">I2P ที่อยู่บริดจ์ SAM</string>
-    <string name="i2p_sam_port">พอร์ต SAM พอร์ต</string>
-    <string name="i2p_sam_port_summary">I2P พอร์ตบริดจ์ SAM (ปกติคือ 7656)</string>
+    <string name="i2p_sam_hostname">ชื่อโฮสต์ SAM</string>
+    <string name="i2p_sam_hostname_summary">ที่อยู่ของบริดจ์ SAM ของ I2P</string>
+    <string name="i2p_sam_port">พอร์ต SAM</string>
+    <string name="i2p_sam_port_summary">พอร์ตของบริดจ์ SAM ของ I2P (ปกติคือ 7656)</string>
     <string name="i2p_allow_mixed">อนุญาตโหมดผสม</string>
-    <string name="i2p_allow_mixed_summary">อนุญาตให้ฝนตกหนัก I2P เชื่อมต่อกับทั้ง I2P และเพียร์ปกติ (น้อยกว่า ไม่ระบุชื่อ)</string>
+    <string name="i2p_allow_mixed_summary">ทอร์เรนต์ I2P เชื่อมต่อได้ทั้งเพียร์ I2P และเพียร์ทั่วไป (ไม่ระบุตัวตนน้อยลง)</string>
     <string name="transfer_network">เครือข่าย</string>
     <string name="network_mixed">ผสม</string>
     <string name="network_i2p_only">เฉพาะ I2P</string>
@@ -521,13 +521,13 @@
     <string name="i2p_network_choice_note">ทอร์เรนต์ที่ตั้งเป็นเฉพาะ I2P หรือเฉพาะอินเทอร์เน็ตทั่วไปจะคงเครือข่ายของตัวเองไว้ ไม่ว่าจะตั้งโหมดผสมไว้อย่างไรที่นี่</string>
     <string name="i2p_advanced_settings">การตั้งค่าอุโมงค์ขั้นสูง</string>
     <string name="i2p_inbound_quantity">อุโมงค์ขาเข้า</string>
-    <string name="i2p_inbound_quantity_summary">จำนวนอุโมงค์ขาเข้า [1-16] (สูงกว่า = ไม่เปิดเผยตัวตนมากขึ้น ช้าลง)</string>
+    <string name="i2p_inbound_quantity_summary">จำนวนอุโมงค์ขาเข้า [1-16] (มากขึ้น = ไม่ระบุตัวตนมากขึ้น ช้าลง)</string>
     <string name="i2p_outbound_quantity">อุโมงค์ขาออก</string>
-    <string name="i2p_outbound_quantity_summary">จำนวนอุโมงค์ขาออก [1-16] (สูงกว่า = ไม่เปิดเผยชื่อมากขึ้น ช้ากว่า)</string>
-    <string name="i2p_inbound_length">Hops ขาเข้า</string>
-    <string name="i2p_inbound_length_summary">จำนวน Hop สำหรับอุโมงค์ขาเข้า [0-7] (สูงกว่า = ไม่เปิดเผยชื่อมากขึ้น ช้าลง)</string>
-    <string name="i2p_outbound_length">Hops ขาออก</string>
-    <string name="i2p_outbound_length_summary">จำนวน Hop สำหรับอุโมงค์ขาออก [0-7] (สูงกว่า = ไม่เปิดเผยตัวตนมากขึ้น ช้าลง)</string>
+    <string name="i2p_outbound_quantity_summary">จำนวนอุโมงค์ขาออก [1-16] (มากขึ้น = ไม่ระบุตัวตนมากขึ้น ช้าลง)</string>
+    <string name="i2p_inbound_length">จำนวนฮอปของอุโมงค์ขาเข้า</string>
+    <string name="i2p_inbound_length_summary">จำนวนฮอปในแต่ละอุโมงค์ขาเข้า [0-7] (มากขึ้น = ไม่ระบุตัวตนมากขึ้น ช้าลง)</string>
+    <string name="i2p_outbound_length">จำนวนฮอปของอุโมงค์ขาออก</string>
+    <string name="i2p_outbound_length_summary">จำนวนฮอปในแต่ละอุโมงค์ขาออก [0-7] (มากขึ้น = ไม่ระบุตัวตนมากขึ้น ช้าลง)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
