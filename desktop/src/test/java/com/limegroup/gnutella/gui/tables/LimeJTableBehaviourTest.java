@@ -29,7 +29,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.ComponentOrientation;
+import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -395,11 +398,52 @@ class LimeJTableBehaviourTest {
           assertEquals(t.getBackground(), r.getBackground());
           r.getTableCellRendererComponent(t, 1, false, false, 1, 0);
           Color alt = UIManager.getColor("Table.alternateRowColor");
-          assertEquals(alt != null ? alt : t.getBackground().darker(), r.getBackground());
+          assertEquals(alt != null ? alt : t.getBackground(), r.getBackground());
           assertEquals(t.getFont(), r.getFont());
           r.validate();
           r.revalidate();
         });
+  }
+
+  @Test
+  void progressFollowsReadingDirectionAndKeepsTextInNarrowCells() throws Exception {
+    onEdt(
+        () -> {
+          LimeJTable table = fruitTable("a");
+          table.setBackground(Color.WHITE);
+          table.setForeground(Color.BLACK);
+          ProgressBarRenderer renderer = new ProgressBarRenderer();
+          for (ComponentOrientation orientation :
+              new ComponentOrientation[] {
+                ComponentOrientation.LEFT_TO_RIGHT, ComponentOrientation.RIGHT_TO_LEFT
+              }) {
+            table.setComponentOrientation(orientation);
+            renderer.getTableCellRendererComponent(table, 50, false, false, 0, 0);
+            BufferedImage half = paintProgress(renderer, 240);
+            renderer.getTableCellRendererComponent(table, 0, false, false, 0, 0);
+            BufferedImage empty = paintProgress(renderer, 240);
+            int start = orientation.isLeftToRight() ? 14 : 225;
+            assertTrue(half.getRGB(start, 15) != empty.getRGB(start, 15));
+            assertEquals(half.getRGB(120, 15), empty.getRGB(120, 15));
+            BufferedImage narrow = paintProgress(renderer, 56);
+            assertEquals(Color.WHITE.getRGB(), narrow.getRGB(4, 15));
+            assertTrue(
+                java.util.Arrays.stream(narrow.getRGB(0, 0, 56, 30, null, 0, 56))
+                    .anyMatch(pixel -> pixel != Color.WHITE.getRGB()));
+          }
+        });
+  }
+
+  private static BufferedImage paintProgress(ProgressBarRenderer renderer, int width) {
+    renderer.setSize(width, 30);
+    BufferedImage image = new BufferedImage(width, 30, BufferedImage.TYPE_INT_RGB);
+    Graphics2D graphics = image.createGraphics();
+    try {
+      renderer.paint(graphics);
+    } finally {
+      graphics.dispose();
+    }
+    return image;
   }
 
   /** A cell with a color. */

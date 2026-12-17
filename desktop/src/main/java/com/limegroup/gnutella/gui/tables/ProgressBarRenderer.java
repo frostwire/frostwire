@@ -18,10 +18,8 @@
 
 package com.limegroup.gnutella.gui.tables;
 
-import com.frostwire.gui.theme.SkinProgressBarUI;
 import java.awt.*;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import javax.swing.table.TableCellRenderer;
 
 /**
@@ -31,22 +29,18 @@ import javax.swing.table.TableCellRenderer;
  * @author aldenml
  */
 class ProgressBarRenderer extends JProgressBar implements TableCellRenderer {
-  /** Sets the font, border, and colors for the progress bar. */
+  private static final Color BLUE = new Color(0x147DB6);
+  private static final Color CYAN = new Color(0x62D6FB);
+  private static final Color LIGHT_TRACK = new Color(255, 255, 255, 48);
+  private static final Color DARK_TRACK = new Color(23, 61, 87, 36);
+
   ProgressBarRenderer() {
-    // Use custom Synth-based UI only if Synth L&F is installed
-    if (UIManager.getLookAndFeel() instanceof javax.swing.plaf.synth.SynthLookAndFeel) {
-      setUI(SkinProgressBarUI.createUI(this));
-    } else {
-      // otherwise use default UI
-      setUI(UIManager.getUI(this));
-    }
     setStringPainted(true);
-    setBorder(new EmptyBorder(5, 5, 5, 5));
-    // setOpaque(ThemeMediator.getCurrentTheme() != ThemeMediator.ThemeEnum.DARK); // we'll paint
-    // the background ourselves
+    setBorderPainted(false);
     setOpaque(true);
   }
 
+  @Override
   public Component getTableCellRendererComponent(
       JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
     // progress value & text -------------------------------------------------
@@ -55,7 +49,8 @@ class ProgressBarRenderer extends JProgressBar implements TableCellRenderer {
     setString(pct + " %");
 
     // font sync -------------------------------------------------------------
-    syncFont(table, this);
+    setFont(table.getFont());
+    setComponentOrientation(table.getComponentOrientation());
 
     // background / foreground colours ---------------------------------------
     Color rowBg;
@@ -63,39 +58,57 @@ class ProgressBarRenderer extends JProgressBar implements TableCellRenderer {
       rowBg = table.getSelectionBackground(); // full-row highlight
     } else {
       Color alt = UIManager.getColor("Table.alternateRowColor");
-      if (alt == null) alt = table.getBackground().darker();
+      if (alt == null) alt = table.getBackground();
       rowBg = (row & 1) == 0 ? table.getBackground() : alt;
     }
 
-    /* give the UI delegate the same track colour */
+    setForeground(isSelected ? table.getSelectionForeground() : table.getForeground());
     setBackground(rowBg);
 
     return this;
   }
 
-  /**
-   * @param value the same value that initializes the cell
-   * @return the String that should be displayed
-   */
-  private String getDescription(Object value) {
-    return getBarStatus(value) + " %";
+  /** Keep percentages aligned and readable regardless of where the fill ends. */
+  @Override
+  protected void paintComponent(Graphics g) {
+    int w = getWidth();
+    int h = getHeight();
+    g.setColor(getBackground());
+    g.fillRect(0, 0, w, h);
+    FontMetrics fm = g.getFontMetrics(getFont());
+    String label = getString();
+    int textWidth = fm.stringWidth(label);
+    int labelWidth = Math.max(textWidth, fm.stringWidth("100 %"));
+    int trackWidth = w - labelWidth - 24;
+    int textX = (w - textWidth) / 2;
+    if (trackWidth >= 24) {
+      boolean ltr = getComponentOrientation().isLeftToRight();
+      textX = ltr ? w - textWidth - 8 : 8 + labelWidth - textWidth;
+      int x = ltr ? 8 : w - trackWidth - 8;
+      int height = Math.min(6, h);
+      int y = (h - height) / 2;
+      int fill = Math.round(trackWidth * (getValue() / 100f));
+      Color background = getBackground();
+      boolean dark =
+          0.2126 * background.getRed()
+                  + 0.7152 * background.getGreen()
+                  + 0.0722 * background.getBlue()
+              < 128;
+      Graphics2D bar = (Graphics2D) g.create();
+      try {
+        bar.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        bar.setColor(dark ? LIGHT_TRACK : DARK_TRACK);
+        bar.fillRoundRect(x, y, trackWidth, height, height, height);
+        bar.setColor(dark ? CYAN : BLUE);
+        bar.fillRoundRect(ltr ? x : x + trackWidth - fill, y, fill, height, height, height);
+      } finally {
+        bar.dispose();
+      }
+    }
+    g.setColor(getForeground());
+    g.setFont(getFont());
+    g.drawString(label, textX, (h - fm.getHeight()) / 2 + fm.getAscent());
   }
-
-  /**
-   * @param value the same value that initializes the cell
-   * @return what the progress bar component should be set to
-   */
-  private int getBarStatus(Object value) {
-    return value == null ? 0 : (Integer) value;
-  }
-
-  /*
-   * The following methods are overridden as a performance measure to
-   * prune code-paths are often called in the case of renders
-   * but which we know are unnecessary.  Great care should be taken
-   * when writing your own renderer to weigh the benefits and
-   * drawbacks of overriding methods like these.
-   */
 
   /**
    * Overridden for performance reasons. See the <a href="#override">Implementation Note</a> for
@@ -146,13 +159,6 @@ class ProgressBarRenderer extends JProgressBar implements TableCellRenderer {
     // Strings get interned...
     if (propertyName.equals("text")) {
       super.firePropertyChange(propertyName, oldValue, newValue);
-    }
-  }
-
-  private void syncFont(JTable table, JComponent c) {
-    Font tableFont = table.getFont();
-    if (tableFont != null && !tableFont.equals(c.getFont())) {
-      c.setFont(tableFont);
     }
   }
 }
