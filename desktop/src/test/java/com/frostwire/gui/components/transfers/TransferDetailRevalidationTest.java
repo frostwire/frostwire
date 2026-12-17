@@ -10,6 +10,8 @@ package com.frostwire.gui.components.transfers;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -17,6 +19,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -24,11 +28,46 @@ import org.junit.jupiter.api.Test;
  * ask for a layout: each request invalidates the hierarchy up to the main window, whose next
  * validate pass re-lays out every tab (frostwire/frostwire#1342).
  *
- * <p>The panels need the theme and settings to be built, which a headless test can't load, so this
- * checks their sources: every label the refresh sets must be a SizeStableLabel, whose behavior
- * SizeStableLabelTest covers.
+ * <p>Check the graph bounds on the real panel and the refresh paths in source. The behavior of
+ * the labels themselves is covered by SizeStableLabelTest.
  */
 class TransferDetailRevalidationTest {
+
+  @Test
+  void generalGraphFitsInsideNarrowViewport() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var panel = new TransferDetailGeneral();
+          panel.setSize(900, 600);
+          layoutTree(panel);
+          var viewport = ((JScrollPane) panel.getComponent(0)).getViewport();
+          assertTrue(viewport.getViewSize().width <= viewport.getExtentSize().width);
+          Component graph = findGraph(panel);
+          var bounds =
+              SwingUtilities.convertRectangle(graph.getParent(), graph.getBounds(), viewport);
+          assertTrue(
+              bounds.width >= 280 && bounds.x >= 0 && bounds.getMaxX() <= viewport.getWidth(),
+              bounds.toString());
+        });
+  }
+
+  private static void layoutTree(Container parent) {
+    parent.doLayout();
+    for (Component child : parent.getComponents()) {
+      if (child instanceof Container container) layoutTree(container);
+    }
+  }
+
+  private static Component findGraph(Container parent) {
+    for (Component child : parent.getComponents()) {
+      if (child instanceof SpeedGraph) return child;
+      if (child instanceof Container container) {
+        Component graph = findGraph(container);
+        if (graph != null) return graph;
+      }
+    }
+    return null;
+  }
 
   private static final Pattern SET_TEXT = Pattern.compile("(\\w+)\\.setText\\(");
 

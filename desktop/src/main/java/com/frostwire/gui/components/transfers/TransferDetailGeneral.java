@@ -23,7 +23,6 @@ import com.frostwire.bittorrent.BTDownload;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.gui.bittorrent.BittorrentDownload;
-import com.frostwire.gui.theme.ThemeMediator;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.TorrentStatus;
@@ -112,187 +111,137 @@ public final class TransferDetailGeneral extends JPanel
   private volatile int lastUploadLimit;
 
   TransferDetailGeneral() {
-    // MigLayout Notes:
-    // insets -> padding for the layout
-    // gap -> space/margin _between cells_ in the layout, if you have
-    //        a different background in inner components than the
-    //        container, the opaque background of the container will leak in between
-    //        cells
-    //
-    // API inconsistencies:
-    // (Layout) insets <top/all left bottom right>
-    // (Layout) gap <x y>
-    // (Component) gap <left right top bottom> (FML)
-    // (Component) pad <top left bottom right> (like insets, why not just re-use insets, FML)
-    super(new MigLayout("insets 0 0 0 0, gap 0 0, fillx"));
-
-    Color defaultBG = UIManager.getColor("Panel.background");
-    Color defaultFG = UIManager.getColor("Label.foreground");
-
-    Color backgroundColor =
-        ThemeMediator.isLightThemeOn() ? defaultBG : ThemeMediator.APP_REALLY_DARK_COLOR;
-    Color foregroundColor =
-        ThemeMediator.isLightThemeOn() ? defaultFG : ThemeMediator.APP_REALLY_DARK_COLOR;
-
-    setForeground(foregroundColor);
-    setBackground(backgroundColor);
-    setOpaque(true);
-    // Upper panel with Name, Percentage labels [future share button]
-    // progress bar
-    // slightly darker background color (0xf3f5f7)
-    JPanel upperPanel = new JPanel(new MigLayout("insets 17px, gap 0 5px, fill"));
-    // upperPanel.setBackground(new Color(0xf3f5f7));
-    upperPanel.setForeground(foregroundColor);
-    upperPanel.setBackground(backgroundColor);
-    upperPanel.setOpaque(true);
+    super(new BorderLayout());
+    Color surface = UIManager.getColor("Table.background");
+    boolean dark = surface.getGreen() < 128;
+    JPanel upperPanel = new JPanel(new MigLayout("insets 10 16, gap 8 7, fillx"));
+    Color band = dark ? new Color(0x293744) : new Color(0xEAF2F8);
+    upperPanel.setBackground(band);
     JLabel nameLabel = new JLabel();
     JLabel completeLabel = new JLabel();
-    upperPanel.add(nameLabel, "left, gapleft 2px, gapright 10px");
-    upperPanel.add(torrentNameLabel = new SizeStableLabel(), "left, gapright 10px");
-    upperPanel.add(new JLabel("|"), "left, gapright 10px");
+    upperPanel.add(nameLabel);
+    upperPanel.add(torrentNameLabel = new SizeStableLabel(), "wmin 0, growx, pushx");
+    torrentNameLabel.setFont(torrentNameLabel.getFont().deriveFont(Font.BOLD, 15f));
     completionPercentageLabel = new SizeStableLabel();
     // Bold through the font, not HTML: the text changes every second, and every new HTML text is
     // parsed and laid out on the EDT (frostwire/frostwire#1362).
     completionPercentageLabel.setFont(completionPercentageLabel.getFont().deriveFont(Font.BOLD));
     completionPercentageLabel.setText("0%");
-    upperPanel.add(completionPercentageLabel, "left, gapright 5px");
-    upperPanel.add(completeLabel, "left, gapright 10px");
-    upperPanel.add(new JLabel("|"), "left, gapright 10px");
-    // The state as a colored badge, where it is seen first (it was a label far to the right).
-    statusPill = new StatusPill();
-    upperPanel.add(statusPill, "left, pushx, wrap");
-    upperPanel.add(completionPercentageProgressbar = new JProgressBar(), "span 7, growx");
+    upperPanel.add(statusPill = new StatusPill());
+    upperPanel.add(completionPercentageLabel);
+    upperPanel.add(completeLabel, "wrap");
+    upperPanel.add(completionPercentageProgressbar = new JProgressBar(), "span, growx, h 9!");
     GUIUtils.setBoldText(nameLabel, I18n.tr("Name") + ":");
     GUIUtils.setBoldText(completeLabel, I18n.tr("complete"));
-    // 2nd Section (TRANSFER)
-    JPanel midPanel = new JPanel(new MigLayout("insets 18px, gap 5px 5px"));
-    midPanel.setForeground(foregroundColor);
-    midPanel.setBackground(backgroundColor.brighter());
-    midPanel.setOpaque(true);
-    // time elapsed, time left, download speed
-    midPanel.add(new JGrayLabel(I18n.tr("Time elapsed") + ":"), "split 2, gapright 10");
-    midPanel.add(timeElapsedLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Time left") + ":"), "split 2, gapright 10");
-    midPanel.add(timeLeftLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Download speed") + ":"), "split 2, gapright 10");
-    midPanel.add(downloadSpeedLabel = new SizeStableLabel(), "gapright 50, wrap");
-    // Downloaded, seeds, download limit
-    midPanel.add(new JGrayLabel(I18n.tr("Downloaded") + ":"), "split 2, gapright 10");
-    midPanel.add(downloadedLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Seeds") + ":"), "split 2, gapright 10");
-    midPanel.add(seedsLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Download limit") + ":"), "split 3, gapright 10");
-    midPanel.add(downloadSpeedLimitLabel = new SizeStableLabel(), "gapright 5");
+    JPanel midPanel =
+        new JPanel(new MigLayout("insets 12 16, gap 8 6, wrap 4", "[][grow,fill]16[][grow,fill]"));
+    midPanel.setOpaque(false);
+    midPanel.add(new JGrayLabel(I18n.tr("Download speed") + ":"));
+    midPanel.add(downloadSpeedLabel = new SizeStableLabel());
+    midPanel.add(new JGrayLabel(I18n.tr("Upload speed") + ":"));
+    midPanel.add(uploadSpeedLabel = new SizeStableLabel());
+    midPanel.add(new JGrayLabel(I18n.tr("Download limit") + ":"));
+    midPanel.add(downloadSpeedLimitLabel = new SizeStableLabel(), "split 2");
     IconButton downloadSpeedLimitButton = new IconButton("SPEED_LIMIT_SETTINGS", 20, 20);
     downloadSpeedLimitButton.setToolTipText(I18n.tr("Adjust download speed limit"));
     downloadSpeedLimitButton.addActionListener(e -> onAdjustDownloadSpeedLimit());
-    midPanel.add(downloadSpeedLimitButton, "gapright 50, wrap");
-    // Uploaded, peers, upload speed
-    midPanel.add(new JGrayLabel(I18n.tr("Uploaded") + ":"), "split 2, gapright 10");
-    midPanel.add(uploadedLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Peers") + ":"), "split 2, gapright 10");
-    midPanel.add(peersLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Upload speed") + ":"), "split 2, gapright 10");
-    midPanel.add(uploadSpeedLabel = new SizeStableLabel(), "gapright 50, wrap");
-    // Total Size, share ratio, upload limit
-    midPanel.add(new JGrayLabel(I18n.tr("Total size") + ":"), "split 2, gapright 10");
-    midPanel.add(totalSizeLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Share ratio") + ":"), "split 2, gapright 10");
-    midPanel.add(shareRatioLabel = new SizeStableLabel(), "gapright 50");
-    midPanel.add(new JGrayLabel(I18n.tr("Upload limit") + ":"), "split 3, gapright 10");
-    midPanel.add(uploadSpeedLimitLabel = new SizeStableLabel(), "gapright 5");
+    midPanel.add(downloadSpeedLimitButton);
+    midPanel.add(new JGrayLabel(I18n.tr("Upload limit") + ":"));
+    midPanel.add(uploadSpeedLimitLabel = new SizeStableLabel(), "split 2");
     IconButton uploadSpeedLimitButton = new IconButton("SPEED_LIMIT_SETTINGS", 20, 20);
     uploadSpeedLimitButton.setToolTipText(I18n.tr("Adjust upload speed limit"));
     uploadSpeedLimitButton.addActionListener(e -> onAdjustUploadSpeedLimit());
-    midPanel.add(uploadSpeedLimitButton, "gapright 50, wrap");
-    // Per-torrent actions (same engine calls as Transfers > right-click > Advanced).
-    midPanel.add(new JGrayLabel(I18n.tr("Actions") + ":"), "split 3, gapright 10");
+    midPanel.add(uploadSpeedLimitButton);
+    midPanel.add(new JGrayLabel(I18n.tr("Downloaded") + ":"));
+    midPanel.add(downloadedLabel = new SizeStableLabel());
+    midPanel.add(new JGrayLabel(I18n.tr("Uploaded") + ":"));
+    midPanel.add(uploadedLabel = new SizeStableLabel());
+    midPanel.add(new JGrayLabel(I18n.tr("Time elapsed") + ":"));
+    midPanel.add(timeElapsedLabel = new SizeStableLabel());
+    midPanel.add(new JGrayLabel(I18n.tr("Time left") + ":"));
+    midPanel.add(timeLeftLabel = new SizeStableLabel());
+    midPanel.add(new JGrayLabel(I18n.tr("Total size") + ":"));
+    midPanel.add(totalSizeLabel = new SizeStableLabel());
+    midPanel.add(new JGrayLabel(I18n.tr("Share ratio") + ":"));
+    midPanel.add(shareRatioLabel = new SizeStableLabel());
+    midPanel.add(new JGrayLabel(I18n.tr("Seeds") + ":"));
+    midPanel.add(seedsLabel = new SizeStableLabel(), "span 3, wrap");
+    midPanel.add(new JGrayLabel(I18n.tr("Peers") + ":"));
+    midPanel.add(peersLabel = new SizeStableLabel(), "span 3, wrap");
+    emphasizeRate(downloadSpeedLabel, dark ? 0x89D5FF : 0x1266A0);
+    emphasizeRate(uploadSpeedLabel, dark ? 0x7BE5BB : 0x08674C);
+
+    JPanel actions = new JPanel(new MigLayout("insets 6 16, gap 10 4"));
+    actions.setBackground(band);
+    actions.add(new JGrayLabel(I18n.tr("Actions") + ":"));
     recheckCardLayout = new CardLayout();
     recheckCardPanel = new JPanel(recheckCardLayout);
-    midPanel.add(recheckCardPanel, "gapright 50");
+    actions.add(recheckCardPanel);
     recheckCardPanel.add(checkLocalDataButton = new JButton(I18n.tr("Check Local Data")), "button");
     checkLocalDataButton.setToolTipText(I18n.tr("Force a recheck of the downloaded files"));
     checkLocalDataButton.addActionListener(e -> onCheckLocalData());
     recheckProgressBar = new JProgressBar(0, 100);
     recheckProgressBar.setStringPainted(true);
     recheckCardPanel.add(recheckProgressBar, "progress");
-    midPanel.add(
-        sequentialDownloadCheckbox = new JCheckBox(I18n.tr("Sequential download")),
-        "gapright 50, wrap");
+    actions.add(sequentialDownloadCheckbox = new JCheckBox(I18n.tr("Sequential download")), "wrap");
+    sequentialDownloadCheckbox.setOpaque(false);
     sequentialDownloadCheckbox.setToolTipText(
         I18n.tr("Download pieces in order (helps previewing media)"));
     sequentialDownloadCheckbox.addActionListener(e -> onSequentialDownloadToggled());
     // Which networks this torrent may use (frostwire/frostwire#1304)
-    midPanel.add(new JGrayLabel(I18n.tr("Network") + ":"), "split 2, gapright 10");
+    actions.add(new JGrayLabel(I18n.tr("Network") + ":"));
     networkRow = new TransferNetworkRow();
+    networkRow.setOpaque(false);
     networkRow.onUserChange(this::onNetworkChosen);
-    midPanel.add(networkRow, "span 3, gapright 50, wrap");
+    actions.add(networkRow, "span");
     // The speed graph takes the room right of the transfer values, as tall as they are.
     speedGraphPanel = new SpeedGraphPanel();
     speedGraphPanel.setSource(() -> TransferSpeedSampler.instance().history(graphTarget));
     JPanel transferPanel = new JPanel(new MigLayout("insets 0, gap 0, fill"));
-    transferPanel.setForeground(foregroundColor);
-    transferPanel.setBackground(backgroundColor.brighter());
-    transferPanel.setOpaque(true);
-    transferPanel.add(midPanel, "growy, top");
-    transferPanel.add(speedGraphPanel, "grow, push, w 300:600:, h 200:240:, gap 0 18 12 12");
-    // 3rd Section, "GENERAL"
-    // Save location
-    // InfoHash
-    // Magnet URL
-    // Created On
-    // Comment
-    JPanel lowerPanel = new JPanel(new MigLayout("insets 5px 18px 18px 18px, gap 5px 5px"));
-    lowerPanel.setForeground(foregroundColor);
-    lowerPanel.setBackground(backgroundColor.brighter());
-    lowerPanel.setOpaque(true);
+    transferPanel.setBackground(surface);
+    transferPanel.add(midPanel, "top");
+    transferPanel.add(speedGraphPanel, "grow, push, w 320:500:, h 190:206:, gap 0 16 10 10");
+
+    JPanel lowerPanel = new JPanel(new MigLayout("insets 10 16, gap 10 4, fillx", "[][grow][]"));
+    lowerPanel.setBackground(surface);
     saveLocationLink = saveLocationLink();
-    lowerPanel.add(saveLocationLink, "split 2, gapright 10");
-    lowerPanel.add(saveLocationLabel = new SizeStableLabel(), "gapright 60, wrap");
+    lowerPanel.add(saveLocationLink);
+    lowerPanel.add(saveLocationLabel = new SizeStableLabel(), "span 2, wmin 0, growx, wrap");
     final ImageIcon copy_paste_gray = GUIMediator.getThemeImage("copy_paste_gray.png");
     final ImageIcon copy_paste = GUIMediator.getThemeImage("copy_paste.png");
-    lowerPanel.add(new JGrayLabel(I18n.tr("InfoHash") + ":"), "split 3, gapright 10");
-    lowerPanel.add(infoHashLabel = new SizeStableLabel(), "gapright 10");
+    lowerPanel.add(new JGrayLabel(I18n.tr("InfoHash") + ":"));
+    lowerPanel.add(infoHashLabel = new SizeStableLabel(), "growx, wmin 0");
     lowerPanel.add(copyInfoHashButton = new JButton(copy_paste_gray), "wrap");
-    lowerPanel.add(new JGrayLabel(I18n.tr("Magnet URL") + ":"), "split 3, gapright 10");
-    lowerPanel.add(magnetURLLabel = new SizeStableLabel(), "gapright 10");
+    lowerPanel.add(new JGrayLabel(I18n.tr("Magnet URL") + ":"));
+    lowerPanel.add(magnetURLLabel = new SizeStableLabel(), "growx, wmin 0");
     lowerPanel.add(copyMagnetURLButton = new JButton(copy_paste_gray), "wrap");
-    lowerPanel.add(new JGrayLabel(I18n.tr("Created On") + ":"), "split 2, gapright 10");
-    lowerPanel.add(createdOnLabel = new SizeStableLabel(), "gapright 60, wrap");
-    lowerPanel.add(new JGrayLabel(I18n.tr("Comment") + ":"), "split 2, gapright 10");
+    lowerPanel.add(new JGrayLabel(I18n.tr("Created On") + ":"));
+    lowerPanel.add(createdOnLabel = new SizeStableLabel(), "span 2, wmin 0, growx, wrap");
+    lowerPanel.add(new JGrayLabel(I18n.tr("Comment") + ":"));
     commentText = new JTextArea();
     commentText.setEditable(false);
     commentText.setLineWrap(true);
     commentText.setWrapStyleWord(true);
     commentText.setOpaque(false);
+    commentText.setBackground(surface);
     commentText.setBorder(BorderFactory.createEmptyBorder());
     commentText.setFont(UIManager.getFont("Label.font"));
-    lowerPanel.add(commentText, "w 600!, gapright 60, wrap");
+    lowerPanel.add(commentText, "span 2, w 0:300:, growx, wrap");
     copyInfoHashButton.setPressedIcon(copy_paste);
     copyInfoHashButton.setContentAreaFilled(false);
     copyMagnetURLButton.setContentAreaFilled(false);
     copyMagnetURLButton.setPressedIcon(copy_paste);
-    JPanel lowerPortionWhiteBGContainer =
-        new JPanel(new MigLayout("insets 0 0 0 0, gap 0 0, fill"));
-    lowerPortionWhiteBGContainer.setOpaque(true);
-    // Empty border for margins, and line border for visual delimiter
-    lowerPortionWhiteBGContainer.setBorder(
-        BorderFactory.createCompoundBorder(
-            BorderFactory.createEmptyBorder(10, 10, 10, 10),
-            BorderFactory.createLineBorder(new Color(0x9297a1))));
-    lowerPortionWhiteBGContainer.add(upperPanel, "top, growx, gapbottom 5px, wrap");
-    lowerPortionWhiteBGContainer.add(transferPanel, "gap 0 0 0 0, growx, growprioy 0, wrap");
-    lowerPortionWhiteBGContainer.add(lowerPanel, "gap 0 0 0 0, grow");
-    JScrollPane scrollPane =
-        new JScrollPane(
-            lowerPortionWhiteBGContainer,
-            ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-    scrollPane.setBackground(new Color(0xf3f5f7));
-    scrollPane.setOpaque(true);
-    scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
-    scrollPane.setViewportBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
-    add(scrollPane, "grow");
+    // Request only the minimum width so ViewportLayout gives the graph all remaining space.
+    // A horizontal scrollbar remains available for very narrow windows or long translations.
+    JPanel body = new JPanel(new MigLayout("insets 0, gap 0, wrap 1", "[min:min,grow,fill]"));
+    body.setBackground(surface);
+    body.add(upperPanel);
+    body.add(transferPanel);
+    body.add(actions);
+    body.add(lowerPanel);
+    JScrollPane scrollPane = new JScrollPane(body);
+    scrollPane.setBorder(BorderFactory.createEmptyBorder());
+    add(scrollPane, BorderLayout.CENTER);
     JScrollBar verticalScrollBar = scrollPane.getVerticalScrollBar();
     if (verticalScrollBar != null) {
       // fixes black background issue when scrolling
@@ -736,12 +685,18 @@ public final class TransferDetailGeneral extends JPanel
     return new LinkLabel(I18n.tr("Save location") + ":");
   }
 
+  private static void emphasizeRate(JLabel label, int rgb) {
+    label.setFont(label.getFont().deriveFont(Font.BOLD, 15f));
+    label.setForeground(new Color(rgb));
+  }
+
   private static class JGrayLabel extends JLabel {
-    JGrayLabel(String html) {
-      super(html);
-      // Defer setForeground() to avoid EDT violation
-      // Setting foreground on HTML content triggers HTML rendering (>2 second EDT block)
-      SwingUtilities.invokeLater(() -> setForeground(Color.GRAY));
+    JGrayLabel(String text) {
+      super(text);
+      setForeground(
+          UIManager.getColor("Table.background").getGreen() < 128
+              ? new Color(0xB5C8D7)
+              : new Color(0x496174));
     }
   }
 }
