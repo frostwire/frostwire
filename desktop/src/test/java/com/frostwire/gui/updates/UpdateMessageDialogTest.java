@@ -24,6 +24,8 @@ import javax.swing.JEditorPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.plaf.ColorUIResource;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -77,6 +79,33 @@ class UpdateMessageDialogTest {
           buttons.get(1).doClick();
           buttons.get(0).doClick();
           assertEquals(List.of(1, 0), chosen);
+        });
+  }
+
+  @Test
+  void theSeeThroughTextUsesTheLabelColorNotTheEditorColor() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          Object oldLabel = UIManager.get("Label.foreground");
+          Object oldEditor = UIManager.get("EditorPane.foreground");
+          try {
+            // The Dark theme: light labels, dark text for white editing surfaces.
+            UIManager.put("Label.foreground", new ColorUIResource(0xE3EFF7));
+            UIManager.put("EditorPane.foreground", new ColorUIResource(0x374552));
+            JPanel panel = UpdateMessageDialog.content(LONG, new String[] {"Later"}, i -> {});
+            JEditorPane text =
+                (JEditorPane)
+                    flatten(panel).stream()
+                        .filter(JEditorPane.class::isInstance)
+                        .findFirst()
+                        .orElseThrow();
+            assertEquals(0xE3EFF7, text.getForeground().getRGB() & 0xFFFFFF);
+            text.updateUI();
+            assertEquals(0xE3EFF7, text.getForeground().getRGB() & 0xFFFFFF);
+          } finally {
+            UIManager.put("Label.foreground", oldLabel);
+            UIManager.put("EditorPane.foreground", oldEditor);
+          }
         });
   }
 

@@ -20,6 +20,7 @@ package com.frostwire.gui.updates;
 
 import com.limegroup.gnutella.gui.DropTargets;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -107,6 +108,13 @@ final class UpdateMessageDialog {
     Font font = UIManager.getFont("Label.font");
     if (font != null) {
       text.setFont(font);
+    }
+    // The text is see-through, so it takes the label color of the window behind it, not the
+    // editor color meant for white editing surfaces (dark on dark in the Dark theme). A plain
+    // Color, so the editor's UI does not put its own color back.
+    Color foreground = UIManager.getColor("Label.foreground");
+    if (foreground != null) {
+      text.setForeground(new Color(foreground.getRGB(), true));
     }
     JScrollPane scroll = new JScrollPane(text);
     scroll.setBorder(new EmptyBorder(0, 0, 0, 0));
