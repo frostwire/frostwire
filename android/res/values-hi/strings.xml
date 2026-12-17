@@ -505,15 +505,15 @@
     <string name="use_torrentscsv">टोरेंटसीएसवी का प्रयोग करें</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">I2P सेटिंग्स</string>
-    <string name="enable_i2p">I2P समर्थन सक्षम करें</string>
-    <string name="enable_i2p_summary">I2P नेटवर्क के माध्यम से अज्ञात टोरेंटिंग (I2P राउटर चलाने की आवश्यकता है)</string>
+    <string name="enable_i2p">I2P चालू करें</string>
+    <string name="enable_i2p_summary">I2P नेटवर्क के ज़रिए गुमनाम टोरेंट (चालू I2P राउटर ज़रूरी है)</string>
     <string name="i2p_sam_bridge">SAM ब्रिज</string>
     <string name="i2p_sam_hostname">SAM होस्टनाम</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM पुल का पता</string>
+    <string name="i2p_sam_hostname_summary">I2P के SAM ब्रिज का पता</string>
     <string name="i2p_sam_port">SAM पोर्ट</string>
-    <string name="i2p_sam_port_summary">I2P SAM ब्रिज पोर्ट (आमतौर पर 7656)</string>
+    <string name="i2p_sam_port_summary">I2P के SAM ब्रिज का पोर्ट (आमतौर पर 7656)</string>
     <string name="i2p_allow_mixed">मिश्रित मोड की अनुमति दें</string>
-    <string name="i2p_allow_mixed_summary">I2P टोरेंट को I2P और नियमित साथियों (कम गुमनाम) दोनों से कनेक्ट करने की अनुमति दें</string>
+    <string name="i2p_allow_mixed_summary">I2P टोरेंट I2P पीयर और सामान्य पीयर, दोनों से जुड़ सकते हैं (कम गुमनाम)</string>
     <string name="transfer_network">नेटवर्क</string>
     <string name="network_mixed">मिश्रित</string>
     <string name="network_i2p_only">केवल I2P</string>
@@ -522,15 +522,15 @@
     <string name="network_hold_i2p_off">रुका हुआ: I2P बंद है। इसे I2P सेटिंग्स में चालू करें।</string>
     <string name="network_hold_bridge">रुका हुआ: I2P राउटर तक पहुँचा नहीं जा सकता। I2P सेटिंग्स में उसका पता जाँचें।</string>
     <string name="i2p_network_choice_note">केवल I2P या केवल सामान्य इंटरनेट पर सेट टोरेंट अपना नेटवर्क बनाए रखते हैं, चाहे यहाँ मिश्रित मोड कैसा भी सेट हो।</string>
-    <string name="i2p_advanced_settings">उन्नत सुरंग सेटिंग्स</string>
-    <string name="i2p_inbound_quantity">भीतरी सुरंगें</string>
-    <string name="i2p_inbound_quantity_summary">आने वाली सुरंगों की संख्या [1-16] (उच्च = अधिक गुमनामी, धीमी)</string>
-    <string name="i2p_outbound_quantity">आउटबाउंड सुरंगें</string>
-    <string name="i2p_outbound_quantity_summary">बाहर जाने वाली सुरंगों की संख्या [1-16] (उच्च = अधिक गुमनामी, धीमी)</string>
-    <string name="i2p_inbound_length">इनबाउंड हॉप्स</string>
-    <string name="i2p_inbound_length_summary">आने वाली सुरंगों के लिए हॉप गिनती [0-7] (उच्च = अधिक गुमनामी, धीमी)</string>
-    <string name="i2p_outbound_length">आउटबाउंड हॉप्स</string>
-    <string name="i2p_outbound_length_summary">आउटबाउंड सुरंगों के लिए हॉप गिनती [0-7] (उच्च = अधिक गुमनामी, धीमी)</string>
+    <string name="i2p_advanced_settings">टनल की उन्नत सेटिंग्स</string>
+    <string name="i2p_inbound_quantity">आने वाली टनल</string>
+    <string name="i2p_inbound_quantity_summary">आने वाली टनल की संख्या [1-16] (ज़्यादा = ज़्यादा गुमनाम, धीमा)</string>
+    <string name="i2p_outbound_quantity">जाने वाली टनल</string>
+    <string name="i2p_outbound_quantity_summary">जाने वाली टनल की संख्या [1-16] (ज़्यादा = ज़्यादा गुमनाम, धीमा)</string>
+    <string name="i2p_inbound_length">आने वाली टनल के हॉप</string>
+    <string name="i2p_inbound_length_summary">हर आने वाली टनल में हॉप की संख्या [0-7] (ज़्यादा = ज़्यादा गुमनाम, धीमा)</string>
+    <string name="i2p_outbound_length">जाने वाली टनल के हॉप</string>
+    <string name="i2p_outbound_length_summary">हर जाने वाली टनल में हॉप की संख्या [0-7] (ज़्यादा = ज़्यादा गुमनाम, धीमा)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
