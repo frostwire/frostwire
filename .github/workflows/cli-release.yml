@@ -116,6 +116,7 @@ jobs:
           test "$("$exe" --version)" = "fw $FW_VERSION"
           "$exe" --home "$RUNNER_TEMP/fw-home" --json status | grep -F '"running":false'
           "$exe" torrent-info --help
+          "$exe" skill | cmp - ../FROSTWIRE_CLI_SKILL.md
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.asset }}

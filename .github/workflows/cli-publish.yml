@@ -36,6 +36,7 @@ jobs:
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
           sudo apt-get install -y cmake libboost-dev libssl-dev
           rustup toolchain install stable --profile minimal
+          cargo +stable test --release --locked --test skill
           cargo +stable publish --locked --dry-run
       - name: Publish the verified package
         working-directory: cli
