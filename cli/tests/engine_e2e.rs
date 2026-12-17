@@ -1463,7 +1463,7 @@ fn icebridge_disabled_and_private_by_default() {
 #[test]
 fn icebridge_discovers_peers_via_private_dht() {
     use icebridge::dht::Rendezvous;
-    let settings = frostwire_dht::settings::DhtSettings {
+    let settings = icebridge::dht::DhtSettings {
         restrict_routing_ips: false,
         restrict_search_ips: false,
         ignore_dark_internet: false,

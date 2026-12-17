@@ -307,7 +307,7 @@ fn discover(
     use icebridge::dht::Rendezvous;
     let local = bootstrap.is_some();
     let bind = if local {
-        let settings = frostwire_dht::settings::DhtSettings {
+        let settings = icebridge::dht::DhtSettings {
             restrict_routing_ips: false,
             restrict_search_ips: false,
             ignore_dark_internet: false,
