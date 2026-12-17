@@ -409,6 +409,10 @@ public final class ThemeMediator {
     // text fields should always have white background
     ColorUIResource white = new ColorUIResource(Color.WHITE);
     UIManager.put("TextField.background", white);
+    // FlatLaf Dark normally assumes a dark field. Our white fields need dark text and caret.
+    UIDefaults defaults = UIManager.getLookAndFeelDefaults();
+    defaults.put("TextField.foreground", SkinColors.TEXT_FONT_FOREGROUND_COLOR);
+    defaults.put("TextField.caretForeground", SkinColors.TEXT_FONT_FOREGROUND_COLOR);
     UIManager.put("TextPane.background", white);
     UIManager.put("EditorPane.background", white);
 
