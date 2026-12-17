@@ -189,8 +189,13 @@ public class SearchFieldUI extends BuddyTextFieldUI {
     if (buttonMargin != null) {
       searchField.setOuterMargin(buttonMargin);
     }
-    // Ensure search field background is white across all themes
+    // Ensure search field background is white with high-contrast dark ink and caret across all
+    // themes (including FlatDarkLaf after a look-and-feel refresh).
+    // The colors live on JXSearchField so this does not initialize SearchField's popup actions.
     searchField.setBackground(java.awt.Color.WHITE);
+    searchField.setForeground(JXSearchField.INPUT_FOREGROUND);
+    searchField.setCaretColor(JXSearchField.INPUT_FOREGROUND);
+    searchField.setDisabledTextColor(JXSearchField.DISABLED_FOREGROUND);
     // Only set opaque for FlatLaf themes; default theme needs transparency for rounded border
     // effect
     boolean isFlatLafTheme = ThemeMediator.isDarkLafThemeOn() || ThemeMediator.isLightLafThemeOn();

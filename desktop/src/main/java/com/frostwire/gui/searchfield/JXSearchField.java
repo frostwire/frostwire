@@ -1,6 +1,7 @@
 package com.frostwire.gui.searchfield;
 
 import com.frostwire.gui.theme.ThemeMediator;
+import com.limegroup.gnutella.gui.I18n;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -40,6 +41,18 @@ public class JXSearchField extends JXTextField {
 
   /** The key used to invoke the cancel action. */
   private static final KeyStroke CANCEL_KEY = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+
+  /** High-contrast ink for text and caret on the white search surface of all three themes. */
+  static final Color INPUT_FOREGROUND = new Color(0x23313D);
+
+  static final Color DISABLED_FOREGROUND = new Color(0x6B7C8A);
+  static final Color PROMPT_FOREGROUND = new Color(0x596F80);
+
+  /** Horizontal text margin of a field styled by {@link #applyModernStyle(JXSearchField, int)}. */
+  static final int MODERN_HORIZONTAL_MARGIN = 7;
+
+  /** Client property holding the target height given to {@link #applyModernStyle}. */
+  private static final String MODERN_TARGET_HEIGHT = "JXSearchField.modernTargetHeight";
 
   // ensure at least the default ui is registered
   static {
@@ -242,6 +255,9 @@ public class JXSearchField extends JXTextField {
   final JButton getCancelButton() {
     if (cancelButton == null) {
       cancelButton = createCancelButton();
+      String clearLabel = I18n.tr("Clear Search");
+      cancelButton.setToolTipText(clearLabel);
+      cancelButton.getAccessibleContext().setAccessibleName(clearLabel);
       cancelButton.addActionListener(e -> getCancelAction().actionPerformed(e));
     }
     return cancelButton;
@@ -294,6 +310,9 @@ public class JXSearchField extends JXTextField {
   final JButton getFindButton() {
     if (findButton == null) {
       findButton = createFindButton();
+      String searchLabel = I18n.tr("Search");
+      findButton.setToolTipText(searchLabel);
+      findButton.getAccessibleContext().setAccessibleName(searchLabel);
       findButton.addActionListener(e -> getFindAction().actionPerformed(e));
     }
     return findButton;
@@ -471,12 +490,59 @@ public class JXSearchField extends JXTextField {
     return super.hasFocus();
   }
 
-  /** Overriden to also update the find popup menu if set. */
+  /**
+   * Overriden to also update the find popup menu if set, and to size a field styled by {@link
+   * #applyModernStyle(JXSearchField, int)} again for the new look and feel's insets.
+   */
   public void updateUI() {
     super.updateUI();
     if (getFindPopupMenu() != null) {
       SwingUtilities.updateComponentTreeUI(getFindPopupMenu());
     }
+    // Called by JTextComponent's constructor too, before any client property is set.
+    Object targetHeight = getClientProperty(MODERN_TARGET_HEIGHT);
+    if (targetHeight instanceof Integer) {
+      applyModernSizing((Integer) targetHeight);
+    }
+  }
+
+  /**
+   * Applies the 7.3 desktop search-box styling: crisp ink and caret, a muted prompt, balanced
+   * horizontal margins, and vertical padding that brings the field to {@code targetHeight} while
+   * letting larger fonts grow past it. The field keeps this styling, sized again, when the look and
+   * feel changes. Call on the EDT, once per field.
+   *
+   * @param field the field to style
+   * @param targetHeight the preferred height to pad the field to, in pixels
+   */
+  public static void applyModernStyle(JXSearchField field, int targetHeight) {
+    field.setForeground(INPUT_FOREGROUND);
+    field.setCaretColor(INPUT_FOREGROUND);
+    field.setDisabledTextColor(DISABLED_FOREGROUND);
+    field.putClientProperty("promptForeground", PROMPT_FOREGROUND);
+    field.putClientProperty(MODERN_TARGET_HEIGHT, targetHeight);
+    field.applyModernSizing(targetHeight);
+  }
+
+  /**
+   * Pads the field vertically up to {@code targetHeight}. Nimbus and FlatLaf supply different
+   * border insets, and the buddy buttons can make the field taller than its text, so the padding is
+   * measured rather than assumed; an odd remainder goes to the bottom so the height is exact.
+   */
+  private void applyModernSizing(int targetHeight) {
+    int padding = 0;
+    setMargin(new Insets(0, MODERN_HORIZONTAL_MARGIN, 0, MODERN_HORIZONTAL_MARGIN));
+    // A second pass covers fields whose height came from the buddies rather than the text.
+    for (int pass = 0; pass < 2; pass++) {
+      int deficit = targetHeight - getPreferredSize().height;
+      if (deficit <= 0) {
+        break;
+      }
+      padding += deficit;
+      int top = padding / 2;
+      setMargin(new Insets(top, MODERN_HORIZONTAL_MARGIN, padding - top, MODERN_HORIZONTAL_MARGIN));
+    }
+    setMaximumSize(new Dimension(Integer.MAX_VALUE, getPreferredSize().height));
   }
 
   /**
@@ -594,7 +660,7 @@ public class JXSearchField extends JXTextField {
   class ClearAction extends AbstractAction {
 
     ClearAction() {
-      putValue(SHORT_DESCRIPTION, "Clear Search Text");
+      putValue(SHORT_DESCRIPTION, I18n.tr("Clear Search"));
     }
 
     /** Calls {@link #clear()}. */
@@ -615,7 +681,9 @@ public class JXSearchField extends JXTextField {
   /** Invoked when the find button is pressed. */
   public class FindAction extends AbstractAction {
 
-    FindAction() {}
+    FindAction() {
+      putValue(SHORT_DESCRIPTION, I18n.tr("Search"));
+    }
 
     /**
      * In regular search mode posts an action event if the search field is the focus owner.

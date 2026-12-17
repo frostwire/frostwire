@@ -21,6 +21,9 @@ import javax.swing.plaf.basic.BasicBorders.MarginBorder;
  */
 public class BuddyLayoutAndBorder extends CompoundBorder
     implements LayoutManager, Border, PropertyChangeListener, UIResource {
+  private static final int LEFT_BUDDY_GAP = 4;
+  private static final int RIGHT_BUDDY_PADDING = 5;
+
   private JTextField textField;
   private Border borderDelegate;
 
@@ -111,8 +114,7 @@ public class BuddyLayoutAndBorder extends CompoundBorder
       visibleRect.width -= size.width;
     }
     // Add 5-pixel padding before right-side components to prevent them from being flushed to border
-    int rightPadding = 5;
-    visibleRect.width -= rightPadding;
+    visibleRect.width -= RIGHT_BUDDY_PADDING;
     for (Component comp : BuddySupport.getRight(textField)) {
       if (!comp.isVisible()) {
         continue;
@@ -172,14 +174,21 @@ public class BuddyLayoutAndBorder extends CompoundBorder
     if (textField == null) {
       return insets;
     }
+    boolean hasVisibleLeft = false;
     for (Component comp : BuddySupport.getLeft(textField)) {
-      insets.left += comp.isVisible() ? comp.getPreferredSize().width : 0;
+      if (comp.isVisible()) {
+        insets.left += comp.getPreferredSize().width;
+        hasVisibleLeft = true;
+      }
+    }
+    if (hasVisibleLeft) {
+      insets.left += LEFT_BUDDY_GAP;
     }
     for (Component comp : BuddySupport.getRight(textField)) {
       insets.right += comp.isVisible() ? comp.getPreferredSize().width : 0;
     }
     // Add 5-pixel padding to the right to prevent text from touching the buttons
-    insets.right += 5;
+    insets.right += RIGHT_BUDDY_PADDING;
     Insets outerMargin = BuddySupport.getOuterMargin(textField);
     if (outerMargin != null) {
       insets.left += outerMargin.left;
@@ -200,7 +209,8 @@ public class BuddyLayoutAndBorder extends CompoundBorder
     if (borderDelegate == null) {
       return new Insets(0, 0, 0, 0);
     }
-    Insets insets = borderDelegate.getBorderInsets(textField);
+    // Cloned like in getBorderInsets: a look and feel may share the instance, and this mutates it.
+    Insets insets = (Insets) borderDelegate.getBorderInsets(textField).clone();
     // for some reason, all LnFs add the margin to the insets.
     // we want the insets without the margin, so substract the margin here!!
     // TODO: consider checking, if the current border really includes the

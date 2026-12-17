@@ -26,6 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.limegroup.gnutella.gui.I18n;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Insets;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.util.ArrayList;
@@ -202,6 +206,114 @@ class JXSearchFieldTest {
           assertEquals(List.of("query"), fired);
           assertFalse(field.getInstantSearchTimer().isRepeats());
         });
+  }
+
+  @Test
+  void theModernStylePadsTheFieldToTheTargetHeightExactly() throws Exception {
+    with(
+        field -> {
+          // 61 is above Metal's natural height by an odd amount: the remainder goes to the bottom.
+          JXSearchField.applyModernStyle(field, 61);
+          assertEquals(61, field.getPreferredSize().height);
+          Insets margin = field.getMargin();
+          assertEquals(JXSearchField.MODERN_HORIZONTAL_MARGIN, margin.left);
+          assertEquals(JXSearchField.MODERN_HORIZONTAL_MARGIN, margin.right);
+          assertTrue(margin.bottom - margin.top <= 1, "the padding is balanced");
+          assertEquals(61, field.getMaximumSize().height, "the header row cannot stretch it");
+          assertEquals(Integer.MAX_VALUE, field.getMaximumSize().width, "it still grows sideways");
+        });
+  }
+
+  @Test
+  void aLargeFontGrowsTheFieldPastTheTargetInsteadOfClippingIt() throws Exception {
+    with(
+        field -> {
+          field.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 48));
+          JXSearchField.applyModernStyle(field, 20);
+          Insets margin = field.getMargin();
+          assertEquals(0, margin.top);
+          assertEquals(0, margin.bottom);
+          assertTrue(field.getPreferredSize().height > 20);
+          assertEquals(field.getPreferredSize().height, field.getMaximumSize().height);
+        });
+  }
+
+  @Test
+  void theModernStyleIsSizedAgainWhenTheLookAndFeelChanges() throws Exception {
+    with(
+        field -> {
+          JXSearchField.applyModernStyle(field, 44);
+          Insets styled = field.getMargin();
+          JXSearchField.applyModernStyle(field, 44);
+          assertEquals(styled, field.getMargin(), "styling twice changes nothing");
+
+          field.setMargin(new Insets(0, 0, 0, 0));
+          field.updateUI();
+          assertEquals(44, field.getPreferredSize().height, "the new insets are measured again");
+          assertEquals(styled, field.getMargin());
+          assertEquals(JXSearchField.INPUT_FOREGROUND, field.getForeground());
+        });
+  }
+
+  @Test
+  void aPlainFieldKeepsItsOwnMarginAcrossLookAndFeelChanges() throws Exception {
+    with(
+        field -> {
+          Insets custom = new Insets(1, 2, 3, 4);
+          field.setMargin(custom);
+          field.updateUI();
+          assertEquals(custom, field.getMargin(), "only styled fields are re-padded");
+        });
+  }
+
+  @Test
+  void theFieldShowsDarkInkOnWhiteWithAReadablePrompt() throws Exception {
+    with(
+        field -> {
+          JXSearchField.applyModernStyle(field, 38);
+          assertEquals(Color.WHITE, field.getBackground());
+          assertEquals(JXSearchField.INPUT_FOREGROUND, field.getForeground());
+          assertEquals(JXSearchField.INPUT_FOREGROUND, field.getCaretColor());
+          assertEquals(JXSearchField.DISABLED_FOREGROUND, field.getDisabledTextColor());
+          assertSame(JXSearchField.PROMPT_FOREGROUND, field.getClientProperty("promptForeground"));
+          field.updateUI();
+          assertEquals(Color.WHITE, field.getBackground(), "a theme switch keeps the white box");
+          assertEquals(JXSearchField.INPUT_FOREGROUND, field.getForeground());
+        });
+    // WCAG AA for normal text on the white box.
+    assertTrue(contrastOnWhite(JXSearchField.INPUT_FOREGROUND) >= 4.5);
+    assertTrue(contrastOnWhite(JXSearchField.PROMPT_FOREGROUND) >= 4.5);
+  }
+
+  @Test
+  void theFindAndClearButtonsAreNamedForScreenReaders() throws Exception {
+    with(
+        field -> {
+          String search = I18n.tr("Search");
+          String clear = I18n.tr("Clear Search");
+          assertEquals(search, field.getFindButton().getAccessibleContext().getAccessibleName());
+          assertEquals(search, field.getFindButton().getToolTipText());
+          assertEquals(clear, field.getCancelButton().getAccessibleContext().getAccessibleName());
+          assertEquals(clear, field.getCancelButton().getToolTipText());
+          // Keyboard users have Enter and Esc in the field itself; the buttons stay out of Tab.
+          assertFalse(field.getFindButton().isFocusable());
+          assertFalse(field.getCancelButton().isFocusable());
+        });
+  }
+
+  private static double contrastOnWhite(Color ink) {
+    return 1.05 / (relativeLuminance(ink) + 0.05);
+  }
+
+  private static double relativeLuminance(Color c) {
+    return 0.2126 * linear(c.getRed())
+        + 0.7152 * linear(c.getGreen())
+        + 0.0722 * linear(c.getBlue());
+  }
+
+  private static double linear(int channel) {
+    double s = channel / 255.0;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
   }
 
   @Test

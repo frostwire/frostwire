@@ -30,6 +30,7 @@ import java.awt.event.*;
 import java.util.Iterator;
 import java.util.Vector;
 import javax.swing.*;
+import javax.swing.border.Border;
 import javax.swing.text.Document;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
@@ -43,6 +44,9 @@ import org.limewire.collection.StringTrieSet;
  * as {@link GoogleSearchField} replace the source. Swing component: create and use it on the EDT.
  */
 public class SearchField extends JXSearchField {
+  private static final Color POPUP_BORDER_LIGHT = new Color(0xC9D8E3);
+  private static final Color POPUP_BORDER_DARK = new Color(0x425362);
+
   /** The sole JPopupMenu that's shared among all the text fields. */
   private static JPopupMenu POPUP;
 
@@ -180,12 +184,19 @@ public class SearchField extends JXSearchField {
     enableEvents(AWTEvent.HIERARCHY_EVENT_MASK);
     enableEvents(AWTEvent.FOCUS_EVENT_MASK);
     ThemeMediator.fixKeyStrokes(this);
-    // Set darker text color for better readability on white backgrounds
-    setDisabledTextColor(new Color(40, 40, 40));
-    setForeground(new Color(40, 40, 40));
-    putClientProperty("promptForeground", new Color(40, 40, 40));
+    // High-contrast ink and caret with a softer placeholder on white search surfaces.
+    setDisabledTextColor(DISABLED_FOREGROUND);
+    setForeground(INPUT_FOREGROUND);
+    setCaretColor(INPUT_FOREGROUND);
+    putClientProperty("promptForeground", PROMPT_FOREGROUND);
     // Allow search field to grow horizontally in layout managers
     setMaximumSize(new Dimension(Integer.MAX_VALUE, getPreferredSize().height));
+  }
+
+  static Border createPopupBorder() {
+    Color listBg = UIManager.getColor("List.background");
+    boolean dark = listBg != null && listBg.getGreen() < 128;
+    return BorderFactory.createLineBorder(dark ? POPUP_BORDER_DARK : POPUP_BORDER_LIGHT, 1);
   }
 
   /** Updates the actions in each text just before showing the popup menu. */
@@ -340,13 +351,14 @@ public class SearchField extends JXSearchField {
   JComponent getPopupComponent() {
     if (entryPanel != null) return entryPanel;
     entryPanel = new JPanel(new GridBagLayout());
-    entryPanel.setBorder(UIManager.getBorder("List.border"));
+    entryPanel.setBorder(createPopupBorder());
     entryPanel.setBackground(UIManager.getColor("List.background"));
     GridBagConstraints c = new GridBagConstraints();
     c.fill = GridBagConstraints.BOTH;
     c.gridwidth = GridBagConstraints.REMAINDER;
     entryList = new AutoCompleteList();
     JScrollPane entryScrollPane = new JScrollPane(entryList);
+    entryScrollPane.setBorder(BorderFactory.createEmptyBorder());
     entryScrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
     entryScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
     entryPanel.add(entryScrollPane, c);
@@ -536,9 +548,11 @@ public class SearchField extends JXSearchField {
 
     /** Sets the size according to the number of entries. */
     public Dimension getPreferredScrollableViewportSize() {
-      int width = SearchField.this.getSize().width - 2;
+      int width = Math.max(120, SearchField.this.getSize().width - 2);
       int rows = Math.min(getModel().getSize(), 8);
-      int height = rows * getCellBounds(0, 0).height;
+      Rectangle bounds = rows > 0 ? getCellBounds(0, 0) : null;
+      int rowHeight = bounds != null ? bounds.height : 22;
+      int height = rows * rowHeight;
       return new Dimension(width, height);
     }
   }

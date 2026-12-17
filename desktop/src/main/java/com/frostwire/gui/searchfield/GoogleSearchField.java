@@ -73,11 +73,12 @@ public class GoogleSearchField extends SearchField {
     this.dict = createDefaultDictionary();
     setPrompt(I18n.tr("Hints by Google"));
     setSearchMode(SearchMode.REGULAR);
-    setBackground(UIManager.getColor("TextField.background"));
-    // Set darker text color for better readability on white backgrounds
-    setDisabledTextColor(new Color(40, 40, 40));
-    setForeground(new Color(40, 40, 40));
-    putClientProperty("promptForeground", new Color(40, 40, 40));
+    // White in every theme: FlatDarkLaf's TextField.background is dark, under the dark ink below.
+    setBackground(Color.WHITE);
+    setDisabledTextColor(DISABLED_FOREGROUND);
+    setForeground(INPUT_FOREGROUND);
+    setCaretColor(INPUT_FOREGROUND);
+    putClientProperty("promptForeground", PROMPT_FOREGROUND);
     initCloudSearchField(this);
   }
 
@@ -173,12 +174,14 @@ public class GoogleSearchField extends SearchField {
   protected JComponent getPopupComponent() {
     if (entryPanel != null) return entryPanel;
     entryPanel = new JPanel(new GridBagLayout());
-    entryPanel.setBorder(UIManager.getBorder("List.border"));
+    entryPanel.setBorder(createPopupBorder());
+    entryPanel.setBackground(UIManager.getColor("List.background"));
     GridBagConstraints c = new GridBagConstraints();
     c.fill = GridBagConstraints.BOTH;
     c.gridwidth = GridBagConstraints.REMAINDER;
     entryList = new AutoCompleteList();
     JScrollPane entryScrollPane = new JScrollPane(entryList);
+    entryScrollPane.setBorder(BorderFactory.createEmptyBorder());
     entryScrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
     entryScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
     entryPanel.add(entryScrollPane, c);

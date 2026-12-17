@@ -22,6 +22,7 @@ import static com.frostwire.gui.searchfield.GoogleSearchField.CLOUD_SEARCH_FIELD
 
 import com.frostwire.gui.library.LibraryMediator;
 import com.frostwire.gui.searchfield.GoogleSearchField;
+import com.frostwire.gui.searchfield.JXSearchField;
 import com.frostwire.gui.searchfield.SearchField;
 import com.frostwire.gui.tabs.LibraryTab;
 import com.frostwire.gui.tabs.Tab;
@@ -105,6 +106,7 @@ public final class ApplicationHeader extends JPanel {
 
   private void initializeSearchFields(ActionListener schemaListener) {
     cloudSearchField = new GoogleSearchField();
+    cloudSearchField.getAccessibleContext().setAccessibleName(I18n.tr("Search"));
     styleHeaderSearch(cloudSearchField);
     CardLayout cl = (CardLayout) searchPanels.getLayout();
     searchPanels.add(cloudSearchField, CLOUD_SEARCH_FIELD);
@@ -122,6 +124,9 @@ public final class ApplicationHeader extends JPanel {
               .whenSearchFieldReady(
                   field -> {
                     librarySearchField = field;
+                    librarySearchField
+                        .getAccessibleContext()
+                        .setAccessibleName(I18n.tr("Search in Library"));
                     styleHeaderSearch(field);
                     searchPanels.add(librarySearchField, LIBRARY_SEARCH_FIELD);
                     searchPanels.revalidate();
@@ -133,12 +138,7 @@ public final class ApplicationHeader extends JPanel {
   }
 
   private static void styleHeaderSearch(SearchField field) {
-    field.putClientProperty("promptForeground", new Color(0x596F80));
-    field.setMargin(new Insets(0, 7, 0, 7));
-    // Nimbus and FlatLaf supply different insets. Leave large fonts room to grow.
-    int padding = Math.max(0, (38 - field.getPreferredSize().height) / 2);
-    field.setMargin(new Insets(padding, 7, padding, 7));
-    field.setMaximumSize(new Dimension(Integer.MAX_VALUE, field.getPreferredSize().height));
+    JXSearchField.applyModernStyle(field, 38);
   }
 
   private JPanel createSearchPanel() {

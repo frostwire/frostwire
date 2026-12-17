@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:Search boxes use clearer prompts, consistent padding and higher contrast text, with room for larger fonts.
    - update:Library folders show a readable empty message once listing finishes. The message stays hidden during loading.
    - update:Status indicators now use high-resolution icons and stable speed labels. Seeding and connectivity indicators keep their colors when the theme changes.
    - update:The Library results count is vertically centered and aligned with the folder list.
