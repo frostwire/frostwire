@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">थांबवलेले: I2P राउटरपर्यंत पोहोचता येत नाही. I2P सेटिंग्जमध्ये त्याचा पत्ता तपासा.</string>
     <string name="i2p_network_choice_note">«फक्त I2P» किंवा «फक्त सामान्य इंटरनेट» वर सेट केलेले टोरेंट येथे मिश्र मोड कसाही सेट केला तरी आपले स्वतःचे नेटवर्क राखतात.</string>
     <string name="i2p_advanced_settings">टनेलच्या प्रगत सेटिंग्ज</string>
+    <string name="i2p_other_router_app">दुसरे I2P राउटर ॲप</string>
     <string name="i2p_inbound_quantity">येणारे टनेल</string>
     <string name="i2p_inbound_quantity_summary">येणाऱ्या टनेलची संख्या [1-16] (जास्त = अधिक निनावी, हळू)</string>
     <string name="i2p_outbound_quantity">जाणारे टनेल</string>
