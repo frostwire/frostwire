@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">בהמתנה: לא ניתן להגיע לנתב I2P. בדקו את הכתובת שלו בהגדרות I2P.</string>
     <string name="i2p_network_choice_note">טורנטים שמוגדרים ל-I2P בלבד או לאינטרנט רגיל בלבד שומרים על הרשת שלהם, לא משנה איך המצב המעורב מוגדר כאן.</string>
     <string name="i2p_advanced_settings">הגדרות מתקדמות של מנהרות</string>
+    <string name="i2p_other_router_app">אפליקציית נתב I2P אחרת</string>
     <string name="i2p_inbound_quantity">מנהרות נכנסות</string>
     <string name="i2p_inbound_quantity_summary">מספר המנהרות הנכנסות [1-16] (יותר = אנונימי יותר, איטי יותר)</string>
     <string name="i2p_outbound_quantity">מנהרות יוצאות</string>
