@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">På pause: I2P-routeren kan ikke nås. Tjek dens adresse i I2P-indstillingerne.</string>
     <string name="i2p_network_choice_note">Torrents sat til kun I2P eller kun almindeligt internet beholder deres eget netværk, uanset hvordan blandet tilstand er indstillet her.</string>
     <string name="i2p_advanced_settings">Avancerede tunnelindstillinger</string>
+    <string name="i2p_other_router_app">En anden I2P-router-app</string>
     <string name="i2p_inbound_quantity">Indgående tunneler</string>
     <string name="i2p_inbound_quantity_summary">Antal indgående tunneler [1-16] (flere = mere anonymt, langsommere)</string>
     <string name="i2p_outbound_quantity">Udgående tunneler</string>
