@@ -1503,18 +1503,39 @@ fn icebridge_discovers_peers_via_private_dht() {
         path.to_str().unwrap(),
         "--no-default-trackers",
     ]);
-    a.ok(&args);
+    let advertised = a.ok(&args)["port"].as_u64().unwrap();
     a.ok(&[
         "icebridge",
         "share",
         torrent["created"]["torrent_file"].as_str().unwrap(),
     ]);
-    b.ok(&args);
+    // Make the publisher discoverable before the client probes it. Otherwise
+    // both nodes can start their first handshake simultaneously on a busy runner.
+    let topic = icebridge::rendezvous::TOPIC_PEERS;
+    assert!(
+        wait_until(Duration::from_secs(25), || {
+            router
+                .find(topic, Duration::from_secs(1))
+                .iter()
+                .any(|peer| u64::from(peer.port()) == advertised)
+        }),
+        "no publisher on the private DHT: {}",
+        a.ok(&["icebridge", "status"])
+    );
+    let client_port = b.ok(&args)["port"].as_u64().unwrap();
+    // Loopback peers must probe each other to enter both registries.
+    // Publish the return route on the private bootstrap topic while b
+    // completes its own announces. Neither client receives a direct peer.
+    router
+        .announce_bootstrap(client_port.try_into().unwrap())
+        .unwrap();
     let status = ["icebridge", "status"];
     assert!(
         wait_until(Duration::from_secs(40), || a.ok(&status)["peers"] == 1
             && b.ok(&status)["peers"] == 1),
-        "DHT peers not found"
+        "DHT peers not found: {} / {}",
+        a.ok(&status),
+        b.ok(&status)
     );
     let report = b.ok(&status);
     assert!(
