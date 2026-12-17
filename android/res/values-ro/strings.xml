@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">Utilizați TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">Setări I2P</string>
-    <string name="enable_i2p">Activați suportul I2P</string>
-    <string name="enable_i2p_summary">Torrent anonim prin rețeaua I2P (necesită rularea routerului I2P)</string>
+    <string name="enable_i2p">Activează I2P</string>
+    <string name="enable_i2p_summary">Torrente anonime prin rețeaua I2P (necesită un router I2P pornit)</string>
     <string name="i2p_sam_bridge">SAM Pod</string>
-    <string name="i2p_sam_hostname">SAM Nume gazdă</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM adresa puntea</string>
+    <string name="i2p_sam_hostname">Nume gazdă SAM</string>
+    <string name="i2p_sam_hostname_summary">Adresa punții SAM a I2P</string>
     <string name="i2p_sam_port">Port SAM</string>
-    <string name="i2p_sam_port_summary">I2P SAM port bridge (de obicei 7656)</string>
+    <string name="i2p_sam_port_summary">Portul punții SAM a I2P (de obicei 7656)</string>
     <string name="i2p_allow_mixed">Permite modul mixt</string>
-    <string name="i2p_allow_mixed_summary">Permiteți torenților I2P să se conecteze atât la I2P, cât și la colegii obișnuiți (mai puțin anonimi)</string>
+    <string name="i2p_allow_mixed_summary">Torrentele I2P se pot conecta atât la parteneri I2P, cât și la parteneri obișnuiți (mai puțin anonim)</string>
     <string name="transfer_network">Rețea</string>
     <string name="network_mixed">Mixt</string>
     <string name="network_i2p_only">Doar I2P</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">În așteptare: I2P este oprit. Pornește-l în setările I2P.</string>
     <string name="network_hold_bridge">În așteptare: routerul I2P nu poate fi accesat. Verifică adresa lui în setările I2P.</string>
     <string name="i2p_network_choice_note">Torrentele setate pe doar I2P sau doar internet obișnuit își păstrează propria rețea, indiferent de setarea modului mixt de aici.</string>
-    <string name="i2p_advanced_settings">Setări avansate pentru tunel</string>
+    <string name="i2p_advanced_settings">Setări avansate pentru tuneluri</string>
     <string name="i2p_inbound_quantity">Tuneluri de intrare</string>
-    <string name="i2p_inbound_quantity_summary">Numărul de tuneluri de intrare [1-16] (mai mare = mai mult anonimat, mai lent)</string>
+    <string name="i2p_inbound_quantity_summary">Numărul de tuneluri de intrare [1-16] (mai multe = mai anonim, mai lent)</string>
     <string name="i2p_outbound_quantity">Tuneluri de ieșire</string>
-    <string name="i2p_outbound_quantity_summary">Număr de tuneluri de ieșire [1-16] (mai mare = mai mult anonimat, mai lent)</string>
-    <string name="i2p_inbound_length">Hop de intrare</string>
-    <string name="i2p_inbound_length_summary">Număr de hop pentru tunelurile de intrare [0-7] (mai mare = mai mult anonimat, mai lent)</string>
-    <string name="i2p_outbound_length">Hop de ieșire</string>
-    <string name="i2p_outbound_length_summary">EP018 numărare pentru tunelurile de ieșire [0-7] (mai mare = mai mult anonimat, mai lent)</string>
+    <string name="i2p_outbound_quantity_summary">Numărul de tuneluri de ieșire [1-16] (mai multe = mai anonim, mai lent)</string>
+    <string name="i2p_inbound_length">Salturile tunelurilor de intrare</string>
+    <string name="i2p_inbound_length_summary">Numărul de salturi din fiecare tunel de intrare [0-7] (mai multe = mai anonim, mai lent)</string>
+    <string name="i2p_outbound_length">Salturile tunelurilor de ieșire</string>
+    <string name="i2p_outbound_length_summary">Numărul de salturi din fiecare tunel de ieșire [0-7] (mai multe = mai anonim, mai lent)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
