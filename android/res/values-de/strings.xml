@@ -508,15 +508,15 @@
     <string name="use_torrentscsv">Verwenden Sie TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">I2P-Einstellungen</string>
-    <string name="enable_i2p">Aktivieren Sie die I2P-Unterstützung</string>
-    <string name="enable_i2p_summary">Anonymes Torrenting über das I2P-Netzwerk (erfordert den Betrieb des I2P-Routers)</string>
+    <string name="enable_i2p">I2P aktivieren</string>
+    <string name="enable_i2p_summary">Anonyme Torrents über das I2P-Netzwerk (ein laufender I2P-Router ist nötig)</string>
     <string name="i2p_sam_bridge">SAM Brücke</string>
-    <string name="i2p_sam_hostname">SAM Hostname</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM Bridge-Adresse</string>
+    <string name="i2p_sam_hostname">SAM-Hostname</string>
+    <string name="i2p_sam_hostname_summary">Adresse der SAM-Brücke von I2P</string>
     <string name="i2p_sam_port">SAM-Port</string>
-    <string name="i2p_sam_port_summary">I2P SAM Bridge-Port (normalerweise 7656)</string>
-    <string name="i2p_allow_mixed">Gemischten Modus zulassen</string>
-    <string name="i2p_allow_mixed_summary">Erlauben Sie I2P-Torrents, sich sowohl mit I2P als auch mit regulären Peers (weniger anonym) zu verbinden.</string>
+    <string name="i2p_sam_port_summary">Port der SAM-Brücke von I2P (meist 7656)</string>
+    <string name="i2p_allow_mixed">Gemischten Modus erlauben</string>
+    <string name="i2p_allow_mixed_summary">I2P-Torrents dürfen sich mit I2P-Peers und mit normalen Peers verbinden (weniger anonym)</string>
     <string name="transfer_network">Netzwerk</string>
     <string name="network_mixed">Gemischt</string>
     <string name="network_i2p_only">Nur I2P</string>
@@ -527,13 +527,13 @@
     <string name="i2p_network_choice_note">Torrents mit Nur I2P oder Nur normales Internet behalten ihr eigenes Netzwerk, egal wie der gemischte Modus hier eingestellt ist.</string>
     <string name="i2p_advanced_settings">Erweiterte Tunneleinstellungen</string>
     <string name="i2p_inbound_quantity">Eingehende Tunnel</string>
-    <string name="i2p_inbound_quantity_summary">Anzahl eingehender Tunnel [1-16] (höher = mehr Anonymität, langsamer)</string>
+    <string name="i2p_inbound_quantity_summary">Anzahl eingehender Tunnel [1-16] (mehr = anonymer, langsamer)</string>
     <string name="i2p_outbound_quantity">Ausgehende Tunnel</string>
-    <string name="i2p_outbound_quantity_summary">Anzahl der ausgehenden Tunnel [1-16] (höher = mehr Anonymität, langsamer)</string>
-    <string name="i2p_inbound_length">Eingehende Hopfen</string>
-    <string name="i2p_inbound_length_summary">Hop-Anzahl für eingehende Tunnel [0–7] (höher = mehr Anonymität, langsamer)</string>
-    <string name="i2p_outbound_length">Ausgehende Hops</string>
-    <string name="i2p_outbound_length_summary">Hop-Anzahl für ausgehende Tunnel [0-7] (höher = mehr Anonymität, langsamer)</string>
+    <string name="i2p_outbound_quantity_summary">Anzahl ausgehender Tunnel [1-16] (mehr = anonymer, langsamer)</string>
+    <string name="i2p_inbound_length">Hops eingehender Tunnel</string>
+    <string name="i2p_inbound_length_summary">Anzahl der Hops je eingehendem Tunnel [0-7] (mehr = anonymer, langsamer)</string>
+    <string name="i2p_outbound_length">Hops ausgehender Tunnel</string>
+    <string name="i2p_outbound_length_summary">Anzahl der Hops je ausgehendem Tunnel [0-7] (mehr = anonymer, langsamer)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
