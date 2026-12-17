@@ -40,7 +40,7 @@
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <androidx.viewpager.widget.ViewPager
+            <com.andrew.apollo.widgets.MusicViewPager
                 android:id="@+id/activity_profile_base_pager"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"

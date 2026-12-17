@@ -304,6 +304,26 @@ public class ProfileActivityTest {
   }
 
   @Test
+  public void cancelledTouchOnTheHeaderLetsThePagerSwipeAgain() {
+    ProfileActivity activity =
+        launch(profile(MediaStore.Audio.Artists.CONTENT_TYPE, "The Beatles")).get();
+    androidx.viewpager.widget.ViewPager pager =
+        activity.findViewById(R.id.activity_profile_base_pager);
+    View carousel = activity.findViewById(R.id.activity_profile_base_tab_carousel);
+
+    sendTouch(carousel, android.view.MotionEvent.ACTION_DOWN);
+    assertTrue(pager.isFakeDragging());
+    sendTouch(carousel, android.view.MotionEvent.ACTION_CANCEL);
+    assertFalse(pager.isFakeDragging());
+  }
+
+  private static void sendTouch(View view, int action) {
+    android.view.MotionEvent event = android.view.MotionEvent.obtain(1, 1, action, 10, 10, 0);
+    ((com.andrew.apollo.widgets.ProfileTabCarousel) view).onTouch(view, event);
+    event.recycle();
+  }
+
+  @Test
   public void thePagerAndCarouselFollowEachOther() {
     ProfileActivity activity =
         launch(profile(MediaStore.Audio.Artists.CONTENT_TYPE, "The Beatles")).get();

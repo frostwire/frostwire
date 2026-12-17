@@ -148,7 +148,7 @@
                     android:layout_gravity="bottom"
                     android:background="@drawable/divider_line" />
 
-                <androidx.viewpager.widget.ViewPager
+                <com.andrew.apollo.widgets.MusicViewPager
                     android:id="@+id/audio_player_pager"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />

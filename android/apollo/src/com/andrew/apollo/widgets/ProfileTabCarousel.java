@@ -219,6 +219,10 @@ public class ProfileTabCarousel extends HorizontalScrollView implements OnTouchL
       case MotionEvent.ACTION_UP:
         mListener.onTouchUp();
         return true;
+      case MotionEvent.ACTION_CANCEL:
+        // No UP follows a cancel: without this the pager ignores every swipe from then on.
+        mListener.onTouchUp();
+        break;
     }
     return super.onTouchEvent(event);
   }
