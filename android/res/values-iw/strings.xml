@@ -502,15 +502,15 @@
     <string name="use_torrentscsv">השתמש ב-TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
     <string name="i2p_settings">הגדרות I2P</string>
-    <string name="enable_i2p">הפעל את תמיכת I2P</string>
-    <string name="enable_i2p_summary">סיקור אנונימי דרך רשת I2P (דורש הפעלת נתב I2P)</string>
+    <string name="enable_i2p">הפעלת I2P</string>
+    <string name="enable_i2p_summary">טורנטים אנונימיים דרך רשת I2P (דורש נתב I2P פועל)</string>
     <string name="i2p_sam_bridge">גשר SAM</string>
-    <string name="i2p_sam_hostname">שם מארח SAM</string>
-    <string name="i2p_sam_hostname_summary">כתובת הגשר I2P SAM</string>
-    <string name="i2p_sam_port">יציאת SAM</string>
-    <string name="i2p_sam_port_summary">יציאת גשר I2P SAM (בדרך כלל 7656)</string>
-    <string name="i2p_allow_mixed">אפשר מצב מעורב</string>
-    <string name="i2p_allow_mixed_summary">אפשר לטורנטים I2P להתחבר גם ל-I2P וגם לעמיתים רגילים (פחות אנונימיים)</string>
+    <string name="i2p_sam_hostname">שם המארח של SAM</string>
+    <string name="i2p_sam_hostname_summary">הכתובת של גשר ה-SAM של I2P</string>
+    <string name="i2p_sam_port">פורט SAM</string>
+    <string name="i2p_sam_port_summary">הפורט של גשר ה-SAM של I2P (בדרך כלל 7656)</string>
+    <string name="i2p_allow_mixed">התרת מצב מעורב</string>
+    <string name="i2p_allow_mixed_summary">טורנטים של I2P יכולים להתחבר גם לעמיתי I2P וגם לעמיתים רגילים (פחות אנונימי)</string>
     <string name="transfer_network">רשת</string>
     <string name="network_mixed">מעורב</string>
     <string name="network_i2p_only">I2P בלבד</string>
@@ -519,15 +519,15 @@
     <string name="network_hold_i2p_off">בהמתנה: I2P כבוי. הפעילו אותו בהגדרות I2P.</string>
     <string name="network_hold_bridge">בהמתנה: לא ניתן להגיע לנתב I2P. בדקו את הכתובת שלו בהגדרות I2P.</string>
     <string name="i2p_network_choice_note">טורנטים שמוגדרים ל-I2P בלבד או לאינטרנט רגיל בלבד שומרים על הרשת שלהם, לא משנה איך המצב המעורב מוגדר כאן.</string>
-    <string name="i2p_advanced_settings">הגדרות מנהרה מתקדמות</string>
+    <string name="i2p_advanced_settings">הגדרות מתקדמות של מנהרות</string>
     <string name="i2p_inbound_quantity">מנהרות נכנסות</string>
-    <string name="i2p_inbound_quantity_summary">מספר המנהרות הנכנסות [1-16] (גבוה יותר = יותר אנונימיות, איטי יותר)</string>
+    <string name="i2p_inbound_quantity_summary">מספר המנהרות הנכנסות [1-16] (יותר = אנונימי יותר, איטי יותר)</string>
     <string name="i2p_outbound_quantity">מנהרות יוצאות</string>
-    <string name="i2p_outbound_quantity_summary">מספר המנהרות היוצאות [1-16] (גבוה יותר = יותר אנונימיות, איטי יותר)</string>
-    <string name="i2p_inbound_length">כשות נכנסות</string>
-    <string name="i2p_inbound_length_summary">ספירת קפיצות עבור מנהרות נכנסות [0-7] (גבוהה = יותר אנונימיות, אטית יותר)</string>
-    <string name="i2p_outbound_length">כשות יוצאות</string>
-    <string name="i2p_outbound_length_summary">ספירת קפיצות עבור מנהרות יוצאות [0-7] (גבוהה = יותר אנונימיות, אטית יותר)</string>
+    <string name="i2p_outbound_quantity_summary">מספר המנהרות היוצאות [1-16] (יותר = אנונימי יותר, איטי יותר)</string>
+    <string name="i2p_inbound_length">קפיצות במנהרות נכנסות</string>
+    <string name="i2p_inbound_length_summary">מספר הקפיצות בכל מנהרה נכנסת [0-7] (יותר = אנונימי יותר, איטי יותר)</string>
+    <string name="i2p_outbound_length">קפיצות במנהרות יוצאות</string>
+    <string name="i2p_outbound_length_summary">מספר הקפיצות בכל מנהרה יוצאת [0-7] (יותר = אנונימי יותר, איטי יותר)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
