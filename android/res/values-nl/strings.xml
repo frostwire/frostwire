@@ -501,16 +501,16 @@
     <string name="use_apibay">Gebruik ApiBay</string>
     <string name="use_torrentscsv">Gebruik TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P Instellingen</string>
-    <string name="enable_i2p">I2P inschakelen Ondersteuning</string>
-    <string name="enable_i2p_summary">Anonieme torrenting via het I2P-netwerk (vereist een actieve I2P-router)</string>
+    <string name="i2p_settings">I2P-instellingen</string>
+    <string name="enable_i2p">I2P inschakelen</string>
+    <string name="enable_i2p_summary">Anonieme torrents via het I2P-netwerk (een draaiende I2P-router is nodig)</string>
     <string name="i2p_sam_bridge">SAM Bridge</string>
-    <string name="i2p_sam_hostname">SAM Hostnaam</string>
-    <string name="i2p_sam_hostname_summary">I2P SAM bridge-adres</string>
-    <string name="i2p_sam_port">SAM Poort</string>
-    <string name="i2p_sam_port_summary">I2P SAM bridge-poort (meestal 7656)</string>
+    <string name="i2p_sam_hostname">SAM-hostnaam</string>
+    <string name="i2p_sam_hostname_summary">Adres van de SAM-brug van I2P</string>
+    <string name="i2p_sam_port">SAM-poort</string>
+    <string name="i2p_sam_port_summary">Poort van de SAM-brug van I2P (meestal 7656)</string>
     <string name="i2p_allow_mixed">Gemengde modus toestaan</string>
-    <string name="i2p_allow_mixed_summary">Toestaan I2P torrents om verbinding te maken met zowel I2P als reguliere peers (minder anoniem)</string>
+    <string name="i2p_allow_mixed_summary">I2P-torrents mogen verbinden met I2P-peers en met gewone peers (minder anoniem)</string>
     <string name="transfer_network">Netwerk</string>
     <string name="network_mixed">Gemengd</string>
     <string name="network_i2p_only">Alleen I2P</string>
@@ -521,13 +521,13 @@
     <string name="i2p_network_choice_note">Torrents die op alleen I2P of alleen gewoon internet staan, houden hun eigen netwerk, wat de gemengde modus hier ook is ingesteld.</string>
     <string name="i2p_advanced_settings">Geavanceerde tunnelinstellingen</string>
     <string name="i2p_inbound_quantity">Inkomende tunnels</string>
-    <string name="i2p_inbound_quantity_summary">Aantal inkomende tunnels [1-16] (hoger = meer anonimiteit, langzamer)</string>
+    <string name="i2p_inbound_quantity_summary">Aantal inkomende tunnels [1-16] (meer = anoniemer, trager)</string>
     <string name="i2p_outbound_quantity">Uitgaande tunnels</string>
-    <string name="i2p_outbound_quantity_summary">Aantal uitgaande tunnels [1-16] (hoger = meer anonimiteit, langzamer)</string>
-    <string name="i2p_inbound_length">Inkomende hops</string>
-    <string name="i2p_inbound_length_summary">Aantal hops voor inkomende tunnels [0-7] (hoger = meer anonimiteit, langzamer)</string>
-    <string name="i2p_outbound_length">Uitgaande hops</string>
-    <string name="i2p_outbound_length_summary">Aantal hops voor uitgaande tunnels [0-7] (hoger = meer anonimiteit, langzamer)</string>
+    <string name="i2p_outbound_quantity_summary">Aantal uitgaande tunnels [1-16] (meer = anoniemer, trager)</string>
+    <string name="i2p_inbound_length">Hops van inkomende tunnels</string>
+    <string name="i2p_inbound_length_summary">Aantal hops in elke inkomende tunnel [0-7] (meer = anoniemer, trager)</string>
+    <string name="i2p_outbound_length">Hops van uitgaande tunnels</string>
+    <string name="i2p_outbound_length_summary">Aantal hops in elke uitgaande tunnel [0-7] (meer = anoniemer, trager)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
