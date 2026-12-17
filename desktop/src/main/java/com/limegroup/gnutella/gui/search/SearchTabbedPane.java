@@ -20,10 +20,13 @@ package com.limegroup.gnutella.gui.search;
 
 import com.frostwire.util.SafeText;
 import com.limegroup.gnutella.gui.GUIMediator;
+import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.SizeStableLabel;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
@@ -33,6 +36,16 @@ import net.miginfocom.swing.MigLayout;
  */
 final class SearchTabbedPane extends JTabbedPane {
   SearchTabbedPane() {}
+
+  /**
+   * A theme switch updates the tabs' UI: the close buttons of open tabs paint the shared cancel
+   * icons, so rebuilding those once for the new theme restyles them all (no per-tab work).
+   */
+  @Override
+  public void updateUI() {
+    super.updateUI();
+    CancelSearchIconProxy.refreshIfThemeChanged();
+  }
 
   @Override
   public void addTab(String title, Icon icon, Component component) {
@@ -82,17 +95,44 @@ final class SearchTabbedPane extends JTabbedPane {
     SearchTabHeader(Component component, String text) {
       this.component = component;
       setOpaque(false);
-      setLayout(new MigLayout("insets 0, gap 0"));
-      JButton buttonClose = new JButton(CancelSearchIconProxy.createSelected());
+      setLayout(new MigLayout("insets 2 2 2 4, gap 4 0"));
+      Icon plainIcon = CancelSearchIconProxy.createPlain();
+      Icon selectedIcon = CancelSearchIconProxy.createSelected();
+      JButton buttonClose = new JButton(plainIcon);
+      buttonClose.setRolloverEnabled(true);
+      buttonClose.setRolloverIcon(selectedIcon);
+      buttonClose.setPressedIcon(selectedIcon);
       buttonClose.setOpaque(false);
       buttonClose.setContentAreaFilled(false);
       buttonClose.setBorderPainted(false);
+      // Keyboard users reach it with Tab and press Space; a mouse click must not take the focus
+      // from the search box or the results. With no border to paint a focus ring, focus shows as
+      // the highlighted icon.
+      buttonClose.setFocusPainted(false);
+      buttonClose.setRequestFocusEnabled(false);
+      buttonClose.addFocusListener(
+          new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+              buttonClose.setIcon(selectedIcon);
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+              buttonClose.setIcon(plainIcon);
+            }
+          });
+      buttonClose.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+      String closeLabel = I18n.tr("Close Tab");
+      buttonClose.setToolTipText(closeLabel);
+      buttonClose.getAccessibleContext().setAccessibleName(closeLabel);
       buttonClose.addActionListener(new CloseActionHandler());
-      add(buttonClose, "h 17!, w 23!");
+      add(buttonClose, "h 17!, w 20!");
       // its "(N results)" count changes with every search result; see SizeStableLabel
       labelText = new SizeStableLabel();
       labelText.setText(SafeText.sanitize(text.trim()));
       labelText.setOpaque(false);
+      labelText.setIconTextGap(6);
       labelText.setHorizontalTextPosition(SwingConstants.LEADING);
       labelText.setAlignmentX(SwingConstants.RIGHT);
       labelText.setIcon(GUIMediator.getThemeImage("indeterminate_small_progress"));

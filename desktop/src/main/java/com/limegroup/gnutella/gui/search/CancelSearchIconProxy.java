@@ -18,31 +18,29 @@
 
 package com.limegroup.gnutella.gui.search;
 
+import com.frostwire.gui.theme.IconRepainter;
+import com.frostwire.gui.theme.ThemeMediator;
 import com.limegroup.gnutella.gui.GUIMediator;
 import java.awt.*;
 import java.util.MissingResourceException;
 import javax.swing.*;
 
-/** This class acts as a wrapper around the "kill" icon displayed in the search tabs. */
+/**
+ * The "kill" icon displayed in the search tabs. Every proxy paints the icon shared by its style, so
+ * a theme switch that reloads the shared icons ({@link #refreshIfThemeChanged()}) restyles the
+ * close buttons of the tabs already open without rebuilding them.
+ */
 final class CancelSearchIconProxy implements Icon {
   private static final int PLAIN = 0;
   private static final int SELECTED = 1;
-  private static final int ARMED = 2;
   private static Icon PLAIN_ICON;
   private static Icon SELECTED_ICON;
-  private static Icon ARMED_ICON;
+
+  /** The theme the shared icons were built for, or {@code null} before {@link #updateTheme()}. */
+  private static ThemeMediator.ThemeEnum iconsTheme;
 
   /** The style of this icon. */
   private final int style;
-
-  /** The `ImageIcon` for our cancel image. */
-  private Icon _cancelIcon;
-
-  /** The width of the icon in pixels. */
-  private int _width;
-
-  /** The height of the icon in pixels. */
-  private int _height;
 
   /** The x position of the icon within its tab. */
   private int _x;
@@ -50,10 +48,8 @@ final class CancelSearchIconProxy implements Icon {
   /** The y position of the icon within its tab. */
   private int _y;
 
-  /** the constructor loads the image icon and stores the location and dimensions. */
   private CancelSearchIconProxy(int style) {
     this.style = style;
-    setIcon();
   }
 
   static CancelSearchIconProxy createPlain() {
@@ -64,53 +60,39 @@ final class CancelSearchIconProxy implements Icon {
     return new CancelSearchIconProxy(SELECTED);
   }
 
-  // resets the cached icons for each kind of icon
+  /**
+   * Builds the shared icons for the current theme. The images come from the theme-image cache the
+   * startup preload fills (ResourceManager.SEARCH_TAB_THEME_IMAGES), and IconRepainter keeps one
+   * brightened copy per image, so this reads nothing from the jar.
+   */
   static void updateTheme() {
-    GUIMediator.safeInvokeAndWait(
-        () -> {
-          //                if (ThemeSettings.isWindowsTheme() && WindowsXPIcon.isAvailable()) {
-          //                    try {
-          //                        PLAIN_ICON = new WindowsXPIcon(PLAIN);
-          //                        SELECTED_ICON = new WindowsXPIcon(SELECTED);
-          //                        ARMED_ICON = new WindowsXPIcon(ARMED);
-          //                        return;
-          //                    } catch (IllegalArgumentException iae) {
-          //                        // couldn't create image to resize
-          //                    } catch (NullPointerException npe) {
-          //                        // internal windows plaf error
-          //                    } catch (ArithmeticException ae) {
-          //                        // internal windows error (see
-          // https://www.limewire.org/jira/browse/GUI-8)
-          //                    }
-          //                    // if construction failed, fall through...
-          //                }
-          PLAIN_ICON = GUIMediator.getThemeImage("kill");
-          try {
-            SELECTED_ICON = GUIMediator.getThemeImage("kill_on");
-          } catch (MissingResourceException mre) {
-            SELECTED_ICON = PLAIN_ICON;
-          }
-          ARMED_ICON = SELECTED_ICON;
-        });
+    GUIMediator.safeInvokeAndWait(CancelSearchIconProxy::loadIcons);
   }
 
-  /** Sets the appropriate icon. */
-  private void setIcon() {
-    switch (style) {
-      case ARMED:
-        _cancelIcon = ARMED_ICON;
-        break;
-      case SELECTED:
-        _cancelIcon = SELECTED_ICON;
-        break;
-      case PLAIN:
-        _cancelIcon = PLAIN_ICON;
-        break;
+  /**
+   * Rebuilds the shared icons if they were built for another theme, and does nothing before the
+   * first {@link #updateTheme()}: the Search tab loads them when it is first shown. EDT only;
+   * called when the look and feel changes.
+   */
+  static void refreshIfThemeChanged() {
+    if (iconsTheme != null && iconsTheme != ThemeMediator.getCurrentTheme()) {
+      loadIcons();
     }
-    _width = _cancelIcon.getIconWidth();
-    _height = _cancelIcon.getIconHeight();
-    _x = 0;
-    _y = 0;
+  }
+
+  private static void loadIcons() {
+    PLAIN_ICON = IconRepainter.brightenIfDarkTheme(GUIMediator.getThemeImage("kill"), 3f);
+    try {
+      SELECTED_ICON = IconRepainter.brightenIfDarkTheme(GUIMediator.getThemeImage("kill_on"), 3.5f);
+    } catch (MissingResourceException mre) {
+      SELECTED_ICON = PLAIN_ICON;
+    }
+    iconsTheme = ThemeMediator.getCurrentTheme();
+  }
+
+  /** The shared icon of this proxy's style, or {@code null} before the icons are loaded. */
+  private Icon icon() {
+    return style == SELECTED ? SELECTED_ICON : PLAIN_ICON;
   }
 
   /**
@@ -119,7 +101,8 @@ final class CancelSearchIconProxy implements Icon {
    * @return the width in pixels of this icon
    */
   public int getIconWidth() {
-    return _width;
+    Icon icon = icon();
+    return icon != null ? icon.getIconWidth() : 0;
   }
 
   /**
@@ -128,7 +111,8 @@ final class CancelSearchIconProxy implements Icon {
    * @return the height in pixels of this icon
    */
   public int getIconHeight() {
-    return _height;
+    Icon icon = icon();
+    return icon != null ? icon.getIconHeight() : 0;
   }
 
   /**
@@ -138,7 +122,10 @@ final class CancelSearchIconProxy implements Icon {
   public void paintIcon(Component c, Graphics g, int x, int y) {
     _x = x;
     _y = y;
-    _cancelIcon.paintIcon(c, g, x, y);
+    Icon icon = icon();
+    if (icon != null) {
+      icon.paintIcon(c, g, x, y);
+    }
   }
 
   /**
@@ -151,8 +138,8 @@ final class CancelSearchIconProxy implements Icon {
    *     otherwise.
    */
   boolean shouldKill(int x, int y) {
-    int xMax = _x + _width;
-    int yMax = _y + _height;
+    int xMax = _x + getIconWidth();
+    int yMax = _y + getIconHeight();
     if (!((x >= _x) && (x <= xMax))) return false;
     return (y >= _y) && (y <= yMax);
   }
