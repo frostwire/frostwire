@@ -506,16 +506,16 @@
     <string name="bittorrent" translatable="false">BitTorrent</string>
     <string name="use_torrentscsv">Usa TorrentsCSV</string>
     <string name="dummy_author" translatable="false">[Author]</string>
-    <string name="i2p_settings">I2P Impostazioni</string>
-    <string name="enable_i2p">Abilita I2P Supporto</string>
-    <string name="enable_i2p_summary">Torrent anonimo attraverso la rete I2P (richiede il router I2P in esecuzione)</string>
+    <string name="i2p_settings">Impostazioni I2P</string>
+    <string name="enable_i2p">Attiva I2P</string>
+    <string name="enable_i2p_summary">Torrent anonimi attraverso la rete I2P (serve un router I2P in esecuzione)</string>
     <string name="i2p_sam_bridge">SAM Bridge</string>
-    <string name="i2p_sam_hostname">SAM Nome host</string>
-    <string name="i2p_sam_hostname_summary">I2P Indirizzo bridge SAM</string>
+    <string name="i2p_sam_hostname">Nome host SAM</string>
+    <string name="i2p_sam_hostname_summary">Indirizzo del bridge SAM di I2P</string>
     <string name="i2p_sam_port">Porta SAM</string>
-    <string name="i2p_sam_port_summary">I2P Porta bridge SAM (solitamente 7656)</string>
+    <string name="i2p_sam_port_summary">Porta del bridge SAM di I2P (di solito 7656)</string>
     <string name="i2p_allow_mixed">Consenti modalità mista</string>
-    <string name="i2p_allow_mixed_summary">Consenti ai torrent I2P di connettersi a entrambi i I2P e peer regolari (meno anonimi)</string>
+    <string name="i2p_allow_mixed_summary">I torrent I2P possono connettersi sia ai peer I2P sia ai peer normali (meno anonimo)</string>
     <string name="transfer_network">Rete</string>
     <string name="network_mixed">Misto</string>
     <string name="network_i2p_only">Solo I2P</string>
@@ -524,15 +524,15 @@
     <string name="network_hold_i2p_off">In attesa: I2P è disattivato. Attivalo nelle impostazioni I2P.</string>
     <string name="network_hold_bridge">In attesa: il router I2P non è raggiungibile. Controlla il suo indirizzo nelle impostazioni I2P.</string>
     <string name="i2p_network_choice_note">I torrent impostati su solo I2P o solo internet normale mantengono la propria rete, qualunque sia l\'impostazione della modalità mista qui.</string>
-    <string name="i2p_advanced_settings">Impostazioni tunnel avanzate</string>
+    <string name="i2p_advanced_settings">Impostazioni avanzate dei tunnel</string>
     <string name="i2p_inbound_quantity">Tunnel in entrata</string>
-    <string name="i2p_inbound_quantity_summary">Numero di tunnel in entrata [1-16] (maggiore = maggiore anonimato, più lento)</string>
+    <string name="i2p_inbound_quantity_summary">Numero di tunnel in entrata [1-16] (di più = più anonimo, più lento)</string>
     <string name="i2p_outbound_quantity">Tunnel in uscita</string>
-    <string name="i2p_outbound_quantity_summary">Numero di tunnel in uscita [1-16] (più alto = più anonimato, più lento)</string>
-    <string name="i2p_inbound_length">Hop in entrata</string>
-    <string name="i2p_inbound_length_summary">Conteggio hop per tunnel in entrata [0-7] (più alto = più anonimato, più lento)</string>
-    <string name="i2p_outbound_length">Hop in uscita</string>
-    <string name="i2p_outbound_length_summary">Conteggio hop per tunnel in uscita [0-7] (più alto = più anonimato, più lento)</string>
+    <string name="i2p_outbound_quantity_summary">Numero di tunnel in uscita [1-16] (di più = più anonimo, più lento)</string>
+    <string name="i2p_inbound_length">Hop dei tunnel in entrata</string>
+    <string name="i2p_inbound_length_summary">Numero di hop di ogni tunnel in entrata [0-7] (di più = più anonimo, più lento)</string>
+    <string name="i2p_outbound_length">Hop dei tunnel in uscita</string>
+    <string name="i2p_outbound_length_summary">Numero di hop di ogni tunnel in uscita [0-7] (di più = più anonimo, più lento)</string>
     <string name="dummy_build" translatable="false">[build number]</string>
     <string name="yt_dlp_dummy_build" translatable="false">[yt_dlp build number]</string>
     <string name="basic" translatable="false">Basic</string>
