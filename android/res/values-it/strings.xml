@@ -525,6 +525,7 @@
     <string name="network_hold_bridge">In attesa: il router I2P non è raggiungibile. Controlla il suo indirizzo nelle impostazioni I2P.</string>
     <string name="i2p_network_choice_note">I torrent impostati su solo I2P o solo internet normale mantengono la propria rete, qualunque sia l\'impostazione della modalità mista qui.</string>
     <string name="i2p_advanced_settings">Impostazioni avanzate dei tunnel</string>
+    <string name="i2p_other_router_app">Un\'altra app router I2P</string>
     <string name="i2p_inbound_quantity">Tunnel in entrata</string>
     <string name="i2p_inbound_quantity_summary">Numero di tunnel in entrata [1-16] (di più = più anonimo, più lento)</string>
     <string name="i2p_outbound_quantity">Tunnel in uscita</string>
