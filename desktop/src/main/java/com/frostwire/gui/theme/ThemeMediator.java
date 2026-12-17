@@ -403,7 +403,7 @@ public final class ThemeMediator {
 
   private static void installFlatDarkLafDefaults() {
     ColorUIResource reallyDark = new ColorUIResource(APP_REALLY_DARK_COLOR);
-    ColorUIResource dark = new ColorUIResource(reallyDark.brighter());
+    installFlatTableHeader(true);
     UIManager.put("Table.background", reallyDark);
     UIManager.put("Table.alternateRowColor", reallyDark);
     // text fields should always have white background
@@ -412,12 +412,8 @@ public final class ThemeMediator {
     UIManager.put("TextPane.background", white);
     UIManager.put("EditorPane.background", white);
 
-    // test: make all table-header backgrounds bright yellow
-    UIManager.put("TableHeader.background", dark);
     // Delete dialog buttons background gets fixed with this
     UIManager.put("OptionPane.background", reallyDark);
-    // (you'll almost certainly want a contrasting foreground as well)
-    UIManager.put("TableHeader.foreground", new ColorUIResource(Color.WHITE));
 
     // everything that is a JPanel will now be dark:
     UIManager.put("Panel.background", reallyDark);
@@ -435,7 +431,22 @@ public final class ThemeMediator {
     installSearchFieldDefaults();
   }
 
+  private static void installFlatTableHeader(boolean dark) {
+    UIDefaults defaults = UIManager.getLookAndFeelDefaults();
+    defaults.put("TableHeader.height", 28);
+    defaults.put(
+        "TableHeader.background",
+        dark ? new ColorUIResource(0x293643) : SkinColors.TABLE_HEADER_BACKGROUND);
+    defaults.put(
+        "TableHeader.foreground",
+        dark ? new ColorUIResource(0xE3EFF7) : SkinColors.TEXT_FONT_FOREGROUND_COLOR);
+    Color border = dark ? new ColorUIResource(0x425362) : SkinColors.TABLE_HEADER_BORDER_COLOR;
+    defaults.put("TableHeader.separatorColor", border);
+    defaults.put("TableHeader.bottomSeparatorColor", border);
+  }
+
   private static void installFlatLightLafDefaults() {
+    installFlatTableHeader(false);
     // text fields should always have white background
     ColorUIResource white = new ColorUIResource(Color.WHITE);
     UIManager.put("TextField.background", white);
@@ -946,7 +957,9 @@ public final class ThemeMediator {
         "ScrollBar:ScrollBarThumb[Pressed].backgroundPainter",
         new SkinScrollBarThumbPainter(SkinScrollBarThumbPainter.State.Pressed));
     // table header
-    defaults.put("TableHeader.background", SkinColors.LIGHT_BACKGROUND_COLOR);
+    defaults.put("TableHeader.background", SkinColors.TABLE_HEADER_BACKGROUND);
+    defaults.put(
+        "TableHeader:\"TableHeader.renderer\".contentMargins", new InsetsUIResource(6, 3, 6, 3));
     defaults.put(
         "TableHeader:\"TableHeader.renderer\"[Enabled].backgroundPainter",
         new SkinTableHeaderPainter(SkinTableHeaderPainter.State.Enabled));

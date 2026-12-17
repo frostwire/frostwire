@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:Table headers have more vertical space, softer dividers and colors that match the navigation bar in all three themes.
    - update:Desktop navigation has larger labels, a cyan underline on the active tab and clearer hover and keyboard focus indicators. Search boxes have more room and softer hint text across all three themes.
    - fix:Avoid a freeze when the VPN status changes by updating the indicator in place
    - fix:Refreshing the status bar reuses the I2P badge font instead of rebuilding it while laying out the buttons

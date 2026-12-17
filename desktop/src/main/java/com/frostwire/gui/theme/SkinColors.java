@@ -114,19 +114,10 @@ final class SkinColors {
   public static final Color[] SCROLL_THUMB_PRESSED_COLORS =
       new Color[] {SCROLL_THUMB_PRESSED_COLOR1, SCROLL_THUMB_PRESSED_COLOR2};
   public static final Color SCROLL_THUMB_BORDER_COLOR = new ColorUIResource(179, 193, 200);
-  public static final Color TABLE_HEADER_ENABLED_COLOR1 = new ColorUIResource(240, 241, 242);
-  public static final Color TABLE_HEADER_ENABLED_COLOR2 = new ColorUIResource(234, 234, 234);
-  public static final Color[] TABLE_HEADER_ENABLED_COLORS =
-      new Color[] {TABLE_HEADER_ENABLED_COLOR1, TABLE_HEADER_ENABLED_COLOR2};
-  public static final Color TABLE_HEADER_MOUSEOVER_COLOR1 = new ColorUIResource(240, 241, 242);
-  public static final Color TABLE_HEADER_MOUSEOVER_COLOR2 = new ColorUIResource(234, 234, 234);
-  public static final Color[] TABLE_HEADER_MOUSEOVER_COLORS =
-      new Color[] {TABLE_HEADER_MOUSEOVER_COLOR1, TABLE_HEADER_MOUSEOVER_COLOR2};
-  public static final Color TABLE_HEADER_PRESSED_COLOR1 = new ColorUIResource(216, 216, 216);
-  public static final Color TABLE_HEADER_PRESSED_COLOR2 = new ColorUIResource(226, 226, 226);
-  public static final Color[] TABLE_HEADER_PRESSED_COLORS =
-      new Color[] {TABLE_HEADER_PRESSED_COLOR1, TABLE_HEADER_PRESSED_COLOR2};
-  public static final Color TABLE_HEADER_BORDER_COLOR = new ColorUIResource(201, 201, 201);
+  public static final Color TABLE_HEADER_BACKGROUND = new ColorUIResource(0xEAF1F6);
+  public static final Color TABLE_HEADER_HOVER = new ColorUIResource(0xDCEAF4);
+  public static final Color TABLE_HEADER_PRESSED = new ColorUIResource(0xC7DFEE);
+  public static final Color TABLE_HEADER_BORDER_COLOR = new ColorUIResource(0xC9D8E3);
   public static final Color TABLE_ALTERNATE_ROW_COLOR = new ColorUIResource(243, 245, 247);
   public static final Color TABLE_SELECTED_BACKGROUND_ROW_COLOR =
       new ColorUIResource(213, 221, 225);
