@@ -44,6 +44,7 @@ ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzi
 windows-spawn = "0.1.0"
 
 [dev-dependencies]
+socket2 = "0.6"
 assert_cmd = "2"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 predicates = "3"

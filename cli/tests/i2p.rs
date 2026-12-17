@@ -7,7 +7,7 @@
 
 mod common;
 
-use common::{TestHome, fake_sam, free_port};
+use common::{TestHome, fake_sam};
 use frostwire::i2p::{Outcome, probe, probe_with_console};
 use frostwire::router::{Builtin, Phase, RETRY_AFTER, Want};
 use std::time::{Duration, Instant};
@@ -30,10 +30,21 @@ fn something_else_is_not_sam() {
     assert_eq!(probe("127.0.0.1", silent, T).outcome, Outcome::NotSam);
 }
 
+// Hold the TCP port without listening. A released ephemeral port could be
+// reused by a parallel fake SAM server before the probe connects.
+fn closed_port() -> (socket2::Socket, u16) {
+    let socket = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+    socket
+        .bind(&std::net::SocketAddr::from(([127, 0, 0, 1], 0)).into())
+        .unwrap();
+    let port = socket.local_addr().unwrap().as_socket().unwrap().port();
+    (socket, port)
+}
+
 #[test]
 fn closed_ports_and_an_open_console() {
-    let sam = free_port();
-    let console = free_port();
+    let (_sam_guard, sam) = closed_port();
+    let (_console_guard, console) = closed_port();
     assert_eq!(
         probe_with_console("127.0.0.1", sam, console, T).outcome,
         Outcome::Closed
@@ -63,7 +74,8 @@ fn unresolvable_hosts_are_unreachable() {
 #[test]
 fn fw_i2p_start_refuses_without_a_router_and_works_with_one() {
     let home = TestHome::new();
-    let closed = free_port().to_string();
+    let (_guard, port) = closed_port();
+    let closed = port.to_string();
     let (e, code) = home.err(&["i2p", "start", "--port", &closed]);
     assert_eq!(e["code"], "i2p_unavailable");
     assert_eq!(code, 11);
