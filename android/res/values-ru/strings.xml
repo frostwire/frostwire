@@ -598,6 +598,7 @@
     <string name="network_hold_bridge">Приостановлено: маршрутизатор I2P недоступен. Проверьте его адрес в настройках I2P.</string>
     <string name="i2p_network_choice_note">Торренты, настроенные только на I2P или только на обычный интернет, сохраняют свою сеть независимо от настройки смешанного режима здесь.</string>
     <string name="i2p_advanced_settings">Расширенные настройки туннелей</string>
+    <string name="i2p_other_router_app">Другое приложение-маршрутизатор I2P</string>
     <string name="i2p_inbound_quantity">Входящие туннели</string>
     <string name="i2p_inbound_quantity_summary">Число входящих туннелей [1-16] (больше = анонимнее, медленнее)</string>
     <string name="i2p_outbound_quantity">Исходящие туннели</string>
