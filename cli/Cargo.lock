@@ -781,7 +781,7 @@ dependencies = [
  "criterion",
  "dirs",
  "flate2",
- "frostwire-dht",
+ "frostwire-dht 0.2.0",
  "frostwire-i2p",
  "frostwire-rlibtorrent",
  "getrandom 0.4.4",
@@ -811,6 +811,20 @@ dependencies = [
  "sha2",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "frostwire-dht"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ff2ba1327e54acbd1023b5e51c6c3cf24fa8afc0206b8bba07370d518eabc41"
+dependencies = [
+ "crc32c",
+ "curve25519-dalek",
+ "getrandom 0.4.4",
+ "sha1",
+ "sha2",
+ "thiserror",
 ]
 
 [[package]]
@@ -958,7 +972,7 @@ checksum = "7562c6abf2748588d7ac83b31a462e37a7f409d9249f332345143a8132e0a0a6"
 dependencies = [
  "curve25519-dalek",
  "ed25519-dalek",
- "frostwire-dht",
+ "frostwire-dht 0.1.1",
  "getrandom 0.4.4",
  "sha1",
  "sha2",
