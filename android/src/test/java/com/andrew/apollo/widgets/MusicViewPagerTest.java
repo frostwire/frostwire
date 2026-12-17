@@ -202,4 +202,18 @@ public class MusicViewPagerTest {
     send(MotionEvent.ACTION_POINTER_UP, 0, 2);
     send(MotionEvent.ACTION_UP, 2);
   }
+
+  /** The profile header moves the pages while another finger touches a list in them. */
+  @Test
+  public void aTouchOnAListDuringAFakeDragDoesNotBreakTheFakeDrag() {
+    layout(true);
+    assertTrue(pager.beginFakeDrag());
+    send(MotionEvent.ACTION_DOWN, 0);
+    send(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 0, 1);
+    send(MotionEvent.ACTION_POINTER_UP, 0, 1);
+    send(MotionEvent.ACTION_UP, 1);
+    pager.endFakeDrag();
+    assertTrue(!pager.isFakeDragging());
+    swipeToNextPage();
+  }
 }

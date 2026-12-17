@@ -45,6 +45,11 @@ public final class MusicViewPager extends ViewPager {
     int action = event.getActionMasked();
     if (action == MotionEvent.ACTION_DOWN) {
       finger = event.getPointerId(0);
+    } else if (isFakeDragging()) {
+      // ViewPager would end its own drag here and drop the speed tracker the fake drag still
+      // needs: endFakeDrag then failed and the pager ignored every swipe afterwards.
+      finger = NO_FINGER;
+      return false;
     } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
       finger = NO_FINGER;
     } else if (finger == NO_FINGER) {
