@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">På vent: I2P-ruteren kan ikke nås. Sjekk adressen i I2P-innstillingene.</string>
     <string name="i2p_network_choice_note">Torrenter satt til kun I2P eller kun vanlig internett beholder sitt eget nettverk, uansett hvordan blandet modus er satt her.</string>
     <string name="i2p_advanced_settings">Avanserte tunnelinnstillinger</string>
+    <string name="i2p_other_router_app">En annen I2P-ruterapp</string>
     <string name="i2p_inbound_quantity">Innkommende tunneler</string>
     <string name="i2p_inbound_quantity_summary">Antall innkommende tunneler [1-16] (flere = mer anonymt, tregere)</string>
     <string name="i2p_outbound_quantity">Utgående tunneler</string>
