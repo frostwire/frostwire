@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs
@@ -44,6 +45,26 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.update_config(bad, "1.9.0")
 
+    def test_unix_zips_keep_the_exact_signed_executable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in release.ASSETS:
+                (root / name).write_bytes(name.encode())
+            release.package_unix(root)
+            self.assertEqual(len(release.ARCHIVES), 4)
+            for name in release.ARCHIVES:
+                with zipfile.ZipFile(root / name) as archive:
+                    self.assertEqual(archive.namelist(), ["fw"])
+                    self.assertEqual(archive.getinfo("fw").external_attr >> 16, 0o100755)
+                    self.assertEqual(archive.read("fw"), name[:-4].encode())
+            (root / "fw_linux.arm64").write_bytes(b"other")
+            with self.assertRaisesRegex(SystemExit, "Wrong executable"):
+                release.verify_unix(root)
+            with zipfile.ZipFile(root / "fw_linux.arm64.zip", "a") as archive:
+                archive.writestr("extra", b"unexpected")
+            with self.assertRaisesRegex(SystemExit, "Unexpected contents"):
+                release.verify_unix(root)
+
     def test_downloads_must_match_local_signed_files_even_if_checksums_replaced(self):
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder)
@@ -51,13 +72,14 @@ class ReleaseTest(unittest.TestCase):
                 for name in release.ASSETS:
                     (path / name).write_bytes(name.encode())
                 (path / release.CHECKSUMS).write_text(release.checksums(path))
+                release.package_unix(path)
             with self.assertRaises(SystemExit):
                 release.checksums(work)
             fixtures(work)
             def github(action, *args):
                 if action == "view":
                     return json.dumps(dict(isDraft=True, isPrerelease=False,
-                                           assets=[dict(name=n) for n in (*release.ASSETS, release.CHECKSUMS)]))
+                                           assets=[dict(name=n) for n in release.RELEASE_FILES]))
                 self.assertEqual(action, "download")
                 dest = Path(args[-1])
                 fixtures(dest)

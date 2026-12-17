@@ -20,11 +20,15 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "frostwire/frostwire"
 ASSETS = ("fw.exe", "fw_macos.arm64", "fw_macos.x86_64", "fw_linux.arm64", "fw_linux.x86_64")
 CHECKSUMS = "SHA256SUMS.txt"
+ARCHIVES = tuple(name + ".zip" for name in ASSETS if name != "fw.exe")
+ZIP_CHECKSUMS = "ZIP_SHA256SUMS.txt"
+RELEASE_FILES = (*ASSETS, CHECKSUMS, *ARCHIVES, ZIP_CHECKSUMS)
 DOWNLOADS = "https://www.frostwire.com/downloads"
 SITE = "https://public-api.wordpress.com/rest/v1.1/sites/2359367/"
 POSTS = SITE + "posts/"
@@ -89,14 +93,39 @@ def notes(version, changelog, article, preview=False):
     return title, markdown, blog
 
 
-def checksums(folder):
+def checksums(folder, names=ASSETS):
     lines = []
-    for name in ASSETS:
+    for name in names:
         path = folder / name
         require(path.is_file() and not path.is_symlink() and path.stat().st_size > 0, f"Missing {name}")
         with path.open("rb") as stream:
             lines.append(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {name}\n")
     return "".join(lines)
+
+
+def package_unix(folder):
+    """Wrap signed binaries without changing the bytes used by fw update."""
+    for name in ARCHIVES:
+        info = zipfile.ZipInfo("fw")
+        info.create_system = 3
+        info.external_attr = 0o100755 << 16
+        info.compress_type = zipfile.ZIP_DEFLATED
+        with zipfile.ZipFile(folder / name, "x") as archive:
+            archive.writestr(info, (folder / name.removesuffix(".zip")).read_bytes())
+    verify_unix(folder)
+    (folder / ZIP_CHECKSUMS).write_text(checksums(folder, ARCHIVES))
+
+
+def verify_unix(folder):
+    for name in ARCHIVES:
+        binary = folder / name.removesuffix(".zip")
+        with zipfile.ZipFile(folder / name) as archive:
+            require(archive.namelist() == ["fw"], f"Unexpected contents of {name}")
+            info = archive.getinfo("fw")
+            require(info.create_system == 3 and info.external_attr >> 16 == 0o100755,
+                    f"Invalid fw executable permissions in {name}")
+            require(info.file_size == binary.stat().st_size and archive.read(info) == binary.read_bytes(),
+                    f"Wrong executable in {name}")
 
 
 def verify_run(data, tag, sha):
@@ -119,21 +148,26 @@ def draft(work, tag, title, run_id, sha):
             (dist / asset).chmod(0o755)
         print(run("bash", "scripts/sign-release.sh", dist))
         (dist / CHECKSUMS).write_text(checksums(dist))
-        shutil.copyfile(dist / CHECKSUMS, work / CHECKSUMS)
+        package_unix(dist)
+        for manifest in (CHECKSUMS, ZIP_CHECKSUMS):
+            shutil.copyfile(dist / manifest, work / manifest)
         print(gh("create", tag, "--draft", "--verify-tag", "--latest=false", "--title", title,
-                 "--notes-file", work / "release.md", *(dist / name for name in (*ASSETS, CHECKSUMS))))
+                 "--notes-file", work / "release.md", *(dist / name for name in RELEASE_FILES)))
 
 
 def verify_files(work, tag, public):
     details = json.loads(gh("view", tag, "--json", "isDraft,isPrerelease,assets"))
     require(details["isDraft"] != public and not details["isPrerelease"], "Unexpected publication state")
-    require(sorted(a["name"] for a in details["assets"]) == sorted((*ASSETS, CHECKSUMS)),
+    require(sorted(a["name"] for a in details["assets"]) == sorted(RELEASE_FILES),
             "Unexpected release files")
     with tempfile.TemporaryDirectory(dir=work) as temp:
         gh("download", tag, "--dir", temp)
         files = Path(temp)
         require(checksums(files) == (files / CHECKSUMS).read_text() == (work / CHECKSUMS).read_text(),
                 "Downloads differ from signed files")
+        require(checksums(files, ARCHIVES) == (files / ZIP_CHECKSUMS).read_text() == (work / ZIP_CHECKSUMS).read_text(),
+                "ZIP downloads differ from local archives")
+        verify_unix(files)
 
 
 def update_config(source, version):
