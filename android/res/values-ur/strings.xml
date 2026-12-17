@@ -520,6 +520,7 @@
     <string name="network_hold_bridge">روکا ہوا: I2P راؤٹر تک رسائی نہیں ہو رہی۔ I2P کی ترتیبات میں اس کا پتہ چیک کریں۔</string>
     <string name="i2p_network_choice_note">«صرف I2P» یا «صرف عام انٹرنیٹ» پر سیٹ ٹورینٹس اپنا نیٹ ورک برقرار رکھتے ہیں، چاہے یہاں مخلوط موڈ کیسا بھی سیٹ ہو۔</string>
     <string name="i2p_advanced_settings">ٹنلز کی اعلیٰ ترتیبات</string>
+    <string name="i2p_other_router_app">کوئی دوسری I2P راؤٹر ایپ</string>
     <string name="i2p_inbound_quantity">آنے والی ٹنلز</string>
     <string name="i2p_inbound_quantity_summary">آنے والی ٹنلز کی تعداد [1-16] (زیادہ = زیادہ گمنام، سست)</string>
     <string name="i2p_outbound_quantity">جانے والی ٹنلز</string>
