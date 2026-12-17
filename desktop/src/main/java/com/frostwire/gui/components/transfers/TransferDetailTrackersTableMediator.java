@@ -38,6 +38,12 @@ public class TransferDetailTrackersTableMediator
   }
 
   @Override
+  protected void setDefaultRenderers() {
+    super.setDefaultRenderers();
+    TransferDetailTrackersDataLine.installStatusRenderer();
+  }
+
+  @Override
   protected void updateSplashScreen() {}
 
   @Override

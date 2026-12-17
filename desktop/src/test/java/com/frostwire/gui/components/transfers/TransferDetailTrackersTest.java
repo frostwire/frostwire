@@ -31,7 +31,11 @@ import com.frostwire.jlibtorrent.TorrentStatus;
 import com.frostwire.jlibtorrent.swig.peer_info;
 import com.frostwire.jlibtorrent.swig.torrent_flags_t;
 import com.frostwire.jlibtorrent.swig.torrent_status;
+import com.limegroup.gnutella.gui.I18n;
+import java.awt.Color;
 import java.util.List;
+import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -41,6 +45,28 @@ import org.junit.jupiter.api.Test;
  * cases and peer-source counting.
  */
 class TransferDetailTrackersTest {
+
+  @Test
+  void trackerStatusKeepsSortableLabelsAndReusesThemedBadges() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          TransferDetailTrackersDataLine.installStatusRenderer();
+          var line = new TransferDetailTrackersDataLine();
+          var renderer = line.getColumn(1).getCellRenderer();
+          JTable table = new JTable(1, 2);
+          for (Color background : new Color[] {Color.WHITE, Color.DARK_GRAY}) {
+            table.setBackground(background);
+            for (boolean active : new boolean[] {true, false}) {
+              line.initialize(new TrackerItemHolder(0, active, 0, 0, 0, "DHT"));
+              Object label = line.getValueAt(1);
+              assertEquals(active ? I18n.tr("Active") : I18n.tr("Inactive"), label);
+              var cell = renderer.getTableCellRendererComponent(table, label, !active, false, 0, 1);
+              Color ink = cell.getForeground();
+              assertEquals(active, ink.getGreen() > ink.getBlue());
+            }
+          }
+        });
+  }
 
   private static final class ManagedStatus implements AutoCloseable {
     final torrent_status raw;

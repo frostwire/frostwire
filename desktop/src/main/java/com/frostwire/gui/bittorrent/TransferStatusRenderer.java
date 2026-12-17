@@ -9,7 +9,7 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableCellRenderer;
 
 /** A single reusable renderer. The column keeps its localized strings for sorting and filtering. */
-final class TransferStatusRenderer extends DefaultTableCellRenderer {
+public final class TransferStatusRenderer extends DefaultTableCellRenderer {
   private record Palette(Color fill, Color ink) {}
 
   private enum Tone {
@@ -42,6 +42,16 @@ final class TransferStatusRenderer extends DefaultTableCellRenderer {
 
   private final Map<String, Tone> tones = new HashMap<>();
   private Palette palette;
+
+  /**
+   * Use the same badges for localized tracker states without converting them to transfer states.
+   */
+  public static TransferStatusRenderer forTrackers(String active, String inactive) {
+    TransferStatusRenderer renderer = new TransferStatusRenderer(Map.of());
+    renderer.tones.put(active, Tone.GREEN);
+    renderer.tones.put(inactive, Tone.GRAY);
+    return renderer;
+  }
 
   TransferStatusRenderer(Map<TransferState, String> labels) {
     setHorizontalAlignment(CENTER);

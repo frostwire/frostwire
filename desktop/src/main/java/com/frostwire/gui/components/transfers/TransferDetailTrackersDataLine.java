@@ -19,6 +19,7 @@
 
 package com.frostwire.gui.components.transfers;
 
+import com.frostwire.gui.bittorrent.TransferStatusRenderer;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.tables.AbstractDataLine;
 import com.limegroup.gnutella.gui.tables.LimeTableColumn;
@@ -29,6 +30,13 @@ import com.limegroup.gnutella.gui.tables.SizeHolder;
  */
 public final class TransferDetailTrackersDataLine
     extends AbstractDataLine<TransferDetailTrackers.TrackerItemHolder> {
+  private static final String ACTIVE = I18n.tr("Active");
+  private static final String INACTIVE = I18n.tr("Inactive");
+
+  static void installStatusRenderer() {
+    columns[STATUS_COLUMN_ID].setCellRenderer(TransferStatusRenderer.forTrackers(ACTIVE, INACTIVE));
+  }
+
   private static final int URL_COLUMN_ID = 0;
   private static final int STATUS_COLUMN_ID = 1;
   private static final int SEEDS_COLUMN_ID = 2;
@@ -88,7 +96,7 @@ public final class TransferDetailTrackersDataLine
       case URL_COLUMN_ID:
         return holder.url;
       case STATUS_COLUMN_ID:
-        return holder.isActive ? I18n.tr("Active") : I18n.tr("Inactive");
+        return holder.isActive ? ACTIVE : INACTIVE;
       case SEEDS_COLUMN_ID:
         return holder.seeds;
       case PEERS_COLUMN_ID:
