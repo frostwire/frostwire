@@ -33,6 +33,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
@@ -87,15 +88,15 @@ final class SpeedGraph extends JComponent {
     setPreferredSize(new Dimension(520, 220));
     setMinimumSize(new Dimension(280, 160));
     setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-    repaintTimer =
-        new Timer(
-            1000,
-            e -> {
-              if (isShowing()) {
-                repaint();
-              }
-            });
-    repaintTimer.setRepeats(true);
+    repaintTimer = new Timer(1000, e -> repaint());
+    // CardLayout keeps hidden cards displayable. Stop waking the EDT until this card is shown.
+    addHierarchyListener(
+        e -> {
+          if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+            if (isShowing()) repaintTimer.start();
+            else repaintTimer.stop();
+          }
+        });
     MouseAdapter mouse = new GraphMouse();
     addMouseListener(mouse);
     addMouseMotionListener(mouse);
@@ -163,16 +164,8 @@ final class SpeedGraph extends JComponent {
     return history == null ? -1 : history.oldestMillis();
   }
 
-  @Override
-  public void addNotify() {
-    super.addNotify();
-    repaintTimer.start();
-  }
-
-  @Override
-  public void removeNotify() {
-    repaintTimer.stop();
-    super.removeNotify();
+  boolean isRefreshRunning() {
+    return repaintTimer.isRunning();
   }
 
   @Override

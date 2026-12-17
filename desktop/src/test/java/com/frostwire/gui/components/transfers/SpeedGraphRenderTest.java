@@ -25,6 +25,7 @@ import java.io.File;
 import java.util.TimeZone;
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -33,6 +34,27 @@ import org.junit.jupiter.api.Test;
  * the {@code speedGraph.pngDir} system property) for a visual check of the 7 day view.
  */
 class SpeedGraphRenderTest {
+  @Test
+  void hiddenDetailCardStopsItsRefreshTimer() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          JPanel card = new JPanel();
+          SpeedGraph graph = new SpeedGraph();
+          card.add(graph);
+          card.addNotify();
+          try {
+            assertTrue(graph.isRefreshRunning());
+            card.setVisible(false);
+            assertFalse(graph.isRefreshRunning());
+            card.setVisible(true);
+            assertTrue(graph.isRefreshRunning());
+          } finally {
+            card.removeNotify();
+          }
+          assertFalse(graph.isRefreshRunning());
+        });
+  }
+
   private static final long SLOT = TransferSpeedHistory.SAMPLE_MILLIS;
   private static final long HOUR = 3_600_000L;
   private static final long END = 1_800_000_000_000L - (1_800_000_000_000L % SLOT);

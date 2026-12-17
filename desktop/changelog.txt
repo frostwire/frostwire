@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:The transfer speed graph stops its refresh timer while hidden, reducing idle work on the UI thread.
    - update:Transfer Details now uses the Transfers list’s color-coded status badges for active and inactive trackers, DHT, LSD and PEX.
    - update:Transfer status badges distinguish downloads, seeding, paused transfers, waiting for I2P and errors while keeping the translated status text.
    - update:Progress bars reuse percentage labels and skip redundant painting on queued and completed transfers.
