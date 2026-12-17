@@ -48,14 +48,6 @@ import net.miginfocom.swing.MigLayout;
  * @author aldenml
  */
 public final class ApplicationHeader extends JPanel {
-  /*
-   * The property to store the selected icon in.
-   */
-  private static final String SELECTED_ICON = "SELECTED_ICON";
-
-  /** The property to store the unselected icon in. */
-  private static final String DESELECTED_ICON = "DESELECTED_ICON";
-
   private static final String CLOUD_SEARCH_FIELD = "cloud_search_field";
   private static final String LIBRARY_SEARCH_FIELD = "library_search_field";
 
@@ -75,14 +67,18 @@ public final class ApplicationHeader extends JPanel {
   private JPanel tabButtonContainer;
 
   ApplicationHeader(Map<Tabs, Tab> tabs) {
-    setMinimumSize(new Dimension(1000, 54));
-    setLayout(new MigLayout("ins 0 0 0 10, ay 50%, filly,", "[][][grow]", "[top, pref!]"));
+    setMinimumSize(new Dimension(1000, 62));
+    setLayout(new MigLayout("ins 0 8 0 16, ay 50%, filly,", "[][][grow]", "[center, pref!]"));
 
     // Setup the program logo
-    JPanel logoPanelContainer = new JPanel();
+    JPanel logoPanelContainer = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
     logoPanelContainer.setOpaque(false);
     logoPanelContainer.add(new LogoPanel());
-    add(logoPanelContainer, "");
+    JLabel wordmark = new JLabel("FrostWire");
+    wordmark.setFont(wordmark.getFont().deriveFont(Font.BOLD, 18f));
+    wordmark.setForeground(Color.WHITE);
+    logoPanelContainer.add(wordmark);
+    add(logoPanelContainer, "gapright 10");
 
     // Placeholder for tab buttons - will be replaced with actual buttons in deferred initialization
     tabButtonContainer = new JPanel(new MigLayout("insets 0, gap 0"));
@@ -140,7 +136,7 @@ public final class ApplicationHeader extends JPanel {
     field.putClientProperty("promptForeground", new Color(0x596F80));
     field.setMargin(new Insets(0, 7, 0, 7));
     // Nimbus and FlatLaf supply different insets. Leave large fonts room to grow.
-    int padding = Math.max(0, (34 - field.getPreferredSize().height) / 2);
+    int padding = Math.max(0, (38 - field.getPreferredSize().height) / 2);
     field.setMargin(new Insets(padding, 7, padding, 7));
     field.setMaximumSize(new Dimension(Integer.MAX_VALUE, field.getPreferredSize().height));
   }
@@ -187,9 +183,9 @@ public final class ApplicationHeader extends JPanel {
       if (tabs.get(t) == null || !t.isEnabled()) {
         continue;
       }
-      AbstractButton button = createTabButton(tabs.get(t));
+      AbstractButton button = createTabButton(t, tabs.get(t));
       // Defer font loading to avoid EDT violation
-      SwingUtilities.invokeLater(() -> button.setFont(PlatformFonts.sansSerif(Font.BOLD, 11)));
+      SwingUtilities.invokeLater(() -> button.setFont(PlatformFonts.sansSerif(Font.BOLD, 12)));
       button.addActionListener(
           new ActionListener() {
             @Override
@@ -271,15 +267,19 @@ public final class ApplicationHeader extends JPanel {
     }
   }
 
-  private static final Color ACTIVE_TAB = new Color(255, 255, 255, 32);
+  private static final Color ACTIVE_TAB = new Color(0x305470);
+  private static final Color ACTIVE_TAB_DARK = new Color(0x2F3B47);
   private static final Color HOVER_TAB = new Color(255, 255, 255, 18);
   private static final Color PRESSED_TAB = new Color(0, 0, 0, 44);
   private static final Color TAB_ACCENT = new Color(0x77DFFF);
 
-  private AbstractButton createTabButton(Tab t) {
-    Icon icon = t.getIcon();
-    Icon disabledIcon = null;
-    Icon rolloverIcon = null;
+  private AbstractButton createTabButton(Tabs key, Tab t) {
+    DesktopGlyph glyph =
+        switch (key) {
+          case SEARCH, SEARCH_TRANSFERS -> DesktopGlyph.SEARCH;
+          case TRANSFERS -> DesktopGlyph.TRANSFERS;
+          case LIBRARY -> DesktopGlyph.LIBRARY;
+        };
     final JRadioButton button =
         new JRadioButton(I18n.tr(t.getTitle())) {
           protected void paintComponent(Graphics g) {
@@ -290,7 +290,10 @@ public final class ApplicationHeader extends JPanel {
               g.setColor(PRESSED_TAB);
               g.fillRect(0, 0, w, h);
             } else if (isSelected() || model.isRollover()) {
-              g.setColor(isSelected() ? ACTIVE_TAB : HOVER_TAB);
+              g.setColor(
+                  !isSelected()
+                      ? HOVER_TAB
+                      : ThemeMediator.isDarkLafThemeOn() ? ACTIVE_TAB_DARK : ACTIVE_TAB);
               g.fillRect(0, 0, w, h);
             }
             if (isSelected()) {
@@ -305,17 +308,11 @@ public final class ApplicationHeader extends JPanel {
           }
         };
     button.putClientProperty("tab", t);
-    button.putClientProperty(SELECTED_ICON, icon);
-    if (icon != null) {
-      disabledIcon = icon; // ImageManipulator.darken(icon);
-      rolloverIcon = icon; // ImageManipulator.brighten(icon);
-    }
-    button.putClientProperty(DESELECTED_ICON, disabledIcon);
-    button.setIcon(disabledIcon);
-    button.setPressedIcon(rolloverIcon);
-    button.setSelectedIcon(disabledIcon);
-    button.setRolloverIcon(rolloverIcon);
-    button.setRolloverSelectedIcon(rolloverIcon);
+    button.setIcon(glyph.navigation(false));
+    button.setSelectedIcon(glyph.navigation(true));
+    button.setRolloverIcon(glyph.navigation(true));
+    button.setPressedIcon(glyph.navigation(true));
+    button.setIconTextGap(3);
     button.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
     button.setRolloverEnabled(true);
     button.setBorderPainted(false);
@@ -328,7 +325,7 @@ public final class ApplicationHeader extends JPanel {
     button.setVerticalTextPosition(SwingConstants.BOTTOM);
     button.setHorizontalAlignment(SwingConstants.CENTER);
     button.setForeground(ThemeMediator.TAB_BUTTON_FOREGROUND_COLOR);
-    Dimension buttonDim = new Dimension(76, 55);
+    Dimension buttonDim = new Dimension(92, 62);
     button.setPreferredSize(buttonDim);
     button.setMinimumSize(buttonDim);
     button.setMaximumSize(buttonDim);
@@ -425,6 +422,7 @@ public final class ApplicationHeader extends JPanel {
    * before the main window is built: reading them from the jar on the EDT froze the window.
    */
   public static void preloadImages() {
+    DesktopGlyph.preload();
     for (String name : THEME_IMAGES) {
       try {
         ResourceManager.getThemeImage(name);

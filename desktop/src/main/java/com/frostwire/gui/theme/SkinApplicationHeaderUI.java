@@ -47,8 +47,8 @@ public final class SkinApplicationHeaderUI extends BasicPanelUI {
     return new SkinApplicationHeaderUI();
   }
 
-  private static final Color BLUE = new Color(0x27577C);
-  private static final Color CHARCOAL = new Color(0x232D37);
+  private static final Color BLUE = new Color(0x123C5C);
+  private static final Color CHARCOAL = new Color(0x111F2D);
 
   @Override
   public void update(Graphics g, JComponent c) {
