@@ -21,8 +21,11 @@ package com.limegroup.gnutella.gui.options.panes;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.SessionLimits;
 import com.frostwire.gui.theme.PlatformFonts;
+import com.limegroup.gnutella.gui.GUIUtils;
+import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.LabeledComponent;
+import com.limegroup.gnutella.gui.MultiLineLabel;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.*;
 import java.text.NumberFormat;
@@ -39,14 +42,16 @@ public final class TorrentGlobalSpeedPaneItem extends AbstractPaneItem {
   private static final String DESCRIPTION_DOWNLOAD_SPEED =
       I18n.tr(
           "Set the Maximum BitTorrent transfer speeds in KB/s.\nTip: Use your keyboard arrows for more precision");
+
+  /** The wrap width of the upload note, the same as the page description's. */
+  private static final int DESCRIPTION_WIDTH = 415;
+
   private static final int MAX_SLIDER_VALUE = (100 * 1024) + 1;
   private static final String DESCRIPTION_UPLOAD_SPEED =
-      "<html>"
-          + I18n.tr("Set the Maximum BitTorrent upload speed in KB/s.")
-          + "<p>"
+      I18n.tr("Set the Maximum BitTorrent upload speed in KB/s.")
+          + "\n"
           + I18n.tr(
-              "Note: Too low upload speeds (leeching) could be penalized by some trackers, resulting in slower downloads.")
-          + "</p></html>";
+              "Note: Too low upload speeds (leeching) could be penalized by some trackers, resulting in slower downloads.");
   private final JLabel DOWNLOAD_SLIDER_LABEL = new JLabel();
   private final JLabel UPLOAD_SLIDER_LABEL = new JLabel();
 
@@ -101,7 +106,10 @@ public final class TorrentGlobalSpeedPaneItem extends AbstractPaneItem {
             UPLOAD_SLIDER_LABEL,
             LabeledComponent.LEFT_GLUE,
             LabeledComponent.LEFT);
-    JLabel DESCRIPTION_UPLOAD_SPEED_LABEL = new JLabel(DESCRIPTION_UPLOAD_SPEED);
+    // Wraps like the page description: a one-line HTML label made the page wider than the dialog.
+    JComponent DESCRIPTION_UPLOAD_SPEED_LABEL =
+        new MultiLineLabel(DESCRIPTION_UPLOAD_SPEED, DESCRIPTION_WIDTH, true /* resizable */);
+    GUIUtils.restrictSize(DESCRIPTION_UPLOAD_SPEED_LABEL, SizePolicy.RESTRICT_HEIGHT);
     //
     add(DESCRIPTION_UPLOAD_SPEED_LABEL);
     add(UPLOAD_SLIDER);

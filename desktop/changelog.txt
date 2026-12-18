@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Options, BitTorrent, Advanced fits the default window width: the upload speed note wraps instead of forcing a horizontal scroll bar
    - fix:Search results no longer show an empty band above the table while Search tools are hidden
    - update:Telluride 53, the engine that finds the videos behind links: when a video website refuses the end of a stream, the download switches to a stream that finishes instead of failing, and saved video sessions expire after six hours so an old one no longer breaks a download
    - update:Menus use consistent hover highlights, more readable shortcuts and clearer separators. Fixed missing check marks and submenu text in macOS popups.

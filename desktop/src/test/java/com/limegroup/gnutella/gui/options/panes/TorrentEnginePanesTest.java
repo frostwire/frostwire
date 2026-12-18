@@ -203,4 +203,30 @@ class TorrentEnginePanesTest {
     }
     assertEquals(3, BTEngine.getInstance().sessionLimits().maxActiveDownloads());
   }
+
+  /**
+   * The page fits the right side of the Options window at its default 1110 px width (the tree takes
+   * about 260 px), so the sliders never need a horizontal scroll bar.
+   */
+  @Test
+  void theSpeedPageFitsTheDefaultOptionsWindowWidth() throws Exception {
+    PaneSupport.onEdt(
+        () -> {
+          TorrentGlobalSpeedPaneItem pane = new TorrentGlobalSpeedPaneItem();
+          java.awt.Container page = pane.getContainer();
+          StringBuilder widths = new StringBuilder();
+          for (java.awt.Component c : PaneSupport.all(page, javax.swing.JComponent.class)) {
+            if (c.getPreferredSize().width > 600) {
+              widths
+                  .append(c.getClass().getSimpleName())
+                  .append('=')
+                  .append(c.getPreferredSize().width)
+                  .append(' ');
+            }
+          }
+          assertTrue(
+              page.getPreferredSize().width <= 600,
+              "preferred width " + page.getPreferredSize().width + "; wide parts: " + widths);
+        });
+  }
 }
