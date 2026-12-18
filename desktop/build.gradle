@@ -304,10 +304,8 @@ application {
 // and uses whatever binary is already there. -PskipTelluride skips it.
 def tellurideRs = file("${projectDir}/../telluride")
 def tellurideLauncher = {
-    def os = OperatingSystem.current()
-    def arch = System.getProperty("os.arch") in ["aarch64", "arm64"] ? "arm64" : "x86_64"
-    if (os.isWindows()) return file("${projectDir}/../telluride/telluride.exe")
-    return file("${projectDir}/../telluride/telluride_${os.isMacOsX() ? 'macos' : 'linux'}.${arch}")
+    // Plain telluride (telluride.exe on Windows), the name every installer uses too.
+    return file("${projectDir}/../telluride/telluride${OperatingSystem.current().isWindows() ? '.exe' : ''}")
 }
 def cargoPath = {
     def exe = OperatingSystem.current().isWindows() ? "cargo.exe" : "cargo"
@@ -345,6 +343,8 @@ tasks.register('buildTelluride', Copy) {
     description = 'Builds the Telluride Rust binary (../telluride) and installs it for ./gradlew run.'
     dependsOn 'cargoBuildTelluride'
     onlyIf { tellurideBuildable() }
+    // The installed name is an input, so a renamed launcher is copied again without a rebuild.
+    inputs.property('launcherName', tellurideLauncher().name)
     from(tellurideBuilt)
     into(provider { tellurideLauncher().parentFile })
     rename { tellurideLauncher().name }
@@ -1308,6 +1308,7 @@ test {
         includeTestsMatching "com.frostwire.gui.library.*"
         includeTestsMatching "com.limegroup.gnutella.gui.dnd.*"
         includeTestsMatching "com.limegroup.gnutella.util.URIUtilsTest"
+        includeTestsMatching "com.limegroup.gnutella.util.FrostWireUtilsTellurideTest"
         includeTestsMatching "com.limegroup.gnutella.gui.actions.*"
         includeTestsMatching "com.limegroup.gnutella.gui.menu.*"
         includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailDataLinesTest"

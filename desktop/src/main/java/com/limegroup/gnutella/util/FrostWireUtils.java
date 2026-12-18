@@ -171,58 +171,59 @@ public final class FrostWireUtils {
   }
 
   /**
+   * The file name of the Telluride program on this OS: {@code telluride.exe} on Windows, {@code
+   * telluride} everywhere else. Installers, the development build and the release archives all use
+   * this one name; the platform is never part of it.
+   *
+   * @return the executable's file name
+   */
+  public static String getTellurideExecutableName() {
+    return OSUtils.isWindows() ? "telluride.exe" : "telluride";
+  }
+
+  /**
    * Determines the path of the telluride launcher relative to FrostWire and returns the
    * corresponding File object. It should determine it regardless of running from source or from a
    * binary distribution.
    */
   public static File getTellurideLauncherFile() {
+    String executableName = getTellurideExecutableName();
     boolean isRelease =
         !FrostWireUtils.getFrostWireJarPath()
             .contains("frostwire" + File.separatorChar + "desktop");
     if (isRelease) {
       if (OSUtils.isWindows()) {
         // Should be on the same folder as frostwire.exe
-        return new File("telluride.exe");
+        return new File(executableName);
       } else if (OSUtils.isAnyMac()) {
-        String javaHome = System.getProperty("java.home");
-
-        // System.out.println("FrostWireUtils.getTellurideLauncherFile(): java.home -> " +
-        // javaHome);
-        // FrostWireUtils.getTellurideLauncherFile(): java.home ->
-        // /Path/To/FrostWire.app/Contents/PlugIns/jre/Contents/Home
-        File f = new File(javaHome).getAbsoluteFile();
+        // java.home is /Path/To/FrostWire.app/Contents/PlugIns/jre/Contents/Home
+        File f = new File(System.getProperty("java.home")).getAbsoluteFile();
         f = f.getParentFile(); // Contents
         f = f.getParentFile(); // jre
         f = f.getParentFile(); // PlugIns
         f = f.getParentFile(); // Contents
-        return new File(
-            f, "MacOS" + File.separator + "telluride_macos." + OSUtils.getMacOSArchitecture());
+        return new File(f, "MacOS" + File.separator + executableName);
       } else if (OSUtils.isLinux()) {
-        String executable_name = "telluride_linux." + OSUtils.getMacOSArchitecture();
-        File candidate1 = new File("/usr/lib/frostwire", executable_name);
+        File candidate1 = new File("/usr/lib/frostwire", executableName);
         if (candidate1.exists()) {
           return candidate1;
         }
         // maybe running from extracted .tar.gz installer
-        File candidate2 = new File(executable_name);
+        File candidate2 = new File(executableName);
         if (candidate2.exists()) {
           return candidate2;
         }
       }
     } else {
-      // running from gradlew
+      // running from gradlew: buildTelluride copies the program into the telluride submodule
       String pathPrefix =
           getDevelopmentFrostWireDesktopFolderPath()
               + File.separatorChar
               + ".."
               + File.separatorChar
               + "telluride";
-      if (OSUtils.isWindows()) {
-        return new File(pathPrefix, "telluride.exe");
-      } else if (OSUtils.isAnyMac()) {
-        return new File(pathPrefix, "telluride_macos." + OSUtils.getMacOSArchitecture());
-      } else if (OSUtils.isLinux()) {
-        return new File(pathPrefix, "telluride_linux." + OSUtils.getMacOSArchitecture());
+      if (OSUtils.isWindows() || OSUtils.isAnyMac() || OSUtils.isLinux()) {
+        return new File(pathPrefix, executableName);
       }
     }
     return null;
