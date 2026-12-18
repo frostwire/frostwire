@@ -235,12 +235,13 @@ public final class TransferDetailGeneral extends JPanel
     // A horizontal scrollbar remains available for very narrow windows or long translations.
     JPanel body = new JPanel(new MigLayout("insets 0, gap 0, wrap 1", "[min:min,grow,fill]"));
     body.setBackground(surface);
-    body.add(upperPanel);
     body.add(transferPanel);
     body.add(actions);
     body.add(lowerPanel);
     JScrollPane scrollPane = new JScrollPane(body);
     scrollPane.setBorder(BorderFactory.createEmptyBorder());
+    // The name, status and progress bar stay put above the scroll pane; only the body scrolls.
+    add(upperPanel, BorderLayout.NORTH);
     add(scrollPane, BorderLayout.CENTER);
     JScrollBar verticalScrollBar = scrollPane.getVerticalScrollBar();
     if (verticalScrollBar != null) {

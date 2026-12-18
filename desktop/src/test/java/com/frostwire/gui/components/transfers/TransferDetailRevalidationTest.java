@@ -10,6 +10,7 @@ package com.frostwire.gui.components.transfers;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.nio.file.Files;
@@ -40,7 +41,9 @@ class TransferDetailRevalidationTest {
           var panel = new TransferDetailGeneral();
           panel.setSize(900, 600);
           layoutTree(panel);
-          var viewport = ((JScrollPane) panel.getComponent(0)).getViewport();
+          var layout = (BorderLayout) panel.getLayout();
+          var viewport =
+              ((JScrollPane) layout.getLayoutComponent(BorderLayout.CENTER)).getViewport();
           assertTrue(viewport.getViewSize().width <= viewport.getExtentSize().width);
           Component graph = findGraph(panel);
           var bounds =

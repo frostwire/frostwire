@@ -1336,6 +1336,7 @@ test {
         includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailFilesProgressTest"
         includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailFilesSelectionTest"
         includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailRevalidationTest"
+        includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailGeneralFixedTitleTest"
         includeTestsMatching "com.frostwire.gui.components.transfers.PiecePriorityMenuTest"
         includeTestsMatching "com.frostwire.gui.components.slides.*"
         includeTestsMatching "com.limegroup.gnutella.gui.util.CoalescingGateTest"
