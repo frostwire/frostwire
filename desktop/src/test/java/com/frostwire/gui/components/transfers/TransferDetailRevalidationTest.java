@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
  * ask for a layout: each request invalidates the hierarchy up to the main window, whose next
  * validate pass re-lays out every tab (frostwire/frostwire#1342).
  *
- * <p>Check the graph bounds on the real panel and the refresh paths in source. The behavior of
- * the labels themselves is covered by SizeStableLabelTest.
+ * <p>Check the graph bounds on the real panel and the refresh paths in source. The behavior of the
+ * labels themselves is covered by SizeStableLabelTest.
  */
 class TransferDetailRevalidationTest {
 

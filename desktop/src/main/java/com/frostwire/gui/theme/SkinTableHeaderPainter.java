@@ -56,8 +56,11 @@ public final class SkinTableHeaderPainter extends AbstractSkinPainter {
 
   /** The table header states with a registered painter. */
   public enum State {
+    /** A header cell at rest, painted with the table header background. */
     Enabled,
+    /** A header cell under the pointer, painted with the hover color. */
     MouseOver,
+    /** A header cell being clicked, painted with the pressed color. */
     Pressed
   }
 }
