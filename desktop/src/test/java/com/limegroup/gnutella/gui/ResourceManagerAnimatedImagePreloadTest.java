@@ -337,6 +337,25 @@ class ResourceManagerAnimatedImagePreloadTest {
         "NamedMediaType no longer asks for lime: update the preload list");
   }
 
+  /** The Actions renderer needs all four images before the first search table is built (#1715). */
+  @Test
+  void searchResultActionIconsArePreloadedOffTheEdt() {
+    List<String> icons =
+        List.of(
+            "search_result_play_over",
+            "search_result_download_over",
+            "search_result_details_over",
+            "search_result_browse_over");
+    icons.forEach(ResourceManager::forgetThemeImage);
+
+    assertFalse(javax.swing.SwingUtilities.isEventDispatchThread());
+    ResourceManager.preloadStartupThemeImages();
+
+    for (String name : icons) {
+      assertTrue(ResourceManager.isThemeImageCached(name), name + " was not preloaded");
+    }
+  }
+
   private static String sourceWithoutWhitespace(String guiRelativePath) throws IOException {
     return Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/", guiRelativePath))
         .replaceAll("\\s+", "");
