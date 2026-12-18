@@ -50,6 +50,8 @@ fn bad_values_and_unknown_keys_are_refused() {
         ("i2p.default_network", "tor"),
         ("i2p.router", "tor"),
         ("i2p.reseed", "maybe"),
+        ("i2p.share", "unlimited"),
+        ("i2p.share", "lots"),
     ] {
         assert_eq!(
             s.set(k, v).unwrap_err().code,

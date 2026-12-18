@@ -147,6 +147,25 @@
             "string",
             "null"
           ]
+        },
+        "public_address": {
+          "description": "Where other routers can dial it, once it knows; `None` behind a NAT it cannot open.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transit_tunnels": {
+          "description": "Tunnels of other I2P users that pass through it now.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "transit_bytes": {
+          "description": "Bytes of other users' traffic it has passed on since it started.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
         }
       },
       "required": [
@@ -154,7 +173,9 @@
         "peers",
         "known_routers",
         "inbound_tunnels",
-        "outbound_tunnels"
+        "outbound_tunnels",
+        "transit_tunnels",
+        "transit_bytes"
       ]
     },
     "Phase": {

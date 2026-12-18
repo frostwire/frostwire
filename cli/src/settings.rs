@@ -24,6 +24,14 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// What the built-in I2P router gives to other users' tunnels unless `i2p.share` says otherwise:
+/// 64 KiB/s each way.
+///
+/// ```
+/// assert_eq!(frostwire::settings::DEFAULT_I2P_SHARE, 64 * 1024);
+/// ```
+pub const DEFAULT_I2P_SHARE: u64 = 64 * 1024;
+
 /// I2P settings: which router FrostWire uses, and how to reach one it does not run itself.
 ///
 /// ```
@@ -42,6 +50,10 @@ pub struct I2pSettings {
     /// Whether the built-in router may fetch its first routers over HTTPS when it knows too
     /// few. Without it, a new router finds nobody.
     pub reseed: bool,
+    /// Bytes per second, each way, that the built-in router gives to tunnels of other I2P
+    /// users, which is how the network stays up. 0 gives none; below 12 KiB/s the network
+    /// uses it for nothing.
+    pub share: u64,
     /// The external router's SAM bridge host.
     pub host: String,
     /// The external router's SAM bridge port (7656 on a stock router).
@@ -58,6 +70,7 @@ impl Default for I2pSettings {
             enabled: false,
             router: crate::router::RouterKind::Builtin,
             reseed: true,
+            share: DEFAULT_I2P_SHARE,
             host: "127.0.0.1".to_string(),
             port: 7656,
             allow_mixed: true,
@@ -240,7 +253,7 @@ pub struct Key {
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 20] = [
+pub const KEYS: [Key; 21] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -312,6 +325,11 @@ pub const KEYS: [Key; 20] = [
         description: "let the built-in I2P router fetch its first routers over HTTPS",
     },
     Key {
+        name: "i2p.share",
+        kind: "bytes_per_second",
+        description: "bandwidth each way the built-in I2P router gives to other I2P users' tunnels (64K, 0 for none)",
+    },
+    Key {
         name: "i2p.host",
         kind: "string",
         description: "SAM bridge host of the external I2P router",
@@ -346,6 +364,19 @@ pub const KEYS: [Key; 20] = [
 fn unknown_key(key: &str) -> FwError {
     FwError::new(ErrorCode::NotFound, format!("there is no setting `{key}`"))
         .with_hint("list the settings with `fw settings list`")
+}
+
+/// Reads `i2p.share`: a rate such as `64k` or `1m`, or 0 for none. "unlimited" means nothing
+/// here, as a share is always a limit.
+fn parse_share(value: &str) -> Result<u64> {
+    if matches!(
+        value.trim().to_ascii_lowercase().as_str(),
+        "unlimited" | "none"
+    ) {
+        return Err(FwError::invalid(format!("`{value}` is not a rate"))
+            .with_hint("use a rate such as 64k, or 0 to give none"));
+    }
+    parse_size(value)
 }
 
 fn parse_port(value: &str) -> Result<u16> {
@@ -425,6 +456,7 @@ impl Settings {
             "i2p.enabled" => json!(self.i2p.enabled),
             "i2p.router" => json!(self.i2p.router),
             "i2p.reseed" => json!(self.i2p.reseed),
+            "i2p.share" => json!(self.i2p.share),
             "i2p.host" => json!(self.i2p.host),
             "i2p.port" => json!(self.i2p.port),
             "i2p.allow_mixed" => json!(self.i2p.allow_mixed),
@@ -474,6 +506,7 @@ impl Settings {
             "i2p.enabled" => self.i2p.enabled = parse_bool(value)?,
             "i2p.router" => self.i2p.router = crate::router::RouterKind::parse(value)?,
             "i2p.reseed" => self.i2p.reseed = parse_bool(value)?,
+            "i2p.share" => self.i2p.share = parse_share(value)?,
             "i2p.host" => {
                 if value.trim().is_empty() {
                     return Err(FwError::invalid("the I2P host cannot be empty"));

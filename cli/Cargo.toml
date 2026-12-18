@@ -27,7 +27,7 @@ clap = { version = "4.5", features = ["derive", "env", "wrap_help"] }
 dirs = "7"
 flate2 = "1.1"
 getrandom = "0.4.4"
-i2p = { package = "frostwire-i2p", version = "0.1.3" }
+i2p = { package = "frostwire-i2p", version = "0.1.4" }
 icebridge-rs = { version = "0.0.4", features = ["dht"] }
 if-addrs = "0.16.0"
 rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.2.1" }

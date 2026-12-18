@@ -234,7 +234,11 @@ fn a_router_that_cannot_start_says_why_and_is_not_retried_at_once() {
     let file = home.path().join("a-file");
     std::fs::write(&file, "x").unwrap();
     let router = Builtin::new(&file);
-    let on = Want::On { reseed: false };
+    let on = Want::On {
+        reseed: false,
+        share: 0,
+        upnp: false,
+    };
     assert_eq!(router.sync(on), None);
     let failed = router.status();
     assert_eq!(failed.phase, Phase::Failed);
@@ -295,4 +299,65 @@ fn libtorrent_connects_to_the_router_when_it_is_ready() {
     );
     engine.set_router_address(None);
     engine.shutdown();
+}
+
+/// The router shares bandwidth as set, and never asks the home router to open a port while
+/// VPN-Drop protection is on: that would publish the address the VPN hides.
+#[test]
+fn the_router_shares_as_set_and_keeps_upnp_off_behind_a_vpn() {
+    use frostwire::engine::router_want;
+    let mut s = frostwire::settings::Settings::default();
+    s.i2p.enabled = true;
+    s.set("i2p.share", "128k").unwrap();
+    assert_eq!(s.get("i2p.share").unwrap(), serde_json::json!(128 * 1024));
+    let on = |reseed, share, upnp| Want::On {
+        reseed,
+        share,
+        upnp,
+    };
+    assert_eq!(router_want(&s, false), on(true, 128 * 1024, true));
+    s.upnp = false;
+    assert_eq!(router_want(&s, false), on(true, 128 * 1024, false));
+    s.upnp = true;
+    s.vpn_required = true;
+    assert_eq!(router_want(&s, false), on(true, 128 * 1024, false));
+    s.set("i2p.share", "0").unwrap();
+    assert_eq!(router_want(&s, false), on(true, 0, false));
+    s.i2p.router = frostwire::router::RouterKind::External;
+    assert_eq!(router_want(&s, false), Want::Off);
+}
+
+/// Changing what the router should do starts it again with the new settings.
+#[test]
+fn a_router_starts_again_when_its_settings_change() {
+    let home = TestHome::new();
+    let router = Builtin::new(home.path().join("i2p"));
+    let quiet = Want::On {
+        reseed: false,
+        share: 0,
+        upnp: false,
+    };
+    router.sync(quiet);
+    assert_eq!(router.status().phase, Phase::Starting);
+    router.sync(Want::On {
+        reseed: false,
+        share: 64 * 1024,
+        upnp: false,
+    });
+    assert_eq!(
+        router.status().phase,
+        Phase::Starting,
+        "running with the new share"
+    );
+    let status = router.status();
+    assert_eq!(
+        (
+            status.transit_tunnels,
+            status.transit_bytes,
+            status.public_address
+        ),
+        (0, 0, None)
+    );
+    router.sync(Want::Off);
+    assert_eq!(router.status().phase, Phase::Off);
 }

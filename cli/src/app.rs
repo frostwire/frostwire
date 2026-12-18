@@ -2309,6 +2309,16 @@ fn render_router(r: &I2pReport, status: &RouterStatus, style: Style) -> String {
             "\n  {} peers, {} routers known, tunnels {} in and {} out, SAM at {sam}",
             status.peers, status.known_routers, status.inbound_tunnels, status.outbound_tunnels
         );
+        let reach = status.public_address.map_or_else(
+            || "others reach it over links it opens".to_string(),
+            |a| format!("others can dial it at {a}"),
+        );
+        let _ = write!(
+            h,
+            "\n  carries {} tunnels of other users ({} passed on); {reach}",
+            status.transit_tunnels,
+            crate::units::format_bytes(status.transit_bytes)
+        );
     }
     if let (Some(e), true) = (&status.last_error, status.phase != Phase::Ready) {
         let _ = write!(h, "\n  last error: {e}");

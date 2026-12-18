@@ -138,6 +138,35 @@ pub fn settings_pack_with(s: &Settings, builtin: Option<SocketAddr>) -> Result<S
     Ok(p)
 }
 
+/// What the built-in router should do with settings `s`, while VPN-Drop protection holds traffic
+/// back (`vpn_blocked`) or not. It asks the home router with UPnP only when `upnp` is on and
+/// VPN-Drop protection is off: a mapping on the home router would publish the address that the
+/// VPN hides.
+///
+/// ```
+/// use frostwire::{engine::router_want, router::Want, settings::Settings};
+/// let mut s = Settings::default();
+/// assert_eq!(router_want(&s, false), Want::Off);
+/// s.i2p.enabled = true;
+/// s.vpn_required = true;
+/// assert_eq!(router_want(&s, true), Want::NoVpn);
+/// assert_eq!(router_want(&s, false), Want::On { reseed: true, share: 64 * 1024, upnp: false });
+/// ```
+#[must_use]
+pub fn router_want(s: &Settings, vpn_blocked: bool) -> Want {
+    if !uses_builtin(s) {
+        Want::Off
+    } else if vpn_blocked {
+        Want::NoVpn
+    } else {
+        Want::On {
+            reseed: s.i2p.reseed,
+            share: s.i2p.share,
+            upnp: s.upnp && !s.vpn_required,
+        }
+    }
+}
+
 fn uses_builtin(s: &Settings) -> bool {
     s.i2p.enabled && s.i2p.router == RouterKind::Builtin
 }
@@ -1772,15 +1801,7 @@ impl Engine {
     pub fn router_tick(&self) {
         let mut known = self.router_sam();
         let s = self.settings();
-        let want = if !uses_builtin(&s) {
-            Want::Off
-        } else if self.vpn_blocked.load(Ordering::SeqCst) {
-            Want::NoVpn
-        } else {
-            Want::On {
-                reseed: s.i2p.reseed,
-            }
-        };
+        let want = router_want(&s, self.vpn_blocked.load(Ordering::SeqCst));
         let sam = self.router.sync(want);
         self.use_router(&s, sam, &mut known);
     }

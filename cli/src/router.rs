@@ -12,6 +12,11 @@
 //! The router makes connections of its own to the internet, so VPN-Drop protection stops it
 //! while no VPN is connected.
 //!
+//! Like every I2P router, it carries tunnels of other users within a share of bandwidth
+//! (`i2p.share`), and accepts links from other routers. It asks the home router with UPnP to
+//! forward its port only when `upnp` is on and VPN-Drop protection is off: a mapping on the home
+//! router would publish the address that the VPN hides.
+//!
 //! ```
 //! use frostwire::router::{Builtin, Phase, Want};
 //!
@@ -19,7 +24,8 @@
 //! let router = Builtin::new(&dir);
 //! assert_eq!(router.status().phase, Phase::Off);
 //! // `reseed: false` keeps this example offline; such a router finds nobody to talk to.
-//! assert_eq!(router.sync(Want::On { reseed: false }), None, "no tunnels yet");
+//! let want = Want::On { reseed: false, share: 0, upnp: false };
+//! assert_eq!(router.sync(want), None, "no tunnels yet");
 //! assert_eq!(router.status().phase, Phase::Starting);
 //! router.sync(Want::Off);
 //! assert_eq!(router.status().phase, Phase::Off);
@@ -133,6 +139,10 @@ pub enum Want {
     On {
         /// Whether it may fetch its first routers over HTTPS.
         reseed: bool,
+        /// Bytes per second, each way, for tunnels of others.
+        share: u64,
+        /// Whether it may ask the home router with UPnP to forward its port.
+        upnp: bool,
     },
 }
 
@@ -201,11 +211,19 @@ pub struct RouterStatus {
     pub outbound_tunnels: usize,
     /// The last thing that went wrong, if anything did.
     pub last_error: Option<String>,
+    /// Where other routers can dial it, once it knows; `None` behind a NAT it cannot open.
+    pub public_address: Option<SocketAddr>,
+    /// Tunnels of other I2P users that pass through it now.
+    pub transit_tunnels: usize,
+    /// Bytes of other users' traffic it has passed on since it started.
+    pub transit_bytes: u64,
 }
 
 #[derive(Default)]
 struct Inner {
     running: Option<i2p::Router>,
+    /// What it was started for; another wish starts it again.
+    started: Option<Want>,
     no_vpn: bool,
     was_ready: bool,
     /// Why it is down although it should run, and when it went down.
@@ -243,13 +261,17 @@ impl Builtin {
     pub fn sync(&self, want: Want) -> Option<SocketAddr> {
         let mut inner = self.lock();
         inner.no_vpn = want == Want::NoVpn;
-        let Want::On { reseed } = want else {
+        if inner.running.is_some() && inner.started != Some(want) {
+            Self::stop(&mut inner);
+        }
+        let Want::On {
+            reseed,
+            share,
+            upnp,
+        } = want
+        else {
             inner.failure = None;
-            inner.was_ready = false;
-            if let Some(router) = inner.running.take() {
-                router.stop();
-                crate::daemon_log!("the built-in I2P router stopped");
-            }
+            Self::stop(&mut inner);
             return None;
         };
         if let Some(router) = &inner.running {
@@ -284,13 +306,17 @@ impl Builtin {
         if let Err(e) = self.add_trackers() {
             crate::daemon_log!("the I2P address book was not updated: {e}");
         }
+        let kib = u32::try_from(share / 1024).unwrap_or(u32::MAX);
         let config = i2p::Config::new(&self.dir)
             .sam(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-            .reseed(reseed);
+            .reseed(reseed)
+            .share(kib)
+            .upnp(upnp);
         match i2p::Router::start(config) {
             Ok(router) => {
                 crate::daemon_log!("the built-in I2P router is starting");
                 inner.running = Some(router);
+                inner.started = Some(want);
                 inner.failure = None;
             }
             Err(e) => {
@@ -299,6 +325,16 @@ impl Builtin {
             }
         }
         None
+    }
+
+    /// Stops the router if it runs.
+    fn stop(inner: &mut Inner) {
+        inner.was_ready = false;
+        inner.started = None;
+        if let Some(router) = inner.running.take() {
+            router.stop();
+            crate::daemon_log!("the built-in I2P router stopped");
+        }
     }
 
     /// Adds the well-known trackers to the router's address book, `hosts.txt`.
@@ -345,6 +381,9 @@ impl Builtin {
             inbound_tunnels: s.inbound_tunnels,
             outbound_tunnels: s.outbound_tunnels,
             last_error: s.last_error,
+            public_address: s.public_address,
+            transit_tunnels: s.transit_tunnels,
+            transit_bytes: s.transit_bytes,
         }
     }
 }
