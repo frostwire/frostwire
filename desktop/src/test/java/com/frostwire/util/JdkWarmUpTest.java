@@ -1167,6 +1167,12 @@ class JdkWarmUpTest {
   }
 
   @Test
+  void searchRankingPatternsAreInitializedAfterTheSplash() throws ClassNotFoundException {
+    Class<?> patterns = Class.forName("com.frostwire.util.StringUtils$HtmlPatterns");
+    assertTrue(JdkWarmUp.MAIN_WINDOW_CLASSES_TO_INITIALIZE.contains(patterns.getName()));
+  }
+
+  @Test
   void theSplashProgressBarClassesAreInitializedBeforeTheSplash() {
     for (String className :
         List.of(

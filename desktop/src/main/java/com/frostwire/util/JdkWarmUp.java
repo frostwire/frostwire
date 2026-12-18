@@ -297,7 +297,10 @@ public final class JdkWarmUp {
           "java.awt.font.TextLayout",
           // The ranking of the first search result batch loaded PerformersHelper (common's jar)
           // on the EDT (Icebase #b3732fb24421). Its static state is a stopword set and a pattern.
-          "com.frostwire.search.PerformersHelper");
+          "com.frostwire.search.PerformersHelper",
+          // Ranking calls removeDoubleSpaces. Loading PerformersHelper alone leaves the nested
+          // holder's regex compilation to the first result on the EDT (Icebase #98645909ba33).
+          "com.frostwire.util.StringUtils$HtmlPatterns");
 
   /**
    * JDK-internal classes whose names change between JDK releases, initialized after {@link
