@@ -18,9 +18,7 @@
 
 package com.limegroup.gnutella.gui;
 
-import com.frostwire.gui.theme.ThemeMediator;
 import java.awt.*;
-import java.awt.geom.Path2D;
 import javax.swing.*;
 
 /** Compact, keyboard-accessible link to the FrostWire donation page. */
@@ -28,7 +26,7 @@ class DonationButtons extends JPanel {
   DonationButtons() {
     super(new BorderLayout());
     setOpaque(false);
-    JButton donate = new JButton(new HeartIcon());
+    JButton donate = new JButton(HeartIcon.outline(18));
     donate.setPreferredSize(new Dimension(28, 22));
     donate.setBorder(BorderFactory.createEmptyBorder());
     donate.setContentAreaFilled(false);
@@ -39,53 +37,5 @@ class DonationButtons extends JPanel {
     donate.setToolTipText(I18n.tr("Support FrostWire development with a donation"));
     donate.addActionListener(e -> GUIMediator.openURL("https://www.frostwire.com/give"));
     add(donate);
-  }
-
-  /** Same 24-unit outline as Android's ic_donate_heart, scaled by Swing for HiDPI. */
-  private static final class HeartIcon implements Icon {
-    private static final int SIZE = 18;
-    private final Path2D heart = new Path2D.Double();
-
-    HeartIcon() {
-      heart.moveTo(12, 21);
-      heart.curveTo(10.5, 20, 2, 14.25, 2, 8.5);
-      heart.curveTo(2, 3.2, 8.5, 1.4, 12, 6);
-      heart.curveTo(15.5, 1.4, 22, 3.2, 22, 8.5);
-      heart.curveTo(22, 14.25, 13.5, 20, 12, 21);
-      heart.closePath();
-    }
-
-    @Override
-    public int getIconWidth() {
-      return SIZE;
-    }
-
-    @Override
-    public int getIconHeight() {
-      return SIZE;
-    }
-
-    @Override
-    public void paintIcon(Component c, Graphics g, int x, int y) {
-      Graphics2D graphics = (Graphics2D) g.create();
-      try {
-        graphics.translate(x, y);
-        graphics.scale(SIZE / 24.0, SIZE / 24.0);
-        graphics.setRenderingHint(
-            RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        graphics.setColor(
-            ThemeMediator.isDarkLafThemeOn() ? new Color(0xFF749B) : new Color(0xEF1651));
-        graphics.setStroke(new BasicStroke(1.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        if (c instanceof AbstractButton button
-            && (button.getModel().isRollover()
-                || button.getModel().isPressed()
-                || button.hasFocus())) {
-          graphics.fill(heart);
-        }
-        graphics.draw(heart);
-      } finally {
-        graphics.dispose();
-      }
-    }
   }
 }

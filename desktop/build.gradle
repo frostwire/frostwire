@@ -1408,6 +1408,7 @@ test {
         includeTestsMatching "com.limegroup.gnutella.gui.StatusLineIndicatorTest"
         includeTestsMatching "com.limegroup.gnutella.gui.StatusGlyphTest"
         includeTestsMatching "com.limegroup.gnutella.gui.DonationButtonsTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.HeartIconTest"
         includeTestsMatching "com.limegroup.gnutella.gui.actions.OpenUrlSearchActionTest"
         includeTestsMatching "com.limegroup.gnutella.gui.SplashWindowFailedInitializeTest"
         includeTestsMatching "com.limegroup.gnutella.gui.FinalizerShutdownThreadTest"

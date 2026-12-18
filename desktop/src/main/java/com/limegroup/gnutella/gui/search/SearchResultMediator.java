@@ -38,6 +38,7 @@ import com.frostwire.util.UrlUtils;
 import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.GUIConstants;
 import com.limegroup.gnutella.gui.GUIMediator;
+import com.limegroup.gnutella.gui.HeartIcon;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.PaddedPanel;
 import com.limegroup.gnutella.gui.VPNDropGuard;
@@ -59,9 +60,11 @@ import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
@@ -692,13 +695,13 @@ public final class SearchResultMediator
             "Search something or paste a torrent URL, magnet URL or video page URL. (Search hints provided by Google)"));
     SearchField.applyModernStyle(searchBox, WELCOME_SEARCH_BOX_HEIGHT);
 
-    // Support FrostWire / FrostWire for Android links
+    // The link bar: Support FrostWire, then FrostWire Android, FrostWire CLI and Telluride CLI
     WelcomePanel centerPanel =
         createWelcomePanel(
             slideShowPanel,
             searchBox,
-            supportFrostWireButton(),
-            OSUtils.isWindowsAppStoreInstall() ? null : frostwire4AndroidButton());
+            createWelcomeLinks(
+                url -> () -> GUIMediator.openURL(url), !OSUtils.isWindowsAppStoreInstall()));
 
     // Defer JScrollPane creation to avoid EDT violation during initialization
     JComponent table = getScrolledTablePane();
@@ -720,17 +723,26 @@ public final class SearchResultMediator
    */
   static final String WELCOME_SEARCH_BOX_CONSTRAINTS = "center, w 280:570:570, growx 0";
 
-  /** The Android link next to Support FrostWire: 250px wide, shrinking with the window. */
-  static final String WELCOME_ANDROID_LINK_CONSTRAINTS = "w 160:250:250, wrap";
-
   /** Target height of the welcome search box, the same as the header search box. */
   static final int WELCOME_SEARCH_BOX_HEIGHT = 38;
 
-  /** Support FrostWire link background; white text on it has a 5.5:1 contrast ratio. */
-  static final Color SUPPORT_LINK_BACKGROUND = new Color(26, 111, 160);
+  /** Background of the welcome link bar; white text on it has a 5.5:1 contrast ratio. */
+  static final Color WELCOME_BAR_BACKGROUND = new Color(26, 111, 160);
 
-  /** FrostWire Plus for Android link background; white text on it has a 9.6:1 contrast ratio. */
-  static final Color ANDROID_LINK_BACKGROUND = new Color(6, 76, 92);
+  /** The divider between two links of the welcome bar: white at 55% opacity. */
+  static final Color WELCOME_BAR_DIVIDER = new Color(255, 255, 255, 140);
+
+  /** Where Support FrostWire leads: the donation page. */
+  static final String SUPPORT_URL = "https://www.frostwire.com/give";
+
+  /** Where FrostWire Android leads: the Android page. */
+  static final String ANDROID_URL = "https://www.frostwire.com/android";
+
+  /** Where FrostWire CLI leads: its section of the downloads page. */
+  static final String FROSTWIRE_CLI_URL = "https://www.frostwire.com/downloads#fw";
+
+  /** Where Telluride CLI leads: its section of the downloads page. */
+  static final String TELLURIDE_CLI_URL = "https://www.frostwire.com/downloads#telluride";
 
   static final Border WELCOME_LINK_BORDER = new EmptyBorder(5, 20, 5, 20);
 
@@ -771,24 +783,60 @@ public final class SearchResultMediator
       };
 
   /**
-   * Lays out the welcome screen: the slideshow, the search box under it and the links docked at the
-   * bottom. {@code androidLink} may be {@code null}. Call on the EDT.
+   * Lays out the welcome screen: the slideshow, the search box under it and, docked at the bottom,
+   * one bar with {@code links} from the left, a divider between two links. Call on the EDT.
    */
   static WelcomePanel createWelcomePanel(
-      Component slideshow, JComponent searchBox, JComponent supportLink, JComponent androidLink) {
+      Component slideshow, JComponent searchBox, List<? extends JComponent> links) {
     WelcomePanel centerPanel = new WelcomePanel();
     centerPanel.add(slideshow, "center");
     searchBox.addFocusListener(WELCOME_FOCUS);
     centerPanel.add(searchBox, WELCOME_SEARCH_BOX_CONSTRAINTS);
     centerPanel.searchBox = searchBox;
-    JPanel southButtonsPanel = new JPanel();
-    southButtonsPanel.setLayout(new MigLayout("fill, gap 0 0, ins 0", "[grow 161][shrink]"));
-    southButtonsPanel.add(supportLink, "grow");
-    if (androidLink != null) {
-      southButtonsPanel.add(androidLink, WELCOME_ANDROID_LINK_CONSTRAINTS);
+    JPanel bar = new JPanel(new MigLayout("ins 0, gap 0, fillx", "", "[fill]"));
+    bar.setOpaque(true);
+    bar.setBackground(WELCOME_BAR_BACKGROUND);
+    for (int i = 0; i < links.size(); i++) {
+      if (i > 0) {
+        bar.add(welcomeBarDivider());
+      }
+      bar.add(links.get(i));
     }
-    centerPanel.add(southButtonsPanel, "south");
+    bar.add(Box.createHorizontalGlue(), "pushx, growx");
+    centerPanel.add(bar, "south");
     return centerPanel;
+  }
+
+  /** A thin, decorative divider between two links of the welcome bar. */
+  private static JLabel welcomeBarDivider() {
+    JLabel divider = new JLabel("|");
+    divider.setForeground(WELCOME_BAR_DIVIDER);
+    divider.setBorder(new EmptyBorder(5, 0, 5, 0));
+    divider.setFocusable(false);
+    return divider;
+  }
+
+  /**
+   * The welcome bar's links, left to right: Support FrostWire with a heart, FrostWire Android (left
+   * out when {@code withAndroid} is false, as in the Microsoft Store build), FrostWire CLI and
+   * Telluride CLI. {@code opener} turns a link's URL into what clicking it runs.
+   */
+  static List<JLabel> createWelcomeLinks(Function<String, Runnable> opener, boolean withAndroid) {
+    List<JLabel> links = new ArrayList<>();
+    JLabel support =
+        welcomeLink(tr("Support FrostWire"), WELCOME_BAR_BACKGROUND, opener.apply(SUPPORT_URL));
+    support.setIcon(HeartIcon.filled(14));
+    support.setIconTextGap(6);
+    links.add(support);
+    if (withAndroid) {
+      links.add(
+          welcomeLink(tr("FrostWire Android"), WELCOME_BAR_BACKGROUND, opener.apply(ANDROID_URL)));
+    }
+    links.add(
+        welcomeLink(tr("FrostWire CLI"), WELCOME_BAR_BACKGROUND, opener.apply(FROSTWIRE_CLI_URL)));
+    links.add(
+        welcomeLink(tr("Telluride CLI"), WELCOME_BAR_BACKGROUND, opener.apply(TELLURIDE_CLI_URL)));
+    return links;
   }
 
   /**
@@ -882,18 +930,6 @@ public final class SearchResultMediator
       Container parent = SwingUtilities.getUnwrappedParent(this);
       return parent instanceof JViewport && parent.getHeight() >= getPreferredSize().height;
     }
-  }
-
-  private JLabel supportFrostWireButton() {
-    return welcomeLink(
-        tr("Support FrostWire"), SUPPORT_LINK_BACKGROUND, "https://www.frostwire.com/give");
-  }
-
-  private JLabel frostwire4AndroidButton() {
-    return welcomeLink(
-        tr("FrostWire Plus for Android"),
-        ANDROID_LINK_BACKGROUND,
-        "https://www.frostwire.com/android");
   }
 
   /**

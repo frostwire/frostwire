@@ -7412,3 +7412,15 @@ msgstr "{0} u ó shin"
 #, java-format
 msgid "{0} d ago"
 msgstr "{0} l ó shin"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
+msgid "FrostWire Android"
+msgstr "FrostWire Android"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
+msgid "FrostWire CLI"
+msgstr "FrostWire CLI"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
+msgid "Telluride CLI"
+msgstr "Telluride CLI"

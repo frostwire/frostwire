@@ -39,7 +39,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -193,10 +192,11 @@ class SearchResultMediatorTest {
   private static final class Welcome {
     final JPanel slideshow = new JPanel();
     final JTextField searchBox = new JTextField();
-    final AtomicInteger supportOpened = new AtomicInteger();
-    final AtomicInteger androidOpened = new AtomicInteger();
+    final List<String> opened = new java.util.ArrayList<>();
     final JLabel support;
     final JLabel android;
+    final JLabel cli;
+    final JLabel telluride;
     final SearchResultMediator.WelcomePanel panel;
     final JScrollPane scrollPane;
 
@@ -204,17 +204,13 @@ class SearchResultMediatorTest {
       Dimension slide = new Dimension(717, 380);
       slideshow.setMinimumSize(slide);
       slideshow.setPreferredSize(slide);
-      support =
-          SearchResultMediator.welcomeLink(
-              "Support FrostWire",
-              SearchResultMediator.SUPPORT_LINK_BACKGROUND,
-              supportOpened::incrementAndGet);
-      android =
-          SearchResultMediator.welcomeLink(
-              "FrostWire Plus for Android",
-              SearchResultMediator.ANDROID_LINK_BACKGROUND,
-              androidOpened::incrementAndGet);
-      panel = SearchResultMediator.createWelcomePanel(slideshow, searchBox, support, android);
+      List<JLabel> links =
+          SearchResultMediator.createWelcomeLinks(url -> () -> opened.add(url), true);
+      support = links.get(0);
+      android = links.get(1);
+      cli = links.get(2);
+      telluride = links.get(3);
+      panel = SearchResultMediator.createWelcomePanel(slideshow, searchBox, links);
       scrollPane = SearchResultMediator.createWelcomeScrollPane(panel);
       scrollPane.setSize(width, height);
       // validate() needs a native peer, so lay the tree out by hand, twice to settle scroll bars.
@@ -331,7 +327,8 @@ class SearchResultMediatorTest {
           for (MouseListener l : w.support.getMouseListeners()) {
             l.mouseClicked(click);
           }
-          assertEquals(1, w.supportOpened.get(), "a click opens the link");
+          assertEquals(
+              List.of(SearchResultMediator.SUPPORT_URL), w.opened, "a click opens the link");
           for (int key : new int[] {KeyEvent.VK_ENTER, KeyEvent.VK_SPACE}) {
             Object name =
                 w.android.getInputMap(JComponent.WHEN_FOCUSED).get(KeyStroke.getKeyStroke(key, 0));
@@ -341,8 +338,13 @@ class SearchResultMediatorTest {
                 .get(name)
                 .actionPerformed(new ActionEvent(w.android, ActionEvent.ACTION_PERFORMED, ""));
           }
-          assertEquals(2, w.androidOpened.get(), "Enter and Space open the link");
-          assertEquals(1, w.supportOpened.get());
+          assertEquals(
+              List.of(
+                  SearchResultMediator.SUPPORT_URL,
+                  SearchResultMediator.ANDROID_URL,
+                  SearchResultMediator.ANDROID_URL),
+              w.opened,
+              "Enter and Space open the link");
         });
   }
 
@@ -363,10 +365,7 @@ class SearchResultMediatorTest {
 
   @Test
   void welcomeLinkTextMeetsTheWcagContrastRatio() {
-    for (Color background :
-        new Color[] {
-          SearchResultMediator.SUPPORT_LINK_BACKGROUND, SearchResultMediator.ANDROID_LINK_BACKGROUND
-        }) {
+    for (Color background : new Color[] {SearchResultMediator.WELCOME_BAR_BACKGROUND}) {
       double ratio = contrast(Color.WHITE, background);
       assertTrue(ratio >= 4.5, background + " has a contrast ratio of " + ratio);
     }
@@ -403,6 +402,69 @@ class SearchResultMediatorTest {
           assertEquals(1, selected.length);
           assertSame(m.getDataModel().get(0), selected[0]);
         });
+  }
+
+  @Test
+  void theWelcomeBarListsSupportAndroidCliAndTellurideFromTheLeft() throws Exception {
+    onEdt(
+        () -> {
+          Welcome w = new Welcome(1280, 800);
+          JLabel[] order = {w.support, w.android, w.cli, w.telluride};
+          List<String> texts = new java.util.ArrayList<>();
+          for (int i = 0; i < order.length; i++) {
+            texts.add(order[i].getText());
+            w.assertInsidePanel(order[i]);
+            if (i > 0) {
+              assertTrue(
+                  w.boundsInPanel(order[i - 1]).getMaxX() <= w.boundsInPanel(order[i]).getX(),
+                  order[i - 1].getText() + " comes before " + order[i].getText());
+            }
+          }
+          assertEquals(
+              List.of("Support FrostWire", "FrostWire Android", "FrostWire CLI", "Telluride CLI"),
+              texts);
+          Rectangle bar = w.boundsInPanel(w.support.getParent());
+          assertTrue(
+              w.boundsInPanel(w.telluride).getMaxX() < bar.getMaxX() - 200,
+              "the links sit on the left, the rest of the bar stays free");
+          assertTrue(
+              w.support.getIcon() instanceof com.limegroup.gnutella.gui.HeartIcon,
+              "a heart comes before Support FrostWire");
+          assertTrue(w.support.getIcon().getIconWidth() > 0);
+        });
+  }
+
+  @Test
+  void eachWelcomeLinkOpensItsPage() throws Exception {
+    List<String> opened = new java.util.ArrayList<>();
+    onEdt(
+        () -> {
+          for (JLabel link :
+              SearchResultMediator.createWelcomeLinks(url -> () -> opened.add(url), true)) {
+            link.getActionMap()
+                .get(SearchResultMediator.WELCOME_LINK_OPEN)
+                .actionPerformed(new ActionEvent(link, ActionEvent.ACTION_PERFORMED, ""));
+          }
+        });
+    assertEquals(
+        List.of(
+            "https://www.frostwire.com/give",
+            "https://www.frostwire.com/android",
+            "https://www.frostwire.com/downloads#fw",
+            "https://www.frostwire.com/downloads#telluride"),
+        opened);
+  }
+
+  @Test
+  void storeInstallsLeaveOutTheAndroidLink() throws Exception {
+    List<String> texts = new java.util.ArrayList<>();
+    onEdt(
+        () -> {
+          for (JLabel link : SearchResultMediator.createWelcomeLinks(url -> () -> {}, false)) {
+            texts.add(link.getText());
+          }
+        });
+    assertEquals(List.of("Support FrostWire", "FrostWire CLI", "Telluride CLI"), texts);
   }
 
   /** The first component under {@code c} whose text is {@code text}, or null. */

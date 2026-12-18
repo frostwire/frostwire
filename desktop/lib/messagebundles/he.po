@@ -6984,3 +6984,15 @@ msgstr "לפני {0} שע׳"
 #, java-format
 msgid "{0} d ago"
 msgstr "לפני {0} ימים"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
+msgid "FrostWire Android"
+msgstr "FrostWire Android"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
+msgid "FrostWire CLI"
+msgstr "FrostWire CLI"
+
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
+msgid "Telluride CLI"
+msgstr "Telluride CLI"
