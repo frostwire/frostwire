@@ -23,6 +23,7 @@ import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.dnd.DNDUtils;
 import com.limegroup.gnutella.gui.dnd.FileTransferable;
 import com.limegroup.gnutella.gui.dnd.MulticastTransferHandler;
+import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.Transferable;
 import java.io.File;
 import java.util.ArrayList;
@@ -61,6 +62,16 @@ class LibraryFilesTableTransferHandler extends TransferHandler {
   @Override
   public int getSourceActions(JComponent c) {
     return COPY_OR_MOVE | LINK;
+  }
+
+  @Override
+  public void exportToClipboard(JComponent source, Clipboard clipboard, int action) {
+    FileTransferable.exportToClipboard(
+        clipboard,
+        action,
+        getSourceActions(source),
+        () -> createTransferable(source),
+        (data, result) -> exportDone(source, data, result));
   }
 
   @Override

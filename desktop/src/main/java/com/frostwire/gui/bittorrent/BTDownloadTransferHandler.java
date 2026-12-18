@@ -28,6 +28,7 @@ import com.limegroup.gnutella.gui.search.SearchResultDataLine;
 import com.limegroup.gnutella.gui.search.SearchResultMediator;
 import com.limegroup.gnutella.gui.search.SearchResultTransferable;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
+import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.io.File;
@@ -94,6 +95,16 @@ final class BTDownloadTransferHandler extends LimeTransferHandler {
   @Override
   public boolean importData(JComponent c, Transferable t, DropInfo ddi) {
     return importData(c, t);
+  }
+
+  @Override
+  public void exportToClipboard(JComponent source, Clipboard clipboard, int action) {
+    FileTransferable.exportToClipboard(
+        clipboard,
+        action,
+        getSourceActions(source),
+        () -> createTransferable(source),
+        (data, result) -> exportDone(source, data, result));
   }
 
   @Override

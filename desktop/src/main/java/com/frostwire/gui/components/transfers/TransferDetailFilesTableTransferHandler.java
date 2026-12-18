@@ -20,6 +20,7 @@
 package com.frostwire.gui.components.transfers;
 
 import com.limegroup.gnutella.gui.dnd.FileTransferable;
+import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.Transferable;
 import java.io.File;
 import java.util.ArrayList;
@@ -51,6 +52,16 @@ public class TransferDetailFilesTableTransferHandler extends TransferHandler {
   @Override
   public int getSourceActions(JComponent c) {
     return COPY;
+  }
+
+  @Override
+  public void exportToClipboard(JComponent source, Clipboard clipboard, int action) {
+    FileTransferable.exportToClipboard(
+        clipboard,
+        action,
+        getSourceActions(source),
+        () -> createTransferable(source),
+        (data, result) -> exportDone(source, data, result));
   }
 
   @Override

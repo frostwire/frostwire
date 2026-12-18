@@ -19,6 +19,8 @@
 package com.limegroup.gnutella.gui.dnd;
 
 import com.frostwire.util.OSUtils;
+import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
+import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
@@ -27,7 +29,11 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
+import javax.swing.SwingUtilities;
+import javax.swing.TransferHandler;
+import javax.swing.UIManager;
 
 /**
  * A Transferable that returns a javaFileListFlavor, built up from a list of 'FileTransfer' and
@@ -99,6 +105,43 @@ public class FileTransferable implements Transferable {
     // copy, given list might not me mutable
     this.files = new ArrayList<>(realFiles);
     this.lazyFiles = new ArrayList<>(lazyFiles);
+  }
+
+  /**
+   * Snapshot the selection on the EDT, then write in copy order. On Windows the clipboard
+   * canonicalizes every file path inside setContents (Icebase #6acf9944a24e). A busy clipboard
+   * fails after the Swing action has returned, so give its usual error feedback on the EDT.
+   */
+  public static void exportToClipboard(
+      Clipboard clipboard,
+      int action,
+      int supportedActions,
+      Supplier<Transferable> selection,
+      BiConsumer<Transferable, Integer> done) {
+    if ((action != TransferHandler.COPY && action != TransferHandler.MOVE)
+        || (action & supportedActions) == 0) {
+      done.accept(null, TransferHandler.NONE);
+      return;
+    }
+    Transferable data = selection.get();
+    if (data == null) {
+      done.accept(null, TransferHandler.NONE);
+      return;
+    }
+    BackgroundQueuedExecutorService.schedule(
+        () -> {
+          try {
+            clipboard.setContents(data, null);
+          } catch (IllegalStateException busy) {
+            SwingUtilities.invokeLater(
+                () -> {
+                  done.accept(data, TransferHandler.NONE);
+                  UIManager.getLookAndFeel().provideErrorFeedback(null);
+                });
+            return;
+          }
+          SwingUtilities.invokeLater(() -> done.accept(data, action));
+        });
   }
 
   private static DataFlavor createURIFlavor() {
