@@ -76,6 +76,8 @@ jobs:
 
       - name: Move the telluride submodule to telluride-build-${{ inputs.build }}
         run: |
+          # .gitmodules names the ssh URL; the runner has no key and the repository is public
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
           git submodule update --init --depth 1 telluride
           git -C telluride fetch --depth 1 origin "refs/tags/telluride-build-$BUILD"
           git -C telluride checkout --detach FETCH_HEAD
