@@ -21,9 +21,13 @@ package com.frostwire.gui.bittorrent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.frostwire.gui.theme.SkinMenu;
+import java.awt.EventQueue;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +36,57 @@ import org.junit.jupiter.api.Test;
  * hidden class, which froze slow computers on the EDT (Icebase #bd07755e8c59, #60b2f574c3ee).
  */
 class BTDownloadMediatorAdvancedMenuFactorySpeedTest {
+
+  @Test
+  void speedLabelsUseThePrefetchedFormatAndKeepTheirLimits() throws Exception {
+    Locale previous = Locale.getDefault(Locale.Category.FORMAT);
+    try {
+      Locale.setDefault(Locale.Category.FORMAT, Locale.GERMANY);
+      var limits =
+          new BTDownloadMediatorAdvancedMenuFactory.SpeedLimits(null, 1500, 2500, 10000, 0);
+      // Make an accidental DecimalFormat construction on the EDT observable.
+      Locale.setDefault(Locale.Category.FORMAT, Locale.US);
+      EventQueue.invokeAndWait(
+          () -> {
+            SkinMenu menu = new SkinMenu();
+            Recorder recorder = new Recorder();
+            BTDownloadMediatorAdvancedMenuFactory.addSpeedMenus(menu, limits, recorder);
+            JMenu down = (JMenu) menu.getItem(0);
+            JMenu up = (JMenu) menu.getItem(1);
+            assertEquals("1,5 kB/s", down.getItem(0).getText());
+            assertEquals("2,5 kB/s", up.getItem(0).getText());
+            assertEquals(25, down.getItemCount());
+            assertEquals(25, up.getItemCount());
+            assertEquals(0, down.getItem(2).getClientProperty("maxdl"));
+            assertEquals("22,0 kB/s", down.getItem(3).getText());
+            assertEquals(22000, down.getItem(3).getClientProperty("maxdl"));
+            assertEquals("104,9 kB/s", up.getItem(24).getText());
+            assertEquals(104857, up.getItem(24).getClientProperty("maxul"));
+            down.getItem(3).doClick(0);
+            up.getItem(24).doClick(0);
+            up.getItem(2).doClick(0);
+            assertEquals(List.of("down 22000", "up 104857", "up 0"), recorder.calls);
+          });
+    } finally {
+      Locale.setDefault(Locale.Category.FORMAT, previous);
+    }
+  }
+
+  @Test
+  void speedPresetsKeepTheFallbackRangesForBothDirections() throws Exception {
+    var unset = new BTDownloadMediatorAdvancedMenuFactory.SpeedLimits(null, -1, 0, 0, 10000);
+    var limited = new BTDownloadMediatorAdvancedMenuFactory.SpeedLimits(null, 3072, 2048, 0, 10000);
+    EventQueue.invokeAndWait(
+        () -> {
+          SkinMenu menu = new SkinMenu();
+          BTDownloadMediatorAdvancedMenuFactory.addSpeedMenus(menu, unset, new Recorder());
+          BTDownloadMediatorAdvancedMenuFactory.addSpeedMenus(menu, limited, new Recorder());
+          assertEquals(104857, ((JMenu) menu.getItem(0)).getItem(24).getClientProperty("maxdl"));
+          assertEquals(20480, ((JMenu) menu.getItem(1)).getItem(24).getClientProperty("maxul"));
+          assertEquals(1228, ((JMenu) menu.getItem(2)).getItem(24).getClientProperty("maxdl"));
+          assertEquals(819, ((JMenu) menu.getItem(3)).getItem(24).getClientProperty("maxul"));
+        });
+  }
 
   private static final class Recorder
       implements BTDownloadMediatorAdvancedMenuFactory.SpeedAdapter {

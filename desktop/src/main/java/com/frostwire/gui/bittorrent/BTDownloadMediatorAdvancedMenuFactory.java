@@ -46,12 +46,48 @@ final class BTDownloadMediatorAdvancedMenuFactory {
    * Rate limits read off the EDT. The libtorrent getters are synchronous calls into the session
    * thread and can block for seconds when it is busy, so the popup menu never calls them itself.
    */
-  private record SpeedLimits(
-      com.frostwire.bittorrent.BTDownload dm,
-      int download,
-      int upload,
-      long globalDownload,
-      long globalUpload) {}
+  record SpeedLimits(com.frostwire.bittorrent.BTDownload dm, SpeedMenu down, SpeedMenu up) {
+    SpeedLimits(
+        com.frostwire.bittorrent.BTDownload dm,
+        int download,
+        int upload,
+        long globalDownload,
+        long globalUpload) {
+      this(dm, speedMenu(download, globalDownload, true), speedMenu(upload, globalUpload, false));
+    }
+  }
+
+  private static final int SPEED_PRESETS = 22;
+
+  private record SpeedOption(int limit, String label) {}
+
+  private record SpeedMenu(int current, String label, List<SpeedOption> options) {}
+
+  // Only one torrent can be selected. Keep the existing direction-specific preset ranges.
+  // Build every numeric label here: even after warm-up DecimalFormat can reload locale data
+  // while the popup is opening (Icebase #a144e829f419).
+  private static SpeedMenu speedMenu(int current, long global, boolean download) {
+    long maximum = global;
+    long scaled = 4L * (current / 1024) * 1024;
+    if (download) {
+      if (global == 0) {
+        maximum = current > 0 ? scaled : 1024 * 1024;
+      }
+    } else if (global == 0) {
+      maximum = 1024 * 1024;
+    } else {
+      maximum = current > 0 ? scaled : 200 * 1024;
+    }
+    DecimalFormat format = new DecimalFormat();
+    format.setGroupingUsed(false);
+    List<SpeedOption> options = new ArrayList<>(SPEED_PRESETS);
+    for (int step = SPEED_PRESETS; step > 0; step--) {
+      int limit = (int) (maximum / 10 * step);
+      options.add(new SpeedOption(limit, formatByteCountToKiBEtcPerSec(limit, format)));
+    }
+    String label = current > 0 ? formatByteCountToKiBEtcPerSec(current, format) : "";
+    return new SpeedMenu(current, label, List.copyOf(options));
+  }
 
   private static volatile SpeedLimits speedLimits;
 
@@ -85,7 +121,7 @@ final class BTDownloadMediatorAdvancedMenuFactory {
   private static final int UNITS_STOP_AT = 4; // TB
 
   // Format byte count to human-readable string (e.g., "123.45 kB/s")
-  private static String formatByteCountToKiBEtcPerSec(long n) {
+  private static String formatByteCountToKiBEtcPerSec(long n, DecimalFormat df) {
     double value = n;
     int unitIndex = 0;
     while (value >= 1000 && unitIndex < UNITS_STOP_AT) {
@@ -93,8 +129,6 @@ final class BTDownloadMediatorAdvancedMenuFactory {
       unitIndex++;
     }
     int precision = UNITS_PRECISION[unitIndex];
-    DecimalFormat df = new DecimalFormat();
-    df.setGroupingUsed(false); // No commas
     df.setMinimumFractionDigits(precision);
     df.setMaximumFractionDigits(precision);
     return df.format(value) + " " + UNITS_RATE[unitIndex];
@@ -108,7 +142,7 @@ final class BTDownloadMediatorAdvancedMenuFactory {
     final SkinMenu menuAdvanced = new SkinMenu(I18n.tr("Advanced"));
     SpeedLimits limits = speedLimits;
     if (limits != null && limits.dm() == dms[0]) {
-      addSpeedMenus(menuAdvanced, dms, limits);
+      addSpeedMenus(menuAdvanced, limits, speedAdapter(limits.dm()));
     }
     // Keep the cache fresh for the next popup (limits may have changed since the selection).
     prefetchSpeedLimits();
@@ -123,73 +157,23 @@ final class BTDownloadMediatorAdvancedMenuFactory {
     return menuAdvanced;
   }
 
-  private static void addSpeedMenus(
-      SkinMenu menuAdvanced, final com.frostwire.bittorrent.BTDownload[] dms, SpeedLimits limits) {
-    boolean upSpeedDisabled = false;
-    long totalUpSpeed = 0;
-    boolean upSpeedUnlimited = false;
-    long upSpeedSetMax = 0;
-    boolean downSpeedDisabled = false;
-    long totalDownSpeed = 0;
-    boolean downSpeedUnlimited = false;
-    long downSpeedSetMax = 0;
-    int maxul = limits.upload();
-    if (maxul == 0) {
-      upSpeedUnlimited = true;
-    } else {
-      if (maxul > upSpeedSetMax) {
-        upSpeedSetMax = maxul;
+  private static SpeedAdapter speedAdapter(com.frostwire.bittorrent.BTDownload dm) {
+    return new SpeedAdapter() {
+      public void setDownSpeed(final int speed) {
+        dm.setDownloadRateLimit(speed);
+        prefetchSpeedLimits();
       }
-    }
-    if (maxul == -1) {
-      maxul = 0;
-      upSpeedDisabled = true;
-    }
-    totalUpSpeed += maxul;
-    int maxdl = limits.download();
-    if (maxdl == 0) {
-      downSpeedUnlimited = true;
-    } else {
-      if (maxdl > downSpeedSetMax) {
-        downSpeedSetMax = maxdl;
-      }
-    }
-    if (maxdl == -1) {
-      maxdl = 0;
-      downSpeedDisabled = true;
-    }
-    totalDownSpeed += maxdl;
-    // advanced > Download Speed Menu //
-    long maxDownload = limits.globalDownload();
-    long maxUpload = limits.globalUpload();
-    addSpeedMenu(
-        menuAdvanced,
-        downSpeedDisabled,
-        downSpeedUnlimited,
-        totalDownSpeed,
-        downSpeedSetMax,
-        maxDownload,
-        upSpeedDisabled,
-        upSpeedUnlimited,
-        totalUpSpeed,
-        upSpeedSetMax,
-        maxUpload,
-        dms.length,
-        new SpeedAdapter() {
-          public void setDownSpeed(final int speed) {
-            for (com.frostwire.bittorrent.BTDownload dm : dms) {
-              dm.setDownloadRateLimit(speed);
-            }
-            prefetchSpeedLimits();
-          }
 
-          public void setUpSpeed(final int speed) {
-            for (com.frostwire.bittorrent.BTDownload dm : dms) {
-              dm.setUploadRateLimit(speed);
-            }
-            prefetchSpeedLimits();
-          }
-        });
+      public void setUpSpeed(final int speed) {
+        dm.setUploadRateLimit(speed);
+        prefetchSpeedLimits();
+      }
+    };
+  }
+
+  static void addSpeedMenus(SkinMenu menuAdvanced, SpeedLimits limits, SpeedAdapter adapter) {
+    addSpeedMenu(menuAdvanced, limits.down(), true, adapter);
+    addSpeedMenu(menuAdvanced, limits.up(), false, adapter);
   }
 
   private static SkinMenu createTrackerMenu() {
@@ -226,117 +210,30 @@ final class BTDownloadMediatorAdvancedMenuFactory {
   }
 
   private static void addSpeedMenu(
-      SkinMenu menuAdvanced,
-      boolean downSpeedDisabled,
-      boolean downSpeedUnlimited,
-      long totalDownSpeed,
-      long downSpeedSetMax,
-      long maxDownload,
-      boolean upSpeedDisabled,
-      boolean upSpeedUnlimited,
-      long totalUpSpeed,
-      long upSpeedSetMax,
-      long maxUpload,
-      final int num_entries,
-      final SpeedAdapter adapter) {
-    final int menuEntries = 24;
-    // advanced > Download Speed Menu //
-    final SkinMenu menuDownSpeed = new SkinMenu(I18n.tr("Set Down Speed"));
-    menuAdvanced.add(menuDownSpeed);
-    final SkinMenuItem itemCurrentDownSpeed = new SkinMenuItem();
-    itemCurrentDownSpeed.setEnabled(false);
-    StringBuilder speedText = new StringBuilder();
-    String separator = "";
-    if (downSpeedDisabled) {
-      speedText.append(I18n.tr("Disabled"));
-      separator = " / ";
-    }
-    if (downSpeedUnlimited) {
-      speedText.append(separator);
-      speedText.append(I18n.tr("Unlimited"));
-      separator = " / ";
-    }
-    if (totalDownSpeed > 0) {
-      speedText.append(separator);
-      speedText.append(formatByteCountToKiBEtcPerSec(totalDownSpeed));
-    }
-    itemCurrentDownSpeed.setText(speedText.toString());
-    menuDownSpeed.add(itemCurrentDownSpeed);
-    menuDownSpeed.addSeparator();
-    final SkinMenuItem[] itemsDownSpeed = new SkinMenuItem[menuEntries];
-    ActionListener itemsDownSpeedListener = new SpeedItemListener(adapter, true);
-    itemsDownSpeed[1] = new SkinMenuItem();
-    itemsDownSpeed[1].setText(I18n.tr("No limit"));
-    itemsDownSpeed[1].putClientProperty("maxdl", 0);
-    itemsDownSpeed[1].addActionListener(itemsDownSpeedListener);
-    menuDownSpeed.add(itemsDownSpeed[1]);
-
-    // using 1024KiB/s as the default limit when no limit set.
-    if (maxDownload == 0) {
-      if (downSpeedSetMax == 0) {
-        maxDownload = 1024 * 1024;
-      } else {
-        maxDownload = 4 * (downSpeedSetMax / 1024) * 1024;
-      }
-    }
-    for (int i = 2; i < menuEntries; i++) {
-      itemsDownSpeed[i] = new SkinMenuItem();
-      itemsDownSpeed[i].addActionListener(itemsDownSpeedListener);
-      // dms.length has to be > 0 when hasSelection
-      int limit = (int) (maxDownload / (10 * num_entries) * (menuEntries - i));
-      itemsDownSpeed[i].setText(formatByteCountToKiBEtcPerSec((long) limit * num_entries));
-      itemsDownSpeed[i].putClientProperty("maxdl", limit);
-      menuDownSpeed.add(itemsDownSpeed[i]);
-    }
-
-    // advanced > Upload Speed Menu //
-    final SkinMenu menuUpSpeed = new SkinMenu(I18n.tr("Set Up Speed"));
-    menuAdvanced.add(menuUpSpeed);
-    final SkinMenuItem itemCurrentUpSpeed = new SkinMenuItem();
-    itemCurrentUpSpeed.setEnabled(false);
-    separator = "";
-    speedText = new StringBuilder();
-    if (upSpeedDisabled) {
-      speedText.append(I18n.tr("Disabled"));
-      separator = " / ";
-    }
-    if (upSpeedUnlimited) {
-      speedText.append(separator);
-      speedText.append(I18n.tr("Unlimited"));
-      separator = " / ";
-    }
-    if (totalUpSpeed > 0) {
-      speedText.append(separator);
-      speedText.append(formatByteCountToKiBEtcPerSec(totalUpSpeed));
-    }
-    itemCurrentUpSpeed.setText(speedText.toString());
-    menuUpSpeed.add(itemCurrentUpSpeed);
-    menuUpSpeed.addSeparator();
-    final SkinMenuItem[] itemsUpSpeed = new SkinMenuItem[menuEntries];
-    ActionListener itemsUpSpeedListener = new SpeedItemListener(adapter, false);
-    itemsUpSpeed[1] = new SkinMenuItem();
-    itemsUpSpeed[1].setText(I18n.tr("No limit"));
-    itemsUpSpeed[1].putClientProperty("maxul", 0);
-    itemsUpSpeed[1].addActionListener(itemsUpSpeedListener);
-    menuUpSpeed.add(itemsUpSpeed[1]);
-
-    // using 1024KiB/s as the default limit when no limit set.
-    if (maxUpload == 0) {
-      maxUpload = 1024 * 1024;
-    } else {
-      if (upSpeedSetMax == 0) {
-        maxUpload = 200 * 1024;
-      } else {
-        maxUpload = 4 * (upSpeedSetMax / 1024) * 1024;
-      }
-    }
-    for (int i = 2; i < menuEntries; i++) {
-      itemsUpSpeed[i] = new SkinMenuItem();
-      itemsUpSpeed[i].addActionListener(itemsUpSpeedListener);
-      int limit = (int) (maxUpload / (10 * num_entries) * (menuEntries - i));
-      itemsUpSpeed[i].setText(formatByteCountToKiBEtcPerSec((long) limit * num_entries));
-      itemsUpSpeed[i].putClientProperty("maxul", limit);
-      menuUpSpeed.add(itemsUpSpeed[i]);
+      SkinMenu parent, SpeedMenu speeds, boolean download, SpeedAdapter adapter) {
+    SkinMenu menu = new SkinMenu(download ? I18n.tr("Set Down Speed") : I18n.tr("Set Up Speed"));
+    parent.add(menu);
+    SkinMenuItem current = new SkinMenuItem();
+    current.setEnabled(false);
+    current.setText(
+        switch (speeds.current()) {
+          case -1 -> I18n.tr("Disabled");
+          case 0 -> I18n.tr("Unlimited");
+          default -> speeds.label();
+        });
+    menu.add(current);
+    menu.addSeparator();
+    String key = download ? "maxdl" : "maxul";
+    ActionListener listener = new SpeedItemListener(adapter, download);
+    SkinMenuItem unlimited = new SkinMenuItem(I18n.tr("No limit"));
+    unlimited.putClientProperty(key, 0);
+    unlimited.addActionListener(listener);
+    menu.add(unlimited);
+    for (SpeedOption option : speeds.options()) {
+      SkinMenuItem item = new SkinMenuItem(option.label());
+      item.putClientProperty(key, option.limit());
+      item.addActionListener(listener);
+      menu.add(item);
     }
   }
 
