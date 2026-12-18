@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Opening a file or link with FrostWire while it is still starting no longer stalls the window: FrostWire comes to the front once startup finishes
    - new:The Search welcome screen links FrostWire Android, FrostWire CLI and Telluride CLI next to Support FrostWire, which now shows a heart
    - fix:Options, BitTorrent, Advanced fits the default window width: the upload speed note wraps instead of forcing a horizontal scroll bar
    - fix:Search results no longer show an empty band above the table while Search tools are hidden

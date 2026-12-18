@@ -486,6 +486,7 @@ final class Initializer {
     } else {
       GUIMediator.startupHidden();
     }
+    GUIMediator.finishStartupRestore();
     // The warm-up loads every other fallback font file only now, under the JDK's global font lock
     // the EDT waited for while building the main window (#1544). setAppVisible shows the window
     // from an EDT event, which queues its revalidation and first paint: the second hop runs after

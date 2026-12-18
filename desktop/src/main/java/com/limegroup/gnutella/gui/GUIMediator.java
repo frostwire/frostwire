@@ -131,6 +131,32 @@ public final class GUIMediator {
   /** Flag for whether the app is allowed to become visible. */
   private static boolean _allowVisible = false;
 
+  private static final StartupRestore RESTORE = new StartupRestore();
+
+  /**
+   * External control accepts requests before the startup thread installs the tray icon. Remember
+   * one restore without letting the EDT initialize NotifyUserProxy (Icebase #2e87df49c191).
+   */
+  static final class StartupRestore {
+    private boolean ready;
+    private boolean pending;
+
+    /** Returns whether startup will replay this request. */
+    synchronized boolean defer() {
+      if (ready) return false;
+      pending = true;
+      return true;
+    }
+
+    /** Allows subsequent restores through and consumes any early request exactly once. */
+    synchronized boolean finish() {
+      ready = true;
+      boolean restore = pending;
+      pending = false;
+      return restore;
+    }
+  }
+
   private final RefreshTimer timer;
   private boolean _remoteDownloadsAllowed;
 
@@ -400,6 +426,11 @@ public final class GUIMediator {
     _allowVisible = true;
   }
 
+  /** Replay a requested restore after startup has applied the initial window and tray state. */
+  static void finishStartupRestore() {
+    if (RESTORE.finish()) SwingUtilities.invokeLater(GUIMediator::restoreView);
+  }
+
   /**
    * Handles a 'reopen' event appropriately. Used primarily for allowing LimeWire to be made visible
    * after it was started from system startup on OSX.
@@ -436,6 +467,7 @@ public final class GUIMediator {
    * @see GUIMediator#hideView()
    */
   public static void restoreView() {
+    if (RESTORE.defer()) return;
     // Frame must be visible for setState to work. Make visible
     // before restoring.
     if (OSUtils.supportsTray() && ResourceManager.instance().isTrayIconAvailable()) {

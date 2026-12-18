@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.EventQueue;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,6 +36,33 @@ import org.junit.jupiter.api.Test;
  * the EDT, after it.
  */
 class InitializerTrayIconTest {
+
+  @Test
+  void earlyRestoreCannotInitializeTheTrayOnTheEdt() throws Exception {
+    Path gui = Path.of("src/main/java/com/limegroup/gnutella/gui");
+    String startup = Files.readString(gui.resolve("Initializer.java")).replaceAll("\\s+", "");
+    int tray = startup.indexOf("loadTrayAndNotifications();");
+    int show = startup.indexOf("hideSplashAndShowUI();");
+    assertTrue(tray >= 0 && show > tray);
+    int hidden = startup.indexOf("GUIMediator.startupHidden();");
+    assertTrue(hidden > show && startup.indexOf("GUIMediator.finishStartupRestore();") > hidden);
+    String mediator = Files.readString(gui.resolve("GUIMediator.java")).replaceAll("\\s+", "");
+    int restore = mediator.indexOf("publicstaticvoidrestoreView(){");
+    int check = mediator.indexOf("isTrayIconAvailable()", restore);
+    int guard = mediator.indexOf("if(RESTORE.defer())return;", restore);
+    assertTrue(restore >= 0 && guard > restore && guard < check, "restore bypasses tray startup");
+  }
+
+  @Test
+  void repeatedEarlyRestoresReplayOnceAndLaterRestoresPassThrough() {
+    GUIMediator.StartupRestore restore = new GUIMediator.StartupRestore();
+    assertTrue(restore.defer());
+    assertTrue(restore.defer());
+    assertTrue(restore.finish());
+    assertFalse(restore.finish());
+    assertFalse(restore.defer());
+    assertFalse(new GUIMediator.StartupRestore().finish(), "hidden startup stays hidden");
+  }
 
   @Test
   void theTrayIconIsAddedOnTheStartupThreadAndOnlyTheSettingsCheckRunsOnTheEdt() throws Exception {
