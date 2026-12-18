@@ -52,15 +52,12 @@ public class TorrentFilesTransferHandler extends LimeTransferHandler {
   public boolean importData(JComponent comp, Transferable t) {
     if (!canImport(comp, t.getTransferDataFlavors())) return false;
     try {
+      if (FileTransferable.listInBackground(t, this::importTransferFiles)) {
+        return true;
+      }
       File[] files = DNDUtils.getFiles(t);
       if (areAllTorrentFiles(files)) {
-        if (files.length == 1) {
-          GUIMediator.instance().openTorrentFile(files[0], true);
-        } else {
-          for (File file : files) {
-            GUIMediator.instance().openTorrentFile(file, false);
-          }
-        }
+        openTorrents(files);
         return true;
       }
     } catch (UnsupportedFlavorException | IOException e) {
@@ -68,7 +65,23 @@ public class TorrentFilesTransferHandler extends LimeTransferHandler {
     return false;
   }
 
-  // made package private for tests
+  // Once the drop is accepted the chain cannot try its final Send handler. Preserve that
+  // fallback for single non-torrent files, with both file checks off the EDT.
+  private void importTransferFiles(File[] files) {
+    if (areAllTorrentFiles(files)) {
+      SwingUtilities.invokeLater(() -> openTorrents(files));
+    } else if (files.length == 1) {
+      boolean isFile = files[0].isFile();
+      SwingUtilities.invokeLater(() -> SendFileTransferHandler.handleFile(files[0], isFile));
+    }
+  }
+
+  private void openTorrents(File[] files) {
+    for (File file : files) {
+      GUIMediator.instance().openTorrentFile(file, files.length == 1);
+    }
+  }
+
   private boolean areAllTorrentFiles(File[] files) {
     for (File file : files) {
       if (!file.isFile() || !file.getName().toLowerCase().endsWith(".torrent")) {

@@ -38,8 +38,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.TransferHandler;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -421,5 +424,59 @@ class DndHandlersTest {
     assertEquals(TransferHandler.NONE, h.getSourceActions(new JPanel()));
     assertThrows(IllegalStateException.class, () -> h.getVisualRepresentation(null));
     assertSame(h, h);
+  }
+
+  @Test
+  void defaultDropListsTransfersOffTheEdt() throws Exception {
+    CompletableFuture<Boolean> listed = new CompletableFuture<>();
+    FileTransferable drag =
+        FileTransferable.listedOnDrop(
+            () -> {
+              listed.complete(SwingUtilities.isEventDispatchThread());
+              return List.of();
+            },
+            List::of);
+    // The native proxy is valid only during the drop. The worker must use the captured source.
+    Transferable proxy =
+        new Transferable() {
+          @Override
+          public DataFlavor[] getTransferDataFlavors() {
+            return drag.getTransferDataFlavors();
+          }
+
+          @Override
+          public boolean isDataFlavorSupported(DataFlavor flavor) {
+            return drag.isDataFlavorSupported(flavor);
+          }
+
+          @Override
+          public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+            assertTrue(SwingUtilities.isEventDispatchThread());
+            return drag.getTransferData(flavor);
+          }
+        };
+    SwingUtilities.invokeAndWait(
+        () -> assertTrue(DNDUtils.DEFAULT_TRANSFER_HANDLER.importData(null, proxy, null)));
+    assertFalse(listed.get(5, TimeUnit.SECONDS));
+  }
+
+  @Test
+  void singleFileDropListsOffTheEdtAndDeliversOnTheEdt() throws Exception {
+    CompletableFuture<Boolean> listed = new CompletableFuture<>();
+    CompletableFuture<File> delivered = new CompletableFuture<>();
+    File file = tmp.resolve("song.mp3").toFile();
+    FileTransferable drag =
+        FileTransferable.listedOnDrop(
+            () -> {
+              listed.complete(SwingUtilities.isEventDispatchThread());
+              return List.of(file);
+            },
+            List::of);
+    FileOrFolderTransferHandler handler =
+        new FileOrFolderTransferHandler(
+            f -> delivered.complete(SwingUtilities.isEventDispatchThread() ? f : null));
+    SwingUtilities.invokeAndWait(() -> assertTrue(handler.importData(null, drag)));
+    assertFalse(listed.get(5, TimeUnit.SECONDS));
+    assertEquals(file, delivered.get(5, TimeUnit.SECONDS));
   }
 }

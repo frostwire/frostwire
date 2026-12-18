@@ -43,7 +43,8 @@ public class TorrentURITransferHandler extends LimeTransferHandler {
 
   @Override
   public boolean canImport(JComponent comp, DataFlavor[] transferFlavors) {
-    return DNDUtils.contains(transferFlavors, FileTransferable.URIFlavor);
+    return !DNDUtils.contains(transferFlavors, FileTransferable.LISTED_ON_DROP_FLAVOR)
+        && DNDUtils.contains(transferFlavors, FileTransferable.URIFlavor);
   }
 
   @Override

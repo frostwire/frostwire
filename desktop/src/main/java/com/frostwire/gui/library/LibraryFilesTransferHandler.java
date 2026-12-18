@@ -23,6 +23,7 @@ import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.dnd.DNDUtils;
+import com.limegroup.gnutella.gui.dnd.FileTransferable;
 import com.limegroup.gnutella.gui.options.OptionsConstructor;
 import com.limegroup.gnutella.settings.LibrarySettings;
 import java.awt.datatransfer.DataFlavor;
@@ -101,6 +102,10 @@ final class LibraryFilesTransferHandler extends TransferHandler {
       boolean invokingFromCanImport,
       boolean mac) {
     try {
+      // Transfers enumerate regular files only, never folders.
+      if (DNDUtils.contains(flavors, FileTransferable.LISTED_ON_DROP_FLAVOR)) {
+        return false;
+      }
       // Mac doesn't have the data flavors until importData() is invoked.
       if (invokingFromCanImport && mac) {
         return true;

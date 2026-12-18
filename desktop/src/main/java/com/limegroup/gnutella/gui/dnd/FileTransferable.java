@@ -20,16 +20,19 @@ package com.limegroup.gnutella.gui.dnd;
 
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
+import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.File;
+import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import javax.swing.TransferHandler;
@@ -52,6 +55,25 @@ public class FileTransferable implements Transferable {
    * EDT (GitHub #1511). JVM-local: other applications never see it.
    */
   public static final DataFlavor LISTED_ON_DROP_FLAVOR = createListedOnDropFlavor();
+
+  private static final DataFlavor LOCAL_FILES =
+      new DataFlavor(
+          DataFlavor.javaJVMLocalObjectMimeType + ";class=" + FileTransferable.class.getName(),
+          "FrostWire transfer files");
+
+  /**
+   * Capture the local source while the native drop proxy is valid. Only the source can be used
+   * after dropComplete. Resolve its pending directory walk and run the consumer on a worker.
+   */
+  static boolean listInBackground(Transferable drag, Consumer<File[]> consumer)
+      throws IOException, UnsupportedFlavorException {
+    if (!drag.isDataFlavorSupported(LOCAL_FILES)) {
+      return false;
+    }
+    FileTransferable source = (FileTransferable) drag.getTransferData(LOCAL_FILES);
+    DesktopParallelExecutor.execute(() -> consumer.accept(source.getFiles().toArray(File[]::new)));
+    return true;
+  }
 
   private static final List<? extends FileTransfer> EMPTY_FILE_TRANSFER_LiST =
       Collections.emptyList();
@@ -192,6 +214,8 @@ public class FileTransferable implements Transferable {
   public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
     if (listedOnDrop && flavor.equals(LISTED_ON_DROP_FLAVOR)) {
       return Boolean.TRUE;
+    } else if (listedOnDrop && flavor.equals(LOCAL_FILES)) {
+      return this;
     } else if (flavor.equals(DataFlavor.javaFileListFlavor)) {
       return getFiles();
     } else if ((URIFlavor != null && URIFlavor.equals(flavor))
@@ -224,6 +248,7 @@ public class FileTransferable implements Transferable {
     }
     if (listedOnDrop) {
       flavors.add(LISTED_ON_DROP_FLAVOR);
+      flavors.add(LOCAL_FILES);
     }
     return flavors.toArray(new DataFlavor[0]);
   }
@@ -236,7 +261,7 @@ public class FileTransferable implements Transferable {
    * @param flavor the flavor to test
    */
   public boolean isDataFlavorSupported(DataFlavor flavor) {
-    return (listedOnDrop && flavor.equals(LISTED_ON_DROP_FLAVOR))
+    return (listedOnDrop && (flavor.equals(LISTED_ON_DROP_FLAVOR) || flavor.equals(LOCAL_FILES)))
         || flavor.equals(DataFlavor.javaFileListFlavor)
         || flavor.equals(URIFlavor)
         || flavor.equals(URIFlavor16);

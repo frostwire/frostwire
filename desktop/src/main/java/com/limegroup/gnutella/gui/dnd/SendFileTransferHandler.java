@@ -41,7 +41,11 @@ public class SendFileTransferHandler extends FileOrFolderTransferHandler {
   }
 
   private static void handleFile(final File file) {
-    String fileFolder = file.isFile() ? I18n.tr("file") : I18n.tr("folder");
+    handleFile(file, file.isFile());
+  }
+
+  static void handleFile(File file, boolean isFile) {
+    String fileFolder = isFile ? I18n.tr("file") : I18n.tr("folder");
     DialogOption result =
         GUIMediator.showYesNoMessage(
             I18n.tr("Do you want to send this {0} to a friend?", fileFolder)

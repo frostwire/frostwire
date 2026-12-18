@@ -9,14 +9,17 @@ package com.limegroup.gnutella.gui.dnd;
 
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
+import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.File;
+import java.io.IOException;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 /**
  * Takes one dropped file or folder, the content of one torrent, and hands it to {@code onDropped}
- * on the EDT, after the drop has completed. Rejects a drop of several files.
+ * on the EDT, after the drop has completed. Only a single file is delivered. Internal drops are
+ * accepted before listing finishes.
  */
 public class FileOrFolderTransferHandler extends LimeTransferHandler {
 
@@ -56,13 +59,21 @@ public class FileOrFolderTransferHandler extends LimeTransferHandler {
       return false;
     }
     try {
-      final File[] files = DNDUtils.getFiles(t);
-      if (files.length == 1) {
-        SwingUtilities.invokeLater(() -> onDropped.accept(files[0]));
+      if (FileTransferable.listInBackground(t, this::deliverSingleFile)) {
         return true;
       }
-    } catch (Throwable ignored) {
-      // Not a readable file list.
+      return deliverSingleFile(DNDUtils.getFiles(t));
+    } catch (IOException
+        | UnsupportedFlavorException
+        | java.awt.dnd.InvalidDnDOperationException ignored) {
+      return false;
+    }
+  }
+
+  private boolean deliverSingleFile(File[] files) {
+    if (files.length == 1) {
+      SwingUtilities.invokeLater(() -> onDropped.accept(files[0]));
+      return true;
     }
     return false;
   }
