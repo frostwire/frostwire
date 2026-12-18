@@ -792,6 +792,9 @@ public final class JdkWarmUp {
    */
   public static void startInBackground(
       Supplier<String> earlyWindowText, LongConsumer jdkStepsDone, boolean fontSweep) {
+    // RendererContext is per thread, but MarlinCache builds a shared off-heap alpha map. Do
+    // that on the startup thread before the first progress bar can paint (Icebase #ad5933e8c978).
+    initializeOptionalClasses(List.of("sun.java2d.marlin.MarlinCache"));
     // The JDK steps, the app class preload and, unless skipped, the fallback font sweep.
     PROGRESS.start(warmUpThreads(), System.nanoTime());
     Thread warmUp =

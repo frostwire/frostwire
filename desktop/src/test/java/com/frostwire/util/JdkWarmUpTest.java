@@ -1338,6 +1338,49 @@ class JdkWarmUpTest {
   }
 
   @Test
+  void marlinCacheIsInitializedBeforeBackgroundWorkCanRaceTheFirstPaint(@TempDir Path dir)
+      throws Exception {
+    // Another test may already have painted. Observe actual class initialization in a cold JVM.
+    Path output = dir.resolve("startup.txt");
+    Process probe =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djava.awt.headless=true",
+                "-Xlog:class+init=info:stdout:tid",
+                "-cp",
+                System.getProperty("java.class.path"),
+                MarlinProbe.class.getName())
+            .redirectErrorStream(true)
+            .redirectOutput(output.toFile())
+            .start();
+    try {
+      assertTrue(probe.waitFor(30, TimeUnit.SECONDS));
+      assertEquals(0, probe.exitValue());
+      List<String> lines = Files.readAllLines(output);
+      String startup = initializingThread(lines, "com/frostwire/util/JdkWarmUp");
+      assertEquals(startup, initializingThread(lines, "sun/java2d/marlin/MarlinCache"));
+    } finally {
+      probe.destroyForcibly();
+    }
+  }
+
+  private static String initializingThread(List<String> lines, String name) {
+    String line =
+        lines.stream()
+            .filter(s -> s.contains("Initializing '" + name + "'"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("Missing initialization of " + name));
+    return line.substring(0, line.indexOf(']'));
+  }
+
+  public static final class MarlinProbe {
+    public static void main(String[] args) {
+      JdkWarmUp.startInBackground(() -> "test", elapsed -> {}, false);
+      System.exit(0);
+    }
+  }
+
+  @Test
   void theOptionalJdkClassesAreInitializedRightAfterTheMainWindowClasses() throws Exception {
     String source = methodSource("private static void warmUp(").replaceAll("\\s+", "");
     assertTrue(
