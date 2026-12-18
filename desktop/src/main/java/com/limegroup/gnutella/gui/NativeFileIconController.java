@@ -190,6 +190,19 @@ public class NativeFileIconController implements FileIconController {
         setUI(nativeUi.apply(this));
       }
     }
+
+    // Aqua sizes the directory combo during setUI, asking the chooser for native names and
+    // icons on the EDT (Icebase #c3a546b5a202). This chooser is never displayed. IconLoader
+    // calls the installed FileView directly, so it still gets the real names and icons.
+    @Override
+    public String getName(File file) {
+      return file == null ? null : file.getName();
+    }
+
+    @Override
+    public Icon getIcon(File file) {
+      return null;
+    }
   }
 
   /**

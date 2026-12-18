@@ -23,11 +23,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.awt.EventQueue;
+import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.UIManager;
+import javax.swing.filechooser.FileView;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicFileChooserUI;
 import org.junit.jupiter.api.Test;
@@ -39,6 +43,53 @@ import org.junit.jupiter.api.Test;
  * (frostwire/frostwire#1361).
  */
 class NativeUiChooserTest {
+
+  @Test
+  void installingTheHiddenChooserLeavesNativeIconsForTheLoader() throws Exception {
+    File folder = new File("folder");
+    Icon icon = new ImageIcon();
+    AtomicInteger calls = new AtomicInteger();
+    FileView view =
+        new FileView() {
+          @Override
+          public String getName(File file) {
+            calls.incrementAndGet();
+            return "Native folder";
+          }
+
+          @Override
+          public Icon getIcon(File file) {
+            calls.incrementAndGet();
+            return icon;
+          }
+        };
+    AtomicReference<FileView> installed = new AtomicReference<>();
+    EventQueue.invokeAndWait(
+        () -> {
+          JFileChooser chooser =
+              new NativeFileIconController.NativeUiChooser(
+                  c ->
+                      new BasicFileChooserUI((JFileChooser) c) {
+                        @Override
+                        public FileView getFileView(JFileChooser fc) {
+                          return view;
+                        }
+
+                        @Override
+                        public void installUI(JComponent component) {
+                          super.installUI(component);
+                          // Aqua sizes the directory combo while installing the UI.
+                          ((JFileChooser) component).getName(folder);
+                          ((JFileChooser) component).getIcon(folder);
+                        }
+                      });
+          installed.set(chooser.getFileView());
+        });
+    assertEquals(0, calls.get());
+    assertSame(icon, installed.get().getIcon(folder));
+    assertEquals("Native folder", installed.get().getName(folder));
+    assertEquals(2, calls.get());
+  }
 
   /** Counts installs of the look and feel's chooser UI. */
   public static final class LookAndFeelChooserUI extends BasicFileChooserUI {
