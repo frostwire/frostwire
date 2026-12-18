@@ -404,4 +404,37 @@ class SearchResultMediatorTest {
           assertSame(m.getDataModel().get(0), selected[0]);
         });
   }
+
+  /** The first component under {@code c} whose text is {@code text}, or null. */
+  private static javax.swing.AbstractButton buttonWithText(Component c, String text) {
+    if (c instanceof javax.swing.AbstractButton b && text.equals(b.getText())) return b;
+    if (c instanceof Container container) {
+      for (Component child : container.getComponents()) {
+        javax.swing.AbstractButton found = buttonWithText(child, text);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  @Test
+  void theMediaTypeRowKeepsItsHeightWhileSearchToolsAreHidden() throws Exception {
+    SearchResultMediator m = mediator(4L, "george michael");
+    onEdt(() -> {}); // the table and the Search tools pane are added on the next EDT turn
+    onEdt(
+        () -> {
+          JComponent main = m.getComponent();
+          main.setSize(1400, 800);
+          Welcome.layOut(main);
+          Welcome.layOut(main);
+          javax.swing.AbstractButton tools = buttonWithText(main, "Search tools");
+          assertNotNull(tools, "the Search tools toggle is in the panel");
+          assertFalse(tools.isSelected(), "Search tools start hidden");
+          Container row = tools.getParent();
+          assertEquals(
+              row.getPreferredSize().height,
+              row.getHeight(),
+              "the row above the table is no taller than its buttons: no empty band above the results");
+        });
+  }
 }

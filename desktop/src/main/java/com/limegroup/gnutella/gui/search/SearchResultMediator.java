@@ -592,7 +592,15 @@ public final class SearchResultMediator
 
   private JComponent createSchemaBox() {
     schemaBox = new SchemaBox(this);
-    JPanel panel = new JPanel();
+    // The main panel's vertical BoxLayout hands spare height to every child that can grow. With
+    // Search tools hidden the table asks for little, so this row must not grow past its buttons.
+    JPanel panel =
+        new JPanel() {
+          @Override
+          public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+          }
+        };
     panel.setLayout(new BoxLayout(panel, BoxLayout.LINE_AXIS));
     panel.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeMediator.LIGHT_BORDER_COLOR));
     JToggleButton buttonOptions = new JToggleButton(tr("Search tools"));
