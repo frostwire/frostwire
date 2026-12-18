@@ -37,7 +37,7 @@ sha2 = "0.11"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-telluride = { package = "telluride-rs", version = "52.0.0" }
+telluride = { package = "telluride-rs", version = "53.0.0" }
 ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip"] }
 
 [target.'cfg(windows)'.dependencies]

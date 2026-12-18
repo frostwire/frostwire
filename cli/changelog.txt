@@ -1,3 +1,8 @@
+UNRELEASED
+ - update: fw video uses Telluride build 53 (telluride-rs 53.0.0). When a video website rejects
+   the end of a stream with HTTP 403 it falls back to streams that download to the end, cached
+   sessions refresh every six hours, and HLS playlists with empty quoted attributes parse.
+
 0.1.1 2026-12-16
  - feature: fw update (alias upgrade) installs a verified GitHub release on request. Use --check to compare only.
  - feature: fw version reports the Rust wrapper, DHT, IceBridge and I2P crate versions.
