@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Reduce first-run setup pauses by preparing the Swing timer before the welcome screen
    - fix:Load search field icons in the background to reduce startup pauses
    - fix:Keep the window responsive when dropping a transfer while its files are still being listed
    - update:Telluride 54, the engine that finds the videos behind links: the program is simply named telluride on every system, and each download is one small archive holding only it
