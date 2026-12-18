@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Open the Advanced transfer menu faster by preparing speed limit labels in the background
    - fix:Avoid a macOS startup pause caused by loading folder icons for a hidden file chooser
    - fix:Reduce pauses when progress bars first appear by preparing the drawing cache during startup
    - fix:Reduce startup pauses by loading status bar button icons before the window opens
