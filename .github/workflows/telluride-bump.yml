@@ -1,0 +1,138 @@
+name: Telluride bump
+
+# Points FrostWire at a published Telluride build in one deterministic step: the telluride submodule
+# (Desktop and Android build from it), the fw CLI's telluride-rs dependency, and the Desktop, Android
+# and CLI changelog lines (tools/telluride_bump.py). It runs the CLI gates on the result, pushes one
+# commit to master, then runs master's CI on that commit and fails if any of it fails.
+#
+# Started by the Telluride release (tools/release.sh in frostwire/telluride, phase frostwire) once
+# crates.io lists the crate, or by hand:
+#   gh workflow run telluride-bump.yml --repo frostwire/frostwire -f build=54 -f summary="..."
+# The summary is the plain-language sentence of Telluride's release/summary.txt: no site names,
+# no final period. A Desktop or Android changelog whose top version is already released stops the
+# run before anything is pushed (starting the next version is the maintainer's call).
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'Telluride build number (the tag telluride-build-N and the crate N.0.0 must exist)'
+        required: true
+      summary:
+        description: 'What changes for users, in plain words (no site names, no final period)'
+        required: true
+  push:
+    branches: [master]
+    paths: ['tools/telluride_bump.py', 'tools/tests/test_telluride_bump.py', '.github/workflows/telluride-bump.yml']
+  pull_request:
+    paths: ['tools/telluride_bump.py', 'tools/tests/test_telluride_bump.py', '.github/workflows/telluride-bump.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telluride-bump-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  tooling-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest discover -s tools/tests -p 'test_telluride_bump.py' -v
+
+  bump:
+    if: github.event_name == 'workflow_dispatch'
+    needs: tooling-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write # push the bump commit to master
+      actions: write # start master's CI on it (pushes made with GITHUB_TOKEN start no workflows)
+    env:
+      BUILD: ${{ inputs.build }}
+      SUMMARY: ${{ inputs.summary }}
+      GH_TOKEN: ${{ github.token }}
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+
+      - name: Check the inputs
+        run: |
+          [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "build must be a number, got '$BUILD'"; exit 1; }
+          [ -n "$(echo "$SUMMARY" | tr -d '[:space:]')" ] || { echo "the summary is empty"; exit 1; }
+
+      - name: Wait until crates.io lists telluride-rs ${{ inputs.build }}.0.0
+        run: |
+          for _ in $(seq 1 45); do
+            if curl -fsS -A "frostwire-telluride-bump (https://github.com/frostwire/frostwire)" \
+                 "https://crates.io/api/v1/crates/telluride-rs/$BUILD.0.0" -o /dev/null; then exit 0; fi
+            sleep 20
+          done
+          echo "crates.io does not list telluride-rs $BUILD.0.0 after 15 minutes"; exit 1
+
+      - name: Move the telluride submodule to telluride-build-${{ inputs.build }}
+        run: |
+          git submodule update --init --depth 1 telluride
+          git -C telluride fetch --depth 1 origin "refs/tags/telluride-build-$BUILD"
+          git -C telluride checkout --detach FETCH_HEAD
+          git -C telluride log --oneline -1
+
+      - name: Update the CLI dependency and the changelogs
+        run: python3 tools/telluride_bump.py "$BUILD" --summary "$SUMMARY"
+
+      - name: Native build dependencies
+        run: sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update && sudo apt-get install -y cmake libboost-dev libssl-dev
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cli
+
+      - name: CLI gates with the new crate (the same as cli-ci.yml)
+        working-directory: cli
+        run: |
+          cargo update -p telluride-rs --precise "$BUILD.0.0"
+          make fmt-check check clippy clippy-security test doc
+
+      - name: Commit and push to master
+        id: push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- telluride cli/Cargo.toml cli/Cargo.lock cli/changelog.txt desktop/changelog.txt android/changelog.txt
+          if git diff --cached --quiet; then
+            echo "FrostWire already uses Telluride build $BUILD: nothing to push"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -q -m "[telluride] Use Telluride build $BUILD" \
+            -m "The telluride submodule moves to telluride-build-$BUILD (Desktop and Android), the fw CLI uses telluride-rs $BUILD.0.0, and the Desktop, Android and CLI changelogs list it. Made by the Telluride bump workflow."
+          # a fast-forward only: if master moved meanwhile the push fails, and running the workflow again redoes it
+          git push origin HEAD:master
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Run master's CI on the bump commit
+        if: steps.push.outputs.pushed == 'true'
+        env:
+          SHA: ${{ steps.push.outputs.sha }}
+        run: |
+          workflows="tests.yml android-unit-tests.yml cli-ci.yml desktop-build.yml"
+          for wf in $workflows; do gh workflow run "$wf" --ref master; done
+          ids=""
+          for wf in $workflows; do
+            id=""
+            for _ in $(seq 1 30); do
+              id="$(gh run list --workflow "$wf" --event workflow_dispatch --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+              [ -n "$id" ] && break
+              sleep 10
+            done
+            [ -n "$id" ] || { echo "no $wf run for $SHA (master moved on before it started?)"; exit 1; }
+            ids="$ids $id"
+          done
+          failed=0
+          for id in $ids; do gh run watch "$id" --interval 30 --exit-status > /dev/null || { echo "run $id failed: gh run view $id --log-failed"; failed=1; }; done
+          exit "$failed"
