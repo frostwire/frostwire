@@ -40,6 +40,7 @@ class WarmExecutorHoldersTest {
   /** The thread each listed holder starts, by the name its WarmExecutors call gives it. */
   private static final List<String> THREAD_NAMES =
       List.of(
+          "TimerQueue",
           "LibraryUtils-Executor",
           "TransferDetailFiles-Rebuild",
           "TorrentControl",
@@ -99,6 +100,8 @@ class WarmExecutorHoldersTest {
     String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
     assertTrue(process.waitFor(60, TimeUnit.SECONDS), output);
     assertTrue(output.contains("before=[]"), "no worker exists before the holders: " + output);
+    assertTrue(
+        output.contains("timerReady=true"), "Swing timer queue missing before setup: " + output);
     assertTrue(output.contains("missing=[]"), "workers missing after the holders: " + output);
   }
 
@@ -107,6 +110,7 @@ class WarmExecutorHoldersTest {
     public static void main(String[] args) {
       System.out.println("before=" + present());
       JdkWarmUp.initializeExecutorHolders();
+      System.out.println("timerReady=" + present().contains("TimerQueue"));
       JdkWarmUp.initializeTranslatedExecutorHolders();
       List<String> missing = new ArrayList<>(THREAD_NAMES);
       missing.removeAll(present());

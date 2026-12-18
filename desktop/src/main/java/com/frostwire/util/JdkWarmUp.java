@@ -482,6 +482,9 @@ public final class JdkWarmUp {
    * the folder chooser on the EDT.
    */
   public static void initializeExecutorHolders() {
+    // The setup wizard's first caret move calls isRunning(). Do it here to create Swing's
+    // shared TimerQueue off the EDT without scheduling a timer (Icebase #0893a1db8a1d).
+    new javax.swing.Timer(0, null).isRunning();
     initializeClasses(EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE);
   }
 
