@@ -81,7 +81,7 @@ class ButtonIconController {
       String retrieveName;
       if (UISettings.SMALL_ICONS.getValue()) retrieveName = fileName + "_small";
       else retrieveName = fileName + "_large";
-      icon = ResourceManager.getThemeImage(retrieveName);
+      icon = ResourceManager.getThemeImage(ResourceManager.buttonImageName(retrieveName));
       BUTTON_CACHE.put(fileName, icon);
     } catch (MissingResourceException mre) {
       // if neither small nor large existed, try once as exact
@@ -102,7 +102,7 @@ class ButtonIconController {
     if (icon == NULL) return null;
     if (icon != null) return icon;
     try {
-      icon = ResourceManager.getThemeImage(fileName + "_small");
+      icon = ResourceManager.getThemeImage(ResourceManager.buttonImageName(fileName + "_small"));
       BUTTON_CACHE.put(fileName, icon);
     } catch (MissingResourceException mre) {
       // if neither small nor large existed, try once as exact

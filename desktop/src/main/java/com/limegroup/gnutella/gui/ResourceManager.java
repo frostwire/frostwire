@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.*;
 import javax.swing.plaf.ComponentUI;
 import org.limewire.collection.FixedsizeForgetfulHashMap;
@@ -60,6 +61,13 @@ public final class ResourceManager {
   private static final Logger LOG = Logger.getLogger(ResourceManager.class);
 
   private static final Map<String, ImageIcon> THEME_IMAGES = new FixedsizeForgetfulHashMap<>(200);
+
+  // Remember successful button fallbacks so the EDT never repeats a missing sized JAR lookup.
+  private static final Map<String, String> BUTTON_FALLBACKS = new ConcurrentHashMap<>();
+
+  static String buttonImageName(String sizedName) {
+    return BUTTON_FALLBACKS.getOrDefault(sizedName, sizedName);
+  }
 
   /** Instance of this `ResourceManager`, following singleton. */
   private static ResourceManager _instance;
@@ -259,10 +267,10 @@ public final class ResourceManager {
    * #STATUS_BAR_THEME_IMAGES}, {@link #SEARCH_SOURCE_THEME_IMAGES}, {@link
    * #SEARCH_RESULT_ROW_THEME_IMAGES}, {@link #SEARCH_TAB_THEME_IMAGES}, {@link
    * #LIBRARY_TABLE_THEME_IMAGES}, {@link #LIBRARY_TREE_THEME_IMAGES} and the theme images behind
-   * {@link #SEARCH_BUTTON_ICONS}, {@link #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS}
-   * into the theme-image cache. Call it off the EDT, at startup before the main window is built, so
-   * the EDT finds them cached. Only this synchronized cache is filled; the button icon cache stays
-   * EDT-only.
+   * the status bar buttons, {@link #SEARCH_BUTTON_ICONS}, {@link #LIBRARY_BUTTON_ICONS} and {@link
+   * #TRANSFER_BUTTON_ICONS} into the theme-image cache. Call it off the EDT, at startup before the
+   * main window is built, so the EDT finds them cached. Only this synchronized cache is filled; the
+   * button icon cache stays EDT-only.
    */
   static void preloadStartupThemeImages() {
     for (List<String> names :
@@ -284,7 +292,11 @@ public final class ResourceManager {
       }
     }
     for (List<String> buttons :
-        List.of(SEARCH_BUTTON_ICONS, LIBRARY_BUTTON_ICONS, TRANSFER_BUTTON_ICONS)) {
+        List.of(
+            List.of("X", "FACEBOOK", "STATUS_LINE_SETTINGS_BUTTON", "SEEDING"),
+            SEARCH_BUTTON_ICONS,
+            LIBRARY_BUTTON_ICONS,
+            TRANSFER_BUTTON_ICONS)) {
       preloadButtonThemeImages(buttons);
     }
   }
@@ -308,6 +320,9 @@ public final class ResourceManager {
     for (String name : names) {
       try {
         getThemeImage(name);
+        if (!name.equals(names.get(0))) {
+          BUTTON_FALLBACKS.put(names.get(0), name);
+        }
         return;
       } catch (MissingResourceException e) {
         // ButtonIconController falls back to the next name too.
@@ -355,6 +370,7 @@ public final class ResourceManager {
 
   /** Drops the theme image {@code name} from the cache; tests use it to start from a cold cache. */
   static void forgetThemeImage(String name) {
+    BUTTON_FALLBACKS.remove(name);
     synchronized (THEME_IMAGES) {
       THEME_IMAGES.remove(name);
     }

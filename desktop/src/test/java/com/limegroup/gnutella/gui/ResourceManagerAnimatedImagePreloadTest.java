@@ -273,6 +273,33 @@ class ResourceManagerAnimatedImagePreloadTest {
     }
   }
 
+  @Test
+  void startupResolvesStatusButtonImagesInBothSizes() throws Exception {
+    List<String> buttons = List.of("X", "FACEBOOK", "STATUS_LINE_SETTINGS_BUTTON", "SEEDING");
+    List<List<String>> candidates = new ArrayList<>();
+    for (boolean small : new boolean[] {true, false}) {
+      List<List<String>> sized = ButtonIconController.themeImageCandidates(buttons, small);
+      assertEquals(buttons.size(), sized.size());
+      candidates.addAll(sized);
+    }
+    candidates.forEach(names -> names.forEach(ResourceManager::forgetThemeImage));
+
+    Thread worker = new Thread(ResourceManager::preloadStartupThemeImages, "startup");
+    worker.start();
+    worker.join(30_000);
+    assertFalse(worker.isAlive());
+
+    for (List<String> names : candidates) {
+      String expected =
+          names.stream()
+              .filter(ResourceManagerAnimatedImagePreloadTest::isThemeImage)
+              .findFirst()
+              .orElseThrow();
+      assertTrue(ResourceManager.isThemeImageCached(expected), expected + " was not preloaded");
+      assertEquals(expected, ResourceManager.buttonImageName(names.get(0)));
+    }
+  }
+
   /** Every icon the preload lists is one the Library or Transfers actions name. */
   @Test
   void theLibraryAndTransferPreloadListsNameTheirActionsIcons() throws IOException {
