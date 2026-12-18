@@ -415,7 +415,15 @@ public final class ApplicationHeader extends JPanel {
    * Every theme image the header reads while it is built, preloaded by {@link #preloadImages} so
    * the EDT finds them cached (frostwire/frostwire#1494).
    */
-  static final List<String> THEME_IMAGES = List.of("logo_header");
+  static final List<String> THEME_IMAGES =
+      List.of(
+          "logo_header",
+          // JXSearchFieldAddon asks for the full names when installing UI defaults.
+          "searchfield_search.png",
+          "searchfield_search_popup.png",
+          "searchfield_clear.png",
+          "searchfield_clear_rollover.png",
+          "searchfield_clear_pressed.png");
 
   /**
    * Decodes the header's theme images into the theme-image cache. Call it off the EDT, at startup

@@ -243,6 +243,26 @@ class ResourceManagerAnimatedImagePreloadTest {
     }
   }
 
+  /** JXSearchFieldAddon installs these defaults while the header creates the search fields. */
+  @Test
+  void headerPreloadsSearchFieldIconsWithTheirPngSuffix() throws Exception {
+    List<String> icons =
+        List.of(
+            "searchfield_search.png",
+            "searchfield_search_popup.png",
+            "searchfield_clear.png",
+            "searchfield_clear_rollover.png",
+            "searchfield_clear_pressed.png");
+    icons.forEach(ResourceManager::forgetThemeImage);
+    Thread worker = new Thread(ApplicationHeader::preloadImages, "startup");
+    worker.start();
+    worker.join(30_000);
+    assertFalse(worker.isAlive());
+    for (String name : icons) {
+      assertTrue(ResourceManager.isThemeImageCached(name), name + " was not preloaded");
+    }
+  }
+
   /**
    * The Library's and Transfers' button rows are built at startup with their tabs, and each icon
    * was read from the jar and decoded on the EDT (Icebase #cfa1bcdf5328, frostwire/frostwire#1503).
