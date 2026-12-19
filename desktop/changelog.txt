@@ -1,23 +1,40 @@
-FrostWire 7.2.1 UNRELEASED
-   - fix:Load the sharing action icon at startup so the first table that displays it avoids decoding it on the UI thread
-   - fix:Reuse the button icon mapping loaded at startup so the status bar avoids reading it on the UI thread
-   - fix:Reduce pauses when switching light and dark themes by refreshing each window only once
-   - fix:Reduce first-run setup pauses by preparing the Swing timer before the welcome screen
-   - fix:Load search field icons in the background to reduce startup pauses
-   - fix:Keep the window responsive when dropping a transfer while its files are still being listed
-   - update:Telluride 54, the engine that finds the videos behind links: the program is simply named telluride on every system, and each download is one small archive holding only it
-   - fix:Open the Advanced transfer menu faster by preparing speed limit labels in the background
-   - fix:Avoid a macOS startup pause caused by loading folder icons for a hidden file chooser
-   - fix:Reduce pauses when progress bars first appear by preparing the drawing cache during startup
-   - fix:Reduce startup pauses by loading status bar button icons before the window opens
-   - fix:Copying files from the Library, Transfers or transfer details no longer freezes the window on Windows while the clipboard checks every path
-   - fix:Reduce the pause when the first search table appears by loading its action icons during startup
-   - fix:Opening a file or link with FrostWire while it is still starting no longer stalls the window: FrostWire comes to the front once startup finishes
+FrostWire 7.2.1 DEC/19/2026
+   - new:Transfer Details > General shows a speed graph of the torrent: download (blue) and upload (green) speed every 30 seconds for the last 7 days, with each moment's peak as a faint band, round scale in B/s to GB/s, pauses, resumes, finishing, I2P holds and errors marked on the timeline, your speed limits as dashed lines, and the average, peak and total of what you see. Zoom with the mouse wheel or the 1h, 6h, 24h and 7d buttons, drag to look back, Now (or a double click) returns to live, and hovering shows the time and both speeds. It is recorded for every torrent from the moment FrostWire starts, in memory only
+   - new:the torrent's state is now a colored badge next to its name and progress in Transfer Details > General: green seeding, blue downloading, gray paused, amber checking or queued, purple waiting for I2P, red error
+   - new:I2P only torrents that were downloading or seeding pause by themselves when the I2P router stops working (the built-in one or a router you run) and resume by themselves when it works again, after its tunnels are built. They show "Waiting for I2P" and a torrent you paused stays paused. FrostWire remembers them across restarts
    - new:The Search welcome screen links FrostWire Android, FrostWire CLI and Telluride CLI next to Support FrostWire, which now shows a heart
-   - fix:Options, BitTorrent, Advanced fits the default window width: the upload speed note wraps instead of forcing a horizontal scroll bar
-   - fix:Search results no longer show an empty band above the table while Search tools are hidden
-   - fix:Transfer Detail, General keeps the name, status and progress bar in view while the details below them scroll
+   - fix:starting FrostWire while another FrostWire is already running on the same computer no longer closes without a word (it looked like a crash): a message box, in your language, explains that only one FrostWire can run at a time and that you must close the open one first to start a new one
+   - fix:starting FrostWire on a slow computer no longer freezes the splash screen while it starts the shared background worker thread of the user interface, which also loads the splash's icons (the thread now starts before the splash is built)
+   - fix:Opening a file or link with FrostWire while it is still starting no longer stalls the window: FrostWire comes to the front once startup finishes
+   - fix:Copying files from the Library, Transfers or transfer details no longer freezes the window on Windows while the clipboard checks every path
+   - fix:Keep the window responsive when dropping a transfer while its files are still being listed
+   - fix:Avoid a freeze when the VPN status changes by updating the indicator in place
+   - fix:after the I2P router comes back, FrostWire opens a new session with it at once instead of waiting until it retried by itself, which could take up to 5 minutes; an I2P error no longer disappears from a torrent after 30 seconds while the router is still down
+   - update:jlibtorrent 2.1.3.4 restores incoming I2P connections after a router restart, limits torrents to 500 trackers and updates OpenSSL to 4.1.1
+   - update:Telluride 54, the engine that finds the videos behind links: the program is simply named telluride on every system, and each download is one small archive holding only it
    - update:Telluride 53, the engine that finds the videos behind links: when a video website refuses the end of a stream, the download switches to a stream that finishes instead of failing, and saved video sessions expire after six hours so an old one no longer breaks a download
+   - fix:Help > Send Feedback works again: the old feedback form sent your message to a server that no longer answered, so it was lost; now it opens a new post to @frostwire on X, where we read and answer it. The status bar and Help menu show FrostWire on X (with the new X logo) and Facebook; the Discord and Instagram links are gone
+   - update:A deeper blue header pairs the FrostWire sphere with a wordmark, larger navigation labels and crisp icons prepared before the window opens.
+   - update:Dark mode uses slate surfaces, striped tables and clearer selections. Switching back to Light restores light panels and tables.
+   - update:Settings has roomier navigation, a page heading that stays visible as you scroll, and lighter section dividers. Restore Defaults now sits apart from the save buttons.
+   - update:Transfer status badges distinguish downloads, seeding, paused transfers, waiting for I2P and errors while keeping the translated status text.
+   - update:Transfer Details now uses the Transfers list’s color-coded status badges for active and inactive trackers, DHT, LSD and PEX.
+   - update:Transfer Details pairs download and upload figures with the speed graph, keeps progress visible in smaller windows and groups actions and network controls.
+   - update:The Transfers toolbar has new icons for resume, pause, retry, library, folder, remove and clear, in both small and large sizes.
+   - update:Transfers and file details show slim progress bars with aligned percentages. Narrow columns keep the percentage visible, and the bars follow the reading direction.
+   - update:Transfer Detail tabs highlight the selected view with an underline and leave room for translated names.
+   - fix:Transfer Detail, General keeps the name, status and progress bar in view while the details below them scroll
+   - fix:Transfer Details > General no longer shows a share ratio of "NaN" before anything was downloaded ("—", or "∞" when it only uploaded), says "Unlimited" instead of "? KB" for a download or upload limit that is not set, shows limits and speeds per second (KB/s instead of KB), and shows the creation date in your format
+   - fix:opening the download or upload limit dialog in Transfer Details > General no longer asks libtorrent for the limit on the user interface thread, which could freeze FrostWire for a moment
+   - update:The transfer speed graph stops its refresh timer while hidden, reducing idle work on the UI thread.
+   - update:Progress bars reuse percentage labels and skip redundant painting on queued and completed transfers.
+   - update:I2P tunnel and hop settings line up in inbound and outbound columns, with each label linked to its field.
+   - update:White text fields in the dark theme now use dark text and a dark cursor, making folder paths and other settings easier to read.
+   - update:Buttons have softer corners, and the default theme replaces glossy buttons with flat surfaces and distinct focus and press indicators.
+   - update:Selected tabs have a blue underline, and scrollbars have rounded handles with stronger contrast across the three themes.
+   - update:The status bar has shorter dividers, a fine top border and more breathing room. Toolbar icons highlight when hovered or pressed.
+   - update:Table headers have more vertical space, softer dividers and colors that match the navigation bar in all three themes.
+   - update:Desktop navigation has larger labels, a cyan underline on the active tab and clearer hover and keyboard focus indicators. Search boxes have more room and softer hint text across all three themes.
    - update:Menus use consistent hover highlights, more readable shortcuts and clearer separators. Fixed missing check marks and submenu text in macOS popups.
    - update:The Search welcome screen now keeps the search box and keyboard-accessible links within reach in compact windows, with improved contrast across themes.
    - update:Update notifications use readable text on dark backgrounds.
@@ -32,40 +49,23 @@ FrostWire 7.2.1 UNRELEASED
    - update:Library file actions now use cached, high-resolution icons for opening, revealing, sharing and deleting files.
    - update:Search tools now shows when the sidebar is open and groups search engines, size and seed filters with room for longer labels.
    - update:Search highlights the active media filter across themes, improves dark icon contrast and keeps media names accessible as result counts change.
-   - update:Dark mode uses slate surfaces, striped tables and clearer selections. Switching back to Light restores light panels and tables.
-   - update:Transfer Detail tabs highlight the selected view with an underline and leave room for translated names.
-   - update:Transfer Details pairs download and upload figures with the speed graph, keeps progress visible in smaller windows and groups actions and network controls.
-   - update:The transfer speed graph stops its refresh timer while hidden, reducing idle work on the UI thread.
-   - update:Transfer Details now uses the Transfers list’s color-coded status badges for active and inactive trackers, DHT, LSD and PEX.
-   - update:Transfer status badges distinguish downloads, seeding, paused transfers, waiting for I2P and errors while keeping the translated status text.
-   - update:Progress bars reuse percentage labels and skip redundant painting on queued and completed transfers.
-   - update:The Transfers toolbar has new icons for resume, pause, retry, library, folder, remove and clear, in both small and large sizes.
-   - update:A deeper blue header pairs the FrostWire sphere with a wordmark, larger navigation labels and crisp icons prepared before the window opens.
-   - update:I2P tunnel and hop settings line up in inbound and outbound columns, with each label linked to its field.
-   - update:Settings has roomier navigation, a page heading that stays visible as you scroll, and lighter section dividers. Restore Defaults now sits apart from the save buttons.
-   - update:White text fields in the dark theme now use dark text and a dark cursor, making folder paths and other settings easier to read.
-   - update:Buttons have softer corners, and the default theme replaces glossy buttons with flat surfaces and distinct focus and press indicators.
-   - update:Selected tabs have a blue underline, and scrollbars have rounded handles with stronger contrast across the three themes.
-   - update:The status bar has shorter dividers, a fine top border and more breathing room. Toolbar icons highlight when hovered or pressed.
-   - update:Transfers and file details show slim progress bars with aligned percentages. Narrow columns keep the percentage visible, and the bars follow the reading direction.
-   - update:Table headers have more vertical space, softer dividers and colors that match the navigation bar in all three themes.
-   - update:Desktop navigation has larger labels, a cyan underline on the active tab and clearer hover and keyboard focus indicators. Search boxes have more room and softer hint text across all three themes.
+   - fix:Options, BitTorrent, Advanced fits the default window width: the upload speed note wraps instead of forcing a horizontal scroll bar
+   - fix:Search results no longer show an empty band above the table while Search tools are hidden
+   - fix:Reduce pauses when switching light and dark themes by refreshing each window only once
+   - fix:Reduce first-run setup pauses by preparing the Swing timer before the welcome screen
+   - fix:Load search field icons in the background to reduce startup pauses
+   - fix:Open the Advanced transfer menu faster by preparing speed limit labels in the background
+   - fix:Avoid a macOS startup pause caused by loading folder icons for a hidden file chooser
+   - fix:Reduce pauses when progress bars first appear by preparing the drawing cache during startup
+   - fix:Reduce startup pauses by loading status bar button icons before the window opens
+   - fix:Reduce the pause when the first search table appears by loading its action icons during startup
    - fix:Reduce pauses when the first search results appear by compiling text patterns during startup
-   - fix:Avoid a freeze when the VPN status changes by updating the indicator in place
    - fix:Refreshing the status bar reuses the I2P badge font instead of rebuilding it while laying out the buttons
    - fix:Opening the search window no longer waits for the first setup of the overlay URL — prepare it during startup
-   - update:jlibtorrent 2.1.3.4 restores incoming I2P connections after a router restart, limits torrents to 500 trackers and updates OpenSSL to 4.1.1
-   - new:Transfer Details > General shows a speed graph of the torrent: download (blue) and upload (green) speed every 30 seconds for the last 7 days, with each moment's peak as a faint band, round scale in B/s to GB/s, pauses, resumes, finishing, I2P holds and errors marked on the timeline, your speed limits as dashed lines, and the average, peak and total of what you see. Zoom with the mouse wheel or the 1h, 6h, 24h and 7d buttons, drag to look back, Now (or a double click) returns to live, and hovering shows the time and both speeds. It is recorded for every torrent from the moment FrostWire starts, in memory only
-   - new:the torrent's state is now a colored badge next to its name and progress in Transfer Details > General: green seeding, blue downloading, gray paused, amber checking or queued, purple waiting for I2P, red error
-   - fix:Transfer Details > General no longer shows a share ratio of "NaN" before anything was downloaded ("—", or "∞" when it only uploaded), says "Unlimited" instead of "? KB" for a download or upload limit that is not set, shows limits and speeds per second (KB/s instead of KB), and shows the creation date in your format
-   - fix:opening the download or upload limit dialog in Transfer Details > General no longer asks libtorrent for the limit on the user interface thread, which could freeze FrostWire for a moment
-   - new:I2P only torrents that were downloading or seeding pause by themselves when the I2P router stops working (the built-in one or a router you run) and resume by themselves when it works again, after its tunnels are built. They show "Waiting for I2P" and a torrent you paused stays paused. FrostWire remembers them across restarts
-   - fix:after the I2P router comes back, FrostWire opens a new session with it at once instead of waiting until it retried by itself, which could take up to 5 minutes; an I2P error no longer disappears from a torrent after 30 seconds while the router is still down
-   - fix:Help > Send Feedback works again: the old feedback form sent your message to a server that no longer answered, so it was lost; now it opens a new post to @frostwire on X, where we read and answer it. The status bar and Help menu show FrostWire on X (with the new X logo) and Facebook; the Discord and Instagram links are gone
-   - fix:starting FrostWire while another FrostWire is already running on the same computer no longer closes without a word (it looked like a crash): a message box, in your language, explains that only one FrostWire can run at a time and that you must close the open one first to start a new one
-   - fix:starting FrostWire on a slow computer no longer freezes the splash screen while it starts the shared background worker thread of the user interface, which also loads the splash's icons (the thread now starts before the splash is built)
    - fix:preventive: the background worker threads behind the search, the Library, the transfer details, the file chooser, the file icon loader, the clipboard magnet check and the first-run setup wizard now start while FrostWire is loading instead of when each is first used, so starting one can no longer freeze FrostWire for a moment on a slow computer (frostwire/frostwire#1700)
    - fix:showing the Search tab for the first time, or the Library with files of an unusual type, no longer freezes FrostWire for a moment on slow computers while the tab's cancel icons and the default file icon are read from disk (they now load at startup)
+   - fix:Load the sharing action icon at startup so the first table that displays it avoids decoding it on the UI thread
+   - fix:Reuse the button icon mapping loaded at startup so the status bar avoids reading it on the UI thread
 
 FrostWire 7.2.0 DEC/10/2026
    - update:Telluride 52, the cloud video and audio downloader, is now a native program rewritten in Rust instead of a bundled Python one: the executable is about 4 MB instead of 17 MB, starts instantly, uses far less memory, and checks the certificates of the sites it downloads from
