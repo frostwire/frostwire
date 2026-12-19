@@ -245,8 +245,8 @@ public final class ThemeMediator {
     currentTheme = theme;
     UISettings.UI_THEME.setValue(theme.name());
 
-    // refresh *this* instance so users see the effect right away
-    // Do this asynchronously to avoid blocking the EDT for long periods
+    // Refresh once for every theme. Walking the windows inside a FlatLaf loader as well
+    // would reinstall each component UI twice per switch (frostwire/frostwire#1725).
     SwingUtilities.invokeLater(
         () -> {
           for (Window w : Window.getWindows()) {
@@ -353,8 +353,8 @@ public final class ThemeMediator {
   }
 
   /**
-   * Installs FlatLaf Light with FrostWire's defaults and refreshes the UI of every open window.
-   * Runs on the EDT, waiting with {@code invokeAndWait} when called from another thread.
+   * Installs FlatLaf Light with FrostWire's defaults. The caller refreshes existing windows. Runs
+   * on the EDT, waiting with {@code invokeAndWait} when called from another thread.
    *
    * @throws RuntimeException if the EDT task fails
    */
@@ -365,10 +365,6 @@ public final class ThemeMediator {
           purgeSynthOverrides();
           FlatLaf.setup(new SkinFlatLightLaf());
           installFlatLightLafDefaults();
-
-          for (Window w : Window.getWindows()) {
-            SwingUtilities.updateComponentTreeUI(w);
-          }
         };
 
     if (SwingUtilities.isEventDispatchThread()) {
@@ -382,7 +378,7 @@ public final class ThemeMediator {
     }
   }
 
-  /** Loads the dark UI theme (FlatLaf Dark). */
+  /** Installs FlatLaf Dark with FrostWire's defaults. The caller refreshes existing windows. */
   public static void loadFlatDarkLafTheme() {
     purgeSynthOverrides();
     Runnable task =
@@ -390,9 +386,6 @@ public final class ThemeMediator {
           purgeSynthOverrides();
           FlatLaf.setup(new SkinFlatDarkLaf());
           installFlatDarkLafDefaults();
-          for (Window w : Window.getWindows()) {
-            SwingUtilities.updateComponentTreeUI(w);
-          }
         };
 
     if (EventQueue.isDispatchThread()) {

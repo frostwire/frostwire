@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -30,6 +31,17 @@ import org.junit.jupiter.api.Test;
  * initialization a theme switch asks for must run off the EDT, before the EDT applies the theme.
  */
 public class ThemeSwitchClassInitOffEdtTest {
+
+  @Test
+  void themeSwitchHasOnlyOneWindowRefreshPass() throws Exception {
+    // Headless CI has no windows. Guard the shared traversal alongside the palette probe below.
+    String source =
+        Files.readString(Path.of("src/main/java/com/frostwire/gui/theme/ThemeMediator.java"))
+            .replaceAll("\\s+", "");
+    String traversal = "Window.getWindows()";
+    assertEquals(1, source.split(java.util.regex.Pattern.quote(traversal), -1).length - 1);
+    assertTrue(source.contains("SwingUtilities.invokeLater(()->{for(Window"));
+  }
 
   @Test
   public void classInitializationRunsOffTheEdtBeforeTheEdtAppliesTheTheme() throws Exception {
