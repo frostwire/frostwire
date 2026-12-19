@@ -2319,6 +2319,18 @@ fn render_router(r: &I2pReport, status: &RouterStatus, style: Style) -> String {
             status.transit_tunnels,
             crate::units::format_bytes(status.transit_bytes)
         );
+        let tested = |reach: Option<crate::router::Reach>| {
+            reach.map_or("not tested yet", crate::router::Reach::describe)
+        };
+        let _ = write!(
+            h,
+            "\n  {} links over UDP; its UDP port: {}",
+            status.ssu2_links,
+            tested(status.udp)
+        );
+        if let Some(ipv6) = status.ipv6 {
+            let _ = write!(h, "; IPv6: {}", ipv6.describe());
+        }
     }
     if let (Some(e), true) = (&status.last_error, status.phase != Phase::Ready) {
         let _ = write!(h, "\n  last error: {e}");

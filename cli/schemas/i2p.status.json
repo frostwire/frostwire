@@ -166,6 +166,37 @@
           "type": "integer",
           "format": "uint64",
           "minimum": 0
+        },
+        "ssu2_links": {
+          "description": "Links over SSU2, I2P's transport over UDP; the other links are over TCP.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "default": 0
+        },
+        "udp": {
+          "description": "Whether other routers reach its UDP port, as their last test found; `None` before one\nended. They test again every 20 minutes.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reach"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ipv6": {
+          "description": "The same for the computer's IPv6 address, if it has a public one. The router publishes that\naddress only once others reach it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reach"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -205,6 +236,31 @@
           "description": "It could not start, or crashed. The engine tries again after [`RETRY_AFTER`].",
           "type": "string",
           "const": "failed"
+        }
+      ]
+    },
+    "Reach": {
+      "description": "Whether other routers reach the router, as one of their tests found.\n\n```\nuse frostwire::router::Reach;\nassert_eq!(Reach::from(i2p::Reachability::Firewalled), Reach::Firewalled);\nassert_eq!(Reach::Firewalled.describe(), \"firewalled, reached through introducers\");\n```",
+      "oneOf": [
+        {
+          "description": "They can dial it.",
+          "type": "string",
+          "const": "reachable"
+        },
+        {
+          "description": "Only routers it sent something to first get through.",
+          "type": "string",
+          "const": "firewalled"
+        },
+        {
+          "description": "A NAT gives each router it talks to another port: nobody can dial it.",
+          "type": "string",
+          "const": "symmetric_nat"
+        },
+        {
+          "description": "The test did not tell.",
+          "type": "string",
+          "const": "unknown"
         }
       ]
     },

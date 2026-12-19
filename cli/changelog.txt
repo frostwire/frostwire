@@ -1,4 +1,8 @@
 UNRELEASED
+ - feature: the built-in I2P router (frostwire-i2p 0.1.5) speaks SSU2, I2P's transport over UDP,
+   next to NTCP2, and uses IPv6 when the computer has a public IPv6 address. Other routers test
+   whether they reach it; behind a firewall it is reached through introducers. fw i2p status shows
+   the links over UDP and what those tests found, for IPv4 and IPv6.
  - update: fw video uses Telluride build 54 (telluride-rs 54.0.0): the program is simply named telluride on every system, and each download is one small archive holding only it
  - feature: the built-in I2P router (frostwire-i2p 0.1.4) now gives back to the I2P network, as
    every I2P router should: it carries tunnels of other users within i2p.share (64K each way by

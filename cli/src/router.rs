@@ -217,6 +217,61 @@ pub struct RouterStatus {
     pub transit_tunnels: usize,
     /// Bytes of other users' traffic it has passed on since it started.
     pub transit_bytes: u64,
+    /// Links over SSU2, I2P's transport over UDP; the other links are over TCP.
+    #[serde(default)]
+    pub ssu2_links: usize,
+    /// Whether other routers reach its UDP port, as their last test found; `None` before one
+    /// ended. They test again every 20 minutes.
+    #[serde(default)]
+    pub udp: Option<Reach>,
+    /// The same for the computer's IPv6 address, if it has a public one. The router publishes that
+    /// address only once others reach it.
+    #[serde(default)]
+    pub ipv6: Option<Reach>,
+}
+
+/// Whether other routers reach the router, as one of their tests found.
+///
+/// ```
+/// use frostwire::router::Reach;
+/// assert_eq!(Reach::from(i2p::Reachability::Firewalled), Reach::Firewalled);
+/// assert_eq!(Reach::Firewalled.describe(), "firewalled, reached through introducers");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Reach {
+    /// They can dial it.
+    Reachable,
+    /// Only routers it sent something to first get through.
+    Firewalled,
+    /// A NAT gives each router it talks to another port: nobody can dial it.
+    SymmetricNat,
+    /// The test did not tell.
+    Unknown,
+}
+
+impl From<i2p::Reachability> for Reach {
+    fn from(reach: i2p::Reachability) -> Self {
+        match reach {
+            i2p::Reachability::Reachable => Self::Reachable,
+            i2p::Reachability::Firewalled => Self::Firewalled,
+            i2p::Reachability::SymmetricNat => Self::SymmetricNat,
+            i2p::Reachability::Unknown => Self::Unknown,
+        }
+    }
+}
+
+impl Reach {
+    /// A few words for people.
+    #[must_use]
+    pub const fn describe(self) -> &'static str {
+        match self {
+            Self::Reachable => "reachable",
+            Self::Firewalled => "firewalled, reached through introducers",
+            Self::SymmetricNat => "behind a symmetric NAT",
+            Self::Unknown => "not known yet",
+        }
+    }
 }
 
 #[derive(Default)]
@@ -384,6 +439,9 @@ impl Builtin {
             public_address: s.public_address,
             transit_tunnels: s.transit_tunnels,
             transit_bytes: s.transit_bytes,
+            ssu2_links: s.ssu2_links,
+            udp: s.udp_reachability.map(Reach::from),
+            ipv6: s.ipv6_reachability.map(Reach::from),
         }
     }
 }
