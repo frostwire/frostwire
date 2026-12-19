@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Reduce pauses when switching light and dark themes by refreshing each window only once
    - fix:Reduce first-run setup pauses by preparing the Swing timer before the welcome screen
    - fix:Load search field icons in the background to reduce startup pauses
    - fix:Keep the window responsive when dropping a transfer while its files are still being listed
