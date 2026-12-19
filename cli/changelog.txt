@@ -1,14 +1,16 @@
-UNRELEASED
+0.1.2 2026-12-19
  - feature: the built-in I2P router (frostwire-i2p 0.1.5) speaks SSU2, I2P's transport over UDP,
    next to NTCP2, and uses IPv6 when the computer has a public IPv6 address. Other routers test
    whether they reach it; behind a firewall it is reached through introducers. fw i2p status shows
    the links over UDP and what those tests found, for IPv4 and IPv6.
- - update: fw video uses Telluride build 54 (telluride-rs 54.0.0): the program is simply named telluride on every system, and each download is one small archive holding only it
  - feature: the built-in I2P router (frostwire-i2p 0.1.4) now gives back to the I2P network, as
    every I2P router should: it carries tunnels of other users within i2p.share (64K each way by
    default, 0 for none), accepts links from other routers on a port it keeps, and asks the home
    router with UPnP to forward that port when upnp is on and VPN-Drop protection is off. fw i2p
    status shows the tunnels carried for others and where others can dial it.
+ - update: the built-in I2P router uses frostwire-i2p 0.1.6: its SAM bridge honors session stream ports, and
+   long-running datagram sessions stay usable as their peer table fills.
+ - update: fw video uses Telluride build 54 (telluride-rs 54.0.0): the program is simply named telluride on every system, and each download is one small archive holding only it
  - update: fw video uses Telluride build 53 (telluride-rs 53.0.0). When a video website rejects
    the end of a stream with HTTP 403 it falls back to streams that download to the end, cached
    sessions refresh every six hours, and HLS playlists with empty quoted attributes parse.

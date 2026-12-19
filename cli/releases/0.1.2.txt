@@ -1,0 +1,36 @@
+FrostWire CLI 0.1.2: a built-in I2P router that gives back
+
+FrostWire CLI 0.1.1 came with its own I2P router. You could type `fw i2p start` and reach the I2P network with nothing else installed. In 0.1.2 that router became a much better citizen of the network it uses.
+
+## What changed in the built-in router?
+
+`fw` now runs frostwire-i2p 0.1.6, our MIT-licensed I2P router written in Rust. It speaks both of I2P's transports: NTCP2 over TCP and SSU2 over UDP. It uses IPv6 too, when your computer has a public IPv6 address.
+
+Other routers test whether they can reach yours. Most of us sit behind a home router, and many sit behind a carrier's NAT as well. When the tests say your router is firewalled, it asks a few routers it already talks to to introduce it. That way others can still reach you.
+
+## Why should my computer carry other people's traffic?
+
+I2P works because its users pass each other's traffic along. A router that only takes is a burden on the people who route for it. Starting with this release, `fw` carries tunnels for other users within the share you choose in `i2p.share`. The default is 64K each way. Set it to 0 if you can't spare any.
+
+The router keeps one port for links from other routers. When `upnp` is on and VPN-Drop protection is off, it asks your home router to forward that port.
+
+## How do I see what the router is doing?
+
+```sh
+fw i2p start
+fw i2p status
+```
+
+`fw i2p status` shows how many links run over UDP and what the reachability tests found, for IPv4 and for IPv6. It also shows the tunnels you carry for others and how much of their traffic you passed on. Add `--json` and your agent can read the same answers.
+
+## Anything else?
+
+`fw video` now uses Telluride build 54. The program is simply named `telluride` on every system, and each download is one small archive holding only it.
+
+## Get 0.1.2
+
+Choose your build on the FrostWire downloads page. On macOS and Linux, extract the ZIP and run `./fw --help`. On Windows, run `fw.exe --help` in Command Prompt. If you use Cargo, run `cargo install frostwire --locked`.
+
+Already on 0.1.1? Run `fw update` to download the new build, verify its size and SHA-256 digest, and replace the executable. Then restart the engine with `fw stop` and `fw start` when it suits you.
+
+The I2P router is still experimental. Tell us what you see on your network. We read every report.

@@ -774,7 +774,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "frostwire"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -817,9 +817,9 @@ dependencies = [
 
 [[package]]
 name = "frostwire-i2p"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21d394192de353e1be548aa125927ac9f7f3c1aad651fd96f9414920c29375c1"
+checksum = "f84ec70209322c9de305534e2be63d6b9c5c927e603551ecd5684944f41bfec8"
 dependencies = [
  "aes",
  "chacha20",
