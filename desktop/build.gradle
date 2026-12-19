@@ -1316,6 +1316,7 @@ test {
         includeTestsMatching "com.frostwire.gui.components.transfers.TransferDetailComponentTest"
         includeTestsMatching "com.limegroup.gnutella.gui.GUIUtilsFormattingTest"
         includeTestsMatching "com.limegroup.gnutella.gui.CheckBoxListTest"
+        includeTestsMatching "com.limegroup.gnutella.gui.ButtonIconStartupTest"
         includeTestsMatching "com.limegroup.gnutella.gui.ButtonRowTest"
         includeTestsMatching "com.limegroup.gnutella.gui.LabeledComponentTest"
         includeTestsMatching "com.limegroup.gnutella.gui.LanguageFlagFactoryTest"

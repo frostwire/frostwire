@@ -12,11 +12,11 @@ import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.Properties;
 import javax.swing.*;
-import org.apache.commons.io.IOUtils;
 
 class ButtonIconController {
-  /** A mapping of user-friendly names to the file name of the icon. */
-  private final Properties /* String -> String */ BUTTON_NAMES = loadButtonNameMap();
+  // The bundled mapping is identical for all sizes and themes. Share the startup preload's
+  // copy so constructing the first controller on the EDT never opens the resource again.
+  private static final Properties BUTTON_NAMES = loadButtonNameMap();
 
   /**
    * A mapping of the file name of the icon to the icon itself, so we don't load the resource
@@ -29,16 +29,13 @@ class ButtonIconController {
   private static Properties loadButtonNameMap() {
     Properties p = new Properties();
     URL url = ResourceManager.getURLResource("icon_mapping.properties");
-    InputStream is = null;
-    try {
-      if (url != null) {
-        is = new BufferedInputStream(url.openStream());
+    if (url != null) {
+      try (InputStream is = new BufferedInputStream(url.openStream())) {
         p.load(is);
+      } catch (IOException e) {
+        com.frostwire.util.Logger.getLogger(ButtonIconController.class)
+            .warn("Could not load button icon mappings", e);
       }
-    } catch (IOException ignored) {
-      ignored.printStackTrace();
-    } finally {
-      IOUtils.closeQuietly(is);
     }
     return p;
   }
@@ -49,10 +46,9 @@ class ButtonIconController {
    * it falls back to. Unmapped buttons are left out.
    */
   static List<List<String>> themeImageCandidates(List<String> buttonNames, boolean small) {
-    Properties names = loadButtonNameMap();
     List<List<String>> candidates = new ArrayList<>();
     for (String buttonName : buttonNames) {
-      String fileName = names.getProperty(buttonName);
+      String fileName = BUTTON_NAMES.getProperty(buttonName);
       if (fileName != null) {
         candidates.add(List.of(fileName + (small ? "_small" : "_large"), fileName));
       }
