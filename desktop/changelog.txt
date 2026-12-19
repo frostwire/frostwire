@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Load the sharing action icon at startup so the first table that displays it avoids decoding it on the UI thread
    - fix:Reuse the button icon mapping loaded at startup so the status bar avoids reading it on the UI thread
    - fix:Reduce pauses when switching light and dark themes by refreshing each window only once
    - fix:Reduce first-run setup pauses by preparing the Swing timer before the welcome screen

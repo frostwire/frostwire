@@ -384,7 +384,7 @@ class ResourceManagerAnimatedImagePreloadTest {
         "NamedMediaType no longer asks for lime: update the preload list");
   }
 
-  /** The Actions renderer needs all four images before the first search table is built (#1715). */
+  /** Both action renderers need all five images before the first search table is built (#1715). */
   @Test
   void searchResultActionIconsArePreloadedOffTheEdt() {
     List<String> icons =
@@ -392,7 +392,8 @@ class ResourceManagerAnimatedImagePreloadTest {
             "search_result_play_over",
             "search_result_download_over",
             "search_result_details_over",
-            "search_result_browse_over");
+            "search_result_browse_over",
+            "transfers_sharing_over");
     icons.forEach(ResourceManager::forgetThemeImage);
 
     assertFalse(javax.swing.SwingUtilities.isEventDispatchThread());

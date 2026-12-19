@@ -179,7 +179,8 @@ public final class ResourceManager {
    * The torrent icon of the search results' Name column: IconManager answers it for every row whose
    * extension ends in "torrent", so the first search painted it on the EDT and read it from the jar
    * there, on a 2-CPU machine with 190 MB free (Icebase #5ecd974a33c7). The Actions renderer also
-   * reads four images when the table is built, before any results arrive (#1715).
+   * reads four images when the table is built. AbstractActionsRenderer also uses the sharing icon
+   * alongside the play and download icons (#1715).
    */
   static final List<String> SEARCH_RESULT_ROW_THEME_IMAGES =
       List.of(
@@ -187,7 +188,8 @@ public final class ResourceManager {
           "search_result_play_over",
           "search_result_download_over",
           "search_result_details_over",
-          "search_result_browse_over");
+          "search_result_browse_over",
+          "transfers_sharing_over");
 
   /**
    * Theme images the Search tab and the Library table read on the EDT: the cancel icons of the
