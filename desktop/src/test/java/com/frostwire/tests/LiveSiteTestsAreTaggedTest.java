@@ -32,27 +32,29 @@ import org.junit.jupiter.api.Test;
  * A test that performs a real search against a site fails whenever the site is slow, moves or
  * answers a CI runner differently, and then every push to master is red for a reason unrelated to
  * it (GitHub #1440 for YouTube, #1533 for ApiBay; the Internet Archive crawl failed master's
- * desktop tests on 2026-12-02). Such tests carry {@code @Tag("live")} and run only with {@code
- * ./gradlew test -Plive}.
+ * desktop tests on 2026-12-02; Telluride's download test got a 403, #1721). Such tests carry
+ * {@code @Tag("live")} and run only with {@code ./gradlew test -Plive}.
  */
 class LiveSiteTestsAreTaggedTest {
 
   @Test
-  void everyTestThatSearchesARealSiteIsTaggedLiveOrDisabled() throws IOException {
+  void everyTestThatReachesARealSiteIsTaggedLiveOrDisabled() throws IOException {
     List<String> untagged = new ArrayList<>();
     try (Stream<Path> files = Files.walk(Path.of("src/test/java/com/frostwire/tests"))) {
       for (Path file :
           (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
         String src = Files.readString(file);
         boolean searchesARealSite =
-            src.contains("SearchPerformerFactory.createSearchPerformer(")
-                && src.contains(".perform()");
+            (src.contains("SearchPerformerFactory.createSearchPerformer(")
+                    && src.contains(".perform()"))
+                // Telluride fetches the page it is given: a live site (GitHub #1721, a 403).
+                || src.contains("TellurideLauncher.launch(");
         boolean excluded = src.contains("@Tag(\"live\")") || src.contains("@Disabled");
         if (searchesARealSite && !excluded && !file.endsWith("LiveSiteTestsAreTaggedTest.java")) {
           untagged.add(file.getFileName().toString());
         }
       }
     }
-    assertTrue(untagged.isEmpty(), untagged + " search a real site: tag them @Tag(\"live\")");
+    assertTrue(untagged.isEmpty(), untagged + " reach a real site: tag them @Tag(\"live\")");
   }
 }

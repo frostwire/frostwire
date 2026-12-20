@@ -249,6 +249,7 @@ public class TelluridePlaylistTests {
 
   @Test
   @Tag("integration")
+  @Tag("live")
   public void testPlaylistModeIntegration() throws InterruptedException {
     File tellurideLauncherFile = FrostWireUtils.getTellurideLauncherFile();
     if (tellurideLauncherFile == null

@@ -32,6 +32,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -58,6 +59,7 @@ public class TellurideTests {
   private static final Logger LOG = Logger.getLogger(TellurideTests.class);
 
   @Test
+  @Tag("live")
   public void testConnectionError() throws InterruptedException {
     CountDownLatch latch = new CountDownLatch(1);
     List<String> failedTests = new ArrayList<>();
@@ -164,6 +166,7 @@ public class TellurideTests {
   }
 
   @Test
+  @Tag("live")
   public void testDownload() throws InterruptedException {
     progressWasReported = false;
     CountDownLatch latch = new CountDownLatch(1);
@@ -342,6 +345,7 @@ public class TellurideTests {
   }
 
   @Test
+  @Tag("live")
   public void testMetaOnly() throws InterruptedException {
     CountDownLatch latch = new CountDownLatch(1);
     List<String> failedTests = new ArrayList<>();
