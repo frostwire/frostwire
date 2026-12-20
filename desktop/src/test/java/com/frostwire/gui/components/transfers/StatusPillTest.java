@@ -69,6 +69,21 @@ class StatusPillTest {
   }
 
   @Test
+  void theDotIsAShapeNotAGlyphFromAFallbackFont() {
+    // Icebase aa4a9e3d8a4d, bf4b8976bf43, 9d595760e766 (#1695): measuring "\u25CF" made Windows
+    // load a fallback font file on the EDT, since its UI fonts have no such character.
+    StatusPill pill = new StatusPill();
+    for (TransferState s : TransferState.values()) {
+      pill.setState(s);
+      assertEquals(StatusPill.text(s), pill.drawnText(), s.name());
+      assertFalse(pill.drawnText().contains("\u25CF"), s.name());
+    }
+    pill.setState(TransferState.SEEDING);
+    int textOnly = pill.getFontMetrics(pill.getFont()).stringWidth("Seeding");
+    assertTrue(pill.getPreferredSize().width > textOnly + 2 * 8, "room for the dot");
+  }
+
+  @Test
   void setStateUpdatesTextAndPaints() {
     StatusPill pill = new StatusPill();
     assertEquals(0, pill.getPreferredSize().width);

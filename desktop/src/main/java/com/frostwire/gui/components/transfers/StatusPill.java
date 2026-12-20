@@ -21,14 +21,13 @@ import javax.swing.JComponent;
 import javax.swing.UIManager;
 
 /**
- * A rounded, colored badge with a transfer's state, "● Seeding", in the General card's header. Its
- * color says the state's {@link TransferStatusCategory}: green seeding, blue downloading, gray
- * paused, amber pending, purple waiting for I2P, red error. EDT only.
+ * A rounded, colored badge with a transfer's state, a dot and "Seeding", in the General card's
+ * header. Its color says the state's {@link TransferStatusCategory}: green seeding, blue
+ * downloading, gray paused, amber pending, purple waiting for I2P, red error. EDT only.
  */
 final class StatusPill extends JComponent {
   private static final int PAD_X = 8;
   private static final int PAD_Y = 2;
-  private static final String DOT = "●";
 
   private TransferState state;
   private String text = "";
@@ -98,8 +97,23 @@ final class StatusPill extends JComponent {
     return category == TransferStatusCategory.PENDING ? new Color(0x212121) : Color.WHITE;
   }
 
-  private String label() {
-    return text.isEmpty() ? "" : DOT + " " + text;
+  /**
+   * The text the badge draws: the state alone. The dot before it is painted as a circle, never as
+   * "\u25CF": Windows UI fonts have no such character, so measuring it loaded a fallback font file
+   * on the EDT (Icebase aa4a9e3d8a4d, frostwire/frostwire#1695).
+   */
+  String drawnText() {
+    return text;
+  }
+
+  /** The dot's diameter for {@code fm}: about the height of a lowercase letter. */
+  private static int dotSize(FontMetrics fm) {
+    return Math.max(4, fm.getAscent() / 2);
+  }
+
+  /** The space between the dot and the text for {@code fm}. */
+  private static int dotGap(FontMetrics fm) {
+    return Math.max(3, fm.getAscent() / 3);
   }
 
   @Override
@@ -108,8 +122,7 @@ final class StatusPill extends JComponent {
       return super.getPreferredSize();
     }
     FontMetrics fm = getFontMetrics(getFont());
-    String label = label();
-    int w = label.isEmpty() ? 0 : fm.stringWidth(label) + 2 * PAD_X;
+    int w = text.isEmpty() ? 0 : dotSize(fm) + dotGap(fm) + fm.stringWidth(drawnText()) + 2 * PAD_X;
     return new Dimension(w, fm.getHeight() + 2 * PAD_Y);
   }
 
@@ -137,7 +150,9 @@ final class StatusPill extends JComponent {
       g2.setFont(getFont());
       FontMetrics fm = g2.getFontMetrics();
       int y = (h - fm.getHeight()) / 2 + fm.getAscent();
-      g2.drawString(label(), PAD_X, y);
+      int dot = dotSize(fm);
+      g2.fillOval(PAD_X, (h - dot) / 2, dot, dot);
+      g2.drawString(drawnText(), PAD_X + dot + dotGap(fm), y);
     } finally {
       g2.dispose();
     }
