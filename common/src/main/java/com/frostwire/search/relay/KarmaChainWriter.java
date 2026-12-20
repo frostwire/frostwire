@@ -60,6 +60,10 @@ public final class KarmaChainWriter implements KarmaEndorsementSink, AutoCloseab
   private final DhtAdvertiser.Lifecycle lifecycle;
   private final List<Runnable> endorsementListeners = new CopyOnWriteArrayList<>();
 
+  /** The newest Bitcoin epoch this writer has anchored in or observed, or -1. */
+  private final java.util.concurrent.atomic.AtomicLong observedEpoch =
+      new java.util.concurrent.atomic.AtomicLong(-1);
+
   /**
    * Creates a writer that is never revoked. The persisted chain is loaded from the store; if that
    * fails the writer stays inert until the next start.
@@ -117,8 +121,51 @@ public final class KarmaChainWriter implements KarmaEndorsementSink, AutoCloseab
   }
 
   /**
+   * The current epoch: the newest Bitcoin epoch this writer observed ({@link #observeEpoch}) or
+   * anchored in, else its chain's last commitment's. The chain commits only in epochs it endorses
+   * in, so its own epoch can be weeks old. Never waits.
+   *
+   * @return the current epoch, or -1 when neither is known
+   */
+  public long currentEpoch() {
+    return Math.max(observedEpoch.get(), chain.currentEpoch());
+  }
+
+  /**
+   * Reads the Bitcoin tip and remembers its anchor epoch for {@link #currentEpoch()}, without
+   * committing: a chain commits only in epochs it endorses in, so endorsements aren't pushed off
+   * its published pages by commitments of idle epochs. May wait on the network.
+   *
+   * @param permitted whether this writer's generation may still act
+   */
+  void observeEpoch(BooleanSupplier permitted) {
+    if (!lifecycle.enter()) {
+      return;
+    }
+    try {
+      if (!isPermitted(permitted)) {
+        return;
+      }
+      long height = blockSource.getChainTipHeight() - KarmaConstants.ANCHOR_DEPTH_BLOCKS;
+      if (height >= 0 && isPermitted(permitted)) {
+        observe(KarmaConstants.epochForHeight(height));
+      }
+    } catch (Throwable t) {
+      LOG.warn("KarmaChainWriter.observeEpoch failed", t);
+    } finally {
+      lifecycle.leave();
+    }
+  }
+
+  private void observe(long epoch) {
+    observedEpoch.accumulateAndGet(epoch, Math::max);
+  }
+
+  /**
    * Lazily commit an epoch if the chain has not yet committed for the current Bitcoin epoch. No-op
-   * if already up to date or if the block source cannot resolve a tip.
+   * if already up to date or if the block source cannot resolve a tip. Endorsing commits its own
+   * epoch first, so nothing schedules this: a chain of daily commitments would push its
+   * endorsements off the published pages.
    */
   public void commitEpochIfNeeded() {
     commitEpochIfNeeded(() -> true);
@@ -174,7 +221,7 @@ public final class KarmaChainWriter implements KarmaEndorsementSink, AutoCloseab
         && !java.util.Arrays.equals(peerEd25519Pub, ownerPub)
         && storeLoaded
         && lifecycle.getAsBoolean()
-        && (chain.currentEpoch() < 0 || chain.availableEnergy() > 0)
+        && chain.availableEnergyAt(currentEpoch()) > 0
         && !chain.hasEndorsement(peerEd25519Pub, infoHash);
   }
 
@@ -280,7 +327,11 @@ public final class KarmaChainWriter implements KarmaEndorsementSink, AutoCloseab
     if (tip < 0 || height < 0 || !isPermitted(permitted)) {
       return null;
     }
-    return blockSource.getBlock(height);
+    BitcoinBlockReference block = blockSource.getBlock(height);
+    if (block != null) {
+      observe(block.epoch());
+    }
+    return block;
   }
 
   private boolean isPermitted(BooleanSupplier permitted) {

@@ -63,9 +63,9 @@ public class PeerKarmaCache implements AutoCloseable {
 
   /**
    * Wires this node into {@link #received()}: its key, its own chain (indexed now and again after
-   * each endorsement {@code writer} appends), the clock (its chain's current epoch), its own index
-   * (endorsements of this node count for torrents in it) and the first-sightings file in {@code
-   * relayHomeDir}. Reads the file: call on a worker, once per relay generation.
+   * each endorsement {@code writer} appends), the clock (the writer's current Bitcoin epoch), its
+   * own index (endorsements of this node count for torrents in it) and the first-sightings file in
+   * {@code relayHomeDir}. Reads the file: call on a worker, once per relay generation.
    */
   public void trackLocalNode(
       byte[] ownPub, KarmaChainWriter writer, LocalIndex index, File relayHomeDir) {
@@ -74,7 +74,7 @@ public class PeerKarmaCache implements AutoCloseable {
     }
     byte[] own = ownPub.clone();
     received.setSelf(own, infoHash -> index.get(Hex.encode(infoHash)).isPresent());
-    received.setClock(() -> writer.chain().currentEpoch());
+    received.setClock(writer::currentEpoch);
     if (relayHomeDir != null) {
       received.persistTo(new File(relayHomeDir, RelayConstants.KARMA_FIRST_SEEN_FILE));
     }

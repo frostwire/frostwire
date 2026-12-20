@@ -286,6 +286,27 @@ public final class KarmaChain {
   }
 
   /**
+   * The integer energy credits available in {@code epoch}: the current epoch's when {@code epoch}
+   * is not newer, else what a commitment for {@code epoch} would grant (the unused energy decayed
+   * once per epoch that passed, plus a fresh epoch's), as {@link #prepareEpochCommitment} computes
+   * it. A chain commits only in epochs it endorses in, so its last commitment is often older than
+   * the Bitcoin epoch it would endorse in.
+   *
+   * @param epoch the epoch to endorse in, e.g. the current Bitcoin epoch
+   * @return the credits an endorsement in {@code epoch} may spend
+   */
+  public synchronized int availableEnergyAt(long epoch) {
+    if (currentEpoch < 0) {
+      return (int) Math.floor(KarmaConstants.KARMA_ENERGY_PER_EPOCH);
+    }
+    if (epoch <= currentEpoch) {
+      return availableEnergy();
+    }
+    double previousRemaining = Math.max(0, currentEnergy - endorsementsThisEpoch);
+    return (int) Math.floor(KarmaConstants.energyAtEpoch(previousRemaining, epoch - currentEpoch));
+  }
+
+  /**
    * Returns the epoch of the latest epoch commitment in the chain, or -1 when the chain has none
    * yet. Thread-safe.
    */

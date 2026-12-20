@@ -19,16 +19,18 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
- * Background task that keeps the karma chain advancing and visible to other peers even when no
- * downloads are happening.
+ * Background task that keeps the karma chain visible to other peers even when no downloads are
+ * happening.
  *
  * <p>On each tick the scheduler:
  *
  * <ol>
- *   <li>Calls {@link KarmaChainWriter#commitEpochIfNeeded()} so the chain crosses epoch boundaries
- *       without waiting for a download event.
+ *   <li>Has the writer read the current Bitcoin epoch, the clock of received karma ({@link
+ *       KarmaChainWriter#currentEpoch()}). It commits nothing: a chain commits only in epochs it
+ *       endorses in, because a commitment for every idle epoch pushed its endorsements off the
+ *       published pages within weeks.
  *   <li>Calls {@link KarmaChainPublisher#publishIfNeeded(com.frostwire.jlibtorrent.SessionManager)}
- *       so peers can fetch the latest chain tail from the DHT.
+ *       so the pages stay in the DHT and peers can fetch the latest chain tail.
  * </ol>
  *
  * <p>While running, it also runs a tick right after each endorsement the writer appends, so a new
@@ -64,7 +66,7 @@ public final class KarmaChainCommitScheduler implements AutoCloseable {
   /**
    * Creates a scheduler that resolves its DHT session from {@code BTEngine} and is never revoked.
    *
-   * @param writer chain writer whose epoch is committed on each tick; must not be null
+   * @param writer chain writer that reads the Bitcoin epoch on each tick; must not be null
    * @param publisher publishes the chain after each commit; must not be null
    * @param intervalSec seconds between ticks; must be positive
    * @throws IllegalArgumentException if an argument is null or the interval is not positive
@@ -198,7 +200,7 @@ public final class KarmaChainCommitScheduler implements AutoCloseable {
       return;
     }
     try {
-      writer.commitEpochIfNeeded(lifecycle);
+      writer.observeEpoch(lifecycle);
       if (!lifecycle.getAsBoolean()) {
         return;
       }

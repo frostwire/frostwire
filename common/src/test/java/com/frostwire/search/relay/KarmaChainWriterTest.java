@@ -296,6 +296,48 @@ class KarmaChainWriterTest {
     }
   }
 
+  @Test
+  void anEndorsementAfterIdleEpochsSpendsTheNewEpochsEnergy() {
+    FakeBlockSource blocks =
+        new FakeBlockSource().withAnchor(144L).withBlock(144L, hashForHeight(144L));
+    KarmaChainWriter writer = new KarmaChainWriter(identity, blocks, table);
+    int budget = (int) Math.floor(KarmaConstants.KARMA_ENERGY_PER_EPOCH);
+    for (int i = 0; i < budget; i++) {
+      byte[] peer = FAKE_PEER_PUB.clone();
+      peer[31] = (byte) i;
+      assertTrue(writer.endorseSourcePeer(peer, FAKE_INFO_HASH));
+    }
+    byte[] next = FAKE_PEER_PUB.clone();
+    next[31] = (byte) 99;
+    assertFalse(writer.canEndorseSourcePeer(next, FAKE_INFO_HASH), "epoch 1 is spent");
+
+    // Two idle epochs later: no commitment was written for them, but epoch 3 has fresh energy.
+    blocks.withAnchor(432L).withBlock(432L, hashForHeight(432L));
+    writer.observeEpoch(() -> true);
+    assertEquals(3, writer.currentEpoch(), "received karma's clock follows Bitcoin");
+    assertEquals(1, writer.chain().currentEpoch(), "observing commits nothing");
+    assertTrue(writer.canEndorseSourcePeer(next, FAKE_INFO_HASH));
+
+    assertTrue(writer.endorseSourcePeer(next, FAKE_INFO_HASH));
+    long commitments =
+        writer.chain().entries().stream()
+            .filter(e -> e.kind() == KarmaChainEntry.Kind.EPOCH_COMMITMENT)
+            .count();
+    assertEquals(2, commitments, "one commitment per epoch endorsed in, none for idle epochs");
+    assertTrue(KarmaChain.verify(writer.chain().entries()));
+  }
+
+  @Test
+  void observingTheEpochCommitsNothing() {
+    FakeBlockSource blocks =
+        new FakeBlockSource().withAnchor(288L).withBlock(288L, hashForHeight(288L));
+    KarmaChainWriter writer = new KarmaChainWriter(identity, blocks, table);
+    assertEquals(-1, writer.currentEpoch());
+    writer.observeEpoch(() -> true);
+    assertEquals(2, writer.currentEpoch());
+    assertTrue(writer.chain().entries().isEmpty());
+  }
+
   /**
    * Hand-rolled fake of {@link BlockHeaderSource}. Tracks tip and individual block heights; returns
    * deterministic 32-byte hashes.

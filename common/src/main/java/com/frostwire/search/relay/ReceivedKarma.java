@@ -67,11 +67,11 @@ import java.util.function.Predicate;
  * chain's own epochs prove nothing about when it was made. First sightings are kept across restarts
  * in the file given to {@link #persistTo(File)}.
  *
- * <p>Time is the newest epoch of this node's own chain, which commits every epoch (before it has
- * one, the newest epoch indexed), so scoring needs no network. Bounded: {@link #MAX_ENDORSERS}
- * chains, {@link #MAX_ENDORSEMENTS_PER_ENDORSER} endorsements each, {@link #MAX_ANNOUNCED_PEERS}
- * peers' last {@link #MAX_ANNOUNCED_PER_PEER} announcements. Thread-safe; scores are recomputed
- * once per change, on the first read after it.
+ * <p>Time is the current Bitcoin epoch as this node's chain writer last read it (before it has, the
+ * newest epoch of this node's own chain, then the newest epoch indexed), so scoring needs no
+ * network. Bounded: {@link #MAX_ENDORSERS} chains, {@link #MAX_ENDORSEMENTS_PER_ENDORSER}
+ * endorsements each, {@link #MAX_ANNOUNCED_PEERS} peers' last {@link #MAX_ANNOUNCED_PER_PEER}
+ * announcements. Thread-safe; scores are recomputed once per change, on the first read after it.
  */
 public final class ReceivedKarma {
 
@@ -284,8 +284,8 @@ public final class ReceivedKarma {
   }
 
   /**
-   * Reads the current epoch from {@code currentEpoch} (-1 when unknown), e.g. this node's own
-   * chain's, which commits every epoch. Must not wait: it is read on every score.
+   * Reads the current epoch from {@code currentEpoch} (-1 when unknown), e.g. {@link
+   * KarmaChainWriter#currentEpoch()}. Must not wait: it is read on every score.
    */
   public synchronized void setClock(LongSupplier currentEpoch) {
     this.clock = currentEpoch;
@@ -293,9 +293,9 @@ public final class ReceivedKarma {
 
   /**
    * The current epoch: the clock's ({@link #setClock}), else the newest in this node's own chain,
-   * which commits every epoch and was anchored by this node's own Bitcoin view; only without
-   * either, the newest in any chain indexed, which a chain verified offline could push into the
-   * future.
+   * which was anchored by this node's own Bitcoin view but commits only when it endorses; only
+   * without either, the newest in any chain indexed, which a chain verified offline could push into
+   * the future.
    */
   private long now() {
     long epoch = clock == null ? -1 : clock.getAsLong();

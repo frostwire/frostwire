@@ -114,19 +114,20 @@ class KarmaChainCommitSchedulerTest {
   }
 
   @Test
-  void tickCommitsEpochWhenNewBitcoinEpochAvailable() throws Exception {
+  void aTickReadsTheBitcoinEpochButCommitsNothing() throws Exception {
     blockSource.withAnchor(144L).withBlock(144L, hashForHeight(144L));
     scheduler = new KarmaChainCommitScheduler(writer, publisher, 1);
     scheduler.start();
 
-    // Wait up to 4 seconds for the scheduled tick to fire
     long deadline = System.currentTimeMillis() + 4_000;
-    while (System.currentTimeMillis() < deadline && writer.chain().currentEpoch() < 0) {
+    while (System.currentTimeMillis() < deadline && writer.currentEpoch() < 0) {
       Thread.sleep(50);
     }
 
-    assertEquals(
-        1L, writer.chain().currentEpoch(), "scheduler should have committed epoch 1 within 4s");
+    assertEquals(1L, writer.currentEpoch(), "the tick should have read epoch 1 within 4s");
+    assertTrue(
+        writer.chain().entries().isEmpty(),
+        "an idle epoch gets no commitment: they pushed endorsements off the published pages");
   }
 
   @Test
@@ -181,6 +182,9 @@ class KarmaChainCommitSchedulerTest {
   @Test
   void identityReplacementDuringSessionReadPreventsPublication() throws Exception {
     blockSource.withAnchor(144L).withBlock(144L, hashForHeight(144L));
+    byte[] peer = new byte[32];
+    peer[0] = 9;
+    assertTrue(writer.endorseSourcePeer(peer, new byte[20]), "something to publish");
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     AtomicBoolean permitted = new AtomicBoolean(true);
@@ -213,7 +217,7 @@ class KarmaChainCommitSchedulerTest {
       permitted.set(true);
       scheduler.start();
       assertFalse(scheduler.isRunning());
-      assertEquals(1, writer.chain().entries().size());
+      assertEquals(2, writer.chain().entries().size(), "the endorsement and its commitment");
       assertEquals(0, puts.get());
     } finally {
       release.countDown();
@@ -235,7 +239,11 @@ class KarmaChainCommitSchedulerTest {
         };
     scheduler = new KarmaChainCommitScheduler(writer, publisher, 3600, () -> session, () -> true);
     scheduler.start();
-    awaitHeadOfLength(heads, 1);
+    long deadline = System.currentTimeMillis() + 3_000;
+    while (System.currentTimeMillis() < deadline && writer.currentEpoch() < 0) {
+      Thread.sleep(20);
+    }
+    assertTrue(heads.isEmpty(), "an idle chain has nothing to publish");
 
     byte[] peer = new byte[32];
     peer[0] = 9;

@@ -46,9 +46,15 @@ Parameters (`ReceivedKarma`), and why:
 | `HALF_LIFE_EPOCHS` | 30 (about a month) | Karma should follow current behaviour, but chains are sparse and readers see at most 8 pages; a month keeps a peer that endorsed last week near full weight and fades a year-old vote to about 0. |
 | Vote cap | 1 per endorser per endorsee | Endorsing the same peer for many torrents is still one vote. |
 
-Time is the current epoch of this node's own chain, which commits every epoch (the clock is
-`writer.chain().currentEpoch()`); only before it has one, the newest epoch indexed. A chain
-verified offline can't push "now" forward.
+Time is the current Bitcoin epoch as this node's chain writer last read it (the clock is
+`writer.currentEpoch()`; the commit scheduler reads the tip each tick); before that, the newest
+epoch of this node's own chain, then the newest epoch indexed. A chain verified offline can't push
+"now" forward.
+
+A chain commits only in epochs it endorses in. A commitment for every idle epoch used to fill the
+published pages (about six commitments a page, eight pages) and pushed a lone endorsement off them
+in about seven weeks. Format 2's decay per skipped epoch keeps the budget the same: skipping epochs
+never keeps more energy than committing each would have.
 
 `PeerKarmaCache.receivedKarma` is the karma; `PeerDirectory.trustScore` adds it (instead of the
 given count) to the structural trust, and `PeerDirectory.displayKarma`, which every karma
