@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:On Windows, the status bar skips loading FlatLaf's native library at startup when using the default theme
    - fix:The Transfers toolbar does less work when you change the selection by keeping button icons in place as buttons become enabled or disabled
 
 FrostWire 7.2.1 DEC/19/2026
