@@ -31,6 +31,17 @@ import org.junit.jupiter.api.Timeout;
 class CopyMagnetOffEdtTest {
 
   @Test
+  void peerHintsCannotTurnAMissingMagnetIntoACopyableString() {
+    for (String missing : new String[] {null, "", " "}) {
+      org.junit.jupiter.api.Assertions.assertNull(
+          BittorrentDownload.withMagnetPeers(missing, () -> "&x.pe=peer"));
+    }
+    assertEquals(
+        "magnet:?xt=test&x.pe=peer",
+        BittorrentDownload.withMagnetPeers("magnet:?xt=test", () -> "&x.pe=peer"));
+  }
+
+  @Test
   void theMagnetIsBuiltOffTheEdtAndCopiedOnIt() throws Exception {
     AtomicReference<Thread> magnetThread = new AtomicReference<>();
     AtomicBoolean builtOnEdt = new AtomicBoolean();

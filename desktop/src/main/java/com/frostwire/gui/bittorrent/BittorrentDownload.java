@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -392,7 +392,11 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
   /** Asks the libtorrent session for the torrent's metadata: not on the EDT. */
   @Override
   public String getMagnetUri() {
-    return dl.magnetUri() + BTEngine.getInstance().magnetPeers();
+    return withMagnetPeers(dl.magnetUri(), () -> BTEngine.getInstance().magnetPeers());
+  }
+
+  static String withMagnetPeers(String uri, java.util.function.Supplier<String> peers) {
+    return uri == null || uri.isBlank() ? null : uri + peers.get();
   }
 
   TorrentInfo getTorrentInfo() {

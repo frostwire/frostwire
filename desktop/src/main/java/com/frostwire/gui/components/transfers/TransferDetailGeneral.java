@@ -1,6 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml),
- *  *            Marcelina Knitter (@marcelinkaaa), Jose Molina (@votaguz)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -76,8 +75,7 @@ public final class TransferDetailGeneral extends JPanel
   private final JLabel saveLocationLabel;
   private final JLabel infoHashLabel;
   private final JButton copyInfoHashButton;
-  private final JLabel magnetURLLabel;
-  private final JButton copyMagnetURLButton;
+  private final MagnetLink magnetLink;
   private final JButton checkLocalDataButton;
   private final JCheckBox sequentialDownloadCheckbox;
   private final TransferNetworkRow networkRow;
@@ -99,7 +97,7 @@ public final class TransferDetailGeneral extends JPanel
   private final JTextArea commentText;
 
   private ActionListener copyInfoHashActionListener;
-  private ActionListener copyMagnetURLActionListener;
+
   private BTDownload btDownload;
 
   /** The torrent the speed graph shows; set on the EDT, read by the graph when it paints. */
@@ -213,8 +211,12 @@ public final class TransferDetailGeneral extends JPanel
     lowerPanel.add(infoHashLabel = new SizeStableLabel(), "growx, wmin 0");
     lowerPanel.add(copyInfoHashButton = new JButton(copy_paste_gray), "wrap");
     lowerPanel.add(new JGrayLabel(I18n.tr("Magnet URL") + ":"));
-    lowerPanel.add(magnetURLLabel = new SizeStableLabel(), "growx, wmin 0");
-    lowerPanel.add(copyMagnetURLButton = new JButton(copy_paste_gray), "wrap");
+    JButton copyMagnetURLButton = new JButton(copy_paste_gray);
+    magnetLink =
+        new MagnetLink(
+            new SizeStableLabel(), copyMagnetURLButton, GUIMediator::setClipboardContent);
+    lowerPanel.add(magnetLink.label, "growx, wmin 0");
+    lowerPanel.add(copyMagnetURLButton, "wrap");
     lowerPanel.add(new JGrayLabel(I18n.tr("Created On") + ":"));
     lowerPanel.add(createdOnLabel = new SizeStableLabel(), "span 2, wmin 0, growx, wrap");
     lowerPanel.add(new JGrayLabel(I18n.tr("Comment") + ":"));
@@ -391,19 +393,35 @@ public final class TransferDetailGeneral extends JPanel
           }
           copyInfoHashActionListener = e -> GUIMediator.setClipboardContent(infoHash);
           copyInfoHashButton.addActionListener(copyInfoHashActionListener);
-          if (copyMagnetURLActionListener != null) {
-            copyMagnetURLButton.removeActionListener(copyMagnetURLActionListener);
-          }
-          if (magnetURI.length() > 50) {
-            magnetURLLabel.setText(magnetURI.substring(0, 49) + "...");
-          } else {
-            magnetURLLabel.setText(magnetURI);
-          }
-          copyMagnetURLActionListener = e -> GUIMediator.setClipboardContent(magnetURI);
-          copyMagnetURLButton.addActionListener(copyMagnetURLActionListener);
+          magnetLink.update(magnetURI);
           createdOnLabel.setText(created);
           setCommentText(SafeText.sanitize(comment));
         });
+  }
+
+  static final class MagnetLink {
+    private final JLabel label;
+    private final JButton button;
+    private String uri;
+
+    MagnetLink(JLabel label, JButton button, java.util.function.Consumer<String> copy) {
+      this.label = label;
+      this.button = button;
+      button.setEnabled(false);
+      button.addActionListener(e -> copy.accept(uri));
+    }
+
+    void update(String magnetURI) {
+      if (magnetURI == null || magnetURI.isBlank()) {
+        uri = null;
+        button.setEnabled(false);
+        label.setText("");
+        return;
+      }
+      uri = magnetURI;
+      label.setText(magnetURI.length() > 50 ? magnetURI.substring(0, 49) + "..." : magnetURI);
+      button.setEnabled(true);
+    }
   }
 
   private void clearMetadataLabels(String name) {
@@ -442,11 +460,7 @@ public final class TransferDetailGeneral extends JPanel
       copyInfoHashButton.removeActionListener(copyInfoHashActionListener);
       copyInfoHashActionListener = null;
     }
-    magnetURLLabel.setText("");
-    if (copyMagnetURLActionListener != null) {
-      copyMagnetURLButton.removeActionListener(copyMagnetURLActionListener);
-      copyMagnetURLActionListener = null;
-    }
+    magnetLink.update(null);
     createdOnLabel.setText("");
     setCommentText("");
   }

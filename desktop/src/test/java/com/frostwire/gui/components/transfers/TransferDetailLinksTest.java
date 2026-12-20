@@ -16,6 +16,7 @@ import java.awt.Cursor;
 import java.awt.event.MouseAdapter;
 import java.awt.font.TextAttribute;
 import java.util.Arrays;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicHTML;
@@ -28,6 +29,31 @@ import org.junit.jupiter.api.Test;
  * They must be plain text drawn as links.
  */
 class TransferDetailLinksTest {
+
+  @Test
+  void missingMagnetClearsThePreviousLinkUntilAReplacementIsAvailable() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          JLabel label = new JLabel();
+          JButton button = new JButton();
+          var copied = new java.util.ArrayList<String>();
+          var link = new TransferDetailGeneral.MagnetLink(label, button, copied::add);
+          String first = "magnet:?xt=urn:btih:" + "a".repeat(40);
+          link.update(first);
+          assertEquals(first.substring(0, 49) + "...", label.getText());
+          button.doClick(0);
+          for (String missing : new String[] {null, "", " "}) {
+            link.update(missing);
+            assertEquals("", label.getText());
+            assertFalse(button.isEnabled());
+            button.doClick(0);
+          }
+          link.update("magnet:?xt=next");
+          assertEquals("magnet:?xt=next", label.getText());
+          button.doClick(0);
+          assertEquals(java.util.List.of(first, "magnet:?xt=next"), copied);
+        });
+  }
 
   @Test
   void theHideLinkIsPlainUnderlinedTextThatHidesTheDetailsOnClick() throws Exception {
