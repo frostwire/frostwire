@@ -63,6 +63,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
 import javax.swing.*;
@@ -1048,8 +1049,11 @@ public final class SearchResultMediator
   @Override
   public void add(UISearchResult o, int index) {
     String hash = o.getHash();
-    if (hash != null && !hash.isEmpty() && !addedHashes.add(hash)) {
-      return; // duplicate of an already-displayed result
+    if (hash != null && !hash.isEmpty() && !addedHashes.add(hash.toLowerCase(Locale.ROOT))) {
+      // A duplicate keeps one row; a distributed peer's copy takes it over, because only that
+      // copy names the peer the finished download endorses.
+      DATA_MODEL.preferDistributedSource(hash, o);
+      return;
     }
     super.add(o, index);
     schemaBox.updateCounters(o);

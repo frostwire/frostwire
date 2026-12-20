@@ -106,6 +106,57 @@ public class TableRowFilteredModel extends ResultPanelModel {
     rebuild();
   }
 
+  /**
+   * Gives the line of torrent {@code hash}, shown or filtered out, the signed copy {@code
+   * distributed} that a distributed-search peer returned, unless that line already names a peer.
+   * Only the peer's copy carries the peer that the finished download endorses, and regular search
+   * engines answer before peers do, so dropping the later duplicate lost every endorsement.
+   *
+   * @param hash the torrent's info hash, compared whatever its case
+   * @param distributed the peer's copy; a copy that names no peer replaces nothing
+   * @return true if a line now holds {@code distributed}
+   */
+  boolean preferDistributedSource(String hash, UISearchResult distributed) {
+    if (hash == null || distributed == null || distributed.getDistributedSourcePeerHex() == null) {
+      return false;
+    }
+    int row = -1;
+    SearchResultDataLine target = null;
+    synchronized (getListLock()) {
+      for (int i = 0; i < _list.size(); i++) {
+        if (takesPeerCopy(_list.get(i), hash)) {
+          row = i;
+          target = _list.get(i);
+          break;
+        }
+      }
+    }
+    if (target == null) {
+      for (SearchResultDataLine line : HIDDEN) {
+        if (takesPeerCopy(line, hash)) {
+          target = line;
+          break;
+        }
+      }
+    }
+    if (target == null) {
+      return false;
+    }
+    target.initialize(distributed);
+    if (row >= 0) {
+      fireTableRowsUpdated(row, row);
+    }
+    return true;
+  }
+
+  /** Whether {@code line} shows torrent {@code hash} from a source that names no peer. */
+  private static boolean takesPeerCopy(SearchResultDataLine line, String hash) {
+    UISearchResult current = line.getInitializeObject();
+    return current != null
+        && hash.equalsIgnoreCase(current.getHash())
+        && current.getDistributedSourcePeerHex() == null;
+  }
+
   /** Sets the Junk Filter. Pass null as argument to disable the filter */
   void setJunkFilter(TableLineFilter<SearchResultDataLine> junkFilter) {
     if (junkFilter != null) {
