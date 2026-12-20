@@ -77,7 +77,43 @@ class ThreadCensusTest {
     assertEquals(12, groups.get(0).count());
     assertEquals(1200L, groups.get(0).allocMb());
     for (int i = 1; i < groups.size(); i++) {
-      assertTrue(groups.get(i - 1).count() >= groups.get(i).count());
+      assertTrue(groups.get(i - 1).allocMb() >= groups.get(i).allocMb());
+    }
+  }
+
+  @Test
+  void withoutAllocationTheLargestGroupsComeFirst() {
+    String[] names = {"a-1", "b-1", "b-2", "c-1", "c-2", "c-3"};
+    List<ThreadCensus.Group> groups = ThreadCensus.group(names, null);
+    assertEquals(3, groups.get(0).count());
+    assertEquals(2, groups.get(1).count());
+    assertEquals(1, groups.get(2).count());
+  }
+
+  @Test
+  void aSingleThreadThatAllocatedMostIsListedFirst() {
+    // Icebase 9939868f8e85 (#1726): a heap of 501 MB, and the eight groups with the most threads
+    // had allocated about 100 MB; the one thread that filled the heap was left out of the report.
+    String[] names = new String[40];
+    long[] allocated = new long[40];
+    for (int i = 0; i < 36; i++) {
+      names[i] = "kind" + (char) ('a' + i % 9) + "-" + i;
+      allocated[i] = 1024 * 1024;
+    }
+    for (int i = 36; i < 39; i++) {
+      names[i] = "single" + (char) ('a' + i - 36);
+      allocated[i] = (i - 30L) * 1024 * 1024;
+    }
+    names[39] = "LibraryScanner";
+    allocated[39] = 400L * 1024 * 1024;
+
+    List<ThreadCensus.Group> groups = ThreadCensus.group(names, allocated);
+
+    assertEquals(ThreadCensus.MAX_GROUPS, groups.size());
+    assertEquals("LibraryScanner", groups.get(0).name());
+    assertEquals(400L, groups.get(0).allocMb());
+    for (int i = 1; i < groups.size(); i++) {
+      assertTrue(groups.get(i - 1).allocMb() >= groups.get(i).allocMb(), groups::toString);
     }
   }
 

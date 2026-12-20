@@ -106,9 +106,11 @@ final class ThreadCensus {
   }
 
   /**
-   * The {@link #MAX_GROUPS} largest groups of threads by {@link #groupName(String)}, most threads
-   * first. {@code allocatedBytes} is parallel to {@code names}, or null when not measured; a null
-   * name is a thread that ended and isn't counted.
+   * The {@link #MAX_GROUPS} largest groups of threads by {@link #groupName(String)}: the ones that
+   * allocated the most first when {@code allocatedBytes} is measured, else the ones with the most
+   * threads. Ranking by thread count left out the single thread that had filled the heap in the
+   * out-of-memory reports of frostwire/frostwire#1726. {@code allocatedBytes} is parallel to {@code
+   * names}, or null when not measured; a null name is a thread that ended and isn't counted.
    */
   static List<Group> group(String[] names, long[] allocatedBytes) {
     Map<String, long[]> totals = new HashMap<>();
@@ -130,7 +132,14 @@ final class ThreadCensus {
                     name,
                     (int) total[0],
                     allocatedBytes == null ? null : total[1] / (1024 * 1024))));
-    groups.sort(Comparator.comparingInt(Group::count).reversed().thenComparing(Group::name));
+    Comparator<Group> byThreads =
+        Comparator.comparingInt(Group::count).reversed().thenComparing(Group::name);
+    groups.sort(
+        allocatedBytes == null
+            ? byThreads
+            : Comparator.comparingLong((Group g) -> g.allocMb())
+                .reversed()
+                .thenComparing(byThreads));
     return groups.size() > MAX_GROUPS ? List.copyOf(groups.subList(0, MAX_GROUPS)) : groups;
   }
 
