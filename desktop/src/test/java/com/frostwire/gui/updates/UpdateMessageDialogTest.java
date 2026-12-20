@@ -12,8 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.limegroup.gnutella.gui.HeartIcon;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Insets;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,9 +25,15 @@ import javax.swing.JButton;
 import javax.swing.JEditorPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.border.Border;
 import javax.swing.plaf.ColorUIResource;
+import javax.swing.plaf.UIResource;
+import javax.swing.plaf.nimbus.NimbusLookAndFeel;
+import javax.swing.text.DefaultCaret;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -150,6 +158,136 @@ class UpdateMessageDialogTest {
             .replaceAll("\\s+", "");
     assertTrue(manager.contains("UpdateMessageDialog.show(title,finalUpdateMessage,finalOptions)"));
     assertFalse(manager.contains("JOptionPane.showOptionDialog"));
+  }
+
+  /** Six paragraphs: far taller than any window limit at 540 px. */
+  private static final String TALLER = "<html>" + (LONG + "<br>").repeat(6) + "</html>";
+
+  @Test
+  void aMessageTallerThanTheWindowKeepsItsFullWidthBesideTheScrollBar() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          JPanel panel =
+              UpdateMessageDialog.content(TALLER, new String[] {"Later"}, i -> {}, () -> {}, 200);
+          JScrollPane scroll = scrollOf(panel);
+          layOut(panel);
+          assertTrue(scroll.getVerticalScrollBar().isVisible(), "the message should scroll");
+          // The text was measured at the window's width: the scroll bar sits beside it, not on it.
+          assertEquals(
+              UpdateMessageDialog.WIDTH, scroll.getViewport().getExtentSize().width, "text width");
+        });
+  }
+
+  @Test
+  void theWindowGrowsWithTheScreenBeforeItScrolls() {
+    assertEquals(440, UpdateMessageDialog.maxTextHeight(500), "a small screen keeps the minimum");
+    assertEquals(
+        900 - UpdateMessageDialog.WINDOW_CHROME,
+        UpdateMessageDialog.maxTextHeight(900),
+        "a laptop screen lets the message use its height");
+    assertEquals(720, UpdateMessageDialog.maxTextHeight(2160), "a tall screen stops at 720");
+  }
+
+  @Test
+  void theWindowOpensAtTheTopOfTheMessage() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          JPanel panel =
+              UpdateMessageDialog.content(TALLER, new String[] {"Later"}, i -> {}, () -> {}, 200);
+          JEditorPane text = editorOf(panel);
+          assertEquals(0, text.getCaretPosition());
+          // Images that finish loading later must not drag the view to the end.
+          assertEquals(
+              DefaultCaret.NEVER_UPDATE, ((DefaultCaret) text.getCaret()).getUpdatePolicy());
+        });
+  }
+
+  @Test
+  void theMessageHasNoFrameAroundItInTheDefaultTheme() throws Exception {
+    LookAndFeel old = UIManager.getLookAndFeel();
+    try {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            try {
+              // Synth, as the Default theme: it frames every viewport unless told otherwise.
+              UIManager.setLookAndFeel(new NimbusLookAndFeel());
+            } catch (UnsupportedLookAndFeelException e) {
+              throw new IllegalStateException(e);
+            }
+            JPanel panel = UpdateMessageDialog.content(LONG, new String[] {"Later"}, i -> {});
+            JScrollPane scroll = scrollOf(panel);
+            scroll.updateUI();
+            Border border = scroll.getViewportBorder();
+            assertNotNull(border);
+            assertEquals(new Insets(0, 0, 0, 0), border.getBorderInsets(scroll));
+            assertFalse(border instanceof UIResource, "a theme switch would put the frame back");
+          });
+    } finally {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            try {
+              UIManager.setLookAndFeel(old);
+            } catch (UnsupportedLookAndFeelException e) {
+              throw new IllegalStateException(e);
+            }
+          });
+    }
+  }
+
+  @Test
+  void aHeartOppositeTheButtonsOpensTheDonationPage() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          List<String> donated = new ArrayList<>();
+          List<Integer> chosen = new ArrayList<>();
+          JPanel panel =
+              UpdateMessageDialog.content(
+                  LONG,
+                  new String[] {"Later", "Go to webpage"},
+                  chosen::add,
+                  () -> donated.add("give"),
+                  440);
+          JButton heart = UpdateMessageDialog.heartOf(panel);
+          assertTrue(heart.getIcon() instanceof HeartIcon);
+          assertEquals("Donate", heart.getAccessibleContext().getAccessibleName());
+          heart.doClick();
+          assertEquals(List.of("give"), donated);
+          assertEquals(List.of(), chosen, "the heart chooses no option");
+          // It sits on the left, the options on the right, and Enter still means the last option.
+          layOut(panel);
+          JButton[] options = UpdateMessageDialog.buttonsOf(panel);
+          assertEquals(2, options.length);
+          assertEquals("Go to webpage", options[1].getText());
+          assertTrue(
+              SwingUtilities.convertPoint(heart, 0, 0, panel).x
+                  < SwingUtilities.convertPoint(options[0], 0, 0, panel).x);
+          assertTrue(UpdateMessageDialog.GIVE_URL.startsWith("https://www.frostwire.com/give"));
+        });
+  }
+
+  private static JScrollPane scrollOf(JPanel panel) {
+    return (JScrollPane)
+        flatten(panel).stream().filter(JScrollPane.class::isInstance).findFirst().orElseThrow();
+  }
+
+  private static JEditorPane editorOf(JPanel panel) {
+    return (JEditorPane)
+        flatten(panel).stream().filter(JEditorPane.class::isInstance).findFirst().orElseThrow();
+  }
+
+  /** Lays the panel out at its preferred size, as pack() would, without a window. */
+  private static void layOut(Container container) {
+    container.setSize(container.getPreferredSize());
+    layOutTree(container);
+  }
+
+  private static void layOutTree(Container container) {
+    container.doLayout();
+    for (Component child : container.getComponents()) {
+      if (child instanceof Container inner) {
+        layOutTree(inner);
+      }
+    }
   }
 
   private static List<Component> flatten(Component component) {
