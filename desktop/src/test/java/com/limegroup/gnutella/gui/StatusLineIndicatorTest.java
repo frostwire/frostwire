@@ -8,6 +8,7 @@
 package com.limegroup.gnutella.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -19,6 +20,9 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Insets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JComponent;
@@ -29,12 +33,48 @@ import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.MatteBorder;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The status bar's indicators keep their width when a reading gets shorter, so the indicators to
  * their right stay put, and its dividers follow the theme.
  */
 class StatusLineIndicatorTest {
+
+  /**
+   * A fresh VM keeps earlier theme tests from hiding FlatLaf initialization (Icebase 2dd33d40872d).
+   */
+  @Test
+  void checkingTheDefaultThemeDoesNotInitializeFlatLaf(@TempDir Path dir) throws Exception {
+    Path output = dir.resolve("startup.txt");
+    Process probe =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djava.awt.headless=true",
+                "-Dswing.defaultlaf=javax.swing.plaf.metal.MetalLookAndFeel",
+                "-Xlog:class+init=info:stdout",
+                "-cp",
+                System.getProperty("java.class.path"),
+                ThemeProbe.class.getName())
+            .redirectErrorStream(true)
+            .redirectOutput(output.toFile())
+            .start();
+    try {
+      assertTrue(probe.waitFor(30, TimeUnit.SECONDS));
+      assertEquals(0, probe.exitValue());
+      String log = Files.readString(output);
+      assertTrue(log.contains("Initializing 'com/limegroup/gnutella/gui/StatusLine'"));
+      assertFalse(log.contains("Initializing 'com/formdev/flatlaf/FlatLaf'"));
+    } finally {
+      probe.destroyForcibly();
+    }
+  }
+
+  public static final class ThemeProbe {
+    public static void main(String[] args) throws Exception {
+      SwingUtilities.invokeAndWait(() -> assertFalse(StatusLine.darkUi()));
+    }
+  }
 
   private static StatusLine.SteadyLabel label() {
     StatusLine.SteadyLabel label = new StatusLine.SteadyLabel(null);

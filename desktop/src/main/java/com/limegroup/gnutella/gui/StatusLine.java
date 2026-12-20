@@ -577,7 +577,8 @@ public final class StatusLine {
    * {@link ThemeMediator#getCurrentTheme()} names the new theme, so this asks the look and feel.
    */
   static boolean darkUi() {
-    return FlatLaf.isLafDark();
+    // Calling FlatLaf.isLafDark() initializes its Windows native library even on other themes.
+    return UIManager.getLookAndFeel() instanceof FlatLaf flat && flat.isDark();
   }
 
   static Border dividerLine(boolean dark) {
