@@ -17,7 +17,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 -->
 
-<com.frostwire.android.gui.views.SafeDrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:app="http://schemas.android.com/apk/res-auto"
         android:id="@+id/activity_main_drawer_layout"
         android:layout_width="match_parent"
@@ -79,4 +79,4 @@
                     android:layout_gravity="bottom"
                     android:visibility="gone" />
         </com.google.android.material.navigation.NavigationView>
-</com.frostwire.android.gui.views.SafeDrawerLayout>
+</androidx.drawerlayout.widget.DrawerLayout>

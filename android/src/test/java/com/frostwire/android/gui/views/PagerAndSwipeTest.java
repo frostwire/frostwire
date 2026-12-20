@@ -14,9 +14,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
 
 import android.app.Application;
 import android.os.Bundle;
@@ -28,14 +25,11 @@ import android.widget.FrameLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewpager.widget.ViewPager;
-import com.google.firebase.crashlytics.FirebaseCrashlytics;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
@@ -269,37 +263,6 @@ public class PagerAndSwipeTest {
       down.recycle();
       end.recycle();
       vertical.recycle();
-    }
-  }
-
-  // ---- SafeDrawerLayout default reporter
-
-  @Test
-  public void theDefaultDrawerReporterRecordsANonFatalWithTheCause() {
-    RuntimeException failure = new RuntimeException("did not set the measured dimension");
-    FirebaseCrashlytics crashlytics = mock(FirebaseCrashlytics.class);
-    try (MockedStatic<FirebaseCrashlytics> firebase = mockStatic(FirebaseCrashlytics.class)) {
-      firebase.when(FirebaseCrashlytics::getInstance).thenReturn(crashlytics);
-
-      SafeDrawerLayout.reporterForTesting().accept(failure);
-
-      ArgumentCaptor<Throwable> recorded = ArgumentCaptor.forClass(Throwable.class);
-      verify(crashlytics).recordException(recorded.capture());
-      assertSame(failure, recorded.getValue().getCause());
-      assertEquals("DrawerMeasureFailed", recorded.getValue().getClass().getSimpleName());
-    }
-  }
-
-  @Test
-  public void theDefaultDrawerReporterSurvivesCrashlyticsFailing() {
-    try (MockedStatic<FirebaseCrashlytics> firebase = mockStatic(FirebaseCrashlytics.class)) {
-      firebase
-          .when(FirebaseCrashlytics::getInstance)
-          .thenThrow(new IllegalStateException("not initialized"));
-
-      SafeDrawerLayout.reporterForTesting().accept(new RuntimeException("x"));
-
-      firebase.verify(FirebaseCrashlytics::getInstance);
     }
   }
 }
