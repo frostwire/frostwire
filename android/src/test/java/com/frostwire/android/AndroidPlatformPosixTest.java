@@ -51,13 +51,15 @@ public class AndroidPlatformPosixTest {
   private posix_wrapper calls;
 
   /**
-   * The libtorrent posix layer answers differently on the Linux x86_64 CI runner than on macOS
-   * (frostwire/frostwire#1674): the tests that need it to succeed wait for that investigation.
+   * The wrapper's own posix calls only exist in jlibtorrent builds for Android and for BSD systems
+   * such as macOS ({@code WRAP_POSIX} in jlibtorrent's {@code swig/libtorrent.hpp}). The desktop
+   * Linux and Windows libraries that run these tests elsewhere answer -1 by design, so the tests
+   * that need a real posix call run only on macOS (frostwire/frostwire#1674).
    */
-  private static void assumeNotLinux() {
-    org.junit.Assume.assumeFalse(
-        "libtorrent's posix layer on Linux, frostwire/frostwire#1674",
-        System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("linux"));
+  private static void assumeHostLibraryWrapsPosix() {
+    org.junit.Assume.assumeTrue(
+        "jlibtorrent wraps posix calls only on Android and BSD hosts, frostwire/frostwire#1674",
+        System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac"));
   }
 
   @Before
@@ -86,7 +88,7 @@ public class AndroidPlatformPosixTest {
 
   @Test
   public void aFileLibtorrentCanOpenIsOpenedWithoutTheFallback() throws Exception {
-    assumeNotLinux();
+    assumeHostLibraryWrapsPosix();
     File file = tmp.newFile("open.bin");
 
     int fd = calls.open(file.getAbsolutePath(), 0, 0);
@@ -108,7 +110,7 @@ public class AndroidPlatformPosixTest {
 
   @Test
   public void aFileLibtorrentCanStatIsStatedWithoutTheFallback() throws Exception {
-    assumeNotLinux();
+    assumeHostLibraryWrapsPosix();
     File file = tmp.newFile("stat.bin");
     Files.write(file.toPath(), new byte[1234]);
     posix_stat_t stat = new posix_stat_t();
@@ -161,7 +163,7 @@ public class AndroidPlatformPosixTest {
 
   @Test
   public void aFolderLibtorrentCanCreateIsCreatedWithoutTheFallback() {
-    assumeNotLinux();
+    assumeHostLibraryWrapsPosix();
     File folder = new File(tmp.getRoot(), "made");
 
     assertEquals(0, calls.mkdir(folder.getAbsolutePath(), 0755));
@@ -182,7 +184,7 @@ public class AndroidPlatformPosixTest {
 
   @Test
   public void aFileLibtorrentCanRenameIsRenamedWithoutTheFallback() throws Exception {
-    assumeNotLinux();
+    assumeHostLibraryWrapsPosix();
     File source = tmp.newFile("from.bin");
     File target = new File(tmp.getRoot(), "to.bin");
 
@@ -217,7 +219,7 @@ public class AndroidPlatformPosixTest {
 
   @Test
   public void aFileLibtorrentCanRemoveIsRemovedWithoutTheFallback() throws Exception {
-    assumeNotLinux();
+    assumeHostLibraryWrapsPosix();
     File file = tmp.newFile("remove.bin");
 
     assertEquals(0, calls.remove(file.getAbsolutePath()));
