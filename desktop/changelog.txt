@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - fix:Transfer details keep updating when a magnet link is unavailable, and copying skips missing links
    - fix:Downloading a torrent that both a search engine and a FrostWire peer found now endorses that peer when it finishes: the search table used to keep the search engine's copy, which names no peer
    - fix:Opening Transfers from another application during startup no longer makes the UI draw all the toolbar icons from scratch
    - fix:On Windows, the status bar skips loading FlatLaf's native library at startup when using the default theme
