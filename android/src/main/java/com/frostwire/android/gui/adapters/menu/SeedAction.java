@@ -36,7 +36,6 @@ import com.frostwire.android.gui.views.MenuAction;
 import com.frostwire.android.gui.views.TimerObserver;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
-import com.frostwire.jlibtorrent.Sha1Hash;
 import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.Transfer;
 import com.frostwire.util.Logger;
@@ -208,7 +207,7 @@ public class SeedAction extends MenuAction implements AbstractDialog.OnDialogCli
     }
   }
 
-  private boolean seedingOnlyOnWifiButNoWifi() {
+  private static boolean seedingOnlyOnWifiButNoWifi() {
     ConfigurationManager CM = ConfigurationManager.instance();
     return CM.isSeedFinishedTorrents()
         && CM.isSeedingEnabledOnlyForWifi()
@@ -228,7 +227,9 @@ public class SeedAction extends MenuAction implements AbstractDialog.OnDialogCli
     if (fd == null && btDownload == null) {
       TransferManager.instance().seedFinishedTransfers();
     } else if (fd == null) {
-      seedBTDownload();
+      BittorrentDownload download = btDownload;
+      SystemUtils.postToHandler(
+          SystemUtils.HandlerThreadName.DOWNLOADER, () -> seedBTDownload(download));
     }
   }
 
@@ -252,12 +253,14 @@ public class SeedAction extends MenuAction implements AbstractDialog.OnDialogCli
     }
   }
 
-  private void seedBTDownload() {
-    btDownload.resume();
-    final Object torrentHandle =
-        BTEngine.getInstance().find(new Sha1Hash(btDownload.getInfoHash()));
-    if (torrentHandle == null) {
-      LOG.warn("seedBTDownload() could not find torrentHandle for existing torrent.");
+  private static void seedBTDownload(BittorrentDownload download) {
+    // Policy can change while waiting behind other torrent operations.
+    TransferManager manager = TransferManager.instance();
+    if (ConfigurationManager.instance().isSeedFinishedTorrents()
+        && !seedingOnlyOnWifiButNoWifi()
+        && !manager.isMobileAndDataSavingsOn()
+        && !manager.isBittorrentOnVpnOnlyAndNoVpn()) {
+      download.resume();
     }
   }
 

@@ -40,6 +40,9 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.TimerObserver;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.android.util.TorrentUtils;
+import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.jlibtorrent.Sha1Hash;
+import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.Transfer;
 import java.io.File;
@@ -298,6 +301,52 @@ public class SeedAndOpenActionsTest {
     when(manager.isMobileAndDataSavingsOn()).thenReturn(true);
     new SeedAction(activity, file("/sdcard/a.mp3")).onClick();
     assertTrue(posted.isEmpty());
+  }
+
+  @Test
+  public void stopSeedingChecksTheHandleOnlyOnTheDownloaderQueue() {
+    BittorrentDownload download = mock(BittorrentDownload.class);
+    when(download.getInfoHash()).thenReturn("0123456789abcdef0123456789abcdef01234567");
+    try (MockedStatic<BTEngine> engines = mockStatic(BTEngine.class)) {
+      BTEngine engine = mock(BTEngine.class);
+      engines.when(BTEngine::getInstance).thenReturn(engine);
+      StopSeedingAction action = new StopSeedingAction(activity, download);
+      action.onClick();
+      verify(download, never()).getInfoHash();
+      verify(download, never()).pause();
+      ui.verify(() -> UIUtils.showTransfersOnDownloadStart(activity));
+      system.verify(
+          () -> SystemUtils.postToHandler(eq(SystemUtils.HandlerThreadName.DOWNLOADER), any()));
+      posted.remove(0).run();
+      verify(engine).find(any(Sha1Hash.class));
+      verify(download, never()).pause();
+
+      when(engine.find(any(Sha1Hash.class))).thenReturn(mock(TorrentHandle.class));
+      action.onClick();
+      posted.remove(0).run();
+      verify(download).pause();
+    }
+  }
+
+  @Test
+  public void seedExistingDownloadRechecksPolicyBeforeResumingOnTheWorker() {
+    when(config.isSeedFinishedTorrents()).thenReturn(true);
+    BittorrentDownload download = mock(BittorrentDownload.class);
+    when(download.getInfoHash()).thenReturn("0123456789abcdef0123456789abcdef01234567");
+    SeedAction action = new SeedAction(activity, download);
+    try (MockedStatic<BTEngine> engines = mockStatic(BTEngine.class)) {
+      engines.when(BTEngine::getInstance).thenReturn(mock(BTEngine.class));
+      action.onClick();
+      engines.verifyNoInteractions();
+    }
+    verify(download, never()).resume();
+    when(manager.isBittorrentOnVpnOnlyAndNoVpn()).thenReturn(true);
+    posted.remove(0).run();
+    verify(download, never()).resume();
+    when(manager.isBittorrentOnVpnOnlyAndNoVpn()).thenReturn(false);
+    action.onClick();
+    posted.remove(0).run();
+    verify(download).resume();
   }
 
   // ---- OpenMenuAction

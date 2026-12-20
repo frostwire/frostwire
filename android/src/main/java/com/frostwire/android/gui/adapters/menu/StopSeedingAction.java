@@ -20,13 +20,12 @@ package com.frostwire.android.gui.adapters.menu;
 
 import android.content.Context;
 import com.frostwire.android.R;
-import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.MenuAction;
+import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.jlibtorrent.Sha1Hash;
 import com.frostwire.transfers.BittorrentDownload;
-import com.frostwire.transfers.Transfer;
 import com.frostwire.util.Logger;
 
 /**
@@ -40,26 +39,6 @@ import com.frostwire.util.Logger;
 public class StopSeedingAction extends MenuAction {
   private static final Logger LOG = Logger.getLogger(StopSeedingAction.class);
   private final BittorrentDownload btDownload;
-  private final Transfer transferToClear;
-
-  private StopSeedingAction(
-      Context context,
-      BittorrentDownload existingBittorrentDownload,
-      @SuppressWarnings("SameParameterValue") Transfer transferToClear) {
-    super(
-        context,
-        R.drawable.contextmenu_icon_seed,
-        R.string.seed_stop,
-        UIUtils.getAppIconPrimaryColor(context));
-    this.btDownload = existingBittorrentDownload;
-    this.transferToClear = transferToClear;
-  }
-
-  @Override
-  public void onClick(Context context) {
-    stopSeedingEm();
-    UIUtils.showTransfersOnDownloadStart(getContext());
-  }
 
   /**
    * Creates the action.
@@ -68,23 +47,29 @@ public class StopSeedingAction extends MenuAction {
    * @param download the seeding download to pause
    */
   public StopSeedingAction(Context context, BittorrentDownload download) {
-    this(context, download, null);
+    super(
+        context,
+        R.drawable.contextmenu_icon_seed,
+        R.string.seed_stop,
+        UIUtils.getAppIconPrimaryColor(context));
+    this.btDownload = download;
   }
 
-  private void stopSeedingEm() {
-    if (btDownload != null) {
-      stopSeedingBTDownload();
+  @Override
+  public void onClick(Context context) {
+    BittorrentDownload download = btDownload;
+    if (download != null) {
+      // Both find and pause can wait for the native session.
+      SystemUtils.postToHandler(
+          SystemUtils.HandlerThreadName.DOWNLOADER, () -> stopSeedingBTDownload(download));
     }
-    if (transferToClear != null) {
-      TransferManager.instance().remove(transferToClear);
-    }
+    UIUtils.showTransfersOnDownloadStart(getContext());
   }
 
-  private void stopSeedingBTDownload() {
-    final Object torrentHandle =
-        BTEngine.getInstance().find(new Sha1Hash(btDownload.getInfoHash()));
+  private static void stopSeedingBTDownload(BittorrentDownload download) {
+    final Object torrentHandle = BTEngine.getInstance().find(new Sha1Hash(download.getInfoHash()));
     if (torrentHandle != null) {
-      btDownload.pause();
+      download.pause();
     } else {
       LOG.warn("stopSeedingBTDownload() could not find torrentHandle for existing torrent.");
     }
