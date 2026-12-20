@@ -189,14 +189,15 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
   }
 
   /**
-   * Appends results to the full (unfiltered) list in a thread-safe way. It does not refresh what is
-   * displayed; call {@code setFileType} to filter and show them.
+   * Adds results to the full (unfiltered) list in a thread-safe way, a distributed peer's copy of a
+   * torrent replacing a search engine's (see {@link SearchResultMerger}). It does not refresh what
+   * is displayed; call {@code setFileType} to filter and show them.
    *
-   * @param allNewResults results to append
+   * @param allNewResults results to add
    */
   public void addResults(List<? extends SearchResult> allNewResults) {
     synchronized (listLock) {
-      fullList.addAll(allNewResults);
+      SearchResultMerger.merge(fullList, allNewResults);
     }
   }
 
