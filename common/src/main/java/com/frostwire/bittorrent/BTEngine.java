@@ -134,6 +134,12 @@ public final class BTEngine extends SessionManager {
   volatile Runnable beforeNetworkHold = () -> {};
 
   /**
+   * Runs in {@link #captureResumeData} after it listens and before it asks; tests queue an older
+   * save and a pause here (frostwire/frostwire#1718).
+   */
+  volatile Runnable beforeResumeCapture = () -> {};
+
+  /**
    * The per-torrent network choice (frostwire/frostwire#1304). Memory-only reads and writes, safe
    * on the EDT; the file is read in {@link #start()} and written on {@link #networkPolicyQueue} and
    * on shutdown.
@@ -1945,6 +1951,10 @@ public final class BTEngine extends SessionManager {
         LOG.warn("BTEngine: no resume data of " + hash + ", not changing its network mode");
         return false;
       }
+      // The paused and queued state as it is now. The resume data can come from a save asked for
+      // before a pause took effect (frostwire/frostwire#1718); flags() is answered after every
+      // pause or resume queued before it.
+      torrent_flags_t runState = th.flags().and_(RUN_STATE_FLAGS);
       if (!removeAndWait(th)) {
         LOG.warn("BTEngine: " + hash + " did not leave the session, not changing its network mode");
         return false;
@@ -1952,11 +1962,12 @@ public final class BTEngine extends SessionManager {
       if (isRemoved(hash)) {
         return false; // the user removed it meanwhile
       }
-      TorrentHandle added = addFromResumeData(resume, hash, TorrentFlagsOverride.of(mode));
+      TorrentHandle added =
+          addFromResumeData(resume, hash, TorrentFlagsOverride.of(mode), runState);
       boolean changed = added != null;
       if (added == null) {
         LOG.warn("BTEngine: cannot add " + hash + " as " + mode + ", adding it as it was");
-        added = addFromResumeData(resume, hash, TorrentFlagsOverride.KEEP);
+        added = addFromResumeData(resume, hash, TorrentFlagsOverride.KEEP, runState);
       }
       if (added == null) {
         LOG.error("BTEngine: " + hash + " could not be added again, it is gone from the session");
@@ -2020,6 +2031,7 @@ public final class BTEngine extends SessionManager {
         };
     addListener(listener);
     try {
+      beforeResumeCapture.run();
       th.saveResumeData(TorrentHandle.SAVE_INFO_DICT);
       if (!done.await(RE_ADD_WAIT_MS, TimeUnit.MILLISECONDS)) {
         return null;
@@ -2064,15 +2076,20 @@ public final class BTEngine extends SessionManager {
     }
   }
 
+  /** The flags that say whether a torrent is paused and queued, as opposed to how it connects. */
+  private static final torrent_flags_t RUN_STATE_FLAGS =
+      TorrentFlags.PAUSED.or_(TorrentFlags.AUTO_MANAGED);
+
   /**
    * Adds a torrent from resume data with its network flags set by {@code override}: the mode's, or
-   * the resume data's own for {@link TorrentFlagsOverride#KEEP}. Returns the new handle, or null
-   * when libtorrent refuses it.
+   * the resume data's own for {@link TorrentFlagsOverride#KEEP}, and its paused and queued flags
+   * set to {@code runState}, the live torrent's. Returns the new handle, or null when libtorrent
+   * refuses it.
    */
   private TorrentHandle addFromResumeData(
-      byte[] resume, String hash, TorrentFlagsOverride override) {
+      byte[] resume, String hash, TorrentFlagsOverride override, torrent_flags_t runState) {
     AddTorrentParams params = AddTorrentParams.readResumeData(resume);
-    torrent_flags_t flags = params.flags();
+    torrent_flags_t flags = params.flags().and_(RUN_STATE_FLAGS.inv()).or_(runState);
     if (override.mode() != null) {
       flags = TorrentNetworkFlags.overrideIn(flags, override.mode());
       if (override.mode() == TorrentNetworkMode.I2P_ONLY && i2pBlockReason() != null) {

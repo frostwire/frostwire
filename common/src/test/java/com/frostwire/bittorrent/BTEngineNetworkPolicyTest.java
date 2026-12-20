@@ -296,6 +296,36 @@ class BTEngineNetworkPolicyTest {
   }
 
   @Test
+  void aPauseJustBeforeAModeChangeIsKeptEvenWhenAnOlderSaveAnswersFirst() throws Exception {
+    // frostwire/frostwire#1718: a resume save requested while the torrent ran answers before the
+    // one the mode change asks for, and it says "running"; added from it, a torrent the user had
+    // just paused started again.
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = album("stale");
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+    BTDownload dl = LocalEngine.Events.next(local.events.added, "stale");
+    await(() -> !LocalEngine.isPaused(dl), "running");
+    TorrentHandle running = dl.getTorrentHandle();
+
+    // After the capture listens, before it asks: a save of the running torrent, then the pause.
+    local.engine.beforeResumeCapture =
+        () -> {
+          running.saveResumeData(TorrentHandle.SAVE_INFO_DICT);
+          dl.pause();
+        };
+    try {
+      assertTrue(dl.setNetworkMode(TorrentNetworkMode.CLEARNET_ONLY));
+      await(() -> networksOf(dl) == PeerNetworks.CLEARNET_ONLY, "added again as clearnet only");
+    } finally {
+      local.engine.beforeResumeCapture = () -> {};
+    }
+
+    assertTrue(LocalEngine.isPaused(dl), "paused by the user stays paused");
+    Thread.sleep(1500);
+    assertTrue(LocalEngine.isPaused(dl), "and is not started by the queue a moment later");
+  }
+
+  @Test
   void aTorrentRemovedWhileItIsBeingHeldBackLeavesNoHold() throws Exception {
     local = LocalEngine.start(dir);
     TorrentInfo ti = album("racing");
