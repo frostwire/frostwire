@@ -172,6 +172,9 @@ final class Initializer {
     // Validate any arguments or properties outside of the LW environment.
     // System.out.println("Initializer.initialize() run external checks");
     runExternalChecks(limeWireCore, args);
+    // External requests can show Transfers before initializeEarlyUI runs. Rasterize the toolbar
+    // icons on this startup thread before the server can dispatch showDownloads to the EDT.
+    DesktopGlyph.preload();
     limeWireCore.getExternalControl().startServer();
     // Starts some system monitoring for deadlocks.
     // System.out.println("Initializer.initialize() monitor deadlocks");

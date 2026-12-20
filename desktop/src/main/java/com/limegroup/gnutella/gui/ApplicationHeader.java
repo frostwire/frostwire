@@ -430,7 +430,6 @@ public final class ApplicationHeader extends JPanel {
    * before the main window is built: reading them from the jar on the EDT froze the window.
    */
   public static void preloadImages() {
-    DesktopGlyph.preload();
     for (String name : THEME_IMAGES) {
       try {
         ResourceManager.getThemeImage(name);

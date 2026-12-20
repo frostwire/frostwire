@@ -554,6 +554,17 @@ class ResourceManagerAnimatedImagePreloadTest {
   }
 
   @Test
+  void toolbarGlyphsAreReadyBeforeExternalRequestsCanShowTransfers() throws IOException {
+    String source =
+        Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/Initializer.java"))
+            .replaceAll("\\s+", "");
+    int preload = source.indexOf("DesktopGlyph.preload();");
+    int listen = source.indexOf("limeWireCore.getExternalControl().startServer();");
+    assertTrue(
+        preload >= 0 && preload < listen, "An external request can rasterize icons on the EDT");
+  }
+
+  @Test
   void theStartupThreadPreloadsThemBeforeTheMainWindowIsBuilt() throws IOException {
     String source =
         Files.readString(
