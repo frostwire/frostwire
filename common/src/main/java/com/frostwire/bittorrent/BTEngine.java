@@ -128,6 +128,12 @@ public final class BTEngine extends SessionManager {
   volatile Runnable beforeResumeTorrentBackfill = () -> {};
 
   /**
+   * Runs just before {@link #applyNetworkPolicy} records a hold; tests remove the torrent here, as
+   * a removal on another thread can between the mode read and the hold.
+   */
+  volatile Runnable beforeNetworkHold = () -> {};
+
+  /**
    * The per-torrent network choice (frostwire/frostwire#1304). Memory-only reads and writes, safe
    * on the EDT; the file is read in {@link #start()} and written on {@link #networkPolicyQueue} and
    * on shutdown.
@@ -1622,11 +1628,20 @@ public final class BTEngine extends SessionManager {
         if (reason != null) {
           // Fail closed: no I2P to talk through means no talking at all, never the clearnet.
           boolean wasRunning = runsOrIsQueued(th);
+          beforeNetworkHold.run();
           if (networkBlocked.put(hash, reason) == null) {
             LOG.warn("I2P only torrent " + hash + " is held back: " + reason);
           }
           if (wasRunning) {
             holdForI2p(hash);
+          }
+          if (isRemoved(hash)) {
+            // Removed after the mode was read: markRemoved already cleared the hold, and this
+            // must not leave one behind for a torrent that is gone. markRemoved marks the
+            // torrent before it clears, so one of the two always sees the other.
+            networkBlocked.remove(hash);
+            releaseI2pHold(hash);
+            return;
           }
           // Like a pause by hand (BTDownload.pause): off the queue, or libtorrent resumes it.
           th.unsetFlags(TorrentFlags.AUTO_MANAGED);

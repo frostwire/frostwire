@@ -295,6 +295,27 @@ class BTEngineNetworkPolicyTest {
     assertEquals(TorrentNetworkMode.MIXED, local.engine.getNetworkMode(hash));
   }
 
+  @Test
+  void aTorrentRemovedWhileItIsBeingHeldBackLeavesNoHold() throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = album("racing");
+    String hash = local.engine.canonicalInfoHash(ti);
+    local.engine.setNetworkMode(hash, TorrentNetworkMode.I2P_ONLY);
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+    BTDownload dl = LocalEngine.Events.next(local.events.added, "racing");
+    await(() -> local.engine.getNetworkBlockReason(hash) != null, "held back");
+
+    // The user removes it after the policy read I2P only and before it recorded the hold.
+    local.engine.beforeNetworkHold = () -> local.engine.markRemoved(hash);
+    try {
+      local.engine.applyNetworkPolicy(dl.getTorrentHandle());
+    } finally {
+      local.engine.beforeNetworkHold = () -> {};
+    }
+
+    assertEquals(null, local.engine.getNetworkBlockReason(hash), "no hold for a removed torrent");
+  }
+
   // ---- frostwire/frostwire#1304: the default network for new torrents ----
 
   private void defaultIs(TorrentNetworkMode mode) {
@@ -648,7 +669,9 @@ class BTEngineNetworkPolicyTest {
               com.frostwire.jlibtorrent.Priority.NORMAL, com.frostwire.jlibtorrent.Priority.IGNORE),
           List.of(after.filePriorities()),
           "the selection of files");
-      assertEquals(done, after.status(true).totalWantedDone(), "the progress was not lost");
+      // Past the resume data a paused torrent can still be queued to check its files, and reads
+      // 0 until then: wait for the progress to come back rather than sample it once.
+      await(() -> after.status(true).totalWantedDone() == done, "the progress was not lost");
       assertTrue(LocalEngine.isPaused(dl), "paused by the user stays paused");
       assertTrue(dl.wasPaused());
       assertEquals("survives", dl.getExtra().get("a_note"), "its download extras");
