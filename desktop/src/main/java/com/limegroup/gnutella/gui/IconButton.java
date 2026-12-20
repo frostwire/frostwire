@@ -171,7 +171,13 @@ public class IconButton extends JButton {
 
   private PropertyChangeListener getListener() {
     if (listener == null) {
-      listener = evt -> setButtonFromAction((Action) evt.getSource());
+      listener =
+          evt -> {
+            // JButton already tracks enabled state and selects the disabled icon itself.
+            if (!"enabled".equals(evt.getPropertyName())) {
+              setButtonFromAction((Action) evt.getSource());
+            }
+          };
     }
     return listener;
   }
