@@ -33,6 +33,7 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -156,27 +157,47 @@ final class BTDownloadTransferHandler extends LimeTransferHandler {
     return locations;
   }
 
+  /**
+   * The files to export for {@code downloads}: each save location, with a folder that holds no file
+   * of {@code ignore} exported as itself and a folder that does listed entry by entry. Windows
+   * resolves every exported path on the EDT when another program reads the copy or the drop, so a
+   * torrent of thousands of files listed one by one froze the window for seconds (Icebase
+   * 78ce4714a9f8, frostwire/frostwire#1717); a folder also keeps its structure when pasted.
+   */
   private static List<File> listFiles(BTDownload[] downloads, Set<File> ignore) {
+    Set<File> holdingIgnored = new HashSet<>();
+    for (File ignored : ignore) {
+      for (File parent = ignored.getParentFile();
+          parent != null && holdingIgnored.add(parent);
+          parent = parent.getParentFile()) {
+        // marks every folder above an ignored file
+      }
+    }
     List<File> files = new ArrayList<>();
     for (BTDownload download : downloads) {
       File saveLocation = download.getSaveLocation();
       if (saveLocation != null) {
-        addFilesRecursively(files, saveLocation, ignore);
+        addFiles(files, saveLocation, ignore, holdingIgnored);
       }
     }
     return files;
   }
 
-  private static void addFilesRecursively(List<File> files, File saveLocation, Set<File> ignore) {
-    if (saveLocation.isFile()) {
-      if (!ignore.contains(saveLocation)) {
-        files.add(saveLocation);
+  private static void addFiles(
+      List<File> files, File location, Set<File> ignore, Set<File> holdingIgnored) {
+    if (location.isFile()) {
+      if (!ignore.contains(location)) {
+        files.add(location);
       }
-    } else if (saveLocation.isDirectory()) {
-      File[] listFiles = saveLocation.listFiles();
+    } else if (location.isDirectory()) {
+      if (!holdingIgnored.contains(location)) {
+        files.add(location);
+        return;
+      }
+      File[] listFiles = location.listFiles();
       if (listFiles != null) {
         for (File f : listFiles) {
-          addFilesRecursively(files, f, ignore);
+          addFiles(files, f, ignore, holdingIgnored);
         }
       }
     }

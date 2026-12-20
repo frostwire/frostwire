@@ -99,6 +99,55 @@ class BTDownloadTransferHandlerTest {
    * #ea5453ae3ccf, GitHub #1511). The list turns down its own drags from the flavors alone.
    */
   @Test
+  void aFolderWithNothingToLeaveOutIsOneEntry() throws Exception {
+    // Icebase 78ce4714a9f8 / f3d6175e4d44 (#1717): Windows resolves every exported path on the EDT
+    // when another program reads a copy or a drop, 2.4 s for a torrent of many files. A folder
+    // that holds no file to leave out is exported as itself, which Explorer copies whole.
+    Path season = Files.createDirectories(dir.resolve("season"));
+    Path complete = Files.createDirectories(season.resolve("complete"));
+    Path partial = Files.createDirectories(season.resolve("partial"));
+    for (int i = 0; i < 50; i++) {
+      Files.createFile(complete.resolve("episode " + i + ".mkv"));
+    }
+    File done = Files.createFile(partial.resolve("done.mkv")).toFile();
+    File unfinished = Files.createFile(partial.resolve("unfinished.mkv")).toFile();
+    File extras = Files.createFile(season.resolve("extras.nfo")).toFile();
+    AtomicInteger diskTouches = new AtomicInteger();
+    Set<Thread> walkers = ConcurrentHashMap.newKeySet();
+
+    FileTransferable transferable =
+        BTDownloadTransferHandler.transferableFor(
+            new BTDownload[] {savedAt(season.toFile(), diskTouches, walkers)},
+            () -> new HashSet<>(Set.of(unfinished)));
+
+    @SuppressWarnings("unchecked")
+    List<File> dropped = (List<File>) transferable.getTransferData(DataFlavor.javaFileListFlavor);
+    assertEquals(
+        Set.of(complete.toFile(), done, extras),
+        new HashSet<>(dropped),
+        "the complete folder whole, the partial one file by file");
+    assertEquals(3, dropped.size());
+  }
+
+  @Test
+  void aTransferWithNothingToLeaveOutIsItsOwnFolder() throws Exception {
+    Path album = Files.createDirectories(dir.resolve("album/disc 1"));
+    Files.createFile(album.resolve("01.mp3"));
+    Files.createFile(album.resolve("02.mp3"));
+    AtomicInteger diskTouches = new AtomicInteger();
+    Set<Thread> walkers = ConcurrentHashMap.newKeySet();
+
+    FileTransferable transferable =
+        BTDownloadTransferHandler.transferableFor(
+            new BTDownload[] {savedAt(dir.resolve("album").toFile(), diskTouches, walkers)},
+            HashSet::new);
+
+    assertEquals(
+        List.of(dir.resolve("album").toFile()),
+        transferable.getTransferData(DataFlavor.javaFileListFlavor));
+  }
+
+  @Test
   void theTransfersListTurnsDownItsOwnDragsWithoutListingFiles() throws Exception {
     Path album = Files.createDirectories(dir.resolve("album/disc 1"));
     Files.createFile(album.resolve("01.mp3"));
