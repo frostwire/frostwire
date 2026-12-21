@@ -1,0 +1,144 @@
+{
+    "status": "ok",
+    "status_message": "Query was successful",
+    "data": {
+        "movie_count": 7,
+        "limit": 2,
+        "page_number": 1,
+        "movies": [
+            {
+                "id": 80359,
+                "url": "https://yts.pw/movies/bocas-vs-night-of-the-living-dead-2025",
+                "imdb_code": "tt19732660",
+                "title": "Bocas vs Night of the Living Dead",
+                "title_english": "Bocas vs Night of the Living Dead",
+                "title_long": "Bocas vs Night of the Living Dead (2025)",
+                "slug": "bocas-vs-night-of-the-living-dead-2025",
+                "year": 2025,
+                "rating": 3.8,
+                "runtime": 0,
+                "genres": [
+                    "Action",
+                    "Horror",
+                    "Thriller"
+                ],
+                "summary": "Bocas comes up against the living dead and all hell breaks loose.",
+                "description_full": "Bocas comes up against the living dead and all hell breaks loose.",
+                "synopsis": "Bocas comes up against the living dead and all hell breaks loose.",
+                "yt_trailer_code": "",
+                "language": "en",
+                "mpa_rating": "",
+                "background_image": "https://yts.pw/assets/images/movies/bocas_vs_night_of_the_living_dead_2025/background.jpg",
+                "background_image_original": "https://yts.pw/assets/images/movies/bocas_vs_night_of_the_living_dead_2025/background.jpg",
+                "small_cover_image": "https://yts.pw/assets/images/movies/bocas_vs_night_of_the_living_dead_2025/small-cover.jpg",
+                "medium_cover_image": "https://yts.pw/assets/images/movies/bocas_vs_night_of_the_living_dead_2025/medium-cover.jpg",
+                "large_cover_image": "https://yts.pw/assets/images/movies/bocas_vs_night_of_the_living_dead_2025/large-cover.jpg",
+                "state": "ok",
+                "torrents": [
+                    {
+                        "url": "https://yts.pw/torrent/download/AB3CCE9B17EC1ADB747994725FC31B06AFED25A6",
+                        "hash": "AB3CCE9B17EC1ADB747994725FC31B06AFED25A6",
+                        "quality": "720p",
+                        "type": "web",
+                        "is_repack": "0",
+                        "video_codec": "x264",
+                        "bit_depth": "8",
+                        "audio_channels": "2.0",
+                        "seeds": 7,
+                        "peers": 6,
+                        "size": "1.04 GB",
+                        "size_bytes": 1116691497,
+                        "date_uploaded": "2026-12-09 01:32:24",
+                        "date_uploaded_unix": 1796776344
+                    },
+                    {
+                        "url": "https://yts.pw/torrent/download/149F7F31D8E53B78CA37A1BF27120C6B850F61CE",
+                        "hash": "149F7F31D8E53B78CA37A1BF27120C6B850F61CE",
+                        "quality": "1080p",
+                        "type": "web",
+                        "is_repack": "0",
+                        "video_codec": "x264",
+                        "bit_depth": "8",
+                        "audio_channels": "2.0",
+                        "seeds": 10,
+                        "peers": 7,
+                        "size": "1.93 GB",
+                        "size_bytes": 2072321720,
+                        "date_uploaded": "2026-12-09 03:28:43",
+                        "date_uploaded_unix": 1796783323
+                    }
+                ],
+                "date_uploaded": "2026-12-09 01:32:24",
+                "date_uploaded_unix": 1796776344
+            },
+            {
+                "id": 77268,
+                "url": "https://yts.pw/movies/night-of-the-living-dead-2026",
+                "imdb_code": "tt33296064",
+                "title": "Night of the Living Dead",
+                "title_english": "Night of the Living Dead",
+                "title_long": "Night of the Living Dead (2026)",
+                "slug": "night-of-the-living-dead-2026",
+                "year": 2026,
+                "rating": 3,
+                "runtime": 87,
+                "genres": [
+                    "Action",
+                    "Horror"
+                ],
+                "summary": "Amidst a worldwide event where the dead awake and roam the earth as zombies, a small group of human survivors struggle to stay alive and fight off the wandering zombies who are intent on eating them and turning them into the walking dead.",
+                "description_full": "Amidst a worldwide event where the dead awake and roam the earth as zombies, a small group of human survivors struggle to stay alive and fight off the wandering zombies who are intent on eating them and turning them into the walking dead.",
+                "synopsis": "Amidst a worldwide event where the dead awake and roam the earth as zombies, a small group of human survivors struggle to stay alive and fight off the wandering zombies who are intent on eating them and turning them into the walking dead.",
+                "yt_trailer_code": "3ZfsKIKtYaA",
+                "language": "en",
+                "mpa_rating": "16",
+                "background_image": "https://yts.pw/assets/images/movies/based_on_the_original_night_of_the_living_dead_2026/background.jpg",
+                "background_image_original": "https://yts.pw/assets/images/movies/based_on_the_original_night_of_the_living_dead_2026/background.jpg",
+                "small_cover_image": "https://yts.pw/assets/images/movies/based_on_the_original_night_of_the_living_dead_2026/small-cover.jpg",
+                "medium_cover_image": "https://yts.pw/assets/images/movies/based_on_the_original_night_of_the_living_dead_2026/medium-cover.jpg",
+                "large_cover_image": "https://yts.pw/assets/images/movies/based_on_the_original_night_of_the_living_dead_2026/large-cover.jpg",
+                "state": "ok",
+                "torrents": [
+                    {
+                        "url": "https://yts.pw/torrent/download/6EEA8DDB3010AC08CD98C85EF2880EAB3EFA0C75",
+                        "hash": "6EEA8DDB3010AC08CD98C85EF2880EAB3EFA0C75",
+                        "quality": "720p",
+                        "type": "bluray",
+                        "is_repack": "0",
+                        "video_codec": "x264",
+                        "bit_depth": "8",
+                        "audio_channels": "2.0",
+                        "seeds": 13,
+                        "peers": 2,
+                        "size": "804.13 MB",
+                        "size_bytes": 843191419,
+                        "date_uploaded": "2026-11-28 18:13:36",
+                        "date_uploaded_unix": 1795886016
+                    },
+                    {
+                        "url": "https://yts.pw/torrent/download/EEE9C37CB466A90C19B00026F608C12962D17701",
+                        "hash": "EEE9C37CB466A90C19B00026F608C12962D17701",
+                        "quality": "1080p",
+                        "type": "bluray",
+                        "is_repack": "0",
+                        "video_codec": "x264",
+                        "bit_depth": "8",
+                        "audio_channels": "5.1",
+                        "seeds": 46,
+                        "peers": 5,
+                        "size": "1.61 GB",
+                        "size_bytes": 1728724337,
+                        "date_uploaded": "2026-11-28 19:38:13",
+                        "date_uploaded_unix": 1795891093
+                    }
+                ],
+                "date_uploaded": "2026-11-28 18:13:36",
+                "date_uploaded_unix": 1795886016
+            }
+        ]
+    },
+    "@meta": {
+        "api_version": 2,
+        "execution_time": "0 ms"
+    }
+}
