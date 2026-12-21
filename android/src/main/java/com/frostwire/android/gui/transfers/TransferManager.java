@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -49,6 +49,7 @@ import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Logger;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -368,6 +369,11 @@ public final class TransferManager {
       return new InvalidDownload(R.string.cloud_download_aborted_on_mobile_data, sr);
     }
 
+    // a torrent can wait for midnight paused; an HTTP download can't, so it does not start
+    if (!(sr instanceof TorrentSearchResult) && isDailyDataLimitReached()) {
+      return new InvalidDownload(R.string.daily_data_limit_download_not_started, sr);
+    }
+
     if (alreadyDownloading(sr.getDetailsUrl())) {
       transfer = new ExistingDownload();
     } else {
@@ -506,6 +512,45 @@ public final class TransferManager {
   /** Resets the unseen finished downloads counter to 0. */
   public void clearDownloadsToReview() {
     downloadsToReview = 0;
+  }
+
+  /**
+   * Returns true while the optional daily data limit is reached and holds transfers back. A
+   * volatile read, false whenever the limit is off.
+   */
+  public boolean isDailyDataLimitReached() {
+    return DailyDataLimit.isLimitReached();
+  }
+
+  /**
+   * Pauses, for the daily data limit, every torrent that the user did not pause and the network
+   * policy does not hold (running, queued or waiting alike); the limit resumes exactly those. See
+   * {@link UIBittorrentDownload#pauseForDataLimit()}.
+   */
+  public void holdTorrentsForDataLimit() {
+    for (BittorrentDownload d : bittorrentDownloadsList) {
+      if (d instanceof UIBittorrentDownload) {
+        ((UIBittorrentDownload) d).pauseForDataLimit();
+      }
+    }
+  }
+
+  /**
+   * Resumes the torrents the daily data limit paused, and only those. When the network policy
+   * forbids torrents now they are handed over to it instead, and it resumes them later.
+   */
+  public void resumeTorrentsHeldForDataLimit() {
+    boolean networkPolicyBlocks = isMobileAndDataSavingsOn() || isBittorrentOnVpnOnlyAndNoVpn();
+    for (BittorrentDownload d : bittorrentDownloadsList) {
+      if (d instanceof UIBittorrentDownload) {
+        ((UIBittorrentDownload) d).resumeFromDataLimit(networkPolicyBlocks);
+      }
+    }
+  }
+
+  /** Returns a read-only live view of the HTTP downloads (cloud, SoundCloud, slides). */
+  public List<Transfer> getHttpTransfers() {
+    return Collections.unmodifiableList(httpDownloads);
   }
 
   /** Pauses (as a user pause) every torrent that is seeding or complete. */
@@ -1122,6 +1167,15 @@ public final class TransferManager {
 
   private void onPreferenceChanged(String key) {
     // LOG.info("onPreferenceChanged(key="+key+")");
+    if (DailyDataLimit.isSettingKey(key)) {
+      // its next check applies the change: starts counting, lifts or reaches the limit
+      DailyDataLimit.instance().start();
+      return;
+    }
+    if (Constants.PREF_KEY_NETWORK_DAILY_DATA_USED_BYTES.equals(key)
+        || Constants.PREF_KEY_NETWORK_DAILY_DATA_USED_DAY.equals(key)) {
+      return; // the limit's own count, saved every half minute: nothing for the engine
+    }
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.CONFIG_MANAGER,
         () -> {
@@ -1165,6 +1219,13 @@ public final class TransferManager {
   }
 
   private void loadTorrentsTask(int retryCount) {
+    if (retryCount == 0
+        && ConfigurationManager.instance()
+            .getBoolean(Constants.PREF_KEY_NETWORK_DAILY_DATA_LIMIT_ENABLED)) {
+      // before the restore, so restored torrents see a limit that today's count already reached;
+      // it counts HTTP downloads too, so it starts even if BitTorrent can't
+      DailyDataLimit.instance().start();
+    }
     if (MainApplication.hasBTEngineInitializationFailure()) {
       LOG.warn("Skipping torrent restore because BTEngine initialization already failed");
       return;

@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -109,6 +109,49 @@ public final class Constants {
    */
   public static final String PREF_KEY_NETWORK_BITTORRENT_ON_VPN_ONLY =
       "frostwire.prefs.network.bittorrent_on_vpn_only";
+
+  /**
+   * Boolean preference, default false: when true, the data that transfers move each local calendar
+   * day is counted, and transfers stop once it reaches {@link
+   * #PREF_KEY_NETWORK_DAILY_DATA_LIMIT_MB}. Read for {@code DailyDataLimit} by {@code
+   * AndroidDailyDataLimitEnvironment}; edited in the application settings.
+   */
+  public static final String PREF_KEY_NETWORK_DAILY_DATA_LIMIT_ENABLED =
+      "frostwire.prefs.network.daily_data_limit_enabled";
+
+  /**
+   * String preference holding a whole number of megabytes (1 MB = 1,048,576 bytes), default "500":
+   * the data transfers may download plus upload in one day when the daily data limit is on. Stored
+   * as a string because an {@code EditTextPreference} edits it. Read for {@code DailyDataLimit} by
+   * {@code AndroidDailyDataLimitEnvironment}.
+   */
+  public static final String PREF_KEY_NETWORK_DAILY_DATA_LIMIT_MB =
+      "frostwire.prefs.network.daily_data_limit_mb";
+
+  /**
+   * Boolean preference, default true: the daily data limit only counts, and only stops, traffic
+   * made while the phone is on mobile data; Wi-Fi traffic is free. Read for {@code DailyDataLimit}
+   * by {@code AndroidDailyDataLimitEnvironment}.
+   */
+  public static final String PREF_KEY_NETWORK_DAILY_DATA_LIMIT_MOBILE_ONLY =
+      "frostwire.prefs.network.daily_data_limit_mobile_only";
+
+  /**
+   * Long preference, default 0: bytes counted against the daily data limit on the day stored in
+   * {@link #PREF_KEY_NETWORK_DAILY_DATA_USED_DAY}, kept so a restart does not reset the count.
+   * Written for {@code DailyDataLimit} by {@code AndroidDailyDataLimitEnvironment}; not shown in
+   * the settings.
+   */
+  public static final String PREF_KEY_NETWORK_DAILY_DATA_USED_BYTES =
+      "frostwire.prefs.internal.daily_data_used_bytes";
+
+  /**
+   * Long preference, default -1 (no day yet): the local calendar day, as days since 1970-01-01, of
+   * {@link #PREF_KEY_NETWORK_DAILY_DATA_USED_BYTES}. Written for {@code DailyDataLimit} by {@code
+   * AndroidDailyDataLimitEnvironment}.
+   */
+  public static final String PREF_KEY_NETWORK_DAILY_DATA_USED_DAY =
+      "frostwire.prefs.internal.daily_data_used_day";
 
   // I2P Configuration
   /**
@@ -923,6 +966,12 @@ public final class Constants {
    */
   public static final int NOTIFICATION_FROSTWIRE_PLAYER_STATUS = 112002;
 
+  /**
+   * Notification id of the "daily data limit reached" notification; posted and removed by {@code
+   * DailyDataLimit}.
+   */
+  public static final int NOTIFICATION_DAILY_DATA_LIMIT_REACHED = 112003;
+
   /** Id of the notification channel used for FrostWire notifications. */
   public static final String FROSTWIRE_NOTIFICATION_CHANNEL_ID = "frostwire";
 
@@ -932,12 +981,16 @@ public final class Constants {
 
   /**
    * Returns a new array with the ids of the notifications owned by the engine service ({@link
-   * #NOTIFICATION_FROSTWIRE_STATUS} and {@link #NOTIFICATION_DOWNLOAD_TRANSFER_FINISHED}), which
-   * {@code EngineForegroundService} cancels in its cancel-all-notifications task. The player
-   * notification is not included.
+   * #NOTIFICATION_FROSTWIRE_STATUS}, {@link #NOTIFICATION_DOWNLOAD_TRANSFER_FINISHED} and {@link
+   * #NOTIFICATION_DAILY_DATA_LIMIT_REACHED}), which {@code EngineForegroundService} cancels in its
+   * cancel-all-notifications task. The player notification is not included.
    */
   public static int[] engineOwnedNotificationIds() {
-    return new int[] {NOTIFICATION_FROSTWIRE_STATUS, NOTIFICATION_DOWNLOAD_TRANSFER_FINISHED};
+    return new int[] {
+      NOTIFICATION_FROSTWIRE_STATUS,
+      NOTIFICATION_DOWNLOAD_TRANSFER_FINISHED,
+      NOTIFICATION_DAILY_DATA_LIMIT_REACHED
+    };
   }
 
   private Constants() {}

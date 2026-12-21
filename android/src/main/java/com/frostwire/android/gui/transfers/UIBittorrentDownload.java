@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -89,6 +89,10 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   private volatile boolean removedFromSharing;
   private volatile boolean sharingPaused;
   private volatile boolean policyPaused;
+  private volatile boolean dataLimitPaused;
+  // makes each pause or resume decision and the libtorrent call it leads to one step, so a user
+  // pause can't land between the daily data limit's check of the flags and its resume
+  private final Object pauseLock = new Object();
   private volatile boolean cachedFinished;
   private volatile boolean cachedComplete;
   private volatile String cachedMagnetUri;
@@ -129,7 +133,15 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     if (networkPolicyBlocksTorrent) {
       pauseForPolicy();
     } else if (!dl.wasPaused() && !manager.isMobileAndDataSavingsOn()) {
-      dl.resume();
+      if (manager.isDailyDataLimitReached()) {
+        pauseForDataLimit();
+        if (!manager.isDailyDataLimitReached()) {
+          // lifted meanwhile, maybe before this torrent was listed for the limit's resume
+          resumeFromDataLimit(false);
+        }
+      } else {
+        dl.resume();
+      }
     }
 
     try {
@@ -139,7 +151,7 @@ public final class UIBittorrentDownload implements BittorrentDownload {
 
     // Initialize cached state (may block briefly, but only during construction)
     updateCachedState();
-    if (networkPolicyBlocksTorrent) {
+    if (networkPolicyBlocksTorrent || dataLimitPaused) {
       cachedPaused = true;
       cachedState = TransferState.PAUSED;
     }
@@ -376,20 +388,35 @@ public final class UIBittorrentDownload implements BittorrentDownload {
 
   @Override
   public void pause() {
-    policyPaused = false;
-    sharingPaused = true;
-    if (!dl.wasPaused()) {
-      dl.pause();
+    synchronized (pauseLock) {
+      policyPaused = false;
+      dataLimitPaused = false;
+      sharingPaused = true;
+      if (!dl.wasPaused()) {
+        dl.pause();
+      }
+      cachedPaused = true;
+      cachedState = TransferState.PAUSED;
     }
-    cachedPaused = true;
-    cachedState = TransferState.PAUSED;
   }
 
+  /**
+   * Resumes the torrent. While the daily data limit is reached it stays paused instead and is
+   * marked to run once the limit lifts (see {@link #resumeFromDataLimit(boolean)}); the user's
+   * pause, if any, is over and no longer saved, so a restart before then holds it for the limit
+   * too.
+   */
   @Override
   public void resume() {
-    dl.resume();
-    policyPaused = false;
-    sharingPaused = false;
+    synchronized (pauseLock) {
+      policyPaused = false;
+      sharingPaused = false;
+      if (holdForDataLimitIfReached()) {
+        return;
+      }
+      dataLimitPaused = false;
+      dl.resume();
+    }
   }
 
   /**
@@ -398,24 +425,107 @@ public final class UIBittorrentDownload implements BittorrentDownload {
    * nothing if it is already paused.
    */
   public void pauseForPolicy() {
-    if (dl.wasPaused()) {
-      return;
+    synchronized (pauseLock) {
+      if (dl.wasPaused()) {
+        return;
+      }
+      policyPaused = true;
+      dl.pauseForPolicy();
+      cachedPaused = true;
+      cachedState = TransferState.PAUSED;
     }
-    policyPaused = true;
-    dl.pauseForPolicy();
-    cachedPaused = true;
-    cachedState = TransferState.PAUSED;
   }
 
   /**
    * Resumes the torrent if, and only if, it was paused by {@link #pauseForPolicy()}; user paused
-   * torrents stay paused.
+   * torrents stay paused. While the daily data limit is reached the limit takes it over instead,
+   * and resumes it when it lifts.
    */
   public void resumeFromPolicy() {
-    if (policyPaused) {
+    synchronized (pauseLock) {
+      if (!policyPaused) {
+        return;
+      }
       policyPaused = false;
+      if (holdForDataLimitIfReached()) {
+        return;
+      }
       dl.resume();
     }
+  }
+
+  /**
+   * Pauses the torrent because the daily data limit was reached, so that {@link
+   * #resumeFromDataLimit(boolean)} resumes it once the limit lifts. Does nothing to a torrent the
+   * user paused or the network policy holds: those stay theirs, and the limit never resumes them.
+   * Like a network policy pause, it is not recorded as the user's pause.
+   */
+  public void pauseForDataLimit() {
+    synchronized (pauseLock) {
+      if (dataLimitPaused || policyPaused || dl.wasPaused()) {
+        return;
+      }
+      dataLimitPaused = true;
+      dl.pauseForPolicy();
+      cachedPaused = true;
+      cachedState = TransferState.PAUSED;
+    }
+  }
+
+  /**
+   * Resumes the torrent if, and only if, {@link #pauseForDataLimit()} (or a resume asked for while
+   * the limit was reached) paused it.
+   *
+   * @param networkPolicyBlocks true when the network policy (Wi-Fi only on mobile data, VPN-only
+   *     without a VPN) forbids torrents now: the torrent stays paused and the network policy
+   *     resumes it later instead
+   */
+  public void resumeFromDataLimit(boolean networkPolicyBlocks) {
+    synchronized (pauseLock) {
+      if (!dataLimitPaused) {
+        return;
+      }
+      dataLimitPaused = false;
+      if (networkPolicyBlocks) {
+        policyPaused = true;
+        return;
+      }
+      if (!policyPaused) {
+        dl.resume();
+      }
+    }
+  }
+
+  /**
+   * While the daily data limit is reached, keeps the torrent paused for it, to run once it lifts,
+   * and returns true. The limit is read again after pausing: had it lifted meanwhile, its resume
+   * may already have passed this torrent, so the hold is undone and false is returned. Call with
+   * {@link #pauseLock} held.
+   */
+  private boolean holdForDataLimitIfReached() {
+    if (!manager.isDailyDataLimitReached()) {
+      return false;
+    }
+    dataLimitPaused = true;
+    if (dl.wasPaused()) {
+      // only resume() forgets the saved user pause; the pause right after keeps it from running
+      dl.resume();
+      dl.pauseForPolicy();
+    } else if (!dl.isPaused()) {
+      dl.pauseForPolicy();
+    }
+    cachedPaused = true;
+    cachedState = TransferState.PAUSED;
+    if (manager.isDailyDataLimitReached()) {
+      return true;
+    }
+    dataLimitPaused = false;
+    return false;
+  }
+
+  /** Returns true while the daily data limit holds the torrent and will resume it. */
+  public boolean isPausedForDataLimit() {
+    return dataLimitPaused;
   }
 
   @Override

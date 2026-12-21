@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml), Marcelina Knitter (@marcelinkaaa)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -71,6 +71,10 @@ public final class ResumeDownloadMenuAction extends MenuAction
     } else {
       if (NetworkManager.instance().isInternetDataConnectionUp()) {
         if (download.isPaused()) {
+          if (TransferManager.instance().isDailyDataLimitReached()) {
+            // resume() marks it to run after midnight, when the limit lifts
+            UIUtils.showLongMessage(context, R.string.daily_data_limit_resume_after_midnight);
+          }
           download.resume();
           if (context instanceof TimerObserver) {
             ((TimerObserver) context).onTime();

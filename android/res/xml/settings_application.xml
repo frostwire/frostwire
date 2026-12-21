@@ -38,6 +38,19 @@
                 android:key="frostwire.prefs.network.bittorrent_on_vpn_only"
                 android:summary="@string/vpn_drop_protection_summary"
                 android:title="@string/vpn_drop_protection_title" />
+        <SwitchPreference
+                android:key="frostwire.prefs.network.daily_data_limit_enabled"
+                android:summary="@string/daily_data_limit_summary"
+                android:title="@string/daily_data_limit" />
+        <EditTextPreference
+                android:dependency="frostwire.prefs.network.daily_data_limit_enabled"
+                android:key="frostwire.prefs.network.daily_data_limit_mb"
+                android:title="@string/daily_data_limit_mb" />
+        <SwitchPreference
+                android:dependency="frostwire.prefs.network.daily_data_limit_enabled"
+                android:key="frostwire.prefs.network.daily_data_limit_mobile_only"
+                android:summary="@string/daily_data_limit_mobile_only_summary"
+                android:title="@string/daily_data_limit_mobile_only" />
         <androidx.preference.ListPreference
                 android:key="frostwire.prefs.gui.theme_mode"
                 android:title="@string/theme"

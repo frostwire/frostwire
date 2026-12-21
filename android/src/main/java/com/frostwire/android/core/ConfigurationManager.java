@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -23,6 +23,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import com.frostwire.util.Logger;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -185,6 +186,20 @@ public final class ConfigurationManager {
       ConfigurationRepository.setLong(key, value);
     } catch (Throwable ignore) {
       LOG.warn("setLong(key=" + key + ", value=" + value + ") failed", ignore);
+    }
+  }
+
+  /**
+   * Stores several long preferences in one write, so they are saved together, and notifies the
+   * preference change listeners of each; a failure is logged as a warning and swallowed.
+   *
+   * @param values the keys and their values
+   */
+  public void setLongs(Map<String, Long> values) {
+    try {
+      ConfigurationRepository.setLongs(values);
+    } catch (Throwable ignore) {
+      LOG.warn("setLongs(keys=" + values.keySet() + ") failed", ignore);
     }
   }
 

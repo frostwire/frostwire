@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml), Marcelina Knitter (@marcelinkaaa)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -20,6 +20,8 @@ package com.frostwire.android.gui.fragments.preference;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.text.InputType;
+import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
@@ -32,6 +34,7 @@ import com.frostwire.android.gui.NetworkManager;
 import com.frostwire.android.gui.ThemeManager;
 import com.frostwire.android.gui.dialogs.YesNoDialog;
 import com.frostwire.android.gui.services.Engine;
+import com.frostwire.android.gui.transfers.DailyDataLimit;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractDialog;
@@ -72,6 +75,7 @@ public final class ApplicationPreferencesFragment extends AbstractPreferenceFrag
     setupVPNRequirementOption();
     setupStorageOption();
     setupDataSaving();
+    setupDailyDataLimit();
     setupTheme();
     setupSupportPreference();
   }
@@ -118,6 +122,69 @@ public final class ApplicationPreferencesFragment extends AbstractPreferenceFrag
           return true;
         });
     LOG.info("ApplicationPreferencesFragment.setupDataSaving(): preference change listener set");
+  }
+
+  /**
+   * Wires the daily data limit's megabytes field: digits only, a value that is not a whole number
+   * from 1 to 1,000,000 is refused with a toast, and its summary shows the limit and today's count,
+   * read off the main thread.
+   */
+  private void setupDailyDataLimit() {
+    EditTextPreference limit = findPreference(Constants.PREF_KEY_NETWORK_DAILY_DATA_LIMIT_MB);
+    if (limit == null) {
+      LOG.error(
+          "ApplicationPreferencesFragment.setupDailyDataLimit(): preference "
+              + Constants.PREF_KEY_NETWORK_DAILY_DATA_LIMIT_MB
+              + " not found");
+      return;
+    }
+    limit.setOnBindEditTextListener(
+        editText -> {
+          editText.setInputType(InputType.TYPE_CLASS_NUMBER);
+          editText.setSelection(editText.getText() != null ? editText.getText().length() : 0);
+        });
+    limit.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          long megabytes =
+              DailyDataLimit.parseLimitMegabytes(newValue != null ? newValue.toString() : null);
+          if (megabytes < 0) {
+            UIUtils.showShortMessage(getView(), R.string.daily_data_limit_mb_invalid);
+            return false;
+          }
+          refreshDailyDataLimitSummary(limit, megabytes * DailyDataLimit.BYTES_PER_MB);
+          return true;
+        });
+    refreshDailyDataLimitSummary(limit, -1L);
+  }
+
+  /**
+   * Shows the limit and today's count in the summary of {@code limit}.
+   *
+   * @param limitBytes the limit to show, or a negative value to read it from the settings
+   */
+  private void refreshDailyDataLimitSummary(EditTextPreference limit, long limitBytes) {
+    SystemUtils.postToHandler(
+        SystemUtils.HandlerThreadName.MISC,
+        () -> {
+          long bytes =
+              limitBytes >= 0
+                  ? limitBytes
+                  : DailyDataLimit.parseLimitBytes(
+                      ConfigurationManager.instance()
+                          .getString(Constants.PREF_KEY_NETWORK_DAILY_DATA_LIMIT_MB));
+          long used = DailyDataLimit.instance().usedBytesToday();
+          SystemUtils.postToUIThread(
+              () -> {
+                if (!isAdded()) {
+                  return;
+                }
+                limit.setSummary(
+                    getString(
+                        R.string.daily_data_limit_mb_summary,
+                        bytes / DailyDataLimit.BYTES_PER_MB,
+                        UIUtils.getBytesInHuman(used)));
+              });
+        });
   }
 
   /**

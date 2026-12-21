@@ -152,6 +152,29 @@ object ConfigurationRepository {
         notifyListeners(key)
     }
 
+    /**
+     * Stores several longs in one DataStore edit, so they reach the disk together or not at all,
+     * then notifies the listeners of each key.
+     */
+    @JvmStatic
+    fun setLongs(values: Map<String, Long>) {
+        cache.putAll(values)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                dataStore.edit { prefs ->
+                    for ((key, value) in values) {
+                        prefs[longPreferencesKey(key)] = value
+                    }
+                }
+            } catch (e: Throwable) {
+                LOG.warn("setLongs(keys=${values.keys}) failed", e)
+            }
+        }
+        for (key in values.keys) {
+            notifyListeners(key)
+        }
+    }
+
     @JvmStatic
     fun getBoolean(key: String, defValue: Boolean = false): Boolean {
         val cached = cache[key]
@@ -450,6 +473,13 @@ object ConfigurationRepository {
         m[Constants.PREF_KEY_NETWORK_ENABLE_DHT] = true
         m[Constants.PREF_KEY_NETWORK_USE_WIFI_ONLY] = false
         m[Constants.PREF_KEY_NETWORK_BITTORRENT_ON_VPN_ONLY] = false
+        // Daily data limit: opt-in, off by default (frostwire/frostwire#28).
+        m[Constants.PREF_KEY_NETWORK_DAILY_DATA_LIMIT_ENABLED] = false
+        // Stored as a string so EditTextPreference works with PreferenceDataStore.
+        m[Constants.PREF_KEY_NETWORK_DAILY_DATA_LIMIT_MB] = "500"
+        m[Constants.PREF_KEY_NETWORK_DAILY_DATA_LIMIT_MOBILE_ONLY] = true
+        m[Constants.PREF_KEY_NETWORK_DAILY_DATA_USED_BYTES] = 0L
+        m[Constants.PREF_KEY_NETWORK_DAILY_DATA_USED_DAY] = -1L
 
         m[Constants.PREF_KEY_NETWORK_I2P_ENABLED] = false
         m[Constants.PREF_KEY_NETWORK_I2P_HOSTNAME] = "127.0.0.1"

@@ -211,6 +211,30 @@ public class TransferManagerTest {
   }
 
   @Test
+  public void aReachedDailyDataLimitRefusesHttpDownloadsButLetsTorrentsWait() {
+    DailyDataLimit.resetForTests();
+    try {
+      assertFalse("off by default", manager.isDailyDataLimitReached());
+      FakeDailyDataLimitEnvironment env = new FakeDailyDataLimitEnvironment();
+      env.enabled = true;
+      env.store.day = env.today;
+      env.store.usedBytes = env.limitBytes;
+      new DailyDataLimit(env);
+      assertTrue(manager.isDailyDataLimitReached());
+
+      Transfer refusedCloud = manager.download(mock(HttpSearchResult.class));
+      assertTrue(refusedCloud instanceof InvalidDownload);
+      assertEquals(
+          R.string.daily_data_limit_download_not_started,
+          ((InvalidDownload) refusedCloud).getReasonResId());
+      // a torrent is not refused: it is added and waits paused for midnight
+      assertFalse(manager.download(torrent("test:limit", HASH)) instanceof InvalidTransfer);
+    } finally {
+      DailyDataLimit.resetForTests();
+    }
+  }
+
+  @Test
   public void theVpnGuardRefusesTorrentsWithoutAVpn() {
     when(config.getBoolean(Constants.PREF_KEY_NETWORK_BITTORRENT_ON_VPN_ONLY)).thenReturn(true);
     assertTrue(manager.isBittorrentOnVpnOnlyAndNoVpn());
