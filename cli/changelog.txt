@@ -1,5 +1,7 @@
 UNRELEASED
  - feature: fw search asks four more engines, TheRARBG, TorrentDownload, YTS (one result per torrent of each movie) and LinuxTracker, besides the seven it had. Name them with fw search --engine therarbg,torrentdownload,yts,linuxtracker, or let search.engines (all by default) decide. Their addresses can be replaced for a mirror with FW_SEARCH_THERARBG_URL, FW_SEARCH_TORRENTDOWNLOAD_URL, FW_SEARCH_YTS_URL and FW_SEARCH_LINUXTRACKER_URL.
+ - fix: Bitsearch answers again: when bitsearch.eu cannot be reached, fw search asks solidtorrents.eu, which serves the same search. Any FW_SEARCH_*_URL may now list several addresses separated by commas; they are tried in order.
+ - fix: a search site's answer with one enormous title no longer keeps fw search busy for minutes.
 
 0.1.2 2026-12-19
  - feature: the built-in I2P router (frostwire-i2p 0.1.5) speaks SSU2, I2P's transport over UDP,

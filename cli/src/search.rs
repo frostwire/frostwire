@@ -21,7 +21,8 @@
 //! (`FW_SEARCH_APIBAY_URL`, `FW_SEARCH_TORRENTSCSV_URL`, `FW_SEARCH_KNABEN_URL`,
 //! `FW_SEARCH_NYAA_URL`, `FW_SEARCH_ARCHIVE_URL`, `FW_SEARCH_BITSEARCH_URL`,
 //! `FW_SEARCH_THERARBG_URL`, `FW_SEARCH_TORRENTDOWNLOAD_URL`, `FW_SEARCH_YTS_URL`,
-//! `FW_SEARCH_LINUXTRACKER_URL`, `FW_SEARCH_YOUTUBE_URL`) to use a mirror. A mirror only changes
+//! `FW_SEARCH_LINUXTRACKER_URL`, `FW_SEARCH_YOUTUBE_URL`) to use a mirror, or several separated
+//! by commas, tried in order until one answers. A mirror only changes
 //! where the search is sent: the pages and downloads a result points to are always the real
 //! site's.
 //!
@@ -207,14 +208,19 @@ impl Engine {
             .find(|e| e.name().eq_ignore_ascii_case(name.trim()))
     }
 
-    fn base_url(self) -> String {
+    /// The base URLs to search, in the order they are tried: those of the engine's environment
+    /// variable (comma separated), else the engine's own. Never empty.
+    fn base_urls(self) -> Vec<String> {
         let (var, default) = match self {
             Engine::ApiBay => ("FW_SEARCH_APIBAY_URL", "https://apibay.org"),
             Engine::TorrentsCsv => ("FW_SEARCH_TORRENTSCSV_URL", "https://torrents-csv.com"),
             Engine::Knaben => ("FW_SEARCH_KNABEN_URL", "https://api.knaben.org"),
             Engine::Nyaa => ("FW_SEARCH_NYAA_URL", "https://nyaa.si"),
             Engine::InternetArchive => ("FW_SEARCH_ARCHIVE_URL", "https://archive.org"),
-            Engine::Bitsearch => ("FW_SEARCH_BITSEARCH_URL", "https://bitsearch.eu"),
+            Engine::Bitsearch => (
+                "FW_SEARCH_BITSEARCH_URL",
+                "https://bitsearch.eu,https://solidtorrents.eu",
+            ),
             Engine::TheRarbg => ("FW_SEARCH_THERARBG_URL", "https://therarbg.to"),
             Engine::TorrentDownload => (
                 "FW_SEARCH_TORRENTDOWNLOAD_URL",
@@ -224,12 +230,17 @@ impl Engine {
             Engine::LinuxTracker => ("FW_SEARCH_LINUXTRACKER_URL", "https://linuxtracker.org"),
             Engine::YouTube => ("FW_SEARCH_YOUTUBE_URL", "https://www.youtube.com"),
         };
+        let split = |list: &str| -> Vec<String> {
+            list.split(',')
+                .map(|url| url.trim().trim_end_matches('/').to_string())
+                .filter(|url| !url.is_empty())
+                .collect()
+        };
         std::env::var(var)
             .ok()
-            .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| default.to_string())
-            .trim_end_matches('/')
-            .to_string()
+            .map(|v| split(&v))
+            .filter(|urls| !urls.is_empty())
+            .unwrap_or_else(|| split(default))
     }
 
     /// The URL that searches for `query`, percent-encoded. For `TheRARBG` the query is a segment of
@@ -243,31 +254,45 @@ impl Engine {
     /// ```
     #[must_use]
     pub fn search_url(self, query: &str) -> String {
+        self.search_urls(query).swap_remove(0)
+    }
+
+    /// [`Engine::search_url`] on every address of the engine, in the order they are tried:
+    /// Bitsearch answers on `bitsearch.eu` and, with the same API, on `solidtorrents.eu`.
+    ///
+    /// ```
+    /// use frostwire::search::Engine;
+    /// assert_eq!(Engine::Bitsearch.search_urls("linux").len(), 2);
+    /// ```
+    #[must_use]
+    pub fn search_urls(self, query: &str) -> Vec<String> {
+        self.base_urls()
+            .iter()
+            .map(|base| self.search_url_on(base, query))
+            .collect()
+    }
+
+    fn search_url_on(self, base: &str, query: &str) -> String {
         let q = percent_encode(query.trim());
         match self {
-            Engine::ApiBay => format!("{}/q.php?q={q}&cat=0", self.base_url()),
-            Engine::TorrentsCsv => format!("{}/service/search?q={q}&size=50", self.base_url()),
-            Engine::Knaben => format!("{}/v1", self.base_url()),
-            Engine::Nyaa => format!("{}/?page=rss&f=0&c=0_0&q={q}", self.base_url()),
+            Engine::ApiBay => format!("{base}/q.php?q={q}&cat=0"),
+            Engine::TorrentsCsv => format!("{base}/service/search?q={q}&size=50"),
+            Engine::Knaben => format!("{base}/v1"),
+            Engine::Nyaa => format!("{base}/?page=rss&f=0&c=0_0&q={q}"),
             Engine::InternetArchive => format!(
-                "{}/advancedsearch.php?q={q}{ARCHIVE_FIELDS}&rows={ARCHIVE_MAX}&output=json",
-                self.base_url()
+                "{base}/advancedsearch.php?q={q}{ARCHIVE_FIELDS}&rows={ARCHIVE_MAX}&output=json"
             ),
-            Engine::Bitsearch => format!(
-                "{}/api/v1/search?q={q}&limit={BITSEARCH_MAX}",
-                self.base_url()
-            ),
+            Engine::Bitsearch => format!("{base}/api/v1/search?q={q}&limit={BITSEARCH_MAX}"),
+            // The site splits this path on ':' after decoding it: an encoded one would end the
+            // keywords and could add options, so it is searched as a space.
             Engine::TheRarbg => format!(
-                "{}/get-posts/order:-se:keywords:{q}:paginate_by:50:format:json/",
-                self.base_url()
+                "{base}/get-posts/order:-se:keywords:{}:paginate_by:50:format:json/",
+                q.replace("%3A", "%20")
             ),
-            Engine::TorrentDownload => format!("{}/feed?q={q}", self.base_url()),
-            Engine::Yts => format!(
-                "{}/api/v2/list_movies.json?limit=50&query_term={q}",
-                self.base_url()
-            ),
-            Engine::LinuxTracker => format!("{}/torrents/?q={q}", self.base_url()),
-            Engine::YouTube => format!("{}/results?search_query={q}", self.base_url()),
+            Engine::TorrentDownload => format!("{base}/feed?q={q}"),
+            Engine::Yts => format!("{base}/api/v2/list_movies.json?limit=50&query_term={q}"),
+            Engine::LinuxTracker => format!("{base}/torrents/?q={q}"),
+            Engine::YouTube => format!("{base}/results?search_query={q}"),
         }
     }
 
@@ -681,7 +706,10 @@ fn xml_unescape(text: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         let tail = &rest[at..];
-        let decoded = tail.find(';').filter(|&end| end <= 10).and_then(|end| {
+        // Looks no further than the longest entity: a search of the whole rest for every '&' would
+        // take time that grows with the square of the text, which comes from a web site.
+        let end = tail.bytes().take(11).position(|b| b == b';');
+        let decoded = end.and_then(|end| {
             let entity = &tail[1..end];
             let c = match entity {
                 "amp" => Some('&'),
@@ -930,9 +958,38 @@ const YTS_MAX_DETAIL: usize = 20;
 /// Where YTS's results link when a movie has no usable page.
 const YTS_SITE: &str = "https://movies-api.accel.li/";
 
-/// An https address of a sane length, else `None`.
-fn https_url(url: &str) -> Option<String> {
-    (url.starts_with("https://") && is_web_url(url)).then(|| url.to_string())
+/// The address when it is https on a YTS host (`yts.<tld>` or a subdomain of it: YTS changes its
+/// top-level domain from time to time), without user info or port, else `None`. Any other address
+/// would let the API send whoever opens a result's page anywhere, such as a device on their LAN.
+fn yts_url(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://").filter(|_| is_web_url(url))?;
+    let host = rest
+        .split(['/', '?', '#', '\\'])
+        .next()?
+        .to_ascii_lowercase();
+    let mut labels = host.rsplit('.');
+    let tld = labels.next()?;
+    let yts = labels.next()? == "yts"
+        && (2..=24).contains(&tld.len())
+        && tld.bytes().all(|b| b.is_ascii_lowercase())
+        && labels
+            .all(|l| !l.is_empty() && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
+    yts.then(|| url.to_string())
+}
+
+/// A movie's page: on YTS, else on `IMDb`, else the API's address.
+fn yts_page(movie: &Value) -> String {
+    let imdb = || {
+        text(movie, &["imdb_code"]).filter(|code| {
+            code.strip_prefix("tt").is_some_and(|n| {
+                (1..=12).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit())
+            })
+        })
+    };
+    text(movie, &["url"])
+        .and_then(|u| yts_url(&u))
+        .or_else(|| imdb().map(|code| format!("https://www.imdb.com/title/{code}/")))
+        .unwrap_or_else(|| YTS_SITE.to_string())
 }
 
 fn parse_yts(root: &Value) -> Vec<SearchResult> {
@@ -980,11 +1037,7 @@ fn yts_result(movie: &Value, title: &str, torrent: &Value) -> Option<SearchResul
         magnet: magnet_for(&hash, &name),
         size_bytes: number(torrent, &["size_bytes"]),
         seeds: number(torrent, &["seeds"]),
-        details_url: Some(
-            text(movie, &["url"])
-                .and_then(|u| https_url(&u))
-                .unwrap_or_else(|| YTS_SITE.to_string()),
-        ),
+        details_url: Some(yts_page(movie)),
         created_at: (uploaded > 0).then_some(uploaded),
         info_hash: hash,
         name,
@@ -1343,6 +1396,20 @@ fn fetch(url: &str, post: Option<&str>, timeout: Duration) -> Result<String> {
         .map_err(|e| FwError::new(ErrorCode::Network, format!("{e}")))
 }
 
+/// The first answer of `urls`, tried in order, with `timeout` shared equally between them; the
+/// last one's error when all fail.
+fn fetch_first(urls: &[String], post: Option<&str>, timeout: Duration) -> Result<String> {
+    let each = timeout / u32::try_from(urls.len().max(1)).unwrap_or(1);
+    let mut answer = Err(FwError::new(ErrorCode::Network, "no address to search"));
+    for url in urls {
+        answer = fetch(url, post, each);
+        if answer.is_ok() {
+            break;
+        }
+    }
+    answer
+}
+
 /// Downloads `url` into memory (at most `limit` bytes), for `.torrent` URLs.
 ///
 /// # Errors
@@ -1385,7 +1452,7 @@ pub fn search(
             .map(|&e| {
                 scope.spawn(move || {
                     let body = e.request_body(query);
-                    let answer = fetch(&e.search_url(query), body.as_deref(), timeout);
+                    let answer = fetch_first(&e.search_urls(query), body.as_deref(), timeout);
                     (e, answer.map(|b| e.parse(&b)))
                 })
             })

@@ -622,6 +622,77 @@ fn therarbg_search_url_puts_the_query_in_the_path() {
 }
 
 #[test]
+fn therarbg_searches_a_colon_as_a_space() {
+    // The site splits the path on ':' after decoding it: "star wars: andor" searched "star wars".
+    let url = Engine::TheRarbg.search_url("star wars: andor:format:html");
+    assert!(
+        url.ends_with(
+            "/get-posts/order:-se:keywords:star%20wars%20%20andor%20format%20html:paginate_by:50:format:json/"
+        ),
+        "{url}"
+    );
+}
+
+#[test]
+fn bitsearch_falls_back_to_its_second_address() {
+    let urls = Engine::Bitsearch.search_urls("x");
+    assert!(urls[0].starts_with("https://bitsearch.eu/api/v1/search?q=x"));
+    assert!(urls[1].starts_with("https://solidtorrents.eu/api/v1/search?q=x"));
+
+    let dead = HttpServer::start(); // answers 404 to everything
+    let alive = HttpServer::start();
+    add_recorded_answers(&alive);
+    let out = TestHome::bare()
+        .fw(&["--json", "search", "-e", "bitsearch", "sintel", "movie"])
+        .env(
+            "FW_SEARCH_BITSEARCH_URL",
+            format!("{}, {}", dead.url(""), alive.url("/")),
+        )
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(out.status.success(), "{v}");
+    assert!(v.to_string().contains("bitsearch"), "{v}");
+}
+
+#[test]
+fn a_huge_title_full_of_entity_starts_does_not_tie_up_the_search() {
+    let body = format!(
+        "<item><title>{};</title><description>Hash: {HASH_A}</description></item>",
+        "&".repeat(4_000_000)
+    );
+    let start = std::time::Instant::now();
+    assert_eq!(Engine::TorrentDownload.parse(&body).len(), 1);
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+}
+
+#[test]
+fn yts_pages_off_yts_hosts_are_not_used() {
+    let page = |url: &str, imdb: &str| {
+        let body = format!(
+            r#"{{"data":{{"movies":[{{"title_long":"A","url":"{url}","imdb_code":"{imdb}","torrents":[{{"hash":"{HASH_A}"}}]}}]}}}}"#
+        );
+        Engine::Yts.parse(&body)[0].details_url.clone().unwrap()
+    };
+    let imdb = "https://www.imdb.com/title/tt0063350/";
+    for ok in ["https://yts.pw/movies/a", "https://img.yts.mx/a"] {
+        assert_eq!(page(ok, "tt0063350"), ok);
+    }
+    for bad in [
+        "https://192.168.1.1/admin",
+        "http://yts.pw/a",
+        "https://yts.pw.evil.example/a",
+        "https://notyts.pw/a",
+        "https://user@yts.pw/a",
+        "https://yts.pw:8443/a",
+        "https://evil.example#.yts.pw/a",
+    ] {
+        assert_eq!(page(bad, "tt0063350"), imdb, "{bad}");
+    }
+    assert_eq!(page("", "tt1/../x"), "https://movies-api.accel.li/");
+}
+
+#[test]
 fn therarbg_recorded_answer_is_read() {
     let r = Engine::TheRarbg.parse(&read("therarbg.json"));
     assert_eq!(r.len(), 3, "{r:#?}");
