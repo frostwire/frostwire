@@ -115,6 +115,34 @@ class YtsSearchPatternTest {
   }
 
   @Test
+  void pagesAndCoversOffYtsHostsAreNotUsed() {
+    String movie =
+        "{\"title_long\":\"A (2000)\",\"imdb_code\":\"tt0063350\",\"url\":"
+            + "\"https://tracker.example/movie\",\"medium_cover_image\":"
+            + "\"https://192.168.1.1/admin.jpg\",\"torrents\":[{\"hash\":\""
+            + HASH
+            + "\"}]}";
+    CompositeFileSearchResult r =
+        (CompositeFileSearchResult) pattern.parseResults(movies(movie)).get(0);
+    assertEquals("https://www.imdb.com/title/tt0063350/", r.getDetailsUrl());
+    assertEquals(null, r.getThumbnailUrl());
+  }
+
+  @Test
+  void onlyHttpsAddressesOnAYtsHostAreAccepted() {
+    assertEquals("https://yts.pw/movies/a", YtsSearchPattern.ytsUrl("https://yts.pw/movies/a"));
+    assertEquals("https://img.yts.mx/c.jpg", YtsSearchPattern.ytsUrl("https://img.yts.mx/c.jpg"));
+    assertEquals(null, YtsSearchPattern.ytsUrl("http://yts.pw/movies/a"));
+    assertEquals(null, YtsSearchPattern.ytsUrl("https://yts.pw.evil.example/a"));
+    assertEquals(null, YtsSearchPattern.ytsUrl("https://notyts.pw/a"));
+    assertEquals(null, YtsSearchPattern.ytsUrl("https://user@yts.pw/a"));
+    assertEquals(null, YtsSearchPattern.ytsUrl("https://yts.pw:8443/a"));
+    assertEquals(null, YtsSearchPattern.ytsUrl("https://10.0.0.1/a"));
+    assertEquals(null, YtsSearchPattern.ytsUrl("https://[::1]/a"));
+    assertEquals(null, YtsSearchPattern.ytsUrl("https://yts.pw/a b"));
+  }
+
+  @Test
   void bodiesThatAreNotTheDocumentedJsonGiveNoResults() {
     assertTrue(pattern.parseResults(null).isEmpty());
     assertTrue(pattern.parseResults(" ").isEmpty());

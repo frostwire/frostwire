@@ -29,9 +29,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Search of YTS, a site of movies, through its JSON API {@code
@@ -53,6 +56,8 @@ public class YtsSearchPattern implements SearchPattern {
   private static final int MAX_NAME_LENGTH = 150;
   private static final int MAX_DETAIL_LENGTH = 20;
   private static final int INFO_HASH_LENGTH = 40;
+  private static final Pattern IMDB_CODE = Pattern.compile("tt[0-9]{1,12}");
+  private static final Pattern TOP_LEVEL_DOMAIN = Pattern.compile("[a-z]{2,24}");
 
   @Override
   public String getSearchUrl(String encodedKeywords) {
@@ -123,7 +128,7 @@ public class YtsSearchPattern implements SearchPattern {
             .displayName(displayName)
             .filename(displayName + ".torrent")
             .size(number(torrent, "size_bytes"))
-            .detailsUrl(https(string(movie, "url"), "https://" + API_DOMAIN + "/"))
+            .detailsUrl(detailsUrl(movie))
             .source(SOURCE)
             .creationTime(uploaded > 0 && uploaded < Long.MAX_VALUE / 1000 ? uploaded * 1000 : -1)
             .torrent(
@@ -132,16 +137,53 @@ public class YtsSearchPattern implements SearchPattern {
                 (int) Math.min(Integer.MAX_VALUE, number(torrent, "seeds")),
                 magnet)
             .preliminary(false);
-    String cover = https(string(movie, "medium_cover_image"), null);
+    String cover = ytsUrl(string(movie, "medium_cover_image"));
     if (cover != null) {
       builder.thumbnailUrl(cover);
     }
     return builder.build();
   }
 
-  /** The address when it is an https URL, else the fallback. */
-  private static String https(String url, String fallback) {
-    return url != null && url.startsWith("https://") && url.length() < 2048 ? url : fallback;
+  /**
+   * The movie's page on YTS, else its IMDb page, else YTS's API. Addresses from the answer are only
+   * used on YTS's own hosts: the clients open the page and load the cover by themselves, so any
+   * other address would let the API send them anywhere (a tracking server, a device on the LAN).
+   */
+  private static String detailsUrl(JsonObject movie) {
+    String page = ytsUrl(string(movie, "url"));
+    if (page != null) {
+      return page;
+    }
+    String imdb = string(movie, "imdb_code");
+    if (imdb != null && IMDB_CODE.matcher(imdb).matches()) {
+      return "https://www.imdb.com/title/" + imdb + "/";
+    }
+    return "https://" + API_DOMAIN + "/";
+  }
+
+  /**
+   * The address when it is https on a YTS host ({@code yts.<tld>} or one of its subdomains, such as
+   * {@code img.yts.mx}), else null. YTS changes its top-level domain from time to time.
+   */
+  static String ytsUrl(String url) {
+    if (url == null || url.length() > 2048 || !url.startsWith("https://")) {
+      return null;
+    }
+    URI uri;
+    try {
+      uri = new URI(url);
+    } catch (URISyntaxException e) {
+      return null;
+    }
+    String host = uri.getHost();
+    if (host == null || uri.getUserInfo() != null || uri.getPort() != -1) {
+      return null;
+    }
+    String[] labels = host.toLowerCase(Locale.ROOT).split("\\.");
+    int n = labels.length;
+    boolean yts =
+        n >= 2 && labels[n - 2].equals("yts") && TOP_LEVEL_DOMAIN.matcher(labels[n - 1]).matches();
+    return yts ? url : null;
   }
 
   private static boolean isInfoHash(String s) {
