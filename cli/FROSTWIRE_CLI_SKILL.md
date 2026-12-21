@@ -318,7 +318,7 @@ Search for torrents and videos
 ```text
 fw search [OPTIONS] <QUERY>...
   <QUERY>...  What to search for
-  -e, --engine <NAMES>     Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive, bitsearch, youtube, icebridge. Without it, the `search.engines` setting decides (all of them by default), and `fw settings set search.web off` turns web search off
+  -e, --engine <NAMES>     Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive, bitsearch, therarbg, torrentdownload, yts, linuxtracker, youtube, icebridge. Without it, the `search.engines` setting decides (all of them by default), and `fw settings set search.web off` turns web search off
   -n, --limit <LIMIT>      The most results to show of each kind (torrents, then videos) [default: 20]
       --timeout <SECONDS>  Seconds to wait for each engine [default: 15]
 ```

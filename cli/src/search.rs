@@ -11,14 +11,19 @@
 //! Ported so far: **`ApiBay`** (The Pirate Bay's JSON API), **`TorrentsCSV`**, **Knaben** (a
 //! JSON API over many trackers, queried with a POST), **Nyaa** (its RSS feed), the
 //! **Internet Archive** (its advanced search, which gives each item's info hash) and
-//! **Bitsearch** (its JSON API), and **`YouTube`** (its search page; results are videos for
-//! `fw video`, with `kind: "video"` and a `url` instead of a magnet). The rest of
-//! desktop's engines are listed in `docs/ROADMAP.md`.
+//! **Bitsearch** (its JSON API), **`TheRARBG`** (its JSON search endpoint, the query being part of
+//! the path), **`TorrentDownload`** (its RSS feed), **YTS** (its movie API, one result per
+//! torrent of each movie), **`LinuxTracker`** (its torrent list page, scanned as HTML) and
+//! **`YouTube`** (its search page; results are videos for `fw video`, with `kind: "video"` and a
+//! `url` instead of a magnet). The rest of desktop's engines are listed in `docs/ROADMAP.md`.
 //!
 //! Each engine's base URL can be replaced with an environment variable
 //! (`FW_SEARCH_APIBAY_URL`, `FW_SEARCH_TORRENTSCSV_URL`, `FW_SEARCH_KNABEN_URL`,
 //! `FW_SEARCH_NYAA_URL`, `FW_SEARCH_ARCHIVE_URL`, `FW_SEARCH_BITSEARCH_URL`,
-//! `FW_SEARCH_YOUTUBE_URL`) to use a mirror.
+//! `FW_SEARCH_THERARBG_URL`, `FW_SEARCH_TORRENTDOWNLOAD_URL`, `FW_SEARCH_YTS_URL`,
+//! `FW_SEARCH_LINUXTRACKER_URL`, `FW_SEARCH_YOUTUBE_URL`) to use a mirror. A mirror only changes
+//! where the search is sent: the pages and downloads a result points to are always the real
+//! site's.
 //!
 //! ```
 //! use frostwire::search::Engine;
@@ -52,7 +57,7 @@ pub const MAX_BODY: u64 = 8 * 1024 * 1024;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SearchResult {
     /// The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`,
-    /// `bitsearch`, `youtube`).
+    /// `bitsearch`, `therarbg`, `torrentdownload`, `yts`, `linuxtracker`, `youtube`).
     pub engine: String,
     /// A torrent or a video.
     #[serde(default)]
@@ -140,19 +145,31 @@ pub enum Engine {
     InternetArchive,
     /// Bitsearch's JSON API (`bitsearch.eu`).
     Bitsearch,
+    /// `TheRARBG`'s JSON search endpoint (`therarbg.to`); the query is a segment of the path.
+    TheRarbg,
+    /// `TorrentDownload`'s RSS feed (`www.torrentdownload.info`).
+    TorrentDownload,
+    /// YTS's movie API (`movies-api.accel.li`): one result per torrent of each movie.
+    Yts,
+    /// `LinuxTracker`'s torrent list (`linuxtracker.org`), an HTML page.
+    LinuxTracker,
     /// `YouTube`'s search page (videos, for `fw video`).
     YouTube,
 }
 
 impl Engine {
     /// Every engine, in the default order.
-    pub const ALL: [Engine; 7] = [
+    pub const ALL: [Engine; 11] = [
         Engine::ApiBay,
         Engine::TorrentsCsv,
         Engine::Knaben,
         Engine::Nyaa,
         Engine::InternetArchive,
         Engine::Bitsearch,
+        Engine::TheRarbg,
+        Engine::TorrentDownload,
+        Engine::Yts,
+        Engine::LinuxTracker,
         Engine::YouTube,
     ];
 
@@ -170,6 +187,10 @@ impl Engine {
             Engine::Nyaa => "nyaa",
             Engine::InternetArchive => "archive",
             Engine::Bitsearch => "bitsearch",
+            Engine::TheRarbg => "therarbg",
+            Engine::TorrentDownload => "torrentdownload",
+            Engine::Yts => "yts",
+            Engine::LinuxTracker => "linuxtracker",
             Engine::YouTube => "youtube",
         }
     }
@@ -194,6 +215,13 @@ impl Engine {
             Engine::Nyaa => ("FW_SEARCH_NYAA_URL", "https://nyaa.si"),
             Engine::InternetArchive => ("FW_SEARCH_ARCHIVE_URL", "https://archive.org"),
             Engine::Bitsearch => ("FW_SEARCH_BITSEARCH_URL", "https://bitsearch.eu"),
+            Engine::TheRarbg => ("FW_SEARCH_THERARBG_URL", "https://therarbg.to"),
+            Engine::TorrentDownload => (
+                "FW_SEARCH_TORRENTDOWNLOAD_URL",
+                "https://www.torrentdownload.info",
+            ),
+            Engine::Yts => ("FW_SEARCH_YTS_URL", "https://movies-api.accel.li"),
+            Engine::LinuxTracker => ("FW_SEARCH_LINUXTRACKER_URL", "https://linuxtracker.org"),
             Engine::YouTube => ("FW_SEARCH_YOUTUBE_URL", "https://www.youtube.com"),
         };
         std::env::var(var)
@@ -204,11 +232,14 @@ impl Engine {
             .to_string()
     }
 
-    /// The URL that searches for `query`.
+    /// The URL that searches for `query`, percent-encoded. For `TheRARBG` the query is a segment of
+    /// the path, so a space is `%20` and a `/` is `%2F`.
     ///
     /// ```
-    /// let u = frostwire::search::Engine::TorrentsCsv.search_url("linux");
+    /// use frostwire::search::Engine;
+    /// let u = Engine::TorrentsCsv.search_url("linux");
     /// assert!(u.ends_with("/service/search?q=linux&size=50"));
+    /// assert!(Engine::TheRarbg.search_url("a/b c").contains("keywords:a%2Fb%20c:"));
     /// ```
     #[must_use]
     pub fn search_url(self, query: &str) -> String {
@@ -226,6 +257,16 @@ impl Engine {
                 "{}/api/v1/search?q={q}&limit={BITSEARCH_MAX}",
                 self.base_url()
             ),
+            Engine::TheRarbg => format!(
+                "{}/get-posts/order:-se:keywords:{q}:paginate_by:50:format:json/",
+                self.base_url()
+            ),
+            Engine::TorrentDownload => format!("{}/feed?q={q}", self.base_url()),
+            Engine::Yts => format!(
+                "{}/api/v2/list_movies.json?limit=50&query_term={q}",
+                self.base_url()
+            ),
+            Engine::LinuxTracker => format!("{}/torrents/?q={q}", self.base_url()),
             Engine::YouTube => format!("{}/results?search_query={q}", self.base_url()),
         }
     }
@@ -263,6 +304,10 @@ impl Engine {
             | Engine::Nyaa
             | Engine::InternetArchive
             | Engine::Bitsearch
+            | Engine::TheRarbg
+            | Engine::TorrentDownload
+            | Engine::Yts
+            | Engine::LinuxTracker
             | Engine::YouTube => None,
         }
     }
@@ -276,6 +321,8 @@ impl Engine {
     pub fn parse(self, body: &str) -> Vec<SearchResult> {
         match self {
             Engine::Nyaa => return parse_nyaa(body),
+            Engine::TorrentDownload => return parse_torrentdownload(body),
+            Engine::LinuxTracker => return parse_linuxtracker(body),
             Engine::YouTube => return parse_youtube(body),
             _ => {}
         }
@@ -288,7 +335,11 @@ impl Engine {
             Engine::Knaben => parse_knaben(&root),
             Engine::InternetArchive => parse_archive(&root),
             Engine::Bitsearch => parse_bitsearch(&root),
-            Engine::Nyaa | Engine::YouTube => Vec::new(),
+            Engine::TheRarbg => parse_therarbg(&root),
+            Engine::Yts => parse_yts(&root),
+            Engine::Nyaa | Engine::TorrentDownload | Engine::LinuxTracker | Engine::YouTube => {
+                Vec::new()
+            }
         }
     }
 }
@@ -697,6 +748,345 @@ fn parse_nyaa(body: &str) -> Vec<SearchResult> {
                 seeds: xml_tag(item, "nyaa:seeders").map_or(0, |s| count(&s)),
                 details_url: xml_tag(item, "guid").filter(|u| is_web_url(u)),
                 created_at: xml_tag(item, "pubDate").and_then(|d| parse_rfc2822(&d)),
+                info_hash: hash,
+                name,
+                ..SearchResult::default()
+            })
+        })
+        .collect()
+}
+
+/// The most results kept from `TheRARBG` (one page of 50).
+const THERARBG_MAX: usize = 50;
+
+/// The site `TheRARBG`'s results link to, whatever mirror answered the search.
+const THERARBG_SITE: &str = "https://therarbg.to";
+
+/// The site's page name for a result: its name in lower case, spaces as dashes, percent-encoded.
+fn therarbg_slug(name: &str) -> String {
+    percent_encode(&name.to_lowercase().replace(' ', "-"))
+}
+
+fn parse_therarbg(root: &Value) -> Vec<SearchResult> {
+    let Some(rows) = root.get("results").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    rows.iter()
+        .take(THERARBG_MAX)
+        .filter_map(|row| {
+            let name = text(row, &["n"]).filter(|n| !n.trim().is_empty())?;
+            let hash = text(row, &["h"])
+                .and_then(|h| parse_info_hash(&h))
+                .filter(|h| h.len() == 40 && h.bytes().any(|b| b != b'0'))?;
+            let name = truncate(name.trim());
+            let added = number(row, &["a"]);
+            // The id goes into a URL: it is encoded, and an absent or absurd one means the home page.
+            let details_url =
+                match text(row, &["pk"]).filter(|id| !id.trim().is_empty() && id.len() <= 64) {
+                    Some(id) => format!(
+                        "{THERARBG_SITE}/post-detail/{}/{}/",
+                        percent_encode(id.trim()),
+                        therarbg_slug(&name)
+                    ),
+                    None => format!("{THERARBG_SITE}/"),
+                };
+            Some(SearchResult {
+                engine: Engine::TheRarbg.name().into(),
+                magnet: magnet_for(&hash, &name),
+                size_bytes: number(row, &["s"]),
+                seeds: number(row, &["se"]),
+                details_url: Some(details_url),
+                created_at: (added > 0).then_some(added),
+                info_hash: hash,
+                name,
+                ..SearchResult::default()
+            })
+        })
+        .collect()
+}
+
+/// The most items read from `TorrentDownload`'s feed.
+const TORRENTDOWNLOAD_MAX: usize = 100;
+
+/// The site `TorrentDownload`'s results link to; only links under it are kept.
+const TORRENTDOWNLOAD_SITE: &str = "https://www.torrentdownload.info/";
+
+/// The text right after `label` in `text`, with leading whitespace removed.
+fn after_label<'a>(text: &'a str, label: &str) -> Option<&'a str> {
+    let at = text.find(label)? + label.len();
+    Some(text.get(at..)?.trim_start())
+}
+
+/// The longest prefix of `text` made of at most `max` bytes that satisfy `keep`.
+fn prefix_where(text: &str, max: usize, keep: impl Fn(u8) -> bool) -> &str {
+    let len = text.bytes().take(max).take_while(|&b| keep(b)).count();
+    &text[..len]
+}
+
+/// Bytes for a size written like `697.57 MB` or `6.1 GiB` at the start of `text`: a number of
+/// at most 16 digits, dots and commas, white space, then `B`, `KB`, `MiB` and so on (capital
+/// letters, as the sites write them) ending at a word boundary. `None` for anything else.
+fn size_prefix(text: &str) -> Option<u64> {
+    let number = prefix_where(text, 16, |b| b.is_ascii_digit() || b == b'.' || b == b',');
+    if !number.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let rest = text.get(number.len()..)?.trim_start();
+    let unit = prefix_where(rest, 3, |b| b.is_ascii_alphabetic());
+    let multiplier: u64 = match unit.strip_suffix('B')? {
+        "" => 1,
+        "K" | "Ki" => 1 << 10,
+        "M" | "Mi" => 1 << 20,
+        "G" | "Gi" => 1 << 30,
+        "T" | "Ti" => 1 << 40,
+        "P" | "Pi" => 1 << 50,
+        _ => return None,
+    };
+    if rest
+        .get(unit.len()..)?
+        .bytes()
+        .next()
+        .is_some_and(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return None;
+    }
+    let value: f64 = number.replace(',', "").parse().ok()?;
+    #[expect(clippy::cast_precision_loss, reason = "sizes are far below 2^53")]
+    let bytes = value * multiplier as f64;
+    #[expect(clippy::cast_precision_loss, reason = "a bound check only")]
+    if !bytes.is_finite() || bytes >= u64::MAX as f64 {
+        return None;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked finite, non-negative and below u64::MAX above"
+    )]
+    Some(bytes as u64)
+}
+
+/// A count of at most 16 digits, commas allowed (`4,341`), at the start of `text`.
+fn count_prefix(text: &str) -> u64 {
+    let digits = prefix_where(text, 16, |b| b.is_ascii_digit() || b == b',');
+    if digits.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
+        count(&digits.replace(',', ""))
+    } else {
+        0
+    }
+}
+
+/// The 40-hex info hash after `Hash:` in a feed description, when it is a whole word.
+fn description_hash(description: &str) -> Option<String> {
+    let rest = after_label(description, "Hash:")?;
+    let hash = rest.get(..40)?;
+    let boundary = rest
+        .get(40..)?
+        .bytes()
+        .next()
+        .is_none_or(|b| !(b.is_ascii_alphanumeric() || b == b'_'));
+    (boundary && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| hash.to_ascii_lowercase())
+        .filter(|h| h.bytes().any(|b| b != b'0'))
+}
+
+fn parse_torrentdownload(body: &str) -> Vec<SearchResult> {
+    body.split("<item>")
+        .skip(1)
+        .take(TORRENTDOWNLOAD_MAX)
+        .filter_map(|item| {
+            // An item that is never closed is cut off, not a result.
+            let (item, _) = item.split_once("</item>")?;
+            let name = xml_tag(item, "title").filter(|n| !n.trim().is_empty())?;
+            let description = xml_tag(item, "description")?;
+            let hash = description_hash(&description)?;
+            let name = truncate(name.trim());
+            let details_url = xml_tag(item, "link")
+                .map(|l| l.trim().to_string())
+                .filter(|l| l.starts_with(TORRENTDOWNLOAD_SITE) && is_web_url(l))
+                .unwrap_or_else(|| TORRENTDOWNLOAD_SITE.to_string());
+            Some(SearchResult {
+                engine: Engine::TorrentDownload.name().into(),
+                magnet: magnet_for(&hash, &name),
+                size_bytes: after_label(&description, "Size:")
+                    .and_then(size_prefix)
+                    .unwrap_or(0),
+                seeds: after_label(&description, "Seeds:").map_or(0, count_prefix),
+                details_url: Some(details_url),
+                created_at: xml_tag(item, "pubDate").and_then(|d| parse_rfc2822(&d)),
+                info_hash: hash,
+                name,
+                ..SearchResult::default()
+            })
+        })
+        .collect()
+}
+
+/// The most results kept from YTS (every torrent of up to 50 movies, so a few per movie).
+const YTS_MAX: usize = 100;
+
+/// The longest quality, type or codec word appended to a YTS name.
+const YTS_MAX_DETAIL: usize = 20;
+
+/// Where YTS's results link when a movie has no usable page.
+const YTS_SITE: &str = "https://movies-api.accel.li/";
+
+/// An https address of a sane length, else `None`.
+fn https_url(url: &str) -> Option<String> {
+    (url.starts_with("https://") && is_web_url(url)).then(|| url.to_string())
+}
+
+fn parse_yts(root: &Value) -> Vec<SearchResult> {
+    // A search without matches has no "movies" at all.
+    let Some(movies) = root
+        .get("data")
+        .and_then(|d| d.get("movies"))
+        .and_then(Value::as_array)
+    else {
+        return Vec::new();
+    };
+    movies
+        .iter()
+        .flat_map(|movie| {
+            let title = text(movie, &["title_long"]).filter(|t| !t.trim().is_empty());
+            let torrents = movie.get("torrents").and_then(Value::as_array);
+            title
+                .zip(torrents)
+                .into_iter()
+                .flat_map(move |(title, torrents)| {
+                    torrents
+                        .iter()
+                        .filter_map(move |t| yts_result(movie, title.trim(), t))
+                })
+        })
+        .take(YTS_MAX)
+        .collect()
+}
+
+/// One torrent of a movie: `<title_long> <quality> <type> <video_codec>`.
+fn yts_result(movie: &Value, title: &str, torrent: &Value) -> Option<SearchResult> {
+    let hash = text(torrent, &["hash"])
+        .and_then(|h| parse_info_hash(&h))
+        .filter(|h| h.len() == 40 && h.bytes().any(|b| b != b'0'))?;
+    let full = ["quality", "type", "video_codec"]
+        .iter()
+        .filter_map(|k| text(torrent, &[k]))
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty() && v.len() <= YTS_MAX_DETAIL)
+        .fold(title.to_string(), |name, v| format!("{name} {v}"));
+    let name = truncate(&full);
+    let uploaded = number(torrent, &["date_uploaded_unix"]);
+    Some(SearchResult {
+        engine: Engine::Yts.name().into(),
+        magnet: magnet_for(&hash, &name),
+        size_bytes: number(torrent, &["size_bytes"]),
+        seeds: number(torrent, &["seeds"]),
+        details_url: Some(
+            text(movie, &["url"])
+                .and_then(|u| https_url(&u))
+                .unwrap_or_else(|| YTS_SITE.to_string()),
+        ),
+        created_at: (uploaded > 0).then_some(uploaded),
+        info_hash: hash,
+        name,
+        ..SearchResult::default()
+    })
+}
+
+/// The most table rows read from `LinuxTracker`'s list.
+const LINUXTRACKER_MAX: usize = 100;
+
+/// The site `LinuxTracker`'s results link to, whatever mirror answered the search.
+const LINUXTRACKER_SITE: &str = "https://linuxtracker.org";
+
+/// The text of the first `<td class="{class}">` cell of `row`, trimmed.
+fn td_text<'a>(row: &'a str, class: &str) -> Option<&'a str> {
+    let open = format!("<td class=\"{class}\">");
+    let start = row.find(&open)? + open.len();
+    let end = row.get(start..)?.find("</td>")? + start;
+    row.get(start..end).map(str::trim)
+}
+
+/// The info hash and name of the first torrent link in `row`:
+/// `href="/torrents/<40 hex>/" ...>name</a>`.
+fn linuxtracker_link(row: &str) -> Option<(String, String)> {
+    const HREF: &str = "href=\"/torrents/";
+    row.match_indices(HREF).find_map(|(at, _)| {
+        let rest = row.get(at + HREF.len()..)?;
+        let hash = rest
+            .get(..40)
+            .filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit()))?;
+        let after = rest.get(40..)?.strip_prefix("/\"")?;
+        let gt = after.find('>').filter(|&g| g <= 200)?;
+        let label = after.get(gt + 1..)?;
+        let name = &label[..label.find('<')?];
+        (!name.is_empty() && name.len() <= 500 && label[name.len()..].starts_with("</a>")).then(
+            || {
+                (
+                    hash.to_ascii_lowercase(),
+                    xml_unescape(name).trim().to_string(),
+                )
+            },
+        )
+    })
+}
+
+/// The day a row says the torrent was added (`Oct 25, 2026`), as Unix seconds at UTC midnight.
+fn linuxtracker_date(text: &str) -> Option<u64> {
+    let (month, rest) = text.split_once(' ')?;
+    let (day, year) = rest.split_once(", ")?;
+    let month = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ]
+    .iter()
+    .position(|m| *m == month)?;
+    let month = i64::try_from(month).ok()? + 1;
+    let day = digits(day).filter(|_| day.len() <= 2)?;
+    let year = digits(year).filter(|_| year.len() == 4)?;
+    unix_seconds([year, month, day, 0, 0, 0], 0)
+}
+
+/// The seeds of a row: `<td class="numeric seeds ..."><strong>N</strong>`, N of up to 18 digits.
+fn linuxtracker_seeds(row: &str) -> u64 {
+    let Some(rest) = after_label(row, "class=\"numeric seeds") else {
+        return 0;
+    };
+    let Some(quote) = rest.find('"').filter(|&q| q <= 40) else {
+        return 0;
+    };
+    let Some(cell) = rest[quote..].strip_prefix("\">") else {
+        return 0;
+    };
+    let Some(cell) = cell.trim_start().strip_prefix("<strong>") else {
+        return 0;
+    };
+    let n = prefix_where(cell, 19, |b| b.is_ascii_digit());
+    if (1..=18).contains(&n.len()) && cell[n.len()..].starts_with("</strong>") {
+        count(n)
+    } else {
+        0
+    }
+}
+
+fn parse_linuxtracker(body: &str) -> Vec<SearchResult> {
+    let start = body.find("<tbody>").unwrap_or(0);
+    body[start..]
+        .split("<tr")
+        .skip(1)
+        .take(LINUXTRACKER_MAX)
+        .filter_map(|row| {
+            // A row that is never closed is cut off, not a result.
+            let (row, _) = row.split_once("</tr>")?;
+            let (hash, name) = linuxtracker_link(row).filter(|(_, n)| !n.is_empty())?;
+            let name = truncate(&name);
+            Some(SearchResult {
+                engine: Engine::LinuxTracker.name().into(),
+                magnet: magnet_for(&hash, &name),
+                size_bytes: td_text(row, "numeric muted-cell")
+                    .and_then(size_prefix)
+                    .unwrap_or(0),
+                seeds: linuxtracker_seeds(row),
+                details_url: Some(format!("{LINUXTRACKER_SITE}/torrents/{hash}/")),
+                created_at: td_text(row, "muted-cell").and_then(linuxtracker_date),
                 info_hash: hash,
                 name,
                 ..SearchResult::default()

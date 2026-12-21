@@ -17,7 +17,21 @@ fuzz_target!(|data: &[u8]| {
             assert!(r.name.chars().count() <= 150);
             assert!(!r.name.chars().any(char::is_control));
             match r.kind {
-                ResultKind::Torrent => assert_eq!(r.info_hash.len(), 40),
+                ResultKind::Torrent => {
+                    assert_eq!(r.info_hash.len(), 40);
+                    assert!(
+                        r.info_hash
+                            .bytes()
+                            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+                    );
+                    assert!(r.magnet.contains(&r.info_hash));
+                    // Pages a result points to are the real site's, whatever the body said.
+                    assert!(
+                        r.details_url
+                            .as_deref()
+                            .is_none_or(|u| u.starts_with("https://"))
+                    );
+                }
                 ResultKind::Video => {
                     let url = r.url.as_deref().unwrap();
                     assert!(url.starts_with("https://www.youtube.com/watch?v="));

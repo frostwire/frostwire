@@ -451,7 +451,7 @@ pub struct SearchArgs {
     #[arg(required = true, num_args = 1..)]
     pub query: Vec<String>,
     /// Use only these engines (comma separated): apibay, torrentscsv, knaben, nyaa, archive,
-    /// bitsearch, youtube, icebridge. Without it, the `search.engines` setting decides (all of them by default),
+    /// bitsearch, therarbg, torrentdownload, yts, linuxtracker, youtube, icebridge. Without it, the `search.engines` setting decides (all of them by default),
     /// and `fw settings set search.web off` turns web search off.
     #[arg(long, short = 'e', value_delimiter = ',', value_name = "NAMES")]
     pub engine: Vec<String>,

@@ -324,12 +324,11 @@ fn engines_are_found_by_name() {
     assert_eq!(Engine::from_name("archive"), Some(Engine::InternetArchive));
     assert_eq!(Engine::from_name("bitsearch"), Some(Engine::Bitsearch));
     assert_eq!(Engine::from_name("YouTube"), Some(Engine::YouTube));
-    assert_eq!(Engine::ALL.len(), 7);
+    assert_eq!(Engine::ALL.len(), 11);
 }
 
-#[test]
-fn fw_search_merges_both_engines_from_a_mirror() {
-    let server = HttpServer::start();
+/// Serves every engine's recorded answer for the query `sintel movie`.
+fn add_recorded_answers(server: &HttpServer) {
     server.add(
         "/q.php?q=sintel%20movie&cat=0",
         Page::new("application/json", read("apibay.json")),
@@ -352,18 +351,44 @@ fn fw_search_merges_both_engines_from_a_mirror() {
         Page::new("application/rss+xml", read("nyaa.xml")),
     );
     server.add(
+        "/get-posts/order:-se:keywords:sintel%20movie:paginate_by:50:format:json/",
+        Page::new("application/json", read("therarbg.json")),
+    );
+    server.add(
+        "/feed?q=sintel%20movie",
+        Page::new("application/rss+xml", read("torrentdownload.xml")),
+    );
+    server.add(
+        "/api/v2/list_movies.json?limit=50&query_term=sintel%20movie",
+        Page::new("application/json", read("yts.json")),
+    );
+    server.add(
+        "/torrents/?q=sintel%20movie",
+        Page::new("text/html", read("linuxtracker.html")),
+    );
+    server.add(
         "/results?search_query=sintel%20movie",
         Page::new("text/html", read("youtube.html")),
     );
+}
+
+#[test]
+fn fw_search_merges_both_engines_from_a_mirror() {
+    let server = HttpServer::start();
+    add_recorded_answers(&server);
     let home = TestHome::bare();
     let out = home
-        .fw(&["--json", "search", "sintel", "movie"])
+        .fw(&["--json", "search", "-n", "50", "sintel", "movie"])
         .env("FW_SEARCH_APIBAY_URL", server.url(""))
         .env("FW_SEARCH_TORRENTSCSV_URL", server.url("/"))
         .env("FW_SEARCH_KNABEN_URL", server.url(""))
         .env("FW_SEARCH_NYAA_URL", server.url("/"))
         .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
         .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
+        .env("FW_SEARCH_THERARBG_URL", server.url(""))
+        .env("FW_SEARCH_TORRENTDOWNLOAD_URL", server.url(""))
+        .env("FW_SEARCH_YTS_URL", server.url(""))
+        .env("FW_SEARCH_LINUXTRACKER_URL", server.url(""))
         .env("FW_SEARCH_YOUTUBE_URL", server.url(""))
         .output()
         .unwrap();
@@ -375,7 +400,7 @@ fn fw_search_merges_both_engines_from_a_mirror() {
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let results = v["data"]["results"].as_array().unwrap();
     assert_eq!(v["data"]["query"], "sintel movie");
-    assert_eq!(results[0]["seeds"], 474, "most seeds first: {v}");
+    assert_eq!(results[0]["seeds"], 4341, "most seeds first: {v}");
     let hashes: Vec<&str> = results
         .iter()
         .filter(|r| r["kind"] == "torrent")
@@ -389,9 +414,18 @@ fn fw_search_merges_both_engines_from_a_mirror() {
     unique.dedup();
     assert_eq!(unique.len(), hashes.len(), "one result per hash");
     let engines = v["data"]["engines"].as_array().unwrap();
-    assert_eq!(engines.len(), 7, "{v}");
+    assert_eq!(engines.len(), 11, "{v}");
     assert!(engines.iter().all(|e| e["error"].is_null()), "{v}");
-    for engine in ["knaben", "nyaa", "archive", "bitsearch"] {
+    for engine in [
+        "knaben",
+        "nyaa",
+        "archive",
+        "bitsearch",
+        "therarbg",
+        "torrentdownload",
+        "yts",
+        "linuxtracker",
+    ] {
         assert!(
             results.iter().any(|r| r["engine"] == engine),
             "{engine} merged: {v}"
@@ -442,6 +476,10 @@ fn fw_search_reports_failures() {
             .env("FW_SEARCH_NYAA_URL", server.url(""))
             .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
             .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
+            .env("FW_SEARCH_THERARBG_URL", server.url(""))
+            .env("FW_SEARCH_TORRENTDOWNLOAD_URL", server.url(""))
+            .env("FW_SEARCH_YTS_URL", server.url(""))
+            .env("FW_SEARCH_LINUXTRACKER_URL", server.url(""))
             .env("FW_SEARCH_YOUTUBE_URL", server.url(""))
             .output()
             .unwrap();
@@ -461,6 +499,10 @@ fn fw_search_reports_failures() {
         .env("FW_SEARCH_NYAA_URL", server.url(""))
         .env("FW_SEARCH_ARCHIVE_URL", server.url(""))
         .env("FW_SEARCH_BITSEARCH_URL", server.url(""))
+        .env("FW_SEARCH_THERARBG_URL", server.url(""))
+        .env("FW_SEARCH_TORRENTDOWNLOAD_URL", server.url(""))
+        .env("FW_SEARCH_YTS_URL", server.url(""))
+        .env("FW_SEARCH_LINUXTRACKER_URL", server.url(""))
         .env("FW_SEARCH_YOUTUBE_URL", server.url(""))
         .output()
         .unwrap();
@@ -560,4 +602,371 @@ fn icebridge_failure_preserves_results_from_explicit_web_engine() {
     assert_eq!(answer["data"]["results"][0]["engine"], "nyaa");
     assert_eq!(answer["data"]["engines"][1]["engine"], "icebridge");
     assert!(answer["data"]["engines"][1]["error"].is_string());
+}
+
+const HASH_A: &str = "4A3F5E08BCEF825718EDA30637230585E3330599";
+
+#[test]
+fn therarbg_search_url_puts_the_query_in_the_path() {
+    assert_eq!(
+        Engine::TheRarbg.search_url("ubuntu desktop"),
+        "https://therarbg.to/get-posts/order:-se:keywords:ubuntu%20desktop:paginate_by:50:format:json/"
+    );
+    assert!(
+        Engine::TheRarbg
+            .search_url("a/b+c")
+            .contains("keywords:a%2Fb%2Bc:"),
+        "a slash must not end the path segment"
+    );
+    assert!(Engine::TheRarbg.request_body("x").is_none());
+}
+
+#[test]
+fn therarbg_recorded_answer_is_read() {
+    let r = Engine::TheRarbg.parse(&read("therarbg.json"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(r[0].engine, "therarbg");
+    assert_eq!(r[0].name, "ubuntu-24.04.1-desktop-amd64.iso");
+    assert_eq!(r[0].size_bytes, 6_203_355_136);
+    assert_eq!(r[0].seeds, 55);
+    assert_eq!(r[0].created_at, Some(1_776_949_010));
+    assert_eq!(r[0].info_hash, "4a3f5e08bcef825718eda30637230585e3330599");
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://therarbg.to/post-detail/8a6ee9/ubuntu-24.04.1-desktop-amd64.iso/")
+    );
+    assert!(r[0].magnet.starts_with(
+        "magnet:?xt=urn:btih:4a3f5e08bcef825718eda30637230585e3330599&dn=ubuntu-24.04.1"
+    ));
+    assert!(r[0].magnet.contains("&tr="), "{}", r[0].magnet);
+    assert_eq!(
+        r[1].details_url.as_deref(),
+        Some(
+            "https://therarbg.to/post-detail/810de9/ubuntu-linux-bible-11e-by-david-clinton-epub-nonfiction/"
+        )
+    );
+}
+
+#[test]
+fn therarbg_no_results_and_hostile_rows() {
+    assert_eq!(Engine::TheRarbg.parse(&read("therarbg_none.json")).len(), 0);
+    let good = format!(r#"{{"pk":"1","n":"good","h":"{HASH_A}"}}"#);
+    let no_name = format!(r#"{{"pk":"2","h":"{HASH_A}"}}"#);
+    let short = r#"{"pk":"3","n":"short","h":"4A3F5E08"}"#;
+    let not_hex = r#"{"pk":"4","n":"nothex","h":"ZZ3F5E08BCEF825718EDA30637230585E3330599"}"#;
+    let zeros = format!(r#"{{"n":"zeros","h":"{}"}}"#, "0".repeat(40));
+    let body = format!(r#"{{"results":[{good},{no_name},{short},{not_hex},{zeros},7,null]}}"#);
+    let r = Engine::TheRarbg.parse(&body);
+    assert_eq!(r.len(), 1, "{r:#?}");
+    assert_eq!(r[0].name, "good");
+}
+
+#[test]
+fn therarbg_odd_numbers_become_zero_and_an_id_is_encoded() {
+    let row = format!(r#"{{"n":"odd","h":"{HASH_A}","s":"big","se":-5,"a":1.5}}"#);
+    let r = Engine::TheRarbg.parse(&format!(r#"{{"results":[{row}]}}"#));
+    assert_eq!(r[0].size_bytes, 0);
+    assert_eq!(r[0].seeds, 0);
+    assert_eq!(r[0].created_at, None);
+    assert_eq!(r[0].details_url.as_deref(), Some("https://therarbg.to/"));
+    let row = format!(r#"{{"pk":"a/b c","n":"X Y","h":"{HASH_A}"}}"#);
+    let r = Engine::TheRarbg.parse(&format!(r#"{{"results":[{row}]}}"#));
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://therarbg.to/post-detail/a%2Fb%20c/x-y/")
+    );
+}
+
+#[test]
+fn therarbg_non_matching_bodies_give_nothing() {
+    for body in [
+        "",
+        "<html>Just a moment...</html>",
+        "[]",
+        r#"{"results":{}}"#,
+    ] {
+        assert_eq!(Engine::TheRarbg.parse(body).len(), 0, "{body}");
+    }
+}
+
+fn td_item(title: &str, link: &str, date: &str, description: &str) -> String {
+    format!(
+        "<item><title>{title}</title><link>{link}</link><pubDate>{date}</pubDate><description>{description}</description></item>"
+    )
+}
+
+#[test]
+fn torrentdownload_search_url_asks_for_the_feed() {
+    assert_eq!(
+        Engine::TorrentDownload.search_url("ubuntu desktop"),
+        "https://www.torrentdownload.info/feed?q=ubuntu%20desktop"
+    );
+}
+
+#[test]
+fn torrentdownload_recorded_feed_is_read() {
+    let r = Engine::TorrentDownload.parse(&read("torrentdownload.xml"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(r[0].engine, "torrentdownload");
+    assert_eq!(r[0].name, "Ubuntu 10 04 LTS x64");
+    assert_eq!(r[0].size_bytes, 731_455_160); // 697.57 MB
+    assert_eq!(r[0].seeds, 4341);
+    assert_eq!(r[0].created_at, Some(1_301_597_489));
+    assert_eq!(r[0].info_hash, "a1425e0d6630336cdd9fb320f3fff1030098975a");
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some(
+            "https://www.torrentdownload.info/Ubuntu-10-04-LTS-x64/A1425E0D6630336CDD9FB320F3FFF1030098975A"
+        )
+    );
+    assert!(r[0].magnet.starts_with(
+        "magnet:?xt=urn:btih:a1425e0d6630336cdd9fb320f3fff1030098975a&dn=Ubuntu%2010"
+    ));
+    assert_eq!(r[1].size_bytes, 1_610_612_736); // 1.5 GB
+}
+
+#[test]
+fn torrentdownload_no_results_and_hostile_items() {
+    assert_eq!(
+        Engine::TorrentDownload
+            .parse(&read("torrentdownload_none.xml"))
+            .len(),
+        0
+    );
+    let no_hash = td_item(
+        "a",
+        "https://www.torrentdownload.info/a",
+        "",
+        "Size: 1 GB Seeds: 1",
+    );
+    let short = td_item(
+        "b",
+        "https://www.torrentdownload.info/b",
+        "",
+        "Seeds: 1 Hash: A1425E0D",
+    );
+    let no_title = format!("<item><description>Hash: {HASH_A}</description></item>");
+    let blank = td_item("  ", "x", "", &format!("Hash: {HASH_A}"));
+    let long_hex = td_item("c", "x", "", &format!("Hash: {HASH_A}00"));
+    let r = Engine::TorrentDownload.parse(&(no_hash + &short + &no_title + &blank + &long_hex));
+    assert_eq!(r.len(), 0, "{r:#?}");
+}
+
+#[test]
+fn torrentdownload_decodes_titles_and_distrusts_links_dates_and_numbers() {
+    let body = td_item(
+        "Tom &amp; Jerry",
+        "https://www.torrentdownload.info/x/y",
+        "Thu, 31 Mar 2011 20:51:29 +0200",
+        &format!("Size: 1 GB Seeds: 1,234 , Peers: 0 Hash: {HASH_A}"),
+    );
+    let r = Engine::TorrentDownload.parse(&body);
+    assert_eq!(r[0].name, "Tom & Jerry");
+    assert_eq!(r[0].created_at, Some(1_301_597_489), "a weekday may lead");
+    assert_eq!(r[0].seeds, 1234);
+    let body = td_item(
+        "x",
+        "https://evil.example/phish",
+        "nonsense",
+        &format!("Size: lots Seeds: many Hash: {HASH_A}"),
+    );
+    let r = Engine::TorrentDownload.parse(&body);
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://www.torrentdownload.info/")
+    );
+    assert_eq!((r[0].size_bytes, r[0].seeds, r[0].created_at), (0, 0, None));
+}
+
+#[test]
+fn torrentdownload_non_matching_bodies_give_nothing() {
+    for body in [
+        "",
+        "<html>Just a moment...</html>",
+        "<item><title>never closed",
+    ] {
+        assert_eq!(Engine::TorrentDownload.parse(body).len(), 0, "{body}");
+    }
+}
+
+#[test]
+fn yts_search_url_queries_the_api() {
+    assert_eq!(
+        Engine::Yts.search_url("night of"),
+        "https://movies-api.accel.li/api/v2/list_movies.json?limit=50&query_term=night%20of"
+    );
+}
+
+#[test]
+fn yts_every_torrent_of_every_movie_is_a_result() {
+    let r = Engine::Yts.parse(&read("yts.json"));
+    assert_eq!(r.len(), 4, "{r:#?}");
+    assert_eq!(r[0].engine, "yts");
+    assert_eq!(
+        r[0].name,
+        "Bocas vs Night of the Living Dead (2025) 720p web x264"
+    );
+    assert_eq!(r[0].size_bytes, 1_116_691_497);
+    assert_eq!(r[0].seeds, 7);
+    assert_eq!(r[0].created_at, Some(1_796_776_344));
+    assert_eq!(r[0].info_hash, "ab3cce9b17ec1adb747994725fc31b06afed25a6");
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://yts.pw/movies/bocas-vs-night-of-the-living-dead-2025")
+    );
+    assert!(
+        r[0].magnet
+            .starts_with("magnet:?xt=urn:btih:ab3cce9b17ec1adb747994725fc31b06afed25a6")
+    );
+    assert_eq!(
+        r[3].name,
+        "Night of the Living Dead (2026) 1080p bluray x264"
+    );
+}
+
+#[test]
+fn yts_no_results_and_hostile_rows() {
+    assert_eq!(Engine::Yts.parse(&read("yts_none.json")).len(), 0);
+    let movies = |m: &str| format!(r#"{{"status":"ok","data":{{"movies":[{m}]}}}}"#);
+    let hash = "AB3CCE9B17EC1ADB747994725FC31B06AFED25A6";
+    let bad = r#"{"title_long":"A (2000)","torrents":[{"hash":"short"},{"quality":"720p"},7]}"#;
+    let untitled = format!(r#"{{"torrents":[{{"hash":"{hash}"}}]}}"#);
+    assert_eq!(
+        Engine::Yts
+            .parse(&movies(&format!("{bad},{untitled}")))
+            .len(),
+        0
+    );
+    let odd = format!(
+        r#"{{"title_long":"A (2000)","url":"javascript:alert(1)","torrents":[{{"hash":"{hash}","quality":"{}","seeds":"many","size_bytes":-3,"date_uploaded_unix":1e300}}]}}"#,
+        "x".repeat(21)
+    );
+    let r = Engine::Yts.parse(&movies(&odd));
+    assert_eq!(r[0].name, "A (2000)", "an overlong detail is left out");
+    assert_eq!(
+        r[0].details_url.as_deref(),
+        Some("https://movies-api.accel.li/")
+    );
+    assert_eq!((r[0].seeds, r[0].size_bytes, r[0].created_at), (0, 0, None));
+}
+
+#[test]
+fn yts_non_matching_bodies_give_nothing() {
+    for body in [
+        "",
+        " ",
+        "<html>Just a moment...</html>",
+        "[1,2]",
+        r#"{"data":{"movies":{}}}"#,
+    ] {
+        assert_eq!(Engine::Yts.parse(body).len(), 0, "{body}");
+    }
+}
+
+#[test]
+fn yts_is_capped() {
+    let torrents: Vec<String> = (0..40)
+        .map(|i| format!(r#"{{"hash":"{i:040x}1"}}"#).replacen("1\"", "\"", 1))
+        .map(|t| t.replace("\"hash\":\"0", "\"hash\":\"a"))
+        .collect();
+    let movie = format!(
+        r#"{{"title_long":"M","torrents":[{}]}}"#,
+        torrents.join(",")
+    );
+    let body = format!(r#"{{"data":{{"movies":[{}]}}}}"#, vec![movie; 10].join(","));
+    assert!(Engine::Yts.parse(&body).len() <= 100);
+}
+
+#[test]
+fn linuxtracker_search_url_queries_the_list() {
+    assert_eq!(
+        Engine::LinuxTracker.search_url("ubuntu server"),
+        "https://linuxtracker.org/torrents/?q=ubuntu%20server"
+    );
+}
+
+#[test]
+fn linuxtracker_recorded_page_is_read() {
+    let r = Engine::LinuxTracker.parse(&read("linuxtracker.html"));
+    assert_eq!(r.len(), 3, "{r:#?}");
+    assert_eq!(r[1].engine, "linuxtracker");
+    assert_eq!(r[1].name, "ubuntu-26.04-desktop-amd64.iso");
+    assert_eq!(r[1].size_bytes, 6_549_825_126); // 6.1 GB
+    assert_eq!(r[1].created_at, Some(1_792_886_400)); // 2026-10-25 UTC
+    assert_eq!(r[1].seeds, 11);
+    assert_eq!(r[1].info_hash, "dafc8c076ca2f3ed376eeae7c76a0d6be2415c45");
+    assert_eq!(
+        r[1].details_url.as_deref(),
+        Some("https://linuxtracker.org/torrents/dafc8c076ca2f3ed376eeae7c76a0d6be2415c45/")
+    );
+    assert!(r[1].magnet.starts_with(
+        "magnet:?xt=urn:btih:dafc8c076ca2f3ed376eeae7c76a0d6be2415c45&dn=ubuntu-26.04"
+    ));
+    assert_eq!(r[0].seeds, 3);
+    assert_eq!(r[2].seeds, 6);
+}
+
+#[test]
+fn linuxtracker_unavailable_page_and_hostile_rows() {
+    assert_eq!(
+        Engine::LinuxTracker
+            .parse(&read("linuxtracker_none.html"))
+            .len(),
+        0
+    );
+    let row = |name: &str, date: &str, size: &str, seeds: &str| {
+        format!(
+            "<tbody><tr><td class=\"torrent-name-cell\">{name}</td><td class=\"muted-cell\">{date}</td><td class=\"numeric muted-cell\">{size}</td><td class=\"numeric seeds stat-stack\"><strong>{seeds}</strong></td></tr></tbody>"
+        )
+    };
+    let hash = "dafc8c076ca2f3ed376eeae7c76a0d6be2415c45";
+    let header = "<tbody><tr><th>Torrent</th></tr>";
+    let other = row("<a href=\"/torrents/top/\">Top</a>", "", "", "1");
+    let short = row("<a href=\"/torrents/dafc8c07/\">x</a>", "", "", "1");
+    assert_eq!(
+        Engine::LinuxTracker
+            .parse(&format!("{header}{other}{short}"))
+            .len(),
+        0
+    );
+    let odd = row(
+        &format!(
+            "<a class=\"torrent-name\" href=\"/torrents/{}/\">Tom &amp; Jerry OS</a>",
+            hash.to_uppercase()
+        ),
+        "Smarch 99, 2026",
+        "lots",
+        "99999999999",
+    );
+    let r = Engine::LinuxTracker.parse(&odd);
+    assert_eq!(r[0].name, "Tom & Jerry OS");
+    assert_eq!(r[0].info_hash, hash);
+    assert_eq!((r[0].size_bytes, r[0].created_at), (0, None));
+    assert_eq!(r[0].seeds, 99_999_999_999);
+}
+
+#[test]
+fn linuxtracker_non_matching_bodies_give_nothing() {
+    for body in [
+        "",
+        "<html>Just a moment...</html>",
+        "<tbody><tr><td>never closed",
+    ] {
+        assert_eq!(Engine::LinuxTracker.parse(body).len(), 0, "{body}");
+    }
+}
+
+#[test]
+fn the_new_engines_are_found_by_name_and_listed() {
+    assert_eq!(Engine::from_name("TheRARBG"), Some(Engine::TheRarbg));
+    assert_eq!(
+        Engine::from_name("torrentdownload"),
+        Some(Engine::TorrentDownload)
+    );
+    assert_eq!(Engine::from_name("YTS"), Some(Engine::Yts));
+    assert_eq!(
+        Engine::from_name("linuxtracker"),
+        Some(Engine::LinuxTracker)
+    );
+    assert_eq!(Engine::ALL.len(), 11);
 }

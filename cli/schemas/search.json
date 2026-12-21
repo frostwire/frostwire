@@ -64,7 +64,7 @@
       "type": "object",
       "properties": {
         "engine": {
-          "description": "The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`,\n`bitsearch`, `youtube`).",
+          "description": "The engine that found it (`apibay`, `torrentscsv`, `knaben`, `nyaa`, `archive`,\n`bitsearch`, `therarbg`, `torrentdownload`, `yts`, `linuxtracker`, `youtube`).",
           "type": "string"
         },
         "kind": {
