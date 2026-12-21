@@ -110,6 +110,47 @@ class SearchEnginesTest {
     assertTrue(searchUrl(bitsearch).startsWith("https://solidtorrents.eu/api/v1/search?q="));
   }
 
+  @Test
+  void mirrorsAreProbedAgainWhenTheAppStartedOffline() throws Exception {
+    java.util.concurrent.atomic.AtomicBoolean online =
+        new java.util.concurrent.atomic.AtomicBoolean();
+    java.util.concurrent.atomic.AtomicInteger offlineProbes =
+        new java.util.concurrent.atomic.AtomicInteger();
+    com.frostwire.util.http.HttpClient http =
+        (com.frostwire.util.http.HttpClient)
+            java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {com.frostwire.util.http.HttpClient.class},
+                (proxy, method, args) -> {
+                  if (!online.get()) {
+                    offlineProbes.incrementAndGet();
+                    throw new java.io.IOException("offline");
+                  }
+                  // bitsearch.eu stays unreachable once online
+                  return args[0].equals("https://bitsearch.eu") ? 503 : 200;
+                });
+    SearchEngines engines = new SearchEngines(new FakeAdapter());
+    SearchEngine tpb = engines.byId(SearchEngineID.TPB_ID);
+    SearchEngine bitsearch = engines.byId(SearchEngineID.BITSEARCH_ID);
+    engines.startMirrorProbes(http, 20);
+    // 6 TPB mirrors and 2 Bitsearch domains a round: more than 8 means a second round started.
+    waitUntil(() -> offlineProbes.get() > 8);
+    assertFalse(tpb.isReady(), "no TPB mirror answered");
+    assertTrue(searchUrl(bitsearch).startsWith("https://bitsearch.eu/"), "still the default");
+
+    online.set(true);
+    waitUntil(() -> tpb.isReady() && searchUrl(bitsearch).startsWith("https://solidtorrents.eu/"));
+  }
+
+  private static void waitUntil(java.util.function.BooleanSupplier condition)
+      throws InterruptedException {
+    long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(20);
+    while (!condition.getAsBoolean()) {
+      assertTrue(System.nanoTime() < deadline, "timed out");
+      Thread.sleep(10);
+    }
+  }
+
   private static String searchUrl(SearchEngine engine) {
     com.frostwire.search.SearchPerformer performer =
         (com.frostwire.search.SearchPerformer) engine.getPerformer(1, "ubuntu");

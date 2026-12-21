@@ -19,6 +19,7 @@
 package com.frostwire.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.util.http.HttpClient;
@@ -61,6 +62,14 @@ class UrlUtilsMirrorProbeTest {
         "works.example",
         UrlUtils.getFastestMirrorDomain(
             http, new String[] {"broken.example", "works.example"}, 3000, 2));
+  }
+
+  @Test
+  void noMirrorIsPickedWhenNoneAnswers() {
+    HttpClient http = client(Map.of(), "a.example", "b.example");
+
+    assertNull(
+        UrlUtils.getFastestMirrorDomain(http, new String[] {"a.example", "b.example"}, 3000, 2));
   }
 
   @Test

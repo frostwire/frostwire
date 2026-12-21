@@ -3,6 +3,7 @@ FrostWire 3.3.2 build 784 UNRELEASED
   - new:Four new search engines, on by default and switchable in Settings > Search: TheRARBG (movies, TV, music, software and more), TorrentDownload (searches many torrent sites at once), YTS (movies) and LinuxTracker (Linux distributions and other free software)
   - fix:Bitsearch works again when bitsearch.eu cannot be reached: the same search answers on solidtorrents.eu, and FrostWire uses whichever answers when it starts
   - fix:A TPB mirror that cannot be reached (refused, or a failed secure connection) is no longer picked as the fastest one, which left TPB without results
+  - fix:When FrostWire starts without a connection, TPB and Bitsearch look for a working address again by themselves instead of staying without results until the next restart
   - fix:A torrent that both a search engine and a FrostWire peer found is listed once, as the peer's copy, so downloading it endorses that peer when it finishes
   - fix:Keep the transfer menu responsive when starting or stopping seeding for an existing torrent
   - fix:the app no longer crashes on Android 12 when an accessibility service, such as a screen reader, asks where the letters of a text are on screen just after that text changed and before it is drawn again (#1708)

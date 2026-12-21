@@ -69,6 +69,11 @@ public final class SearchEngines {
 
   static final int TPB_MIRRORS_TO_TEST = 6;
 
+  /** Wait before probing the mirrors again when none answered; doubled after each round. */
+  private static final long FIRST_PROBE_RETRY_MS = 30_000;
+
+  private static final long MAX_PROBE_RETRY_MS = 600_000;
+
   private final SearchEngineAdapter adapter;
   private final RelaySearchWiring localWiring = new RelaySearchWiring();
   private final RelaySearchWiring distributedWiring = new RelaySearchWiring();
@@ -205,38 +210,59 @@ public final class SearchEngines {
 
   /**
    * Finds the fastest TPB mirror and the fastest Bitsearch domain on a named daemon thread. TPB
-   * stays not ready until a mirror answers; Bitsearch searches its default domain until then. A
-   * mirror that cannot be reached is never picked (UrlUtils#testHeadRequestDurationInMs). Call
-   * once, at startup.
+   * stays not ready until a mirror answers; Bitsearch searches its default domain until then. While
+   * either has no answer (FrostWire started offline, or every mirror is down) the probe is
+   * repeated, after 30 seconds at first and at most every 10 minutes. Call once, at startup.
+   *
+   * @param httpClient the client used for the probes
    */
   public void startMirrorProbes(HttpClient httpClient) {
+    startMirrorProbes(httpClient, FIRST_PROBE_RETRY_MS);
+  }
+
+  /** {@link #startMirrorProbes(HttpClient)} with the first retry's delay, for tests. */
+  void startMirrorProbes(HttpClient httpClient, long firstRetryMs) {
     Thread probe =
         new Thread(
             () -> {
-              try {
-                tpbDomain =
-                    UrlUtils.getFastestMirrorDomain(
-                        httpClient,
-                        TPBMirrors.getMirrors(),
-                        TPB_MIRROR_RESPONSE_MS,
-                        TPB_MIRRORS_TO_TEST);
-              } catch (Throwable t) {
-                LOG.warn("No TPB mirror found: " + t.getMessage());
-              }
-              try {
-                bitsearchDomain =
-                    UrlUtils.getFastestMirrorDomain(
-                        httpClient,
-                        BitsearchSearchPattern.MIRRORS,
-                        TPB_MIRROR_RESPONSE_MS,
-                        BitsearchSearchPattern.MIRRORS.length);
-              } catch (Throwable t) {
-                LOG.warn("No Bitsearch domain answered: " + t.getMessage());
+              boolean bitsearchFound = false;
+              long delay = firstRetryMs;
+              while (true) {
+                if (tpbDomain == null) {
+                  tpbDomain = probe(httpClient, TPBMirrors.getMirrors(), TPB_MIRRORS_TO_TEST);
+                }
+                if (!bitsearchFound) {
+                  String domain = probe(httpClient, BitsearchSearchPattern.MIRRORS, 0);
+                  if (domain != null) {
+                    bitsearchDomain = domain;
+                    bitsearchFound = true;
+                  }
+                }
+                if (tpbDomain != null && bitsearchFound) {
+                  return;
+                }
+                try {
+                  Thread.sleep(delay);
+                } catch (InterruptedException e) {
+                  return;
+                }
+                delay = Math.min(delay * 2, MAX_PROBE_RETRY_MS);
               }
             },
             "search-mirror-finder");
     probe.setDaemon(true);
     probe.start();
+  }
+
+  /** The fastest of the mirrors that answer, or null when none does. */
+  private static String probe(HttpClient httpClient, String[] mirrors, int mirrorsToTest) {
+    try {
+      return UrlUtils.getFastestMirrorDomain(
+          httpClient, mirrors, TPB_MIRROR_RESPONSE_MS, mirrorsToTest);
+    } catch (Throwable t) {
+      LOG.warn("Mirror probe failed: " + t.getMessage());
+      return null;
+    }
   }
 
   /** For tests: the TPB mirror the probe would have found. */

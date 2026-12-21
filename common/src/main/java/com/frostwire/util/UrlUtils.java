@@ -241,8 +241,8 @@ public final class UrlUtils {
    * @param mirrors the candidate domains, without scheme, not empty
    * @param minResponseTimeInMs despite the name, the connect timeout of each probe in milliseconds
    * @param maxNumberOfMirrorsToTest how many mirrors to probe at most; zero or less means all
-   * @return the domain with the shortest measured time (a mirror that failed only wins when all of
-   *     them did), or {@code mirrors[0]} when the wait was interrupted
+   * @return the domain with the shortest measured time, or null when none of them answered or the
+   *     wait was interrupted
    */
   public static String getFastestMirrorDomain(
       final HttpClient httpClient,
@@ -275,15 +275,17 @@ public final class UrlUtils {
     try {
       latch.await();
     } catch (InterruptedException e) {
-      executor.shutdown();
-      return mirrors[0];
+      Thread.currentThread().interrupt();
+      return null;
     } finally {
       executor.shutdown();
     }
     // filter out all null elements from mirrorDurations
     synchronizedMirrorDurations.removeIf(Objects::isNull);
+    // A failed probe counts as ten times the longest wait: such a mirror did not answer.
+    synchronizedMirrorDurations.removeIf(m -> m.duration() >= minResponseTimeInMs * 10L);
     if (synchronizedMirrorDurations.isEmpty()) {
-      return mirrors[0];
+      return null;
     }
     if (synchronizedMirrorDurations.size() > 1) {
       synchronizedMirrorDurations.sort(
