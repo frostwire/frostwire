@@ -33,6 +33,8 @@
         <item name="actionModeStyle">@style/ActionModeStyle</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.AppCompat.Light</item>
         <item name="actionBarTheme">@style/ThemeOverlay.AppCompat.Dark.ActionBar</item>
+        <!-- text views that survive an accessibility request before their first layout (#1708) -->
+        <item name="viewInflaterClass">com.frostwire.android.gui.views.FrostWireViewInflater</item>
     </style>
 
     <style name="ActionModeStyle" parent="@style/Widget.AppCompat.ActionMode">

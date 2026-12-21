@@ -1,7 +1,11 @@
 package com.frostwire.android.gui.views;
 
 import android.content.Context;
+import android.os.Bundle;
 import android.util.AttributeSet;
+import android.view.accessibility.AccessibilityNodeInfo;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import com.frostwire.android.gui.util.UIUtils;
 
 /**
@@ -56,6 +60,25 @@ public class FWAutoCompleteTextView
       onTextPaste();
     }
     return consumed;
+  }
+
+  /**
+   * Answers an accessibility request like the superclass, except the screen position of characters
+   * while the field has no text layout, which Android 12 crashes on (frostwire/frostwire#1708, see
+   * {@link FrostWireViewInflater}).
+   *
+   * @param info the node to add the data to
+   * @param extraDataKey the key of the requested data
+   * @param arguments the arguments of the request
+   */
+  @Override
+  public void addExtraDataToAccessibilityNodeInfo(
+      @NonNull AccessibilityNodeInfo info,
+      @NonNull String extraDataKey,
+      @Nullable Bundle arguments) {
+    if (!FrostWireViewInflater.hasNoCharacterLocations(this, extraDataKey)) {
+      super.addExtraDataToAccessibilityNodeInfo(info, extraDataKey, arguments);
+    }
   }
 
   /**

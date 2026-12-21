@@ -18,6 +18,8 @@
 -keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase {
     void <init>();
 }
+# AppCompat instantiates the theme's viewInflaterClass by name (frostwire/frostwire#1708)
+-keep class com.frostwire.android.gui.views.FrostWireViewInflater { public <init>(); }
 
 
 #  VUNGLE
