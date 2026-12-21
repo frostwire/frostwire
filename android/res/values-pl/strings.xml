@@ -756,4 +756,15 @@
     <string name="i2p_log_empty">Jeszcze nic nie zapisano.</string>
     <string name="i2p_log_copy">Kopiuj</string>
     <string name="i2p_log_copied">Skopiowano dziennik I2P</string>
+    <string name="daily_data_limit">Dzienny limit danych</string>
+    <string name="daily_data_limit_summary">Wstrzymuj transfery do północy, gdy zużyją poniższą dzienną ilość</string>
+    <string name="daily_data_limit_mb">Dzienny limit w MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB dziennie, pobieranie i wysyłanie łącznie. Zużyto dziś: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Wpisz całkowitą liczbę megabajtów od 1 do 1000000</string>
+    <string name="daily_data_limit_mobile_only">Tylko w mobilnej transmisji danych</string>
+    <string name="daily_data_limit_mobile_only_summary">Ruch przez Wi-Fi nie jest liczony i nigdy nie jest zatrzymywany</string>
+    <string name="daily_data_limit_reached_title">Osiągnięto dzienny limit danych</string>
+    <string name="daily_data_limit_reached_text">Transfery zużyły dzisiejsze %1$d MB. Są wstrzymane do północy; aby kontynuować teraz, zwiększ lub wyłącz limit w Ustawieniach.</string>
+    <string name="daily_data_limit_download_not_started">Osiągnięto dzienny limit danych. Pobieranie się nie rozpoczęło; spróbuj ponownie po północy lub zwiększ limit w Ustawieniach.</string>
+    <string name="daily_data_limit_resume_after_midnight">Osiągnięto dzienny limit danych. Ten transfer zostanie wznowiony po północy lub gdy zwiększysz limit w Ustawieniach.</string>
 </resources>

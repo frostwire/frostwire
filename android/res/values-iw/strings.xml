@@ -754,4 +754,15 @@
     <string name="i2p_log_empty">עדיין לא נרשם דבר.</string>
     <string name="i2p_log_copy">העתקה</string>
     <string name="i2p_log_copied">יומן I2P הועתק</string>
+    <string name="daily_data_limit">מגבלת נתונים יומית</string>
+    <string name="daily_data_limit_summary">השהיית ההעברות עד חצות לאחר שהשתמשו בכמות היומית שלמטה</string>
+    <string name="daily_data_limit_mb">מגבלה יומית ב-MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB ביום, הורדות והעלאות יחד. נוצל היום: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">יש להזין מספר שלם של מגה-בייט בין 1 ל-1000000</string>
+    <string name="daily_data_limit_mobile_only">רק בחבילת גלישה סלולרית</string>
+    <string name="daily_data_limit_mobile_only_summary">תעבורת Wi-Fi אינה נספרת ואף פעם לא נעצרת</string>
+    <string name="daily_data_limit_reached_title">הגעת למגבלת הנתונים היומית</string>
+    <string name="daily_data_limit_reached_text">ההעברות ניצלו את %1$d ה-MB של היום. הן מושהות עד חצות; כדי להמשיך עכשיו יש להגדיל או לכבות את המגבלה בהגדרות.</string>
+    <string name="daily_data_limit_download_not_started">הגעת למגבלת הנתונים היומית. ההורדה לא התחילה; אפשר לנסות שוב אחרי חצות או להגדיל את המגבלה בהגדרות.</string>
+    <string name="daily_data_limit_resume_after_midnight">הגעת למגבלת הנתונים היומית. ההעברה הזו תמשיך אחרי חצות, או כשתגדילו את המגבלה בהגדרות.</string>
 </resources>

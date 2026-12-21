@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Belum ada apa-apa yang dilog.</string>
     <string name="i2p_log_copy">Salin</string>
     <string name="i2p_log_copied">Log I2P disalin</string>
+    <string name="daily_data_limit">Had data harian</string>
+    <string name="daily_data_limit_summary">Jeda pemindahan hingga tengah malam selepas menggunakan jumlah harian di bawah</string>
+    <string name="daily_data_limit_mb">Had harian dalam MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB sehari, muat turun dan muat naik bersama. Digunakan hari ini: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Masukkan nombor bulat megabait dari 1 hingga 1000000</string>
+    <string name="daily_data_limit_mobile_only">Hanya pada data mudah alih</string>
+    <string name="daily_data_limit_mobile_only_summary">Trafik Wi-Fi tidak dikira dan tidak pernah dihentikan</string>
+    <string name="daily_data_limit_reached_title">Had data harian dicapai</string>
+    <string name="daily_data_limit_reached_text">Pemindahan telah menggunakan %1$d MB hari ini. Ia dijeda hingga tengah malam; naikkan atau matikan had dalam Tetapan untuk meneruskan sekarang.</string>
+    <string name="daily_data_limit_download_not_started">Had data harian dicapai. Muat turun tidak bermula; cuba lagi selepas tengah malam atau naikkan had dalam Tetapan.</string>
+    <string name="daily_data_limit_resume_after_midnight">Had data harian dicapai. Pemindahan ini akan diteruskan selepas tengah malam, atau apabila anda menaikkan had dalam Tetapan.</string>
 </resources>

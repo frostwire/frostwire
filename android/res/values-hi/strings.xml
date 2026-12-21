@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">अभी तक कुछ भी लॉग नहीं हुआ।</string>
     <string name="i2p_log_copy">कॉपी करें</string>
     <string name="i2p_log_copied">I2P लॉग कॉपी हो गया</string>
+    <string name="daily_data_limit">दैनिक डेटा सीमा</string>
+    <string name="daily_data_limit_summary">नीचे दी गई दैनिक मात्रा इस्तेमाल होते ही ट्रांसफ़र आधी रात तक रोक दें</string>
+    <string name="daily_data_limit_mb">दैनिक सीमा MB में</string>
+    <string name="daily_data_limit_mb_summary">रोज़ %1$d MB, डाउनलोड और अपलोड मिलाकर। आज इस्तेमाल हुआ: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">1 से 1000000 तक मेगाबाइट की पूर्ण संख्या दर्ज करें</string>
+    <string name="daily_data_limit_mobile_only">सिर्फ़ मोबाइल डेटा पर</string>
+    <string name="daily_data_limit_mobile_only_summary">Wi-Fi ट्रैफ़िक गिना नहीं जाता और कभी रोका नहीं जाता</string>
+    <string name="daily_data_limit_reached_title">दैनिक डेटा सीमा पूरी हुई</string>
+    <string name="daily_data_limit_reached_text">ट्रांसफ़र ने आज के %1$d MB इस्तेमाल कर लिए। वे आधी रात तक रुके हैं; अभी जारी रखने के लिए सेटिंग्स में सीमा बढ़ाएँ या बंद करें।</string>
+    <string name="daily_data_limit_download_not_started">दैनिक डेटा सीमा पूरी हुई। डाउनलोड शुरू नहीं हुआ; आधी रात के बाद फिर कोशिश करें या सेटिंग्स में सीमा बढ़ाएँ।</string>
+    <string name="daily_data_limit_resume_after_midnight">दैनिक डेटा सीमा पूरी हुई। यह ट्रांसफ़र आधी रात के बाद, या सेटिंग्स में सीमा बढ़ाने पर फिर शुरू होगा।</string>
 </resources>

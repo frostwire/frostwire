@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Noch nichts protokolliert.</string>
     <string name="i2p_log_copy">Kopieren</string>
     <string name="i2p_log_copied">I2P-Protokoll kopiert</string>
+    <string name="daily_data_limit">Tägliches Datenlimit</string>
+    <string name="daily_data_limit_summary">Übertragungen bis Mitternacht pausieren, sobald sie die unten angegebene Tagesmenge verbraucht haben</string>
+    <string name="daily_data_limit_mb">Tageslimit in MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB pro Tag, Downloads und Uploads zusammen. Heute verbraucht: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Gib eine ganze Zahl an Megabyte von 1 bis 1000000 ein</string>
+    <string name="daily_data_limit_mobile_only">Nur bei mobilen Daten</string>
+    <string name="daily_data_limit_mobile_only_summary">WLAN-Verkehr wird nicht gezählt und nie gestoppt</string>
+    <string name="daily_data_limit_reached_title">Tägliches Datenlimit erreicht</string>
+    <string name="daily_data_limit_reached_text">Die Übertragungen haben die heutigen %1$d MB verbraucht. Sie sind bis Mitternacht pausiert; erhöhe das Limit oder schalte es in den Einstellungen aus, um jetzt fortzufahren.</string>
+    <string name="daily_data_limit_download_not_started">Tägliches Datenlimit erreicht. Der Download wurde nicht gestartet; versuche es nach Mitternacht erneut oder erhöhe das Limit in den Einstellungen.</string>
+    <string name="daily_data_limit_resume_after_midnight">Tägliches Datenlimit erreicht. Diese Übertragung wird nach Mitternacht fortgesetzt oder sobald du das Limit in den Einstellungen erhöhst.</string>
 </resources>

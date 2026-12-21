@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Lokissa ei ole vielä mitään.</string>
     <string name="i2p_log_copy">Kopioi</string>
     <string name="i2p_log_copied">I2P-loki kopioitu</string>
+    <string name="daily_data_limit">Päivittäinen dataraja</string>
+    <string name="daily_data_limit_summary">Keskeytä siirrot keskiyöhön asti, kun ne ovat käyttäneet alla olevan päivittäisen määrän</string>
+    <string name="daily_data_limit_mb">Päiväraja megatavuina</string>
+    <string name="daily_data_limit_mb_summary">%1$d Mt päivässä, lataukset ja lähetykset yhteensä. Käytetty tänään: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Anna kokonaisluku megatavuja väliltä 1–1000000</string>
+    <string name="daily_data_limit_mobile_only">Vain mobiilidatalla</string>
+    <string name="daily_data_limit_mobile_only_summary">Wi-Fi-liikennettä ei lasketa eikä sitä koskaan pysäytetä</string>
+    <string name="daily_data_limit_reached_title">Päivittäinen dataraja täynnä</string>
+    <string name="daily_data_limit_reached_text">Siirrot käyttivät tämän päivän %1$d Mt. Ne on keskeytetty keskiyöhön asti; nosta rajaa tai poista se käytöstä Asetuksissa jatkaaksesi heti.</string>
+    <string name="daily_data_limit_download_not_started">Päivittäinen dataraja täynnä. Lataus ei alkanut; yritä uudelleen keskiyön jälkeen tai nosta rajaa Asetuksissa.</string>
+    <string name="daily_data_limit_resume_after_midnight">Päivittäinen dataraja täynnä. Tämä siirto jatkuu keskiyön jälkeen tai kun nostat rajaa Asetuksissa.</string>
 </resources>

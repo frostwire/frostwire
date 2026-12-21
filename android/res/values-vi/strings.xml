@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Chưa có gì được ghi lại.</string>
     <string name="i2p_log_copy">Sao chép</string>
     <string name="i2p_log_copied">Đã sao chép nhật ký I2P</string>
+    <string name="daily_data_limit">Giới hạn dữ liệu hằng ngày</string>
+    <string name="daily_data_limit_summary">Tạm dừng truyền tải đến nửa đêm khi đã dùng hết lượng hằng ngày bên dưới</string>
+    <string name="daily_data_limit_mb">Giới hạn hằng ngày (MB)</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB mỗi ngày, tính cả tải xuống và tải lên. Đã dùng hôm nay: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Nhập số nguyên megabyte từ 1 đến 1000000</string>
+    <string name="daily_data_limit_mobile_only">Chỉ khi dùng dữ liệu di động</string>
+    <string name="daily_data_limit_mobile_only_summary">Lưu lượng Wi-Fi không được tính và không bao giờ bị dừng</string>
+    <string name="daily_data_limit_reached_title">Đã đạt giới hạn dữ liệu hằng ngày</string>
+    <string name="daily_data_limit_reached_text">Các lượt truyền tải đã dùng hết %1$d MB của hôm nay. Chúng tạm dừng đến nửa đêm; hãy tăng hoặc tắt giới hạn trong Cài đặt để tiếp tục ngay.</string>
+    <string name="daily_data_limit_download_not_started">Đã đạt giới hạn dữ liệu hằng ngày. Lượt tải xuống chưa bắt đầu; hãy thử lại sau nửa đêm hoặc tăng giới hạn trong Cài đặt.</string>
+    <string name="daily_data_limit_resume_after_midnight">Đã đạt giới hạn dữ liệu hằng ngày. Lượt truyền tải này sẽ tiếp tục sau nửa đêm, hoặc khi bạn tăng giới hạn trong Cài đặt.</string>
 </resources>

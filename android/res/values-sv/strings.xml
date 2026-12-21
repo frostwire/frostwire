@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Inget loggat ännu.</string>
     <string name="i2p_log_copy">Kopiera</string>
     <string name="i2p_log_copied">I2P-loggen har kopierats</string>
+    <string name="daily_data_limit">Daglig datagräns</string>
+    <string name="daily_data_limit_summary">Pausa överföringar till midnatt när de har använt den dagliga mängden nedan</string>
+    <string name="daily_data_limit_mb">Daglig gräns i MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB per dag, nedladdningar och uppladdningar tillsammans. Använt i dag: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Ange ett heltal megabyte från 1 till 1000000</string>
+    <string name="daily_data_limit_mobile_only">Bara på mobildata</string>
+    <string name="daily_data_limit_mobile_only_summary">Wi-Fi-trafik räknas inte och stoppas aldrig</string>
+    <string name="daily_data_limit_reached_title">Daglig datagräns nådd</string>
+    <string name="daily_data_limit_reached_text">Överföringarna har använt dagens %1$d MB. De är pausade till midnatt; höj eller stäng av gränsen i Inställningar för att fortsätta nu.</string>
+    <string name="daily_data_limit_download_not_started">Daglig datagräns nådd. Nedladdningen startade inte; försök igen efter midnatt eller höj gränsen i Inställningar.</string>
+    <string name="daily_data_limit_resume_after_midnight">Daglig datagräns nådd. Den här överföringen fortsätter efter midnatt, eller när du höjer gränsen i Inställningar.</string>
 </resources>

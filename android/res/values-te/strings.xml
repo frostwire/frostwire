@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">ఇంకా ఏమీ లాగ్ కాలేదు.</string>
     <string name="i2p_log_copy">కాపీ చేయండి</string>
     <string name="i2p_log_copied">I2P లాగ్ కాపీ అయింది</string>
+    <string name="daily_data_limit">రోజువారీ డేటా పరిమితి</string>
+    <string name="daily_data_limit_summary">కింద ఉన్న రోజువారీ మొత్తం వాడిన వెంటనే బదిలీలను అర్ధరాత్రి వరకు ఆపివేయండి</string>
+    <string name="daily_data_limit_mb">రోజువారీ పరిమితి MBలో</string>
+    <string name="daily_data_limit_mb_summary">రోజుకు %1$d MB, డౌన్‌లోడ్‌లు మరియు అప్‌లోడ్‌లు కలిపి. ఈ రోజు వాడినది: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">1 నుండి 1000000 వరకు మెగాబైట్ల పూర్ణ సంఖ్యను నమోదు చేయండి</string>
+    <string name="daily_data_limit_mobile_only">మొబైల్ డేటాలో మాత్రమే</string>
+    <string name="daily_data_limit_mobile_only_summary">Wi-Fi ట్రాఫిక్ లెక్కించబడదు, ఎప్పుడూ ఆపబడదు</string>
+    <string name="daily_data_limit_reached_title">రోజువారీ డేటా పరిమితి చేరుకుంది</string>
+    <string name="daily_data_limit_reached_text">బదిలీలు ఈ రోజు %1$d MB వాడాయి. అవి అర్ధరాత్రి వరకు ఆగి ఉంటాయి; ఇప్పుడే కొనసాగించడానికి సెట్టింగ్‌లలో పరిమితిని పెంచండి లేదా ఆఫ్ చేయండి.</string>
+    <string name="daily_data_limit_download_not_started">రోజువారీ డేటా పరిమితి చేరుకుంది. డౌన్‌లోడ్ ప్రారంభం కాలేదు; అర్ధరాత్రి తర్వాత మళ్లీ ప్రయత్నించండి లేదా సెట్టింగ్‌లలో పరిమితిని పెంచండి.</string>
+    <string name="daily_data_limit_resume_after_midnight">రోజువారీ డేటా పరిమితి చేరుకుంది. ఈ బదిలీ అర్ధరాత్రి తర్వాత, లేదా మీరు సెట్టింగ్‌లలో పరిమితిని పెంచినప్పుడు కొనసాగుతుంది.</string>
 </resources>

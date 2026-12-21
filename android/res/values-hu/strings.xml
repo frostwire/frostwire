@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Még nincs naplóbejegyzés.</string>
     <string name="i2p_log_copy">Másolás</string>
     <string name="i2p_log_copied">I2P napló vágólapra másolva</string>
+    <string name="daily_data_limit">Napi adatkorlát</string>
+    <string name="daily_data_limit_summary">Az átvitelek szüneteltetése éjfélig, amint felhasználták az alábbi napi mennyiséget</string>
+    <string name="daily_data_limit_mb">Napi korlát MB-ban</string>
+    <string name="daily_data_limit_mb_summary">Napi %1$d MB, letöltés és feltöltés együtt. Ma felhasználva: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Adjon meg egy egész számot 1 és 1000000 megabájt között</string>
+    <string name="daily_data_limit_mobile_only">Csak mobiladat esetén</string>
+    <string name="daily_data_limit_mobile_only_summary">A Wi-Fi-forgalom nem számít bele, és soha nem áll le</string>
+    <string name="daily_data_limit_reached_title">Elérte a napi adatkorlátot</string>
+    <string name="daily_data_limit_reached_text">Az átvitelek felhasználták a mai %1$d MB-ot. Éjfélig szünetelnek; a folytatáshoz most emelje meg vagy kapcsolja ki a korlátot a Beállításokban.</string>
+    <string name="daily_data_limit_download_not_started">Elérte a napi adatkorlátot. A letöltés nem indult el; próbálja újra éjfél után, vagy emelje meg a korlátot a Beállításokban.</string>
+    <string name="daily_data_limit_resume_after_midnight">Elérte a napi adatkorlátot. Ez az átvitel éjfél után folytatódik, vagy amikor megemeli a korlátot a Beállításokban.</string>
 </resources>

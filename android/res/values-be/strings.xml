@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Пакуль нічога не запісана.</string>
     <string name="i2p_log_copy">Капіяваць</string>
     <string name="i2p_log_copied">Журнал I2P скапіяваны</string>
+    <string name="daily_data_limit">Сутачны ліміт даных</string>
+    <string name="daily_data_limit_summary">Прыпыняць перадачы да поўначы, калі яны выкарыстаюць сутачны аб\'ём ніжэй</string>
+    <string name="daily_data_limit_mb">Сутачны ліміт у МБ</string>
+    <string name="daily_data_limit_mb_summary">%1$d МБ у суткі, спампоўкі і раздачы разам. Выкарыстана сёння: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Увядзіце цэлую колькасць мегабайтаў ад 1 да 1000000</string>
+    <string name="daily_data_limit_mobile_only">Толькі для мабільных даных</string>
+    <string name="daily_data_limit_mobile_only_summary">Трафік Wi-Fi не лічыцца і ніколі не спыняецца</string>
+    <string name="daily_data_limit_reached_title">Сутачны ліміт даных вычарпаны</string>
+    <string name="daily_data_limit_reached_text">Перадачы выкарысталі сённяшнія %1$d МБ. Яны прыпынены да поўначы; павялічце або выключыце ліміт у Наладах, каб працягнуць зараз.</string>
+    <string name="daily_data_limit_download_not_started">Сутачны ліміт даных вычарпаны. Спампоўка не пачалася; паспрабуйце пасля поўначы або павялічце ліміт у Наладах.</string>
+    <string name="daily_data_limit_resume_after_midnight">Сутачны ліміт даных вычарпаны. Гэтая перадача працягнецца пасля поўначы або калі вы павялічыце ліміт у Наладах.</string>
 </resources>

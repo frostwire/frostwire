@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">尚无日志。</string>
     <string name="i2p_log_copy">复制</string>
     <string name="i2p_log_copied">已复制 I2P 日志</string>
+    <string name="daily_data_limit">每日流量上限</string>
+    <string name="daily_data_limit_summary">传输用完下方的每日流量后，暂停至午夜</string>
+    <string name="daily_data_limit_mb">每日上限（MB）</string>
+    <string name="daily_data_limit_mb_summary">每天 %1$d MB，下载和上传合计。今日已用：%2$s</string>
+    <string name="daily_data_limit_mb_invalid">请输入 1 到 1000000 之间的整数兆字节</string>
+    <string name="daily_data_limit_mobile_only">仅限移动数据</string>
+    <string name="daily_data_limit_mobile_only_summary">不统计 Wi-Fi 流量，也绝不停止</string>
+    <string name="daily_data_limit_reached_title">已达到每日流量上限</string>
+    <string name="daily_data_limit_reached_text">传输已用完今天的 %1$d MB，将暂停至午夜；如需现在继续，请在设置中提高或关闭上限。</string>
+    <string name="daily_data_limit_download_not_started">已达到每日流量上限。下载未开始；请在午夜后重试，或在设置中提高上限。</string>
+    <string name="daily_data_limit_resume_after_midnight">已达到每日流量上限。此传输将在午夜后继续，或在您于设置中提高上限后继续。</string>
 </resources>

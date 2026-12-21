@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Zatím nic zaznamenáno.</string>
     <string name="i2p_log_copy">Kopírovat</string>
     <string name="i2p_log_copied">Protokol I2P zkopírován</string>
+    <string name="daily_data_limit">Denní limit dat</string>
+    <string name="daily_data_limit_summary">Pozastavit přenosy do půlnoci, jakmile využijí níže uvedené denní množství</string>
+    <string name="daily_data_limit_mb">Denní limit v MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB denně, stahování a odesílání dohromady. Dnes využito: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Zadejte celý počet megabajtů od 1 do 1000000</string>
+    <string name="daily_data_limit_mobile_only">Pouze na mobilních datech</string>
+    <string name="daily_data_limit_mobile_only_summary">Provoz přes Wi-Fi se nezapočítává a nikdy se nezastaví</string>
+    <string name="daily_data_limit_reached_title">Denní limit dat byl dosažen</string>
+    <string name="daily_data_limit_reached_text">Přenosy dnes využily %1$d MB. Jsou pozastaveny do půlnoci; chcete-li pokračovat hned, zvyšte nebo vypněte limit v Nastavení.</string>
+    <string name="daily_data_limit_download_not_started">Denní limit dat byl dosažen. Stahování nezačalo; zkuste to znovu po půlnoci nebo zvyšte limit v Nastavení.</string>
+    <string name="daily_data_limit_resume_after_midnight">Denní limit dat byl dosažen. Tento přenos bude pokračovat po půlnoci nebo až zvýšíte limit v Nastavení.</string>
 </resources>

@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Belum ada yang tercatat.</string>
     <string name="i2p_log_copy">Salin</string>
     <string name="i2p_log_copied">Log I2P disalin</string>
+    <string name="daily_data_limit">Batas data harian</string>
+    <string name="daily_data_limit_summary">Jeda transfer hingga tengah malam setelah memakai jumlah harian di bawah</string>
+    <string name="daily_data_limit_mb">Batas harian dalam MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB sehari, unduhan dan unggahan digabung. Terpakai hari ini: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Masukkan bilangan bulat megabyte dari 1 sampai 1000000</string>
+    <string name="daily_data_limit_mobile_only">Hanya saat memakai data seluler</string>
+    <string name="daily_data_limit_mobile_only_summary">Lalu lintas Wi-Fi tidak dihitung dan tidak pernah dihentikan</string>
+    <string name="daily_data_limit_reached_title">Batas data harian tercapai</string>
+    <string name="daily_data_limit_reached_text">Transfer sudah memakai %1$d MB hari ini. Transfer dijeda hingga tengah malam; naikkan atau matikan batas di Setelan untuk melanjutkan sekarang.</string>
+    <string name="daily_data_limit_download_not_started">Batas data harian tercapai. Unduhan tidak dimulai; coba lagi setelah tengah malam atau naikkan batas di Setelan.</string>
+    <string name="daily_data_limit_resume_after_midnight">Batas data harian tercapai. Transfer ini berlanjut setelah tengah malam, atau saat Anda menaikkan batas di Setelan.</string>
 </resources>

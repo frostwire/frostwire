@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Δεν έχει καταγραφεί τίποτα ακόμα.</string>
     <string name="i2p_log_copy">Αντιγραφή</string>
     <string name="i2p_log_copied">Το αρχείο καταγραφής I2P αντιγράφηκε</string>
+    <string name="daily_data_limit">Ημερήσιο όριο δεδομένων</string>
+    <string name="daily_data_limit_summary">Παύση των μεταφορών έως τα μεσάνυχτα μόλις χρησιμοποιήσουν την ημερήσια ποσότητα παρακάτω</string>
+    <string name="daily_data_limit_mb">Ημερήσιο όριο σε MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB την ημέρα, λήψεις και αποστολές μαζί. Χρήση σήμερα: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Εισαγάγετε έναν ακέραιο αριθμό megabyte από 1 έως 1000000</string>
+    <string name="daily_data_limit_mobile_only">Μόνο με δεδομένα κινητής</string>
+    <string name="daily_data_limit_mobile_only_summary">Η κίνηση μέσω Wi-Fi δεν μετράται και δεν σταματά ποτέ</string>
+    <string name="daily_data_limit_reached_title">Συμπληρώθηκε το ημερήσιο όριο δεδομένων</string>
+    <string name="daily_data_limit_reached_text">Οι μεταφορές χρησιμοποίησαν τα σημερινά %1$d MB. Είναι σε παύση έως τα μεσάνυχτα· αυξήστε ή απενεργοποιήστε το όριο στις Ρυθμίσεις για να συνεχίσετε τώρα.</string>
+    <string name="daily_data_limit_download_not_started">Συμπληρώθηκε το ημερήσιο όριο δεδομένων. Η λήψη δεν ξεκίνησε· δοκιμάστε ξανά μετά τα μεσάνυχτα ή αυξήστε το όριο στις Ρυθμίσεις.</string>
+    <string name="daily_data_limit_resume_after_midnight">Συμπληρώθηκε το ημερήσιο όριο δεδομένων. Αυτή η μεταφορά θα συνεχιστεί μετά τα μεσάνυχτα ή όταν αυξήσετε το όριο στις Ρυθμίσεις.</string>
 </resources>

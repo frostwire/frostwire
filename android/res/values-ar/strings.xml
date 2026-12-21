@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">لم يُسجَّل شيء بعد.</string>
     <string name="i2p_log_copy">نسخ</string>
     <string name="i2p_log_copied">تم نسخ سجل I2P</string>
+    <string name="daily_data_limit">حد البيانات اليومي</string>
+    <string name="daily_data_limit_summary">إيقاف النقل مؤقتًا حتى منتصف الليل عند استهلاك الكمية اليومية أدناه</string>
+    <string name="daily_data_limit_mb">الحد اليومي بالميغابايت</string>
+    <string name="daily_data_limit_mb_summary">%1$d ميغابايت يوميًا، للتنزيل والرفع معًا. المستخدم اليوم: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">أدخل عددًا صحيحًا من الميغابايت من 1 إلى 1000000</string>
+    <string name="daily_data_limit_mobile_only">على بيانات الجوال فقط</string>
+    <string name="daily_data_limit_mobile_only_summary">لا تُحتسب حركة Wi-Fi ولا تتوقف أبدًا</string>
+    <string name="daily_data_limit_reached_title">تم بلوغ حد البيانات اليومي</string>
+    <string name="daily_data_limit_reached_text">استهلكت عمليات النقل %1$d ميغابايت المخصصة لليوم. أُوقفت مؤقتًا حتى منتصف الليل؛ ارفع الحد أو أوقفه من الإعدادات للمتابعة الآن.</string>
+    <string name="daily_data_limit_download_not_started">تم بلوغ حد البيانات اليومي. لم يبدأ التنزيل؛ حاول مجددًا بعد منتصف الليل أو ارفع الحد من الإعدادات.</string>
+    <string name="daily_data_limit_resume_after_midnight">تم بلوغ حد البيانات اليومي. سيُستأنف هذا النقل بعد منتصف الليل، أو عند رفع الحد من الإعدادات.</string>
 </resources>

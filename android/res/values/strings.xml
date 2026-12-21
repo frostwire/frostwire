@@ -754,4 +754,15 @@
     <string name="i2p_log_empty">Nothing logged yet.</string>
     <string name="i2p_log_copy">Copy</string>
     <string name="i2p_log_copied">I2P log copied</string>
+    <string name="daily_data_limit">Daily data limit</string>
+    <string name="daily_data_limit_summary">Pause transfers until midnight once they use the daily amount below</string>
+    <string name="daily_data_limit_mb">Daily limit in MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB a day, downloads and uploads together. Used today: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Enter a whole number of megabytes from 1 to 1000000</string>
+    <string name="daily_data_limit_mobile_only">Only on mobile data</string>
+    <string name="daily_data_limit_mobile_only_summary">Wi-Fi traffic is not counted and never stopped</string>
+    <string name="daily_data_limit_reached_title">Daily data limit reached</string>
+    <string name="daily_data_limit_reached_text">Transfers used today\'s %1$d MB. They are paused until midnight; raise or turn off the limit in Settings to continue now.</string>
+    <string name="daily_data_limit_download_not_started">Daily data limit reached. The download did not start; try again after midnight or raise the limit in Settings.</string>
+    <string name="daily_data_limit_resume_after_midnight">Daily data limit reached. This transfer resumes after midnight, or when you raise the limit in Settings.</string>
 </resources>

@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Все още няма записи.</string>
     <string name="i2p_log_copy">Копиране</string>
     <string name="i2p_log_copied">Журналът на I2P е копиран</string>
+    <string name="daily_data_limit">Дневен лимит на данните</string>
+    <string name="daily_data_limit_summary">Паузиране на трансферите до полунощ, щом използват дневното количество по-долу</string>
+    <string name="daily_data_limit_mb">Дневен лимит в MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB на ден, изтегляния и качвания заедно. Използвани днес: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Въведете цяло число мегабайти от 1 до 1000000</string>
+    <string name="daily_data_limit_mobile_only">Само при мобилни данни</string>
+    <string name="daily_data_limit_mobile_only_summary">Трафикът през Wi-Fi не се отчита и никога не се спира</string>
+    <string name="daily_data_limit_reached_title">Дневният лимит на данните е достигнат</string>
+    <string name="daily_data_limit_reached_text">Трансферите използваха днешните %1$d MB. Те са на пауза до полунощ; увеличете или изключете лимита в Настройки, за да продължите сега.</string>
+    <string name="daily_data_limit_download_not_started">Дневният лимит на данните е достигнат. Изтеглянето не започна; опитайте отново след полунощ или увеличете лимита в Настройки.</string>
+    <string name="daily_data_limit_resume_after_midnight">Дневният лимит на данните е достигнат. Този трансфер ще продължи след полунощ или когато увеличите лимита в Настройки.</string>
 </resources>

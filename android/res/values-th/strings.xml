@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">ยังไม่มีการบันทึก</string>
     <string name="i2p_log_copy">คัดลอก</string>
     <string name="i2p_log_copied">คัดลอกบันทึก I2P แล้ว</string>
+    <string name="daily_data_limit">ขีดจำกัดข้อมูลรายวัน</string>
+    <string name="daily_data_limit_summary">หยุดการถ่ายโอนชั่วคราวจนถึงเที่ยงคืนเมื่อใช้ปริมาณรายวันด้านล่างครบแล้ว</string>
+    <string name="daily_data_limit_mb">ขีดจำกัดรายวันเป็น MB</string>
+    <string name="daily_data_limit_mb_summary">วันละ %1$d MB รวมการดาวน์โหลดและอัปโหลด ใช้ไปวันนี้: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">ป้อนจำนวนเมกะไบต์เป็นจำนวนเต็มตั้งแต่ 1 ถึง 1000000</string>
+    <string name="daily_data_limit_mobile_only">เฉพาะเมื่อใช้ข้อมูลมือถือ</string>
+    <string name="daily_data_limit_mobile_only_summary">ไม่นับการรับส่งข้อมูลผ่าน Wi-Fi และไม่หยุดเลย</string>
+    <string name="daily_data_limit_reached_title">ถึงขีดจำกัดข้อมูลรายวันแล้ว</string>
+    <string name="daily_data_limit_reached_text">การถ่ายโอนใช้ %1$d MB ของวันนี้ครบแล้ว และหยุดชั่วคราวจนถึงเที่ยงคืน หากต้องการดำเนินการต่อตอนนี้ ให้เพิ่มหรือปิดขีดจำกัดในการตั้งค่า</string>
+    <string name="daily_data_limit_download_not_started">ถึงขีดจำกัดข้อมูลรายวันแล้ว การดาวน์โหลดไม่ได้เริ่ม ลองอีกครั้งหลังเที่ยงคืนหรือเพิ่มขีดจำกัดในการตั้งค่า</string>
+    <string name="daily_data_limit_resume_after_midnight">ถึงขีดจำกัดข้อมูลรายวันแล้ว การถ่ายโอนนี้จะดำเนินต่อหลังเที่ยงคืน หรือเมื่อคุณเพิ่มขีดจำกัดในการตั้งค่า</string>
 </resources>

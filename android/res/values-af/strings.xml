@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Nog niks aangeteken nie.</string>
     <string name="i2p_log_copy">Kopieer</string>
     <string name="i2p_log_copied">I2P-logboek gekopieer</string>
+    <string name="daily_data_limit">Daaglikse datalimiet</string>
+    <string name="daily_data_limit_summary">Pouseer oordragte tot middernag sodra hulle die daaglikse hoeveelheid hieronder gebruik</string>
+    <string name="daily_data_limit_mb">Daaglikse limiet in MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB per dag, aflaaie en oplaaie saam. Vandag gebruik: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Voer \'n heelgetal megagrepe van 1 tot 1000000 in</string>
+    <string name="daily_data_limit_mobile_only">Net op mobiele data</string>
+    <string name="daily_data_limit_mobile_only_summary">Wi-Fi-verkeer word nie getel nie en nooit gestop nie</string>
+    <string name="daily_data_limit_reached_title">Daaglikse datalimiet bereik</string>
+    <string name="daily_data_limit_reached_text">Oordragte het vandag se %1$d MB gebruik. Hulle is gepouseer tot middernag; verhoog of skakel die limiet in Instellings af om nou voort te gaan.</string>
+    <string name="daily_data_limit_download_not_started">Daaglikse datalimiet bereik. Die aflaai het nie begin nie; probeer weer na middernag of verhoog die limiet in Instellings.</string>
+    <string name="daily_data_limit_resume_after_midnight">Daaglikse datalimiet bereik. Hierdie oordrag gaan voort na middernag, of wanneer jy die limiet in Instellings verhoog.</string>
 </resources>

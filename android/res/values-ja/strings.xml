@@ -754,4 +754,15 @@
     <string name="i2p_log_empty">まだ何も記録されていません。</string>
     <string name="i2p_log_copy">コピー</string>
     <string name="i2p_log_copied">I2P ログをコピーしました</string>
+    <string name="daily_data_limit">1 日のデータ上限</string>
+    <string name="daily_data_limit_summary">下の 1 日分の量を使ったら、転送を深夜 0 時まで一時停止します</string>
+    <string name="daily_data_limit_mb">1 日の上限 (MB)</string>
+    <string name="daily_data_limit_mb_summary">1 日 %1$d MB (ダウンロードとアップロードの合計)。今日の使用量: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">1 から 1000000 までのメガバイト数を整数で入力してください</string>
+    <string name="daily_data_limit_mobile_only">モバイルデータ通信時のみ</string>
+    <string name="daily_data_limit_mobile_only_summary">Wi-Fi の通信量は数えず、停止もしません</string>
+    <string name="daily_data_limit_reached_title">1 日のデータ上限に達しました</string>
+    <string name="daily_data_limit_reached_text">転送が今日の %1$d MB を使い切りました。深夜 0 時まで一時停止します。今すぐ続けるには設定で上限を上げるかオフにしてください。</string>
+    <string name="daily_data_limit_download_not_started">1 日のデータ上限に達しました。ダウンロードは開始されませんでした。深夜 0 時以降にもう一度試すか、設定で上限を上げてください。</string>
+    <string name="daily_data_limit_resume_after_midnight">1 日のデータ上限に達しました。この転送は深夜 0 時以降、または設定で上限を上げたときに再開します。</string>
 </resources>

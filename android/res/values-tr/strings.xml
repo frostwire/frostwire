@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Henüz bir şey kaydedilmedi.</string>
     <string name="i2p_log_copy">Kopyala</string>
     <string name="i2p_log_copied">I2P günlüğü kopyalandı</string>
+    <string name="daily_data_limit">Günlük veri sınırı</string>
+    <string name="daily_data_limit_summary">Aşağıdaki günlük miktarı kullandıklarında aktarımları gece yarısına kadar duraklat</string>
+    <string name="daily_data_limit_mb">MB cinsinden günlük sınır</string>
+    <string name="daily_data_limit_mb_summary">Günde %1$d MB, indirme ve yükleme birlikte. Bugün kullanılan: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">1 ile 1000000 arasında tam sayı olarak megabayt girin</string>
+    <string name="daily_data_limit_mobile_only">Yalnızca mobil veride</string>
+    <string name="daily_data_limit_mobile_only_summary">Wi-Fi trafiği sayılmaz ve hiçbir zaman durdurulmaz</string>
+    <string name="daily_data_limit_reached_title">Günlük veri sınırına ulaşıldı</string>
+    <string name="daily_data_limit_reached_text">Aktarımlar bugünün %1$d MB\'ını kullandı. Gece yarısına kadar duraklatıldılar; şimdi devam etmek için Ayarlar\'dan sınırı yükseltin veya kapatın.</string>
+    <string name="daily_data_limit_download_not_started">Günlük veri sınırına ulaşıldı. İndirme başlamadı; gece yarısından sonra yeniden deneyin veya Ayarlar\'dan sınırı yükseltin.</string>
+    <string name="daily_data_limit_resume_after_midnight">Günlük veri sınırına ulaşıldı. Bu aktarım gece yarısından sonra ya da Ayarlar\'dan sınırı yükselttiğinizde devam eder.</string>
 </resources>

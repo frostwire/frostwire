@@ -754,4 +754,15 @@
     <string name="i2p_log_empty">Пока ничего не записано.</string>
     <string name="i2p_log_copy">Копировать</string>
     <string name="i2p_log_copied">Журнал I2P скопирован</string>
+    <string name="daily_data_limit">Суточный лимит данных</string>
+    <string name="daily_data_limit_summary">Приостанавливать передачи до полуночи, когда они израсходуют суточный объём ниже</string>
+    <string name="daily_data_limit_mb">Суточный лимит в МБ</string>
+    <string name="daily_data_limit_mb_summary">%1$d МБ в сутки, загрузки и раздачи вместе. Израсходовано сегодня: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Введите целое число мегабайт от 1 до 1000000</string>
+    <string name="daily_data_limit_mobile_only">Только для мобильных данных</string>
+    <string name="daily_data_limit_mobile_only_summary">Трафик Wi-Fi не учитывается и никогда не останавливается</string>
+    <string name="daily_data_limit_reached_title">Суточный лимит данных исчерпан</string>
+    <string name="daily_data_limit_reached_text">Передачи израсходовали сегодняшние %1$d МБ. Они приостановлены до полуночи; увеличьте или отключите лимит в Настройках, чтобы продолжить сейчас.</string>
+    <string name="daily_data_limit_download_not_started">Суточный лимит данных исчерпан. Загрузка не началась; попробуйте после полуночи или увеличьте лимит в Настройках.</string>
+    <string name="daily_data_limit_resume_after_midnight">Суточный лимит данных исчерпан. Эта передача продолжится после полуночи или когда вы увеличите лимит в Настройках.</string>
 </resources>

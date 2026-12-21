@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Još ništa nije zapisano.</string>
     <string name="i2p_log_copy">Kopiraj</string>
     <string name="i2p_log_copied">I2P zapisnik je kopiran</string>
+    <string name="daily_data_limit">Dnevno ograničenje podataka</string>
+    <string name="daily_data_limit_summary">Pauziraj prijenose do ponoći kada potroše dnevnu količinu navedenu ispod</string>
+    <string name="daily_data_limit_mb">Dnevno ograničenje u MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB dnevno, preuzimanja i slanja zajedno. Potrošeno danas: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Unesite cijeli broj megabajta od 1 do 1000000</string>
+    <string name="daily_data_limit_mobile_only">Samo na mobilnim podacima</string>
+    <string name="daily_data_limit_mobile_only_summary">Promet preko Wi-Fi mreže ne broji se i nikad se ne zaustavlja</string>
+    <string name="daily_data_limit_reached_title">Dosegnuto dnevno ograničenje podataka</string>
+    <string name="daily_data_limit_reached_text">Prijenosi su potrošili današnjih %1$d MB. Pauzirani su do ponoći; povećajte ili isključite ograničenje u Postavkama da biste odmah nastavili.</string>
+    <string name="daily_data_limit_download_not_started">Dosegnuto dnevno ograničenje podataka. Preuzimanje nije započelo; pokušajte ponovno nakon ponoći ili povećajte ograničenje u Postavkama.</string>
+    <string name="daily_data_limit_resume_after_midnight">Dosegnuto dnevno ograničenje podataka. Ovaj prijenos nastavit će se nakon ponoći ili kada povećate ograničenje u Postavkama.</string>
 </resources>

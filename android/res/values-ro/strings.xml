@@ -753,4 +753,15 @@
     <string name="i2p_log_empty">Nimic înregistrat încă.</string>
     <string name="i2p_log_copy">Copiază</string>
     <string name="i2p_log_copied">Jurnalul I2P a fost copiat</string>
+    <string name="daily_data_limit">Limită zilnică de date</string>
+    <string name="daily_data_limit_summary">Întrerupe transferurile până la miezul nopții după ce folosesc cantitatea zilnică de mai jos</string>
+    <string name="daily_data_limit_mb">Limita zilnică în MB</string>
+    <string name="daily_data_limit_mb_summary">%1$d MB pe zi, descărcări și încărcări împreună. Folosit azi: %2$s</string>
+    <string name="daily_data_limit_mb_invalid">Introdu un număr întreg de megaocteți între 1 și 1000000</string>
+    <string name="daily_data_limit_mobile_only">Doar pe datele mobile</string>
+    <string name="daily_data_limit_mobile_only_summary">Traficul prin Wi-Fi nu se numără și nu este oprit niciodată</string>
+    <string name="daily_data_limit_reached_title">Limita zilnică de date a fost atinsă</string>
+    <string name="daily_data_limit_reached_text">Transferurile au folosit cei %1$d MB de azi. Sunt întrerupte până la miezul nopții; mărește sau dezactivează limita din Setări pentru a continua acum.</string>
+    <string name="daily_data_limit_download_not_started">Limita zilnică de date a fost atinsă. Descărcarea nu a pornit; încearcă din nou după miezul nopții sau mărește limita din Setări.</string>
+    <string name="daily_data_limit_resume_after_midnight">Limita zilnică de date a fost atinsă. Acest transfer continuă după miezul nopții sau când mărești limita din Setări.</string>
 </resources>
