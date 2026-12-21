@@ -22,6 +22,7 @@ package com.frostwire.android.gui.views;
 import android.content.Context;
 import android.view.View;
 import com.andrew.apollo.utils.MusicUtils;
+import com.frostwire.android.R;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTDownloadItem;
@@ -51,13 +52,19 @@ public final class OpenTransferFileClickListener extends ClickAdapter<Context> {
           SystemUtils.HandlerThreadName.HIGH_PRIORITY,
           () -> {
             File file = playableFile(item);
-            if (file != null) {
+            String missing = file == null ? missingFileName(item) : null;
+            if (file != null || missing != null) {
               SystemUtils.postToUIThread(
                   () -> {
                     View current = button.get();
                     Context owner = ownerRef.get();
                     if (owner != null && current != null && current.getTag() == item) {
-                      open(owner, file);
+                      if (file != null) {
+                        open(owner, file);
+                      } else {
+                        UIUtils.showShortMessage(
+                            owner, R.string.cant_open_file_does_not_exist, missing);
+                      }
                     }
                   });
             }
@@ -76,6 +83,18 @@ public final class OpenTransferFileClickListener extends ClickAdapter<Context> {
       }
     }
     return null;
+  }
+
+  /**
+   * The name of the item's file when it is not on disk (deleted from the phone, or never written),
+   * so a tap can say why nothing opens; null when the file exists and is only not far enough along.
+   */
+  private static String missingFileName(TransferItem item) {
+    File file = item.getFile();
+    if (file == null) {
+      return item.getName();
+    }
+    return file.exists() ? null : file.getName();
   }
 
   private static void open(Context context, File file) {

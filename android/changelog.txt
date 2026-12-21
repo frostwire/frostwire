@@ -3,6 +3,7 @@ FrostWire 3.3.2 build 784 UNRELEASED
   - fix:A torrent that both a search engine and a FrostWire peer found is listed once, as the peer's copy, so downloading it endorses that peer when it finishes
   - fix:Keep the transfer menu responsive when starting or stopping seeding for an existing torrent
   - fix:the app no longer crashes on Android 12 when an accessibility service, such as a screen reader, asks where the letters of a text are on screen just after that text changed and before it is drawn again (#1708)
+  - fix:In a transfer's Files tab, tapping a file opens it, the same as its play button, and a file that is no longer on the phone says so instead of doing nothing; the file type icon is as bright as the file name, so it is easy to see in dark mode
   - update:jlibtorrent 2.1.3.5 brings libtorrent's latest security hardening (SSL torrents, SOCKS5, UDP trackers, DHT), looks up I2P peers only when connecting, and fixes hybrid torrents that failed after a piece failed twice
   - update:Firebase Crashlytics 21.1.1 and Firebase Sessions 4.0.3: Sessions no longer loads its storage library on the main thread, which could freeze app startup on slow phones, and Crashlytics no longer crashes the app at every launch after it receives bad settings (#1707)
   - change:the side menu of the main screen uses Android's standard drawer again: the safety net added while the search screen crash fixed in 3.2.3 was unexplained is gone, so a new layout error reaches our crash reports instead of being hidden (#1405)

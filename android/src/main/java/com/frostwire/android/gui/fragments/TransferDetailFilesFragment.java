@@ -220,6 +220,8 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
         initComponents();
       }
       long generation = ++bindingGeneration;
+      // A tap on the row opens the file (or says why it can't), see initComponents.
+      itemView.setTag(transferItem);
       if (fileNameTextView != null) {
         fileNameTextView.setText(transferItem.getName());
       }
@@ -304,10 +306,12 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
           itemView.findViewById(R.id.fragment_transfer_detail_files_file_download_size);
       playButtonImageView =
           itemView.findViewById(R.id.fragment_transfer_detail_files_file_play_icon);
+      OpenTransferFileClickListener open = new OpenTransferFileClickListener(itemView.getContext());
       if (playButtonImageView != null) {
-        playButtonImageView.setOnClickListener(
-            new OpenTransferFileClickListener(itemView.getContext()));
+        playButtonImageView.setOnClickListener(open);
       }
+      // Opening the file is the only thing to do with it, so the whole row does it.
+      itemView.setOnClickListener(open);
     }
   }
 

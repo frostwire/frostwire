@@ -10,6 +10,7 @@ package com.frostwire.android.gui.fragments;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
@@ -20,10 +21,14 @@ import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.content.Context;
 import android.os.Looper;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
@@ -41,6 +46,7 @@ import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowToast;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
@@ -366,5 +372,63 @@ public class TransferDetailFilesFragmentTest {
     assertTrue(
         "only the rows on screen are bound",
         recycler(fragment).getChildCount() < 100 && recycler(fragment).getChildCount() > 0);
+  }
+
+  private static View firstRow(TransferDetailFilesFragment fragment, List<TransferItem> items)
+      throws Exception {
+    fragment.bindToTransfer(download(HASH, items));
+    shadowOf(Looper.getMainLooper()).idle();
+    FragmentTestHost.settleUntil(() -> count(fragment) == items.size());
+    layout(recycler(fragment));
+    shadowOf(Looper.getMainLooper()).idle();
+    return recycler(fragment).getChildAt(0);
+  }
+
+  /** Opening the file is the only thing to do with it, so a tap anywhere on its row does it. */
+  @Test
+  public void tappingACompleteFilesRowOpensIt() throws Exception {
+    List<TransferItem> items = new ArrayList<>();
+    items.add(item("report.pdf", 100, true));
+    File file = items.get(0).getFile();
+    View row = firstRow(launch(), items);
+    try (MockedStatic<UIUtils> ui = mockStatic(UIUtils.class, CALLS_REAL_METHODS)) {
+      ui.when(() -> UIUtils.openFile(any(Context.class), any(File.class))).thenReturn(true);
+      row.performClick();
+      shadowOf(Looper.getMainLooper()).idle();
+      ui.verify(() -> UIUtils.openFile(any(Context.class), eq(file)));
+    }
+  }
+
+  /**
+   * A file that was deleted from the phone (or never written) cannot be opened: the tap says so
+   * instead of doing nothing.
+   */
+  @Test
+  public void tappingARowWhoseFileIsGoneSaysSo() throws Exception {
+    List<TransferItem> items = new ArrayList<>();
+    items.add(item("gone.webm", 0, false));
+    TransferDetailFilesFragment fragment = launch();
+    View row = firstRow(fragment, items);
+    row.performClick();
+    shadowOf(Looper.getMainLooper()).idle();
+    assertEquals(
+        fragment.getString(R.string.cant_open_file_does_not_exist, "gone.webm"),
+        ShadowToast.getTextOfLatestToast());
+  }
+
+  /** The file type icon was tinted the dimmer icon gray (#B1B1B1 on black in dark mode). */
+  @Test
+  @Config(qualifiers = "night")
+  public void theFileIconIsAsBrightAsTheFileNameInDarkMode() throws Exception {
+    List<TransferItem> items = new ArrayList<>();
+    items.add(item("set.webm", 0, false));
+    TransferDetailFilesFragment fragment = launch();
+    View row = firstRow(fragment, items);
+    ImageView icon = row.findViewById(R.id.fragment_transfer_detail_files_file_type_icon);
+    TextView name = row.findViewById(R.id.fragment_transfer_detail_files_file_name);
+    int expected = ContextCompat.getColor(fragment.requireContext(), R.color.app_text_primary);
+    assertEquals(0xFFF2F2F2, expected);
+    assertEquals(expected, name.getCurrentTextColor());
+    assertEquals(expected, ImageViewCompat.getImageTintList(icon).getDefaultColor());
   }
 }
