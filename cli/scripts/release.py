@@ -303,6 +303,11 @@ def featured_media(version, slug):
     return int(media["ID"])
 
 
+def tools_dir():
+    """The frostwire-tools checkout (Windows signing helper, blog-x-share)."""
+    return Path(os.getenv("FROSTWIRE_TOOLS_DIR", Path.home() / "workspace/frostwire-tools"))
+
+
 def wordpress(version, title, blog):
     slug = "frostwire-cli-" + version.replace(".", "-")
     try:
@@ -322,6 +327,8 @@ def wordpress(version, title, blog):
     require(post["URL"].startswith("https://blog.frostwire.com/"), "Unexpected WordPress site")
     run("curl", "-fsSL", "-o", os.devnull, post["URL"])
     run("curl", "-fsSL", "-o", os.devnull, post["featured_image"])
+    # Every blog.frostwire.com post carries frostclick's "Post to X" buttons; reruns replace them.
+    run(str(tools_dir() / "bin/blog-x-share"), "post", str(int(post["ID"])), "--apply")
     print(post["URL"])
 
 
@@ -359,9 +366,10 @@ def preflight(skip_blog):
     if not skip_blog:
         require(wp("")["ID"] == 2359367, "Check WordPress site access")
         wp("media/?number=1&fields=ID")
-    tools = Path(os.getenv("FROSTWIRE_TOOLS_DIR", Path.home() / "workspace/frostwire-tools"))
+    tools = tools_dir()
     require((tools / "installer_builders/windows/clean-installer-jdk/release.py").is_file(),
             "Missing Windows signing helper in frostwire-tools")
+    require(skip_blog or (tools / "bin/blog-x-share").is_file(), "Missing bin/blog-x-share in frostwire-tools")
     for tool in ("php", "jq", "jsign", "cargo", "gh", "ssh", "codesign"):
         require(shutil.which(tool), f"Missing {tool}")
     run("xcrun", "notarytool", "history", "--keychain-profile",

@@ -98,7 +98,7 @@ class ReleaseTest(unittest.TestCase):
     @patch.object(release, "run")
     @patch.object(release, "featured_media", return_value=42)
     def test_blog_post_is_published_once(self, media, command, request):
-        post = dict(featured_image="https://example.org/cover.png", post_thumbnail={"ID": 42}, status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="https://blog.frostwire.com/example")
+        post = dict(ID=7, featured_image="https://example.org/cover.png", post_thumbnail={"ID": 42}, status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="https://blog.frostwire.com/example")
         request.side_effect = [HTTPError("test", 404, "missing", {}, io.BytesIO(b'{"error":"unknown_post"}')),
                                io.BytesIO(json.dumps(post).encode()), io.BytesIO(json.dumps(post).encode())]
         for _ in range(2):
@@ -109,6 +109,8 @@ class ReleaseTest(unittest.TestCase):
         media.assert_called_once()
         self.assertEqual(["42"], parse_qs(calls[1].data.decode())["featured_image"])
         self.assertEqual(release.POSTS + "new", calls[1].full_url)
+        buttons = [c.args for c in command.call_args_list if c.args[0].endswith("bin/blog-x-share")]
+        self.assertEqual([("post", "7", "--apply")] * 2, [args[1:] for args in buttons])
 
     @patch("scripts.release.run")
     def test_website_deploys_only_cli_version_after_tests(self, command):
