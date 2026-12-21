@@ -471,6 +471,10 @@
 
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">Bitsearchを使用する</string>
+    <string name="use_therarbg">TheRARBGを使用する</string>
+    <string name="use_torrentdownload">TorrentDownloadを使用する</string>
+    <string name="use_yts">YTSを使用する</string>
+    <string name="use_linuxtracker">LinuxTrackerを使用する</string>
     <string name="dummy_title" translatable="false">[Title]</string>
     <string name="dummy_subtitle" translatable="false">[Subtitle]</string>
     <string name="dummy_status" translatable="false">[Status]</string>

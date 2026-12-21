@@ -407,6 +407,33 @@ public final class Constants {
    */
   public static final String PREF_KEY_SEARCH_USE_BITSEARCH = "frostwire.prefs.search.use_bitsearch";
 
+  /**
+   * Boolean preference, default true: whether FrostWire searches TheRARBG. Read by {@code
+   * AndroidSearchEngineAdapter}.
+   */
+  public static final String PREF_KEY_SEARCH_USE_THERARBG = "frostwire.prefs.search.use_therarbg";
+
+  /**
+   * Boolean preference, default true: whether the TorrentDownload search engine is enabled. Read by
+   * {@code AndroidSearchEngineAdapter}. Not the same site as the removed TorrentDownloads engine of
+   * {@link #PREF_KEY_SEARCH_USE_TORRENTDOWNLOADS}.
+   */
+  public static final String PREF_KEY_SEARCH_USE_TORRENTDOWNLOAD =
+      "frostwire.prefs.search.use_torrentdownload";
+
+  /**
+   * Boolean preference, default true: whether the YTS search engine is enabled. Read by {@code
+   * AndroidSearchEngineAdapter}.
+   */
+  public static final String PREF_KEY_SEARCH_USE_YTS = "frostwire.prefs.search.use_yts";
+
+  /**
+   * Boolean preference, default true: whether the LinuxTracker search engine is enabled. Read by
+   * {@code AndroidSearchEngineAdapter}.
+   */
+  public static final String PREF_KEY_SEARCH_USE_LINUXTRACKER =
+      "frostwire.prefs.search.use_linuxtracker";
+
   /** Preference key must match settings_search_engines.xml (use_bt_digg). */
   public static final String PREF_KEY_SEARCH_USE_BTDIGG = "frostwire.prefs.search.use_bt_digg";
 

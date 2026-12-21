@@ -473,6 +473,10 @@
     <string name="no_browser_found">इस लिंक को खोलने के लिए कोई ब्राउज़र नहीं मिला.</string>
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">उपयोग Bitsearch</string>
+    <string name="use_therarbg">उपयोग TheRARBG</string>
+    <string name="use_torrentdownload">उपयोग TorrentDownload</string>
+    <string name="use_yts">उपयोग YTS</string>
+    <string name="use_linuxtracker">उपयोग LinuxTracker</string>
     <string name="dummy_title" translatable="false">[Title]</string>
     <string name="dummy_subtitle" translatable="false">[Subtitle]</string>
     <string name="dummy_status" translatable="false">[Status]</string>

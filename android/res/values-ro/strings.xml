@@ -470,6 +470,10 @@
 
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">Utilizați Bitsearch</string>
+    <string name="use_therarbg">Utilizați TheRARBG</string>
+    <string name="use_torrentdownload">Utilizați TorrentDownload</string>
+    <string name="use_yts">Utilizați YTS</string>
+    <string name="use_linuxtracker">Utilizați LinuxTracker</string>
     <string name="dummy_title" translatable="false">[Title]</string>
     <string name="dummy_subtitle" translatable="false">[Subtitle]</string>
     <string name="dummy_status" translatable="false">[Status]</string>

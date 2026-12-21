@@ -86,13 +86,18 @@ public class AndroidStringResourceParityTest {
   }
 
   // Strings that are legitimately identical to English in some languages: a format string with no
-  // words, and "N torrents" or "N bytes" where the language uses the same word.
+  // words, "N torrents" or "N bytes" where the language uses the same word, and "Use <engine>"
+  // where the language says "use" the same way (Portuguese "Use").
   private static final Set<String> MAY_MATCH_ENGLISH =
       new HashSet<>(
           java.util.Arrays.asList(
               "distributed_peers_row",
               "distributed_identity_shared_torrents",
               "use_bitsearch",
+              "use_therarbg",
+              "use_torrentdownload",
+              "use_yts",
+              "use_linuxtracker",
               "transfer_detail_piece_size_bytes"));
 
   private static final Pattern STRING_VALUE_PATTERN =

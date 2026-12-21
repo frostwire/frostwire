@@ -473,6 +473,10 @@
 
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">使用 Bitsearch</string>
+    <string name="use_therarbg">使用 TheRARBG</string>
+    <string name="use_torrentdownload">使用 TorrentDownload</string>
+    <string name="use_yts">使用 YTS</string>
+    <string name="use_linuxtracker">使用 LinuxTracker</string>
     <string name="dummy_title" translatable="false">[Title]</string>
     <string name="dummy_subtitle" translatable="false">[Subtitle]</string>
     <string name="dummy_status" translatable="false">[Status]</string>

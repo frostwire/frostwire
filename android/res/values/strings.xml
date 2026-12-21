@@ -111,6 +111,10 @@
 
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">Use Bitsearch</string>
+    <string name="use_therarbg">Use TheRARBG</string>
+    <string name="use_torrentdownload">Use TorrentDownload</string>
+    <string name="use_yts">Use YTS</string>
+    <string name="use_linuxtracker">Use LinuxTracker</string>
     <string name="use_magnet_summary">Magnet based, works only on Wi-Fi</string>
     <string name="ringtone_not_set">Ringtone could not be set</string>
     <string name="search">Search</string>

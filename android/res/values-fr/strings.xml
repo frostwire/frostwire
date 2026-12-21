@@ -486,6 +486,10 @@
     <string name="no_browser_found">Aucun navigateur trouvé pour ouvrir ce lien.</string>
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">Utilisez Bitsearch</string>
+    <string name="use_therarbg">Utilisez TheRARBG</string>
+    <string name="use_torrentdownload">Utilisez TorrentDownload</string>
+    <string name="use_yts">Utilisez YTS</string>
+    <string name="use_linuxtracker">Utilisez LinuxTracker</string>
     <string name="dummy_title" translatable="false">[Title]</string>
     <string name="dummy_subtitle" translatable="false">[Subtitle]</string>
     <string name="dummy_status" translatable="false">[Status]</string>

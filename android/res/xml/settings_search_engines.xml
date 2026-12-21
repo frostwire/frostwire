@@ -79,6 +79,26 @@
         android:title="@string/use_apibay"
         android:defaultValue="true" />
     <CheckBoxPreference
+        android:key="frostwire.prefs.search.use_therarbg"
+        android:layout="@layout/view_preference_search_engine"
+        android:title="@string/use_therarbg"
+        android:defaultValue="true" />
+    <CheckBoxPreference
+        android:key="frostwire.prefs.search.use_torrentdownload"
+        android:layout="@layout/view_preference_search_engine"
+        android:title="@string/use_torrentdownload"
+        android:defaultValue="true" />
+    <CheckBoxPreference
+        android:key="frostwire.prefs.search.use_yts"
+        android:layout="@layout/view_preference_search_engine"
+        android:title="@string/use_yts"
+        android:defaultValue="true" />
+    <CheckBoxPreference
+        android:key="frostwire.prefs.search.use_linuxtracker"
+        android:layout="@layout/view_preference_search_engine"
+        android:title="@string/use_linuxtracker"
+        android:defaultValue="true" />
+    <CheckBoxPreference
         android:key="frostwire.prefs.search.use_nyaa"
         android:layout="@layout/view_preference_search_engine"
         android:title="@string/use_nyaa"

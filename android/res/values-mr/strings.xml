@@ -470,6 +470,10 @@
 
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">Bitsearch वापरा</string>
+    <string name="use_therarbg">TheRARBG वापरा</string>
+    <string name="use_torrentdownload">TorrentDownload वापरा</string>
+    <string name="use_yts">YTS वापरा</string>
+    <string name="use_linuxtracker">LinuxTracker वापरा</string>
     <string name="dummy_title" translatable="false">[Title]</string>
     <string name="dummy_subtitle" translatable="false">[Subtitle]</string>
     <string name="dummy_status" translatable="false">[Status]</string>

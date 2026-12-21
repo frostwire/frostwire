@@ -470,6 +470,10 @@
 
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">Brug Bitsearch</string>
+    <string name="use_therarbg">Brug TheRARBG</string>
+    <string name="use_torrentdownload">Brug TorrentDownload</string>
+    <string name="use_yts">Brug YTS</string>
+    <string name="use_linuxtracker">Brug LinuxTracker</string>
     <string name="dummy_title" translatable="false">[Title]</string>
     <string name="dummy_subtitle" translatable="false">[Subtitle]</string>
     <string name="dummy_status" translatable="false">[Status]</string>

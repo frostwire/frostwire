@@ -570,6 +570,10 @@
     <string name="no_browser_found">Не найден браузер, позволяющий открыть эту ссылку.</string>
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">Использовать Bitsearch</string>
+    <string name="use_therarbg">Использовать TheRARBG</string>
+    <string name="use_torrentdownload">Использовать TorrentDownload</string>
+    <string name="use_yts">Использовать YTS</string>
+    <string name="use_linuxtracker">Использовать LinuxTracker</string>
     <string name="advanced_bittorrent_settings">Расширенный BitTorrent</string>
     <string name="allow_multiple_connections_per_pid">Разрешить несколько соединений с одним и тем же идентификатором узла</string>
     <string name="allow_multiple_connections_per_pid_summary">Используйте только для частных трекеров, CGNAT или других специальных сетевых настроек</string>

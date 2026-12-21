@@ -19,8 +19,17 @@ import static org.mockito.Mockito.when;
 
 import android.app.Application;
 import com.frostwire.android.core.ConfigurationManager;
+import com.frostwire.android.core.ConfigurationRepository;
+import com.frostwire.android.core.Constants;
 import com.frostwire.search.engines.SearchEngineID;
 import com.frostwire.search.engines.TellurideSearchFactory;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
@@ -84,5 +93,35 @@ public class AndroidSearchEngineAdapterSettingsTest {
     TellurideSearchFactory factory = mock(TellurideSearchFactory.class);
     adapter.telluride(factory);
     assertSame(factory, adapter.telluride());
+  }
+
+  @Test
+  public void theNewTorrentEnginesHaveTheirOwnSwitchesOnByDefault() throws Exception {
+    Map<SearchEngineID, String> keys = new LinkedHashMap<>();
+    keys.put(SearchEngineID.THERARBG_ID, "frostwire.prefs.search.use_therarbg");
+    keys.put(SearchEngineID.TORRENTDOWNLOAD_ID, "frostwire.prefs.search.use_torrentdownload");
+    keys.put(SearchEngineID.YTS_ID, "frostwire.prefs.search.use_yts");
+    keys.put(SearchEngineID.LINUXTRACKER_ID, "frostwire.prefs.search.use_linuxtracker");
+    String settings = readProjectFile("res/xml/settings_search_engines.xml");
+    for (Map.Entry<SearchEngineID, String> e : keys.entrySet()) {
+      String key = e.getValue();
+      assertEquals(key, AndroidSearchEngineAdapter.preferenceKey(e.getKey()));
+      assertEquals(key, Boolean.TRUE, ConfigurationRepository.getDefaultValues().get(key));
+      Matcher checkBox =
+          Pattern.compile("android:key=\"" + Pattern.quote(key) + "\"([^>]*?)/>", Pattern.DOTALL)
+              .matcher(settings);
+      assertTrue(key + " is not in the settings screen", checkBox.find());
+      assertTrue(key, checkBox.group(1).contains("android:defaultValue=\"true\""));
+    }
+    // TorrentDownload is not the old, removed TorrentDownloads site: it gets its own switch.
+    assertFalse(keys.containsValue(Constants.PREF_KEY_SEARCH_USE_TORRENTDOWNLOADS));
+  }
+
+  private static String readProjectFile(String relativePath) throws Exception {
+    File file = new File(relativePath);
+    if (!file.isFile()) {
+      file = new File("android", relativePath);
+    }
+    return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
   }
 }

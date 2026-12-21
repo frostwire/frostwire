@@ -452,6 +452,10 @@ object ConfigurationRepository {
         m[Constants.PREF_KEY_SEARCH_USE_APIBAY] = true
         m[Constants.PREF_KEY_SEARCH_USE_ONE337X] = true
         m[Constants.PREF_KEY_SEARCH_USE_BITSEARCH] = true
+        m[Constants.PREF_KEY_SEARCH_USE_THERARBG] = true
+        m[Constants.PREF_KEY_SEARCH_USE_TORRENTDOWNLOAD] = true
+        m[Constants.PREF_KEY_SEARCH_USE_YTS] = true
+        m[Constants.PREF_KEY_SEARCH_USE_LINUXTRACKER] = true
         m[Constants.PREF_KEY_SEARCH_USE_BTDIGG] = true
         m[Constants.PREF_KEY_SEARCH_USE_TORRENTDOWNLOADS] = true
         // Local is a diagnostic: same LocalIndex path as inbound IceBridge answers.

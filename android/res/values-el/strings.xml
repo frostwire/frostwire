@@ -470,6 +470,10 @@
 
     <string name="use_knaben">Use Knaben</string>
     <string name="use_bitsearch">Χρήση Bitsearch</string>
+    <string name="use_therarbg">Χρήση TheRARBG</string>
+    <string name="use_torrentdownload">Χρήση TorrentDownload</string>
+    <string name="use_yts">Χρήση YTS</string>
+    <string name="use_linuxtracker">Χρήση LinuxTracker</string>
     <string name="dummy_title" translatable="false">[Title]</string>
     <string name="dummy_subtitle" translatable="false">[Subtitle]</string>
     <string name="dummy_status" translatable="false">[Status]</string>
