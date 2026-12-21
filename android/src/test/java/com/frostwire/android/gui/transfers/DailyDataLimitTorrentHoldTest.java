@@ -89,25 +89,57 @@ public class DailyDataLimitTorrentHoldTest {
     return ui;
   }
 
-  /** Waits until libtorrent reports the torrent running (it pauses and resumes asynchronously). */
-  private static void assertRunning(UIBittorrentDownload ui) {
+  /**
+   * Waits until libtorrent reports the torrent running (it pauses and resumes asynchronously),
+   * reading its status here rather than waiting for the shared refresh pool. A timeout says what
+   * every input of the pause state was.
+   */
+  private void assertRunning(UIBittorrentDownload ui) {
     TestEngine.await(
         () -> {
+          ui.getDl().refreshStatusCache();
           ui.updateCachedState();
           return !ui.isPaused() && !ui.getDl().isPaused();
         },
-        "the torrent to run");
+        "the torrent to run",
+        () -> describe(ui));
   }
 
-  /** Waits until libtorrent reports the torrent paused. */
-  private static void assertHeld(UIBittorrentDownload ui) {
+  /** Waits until libtorrent reports the torrent paused, reading its status as above. */
+  private void assertHeld(UIBittorrentDownload ui) {
     TestEngine.await(
         () -> {
+          ui.getDl().refreshStatusCache();
           ui.updateCachedState();
           // the state comes from a status libtorrent may report a moment later
           return ui.isPaused() && ui.getDl().isPaused() && ui.getState() == TransferState.PAUSED;
         },
-        "the torrent to pause");
+        "the torrent to pause",
+        () -> describe(ui));
+  }
+
+  private String describe(UIBittorrentDownload ui) {
+    BTDownload dl = ui.getDl();
+    return "ui paused="
+        + ui.isPaused()
+        + " ui state="
+        + ui.getState()
+        + " data limit paused="
+        + ui.isPausedForDataLimit()
+        + " dl paused="
+        + dl.isPaused()
+        + " dl was paused="
+        + dl.wasPaused()
+        + " dl state="
+        + dl.getState()
+        + " network hold="
+        + dl.getNetworkHold()
+        + " engine running="
+        + torrent.local.engine.isRunning()
+        + " engine paused="
+        + torrent.local.engine.isPausedCached()
+        + " libtorrent: "
+        + TestEngine.describe(dl.getTorrentHandle());
   }
 
   @Test
