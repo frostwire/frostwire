@@ -1,4 +1,5 @@
 FrostWire 7.2.1 UNRELEASED
+   - update:jlibtorrent 2.1.3.5 brings libtorrent's latest security hardening (SSL torrents, SOCKS5, UDP trackers, DHT), looks up I2P peers only when connecting, and fixes hybrid torrents that failed after a piece failed twice
    - fix:Changing a torrent's network mode right after pausing it no longer starts it again
    - fix:Removing an I2P only torrent while it waits for I2P no longer leaves it marked as held back
    - fix:Opening Transfer Details on Windows no longer pauses to load a font for the status badge's dot
