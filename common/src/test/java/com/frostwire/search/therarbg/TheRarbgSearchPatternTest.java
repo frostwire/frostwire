@@ -64,6 +64,16 @@ class TheRarbgSearchPatternTest {
   }
 
   @Test
+  void aColonInTheQueryIsSearchedAsASpaceNotAsAnOption() {
+    // The site splits the path on ':' after decoding it: "star wars: andor" searched "star wars".
+    String url = pattern.getSearchUrl("star%20wars%3A%20andor%3Aformat%3Ahtml");
+    assertEquals(
+        "https://therarbg.to/get-posts/order:-se:keywords:star%20wars%20%20andor%20format%20html"
+            + ":paginate_by:50:format:json/",
+        url);
+  }
+
+  @Test
   void recordedResponseParses() throws IOException {
     List<FileSearchResult> results = pattern.parseResults(fixture("therarbg-ubuntu.json"));
 

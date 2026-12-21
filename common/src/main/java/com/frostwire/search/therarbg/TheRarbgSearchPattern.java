@@ -54,8 +54,16 @@ public class TheRarbgSearchPattern implements SearchPattern {
 
   @Override
   public String getSearchUrl(String encodedKeywords) {
-    // The query is a path segment here: a '/' would end it, '+' is a literal plus.
-    String keywords = encodedKeywords.replace("+", "%20").replace("/", "%2F");
+    // The query is a path segment whose options the site splits on ':' after decoding it, so an
+    // encoded ':' would end the keywords (and could add options): search it as a space. A '/'
+    // would end the segment, a '+' would be a literal plus.
+    String keywords =
+        encodedKeywords
+            .replace("+", "%20")
+            .replace("/", "%2F")
+            .replace(":", "%20")
+            .replace("%3A", "%20")
+            .replace("%3a", "%20");
     return "https://"
         + DOMAIN
         + "/get-posts/order:-se:keywords:"
