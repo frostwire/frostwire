@@ -203,8 +203,8 @@ public final class UrlUtils {
    * @param url the mirror's domain, without scheme; {@code https://} is prepended
    * @param maxWaitInMs the connect timeout of the request, in milliseconds
    * @return the elapsed time in milliseconds; {@code maxWaitInMs * 10} when the server answers with
-   *     an HTTP status outside 100 to 399, so that such a mirror is never preferred (an exception
-   *     is logged and the time spent is returned)
+   *     an HTTP status outside 100 to 399 or the request fails (the exception is logged), so that
+   *     such a mirror is never preferred
    */
   public static long testHeadRequestDurationInMs(
       final HttpClient httpClient, String url, final int maxWaitInMs) {
@@ -225,6 +225,9 @@ public final class UrlUtils {
       }
     } catch (Throwable t) {
       LOG.error("UrlUtils.testHeadRequestDurationInMs() -> " + url + " errored " + t.getMessage());
+      // A refused connection or a failed TLS handshake ends in milliseconds; timed, it would make
+      // the one mirror that cannot be reached the fastest.
+      return maxWaitInMs * 10L;
     }
     return System.currentTimeMillis() - t_a;
   }
