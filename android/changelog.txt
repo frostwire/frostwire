@@ -1,6 +1,7 @@
 FrostWire 3.3.2 build 784 UNRELEASED
   - fix:A torrent that both a search engine and a FrostWire peer found is listed once, as the peer's copy, so downloading it endorses that peer when it finishes
   - fix:Keep the transfer menu responsive when starting or stopping seeding for an existing torrent
+  - update:Firebase Crashlytics 21.1.1 and Firebase Sessions 4.0.3: Sessions no longer loads its storage library on the main thread, which could freeze app startup on slow phones, and Crashlytics no longer crashes the app at every launch after it receives bad settings (#1707)
   - change:the side menu of the main screen uses Android's standard drawer again: the safety net added while the search screen crash fixed in 3.2.3 was unexplained is gone, so a new layout error reaches our crash reports instead of being hidden (#1405)
   - update:Telluride 54, the engine that finds the videos behind links: the program is simply named telluride on every system, and each download is one small archive holding only it
   - update:Telluride 53, the engine that finds the videos behind links: when a video website refuses the end of a stream, the download switches to a stream that finishes instead of failing, and saved video sessions expire after six hours so an old one no longer breaks a download
