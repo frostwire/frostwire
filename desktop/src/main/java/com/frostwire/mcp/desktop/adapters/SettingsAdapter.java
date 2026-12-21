@@ -89,6 +89,12 @@ public class SettingsAdapter {
             "torrentscsv", SearchEnginesSettings.TORRENTSCSV_SEARCH_ENABLED.getValue());
         engines.addProperty("knaben", SearchEnginesSettings.KNABEN_SEARCH_ENABLED.getValue());
         engines.addProperty("bitsearch", SearchEnginesSettings.BITSEARCH_SEARCH_ENABLED.getValue());
+        engines.addProperty("therarbg", SearchEnginesSettings.THERARBG_SEARCH_ENABLED.getValue());
+        engines.addProperty(
+            "torrentdownload", SearchEnginesSettings.TORRENTDOWNLOAD_SEARCH_ENABLED.getValue());
+        engines.addProperty("yts", SearchEnginesSettings.YTS_SEARCH_ENABLED.getValue());
+        engines.addProperty(
+            "linuxtracker", SearchEnginesSettings.LINUXTRACKER_SEARCH_ENABLED.getValue());
         if (BuildConfig.DEBUG) {
           engines.addProperty("local", SearchEnginesSettings.LOCAL_SEARCH_ENABLED.getValue());
         }
@@ -212,6 +218,10 @@ public class SettingsAdapter {
     map.put("TORRENTSCSV_SEARCH_ENABLED", SearchEnginesSettings.TORRENTSCSV_SEARCH_ENABLED);
     map.put("KNABEN_SEARCH_ENABLED", SearchEnginesSettings.KNABEN_SEARCH_ENABLED);
     map.put("BITSEARCH_SEARCH_ENABLED", SearchEnginesSettings.BITSEARCH_SEARCH_ENABLED);
+    map.put("THERARBG_SEARCH_ENABLED", SearchEnginesSettings.THERARBG_SEARCH_ENABLED);
+    map.put("TORRENTDOWNLOAD_SEARCH_ENABLED", SearchEnginesSettings.TORRENTDOWNLOAD_SEARCH_ENABLED);
+    map.put("YTS_SEARCH_ENABLED", SearchEnginesSettings.YTS_SEARCH_ENABLED);
+    map.put("LINUXTRACKER_SEARCH_ENABLED", SearchEnginesSettings.LINUXTRACKER_SEARCH_ENABLED);
     if (BuildConfig.DEBUG) {
       map.put("LOCAL_SEARCH_ENABLED", SearchEnginesSettings.LOCAL_SEARCH_ENABLED);
     }

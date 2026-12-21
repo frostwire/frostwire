@@ -46,6 +46,11 @@ public final class DesktopSearchEngineAdapter implements SearchEngineAdapter {
     SETTINGS.put(SearchEngineID.TORRENTSCSV_ID, SearchEnginesSettings.TORRENTSCSV_SEARCH_ENABLED);
     SETTINGS.put(SearchEngineID.KNABEN_ID, SearchEnginesSettings.KNABEN_SEARCH_ENABLED);
     SETTINGS.put(SearchEngineID.BITSEARCH_ID, SearchEnginesSettings.BITSEARCH_SEARCH_ENABLED);
+    SETTINGS.put(SearchEngineID.THERARBG_ID, SearchEnginesSettings.THERARBG_SEARCH_ENABLED);
+    SETTINGS.put(
+        SearchEngineID.TORRENTDOWNLOAD_ID, SearchEnginesSettings.TORRENTDOWNLOAD_SEARCH_ENABLED);
+    SETTINGS.put(SearchEngineID.YTS_ID, SearchEnginesSettings.YTS_SEARCH_ENABLED);
+    SETTINGS.put(SearchEngineID.LINUXTRACKER_ID, SearchEnginesSettings.LINUXTRACKER_SEARCH_ENABLED);
     SETTINGS.put(SearchEngineID.LOCAL_ID, SearchEnginesSettings.LOCAL_SEARCH_ENABLED);
     SETTINGS.put(SearchEngineID.DISTRIBUTED_ID, SearchEnginesSettings.DISTRIBUTED_SEARCH_ENABLED);
   }

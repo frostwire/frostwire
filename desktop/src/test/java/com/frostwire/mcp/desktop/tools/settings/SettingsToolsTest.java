@@ -110,6 +110,10 @@ class SettingsToolsTest {
             "torrentscsv",
             "knaben",
             "bitsearch",
+            "therarbg",
+            "torrentdownload",
+            "yts",
+            "linuxtracker",
             "torrentdownloads")) {
       assertTrue(engines.has(key), key);
     }

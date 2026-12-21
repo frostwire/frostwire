@@ -44,5 +44,13 @@ public enum SearchEngineID {
    */
   LOCAL_ID,
   /** Distributed search across other FrostWire peers over the relay network. */
-  DISTRIBUTED_ID
+  DISTRIBUTED_ID,
+  /** TheRARBG torrent index, queried through the JSON form of its search page. */
+  THERARBG_ID,
+  /** TorrentDownload, a search over many torrent sites, queried through its RSS feed. */
+  TORRENTDOWNLOAD_ID,
+  /** YTS movies, queried through its JSON API. */
+  YTS_ID,
+  /** LinuxTracker, a tracker of Linux distributions and other free software. */
+  LINUXTRACKER_ID
 }

@@ -17,6 +17,7 @@ import com.frostwire.search.frostclick.UserAgent;
 import com.frostwire.search.internetarchive.InternetArchiveCrawlingStrategy;
 import com.frostwire.search.internetarchive.InternetArchiveSearchPattern;
 import com.frostwire.search.knaben.KnabenSearchPattern;
+import com.frostwire.search.linuxtracker.LinuxTrackerSearchPattern;
 import com.frostwire.search.nyaa.NyaaSearchPattern;
 import com.frostwire.search.one337x.One337xCrawlingStrategy;
 import com.frostwire.search.one337x.One337xSearchPattern;
@@ -24,11 +25,14 @@ import com.frostwire.search.relay.DistributedSearchPerformer;
 import com.frostwire.search.relay.LocalSharedTorrentSearchPerformer;
 import com.frostwire.search.relay.RelaySearchWiring;
 import com.frostwire.search.soundcloud.SoundcloudSearchPattern;
+import com.frostwire.search.therarbg.TheRarbgSearchPattern;
+import com.frostwire.search.torrentdownload.TorrentDownloadSearchPattern;
 import com.frostwire.search.torrentscsv.TorrentsCSVSearchPattern;
 import com.frostwire.search.torrentz2.Torrentz2SearchPattern;
 import com.frostwire.search.tpb.TPBMirrors;
 import com.frostwire.search.tpb.TPBSearchPattern;
 import com.frostwire.search.yt.YTSearchPattern;
+import com.frostwire.search.yts.YtsSearchPattern;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
 import com.frostwire.util.http.HttpClient;
@@ -129,6 +133,19 @@ public final class SearchEngines {
             web(SearchEngineID.BITSEARCH_ID, "Bitsearch", BitsearchSearchPattern::new),
             web(SearchEngineID.KNABEN_ID, "Knaben", KnabenSearchPattern::new),
             web(SearchEngineID.APIBAY_ID, "ApiBay", ApiBaySearchPattern::new),
+            web(
+                SearchEngineID.THERARBG_ID,
+                TheRarbgSearchPattern.SOURCE,
+                TheRarbgSearchPattern::new),
+            web(
+                SearchEngineID.TORRENTDOWNLOAD_ID,
+                TorrentDownloadSearchPattern.SOURCE,
+                TorrentDownloadSearchPattern::new),
+            web(SearchEngineID.YTS_ID, YtsSearchPattern.SOURCE, YtsSearchPattern::new),
+            web(
+                SearchEngineID.LINUXTRACKER_ID,
+                LinuxTrackerSearchPattern.SOURCE,
+                LinuxTrackerSearchPattern::new),
             web(SearchEngineID.NYAA_ID, "Nyaa", NyaaSearchPattern::new),
             web(
                 SearchEngineID.ONE337X_ID,

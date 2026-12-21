@@ -100,6 +100,22 @@ public class SearchEnginesSettings extends LimeProps {
   public static final BooleanSetting BITSEARCH_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("BITSEARCH_SEARCH_ENABLED", true);
 
+  /** Whether TheRARBG is queried by search. */
+  public static final BooleanSetting THERARBG_SEARCH_ENABLED =
+      FACTORY.createBooleanSetting("THERARBG_SEARCH_ENABLED", true);
+
+  /** Whether TorrentDownload is queried by search. */
+  public static final BooleanSetting TORRENTDOWNLOAD_SEARCH_ENABLED =
+      FACTORY.createBooleanSetting("TORRENTDOWNLOAD_SEARCH_ENABLED", true);
+
+  /** Whether YTS (movies) is queried by search. */
+  public static final BooleanSetting YTS_SEARCH_ENABLED =
+      FACTORY.createBooleanSetting("YTS_SEARCH_ENABLED", true);
+
+  /** Whether LinuxTracker is queried by search. */
+  public static final BooleanSetting LINUXTRACKER_SEARCH_ENABLED =
+      FACTORY.createBooleanSetting("LINUXTRACKER_SEARCH_ENABLED", true);
+
   /**
    * Diagnostic only: Local search queries this node's {@code LocalIndex} — the same index that
    * answers inbound IceBridge distributed search requests. It does not contact peers. Default off;
