@@ -26,8 +26,8 @@ The next milestones, in order:
 2. **More search engines,** ported from `common/src/main/java/com/frostwire/search/`. In order of
    value: 1337x, TPB (HTML), torrentz2, SoundCloud,
    FrostClick and Telluride-backed video search. Each engine gets a fixture test and a
-   fuzzed parser, as ApiBay, TorrentsCSV, Knaben, Nyaa, the Internet Archive, Bitsearch and
-   YouTube have now. After that, local search over finished
+   fuzzed parser, as ApiBay, TorrentsCSV, Knaben, Nyaa, the Internet Archive, Bitsearch,
+   TheRARBG, TorrentDownload, YTS, LinuxTracker and YouTube have now. After that, local search over finished
    transfers.
 3. **Embedded I2P router — implemented.** `fw i2p start` runs frostwire-i2p inside the engine.
    Further work: an anonymity review of the router, accepting links from other routers, and a
@@ -52,6 +52,10 @@ The next milestones, in order:
 | Nyaa (RSS feed) | ported |
 | Internet Archive (advanced search) | ported |
 | Bitsearch (JSON API) | ported |
+| TheRARBG (JSON search endpoint) | ported |
+| TorrentDownload (RSS feed) | ported |
+| YTS (movie API) | ported |
+| LinuxTracker (torrent list page) | ported |
 | 1337x, TPB (HTML), torrentz2 | to do (item 2) |
 | YouTube (search page; videos for `fw video`) | ported |
 | SoundCloud, FrostClick, Telluride search | to do (item 2) |

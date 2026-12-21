@@ -45,7 +45,7 @@ All tests live in `tests/` (house rule: no `#[cfg(test)]` in `src/`):
 | Property tests (proptest) | properties.rs: magnet and percent-coding round trips, size parsing, id resolution, and "never panics" over every text parser |
 | Command line (assert_cmd) | cli.rs: help with examples on every command, usage errors as JSON with exit 2, colors, `fw schema`, engine-required commands with exit 3 |
 | JSON schema snapshots | schemas.rs: `schemas/*.json` must equal the generated schemas (`make schemas` after an intended change) |
-| Local services | search.rs (all six engines against a local HTTP mirror, Knaben's POST body checked), i2p.rs (fake SAM bridges), video.rs (Telluride's generic extractor against a local server) |
+| Local services | search.rs (all the web engines against a local HTTP mirror, Knaben's POST body checked), i2p.rs (fake SAM bridges), video.rs (Telluride's generic extractor against a local server) |
 | End to end | engine_e2e.rs: two real engines on loopback (details below) |
 | Doc tests | the examples in every module's rustdoc |
 
