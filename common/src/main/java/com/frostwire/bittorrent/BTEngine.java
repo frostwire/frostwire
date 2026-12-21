@@ -1998,9 +1998,20 @@ public final class BTEngine extends SessionManager {
     }
   }
 
-  /** libtorrent's resume data of the torrent, with its info dictionary; null if it did not come. */
+  /**
+   * libtorrent's resume data of the torrent, with its info dictionary; null if it did not come.
+   *
+   * <p>Other saves of the same torrent can answer first: {@link BTDownload} saves without the info
+   * dictionary after every pause or resume, and periodically only if modified. Resume data without
+   * the info dictionary would add the torrent back as a bare info hash, waiting for its metadata
+   * from peers (never, while it is paused) with no progress; a "not modified" failure is the answer
+   * to a conditional save, never to this one. Both are skipped, and this capture waits for an
+   * answer that can be its own. A torrent still waiting for its metadata has no info dictionary to
+   * wait for: any resume data of it will do.
+   */
   private byte[] captureResumeData(TorrentHandle th) {
     final torrent_handle target = th.swig();
+    final boolean hasInfo = th.status(true).hasMetadata();
     final java.util.concurrent.atomic.AtomicReference<byte[]> data =
         new java.util.concurrent.atomic.AtomicReference<>();
     final CountDownLatch done = new CountDownLatch(1);
@@ -2018,13 +2029,19 @@ public final class BTEngine extends SessionManager {
               return;
             }
             if (alert.type().equals(SAVE_RESUME_DATA)) {
+              AddTorrentParams params = ((SaveResumeDataAlert) alert).params();
+              if (hasInfo && params.torrentInfo() == null) {
+                return; // another save's answer, without the info dictionary
+              }
               try {
-                add_torrent_params p = ((SaveResumeDataAlert) alert).params().swig();
                 data.set(
-                    Vectors.byte_vector2bytes(add_torrent_params.write_resume_data(p).bencode()));
+                    Vectors.byte_vector2bytes(
+                        add_torrent_params.write_resume_data(params.swig()).bencode()));
               } catch (Throwable e) {
                 LOG.error("Error serializing the resume data for a network change", e);
               }
+            } else if (isNotModified((SaveResumeDataFailedAlert) alert)) {
+              return; // another, conditional, save's answer
             }
             done.countDown();
           }
@@ -2043,6 +2060,15 @@ public final class BTEngine extends SessionManager {
     } finally {
       removeListener(listener);
     }
+  }
+
+  /**
+   * Whether the failure says the torrent was not modified since its last save: only a conditional
+   * save ({@link TorrentHandle#ONLY_IF_MODIFIED}) fails so. Matched by value alone (the category is
+   * not exposed); another error with the same value only makes a capture wait for its own answer.
+   */
+  private static boolean isNotModified(SaveResumeDataFailedAlert alert) {
+    return alert.error().value() == libtorrent_errors.resume_data_not_modified.swigValue();
   }
 
   /** Removes the torrent keeping its files, and waits for libtorrent to say it is gone. */

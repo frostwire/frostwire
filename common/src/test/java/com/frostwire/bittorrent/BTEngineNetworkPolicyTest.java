@@ -326,6 +326,84 @@ class BTEngineNetworkPolicyTest {
   }
 
   @Test
+  void aSaveWithoutTheTorrentsInfoThatAnswersFirstIsNotTakenForTheModeChange() throws Exception {
+    // CI runs 50690697408 and 50874928967: the save BTDownload.pause() starts (without the info
+    // dictionary) answered before the mode change's own; added from it, the paused torrent came
+    // back as a bare info hash waiting for its metadata, with no progress, for good.
+    TorrentHandle after = pausedTorrentReAddedAfter("noinfo", TorrentHandle::saveResumeData);
+
+    assertTrue(after.status(true).hasMetadata(), "added again with its metadata");
+    assertEquals(64 * 1024, after.status(true).totalWantedDone(), "and its progress");
+  }
+
+  @Test
+  void aConditionalSaveThatFailsFirstDoesNotCancelTheModeChange() throws Exception {
+    // A periodic save (only if modified) of an unchanged torrent fails "not modified"; that is not
+    // the answer to the mode change's save, which must still go on.
+    TorrentHandle after =
+        pausedTorrentReAddedAfter(
+            "notmodified",
+            th -> {
+              th.saveResumeData();
+              th.saveResumeData(TorrentHandle.ONLY_IF_MODIFIED);
+            });
+
+    assertTrue(after.status(true).hasMetadata(), "added again with its metadata");
+    assertEquals(64 * 1024, after.status(true).totalWantedDone(), "and its progress");
+  }
+
+  @Test
+  void aTorrentStillWaitingForItsMetadataChangesItsMode() throws Exception {
+    // It has no info dictionary to wait for: its resume data without one is the answer.
+    local = LocalEngine.start(dir);
+    local.engine.download(
+        album("nometadata").makeMagnetUri(),
+        dir.resolve("content").toFile(),
+        new com.frostwire.jlibtorrent.swig.torrent_flags_t());
+    BTDownload dl = LocalEngine.Events.next(local.events.added, "nometadata");
+    assertFalse(dl.getTorrentHandle().status(true).hasMetadata(), "no metadata yet");
+
+    assertTrue(dl.setNetworkMode(TorrentNetworkMode.CLEARNET_ONLY));
+
+    await(() -> networksOf(dl) == PeerNetworks.CLEARNET_ONLY, "added again as clearnet only");
+    assertEquals(TorrentNetworkMode.CLEARNET_ONLY, dl.getNetworkMode(), "and the mode is kept");
+  }
+
+  /**
+   * Adds a complete torrent, pauses it, and changes it to clearnet only with {@code otherSaves}
+   * queued after the capture listens and before it asks; returns the new handle once libtorrent
+   * read its resume data.
+   */
+  private TorrentHandle pausedTorrentReAddedAfter(
+      String name, java.util.function.Consumer<TorrentHandle> otherSaves) throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = album(name);
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+    BTDownload dl = LocalEngine.Events.next(local.events.added, name);
+    TorrentHandle before = dl.getTorrentHandle();
+    await(() -> before.status(true).isSeeding(), "its files checked");
+    dl.pause();
+    await(() -> LocalEngine.isPaused(dl), "paused by the user");
+
+    local.engine.beforeResumeCapture = () -> otherSaves.accept(before);
+    try {
+      assertTrue(dl.setNetworkMode(TorrentNetworkMode.CLEARNET_ONLY));
+      await(() -> networksOf(dl) == PeerNetworks.CLEARNET_ONLY, "added again as clearnet only");
+    } finally {
+      local.engine.beforeResumeCapture = () -> {};
+    }
+    TorrentHandle after = dl.getTorrentHandle();
+    assertFalse(before.isValid(), "the old torrent is gone from the session");
+    await(
+        () ->
+            after.status(true).state()
+                != com.frostwire.jlibtorrent.TorrentStatus.State.CHECKING_RESUME_DATA,
+        "the resume data read");
+    assertTrue(LocalEngine.isPaused(dl), "still paused");
+    return after;
+  }
+
+  @Test
   void aTorrentRemovedWhileItIsBeingHeldBackLeavesNoHold() throws Exception {
     local = LocalEngine.start(dir);
     TorrentInfo ti = album("racing");
@@ -686,6 +764,7 @@ class BTEngineNetworkPolicyTest {
       assertTrue(after.isValid());
       // The flags are set when the torrent is added, but libtorrent reads its resume data (with
       // the progress) afterwards: until then a slow machine sees a total of 0 for a moment.
+      assertTrue(after.status(true).hasMetadata(), "added again with its metadata");
       await(
           () ->
               after.status(true).state()
@@ -699,9 +778,9 @@ class BTEngineNetworkPolicyTest {
               com.frostwire.jlibtorrent.Priority.NORMAL, com.frostwire.jlibtorrent.Priority.IGNORE),
           List.of(after.filePriorities()),
           "the selection of files");
-      // Past the resume data a paused torrent can still be queued to check its files, and reads
-      // 0 until then: wait for the progress to come back rather than sample it once.
-      await(() -> after.status(true).totalWantedDone() == done, "the progress was not lost");
+      // The pieces of the resume data are the torrent's before its state leaves
+      // CHECKING_RESUME_DATA (libtorrent sets both in one step): the progress is there now.
+      assertEquals(done, after.status(true).totalWantedDone(), "the progress was not lost");
       assertTrue(LocalEngine.isPaused(dl), "paused by the user stays paused");
       assertTrue(dl.wasPaused());
       assertEquals("survives", dl.getExtra().get("a_note"), "its download extras");

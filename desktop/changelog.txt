@@ -5,6 +5,7 @@ FrostWire 7.2.1 UNRELEASED
    - fix:search: Bitsearch works again when bitsearch.eu cannot be reached: the same search answers on solidtorrents.eu, and FrostWire uses whichever answers at startup
    - update:jlibtorrent 2.1.3.5 brings libtorrent's latest security hardening (SSL torrents, SOCKS5, UDP trackers, DHT), looks up I2P peers only when connecting, and fixes hybrid torrents that failed after a piece failed twice
    - fix:Changing a torrent's network mode right after pausing it no longer starts it again
+   - fix:Changing a torrent's network mode no longer, now and then, brings it back without its file list and at 0% (for good while it is paused), or leaves the mode unchanged
    - fix:Removing an I2P only torrent while it waits for I2P no longer leaves it marked as held back
    - fix:Opening Transfer Details on Windows no longer pauses to load a font for the status badge's dot
    - fix:Copying or dragging a torrent of many files from Transfers no longer freezes FrostWire on Windows, and pasting it keeps its folders
