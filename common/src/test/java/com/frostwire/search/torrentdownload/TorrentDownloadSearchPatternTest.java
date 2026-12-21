@@ -19,6 +19,7 @@
 package com.frostwire.search.torrentdownload;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.search.CompositeFileSearchResult;
@@ -27,6 +28,7 @@ import com.frostwire.search.SizeParser;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -142,6 +144,28 @@ class TorrentDownloadSearchPatternTest {
     assertEquals(
         1301597489000L, TorrentDownloadSearchPattern.pubDate("Thu, 31 Mar 2011 20:51:29 +0200"));
     assertEquals(-1, TorrentDownloadSearchPattern.pubDate(null));
+  }
+
+  @Test
+  void aDateTooFarAwayForMillisecondsDoesNotDropThePage() {
+    String body =
+        item(
+            "far",
+            "https://www.torrentdownload.info/far",
+            "1 Jan +300000000 00:00:00 +0000",
+            "Hash: A1425E0D6630336CDD9FB320F3FFF1030098975A");
+    List<FileSearchResult> results = pattern.parseResults(body);
+    assertEquals(1, results.size());
+    assertEquals(-1, ((CompositeFileSearchResult) results.get(0)).getCreationTime());
+  }
+
+  @Test
+  void aHugeTitleFullOfEntityStartsDoesNotTieUpTheSearch() {
+    String title = "&".repeat(2_000_000) + ";";
+    String body = item(title, "", "", "Hash: A1425E0D6630336CDD9FB320F3FFF1030098975A");
+    List<FileSearchResult> results =
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> pattern.parseResults(body));
+    assertEquals(1, results.size());
   }
 
   @Test

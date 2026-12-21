@@ -26,9 +26,9 @@ import com.frostwire.search.SizeParser;
 import com.frostwire.util.HtmlManipulator;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
+import java.time.DateTimeException;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -53,6 +53,12 @@ public class TorrentDownloadSearchPattern implements SearchPattern {
   private static final String SITE = "https://" + DOMAIN + "/";
   private static final int MAX_NAME_LENGTH = 150;
   private static final int MAX_ITEMS = 100;
+
+  /**
+   * Titles are cut to this length before their entities are decoded: decoding takes time that grows
+   * with the square of the text, and the name shown is cut to 150 characters anyway.
+   */
+  private static final int MAX_TITLE_LENGTH = 1024;
 
   // Each pattern runs on one item's description, a short text, and has no nested repetition.
   private static final Pattern SIZE =
@@ -106,7 +112,8 @@ public class TorrentDownloadSearchPattern implements SearchPattern {
     if (!hash.find()) {
       return null;
     }
-    String name = HtmlManipulator.replaceHtmlEntities(title).trim();
+    String cut = title.length() > MAX_TITLE_LENGTH ? title.substring(0, MAX_TITLE_LENGTH) : title;
+    String name = HtmlManipulator.replaceHtmlEntities(cut).trim();
     if (name.isEmpty()) {
       return null;
     }
@@ -178,7 +185,8 @@ public class TorrentDownloadSearchPattern implements SearchPattern {
     }
     try {
       return ZonedDateTime.parse(trimmed, PUB_DATE).toInstant().toEpochMilli();
-    } catch (DateTimeParseException e) {
+    } catch (DateTimeException | ArithmeticException e) {
+      // A year such as +300000000 parses, then overflows when turned into milliseconds.
       return -1;
     }
   }
