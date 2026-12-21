@@ -1,6 +1,7 @@
 FrostWire 7.2.1 UNRELEASED
    - new:Four new search engines, on by default and switchable in Options > Search Engines: TheRARBG (movies, TV, music, software and more), TorrentDownload (searches many torrent sites at once), YTS (movies) and LinuxTracker (Linux distributions and other free software); none of them asks for a browser check, so their results come back as quickly as the other engines
    - fix:search: a TPB mirror that cannot be reached (refused, or a failed secure connection) is no longer picked as the fastest one, which left TPB without results
+   - fix:search: Bitsearch works again when bitsearch.eu cannot be reached: the same search answers on solidtorrents.eu, and FrostWire uses whichever answers at startup
    - update:jlibtorrent 2.1.3.5 brings libtorrent's latest security hardening (SSL torrents, SOCKS5, UDP trackers, DHT), looks up I2P peers only when connecting, and fixes hybrid torrents that failed after a piece failed twice
    - fix:Changing a torrent's network mode right after pausing it no longer starts it again
    - fix:Removing an I2P only torrent while it waits for I2P no longer leaves it marked as held back

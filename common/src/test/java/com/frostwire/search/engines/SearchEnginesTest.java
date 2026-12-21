@@ -100,6 +100,23 @@ class SearchEnginesTest {
   }
 
   @Test
+  void bitsearchSearchesTheDomainTheProbeFound() {
+    SearchEngines engines = new SearchEngines(new FakeAdapter());
+    SearchEngine bitsearch = engines.byId(SearchEngineID.BITSEARCH_ID);
+    assertTrue(bitsearch.isReady(), "Bitsearch searches its default domain before the probe ends");
+    assertTrue(searchUrl(bitsearch).startsWith("https://bitsearch.eu/"));
+
+    engines.bitsearchDomain("solidtorrents.eu");
+    assertTrue(searchUrl(bitsearch).startsWith("https://solidtorrents.eu/api/v1/search?q="));
+  }
+
+  private static String searchUrl(SearchEngine engine) {
+    com.frostwire.search.SearchPerformer performer =
+        (com.frostwire.search.SearchPerformer) engine.getPerformer(1, "ubuntu");
+    return performer.getPattern().getSearchUrl("ubuntu");
+  }
+
+  @Test
   void anEngineTheClientDoesNotOfferIsNeitherListedNorEnabled() {
     FakeAdapter adapter = new FakeAdapter();
     adapter.notOffered.add(SearchEngineID.YT_ID);

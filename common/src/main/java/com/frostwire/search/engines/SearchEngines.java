@@ -73,6 +73,7 @@ public final class SearchEngines {
   private final RelaySearchWiring localWiring = new RelaySearchWiring();
   private final RelaySearchWiring distributedWiring = new RelaySearchWiring();
   private volatile String tpbDomain;
+  private volatile String bitsearchDomain = BitsearchSearchPattern.MIRRORS[0];
   private final List<SearchEngine> engines;
   private final SearchEngine telluride;
 
@@ -130,7 +131,10 @@ public final class SearchEngines {
                 InternetArchiveSearchPattern::new,
                 InternetArchiveCrawlingStrategy::new,
                 INTERNET_ARCHIVE_TIMEOUT),
-            web(SearchEngineID.BITSEARCH_ID, "Bitsearch", BitsearchSearchPattern::new),
+            web(
+                SearchEngineID.BITSEARCH_ID,
+                "Bitsearch",
+                () -> new BitsearchSearchPattern(bitsearchDomain)),
             web(SearchEngineID.KNABEN_ID, "Knaben", KnabenSearchPattern::new),
             web(SearchEngineID.APIBAY_ID, "ApiBay", ApiBaySearchPattern::new),
             web(
@@ -200,10 +204,12 @@ public final class SearchEngines {
   }
 
   /**
-   * Finds the fastest TPB mirror on a named daemon thread; TPB stays not ready until it does, and
-   * if no mirror answers. Call once, at startup.
+   * Finds the fastest TPB mirror and the fastest Bitsearch domain on a named daemon thread. TPB
+   * stays not ready until a mirror answers; Bitsearch searches its default domain until then. A
+   * mirror that cannot be reached is never picked (UrlUtils#testHeadRequestDurationInMs). Call
+   * once, at startup.
    */
-  public void startTpbMirrorProbe(HttpClient httpClient) {
+  public void startMirrorProbes(HttpClient httpClient) {
     Thread probe =
         new Thread(
             () -> {
@@ -217,8 +223,18 @@ public final class SearchEngines {
               } catch (Throwable t) {
                 LOG.warn("No TPB mirror found: " + t.getMessage());
               }
+              try {
+                bitsearchDomain =
+                    UrlUtils.getFastestMirrorDomain(
+                        httpClient,
+                        BitsearchSearchPattern.MIRRORS,
+                        TPB_MIRROR_RESPONSE_MS,
+                        BitsearchSearchPattern.MIRRORS.length);
+              } catch (Throwable t) {
+                LOG.warn("No Bitsearch domain answered: " + t.getMessage());
+              }
             },
-            "tpb-mirror-finder");
+            "search-mirror-finder");
     probe.setDaemon(true);
     probe.start();
   }
@@ -226,6 +242,11 @@ public final class SearchEngines {
   /** For tests: the TPB mirror the probe would have found. */
   void tpbDomain(String domain) {
     this.tpbDomain = domain;
+  }
+
+  /** For tests: the Bitsearch domain the probe would have found. */
+  void bitsearchDomain(String domain) {
+    this.bitsearchDomain = domain;
   }
 
   /** The engines this client offers, in listing order (Telluride is not listed: it opens URLs). */

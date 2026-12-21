@@ -34,7 +34,7 @@ public final class DesktopSearchEngines {
         SearchEnginesSettings.LOCAL_SEARCH_ENABLED.setValue(false);
       }
       SearchEngines registry = new SearchEngines(ADAPTER);
-      registry.startTpbMirrorProbe(
+      registry.startMirrorProbes(
           HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH));
       return registry;
     }

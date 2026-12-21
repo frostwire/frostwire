@@ -47,11 +47,20 @@ import java.util.List;
  *
  * <p>No crawling is needed: the search response is the entire result.
  *
+ * <p>The same API answers on {@code solidtorrents.eu}, Bitsearch's former name; {@code
+ * bitsearch.eu} was unreachable for months in 2026 and is refused by some networks, so the engine
+ * searches whichever of {@link #MIRRORS} answers first (see {@code
+ * SearchEngines#startMirrorProbes}).
+ *
  * @author gubatron
  */
 public class BitsearchSearchPattern implements SearchPattern {
   private static final Logger LOG = Logger.getLogger(BitsearchSearchPattern.class);
-  private static final String DOMAIN = "bitsearch.eu";
+
+  /** The domains that serve the Bitsearch API, the default first. */
+  public static final String[] MIRRORS = {"bitsearch.eu", "solidtorrents.eu"};
+
+  private final String domain;
   private static final int MAX_RESULTS = 20;
   private static final int MAX_DISPLAY_NAME_LENGTH = 150;
 
@@ -69,9 +78,23 @@ public class BitsearchSearchPattern implements SearchPattern {
     public boolean verified;
   }
 
+  /** Searches the default domain, {@code bitsearch.eu}. */
+  public BitsearchSearchPattern() {
+    this(MIRRORS[0]);
+  }
+
+  /**
+   * Searches the given domain.
+   *
+   * @param domain one of {@link #MIRRORS}, without scheme
+   */
+  public BitsearchSearchPattern(String domain) {
+    this.domain = domain;
+  }
+
   @Override
   public String getSearchUrl(String encodedKeywords) {
-    return "https://" + DOMAIN + "/api/v1/search?q=" + encodedKeywords + "&limit=" + MAX_RESULTS;
+    return "https://" + domain + "/api/v1/search?q=" + encodedKeywords + "&limit=" + MAX_RESULTS;
   }
 
   @Override
@@ -112,7 +135,7 @@ public class BitsearchSearchPattern implements SearchPattern {
                   + UrlUtils.encode(displayName)
                   + DefaultTrackers.MAGNET_URL_PARAMETERS;
 
-          String detailsUrl = "https://" + DOMAIN + "/torrent/" + r.id;
+          String detailsUrl = "https://" + domain + "/torrent/" + r.id;
 
           CompositeFileSearchResult csr =
               CompositeFileSearchResult.builder()

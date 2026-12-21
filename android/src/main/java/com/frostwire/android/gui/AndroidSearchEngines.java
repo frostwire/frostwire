@@ -29,7 +29,7 @@ public final class AndroidSearchEngines {
       // Telluride runs as a native library and reports like any engine.
       ADAPTER.telluride(TellurideCourierSearchPerformer::new);
       SearchEngines registry = new SearchEngines(ADAPTER);
-      registry.startTpbMirrorProbe(
+      registry.startMirrorProbes(
           HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH));
       return registry;
     }

@@ -128,6 +128,18 @@ public final class BitsearchSearchPatternTest {
   }
 
   @Test
+  public void aMirrorDomainIsUsedForTheSearchAndTheDetailsPage() {
+    BitsearchSearchPattern pattern = new BitsearchSearchPattern("solidtorrents.eu");
+    assertTrue(
+        pattern.getSearchUrl("ubuntu").startsWith("https://solidtorrents.eu/api/v1/search?q="));
+    CompositeFileSearchResult first =
+        (CompositeFileSearchResult) pattern.parseResults(CAPTURED_RESPONSE).get(0);
+    assertTrue(
+        first.getDetailsUrl().startsWith("https://solidtorrents.eu/torrent/"),
+        first.getDetailsUrl());
+  }
+
+  @Test
   public void searchUrlTargetsBitsearchApiV1() {
     BitsearchSearchPattern pattern = new BitsearchSearchPattern();
     String url = pattern.getSearchUrl("ubuntu");
