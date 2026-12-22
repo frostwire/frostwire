@@ -1,6 +1,7 @@
 UNRELEASED
  - feature: fw tells you when a newer version is out and how to update: in fw status (also in its JSON, as update), and once a day after any command on a terminal. It asks GitHub once a day and never installs anything by itself. fw settings set update_check off turns it off, and with VPN-Drop protection on it waits for the VPN.
  - fix: the report of an engine's first crash is sent at once; it could wait for a minute.
+ - fix: fw watch no longer reports a paused transfer as running just before it is removed, and listing transfers no longer fails while one is being removed.
 
 0.1.3 2026-12-22
  - feature: anonymous crash and freeze reports to FrostWire's developers, so that bugs get fixed soon. On by default; fw start says so once before anything is sent, and fw settings set reports off (or DO_NOT_TRACK=1) turns them off and deletes the ones waiting. They hold fw's version, the system type, the failing line of fw's code and function names, never the error's text, file names, searches or downloads, and the server keeps no IP address. The running engine also counts itself once a minute under a random number that changes at every start. With VPN-Drop protection on they wait for the VPN.

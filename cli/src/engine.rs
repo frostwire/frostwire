@@ -1443,10 +1443,13 @@ impl Engine {
     pub fn list(&self) -> Result<Vec<Transfer>> {
         let mut out = Vec::new();
         for h in self.handles()? {
-            if !h.is_valid() {
+            let t = transfer_of(&h);
+            // Asked after the status: libtorrent begins a removal by clearing the paused flag, so
+            // what a torrent on its way out says of itself is not to be trusted.
+            if !h.in_session() {
                 continue;
             }
-            let t = transfer_of(&h)?;
+            let t = t?;
             if t.total_bytes > 0 {
                 self.remember_metadata(&h, &t.id);
             }
