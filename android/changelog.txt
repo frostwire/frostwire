@@ -13,6 +13,7 @@ FrostWire 3.3.2 build 784 UNRELEASED
   - change:the side menu of the main screen uses Android's standard drawer again: the safety net added while the search screen crash fixed in 3.2.3 was unexplained is gone, so a new layout error reaches our crash reports instead of being hidden (#1405)
   - update:Telluride 54, the engine that finds the videos behind links: the program is simply named telluride on every system, and each download is one small archive holding only it
   - update:Telluride 53, the engine that finds the videos behind links: when a video website refuses the end of a stream, the download switches to a stream that finishes instead of failing, and saved video sessions expire after six hours so an old one no longer breaks a download
+  - fix:The open source notices list the I2P version FrostWire ships (2.14.1) and the license of its new ML-KEM code
 
 FrostWire 3.3.1 build 783 DEC/17/2026
   - new:FrostWire can run its own I2P router and use it for I2P torrents instead of an external router app: turn on Built-in I2P router in Settings, I2P Settings, when you want it. It never starts by itself, uses battery and data while it runs, and stops when FrostWire shuts down; turned off, FrostWire goes back to the external router settings. The app grows by about 1.4 MB for it

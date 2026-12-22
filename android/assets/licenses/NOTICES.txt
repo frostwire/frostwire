@@ -7,8 +7,8 @@ The license texts follow the list and are in English.
 
 THIRD-PARTY SOFTWARE
 
-I2P 2.7.0 (FrostWire's own I2P router, https://geti2p.net), the jars i2p (core API), router,
-streaming, mstreaming and sam:
+I2P 2.14.1 (FrostWire's own I2P router, https://geti2p.net), the jars i2p (core API), router,
+streaming and mstreaming, and sam from I2P 2.7.0:
   - Public domain: the I2P core, router, streaming and SAM code, except for the parts below.
   - UPnP.java (from Freenet): GNU GPL version 2 or any later version (used here under version 3).
   - CyberLink UPnP, Copyright (C) 2003-2010 Satoshi Konno: BSD style (UPnP license).
@@ -16,11 +16,13 @@ streaming, mstreaming and sam:
   - GeoIP2-java, MaxMind DB reader, json-simple, SipHashInline, SparseArray (Android Open Source
     Project), HostnameVerifier (Apache HttpClient): Apache License 2.0.
   - PRNG, Copyright (C) 2001, 2002 Free Software Foundation: GNU LGPL version 2.1.
-  - MiniDNS 1.0.0: used under the Apache License 2.0 (also available under LGPL 2 or later).
+  - MiniDNS 1.1.1: used under the Apache License 2.0 (also available under LGPL 2 or later).
   - EdDSA-Java: CC0 1.0 Universal.
   - Noise library, Copyright (C) 2016 Southern Storm Software, Pty Ltd: MIT style (Noise license).
   - SSU HMAC and ElGamal/SHA256 parts, Copyright (c) 2000-2013 The Legion of the Bouncy Castle:
     MIT style (SHA256 license).
+  - ML-KEM code from Bouncy Castle Java 1.84, Copyright (c) 2000-2023 The Legion of the Bouncy
+    Castle Inc.: MIT (Bouncy Castle license, ML-KEM).
   - ElGamal and DSA code, Copyright (c) 2003 TheCrypto: BSD style (ElGamalDSA license).
   - AES code, Copyright (c) 1995-2005 The Cryptix Foundation Limited (Cryptix license).
   - Crypto filters (xlattice): BSD license. SNTP code, Copyright (c) 2004 Adam Buckley (SNTP license).
@@ -1551,6 +1553,32 @@ I2P: SHA256 / Bouncy Castle license
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR 
  * OTHER DEALINGS IN THE SOFTWARE.
  *
+ */
+
+==============================================================================
+I2P: Bouncy Castle license (ML-KEM)
+==============================================================================
+
+/**
+ * The Bouncy Castle License
+ *
+ * Copyright (c) 2000-2023 The Legion Of The Bouncy Castle Inc. (https://www.bouncycastle.org)
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+ * and associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or substantial
+ * portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+ * PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+ * LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ * DEALINGS IN THE SOFTWARE.
  */
 
 ==============================================================================

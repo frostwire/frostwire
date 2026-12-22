@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Locale;
+import net.i2p.CoreVersion;
 import org.junit.jupiter.api.Test;
 
 class OpenSourceNoticesTest {
@@ -21,13 +22,14 @@ class OpenSourceNoticesTest {
     assertTrue(text.length() > 60_000, "a whole notices file, not a stub");
     for (String component :
         new String[] {
-          "I2P 2.7.0",
+          "I2P " + CoreVersion.VERSION + " (",
           "UPnP.java",
           "CyberLink",
           "GeoIP",
           "Noise",
           "EdDSA",
           "MiniDNS",
+          "ML-KEM",
           "libtorrent",
           "jlibtorrent",
           "OkHttp",

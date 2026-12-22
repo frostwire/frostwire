@@ -10,6 +10,7 @@ package com.frostwire.android.gui.util;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import net.i2p.CoreVersion;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -27,13 +28,14 @@ public class OpenSourceNoticesTest {
     // the components of docs/I2P_EMBEDDED_ROUTER_LICENSING.md
     for (String component :
         new String[] {
-          "I2P 2.7.0",
+          "I2P " + CoreVersion.VERSION + " (",
           "UPnP.java",
           "CyberLink",
           "GeoIP",
           "Noise",
           "EdDSA",
           "MiniDNS",
+          "ML-KEM",
           "libtorrent",
           "jlibtorrent",
           "OkHttp",

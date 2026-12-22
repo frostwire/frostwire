@@ -10,22 +10,23 @@ not verified is listed at the end.
 
 ## What the embedded router needs
 
-Version bundled on Desktop and planned for Android: **I2P 2.7.0** (Maven Central, built 2024-10-09).
+Version bundled on Desktop and Android: **I2P 2.14.1** (Maven Central), with the SAM bridge still built
+from 2.7.0.
 
 | Artifact | Size | Source | License of the artifact |
 | --- | --- | --- | --- |
-| `net.i2p:i2p:2.7.0` (core API) | 1.27 MB | Maven Central | Public domain, plus the parts listed below |
-| `net.i2p:router:2.7.0` | 2.29 MB | Maven Central | Public domain, plus the parts listed below |
-| `net.i2p.client:streaming:2.7.0` | 0.17 MB | Maven Central | Public domain |
-| `net.i2p.client:mstreaming:2.7.0` | 0.09 MB | Maven Central (transitive of `streaming`; without it every SAM HELLO dies with `NoClassDefFoundError`) | BSD style (`licenses/LICENSE-Ministreaming.txt`) |
+| `net.i2p:i2p:2.14.1` (core API) | 1.31 MB | Maven Central | Public domain, plus the parts listed below |
+| `net.i2p:router:2.14.1` | 2.42 MB | Maven Central | Public domain, plus the parts listed below |
+| `net.i2p.client:streaming:2.14.1` | 0.17 MB | Maven Central | Public domain |
+| `net.i2p.client:mstreaming:2.14.1` | 0.10 MB | Maven Central (transitive of `streaming`; without it every SAM HELLO dies with `NoClassDefFoundError`) | BSD style (`licenses/LICENSE-Ministreaming.txt`) |
 | `i2p-sam-2.7.0.jar` (SAM bridge) | 0.13 MB | not on Maven Central: built from the i2p.i2p 2.7.0 source with `ant buildSAM`, tracked as `desktop/lib/jars/i2p-sam-2.7.0.jar` | Public domain |
 | reseed, news, router and SSL certificates (`i2p/certificates/**.crt`) and `hosts.txt` | 0.18 MB | copied from the I2P install | Public keys and a host list; not code |
 
-## Third-party code inside those jars (from I2P's `LICENSE.txt` at tag `i2p-2.7.0`)
+## Third-party code inside those jars (from I2P's `LICENSE.txt` at tag `i2p-2.14.1`)
 
 | Component | In | License | Compatible with GPL v3 |
 | --- | --- | --- | --- |
-| `net.i2p.router.transport.UPnP` (from Freenet) | router.jar | GPL v2 **or any later version** (header of the file at tag `i2p-2.7.0`: "distributed under the GNU General Public License, version 2 (or at your option any later version)") | Yes: the "or later" lets FrostWire use it under v3. A GPL v2-only file would not be compatible; this one is not. |
+| `net.i2p.router.transport.UPnP` (from Freenet) | router.jar | GPL v2 **or any later version** (header of the file at tag `i2p-2.14.1`: "distributed under the GNU General Public License, version 2 (or at your option any later version)") | Yes: the "or later" lets FrostWire use it under v3. A GPL v2-only file would not be compatible; this one is not. |
 | CyberLink UPnP (`org.cybergarage.*`) | router.jar | BSD style (`LICENSE-UPnP.txt`) | Yes |
 | GeoIP API 1.3.1 (`com.maxmind.geoip`) | router.jar | LGPL, "either version 2 of the License, or (at your option) any later version" (header of `LookupService.java`) | Yes (LGPL combines into a GPL work; LGPL 2.1 section 3 and 6) |
 | GeoIP2-java, MaxMind DB reader | router.jar | Apache 2.0 | Yes (Apache 2.0 is compatible with GPL v3) |
@@ -34,9 +35,10 @@ Version bundled on Desktop and planned for Android: **I2P 2.7.0** (Maven Central
 | SSU HMAC, ElGamal/SHA256 pieces | router.jar, i2p.jar | Bouncy Castle (MIT) | Yes |
 | ElGamal/DSA (TheCrypto), Cryptix AES, xlattice crypto filters, SNTP, HashCash | i2p.jar | BSD style | Yes |
 | PRNG (`gnu.crypto.prng`, FSF) | i2p.jar | LGPL 2.1 | Yes |
-| MiniDNS 1.0.0 | i2p.jar | choice of LGPL 2 (or later), Apache 2.0 or DWTFYWTPL | Yes (take Apache 2.0) |
+| ML-KEM (Bouncy Castle Java 1.84, relocated by `tools/build-scripts/relocate-i2p-bouncycastle.gradle`) | router.jar | MIT (`LICENSE-Bouncycastle.txt`) | Yes |
+| MiniDNS 1.1.1 | i2p.jar | choice of LGPL 2 (or later), Apache 2.0 or DWTFYWTPL | Yes (take Apache 2.0) |
 | EdDSA-Java | i2p.jar | CC0 1.0 | Yes |
-| SipHashInline, json-simple 2.3.0, HostnameVerifier | i2p.jar | Apache 2.0 | Yes |
+| SipHashInline, json-simple 2.3.1, HostnameVerifier | i2p.jar | Apache 2.0 | Yes |
 | GeoIP data (DB-IP, CC BY 4.0) | not in the Maven jars (`LICENSE.txt` says "not included in most distribution packages") | CC BY 4.0 | Not shipped; no GeoIP data file is in router.jar |
 
 Not shipped, so not relevant: I2PSnark and I2PTunnel (GPL v2 or later), the router console, Jetty,
@@ -53,12 +55,14 @@ the installer, GMP/jbigi (GPL v2 / LGPL v3 natives, only in `jbigi.jar`, which w
   source repository carries them through `LICENSE`; an in-app "open source licenses" entry that lists
   the I2P components is a worthwhile follow-up but not a legal blocker for a GPL source distribution.
 - If I2P ever moves a component to GPL v2 **only**, this verdict changes: re-check `LICENSE.txt` and the
-  `UPnP.java` header when bumping the I2P version.
+  `UPnP.java` header when bumping the I2P version, and update `NOTICES.txt` of both apps (their
+  `OpenSourceNoticesTest` fails until the version there matches). Last done for 2.14.1 on 2026-12-21: the only
+  changes in the code we ship are ML-KEM and the MiniDNS and json-simple versions.
 
 ## What was not verified
 
-- I read the `LICENSE.txt` of tag `i2p-2.7.0` and the headers of `UPnP.java` and `LookupService.java` at
-  that tag. I did not open every one of the ~1,000 class sources of the two big jars, so an unlisted
+- I read the `LICENSE.txt` of tags `i2p-2.7.0` and `i2p-2.14.1`, the header of `UPnP.java` at both, and the
+  header of `LookupService.java` at `i2p-2.7.0`. I did not open every one of the ~1,000 class sources of the two big jars, so an unlisted
   file with a different header is possible (I2P's `LICENSE.txt` is the project's own statement of
   exceptions, and Desktop has carried the same jars in its tree since 2026-12-03).
 - This is an engineering reading, not legal advice.
