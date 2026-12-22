@@ -1,7 +1,14 @@
-UNRELEASED
+0.1.3 2026-12-22
+ - feature: anonymous crash and freeze reports to FrostWire's developers, so that bugs get fixed soon. On by default; fw start says so once before anything is sent, and fw settings set reports off (or DO_NOT_TRACK=1) turns them off and deletes the ones waiting. They hold fw's version, the system type, the failing line of fw's code and function names, never the error's text, file names, searches or downloads, and the server keeps no IP address. The running engine also counts itself once a minute under a random number that changes at every start. With VPN-Drop protection on they wait for the VPN.
  - feature: fw search asks four more engines, TheRARBG, TorrentDownload, YTS (one result per torrent of each movie) and LinuxTracker, besides the seven it had. Name them with fw search --engine therarbg,torrentdownload,yts,linuxtracker, or let search.engines (all by default) decide. Their addresses can be replaced for a mirror with FW_SEARCH_THERARBG_URL, FW_SEARCH_TORRENTDOWNLOAD_URL, FW_SEARCH_YTS_URL and FW_SEARCH_LINUXTRACKER_URL.
+ - fix: a crash in the engine's upkeep no longer ends VPN-Drop protection without a word: the check runs again five seconds later, and until it works fw acts as if there were no VPN.
+ - fix: when libtorrent could not be paused as the VPN dropped, VPN-Drop protection now tries again every five seconds; it tried only once.
+ - fix: a crash while answering one command no longer leaves that command without an answer, nor, after 64 of them, the engine refusing every command.
+ - fix: an engine whose log cannot be written, for example on a full disk, keeps running.
+ - update: the built-in I2P router uses frostwire-i2p 0.1.7.
  - fix: Bitsearch answers again: when bitsearch.eu cannot be reached, fw search asks solidtorrents.eu, which serves the same search. Any FW_SEARCH_*_URL may now list several addresses separated by commas; they are tried in order.
  - fix: a search site's answer with one enormous title no longer keeps fw search busy for minutes.
+ - update: fw version shows a build number and whether this is a published build.
 
 0.1.2 2026-12-19
  - feature: the built-in I2P router (frostwire-i2p 0.1.5) speaks SSU2, I2P's transport over UDP,

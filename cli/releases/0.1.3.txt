@@ -1,0 +1,41 @@
+FrostWire CLI 0.1.3: four more search engines, and crashes that report themselves
+
+You type `fw search`, and eleven search engines answer instead of seven. The other half of this release is about what happens when something breaks: `fw` can now tell us, without telling us anything about you.
+
+## Which search engines are new?
+
+TheRARBG, TorrentDownload, YTS and LinuxTracker. YTS gives you one result for each torrent of a movie, so you can pick the quality you want. All of them are on by default. To ask only the ones you name:
+
+```sh
+fw search --engine yts,linuxtracker "your words"
+```
+
+Bitsearch answers again too. When its main address can't be reached, `fw` asks the second one, which serves the same search.
+
+## What does fw send when it crashes?
+
+When `fw` crashes, or when the engine gets stuck on something for 30 seconds, it sends us a small anonymous report. It has the version of `fw`, your type of system and processor, how long it had been running, the line of our code that failed and the names of the functions that led there.
+
+It never has the text of the error, because that text can mention a file. It has no file names, no searches, no downloads and no peers. Our server keeps no IP address.
+
+While the engine runs, it also says so once a minute, with its version and a random number that changes at every start. That is how we learn what share of runs end without a crash.
+
+## How do I turn the reports off?
+
+```sh
+fw settings set reports off
+```
+
+That also deletes any report that was not sent yet. `DO_NOT_TRACK=1` works as well. Reports are on by default. `fw start` tells you the first time, and nothing is sent before that. If you use VPN-Drop protection, reports wait until your VPN is up. The code that does all this is one file you can read, `src/reports.rs`.
+
+## What else got better?
+
+A crash in the engine's upkeep used to end VPN-Drop protection without a word. Now the check runs again five seconds later, and until it works `fw` acts as if there were no VPN. A crash while answering one command no longer takes the engine down with it over time.
+
+The built-in I2P router is now frostwire-i2p 0.1.7, with many fixes that came from the advice of I2P's own maintainer.
+
+## Get 0.1.3
+
+Choose your build on the FrostWire downloads page. On macOS and Linux, extract the ZIP and run `./fw --help`. On Windows, run `fw.exe --help` in Command Prompt. If you use Cargo, run `cargo install frostwire --locked`.
+
+Already have `fw`? Run `fw update` to download the new build, verify its size and SHA-256 digest, and replace the executable. Then restart the engine with `fw stop` and `fw start` when it suits you.
