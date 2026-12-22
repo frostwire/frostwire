@@ -1208,7 +1208,7 @@ fn the_ip_filter_blocks_a_peer_until_it_is_cleared() {
     assert_eq!(cleared["applied"], true);
     me.ok(&["stop"]);
     me.start();
-    let done = me.ok(&[
+    let (done, code) = me.json(&[
         "download",
         torrent,
         "--peer",
@@ -1217,7 +1217,17 @@ fn the_ip_filter_blocks_a_peer_until_it_is_cleared() {
         "--timeout",
         "120",
     ]);
-    assert_eq!(done["transfer"]["progress"], 1.0, "{done}");
+    assert_eq!(
+        code,
+        0,
+        "{done}\nfilter: {}\nmine: {}\nits peers: {}\nthe seed: {}\nits peers: {}",
+        me.json(&["ipfilter", "list"]).0,
+        me.json(&["show", &seed.id]).0,
+        me.json(&["peers", &seed.id]).0,
+        seed.home.json(&["show", &seed.id]).0,
+        seed.home.json(&["peers", &seed.id]).0,
+    );
+    assert_eq!(done["data"]["transfer"]["progress"], 1.0, "{done}");
 }
 
 #[test]
