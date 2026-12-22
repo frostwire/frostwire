@@ -98,7 +98,7 @@ class ReleaseTest(unittest.TestCase):
     @patch.object(release, "run")
     @patch.object(release, "featured_media", return_value=42)
     def test_blog_post_is_published_once(self, media, command, request):
-        post = dict(ID=7, featured_image="https://example.org/cover.png", post_thumbnail={"ID": 42}, status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="https://blog.frostwire.com/example")
+        post = dict(ID=7, featured_image="https://example.org/cover.png", post_thumbnail={"ID": 42}, status="publish", slug="frostwire-cli-1-2-0", title="New fw", URL="http://blog.frostwire.com/example")
         request.side_effect = [HTTPError("test", 404, "missing", {}, io.BytesIO(b'{"error":"unknown_post"}')),
                                io.BytesIO(json.dumps(post).encode()), io.BytesIO(json.dumps(post).encode())]
         for _ in range(2):
@@ -111,6 +111,23 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(release.POSTS + "new", calls[1].full_url)
         buttons = [c.args for c in command.call_args_list if c.args[0].endswith("bin/blog-x-share")]
         self.assertEqual([("post", "7", "--apply")] * 2, [args[1:] for args in buttons])
+        fetched = [c.args[-1] for c in command.call_args_list if c.args[0] == "curl"]
+        self.assertIn("https://blog.frostwire.com/example", fetched, "WordPress answers with http addresses")
+
+    @patch.object(release, "gh")
+    def test_release_notes_link_to_the_blog_post_once(self, github):
+        notes = {"body": "Text\n\n[Downloads](https://www.frostwire.com/downloads#fw) · guide\n"}
+        written = []
+        def fake(*args):
+            if args[0] == "view":
+                return json.dumps(notes)
+            self.assertEqual(("edit", "fw-v1.2.0", "--notes-file"), args[:3])
+            notes["body"] = Path(args[3]).read_text()
+            written.append(notes["body"])
+        github.side_effect = fake
+        for _ in range(2):
+            release.link_blog("fw-v1.2.0", "https://blog.frostwire.com/example")
+        self.assertEqual(["Text\n\n[Blog post](https://blog.frostwire.com/example) · [Downloads](https://www.frostwire.com/downloads#fw) · guide\n"], written)
 
     @patch("scripts.release.run")
     def test_website_deploys_only_cli_version_after_tests(self, command):

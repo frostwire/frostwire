@@ -325,12 +325,28 @@ def wordpress(version, title, blog):
     require(post["status"] == "publish" and post["slug"] == slug and post["title"] == title
             and post.get("featured_image"), "Check the WordPress post manually before retrying")
     require(post["featured_image"].startswith("https://"), "Invalid featured image URL")
-    require(post["URL"].startswith("https://blog.frostwire.com/"), "Unexpected WordPress site")
-    run("curl", "-fsSL", "-o", os.devnull, post["URL"])
+    # The API gives this site's addresses as http, though the site serves https.
+    url = re.sub(r"^http://", "https://", post["URL"])
+    require(url.startswith("https://blog.frostwire.com/"), "Unexpected WordPress site")
+    run("curl", "-fsSL", "-o", os.devnull, url)
     run("curl", "-fsSL", "-o", os.devnull, post["featured_image"])
     # Every blog.frostwire.com post carries frostclick's "Post to X" buttons; reruns replace them.
     run(str(tools_dir() / "bin/blog-x-share"), "post", str(int(post["ID"])), "--apply")
-    print(post["URL"])
+    print(url)
+    return url
+
+
+def link_blog(tag, url):
+    """Link the release notes to the blog post, once."""
+    body = json.loads(gh("view", tag, "--json", "body"))["body"]
+    if url in body:
+        return
+    downloads = f"[Downloads]({DOWNLOADS}#fw)"
+    require(body.count(downloads) == 1, "Link the blog post from the release notes by hand")
+    with tempfile.TemporaryDirectory() as temp:
+        file = Path(temp) / "release.md"
+        file.write_text(body.replace(downloads, f"[Blog post]({url}) · {downloads}"))
+        gh("edit", tag, "--notes-file", file)
 
 
 def checkout(sha):
@@ -520,7 +536,7 @@ def main():
         publish_docs(version, sha)
     website(version)
     if not args.skip_blog:
-        wordpress(version, title, blog)
+        link_blog(tag, wordpress(version, title, blog))
     print(f"Verified FrostWire CLI {version} release")
 
 

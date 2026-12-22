@@ -18,7 +18,7 @@ class OrchestrationTest(unittest.TestCase):
         self.original_confirm = r.confirm
         self.tag = "fw-v1.0.0"
         self.sha = "a" * 40
-        for name in ("run", "api", "gh", "preflight", "registry_checksum", "draft", "verify_files", "confirm"):
+        for name in ("run", "api", "gh", "preflight", "registry_checksum", "draft", "verify_files", "confirm", "link_blog"):
             obj = patch.object(r, name)
             setattr(self, name, obj.start())
             self.addCleanup(obj.stop)
