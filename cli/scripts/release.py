@@ -211,6 +211,7 @@ def publish_crate(version, sha):
             dispatch(REPO, "cli-publish.yml", "version=" + version)
         else:
             run("cargo", "publish", "--locked")
+            run("cargo", "clean", "-p", "frostwire")  # see package-check in the Makefile
         for _ in range(24):
             checksum = registry_checksum(version)
             if checksum:
@@ -456,6 +457,8 @@ def verify_install(version):
         require(run(binary, "--version") == "fw " + version, "Incorrect installed fw version")
         status = json.loads(run(binary, "--home", Path(dest) / "home", "--json", "status"))
         require(status["ok"], "Installed CLI status failed")
+        build = json.loads(run(binary, "--json", "version"))["data"]
+        require(build["release_build"], "The installed crate would not report its crashes")
 
 
 def main():

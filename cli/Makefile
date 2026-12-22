@@ -86,11 +86,17 @@ deny: ## Check dependencies against deny.toml (advisories, licenses, bans, sourc
 audit: ## RustSec advisories over the whole lockfile (cargo install cargo-audit)
 	cargo audit
 
+# Cargo mixes up the crate and its packaged copy in the build cache, both ways: without the cleaning
+# a later source build would count as a published one, which reports crashes (build.rs).
 package-check: ## Build the crate from its packaged tarball (never publishes)
+	${CARGO_CMD} clean -p frostwire
 	${CARGO_CMD} package --locked --allow-dirty
+	${CARGO_CMD} clean -p frostwire
 
 publish-dry-run: ## Dry-run publish to crates.io (publishing itself is the maintainer's call)
+	${CARGO_CMD} clean -p frostwire
 	${CARGO_CMD} publish --dry-run --locked --allow-dirty
+	${CARGO_CMD} clean -p frostwire
 
 coverage: ## Coverage (HTML + lcov + summary), failing under the floors above
 	mkdir -p $(COVERAGE_DIR)
