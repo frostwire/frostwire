@@ -489,7 +489,6 @@ impl Reporter {
         if message.starts_with("failed printing to") {
             return;
         }
-        self.crashes.fetch_add(1, Ordering::SeqCst);
         let (file, line) = info.location().map_or(("elsewhere.rs".into(), 0), |l| {
             (source_file(l.file()), l.line())
         });
@@ -508,6 +507,8 @@ impl Reporter {
                 "stack_frames": frames,
             }),
         );
+        // Counted once it is on disk: the count is what makes the engine send at once.
+        self.crashes.fetch_add(1, Ordering::SeqCst);
     }
 
     fn stalled(&self, work: &str, waited: Duration) {

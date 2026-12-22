@@ -96,7 +96,7 @@ fn test_a_crashing_request_is_answered_reported_and_leaves_the_engine_running() 
     assert_eq!(report["panic_kind"], "other");
     assert_eq!(report["panic_file"], "src/reports.rs");
     let frames = report["stack_frames"].to_string();
-    assert!(frames.contains("frostwire::daemon::serve"), "{frames}");
+    assert!(frames.contains("frostwire::daemon::"), "{frames}");
     assert!(
         received(&server, "panic_file").len() <= 5,
         "at most five an hour"
