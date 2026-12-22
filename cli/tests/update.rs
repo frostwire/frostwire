@@ -3,11 +3,13 @@
 // SPDX-License-Identifier: MIT
 
 //! Offline updater tests. All replacements target disposable files.
+mod common;
+
 use clap::Parser;
 use frostwire::{
     app::command_name,
     cli::{Cli, Command},
-    update::{asset_name, update_with},
+    update::{asset_name, how_to_update, known, refresh_with, remind, update_with},
 };
 use serde_json::{Value, json};
 use std::{
@@ -253,4 +255,124 @@ fn incomplete_listing_and_unwritable_destination_never_install() {
     });
     assert!(result.unwrap_err().to_string().contains("replace fw"));
     assert!(!missing.exists());
+}
+
+const DAY: u64 = 24 * 3600;
+
+fn listing(tag: &str) -> Vec<u8> {
+    json!([release(tag)]).to_string().into_bytes()
+}
+
+#[test]
+fn a_background_check_runs_once_a_day_and_never_downloads() {
+    let home = common::TestHome::new();
+    let home = frostwire::paths::Home::at(home.path());
+    let mut calls = 0;
+    let mut ask = |now| {
+        refresh_with(&home, now, |url, _| {
+            assert!(url.starts_with("https://api.github.com/"), "{url}");
+            calls += 1;
+            Ok(listing("fw-v9.0.0"))
+        })
+    };
+    assert!(ask(1_000_000));
+    assert!(!ask(1_000_000 + DAY - 1), "not due yet");
+    assert!(ask(1_000_000 + DAY));
+    assert!(ask(500), "a clock set back does not stop the checks");
+    assert_eq!(calls, 3);
+    assert_eq!(known(&home).unwrap().latest, "9.0.0");
+}
+
+#[test]
+fn a_failed_check_is_tried_again_an_hour_later_and_keeps_what_it_knew() {
+    let home = common::TestHome::new();
+    let home = frostwire::paths::Home::at(home.path());
+    assert!(refresh_with(&home, 0, |_, _| Ok(listing("fw-v9.0.0"))));
+    let fail = |_: &str, _: u64| Err(frostwire::error::FwError::invalid("offline"));
+    assert!(refresh_with(&home, DAY, fail));
+    assert!(!refresh_with(&home, DAY + 3599, fail));
+    assert!(refresh_with(&home, DAY + 3600, fail));
+    assert_eq!(known(&home).unwrap().latest, "9.0.0");
+}
+
+#[test]
+fn no_check_when_turned_off_and_nothing_is_said() {
+    let home = common::TestHome::new();
+    let at = frostwire::paths::Home::at(home.path());
+    assert!(refresh_with(&at, 0, |_, _| Ok(listing("fw-v9.0.0"))));
+    home.ok(&["settings", "set", "update_check", "off"]);
+    assert!(!refresh_with(&at, 9 * DAY, |_, _| panic!("asked GitHub")));
+    assert!(known(&at).is_none());
+    assert!(remind(&at, 9 * DAY).is_none());
+    assert!(home.ok(&["status"]).get("update").is_none());
+}
+
+#[test]
+fn a_person_is_reminded_once_a_day() {
+    let home = common::TestHome::new();
+    let home = frostwire::paths::Home::at(home.path());
+    assert!(remind(&home, 0).is_none(), "nothing known yet");
+    assert!(refresh_with(&home, 0, |_, _| Ok(listing("fw-v9.0.0"))));
+    let text = remind(&home, 10).unwrap().to_string();
+    for part in [
+        "9.0.0",
+        env!("CARGO_PKG_VERSION"),
+        "fw update",
+        "fw stop",
+        "/releases/tag/fw-v9.0.0",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    assert!(remind(&home, 10 + DAY - 1).is_none());
+    assert!(refresh_with(&home, DAY, |_, _| Ok(listing("fw-v9.0.0"))));
+    assert!(
+        remind(&home, DAY + 1).is_none(),
+        "a check does not repeat it"
+    );
+    assert!(remind(&home, 10 + DAY).is_some());
+}
+
+#[test]
+fn the_running_or_an_older_version_is_not_an_update() {
+    for tag in [concat!("fw-v", env!("CARGO_PKG_VERSION")), "fw-v0.0.1"] {
+        let home = common::TestHome::new();
+        let home = frostwire::paths::Home::at(home.path());
+        assert!(refresh_with(&home, 0, |_, _| Ok(listing(tag))));
+        assert!(known(&home).is_none(), "{tag}");
+    }
+}
+
+#[test]
+fn cargo_installs_are_told_to_use_cargo() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("bin")).unwrap();
+    let exe = dir.path().join("bin").join("fw");
+    assert_eq!(how_to_update(&exe), "fw update");
+    std::fs::write(dir.path().join(".crates.toml"), "").unwrap();
+    assert_eq!(how_to_update(&exe), "cargo install frostwire --locked");
+}
+
+#[test]
+fn status_tells_people_and_agents_about_an_update() {
+    let home = common::TestHome::new();
+    assert!(home.ok(&["status"]).get("update").is_none());
+    let at = frostwire::paths::Home::at(home.path());
+    assert!(refresh_with(&at, 0, |_, _| Ok(listing("fw-v9.0.0"))));
+    let update = &home.ok(&["status"])["update"];
+    assert_eq!(update["latest"], "9.0.0");
+    assert_eq!(update["current"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(update["command"], "fw update");
+    let out = home.fw(&["status"]).output().unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        text.contains("fw 9.0.0 is out") && text.contains("fw update"),
+        "{text}"
+    );
+    // A file that was damaged says nothing and breaks nothing.
+    std::fs::write(
+        home.path().join("update.json"),
+        "{\"latest\":\"\\u001b[31m\"}",
+    )
+    .unwrap();
+    assert!(home.ok(&["status"]).get("update").is_none());
 }

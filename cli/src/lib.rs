@@ -156,6 +156,10 @@ where
                 let mut out = std::io::stdout().lock();
                 let _ = writeln!(out, "{}", done.human);
             }
+            if let Some(text) = app::update_reminder(&cli) {
+                let style = output::Style::for_stream(cli.color, true);
+                let _ = writeln!(std::io::stderr(), "\n{} {text}", style.yellow("update:"));
+            }
             0
         }
         Err(err) => {

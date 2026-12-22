@@ -318,6 +318,7 @@ pub fn run(home: &Home) -> Result<()> {
     );
 
     reports::watch_engine();
+    crate::update::check_in_background(home, true);
     let stopping = Arc::new(AtomicBool::new(false));
     let watcher = {
         let engine = Arc::clone(&engine);

@@ -216,6 +216,8 @@ pub struct Settings {
     pub search: SearchSettings,
     /// Send anonymous crash and freeze reports ([`crate::reports`]).
     pub reports: bool,
+    /// Ask GitHub once a day whether a newer fw exists ([`crate::update`]). Never installs it.
+    pub update_check: bool,
 }
 
 impl Default for Settings {
@@ -235,6 +237,7 @@ impl Default for Settings {
             i2p: I2pSettings::default(),
             search: SearchSettings::default(),
             reports: true,
+            update_check: true,
         }
     }
 }
@@ -256,7 +259,7 @@ pub struct Key {
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 22] = [
+pub const KEYS: [Key; 23] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -367,6 +370,11 @@ pub const KEYS: [Key; 22] = [
         kind: "bool",
         description: "send anonymous crash and freeze reports to FrostWire's developers",
     },
+    Key {
+        name: "update_check",
+        kind: "bool",
+        description: "ask GitHub once a day whether a newer fw exists, and say so (never installs it)",
+    },
 ];
 
 fn unknown_key(key: &str) -> FwError {
@@ -472,6 +480,7 @@ impl Settings {
             "search.web" => json!(self.search.web),
             "search.engines" => json!(self.search.engines),
             "reports" => json!(self.reports),
+            "update_check" => json!(self.update_check),
             _ => return Err(unknown_key(key)),
         })
     }
@@ -530,6 +539,7 @@ impl Settings {
             "search.web" => self.search.web = parse_bool(value)?,
             "search.engines" => self.search.engines = parse_engines(value)?,
             "reports" => self.reports = parse_bool(value)?,
+            "update_check" => self.update_check = parse_bool(value)?,
             _ => return Err(unknown_key(key)),
         }
         Ok(())

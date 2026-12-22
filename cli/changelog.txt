@@ -1,3 +1,7 @@
+UNRELEASED
+ - feature: fw tells you when a newer version is out and how to update: in fw status (also in its JSON, as update), and once a day after any command on a terminal. It asks GitHub once a day and never installs anything by itself. fw settings set update_check off turns it off, and with VPN-Drop protection on it waits for the VPN.
+ - fix: the report of an engine's first crash is sent at once; it could wait for a minute.
+
 0.1.3 2026-12-22
  - feature: anonymous crash and freeze reports to FrostWire's developers, so that bugs get fixed soon. On by default; fw start says so once before anything is sent, and fw settings set reports off (or DO_NOT_TRACK=1) turns them off and deletes the ones waiting. They hold fw's version, the system type, the failing line of fw's code and function names, never the error's text, file names, searches or downloads, and the server keeps no IP address. The running engine also counts itself once a minute under a random number that changes at every start. With VPN-Drop protection on they wait for the VPN.
  - feature: fw search asks four more engines, TheRARBG, TorrentDownload, YTS (one result per torrent of each movie) and LinuxTracker, besides the seven it had. Name them with fw search --engine therarbg,torrentdownload,yts,linuxtracker, or let search.engines (all by default) decide. Their addresses can be replaced for a mirror with FW_SEARCH_THERARBG_URL, FW_SEARCH_TORRENTDOWNLOAD_URL, FW_SEARCH_YTS_URL and FW_SEARCH_LINUXTRACKER_URL.

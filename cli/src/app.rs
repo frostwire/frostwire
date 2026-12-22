@@ -96,6 +96,9 @@ pub struct StatusReport {
     pub home: String,
     /// The engine's status, when it runs.
     pub engine: Option<EngineStatus>,
+    /// A newer version of fw, when the daily check found one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<crate::update::UpdateNotice>,
 }
 
 /// `fw download`.
@@ -322,7 +325,30 @@ pub fn run(cli: &Cli) -> Result<Done> {
         format!("command.{}", command_name(&cli.command)),
         Duration::MAX,
     );
+    if matches!(
+        cli.command,
+        Command::Search(_) | Command::Download(_) | Command::Video(_) | Command::Get { .. }
+    ) {
+        crate::update::check_in_background(&home, false);
+    }
     dispatch(&home, cli)
+}
+
+/// What to tell a person after a command, once a day: that a newer fw exists. Nothing in
+/// `--json` mode, off a terminal, and for commands that say it themselves.
+#[must_use]
+pub fn update_reminder(cli: &Cli) -> Option<String> {
+    if cli.json
+        || !std::io::stderr().is_terminal()
+        || matches!(
+            cli.command,
+            Command::Status | Command::Update { .. } | Command::Daemon
+        )
+    {
+        return None;
+    }
+    let home = Home::resolve(cli.home.as_deref()).ok()?;
+    crate::update::remind(&home, crate::logs::now_secs()).map(|n| n.to_string())
 }
 
 fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
@@ -1290,8 +1316,9 @@ fn status(home: &Home, style: Style) -> Result<Done> {
         running: engine.is_some(),
         home: home.root().display().to_string(),
         engine,
+        update: crate::update::known(home),
     };
-    let human = match &r.engine {
+    let mut human = match &r.engine {
         None => format!(
             "{} the FrostWire engine is not running. Start it with `fw start`.",
             style.yellow("stopped:")
@@ -1335,6 +1362,9 @@ fn status(home: &Home, style: Style) -> Result<Done> {
             h
         }
     };
+    if let Some(update) = &r.update {
+        let _ = write!(human, "\n{} {update}", style.yellow("update:"));
+    }
     done("status", &r, human)
 }
 

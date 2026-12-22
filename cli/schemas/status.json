@@ -52,6 +52,17 @@
               "type": "null"
             }
           ]
+        },
+        "update": {
+          "description": "A newer version of fw, when the daily check found one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UpdateNotice"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -160,6 +171,34 @@
         "vpn_required",
         "vpn_blocked",
         "i2p_enabled"
+      ]
+    },
+    "UpdateNotice": {
+      "description": "A newer `fw` than the running one, and how to get it.",
+      "type": "object",
+      "properties": {
+        "current": {
+          "description": "The running version.",
+          "type": "string"
+        },
+        "latest": {
+          "description": "The newest version.",
+          "type": "string"
+        },
+        "command": {
+          "description": "The command that installs it.",
+          "type": "string"
+        },
+        "url": {
+          "description": "What is new in it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "current",
+        "latest",
+        "command",
+        "url"
       ]
     }
   }

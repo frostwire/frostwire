@@ -2,8 +2,15 @@
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! Explicit, foreground updates from the official GitHub releases.
+//! Updates from the official GitHub releases.
+//!
+//! Installing is always explicit: `fw update`. Published builds also ask GitHub once a day
+//! whether a newer version exists, so that `fw status` and, once a day, any command on a
+//! terminal can say so. `fw settings set update_check off` turns that off. While VPN-Drop
+//! protection waits for a VPN, nothing is asked.
 use crate::error::{ErrorCode, FwError, Result};
+use crate::paths::{Home, write_atomic};
+use crate::settings::Settings;
 use schemars::JsonSchema;
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -77,17 +84,171 @@ fn network(message: &str) -> FwError {
     FwError::new(ErrorCode::Network, message)
 }
 
-pub(crate) fn run(check: bool) -> Result<UpdateReport> {
+const DAY: u64 = 24 * 3600;
+const HOUR: u64 = 3600;
+
+/// A newer `fw` than the running one, and how to get it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UpdateNotice {
+    /// The running version.
+    pub current: String,
+    /// The newest version.
+    pub latest: String,
+    /// The command that installs it.
+    pub command: String,
+    /// What is new in it.
+    pub url: String,
+}
+
+impl fmt::Display for UpdateNotice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "fw {} is out, you have {}. To update: {}\nThen restart the engine, if it runs, with fw stop and fw start. What's new: {}",
+            self.latest, self.current, self.command, self.url
+        )
+    }
+}
+
+/// What the daily check left in `update.json`, in seconds since 1970.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Memory {
+    next_check: u64,
+    latest: Option<String>,
+    told: Option<u64>,
+}
+
+impl Memory {
+    fn load(home: &Home) -> Self {
+        std::fs::read(home.root().join("update.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    fn save(&self, home: &Home) -> bool {
+        home.ensure().is_ok()
+            && serde_json::to_vec(self)
+                .is_ok_and(|b| write_atomic(&home.root().join("update.json"), &b, true).is_ok())
+    }
+}
+
+/// The command that updates the `fw` at `exe`: Cargo's for one that Cargo installed.
+///
+/// ```
+/// use frostwire::update::how_to_update;
+/// assert_eq!(how_to_update(std::path::Path::new("/opt/fw/fw")), "fw update");
+/// ```
+#[must_use]
+pub fn how_to_update(exe: &Path) -> &'static str {
+    let by_cargo = exe
+        .parent()
+        .and_then(Path::parent)
+        .is_some_and(|root| root.join(".crates.toml").is_file());
+    if by_cargo {
+        "cargo install frostwire --locked"
+    } else {
+        "fw update"
+    }
+}
+
+/// The update the last check found, if the person wants to know. Asks nobody.
+#[must_use]
+pub fn known(home: &Home) -> Option<UpdateNotice> {
+    if !Settings::load(home).is_ok_and(|s| s.update_check) {
+        return None;
+    }
+    let current = Version::parse(env!("CARGO_PKG_VERSION")).ok()?;
+    let latest = Version::parse(&Memory::load(home).latest?).ok()?;
+    (latest > current).then(|| UpdateNotice {
+        current: current.to_string(),
+        command: std::env::current_exe()
+            .and_then(|p| p.canonicalize())
+            .map_or("fw update", |exe| how_to_update(&exe))
+            .into(),
+        url: format!("https://github.com/frostwire/frostwire/releases/tag/fw-v{latest}"),
+        latest: latest.to_string(),
+    })
+}
+
+/// Like [`known`], but at most once a day. `now` is in seconds since 1970.
+#[must_use]
+pub fn remind(home: &Home, now: u64) -> Option<UpdateNotice> {
+    let notice = known(home)?;
+    let mut memory = Memory::load(home);
+    if memory.told.is_some_and(|t| t <= now && now - t < DAY) {
+        return None;
+    }
+    memory.told = Some(now);
+    // Unable to remember it: silence is better than saying it at every command.
+    memory.save(home).then_some(notice)
+}
+
+/// Asks GitHub for the newest version when a day has passed, or an hour after a check that
+/// failed. Returns whether it asked. `fetch` is as in [`update_with`].
+pub fn refresh_with(
+    home: &Home,
+    now: u64,
+    fetch: impl FnMut(&str, u64) -> Result<Vec<u8>>,
+) -> bool {
+    let mut memory = Memory::load(home);
+    // Further away than a day: the clock was set back.
+    let waiting = now < memory.next_check && memory.next_check <= now.saturating_add(DAY);
+    if waiting || !Settings::load(home).is_ok_and(|s| s.update_check) {
+        return false;
+    }
+    // Written first, so that commands running side by side do not all ask.
+    memory.next_check = now.saturating_add(HOUR);
+    if !memory.save(home) {
+        return false;
+    }
+    if let Ok(report) = update_with(true, Path::new(""), fetch) {
+        let mut memory = Memory::load(home);
+        memory.next_check = now.saturating_add(DAY);
+        memory.latest = report.latest;
+        memory.save(home);
+    }
+    true
+}
+
+/// Runs the daily check on its own thread. The engine keeps `repeat`ing it; a command asks at
+/// most once and does not wait for the answer. Builds from source never ask.
+pub(crate) fn check_in_background(home: &Home, repeat: bool) {
+    if !crate::reports::is_release_build() {
+        return;
+    }
+    let home = home.clone();
+    let _ = std::thread::Builder::new()
+        .name("fw-update-check".into())
+        .spawn(move || {
+            loop {
+                let vpn_ready = Settings::load(&home)
+                    .is_ok_and(|s| !s.vpn_required || crate::vpn::detect().active);
+                if vpn_ready {
+                    refresh_with(
+                        &home,
+                        crate::logs::now_secs(),
+                        github(Duration::from_secs(30)),
+                    );
+                }
+                if !repeat {
+                    return;
+                }
+                std::thread::sleep(Duration::from_secs(60));
+            }
+        });
+}
+
+/// GitHub over HTTPS.
+fn github(timeout: Duration) -> impl FnMut(&str, u64) -> Result<Vec<u8>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
-        .timeout_global(Some(Duration::from_secs(120)))
+        .timeout_global(Some(timeout))
         .user_agent(concat!("FrostWire-CLI/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    let exe = std::env::current_exe()
-        .and_then(|p| p.canonicalize())
-        .map_err(|e| FwError::io("locate fw", &e))?;
-    update_with(check, &exe, |url, limit| {
+    move |url, limit| {
         let mut response = agent
             .get(url)
             .call()
@@ -101,7 +262,14 @@ pub(crate) fn run(check: bool) -> Result<UpdateReport> {
             .limit(limit)
             .read_to_vec()
             .map_err(|_| network("cannot read GitHub update response"))
-    })
+    }
+}
+
+pub(crate) fn run(check: bool) -> Result<UpdateReport> {
+    let exe = std::env::current_exe()
+        .and_then(|p| p.canonicalize())
+        .map_err(|e| FwError::io("locate fw", &e))?;
+    update_with(check, &exe, github(Duration::from_secs(120)))
 }
 
 /// Check GitHub using a trusted HTTPS transport and optionally replace the specified executable.

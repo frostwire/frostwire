@@ -162,7 +162,7 @@ use independent CLI homes, real 20-bit identities and real UDP and BitTorrent se
 | `vpn` | src/vpn.rs | port of `DesktopVPNMonitor`: on Unix, tunnel interface names with a real IPv4, then `ip route` defaults, then `netstat`. On Windows, the half-default routes, the PIA kill-switch route, and VPN adapters (37 signatures) that own the lowest-metric default route |
 | `i2p` | src/i2p.rs, src/router.rs | fw's own router, see below; for an external one, a port of `I2pSamProbe`: `HELLO VERSION` on the SAM port, with the router console port (7657) checked to tell "SAM is off" from "no router". Reads are capped at 4 KiB |
 | `icebridge identity` | src/icebridge.rs | reads, or creates with `--create`, desktop's 200-byte `identity.dat` with 20 bits of proof of work |
-| `settings` | src/settings.rs | 22 keys, typed parsing (sizes such as `2M`, booleans such as `on`), atomic 0600 writes |
+| `settings` | src/settings.rs | 23 keys, typed parsing (sizes such as `2M`, booleans such as `on`), atomic 0600 writes |
 
 ## Output
 
