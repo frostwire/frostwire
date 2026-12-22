@@ -106,7 +106,7 @@ Copies, kept identical: the frostwire repo's `skills/frostwire-icebase-pipeline/
 - Agents commit on their own branch only. They never push master, touch GitHub issues or edit `desktop/changelog.txt`. They return the branch and commits, the test with its fail-without-fix proof, other sites fixed, a changelog line, what couldn't be verified, and questions.
 - For each finished agent, in the order they finish:
   1. Review the diff against master: root cause, house style, the test really fails without the fix, no detector weakened.
-  2. Merge with `scripts/merge.sh <branch> <ticket#> <changelog-line-file> <TestClass>...`. It cherry-picks commits not already on master, adds the changelog line and commit, and runs `compileJava spotlessCheck` plus the tests. On a conflict, resolve it (keep both sides of `build.gradle` `includeTestsMatching`), cherry-pick the rest and rerun with `NOPICK=1`. Duplicate format commits from two agents come out empty: skip them, and check both agents' changes survived.
+  2. Merge with `scripts/merge.sh <branch> <ticket#> <changelog-line-file> <TestClass>...`. It cherry-picks commits not already on master, adds the changelog line and commit, and runs `compileJava spotlessCheck` plus the tests. On a conflict, resolve it, cherry-pick the rest and rerun with `NOPICK=1`. Duplicate format commits from two agents come out empty: skip them, and check both agents' changes survived.
   3. Push both remotes and wait for CI as in §3.
 
 ## 4. CI

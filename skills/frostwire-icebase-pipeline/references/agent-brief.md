@@ -10,7 +10,6 @@ House rules (follow exactly):
   - Fix every clear instance, each in its own commit.
   - When several sites repeat it, prefer one shared helper (a DRY refactor) over local patches.
 - **Regression test.** It must fail without the fix. Prove it by reverting the fix, running the test, watching it fail, then restoring the fix.
-  - Tests in package com.limegroup.gnutella.gui (the root package only) must be added by class name to desktop/build.gradle includeTestsMatching.
   - Fake interfaces with java.lang.reflect.Proxy.
   - To prove work runs off the EDT, record the calling thread.
 - **Spotless.** The whole tree is formatted (google-java-format 1.36.1), and `spotlessCheck` checks every file: desktop and Android with Spotless, `common/` through desktop's `checkCommonFormat`. Run `./gradlew spotlessApply` from `desktop/` (it also formats `common/`) and from `android/` for Android code, and commit the result with the change. There are no whole-file reformats to split out any more.
