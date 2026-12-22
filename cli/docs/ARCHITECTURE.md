@@ -20,7 +20,8 @@
      ├─ web search, video, create-torrent, magnet, vpn, settings,             ├─ libtorrent session
      │  i2p probe, icebridge identity: in process                         ├─ transfers/ (persistence)
      │                                                                    ├─ I2P router (when on)
-     │                                                                    └─ watcher: VPN-Drop (5 s), router (1 s)
+     │                                                                    ├─ watcher: VPN-Drop (5 s), router (1 s)
+     │                                                                    └─ fw-reports: stuck work, reports, heartbeat
      └─ reads daemon.json {pid, port, token} from the home
 ```
 
@@ -89,7 +90,7 @@ is checked. Every operation is a short libtorrent call.
 - **VPN-Drop protection:** when `vpn_required` is on, the engine checks for a VPN before it
   restores any transfer, and pauses the session first if there is none. While it is blocked,
   adding or resuming a transfer fails with `vpn_required` (exit 10). A watcher thread then runs
-  `vpn::detect()` every 5 s. If no VPN is found it pauses the whole session, and when one comes back it resumes it. This
+  `vpn::detect()` every 5 s. If no VPN is found it pauses the whole session, and when one comes back it resumes it. A pause that fails is tried again every round. This
   works like desktop's VPN-Drop guard.
 - **File selection:** `--only` patterns, `fw priority` and `fw sequential` are kept in the record
   (`only`, `file_priorities`, `sequential`; left out when unset, so old records load unchanged).
@@ -99,6 +100,32 @@ is checked. Every operation is a short libtorrent call.
   every file is skipped and the daemon log says so. Restores apply the saved priorities, whether
   the transfer comes back from a snapshot, the `.torrent` or the magnet. Record updates from the
   alert thread and from requests go through one lock, so neither loses the other's edit.
+
+## Crash and freeze reports
+
+src/reports.rs, on by default (`reports`), sends to Icebase, the server that also takes FrostWire
+desktop's. Its contract is an allowlist, and it refuses any other field.
+
+- **Crashes:** a panic hook in every process writes the report to `reports/` at once:
+  a kind from a fixed list, a crate-relative source line and function names. The
+  panic's message stays in the log, since it can hold a path or a search. Crashes inside
+  libtorrent's C++ end the process without a panic and are not seen.
+- **Stalls:** `reports::busy(name, limit)` marks each request, each round of upkeep and the
+  shutdown. The `fw-reports` thread reports work that passes its limit (30 s; a move's own timeout
+  and 30 s) once. It counts at most two seconds per look, so a computer that slept is no stall.
+- **Heartbeat:** once a minute, version and counts of crashes and stalls under a random id made at
+  start and never stored. It feeds the graphs of crash-free and stall-free sessions.
+- **Limits:** five reports waiting, five an hour of one crash (kept on disk, so it holds for a
+  script that runs a crashing command in a loop), no redirects, no User-Agent.
+- **When nothing is sent:** before the notice was shown (`reports/told`), with `reports` off or
+  `DO_NOT_TRACK`, when settings.json cannot be read, without a VPN while `vpn_required` is on, and
+  in builds that are not published ones. `build.rs` tells those apart: the release workflow sets
+  `FW_RELEASE_BUILD=1`, and a crate from crates.io has `.cargo_vcs_info.json`.
+- **Trying it:** `FW_ICEBASE_URL` names another server, also for source builds. Only those obey
+  `FW_TEST_FAULT=panic:request.list` (or `hang:`) and `FW_TEST_STALL_MS`.
+
+A panic in a request is answered as `internal` and one in the upkeep is tried again the next
+round; the engine goes on. When the VPN check itself panics, the engine acts as without a VPN.
 
 ## Watching
 
@@ -135,7 +162,7 @@ use independent CLI homes, real 20-bit identities and real UDP and BitTorrent se
 | `vpn` | src/vpn.rs | port of `DesktopVPNMonitor`: on Unix, tunnel interface names with a real IPv4, then `ip route` defaults, then `netstat`. On Windows, the half-default routes, the PIA kill-switch route, and VPN adapters (37 signatures) that own the lowest-metric default route |
 | `i2p` | src/i2p.rs, src/router.rs | fw's own router, see below; for an external one, a port of `I2pSamProbe`: `HELLO VERSION` on the SAM port, with the router console port (7657) checked to tell "SAM is off" from "no router". Reads are capped at 4 KiB |
 | `icebridge identity` | src/icebridge.rs | reads, or creates with `--create`, desktop's 200-byte `identity.dat` with 20 bits of proof of work |
-| `settings` | src/settings.rs | 20 keys, typed parsing (sizes such as `2M`, booleans such as `on`), atomic 0600 writes |
+| `settings` | src/settings.rs | 22 keys, typed parsing (sizes such as `2M`, booleans such as `on`), atomic 0600 writes |
 
 ## Output
 

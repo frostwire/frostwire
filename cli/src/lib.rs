@@ -26,6 +26,8 @@
 //! * [`search`], [`video`] (Telluride), [`create`], [`magnet`], [`input`], [`vpn`], [`mod@i2p`],
 //!   [`router`] (the built-in I2P router), [`network`], [`ipfilter`], [`icebridge`], [`settings`]: the features, usable as a library too.
 //!
+//! Crashes and freezes are reported anonymously unless turned off: [`reports`].
+//!
 //! ## For agents
 //!
 //! Run `fw skill` for the offline guide and command reference for this build.
@@ -64,6 +66,7 @@ pub mod output;
 pub mod paths;
 pub mod peers;
 pub mod protocol;
+pub mod reports;
 pub mod router;
 pub mod schema;
 pub mod search;
@@ -130,10 +133,21 @@ where
     };
     let name = app::command_name(&cli.command);
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app::run(&cli)))
-        .unwrap_or_else(|_| {
-            Err(error::FwError::internal("fw crashed (a bug)")
-                .with_hint("please report it at https://github.com/frostwire/frostwire/issues"))
-        });
+        .map_or_else(
+            |_| {
+                let hint =
+                    "please tell us what you did at https://github.com/frostwire/frostwire/issues";
+                Err(error::FwError::internal("fw crashed (a bug)").with_hint(
+                    reports::finish(true)
+                        .map_or_else(|| hint.to_string(), |note| format!("{note}\n{hint}")),
+                ))
+            },
+            |outcome| {
+                // A thread of the command may have crashed without ending it.
+                let _ = reports::finish(false);
+                outcome
+            },
+        );
     match outcome {
         Ok(done) => {
             if cli.json {

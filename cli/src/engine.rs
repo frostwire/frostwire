@@ -1037,6 +1037,8 @@ pub struct Engine {
     manager: RwLock<Option<SessionManager>>,
     started: Instant,
     vpn_blocked: AtomicBool,
+    /// Whether the session was really paused for `vpn_blocked`.
+    vpn_held: Mutex<bool>,
     flushes: Arc<FlushWatch>,
     snapshots: Arc<ResumeWatch>,
     records: Arc<Records>,
@@ -1096,6 +1098,7 @@ impl Engine {
             manager: RwLock::new(Some(manager)),
             started: Instant::now(),
             vpn_blocked: AtomicBool::new(false),
+            vpn_held: Mutex::new(false),
             flushes,
         };
         // With VPN-Drop protection on, decide before any transfer is re-added: without a VPN
@@ -1773,21 +1776,41 @@ impl Engine {
     /// VPN-Drop protection: pauses the whole session while no VPN is connected and resumes it
     /// when one is back. `vpn` overrides the detection (tests); `None` detects.
     pub fn vpn_tick(&self, vpn: Option<bool>) {
+        self.vpn_check(vpn);
+        self.router_tick();
+    }
+
+    /// [`Self::vpn_tick`] for BitTorrent alone, without the I2P router. A pause that failed is
+    /// tried again at the next call.
+    pub fn vpn_check(&self, vpn: Option<bool>) {
+        let mut held = self
+            .vpn_held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let required = self.settings().vpn_required;
         let blocked = required && !vpn.unwrap_or_else(|| crate::vpn::detect().active);
-        let was = self.vpn_blocked.swap(blocked, Ordering::SeqCst);
-        if blocked != was {
-            let _ = self.with(|m| {
-                if blocked {
-                    crate::daemon_log!("no VPN, holding BitTorrent back (VPN-Drop protection)");
-                    Ok(m.session().pause()?)
-                } else {
-                    crate::daemon_log!("VPN back (or protection off), resuming BitTorrent");
-                    Ok(m.session().resume()?)
-                }
-            });
+        let changed = self.vpn_blocked.swap(blocked, Ordering::SeqCst) != blocked;
+        if *held == blocked {
+            return;
         }
-        self.router_tick();
+        if changed && blocked {
+            crate::daemon_log!("no VPN, holding BitTorrent back (VPN-Drop protection)");
+        } else if changed {
+            crate::daemon_log!("VPN back (or protection off), resuming BitTorrent");
+        }
+        let applied = self.with(|m| {
+            let _busy = crate::reports::busy("upkeep.vpn-apply", crate::reports::STALL_AFTER);
+            if blocked {
+                m.session().pause()?;
+            } else {
+                m.session().resume()?;
+            }
+            Ok(())
+        });
+        match applied {
+            Ok(()) => *held = blocked,
+            Err(e) => crate::daemon_log!("VPN-Drop protection tries again soon: {}", e.message),
+        }
     }
 
     fn router_sam(&self) -> std::sync::MutexGuard<'_, Option<SocketAddr>> {

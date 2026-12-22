@@ -16,6 +16,14 @@ The same data object reports the Rust wrapper (`frostwire_rlibtorrent`), IceBrid
 (`icebridge_rs`), its DHT driver (`frostwire_dht`) and the built-in router
 (`frostwire_i2p`). These are the executable's build versions, even when the
 engine is stopped or a feature is disabled. Older builds omit these four fields.
+`build` is the version as one growing number (0.1.3 is 1003), and `release_build` says whether
+this is a published build, the only kind that sends crash reports. Both are new in 0.1.3.
+
+## Crash reports
+
+The first `fw --json start` that begins reporting carries `data.notice`, a sentence for the person:
+what fw reports and how to turn it off (`fw settings set reports off`). Show it to them. Later
+starts omit it.
 
 ## Offline agent guide
 

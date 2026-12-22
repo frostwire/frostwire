@@ -3,9 +3,16 @@
 // SPDX-License-Identifier: MIT
 
 //! Record resolved component versions, including IceBridge's transitive DHT.
-//! Only the version strings go into fw. Running it never needs Cargo or a checkout.
+//! Only the version strings, and whether this is a published build, go into fw.
+//! Running it never needs Cargo or a checkout.
 
 fn main() {
+    // Only published builds report crashes: cli-release.yml sets the variable, and a crate from
+    // crates.io carries this file, which a checkout never has.
+    println!("cargo::rerun-if-env-changed=FW_RELEASE_BUILD");
+    let release = std::env::var("FW_RELEASE_BUILD").is_ok_and(|v| v == "1")
+        || std::path::Path::new(".cargo_vcs_info.json").exists();
+    println!("cargo::rustc-env=FW_PUBLISHED_BUILD={}", u8::from(release));
     println!("cargo::rerun-if-changed=Cargo.lock");
     println!("cargo::rerun-if-changed=Cargo.toml");
     // Release, install and fuzz builds are locked. A nested cargo tree here

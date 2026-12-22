@@ -73,6 +73,9 @@ pub struct StartReport {
     pub home: String,
     /// The engine's log file.
     pub log_file: String,
+    /// Said once, the first time the engine starts: what fw reports and how to turn it off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<String>,
 }
 
 /// `fw stop`.
@@ -204,6 +207,10 @@ pub struct CreateReport {
 pub struct VersionReport {
     /// `fw`'s version.
     pub fw: String,
+    /// The version as one growing number, as its crash reports carry it.
+    pub build: u64,
+    /// Whether this is a published build; only those report crashes.
+    pub release_build: bool,
     /// The linked native libtorrent engine.
     pub libtorrent: String,
     /// FrostWire's Rust wrapper for libtorrent.
@@ -303,20 +310,36 @@ pub fn command_name(cmd: &Command) -> &'static str {
 /// The command's [`FwError`].
 pub fn run(cli: &Cli) -> Result<Done> {
     let home = Home::resolve(cli.home.as_deref())?;
+    crate::reports::begin(
+        &home,
+        match cli.command {
+            Command::Daemon | Command::Start { foreground: true } => "engine",
+            _ => "command",
+        },
+    );
+    // Commands may wait as long as the person lets them: named for reports, never a stall.
+    let _busy = crate::reports::busy(
+        format!("command.{}", command_name(&cli.command)),
+        Duration::MAX,
+    );
+    dispatch(&home, cli)
+}
+
+fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
     let style = Style::for_stream(cli.color, false);
     let progress = !cli.json;
     match &cli.command {
-        Command::Start { foreground } => start(&home, *foreground),
-        Command::Stop => stop(&home),
-        Command::Status => status(&home, style),
-        Command::Download(a) => download(&home, a, style, progress),
+        Command::Start { foreground } => start(home, *foreground),
+        Command::Stop => stop(home),
+        Command::Status => status(home, style),
+        Command::Download(a) => download(home, a, style, progress),
         Command::Transfers => {
-            let transfers: Vec<Transfer> = client::request_as(&home, &Request::List)?;
+            let transfers: Vec<Transfer> = client::request_as(home, &Request::List)?;
             let human = render_transfers(&transfers, style);
             done("transfers", &TransfersReport { transfers }, human)
         }
         Command::Show { id } => {
-            let t: Transfer = client::request_as(&home, &Request::Get { id: id.clone() })?;
+            let t: Transfer = client::request_as(home, &Request::Get { id: id.clone() })?;
             let human = render_transfer_detail(&t, style);
             done("show", &t, human)
         }
@@ -324,22 +347,22 @@ pub fn run(cli: &Cli) -> Result<Done> {
             id,
             delete_files,
             delete_torrent,
-        } => remove(&home, id, *delete_files, *delete_torrent, style),
-        Command::Watch(a) => watch(&home, a, cli.json, style),
+        } => remove(home, id, *delete_files, *delete_torrent, style),
+        Command::Watch(a) => watch(home, a, cli.json, style),
         Command::Files { .. } | Command::Priority { .. } | Command::Sequential { .. } => {
-            file_action(&home, &cli.command, style)
+            file_action(home, &cli.command, style)
         }
-        Command::Move { id, dir, timeout } => move_transfer(&home, id, dir, *timeout, style),
-        Command::Network { id, mode } => set_network(&home, id, *mode, style),
+        Command::Move { id, dir, timeout } => move_transfer(home, id, dir, *timeout, style),
+        Command::Network { id, mode } => set_network(home, id, *mode, style),
         Command::Pause { .. }
         | Command::Resume { .. }
         | Command::PauseAll
         | Command::ResumeAll
         | Command::Recheck { .. }
         | Command::Announce { .. }
-        | Command::Limit { .. } => transfer_action(&home, &cli.command, style),
-        Command::Peers { .. } | Command::Trackers { .. } => swarm(&home, &cli.command, style),
-        Command::Search(a) => search(a, &home, style),
+        | Command::Limit { .. } => transfer_action(home, &cli.command, style),
+        Command::Peers { .. } | Command::Trackers { .. } => swarm(home, &cli.command, style),
+        Command::Search(a) => search(a, home, style),
         Command::Get {
             url,
             dir,
@@ -349,36 +372,36 @@ pub fn run(cli: &Cli) -> Result<Done> {
         } => {
             let options = crate::fetch::FetchOptions {
                 sort_torrents: dir.is_none(),
-                dir: library_dir(&home, dir.as_deref())?,
+                dir: library_dir(home, dir.as_deref())?,
                 name: name.clone(),
                 overwrite: *overwrite,
                 timeout: Duration::from_secs(*timeout),
             };
             get(url, &options, progress, style)
         }
-        Command::Video(a) => video(&home, a, style, progress),
-        Command::CreateTorrent(a) => create_torrent(&home, a, style),
+        Command::Video(a) => video(home, a, style, progress),
+        Command::CreateTorrent(a) => create_torrent(home, a, style),
         Command::TorrentInfo { file } => {
             let s = crate::create::read_torrent(file)?;
             let human = render_summary(&s, style);
             done("torrent-info", &s, human)
         }
-        Command::Magnet(m) => magnet(&home, m, style),
-        Command::Settings(s) => settings(&home, s, style),
+        Command::Magnet(m) => magnet(home, m, style),
+        Command::Settings(s) => settings(home, s, style),
         Command::Vpn => vpn(style),
-        Command::I2p(c) => i2p(&home, c, style),
-        Command::IpFilter(c) => ipfilter(&home, c, style),
-        Command::Library(c) => library(&home, c, style),
+        Command::I2p(c) => i2p(home, c, style),
+        Command::IpFilter(c) => ipfilter(home, c, style),
+        Command::Library(c) => library(home, c, style),
         Command::Logs {
             lines,
             grep,
             follow,
             clear,
-        } => logs(&home, *lines, grep.as_deref(), *follow, *clear, cli.json),
+        } => logs(home, *lines, grep.as_deref(), *follow, *clear, cli.json),
         Command::Icebridge(IcebridgeCommand::Identity { create, file, bits }) => {
-            identity(&home, *create, file.as_deref(), *bits, style)
+            identity(home, *create, file.as_deref(), *bits, style)
         }
-        Command::Icebridge(cmd) => mesh_command(&home, cmd),
+        Command::Icebridge(cmd) => mesh_command(home, cmd),
         Command::Update { check } => {
             let report = crate::update::run(*check)?;
             done("update", &report, report.to_string())
@@ -391,7 +414,7 @@ pub fn run(cli: &Cli) -> Result<Done> {
         Command::Schema { command } => schema(command.as_deref()),
         Command::Version => version(),
         Command::Daemon => {
-            crate::daemon::run(&home)?;
+            crate::daemon::run(home)?;
             done(
                 "daemon",
                 &serde_json::json!({"stopped": true}),
@@ -1151,6 +1174,8 @@ fn schema(command: Option<&str>) -> Result<Done> {
 fn version() -> Result<Done> {
     let v = VersionReport {
         fw: env!("CARGO_PKG_VERSION").into(),
+        build: crate::reports::build_number(env!("CARGO_PKG_VERSION")),
+        release_build: crate::reports::is_release_build(),
         libtorrent: rlibtorrent::libtorrent_version(),
         frostwire_rlibtorrent: env!("FW_RLIBTORRENT_VERSION").into(),
         frostwire_dht: env!("FW_DHT_VERSION").into(),
@@ -1184,11 +1209,15 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
             version: info.version,
             home: home.root().display().to_string(),
             log_file,
+            notice: None,
         };
         let human = format!("the FrostWire engine is already running (pid {})", r.pid);
         return done("start", &r, human);
     }
     if foreground {
+        if let Some(notice) = crate::reports::tell(home) {
+            crate::daemon_log!("{notice}");
+        }
         crate::daemon::run(home)?;
         let r = StartReport {
             already_running: false,
@@ -1198,6 +1227,7 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
             version: env!("CARGO_PKG_VERSION").into(),
             home: home.root().display().to_string(),
             log_file,
+            notice: None,
         };
         return done("start", &r, "the FrostWire engine stopped".into());
     }
@@ -1211,12 +1241,16 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
         version: info.version,
         home: home.root().display().to_string(),
         log_file,
+        notice: crate::reports::tell(home).map(Into::into),
     };
-    let human = format!(
+    let mut human = format!(
         "{} the FrostWire engine is running (pid {}). Try `fw search <words>` or `fw download <magnet>`.",
         Style::for_stream(crate::output::ColorChoice::Auto, false).green("started:"),
         r.pid
     );
+    if let Some(notice) = &r.notice {
+        let _ = write!(human, "\n{notice}");
+    }
     done("start", &r, human)
 }
 
@@ -2220,6 +2254,12 @@ fn settings(home: &Home, c: &SettingsCommand, style: Style) -> Result<Done> {
         SettingsCommand::Set { key, value } => {
             s.set(key, value)?;
             s.save(home)?;
+            if !s.reports {
+                crate::reports::discard(home);
+            } else if key == "reports" {
+                // Whoever turns them on knows.
+                let _ = crate::reports::tell(home);
+            }
             let applied = apply(home)?;
             let new = s.get(key)?;
             let human = format!(

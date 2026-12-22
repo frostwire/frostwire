@@ -66,6 +66,13 @@
         "log_file": {
           "description": "The engine's log file.",
           "type": "string"
+        },
+        "notice": {
+          "description": "Said once, the first time the engine starts: what fw reports and how to turn it off.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

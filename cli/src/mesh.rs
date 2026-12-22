@@ -205,7 +205,7 @@ impl Mesh {
         let mut slot = self
             .node
             .lock()
-            .map_err(|_| FwError::internal("IceBridge lock"))?;
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match action {
             Action::Start {
                 local,

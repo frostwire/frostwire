@@ -38,6 +38,16 @@
           "description": "`fw`'s version.",
           "type": "string"
         },
+        "build": {
+          "description": "The version as one growing number, as its crash reports carry it.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "release_build": {
+          "description": "Whether this is a published build; only those report crashes.",
+          "type": "boolean"
+        },
         "libtorrent": {
           "description": "The linked native libtorrent engine.",
           "type": "string"
@@ -69,6 +79,8 @@
       },
       "required": [
         "fw",
+        "build",
+        "release_build",
         "libtorrent",
         "frostwire_rlibtorrent",
         "frostwire_dht",

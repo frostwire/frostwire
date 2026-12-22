@@ -198,6 +198,7 @@ settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](d
 | `settings.json` | settings (`fw settings path`) |
 | `daemon.json` | the engine's pid, port and token (0600), present while it runs |
 | `daemon.log` | the engine's log |
+| `reports/` | crash and freeze reports not sent yet |
 | `transfers/<id>.json`, `<id>.torrent` | transfers, restored at `fw start` |
 | `icebridge.json` | enabled node settings and explicit public listings |
 | `identity.dat` | the IceBridge identity, same format as FrostWire desktop |
@@ -209,6 +210,26 @@ with `fw create-torrent` or saved with `fw get` is `~/Downloads/Torrents`.
 When you add a torrent URL or magnet, the engine also saves a copy there as
 `<info-hash>.torrent` once metadata is available. Removing the transfer leaves this copy intact.
 Use `--dir` for a download or `--output` for a new torrent to choose another location.
+
+## Crash reports
+
+Published builds of `fw` send anonymous crash and freeze reports to FrostWire's developers, so
+that bugs get fixed soon. `fw start` tells you the first time, and nothing is sent before that.
+To turn them off, and delete the ones not sent yet:
+
+```sh
+fw settings set reports off
+```
+
+`DO_NOT_TRACK=1` works too; set it before `fw start`, since a running engine does not see it. With
+`fw start --foreground` the notice goes to stderr, which is the log of a service. A report has the
+versions of fw and its I2P router, the system, the processor type and its number of cores, how long
+fw had run, whether it was the engine or a command, and what failed: the line of fw's source code
+and the functions that led there, or the name of the engine work that got stuck. It never has the error's text, file names, searches, downloads, peers or settings. While
+the engine runs it also says so once a minute, with its version and a random number made anew at
+every start, which is how we know what share of runs are free of crashes. The server keeps no IP
+address. With VPN-Drop protection on, reports wait for the VPN. Builds from a source checkout send
+nothing. The code is in [src/reports.rs](src/reports.rs).
 
 ## Status
 

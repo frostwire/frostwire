@@ -32,12 +32,19 @@ pub const MAX_READ_BYTES: u64 = 8 * 1024 * 1024;
 #[macro_export]
 macro_rules! daemon_log {
     ($($arg:tt)*) => {
-        eprintln!(
-            "{} fw daemon: {}",
-            $crate::logs::utc_timestamp($crate::logs::now_secs()),
-            format_args!($($arg)*)
-        )
+        $crate::logs::write_line(format_args!($($arg)*))
     };
+}
+
+/// What [`daemon_log!`] does. A line that cannot be written is lost: `eprintln!` would panic,
+/// and a full disk must not stop the thread that keeps VPN-Drop protection.
+pub fn write_line(line: std::fmt::Arguments<'_>) {
+    use std::io::Write;
+    let _ = writeln!(
+        std::io::stderr(),
+        "{} fw daemon: {line}",
+        utc_timestamp(now_secs())
+    );
 }
 
 /// Seconds since the Unix epoch.

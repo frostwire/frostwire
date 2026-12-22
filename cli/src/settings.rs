@@ -214,6 +214,8 @@ pub struct Settings {
     pub i2p: I2pSettings,
     /// Web search engines.
     pub search: SearchSettings,
+    /// Send anonymous crash and freeze reports ([`crate::reports`]).
+    pub reports: bool,
 }
 
 impl Default for Settings {
@@ -232,6 +234,7 @@ impl Default for Settings {
             vpn_required: false,
             i2p: I2pSettings::default(),
             search: SearchSettings::default(),
+            reports: true,
         }
     }
 }
@@ -253,7 +256,7 @@ pub struct Key {
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 21] = [
+pub const KEYS: [Key; 22] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -359,6 +362,11 @@ pub const KEYS: [Key; 21] = [
         kind: "engines",
         description: "web search engines asked by default: all, or names (apibay,nyaa)",
     },
+    Key {
+        name: "reports",
+        kind: "bool",
+        description: "send anonymous crash and freeze reports to FrostWire's developers",
+    },
 ];
 
 fn unknown_key(key: &str) -> FwError {
@@ -463,6 +471,7 @@ impl Settings {
             "i2p.default_network" => json!(self.i2p.default_network),
             "search.web" => json!(self.search.web),
             "search.engines" => json!(self.search.engines),
+            "reports" => json!(self.reports),
             _ => return Err(unknown_key(key)),
         })
     }
@@ -520,6 +529,7 @@ impl Settings {
             }
             "search.web" => self.search.web = parse_bool(value)?,
             "search.engines" => self.search.engines = parse_engines(value)?,
+            "reports" => self.reports = parse_bool(value)?,
             _ => return Err(unknown_key(key)),
         }
         Ok(())

@@ -23,6 +23,9 @@ jobs:
     name: Build and test ${{ matrix.asset }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
+    env:
+      # Published builds send anonymous crash reports; see src/reports.rs.
+      FW_RELEASE_BUILD: 1
     defaults:
       run:
         working-directory: cli
@@ -43,7 +46,7 @@ jobs:
       - name: Build static Linux executable on native musl
         if: runner.os == 'Linux'
         run: |
-          docker run --rm -v "$PWD:/src" -w /src rust:alpine sh -ec '
+          docker run --rm -e FW_RELEASE_BUILD -v "$PWD:/src" -w /src rust:alpine sh -ec '
             apk add --no-cache build-base linux-headers cmake boost-dev openssl-dev openssl-libs-static perl
             make build
             file=target/release/fw
@@ -115,6 +118,8 @@ jobs:
           exe="./${{ matrix.asset }}"
           test "$("$exe" --version)" = "fw $FW_VERSION"
           "$exe" --home "$RUNNER_TEMP/fw-home" --json status | grep -F '"running":false'
+          IFS=. read -r major minor patch <<< "$FW_VERSION"
+          "$exe" --json version | grep -F "\"build\":$((major * 1000000 + minor * 1000 + patch)),\"release_build\":true"
           "$exe" torrent-info --help
           "$exe" skill | cmp - ../FROSTWIRE_CLI_SKILL.md
       - uses: actions/upload-artifact@v7

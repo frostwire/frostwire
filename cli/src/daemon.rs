@@ -20,8 +20,10 @@ use crate::engine::Engine;
 use crate::error::{ErrorCode, FwError, Result};
 use crate::paths::{Home, write_atomic};
 use crate::protocol::{DaemonInfo, Envelope, Reply, Request};
+use crate::reports;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -192,6 +194,41 @@ fn claim(home: &Home, info: &DaemonInfo) -> Result<()> {
     result
 }
 
+/// The name of a request as a report gives it, and how long it may take.
+fn work(request: &Request) -> (String, Duration) {
+    let op = serde_json::to_value(request)
+        .ok()
+        .and_then(|v| v["op"].as_str().map(str::to_string))
+        .unwrap_or_default();
+    let limit = match request {
+        Request::Move { timeout_secs, .. } => {
+            reports::STALL_AFTER.saturating_add(Duration::from_secs(*timeout_secs))
+        }
+        // They queue behind each other, and a search takes up to ten seconds.
+        Request::Icebridge { .. } => reports::STALL_AFTER * 4,
+        _ => reports::STALL_AFTER,
+    };
+    (format!("request.{op}"), limit)
+}
+
+/// Runs one piece of the engine's upkeep; false when it panicked. The next round tries again.
+fn upkeep(name: &str, f: impl FnOnce()) -> bool {
+    catch_unwind(AssertUnwindSafe(|| {
+        let _busy = reports::busy(name, reports::STALL_AFTER);
+        f();
+    }))
+    .is_ok()
+}
+
+/// One of the [`MAX_CONNECTIONS`], given back however its thread ends.
+struct Slot(Arc<AtomicUsize>);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// Reads one request, answers it; returns whether it asked to shut down.
 fn serve(engine: &Engine, mesh: &crate::mesh::Mesh, token: &str, stream: &TcpStream) -> bool {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
@@ -214,7 +251,19 @@ fn serve(engine: &Engine, mesh: &crate::mesh::Mesh, token: &str, stream: &TcpStr
         ),
         Ok(env) => {
             let shutdown = env.request == Request::Shutdown;
-            (handle(engine, mesh, env.request), shutdown)
+            let (name, limit) = work(&env.request);
+            // A bug in one request is answered as one, and leaves the engine running.
+            let reply = catch_unwind(AssertUnwindSafe(|| {
+                let _busy = reports::busy(name, limit);
+                handle(engine, mesh, env.request)
+            }))
+            .unwrap_or_else(|_| {
+                Reply::err(
+                    FwError::internal("the engine hit a bug answering this")
+                        .with_hint("the engine still runs; `fw logs` has the details"),
+                )
+            });
+            (reply, shutdown)
         }
     };
     let mut writer = stream;
@@ -268,6 +317,7 @@ pub fn run(home: &Home) -> Result<()> {
         info.pid
     );
 
+    reports::watch_engine();
     let stopping = Arc::new(AtomicBool::new(false));
     let watcher = {
         let engine = Arc::clone(&engine);
@@ -279,12 +329,15 @@ pub fn run(home: &Home) -> Result<()> {
             let mut router = Instant::now();
             while !stopping.load(Ordering::SeqCst) {
                 if last.elapsed() >= VPN_CHECK_INTERVAL {
-                    engine.vpn_tick(None);
+                    if !upkeep("upkeep.vpn", || engine.vpn_check(None)) {
+                        // Unable to tell whether there is a VPN: with protection on, hold back.
+                        upkeep("upkeep.vpn-hold", || engine.vpn_check(Some(false)));
+                    }
                     last = Instant::now();
                 }
                 if router.elapsed() >= ROUTER_CHECK_INTERVAL {
-                    engine.router_tick();
-                    engine.listen_tick();
+                    upkeep("upkeep.router", || engine.router_tick());
+                    upkeep("upkeep.listen", || engine.listen_tick());
                     router = Instant::now();
                 }
                 std::thread::sleep(Duration::from_millis(200));
@@ -299,31 +352,31 @@ pub fn run(home: &Home) -> Result<()> {
         if stopping.load(Ordering::SeqCst) {
             break;
         }
+        let slot = Slot(Arc::clone(&active));
         if active.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
-            active.fetch_sub(1, Ordering::SeqCst);
             continue;
         }
         let engine = Arc::clone(&engine);
         let mesh = Arc::clone(&mesh);
         let token = token.clone();
         let stopping = Arc::clone(&stopping);
-        let done = Arc::clone(&active);
-        let spawned = std::thread::Builder::new()
+        // When the thread cannot start, the closure is dropped and the slot with it.
+        let _ = std::thread::Builder::new()
             .name("fw-request".into())
             .spawn(move || {
+                let _slot = slot;
                 if serve(&engine, &mesh, &token, &stream) {
                     stopping.store(true, Ordering::SeqCst);
                     // Wake the accept loop so it sees the flag.
                     let _ = TcpStream::connect(("127.0.0.1", port));
                 }
-                done.fetch_sub(1, Ordering::SeqCst);
             });
-        if spawned.is_err() {
-            active.fetch_sub(1, Ordering::SeqCst);
-        }
     }
     let _ = watcher.join();
-    engine.shutdown();
+    {
+        let _busy = reports::busy("engine.shutdown", reports::STALL_AFTER);
+        engine.shutdown();
+    }
     let _ = std::fs::remove_file(home.daemon_file());
     crate::daemon_log!("stopped");
     Ok(())
