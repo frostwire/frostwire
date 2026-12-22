@@ -100,9 +100,10 @@ jacoco {
 
 // Coverage may only go up. CI runs the verification after the tests. Raise the minimums as coverage
 // grows; the goal is 95%. Baseline 2026-11-01: 30.9% of lines, 26.2% of branches; 2026-11-27 (vendored
-// libraries left out): 45.5% of lines, 42.4% of branches; 49.5% / 46.0% after the common/util tests, 53.8% / 48.5% after the settings tests, 60.5% / 53.0% after the GUI logic tests.
-def minimumLineCoverage = 0.60
-def minimumBranchCoverage = 0.52
+// libraries left out): 45.5% of lines, 42.4% of branches; 49.5% / 46.0% after the common/util tests, 53.8% / 48.5% after the settings tests, 60.5% / 53.0% after the GUI logic tests;
+// 2026-12-21: 62.9% / 55.5%.
+def minimumLineCoverage = 0.62
+def minimumBranchCoverage = 0.55
 
 // Third-party sources vendored into this source set (Apache commons-lang3 and commons-io, MigLayout,
 // Apple's LAF stubs) aren't ours to test: they are left out of the report and the verification.
@@ -137,12 +138,38 @@ def coverageTotals = { File xml ->
 def mergedCoverage = project.hasProperty('mergedCoverage')
 def shardExecutionData = fileTree('build/shards-exec') { include '**/*.exec' }
 
+// Both coverage tasks run after this one. Without compiled classes JaCoCo writes an empty report and
+// finds every minimum met, and without execution data it skips the verification: either way the build
+// stays green with nothing measured, so stop here instead.
+def coverageClasses = files(sourceSets.main.output.classesDirs).asFileTree.matching {
+    include '**/*.class'
+    exclude vendoredClassExcludes
+}
+def coverageExecutionData = mergedCoverage ? shardExecutionData : files(layout.buildDirectory.file('jacoco/test.exec'))
+tasks.register('checkCoverageInputs') {
+    description = 'Fails when there are no compiled classes or no test execution data to measure coverage with.'
+    // The merged run does not run the tests, so nothing else asks for the classes to be compiled.
+    dependsOn tasks.named('classes')
+    if (!mergedCoverage) {
+        dependsOn tasks.named('test')
+    }
+    doLast {
+        if (coverageClasses.isEmpty()) {
+            throw new GradleException('Coverage: no compiled classes to measure.')
+        }
+        if (!coverageExecutionData.files.any { it.isFile() }) {
+            throw new GradleException('Coverage: no test execution data. '
+                    + (mergedCoverage ? 'Put the shards\' .exec files in build/shards-exec.'
+                    : 'Run ./gradlew test jacocoTestReport.'))
+        }
+    }
+}
+
 tasks.named('jacocoTestReport') {
     if (mergedCoverage) {
         executionData.setFrom(shardExecutionData)
-    } else {
-        dependsOn tasks.named('test')
     }
+    dependsOn tasks.named('checkCoverageInputs')
     classDirectories.setFrom(files(classDirectories.files.collect {
         fileTree(it) { exclude vendoredClassExcludes }
     }))
@@ -165,9 +192,8 @@ tasks.named('jacocoTestReport') {
 tasks.named('jacocoTestCoverageVerification') {
     if (mergedCoverage) {
         executionData.setFrom(shardExecutionData)
-    } else {
-        dependsOn tasks.named('test')
     }
+    dependsOn tasks.named('checkCoverageInputs')
     classDirectories.setFrom(files(classDirectories.files.collect {
         fileTree(it) { exclude vendoredClassExcludes }
     }))

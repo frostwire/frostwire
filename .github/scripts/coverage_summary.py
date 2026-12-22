@@ -6,10 +6,11 @@ Usage: coverage_summary.py <title> <jacoco.xml> [--depth N] [--fail-under-line P
 
 Writes the total line, branch and method coverage, then the same per package group (package
 names cut to the depth, default 3: com.frostwire.search), largest first. CI appends the output to
-$GITHUB_STEP_SUMMARY. With --fail-under-line, exits 1 when total line coverage is below PERCENT,
-for builds whose plugin has no coverage gate of its own (Android). With --only, just the packages
-under those prefixes ("com/frostwire/android com/andrew/apollo", slashes or dots) are counted, in the
-total and in the gate: the Android report also carries common/, which the desktop suite tests.
+$GITHUB_STEP_SUMMARY. With --fail-under-line, exits 1 when total line coverage is below PERCENT or
+the report has no lines at all, for builds whose plugin has no coverage gate of its own (Android).
+With --only, just the packages under those prefixes ("com/frostwire/android com/andrew/apollo",
+slashes or dots) are counted, in the total and in the gate: the Android report also carries common/,
+which the desktop suite tests.
 """
 import argparse
 import sys
@@ -77,7 +78,10 @@ def main():
         )
     lines = total.get("LINE", (0, 0))
     print(f"\n{lines[0]:,} of {lines[0] + lines[1]:,} lines covered.\n")
-    if args.fail_under_line is not None and lines[0] + lines[1]:
+    if args.fail_under_line is not None:
+        if not lines[0] + lines[1]:
+            print("The report has no lines: nothing was measured, so the minimum cannot be met.")
+            sys.exit(1)
         line_percent = 100.0 * lines[0] / (lines[0] + lines[1])
         if line_percent < args.fail_under_line:
             print(f"Line coverage {line_percent:.1f}% is below the {args.fail_under_line}% minimum.")
