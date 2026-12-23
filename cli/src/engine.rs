@@ -1445,8 +1445,13 @@ impl Engine {
         for h in self.handles()? {
             let t = transfer_of(&h);
             // Asked after the status: libtorrent begins a removal by clearing the paused flag, so
-            // what a torrent on its way out says of itself is not to be trusted.
-            if !h.in_session() {
+            // what a torrent on its way out says of itself is not to be trusted. The session has
+            // forgotten it by then; `in_session` only knows whether the handle is still alive.
+            let known = h.info_hash().ok().map(|hash| {
+                self.with(|m| Ok(m.session().find_torrent(hash)))
+                    .map(|found| found.is_some_and(|f| f == h))
+            });
+            if !known.transpose()?.unwrap_or(false) {
                 continue;
             }
             let t = t?;
