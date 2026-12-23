@@ -107,6 +107,7 @@ final class PlaybackQueue {
   private final Random random;
   private final int maxPlaylist;
   private final int windowReach;
+  private final SessionPlayer sessionPlayer;
   private volatile Snapshot snapshot = Snapshot.EMPTY;
 
   private volatile Function<long[], Map<Long, MediaMetadata>> metadataLookup;
@@ -141,11 +142,6 @@ final class PlaybackQueue {
           @Override
           public void onTimelineChanged(@NonNull Timeline timeline, int reason) {
             final Snapshot before = snapshot;
-            if (window != null
-                && changing == 0
-                && reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
-              window.absorbPlaylistChange();
-            }
             publish();
             if (changing == 0 && !Arrays.equals(before.ids, snapshot.ids)) {
               listener.onQueueChanged();
@@ -174,15 +170,21 @@ final class PlaybackQueue {
 
           @Override
           public void onEvents(@NonNull Player exoPlayer, @NonNull Player.Events events) {
-            // A song ended, or a controller changed something. The callbacks above are too early
-            // to change the playlist; see QueueWindow.
+            // The next song started. The callbacks above are too early to change the playlist; see
+            // QueueWindow.
             if (window != null) {
               change(() -> null);
             }
           }
         });
+    sessionPlayer = new SessionPlayer(player, this);
     publish();
     currentSongId = snapshot.audioId();
+  }
+
+  /** The player for the MediaSession: what controllers do with it, they do to the whole queue. */
+  SessionPlayer sessionPlayer() {
+    return sessionPlayer;
   }
 
   /** The queue as of the last change; any thread. */
@@ -204,7 +206,7 @@ final class PlaybackQueue {
           }
           final int index = Math.min(start, ids.length - 1);
           if (Arrays.equals(ids, snapshot.ids)) {
-            seekTo(index >= 0 ? index : firstInPlaybackOrder(), positionMs);
+            goTo(index >= 0 ? index : firstInPlaybackOrder(), positionMs);
             if (player.getShuffleModeEnabled()) {
               shuffleFromCurrent();
             }
@@ -330,10 +332,15 @@ final class PlaybackQueue {
 
   /** Makes the song at {@code index} current, from its start. */
   void seekTo(int index) {
+    seekTo(index, C.TIME_UNSET);
+  }
+
+  /** Makes the song at {@code index} current, at {@code positionMs}. */
+  void seekTo(int index, long positionMs) {
     change(
         () -> {
           if (index >= 0 && index < size()) {
-            seekTo(index, C.TIME_UNSET);
+            goTo(index, positionMs);
           }
           return null;
         });
@@ -365,10 +372,84 @@ final class PlaybackQueue {
     if (player.getPlaybackState() == Player.STATE_ENDED && player.getMediaItemCount() > 0) {
       change(
           () -> {
-            seekTo(firstInPlaybackOrder(), C.TIME_UNSET);
+            goTo(firstInPlaybackOrder(), C.TIME_UNSET);
             return null;
           });
     }
+  }
+
+  /** True while ExoPlayer's playlist holds only a part of the queue. */
+  boolean isWindowed() {
+    return window != null;
+  }
+
+  /** True if ExoPlayer's playlist can be a whole queue of {@code songs}. */
+  boolean fitsPlaylist(int songs) {
+    return songs <= maxPlaylist;
+  }
+
+  /** The queue positions of the songs in ExoPlayer's playlist, while the queue is windowed. */
+  int[] playlistPositions() {
+    return window.playlistPositions();
+  }
+
+  /**
+   * Runs what a controller does with ExoPlayer; then the playlist is right for its next command.
+   */
+  void run(Runnable command) {
+    change(
+        () -> {
+          command.run();
+          return null;
+        });
+  }
+
+  /** As {@link #run}, for a command that makes something else ExoPlayer's playlist and queue. */
+  void replaceAsPlayer(Runnable command) {
+    change(
+        () -> {
+          // First, since ExoPlayer may start the new playlist in shuffled order.
+          player.setShuffleOrder(new ShuffleOrder.DefaultShuffleOrder(player.getMediaItemCount()));
+          command.run();
+          window = null;
+          return null;
+        });
+  }
+
+  /**
+   * Removes the songs at the queue positions {@code doomed} as ExoPlayer does for controllers:
+   * unlike {@link #remove}, playback ends when no song is left to play after the current one.
+   */
+  void removeAsPlayer(BitSet doomed) {
+    change(
+        () -> {
+          if (window == null) {
+            removeRanges(doomed);
+          } else if (doomed.cardinality() == size()) {
+            clear();
+          } else {
+            window.removeAsPlayer(doomed);
+          }
+          return null;
+        });
+  }
+
+  /**
+   * Moves the song at {@code from} right after the one at {@code neighbor}, or right before it. In
+   * a windowed queue with shuffle on, controllers see the shuffled order, so it moves in that.
+   *
+   * @return its new position in the queue
+   */
+  int moveNextTo(int from, int neighbor, boolean after) {
+    return change(
+        () -> {
+          if (window != null) {
+            return window.moveNextTo(from, neighbor, after);
+          }
+          final int to = PlayOrder.positionNextTo(from, neighbor, after);
+          player.moveMediaItem(from, to);
+          return to;
+        });
   }
 
   /** Turning shuffle on keeps the current song and plays every other song after it. */
@@ -530,7 +611,7 @@ final class PlaybackQueue {
         player, ids, order, this::mediaItemsOf, random, maxPlaylist, windowReach);
   }
 
-  private void seekTo(int index, long positionMs) {
+  private void goTo(int index, long positionMs) {
     if (window == null) {
       player.seekTo(index, positionMs);
     } else if (window.seekTo(index, positionMs)) {
@@ -557,6 +638,11 @@ final class PlaybackQueue {
     if (doomed.get(current)) {
       player.seekToDefaultPosition(nextSurvivor(current, doomed));
     }
+    removeRanges(doomed);
+    return removed;
+  }
+
+  private void removeRanges(BitSet doomed) {
     // Highest range first, so the ranges below keep their positions.
     int end = doomed.length() - 1;
     while (end >= 0) {
@@ -564,7 +650,6 @@ final class PlaybackQueue {
       player.removeMediaItems(start, end + 1);
       end = doomed.previousSetBit(start - 1);
     }
-    return removed;
   }
 
   /** The first song after {@code index} in playback order, wrapping, that isn't doomed. */

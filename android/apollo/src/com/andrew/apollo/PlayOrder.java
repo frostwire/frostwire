@@ -87,6 +87,37 @@ final class PlayOrder {
     return left;
   }
 
+  /** {@code order} with the song that plays at place {@code from} at place {@code to} instead. */
+  static int[] withMoved(int[] order, int from, int to) {
+    final int[] moved = new int[order.length];
+    for (int i = 0; i < order.length; i++) {
+      moved[positionAfterMove(i, from, to)] = order[i];
+    }
+    return moved;
+  }
+
+  /** Where the song at {@code position} is once the one at {@code from} was moved to {@code to}. */
+  static int positionAfterMove(int position, int from, int to) {
+    if (position == from) {
+      return to;
+    }
+    if (from < position && position <= to) {
+      return position - 1;
+    }
+    return to <= position && position < from ? position + 1 : position;
+  }
+
+  /**
+   * Where the song at {@code from} must be moved to, to be right after the one at {@code neighbor},
+   * or right before it.
+   */
+  static int positionNextTo(int from, int neighbor, boolean after) {
+    if (from < neighbor) {
+      return after ? neighbor : neighbor - 1;
+    }
+    return after ? neighbor + 1 : neighbor;
+  }
+
   /** Where in {@code order} the song at queue position {@code position} plays. */
   static int placeOf(int position, int[] order) {
     int place = 0;

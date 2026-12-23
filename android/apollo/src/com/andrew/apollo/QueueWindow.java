@@ -169,14 +169,7 @@ final class QueueWindow {
    * so the moved song plays when the song that was at {@code to} would have.
    */
   void move(int from, int to) {
-    int index = index();
-    if (index == from) {
-      index = to;
-    } else if (from < index && index <= to) {
-      index--;
-    } else if (to <= index && index < from) {
-      index++;
-    }
+    final int index = PlayOrder.positionAfterMove(index(), from, to);
     final long[] moved = ids.clone();
     if (from < to) {
       System.arraycopy(ids, from + 1, moved, from, to - from);
@@ -215,40 +208,71 @@ final class QueueWindow {
   }
 
   /**
-   * Takes over what a controller did to the playlist: it can clear it, remove songs from it and
-   * move them. (MediaSession refuses songs that controllers add, unless its callback allows them.)
-   * Doesn't change ExoPlayer.
+   * Removes the songs at the queue positions {@code doomed}, but not all songs, as ExoPlayer does
+   * from a playlist that is the whole queue: if the current one goes, the next one that stays
+   * starts, and without one playback ends, at the first song.
    */
-  void absorbPlaylistChange() {
-    final int now = player.getMediaItemCount();
-    int same = 0;
-    while (same < Math.min(now, count) && idInPlaylist(same) == idAt(first + same)) {
-      same++;
-    }
-    if (now > count || (same == now && now == count)) {
+  void removeAsPlayer(BitSet doomed) {
+    final int place = currentPlace();
+    final int index = positionAt(place);
+    if (!doomed.get(index)) {
+      drop(doomed);
+      currentIs(index - doomed.get(0, index).cardinality());
       return;
     }
-    if (now == 0) {
-      ids = new long[0];
-      order = order == null ? null : new int[0];
-    } else if (now == count) {
-      final long[] moved = ids.clone();
-      for (int i = same; i < now; i++) {
-        moved[positionAt(first + i)] = idInPlaylist(i);
-      }
-      ids = moved;
-    } else {
-      // One range went, right after what stayed the same.
-      final BitSet doomed = new BitSet();
-      final int firstLeft = positionAt(same > 0 ? first : first + count - now);
-      for (int i = 0; i < count - now; i++) {
-        doomed.set(positionAt(first + same + i));
-      }
-      drop(doomed);
-      first = placeOf(firstLeft - doomed.get(0, firstLeft).cardinality());
+    int next = place + 1;
+    final int end = repeats() ? place + ids.length : ids.length;
+    while (next < end && doomed.get(positionAt(next))) {
+      next++;
     }
-    count = now;
-    changed = true;
+    // ExoPlayer never finds a next song to go on with when it repeats this one.
+    final boolean ends = next >= end || player.getRepeatMode() == Player.REPEAT_MODE_ONE;
+    final int position = ends ? -1 : positionAt(next);
+    drop(doomed);
+    final int newIndex = ends ? positionAt(0) : position - doomed.get(0, position).cardinality();
+    final int newPlace = placeOf(newIndex);
+    // With only the right songs around the current one, ExoPlayer moves to the right one.
+    final long[] upNext = idsAt(newPlace, 1 + songsAfter(newPlace, reach - 1));
+    if (ends) {
+      surroundCurrent(upNext, new long[0]);
+    } else {
+      final int before = songsBefore(newPlace, reach);
+      surroundCurrent(idsAt(newPlace - before, before), upNext);
+    }
+    player.removeMediaItem(player.getCurrentMediaItemIndex());
+    currentIs(newIndex);
+  }
+
+  /**
+   * Moves the song at queue position {@code from} next to the one at {@code neighbor}: right after
+   * it if {@code after}, else right before. With shuffle on it only moves in the shuffled order.
+   *
+   * @return its new position in the queue
+   */
+  int moveNextTo(int from, int neighbor, boolean after) {
+    if (order == null) {
+      final int to = PlayOrder.positionNextTo(from, neighbor, after);
+      if (to != from) {
+        move(from, to);
+      }
+      return to;
+    }
+    final int index = index();
+    final int place = placeOf(from);
+    order =
+        PlayOrder.withMoved(
+            order, place, PlayOrder.positionNextTo(place, placeOf(neighbor), after));
+    currentIs(index);
+    return from;
+  }
+
+  /** The queue positions of the songs in ExoPlayer's playlist. */
+  int[] playlistPositions() {
+    final int[] positions = new int[count];
+    for (int i = 0; i < count; i++) {
+      positions[i] = positionAt(first + i);
+    }
+    return positions;
   }
 
   /**

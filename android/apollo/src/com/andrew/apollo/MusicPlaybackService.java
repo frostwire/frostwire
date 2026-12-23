@@ -1064,14 +1064,15 @@ public class MusicPlaybackService extends MediaSessionService {
     if (mMediaSession != null) {
       return;
     }
-    final MultiPlayer player = mPlayer;
-    if (player == null) {
+    final PlaybackQueue queue = mQueue;
+    if (queue == null) {
       LOG.warn("setUpMediaSession() called before ExoPlayer is ready — deferring");
       return;
     }
     try {
       mMediaSession =
-          new MediaSession.Builder(this, player.mExoPlayer)
+          new MediaSession.Builder(this, queue.sessionPlayer())
+              .setCallback(queue.sessionPlayer().callback())
               .setId("FrostWireApollo")
               .setSessionActivity(AudioPlayerNotificationActivity.createPendingIntent(this))
               .build();
