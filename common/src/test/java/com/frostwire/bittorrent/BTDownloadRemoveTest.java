@@ -103,7 +103,8 @@ class BTDownloadRemoveTest {
     assertFalse(local.engine.resumeTorrentFile(hash).exists(), "the session copy was deleted");
     assertFalse(torrentCopy.exists(), "the saved .torrent was deleted");
     await(() -> !folder.resolve("one.mp3").toFile().exists(), "the data was deleted");
-    assertFalse(dl.getTorrentHandle().isValid());
+    // libtorrent may hold the torrent a moment longer than the removal alert and the files.
+    await(() -> !dl.getTorrentHandle().isValid(), "libtorrent let go of the torrent");
     assertEquals(TransferState.ERROR, dl.getState());
     assertEquals(0, dl.getProgress());
     assertFalse(dl.isFinished());
