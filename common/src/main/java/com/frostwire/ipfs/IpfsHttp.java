@@ -10,6 +10,7 @@ package com.frostwire.ipfs;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,7 +27,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import javax.net.ssl.SSLParameters;
@@ -87,7 +87,8 @@ final class IpfsHttp {
   static Answer get(IpfsAddress address, String path, String range, long timeoutMs)
       throws IOException {
     long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
-    try (Socket socket = connect(address)) {
+    try (Connection connection = connect(address)) {
+      Socket socket = connection.socket;
       InputStream in = input(socket, () -> deadline);
       OutputStream out = socket.getOutputStream();
       out.write(head("GET", address, path, "Range: " + range));
@@ -104,7 +105,8 @@ final class IpfsHttp {
    * @param contentType the type of the body
    * @param body writes the body; when it throws, the request is cut short so the server can't take
    *     it for complete, and the exception comes out of here
-   * @param stallMs how long to wait while nothing moves in either direction
+   * @param stallMs how long to wait while nothing moves in either direction, or for the server to
+   *     read more of the body, whatever it says meanwhile
    * @param lines receives each line of the answer's body, on another thread, before this returns
    */
   static Answer post(
@@ -115,15 +117,14 @@ final class IpfsHttp {
       long stallMs,
       Consumer<String> lines)
       throws IOException {
-    try (Socket socket = connect(address)) {
-      AtomicLong lastProgress = new AtomicLong(System.nanoTime());
-      long stall = TimeUnit.MILLISECONDS.toNanos(stallMs);
-      FutureTask<Answer> answer =
-          new FutureTask<>(() -> readAnswer(socket, lastProgress, stall, lines));
+    try (Connection connection = connect(address)) {
+      Progress progress = new Progress(TimeUnit.MILLISECONDS.toNanos(stallMs));
+      FutureTask<Answer> answer = new FutureTask<>(() -> readAnswer(connection, progress, lines));
       Thread reader = new Thread(answer, "ipfs-node-answer");
       reader.setDaemon(true);
       reader.start();
-      ChunkedOutput out = new ChunkedOutput(socket.getOutputStream(), lastProgress, answer);
+      ChunkedOutput out = new ChunkedOutput(connection.socket.getOutputStream(), progress, answer);
+      boolean bodyGiven = false;
       try {
         out.writeHead(
             head(
@@ -133,23 +134,28 @@ final class IpfsHttp {
                 "Content-Type: " + contentType,
                 "Transfer-Encoding: chunked"));
         body.writeTo(out);
+        bodyGiven = true;
         out.finish();
       } catch (IOException e) {
         if (!out.connectionFailed) {
           throw e;
         }
-        return reasonFor(e, answer);
+        return reasonFor(e, answer, bodyGiven);
       }
       return await(answer, Long.MAX_VALUE);
     }
   }
 
-  /** What the server said before it stopped listening, or the connection's own failure. */
-  private static Answer reasonFor(IOException failure, FutureTask<Answer> answer)
+  /**
+   * What the server said before it stopped listening, or the connection's own failure. A success
+   * only counts once the whole body was given: a server may answer without waiting for the last,
+   * empty chunk.
+   */
+  private static Answer reasonFor(IOException failure, FutureTask<Answer> answer, boolean bodyGiven)
       throws IOException {
     try {
       Answer early = await(answer, REASON_TIMEOUT_MS);
-      if (early.status() != 200) {
+      if (bodyGiven || early.status() != 200) {
         return early;
       }
     } catch (IOException e) {
@@ -173,33 +179,76 @@ final class IpfsHttp {
     }
   }
 
-  private static Answer readAnswer(
-      Socket socket, AtomicLong lastProgress, long stall, Consumer<String> lines)
+  /** Reads the answer, and closes the connection: nothing else ends a write nobody reads. */
+  private static Answer readAnswer(Connection connection, Progress progress, Consumer<String> lines)
       throws IOException {
-    try {
-      InputStream in = input(socket, () -> lastProgress.get() + stall);
+    try (connection) {
+      InputStream in = input(connection.socket, progress::deadline);
       Answer answer = readHead(in);
       InputStream body = body(in, answer.headers());
       String line;
       while ((line = readLine(body)) != null) {
-        lastProgress.set(System.nanoTime());
+        progress.made();
         lines.accept(line);
       }
       return answer;
-    } catch (SocketTimeoutException e) {
-      socket.close(); // wakes up a write the server isn't reading
-      throw e;
     }
   }
 
-  private static Socket connect(IpfsAddress address) throws IOException {
+  /** A connection, closed without waiting for a write in course, which TLS would do. */
+  private static final class Connection implements Closeable {
+    private final Socket tcp;
+    final Socket socket;
+
+    Connection(Socket tcp, Socket socket) {
+      this.tcp = tcp;
+      this.socket = socket;
+    }
+
+    @Override
+    public void close() throws IOException {
+      tcp.close();
+    }
+  }
+
+  /** When an upload last moved, and since when the server isn't reading what is being written. */
+  private static final class Progress {
+    private final long stallNanos;
+    private volatile long last = System.nanoTime();
+    private volatile long writeStart;
+    private volatile boolean writing;
+
+    Progress(long stallNanos) {
+      this.stallNanos = stallNanos;
+    }
+
+    void made() {
+      last = System.nanoTime();
+    }
+
+    void writeStarts() {
+      writeStart = System.nanoTime();
+      writing = true;
+    }
+
+    void writeEnds() {
+      writing = false;
+      made();
+    }
+
+    long deadline() {
+      return (writing ? writeStart : last) + stallNanos;
+    }
+  }
+
+  private static Connection connect(IpfsAddress address) throws IOException {
     Socket socket = new Socket(Proxy.NO_PROXY);
     try {
       socket.connect(
           new InetSocketAddress(address.connectHost(), address.port()), CONNECT_TIMEOUT_MS);
       socket.setSoTimeout(CONNECT_TIMEOUT_MS);
       if (!address.isHttps()) {
-        return socket;
+        return new Connection(socket, socket);
       }
       SSLSocket tls =
           (SSLSocket)
@@ -209,7 +258,7 @@ final class IpfsHttp {
       parameters.setEndpointIdentificationAlgorithm("HTTPS");
       tls.setSSLParameters(parameters);
       tls.startHandshake();
-      return tls;
+      return new Connection(socket, tls);
     } catch (IOException | RuntimeException e) {
       socket.close();
       throw e;
@@ -403,13 +452,13 @@ final class IpfsHttp {
   /** Sends a body in chunks and records whether a failure was the connection's. */
   private static final class ChunkedOutput extends OutputStream {
     private final OutputStream out;
-    private final AtomicLong lastProgress;
+    private final Progress progress;
     private final FutureTask<Answer> answer;
     boolean connectionFailed;
 
-    ChunkedOutput(OutputStream out, AtomicLong lastProgress, FutureTask<Answer> answer) {
+    ChunkedOutput(OutputStream out, Progress progress, FutureTask<Answer> answer) {
       this.out = new BufferedOutputStream(out, BUFFER_SIZE);
-      this.lastProgress = lastProgress;
+      this.progress = progress;
       this.answer = answer;
     }
 
@@ -436,11 +485,14 @@ final class IpfsHttp {
     void finish() throws IOException {
       byte[] end = "0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
       send(end, 0, end.length);
+      progress.writeStarts();
       try {
         out.flush();
       } catch (IOException e) {
         connectionFailed = true;
         throw e;
+      } finally {
+        progress.writeEnds();
       }
     }
 
@@ -449,11 +501,13 @@ final class IpfsHttp {
         if (answer.isDone()) {
           throw new IOException("the server answered before the upload ended");
         }
+        progress.writeStarts();
         out.write(b, off, len);
-        lastProgress.set(System.nanoTime());
       } catch (IOException e) {
         connectionFailed = true;
         throw e;
+      } finally {
+        progress.writeEnds();
       }
     }
   }

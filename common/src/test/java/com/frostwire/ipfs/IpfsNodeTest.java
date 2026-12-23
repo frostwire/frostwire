@@ -15,18 +15,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpExchange;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.Socket;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,10 +41,19 @@ class IpfsNodeTest {
   @TempDir Path dir;
 
   private IpfsNode.Source source(String path, String content) throws IOException {
-    Path file = dir.resolve(path);
+    return source(path, path, content);
+  }
+
+  /** For a name in IPFS that not every system can give to a file. */
+  private IpfsNode.Source source(String path, String onDisk, String content) throws IOException {
+    Path file = dir.resolve(onDisk);
     Files.createDirectories(file.getParent());
     Files.writeString(file, content);
-    return new IpfsNode.Source(path, file.toFile(), Files.size(file));
+    return new IpfsNode.Source(path, file.toRealPath().toFile(), Files.size(file));
+  }
+
+  private static IpfsNode node(IpfsAddress address, long stallMs) {
+    return new IpfsNode(address, stallMs, 0);
   }
 
   private static String added(String name, String cid) {
@@ -67,8 +80,7 @@ class IpfsNodeTest {
     IpfsNode.Source file = source("a.txt", "hello");
     try (server) {
       return assertThrows(
-              IOException.class,
-              () -> new IpfsNode(server.address(), 2_000).add(List.of(file), () -> true))
+              IOException.class, () -> node(server.address(), 2_000).add(List.of(file), () -> true))
           .getMessage();
     }
   }
@@ -117,7 +129,7 @@ class IpfsNodeTest {
           List.of(
               source("Album/disc 1/b.txt", "b"),
               source("Album/z.txt", "z"),
-              source("Album/disc 1/a\u00f1\".txt", "a"),
+              source("Album/disc 1/a\u00f1\".txt", "Album/disc 1/a.txt", "a"),
               source("Album/disc 1 bonus/c.txt", ""));
 
       assertEquals(V1_BASE32, new IpfsNode(server.address()).add(sources, () -> true));
@@ -162,7 +174,7 @@ class IpfsNodeTest {
               out.write(added("a.txt", V0).getBytes());
             })) {
       IpfsNode.Source file = source("a.txt", "y".repeat(3_000_000));
-      assertEquals(V0, new IpfsNode(server.address(), 20_000).add(List.of(file), () -> true));
+      assertEquals(V0, node(server.address(), 20_000).add(List.of(file), () -> true));
     }
   }
 
@@ -231,7 +243,7 @@ class IpfsNodeTest {
       IOException e =
           assertThrows(
               IOException.class,
-              () -> new IpfsNode(server.address(), 10_000).add(List.of(big), () -> true));
+              () -> node(server.address(), 10_000).add(List.of(big), () -> true));
       assertTrue(e.getMessage().contains("403: no"), e.getMessage());
     }
   }
@@ -241,8 +253,7 @@ class IpfsNodeTest {
     IpfsNode.Source big = source("a.txt", "y".repeat(20_000_000));
     try (FakeNodes.Raw server = new FakeNodes.Raw(socket -> socket.getInputStream().read())) {
       assertThrows(
-          IOException.class,
-          () -> new IpfsNode(server.address(), 10_000).add(List.of(big), () -> true));
+          IOException.class, () -> node(server.address(), 10_000).add(List.of(big), () -> true));
     }
   }
 
@@ -275,8 +286,7 @@ class IpfsNodeTest {
     for (IpfsNode.Source file : List.of(small, big)) {
       try (FakeNodes.Raw server = new FakeNodes.Raw(socket -> Thread.sleep(60_000))) {
         assertThrows(
-            IOException.class,
-            () -> new IpfsNode(server.address(), 700).add(List.of(file), () -> true));
+            IOException.class, () -> node(server.address(), 700).add(List.of(file), () -> true));
       }
     }
   }
@@ -288,60 +298,182 @@ class IpfsNodeTest {
     assertThrows(IOException.class, () -> node.add(List.of(file), () -> true));
   }
 
-  /** Runs an upload that must fail and returns whether the server saw its body end. */
-  private boolean completedFor(IpfsNode.Source source, AtomicInteger reads) throws Exception {
-    AtomicBoolean complete = new AtomicBoolean();
-    Object done = new Object();
-    AtomicBoolean ended = new AtomicBoolean();
+  /** An upload to a node that must fail, and what the node got of it. */
+  private String received(IpfsNode.Source source, BooleanSupplier allowed) throws Exception {
+    CompletableFuture<String> received = new CompletableFuture<>();
     try (FakeNodes.Raw server =
         new FakeNodes.Raw(
-            (Socket socket) -> {
+            socket -> {
+              ByteArrayOutputStream bytes = new ByteArrayOutputStream();
               try {
-                FakeNodes.Raw.readRequest(socket.getInputStream());
-                complete.set(true);
+                socket.getInputStream().transferTo(bytes);
               } finally {
-                synchronized (done) {
-                  ended.set(true);
-                  done.notifyAll();
-                }
+                received.complete(bytes.toString(StandardCharsets.ISO_8859_1));
               }
             })) {
       assertThrows(
-          IOException.class,
-          () ->
-              new IpfsNode(server.address())
-                  .add(List.of(source), () -> reads == null || reads.decrementAndGet() >= 0));
-      synchronized (done) {
-        while (!ended.get()) {
-          done.wait(1_000);
-        }
-      }
+          IOException.class, () -> node(server.address(), 20_000).add(List.of(source), allowed));
+      return received.get(30, TimeUnit.SECONDS);
     }
-    return complete.get();
+  }
+
+  /** An upload that must fail before the node hears of it. */
+  private void refusedAtOnce(IpfsNode.Source source, BooleanSupplier allowed) throws Exception {
+    try (FakeNodes.Http server = new FakeNodes.Http(exchange -> answer(exchange, 200, ""))) {
+      assertThrows(
+          IOException.class, () -> node(server.address(), 20_000).add(List.of(source), allowed));
+      assertEquals(List.of(), server.requests);
+    }
   }
 
   @Test
-  void anUploadThatCannotGoOnIsCutShortSoTheNodeAddsNothing() throws Exception {
+  void whatIsNotTheTorrentsFileIsNeverMentionedToTheNode() throws Exception {
     IpfsNode.Source file = source("a.txt", "hello");
-    assertFalse(completedFor(new IpfsNode.Source("a.txt", file.file(), 6), null), "wrong size");
-    assertFalse(
-        completedFor(new IpfsNode.Source("a.txt", dir.resolve("gone").toFile(), 6), null),
-        "missing");
-    assertFalse(
-        completedFor(source("b.txt", "y".repeat(1_000_000)), new AtomicInteger(2)),
-        "no longer allowed");
+    refusedAtOnce(new IpfsNode.Source("a.txt", file.file(), 6), () -> true);
+    refusedAtOnce(new IpfsNode.Source("a.txt", file.file(), 4), () -> true);
+    refusedAtOnce(new IpfsNode.Source("a.txt", dir.resolve("gone").toFile(), 6), () -> true);
+    refusedAtOnce(file, () -> false);
   }
 
   @Test
-  void aLinkIsNotRead() throws Exception {
-    IpfsNode.Source secret = source("secret.txt", "hello");
-    Path link = dir.resolve("link.txt");
+  void aFileReplacedByAnotherSizeAfterTheFirstLookIsNotSent() throws Exception {
+    IpfsNode.Source file = source("a.txt", "hello");
+    // Asked right before connecting: the file's size was already looked at by then
+    String got =
+        received(
+            file,
+            () -> {
+              try {
+                Files.writeString(file.file().toPath(), "a longer SECRET");
+              } catch (IOException e) {
+                throw new UncheckedIOException(e);
+              }
+              return true;
+            });
+    assertFalse(got.contains("SECRET"), got);
+  }
+
+  @Test
+  void aFileThatGrowsWhileItIsSentIsCutAtItsSize() throws Exception {
+    IpfsNode.Source file = source("a.txt", "y".repeat(100_000));
+    AtomicReference<String> body = new AtomicReference<>();
+    AtomicInteger asked = new AtomicInteger();
+    try (FakeNodes.Http server =
+        new FakeNodes.Http(
+            exchange -> {
+              body.set(
+                  new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+              answer(exchange, 200, added("a.txt", V0));
+            })) {
+      node(server.address(), 20_000)
+          .add(
+              List.of(file),
+              () -> {
+                if (asked.incrementAndGet() == 2) { // the first read was done
+                  try {
+                    Files.writeString(file.file().toPath(), "SECRET", StandardOpenOption.APPEND);
+                  } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                  }
+                }
+                return true;
+              });
+    }
+    assertTrue(body.get().contains("y".repeat(100_000) + "\r\n--"));
+    assertFalse(body.get().contains("SECRET"));
+  }
+
+  @Test
+  void anUploadNoLongerAllowedIsCutShortSoTheNodeAddsNothing() throws Exception {
+    IpfsNode.Source file = source("a.txt", "y".repeat(1_000_000));
+    for (int answers : new int[] {1, 3}) {
+      AtomicInteger left = new AtomicInteger(answers);
+      String got = received(file, () -> left.decrementAndGet() >= 0);
+      assertFalse(got.endsWith("--\r\n\r\n0\r\n\r\n"), "the body did not end");
+    }
+  }
+
+  @Test
+  void aSmallUploadIsAskedAboutAgainBeforeItEnds() throws Exception {
+    IpfsNode.Source file = source("a.txt", "hello");
+    AtomicInteger left = new AtomicInteger(1);
+    CompletableFuture<Boolean> whole = new CompletableFuture<>();
+    try (FakeNodes.Raw server =
+        new FakeNodes.Raw(
+            socket -> {
+              try {
+                FakeNodes.Raw.readRequest(socket.getInputStream());
+                whole.complete(true);
+              } finally {
+                whole.complete(false);
+              }
+            })) {
+      // With the usual few seconds between looks, which this upload never takes
+      IpfsNode node = new IpfsNode(server.address());
+      IOException e =
+          assertThrows(
+              IOException.class, () -> node.add(List.of(file), () -> left.decrementAndGet() >= 0));
+      assertEquals("no longer allowed", e.getMessage());
+      assertFalse(whole.get(30, TimeUnit.SECONDS));
+    }
+  }
+
+  @Test
+  void aFileReachedThroughALinkIsNotRead() throws Exception {
+    IpfsNode.Source secret = source("private/secret.txt", "hello");
+    Path root = dir.toRealPath();
     try {
-      Files.createSymbolicLink(link, secret.file().toPath());
+      Files.createSymbolicLink(root.resolve("link.txt"), secret.file().toPath());
+      Files.createSymbolicLink(root.resolve("folder"), root.resolve("private"));
     } catch (IOException | UnsupportedOperationException e) {
       org.junit.jupiter.api.Assumptions.abort("no symbolic links here");
     }
-    assertFalse(completedFor(new IpfsNode.Source("link.txt", link.toFile(), 5), null));
+    for (String path : new String[] {"link.txt", "folder/secret.txt"}) {
+      String got = received(new IpfsNode.Source(path, root.resolve(path).toFile(), 5), () -> true);
+      assertFalse(got.contains("hello"), got);
+    }
+  }
+
+  @Test
+  void aNodeThatStopsReadingEndsTheUploadWhateverItSays() throws Exception {
+    IpfsNode.Source big = source("a.txt", "y".repeat(20_000_000));
+    // An answer that isn't one, after which nobody listens and nobody would time out
+    try (FakeNodes.Raw server =
+        new FakeNodes.Raw(
+            socket -> {
+              socket.getOutputStream().write("nonsense\n".getBytes());
+              Thread.sleep(120_000);
+            })) {
+      assertThrows(
+          IOException.class, () -> node(server.address(), 600_000).add(List.of(big), () -> true));
+    }
+    // One that goes on and on, so something always moves
+    try (FakeNodes.Raw server =
+        new FakeNodes.Raw(
+            socket -> {
+              OutputStream out = socket.getOutputStream();
+              out.write("HTTP/1.1 200 OK\r\n\r\n".getBytes());
+              while (true) {
+                out.write("{}\n".getBytes());
+                Thread.sleep(50);
+              }
+            })) {
+      assertThrows(
+          IOException.class, () -> node(server.address(), 1_000).add(List.of(big), () -> true));
+    }
+  }
+
+  @Test
+  void anAnswerSentBeforeTheLastEmptyChunkCounts() throws Exception {
+    IpfsNode.Source file = source("a.txt", "hello");
+    try (FakeNodes.Raw server =
+        new FakeNodes.Raw(
+            socket -> {
+              FakeNodes.Raw.readUntil(socket.getInputStream(), "--\r\n");
+              socket.getOutputStream().write(chunked(added("a.txt", V0), "").getBytes());
+            })) {
+      assertEquals(V0, node(server.address(), 20_000).add(List.of(file), () -> true));
+    }
   }
 
   @Test
@@ -376,7 +508,9 @@ class IpfsNodeTest {
       assertEquals(
           V0,
           new IpfsNode(server.address())
-              .add(List.of(new IpfsNode.Source("big.bin", file.toFile(), size)), () -> true));
+              .add(
+                  List.of(new IpfsNode.Source("big.bin", file.toRealPath().toFile(), size)),
+                  () -> true));
     }
   }
 }

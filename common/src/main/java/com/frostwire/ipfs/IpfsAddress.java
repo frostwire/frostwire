@@ -75,6 +75,16 @@ public final class IpfsAddress {
     return new IpfsAddress(https, host, port > 0 ? port : https ? 443 : 80);
   }
 
+  @Override
+  public boolean equals(Object other) {
+    return other instanceof IpfsAddress && toString().equals(other.toString());
+  }
+
+  @Override
+  public int hashCode() {
+    return toString().hashCode();
+  }
+
   /** Whether the address is https. */
   boolean isHttps() {
     return https;

@@ -102,7 +102,7 @@ public final class FakeNodes {
     }
 
     /** Reads up to {@code end} and returns the last few bytes before it. */
-    private static String readUntil(InputStream in, String end) throws IOException {
+    static String readUntil(InputStream in, String end) throws IOException {
       StringBuilder seen = new StringBuilder();
       while (seen.length() < end.length()
           || !seen.substring(seen.length() - end.length()).equals(end)) {

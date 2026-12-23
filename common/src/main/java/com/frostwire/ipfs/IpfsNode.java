@@ -16,12 +16,17 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -36,8 +41,12 @@ public final class IpfsNode {
   /** The node hashes and stores what it gets before it answers: a slow disk needs a while. */
   private static final long STALL_MS = 10 * 60_000;
 
+  /** How often an upload in course asks whether it is still allowed. */
+  private static final long ALLOWED_CHECK_MS = 5_000;
+
   private final IpfsAddress address;
   private final long stallMs;
+  private final long allowedCheckMs;
 
   /**
    * Creates a client of the node whose RPC interface is at the given address.
@@ -45,19 +54,21 @@ public final class IpfsNode {
    * @param address the address of the RPC interface
    */
   public IpfsNode(IpfsAddress address) {
-    this(address, STALL_MS);
+    this(address, STALL_MS, ALLOWED_CHECK_MS);
   }
 
-  IpfsNode(IpfsAddress address, long stallMs) {
+  IpfsNode(IpfsAddress address, long stallMs, long allowedCheckMs) {
     this.address = address;
     this.stallMs = stallMs;
+    this.allowedCheckMs = allowedCheckMs;
   }
 
   /**
    * A file to add.
    *
    * @param path its path in IPFS, with {@code /} between folders, not escaped
-   * @param file where it is on the disk
+   * @param file where it is on the disk: its real path ({@link java.nio.file.Path#toRealPath}), as
+   *     a file reached through a link is not added
    * @param size the size it must have; a file of another size is not added
    */
   public record Source(String path, File file, long size) {}
@@ -67,8 +78,8 @@ public final class IpfsNode {
    * which can take hours: only on a thread of its own.
    *
    * @param sources a single file without folders in its path, or files that share their top folder
-   * @param allowed asked before every read; when it answers false the upload is cut short, and the
-   *     node adds nothing
+   * @param allowed asked right before connecting, every few seconds, and before the end of the
+   *     upload is sent; when it answers false the upload is cut short, and the node adds nothing
    * @return the CID of the file or of the top folder
    * @throws IOException if the node can't be reached, refuses, redirects, or fails; if a file is
    *     missing or has another size; or if {@code allowed} answered false
@@ -77,6 +88,11 @@ public final class IpfsNode {
   public String add(List<Source> sources, BooleanSupplier allowed) throws IOException {
     List<Entry> entries = entries(sources);
     String root = entries.get(0).names[0];
+    for (Source source : sources) {
+      checkSize(source, Files.size(source.file().toPath()));
+    }
+    Permission permission = new Permission(allowed);
+    permission.check();
     String boundary = "frostwire-" + UUID.randomUUID();
     Result result = new Result(root);
     IpfsHttp.Answer answer =
@@ -84,10 +100,39 @@ public final class IpfsNode {
             address,
             ADD,
             "multipart/form-data; boundary=" + boundary,
-            out -> writeParts(entries, boundary, allowed, out),
+            out -> writeParts(entries, boundary, permission, out),
             stallMs,
             result::line);
     return result.cid(answer);
+  }
+
+  /** Whether the upload may go on, looked at every few seconds and not at every read. */
+  private final class Permission {
+    private final BooleanSupplier allowed;
+    private long lastCheck;
+
+    Permission(BooleanSupplier allowed) {
+      this.allowed = allowed;
+    }
+
+    void check() throws IOException {
+      if (!allowed.getAsBoolean()) {
+        throw new IOException("no longer allowed");
+      }
+      lastCheck = System.nanoTime();
+    }
+
+    void checkSometimes() throws IOException {
+      if (System.nanoTime() - lastCheck >= TimeUnit.MILLISECONDS.toNanos(allowedCheckMs)) {
+        check();
+      }
+    }
+  }
+
+  private static void checkSize(Source source, long size) throws IOException {
+    if (size != source.size()) {
+      throw new IOException(source.file() + " has " + size + " bytes, not " + source.size());
+    }
   }
 
   /** A source with its path split, ordered so that each folder's files are together. */
@@ -138,7 +183,7 @@ public final class IpfsNode {
   }
 
   private static void writeParts(
-      List<Entry> entries, String boundary, BooleanSupplier allowed, OutputStream out)
+      List<Entry> entries, String boundary, Permission permission, OutputStream out)
       throws IOException {
     byte[] buffer = new byte[BUFFER_SIZE];
     Entry previous = null;
@@ -149,10 +194,11 @@ public final class IpfsNode {
         ascii("\r\n", out);
       }
       partHead(entry.names, entry.names.length, "application/octet-stream", boundary, out);
-      copy(entry.source, allowed, buffer, out);
+      copy(entry.source, permission, buffer, out);
       ascii("\r\n", out);
       previous = entry;
     }
+    permission.check();
     ascii("--" + boundary + "--\r\n", out);
   }
 
@@ -174,21 +220,27 @@ public final class IpfsNode {
         out);
   }
 
-  private static void copy(Source source, BooleanSupplier allowed, byte[] buffer, OutputStream out)
+  /** Sends exactly the bytes the source must have, or fails. */
+  private static void copy(Source source, Permission permission, byte[] buffer, OutputStream out)
       throws IOException {
-    long sent = 0;
-    try (InputStream in = Files.newInputStream(source.file().toPath(), LinkOption.NOFOLLOW_LINKS)) {
-      int read;
-      while ((read = in.read(buffer)) >= 0) {
-        if (!allowed.getAsBoolean()) {
-          throw new IOException("no longer allowed");
-        }
-        out.write(buffer, 0, read);
-        sent += read;
-      }
+    Path path = source.file().toPath();
+    if (!path.toRealPath().equals(path)) {
+      throw new IOException(path + " is reached through a link");
     }
-    if (sent != source.size()) {
-      throw new IOException(source.file() + " has " + sent + " bytes, not " + source.size());
+    try (FileChannel file =
+        FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+      checkSize(source, file.size());
+      InputStream in = Channels.newInputStream(file);
+      long left = source.size();
+      while (left > 0) {
+        int read = in.read(buffer, 0, (int) Math.min(buffer.length, left));
+        if (read < 0) {
+          throw new IOException(path + " became shorter");
+        }
+        permission.checkSometimes();
+        out.write(buffer, 0, read);
+        left -= read;
+      }
     }
   }
 
