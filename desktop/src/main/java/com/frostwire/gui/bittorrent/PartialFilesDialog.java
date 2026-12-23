@@ -32,6 +32,8 @@ import com.limegroup.gnutella.settings.SharingSettings;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableRowSorter;
@@ -59,11 +61,14 @@ class PartialFilesDialog extends JDialog {
   private JPanel panel;
   private JTable table;
   private JButton buttonOK;
+
+  /** Maximum number of strings kept per column to measure on the EDT before showing. */
+  static final int MAX_WIDTH_CANDIDATES = 16;
+
+  private static final int TOP_CANDIDATES_PER_METRIC = MAX_WIDTH_CANDIDATES / 2;
+
   private boolean[] filesSelection;
   private JCheckBox checkBoxToggleAll;
-
-  /** Has the table been painted at least once? */
-  private boolean tablePainted;
 
   /** Index of the last clicked row for Shift+Click range selection */
   private int lastClickedRow = -1;
@@ -76,14 +81,29 @@ class PartialFilesDialog extends JDialog {
       new TorrentNetworkChoice.NetworkCombo();
   private final File defaultSaveFolder = SharingSettings.TORRENT_DATA_DIR_SETTING.getValue();
 
-  /** What the dialog shows of a torrent: its title (null if it has none) and its files. */
-  record Contents(String title, TorrentFileInfo[] files) {}
+  /**
+   * What the dialog shows of a torrent: its title (null if it has none), its files, and bounded
+   * sets of candidate strings chosen off the EDT for sizing the File and Type columns.
+   */
+  record Contents(
+      String title,
+      TorrentFileInfo[] files,
+      String[] fileWidthCandidates,
+      String[] typeWidthCandidates) {
+    Contents(String title, TorrentFileInfo[] files) {
+      this(
+          title,
+          files,
+          PartialFilesDialog.fileWidthCandidates(files),
+          PartialFilesDialog.typeWidthCandidates(files));
+    }
+  }
 
   /**
    * Reads {@code torrent}'s title and file list through jlibtorrent: a JNI call per file and field.
-   * Not on the EDT. The dialog used to read them itself, as it was built and on every table row
-   * count, which froze the window for torrents with many files (Icebase #d83c2b866deb,
-   * frostwire/frostwire#1473).
+   * Not on the EDT. Also selects small bounded sets of column-width candidates here so the dialog
+   * never scans every row on the EDT when it opens or paints (Icebase #d83c2b866deb, #2a49610a2cfe,
+   * frostwire/frostwire#1473, frostwire/frostwire#1738).
    */
   static Contents contentsOf(TorrentInfo torrent) {
     FileStorage fs = torrent.files();
@@ -92,6 +112,153 @@ class PartialFilesDialog extends JDialog {
       files[i] = new TorrentFileInfo(fs.filePath(i), fs.fileSize(i), true);
     }
     return new Contents(torrent.name(), files);
+  }
+
+  static String[] fileWidthCandidates(TorrentFileInfo[] files) {
+    TopCandidates byLength = new TopCandidates(TOP_CANDIDATES_PER_METRIC);
+    TopCandidates byScore = new TopCandidates(TOP_CANDIDATES_PER_METRIC);
+    for (TorrentFileInfo file : files) {
+      if (file != null && file.path != null) {
+        byLength.offer(file.path, file.path.length());
+        byScore.offer(file.path, estimatedWidthScore(file.path));
+      }
+    }
+    return combineCandidates(byLength, byScore);
+  }
+
+  static String[] typeWidthCandidates(TorrentFileInfo[] files) {
+    Set<String> types = new LinkedHashSet<>();
+    for (TorrentFileInfo file : files) {
+      if (file != null && file.path != null && types.size() < MAX_WIDTH_CANDIDATES) {
+        types.add(guessHumanType(FilenameUtils.getExtension(file.path)));
+      }
+    }
+    return types.toArray(new String[0]);
+  }
+
+  private static String[] combineCandidates(TopCandidates byLength, TopCandidates byScore) {
+    Set<String> combined = new LinkedHashSet<>(MAX_WIDTH_CANDIDATES);
+    byLength.addTo(combined);
+    byScore.addTo(combined);
+    return combined.toArray(new String[0]);
+  }
+
+  /**
+   * Rough pixel-width score with no AWT or font calls (safe off the EDT). Keeps shorter strings
+   * full of wide Latin or ideographic characters alongside the longest raw strings.
+   */
+  static int estimatedWidthScore(String text) {
+    if (text == null || text.isEmpty()) {
+      return 0;
+    }
+    int score = 0;
+    for (int i = 0; i < text.length(); ) {
+      int cp = text.codePointAt(i);
+      i += Character.charCount(cp);
+      if (Character.isIdeographic(cp)
+          || (cp >= 0x3000 && cp <= 0x9FFF)
+          || (cp >= 0xAC00 && cp <= 0xD7AF)
+          || (cp >= 0xFF01 && cp <= 0xFF60)) {
+        score += 4;
+      } else if (cp == 'W'
+          || cp == 'M'
+          || cp == 'w'
+          || cp == 'm'
+          || cp == '@'
+          || cp == '%'
+          || cp == '&'
+          || Character.isUpperCase(cp)) {
+        score += 3;
+      } else if (cp == 'i'
+          || cp == 'l'
+          || cp == 'I'
+          || cp == '1'
+          || cp == '.'
+          || cp == ','
+          || cp == ':'
+          || cp == ';'
+          || cp == '\''
+          || cp == '!'
+          || cp == '|'
+          || cp == ' '
+          || cp == '/'
+          || cp == '\\') {
+        score += 1;
+      } else {
+        score += 2;
+      }
+    }
+    return score;
+  }
+
+  /** Fixed-size tracker for the highest-scoring distinct non-empty strings. */
+  private static final class TopCandidates {
+    private final String[] values;
+    private final int[] scores;
+    private int count;
+
+    TopCandidates(int capacity) {
+      this.values = new String[capacity];
+      this.scores = new int[capacity];
+    }
+
+    void offer(String value, int score) {
+      if (value == null || value.isEmpty() || values.length == 0) {
+        return;
+      }
+      int minIndex = 0;
+      for (int i = 0; i < count; i++) {
+        if (values[i].equals(value)) {
+          return;
+        }
+        if (scores[i] < scores[minIndex]) {
+          minIndex = i;
+        }
+      }
+      if (count < values.length) {
+        values[count] = value;
+        scores[count] = score;
+        count++;
+      } else if (score > scores[minIndex]) {
+        values[minIndex] = value;
+        scores[minIndex] = score;
+      }
+    }
+
+    void addTo(Set<String> target) {
+      for (int i = 0; i < count && target.size() < MAX_WIDTH_CANDIDATES; i++) {
+        target.add(values[i]);
+      }
+    }
+  }
+
+  /**
+   * Measures at most {@link #MAX_WIDTH_CANDIDATES} preselected strings and sets the column's
+   * preferred width once before the dialog shows. Returns how many strings were measured.
+   */
+  static int applyPreferredWidth(
+      JTable table, int columnIndex, String[] candidates, int maxWidth, int rightPadding) {
+    if (candidates == null || candidates.length == 0 || columnIndex >= table.getColumnCount()) {
+      return 0;
+    }
+    FontMetrics fm = table.getFontMetrics(table.getFont());
+    int widest = 0;
+    int measured = 0;
+    for (int i = 0; i < candidates.length && measured < MAX_WIDTH_CANDIDATES; i++) {
+      String candidate = candidates[i];
+      if (candidate == null) {
+        continue;
+      }
+      widest = Math.max(widest, fm.stringWidth(candidate));
+      measured++;
+    }
+    if (measured > 0) {
+      table
+          .getColumnModel()
+          .getColumn(columnIndex)
+          .setPreferredWidth(Math.min(widest, maxWidth) + rightPadding);
+    }
+    return measured;
   }
 
   /** {@code contents} are read by the caller, off the EDT ({@link #contentsOf}). */
@@ -274,22 +441,7 @@ class PartialFilesDialog extends JDialog {
 
   private void setupTable() {
     GridBagConstraints c;
-    table =
-        new JTable() {
-          public void paint(java.awt.Graphics g) {
-            super.paint(g);
-            try {
-              if (tablePainted) {
-                return;
-              }
-              tablePainted = true;
-              GUIUtils.adjustColumnWidth(model, 3, 150, 10, this);
-              GUIUtils.adjustColumnWidth(model, 2, 620, 10, this);
-            } catch (Exception e) {
-              tablePainted = false;
-            }
-          }
-        };
+    table = new JTable();
     table.setPreferredScrollableViewportSize(new Dimension(600, 300));
     table.setRowSelectionAllowed(false);
     table.setModel(model);
@@ -305,6 +457,8 @@ class PartialFilesDialog extends JDialog {
     table.getColumnModel().getColumn(3).setPreferredWidth(150);
     table.getColumnModel().getColumn(4).setPreferredWidth(60);
     table.getColumnModel().getColumn(5).setPreferredWidth(60);
+    applyPreferredWidth(table, 3, contents.typeWidthCandidates(), 150, 10);
+    applyPreferredWidth(table, 2, contents.fileWidthCandidates(), 620, 10);
     JScrollPane _scrollPane =
         new JScrollPane(
             table,
@@ -536,6 +690,15 @@ class PartialFilesDialog extends JDialog {
     }
   }
 
+  private static String guessHumanType(String extension) {
+    try {
+      //noinspection ConstantConditions
+      return NamedMediaType.getFromExtension(extension).getMediaType().getDescriptionKey();
+    } catch (Throwable t) {
+      return I18n.tr("Unknown");
+    }
+  }
+
   private final class TorrentTableModel extends AbstractTableModel {
     private final TorrentFileInfo[] _fileInfos;
 
@@ -644,15 +807,6 @@ class PartialFilesDialog extends JDialog {
 
     TorrentFileInfo[] getFileInfos() {
       return _fileInfos;
-    }
-
-    private String guessHumanType(String extension) {
-      try {
-        //noinspection ConstantConditions
-        return NamedMediaType.getFromExtension(extension).getMediaType().getDescriptionKey();
-      } catch (Throwable t) {
-        return I18n.tr("Unknown");
-      }
     }
   }
 }
