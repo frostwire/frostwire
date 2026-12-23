@@ -1307,8 +1307,9 @@ public final class JdkWarmUp {
     }
     readInstalledFontList();
     try {
-      FontWarmUps.warmUpSuggestionLayout(
-          FontWarmUps.suggestionFont(UIManager.getDefaults(), OSUtils.isWindows()));
+      Font suggestions = FontWarmUps.suggestionFont(UIManager.getDefaults(), OSUtils.isWindows());
+      FontWarmUps.warmUpSuggestionLayout(suggestions);
+      FontWarmUps.rasterizeSuggestionFont(suggestions, desktopFontHints());
     } catch (Throwable t) {
       LOG.warn("Lite suggestion layout warm-up failed: " + t.getMessage(), t);
     }

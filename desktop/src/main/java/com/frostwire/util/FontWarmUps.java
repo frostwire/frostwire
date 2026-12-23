@@ -234,6 +234,17 @@ public final class FontWarmUps {
   }
 
   /**
+   * Rasterizes printable ASCII in {@code suggestionFont}, plain and bold. {@code
+   * MatchHighlightingCellRenderer} measures both for every suggestion, and the first popup read the
+   * bold letters from the font file on the EDT (Icebase #859c5f1fa106, frostwire/frostwire#1733).
+   * About 25 ms and under 0.6 MB per style on a 4-CPU Windows machine, so Lite runs it too.
+   */
+  static void rasterizeSuggestionFont(Font suggestionFont, Map<?, ?> desktopHints) {
+    JdkWarmUp.rasterizeGlyphs(suggestionFont, desktopHints);
+    JdkWarmUp.rasterizeGlyphs(suggestionFont.deriveFont(Font.BOLD), desktopHints);
+  }
+
+  /**
    * Clips text with supplementary characters the way Swing clips a table cell
    * (SwingUtilities2.clipString), and asks each UI font whether it can display it and the scripts'
    * sample ({@code ThemeMediator.canDisplayMessage}). A supplementary character no UI font maps

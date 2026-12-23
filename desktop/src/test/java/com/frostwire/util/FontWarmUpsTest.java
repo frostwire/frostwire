@@ -22,6 +22,7 @@ import java.awt.RenderingHints;
 import java.awt.font.TextLayout;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -169,6 +170,24 @@ class FontWarmUpsTest {
     assertTrue(layout.getAdvance() > 0f);
   }
 
+  /** Lite never loaded the bold letters of the search suggestions (frostwire/frostwire#1733). */
+  @Test
+  void rasterizeSuggestionFontLoadsPlainAndBold() {
+    List<Integer> styles = new ArrayList<>();
+    Font recording =
+        new Font(Font.DIALOG, Font.PLAIN, 12) {
+          @Override
+          public Font deriveFont(int style) {
+            styles.add(style);
+            return super.deriveFont(style);
+          }
+        };
+
+    FontWarmUps.rasterizeSuggestionFont(recording, Map.of());
+
+    assertEquals(List.of(Font.BOLD), styles);
+  }
+
   @Test
   void jdkWarmUpRunsTheFontWarmUps() throws Exception {
     String source = Files.readString(Path.of("src/main/java/com/frostwire/util/JdkWarmUp.java"));
@@ -188,6 +207,9 @@ class FontWarmUpsTest {
     assertTrue(
         suggestionLayout > readFontList && readFontList > lite,
         "Lite shapes a plain+bold suggestion layout after the existing Lite steps");
+    assertTrue(
+        source.indexOf("FontWarmUps.rasterizeSuggestionFont(", lite) > suggestionLayout,
+        "Lite loads the suggestions' plain and bold letters");
   }
 
   @Test
