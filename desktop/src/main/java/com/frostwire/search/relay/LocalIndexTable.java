@@ -592,7 +592,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
         ps.setString(1, normalizeHex(infoHashHex));
         try (ResultSet rs = ps.executeQuery()) {
           if (rs.next()) {
-            return Optional.of(readRow(rs));
+            return Optional.of(readSummary(rs).filesJson(rs.getString("files_json")).build());
           }
         }
       } catch (SQLException e) {
@@ -627,7 +627,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     synchronized (connection) {
       // Phase 1: torrent-name FTS matches (matchedFile = null).
       String torrentSql =
-          "SELECT s.info_hash, s.name, s.size_bytes, s.file_count, s.files_json, s.tags, "
+          "SELECT s.info_hash, s.name, s.size_bytes, s.file_count, s.tags, "
               + "s.publisher_node_id, s.publisher_ed25519_pub, s.publisher_utp_port, "
               + "s.added_at, s.last_seen_at, s.last_published_at "
               + "FROM "
@@ -650,7 +650,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
         ps.setInt(2, cap);
         try (ResultSet rs = ps.executeQuery()) {
           while (rs.next()) {
-            LocalSharedTorrent t = readRow(rs);
+            LocalSharedTorrent t = readSummary(rs).build();
             if (seen.add(t.infoHashHex())) {
               out.add(t);
             }
@@ -683,7 +683,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
                 + ") "
                 + "LIMIT ?";
         String rowSql =
-            "SELECT s.info_hash, s.name, s.size_bytes, s.file_count, s.files_json, s.tags, "
+            "SELECT s.info_hash, s.name, s.size_bytes, s.file_count, s.tags, "
                 + "s.publisher_node_id, s.publisher_ed25519_pub, s.publisher_utp_port, "
                 + "s.added_at, s.last_seen_at, s.last_published_at, "
                 + "ffts.file_path AS matched_file "
@@ -718,10 +718,10 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
               rowPs.setString(2, ftsQuery);
               try (ResultSet rs = rowPs.executeQuery()) {
                 if (rs.next()) {
-                  LocalSharedTorrent t = readRow(rs);
+                  LocalSharedTorrent t =
+                      readSummary(rs).matchedFile(rs.getString("matched_file")).build();
                   if (seen.add(t.infoHashHex())) {
-                    String mf = rs.getString("matched_file");
-                    out.add(t.toBuilder().matchedFile(mf).build());
+                    out.add(t);
                   }
                 }
               }
@@ -831,7 +831,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
   public List<LocalSharedTorrent> listAll() {
     ensureOpen();
     String sql =
-        "SELECT info_hash, name, size_bytes, file_count, files_json, tags, "
+        "SELECT info_hash, name, size_bytes, file_count, tags, "
             + "publisher_node_id, publisher_ed25519_pub, publisher_utp_port, "
             + "added_at, last_seen_at, last_published_at "
             + "FROM "
@@ -842,7 +842,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
       try (PreparedStatement ps = connection.prepareStatement(sql);
           ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
-          out.add(readRow(rs));
+          out.add(readSummary(rs).build());
         }
       } catch (SQLException e) {
         LOG.warn("listAll failed", e);
@@ -866,13 +866,12 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     return total;
   }
 
-  private LocalSharedTorrent readRow(ResultSet rs) throws SQLException {
+  private LocalSharedTorrent.Builder readSummary(ResultSet rs) throws SQLException {
     LocalSharedTorrent.Builder b = new LocalSharedTorrent.Builder();
     b.infoHash(Hex.decode(rs.getString("info_hash")))
         .name(rs.getString("name"))
         .sizeBytes(rs.getLong("size_bytes"))
         .fileCount(rs.getInt("file_count"))
-        .filesJson(rs.getString("files_json"))
         .tags(rs.getString("tags"))
         .publisherNodeId(Hex.decode(rs.getString("publisher_node_id")))
         .publisherEd25519Pub(rs.getBytes("publisher_ed25519_pub"))
@@ -883,7 +882,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     if (!rs.wasNull()) {
       b.lastPublishedAt(lp);
     }
-    return b.build();
+    return b;
   }
 
   private void configurePragmas() throws SQLException {

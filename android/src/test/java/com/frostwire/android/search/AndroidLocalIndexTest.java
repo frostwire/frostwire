@@ -49,6 +49,18 @@ public class AndroidLocalIndexTest {
   }
 
   @Test
+  public void summariesOmitFilesWithLike() {
+    assertFalse(index.hasTrigger("shared_torrents_ai"));
+    assertSummaryProjections();
+  }
+
+  @Test
+  public void summariesOmitFilesWithFts5Queries() {
+    openWithFullTextTables();
+    assertSummaryProjections();
+  }
+
+  @Test
   public void matchedFtsFileFindsIntegerTorrentRowId() {
     openWithFullTextTables();
     index.upsert(
@@ -60,7 +72,7 @@ public class AndroidLocalIndexTest {
 
   private void openWithFullTextTables() {
     // Robolectric's SQLite lacks FTS5. FTS4 and a constant rank exercise the FTS5 branch's
-    // row ID comparison, not FTS5 itself.
+    // column projections and row ID comparison, not FTS5 itself.
     // Reopen so the index detects the full-text tables.
     SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
     db.execSQL("CREATE VIRTUAL TABLE shared_torrents_fts USING fts4(name, tags)");
@@ -71,6 +83,20 @@ public class AndroidLocalIndexTest {
     db = ReflectionHelpers.getField(index, "db");
     db.setCustomScalarFunction("bm25", ignored -> "0");
     assertTrue(index.hasTrigger("shared_torrents_ai"));
+  }
+
+  private void assertSummaryProjections() {
+    String files = "[{\"path\":\"manual.pdf\",\"size\":500},{\"path\":\"notes.txt\",\"size\":500}]";
+    LocalSharedTorrent torrent = makeTorrentWithFiles("summary", "Collection", 1000, files);
+    index.upsert(torrent);
+
+    LocalSharedTorrent name = index.search("collection", 10).get(0);
+    LocalSharedTorrent path = index.search("manual", 10).get(0);
+    LocalSharedTorrent listed = index.listAll().get(0);
+    assertEquals(files, index.get(torrent.infoHashHex()).orElseThrow().filesJson());
+    assertEquals(
+        List.of("[]", "[]", "[]"), List.of(name.filesJson(), path.filesJson(), listed.filesJson()));
+    assertEquals("manual.pdf", path.matchedFile());
   }
 
   @Test

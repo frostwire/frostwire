@@ -108,6 +108,21 @@ class LocalIndexTableTest {
   }
 
   @Test
+  void summariesOmitFilesButGetPreservesThem() {
+    String files = "[{\"path\":\"manual.pdf\",\"size\":500},{\"path\":\"notes.txt\",\"size\":500}]";
+    LocalSharedTorrent torrent = torrentWithFiles("Collection", files, 1000);
+    table.upsert(torrent);
+
+    LocalSharedTorrent name = table.search("collection", 10).get(0);
+    LocalSharedTorrent path = table.search("manual", 10).get(0);
+    LocalSharedTorrent listed = table.listAll().get(0);
+    assertEquals("manual.pdf", path.matchedFile());
+    assertEquals(files, table.get(torrent.infoHashHex()).orElseThrow().filesJson());
+    assertEquals(
+        List.of("[]", "[]", "[]"), List.of(name.filesJson(), path.filesJson(), listed.filesJson()));
+  }
+
+  @Test
   void openCreatesSchemaAndIsOpen() {
     assertTrue(table.isOpen());
     assertEquals(0, table.size());

@@ -185,6 +185,20 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     "last_published_at"
   };
 
+  private static final String[] SUMMARY_COLUMNS = {
+    "info_hash",
+    "name",
+    "size_bytes",
+    "file_count",
+    "tags",
+    "publisher_node_id",
+    "publisher_ed25519_pub",
+    "publisher_utp_port",
+    "added_at",
+    "last_seen_at",
+    "last_published_at"
+  };
+
   private final DbHelper helper;
   private final SQLiteDatabase db;
   private volatile boolean open = false;
@@ -299,7 +313,8 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
           db.query(
               TABLE, SELECT_COLUMNS, "info_hash = ?", new String[] {hex}, null, null, null, "1")) {
         if (c.moveToFirst()) {
-          return Optional.of(readRow(c));
+          return Optional.of(
+              readSummary(c).filesJson(c.getString(c.getColumnIndexOrThrow("files_json"))).build());
         }
       } catch (Throwable e) {
         LOG.warn("get failed for " + hex, e);
@@ -333,7 +348,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     HashSet<String> seen = new HashSet<>();
     synchronized (db) {
       String torrentSql =
-          "SELECT s.info_hash, s.name, s.size_bytes, s.file_count, s.files_json, s.tags, "
+          "SELECT s.info_hash, s.name, s.size_bytes, s.file_count, s.tags, "
               + "s.publisher_node_id, s.publisher_ed25519_pub, s.publisher_utp_port, "
               + "s.added_at, s.last_seen_at, s.last_published_at "
               + "FROM "
@@ -353,7 +368,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
               + "LIMIT ?";
       try (Cursor c = db.rawQuery(torrentSql, new String[] {ftsQuery, String.valueOf(cap)})) {
         while (c.moveToNext()) {
-          LocalSharedTorrent t = readRow(c);
+          LocalSharedTorrent t = readSummary(c).build();
           if (seen.add(t.infoHashHex())) {
             out.add(t);
           }
@@ -383,11 +398,11 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
             if (!seen.add(hash)) {
               continue;
             }
-            LocalSharedTorrent t = queryTorrentByHash(hash);
+            LocalSharedTorrent.Builder t = queryTorrentByHash(hash);
             if (t == null) {
               continue;
             }
-            out.add(t.toBuilder().matchedFile(matchedFtsFile(hash, ftsQuery)).build());
+            out.add(t.matchedFile(matchedFtsFile(hash, ftsQuery)).build());
           }
         } catch (Throwable e) {
           LOG.warn("search (file-path) failed for query: " + ftsQuery, e);
@@ -407,7 +422,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     HashSet<String> seen = new HashSet<>();
     synchronized (db) {
       String torrentSql =
-          "SELECT info_hash, name, size_bytes, file_count, files_json, tags, "
+          "SELECT info_hash, name, size_bytes, file_count, tags, "
               + "publisher_node_id, publisher_ed25519_pub, publisher_utp_port, "
               + "added_at, last_seen_at, last_published_at "
               + "FROM "
@@ -417,7 +432,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       try (Cursor c =
           db.rawQuery(torrentSql, new String[] {pattern, pattern, String.valueOf(cap)})) {
         while (c.moveToNext()) {
-          LocalSharedTorrent t = readRow(c);
+          LocalSharedTorrent t = readSummary(c).build();
           if (seen.add(t.infoHashHex())) {
             out.add(t);
           }
@@ -445,11 +460,11 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
             if (!seen.add(hash)) {
               continue;
             }
-            LocalSharedTorrent t = queryTorrentByHash(hash);
+            LocalSharedTorrent.Builder t = queryTorrentByHash(hash);
             if (t == null) {
               continue;
             }
-            out.add(t.toBuilder().matchedFile(matchedLikeFile(hash, pattern)).build());
+            out.add(t.matchedFile(matchedLikeFile(hash, pattern)).build());
           }
         } catch (Throwable e) {
           LOG.warn("search (LIKE file-path) failed for query: " + sanitized, e);
@@ -523,9 +538,9 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     List<LocalSharedTorrent> out = new ArrayList<>();
     synchronized (db) {
       try (Cursor c =
-          db.query(TABLE, SELECT_COLUMNS, null, null, null, null, "last_seen_at DESC")) {
+          db.query(TABLE, SUMMARY_COLUMNS, null, null, null, null, "last_seen_at DESC")) {
         while (c.moveToNext()) {
-          out.add(readRow(c));
+          out.add(readSummary(c).build());
         }
       } catch (Throwable e) {
         LOG.warn("listAll failed", e);
@@ -644,11 +659,11 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     }
   }
 
-  private LocalSharedTorrent queryTorrentByHash(String infoHashHex) {
+  private LocalSharedTorrent.Builder queryTorrentByHash(String infoHashHex) {
     try (Cursor c =
         db.query(
             TABLE,
-            SELECT_COLUMNS,
+            SUMMARY_COLUMNS,
             "info_hash = ?",
             new String[] {normalizeHex(infoHashHex)},
             null,
@@ -656,7 +671,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
             null,
             "1")) {
       if (c.moveToFirst()) {
-        return readRow(c);
+        return readSummary(c);
       }
     } catch (Throwable e) {
       LOG.warn("queryTorrentByHash failed for " + infoHashHex, e);
@@ -771,13 +786,12 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     }
   }
 
-  private LocalSharedTorrent readRow(Cursor c) {
+  private LocalSharedTorrent.Builder readSummary(Cursor c) {
     LocalSharedTorrent.Builder b = new LocalSharedTorrent.Builder();
     b.infoHash(Hex.decode(c.getString(c.getColumnIndexOrThrow("info_hash"))))
         .name(c.getString(c.getColumnIndexOrThrow("name")))
         .sizeBytes(c.getLong(c.getColumnIndexOrThrow("size_bytes")))
         .fileCount(c.getInt(c.getColumnIndexOrThrow("file_count")))
-        .filesJson(c.getString(c.getColumnIndexOrThrow("files_json")))
         .tags(c.getString(c.getColumnIndexOrThrow("tags")))
         .publisherNodeId(Hex.decode(c.getString(c.getColumnIndexOrThrow("publisher_node_id"))))
         .publisherEd25519Pub(c.getBlob(c.getColumnIndexOrThrow("publisher_ed25519_pub")))
@@ -788,7 +802,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     if (lpIdx >= 0 && !c.isNull(lpIdx)) {
       b.lastPublishedAt(c.getLong(lpIdx));
     }
-    return b.build();
+    return b;
   }
 
   private void ensureOpen() {

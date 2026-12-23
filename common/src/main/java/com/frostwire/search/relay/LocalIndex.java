@@ -21,6 +21,9 @@ public interface LocalIndex {
   /**
    * Inserts the torrent, or replaces the stored one with the same info hash.
    *
+   * <p>Use a complete torrent here. Writing a summary from {@link #search} or {@link #listAll}
+   * would replace the stored file list with an empty one.
+   *
    * @param torrent the torrent to store
    */
   void upsert(LocalSharedTorrent torrent);
@@ -33,7 +36,7 @@ public interface LocalIndex {
   void delete(String infoHashHex);
 
   /**
-   * Looks up one torrent.
+   * Looks up one torrent, including its full stored {@link LocalSharedTorrent#filesJson()} list.
    *
    * @param infoHashHex info hash in hex
    * @return the stored torrent, or empty when none has that hash
@@ -42,6 +45,10 @@ public interface LocalIndex {
 
   /**
    * Searches the index by torrent name and by the file paths inside torrents.
+   *
+   * <p>Results are summaries with {@link LocalSharedTorrent#filesJson()} set to {@code "[]"}.
+   * File-path hits retain {@link LocalSharedTorrent#matchedFile()}. Use {@link #get} for the full
+   * file list.
    *
    * @param query free text typed by the user
    * @param limit maximum number of results
@@ -82,6 +89,9 @@ public interface LocalIndex {
    * Return all torrents in the index, ordered by most recently seen first. Used by catalog browse
    * responses. The default implementation returns an empty list; production implementations should
    * override with a real query.
+   *
+   * @return summaries with {@link LocalSharedTorrent#filesJson()} set to {@code "[]"}. Use {@link
+   *     #get} for the full file list.
    */
   default List<LocalSharedTorrent> listAll() {
     return Collections.emptyList();
