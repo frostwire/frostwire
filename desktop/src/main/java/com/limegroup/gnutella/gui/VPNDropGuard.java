@@ -1,6 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml),
- *  *            Grzesiek Rzaca (grzesiekrzaca)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -163,6 +162,16 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
    */
   public static boolean canUseBitTorrent() {
     return canUseBitTorrent(true);
+  }
+
+  /**
+   * The same check as {@link #canUseBitTorrent()} for work that starts on its own: it shows no
+   * dialog. Call it off the EDT, so the state of the VPN is looked up and not the last one known.
+   *
+   * @return true unless VPN-Drop protection is on and no VPN is active
+   */
+  public static boolean isBitTorrentAllowed() {
+    return canUseBitTorrent(false);
   }
 
   /**
