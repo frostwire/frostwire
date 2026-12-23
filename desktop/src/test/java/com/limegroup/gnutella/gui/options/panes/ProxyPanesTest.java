@@ -16,10 +16,13 @@ import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.limegroup.gnutella.gui.WholeNumberField;
 import com.limegroup.gnutella.gui.options.panes.PaneSupport.FakeEngine;
 import com.limegroup.gnutella.settings.ConnectionSettings;
+import com.limegroup.gnutella.settings.IpfsSettings;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JCheckBox;
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +37,7 @@ class ProxyPanesTest {
     ConnectionSettings.PROXY_AUTHENTICATE,
     ConnectionSettings.PROXY_USERNAME,
     ConnectionSettings.PROXY_PASS,
+    IpfsSettings.USE_GATEWAY,
   };
 
   private FakeEngine engine;
@@ -112,6 +116,37 @@ class ProxyPanesTest {
 
     pane.applyOptions();
     assertEquals(1, engine.applied.size(), "nothing changed, the engine is left alone");
+  }
+
+  @Test
+  void theIpfsGatewayLeavesBeforeAProxyIsUsedAndComesBackAfterwards() throws Exception {
+    List<String> calls = new ArrayList<>();
+    Runnable saved = IpfsPaneItem.gatewayChanged;
+    IpfsPaneItem.gatewayChanged =
+        () -> calls.add(SwingUtilities.isEventDispatchThread() ? "web seeds" : "not on the EDT");
+    EngineSettings.engine =
+        () -> {
+          calls.add("engine");
+          return engine;
+        };
+    try {
+      int http = ConnectionSettings.C_HTTP_PROXY;
+      assertEquals(List.of("engine"), changeProxy(calls, http, 1), "without a gateway");
+      IpfsSettings.USE_GATEWAY.setValue(true);
+      assertEquals(List.of("engine", "web seeds"), changeProxy(calls, 0, 1), "off");
+      assertEquals(List.of("web seeds", "engine", "web seeds"), changeProxy(calls, http, 1), "on");
+      assertEquals(List.of(), changeProxy(calls, http, 1), "nothing changed");
+    } finally {
+      IpfsPaneItem.gatewayChanged = saved;
+    }
+  }
+
+  private static List<String> changeProxy(List<String> calls, int method, int port)
+      throws Exception {
+    calls.clear();
+    PaneSupport.onEdt(() -> ProxyPaneItem.apply(method, "proxy.example", port));
+    PaneSupport.onEdt(() -> {}); // what was left for later
+    return List.copyOf(calls);
   }
 
   @Test
