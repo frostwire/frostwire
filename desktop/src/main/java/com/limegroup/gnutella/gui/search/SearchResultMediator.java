@@ -22,11 +22,7 @@ import static com.limegroup.gnutella.gui.I18n.tr;
 
 import com.frostwire.gui.PerformanceMode;
 import com.frostwire.gui.bittorrent.TorrentUtil;
-import com.frostwire.gui.components.slides.MultimediaSlideshowPanel;
 import com.frostwire.gui.filters.TableLineFilter;
-import com.frostwire.gui.searchfield.GoogleSearchField;
-import com.frostwire.gui.searchfield.SearchField;
-import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.gui.theme.SkinMenu;
 import com.frostwire.gui.theme.SkinMenuItem;
 import com.frostwire.gui.theme.SkinPopupMenu;
@@ -38,8 +34,6 @@ import com.frostwire.util.UrlUtils;
 import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.GUIConstants;
 import com.limegroup.gnutella.gui.GUIMediator;
-import com.limegroup.gnutella.gui.HeartIcon;
-import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.PaddedPanel;
 import com.limegroup.gnutella.gui.VPNDropGuard;
 import com.limegroup.gnutella.gui.actions.AbstractAction;
@@ -54,24 +48,16 @@ import com.limegroup.gnutella.util.QueryUtils;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
-import java.awt.event.FocusListener;
-import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.Function;
 import javax.swing.*;
 import javax.swing.border.Border;
-import javax.swing.border.EmptyBorder;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
-import net.miginfocom.swing.MigLayout;
 
 /**
  * Mediator of one search tab: owns that search's results table and its data model, the media type
@@ -117,7 +103,6 @@ public final class SearchResultMediator
 
   private ActionListener COPY_MAGNET_ACTION_LISTENER;
   private ActionListener COPY_HASH_ACTION_LISTENER;
-  private Box SOUTH_PANEL;
   private SchemaBox schemaBox;
   private SearchOptionsPanel searchOptionsPanel;
   private JScrollPane scrollPaneSearchOptions;
@@ -132,24 +117,6 @@ public final class SearchResultMediator
   private final Set<String> addedHashes = new java.util.HashSet<>();
 
   /**
-   * Specialized constructor for creating a "dummy" result panel. This should only be called once at
-   * search window creation-time.
-   */
-  SearchResultMediator(MultimediaSlideshowPanel slideshowPanel) {
-    super(SEARCH_TABLE);
-    setupFakeTable(slideshowPanel);
-    SEARCH_INFO = SearchInformation.createKeywordSearch("", null, MediaType.getAnyTypeMediaType());
-    FILTER = null;
-    this.token = 0;
-    this.searchTokens = null;
-    setButtonEnabled(SearchButtons.TORRENT_DETAILS_BUTTON_INDEX, false);
-    // disable dnd for overlay panel
-    TABLE.setDragEnabled(false);
-    TABLE.setTransferHandler(null);
-    SOUTH_PANEL.setVisible(false);
-  }
-
-  /**
    * Constructs a new ResultPanel for search results.
    *
    * @param token the guid of the query. Used to match results.
@@ -160,7 +127,7 @@ public final class SearchResultMediator
     SEARCH_INFO = info;
     this.token = token;
     this.searchTokens = searchTokens;
-    setupRealTable();
+    sortByCountIfVisible();
     resetFilters();
   }
 
@@ -292,8 +259,6 @@ public final class SearchResultMediator
   }
 
   JPopupMenu createPopupMenu(SearchResultDataLine[] lines) {
-    //  do not return a menu if right-clicking on the dummy panel
-    if (!isKillable()) return null;
     JPopupMenu menu = new SkinPopupMenu();
     if (lines.length > 0) {
       boolean allWithHash = true;
@@ -324,7 +289,6 @@ public final class SearchResultMediator
     JMenu menu = new SkinMenu(tr("Search More"));
     menu.add(new SkinMenuItem(new RepeatSearchAction()));
     if (line == null) {
-      menu.setEnabled(isRepeatSearchEnabled());
       return menu;
     }
     menu.addSeparator();
@@ -412,12 +376,6 @@ public final class SearchResultMediator
     return stopped || !lite;
   }
 
-  /** Determines if this can be removed. */
-  private boolean isKillable() {
-    // the dummy panel has a null filter, and is the only one not killable
-    return FILTER != null;
-  }
-
   /**
    * Notification that a filter on this panel has changed.
    *
@@ -490,16 +448,6 @@ public final class SearchResultMediator
     }
   }
 
-  /**
-   * Determines whether or not repeat search is currently enabled. Repeat search will be disabled
-   * if, for example, the original search was performed too recently.
-   *
-   * @return `true` if the repeat search feature is currently enabled, otherwise `false`
-   */
-  private boolean isRepeatSearchEnabled() {
-    return FILTER != null;
-  }
-
   private void repeatSearch() {
     stopped = false;
     clearTable();
@@ -540,13 +488,7 @@ public final class SearchResultMediator
     return lines;
   }
 
-  /**
-   * Sets extra values for non dummy ResultPanels. (Used for all tables that will have results.)
-   *
-   * <p>Currently: - Sorts the count column, if it is visible and real-time sorting is on. - Adds
-   * listeners, so the filters can be displayed when necessary.
-   */
-  private void setupRealTable() {
+  private void sortByCountIfVisible() {
     SearchTableColumns columns = DATA_MODEL.getColumns();
     LimeTableColumn countColumn = columns.getColumn(SearchTableColumns.COUNT_IDX);
     if (countColumn != null
@@ -585,9 +527,7 @@ public final class SearchResultMediator
           scrollPaneSearchOptions = createSearchOptionsPanel();
           scrollPaneSearchOptions.setVisible(false); // put this in a configuration
           tablePane.add(scrollPaneSearchOptions);
-          if (FILTER != null) {
-            updateFiltersPanel();
-          }
+          updateFiltersPanel();
           tablePane.revalidate();
           tablePane.repaint();
         });
@@ -669,322 +609,12 @@ public final class SearchResultMediator
     setupMainPanelBase();
   }
 
-  /**
-   * Creates layout for when there are no searches happening. Ads Slide Show panel Search field
-   * Buttons at the bottom for support and android
-   */
-  private void setupFakeTable(MultimediaSlideshowPanel slideShowPanel) {
-    MAIN_PANEL.removeAll();
-
-    // fixes flickering!
-    JPanel background =
-        new JPanel() {
-          public boolean isOptimizedDrawingEnabled() {
-            return false;
-          }
-        };
-    background.setOpaque(false);
-    if (ThemeMediator.isDarkLafThemeOn()) {
-      background.putClientProperty(ThemeMediator.SKIN_PROPERTY_DARK_BOX_BACKGROUND, Boolean.TRUE);
-    }
-    background.setLayout(new OverlayLayout(background));
-
-    // Search Box
-    GoogleSearchField searchBox = new GoogleSearchField();
-    searchBox.setPrompt(
-        I18n.tr(
-            "Search something or paste a torrent URL, magnet URL or video page URL. (Search hints provided by Google)"));
-    SearchField.applyModernStyle(searchBox, WELCOME_SEARCH_BOX_HEIGHT);
-
-    // The link bar: Support FrostWire, then FrostWire Android, FrostWire CLI and Telluride CLI
-    WelcomePanel centerPanel =
-        createWelcomePanel(
-            slideShowPanel,
-            searchBox,
-            createWelcomeLinks(
-                url -> () -> GUIMediator.openURL(url), !OSUtils.isWindowsAppStoreInstall()));
-
-    // Defer JScrollPane creation to avoid EDT violation during initialization
-    JComponent table = getScrolledTablePane();
-    table.setOpaque(false);
-    background.add(table);
-    MAIN_PANEL.add(background);
-    SwingUtilities.invokeLater(
-        () -> {
-          background.add(createWelcomeScrollPane(centerPanel), 0); // Insert at the beginning
-          background.revalidate();
-          background.repaint();
-        });
-    addButtonRow();
-  }
-
-  /**
-   * The welcome search box: 570px wide when there is room, shrinking to 280px so it never pushes
-   * past the edge of a small (800x480) window.
-   */
-  static final String WELCOME_SEARCH_BOX_CONSTRAINTS = "center, w 280:570:570, growx 0";
-
-  /** Target height of the welcome search box, the same as the header search box. */
-  static final int WELCOME_SEARCH_BOX_HEIGHT = 38;
-
-  /** Background of the welcome link bar; white text on it has a 5.5:1 contrast ratio. */
-  static final Color WELCOME_BAR_BACKGROUND = new Color(26, 111, 160);
-
-  /** The divider between two links of the welcome bar: white at 55% opacity. */
-  static final Color WELCOME_BAR_DIVIDER = new Color(255, 255, 255, 140);
-
-  /** Where Support FrostWire leads: the donation page. */
-  static final String SUPPORT_URL = "https://www.frostwire.com/give";
-
-  /** Where FrostWire Android leads: the Android page. */
-  static final String ANDROID_URL = "https://www.frostwire.com/android";
-
-  /** Where FrostWire CLI leads: its section of the downloads page. */
-  static final String FROSTWIRE_CLI_URL = "https://www.frostwire.com/downloads#fw";
-
-  /** Where Telluride CLI leads: its section of the downloads page. */
-  static final String TELLURIDE_CLI_URL = "https://www.frostwire.com/downloads#telluride";
-
-  static final Border WELCOME_LINK_BORDER = new EmptyBorder(5, 20, 5, 20);
-
-  /** Same insets as {@link #WELCOME_LINK_BORDER}, drawn with a white focus ring. */
-  static final Border WELCOME_LINK_FOCUSED_BORDER =
-      BorderFactory.createCompoundBorder(
-          BorderFactory.createLineBorder(Color.WHITE, 2), new EmptyBorder(3, 18, 3, 18));
-
-  /** Action map key of the keyboard action that opens a welcome link. */
-  static final String WELCOME_LINK_OPEN = "welcomeLinkOpen";
-
-  /**
-   * Scrolls a welcome control into view when it gets the keyboard focus, and rings focused links.
-   */
-  static final FocusListener WELCOME_FOCUS =
-      new FocusAdapter() {
-        @Override
-        public void focusGained(FocusEvent e) {
-          JComponent c = (JComponent) e.getComponent();
-          if (c instanceof JLabel) {
-            c.setBorder(WELCOME_LINK_FOCUSED_BORDER);
-          }
-          // Ask the parent: JTextField overrides scrollRectToVisible to scroll its own text, so
-          // calling it on the field would never move the enclosing viewport.
-          if (c.getParent() instanceof JComponent parent) {
-            parent.scrollRectToVisible(c.getBounds());
-          } else {
-            c.scrollRectToVisible(new Rectangle(c.getWidth(), c.getHeight()));
-          }
-        }
-
-        @Override
-        public void focusLost(FocusEvent e) {
-          if (e.getComponent() instanceof JLabel) {
-            ((JLabel) e.getComponent()).setBorder(WELCOME_LINK_BORDER);
-          }
-        }
-      };
-
-  /**
-   * Lays out the welcome screen: the slideshow, the search box under it and, docked at the bottom,
-   * one bar with {@code links} from the left, a divider between two links. Call on the EDT.
-   */
-  static WelcomePanel createWelcomePanel(
-      Component slideshow, JComponent searchBox, List<? extends JComponent> links) {
-    WelcomePanel centerPanel = new WelcomePanel();
-    centerPanel.add(slideshow, "center");
-    searchBox.addFocusListener(WELCOME_FOCUS);
-    centerPanel.add(searchBox, WELCOME_SEARCH_BOX_CONSTRAINTS);
-    centerPanel.searchBox = searchBox;
-    JPanel bar = new JPanel(new MigLayout("ins 0, gap 0, fillx", "", "[fill]"));
-    bar.setOpaque(true);
-    bar.setBackground(WELCOME_BAR_BACKGROUND);
-    for (int i = 0; i < links.size(); i++) {
-      if (i > 0) {
-        bar.add(welcomeBarDivider());
-      }
-      bar.add(links.get(i));
-    }
-    bar.add(Box.createHorizontalGlue(), "pushx, growx");
-    centerPanel.add(bar, "south");
-    return centerPanel;
-  }
-
-  /** A thin, decorative divider between two links of the welcome bar. */
-  private static JLabel welcomeBarDivider() {
-    JLabel divider = new JLabel("|");
-    divider.setForeground(WELCOME_BAR_DIVIDER);
-    divider.setBorder(new EmptyBorder(5, 0, 5, 0));
-    divider.setFocusable(false);
-    return divider;
-  }
-
-  /**
-   * The welcome bar's links, left to right: Support FrostWire with a heart, FrostWire Android (left
-   * out when {@code withAndroid} is false, as in the Microsoft Store build), FrostWire CLI and
-   * Telluride CLI. {@code opener} turns a link's URL into what clicking it runs.
-   */
-  static List<JLabel> createWelcomeLinks(Function<String, Runnable> opener, boolean withAndroid) {
-    List<JLabel> links = new ArrayList<>();
-    JLabel support =
-        welcomeLink(tr("Support FrostWire"), WELCOME_BAR_BACKGROUND, opener.apply(SUPPORT_URL));
-    support.setIcon(HeartIcon.filled(14));
-    support.setIconTextGap(6);
-    links.add(support);
-    if (withAndroid) {
-      links.add(
-          welcomeLink(tr("FrostWire Android"), WELCOME_BAR_BACKGROUND, opener.apply(ANDROID_URL)));
-    }
-    links.add(
-        welcomeLink(tr("FrostWire CLI"), WELCOME_BAR_BACKGROUND, opener.apply(FROSTWIRE_CLI_URL)));
-    links.add(
-        welcomeLink(tr("Telluride CLI"), WELCOME_BAR_BACKGROUND, opener.apply(TELLURIDE_CLI_URL)));
-    return links;
-  }
-
-  /**
-   * Wraps the welcome screen in a transparent scroll pane that shows scroll bars only when the
-   * window is too small for it. Creating a JScrollPane can be slow on first use, so startup calls
-   * this from a deferred EDT task.
-   */
-  static JScrollPane createWelcomeScrollPane(WelcomePanel centerPanel) {
-    JScrollPane scrollPane = new JScrollPane(centerPanel);
-    scrollPane.setOpaque(false);
-    scrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-    scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-    scrollPane.getViewport().setOpaque(false);
-    scrollPane.getViewport().setBackground(Color.WHITE);
-    scrollPane.setBorder(BorderFactory.createEmptyBorder(28, 10, 4, 10));
-    return scrollPane;
-  }
-
-  /**
-   * The welcome screen's content. It follows the viewport's width down to its minimum width, so the
-   * search box and links shrink first, and fills the viewport's height when it fits; below those
-   * sizes the scroll pane scrolls it instead of clipping it.
-   */
-  static final class WelcomePanel extends JPanel implements Scrollable {
-    private static final int UNIT_INCREMENT = 16;
-
-    /** Space kept free on each side of the search box when it is narrowed to the viewport. */
-    private static final int SEARCH_BOX_VIEWPORT_MARGIN = 8;
-
-    /**
-     * Narrowest and widest search box, as in {@link
-     * SearchResultMediator#WELCOME_SEARCH_BOX_CONSTRAINTS}.
-     */
-    private static final int SEARCH_BOX_MIN_WIDTH = 280;
-
-    private static final int SEARCH_BOX_MAX_WIDTH = 570;
-
-    /** The welcome search box, kept within the visible width; {@code null} until it is added. */
-    private JComponent searchBox;
-
-    WelcomePanel() {
-      super(new MigLayout("fill, wrap"));
-      setOpaque(false);
-    }
-
-    /**
-     * Lays the panel out, then narrows the search box to the viewport's visible width (never below
-     * 280px), centered where the layout put it. When the slides make the panel wider than the
-     * viewport, the whole box then fits on screen and focusing it scrolls all of it into view.
-     */
-    @Override
-    public void doLayout() {
-      super.doLayout();
-      JComponent box = searchBox;
-      Container parent = SwingUtilities.getUnwrappedParent(this);
-      if (box == null || box.getParent() != this || !(parent instanceof JViewport)) {
-        return;
-      }
-      int visible = parent.getWidth() - 2 * SEARCH_BOX_VIEWPORT_MARGIN;
-      int target = Math.max(SEARCH_BOX_MIN_WIDTH, Math.min(SEARCH_BOX_MAX_WIDTH, visible));
-      int width = box.getWidth();
-      if (width > target) {
-        box.setBounds(box.getX() + (width - target) / 2, box.getY(), target, box.getHeight());
-      }
-    }
-
-    @Override
-    public Dimension getPreferredScrollableViewportSize() {
-      return getPreferredSize();
-    }
-
-    @Override
-    public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
-      return UNIT_INCREMENT;
-    }
-
-    @Override
-    public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
-      int extent = orientation == SwingConstants.VERTICAL ? visibleRect.height : visibleRect.width;
-      return Math.max(UNIT_INCREMENT, extent - UNIT_INCREMENT);
-    }
-
-    @Override
-    public boolean getScrollableTracksViewportWidth() {
-      Container parent = SwingUtilities.getUnwrappedParent(this);
-      return parent instanceof JViewport && parent.getWidth() >= getMinimumSize().width;
-    }
-
-    @Override
-    public boolean getScrollableTracksViewportHeight() {
-      Container parent = SwingUtilities.getUnwrappedParent(this);
-      return parent instanceof JViewport && parent.getHeight() >= getPreferredSize().height;
-    }
-  }
-
-  /**
-   * A colored welcome-screen link that shows a hand cursor and opens {@code url} when clicked. Its
-   * own background keeps it readable on every theme.
-   */
-  static JLabel welcomeLink(String text, Color background, String url) {
-    return welcomeLink(text, background, () -> GUIMediator.openURL(url));
-  }
-
-  /**
-   * A colored welcome-screen link that runs {@code open} when clicked, or when Enter or Space is
-   * pressed while it has the keyboard focus. Tab reaches it, and a white ring shows its focus.
-   */
-  static JLabel welcomeLink(String text, Color background, Runnable open) {
-    JLabel link = new JLabel(text);
-    link.setBackground(background);
-    link.setForeground(Color.WHITE);
-    link.setOpaque(true);
-    link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-    // Defer font loading to avoid EDT violation
-    SwingUtilities.invokeLater(() -> link.setFont(PlatformFonts.sansSerif(Font.BOLD, 12)));
-    link.setBorder(WELCOME_LINK_BORDER);
-    link.setFocusable(true);
-    link.getAccessibleContext().setAccessibleName(text);
-    link.addFocusListener(WELCOME_FOCUS);
-    link.addMouseListener(
-        new MouseAdapter() {
-          @Override
-          public void mouseClicked(MouseEvent e) {
-            open.run();
-          }
-        });
-    InputMap keys = link.getInputMap(JComponent.WHEN_FOCUSED);
-    keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), WELCOME_LINK_OPEN);
-    keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), WELCOME_LINK_OPEN);
-    link.getActionMap()
-        .put(
-            WELCOME_LINK_OPEN,
-            new javax.swing.AbstractAction() {
-              @Override
-              public void actionPerformed(ActionEvent e) {
-                open.run();
-              }
-            });
-    return link;
-  }
-
   /** Adds the button row and the Spam Button */
   private void addButtonRow() {
     if (BUTTON_ROW != null) {
-      SOUTH_PANEL = Box.createVerticalBox();
-      SOUTH_PANEL.setOpaque(false);
-      SOUTH_PANEL.add(Box.createVerticalStrut(GUIConstants.SEPARATOR));
+      Box southPanel = Box.createVerticalBox();
+      southPanel.setOpaque(false);
+      southPanel.add(Box.createVerticalStrut(GUIConstants.SEPARATOR));
       JPanel buttonPanel = new JPanel();
       buttonPanel.setLayout(new GridBagLayout());
       GridBagConstraints gbc = new GridBagConstraints();
@@ -996,8 +626,8 @@ public final class SearchResultMediator
       gbc.weightx = 1;
       buttonPanel.add(BUTTON_ROW, gbc);
       buttonPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
-      SOUTH_PANEL.add(buttonPanel);
-      MAIN_PANEL.add(SOUTH_PANEL);
+      southPanel.add(buttonPanel);
+      MAIN_PANEL.add(southPanel);
     }
   }
 
@@ -1062,7 +692,6 @@ public final class SearchResultMediator
   private final class RepeatSearchAction extends AbstractAction {
     RepeatSearchAction() {
       putValue(Action.NAME, SearchMediator.REPEAT_SEARCH_STRING);
-      setEnabled(isRepeatSearchEnabled());
     }
 
     public void actionPerformed(ActionEvent e) {

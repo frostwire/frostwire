@@ -21,9 +21,12 @@ package com.limegroup.gnutella.gui.search;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.gui.components.slides.MultimediaSlideshowPanel;
+import com.frostwire.gui.searchfield.GoogleSearchField;
 import com.frostwire.search.engines.SearchEngineID;
 import com.limegroup.gnutella.MediaType;
 import java.awt.Color;
@@ -43,6 +46,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
@@ -102,6 +106,90 @@ class SearchResultMediatorTest {
     SwingUtilities.invokeAndWait(r);
   }
 
+  private static int count(Component component, Class<? extends Component> type) {
+    int matches = type.isInstance(component) ? 1 : 0;
+    if (component instanceof Container container) {
+      for (Component child : container.getComponents()) {
+        matches += count(child, type);
+      }
+    }
+    return matches;
+  }
+
+  @Test
+  void welcomeHasOnlyItsOwnScrollPaneAndNoResultControls() throws Exception {
+    SearchResultDisplayer[] display = new SearchResultDisplayer[1];
+    onEdt(
+        () ->
+            display[0] =
+                new SearchResultDisplayer(new MultimediaSlideshowPanel(List.of()), tab -> {}));
+    // Inspect the whole tree, including hidden children, after deferred pane creation.
+    onEdt(
+        () -> {
+          JComponent root = display[0].getComponent();
+          assertEquals(1, count(root, GoogleSearchField.class));
+          assertEquals(1, count(root, MultimediaSlideshowPanel.class));
+          assertEquals(0, count(root, JTable.class), "no results table behind the welcome screen");
+          assertEquals(0, count(root, SchemaBox.class));
+          assertEquals(0, count(root, SchemaBox.CounterButton.class));
+          assertEquals(0, count(root, SearchOptionsPanel.class));
+          assertEquals(1, count(root, JScrollPane.class));
+        });
+  }
+
+  @Test
+  void closingTheFirstSearchRestoresTheSameWelcomeScreen() throws Exception {
+    MultimediaSlideshowPanel[] slides = new MultimediaSlideshowPanel[1];
+    SearchResultDisplayer[] display = new SearchResultDisplayer[1];
+    List<SearchResultMediator> closed = new java.util.ArrayList<>();
+    onEdt(
+        () -> {
+          slides[0] = new MultimediaSlideshowPanel(List.of());
+          display[0] = new SearchResultDisplayer(slides[0], closed::add);
+        });
+    onEdt(
+        () -> {
+          SearchResultDisplayer results = display[0];
+          JComponent root = results.getComponent();
+          root.setSize(800, SMALL_WINDOW_WELCOME_HEIGHT);
+          Welcome.layOut(root);
+          Welcome.layOut(root);
+          JScrollPane pane =
+              (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, slides[0]);
+          Container welcomeCard =
+              SwingUtilities.getAncestorOfClass(SearchWelcomeScreen.class, slides[0]).getParent();
+          assertTrue(welcomeCard.isVisible());
+          assertTrue(pane.getVerticalScrollBar().isVisible());
+          root.setSize(1280, 800);
+          Welcome.layOut(root);
+          Welcome.layOut(root);
+          assertFalse(pane.getVerticalScrollBar().isVisible());
+          assertNull(results.getResultPanelForGUID(0));
+          assertNull(results.getSelectedResultPanel());
+          SearchResultMediator first =
+              results.addResultTab(
+                  0,
+                  List.of("music"),
+                  SearchInformation.createKeywordSearch(
+                      "music", null, MediaType.getAnyTypeMediaType()));
+          try {
+            assertSame(first, results.getSelectedResultPanel());
+            assertSame(first, results.getResultPanelForGUID(0));
+            assertFalse(welcomeCard.isVisible());
+            assertFalse(slides[0].isVisible());
+          } finally {
+            results.closeCurrentTab();
+          }
+          assertEquals(List.of(first), closed);
+          assertNull(results.getSelectedResultPanel());
+          assertNull(results.getResultPanelForGUID(0));
+          assertTrue(welcomeCard.isVisible());
+          assertTrue(slides[0].isVisible());
+          assertTrue(SwingUtilities.isDescendingFrom(slides[0], root));
+          assertSame(pane, SwingUtilities.getAncestorOfClass(JScrollPane.class, slides[0]));
+        });
+  }
+
   @Test
   void aSearchPanelKnowsItsQueryTitleAndToken() throws Exception {
     SearchResultMediator m = mediator(77L, "free music");
@@ -154,7 +242,7 @@ class SearchResultMediatorTest {
         () -> {
           JPanel panel = new JPanel(new MigLayout("fill, wrap"));
           JTextField field = new JTextField();
-          panel.add(field, SearchResultMediator.WELCOME_SEARCH_BOX_CONSTRAINTS);
+          panel.add(field, SearchWelcomeScreen.WELCOME_SEARCH_BOX_CONSTRAINTS);
           panel.setSize(width, 120);
           panel.doLayout();
           result[0] = field.getWidth();
@@ -180,7 +268,7 @@ class SearchResultMediatorTest {
     onEdt(
         () -> {
           JLabel link =
-              SearchResultMediator.welcomeLink("Link", background, "https://www.frostwire.com/");
+              SearchWelcomeScreen.welcomeLink("Link", background, "https://www.frostwire.com/");
           assertEquals(Cursor.HAND_CURSOR, link.getCursor().getType());
           assertTrue(link.isOpaque());
           assertEquals(background, link.getBackground());
@@ -197,7 +285,7 @@ class SearchResultMediatorTest {
     final JLabel android;
     final JLabel cli;
     final JLabel telluride;
-    final SearchResultMediator.WelcomePanel panel;
+    final SearchWelcomeScreen.WelcomePanel panel;
     final JScrollPane scrollPane;
 
     Welcome(int width, int height) {
@@ -205,13 +293,13 @@ class SearchResultMediatorTest {
       slideshow.setMinimumSize(slide);
       slideshow.setPreferredSize(slide);
       List<JLabel> links =
-          SearchResultMediator.createWelcomeLinks(url -> () -> opened.add(url), true);
+          SearchWelcomeScreen.createWelcomeLinks(url -> () -> opened.add(url), true);
       support = links.get(0);
       android = links.get(1);
       cli = links.get(2);
       telluride = links.get(3);
-      panel = SearchResultMediator.createWelcomePanel(slideshow, searchBox, links);
-      scrollPane = SearchResultMediator.createWelcomeScrollPane(panel);
+      panel = SearchWelcomeScreen.createWelcomePanel(slideshow, searchBox, links);
+      scrollPane = SearchWelcomeScreen.createWelcomeScrollPane(panel);
       scrollPane.setSize(width, height);
       // validate() needs a native peer, so lay the tree out by hand, twice to settle scroll bars.
       layOut(scrollPane);
@@ -246,9 +334,9 @@ class SearchResultMediatorTest {
      */
     void focus(Component c) {
       assertTrue(
-          List.of(c.getFocusListeners()).contains(SearchResultMediator.WELCOME_FOCUS),
+          List.of(c.getFocusListeners()).contains(SearchWelcomeScreen.WELCOME_FOCUS),
           c + " listens for the keyboard focus");
-      SearchResultMediator.WELCOME_FOCUS.focusGained(new FocusEvent(c, FocusEvent.FOCUS_GAINED));
+      SearchWelcomeScreen.WELCOME_FOCUS.focusGained(new FocusEvent(c, FocusEvent.FOCUS_GAINED));
     }
 
     void assertVisibleAfterFocus(Component c) {
@@ -328,11 +416,11 @@ class SearchResultMediatorTest {
             l.mouseClicked(click);
           }
           assertEquals(
-              List.of(SearchResultMediator.SUPPORT_URL), w.opened, "a click opens the link");
+              List.of(SearchWelcomeScreen.SUPPORT_URL), w.opened, "a click opens the link");
           for (int key : new int[] {KeyEvent.VK_ENTER, KeyEvent.VK_SPACE}) {
             Object name =
                 w.android.getInputMap(JComponent.WHEN_FOCUSED).get(KeyStroke.getKeyStroke(key, 0));
-            assertEquals(SearchResultMediator.WELCOME_LINK_OPEN, name);
+            assertEquals(SearchWelcomeScreen.WELCOME_LINK_OPEN, name);
             w.android
                 .getActionMap()
                 .get(name)
@@ -340,9 +428,9 @@ class SearchResultMediatorTest {
           }
           assertEquals(
               List.of(
-                  SearchResultMediator.SUPPORT_URL,
-                  SearchResultMediator.ANDROID_URL,
-                  SearchResultMediator.ANDROID_URL),
+                  SearchWelcomeScreen.SUPPORT_URL,
+                  SearchWelcomeScreen.ANDROID_URL,
+                  SearchWelcomeScreen.ANDROID_URL),
               w.opened,
               "Enter and Space open the link");
         });
@@ -355,17 +443,17 @@ class SearchResultMediatorTest {
           Welcome w = new Welcome(800, SMALL_WINDOW_WELCOME_HEIGHT);
           Insets before = w.support.getInsets();
           w.focus(w.support);
-          assertSame(SearchResultMediator.WELCOME_LINK_FOCUSED_BORDER, w.support.getBorder());
+          assertSame(SearchWelcomeScreen.WELCOME_LINK_FOCUSED_BORDER, w.support.getBorder());
           assertEquals(before, w.support.getInsets(), "the ring keeps the same insets");
-          SearchResultMediator.WELCOME_FOCUS.focusLost(
+          SearchWelcomeScreen.WELCOME_FOCUS.focusLost(
               new FocusEvent(w.support, FocusEvent.FOCUS_LOST));
-          assertSame(SearchResultMediator.WELCOME_LINK_BORDER, w.support.getBorder());
+          assertSame(SearchWelcomeScreen.WELCOME_LINK_BORDER, w.support.getBorder());
         });
   }
 
   @Test
   void welcomeLinkTextMeetsTheWcagContrastRatio() {
-    for (Color background : new Color[] {SearchResultMediator.WELCOME_BAR_BACKGROUND}) {
+    for (Color background : new Color[] {SearchWelcomeScreen.WELCOME_BAR_BACKGROUND}) {
       double ratio = contrast(Color.WHITE, background);
       assertTrue(ratio >= 4.5, background + " has a contrast ratio of " + ratio);
     }
@@ -440,9 +528,9 @@ class SearchResultMediatorTest {
     onEdt(
         () -> {
           for (JLabel link :
-              SearchResultMediator.createWelcomeLinks(url -> () -> opened.add(url), true)) {
+              SearchWelcomeScreen.createWelcomeLinks(url -> () -> opened.add(url), true)) {
             link.getActionMap()
-                .get(SearchResultMediator.WELCOME_LINK_OPEN)
+                .get(SearchWelcomeScreen.WELCOME_LINK_OPEN)
                 .actionPerformed(new ActionEvent(link, ActionEvent.ACTION_PERFORMED, ""));
           }
         });
@@ -460,7 +548,7 @@ class SearchResultMediatorTest {
     List<String> texts = new java.util.ArrayList<>();
     onEdt(
         () -> {
-          for (JLabel link : SearchResultMediator.createWelcomeLinks(url -> () -> {}, false)) {
+          for (JLabel link : SearchWelcomeScreen.createWelcomeLinks(url -> () -> {}, false)) {
             texts.add(link.getText());
           }
         });

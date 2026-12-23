@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.*;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -67,23 +68,26 @@ public final class SearchResultDisplayer implements RefreshListener {
   /** The main tabbed pane for displaying different search results. */
   private SearchTabbedPane tabbedPane;
 
-  /**
-   * Results is a panel that displays either a JTabbedPane when lots of results exist OR a blank
-   * ResultPanel when nothing is showing. Use switcher to switch between the two. The first entry is
-   * the blank results panel; the second is the tabbed panel.
-   */
   private final JPanel results;
 
-  /** The layout that switches between the dummy result panel and the JTabbedPane. */
+  /** The layout that switches between the welcome screen and the JTabbedPane. */
   private final CardLayout cardLayoutSwitcher = new VisibleCardLayout();
 
   /** The listener to notify about the currently displaying search changing. */
   private ChangeListener _activeSearchListener;
 
-  private MultimediaSlideshowPanel promoSlides;
+  private final MultimediaSlideshowPanel promoSlides;
+  private final Consumer<SearchResultMediator> searchKilled;
 
   /** Constructs the search display elements. */
   SearchResultDisplayer() {
+    this(createPromoSlides(), SearchMediator::searchKilled);
+  }
+
+  SearchResultDisplayer(
+      MultimediaSlideshowPanel promoSlides, Consumer<SearchResultMediator> searchKilled) {
+    this.searchKilled = searchKilled;
+    this.promoSlides = promoSlides;
     MAIN_PANEL = new BoxPanel(BoxPanel.Y_AXIS);
     MAIN_PANEL.setOpaque(false);
     MAIN_PANEL.setMinimumSize(new Dimension(0, 0));
@@ -93,32 +97,15 @@ public final class SearchResultDisplayer implements RefreshListener {
     // for when the window is resized.
     results.setPreferredSize(new Dimension(10000, 10000));
     results.setLayout(cardLayoutSwitcher);
-    // results.setBackground(Color.WHITE);
-    // Add SlideShowPanel here.
-    promoSlides = null;
-    if (!UpdateManagerSettings.SHOW_PROMOTION_OVERLAYS.getValue()) {
-      promoSlides = new MultimediaSlideshowPanel(getDefaultSlides());
-    } else {
-      promoSlides =
-          new MultimediaSlideshowPanel(
-              UpdateManagerSettings.OVERLAY_SLIDESHOW_JSON_URL.getValue(), getDefaultSlides());
-    }
-
     Dimension promoDimensions = new Dimension(717, 380);
     promoSlides.setPreferredSize(promoDimensions);
     promoSlides.setSize(promoDimensions);
     promoSlides.setMaximumSize(promoDimensions);
-    // The dummy result panel, used when no searches are active.
-    SearchResultMediator DUMMY = new SearchResultMediator(promoSlides);
-
-    /* Container for the DUMMY ResultPanel. I'm keeping a reference to this
-     * object so that I can refresh the image that it contains.
-     */
     JPanel mainScreen = new JPanel(new BorderLayout());
     mainScreen.setOpaque(false);
     promoSlides.setupContainerAndControls(mainScreen, true);
-    mainScreen.add(DUMMY.getComponent(), BorderLayout.CENTER);
-    results.add("dummy", mainScreen);
+    mainScreen.add(new SearchWelcomeScreen(promoSlides), BorderLayout.CENTER);
+    results.add("welcome", mainScreen);
     results.setOpaque(false);
     cardLayoutSwitcher.first(results);
     setupTabbedPane();
@@ -137,7 +124,15 @@ public final class SearchResultDisplayer implements RefreshListener {
     }
   }
 
-  private List<Slide> getDefaultSlides() {
+  private static MultimediaSlideshowPanel createPromoSlides() {
+    if (!UpdateManagerSettings.SHOW_PROMOTION_OVERLAYS.getValue()) {
+      return new MultimediaSlideshowPanel(getDefaultSlides());
+    }
+    return new MultimediaSlideshowPanel(
+        UpdateManagerSettings.OVERLAY_SLIDESHOW_JSON_URL.getValue(), getDefaultSlides());
+  }
+
+  private static List<Slide> getDefaultSlides() {
     if (!OSUtils.isWindowsAppStoreInstall()) {
       Slide s1 =
           new Slide(
@@ -479,11 +474,11 @@ public final class SearchResultDisplayer implements RefreshListener {
       tabbedPane.removeTabAt(i);
     }
     fixIcons();
-    SearchMediator.searchKilled(killed);
+    searchKilled.accept(killed);
     if (entries.size() == 0) {
       try {
         promoSlides.setVisible(true);
-        cardLayoutSwitcher.first(results); // show dummy table
+        cardLayoutSwitcher.first(results); // show the welcome screen
       } catch (ArrayIndexOutOfBoundsException aioobe) {
         // happens on jdk1.5 beta w/ windows XP, ignore.
       }
