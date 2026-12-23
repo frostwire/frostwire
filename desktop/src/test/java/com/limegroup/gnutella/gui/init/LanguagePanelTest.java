@@ -92,6 +92,11 @@ class LanguagePanelTest {
   }
 
   @Test
+  void malformedSavedLanguageStartsOnEnglish() throws Exception {
+    assertEquals("en", startsOn("bad_language", "US", "").toString());
+  }
+
+  @Test
   void aLanguageWeDoNotTranslateStartsOnEnglish() throws Exception {
     assertEquals("en", startsOn("xx", "", "").toString());
     assertEquals("en", ApplicationSettings.LANGUAGE.getValue());

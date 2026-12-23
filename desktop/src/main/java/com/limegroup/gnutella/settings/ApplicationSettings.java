@@ -21,6 +21,8 @@ package com.limegroup.gnutella.settings;
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.gui.options.OptionsConstructor;
 import java.io.File;
+import java.util.IllformedLocaleException;
+import java.util.Locale;
 import org.limewire.setting.BooleanSetting;
 import org.limewire.setting.FileSetting;
 import org.limewire.setting.IntSetting;
@@ -172,6 +174,23 @@ public class ApplicationSettings extends LimeProps {
       FACTORY.createBooleanSetting("PERFORMANCE_SUGGESTION_DISMISSED", false);
 
   private ApplicationSettings() {}
+
+  /** Build a startup locale from preferences or setup hints without rejecting valid prefixes. */
+  public static Locale localeFromParts(String language, String country, String variant) {
+    Locale.Builder builder = new Locale.Builder();
+    try {
+      builder
+          .setLanguage(language.isEmpty() ? "en" : language)
+          .setRegion(country)
+          .setVariant(variant);
+    } catch (IllformedLocaleException malformed) {
+      // A rejected setter leaves the previous fields intact. Never fail class initialization
+      // over a malformed preference, or expose the preference value in a diagnostic.
+      Locale prefix = builder.build();
+      return prefix.getLanguage().isEmpty() ? Locale.ENGLISH : prefix;
+    }
+    return builder.build();
+  }
 
   /** Gets the current language setting. */
   public static String getLanguage() {

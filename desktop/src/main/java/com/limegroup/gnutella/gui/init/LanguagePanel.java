@@ -94,13 +94,8 @@ class LanguagePanel extends JPanel {
     } catch (Throwable e) {
       // shhh!
     }
-    // {language, country, variant};
     return (result == null)
-        ? new Locale.Builder()
-            .setLanguage(language[0])
-            .setRegion(language[1])
-            .setVariant(language[2])
-            .build()
+        ? ApplicationSettings.localeFromParts(language[0], language[1], language[2])
         : result;
   }
 

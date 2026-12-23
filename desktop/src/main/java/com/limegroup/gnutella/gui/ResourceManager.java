@@ -104,11 +104,10 @@ public final class ResourceManager {
       if (ApplicationSettings.LANGUAGE.getValue().equals(""))
         ApplicationSettings.LANGUAGE.setValue("en");
       _locale =
-          new Locale.Builder()
-              .setLanguage(ApplicationSettings.LANGUAGE.getValue())
-              .setRegion(ApplicationSettings.COUNTRY.getValue())
-              .setVariant(ApplicationSettings.LOCALE_VARIANT.getValue())
-              .build();
+          ApplicationSettings.localeFromParts(
+              ApplicationSettings.LANGUAGE.getValue(),
+              ApplicationSettings.COUNTRY.getValue(),
+              ApplicationSettings.LOCALE_VARIANT.getValue());
       StringUtils.setLocale(_locale);
       I18n.setLocale(_locale);
       _localeOptionsSet = true;
