@@ -43,6 +43,10 @@ final class RudpSession {
   byte[] transcript;
   String fragmentKey;
   int nextFragmentIndex;
+
+  /** Place in the order the manager opened its sessions; a higher one is newer. */
+  long openOrder;
+
   InetSocketAddress candidateAddress;
   byte[] pathChallenge;
   long pathChallengeNanos;

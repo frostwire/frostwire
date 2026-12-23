@@ -24,6 +24,8 @@ import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +66,12 @@ public final class RudpSessionManager {
   private static final int MAX_GLOBAL_SESSIONS = 4096;
   private static final int FRAG_HEADER_SIZE = 12;
 
+  /** Unfinished handshakes kept for a peer that already has a session; a newer one evicts. */
+  static final int MAX_REPLACEMENTS_PER_PEER = 4;
+
+  /** Sessions above the cap for peers that are replacing the one they have. */
+  private static final int REPLACEMENT_HEADROOM = 32;
+
   private final IdentityKeys identity;
   private final PeerRegistry registry;
   private final IceBridgeMetrics metrics;
@@ -81,6 +89,7 @@ public final class RudpSessionManager {
   private final ScheduledExecutorService scheduler;
   private Channel channel;
   private boolean closed;
+  private long sessionsOpened;
   private int maxSessions = IceBridgeConfig.DEFAULT_MAX_SESSIONS;
 
   /**
@@ -397,6 +406,7 @@ public final class RudpSessionManager {
       cid = random.nextLong();
     } while (cid == 0 || cid == -1 || sessionsByRemoteId.containsKey(cid));
     RudpSession session = new RudpSession(cid, cid, address, expectedPub, true, nanoClock);
+    session.openOrder = ++sessionsOpened;
     try {
       session.helloPayload = RudpAuth.createHelloPayload(identity, cid, expectedPub);
       sessionsByRemoteId.put(cid, session);
@@ -770,9 +780,10 @@ public final class RudpSessionManager {
       return;
     }
     // A fresh signed HELLO means the peer lost the old CID. Replace an
-    // authenticated association, or an initiator handshake that already
-    // failed to complete. Unauthenticated simultaneous open still keeps
-    // the lower pub as initiator and transfers queued work.
+    // authenticated association (once this handshake finishes), or an
+    // initiator handshake that already failed to complete. Unauthenticated
+    // simultaneous open still keeps the lower pub as initiator and
+    // transfers queued work.
     boolean replaceStale =
         outbound != null && (outbound.isAuthenticated() || handshakeStalled(outbound));
     if (outbound != null
@@ -785,44 +796,29 @@ public final class RudpSessionManager {
       metrics.helloRejected();
       return;
     }
-    RudpSession donor = outbound != null ? outbound : newest(samePub);
+    // Whoever saw a HELLO can send it again, from anywhere. While the peer has
+    // a working session, or one being opened at another address, a new handshake
+    // waits beside it and takes over when HELLO_FINISH proves the peer is behind it.
+    boolean waitForFinish = hasAuthenticated(samePub);
+    for (RudpSession other : samePub) {
+      waitForFinish |= other != outbound;
+    }
+    if (waitForFinish && !makeRoomForReplacement(samePub)) {
+      metrics.helloRejected();
+      return;
+    }
     RudpSession session =
         new RudpSession(
             packet.connectionId(), packet.connectionId(), sender, peer, false, nanoClock);
+    session.openOrder = ++sessionsOpened;
     try {
       session.helloPayload = hello;
       session.ackPayload = RudpAuth.createAckPayload(identity, packet.connectionId(), hello);
       session.transcript = RudpAuth.transcript(hello, session.ackPayload);
-      if (donor != null) {
-        for (PendingPacket pending : donor.pending().values()) {
-          if (pending.packet.sequence() != 0) {
-            RudpPacket old = pending.packet;
-            RudpPacket transferred =
-                new RudpPacket(
-                    old.type(),
-                    packet.connectionId(),
-                    session.nextLocalSequence(),
-                    0,
-                    old.payload());
-            if (!session.addPending(
-                transferred.sequence(),
-                new PendingPacket(transferred, sender, pending.firstSentMs))) {
-              throw new IllegalStateException("rUDP transfer reservation invariant");
-            }
-          }
-        }
-      }
-      if (outbound != null) {
-        dropSession(outbound);
-      }
-      for (RudpSession stale : samePub) {
-        dropSession(stale);
+      if (!waitForFinish) {
+        takeOver(session, outbound, samePub);
       }
       sessionsByRemoteId.put(packet.connectionId(), session);
-      sessionsByAddress.put(sender, session);
-      if (replaceStale || (donor != null && donor != outbound)) {
-        LOG.info("rUDP association replaced");
-      }
       write(
           sender,
           new RudpPacket(
@@ -831,6 +827,160 @@ public final class RudpSessionManager {
       dropSession(session);
       LOG.warn("Unable to sign rUDP response", e);
     }
+  }
+
+  private static boolean hasAuthenticated(List<RudpSession> sessions) {
+    for (RudpSession session : sessions) {
+      if (session.isAuthenticated()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** An inbound handshake that has not proved its peer and does not own its address. */
+  private boolean isWaiting(RudpSession session) {
+    return !session.isAuthenticated()
+        && !session.weAreInitiator()
+        && sessionsByAddress.get(session.remoteAddress()) != session;
+  }
+
+  private RudpSession oldestWaiting(Collection<RudpSession> sessions) {
+    RudpSession oldest = null;
+    for (RudpSession session : sessions) {
+      if (isWaiting(session) && (oldest == null || session.openOrder < oldest.openOrder)) {
+        oldest = session;
+      }
+    }
+    return oldest;
+  }
+
+  /**
+   * Bounds the waiting handshakes, of one peer and in all. The oldest goes first, so replayed
+   * HELLOs cannot hold every place against a peer that really reconnects.
+   */
+  private boolean makeRoomForReplacement(List<RudpSession> samePub) {
+    int waiting = 0;
+    for (RudpSession session : samePub) {
+      if (isWaiting(session)) {
+        waiting++;
+      }
+    }
+    int cap = Math.min(maxSessions, MAX_GLOBAL_SESSIONS) + REPLACEMENT_HEADROOM;
+    RudpSession oldest = null;
+    if (waiting >= MAX_REPLACEMENTS_PER_PEER) {
+      oldest = oldestWaiting(samePub);
+    } else if (sessionsByRemoteId.size() >= cap) {
+      oldest = oldestWaiting(sessionsByRemoteId.values());
+    }
+    if (oldest != null) {
+      dropSession(oldest);
+    }
+    return sessionsByRemoteId.size() < cap;
+  }
+
+  /**
+   * Makes {@code session} the peer's only association and the owner of its address, with the
+   * messages the sessions it replaces had not delivered yet, oldest session first.
+   *
+   * @param atAddress the session that owned the address, for the same peer or for one whose key was
+   *     not known yet; may be null
+   */
+  private void takeOver(RudpSession session, RudpSession atAddress, List<RudpSession> samePub) {
+    List<RudpSession> replaced = new ArrayList<>(samePub);
+    if (atAddress != null && !replaced.contains(atAddress)) {
+      replaced.add(atAddress);
+    }
+    replaced.sort(Comparator.comparingLong(old -> old.openOrder));
+    for (RudpSession old : replaced) {
+      transferPending(old, session);
+    }
+    for (RudpSession old : replaced) {
+      dropSession(old);
+    }
+    if (!replaced.isEmpty()) {
+      LOG.info("rUDP association replaced");
+    }
+    sessionsByAddress.put(session.remoteAddress(), session);
+  }
+
+  private static void transferPending(RudpSession from, RudpSession to) {
+    if (to.pendingCount() + from.pendingCount() > RudpSession.MAX_PENDING_PACKETS
+        || to.retainedBytes() + from.retainedBytes() > RudpSession.MAX_RETAINED_BYTES) {
+      // Part of a queue could end inside a message; the senders' own retries cover this.
+      LOG.info("rUDP association replaced without its queue: no room");
+      return;
+    }
+    boolean headless = true;
+    for (PendingPacket pending : from.pending().values()) {
+      RudpPacket old = pending.packet;
+      if (old.sequence() == 0) {
+        continue;
+      }
+      // The peer acknowledged the start of this message on the old association and
+      // lost it with it. It would refuse the rest forever, and all that is behind it.
+      headless = headless && isLaterFragment(old);
+      if (headless) {
+        continue;
+      }
+      RudpPacket transferred =
+          new RudpPacket(
+              old.type(), to.remoteConnectionId(), to.nextLocalSequence(), 0, old.payload());
+      if (!to.addPending(
+          transferred.sequence(),
+          new PendingPacket(transferred, to.remoteAddress(), pending.firstSentMs))) {
+        throw new IllegalStateException("rUDP transfer reservation invariant");
+      }
+    }
+  }
+
+  /** Whether this is a fragment other than the first of its message. */
+  private static boolean isLaterFragment(RudpPacket packet) {
+    return (packet.type() == RudpPacket.Type.DATA_FRAG || packet.type() == RudpPacket.Type.DATA_END)
+        && ByteBuffer.wrap(packet.payload()).getInt(4) > 0;
+  }
+
+  /**
+   * Lets a handshake that has just proved its peer take over from the peer's other sessions. False
+   * means not now. It is dropped when a session opened after it already works or its address
+   * belongs to another peer, and keeps waiting while the peer is due to answer our own dial.
+   */
+  private boolean replaceOtherSessions(RudpSession session) {
+    RudpSession atAddress = sessionsByAddress.get(session.remoteAddress());
+    if (atAddress == session) {
+      return true;
+    }
+    boolean refused =
+        atAddress != null
+            && atAddress.remotePub() != null
+            && !atAddress.hasRemotePub(session.remotePub());
+    List<RudpSession> others = sessionsForPub(session.remotePub());
+    others.remove(session);
+    for (RudpSession other : others) {
+      refused |= other.isAuthenticated() && other.openOrder > session.openOrder;
+    }
+    if (refused) {
+      dropSession(session);
+      return false;
+    }
+    if (comparePub(identity.ed25519PubRaw(), session.remotePub()) < 0) {
+      // Simultaneous open: the peer, with the higher key, gives up this handshake when our
+      // HELLO reaches it. If our dial fails, its repeated FINISH completes this one. A dial
+      // to another address that got no answer is no reason to wait: the peer has moved.
+      boolean ourDialWins = atAddress != null && isOpenDial(atAddress);
+      for (RudpSession other : others) {
+        ourDialWins |= isOpenDial(other) && !handshakeStalled(other);
+      }
+      if (ourDialWins) {
+        return false;
+      }
+    }
+    takeOver(session, atAddress, others);
+    return true;
+  }
+
+  private static boolean isOpenDial(RudpSession session) {
+    return session.weAreInitiator() && !session.isAuthenticated();
   }
 
   private void handleHelloAck(RudpPacket packet, InetSocketAddress sender) {
@@ -876,6 +1026,9 @@ public final class RudpSessionManager {
     }
     if (packet.type() == RudpPacket.Type.HELLO_FINISH && !session.weAreInitiator()) {
       if (!session.isAuthenticated()) {
+        if (!replaceOtherSessions(session)) {
+          return;
+        }
         session.authenticate();
         learnEndpoint(session);
       }
@@ -888,6 +1041,11 @@ public final class RudpSessionManager {
       if (!session.isAuthenticated()) {
         session.authenticate();
         session.removePending(0);
+        // The peer accepted our dial, so it no longer has the sessions it had with us
+        // before: move what they had not delivered.
+        List<RudpSession> older = sessionsForPub(session.remotePub());
+        older.removeIf(old -> !old.isAuthenticated() || old.openOrder >= session.openOrder);
+        takeOver(session, null, older);
         learnEndpoint(session);
       }
       flush(session);
@@ -1033,10 +1191,13 @@ public final class RudpSessionManager {
   private boolean allowHello(InetSocketAddress sender) {
     // Global budget before allocating an IP bucket, including known-peer
     // retries. Limiter exceptions fail closed rather than bypassing crypto admission.
+    // A source over its own quota is refused before it can use up everyone's.
     try {
+      String ip = sender.getAddress().getHostAddress();
       boolean allowed =
-          helloGlobal.tryAcquire("inbound")
-              && helloPerIp.tryAcquire(sender.getAddress().getHostAddress());
+          !helloPerIp.isExhausted(ip)
+              && helloGlobal.tryAcquire("inbound")
+              && helloPerIp.tryAcquire(ip);
       if (!allowed) {
         metrics.helloRejected();
       }
@@ -1233,7 +1394,10 @@ public final class RudpSessionManager {
   }
 
   private RudpSession findSessionByPub(byte[] pub) {
-    return newest(sessionsForPub(pub));
+    List<RudpSession> usable = sessionsForPub(pub);
+    // Possibly a replayed HELLO, at an address the peer never had.
+    usable.removeIf(this::isWaiting);
+    return newest(usable);
   }
 
   private List<RudpSession> sessionsForPub(byte[] pub) {

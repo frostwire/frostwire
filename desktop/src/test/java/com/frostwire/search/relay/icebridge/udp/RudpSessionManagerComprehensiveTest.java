@@ -289,7 +289,12 @@ class RudpSessionManagerComprehensiveTest {
       assertNotEquals(-1, f.manager.connect(new InetSocketAddress("127.0.0.1", 63002)));
       assertEquals(-1, f.manager.connect(new InetSocketAddress("127.0.0.1", 63003)));
       f.receive(
-          new RudpPacket(RudpPacket.Type.HELLO, 99, 0, 0, RudpAuth.createHelloPayload(f.peer, 99)),
+          new RudpPacket(
+              RudpPacket.Type.HELLO,
+              99,
+              0,
+              0,
+              RudpAuth.createHelloPayload(PowTestIdentities.next(), 99)),
           new InetSocketAddress("127.0.0.1", 63004));
       assertEquals(2, f.manager.sessionCount());
     }
@@ -489,14 +494,18 @@ class RudpSessionManagerComprehensiveTest {
       long newCid = 777001;
       byte[] hello = RudpAuth.createHelloPayload(f.peer, newCid, f.local.ed25519PubRaw());
       f.receive(new RudpPacket(RudpPacket.Type.HELLO, newCid, 0, 0, hello));
-      assertEquals(1, f.manager.sessionCount());
-      assertEquals(newCid, f.manager.remoteConnectionIdForTest(f.address));
-      assertNull(f.manager.remoteAddressForTest(oldCid));
+      assertEquals(
+          oldCid,
+          f.manager.remoteConnectionIdForTest(f.address),
+          "replaced before the peer proved itself");
       byte[] transcript = RudpAuth.transcript(hello, f.take(RudpPacket.Type.HELLO_ACK).payload());
       f.cid = newCid;
       f.transcript = transcript;
       f.receive(f.signed(RudpPacket.Type.HELLO_FINISH, 0, 0, new byte[0]));
       f.take(RudpPacket.Type.HELLO_READY);
+      assertEquals(1, f.manager.sessionCount());
+      assertEquals(newCid, f.manager.remoteConnectionIdForTest(f.address));
+      assertNull(f.manager.remoteAddressForTest(oldCid));
       boolean transferred = false;
       for (RudpPacketEnvelope envelope : f.drain()) {
         if (envelope.packet().type() == RudpPacket.Type.DATA) {

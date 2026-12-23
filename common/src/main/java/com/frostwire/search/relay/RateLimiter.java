@@ -143,6 +143,16 @@ public final class RateLimiter {
   }
 
   /**
+   * Whether {@code key} has no token left right now. Takes nothing and creates no bucket, so a
+   * caller can refuse a source that is over its own quota before charging a shared one. A key that
+   * is not tracked is not exhausted.
+   */
+  public synchronized boolean isExhausted(String key) {
+    Bucket bucket = buckets.get(key);
+    return bucket != null && bucket.available(nowMs(), capacity, refillPerSec) < 1;
+  }
+
+  /**
    * Remove buckets that haven't been touched in {@code idleMs} milliseconds. Returns the number of
    * buckets removed.
    */
@@ -191,11 +201,15 @@ public final class RateLimiter {
       this.lastSeenMs = now;
     }
 
-    boolean tryConsume(long now, double capacity, double refillPerSec, int cost) {
+    double available(long now, double capacity, double refillPerSec) {
       double elapsedSec = Math.max(0, (now - lastSeenMs)) / 1000.0;
-      lastSeenMs = now;
+      return Math.min(capacity, tokens + elapsedSec * refillPerSec);
+    }
+
+    boolean tryConsume(long now, double capacity, double refillPerSec, int cost) {
       // Refill based on elapsed time
-      this.tokens = Math.min(capacity, this.tokens + elapsedSec * refillPerSec);
+      this.tokens = available(now, capacity, refillPerSec);
+      lastSeenMs = now;
       if (this.tokens >= cost) {
         this.tokens -= cost;
         return true;
