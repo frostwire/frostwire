@@ -454,7 +454,7 @@ dependencies {
     implementation files('../desktop/lib/jars/i2p-sam-2.7.0.jar')
 
     // Netty for IceBridge rUDP transport (in-process daemon on Android)
-    implementation('io.netty:netty-all:4.2.21.Final') {
+    implementation('io.netty:netty-all:4.2.22.Final') {
         // IceBridge uses Netty NIO UDP and HTTP; its platform-specific QUIC native transports
         // are unused on Android and package duplicate per-platform license resources.
         exclude group: 'io.netty', module: 'netty-codec-native-quic'

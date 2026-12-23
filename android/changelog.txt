@@ -3,6 +3,7 @@ FrostWire 3.3.2 build 784 UNRELEASED
   - new:Four new search engines, on by default and switchable in Settings > Search: TheRARBG (movies, TV, music, software and more), TorrentDownload (searches many torrent sites at once), YTS (movies) and LinuxTracker (Linux distributions and other free software)
   - fix:Searching your own shared torrents shows which file inside a torrent matched
   - fix:FrostWire uses far less memory when it lists or searches your shared torrents: it no longer loads every torrent's complete file list to do it
+  - update:Netty 4.2.22 (security fixes)
   - fix:Bitsearch works again when bitsearch.eu cannot be reached: the same search answers on solidtorrents.eu, and FrostWire uses whichever answers when it starts
   - fix:A TPB mirror that cannot be reached (refused, or a failed secure connection) is no longer picked as the fastest one, which left TPB without results
   - fix:When FrostWire starts without a connection, TPB and Bitsearch look for a working address again by themselves instead of staying without results until the next restart
