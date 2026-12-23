@@ -1,0 +1,460 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     Licensed under GPL v3. See LICENSE file.
+ */
+
+package com.frostwire.ipfs;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import java.util.function.LongSupplier;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+
+/**
+ * One HTTP/1.1 request over a connection of its own to the user's IPFS node.
+ *
+ * <p>Not one of the app's HTTP clients, because a node answers an upload while it is still being
+ * sent, with a line for each file: a client that reads the answer only after the last byte (all of
+ * ours) and a node that waits for its answer to be read would wait for each other on a folder of
+ * thousands of files. The answer is read on a thread of its own here. The node also reports a
+ * failed upload in a trailer, which those clients hide.
+ *
+ * <p>It connects to the given address and no other: no proxy, no redirects, no retries.
+ */
+final class IpfsHttp {
+  private static final int CONNECT_TIMEOUT_MS = 3_000;
+  private static final int BUFFER_SIZE = 64 * 1024;
+  private static final int MAX_LINE = 64 * 1024;
+  private static final int MAX_HEADERS = 100;
+
+  /** How often a wait for the server checks whether it has been too long. */
+  private static final int POLL_MS = 1_000;
+
+  /** How long to look for the server's reason after it stopped accepting an upload. */
+  private static final int REASON_TIMEOUT_MS = 3_000;
+
+  private IpfsHttp() {}
+
+  /** Writes the body of a request. */
+  interface Body {
+    void writeTo(OutputStream out) throws IOException;
+  }
+
+  /**
+   * An answer's status and headers.
+   *
+   * @param status the HTTP status code
+   * @param headers the headers, and the trailers once the body was read, by lower case name
+   */
+  record Answer(int status, Map<String, String> headers) {
+    /** The value of a header, or null. */
+    String header(String name) {
+      return headers.get(name);
+    }
+  }
+
+  /**
+   * Sends a GET and reads the status and headers of its answer; the body is never read.
+   *
+   * @param address the server
+   * @param path the path to ask for, already escaped
+   * @param range the value of the Range header
+   * @param timeoutMs how long the whole exchange may take
+   */
+  static Answer get(IpfsAddress address, String path, String range, long timeoutMs)
+      throws IOException {
+    long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+    try (Socket socket = connect(address)) {
+      InputStream in = input(socket, () -> deadline);
+      OutputStream out = socket.getOutputStream();
+      out.write(head("GET", address, path, "Range: " + range));
+      out.flush();
+      return readHead(in);
+    }
+  }
+
+  /**
+   * Sends a POST whose body is streamed, handing over the lines of the answer as they come.
+   *
+   * @param address the server
+   * @param path the path and query, already escaped
+   * @param contentType the type of the body
+   * @param body writes the body; when it throws, the request is cut short so the server can't take
+   *     it for complete, and the exception comes out of here
+   * @param stallMs how long to wait while nothing moves in either direction
+   * @param lines receives each line of the answer's body, on another thread, before this returns
+   */
+  static Answer post(
+      IpfsAddress address,
+      String path,
+      String contentType,
+      Body body,
+      long stallMs,
+      Consumer<String> lines)
+      throws IOException {
+    try (Socket socket = connect(address)) {
+      AtomicLong lastProgress = new AtomicLong(System.nanoTime());
+      long stall = TimeUnit.MILLISECONDS.toNanos(stallMs);
+      FutureTask<Answer> answer =
+          new FutureTask<>(() -> readAnswer(socket, lastProgress, stall, lines));
+      Thread reader = new Thread(answer, "ipfs-node-answer");
+      reader.setDaemon(true);
+      reader.start();
+      ChunkedOutput out = new ChunkedOutput(socket.getOutputStream(), lastProgress, answer);
+      try {
+        out.writeHead(
+            head(
+                "POST",
+                address,
+                path,
+                "Content-Type: " + contentType,
+                "Transfer-Encoding: chunked"));
+        body.writeTo(out);
+        out.finish();
+      } catch (IOException e) {
+        if (!out.connectionFailed) {
+          throw e;
+        }
+        return reasonFor(e, answer);
+      }
+      return await(answer, Long.MAX_VALUE);
+    }
+  }
+
+  /** What the server said before it stopped listening, or the connection's own failure. */
+  private static Answer reasonFor(IOException failure, FutureTask<Answer> answer)
+      throws IOException {
+    try {
+      Answer early = await(answer, REASON_TIMEOUT_MS);
+      if (early.status() != 200) {
+        return early;
+      }
+    } catch (IOException e) {
+      failure.addSuppressed(e);
+    }
+    throw failure;
+  }
+
+  private static Answer await(FutureTask<Answer> answer, long timeoutMs) throws IOException {
+    try {
+      return answer.get(timeoutMs, TimeUnit.MILLISECONDS);
+    } catch (ExecutionException e) {
+      throw e.getCause() instanceof IOException
+          ? (IOException) e.getCause()
+          : new IOException(e.getCause());
+    } catch (TimeoutException e) {
+      throw new SocketTimeoutException("no answer");
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("interrupted", e);
+    }
+  }
+
+  private static Answer readAnswer(
+      Socket socket, AtomicLong lastProgress, long stall, Consumer<String> lines)
+      throws IOException {
+    try {
+      InputStream in = input(socket, () -> lastProgress.get() + stall);
+      Answer answer = readHead(in);
+      InputStream body = body(in, answer.headers());
+      String line;
+      while ((line = readLine(body)) != null) {
+        lastProgress.set(System.nanoTime());
+        lines.accept(line);
+      }
+      return answer;
+    } catch (SocketTimeoutException e) {
+      socket.close(); // wakes up a write the server isn't reading
+      throw e;
+    }
+  }
+
+  private static Socket connect(IpfsAddress address) throws IOException {
+    Socket socket = new Socket(Proxy.NO_PROXY);
+    try {
+      socket.connect(
+          new InetSocketAddress(address.connectHost(), address.port()), CONNECT_TIMEOUT_MS);
+      socket.setSoTimeout(CONNECT_TIMEOUT_MS);
+      if (!address.isHttps()) {
+        return socket;
+      }
+      SSLSocket tls =
+          (SSLSocket)
+              ((SSLSocketFactory) SSLSocketFactory.getDefault())
+                  .createSocket(socket, address.connectHost(), address.port(), true);
+      SSLParameters parameters = tls.getSSLParameters();
+      parameters.setEndpointIdentificationAlgorithm("HTTPS");
+      tls.setSSLParameters(parameters);
+      tls.startHandshake();
+      return tls;
+    } catch (IOException | RuntimeException e) {
+      socket.close();
+      throw e;
+    }
+  }
+
+  private static byte[] head(String method, IpfsAddress address, String path, String... headers) {
+    StringBuilder head = new StringBuilder();
+    head.append(method).append(' ').append(path).append(" HTTP/1.1\r\n");
+    head.append("Host: ").append(address.authority()).append("\r\n");
+    head.append("User-Agent: FrostWire\r\nConnection: close\r\n");
+    for (String header : headers) {
+      head.append(header).append("\r\n");
+    }
+    return head.append("\r\n").toString().getBytes(StandardCharsets.US_ASCII);
+  }
+
+  private static InputStream input(Socket socket, LongSupplier deadlineNanos) throws IOException {
+    return new BufferedInputStream(new WatchedInput(socket, deadlineNanos), BUFFER_SIZE);
+  }
+
+  private static Answer readHead(InputStream in) throws IOException {
+    while (true) {
+      String statusLine = readLine(in);
+      if (statusLine == null) {
+        throw new EOFException("the connection was closed without an answer");
+      }
+      int status = status(statusLine);
+      Map<String, String> headers = new HashMap<>();
+      readHeaders(in, headers);
+      if (status >= 200) {
+        return new Answer(status, headers);
+      }
+    }
+  }
+
+  private static int status(String statusLine) throws IOException {
+    String[] parts = statusLine.split(" ");
+    if (parts.length > 1 && parts[0].startsWith("HTTP/1.") && parts[1].matches("[1-5][0-9]{2}")) {
+      return Integer.parseInt(parts[1]);
+    }
+    throw new IOException("not an HTTP answer");
+  }
+
+  private static void readHeaders(InputStream in, Map<String, String> headers) throws IOException {
+    for (int i = 0; i < MAX_HEADERS; i++) {
+      String line = readLine(in);
+      if (line == null) {
+        throw new EOFException("the answer was cut short");
+      }
+      if (line.isEmpty()) {
+        return;
+      }
+      int colon = line.indexOf(':');
+      if (colon > 0) {
+        headers.put(
+            line.substring(0, colon).trim().toLowerCase(Locale.ROOT),
+            line.substring(colon + 1).trim());
+      }
+    }
+    throw new IOException("too many headers");
+  }
+
+  /** The next line without its end, or null at the end of the stream. */
+  private static String readLine(InputStream in) throws IOException {
+    ByteArrayOutputStream line = new ByteArrayOutputStream();
+    int b;
+    while ((b = in.read()) != '\n') {
+      if (b < 0) {
+        return line.size() == 0 ? null : text(line);
+      }
+      if (line.size() == MAX_LINE) {
+        throw new IOException("line too long");
+      }
+      line.write(b);
+    }
+    return text(line);
+  }
+
+  private static String text(ByteArrayOutputStream line) {
+    String text = new String(line.toByteArray(), StandardCharsets.UTF_8);
+    return text.endsWith("\r") ? text.substring(0, text.length() - 1) : text;
+  }
+
+  private static InputStream body(InputStream in, Map<String, String> headers) throws IOException {
+    if ("chunked".equalsIgnoreCase(headers.get("transfer-encoding"))) {
+      return new BodyInput(in, headers, true, 0);
+    }
+    long length = number(headers.get("content-length"));
+    return length < 0 ? in : new BodyInput(in, headers, false, length);
+  }
+
+  /** The number in a header, or -1 when it is missing or not one. */
+  static long number(String value) {
+    try {
+      return value == null ? -1 : Math.max(-1, Long.parseLong(value));
+    } catch (NumberFormatException e) {
+      return -1;
+    }
+  }
+
+  /** Reads a socket, giving up when the deadline passes; the deadline may move meanwhile. */
+  private static final class WatchedInput extends InputStream {
+    private final Socket socket;
+    private final InputStream in;
+    private final LongSupplier deadlineNanos;
+
+    WatchedInput(Socket socket, LongSupplier deadlineNanos) throws IOException {
+      this.socket = socket;
+      this.in = socket.getInputStream();
+      this.deadlineNanos = deadlineNanos;
+    }
+
+    @Override
+    public int read() throws IOException {
+      byte[] one = new byte[1];
+      return read(one, 0, 1) < 0 ? -1 : one[0] & 0xff;
+    }
+
+    @Override
+    public int read(byte[] b, int off, int len) throws IOException {
+      while (true) {
+        long left = TimeUnit.NANOSECONDS.toMillis(deadlineNanos.getAsLong() - System.nanoTime());
+        if (left <= 0) {
+          throw new SocketTimeoutException("the server stopped answering");
+        }
+        socket.setSoTimeout((int) Math.min(left, POLL_MS));
+        try {
+          return in.read(b, off, len);
+        } catch (SocketTimeoutException e) {
+          // look at the deadline again: it moves while an upload makes progress
+        }
+      }
+    }
+  }
+
+  /** A body of a known length, or in chunks; an early end is an error, not the end. */
+  private static final class BodyInput extends InputStream {
+    private final InputStream in;
+    private final Map<String, String> trailers;
+    private final boolean chunked;
+    private long left;
+    private boolean first = true;
+    private boolean ended;
+
+    BodyInput(InputStream in, Map<String, String> trailers, boolean chunked, long length) {
+      this.in = in;
+      this.trailers = trailers;
+      this.chunked = chunked;
+      this.left = length;
+    }
+
+    @Override
+    public int read() throws IOException {
+      if (left == 0 && !ended) {
+        ended = !chunked || !nextChunk();
+      }
+      if (ended) {
+        return -1;
+      }
+      int b = in.read();
+      if (b < 0) {
+        throw new EOFException("the answer was cut short");
+      }
+      left--;
+      return b;
+    }
+
+    private boolean nextChunk() throws IOException {
+      if (!first) {
+        readLine(in);
+      }
+      first = false;
+      String size = readLine(in);
+      if (size == null) {
+        throw new EOFException("the answer was cut short");
+      }
+      try {
+        left = Long.parseLong(size.split(";", 2)[0].trim(), 16);
+      } catch (NumberFormatException e) {
+        throw new IOException("bad chunk", e);
+      }
+      if (left > 0) {
+        return true;
+      }
+      readHeaders(in, trailers);
+      return false;
+    }
+  }
+
+  /** Sends a body in chunks and records whether a failure was the connection's. */
+  private static final class ChunkedOutput extends OutputStream {
+    private final OutputStream out;
+    private final AtomicLong lastProgress;
+    private final FutureTask<Answer> answer;
+    boolean connectionFailed;
+
+    ChunkedOutput(OutputStream out, AtomicLong lastProgress, FutureTask<Answer> answer) {
+      this.out = new BufferedOutputStream(out, BUFFER_SIZE);
+      this.lastProgress = lastProgress;
+      this.answer = answer;
+    }
+
+    void writeHead(byte[] head) throws IOException {
+      send(head, 0, head.length);
+    }
+
+    @Override
+    public void write(int b) throws IOException {
+      write(new byte[] {(byte) b}, 0, 1);
+    }
+
+    @Override
+    public void write(byte[] b, int off, int len) throws IOException {
+      if (len == 0) {
+        return; // an empty chunk would end the body
+      }
+      byte[] size = (Integer.toHexString(len) + "\r\n").getBytes(StandardCharsets.US_ASCII);
+      send(size, 0, size.length);
+      send(b, off, len);
+      send(new byte[] {'\r', '\n'}, 0, 2);
+    }
+
+    void finish() throws IOException {
+      byte[] end = "0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+      send(end, 0, end.length);
+      try {
+        out.flush();
+      } catch (IOException e) {
+        connectionFailed = true;
+        throw e;
+      }
+    }
+
+    private void send(byte[] b, int off, int len) throws IOException {
+      try {
+        if (answer.isDone()) {
+          throw new IOException("the server answered before the upload ended");
+        }
+        out.write(b, off, len);
+        lastProgress.set(System.nanoTime());
+      } catch (IOException e) {
+        connectionFailed = true;
+        throw e;
+      }
+    }
+  }
+}
