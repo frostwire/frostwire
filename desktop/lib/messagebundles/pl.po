@@ -7722,3 +7722,56 @@ msgstr "FrostWire CLI"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
 msgid "Telluride CLI"
 msgstr "Telluride CLI"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "IPFS"
+msgstr "IPFS"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "FrostWire can use an IPFS node you already run, such as IPFS Desktop. It does not install or start one."
+msgstr "FrostWire może używać węzła IPFS, który już masz uruchomiony, na przykład IPFS Desktop. Sam żadnego nie instaluje ani nie uruchamia."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Get IPFS web seeds through my local IPFS gateway"
+msgstr "Pobieraj seedy sieciowe IPFS przez moją lokalną bramę IPFS"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Gateway address:"
+msgstr "Adres bramy:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Use only my gateway, not the public ones, when it has the file"
+msgstr "Używaj tylko mojej bramy, a nie publicznych, gdy ma ten plik"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Add finished downloads to my IPFS node"
+msgstr "Dodawaj ukończone pobierania do mojego węzła IPFS"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Node RPC address:"
+msgstr "Adres RPC węzła:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Everything you add to IPFS becomes public: anyone can find it and download it, and it cannot be taken back. Torrents set to I2P only are never added."
+msgstr "Wszystko, co dodasz do IPFS, staje się publiczne: każdy może to znaleźć i pobrać, i nie da się tego cofnąć. Torrenty ustawione na Tylko I2P nigdy nie są dodawane."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+#, java-format
+msgid "The IPFS address must look like {0}"
+msgstr "Adres IPFS musi wyglądać tak: {0}"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Add to my IPFS node"
+msgstr "Dodaj do mojego węzła IPFS"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Copy IPFS CID"
+msgstr "Kopiuj CID IPFS"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Added to your IPFS node:"
+msgstr "Dodano do Twojego węzła IPFS:"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
+msgstr "Nie udało się dodać do Twojego węzła IPFS. Sprawdź, czy działa, oraz jego adres w Opcje, IPFS:"

@@ -7608,3 +7608,56 @@ msgstr "FrostWire CLI"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
 msgid "Telluride CLI"
 msgstr "Telluride CLI"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "IPFS"
+msgstr "IPFS"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "FrostWire can use an IPFS node you already run, such as IPFS Desktop. It does not install or start one."
+msgstr "FrostWire ใช้โหนด IPFS ที่คุณเปิดใช้งานอยู่แล้วได้ เช่น IPFS Desktop โดยจะไม่ติดตั้งหรือเริ่มโหนดให้"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Get IPFS web seeds through my local IPFS gateway"
+msgstr "รับเว็บซีด IPFS ผ่านเกตเวย์ IPFS ในเครื่องของฉัน"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Gateway address:"
+msgstr "ที่อยู่เกตเวย์:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Use only my gateway, not the public ones, when it has the file"
+msgstr "ใช้เฉพาะเกตเวย์ของฉัน ไม่ใช้เกตเวย์สาธารณะ เมื่อมีไฟล์อยู่แล้ว"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Add finished downloads to my IPFS node"
+msgstr "เพิ่มการดาวน์โหลดที่เสร็จแล้วไปยังโหนด IPFS ของฉัน"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Node RPC address:"
+msgstr "ที่อยู่ RPC ของโหนด:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Everything you add to IPFS becomes public: anyone can find it and download it, and it cannot be taken back. Torrents set to I2P only are never added."
+msgstr "ทุกสิ่งที่คุณเพิ่มใน IPFS จะกลายเป็นสาธารณะ ใครก็ค้นหาและดาวน์โหลดได้ และเรียกคืนไม่ได้ ทอร์เรนต์ที่ตั้งเป็นเฉพาะ I2P จะไม่ถูกเพิ่มเด็ดขาด"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+#, java-format
+msgid "The IPFS address must look like {0}"
+msgstr "ที่อยู่ IPFS ต้องมีรูปแบบเช่น {0}"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Add to my IPFS node"
+msgstr "เพิ่มไปยังโหนด IPFS ของฉัน"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Copy IPFS CID"
+msgstr "คัดลอก IPFS CID"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Added to your IPFS node:"
+msgstr "เพิ่มไปยังโหนด IPFS ของคุณแล้ว:"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
+msgstr "เพิ่มไปยังโหนด IPFS ของคุณไม่ได้ ตรวจสอบว่าโหนดทำงานอยู่และดูที่อยู่ในตัวเลือก, IPFS:"
