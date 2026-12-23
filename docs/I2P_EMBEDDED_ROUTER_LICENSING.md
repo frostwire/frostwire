@@ -58,6 +58,17 @@ the installer, GMP/jbigi (GPL v2 / LGPL v3 natives, only in `jbigi.jar`, which w
   `UPnP.java` header when bumping the I2P version, and update `NOTICES.txt` of both apps (their
   `OpenSourceNoticesTest` fails until the version there matches). Last done for 2.14.1 on 2026-12-21: the only
   changes in the code we ship are ML-KEM and the MiniDNS and json-simple versions.
+- **Local shutdown-race patch (`tools/i2p-router-patch/`, GitHub #1730):** For I2P 2.14.1, FrostWire
+  compiles and overlays five modified router source files (`RouterContext`, `ECIESAEADEngine`,
+  `Elg2KeyFactory`, `X25519KeyFactory`, `MLKEMKeyFactory`) into `i2p-router-relocated.jar` at build
+  time (`tools/build-scripts/relocate-i2p-bouncycastle.gradle`) so key-precalc worker threads honor
+  shutdown before `run()` entry, terminate before `FortunaRandomSource.shutdown()`, and are never
+  lazily spawned during `Router.shutdown2()`. All five files are **Public Domain** under I2P's
+  `LICENSE.txt` (`Router (router.jar)` — none is in the third-party exception list), so modifying and
+  redistributing them imposes no additional license restrictions beyond I2P's `NO WARRANTY` disclaimer;
+  FrostWire discloses the local modification in both apps' `NOTICES.txt` and ships the patched Java
+  sources in its GPL v3 repository. The build script fails if `net.i2p:router` is bumped away from
+  `2.14.1` so the patch is checked against upstream and removed once fixed.
 
 ## What was not verified
 

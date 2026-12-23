@@ -7,21 +7,26 @@
 
 // Shared by desktop/build.gradle and android/build.gradle.
 //
-// Why: since I2P 2.14.1, net.i2p:router bundles 64 unsigned org.bouncycastle.{crypto,pqc,util}
-// classes (BouncyCastle's ML-KEM, used by net.i2p.router.crypto.pqc.MLKEM). We also depend on the
-// signed bcprov/bcpkix jars, so on the desktop the JVM throws "signer information does not match"
-// (SecurityException) and on Android checkPlus1ReleaseDuplicateClasses fails. bcprov 1.87 cannot
-// replace the bundled copy (it has no pqc/crypto/mlkem, BC moved it), so the router jar is rewritten
-// into build/i2p-router-relocated/ with org.bouncycastle.* -> net.i2p.shaded.org.bouncycastle.*
-// (classes and every reference to them), then used instead of the Maven router jar.
+// Does two things when preparing build/i2p-router-relocated/i2p-router-relocated.jar from the
+// Maven net.i2p:router jar:
+//
+// 1. Relocates bundled BouncyCastle: since I2P 2.14.1, net.i2p:router bundles 64 unsigned
+//    org.bouncycastle.{crypto,pqc,util} classes (BouncyCastle's ML-KEM, used by
+//    net.i2p.router.crypto.pqc.MLKEM). We also depend on the signed bcprov/bcpkix jars, so on the
+//    desktop the JVM throws "signer information does not match" (SecurityException) and on Android
+//    checkPlus1ReleaseDuplicateClasses fails. bcprov 1.87 cannot replace the bundled copy (it has
+//    no pqc/crypto/mlkem, BC moved it), so org.bouncycastle.* is rewritten to
+//    net.i2p.shaded.org.bouncycastle.* (classes and every reference to them).
+//
+// 2. Applies FrostWire's temporary I2P 2.14.1 shutdown-race patch (tools/i2p-router-patch/,
+//    GitHub #1730): compiles five modified public-domain I2P 2.14.1 router sources at Java 17
+//    level against the pinned Maven jars and replaces the originals (and their inner classes) in
+//    i2p-router-relocated.jar with zero duplicates. Fails the build if net.i2p:router is not
+//    2.14.1 so the patch is checked and deleted once upstream releases the fix.
 //
 // Usage in the build file: apply this script, declare
 //     i2pRouterRaw 'net.i2p:router:<version>'
 // in dependencies {} and add `implementation i2pRouterRelocated`.
-//
-// Fails the build when a future router jar changes layout: unbundled org.bouncycastle references
-// (which must stay pointing at the signed jars) are reported, the output must hold no
-// org/bouncycastle entry and no unshaded org/bouncycastle or org.bouncycastle string in any class.
 
 buildscript {
     repositories { mavenCentral() }
@@ -36,29 +41,109 @@ import java.util.jar.JarEntry
 import java.util.jar.JarFile
 import java.util.jar.JarOutputStream
 
+final String EXPECTED_I2P_ROUTER_VERSION = '2.14.1'
+final List<String> PATCHED_CLASS_PREFIXES = [
+    'net/i2p/router/RouterContext',
+    'net/i2p/router/crypto/ratchet/Elg2KeyFactory',
+    'net/i2p/router/crypto/ratchet/ECIESAEADEngine',
+    'net/i2p/router/transport/crypto/X25519KeyFactory',
+    'net/i2p/router/crypto/pqc/MLKEMKeyFactory',
+]
+
 configurations {
     i2pRouterRaw { transitive = false; canBeConsumed = false }
+    // Transitive view of i2pRouterRaw (router + core i2p) used only to compile the local patch
+    // overlay against the pinned Maven jars without creating a circular dependency.
+    i2pRouterPatchCompileClasspath {
+        extendsFrom i2pRouterRaw
+        transitive = true
+        canBeConsumed = false
+    }
 }
 
+def verifyPinnedI2pRouterVersion = { Configuration routerCfg ->
+    def resolved = routerCfg.resolvedConfiguration.resolvedArtifacts
+    if (resolved.size() != 1) {
+        throw new GradleException("i2pRouterRaw must resolve to exactly one router jar, got ${resolved}")
+    }
+    def actualVersion = resolved.first().moduleVersion.id.version
+    if (actualVersion != EXPECTED_I2P_ROUTER_VERSION) {
+        throw new GradleException(
+                "Local I2P shutdown patch (tools/i2p-router-patch/) is pinned to " +
+                "net.i2p:router:${EXPECTED_I2P_ROUTER_VERSION}, but the build resolved " +
+                "${actualVersion}. Check whether I2P ${actualVersion} already fixes the " +
+                "Elg2KeyFactory / X25519KeyFactory / MLKEMKeyFactory / ECIESAEADEngine / " +
+                "RouterContext shutdown race (GitHub #1730); if so, delete tools/i2p-router-patch/ " +
+                "and remove the patch overlay from tools/build-scripts/relocate-i2p-bouncycastle.gradle.")
+    }
+}
+
+def i2pPatchSourceDir = file("${projectDir}/../tools/i2p-router-patch/src")
+def i2pPatchClassesDir = layout.buildDirectory.dir('i2p-router-patch-classes')
 def i2pRelocatedJar = layout.buildDirectory.file('i2p-router-relocated/i2p-router-relocated.jar')
+
+def compileI2pRouterPatch = tasks.register('compileI2pRouterPatch', JavaCompile) {
+    group = 'build'
+    description = 'Compiles local I2P 2.14.1 shutdown-fix sources at Java 17 level (tools/i2p-router-patch/)'
+    source = fileTree(i2pPatchSourceDir) { include '**/*.java' }
+    classpath = configurations.i2pRouterPatchCompileClasspath
+    destinationDirectory.set(i2pPatchClassesDir)
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+    options.encoding = 'UTF-8'
+    options.release.set(17)
+    inputs.property('expectedI2pRouterVersion', EXPECTED_I2P_ROUTER_VERSION)
+    doFirst {
+        verifyPinnedI2pRouterVersion(configurations.i2pRouterRaw)
+    }
+}
+
+// Upstream I2P 2.14.1 sources emit rawtypes/deprecation warnings under the project's
+// -Xlint:all -Werror rule; keep project lint strict while compiling the upstream overlay cleanly.
+project.afterEvaluate {
+    compileI2pRouterPatch.configure {
+        options.compilerArgs.removeAll { it == '-Werror' || it.startsWith('-Xlint') }
+        options.compilerArgs.add('-Xlint:none')
+    }
+}
 
 def relocateTask = tasks.register('relocateI2pRouterBouncyCastle') {
     group = 'build'
-    description = 'Relocates the BouncyCastle classes bundled in the I2P router jar (see script header)'
+    description = 'Relocates bundled BouncyCastle and applies the local I2P 2.14.1 shutdown patch'
+    dependsOn(compileI2pRouterPatch)
     inputs.files(configurations.i2pRouterRaw)
+    inputs.dir(i2pPatchClassesDir)
+    inputs.property('expectedI2pRouterVersion', EXPECTED_I2P_ROUTER_VERSION)
     outputs.file(i2pRelocatedJar)
     doLast {
         final String FROM = 'org/bouncycastle/'
         final String TO = 'net/i2p/shaded/org/bouncycastle/'
+        verifyPinnedI2pRouterVersion(configurations.i2pRouterRaw)
         def jars = configurations.i2pRouterRaw.files
         if (jars.size() != 1) {
             throw new GradleException("i2pRouterRaw must resolve to exactly one router jar, got ${jars}")
         }
+        def patchRoot = i2pPatchClassesDir.get().asFile
+        def patchedClasses = new TreeMap<String, byte[]>()
+        fileTree(patchRoot) { include '**/*.class' }.visit { details ->
+            if (!details.isDirectory()) {
+                String entryName = details.relativePath.pathString.replace(File.separatorChar, '/' as char)
+                patchedClasses[entryName] = details.file.bytes
+            }
+        }
+        PATCHED_CLASS_PREFIXES.each { String prefix ->
+            String classEntry = prefix + '.class'
+            if (!patchedClasses.containsKey(classEntry)) {
+                throw new GradleException("Expected compiled patch class ${classEntry} missing in ${patchRoot}")
+            }
+        }
+
         def out = i2pRelocatedJar.get().asFile
         out.parentFile.mkdirs()
         def jar = new JarFile(jars.first())
         try {
             def bundled = new HashSet<String>()
+            def replacedOriginals = new HashSet<String>()
             jar.entries().each { e ->
                 if (e.name.startsWith(FROM)) {
                     if (!e.isDirectory() && !e.name.endsWith('.class')) {
@@ -66,10 +151,19 @@ def relocateTask = tasks.register('relocateI2pRouterBouncyCastle') {
                     }
                     if (e.name.endsWith('.class')) bundled << e.name.substring(0, e.name.length() - 6)
                 }
+                if (PATCHED_CLASS_PREFIXES.any { String p -> e.name == (p + '.class') }) {
+                    replacedOriginals << e.name
+                }
             }
             if (bundled.isEmpty()) {
                 throw new GradleException('The I2P router jar no longer bundles BouncyCastle: drop ' +
                         'relocate-i2p-bouncycastle.gradle and use the plain Maven jar')
+            }
+            PATCHED_CLASS_PREFIXES.each { String prefix ->
+                String classEntry = prefix + '.class'
+                if (!replacedOriginals.contains(classEntry)) {
+                    throw new GradleException("Raw router jar does not contain ${classEntry} to replace")
+                }
             }
             def unresolved = new TreeSet<String>()
             def remapper = new Remapper() {
@@ -82,25 +176,52 @@ def relocateTask = tasks.register('relocateI2pRouterBouncyCastle') {
                 }
             }
             def problems = new TreeSet<String>()
+            def written = new HashSet<String>()
+            def writeClassBytes = { JarOutputStream jos, String name, byte[] bytes ->
+                if (!written.add(name)) {
+                    throw new GradleException("Duplicate entry ${name} while building ${out}")
+                }
+                def cw = new ClassWriter(0)
+                new ClassReader(bytes).accept(new ClassRemapper(cw, remapper), 0)
+                byte[] remapped = cw.toByteArray()
+                def text = new String(remapped, 'ISO-8859-1')
+                if (text =~ /(?<!shaded[\/.])org[\/.]bouncycastle/) {
+                    problems << name
+                }
+                jos.putNextEntry(new JarEntry(name))
+                jos.write(remapped)
+                jos.closeEntry()
+            }
             out.withOutputStream { os ->
                 def jos = new JarOutputStream(os)
                 jar.entries().each { e ->
-                    String name = e.name.startsWith(FROM) ? TO + e.name.substring(FROM.length()) : e.name
-                    jos.putNextEntry(new JarEntry(name))
-                    if (!e.isDirectory()) {
-                        byte[] bytes = jar.getInputStream(e).bytes
-                        if (name.endsWith('.class')) {
-                            def cw = new ClassWriter(0)
-                            new ClassReader(bytes).accept(new ClassRemapper(cw, remapper), 0)
-                            bytes = cw.toByteArray()
-                            def text = new String(bytes, 'ISO-8859-1')
-                            if (text =~ /(?<!shaded[\/.])org[\/.]bouncycastle/) {
-                                problems << name
-                            }
-                        }
-                        jos.write(bytes)
+                    if (PATCHED_CLASS_PREFIXES.any { String p ->
+                        e.name == (p + '.class') || e.name.startsWith(p + '$')
+                    }) {
+                        return
                     }
-                    jos.closeEntry()
+                    String name = e.name.startsWith(FROM) ? TO + e.name.substring(FROM.length()) : e.name
+                    if (e.isDirectory()) {
+                        if (written.add(name)) {
+                            jos.putNextEntry(new JarEntry(name))
+                            jos.closeEntry()
+                        }
+                        return
+                    }
+                    byte[] bytes = jar.getInputStream(e).bytes
+                    if (name.endsWith('.class')) {
+                        writeClassBytes(jos, name, bytes)
+                    } else {
+                        if (!written.add(name)) {
+                            throw new GradleException("Duplicate entry ${name} while building ${out}")
+                        }
+                        jos.putNextEntry(new JarEntry(name))
+                        jos.write(bytes)
+                        jos.closeEntry()
+                    }
+                }
+                patchedClasses.each { entryName, bytes ->
+                    writeClassBytes(jos, entryName, bytes)
                 }
                 jos.close()
             }
@@ -112,8 +233,19 @@ def relocateTask = tasks.register('relocateI2pRouterBouncyCastle') {
                         "classes ${unresolved}; classes still mentioning org.bouncycastle: ${problems}")
             }
             new JarFile(out).withCloseable { check ->
-                if (check.entries().any { it.name.startsWith(FROM) }) {
-                    throw new GradleException('Relocated router jar still has org/bouncycastle entries')
+                def seen = new HashSet<String>()
+                check.entries().each { e ->
+                    if (!seen.add(e.name)) {
+                        throw new GradleException("Duplicate entry ${e.name} in ${out}")
+                    }
+                    if (e.name.startsWith(FROM)) {
+                        throw new GradleException('Relocated router jar still has org/bouncycastle entries')
+                    }
+                }
+                patchedClasses.keySet().each { entryName ->
+                    if (!seen.contains(entryName)) {
+                        throw new GradleException("Patched class ${entryName} missing from ${out}")
+                    }
                 }
             }
         } finally {

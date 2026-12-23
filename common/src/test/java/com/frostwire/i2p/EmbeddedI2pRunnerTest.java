@@ -169,17 +169,33 @@ class EmbeddedI2pRunnerTest {
    */
   @Test
   void stopSamBridgeClosesListenerSocketAndReleasesPort(@TempDir File dir) throws Exception {
+    String[] i2pDirKeys = {
+      "i2p.dir.base",
+      "i2p.dir.config",
+      "i2p.dir.router",
+      "i2p.dir.pid",
+      "i2p.dir.log",
+      "i2p.dir.app"
+    };
+    java.util.Map<String, String> previousDirs = new java.util.HashMap<>();
+    String absDir = dir.getAbsolutePath();
+    for (String key : i2pDirKeys) {
+      previousDirs.put(key, System.getProperty(key));
+      System.setProperty(key, absDir);
+    }
     int port = EmbeddedI2pRunner.pickFreePort();
     Properties i2cp = new Properties();
     i2cp.setProperty("i2cp.tcp.host", "127.0.0.1");
     i2cp.setProperty("i2cp.tcp.port", Integer.toString(EmbeddedI2pRunner.pickFreePort()));
-    net.i2p.sam.SAMBridge bridge =
-        new net.i2p.sam.SAMBridge(
-            "127.0.0.1", port, false, i2cp, new File(dir, "sam.keys").getPath(), dir);
-    Thread bridgeThread = new Thread(bridge, "I2P-SAM-test");
-    bridgeThread.setDaemon(true);
-    bridgeThread.start();
+    net.i2p.sam.SAMBridge bridge = null;
+    Thread bridgeThread = null;
     try {
+      bridge =
+          new net.i2p.sam.SAMBridge(
+              "127.0.0.1", port, false, i2cp, new File(dir, "sam.keys").getPath(), dir);
+      bridgeThread = new Thread(bridge, "I2P-SAM-test");
+      bridgeThread.setDaemon(true);
+      bridgeThread.start();
       // Wait for SAMBridge.run() to reach RUNNING and answer a SAM HELLO, proving it is blocked
       // inside accept() rather than merely bound in the constructor.
       long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
@@ -209,6 +225,13 @@ class EmbeddedI2pRunnerTest {
       EmbeddedI2pRunner.requireFreePort(port, "SAM bridge");
     } finally {
       EmbeddedI2pRunner.stopSamBridge(bridge, bridgeThread);
+      for (java.util.Map.Entry<String, String> entry : previousDirs.entrySet()) {
+        if (entry.getValue() == null) {
+          System.clearProperty(entry.getKey());
+        } else {
+          System.setProperty(entry.getKey(), entry.getValue());
+        }
+      }
     }
   }
 
