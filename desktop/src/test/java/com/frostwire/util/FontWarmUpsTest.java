@@ -52,6 +52,14 @@ class FontWarmUpsTest {
   }
 
   @Test
+  void transferDetailTitlesUseFixedSizeEvenWithACustomLabelFont() {
+    UIDefaults defaults = defaults();
+    Font label = new Font(Font.SERIF, Font.PLAIN, 14);
+    defaults.put("Label.font", label);
+    assertTrue(FontWarmUps.derivedUiFonts(defaults).contains(label.deriveFont(Font.BOLD, 15f)));
+  }
+
+  @Test
   void platformFontSizesHaveTheDialogTitlesAndLanguagePicker() {
     List<Font> fonts = FontWarmUps.platformFontSizes();
     assertTrue(fonts.contains(PlatformFonts.dialog(Font.BOLD, 18)), "PartialFilesDialog title");

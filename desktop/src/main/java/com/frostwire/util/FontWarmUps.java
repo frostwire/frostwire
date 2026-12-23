@@ -90,6 +90,12 @@ public final class FontWarmUps {
    */
   static Set<Font> derivedUiFonts(UIDefaults defaults) {
     Set<Font> fonts = new LinkedHashSet<>();
+    // TransferDetailGeneral measures the torrent name and transfer rates at a fixed 15 pt
+    // when SizeStableLabel revalidates, regardless of the skin's label size.
+    Font label = defaults.getFont("Label.font");
+    if (label != null) {
+      fonts.add(label.deriveFont(Font.BOLD, 15f));
+    }
     for (Font base : uiFonts(defaults)) {
       for (int style : DERIVED_STYLES) {
         fonts.add(base.deriveFont(style));
