@@ -447,10 +447,13 @@ final class PlaybackQueue {
   static MediaItem mediaItemOf(long audioId) {
     return new MediaItem.Builder()
         .setMediaId(Long.toString(audioId))
-        .setUri(
-            MusicPlaybackService.MultiPlayer.resolveUri(
-                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI + "/" + audioId))
+        .setUri(uriOf(audioId))
         .build();
+  }
+
+  private static Uri uriOf(long audioId) {
+    return MusicPlaybackService.MultiPlayer.resolveUri(
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI + "/" + audioId);
   }
 
   /** The audio id a MediaItem stands for, or -1 when it isn't a MediaStore song. */
@@ -555,9 +558,23 @@ final class PlaybackQueue {
     }
   }
 
-  /** A window keeps only one song without an audio id, and controllers may have added more. */
+  /**
+   * A window keeps audio ids and one song without, but controllers may have added more of those, or
+   * songs whose media id is a number of their own.
+   */
   private boolean canTakeOver() {
-    return Arrays.stream(snapshot.ids).filter(id -> id == -1).count() <= 1;
+    int files = 0;
+    for (int i = 0; i < player.getMediaItemCount(); i++) {
+      final MediaItem item = player.getMediaItemAt(i);
+      final long id = audioIdOf(item);
+      if (id == -1) {
+        files++;
+      } else if (item.localConfiguration == null
+          || !item.localConfiguration.uri.equals(uriOf(id))) {
+        return false;
+      }
+    }
+    return files <= 1;
   }
 
   private QueueWindow newWindow(long[] ids, @Nullable int[] order) {

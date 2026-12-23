@@ -953,6 +953,43 @@ public class PlaybackQueueWindowTest {
     assertControllerAgrees(rig);
   }
 
+  /** Another app's media ids can be numbers too, but not MediaStore's. */
+  @Test
+  public void aFileWithANumberAsItsMediaIdStaysThatFileInALongQueue() {
+    final Rig rig = longQueue(3, 0);
+    final MediaItem file = file("a.mp3").buildUpon().setMediaId("12345").build();
+    rig.controller().setMediaItems(List.of(file, PlaybackQueue.mediaItemOf(7)));
+    rig.settle();
+
+    rig.queue.add(LongStream.range(0, 20).toArray(), false);
+    rig.queue.seekTo(15);
+    rig.settle();
+    rig.queue.seekTo(0);
+    rig.settle();
+
+    assertEquals(22, rig.queue.snapshot().size());
+    assertEquals(
+        file.localConfiguration.uri, rig.player.getCurrentMediaItem().localConfiguration.uri);
+    assertControllerAgrees(rig);
+  }
+
+  /** Media3 makes -1 of some queue ids that legacy controllers send. */
+  @Test
+  public void aSeekToANegativeIndexDoesNothing() {
+    for (int size : new int[] {MAX_PLAYLIST, 20}) {
+      final Rig rig = longQueue(size, 5);
+      rig.events.clear();
+
+      rig.queue.sessionPlayer().seekTo(C.INDEX_UNSET, 0);
+      rig.queue.sessionPlayer().seekToDefaultPosition(C.INDEX_UNSET);
+      assertControllerAgrees(rig);
+
+      assertEquals(5, rig.queueIndex());
+      assertEquals(List.of(), rig.events);
+      tearDown();
+    }
+  }
+
   @Test
   public void aShorterReplacementThatKeepsThePositionStartsAtItsFirstSong() {
     final Rig rig = longQueue(MAX_PLAYLIST, 5);

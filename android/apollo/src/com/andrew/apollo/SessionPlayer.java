@@ -179,7 +179,8 @@ final class SessionPlayer extends ForwardingPlayer {
       return;
     }
     final int[] playlist = seen();
-    if (mediaItemIndex < playlist.length) {
+    // Media3 makes -1 of some queue ids of legacy controllers; ExoPlayer ignores it too.
+    if (mediaItemIndex >= 0 && mediaItemIndex < playlist.length) {
       queue.seekTo(playlist[mediaItemIndex], positionMs);
     }
   }
