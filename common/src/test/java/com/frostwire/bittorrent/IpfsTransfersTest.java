@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.ipfs.FakeNodes;
 import com.frostwire.ipfs.IpfsAddress;
 import com.frostwire.jlibtorrent.AddTorrentParams;
+import com.frostwire.jlibtorrent.AlertListener;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.SessionManager;
 import com.frostwire.jlibtorrent.SettingsPack;
@@ -23,6 +24,8 @@ import com.frostwire.jlibtorrent.TorrentBuilder;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.Vectors;
+import com.frostwire.jlibtorrent.alerts.Alert;
+import com.frostwire.jlibtorrent.alerts.AlertType;
 import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.frostwire.util.UrlUtils;
 import com.sun.net.httpserver.HttpExchange;
@@ -37,6 +40,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -63,6 +67,9 @@ class IpfsTransfersTest {
 
   /** Runs when the gateway is asked for one byte, before it answers. */
   private volatile Runnable onProbe = () -> {};
+
+  /** Runs when the node starts to get files. */
+  private volatile Runnable onUpload = () -> {};
 
   /** Whether the gateway only answers that it has the files, so the download stays unfinished. */
   private volatile boolean onlyProbes;
@@ -117,6 +124,7 @@ class IpfsTransfersTest {
   private void answer(HttpExchange exchange) throws IOException {
     String path = exchange.getRequestURI().getPath();
     if (path.equals("/api/v0/add")) {
+      onUpload.run();
       uploaded = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.ISO_8859_1);
       String root = uploaded.replaceFirst("(?s).*?filename=\"([^\"%]*).*", "$1");
       exchange.sendResponseHeaders(200, 0);
@@ -255,6 +263,35 @@ class IpfsTransfersTest {
     transfers.finished(finished);
     settle(dl); // by hand it is added again
     assertEquals(uploads + 1, uploads());
+  }
+
+  @Test
+  void whatLibtorrentHasInMemoryIsOnTheDiskBeforeTheUpload() throws Exception {
+    settings.node = node.address();
+    BTDownload dl = complete(album("flushed"));
+    addByHand(dl); // whatever libtorrent flushes on its own when a torrent finishes is over
+    AtomicInteger flushes = new AtomicInteger();
+    AtomicInteger beforeTheUpload = new AtomicInteger();
+    onUpload = () -> beforeTheUpload.set(flushes.get());
+    AlertListener listener =
+        new AlertListener() {
+          @Override
+          public int[] types() {
+            return new int[] {AlertType.CACHE_FLUSHED.swig()};
+          }
+
+          @Override
+          public void alert(Alert<?> alert) {
+            flushes.incrementAndGet();
+          }
+        };
+    local.engine.addListener(listener);
+    try {
+      assertEquals(CID, addByHand(dl));
+    } finally {
+      local.engine.removeListener(listener);
+    }
+    assertEquals(1, beforeTheUpload.get());
   }
 
   private static boolean same(Path one, Path other) {
@@ -509,26 +546,30 @@ class IpfsTransfersTest {
   @Test
   void whatChangesDuringAProbeStopsTheNextOnesAndTheChange() throws Exception {
     onlyProbes = true;
-    TorrentInfo ti =
-        album("probed", "http://127.0.0.1:9/ipfs/" + CID, "http://127.0.0.1:9/ipfs/" + CID + "/x");
-    BTDownload dl = download(ti, null);
-    Set<String> before = seedsOf(dl);
-    List<Runnable> changes =
+    String first = "http://127.0.0.1:9/ipfs/" + CID;
+    List<BTDownload> torrents =
         List.of(
-            () -> settings.gateway = null,
-            () -> settings.gateway = IpfsAddress.parse("127.0.0.1:9"),
-            () -> settings.onlyLocal = true,
-            () -> settings.allowed = false,
-            () -> dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
+            download(album("onecontent", first), null),
+            download(album("twocontents", first, first + "/x"), null));
     int asked = 0;
-    for (Runnable change : changes) {
-      settings.gateway = node.address();
-      settings.onlyLocal = false;
-      settings.allowed = true;
-      onProbe = change;
-      updateNow(dl);
-      assertEquals(++asked, node.requests.size(), "one probe and no more: " + node.requests);
-      assertEquals(before, seedsOf(dl));
+    for (BTDownload dl : torrents) {
+      Set<String> before = seedsOf(dl);
+      List<Runnable> changes =
+          List.of(
+              () -> settings.gateway = null,
+              () -> settings.gateway = IpfsAddress.parse("127.0.0.1:9"),
+              () -> settings.onlyLocal = true,
+              () -> settings.allowed = false,
+              () -> dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
+      for (Runnable change : changes) {
+        settings.gateway = node.address();
+        settings.onlyLocal = false;
+        settings.allowed = true;
+        onProbe = change;
+        updateNow(dl);
+        assertEquals(++asked, node.requests.size(), "one probe and no more: " + node.requests);
+        assertEquals(before, seedsOf(dl));
+      }
     }
   }
 

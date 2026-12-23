@@ -317,22 +317,26 @@ class IpfsNodeTest {
     }
   }
 
-  /** An upload that must fail before the node hears of it. */
-  private void refusedAtOnce(IpfsNode.Source source, BooleanSupplier allowed) throws Exception {
-    try (FakeNodes.Http server = new FakeNodes.Http(exchange -> answer(exchange, 200, ""))) {
-      assertThrows(
-          IOException.class, () -> node(server.address(), 20_000).add(List.of(source), allowed));
-      assertEquals(List.of(), server.requests);
+  /** An upload that must fail before connecting: nobody listens, which would be another error. */
+  private static void refusedAtOnce(IpfsNode.Source source, BooleanSupplier allowed, String reason)
+      throws Exception {
+    IpfsAddress nobody;
+    try (FakeNodes.Http closed = new FakeNodes.Http(exchange -> {})) {
+      nobody = closed.address();
     }
+    IOException e =
+        assertThrows(IOException.class, () -> node(nobody, 20_000).add(List.of(source), allowed));
+    assertTrue(e.toString().contains(reason), e.toString());
   }
 
   @Test
   void whatIsNotTheTorrentsFileIsNeverMentionedToTheNode() throws Exception {
     IpfsNode.Source file = source("a.txt", "hello");
-    refusedAtOnce(new IpfsNode.Source("a.txt", file.file(), 6), () -> true);
-    refusedAtOnce(new IpfsNode.Source("a.txt", file.file(), 4), () -> true);
-    refusedAtOnce(new IpfsNode.Source("a.txt", dir.resolve("gone").toFile(), 6), () -> true);
-    refusedAtOnce(file, () -> false);
+    refusedAtOnce(new IpfsNode.Source("a.txt", file.file(), 6), () -> true, "has 5 bytes, not 6");
+    refusedAtOnce(new IpfsNode.Source("a.txt", file.file(), 4), () -> true, "has 5 bytes, not 4");
+    refusedAtOnce(
+        new IpfsNode.Source("a.txt", dir.resolve("gone").toFile(), 6), () -> true, "NoSuchFile");
+    refusedAtOnce(file, () -> false, "no longer allowed");
   }
 
   @Test
@@ -344,13 +348,13 @@ class IpfsNodeTest {
             file,
             () -> {
               try {
-                Files.writeString(file.file().toPath(), "a longer SECRET");
+                Files.writeString(file.file().toPath(), "SECRET and longer");
               } catch (IOException e) {
                 throw new UncheckedIOException(e);
               }
               return true;
             });
-    assertFalse(got.contains("SECRET"), got);
+    assertFalse(got.contains("SECRE"), "not even its first bytes: " + got);
   }
 
   @Test
@@ -435,6 +439,7 @@ class IpfsNodeTest {
   }
 
   @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   void aNodeThatStopsReadingEndsTheUploadWhateverItSays() throws Exception {
     IpfsNode.Source big = source("a.txt", "y".repeat(20_000_000));
     // An answer that isn't one, after which nobody listens and nobody would time out
