@@ -48,6 +48,8 @@ All five files are **Public Domain** under I2P's `LICENSE.txt` (`Router (router.
 
 ## Retirement
 
+Reported upstream as https://github.com/i2p/i2p.i2p/issues/345.
+
 `tools/build-scripts/relocate-i2p-bouncycastle.gradle` fails the build whenever
 `net.i2p:router` is not `2.14.1`. When upgrading I2P, check whether the new
 upstream release fixes these five classes; if so, delete this directory and
