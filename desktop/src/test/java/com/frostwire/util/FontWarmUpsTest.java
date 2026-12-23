@@ -10,14 +10,19 @@ package com.frostwire.util;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.gui.theme.PlatformFonts;
 import java.awt.Font;
+import java.awt.RenderingHints;
+import java.awt.font.TextLayout;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import javax.swing.UIDefaults;
 import org.junit.jupiter.api.Test;
@@ -95,14 +100,82 @@ class FontWarmUpsTest {
   }
 
   @Test
+  void grayscaleTextHintsOverridesLcdAndPreservesOtherHintsButSkipsAlreadyGrayscale() {
+    Map<Object, Object> lcd =
+        Map.of(
+            RenderingHints.KEY_TEXT_ANTIALIASING,
+            RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB,
+            RenderingHints.KEY_FRACTIONALMETRICS,
+            RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+    Map<Object, Object> result = FontWarmUps.grayscaleTextHints(lcd);
+    assertNotNull(result);
+    assertEquals(
+        RenderingHints.VALUE_TEXT_ANTIALIAS_ON, result.get(RenderingHints.KEY_TEXT_ANTIALIASING));
+    assertEquals(
+        RenderingHints.VALUE_FRACTIONALMETRICS_ON,
+        result.get(RenderingHints.KEY_FRACTIONALMETRICS));
+
+    Map<Object, Object> fromNull = FontWarmUps.grayscaleTextHints(null);
+    assertNotNull(fromNull);
+    assertEquals(
+        RenderingHints.VALUE_TEXT_ANTIALIAS_ON, fromNull.get(RenderingHints.KEY_TEXT_ANTIALIASING));
+
+    assertNull(
+        FontWarmUps.grayscaleTextHints(
+            Map.of(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)));
+  }
+
+  @Test
+  void rasterizeGrayscaleTableFontRunsOnlyWhenTableFontExistsAndHintDiffers() {
+    Map<Object, Object> lcd =
+        Map.of(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+    Map<Object, Object> gray =
+        Map.of(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+    assertTrue(FontWarmUps.rasterizeGrayscaleTableFont(defaults(), lcd));
+    assertTrue(FontWarmUps.rasterizeGrayscaleTableFont(defaults(), null));
+    assertFalse(FontWarmUps.rasterizeGrayscaleTableFont(defaults(), gray));
+    assertFalse(FontWarmUps.rasterizeGrayscaleTableFont(new UIDefaults(), lcd));
+  }
+
+  @Test
+  void suggestionFontMatchesAutoCompleteListSelection() {
+    UIDefaults defaults = defaults();
+    Font listFont = new Font(Font.SANS_SERIF, Font.PLAIN, 15);
+    defaults.put("List.font", listFont);
+
+    assertEquals(PlatformFonts.dialog(Font.PLAIN, 12), FontWarmUps.suggestionFont(defaults, true));
+    assertEquals(listFont, FontWarmUps.suggestionFont(defaults, false));
+    assertEquals(
+        PlatformFonts.dialog(Font.PLAIN, 12), FontWarmUps.suggestionFont(new UIDefaults(), false));
+  }
+
+  @Test
+  void warmUpSuggestionLayoutBuildsPlainAndBoldTextLayout() {
+    TextLayout layout = FontWarmUps.warmUpSuggestionLayout(PlatformFonts.dialog(Font.PLAIN, 12));
+    assertNotNull(layout);
+    assertEquals(FontWarmUps.SUGGESTION_LAYOUT_SAMPLE.length(), layout.getCharacterCount());
+    assertTrue(layout.getAdvance() > 0f);
+  }
+
+  @Test
   void jdkWarmUpRunsTheFontWarmUps() throws Exception {
     String source = Files.readString(Path.of("src/main/java/com/frostwire/util/JdkWarmUp.java"));
     assertTrue(source.contains("FontWarmUps.loadDerivedFaces("), "derived faces before the splash");
     assertTrue(source.contains("FontWarmUps.rasterizeVariants("), "variant strikes");
     assertTrue(source.contains("FontWarmUps.warmUpLanguageNames("), "wizard language names");
     assertTrue(source.contains("FontWarmUps.warmUpClipping("), "clipping in the font sweep");
+    assertTrue(
+        source.contains("FontWarmUps.rasterizeGrayscaleTableFont("),
+        "grayscale Table.font for direct-Graphics renderers inside LimeJTable");
     int sweep = source.indexOf("private static void sweepFallbackFonts()");
     assertTrue(
         source.indexOf("FontWarmUps.warmUpClipping(") > sweep, "clipping stays in the sweep");
+    int lite = source.indexOf("private static void sweepFallbackFontsLite()");
+    int readFontList = source.indexOf("readInstalledFontList();", lite);
+    int suggestionLayout = source.indexOf("FontWarmUps.warmUpSuggestionLayout(", lite);
+    assertTrue(
+        suggestionLayout > readFontList && readFontList > lite,
+        "Lite shapes a plain+bold suggestion layout after the existing Lite steps");
   }
 }

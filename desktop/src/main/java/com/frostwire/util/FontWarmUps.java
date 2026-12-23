@@ -12,13 +12,16 @@ import com.limegroup.gnutella.gui.LanguageUtils;
 import com.limegroup.gnutella.settings.ApplicationSettings;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.LineBreakMeasurer;
+import java.awt.font.TextAttribute;
 import java.awt.font.TextLayout;
 import java.awt.image.BufferedImage;
 import java.text.AttributedString;
 import java.text.BreakIterator;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +46,9 @@ final class FontWarmUps {
           + new String(Character.toChars(0x20000))
           + " "
           + new String(Character.toChars(0x1D538));
+
+  /** Short sample for pre-shaping the autocomplete list's plain and bold runs via HBShaper. */
+  static final String SUGGESTION_LAYOUT_SAMPLE = "FrostWire";
 
   /** What the app derives from a UI font: bold (captions, matches), italic, and both. */
   static final int[] DERIVED_STYLES = {Font.BOLD, Font.ITALIC, Font.BOLD | Font.ITALIC};
@@ -130,6 +136,69 @@ final class FontWarmUps {
       JdkWarmUp.rasterizeGlyphs(font, desktopHints, JdkWarmUp.GLYPH_SAMPLE);
     }
     return fonts.size();
+  }
+
+  /**
+   * Returns a copy of {@code desktopHints} requesting grayscale text antialiasing ({@link
+   * RenderingHints#VALUE_TEXT_ANTIALIAS_ON}), or {@code null} when {@code desktopHints} already
+   * uses that hint. {@code LimeJTable.paint()} forces this hint on {@code Graphics}, which only
+   * renderers calling {@code g.getFontMetrics()} directly see (such as {@code
+   * TransferStatusRenderer} and {@code ProgressBarRenderer}), not {@code SynthLabelUI} / {@code
+   * SwingUtilities2} paths.
+   */
+  static Map<Object, Object> grayscaleTextHints(Map<?, ?> desktopHints) {
+    if (desktopHints != null
+        && RenderingHints.VALUE_TEXT_ANTIALIAS_ON.equals(
+            desktopHints.get(RenderingHints.KEY_TEXT_ANTIALIASING))) {
+      return null;
+    }
+    Map<Object, Object> hints =
+        desktopHints == null ? new HashMap<>() : new HashMap<>(desktopHints);
+    hints.put(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    return hints;
+  }
+
+  /**
+   * Rasterizes printable ASCII in {@code Table.font} with {@link
+   * RenderingHints#VALUE_TEXT_ANTIALIAS_ON} when {@code desktopHints} uses a different hint (such
+   * as Windows ClearType LCD). Returns whether it rasterized.
+   */
+  static boolean rasterizeGrayscaleTableFont(UIDefaults defaults, Map<?, ?> desktopHints) {
+    Font tableFont = defaults.getFont("Table.font");
+    if (tableFont == null) {
+      return false;
+    }
+    Map<Object, Object> hints = grayscaleTextHints(desktopHints);
+    if (hints == null) {
+      return false;
+    }
+    JdkWarmUp.rasterizeGlyphs(tableFont, hints, JdkWarmUp.GLYPH_SAMPLE);
+    return true;
+  }
+
+  /**
+   * The font {@code SearchField.AutoCompleteList} uses: {@link PlatformFonts#dialog} plain 12 pt on
+   * Windows, {@code List.font} elsewhere (falling back to plain 12 pt Dialog if absent).
+   */
+  static Font suggestionFont(UIDefaults defaults, boolean windows) {
+    if (windows) {
+      return PlatformFonts.dialog(Font.PLAIN, 12);
+    }
+    Font listFont = defaults.getFont("List.font");
+    return listFont != null ? listFont : PlatformFonts.dialog(Font.PLAIN, 12);
+  }
+
+  /**
+   * Lays out one short {@link TextLayout} with plain and bold runs in {@code suggestionFont}, as
+   * {@code MatchHighlightingCellRenderer} does, so {@code HBShaper} loads the primary plain and
+   * bold fonts' OpenType tables before the first suggestion popup. Does not sweep fallback slots or
+   * rasterize glyphs; shaping tables of fallback scripts outside the primary font are not touched.
+   */
+  static TextLayout warmUpSuggestionLayout(Font suggestionFont) {
+    AttributedString styled = new AttributedString(SUGGESTION_LAYOUT_SAMPLE);
+    styled.addAttribute(TextAttribute.FONT, suggestionFont);
+    styled.addAttribute(TextAttribute.FONT, suggestionFont.deriveFont(Font.BOLD), 5, 9);
+    return new TextLayout(styled.getIterator(), new FontRenderContext(null, true, true));
   }
 
   /**

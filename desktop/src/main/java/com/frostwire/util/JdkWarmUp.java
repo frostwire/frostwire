@@ -1152,6 +1152,11 @@ public final class JdkWarmUp {
       LOG.warn("Text font glyph warm-up failed: " + t.getMessage(), t);
     }
     try {
+      FontWarmUps.rasterizeGrayscaleTableFont(UIManager.getDefaults(), desktopFontHints());
+    } catch (Throwable t) {
+      LOG.warn("Grayscale table font warm-up failed: " + t.getMessage(), t);
+    }
+    try {
       Map<?, ?> desktopHints = desktopFontHints();
       FontWarmUps.rasterizeVariants(UIManager.getDefaults(), desktopHints);
       // The setup wizard's language list, on a first run only.
@@ -1294,6 +1299,12 @@ public final class JdkWarmUp {
       LOG.warn("Lite script glyph warm-up failed: " + t.getMessage(), t);
     }
     readInstalledFontList();
+    try {
+      FontWarmUps.warmUpSuggestionLayout(
+          FontWarmUps.suggestionFont(UIManager.getDefaults(), OSUtils.isWindows()));
+    } catch (Throwable t) {
+      LOG.warn("Lite suggestion layout warm-up failed: " + t.getMessage(), t);
+    }
   }
 
   /**
