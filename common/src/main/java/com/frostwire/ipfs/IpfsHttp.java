@@ -7,6 +7,7 @@
 
 package com.frostwire.ipfs;
 
+import com.frostwire.concurrent.concurrent.ExecutorsHelper;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
@@ -26,10 +27,13 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
+import javax.net.SocketFactory;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
@@ -51,11 +55,14 @@ final class IpfsHttp {
   private static final int MAX_LINE = 64 * 1024;
   private static final int MAX_HEADERS = 100;
 
-  /** How often a wait for the server checks whether it has been too long. */
-  private static final int POLL_MS = 1_000;
-
   /** How long to look for the server's reason after it stopped accepting an upload. */
   private static final int REASON_TIMEOUT_MS = 3_000;
+
+  private static final ScheduledExecutorService WATCHDOG =
+      ExecutorsHelper.newScheduledThreadPool(1, "ipfs-node-timeout");
+
+  /** Makes the TLS sockets; tests trust a certificate of their own. */
+  static volatile Supplier<SocketFactory> tlsSockets = SSLSocketFactory::getDefault;
 
   private IpfsHttp() {}
 
@@ -100,9 +107,9 @@ final class IpfsHttp {
       throws IOException {
     long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
     try (Connection connection = connect(address)) {
-      Socket socket = connection.socket;
-      InputStream in = input(socket, () -> deadline, MAX_HEAD);
-      OutputStream out = socket.getOutputStream();
+      connection.closeAt(() -> deadline);
+      InputStream in = input(connection, MAX_HEAD);
+      OutputStream out = connection.socket.getOutputStream();
       out.write(head("GET", address, path, "Range: " + range));
       out.flush();
       return readHead(in);
@@ -136,8 +143,9 @@ final class IpfsHttp {
       Consumer<String> lines)
       throws IOException {
     try (Connection connection = connect(address)) {
-      connected.check();
       Progress progress = new Progress(TimeUnit.MILLISECONDS.toNanos(stallMs));
+      connection.closeAt(progress::deadline);
+      connected.check();
       FutureTask<Answer> answer = start(() -> readAnswer(connection, progress, maxAnswer, lines));
       ChunkedOutput out = new ChunkedOutput(connection.socket.getOutputStream(), progress, answer);
       boolean bodyGiven = false;
@@ -209,7 +217,7 @@ final class IpfsHttp {
       Connection connection, Progress progress, long maxAnswer, Consumer<String> lines)
       throws IOException {
     try (connection) {
-      InputStream in = input(connection.socket, progress::deadline, maxAnswer);
+      InputStream in = input(connection, maxAnswer);
       Answer answer = readHead(in);
       InputStream body = body(in, answer.headers());
       String line;
@@ -221,16 +229,43 @@ final class IpfsHttp {
     }
   }
 
-  /** A connection, closed without waiting for a write in course, which TLS would do. */
+  /**
+   * A connection with a deadline, which may move. A timer closes it then, because neither a read
+   * nor a write can tell: TLS may read from the network many times before it has a byte of the
+   * answer.
+   */
   private static final class Connection implements Closeable {
-    private final Socket tcp;
-    final Socket socket;
+    private final Socket tcp = new Socket(Proxy.NO_PROXY);
+    private volatile LongSupplier deadlineNanos;
+    private volatile boolean late;
 
-    Connection(Socket tcp, Socket socket) {
-      this.tcp = tcp;
-      this.socket = socket;
+    /** What to talk through: the connection itself, or TLS over it. */
+    Socket socket = tcp;
+
+    /** Takes the place of the deadline given before, if any. */
+    void closeAt(LongSupplier deadlineNanos) {
+      this.deadlineNanos = deadlineNanos;
+      watch(deadlineNanos);
     }
 
+    private void watch(LongSupplier deadline) {
+      if (deadline != deadlineNanos || tcp.isClosed()) {
+        return;
+      }
+      long left = deadline.getAsLong() - System.nanoTime();
+      if (left > 0) {
+        WATCHDOG.schedule(() -> watch(deadline), left, TimeUnit.NANOSECONDS);
+        return;
+      }
+      late = true;
+      try {
+        close();
+      } catch (IOException e) {
+        // it is of no use any more
+      }
+    }
+
+    /** Doesn't wait for a write in course, which closing TLS would do. */
     @Override
     public void close() throws IOException {
       tcp.close();
@@ -266,8 +301,8 @@ final class IpfsHttp {
     }
 
     void writeEnds() {
-      writing = false;
       made();
+      writing = false;
     }
 
     long deadline() {
@@ -276,32 +311,26 @@ final class IpfsHttp {
   }
 
   private static Connection connect(IpfsAddress address) throws IOException {
-    Socket socket = new Socket(Proxy.NO_PROXY);
+    Connection connection = new Connection();
     try {
-      socket.connect(
+      connection.tcp.connect(
           new InetSocketAddress(address.connectHost(), address.port()), CONNECT_TIMEOUT_MS);
-      socket.setSoTimeout(CONNECT_TIMEOUT_MS);
-      if (!address.isHttps()) {
-        return new Connection(socket, socket);
+      if (address.isHttps()) {
+        SSLSocket tls =
+            (SSLSocket)
+                ((SSLSocketFactory) tlsSockets.get())
+                    .createSocket(connection.tcp, address.connectHost(), address.port(), true);
+        SSLParameters parameters = tls.getSSLParameters();
+        parameters.setEndpointIdentificationAlgorithm("HTTPS");
+        tls.setSSLParameters(parameters);
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(HANDSHAKE_TIMEOUT_MS);
+        connection.closeAt(() -> deadline);
+        tls.startHandshake();
+        connection.socket = tls;
       }
-      SSLSocket tls =
-          (SSLSocket)
-              ((SSLSocketFactory) SSLSocketFactory.getDefault())
-                  .createSocket(socket, address.connectHost(), address.port(), true);
-      SSLParameters parameters = tls.getSSLParameters();
-      parameters.setEndpointIdentificationAlgorithm("HTTPS");
-      tls.setSSLParameters(parameters);
-      // On another thread: a server that sends a byte now and then never runs into a read timeout
-      await(
-          start(
-              () -> {
-                tls.startHandshake();
-                return null;
-              }),
-          HANDSHAKE_TIMEOUT_MS);
-      return new Connection(socket, tls);
+      return connection;
     } catch (IOException | RuntimeException e) {
-      socket.close();
+      connection.close();
       throw e;
     }
   }
@@ -317,9 +346,8 @@ final class IpfsHttp {
     return head.append("\r\n").toString().getBytes(StandardCharsets.US_ASCII);
   }
 
-  private static InputStream input(Socket socket, LongSupplier deadlineNanos, long maxBytes)
-      throws IOException {
-    return new BufferedInputStream(new WatchedInput(socket, deadlineNanos, maxBytes), BUFFER_SIZE);
+  private static InputStream input(Connection connection, long maxBytes) throws IOException {
+    return new BufferedInputStream(new LimitedInput(connection, maxBytes), BUFFER_SIZE);
   }
 
   private static Answer readHead(InputStream in) throws IOException {
@@ -402,20 +430,15 @@ final class IpfsHttp {
     }
   }
 
-  /**
-   * Reads a socket, giving up when the deadline passes, which may move meanwhile, or when there is
-   * too much to read.
-   */
-  private static final class WatchedInput extends InputStream {
-    private final Socket socket;
+  /** Reads a connection, giving up when there is too much to read. */
+  private static final class LimitedInput extends InputStream {
+    private final Connection connection;
     private final InputStream in;
-    private final LongSupplier deadlineNanos;
     private long bytesLeft;
 
-    WatchedInput(Socket socket, LongSupplier deadlineNanos, long maxBytes) throws IOException {
-      this.socket = socket;
-      this.in = socket.getInputStream();
-      this.deadlineNanos = deadlineNanos;
+    LimitedInput(Connection connection, long maxBytes) throws IOException {
+      this.connection = connection;
+      this.in = connection.socket.getInputStream();
       this.bytesLeft = maxBytes;
     }
 
@@ -427,23 +450,16 @@ final class IpfsHttp {
 
     @Override
     public int read(byte[] b, int off, int len) throws IOException {
-      while (true) {
-        long left = TimeUnit.NANOSECONDS.toMillis(deadlineNanos.getAsLong() - System.nanoTime());
-        if (left <= 0) {
-          throw new SocketTimeoutException("the server stopped answering");
-        }
-        socket.setSoTimeout((int) Math.min(left, POLL_MS));
-        try {
-          int read = in.read(b, off, len);
-          bytesLeft -= read;
-          if (bytesLeft < 0) {
-            throw new IOException("the answer is too long");
-          }
+      try {
+        int read = in.read(b, off, len);
+        bytesLeft -= read;
+        if (bytesLeft >= 0) {
           return read;
-        } catch (SocketTimeoutException e) {
-          // look at the deadline again: it moves while an upload makes progress
         }
+      } catch (IOException e) {
+        throw connection.late ? new SocketTimeoutException("the server stopped answering") : e;
       }
+      throw new IOException("the answer is too long");
     }
   }
 

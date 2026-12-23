@@ -463,6 +463,30 @@ class IpfsNodeTest {
   }
 
   @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void aTlsAnswerThatComesByteByByteIsGivenUp() throws Exception {
+    IpfsNode.Source file = source("a.txt", "hello");
+    try (FakeNodes.SlowTls server = new FakeNodes.SlowTls(dir)) {
+      IOException e =
+          assertThrows(
+              IOException.class,
+              () -> node(server.address(), 1_000).add(List.of(file), () -> true));
+      assertEquals("the server stopped answering", e.getMessage());
+      assertTrue(server.closed.get(30, TimeUnit.SECONDS));
+    }
+  }
+
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void aTlsGatewayThatAnswersByteByByteIsGivenUp() throws Exception {
+    try (FakeNodes.SlowTls server = new FakeNodes.SlowTls(dir)) {
+      IpfsUrl file = IpfsUrl.parse("ipfs://QmdfTbBqBPQ7VNxZEYEj14VmRuZBkqFbiwReogJgS1zR1n");
+      assertFalse(new IpfsGateway(server.address(), 2_000).has(file, 5));
+      assertTrue(server.closed.get(30, TimeUnit.SECONDS));
+    }
+  }
+
+  @Test
   void aSmallUploadIsAskedAboutAgainBeforeItEnds() throws Exception {
     IpfsNode.Source file = source("a.txt", "hello");
     AtomicInteger left = new AtomicInteger(2);

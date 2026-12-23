@@ -16,10 +16,19 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.security.KeyStore;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
+import javax.net.SocketFactory;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.TrustManagerFactory;
 
 /** Servers on 127.0.0.1 that stand in for a node, good and bad ones. */
 public final class FakeNodes {
@@ -124,6 +133,127 @@ public final class FakeNodes {
 
     @Override
     public void close() throws IOException {
+      server.close();
+    }
+  }
+
+  /**
+   * An HTTPS server that reads one request and answers it with one TLS record, a byte now and then.
+   * While it is open, connections to a node trust its certificate.
+   */
+  static final class SlowTls implements AutoCloseable {
+    private final SSLServerSocket server;
+    private final Raw relay;
+    private final Supplier<SocketFactory> saved = IpfsHttp.tlsSockets;
+    private volatile boolean slow;
+
+    /** Done when the client closes the connection. */
+    final CompletableFuture<Boolean> closed = new CompletableFuture<>();
+
+    SlowTls(Path dir) throws Exception {
+      SSLContext context = context(dir);
+      IpfsHttp.tlsSockets = context::getSocketFactory;
+      server =
+          (SSLServerSocket)
+              context
+                  .getServerSocketFactory()
+                  .createServerSocket(0, 1, InetAddress.getLoopbackAddress());
+      background(
+          () -> {
+            Socket socket = server.accept();
+            Raw.readRequest(socket.getInputStream());
+            slow = true;
+            String answer = "HTTP/1.1 200 OK\r\n\r\n" + "\n".repeat(10_000);
+            socket.getOutputStream().write(answer.getBytes(StandardCharsets.UTF_8));
+          });
+      relay =
+          new Raw(
+              client -> {
+                Socket node = new Socket(server.getInetAddress(), server.getLocalPort());
+                background(() -> client.getInputStream().transferTo(node.getOutputStream()));
+                InputStream answer = node.getInputStream();
+                try {
+                  for (int b = answer.read(); b >= 0; b = answer.read()) {
+                    client.getOutputStream().write(b);
+                    if (slow) {
+                      Thread.sleep(20);
+                    }
+                  }
+                } catch (IOException e) {
+                  closed.complete(true);
+                }
+              });
+    }
+
+    private interface Work {
+      void run() throws Exception;
+    }
+
+    private static void background(Work work) {
+      Thread thread =
+          new Thread(
+              () -> {
+                try {
+                  work.run();
+                } catch (Exception e) {
+                  // the other side went away
+                }
+              });
+      thread.setDaemon(true);
+      thread.start();
+    }
+
+    /** With a certificate of its own for 127.0.0.1, which it also trusts. */
+    private static SSLContext context(Path dir) throws Exception {
+      Path file = dir.resolve("node.p12");
+      char[] password = "changeit".toCharArray();
+      Process keytool =
+          new ProcessBuilder(
+                  Path.of(System.getProperty("java.home"), "bin", "keytool").toString(),
+                  "-genkeypair",
+                  "-alias",
+                  "node",
+                  "-keyalg",
+                  "EC",
+                  "-dname",
+                  "CN=node",
+                  "-ext",
+                  "SAN=ip:127.0.0.1",
+                  "-storetype",
+                  "PKCS12",
+                  "-storepass",
+                  "changeit",
+                  "-keystore",
+                  file.toString())
+              .redirectErrorStream(true)
+              .start();
+      String output = new String(keytool.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      if (keytool.waitFor() != 0) {
+        throw new IOException(output);
+      }
+      KeyStore keys = KeyStore.getInstance(file.toFile(), password);
+      KeyManagerFactory own =
+          KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+      own.init(keys, password);
+      KeyStore certificates = KeyStore.getInstance("PKCS12");
+      certificates.load(null, null);
+      certificates.setCertificateEntry("node", keys.getCertificate("node"));
+      TrustManagerFactory trusted =
+          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      trusted.init(certificates);
+      SSLContext context = SSLContext.getInstance("TLS");
+      context.init(own.getKeyManagers(), trusted.getTrustManagers(), null);
+      return context;
+    }
+
+    IpfsAddress address() {
+      return IpfsAddress.parse("https" + relay.address().toString().substring("http".length()));
+    }
+
+    @Override
+    public void close() throws IOException {
+      IpfsHttp.tlsSockets = saved;
+      relay.close();
       server.close();
     }
   }
