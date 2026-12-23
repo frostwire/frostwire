@@ -65,10 +65,13 @@ class BTEngineFailureTest {
       await(
           () -> log.stream().anyMatch(m -> m.contains("Listen failed") && m.contains("192.0.2.1")),
           "the failure was reported");
+      // The two alerts arrive in either order.
+      await(
+          () -> log.stream().anyMatch(m -> m.contains("Listen succeeded")),
+          "listening on 127.0.0.1 was reported");
     } finally {
       release("BTEngine");
     }
-    assertTrue(log.stream().anyMatch(m -> m.contains("Listen succeeded")));
   }
 
   @Test
