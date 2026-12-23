@@ -20,7 +20,6 @@ import com.frostwire.jlibtorrent.swig.create_flags_t;
 import com.frostwire.jlibtorrent.swig.settings_pack;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,7 +89,7 @@ class SessionTorrentCopyTest {
     session.download(original, data.toFile());
     TorrentHandle th = awaitHandle(original);
 
-    byte[] copy = BTEngine.sessionTorrentBytes(th, Map.of());
+    byte[] copy = BTEngine.sessionTorrentBytes(th, () -> null);
 
     assertNotNull(copy, "the session copy of a " + name + " torrent must be written");
     TorrentInfo restored = TorrentInfo.bdecode(copy);

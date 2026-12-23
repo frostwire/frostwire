@@ -8,6 +8,7 @@
 package com.frostwire.bittorrent;
 
 import static com.frostwire.bittorrent.LocalEngine.await;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -17,6 +18,7 @@ import com.frostwire.ipfs.FakeNodes;
 import com.frostwire.ipfs.IpfsAddress;
 import com.frostwire.jlibtorrent.AddTorrentParams;
 import com.frostwire.jlibtorrent.AlertListener;
+import com.frostwire.jlibtorrent.PeerNetworks;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.SessionManager;
 import com.frostwire.jlibtorrent.SettingsPack;
@@ -39,10 +41,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -573,37 +579,261 @@ class IpfsTransfersTest {
     }
   }
 
+  /** The web seeds in the torrent's resume file, written anew. */
+  private Set<String> writtenSeeds(BTDownload dl) throws Exception {
+    Path resume =
+        local.engine.resumeDataFile(local.engine.canonicalInfoHash(dl.getTorrentHandle())).toPath();
+    Files.deleteIfExists(resume);
+    dl.getTorrentHandle().saveResumeData();
+    await(() -> !resumeSeeds(resume).isEmpty(), "saved");
+    assertNotLeaked(Files.readAllBytes(resume));
+    return new HashSet<>(resumeSeeds(resume));
+  }
+
+  private static List<String> resumeSeeds(Path resume) {
+    try {
+      return Vectors.string_vector2list(
+          AddTorrentParams.readResumeData(Files.readAllBytes(resume)).swig().get_url_seeds());
+    } catch (Exception missingOrBeingWritten) {
+      return List.of();
+    }
+  }
+
+  private void assertNotLeaked(byte[] copy) {
+    String gateway = node.address().toString().substring("http://".length());
+    assertFalse(new String(copy, StandardCharsets.ISO_8859_1).contains(gateway));
+  }
+
   @Test
-  void theUndoIsSavedWholeBeforeTheWebSeedsChange() throws Exception {
+  void theGatewayIsNeverWrittenAndTheNextStartHasTheOriginalWebSeeds() throws Exception {
     onlyProbes = true;
     settings.gateway = node.address();
     settings.onlyLocal = true;
-    BTDownload dl = download(album("undo", PUBLIC, MIRROR), null);
+    BTDownload dl = download(album("written", PUBLIC, NATIVE, MIRROR), null);
     Set<String> before = savedSeedsOf(dl);
-    CompletableFuture<List<Object>> seen = new CompletableFuture<>();
-    transfers.beforeSeedsChange =
-        () ->
-            seen.complete(
-                List.of(
-                    savedSeedsOf(dl),
-                    dl.getExtra().get("ipfs_seeds_added"),
-                    bare(dl.getExtra().get("ipfs_seeds_removed"))));
     updateNow(dl);
-    assertEquals(List.of(before, localSeed() + "/", PUBLIC), seen.get(1, TimeUnit.SECONDS));
-    assertEquals(Set.of(localSeed(), bare(MIRROR)), seedsOf(dl));
-    String hash = local.engine.canonicalInfoHash(dl.getTorrentHandle());
-    await(
-        () ->
-            LocalEngine.resumeExtra(local.engine.resumeDataFile(hash))
-                .containsKey("ipfs_seeds_removed"),
-        "saved");
+    assertEquals(Set.of(localSeed(), NATIVE, bare(MIRROR)), seedsOf(dl));
+
+    assertEquals(before, writtenSeeds(dl));
 
     local.restart();
     local.engine.restoreDownloads();
-    BTDownload again = LocalEngine.Events.next(local.events.added, "undo");
-    settings.gateway = null;
+    BTDownload again = LocalEngine.Events.next(local.events.added, "written");
+    assertEquals(before, savedSeedsOf(again), "from the first moment");
     updateNow(again);
-    assertEquals(before, savedSeedsOf(again), "turned off after a restart");
+    assertEquals(Set.of(localSeed(), NATIVE, bare(MIRROR)), seedsOf(again));
+    assertEquals(before, writtenSeeds(again));
+  }
+
+  @Test
+  void aTorrentAddedAgainForItsNetworkStillKnowsItsWebSeeds() throws Exception {
+    onlyProbes = true;
+    settings.gateway = node.address();
+    settings.onlyLocal = true;
+    BTDownload dl = download(album("readded", PUBLIC, MIRROR), null);
+    Set<String> before = savedSeedsOf(dl);
+    updateNow(dl);
+    assertTrue(dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
+    await(
+        () -> dl.getTorrentHandle().peerNetworks() == PeerNetworks.I2P_ONLY && dl.isPaused(),
+        "added again");
+
+    assertEquals(before, writtenSeeds(dl));
+    updateNow(dl);
+    assertEquals(before, savedSeedsOf(dl));
+  }
+
+  @Test
+  void aWebSeedLibtorrentDidNotTakeIsAddedAgainWhileTheOptionsAreTheSame() throws Exception {
+    transfers.changePauseMs = 1;
+    for (boolean changed : new boolean[] {false, true}) {
+      FakeTorrentHandle handle = new FakeTorrentHandle(album("refused" + changed, PUBLIC, MIRROR));
+      handle.hash = local.engine.canonicalInfoHash(new TorrentInfo(handle.metadata.swigParams()));
+      handle.status.setSave_path(dir.toString());
+      BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+      local.engine.keepOriginalWebSeeds(dl.getTorrentHandle(), List.of(PUBLIC, MIRROR));
+      handle.webSeeds.addAll(List.of(MIRROR, localSeed()));
+      handle.refusedWebSeeds = 3;
+      if (changed) {
+        handle.onRefusedWebSeed = () -> settings.gateway = node.address();
+      }
+
+      updateNow(dl);
+
+      assertEquals(changed ? List.of(MIRROR) : List.of(MIRROR, PUBLIC), handle.webSeeds);
+      assertEquals(changed ? 2 : 0, handle.refusedWebSeeds);
+    }
+  }
+
+  @Test
+  void aGatewayGetsAWebSeedConnectionOfItsOwn() throws Exception {
+    BTDownload dl = download(album("connections", MIRROR), null);
+    int usual = webSeedConnections();
+    settings.gateway = node.address();
+    updateNow(dl);
+    updateNow(dl);
+    assertEquals(usual + 1, webSeedConnections());
+    settings.gateway = null;
+    updateNow(dl);
+    assertEquals(usual, webSeedConnections());
+  }
+
+  private int webSeedConnections() {
+    return new SettingsPack(local.engine.swig().get_settings())
+        .getInteger(settings_pack.int_types.max_web_seed_connections.swigValue());
+  }
+
+  @Test
+  void aTorrentNeverChangedIsExportedAsLibtorrentDoes() throws Exception {
+    settings.gateway = node.address();
+    try (FakeNodes.Http cdn = new FakeNodes.Http(e -> e.sendResponseHeaders(503, -1));
+        FakeNodes.Http mirror =
+            new FakeNodes.Http(
+                exchange -> {
+                  exchange.getResponseHeaders().set("Location", cdn.address() + "/x/y");
+                  exchange.sendResponseHeaders(302, -1);
+                })) {
+      BTDownload dl =
+          download(
+              album("untouched", mirror.address() + "/a/", PUBLIC.replace("/ipfs/", "/")), null);
+      TorrentHandle th = dl.getTorrentHandle();
+      await(() -> !cdn.requests.isEmpty(), "libtorrent has a web seed that isn't the torrent's");
+      updateNow(dl);
+
+      assertEquals(th.makeMagnetUri(), dl.magnetUri());
+      Path saved = local.engine.resumeTorrentFile(local.engine.canonicalInfoHash(th)).toPath();
+      Files.delete(saved);
+      local.engine.ensureResumeTorrentFile(th);
+      assertArrayEquals(
+          Vectors.byte_vector2bytes(th.torrentFileWithHashes().toEntry().swig().bencode()),
+          Files.readAllBytes(saved));
+    }
+  }
+
+  @Test
+  void aMagnetWithEitherHashOfAHybridTorrentGetsTheOriginalWebSeeds() throws Exception {
+    onlyProbes = true;
+    settings.gateway = node.address();
+    settings.onlyLocal = true;
+    TorrentInfo ti = album("hybrid", PUBLIC);
+    BTDownload dl = download(ti, null);
+    updateNow(dl);
+    assertEquals(Set.of(localSeed()), seedsOf(dl));
+    for (String hash :
+        List.of("btih:" + ti.infoHashV1().toHex(), "btmh:1220" + ti.infoHashV2().toHex())) {
+      byte[] fetched =
+          local.engine.fetchMagnet("magnet:?xt=urn:" + hash, 10, dir.resolve("tmp").toFile());
+      assertNotLeaked(fetched);
+      assertTrue(new String(fetched, StandardCharsets.ISO_8859_1).contains(PUBLIC), hash);
+    }
+  }
+
+  @Test
+  void aLinkIsRefusedInsideTheTorrentAndAllowedAboveIt() throws Exception {
+    settings.node = node.address();
+    TorrentInfo ti = album("inner");
+    Path above = dir.resolve("above");
+    try {
+      Files.createSymbolicLink(above, dir.resolve("content"));
+    } catch (IOException | UnsupportedOperationException e) {
+      org.junit.jupiter.api.Assumptions.abort("no symbolic links here");
+    }
+    local.engine.download(ti, above.toFile(), null, null);
+    BTDownload dl = LocalEngine.Events.next(local.events.finished, "inner");
+    assertEquals(CID, addByHand(dl));
+
+    // To another file of the same torrent, which the user may not have selected
+    Path one = dir.resolve("content/inner/one.mp3");
+    Files.move(one, one.resolveSibling("private.mp3"));
+    Files.createSymbolicLink(one, one.resolveSibling("private.mp3"));
+    assertNull(addByHand(dl));
+    assertEquals(1, uploads());
+  }
+
+  @Test
+  void aFileNoLongerSelectedStopsTheUpload() throws Exception {
+    settings.node = node.address();
+    BTDownload dl = complete(album("deselected"));
+    TorrentHandle th = dl.getTorrentHandle();
+    AtomicInteger asked = new AtomicInteger();
+    settings.afterAsked =
+        () -> {
+          if (asked.incrementAndGet() == 3) { // connected
+            th.filePriority(0, Priority.IGNORE);
+            await(() -> th.filePriorities()[0] == Priority.IGNORE, "deselected");
+          }
+        };
+    assertNull(addByHand(dl));
+    assertEquals(3, asked.get(), "the next look saw the selection");
+    settings.afterAsked = () -> {};
+    assertEquals(CID, addByHand(dl), "without that file");
+  }
+
+  @Test
+  void theFilesAreTakenFromWhereTheyAreNow() throws Exception {
+    settings.node = node.address();
+    BTDownload dl = complete(album("relocated"));
+    Path elsewhere = Files.createDirectories(dir.resolve("elsewhere"));
+    dl.getTorrentHandle().moveStorage(elsewhere.toString());
+    await(() -> Files.exists(elsewhere.resolve("relocated/one.mp3")), "moved");
+    await(
+        () -> elsewhere.toString().equals(dl.getTorrentHandle().savePath()), "libtorrent says so");
+    // Another file of the same size where it was
+    LocalEngine.content(dir.resolve("content/relocated/one.mp3"), SIZE, 1);
+    LocalEngine.content(dir.resolve("content/relocated/cover/two.jpg"), 40_000, 1);
+
+    assertEquals(CID, addByHand(dl));
+
+    String bytes =
+        new String(
+            Files.readAllBytes(elsewhere.resolve("relocated/one.mp3")),
+            StandardCharsets.ISO_8859_1);
+    assertTrue(uploaded.contains(bytes));
+  }
+
+  @Test
+  void theLogHasNoAddressesCidsOrPaths() throws Exception {
+    List<String> logged = new CopyOnWriteArrayList<>();
+    Handler handler =
+        new Handler() {
+          @Override
+          public void publish(LogRecord record) {
+            logged.add(record.getMessage() + " " + record.getThrown());
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+    List<Logger> loggers =
+        List.of(Logger.getLogger("IpfsTransfers"), Logger.getLogger("IpfsGateway"));
+    loggers.forEach(logger -> logger.addHandler(handler));
+    try {
+      onlyProbes = true;
+      settings.gateway = node.address();
+      updateNow(download(album("logged", PUBLIC), null));
+      settings.gateway = IpfsAddress.parse("127.0.0.1:9");
+      updateNow(download(album("unreachable", PUBLIC), null));
+
+      BTDownload dl = complete(album("shared"));
+      settings.node = IpfsAddress.parse("127.0.0.1:9");
+      assertNull(addByHand(dl));
+      settings.node = node.address();
+      assertEquals(CID, addByHand(dl));
+      Files.delete(dir.resolve("content/shared/one.mp3"));
+      assertNull(addByHand(dl));
+    } finally {
+      loggers.forEach(logger -> logger.removeHandler(handler));
+    }
+    assertTrue(logged.size() >= 5, logged.toString());
+    for (String line : logged) {
+      assertTrue(line.endsWith(" null"), "no exception, whose message says it: " + line);
+      for (String secret : List.of("127.0.0.1", CID, "shared", dir.getFileName().toString())) {
+        assertFalse(line.contains(secret), line);
+      }
+    }
   }
 
   @Test

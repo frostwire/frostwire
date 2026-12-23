@@ -92,6 +92,9 @@ public final class BTEngine extends SessionManager {
   /** Each torrent's extra data by canonical hash, shared by all of its BTDownloads. */
   private final Map<String, Map<String, String>> downloadExtras = new ConcurrentHashMap<>();
 
+  /** What {@link #originalWebSeeds} returns, by canonical hash. Never written anywhere. */
+  private final Map<String, List<String>> originalWebSeeds = new ConcurrentHashMap<>();
+
   /**
    * Held while a download saves its resume data (check that its torrent isn't being removed, then
    * write) and while a removal marks its torrent, so a save that already passed the check finishes
@@ -270,6 +273,23 @@ public final class BTEngine extends SessionManager {
     return infoHash == null
         ? load.get()
         : downloadExtras.computeIfAbsent(infoHash, h -> load.get());
+  }
+
+  /**
+   * The web seeds a torrent had before {@link IpfsTransfers} put the user's gateway among them, or
+   * null when it never did. Whatever leaves the session (resume data, magnet links, .torrent
+   * copies) carries these: the gateway's address is the user's own business, and the next start
+   * begins from them. libtorrent only takes web seeds when a torrent is added, so nothing else
+   * changes them.
+   */
+  List<String> originalWebSeeds(TorrentHandle th) {
+    String hash = canonicalInfoHash(th);
+    return hash == null ? null : originalWebSeeds.get(hash);
+  }
+
+  /** Call it before the first change of a torrent's web seeds; later calls change nothing. */
+  void keepOriginalWebSeeds(TorrentHandle th, List<String> webSeeds) {
+    originalWebSeeds.putIfAbsent(canonicalInfoHash(th), webSeeds);
   }
 
   /** Drops a removed torrent's extra data, so adding it again starts from its resume file. */
@@ -932,21 +952,22 @@ public final class BTEngine extends SessionManager {
     }
     InfoHash hashes = params.getInfoHashes();
     TorrentHandle existing = hashes.hasV1() ? find(hashes.getV1()) : find(hashes.getV2());
-    Map<String, String> extra = hash == null ? null : downloadExtras.get(hash);
-    if (existing != null && extra != null && IpfsTransfers.changedWebSeeds(extra)) {
-      // The fetch would write the web seeds in use, the user's own IPFS gateway among them
+    if (existing != null && existing.isValid()) {
+      // Already in the session: nothing is added, the metadata is read from it.
+      byte[] data =
+          originalWebSeeds(existing) == null ? super.fetchMagnet(uri, timeout, tempDir) : null;
+      if (originalWebSeeds(existing) == null) {
+        return data;
+      }
+      // jlibtorrent's copy has the web seeds in use, the user's IPFS gateway among them
       try {
-        return sessionTorrentBytes(existing, extra);
+        return sessionTorrentBytes(existing, () -> originalWebSeeds(existing));
       } catch (RuntimeException e) {
         LOG.warn("BTEngine.fetchMagnet(): the metadata of " + hash + " is not complete yet", e);
         return null;
       }
     }
     if (!metadataFetchIsI2pOnly(hash)) {
-      return super.fetchMagnet(uri, timeout, tempDir);
-    }
-    if (existing != null && existing.isValid()) {
-      // Already in the session: nothing is added, the metadata is read from it.
       return super.fetchMagnet(uri, timeout, tempDir);
     }
     return fetchMagnetI2pOnly(params, hash, timeout, tempDir);
@@ -1186,7 +1207,7 @@ public final class BTEngine extends SessionManager {
         if (resumeTorrentFile(hash).exists()) {
           return;
         }
-        byte[] bytes = sessionTorrentBytes(th, downloadExtras.getOrDefault(hash, Map.of()));
+        byte[] bytes = sessionTorrentBytes(th, () -> originalWebSeeds(th));
         if (bytes == null) {
           return;
         }
@@ -1206,22 +1227,17 @@ public final class BTEngine extends SessionManager {
    * after a restart (GitHub #1383). For a v2 magnet download whose piece layers haven't arrived yet
    * this still throws; the next resume save calls {@link #ensureResumeTorrentFile} again.
    *
-   * <p>libtorrent writes the web seeds in use. The copy gets the torrent's own ones: neither the
-   * user's IPFS gateway nor where a web seed redirected to.
-   *
-   * @param extra the {@link BTDownload#getExtra() extras} of the torrent
+   * @param originalWebSeeds {@link #originalWebSeeds}, asked after the metadata was read
    */
-  static byte[] sessionTorrentBytes(TorrentHandle th, Map<String, String> extra) {
+  static byte[] sessionTorrentBytes(TorrentHandle th, Supplier<List<String>> originalWebSeeds) {
     TorrentInfo ti = th.torrentFileWithHashes();
-    if (ti == null) {
-      return null;
+    List<String> original = originalWebSeeds.get();
+    if (ti != null && original != null) {
+      List<WebSeedEntry> webSeeds = new ArrayList<>();
+      original.forEach(url -> webSeeds.add(new WebSeedEntry(url)));
+      ti.setWebSeeds(webSeeds);
     }
-    if (!ti.webSeeds().isEmpty() || IpfsTransfers.changedWebSeeds(extra)) {
-      List<WebSeedEntry> seeds = new ArrayList<>();
-      IpfsTransfers.originalWebSeeds(th, extra).forEach(url -> seeds.add(new WebSeedEntry(url)));
-      ti.setWebSeeds(seeds);
-    }
-    return Vectors.byte_vector2bytes(ti.toEntry().swig().bencode());
+    return ti == null ? null : Vectors.byte_vector2bytes(ti.toEntry().swig().bencode());
   }
 
   File torrentFile(String name) {
@@ -1941,7 +1957,11 @@ public final class BTEngine extends SessionManager {
           canonicalHash,
           (k, set) -> {
             set.remove(dl);
-            return set.isEmpty() ? null : set;
+            if (!set.isEmpty()) {
+              return set;
+            }
+            originalWebSeeds.remove(k);
+            return null;
           });
     }
   }

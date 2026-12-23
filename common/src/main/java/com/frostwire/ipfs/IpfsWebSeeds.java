@@ -27,7 +27,25 @@ public final class IpfsWebSeeds {
    * @param add the web seeds to add
    * @param remove the web seeds to remove
    */
-  public record Change(Set<String> add, Set<String> remove) {}
+  public record Change(Set<String> add, Set<String> remove) {
+    /**
+     * Returns what is still to be changed.
+     *
+     * @param current the web seeds the torrent has now
+     */
+    public Change left(Collection<String> current) {
+      Set<String> missing = new LinkedHashSet<>(add);
+      missing.removeAll(current);
+      Set<String> lingering = new LinkedHashSet<>(remove);
+      lingering.retainAll(current);
+      return new Change(missing, lingering);
+    }
+
+    /** Returns whether there is nothing to change. */
+    public boolean isEmpty() {
+      return add.isEmpty() && remove.isEmpty();
+    }
+  }
 
   /**
    * How to go from the web seeds a torrent has to the ones it should have: its own, with the user's

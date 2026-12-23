@@ -30,6 +30,7 @@ import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Logger;
+import com.frostwire.util.UrlUtils;
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -1060,12 +1061,21 @@ public final class BTDownload implements BittorrentDownload {
   }
 
   /**
-   * Returns the torrent's magnet link, with its trackers and its own web seeds: never the user's
-   * IPFS gateway, nor where a web seed redirected to. Reads from libtorrent.
+   * Returns the torrent's magnet link as libtorrent makes it, with the web seeds it had before
+   * {@link IpfsTransfers} changed them: never the user's IPFS gateway. Reads from libtorrent.
    */
   @Override
   public String magnetUri() {
-    return IpfsTransfers.withOriginalWebSeeds(th.makeMagnetUri(), this);
+    String magnet = th.makeMagnetUri();
+    List<String> original = engine.originalWebSeeds(th);
+    if (magnet == null || original == null) {
+      return magnet;
+    }
+    StringBuilder uri = new StringBuilder(magnet.replaceAll("&ws=[^&]*", ""));
+    for (String url : original) {
+      uri.append("&ws=").append(UrlUtils.encode(url));
+    }
+    return uri.toString();
   }
 
   /**
@@ -1307,6 +1317,10 @@ public final class BTDownload implements BittorrentDownload {
         }
         File file = engine.resumeDataFile(infoHash);
         entry e = add_torrent_params.write_resume_data(alert.swig().getParams());
+        List<String> original = engine.originalWebSeeds(th);
+        if (original != null) {
+          e.dict().put("url-list", Entry.fromList(original).swig());
+        }
         Map<String, String> extraSnapshot;
         synchronized (extra) {
           extraSnapshot = new HashMap<>(extra);
