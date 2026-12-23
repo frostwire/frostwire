@@ -747,6 +747,12 @@ class IpfsTransfersTest {
     Files.move(one, one.resolveSibling("private.mp3"));
     Files.createSymbolicLink(one, one.resolveSibling("private.mp3"));
     assertNull(addByHand(dl));
+    Files.delete(one);
+    Files.move(one.resolveSibling("private.mp3"), one);
+    Path cover = dir.resolve("content/inner/cover");
+    Files.move(cover, cover.resolveSibling("private"));
+    Files.createSymbolicLink(cover, cover.resolveSibling("private"));
+    assertNull(addByHand(dl), "a folder on the way");
     assertEquals(1, uploads());
   }
 
