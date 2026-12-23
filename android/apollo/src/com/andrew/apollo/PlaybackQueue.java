@@ -182,9 +182,28 @@ final class PlaybackQueue {
     currentSongId = snapshot.audioId();
   }
 
-  /** The player for the MediaSession: what controllers do with it, they do to the whole queue. */
+  /** The player for the MediaSession: controllers move through the whole queue with it. */
   SessionPlayer sessionPlayer() {
     return sessionPlayer;
+  }
+
+  /** True while ExoPlayer's playlist holds only a part of the queue. */
+  boolean isWindowed() {
+    return window != null;
+  }
+
+  /** The queue positions of the songs in ExoPlayer's playlist, while the queue is windowed. */
+  int[] playlistPositions() {
+    return window.playlistPositions();
+  }
+
+  /** Runs a command on ExoPlayer; then the playlist is right for the next one. */
+  void run(Runnable command) {
+    change(
+        () -> {
+          command.run();
+          return null;
+        });
   }
 
   /** The queue as of the last change; any thread. */
@@ -251,7 +270,7 @@ final class PlaybackQueue {
           final int at = next ? currentIndex() + 1 : size;
           final int[] order =
               window == null && player.getShuffleModeEnabled() ? playlistOrder() : null;
-          if (window == null && size + ids.length > maxPlaylist) {
+          if (window == null && size + ids.length > maxPlaylist && canTakeOver()) {
             window = newWindow(snapshot.ids, order);
             window.takeOverPlaylist();
           }
@@ -378,80 +397,6 @@ final class PlaybackQueue {
     }
   }
 
-  /** True while ExoPlayer's playlist holds only a part of the queue. */
-  boolean isWindowed() {
-    return window != null;
-  }
-
-  /** True if ExoPlayer's playlist can be a whole queue of {@code songs}. */
-  boolean fitsPlaylist(int songs) {
-    return songs <= maxPlaylist;
-  }
-
-  /** The queue positions of the songs in ExoPlayer's playlist, while the queue is windowed. */
-  int[] playlistPositions() {
-    return window.playlistPositions();
-  }
-
-  /**
-   * Runs what a controller does with ExoPlayer; then the playlist is right for its next command.
-   */
-  void run(Runnable command) {
-    change(
-        () -> {
-          command.run();
-          return null;
-        });
-  }
-
-  /** As {@link #run}, for a command that makes something else ExoPlayer's playlist and queue. */
-  void replaceAsPlayer(Runnable command) {
-    change(
-        () -> {
-          // First, since ExoPlayer may start the new playlist in shuffled order.
-          player.setShuffleOrder(new ShuffleOrder.DefaultShuffleOrder(player.getMediaItemCount()));
-          command.run();
-          window = null;
-          return null;
-        });
-  }
-
-  /**
-   * Removes the songs at the queue positions {@code doomed} as ExoPlayer does for controllers:
-   * unlike {@link #remove}, playback ends when no song is left to play after the current one.
-   */
-  void removeAsPlayer(BitSet doomed) {
-    change(
-        () -> {
-          if (window == null) {
-            removeRanges(doomed);
-          } else if (doomed.cardinality() == size()) {
-            clear();
-          } else {
-            window.removeAsPlayer(doomed);
-          }
-          return null;
-        });
-  }
-
-  /**
-   * Moves the song at {@code from} right after the one at {@code neighbor}, or right before it. In
-   * a windowed queue with shuffle on, controllers see the shuffled order, so it moves in that.
-   *
-   * @return its new position in the queue
-   */
-  int moveNextTo(int from, int neighbor, boolean after) {
-    return change(
-        () -> {
-          if (window != null) {
-            return window.moveNextTo(from, neighbor, after);
-          }
-          final int to = PlayOrder.positionNextTo(from, neighbor, after);
-          player.moveMediaItem(from, to);
-          return to;
-        });
-  }
-
   /** Turning shuffle on keeps the current song and plays every other song after it. */
   void setShuffle(boolean on) {
     if (on == player.getShuffleModeEnabled()) {
@@ -523,6 +468,7 @@ final class PlaybackQueue {
   /** Runs one queue operation; listeners hear of it once, after it, from the published snapshot. */
   private <T> T change(Supplier<T> operation) {
     final Snapshot before = snapshot;
+    final boolean wasWindowed = isWindowed();
     final T result;
     changing++;
     try {
@@ -535,6 +481,9 @@ final class PlaybackQueue {
     }
     publish();
     if (changing == 0) {
+      if (wasWindowed != isWindowed()) {
+        sessionPlayer.availableCommandsChanged();
+      }
       if (!Arrays.equals(before.ids, snapshot.ids)) {
         listener.onQueueChanged();
       }
@@ -606,6 +555,11 @@ final class PlaybackQueue {
     }
   }
 
+  /** A window keeps only one song without an audio id, and controllers may have added more. */
+  private boolean canTakeOver() {
+    return Arrays.stream(snapshot.ids).filter(id -> id == -1).count() <= 1;
+  }
+
   private QueueWindow newWindow(long[] ids, @Nullable int[] order) {
     return new QueueWindow(
         player, ids, order, this::mediaItemsOf, random, maxPlaylist, windowReach);
@@ -638,11 +592,6 @@ final class PlaybackQueue {
     if (doomed.get(current)) {
       player.seekToDefaultPosition(nextSurvivor(current, doomed));
     }
-    removeRanges(doomed);
-    return removed;
-  }
-
-  private void removeRanges(BitSet doomed) {
     // Highest range first, so the ranges below keep their positions.
     int end = doomed.length() - 1;
     while (end >= 0) {
@@ -650,6 +599,7 @@ final class PlaybackQueue {
       player.removeMediaItems(start, end + 1);
       end = doomed.previousSetBit(start - 1);
     }
+    return removed;
   }
 
   /** The first song after {@code index} in playback order, wrapping, that isn't doomed. */

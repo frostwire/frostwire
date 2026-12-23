@@ -1072,7 +1072,7 @@ public class MusicPlaybackService extends MediaSessionService {
     try {
       mMediaSession =
           new MediaSession.Builder(this, queue.sessionPlayer())
-              .setCallback(queue.sessionPlayer().callback())
+              .setCallback(SessionPlayer.CALLBACK)
               .setId("FrostWireApollo")
               .setSessionActivity(AudioPlayerNotificationActivity.createPendingIntent(this))
               .build();

@@ -10,7 +10,6 @@ package com.andrew.apollo;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -34,7 +33,6 @@ import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -280,7 +278,7 @@ public class PlaybackQueueWindowTest {
   private static MediaSession newSession(Application app, Rig rig) {
     final SessionPlayer player = rig.queue.sessionPlayer();
     return new MediaSession.Builder(app, player)
-        .setCallback(player.callback())
+        .setCallback(SessionPlayer.CALLBACK)
         .setId("rig " + System.nanoTime())
         .build();
   }
@@ -774,136 +772,197 @@ public class PlaybackQueueWindowTest {
         rig.queue.snapshot().audioId(), PlaybackQueue.audioIdOf(rig.player.getCurrentMediaItem()));
   }
 
+  private static final List<Consumer<Player>> EDITS =
+      List.of(
+          p -> p.addMediaItem(file("a.mp3")),
+          p -> p.addMediaItem(0, file("a.mp3")),
+          p -> p.addMediaItems(List.of(file("a.mp3"), file("b.mp3"))),
+          p -> p.addMediaItems(2, List.of(file("a.mp3"), file("b.mp3"))),
+          p -> p.replaceMediaItem(1, file("a.mp3")),
+          p -> p.replaceMediaItems(0, 2, List.of(file("a.mp3"))),
+          p -> p.moveMediaItem(0, 2),
+          p -> p.moveMediaItems(0, 2, 3),
+          p -> p.removeMediaItem(0),
+          p -> p.removeMediaItems(1, 4),
+          Player::clearMediaItems,
+          p -> p.setMediaItem(file("a.mp3")),
+          p -> p.setMediaItem(file("a.mp3"), 2_000),
+          p -> p.setMediaItem(file("a.mp3"), false),
+          p -> p.setMediaItems(List.of(file("a.mp3"), file("b.mp3"))),
+          p -> p.setMediaItems(List.of(file("a.mp3"), file("b.mp3")), false),
+          p -> p.setMediaItems(List.of(file("a.mp3"), file("b.mp3")), 1, 2_000));
+
+  private static boolean canEdit(Player player) {
+    final Player.Commands commands = player.getAvailableCommands();
+    final boolean change = commands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS);
+    assertEquals(change, commands.contains(Player.COMMAND_SET_MEDIA_ITEM));
+    assertEquals(change, player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS));
+    assertEquals(change, player.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM));
+    return change;
+  }
+
   @Test
-  public void aControllerCannotAddToALongQueue() {
+  public void nobodyEditsALongQueueFromOutside() {
     final Rig rig = longQueue(20, 10);
     final long[] ids = rig.queueIds();
-    final List<Consumer<MediaController>> additions =
-        List.of(
-            c -> c.addMediaItem(file("a.mp3")),
-            c -> c.addMediaItem(0, file("a.mp3")),
-            c -> c.addMediaItems(2, List.of(file("a.mp3"), file("b.mp3"))),
-            c -> c.replaceMediaItem(1, file("a.mp3")),
-            c -> c.replaceMediaItems(0, 7, List.of(file("a.mp3"))));
-    for (Consumer<MediaController> addition : additions) {
+    for (Consumer<Player> edit : EDITS) {
       rig.events.clear();
-      addition.accept(rig.controller());
-      rig.settle();
+      edit.accept(rig.controller());
+      edit.accept(rig.queue.sessionPlayer()); // as if it had been on its way
+      assertControllerAgrees(rig);
 
       assertArrayEquals(ids, rig.queueIds());
       assertEquals(10, rig.queueIndex());
       assertEquals(2 * REACH + 1, rig.player.getMediaItemCount());
       assertEquals(List.of(), rig.events);
-      assertControllerAgrees(rig);
     }
   }
 
+  /** The controller sends the edits while the queue is short; they arrive when it is long. */
   @Test
-  public void aControllerCannotMakeAShortQueueLong() {
-    final Rig rig = longQueue(MAX_PLAYLIST - 1, 2);
+  public void editsOnTheirWayWhenTheQueueGetsLongDoNothing() {
+    for (Consumer<Player> edit : EDITS) {
+      final Rig rig = longQueue(MAX_PLAYLIST, 4);
+      final long[] ids = LongStream.range(0, MAX_PLAYLIST + 1).toArray();
 
-    rig.controller().addMediaItems(List.of(file("a.mp3"), file("b.mp3")));
-    rig.settle();
-    assertEquals(MAX_PLAYLIST - 1, rig.queue.snapshot().size());
-    rig.controller().addMediaItem(0, file("a.mp3"));
-    rig.settle();
-    assertEquals(MAX_PLAYLIST, rig.queue.snapshot().size());
-    assertEquals(3, rig.queueIndex());
-    rig.controller().setMediaItems(Collections.nCopies(MAX_PLAYLIST + 1, file("a.mp3")));
-    assertControllerAgrees(rig);
-    assertEquals(2, rig.queue.snapshot().audioId());
-  }
-
-  @Test
-  public void aControllerReplacesASongOfTheLongestShortQueue() {
-    final Rig rig = longQueue(MAX_PLAYLIST, 2);
-
-    rig.controller().replaceMediaItem(0, file("a.mp3"));
-    assertControllerAgrees(rig);
-    assertEquals(-1, rig.queueIds()[0]);
-    assertEquals(MAX_PLAYLIST, rig.queue.snapshot().size());
-
-    rig.controller().addMediaItem(file("b.mp3"));
-    rig.controller().replaceMediaItems(1, 2, List.of(file("b.mp3"), file("c.mp3")));
-    assertControllerAgrees(rig);
-    assertEquals(MAX_PLAYLIST, rig.queue.snapshot().size());
-    assertEquals(1, rig.queueIds()[1]);
-  }
-
-  @Test
-  public void aControllerReplacesALongQueueAsAWhole() {
-    final List<Consumer<MediaController>> replacements =
-        List.of(
-            c -> c.setMediaItem(file("a.mp3")),
-            c -> c.setMediaItem(file("a.mp3"), 2_000),
-            c -> c.setMediaItems(List.of(file("a.mp3"), file("b.mp3"))),
-            c -> c.setMediaItems(List.of(file("a.mp3"), file("b.mp3")), 1, 2_000));
-    for (Consumer<MediaController> replacement : replacements) {
-      final Rig rig = longQueue(20, 10);
-      replacement.accept(rig.controller());
-      rig.settle();
-
-      assertEquals(rig.player.getMediaItemCount(), rig.queue.snapshot().size());
-      assertTrue(rig.queue.snapshot().size() <= 2);
-      assertEquals(-1, rig.queue.snapshot().audioId());
+      edit.accept(rig.controller());
+      rig.queue.add(new long[] {MAX_PLAYLIST}, false);
       assertControllerAgrees(rig);
+
+      assertArrayEquals(ids, rig.queueIds());
+      assertEquals(4, rig.queueIndex());
       tearDown();
     }
   }
 
   @Test
-  public void removingUpToTheWindowsEndGoesOnAfterIt() {
-    for (int mode : new int[] {NONE, ALL}) {
-      final Rig rig = longQueue(20, 10);
-      rig.queue.setRepeatMode(mode);
-      rig.settle();
-
-      rig.controller().removeMediaItems(3, 7); // 10 to 13
-      rig.settle();
-
-      assertEquals(16, rig.queue.snapshot().size());
-      assertEquals(14, rig.queue.snapshot().audioId());
-      assertEquals(Player.STATE_READY, rig.player.getPlaybackState());
-      assertEquals(List.of(15L, 16L, 17L), rig.upNext(3));
-      assertControllerAgrees(rig);
-      tearDown();
-    }
-  }
-
-  @Test
-  public void removingEverySongInTheWindowKeepsTheRestAndClearingRemovesAll() {
+  public void aRefusedEditDoesNotMisleadTheNextOne() {
     final Rig rig = longQueue(20, 10);
+    final long[] ids = rig.queueIds();
 
-    rig.controller().removeMediaItems(0, 7);
-    rig.settle();
-    assertEquals(13, rig.queue.snapshot().size());
-    assertEquals(14, rig.queue.snapshot().audioId());
-    assertEquals(List.of(6L, 5L, 4L), rig.playedBefore(3));
+    rig.controller().addMediaItem(0, file("a.mp3"));
+    rig.controller().removeMediaItem(1);
+    assertControllerAgrees(rig);
 
-    rig.controller().clearMediaItems();
-    rig.settle();
-    assertEquals(0, rig.queue.snapshot().size());
-    assertEquals(-1, rig.queueIndex());
-    assertNull(rig.player.getCurrentMediaItem());
-    rig.queue.add(new long[] {1, 2}, false);
-    assertEquals(2, rig.player.getMediaItemCount());
+    assertArrayEquals(ids, rig.queueIds());
   }
 
   @Test
-  public void removingOneCopyOfASongLeavesTheOther() {
-    final Rig rig = newRig(MAX_PLAYLIST, REACH, 1, new FakeMediaSourceFactory());
-    final long[] ids = LongStream.range(0, 20).toArray();
-    ids[19] = 0;
-    rig.queue.setRepeatMode(ALL);
-    rig.queue.open(ids, 0, 0);
-    rig.settle();
+  public void editsAreAvailableOnlyWhileThePlaylistIsTheQueue() {
+    final Rig rig = longQueue(MAX_PLAYLIST, 2);
+    final SessionPlayer player = rig.queue.sessionPlayer();
+    final List<Boolean> heard = new ArrayList<>();
+    final Player.Listener listener =
+        new Player.Listener() {
+          @Override
+          public void onAvailableCommandsChanged(Player.Commands commands) {
+            assertEquals(player.getAvailableCommands(), commands);
+            heard.add(commands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS));
+          }
+        };
+    player.addListener(listener);
+    assertTrue(canEdit(player));
+    assertTrue(canEdit(rig.controller()));
 
-    rig.controller().removeMediaItem(2); // the last song of the queue, right before the first
+    rig.queue.add(new long[] {100}, false);
     rig.settle();
+    assertFalse(canEdit(player));
+    assertFalse(canEdit(rig.controller()));
+    assertEquals(List.of(false), heard);
 
-    assertArrayEquals(Arrays.copyOf(ids, 19), rig.queueIds());
-    assertEquals(0, rig.queueIndex());
+    rig.queue.seekTo(0); // no previous song: ExoPlayer's own commands change
+    rig.queue.seekTo(MAX_PLAYLIST);
+    rig.settle();
+    assertFalse(heard.contains(true));
+    assertFalse(canEdit(rig.controller()));
+
+    rig.queue.remove(new long[] {100});
+    rig.settle();
+    assertTrue(canEdit(player));
+    assertTrue(canEdit(rig.controller()));
+    assertTrue(heard.get(heard.size() - 1));
+
+    rig.queue.open(LongStream.range(0, 20).toArray(), 10, 0);
+    rig.settle();
+    assertFalse(canEdit(rig.controller()));
+    assertFalse(heard.get(heard.size() - 1));
+    rig.queue.open(new long[] {1, 2}, 0, 0);
+    rig.settle();
+    assertTrue(canEdit(rig.controller()));
+
+    final int before = heard.size();
+    player.removeListener(listener);
+    rig.queue.open(LongStream.range(0, 20).toArray(), 10, 0);
+    assertEquals(before, heard.size());
+  }
+
+  @Test
+  public void aControllerEditsAShortQueueWithoutALimit() {
+    for (Consumer<Player> edit : EDITS) {
+      final Rig rig = longQueue(MAX_PLAYLIST, 1);
+      final ExoPlayer plain = newRig(MAX_PLAYLIST, REACH, 1, new FakeMediaSourceFactory()).player;
+      for (long id = 0; id < MAX_PLAYLIST; id++) {
+        plain.addMediaItem(PlaybackQueue.mediaItemOf(id));
+      }
+      plain.seekTo(1, 0);
+
+      edit.accept(rig.controller());
+      edit.accept(plain);
+      assertControllerAgrees(rig);
+
+      assertEquals(plain.getMediaItemCount(), rig.queue.snapshot().size());
+      for (int i = 0; i < plain.getMediaItemCount(); i++) {
+        assertEquals(plain.getMediaItemAt(i).mediaId, rig.player.getMediaItemAt(i).mediaId);
+      }
+      assertTrue(canEdit(rig.controller()));
+      tearDown();
+    }
+  }
+
+  /** It is long only for the app, which windows it when it adds songs. */
+  @Test
+  public void aQueueAControllerMadeLongIsWindowedWhenTheAppAddsSongs() {
+    final Rig rig = longQueue(MAX_PLAYLIST, 2);
+    rig.controller().addMediaItem(file("a.mp3"));
+    rig.settle();
+    assertEquals(MAX_PLAYLIST + 1, rig.player.getMediaItemCount());
+    assertTrue(canEdit(rig.controller()));
+
+    rig.queue.add(new long[] {100}, false);
     assertControllerAgrees(rig);
+    assertEquals(MAX_PLAYLIST + 2, rig.queue.snapshot().size());
+    assertTrue(rig.player.getMediaItemCount() <= 2 * REACH + 1);
+    assertFalse(canEdit(rig.controller()));
+  }
+
+  @Test
+  public void filesMediaStoreDoesNotKnowStayDifferentInALongQueue() {
+    final Rig rig = longQueue(3, 0);
+    rig.controller().setMediaItems(List.of(file("a.mp3"), file("b.mp3")));
+    rig.settle();
+
+    rig.queue.add(LongStream.range(0, 20).toArray(), false);
+    rig.queue.seekTo(15);
+    rig.settle();
+    rig.queue.seekTo(1);
+    rig.settle();
+
+    assertEquals(22, rig.queue.snapshot().size());
+    assertEquals("b.mp3", rig.player.getCurrentMediaItem().mediaId);
+    assertEquals("a.mp3", rig.player.getMediaItemAt(0).mediaId);
+    assertControllerAgrees(rig);
+  }
+
+  @Test
+  public void aShorterReplacementThatKeepsThePositionStartsAtItsFirstSong() {
+    final Rig rig = longQueue(MAX_PLAYLIST, 5);
+
+    rig.controller().setMediaItem(file("a.mp3"), false);
+    assertControllerAgrees(rig);
+
+    assertEquals("a.mp3", rig.player.getCurrentMediaItem().mediaId);
+    assertEquals(0, rig.queueIndex());
+    assertEquals(Player.STATE_READY, rig.player.getPlaybackState());
   }
 
   @Test
@@ -931,7 +990,7 @@ public class PlaybackQueueWindowTest {
 
   /** The playlist changes with the first command; the second one means what the controller saw. */
   @Test
-  public void aCommandMeansTheSongTheControllerSaw() {
+  public void aSeekMeansTheSongTheControllerSaw() {
     final Rig rig = longQueue(20, 10); // it sees 7 to 13
 
     rig.controller().seekTo(6, 0); // 13
@@ -939,64 +998,37 @@ public class PlaybackQueueWindowTest {
     rig.settle();
     assertEquals(7, rig.queueIndex());
 
-    rig.queue.seekTo(10);
-    rig.queue.seekTo(2);
-    rig.queue.seekTo(10);
-    rig.settle(); // 7 to 13
-    rig.controller().seekTo(6, 0);
-    rig.controller().removeMediaItem(0); // 7
-    rig.controller().removeMediaItem(0); // 8
-    rig.controller().moveMediaItem(0, 2); // 9 after 11
-    rig.controller().seekTo(3, 0); // 12
-    rig.settle();
-    assertArrayEquals(
-        new long[] {0, 1, 2, 3, 4, 5, 6, 10, 11, 9, 12, 13, 14, 15, 16, 17, 18, 19},
-        rig.queueIds());
-    assertEquals(12, rig.queue.snapshot().audioId());
-    assertControllerAgrees(rig);
-  }
-
-  @Test
-  public void aControllerMovesSongsAcrossTheEndOfARepeatingQueue() {
-    final Rig rig = longQueue(20, 19);
-    rig.queue.setRepeatMode(ALL);
-    rig.settle(); // it sees 16 17 18 19 0 1 2
-
-    rig.controller().moveMediaItem(2, 5); // 18 after 1
-    rig.settle();
-    assertEquals(List.of(0L, 1L, 18L), rig.upNext(3));
-    assertEquals(19, rig.queue.snapshot().audioId());
-    assertControllerAgrees(rig); // 15 16 17 19 0 1 18
-    rig.controller().moveMediaItems(4, 6, 1); // 0 and 1 before 16
-    rig.settle();
-    assertEquals(List.of(17L, 16L, 1L), rig.playedBefore(3));
-    assertEquals(18, rig.upNext(1).get(0).longValue());
-    assertEquals(20, rig.queue.snapshot().size());
-    assertControllerAgrees(rig);
-  }
-
-  @Test
-  public void aControllerMovesSongsWithinTheShuffledOrder() {
-    final Rig rig = newRig(MAX_PLAYLIST, REACH, 1, new FakeMediaSourceFactory());
-    rig.queue.setRepeatMode(ALL);
     rig.queue.setShuffle(true);
-    rig.queue.open(LongStream.range(0, 20).toArray(), 10, 0);
     rig.settle();
-    final List<Long> next = rig.upNext(3);
-
-    rig.controller().moveMediaItem(REACH + 1, REACH + 3);
-    rig.settle();
-
-    assertEquals(List.of(next.get(1), next.get(2), next.get(0)), rig.upNext(3));
-    assertArrayEquals(LongStream.range(0, 20).toArray(), rig.queueIds());
+    final long second = rig.upNext(2).get(1);
+    rig.controller().setShuffleModeEnabled(false);
+    rig.controller().seekTo(rig.controller().getCurrentMediaItemIndex() + 2, 0);
     assertControllerAgrees(rig);
-    final Set<Long> played = new HashSet<>();
-    for (int i = 0; i < 20; i++) {
-      rig.controller().seekToNext();
-      rig.settle();
-      played.add(rig.queue.snapshot().audioId());
-    }
-    assertEquals(20, played.size());
+    assertEquals(second, rig.queue.snapshot().audioId());
+  }
+
+  /** The mode was set already, so ExoPlayer tells nobody; the app then changes the queue. */
+  @Test
+  public void aSeekMeansTheQueueAsItIsNow() {
+    final Rig rig = longQueue(20, 10); // it sees 7 to 13
+    rig.controller().setRepeatMode(Player.REPEAT_MODE_OFF);
+    rig.settle();
+    rig.queue.remove(new long[] {0});
+    rig.settle();
+
+    rig.controller().seekTo(0, 0);
+    assertControllerAgrees(rig);
+    assertEquals(7, rig.queue.snapshot().audioId());
+
+    rig.queue.seekTo(18); // 19, the last song
+    rig.settle();
+    rig.controller().setRepeatMode(Player.REPEAT_MODE_OFF);
+    rig.settle();
+    rig.queue.remove(new long[] {1});
+    rig.settle();
+    rig.controller().seekTo(rig.controller().getMediaItemCount() - 1, 0);
+    assertControllerAgrees(rig);
+    assertEquals(19, rig.queue.snapshot().audioId());
   }
 
   /**
@@ -1015,8 +1047,10 @@ public class PlaybackQueueWindowTest {
       both("open", r -> r.queue.open(ids, ids.length / 2, 0));
       for (int i = 0; i < 25; i++) {
         controllerBatch(random);
-        if (whole.queueIds().length < 14) {
-          final long[] more = songs(random, 12);
+        if (random.nextInt(4) == 0) {
+          final long[] some = songs(random, 1 + random.nextInt(2));
+          both("remove " + Arrays.toString(some), r -> r.queue.remove(some));
+          final long[] more = songs(random, 1 + random.nextInt(4));
           both("add " + Arrays.toString(more), r -> r.queue.add(more, false));
         }
         if (random.nextInt(4) == 0) {
@@ -1035,11 +1069,10 @@ public class PlaybackQueueWindowTest {
   private void controllerBatch(Random random) {
     final List<Consumer<Rig>> batch = new ArrayList<>();
     final StringBuilder names = new StringBuilder("controller:");
-    final boolean shuffle = whole.player.getShuffleModeEnabled();
     boolean seesOrder = true; // it can tell which song is next, as the session would
     for (int i = random.nextInt(3); i >= 0; i--) {
       final int offset = random.nextInt(3) - 1;
-      final int command = random.nextInt(seesOrder ? 12 : 7);
+      final int command = random.nextInt(seesOrder ? 9 : 7);
       names.append(' ').append(command).append('/').append(offset);
       switch (command) {
         case 0 -> batch.add(r -> r.controller().seekToNextMediaItem());
@@ -1056,35 +1089,10 @@ public class PlaybackQueueWindowTest {
           batch.add(r -> r.controller().setShuffleModeEnabled(false));
           seesOrder = false;
         }
-        case 7, 8 -> batch.add(r -> r.controller().seekTo(r.controllersIndex(offset), 3_000));
-        case 9, 10 -> {
-          batch.add(
-              r -> {
-                final int index = r.controllersIndex(offset);
-                if (offset == 0 || index != r.controllersIndex(0)) {
-                  r.controller().removeMediaItem(index);
-                }
-              });
-          // Without the current song it guesses the next one, among those it sees.
-          seesOrder = !shuffle && offset != 0;
-        }
-        default -> {
-          if (shuffle || whole.player.getRepeatMode() == Player.REPEAT_MODE_ALL) {
-            // Across the queue's end, or shuffled, the same songs have other places in the two
-            // playlists. Those moves have tests of their own.
-            break;
-          }
-          batch.add(
-              r ->
-                  r.controller()
-                      .moveMediaItem(r.controllersIndex(offset), r.controllersIndex(-offset)));
-        }
+        default -> batch.add(r -> r.controller().seekTo(r.controllersIndex(offset), 3_000));
       }
     }
     both(names.toString(), r -> batch.forEach(command -> command.accept(r)));
-    if (random.nextInt(40) == 0) {
-      both("controller clears", r -> r.controller().clearMediaItems());
-    }
     assertControllerAgrees(windowed);
   }
 

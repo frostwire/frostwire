@@ -7,6 +7,7 @@
 
 package com.andrew.apollo;
 
+import android.os.Handler;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -15,49 +16,28 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
-import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
-import java.util.BitSet;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The player controllers get through the MediaSession: Bluetooth, the lock screen, Android Auto,
- * Wear and other apps. While ExoPlayer's playlist is the whole queue it passes everything on to
- * ExoPlayer. When the playlist holds only a part of a longer queue (GitHub #1705), the commands
- * that depend on the rest go through {@link PlaybackQueue}, so the playlist is right again before
- * the next command.
+ * Wear and other apps. While ExoPlayer's playlist is the whole queue it is ExoPlayer. When the
+ * playlist holds only a part of a longer queue (GitHub #1705), next, previous, seeks and mode
+ * changes go through {@link PlaybackQueue}, so the playlist is right again before the next command.
  *
- * <p>A controller can send several commands at once, and their indices mean the playlist it saw
- * then. That is why this class remembers it until the controller can have seen the new one.
- *
- * <p>Songs can't be added to a long queue, which keeps only MediaStore audio ids, nor make a queue
- * long: that is refused, also by {@link #callback()}. Replacing the whole queue works. Player
- * thread only.
+ * <p>Controllers can't edit the playlist then: they see too little of the queue for their positions
+ * to mean the same songs here. The commands are unavailable, and an edit that was already on its
+ * way does nothing. Player thread only.
  */
 final class SessionPlayer extends ForwardingPlayer {
 
-  private final PlaybackQueue queue;
-
-  /**
-   * The queue positions of the songs in the playlist that controllers saw, while commands change
-   * it; null when they see the current one.
-   */
-  @Nullable private int[] seen;
-
-  private final MediaSession.Callback callback =
+  /** For the session this player is for. */
+  static final MediaSession.Callback CALLBACK =
       new MediaSession.Callback() {
-        @NonNull
-        @Override
-        public ListenableFuture<List<MediaItem>> onAddMediaItems(
-            @NonNull MediaSession session,
-            @NonNull MediaSession.ControllerInfo controller,
-            @NonNull List<MediaItem> items) {
-          // Also asked before a replacement, so only the player knows how long the queue gets.
-          return seesWholeQueue() && queue.fitsPlaylist(items.size())
-              ? MediaSession.Callback.super.onAddMediaItems(session, controller, items)
-              : Futures.immediateFailedFuture(new UnsupportedOperationException());
-        }
-
         @NonNull
         @Override
         public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onSetMediaItems(
@@ -66,34 +46,95 @@ final class SessionPlayer extends ForwardingPlayer {
             @NonNull List<MediaItem> items,
             int startIndex,
             long startPositionMs) {
-          // As by default, but not through onAddMediaItems above: a long queue can be replaced.
-          return Futures.transform(
-              queue.fitsPlaylist(items.size())
-                  ? MediaSession.Callback.super.onAddMediaItems(session, controller, items)
-                  : Futures.immediateFailedFuture(new UnsupportedOperationException()),
-              playable ->
-                  new MediaSession.MediaItemsWithStartPosition(
-                      playable, startIndex, startPositionMs),
-              Runnable::run);
+          // A controller that keeps the position keeps the index too, which ExoPlayer can't take
+          // when the new playlist is shorter.
+          final boolean exists = startIndex < items.size();
+          return MediaSession.Callback.super.onSetMediaItems(
+              session,
+              controller,
+              items,
+              exists ? startIndex : C.INDEX_UNSET,
+              exists ? startPositionMs : C.TIME_UNSET);
         }
       };
+
+  private final PlaybackQueue queue;
+  private final Handler handler;
+
+  /** The listeners, each with the one that ExoPlayer calls for it. */
+  private final Map<Player.Listener, Player.Listener> listeners = new ConcurrentHashMap<>();
+
+  /**
+   * The queue positions of the playlist before the first of several commands sent at once: seeks
+   * mean that playlist, though the commands before them changed it. Else null.
+   */
+  @Nullable private int[] seen;
 
   SessionPlayer(ExoPlayer player, PlaybackQueue queue) {
     super(player);
     this.queue = queue;
-    player.addListener(
-        new Player.Listener() {
-          @Override
-          public void onEvents(@NonNull Player exoPlayer, @NonNull Player.Events events) {
-            // Runs before the message with a controller's next commands.
-            seen = null;
-          }
-        });
+    handler = new Handler(player.getApplicationLooper());
   }
 
-  /** Refuses the songs that controllers can't add; for the session this player is for. */
-  MediaSession.Callback callback() {
-    return callback;
+  @NonNull
+  @Override
+  public Player.Commands getAvailableCommands() {
+    return withoutEdits(super.getAvailableCommands());
+  }
+
+  @Override
+  public boolean isCommandAvailable(int command) {
+    return getAvailableCommands().contains(command);
+  }
+
+  /** The queue got too long to be the playlist, or short enough again. */
+  void availableCommandsChanged() {
+    final Player.Commands commands = getAvailableCommands();
+    listeners.keySet().forEach(listener -> listener.onAvailableCommandsChanged(commands));
+  }
+
+  private Player.Commands withoutEdits(Player.Commands commands) {
+    return queue.isWindowed()
+        ? commands
+            .buildUpon()
+            .removeAll(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS)
+            .build()
+        : commands;
+  }
+
+  /**
+   * A listener hears of the available commands without the edits. A proxy, since a class that
+   * passes on every callback would silently lose those that later Media3 versions add.
+   */
+  @Override
+  public void addListener(@NonNull Player.Listener listener) {
+    super.addListener(listeners.computeIfAbsent(listener, this::withoutEdits));
+  }
+
+  @Override
+  public void removeListener(@NonNull Player.Listener listener) {
+    final Player.Listener filtered = listeners.remove(listener);
+    if (filtered != null) {
+      super.removeListener(filtered);
+    }
+  }
+
+  private Player.Listener withoutEdits(Player.Listener listener) {
+    return (Player.Listener)
+        Proxy.newProxyInstance(
+            Player.Listener.class.getClassLoader(),
+            new Class<?>[] {Player.Listener.class},
+            (proxy, method, args) -> {
+              // By type, so it works whatever name R8 gives the method.
+              if (args != null && args[0] instanceof Player.Commands) {
+                args[0] = withoutEdits((Player.Commands) args[0]);
+              }
+              try {
+                return method.invoke(listener, args);
+              } catch (InvocationTargetException e) {
+                throw e.getCause();
+              }
+            });
   }
 
   @Override
@@ -128,218 +169,128 @@ final class SessionPlayer extends ForwardingPlayer {
 
   @Override
   public void seekToDefaultPosition(int mediaItemIndex) {
-    if (seesWholeQueue()) {
-      super.seekToDefaultPosition(mediaItemIndex);
-    } else {
-      seekTo(mediaItemIndex, C.TIME_UNSET);
-    }
+    seekTo(mediaItemIndex, C.TIME_UNSET);
   }
 
   @Override
   public void seekTo(int mediaItemIndex, long positionMs) {
-    if (seesWholeQueue()) {
+    if (!queue.isWindowed()) {
       super.seekTo(mediaItemIndex, positionMs);
-    } else if (mediaItemIndex < seen().length) {
-      queue.seekTo(seen()[mediaItemIndex], positionMs);
-    }
-  }
-
-  @Override
-  public void removeMediaItem(int index) {
-    removeMediaItems(index, index + 1);
-  }
-
-  @Override
-  public void removeMediaItems(int fromIndex, int toIndex) {
-    if (seesWholeQueue()) {
-      super.removeMediaItems(fromIndex, toIndex);
       return;
     }
-    final int[] before = seen();
-    final int end = Math.min(toIndex, before.length);
-    if (fromIndex >= end) {
-      return;
+    final int[] playlist = seen();
+    if (mediaItemIndex < playlist.length) {
+      queue.seekTo(playlist[mediaItemIndex], positionMs);
     }
-    final BitSet doomed = new BitSet();
-    for (int i = fromIndex; i < end; i++) {
-      doomed.set(before[i]);
-    }
-    queue.removeAsPlayer(doomed);
-    final int[] left = new int[before.length - (end - fromIndex)];
-    for (int i = 0; i < left.length; i++) {
-      final int position = before[i < fromIndex ? i : i + end - fromIndex];
-      left[i] = position - doomed.get(0, position).cardinality();
-    }
-    seen = left;
   }
 
-  @Override
-  public void clearMediaItems() {
-    if (seesWholeQueue()) {
-      super.clearMediaItems();
+  private void run(Runnable command) {
+    if (queue.isWindowed()) {
+      seen(); // before the command changes the playlist
+      queue.run(command);
     } else {
-      replaceQueue(super::clearMediaItems);
+      command.run();
     }
   }
 
-  @Override
-  public void moveMediaItem(int currentIndex, int newIndex) {
-    moveMediaItems(currentIndex, currentIndex + 1, newIndex);
+  private int[] seen() {
+    if (seen == null) {
+      seen = queue.playlistPositions();
+      // Commands sent at once run in one message, so nothing of the app's comes before this.
+      handler.postAtFrontOfQueue(() -> seen = null);
+    }
+    return seen;
   }
 
-  @Override
-  public void moveMediaItems(int fromIndex, int toIndex, int newIndex) {
-    if (seesWholeQueue()) {
-      super.moveMediaItems(fromIndex, toIndex, newIndex);
-      return;
-    }
-    final int size = seen().length;
-    final int count = Math.min(toIndex, size) - fromIndex;
-    if (count <= 0) {
-      return;
-    }
-    final int target = Math.min(newIndex, size - count);
-    queue.run(
-        () -> {
-          // One by one, in the order that keeps the others of them where they are.
-          for (int i = 0; i < count; i++) {
-            final int k = target > fromIndex ? count - 1 - i : i;
-            moveOne(fromIndex + k, target + k);
-          }
-        });
-  }
-
-  /** Moves the song seen at {@code from} next to the one at {@code to}, away from its old place. */
-  private void moveOne(int from, int to) {
-    if (from == to) {
-      return;
-    }
-    final int[] after = seen();
-    final int position = after[from];
-    final int newPosition = queue.moveNextTo(position, after[to], from < to);
-    if (from < to) {
-      System.arraycopy(after, from + 1, after, from, to - from);
-    } else {
-      System.arraycopy(after, to, after, to + 1, from - to);
-    }
-    after[to] = position;
-    for (int i = 0; i < after.length; i++) {
-      after[i] = PlayOrder.positionAfterMove(after[i], position, newPosition);
+  private void edit(Runnable command) {
+    if (!queue.isWindowed()) {
+      command.run();
     }
   }
 
   @Override
   public void setMediaItem(@NonNull MediaItem mediaItem) {
-    replaceQueue(() -> super.setMediaItem(mediaItem));
+    edit(() -> super.setMediaItem(mediaItem));
   }
 
   @Override
   public void setMediaItem(@NonNull MediaItem mediaItem, long startPositionMs) {
-    replaceQueue(() -> super.setMediaItem(mediaItem, startPositionMs));
+    edit(() -> super.setMediaItem(mediaItem, startPositionMs));
   }
 
   @Override
   public void setMediaItem(@NonNull MediaItem mediaItem, boolean resetPosition) {
-    replaceQueue(() -> super.setMediaItem(mediaItem, resetPosition));
+    edit(() -> super.setMediaItem(mediaItem, resetPosition));
   }
 
   @Override
   public void setMediaItems(@NonNull List<MediaItem> mediaItems) {
-    replaceQueue(() -> super.setMediaItems(mediaItems));
+    edit(() -> super.setMediaItems(mediaItems));
   }
 
   @Override
   public void setMediaItems(@NonNull List<MediaItem> mediaItems, boolean resetPosition) {
-    replaceQueue(() -> super.setMediaItems(mediaItems, resetPosition));
+    edit(() -> super.setMediaItems(mediaItems, resetPosition));
   }
 
   @Override
   public void setMediaItems(
       @NonNull List<MediaItem> mediaItems, int startIndex, long startPositionMs) {
-    replaceQueue(() -> super.setMediaItems(mediaItems, startIndex, startPositionMs));
+    edit(() -> super.setMediaItems(mediaItems, startIndex, startPositionMs));
   }
-
-  // Nothing happens when the queue would get too long.
 
   @Override
   public void addMediaItem(@NonNull MediaItem mediaItem) {
-    if (canAdd(1)) {
-      super.addMediaItem(mediaItem);
-    }
+    edit(() -> super.addMediaItem(mediaItem));
   }
 
   @Override
   public void addMediaItem(int index, @NonNull MediaItem mediaItem) {
-    if (canAdd(1)) {
-      super.addMediaItem(index, mediaItem);
-    }
+    edit(() -> super.addMediaItem(index, mediaItem));
   }
 
   @Override
   public void addMediaItems(@NonNull List<MediaItem> mediaItems) {
-    if (canAdd(mediaItems.size())) {
-      super.addMediaItems(mediaItems);
-    }
+    edit(() -> super.addMediaItems(mediaItems));
   }
 
   @Override
   public void addMediaItems(int index, @NonNull List<MediaItem> mediaItems) {
-    if (canAdd(mediaItems.size())) {
-      super.addMediaItems(index, mediaItems);
-    }
+    edit(() -> super.addMediaItems(index, mediaItems));
+  }
+
+  @Override
+  public void moveMediaItem(int currentIndex, int newIndex) {
+    edit(() -> super.moveMediaItem(currentIndex, newIndex));
+  }
+
+  @Override
+  public void moveMediaItems(int fromIndex, int toIndex, int newIndex) {
+    edit(() -> super.moveMediaItems(fromIndex, toIndex, newIndex));
   }
 
   @Override
   public void replaceMediaItem(int index, @NonNull MediaItem mediaItem) {
-    if (canReplace(index, index + 1, 1)) {
-      super.replaceMediaItem(index, mediaItem);
-    }
+    edit(() -> super.replaceMediaItem(index, mediaItem));
   }
 
   @Override
   public void replaceMediaItems(int fromIndex, int toIndex, @NonNull List<MediaItem> mediaItems) {
-    if (canReplace(fromIndex, toIndex, mediaItems.size())) {
-      super.replaceMediaItems(fromIndex, toIndex, mediaItems);
-    }
+    edit(() -> super.replaceMediaItems(fromIndex, toIndex, mediaItems));
   }
 
-  private boolean canAdd(int count) {
-    return canReplace(0, 0, count);
+  @Override
+  public void removeMediaItem(int index) {
+    edit(() -> super.removeMediaItem(index));
   }
 
-  private boolean canReplace(int fromIndex, int toIndex, int count) {
-    final int size = getMediaItemCount();
-    final int replaced = Math.max(0, Math.min(toIndex, size) - fromIndex);
-    return seesWholeQueue() && queue.fitsPlaylist(size - replaced + count);
+  @Override
+  public void removeMediaItems(int fromIndex, int toIndex) {
+    edit(() -> super.removeMediaItems(fromIndex, toIndex));
   }
 
-  private boolean seesWholeQueue() {
-    return seen == null && !queue.isWindowed();
-  }
-
-  /** The queue positions of the songs controllers saw, to be kept up to date by each command. */
-  private int[] seen() {
-    if (seen == null) {
-      seen = queue.playlistPositions();
-    }
-    return seen;
-  }
-
-  private void run(Runnable command) {
-    if (seesWholeQueue()) {
-      command.run();
-    } else {
-      seen(); // before the command changes the playlist
-      queue.run(command);
-    }
-  }
-
-  private void replaceQueue(Runnable command) {
-    if (queue.isWindowed()) {
-      queue.replaceAsPlayer(command);
-    } else {
-      command.run();
-    }
-    seen = null;
+  @Override
+  public void clearMediaItems() {
+    edit(super::clearMediaItems);
   }
 }

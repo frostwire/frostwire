@@ -429,6 +429,37 @@ public class MusicPlaybackServiceQueueTest {
   }
 
   /**
+   * The queue is opened before repeat all is set, so near its end fewer songs follow the current
+   * one in the playlist. They are enough, and the songs around the queue's end come in time.
+   */
+  @Test
+  public void aLongQueueReloadedNearItsEndIsWindowedToo() throws Exception {
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(
+            ApplicationProvider.getApplicationContext(), "queue-test-" + UUID.randomUUID());
+    setField(service, "serviceDataStore", store);
+    service.open(LongStream.range(1, 2_750).toArray(), 2_500);
+    invoke(service, "saveQueue", true);
+
+    MusicPlaybackService restarted =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    ExoPlayer restartedPlayer = newPlayer();
+    restarted.attachPlayer(restartedPlayer);
+    setField(restarted, "serviceDataStore", store);
+    invoke(restarted, "reloadQueue");
+    restarted.setRepeatMode(MusicPlaybackService.REPEAT_ALL);
+
+    assertEquals(2_749, restarted.getQueue().length);
+    assertEquals(2_500, restarted.getQueuePosition());
+    assertEquals(PlaybackQueue.WINDOW_REACH + 1 + 248, restartedPlayer.getMediaItemCount());
+
+    restarted.setQueuePosition(2_748);
+    assertEquals(2 * PlaybackQueue.WINDOW_REACH + 1, restartedPlayer.getMediaItemCount());
+    restarted.gotoNext();
+    assertEquals(0, restarted.getQueuePosition());
+  }
+
+  /**
    * Starting, the service set the repeat and shuffle preferences before reloading the queue, and
    * setting them saved the position of the still empty queue over the saved one: every restart
    * forgot the queue.
