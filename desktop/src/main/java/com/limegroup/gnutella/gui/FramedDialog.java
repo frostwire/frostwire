@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -18,43 +18,46 @@
 
 package com.limegroup.gnutella.gui;
 
+import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.*;
+import java.util.List;
 import javax.swing.*;
 
 /**
- * An undecorated frame of size 0x0 that owns a {@code JDialog}. {@code SetupManager} uses it as the
- * top-level window of the setup wizard; the dialog is shown with {@link #showDialog(Runnable)}.
+ * A {@code JDialog} that is a top-level window of its own: it has the FrostWire icon and a taskbar
+ * button, and no owner. {@code SetupManager} uses it for the setup wizard, which appears before the
+ * main window; it is shown with {@link #showDialog(Runnable)}.
+ *
+ * <p>The dialog's owner must stay null. Windows gives a taskbar button only to a window without an
+ * owner, so the wizard used to show a second, invisible frame to own it and to hold that button.
+ * Showing that extra window froze slow machines (frostwire/frostwire#1739).
  */
-public class FramedDialog extends LimeJFrame {
-  private final JDialog dialog = new JDialog(this);
+public class FramedDialog {
+  // The cast picks the constructor that keeps a null owner: a null Frame means Swing's shared,
+  // hidden owner frame, and the dialog would have no taskbar button.
+  private final JDialog dialog = new JDialog((Window) null);
 
   /**
-   * Creates the hidden owner frame and its dialog.
+   * Creates the dialog, not yet visible, and loads its icon in the background.
    *
    * @throws HeadlessException if the environment has no display
    */
   public FramedDialog() throws HeadlessException {
-    super();
-    initialize();
-  }
-
-  private void initialize() {
-    setUndecorated(true);
-    setSize(0, 0);
+    // Scaling the icons and loading the image is off the EDT; only setIconImages runs on it.
+    BackgroundQueuedExecutorService.schedule(
+        () -> {
+          List<Image> images = WindowIconImages.get();
+          SwingUtilities.invokeLater(() -> dialog.setIconImages(images));
+        });
   }
 
   /**
-   * Shows the dialog modally on the EDT and disposes the owner frame only once the dialog has
-   * closed. Disposing the owner earlier also disposes the dialog, which made the setup wizard
-   * vanish the instant it appeared: a non-modal {@code setVisible(true)} returns immediately.
+   * Shows the dialog modally on the EDT and disposes it once it has closed.
    *
    * <p>Returns before the dialog is shown, from a later EDT event; {@code onClosed} runs on the EDT
-   * once the dialog has closed (or failed to show), after the owner frame is disposed.
+   * once the dialog has closed (or failed to show), after it is disposed.
    */
   public void showDialog(Runnable onClosed) {
-    toFront();
-    setVisible(true);
-    dialog.toFront();
     // Takes no drops: no drag-and-drop registration with the OS when realized (#1471).
     DropTargets.removeAll(dialog);
     dialog.pack();
@@ -63,16 +66,13 @@ public class FramedDialog extends LimeJFrame {
           try {
             dialog.setVisible(true); // blocks (nested event loop) while the dialog is modal
           } finally {
-            dispose();
+            dialog.dispose();
             onClosed.run();
           }
         });
   }
 
-  /**
-   * Returns the dialog owned by this frame, for callers to fill with content before {@link
-   * #showDialog(Runnable)}.
-   */
+  /** Returns the dialog, for callers to fill with content before {@link #showDialog(Runnable)}. */
   public JDialog getDialog() {
     return dialog;
   }

@@ -260,14 +260,12 @@ public final class SetupManager {
    */
   private void buildDialog(SetupWindow firstWindow) {
     dialogFrame = new FramedDialog();
-    dialogFrame.setTitle("FrostWire Setup");
     WindowAdapter onCloseAdapter =
         new WindowAdapter() {
           public void windowClosing(WindowEvent e) {
             cancelSetup();
           }
         };
-    dialogFrame.addWindowListener(onCloseAdapter);
     JDialog dialog = dialogFrame.getDialog();
     dialog.setModal(true);
     dialog.setTitle(I18n.tr("FrostWire Setup Wizard"));
