@@ -22,6 +22,7 @@ import io.netty.channel.socket.nio.NioDatagramChannel;
 import io.netty.util.NetUtil;
 import io.netty.util.concurrent.DefaultThreadFactory;
 import java.io.IOException;
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.StandardProtocolFamily;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -60,6 +61,9 @@ public final class RudpServer implements AutoCloseable {
   private static final int INGEST_THREADS = 1;
 
   private static final int INGEST_QUEUE_CAPACITY = 4096;
+
+  /** Automatic ports tried before giving up, when other programs hold them over IPv6. */
+  private static final int MAX_AUTOMATIC_PORTS = 20;
 
   private final IceBridgeConfig config;
   private final RudpSessionManager manager;
@@ -123,20 +127,38 @@ public final class RudpServer implements AutoCloseable {
    * ephemeral port is one no IPv4 socket holds. The dual-stack socket binds that port while the
    * claim still holds it. Where the kernel refuses that overlap (Linux, Windows, an IPv4-only
    * stack) it binds once the claim is released, and that kernel checks IPv4 owners itself.
+   *
+   * <p>The claim in turn does not notice a port held only over IPv6 on macOS. An automatic port is
+   * then picked again; a configured one is in use.
    */
   static Channel bind(Bootstrap bootstrap, String host, int port) throws InterruptedException {
     if (!NetUtil.isValidIpV4Address(host)) {
       return bootstrap.bind(host, port).sync().channel();
     }
+    for (int attempt = 1; port == 0 && attempt < MAX_AUTOMATIC_PORTS; attempt++) {
+      ChannelFuture bound = bindClaimed(bootstrap, host, port);
+      if (bound.isSuccess()) {
+        return bound.channel();
+      }
+      if (!(bound.cause() instanceof BindException)) {
+        break;
+      }
+    }
+    return bindClaimed(bootstrap, host, port).sync().channel();
+  }
+
+  /** One finished attempt to bind a port that is first claimed over IPv4. */
+  private static ChannelFuture bindClaimed(Bootstrap bootstrap, String host, int port)
+      throws InterruptedException {
     java.nio.channels.DatagramChannel claim = claimIpv4Port(host, port);
     try {
       int claimed = ((InetSocketAddress) claim.socket().getLocalSocketAddress()).getPort();
       ChannelFuture overlapping = bootstrap.bind(host, claimed).await();
       if (overlapping.isSuccess()) {
-        return overlapping.channel();
+        return overlapping;
       }
       closeQuietly(claim);
-      return bootstrap.bind(host, claimed).sync().channel();
+      return bootstrap.bind(host, claimed).await();
     } finally {
       closeQuietly(claim);
     }

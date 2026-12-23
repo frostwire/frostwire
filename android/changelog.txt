@@ -6,6 +6,7 @@ FrostWire 3.3.2 build 784 UNRELEASED
   - update:Netty 4.2.22 (security fixes)
   - fix:Stopping the built-in I2P router while it is still starting no longer crashes the app (#1730)
   - fix:A torrent you resume no longer shows as paused for a moment when its status was being read just then
+  - fix:FrostWire tries another port when the one picked for its peer connections is already used by another program, instead of going without them
   - fix:Bitsearch works again when bitsearch.eu cannot be reached: the same search answers on solidtorrents.eu, and FrostWire uses whichever answers when it starts
   - fix:A TPB mirror that cannot be reached (refused, or a failed secure connection) is no longer picked as the fastest one, which left TPB without results
   - fix:When FrostWire starts without a connection, TPB and Bitsearch look for a working address again by themselves instead of staying without results until the next restart

@@ -80,6 +80,41 @@ class RudpServerPortClaimTest {
     }
   }
 
+  /**
+   * The IPv4 claim does not notice a port that another program holds only over IPv6 (macOS), so an
+   * automatic port has to be picked again when the dual-stack bind finds it in use.
+   */
+  @Test
+  @SuppressWarnings("deprecation") // the same event loop RudpServer uses
+  void ephemeralPortHeldOverIpv6IsPickedAgain() throws Exception {
+    List<DatagramChannel> others = new ArrayList<>();
+    EventLoopGroup group = new NioEventLoopGroup(1);
+    try {
+      for (int i = 0; i < 2_000; i++) {
+        DatagramChannel other = DatagramChannel.open(StandardProtocolFamily.INET6);
+        others.add(other);
+        other.bind(new InetSocketAddress("::", 0));
+      }
+      Bootstrap bootstrap =
+          new Bootstrap()
+              .group(group)
+              .channel(NioDatagramChannel.class)
+              .handler(
+                  new ChannelInitializer<NioDatagramChannel>() {
+                    @Override
+                    protected void initChannel(NioDatagramChannel channel) {}
+                  });
+      for (int i = 0; i < 60; i++) {
+        RudpServer.bind(bootstrap, "0.0.0.0", 0).close().sync();
+      }
+    } finally {
+      for (DatagramChannel other : others) {
+        other.close();
+      }
+      group.shutdownGracefully(0, 0, java.util.concurrent.TimeUnit.MILLISECONDS).sync();
+    }
+  }
+
   /** A configured port another program holds over IPv4 is refused like any port in use. */
   @Test
   void configuredPortAnIpv4SocketHoldsIsRefused() throws Exception {
