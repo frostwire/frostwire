@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron)
+ *     Created by Angel Leon (@gubatron), Grzesiek Rzaca (grzesiekrzaca)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
