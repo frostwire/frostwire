@@ -22,6 +22,8 @@ FrostWire 7.2.2 UNRELEASED
    - fix:Opening Transfer Details on Windows no longer pauses to load a font for the status badge's dot
    - fix:Opening Transfers from another application during startup no longer makes the UI draw all the toolbar icons from scratch
    - fix:On Windows, the status bar skips loading FlatLaf's native library at startup when using the default theme
+   - fix:On Windows, the first-run setup no longer opens an extra invisible window before it, which could freeze slow computers
+   - fix:Search and Transfers do less work at startup by skipping unused table buttons
    - fix:The Transfers toolbar does less work when you change the selection by keeping button icons in place as buttons become enabled or disabled
    - fix:Stopping the built-in I2P router while it is still starting no longer leaves a failed background thread behind (#1730)
    - fix:A torrent you resume no longer shows as paused for a moment when its status was being read just then
