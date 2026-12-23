@@ -50,6 +50,7 @@ import android.provider.BaseColumns;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Audio.AlbumColumns;
 import android.provider.MediaStore.Audio.AudioColumns;
+import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -88,7 +89,9 @@ import java.net.URLDecoder;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -1367,9 +1370,9 @@ public class MusicPlaybackService extends MediaSessionService {
   private static final int METADATA_BATCH = 500;
 
   /**
-   * Title, artist, album and album art of the MediaStore songs {@code ids}, for the queue's media
-   * items. One query per {@value #METADATA_BATCH} songs; songs MediaStore doesn't know are left
-   * out. Off the main thread.
+   * Title, artist, album, album artist and album art of the MediaStore songs {@code ids}, for the
+   * queue's media items. Two queries per {@value #METADATA_BATCH} songs; songs MediaStore doesn't
+   * know are left out. Off the main thread.
    */
   static Map<Long, MediaMetadata> songMetadata(final Context context, final long[] ids) {
     final Map<Long, MediaMetadata> found = new HashMap<>();
@@ -1396,25 +1399,71 @@ public class MusicPlaybackService extends MediaSessionService {
                   BaseColumns._ID + " IN (" + in + ")",
                   null,
                   null)) {
+        final Set<Long> albums = new HashSet<>();
         while (cursor != null && cursor.moveToNext()) {
-          final MediaMetadata.Builder metadata =
-              new MediaMetadata.Builder()
-                  .setTitle(cursor.getString(1))
-                  .setArtist(cursor.getString(2))
-                  .setAlbumTitle(cursor.getString(3));
+          albums.add(cursor.getLong(4));
+        }
+        final Map<Long, String> albumArtists = albumArtists(context, albums);
+        for (int row = 0; cursor != null && cursor.moveToPosition(row); row++) {
           final long albumId = cursor.getLong(4);
-          if (albumId > 0) {
-            metadata.setArtworkUri(
-                ContentUris.withAppendedId(
-                    Uri.parse("content://media/external/audio/albumart"), albumId));
-          }
-          found.put(cursor.getLong(0), metadata.build());
+          found.put(
+              cursor.getLong(0),
+              metadataOf(
+                      cursor.getString(1),
+                      cursor.getString(2),
+                      cursor.getString(3),
+                      albumArtists.get(albumId),
+                      albumId)
+                  .build());
         }
       } catch (Throwable t) {
         LOG.warn("songMetadata: MediaStore query failed: " + t.getMessage());
       }
     }
     return found;
+  }
+
+  private static Map<Long, String> albumArtists(Context context, Set<Long> albumIds) {
+    final Map<Long, String> artists = new HashMap<>();
+    if (albumIds.isEmpty()) {
+      return artists;
+    }
+    try (Cursor cursor =
+        context
+            .getContentResolver()
+            .query(
+                MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                new String[] {BaseColumns._ID, AlbumColumns.ARTIST},
+                BaseColumns._ID + " IN (" + TextUtils.join(",", albumIds) + ")",
+                null,
+                null)) {
+      while (cursor != null && cursor.moveToNext()) {
+        artists.put(cursor.getLong(0), cursor.getString(1));
+      }
+    } catch (Throwable t) {
+      LOG.warn("albumArtists: MediaStore query failed: " + t.getMessage());
+    }
+    return artists;
+  }
+
+  /**
+   * The metadata of a MediaStore song. The queue's items and {@link #updateMediaSessionMetadata()}
+   * share it: where they differ, playing the song sends the whole queue to Bluetooth again (#1705).
+   */
+  private static MediaMetadata.Builder metadataOf(
+      String title, String artist, String album, String albumArtist, long albumId) {
+    final MediaMetadata.Builder metadata =
+        new MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(album)
+            .setAlbumArtist(albumArtist);
+    if (albumId > 0) {
+      metadata.setArtworkUri(
+          ContentUris.withAppendedId(
+              Uri.parse("content://media/external/audio/albumart"), albumId));
+    }
+    return metadata;
   }
 
   /** On the player thread: another song is current, so its metadata, Recent and notification. */
@@ -1731,28 +1780,16 @@ public class MusicPlaybackService extends MediaSessionService {
       String path = getPath();
       if (current == null || path == null) return;
       long albumId = getAlbumId();
-      androidx.media3.common.MediaMetadata.Builder metaBuilder =
-          new androidx.media3.common.MediaMetadata.Builder()
-              .setTitle(getTrackName())
-              .setArtist(getArtistName())
-              .setAlbumTitle(getAlbumName())
-              .setAlbumArtist(getAlbumArtistName());
-      Uri artworkUri = null;
-      if (albumId > 0) {
-        artworkUri =
-            ContentUris.withAppendedId(
-                Uri.parse("content://media/external/audio/albumart"), albumId);
-      }
-      if (artworkUri == null && path != null) {
+      final MediaMetadata.Builder metaBuilder =
+          metadataOf(
+              getTrackName(), getArtistName(), getAlbumName(), getAlbumArtistName(), albumId);
+      if (albumId <= 0) {
         File artFile = new File(path.substring(0, path.lastIndexOf('.')) + ".art");
         if (artFile.exists()) {
-          artworkUri = Uri.fromFile(artFile);
+          metaBuilder.setArtworkUri(Uri.fromFile(artFile));
         }
       }
-      if (artworkUri != null) {
-        metaBuilder.setArtworkUri(artworkUri);
-      }
-      final androidx.media3.common.MediaMetadata metadata = metaBuilder.build();
+      final MediaMetadata metadata = metaBuilder.build();
       if (metadata.equals(current.mediaMetadata)) {
         return; // a replace re-sends the whole playlist to every controller
       }

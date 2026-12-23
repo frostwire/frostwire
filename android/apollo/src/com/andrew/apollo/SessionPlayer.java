@@ -14,6 +14,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.ForwardingPlayer;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -103,12 +104,17 @@ final class SessionPlayer extends ForwardingPlayer {
   }
 
   /**
-   * A listener hears of the available commands without the edits. A proxy, since a class that
-   * passes on every callback would silently lose those that later Media3 versions add.
+   * A listener hears of the available commands without the edits, and of a song's duration, which
+   * ExoPlayer learns once it opens the file, as a change of the metadata. As a timeline change it
+   * would make the session send the whole queue to Bluetooth and the system at every song. The
+   * session reads the timeline again for its own controllers, whatever it hears.
+   *
+   * <p>A proxy, since a class that passes on every callback would silently lose those that later
+   * Media3 versions add. It knows the callbacks by type, whatever names R8 gives them.
    */
   @Override
   public void addListener(@NonNull Player.Listener listener) {
-    super.addListener(listeners.computeIfAbsent(listener, this::withoutEdits));
+    super.addListener(listeners.computeIfAbsent(listener, this::filtered));
   }
 
   @Override
@@ -119,13 +125,18 @@ final class SessionPlayer extends ForwardingPlayer {
     }
   }
 
-  private Player.Listener withoutEdits(Player.Listener listener) {
+  private Player.Listener filtered(Player.Listener listener) {
     return (Player.Listener)
         Proxy.newProxyInstance(
             Player.Listener.class.getClassLoader(),
             new Class<?>[] {Player.Listener.class},
             (proxy, method, args) -> {
-              // By type, so it works whatever name R8 gives the method.
+              if (args != null
+                  && args[0] instanceof Timeline
+                  && args[1].equals(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)) {
+                listener.onMediaMetadataChanged(getMediaMetadata());
+                return null;
+              }
               if (args != null && args[0] instanceof Player.Commands) {
                 args[0] = withoutEdits((Player.Commands) args[0]);
               }
