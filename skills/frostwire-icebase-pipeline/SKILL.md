@@ -93,7 +93,7 @@ Copies, kept identical: the frostwire repo's `skills/frostwire-icebase-pipeline/
 3. **Work the head of the queue to the end** before starting the next ticket, directly on `master` in the main checkout:
    - root-cause fix everywhere the pattern occurs (§0), one commit per site, with the triage skill's Spotless and commit rules;
    - regression test, verified to fail with the fix reverted;
-   - the changelog line, committed as `[desktop] Changelog: frostwire/frostwire#N`;
+   - the changelog line, placed by importance among the unreleased ones (most important first), committed as `[desktop] Changelog: frostwire/frostwire#N`;
    - gates: `compileJava spotlessCheck` and the narrowest adequate tests;
    - push to both remotes;
    - start the CI wait in a background Bash and move on to the next ticket while it runs. Close the ticket (§5) when its CI is green. If CI goes red, stop and fix that first: the next ticket's commits must land on a green base.
@@ -106,7 +106,7 @@ Copies, kept identical: the frostwire repo's `skills/frostwire-icebase-pipeline/
 - Agents commit on their own branch only. They never push master, touch GitHub issues or edit `desktop/changelog.txt`. They return the branch and commits, the test with its fail-without-fix proof, other sites fixed, a changelog line, what couldn't be verified, and questions.
 - For each finished agent, in the order they finish:
   1. Review the diff against master: root cause, house style, the test really fails without the fix, no detector weakened.
-  2. Merge with `scripts/merge.sh <branch> <ticket#> <changelog-line-file> <TestClass>...`. It cherry-picks commits not already on master, adds the changelog line and commit, and runs `compileJava spotlessCheck` plus the tests. On a conflict, resolve it, cherry-pick the rest and rerun with `NOPICK=1`. Duplicate format commits from two agents come out empty: skip them, and check both agents' changes survived.
+  2. Merge with `POS=<place> scripts/merge.sh <branch> <ticket#> <changelog-line-file> <TestClass>...`. It cherry-picks commits not already on master, adds the changelog line at that place (1 is the most important; last without `POS`) and commit, and runs `compileJava spotlessCheck` plus the tests. On a conflict, resolve it, cherry-pick the rest and rerun with `NOPICK=1`. Duplicate format commits from two agents come out empty: skip them, and check both agents' changes survived.
   3. Push both remotes and wait for CI as in §3.
 
 ## 4. CI

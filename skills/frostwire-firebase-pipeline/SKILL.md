@@ -94,7 +94,7 @@ As the Icebase pipeline's §3–§4, sequential unless the maintainer asks for p
 - **Gates:** `./gradlew spotlessCheck compilePlus1DebugJavaWithJavac` and the CI test filter; `assemblePlus1Debug` for manifest, service or resource changes; the full `testPlus1DebugUnitTest` for anything shared. A change in `common/` also needs desktop's `./gradlew compileJava` and its tests.
 - **Review:** a `frostwire-code-reviewer` pass on the diff (Android checklist: main-thread rules, lifecycle, minSdk 26 dead guards, background execution limits, foreground-service types) before committing.
 - **Commits:** `[android] Imperative summary` (`[all]` when `common/` changes), body citing the Crashlytics issue id and `frostwire/frostwire#N`, then the session trailers. Spotless whole-file reformats of legacy files go in their own commit first.
-- **Changelog:** one user-facing line under the top `UNRELEASED` header of `android/changelog.txt` (two-space indent, `  - fix:...`), in a separate `[android] Changelog: frostwire/frostwire#N` commit. A `common/` fix that changes desktop behavior also gets a desktop line.
+- **Changelog:** one user-facing line under the top `UNRELEASED` header of `android/changelog.txt` (two-space indent, `  - fix:...`), in a separate `[android] Changelog: frostwire/frostwire#N` commit. A `common/` fix that changes desktop behavior also gets a desktop line. Place it by importance among the unreleased entries, most important first (order in `frostwire-release-pipeline` §2).
 - **Push and CI:** `git push origin HEAD && git push gubatron HEAD:master`; wait for `android unit tests`, `Build` and `desktop tests` on that HEAD.
 
 ## 5. Close or ask, report back, memory

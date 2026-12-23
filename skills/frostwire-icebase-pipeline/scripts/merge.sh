@@ -1,6 +1,7 @@
 #!/bin/bash
 # Cherry-picks a ticket agent's branch onto master, adds its changelog line and runs the gates.
-# usage: [NOPICK=1] [PREFIX=all] merge.sh <branch> <ticket#> <changelog-line-file> <TestClass>...
+# usage: [POS=n] [NOPICK=1] [PREFIX=all] merge.sh <branch> <ticket#> <changelog-line-file> <TestClass>...
+#   POS=n      place of the line in the unreleased section, by importance: 1 is the top (default: last)
 #   NOPICK=1   skip the cherry-pick (after resolving a conflict by hand)
 #   PREFIX=all use the [all] subject prefix when common/ changed
 # Pushing stays a separate, deliberate step.
@@ -12,13 +13,14 @@ for c in $([ -n "${NOPICK:-}" ] || git cherry master "$BR" | awk '/^\+/{print $2
     echo "CONFLICT on $c"; git status --short | grep -v '^??'; exit 1
   fi
 done
-python3 -I - "$CL" <<'PY'
+python3 -I - "$CL" "${POS:-}" <<'PY'
 import sys
 line = open(sys.argv[1]).read().rstrip('\n')
 p = 'desktop/changelog.txt'
 s = open(p).read().split('\n')
 assert s[0].endswith('UNRELEASED'), 'top changelog section is not UNRELEASED'
-s.insert(1, line)
+end = s.index('')  # the blank line that closes the section
+s.insert(min(int(sys.argv[2] or end), end), line)
 open(p, 'w').write('\n'.join(s))
 PY
 git add desktop/changelog.txt
