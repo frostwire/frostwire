@@ -574,8 +574,15 @@ class BTEngineNetworkPolicyTest {
 
   // ---- libtorrent#9259: the modes are the torrent's network flags, set when it is added ----
 
+  /**
+   * The networks the download's torrent runs with, or null while it is out of the session: a mode
+   * change removes it before adding it again, and the handle of a removed torrent has no flags,
+   * which reads as {@code AUTO}. Checked after the read, so the flags are a live torrent's.
+   */
   private static PeerNetworks networksOf(BTDownload dl) {
-    return dl.getTorrentHandle().peerNetworks();
+    TorrentHandle th = dl.getTorrentHandle();
+    PeerNetworks networks = th.peerNetworks();
+    return th.isValid() ? networks : null;
   }
 
   @Test
