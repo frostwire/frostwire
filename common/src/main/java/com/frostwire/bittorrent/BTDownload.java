@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -167,6 +167,25 @@ public final class BTDownload implements BittorrentDownload {
    */
   public Map<String, String> getExtra() {
     return extra;
+  }
+
+  /** The engine whose session has this torrent. */
+  BTEngine engine() {
+    return engine;
+  }
+
+  /**
+   * Sets one of the {@link #getExtra() extras} and saves it with the torrent's resume data. Calls
+   * libtorrent: not on the UI thread.
+   *
+   * @param key the extra's name
+   * @param value its value, or null to remove it
+   */
+  void putExtra(String key, String value) {
+    String previous = value == null ? extra.remove(key) : extra.put(key, value);
+    if (!Objects.equals(previous, value)) {
+      doResumeData(true);
+    }
   }
 
   /** The signed-search source carried forward from the distributed result, if any. */
