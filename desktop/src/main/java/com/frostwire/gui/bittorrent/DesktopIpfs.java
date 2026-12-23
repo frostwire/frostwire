@@ -20,6 +20,7 @@ import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.StringJoiner;
+import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.swing.AbstractAction;
@@ -92,13 +93,13 @@ public final class DesktopIpfs {
    * A torrent as the menu sees it.
    *
    * @param name the name shown in the Transfers table
-   * @param finished whether everything selected of it is downloaded
+   * @param canBeAdded whether everything selected of it is downloaded and it isn't a private one
    * @param cid the CID it got from the user's node, or null
    * @param dl the torrent
    */
-  record Torrent(String name, boolean finished, String cid, BTDownload dl) {}
+  record Torrent(String name, boolean canBeAdded, String cid, BTDownload dl) {}
 
-  /** The torrents of some transfers, from what is in memory: safe on the EDT. */
+  /** The torrents of some transfers, only from what is in memory: this runs on the EDT. */
   private static List<Torrent> torrentsOf(
       Iterable<com.frostwire.gui.bittorrent.BTDownload> transfers) {
     List<Torrent> torrents = new ArrayList<>();
@@ -107,7 +108,7 @@ public final class DesktopIpfs {
         BTDownload dl = torrent.getDl();
         torrents.add(
             new Torrent(
-                torrent.getDisplayName(), torrent.isCompleted(), IpfsTransfers.cid(dl), dl));
+                torrent.getDisplayName(), dl.isFinishedPublicTorrent(), IpfsTransfers.cid(dl), dl));
       }
     }
     return torrents;
@@ -120,8 +121,8 @@ public final class DesktopIpfs {
   }
 
   /**
-   * "Add to my IPFS node" for the finished torrents while the option is on, and "Copy IPFS CID" for
-   * the ones that were added.
+   * "Add to my IPFS node" for the finished public torrents while the option is on, and "Copy IPFS
+   * CID" for the ones that were added.
    */
   static List<Action> actions(
       List<Torrent> torrents, Consumer<List<Torrent>> add, Consumer<String> copy) {
@@ -129,7 +130,7 @@ public final class DesktopIpfs {
     List<Torrent> finished = new ArrayList<>();
     StringJoiner cids = new StringJoiner(System.lineSeparator());
     for (Torrent torrent : torrents) {
-      if (torrent.finished()) {
+      if (torrent.canBeAdded()) {
         finished.add(torrent);
       }
       if (torrent.cid() != null) {
@@ -160,12 +161,20 @@ public final class DesktopIpfs {
   }
 
   private static void addToNode(List<Torrent> torrents) {
-    if (!VPNDropGuard.canUseBitTorrent()) {
-      return;
-    }
-    // Off the EDT: queueing can start a thread
-    DesktopParallelExecutor.execute(
+    addToNode(
+        VPNDropGuard::canUseBitTorrent,
+        DesktopParallelExecutor::execute,
         () -> addAll(torrents, TRANSFERS::add, GUIMediator::showMessage, GUIMediator::showError));
+  }
+
+  /** Off the EDT: looking for the VPN asks the system, and queueing can start a thread. */
+  static void addToNode(BooleanSupplier vpnAllows, Executor background, Runnable add) {
+    background.execute(
+        () -> {
+          if (vpnAllows.getAsBoolean()) {
+            add.run();
+          }
+        });
   }
 
   /** Adds the torrents and says once, when all are done, what was added and what was not. */

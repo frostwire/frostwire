@@ -127,6 +127,26 @@ class DesktopIpfsTest {
   }
 
   @Test
+  void theVpnIsLookedForInTheBackgroundAndNotByTheClick() {
+    List<Runnable> background = new ArrayList<>();
+    List<String> done = new ArrayList<>();
+    DesktopIpfs.addToNode(
+        () -> {
+          done.add("vpn");
+          return vpn.get();
+        },
+        background::add,
+        () -> done.add("added"));
+    assertEquals(List.of(), done, "the click itself does nothing");
+    vpn.set(false);
+    background.get(0).run();
+    assertEquals(List.of("vpn"), done);
+    vpn.set(true);
+    background.get(0).run();
+    assertEquals(List.of("vpn", "vpn", "added"), done);
+  }
+
+  @Test
   void theCidCanBeCopiedEvenAfterTheOptionIsTurnedOff() {
     List<Action> actions = menu(ADDED, DONE, ADDED_TOO);
     assertEquals(List.of("Copy IPFS CID"), names(actions));
