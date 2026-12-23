@@ -102,10 +102,11 @@ import java.util.function.ToIntFunction;
  * A background {@link Service} used to keep music playing between activities and when the user
  * moves Apollo into the background.
  *
- * <p>The queue is ExoPlayer's playlist ({@link PlaybackQueue}). Threading: ExoPlayer and the queue
- * are only used on the player thread ({@code mPlayerHandler}). Methods that change them run at once
- * when called there, else they are posted to it; the queue's getters read a snapshot that thread
- * publishes, so any thread may call them.
+ * <p>The queue is ExoPlayer's playlist, or the songs of it around the current one when it is long
+ * ({@link PlaybackQueue}). Threading: ExoPlayer and the queue are only used on the player thread
+ * ({@code mPlayerHandler}). Methods that change them run at once when called there, else they are
+ * posted to it; the queue's getters read a snapshot that thread publishes, so any thread may call
+ * them.
  */
 public class MusicPlaybackService extends MediaSessionService {
   private final Object cursorLock = new Object();
@@ -1356,7 +1357,7 @@ public class MusicPlaybackService extends MediaSessionService {
                 songChanged(audioId);
               }
             });
-    // Every queued song carries its title, so controllers can show the whole queue (#1452).
+    // Every song in the playlist carries its title, so controllers can show them (#1452).
     queue.setMetadataLookup(ids -> songMetadata(this, ids));
     mQueue = queue;
   }
@@ -1752,7 +1753,7 @@ public class MusicPlaybackService extends MediaSessionService {
       }
       final androidx.media3.common.MediaMetadata metadata = metaBuilder.build();
       if (metadata.equals(current.mediaMetadata)) {
-        return; // a replace re-sends the whole queue to every controller
+        return; // a replace re-sends the whole playlist to every controller
       }
       // Same URI and media id: ExoPlayer keeps playing it, and it stays the same queue entry.
       player.mExoPlayer.replaceMediaItem(
@@ -2718,8 +2719,8 @@ public class MusicPlaybackService extends MediaSessionService {
 
   /**
    * The ExoPlayer that plays the queue, and what other threads may read of it. ExoPlayer handles
-   * gapless playback, audio focus, wake mode and audio becoming noisy; its playlist is the queue,
-   * which {@link PlaybackQueue} keeps.
+   * gapless playback, audio focus, wake mode and audio becoming noisy; {@link PlaybackQueue} keeps
+   * the queue in its playlist.
    *
    * <p>Threading: ExoPlayer is built on mPlayerHandler's thread and only used there. The methods
    * that use it run at once when called on that thread, else they are posted to it. Position,

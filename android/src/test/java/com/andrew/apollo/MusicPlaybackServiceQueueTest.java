@@ -43,6 +43,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.LongStream;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -395,6 +396,36 @@ public class MusicPlaybackServiceQueueTest {
     assertEquals(3000000000L, restarted.getAudioId());
     assertEquals(4_000, restartedPlayer.getCurrentPosition());
     assertFalse("restored paused", restarted.isPlaying());
+  }
+
+  /** Too long to be ExoPlayer's playlist as a whole (GitHub #1705); saved and restored whole. */
+  @Test
+  public void aLongQueueIsReloadedWholeThoughThePlaylistHoldsAPartOfIt() throws Exception {
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(
+            ApplicationProvider.getApplicationContext(), "queue-test-" + UUID.randomUUID());
+    setField(service, "serviceDataStore", store);
+    long[] ids = LongStream.range(1, 5_001).toArray();
+    service.open(ids, 4_000);
+    TestPlayerRunHelper.advance(player).untilState(Player.STATE_READY);
+    service.gotoNext();
+    service.seek(4_000);
+    invoke(service, "saveQueue", true);
+
+    MusicPlaybackService restarted =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    ExoPlayer restartedPlayer = newPlayer();
+    restarted.attachPlayer(restartedPlayer);
+    setField(restarted, "serviceDataStore", store);
+    invoke(restarted, "reloadQueue");
+    restarted.setRepeatMode(MusicPlaybackService.REPEAT_ALL);
+    restarted.enableShuffle(true);
+
+    assertArrayEquals(ids, restarted.getQueue());
+    assertEquals(4_001, restarted.getQueuePosition());
+    assertEquals(4_002, restarted.getAudioId());
+    assertEquals(4_000, restartedPlayer.getCurrentPosition());
+    assertEquals(2 * PlaybackQueue.WINDOW_REACH + 1, restartedPlayer.getMediaItemCount());
   }
 
   /**

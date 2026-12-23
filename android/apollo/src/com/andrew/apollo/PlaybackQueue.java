@@ -34,6 +34,11 @@ import java.util.function.Supplier;
  * same way (GitHub #1452). The playlist holds exactly the queue, so it never grows while songs
  * play.
  *
+ * <p>A queue of more than {@link #MAX_PLAYLIST} songs would take too much memory that way (GitHub
+ * #1705). Then a {@link QueueWindow} keeps it, and the playlist holds only the songs around the
+ * current one. That changes nothing for callers: every position here is a position in the whole
+ * queue, never one in ExoPlayer's playlist.
+ *
  * <p>Threading: only the player's application thread may call the methods that change the queue, as
  * for ExoPlayer itself. After every change that thread publishes an immutable {@link Snapshot},
  * which {@link #snapshot()} returns to any thread without locking: one writer, immutable reads.
@@ -91,9 +96,17 @@ final class PlaybackQueue {
     }
   }
 
+  /** The longest queue that is ExoPlayer's playlist, about 6 MB of MediaItems. */
+  static final int MAX_PLAYLIST = 2000;
+
+  /** How many songs before the current one, and after it, the playlist of a longer queue holds. */
+  static final int WINDOW_REACH = 250;
+
   private final ExoPlayer player;
   private final Listener listener;
-  private final Random random = new Random();
+  private final Random random;
+  private final int maxPlaylist;
+  private final int windowReach;
   private volatile Snapshot snapshot = Snapshot.EMPTY;
 
   private volatile Function<long[], Map<Long, MediaMetadata>> metadataLookup;
@@ -103,14 +116,36 @@ final class PlaybackQueue {
   private int changing;
   private boolean songChangedWhileChanging;
 
+  /** Keeps the queue while it is too long to be ExoPlayer's playlist; null when it isn't. */
+  @Nullable private QueueWindow window;
+
   PlaybackQueue(ExoPlayer player, Listener listener) {
+    this(player, listener, new Random(), MAX_PLAYLIST, WINDOW_REACH);
+  }
+
+  /**
+   * For tests, which choose the shuffled orders and work with short queues.
+   *
+   * @param maxPlaylist instead of {@link #MAX_PLAYLIST}; at least {@code 2 * windowReach}
+   * @param windowReach instead of {@link #WINDOW_REACH}; at least 1
+   */
+  PlaybackQueue(
+      ExoPlayer player, Listener listener, Random random, int maxPlaylist, int windowReach) {
     this.player = player;
     this.listener = listener;
+    this.random = random;
+    this.maxPlaylist = maxPlaylist;
+    this.windowReach = windowReach;
     player.addListener(
         new Player.Listener() {
           @Override
           public void onTimelineChanged(@NonNull Timeline timeline, int reason) {
             final Snapshot before = snapshot;
+            if (window != null
+                && changing == 0
+                && reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+              window.absorbPlaylistChange();
+            }
             publish();
             if (changing == 0 && !Arrays.equals(before.ids, snapshot.ids)) {
               listener.onQueueChanged();
@@ -136,6 +171,15 @@ final class PlaybackQueue {
               listener.onSongChanged(id);
             }
           }
+
+          @Override
+          public void onEvents(@NonNull Player exoPlayer, @NonNull Player.Events events) {
+            // A song ended, or a controller changed something. The callbacks above are too early
+            // to change the playlist; see QueueWindow.
+            if (window != null) {
+              change(() -> null);
+            }
+          }
         });
     publish();
     currentSongId = snapshot.audioId();
@@ -155,19 +199,17 @@ final class PlaybackQueue {
     change(
         () -> {
           if (ids.length == 0) {
-            player.clearMediaItems();
+            clear();
             return null;
           }
           final int index = Math.min(start, ids.length - 1);
           if (Arrays.equals(ids, snapshot.ids)) {
-            player.seekTo(index >= 0 ? index : firstInPlaybackOrder(), positionMs);
-          } else if (index >= 0) {
-            player.setMediaItems(mediaItemsOf(ids), index, positionMs);
+            seekTo(index >= 0 ? index : firstInPlaybackOrder(), positionMs);
+            if (player.getShuffleModeEnabled()) {
+              shuffleFromCurrent();
+            }
           } else {
-            player.setMediaItems(mediaItemsOf(ids), /* resetPosition= */ true);
-          }
-          if (player.getShuffleModeEnabled()) {
-            shuffleFromCurrent();
+            replaceQueue(ids, index, positionMs);
           }
           prepareIfIdle();
           return null;
@@ -179,6 +221,7 @@ final class PlaybackQueue {
     change(
         () -> {
           player.setMediaItem(MediaItem.fromUri(uri));
+          forgetWindow();
           prepareIfIdle();
           return null;
         });
@@ -197,11 +240,28 @@ final class PlaybackQueue {
           if (ids.length == 0) {
             return -1;
           }
-          final int size = player.getMediaItemCount();
-          final int at = next && size > 0 ? player.getCurrentMediaItemIndex() + 1 : size;
-          player.addMediaItems(at, mediaItemsOf(ids));
-          if (size > 0 && player.getShuffleModeEnabled()) {
-            playAddedAfterCurrent(at, ids.length, next);
+          final int size = size();
+          if (size == 0) {
+            replaceQueue(ids, -1, C.TIME_UNSET);
+            prepareIfIdle();
+            return 0;
+          }
+          final int at = next ? currentIndex() + 1 : size;
+          final int[] order =
+              window == null && player.getShuffleModeEnabled() ? playlistOrder() : null;
+          if (window == null && size + ids.length > maxPlaylist) {
+            window = newWindow(snapshot.ids, order);
+            window.takeOverPlaylist();
+          }
+          if (window != null) {
+            window.add(at, ids, next);
+          } else {
+            player.addMediaItems(at, mediaItemsOf(ids));
+            if (order != null) {
+              setPlaylistOrder(
+                  PlayOrder.withAdded(
+                      order, player.getCurrentMediaItemIndex(), at, ids.length, next, random));
+            }
           }
           prepareIfIdle();
           return at;
@@ -212,11 +272,15 @@ final class PlaybackQueue {
   void move(int from, int to) {
     change(
         () -> {
-          final int last = player.getMediaItemCount() - 1;
+          final int last = size() - 1;
           final int source = Math.max(0, Math.min(from, last));
           final int target = Math.max(0, Math.min(to, last));
           if (last > 0 && source != target) {
-            player.moveMediaItem(source, target);
+            if (window != null) {
+              window.move(source, target);
+            } else {
+              player.moveMediaItem(source, target);
+            }
           }
           return null;
         });
@@ -237,7 +301,7 @@ final class PlaybackQueue {
     return change(
         () -> {
           final BitSet doomed = new BitSet();
-          final int end = Math.min(last, player.getMediaItemCount() - 1);
+          final int end = Math.min(last, size() - 1);
           if (end >= Math.max(first, 0)) {
             doomed.set(Math.max(first, 0), end + 1);
           }
@@ -253,13 +317,13 @@ final class PlaybackQueue {
   int removeAllButCurrent() {
     return change(
         () -> {
-          final int size = player.getMediaItemCount();
+          final int size = size();
           if (size == 0) {
             return 0;
           }
           final BitSet doomed = new BitSet();
           doomed.set(0, size);
-          doomed.clear(player.getCurrentMediaItemIndex());
+          doomed.clear(currentIndex());
           return removeMarked(doomed);
         });
   }
@@ -268,8 +332,8 @@ final class PlaybackQueue {
   void seekTo(int index) {
     change(
         () -> {
-          if (index >= 0 && index < player.getMediaItemCount()) {
-            player.seekToDefaultPosition(index);
+          if (index >= 0 && index < size()) {
+            seekTo(index, C.TIME_UNSET);
           }
           return null;
         });
@@ -301,7 +365,7 @@ final class PlaybackQueue {
     if (player.getPlaybackState() == Player.STATE_ENDED && player.getMediaItemCount() > 0) {
       change(
           () -> {
-            player.seekToDefaultPosition(firstInPlaybackOrder());
+            seekTo(firstInPlaybackOrder(), C.TIME_UNSET);
             return null;
           });
     }
@@ -312,14 +376,23 @@ final class PlaybackQueue {
     if (on == player.getShuffleModeEnabled()) {
       return;
     }
-    if (on) {
-      shuffleFromCurrent();
-    }
-    player.setShuffleModeEnabled(on);
+    change(
+        () -> {
+          // A window follows the player's mode by itself, since controllers set it too.
+          if (on && window == null) {
+            shuffleFromCurrent();
+          }
+          player.setShuffleModeEnabled(on);
+          return null;
+        });
   }
 
   void setRepeatMode(int apolloRepeatMode) {
-    player.setRepeatMode(toPlayerRepeatMode(apolloRepeatMode));
+    change(
+        () -> {
+          player.setRepeatMode(toPlayerRepeatMode(apolloRepeatMode));
+          return null;
+        });
   }
 
   static int toPlayerRepeatMode(int apolloRepeatMode) {
@@ -373,6 +446,9 @@ final class PlaybackQueue {
     changing++;
     try {
       result = operation.get();
+      if (window != null && !window.sync()) {
+        window = null;
+      }
     } finally {
       changing--;
     }
@@ -390,6 +466,13 @@ final class PlaybackQueue {
   }
 
   private void publish() {
+    if (window != null) {
+      // Halfway a change the playlist and the queue don't match; change() publishes after it.
+      if (changing == 0) {
+        snapshot = new Snapshot(window.ids(), window.index());
+      }
+      return;
+    }
     final int size = player.getMediaItemCount();
     final long[] ids = new long[size];
     for (int i = 0; i < size; i++) {
@@ -398,13 +481,76 @@ final class PlaybackQueue {
     snapshot = new Snapshot(ids, size == 0 ? C.INDEX_UNSET : player.getCurrentMediaItemIndex());
   }
 
+  private int size() {
+    return window != null ? window.ids().length : player.getMediaItemCount();
+  }
+
+  private int currentIndex() {
+    return window != null ? window.index() : player.getCurrentMediaItemIndex();
+  }
+
+  /** Makes {@code ids} the queue; with a negative {@code index}, at the first song to play. */
+  private void replaceQueue(long[] ids, int index, long positionMs) {
+    final boolean shuffle = player.getShuffleModeEnabled();
+    int start = index;
+    long startMs = positionMs;
+    if (index < 0) {
+      start = shuffle ? random.nextInt(ids.length) : 0;
+      startMs = C.TIME_UNSET;
+    }
+    if (ids.length > maxPlaylist) {
+      window =
+          newWindow(
+              ids.clone(), shuffle ? PlayOrder.shuffledFrom(start, ids.length, random) : null);
+      window.start(start, startMs);
+      return;
+    }
+    player.setMediaItems(mediaItemsOf(ids), start, startMs);
+    forgetWindow();
+    if (shuffle) {
+      shuffleFromCurrent();
+    }
+  }
+
+  private void clear() {
+    player.clearMediaItems();
+    forgetWindow();
+  }
+
+  /** The playlist is the whole queue again, and ExoPlayer shuffles it. */
+  private void forgetWindow() {
+    if (window != null) {
+      window = null;
+      player.setShuffleOrder(new ShuffleOrder.DefaultShuffleOrder(player.getMediaItemCount()));
+    }
+  }
+
+  private QueueWindow newWindow(long[] ids, @Nullable int[] order) {
+    return new QueueWindow(
+        player, ids, order, this::mediaItemsOf, random, maxPlaylist, windowReach);
+  }
+
+  private void seekTo(int index, long positionMs) {
+    if (window == null) {
+      player.seekTo(index, positionMs);
+    } else if (window.seekTo(index, positionMs)) {
+      songChangedWhileChanging = true;
+    }
+  }
+
   private int removeMarked(BitSet doomed) {
     final int removed = doomed.cardinality();
     if (removed == 0) {
       return 0;
     }
-    if (removed >= player.getMediaItemCount()) {
-      player.clearMediaItems();
+    if (removed >= size()) {
+      clear();
+      return removed;
+    }
+    if (window != null) {
+      if (window.remove(doomed)) {
+        songChangedWhileChanging = true;
+      }
       return removed;
     }
     final int current = player.getCurrentMediaItemIndex();
@@ -433,6 +579,9 @@ final class PlaybackQueue {
   }
 
   private int firstInPlaybackOrder() {
+    if (window != null) {
+      return window.firstToPlay();
+    }
     return player.getCurrentTimeline().getFirstWindowIndex(player.getShuffleModeEnabled());
   }
 
@@ -444,53 +593,31 @@ final class PlaybackQueue {
 
   /** A new shuffle order that starts with the current song, so every other song plays after it. */
   private void shuffleFromCurrent() {
-    final int size = player.getMediaItemCount();
-    if (size < 2) {
+    if (window != null) {
+      window.shuffleFromCurrent();
       return;
     }
-    final int current = player.getCurrentMediaItemIndex();
-    final int[] order = new int[size];
-    order[0] = current;
-    for (int i = 0, j = 1; i < size; i++) {
-      if (i != current) {
-        order[j++] = i;
-      }
+    final int size = player.getMediaItemCount();
+    if (size >= 2) {
+      setPlaylistOrder(PlayOrder.shuffledFrom(player.getCurrentMediaItemIndex(), size, random));
     }
-    for (int i = size - 1; i > 1; i--) {
-      final int j = 1 + random.nextInt(i);
-      final int swap = order[i];
-      order[i] = order[j];
-      order[j] = swap;
-    }
+  }
+
+  private void setPlaylistOrder(int[] order) {
     player.setShuffleOrder(new ShuffleOrder.DefaultShuffleOrder(order, random.nextLong()));
   }
 
-  /**
-   * ExoPlayer shuffles added songs in anywhere, also before the current song, where they would not
-   * play until the queue repeats. Puts them after it: in order when added to play next, else at
-   * random places.
-   */
-  private void playAddedAfterCurrent(int first, int count, boolean next) {
+  /** The order ExoPlayer plays its playlist in with shuffle on. */
+  private int[] playlistOrder() {
     final Timeline timeline = player.getCurrentTimeline();
-    final List<Integer> order = new ArrayList<>();
+    final int[] order = new int[timeline.getWindowCount()];
+    int size = 0;
     for (int i = timeline.getFirstWindowIndex(true);
         i != C.INDEX_UNSET;
         i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)) {
-      if (i < first || i >= first + count) {
-        order.add(i);
-      }
+      order[size++] = i;
     }
-    final int afterCurrent = order.indexOf(player.getCurrentMediaItemIndex()) + 1;
-    for (int k = 0; k < count; k++) {
-      final int at =
-          next ? afterCurrent + k : afterCurrent + random.nextInt(order.size() - afterCurrent + 1);
-      order.add(at, first + k);
-    }
-    final int[] shuffled = new int[order.size()];
-    for (int i = 0; i < shuffled.length; i++) {
-      shuffled[i] = order.get(i);
-    }
-    player.setShuffleOrder(new ShuffleOrder.DefaultShuffleOrder(shuffled, random.nextLong()));
+    return order;
   }
 
   /**
