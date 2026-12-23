@@ -8,6 +8,7 @@ FrostWire 7.2.1 UNRELEASED
    - fix:FrostWire does less work while its window opens: the welcome screen no longer builds a complete, hidden search tab behind it
    - fix:Choosing which files to download from a torrent with thousands of files no longer freezes the window as the list appears
    - fix:Opening Options no longer waits for a font that FrostWire had already prepared at startup
+   - fix:The startup screen's progress bar no longer loads part of Java's drawing code while it is being painted
    - fix:search: a TPB mirror that cannot be reached (refused, or a failed secure connection) is no longer picked as the fastest one, which left TPB without results
    - fix:search: when FrostWire starts without a connection, TPB and Bitsearch look for a working address again by themselves instead of staying without results until the next restart
    - fix:search: Bitsearch works again when bitsearch.eu cannot be reached: the same search answers on solidtorrents.eu, and FrostWire uses whichever answers at startup

@@ -389,6 +389,9 @@ public final class JdkWarmUp {
           "javax.swing.plaf.basic.BasicProgressBarUI",
           "javax.swing.plaf.synth.SynthProgressBarUI",
           "javax.swing.Box",
+          // The skin fills that progress bar with a Path2D, and the first such fill ran this static
+          // initializer on the EDT while the splash painted (Icebase #a2162b5a1cd2).
+          "sun.java2d.loops.ProcessPath",
           // The splash schedules its OS icon preload on BackgroundExecutorService, whose static
           // initializer starts the queue's worker thread. First touched on the EDT, that thread
           // start waited on a starved 2-CPU machine (Icebase #f9e369be3727, build 340).

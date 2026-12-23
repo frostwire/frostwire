@@ -630,6 +630,21 @@ class JdkWarmUpTest {
   }
 
   /**
+   * The skin fills the splash's progress bar with a Path2D, and the first such fill ran
+   * ProcessPath's static initializer on the EDT while the splash painted (Icebase #a2162b5a1cd2).
+   * The background warm-up can't be relied on to get there first, so the splash's own pre-step
+   * initializes it.
+   */
+  @Test
+  void theSplashProgressBarsPathFillIsInitializedBeforeTheSplash() {
+    String className = "sun.java2d.loops.ProcessPath";
+    assertTrue(
+        JdkWarmUp.SPLASH_CLASSES_TO_INITIALIZE.contains(className),
+        className + " is not initialized before the splash");
+    assertDoesNotThrow(() -> Class.forName(className), className);
+  }
+
+  /**
    * The splash's JWindow is the first root pane, and creating it made UIManager build the default
    * LayoutFocusTraversalPolicy: SortingFocusTraversalPolicy's static initializer ran on the EDT
    * while the system was idle, waiting on the disk (Icebase #1aefbe184b7d, #4961cab0e5c8,
