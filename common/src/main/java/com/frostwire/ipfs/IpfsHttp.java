@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +59,17 @@ final class IpfsHttp {
 
   private IpfsHttp() {}
 
+  /** A TLS handshake that takes longer is given up. */
+  private static final int HANDSHAKE_TIMEOUT_MS = 5_000;
+
+  /** How much of a server's answer is read when only its headers matter. */
+  private static final int MAX_HEAD = 1024 * 1024;
+
+  /** Throws when a request must not be sent after all. */
+  interface Check {
+    void check() throws IOException;
+  }
+
   /** Writes the body of a request. */
   interface Body {
     void writeTo(OutputStream out) throws IOException;
@@ -89,7 +101,7 @@ final class IpfsHttp {
     long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
     try (Connection connection = connect(address)) {
       Socket socket = connection.socket;
-      InputStream in = input(socket, () -> deadline);
+      InputStream in = input(socket, () -> deadline, MAX_HEAD);
       OutputStream out = socket.getOutputStream();
       out.write(head("GET", address, path, "Range: " + range));
       out.flush();
@@ -103,26 +115,30 @@ final class IpfsHttp {
    * @param address the server
    * @param path the path and query, already escaped
    * @param contentType the type of the body
+   * @param connected called once connected and before anything is sent; what it throws comes out of
+   *     here
    * @param body writes the body; when it throws, the request is cut short so the server can't take
    *     it for complete, and the exception comes out of here
    * @param stallMs how long to wait while nothing moves in either direction, or for the server to
-   *     read more of the body, whatever it says meanwhile
+   *     read more of the body, whatever it says meanwhile; and for the whole rest of the answer
+   *     once the request is complete
+   * @param maxAnswer how many bytes the answer may have
    * @param lines receives each line of the answer's body, on another thread, before this returns
    */
   static Answer post(
       IpfsAddress address,
       String path,
       String contentType,
+      Check connected,
       Body body,
       long stallMs,
+      long maxAnswer,
       Consumer<String> lines)
       throws IOException {
     try (Connection connection = connect(address)) {
+      connected.check();
       Progress progress = new Progress(TimeUnit.MILLISECONDS.toNanos(stallMs));
-      FutureTask<Answer> answer = new FutureTask<>(() -> readAnswer(connection, progress, lines));
-      Thread reader = new Thread(answer, "ipfs-node-answer");
-      reader.setDaemon(true);
-      reader.start();
+      FutureTask<Answer> answer = start(() -> readAnswer(connection, progress, maxAnswer, lines));
       ChunkedOutput out = new ChunkedOutput(connection.socket.getOutputStream(), progress, answer);
       boolean bodyGiven = false;
       try {
@@ -136,6 +152,7 @@ final class IpfsHttp {
         body.writeTo(out);
         bodyGiven = true;
         out.finish();
+        progress.requestComplete();
       } catch (IOException e) {
         if (!out.connectionFailed) {
           throw e;
@@ -164,13 +181,21 @@ final class IpfsHttp {
     throw failure;
   }
 
-  private static Answer await(FutureTask<Answer> answer, long timeoutMs) throws IOException {
+  private static <T> FutureTask<T> start(Callable<T> work) {
+    FutureTask<T> task = new FutureTask<>(work);
+    Thread thread = new Thread(task, "ipfs-node");
+    thread.setDaemon(true);
+    thread.start();
+    return task;
+  }
+
+  private static <T> T await(FutureTask<T> task, long timeoutMs) throws IOException {
     try {
-      return answer.get(timeoutMs, TimeUnit.MILLISECONDS);
+      return task.get(timeoutMs, TimeUnit.MILLISECONDS);
     } catch (ExecutionException e) {
       throw e.getCause() instanceof IOException
           ? (IOException) e.getCause()
-          : new IOException(e.getCause());
+          : new IOException("the answer could not be read", e.getCause());
     } catch (TimeoutException e) {
       throw new SocketTimeoutException("no answer");
     } catch (InterruptedException e) {
@@ -180,10 +205,11 @@ final class IpfsHttp {
   }
 
   /** Reads the answer, and closes the connection: nothing else ends a write nobody reads. */
-  private static Answer readAnswer(Connection connection, Progress progress, Consumer<String> lines)
+  private static Answer readAnswer(
+      Connection connection, Progress progress, long maxAnswer, Consumer<String> lines)
       throws IOException {
     try (connection) {
-      InputStream in = input(connection.socket, progress::deadline);
+      InputStream in = input(connection.socket, progress::deadline, maxAnswer);
       Answer answer = readHead(in);
       InputStream body = body(in, answer.headers());
       String line;
@@ -217,13 +243,21 @@ final class IpfsHttp {
     private volatile long last = System.nanoTime();
     private volatile long writeStart;
     private volatile boolean writing;
+    private volatile boolean complete;
 
     Progress(long stallNanos) {
       this.stallNanos = stallNanos;
     }
 
     void made() {
-      last = System.nanoTime();
+      if (!complete) {
+        last = System.nanoTime();
+      }
+    }
+
+    /** From here on the answer has a fixed time to end: a server can always say one line more. */
+    void requestComplete() {
+      complete = true;
     }
 
     void writeStarts() {
@@ -257,7 +291,14 @@ final class IpfsHttp {
       SSLParameters parameters = tls.getSSLParameters();
       parameters.setEndpointIdentificationAlgorithm("HTTPS");
       tls.setSSLParameters(parameters);
-      tls.startHandshake();
+      // On another thread: a server that sends a byte now and then never runs into a read timeout
+      await(
+          start(
+              () -> {
+                tls.startHandshake();
+                return null;
+              }),
+          HANDSHAKE_TIMEOUT_MS);
       return new Connection(socket, tls);
     } catch (IOException | RuntimeException e) {
       socket.close();
@@ -276,8 +317,9 @@ final class IpfsHttp {
     return head.append("\r\n").toString().getBytes(StandardCharsets.US_ASCII);
   }
 
-  private static InputStream input(Socket socket, LongSupplier deadlineNanos) throws IOException {
-    return new BufferedInputStream(new WatchedInput(socket, deadlineNanos), BUFFER_SIZE);
+  private static InputStream input(Socket socket, LongSupplier deadlineNanos, long maxBytes)
+      throws IOException {
+    return new BufferedInputStream(new WatchedInput(socket, deadlineNanos, maxBytes), BUFFER_SIZE);
   }
 
   private static Answer readHead(InputStream in) throws IOException {
@@ -360,16 +402,21 @@ final class IpfsHttp {
     }
   }
 
-  /** Reads a socket, giving up when the deadline passes; the deadline may move meanwhile. */
+  /**
+   * Reads a socket, giving up when the deadline passes, which may move meanwhile, or when there is
+   * too much to read.
+   */
   private static final class WatchedInput extends InputStream {
     private final Socket socket;
     private final InputStream in;
     private final LongSupplier deadlineNanos;
+    private long bytesLeft;
 
-    WatchedInput(Socket socket, LongSupplier deadlineNanos) throws IOException {
+    WatchedInput(Socket socket, LongSupplier deadlineNanos, long maxBytes) throws IOException {
       this.socket = socket;
       this.in = socket.getInputStream();
       this.deadlineNanos = deadlineNanos;
+      this.bytesLeft = maxBytes;
     }
 
     @Override
@@ -387,7 +434,12 @@ final class IpfsHttp {
         }
         socket.setSoTimeout((int) Math.min(left, POLL_MS));
         try {
-          return in.read(b, off, len);
+          int read = in.read(b, off, len);
+          bytesLeft -= read;
+          if (bytesLeft < 0) {
+            throw new IOException("the answer is too long");
+          }
+          return read;
         } catch (SocketTimeoutException e) {
           // look at the deadline again: it moves while an upload makes progress
         }

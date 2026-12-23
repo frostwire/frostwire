@@ -75,11 +75,13 @@ public final class IpfsNode {
 
   /**
    * Adds one file, or one folder with everything given for it. Blocks until the node has it all,
-   * which can take hours: only on a thread of its own.
+   * which can take hours: only on a thread of its own. The bytes the files have on the disk are
+   * sent; only their sizes are checked.
    *
    * @param sources a single file without folders in its path, or files that share their top folder
-   * @param allowed asked right before connecting, every few seconds, and before the end of the
-   *     upload is sent; when it answers false the upload is cut short, and the node adds nothing
+   * @param allowed asked right before and after connecting, every few seconds, and before the end
+   *     of the upload is sent; when it answers false the upload is cut short, and the node adds
+   *     nothing
    * @return the CID of the file or of the top folder
    * @throws IOException if the node can't be reached, refuses, redirects, or fails; if a file is
    *     missing or has another size; or if {@code allowed} answered false
@@ -100,10 +102,21 @@ public final class IpfsNode {
             address,
             ADD,
             "multipart/form-data; boundary=" + boundary,
+            permission::check,
             out -> writeParts(entries, boundary, permission, out),
             stallMs,
+            maxAnswer(entries),
             result::line);
     return result.cid(answer);
+  }
+
+  /** A line of JSON for each file and folder at most, with room for the escapes in their names. */
+  private static long maxAnswer(List<Entry> entries) {
+    long max = 1024 * 1024;
+    for (Entry entry : entries) {
+      max += entry.names.length * (1024L + 6L * entry.source.path().length());
+    }
+    return max;
   }
 
   /** Whether the upload may go on, looked at every few seconds and not at every read. */
@@ -131,7 +144,7 @@ public final class IpfsNode {
 
   private static void checkSize(Source source, long size) throws IOException {
     if (size != source.size()) {
-      throw new IOException(source.file() + " has " + size + " bytes, not " + source.size());
+      throw new IOException("a file has " + size + " bytes, not " + source.size());
     }
   }
 
@@ -225,7 +238,7 @@ public final class IpfsNode {
       throws IOException {
     Path path = source.file().toPath();
     if (!path.toRealPath().equals(path)) {
-      throw new IOException(path + " is reached through a link");
+      throw new IOException("a file is reached through a link");
     }
     try (FileChannel file =
         FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
@@ -235,7 +248,7 @@ public final class IpfsNode {
       while (left > 0) {
         int read = in.read(buffer, 0, (int) Math.min(buffer.length, left));
         if (read < 0) {
-          throw new IOException(path + " became shorter");
+          throw new IOException("a file became shorter");
         }
         permission.checkSometimes();
         out.write(buffer, 0, read);
@@ -252,7 +265,7 @@ public final class IpfsNode {
   private static final class Result {
     private final String root;
     private String cid;
-    private String message;
+    private boolean failed;
 
     Result(String root) {
       this.root = root;
@@ -264,9 +277,7 @@ public final class IpfsNode {
       }
       JsonObject json = parse(line);
       String hash = json == null ? null : text(json.get("Hash"));
-      if (hash == null) {
-        message = json == null ? line : text(json.get("Message"));
-      }
+      failed |= hash == null; // a line with the reason, instead of a file's
       cid = json != null && root.equals(text(json.get("Name"))) ? hash : null;
     }
 
@@ -284,15 +295,14 @@ public final class IpfsNode {
     }
 
     String cid(IpfsHttp.Answer answer) throws IOException {
-      String failure = answer.header("x-stream-error");
       if (answer.status() != 200) {
-        throw new IOException("the IPFS node answered " + answer.status() + ": " + message);
+        throw new IOException("the IPFS node answered " + answer.status());
       }
-      if (failure != null || message != null) {
-        throw new IOException("the IPFS node failed: " + (failure != null ? failure : message));
+      if (failed || answer.header("x-stream-error") != null) {
+        throw new IOException("the IPFS node failed to add the files");
       }
       if (!IpfsCid.isValid(cid)) {
-        throw new IOException("the IPFS node didn't say the CID of " + root);
+        throw new IOException("the IPFS node didn't say the CID");
       }
       return cid;
     }

@@ -161,20 +161,25 @@ class IpfsNodeTest {
   @Test
   void aNodeThatAnswersWhileItReadsDoesNotBlockTheUpload() throws Exception {
     // More answer than the sockets can hold: a client that reads it only at the end stops here
+    int files = 8_000;
     String line = added("x".repeat(1000), V0);
     try (FakeNodes.Raw server =
         new FakeNodes.Raw(
             socket -> {
               OutputStream out = socket.getOutputStream();
               out.write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".getBytes());
-              for (int i = 0; i < 20_000; i++) {
+              for (int i = 0; i < files; i++) {
                 out.write(line.getBytes());
               }
               FakeNodes.Raw.readRequest(socket.getInputStream());
-              out.write(added("a.txt", V0).getBytes());
+              out.write(added("folder", V0).getBytes());
             })) {
-      IpfsNode.Source file = source("a.txt", "y".repeat(3_000_000));
-      assertEquals(V0, node(server.address(), 20_000).add(List.of(file), () -> true));
+      IpfsNode.Source file = source("a.txt", "y".repeat(400));
+      List<IpfsNode.Source> folder = new ArrayList<>();
+      for (int i = 0; i < files; i++) {
+        folder.add(new IpfsNode.Source("folder/" + i, file.file(), file.size()));
+      }
+      assertEquals(V0, node(server.address(), 20_000).add(folder, () -> true));
     }
   }
 
@@ -187,12 +192,12 @@ class IpfsNodeTest {
     }
     assertTrue(
         failure(FakeNodes.Raw.answering(chunked(line, "X-Stream-Error: disk full\r\n")))
-            .contains("disk full"));
+            .contains("failed to add"));
     assertTrue(
         failure(
                 FakeNodes.Raw.answering(
                     chunked("{\"Message\":\"no space\",\"Code\":0,\"Type\":\"error\"}\n", "")))
-            .contains("no space"));
+            .contains("failed to add"));
   }
 
   @Test
@@ -219,12 +224,12 @@ class IpfsNodeTest {
   }
 
   @Test
-  void arefusalIsReportedWithTheNodesReason() throws Exception {
+  void aRefusalIsReportedWithItsStatusOnly() throws Exception {
     assertTrue(
         failure(
                 FakeNodes.Raw.answering(
                     "HTTP/1.1 403 Forbidden\r\nContent-Length: 9\r\n\r\nForbidden"))
-            .contains("403: Forbidden"));
+            .endsWith("answered 403"));
     assertTrue(failure(FakeNodes.Raw.answering("HTTP/1.1 404 Not Found\r\n\r\n")).contains("404"));
   }
 
@@ -244,7 +249,7 @@ class IpfsNodeTest {
           assertThrows(
               IOException.class,
               () -> node(server.address(), 10_000).add(List.of(big), () -> true));
-      assertTrue(e.getMessage().contains("403: no"), e.getMessage());
+      assertEquals("the IPFS node answered 403", e.getMessage());
     }
   }
 
@@ -373,7 +378,7 @@ class IpfsNodeTest {
           .add(
               List.of(file),
               () -> {
-                if (asked.incrementAndGet() == 2) { // the first read was done
+                if (asked.incrementAndGet() == 3) { // the first read was done
                   try {
                     Files.writeString(file.file().toPath(), "SECRET", StandardOpenOption.APPEND);
                   } catch (IOException e) {
@@ -390,7 +395,7 @@ class IpfsNodeTest {
   @Test
   void anUploadNoLongerAllowedIsCutShortSoTheNodeAddsNothing() throws Exception {
     IpfsNode.Source file = source("a.txt", "y".repeat(1_000_000));
-    for (int answers : new int[] {1, 3}) {
+    for (int answers : new int[] {2, 4}) {
       AtomicInteger left = new AtomicInteger(answers);
       String got = received(file, () -> left.decrementAndGet() >= 0);
       assertFalse(got.endsWith("--\r\n\r\n0\r\n\r\n"), "the body did not end");
@@ -398,9 +403,69 @@ class IpfsNodeTest {
   }
 
   @Test
+  void nothingIsSentWhenItIsNoLongerAllowedOnceConnected() throws Exception {
+    AtomicInteger left = new AtomicInteger(1);
+    assertEquals("", received(source("a.txt", "hello"), () -> left.decrementAndGet() >= 0));
+  }
+
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void anAnswerThatNeverEndsIsGivenUp() throws Exception {
+    IpfsNode.Source file = source("a.txt", "hello");
+    for (int pause : new int[] {50, 0}) { // a line now and then, or as many as fit
+      try (FakeNodes.Raw server =
+          new FakeNodes.Raw(
+              socket -> {
+                FakeNodes.Raw.readRequest(socket.getInputStream());
+                OutputStream out = socket.getOutputStream();
+                out.write("HTTP/1.1 200 OK\r\n\r\n".getBytes());
+                byte[] lines = "\n".repeat(pause == 0 ? 10_000 : 1).getBytes();
+                while (true) {
+                  out.write(lines);
+                  Thread.sleep(pause);
+                }
+              })) {
+        IOException e =
+            assertThrows(
+                IOException.class,
+                () ->
+                    node(server.address(), pause == 0 ? 600_000 : 1_000)
+                        .add(List.of(file), () -> true));
+        assertEquals(
+            pause == 0 ? "the answer is too long" : "the server stopped answering", e.getMessage());
+      }
+    }
+  }
+
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void aTlsHandshakeThatNeverEndsIsGivenUp() throws Exception {
+    IpfsNode.Source file = source("a.txt", "hello");
+    CompletableFuture<Boolean> closed = new CompletableFuture<>();
+    try (FakeNodes.Raw server =
+        new FakeNodes.Raw(
+            socket -> {
+              OutputStream out = socket.getOutputStream();
+              out.write(new byte[] {22, 3, 3, 64, 0, 2, 0, 63, (byte) 252, 3, 3});
+              try {
+                while (true) { // the server hello's random bytes and more, one by one
+                  out.write(1);
+                  Thread.sleep(200);
+                }
+              } catch (IOException e) {
+                closed.complete(true);
+              }
+            })) {
+      IpfsAddress tls = IpfsAddress.parse("https" + server.address().toString().substring(4));
+      assertThrows(IOException.class, () -> node(tls, 600_000).add(List.of(file), () -> true));
+      assertTrue(closed.get(30, TimeUnit.SECONDS));
+    }
+  }
+
+  @Test
   void aSmallUploadIsAskedAboutAgainBeforeItEnds() throws Exception {
     IpfsNode.Source file = source("a.txt", "hello");
-    AtomicInteger left = new AtomicInteger(1);
+    AtomicInteger left = new AtomicInteger(2);
     CompletableFuture<Boolean> whole = new CompletableFuture<>();
     try (FakeNodes.Raw server =
         new FakeNodes.Raw(

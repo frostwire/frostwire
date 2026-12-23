@@ -50,7 +50,7 @@ public final class IpfsGateway {
       IpfsHttp.Answer answer = IpfsHttp.get(address, path, "bytes=0-0", timeoutMs);
       return sizeOf(answer) == size;
     } catch (IOException | RuntimeException e) {
-      LOG.info("The IPFS gateway " + address + " can't serve " + file + ": " + e.getMessage());
+      LOG.info("The IPFS gateway can't serve a file: " + e.getClass().getSimpleName());
       return false;
     }
   }
