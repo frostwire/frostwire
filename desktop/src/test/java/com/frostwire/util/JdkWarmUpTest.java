@@ -584,6 +584,9 @@ class JdkWarmUpTest {
   @Test
   void theRootPaneInputMapIsLoadedBeforeTheSplash() throws Exception {
     assertTrue(
+        JdkWarmUp.splashClassesToInitialize(true).contains("java.awt.event.KeyEvent"),
+        "The first Windows root pane can load native libraries while resolving key bindings");
+    assertTrue(
         JdkWarmUp.SPLASH_CLASSES_TO_INITIALIZE.containsAll(
             List.of(
                 "javax.swing.plaf.basic.BasicRootPaneUI",

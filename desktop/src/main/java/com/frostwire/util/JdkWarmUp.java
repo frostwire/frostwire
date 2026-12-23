@@ -400,7 +400,11 @@ public final class JdkWarmUp {
    * EDT in the splash's pack() (Icebase #709822685cbb, #bc64bcf27594, frostwire/frostwire#1323).
    */
   static final List<String> WINDOWS_SPLASH_CLASSES_TO_INITIALIZE =
-      List.of("sun.java2d.windows.GDIWindowSurfaceData");
+      List.of(
+          "sun.java2d.windows.GDIWindowSurfaceData",
+          // Nimbus resolves the splash's key bindings before the background input map warm-up
+          // can finish. KeyEvent loads native libraries on first use (Icebase #f83aa6af2c9f).
+          "java.awt.event.KeyEvent");
 
   /**
    * The settings groups that read their properties file in a static initializer, on whichever
