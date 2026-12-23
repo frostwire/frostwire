@@ -14,43 +14,46 @@ import com.frostwire.ipfs.IpfsNode;
 import com.frostwire.ipfs.IpfsUrl;
 import com.frostwire.ipfs.IpfsWebSeeds;
 import com.frostwire.jlibtorrent.AlertListener;
+import com.frostwire.jlibtorrent.AnnounceEntry;
 import com.frostwire.jlibtorrent.FileStorage;
-import com.frostwire.jlibtorrent.PeerNetworks;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
-import com.frostwire.jlibtorrent.WebSeedEntry;
+import com.frostwire.jlibtorrent.Vectors;
 import com.frostwire.jlibtorrent.alerts.Alert;
 import com.frostwire.jlibtorrent.alerts.AlertType;
 import com.frostwire.jlibtorrent.alerts.TorrentAlert;
+import com.frostwire.jlibtorrent.swig.add_torrent_params;
+import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.frostwire.jlibtorrent.swig.torrent_handle;
 import com.frostwire.util.Logger;
-import java.io.File;
+import com.frostwire.util.UrlUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * Lets torrents work with an IPFS node the user already runs (frostwire/frostwire#996, #997): their
  * IPFS web seeds are fetched through the user's own gateway, and finished downloads are added to
  * the node.
  *
- * <p>Nothing here runs on the caller's thread, and nothing here can fail a transfer. Torrents set
- * to I2P only are left alone: neither their web seeds nor their files are ever mentioned to the
- * node.
+ * <p>Nothing here runs on the caller's thread, and nothing here can fail a transfer. Private
+ * torrents, and those that may not use the clearnet (I2P only), are left alone: neither their web
+ * seeds nor their files are ever mentioned to the node. What the user allows is asked again before
+ * each request, so a change stops what was under way.
  */
 public final class IpfsTransfers {
   private static final Logger LOG = Logger.getLogger(IpfsTransfers.class);
@@ -58,15 +61,22 @@ public final class IpfsTransfers {
   /** The extra that keeps the CID a torrent's files got from the node. */
   private static final String CID_EXTRA = "ipfs_cid";
 
-  /** The extras that keep what was changed in a torrent's web seeds, one URL per line. */
+  /** The extra that says what was added and to which node, so nothing is added twice by itself. */
+  private static final String ADDED_FILES_EXTRA = "ipfs_added";
+
+  /**
+   * The extras with the web seeds this class ever added to a torrent, and the ones of its own it
+   * ever removed, one URL per line. They are saved before the web seeds change and stay, so
+   * whatever moment the web seeds were saved at, the torrent's own ones can be told apart.
+   */
   private static final String ADDED_SEEDS_EXTRA = "ipfs_seeds_added";
 
   private static final String REMOVED_SEEDS_EXTRA = "ipfs_seeds_removed";
 
-  private static final int RE_ADD_TRIES = 40;
-  private static final long RE_ADD_PAUSE_MS = 250;
+  private static final Pattern I2P_URL =
+      Pattern.compile("[^/]*//[^/?#]*\\.i2p([:/?#]|$)", Pattern.CASE_INSENSITIVE);
+
   private static final long FLUSH_WAIT_SECONDS = 30;
-  private static final long POLICY_CHECK_NANOS = TimeUnit.SECONDS.toNanos(5);
 
   /** What the user allows, asked again each time it matters. Never called on the UI thread. */
   public interface Policy {
@@ -91,8 +101,8 @@ public final class IpfsTransfers {
   private final ExecutorService addQueue =
       ExecutorsHelper.newFixedSizeUnboundedThreadPool(1, "ipfs-add");
 
-  /** What was added on its own, by torrent, so a torrent that finishes twice is added once. */
-  private final Map<String, List<IpfsNode.Source>> added = new ConcurrentHashMap<>();
+  /** Runs between saving how to undo a change of web seeds and making it; tests look there. */
+  volatile Runnable beforeSeedsChange = () -> {};
 
   /**
    * Creates the service; it does nothing until told about a transfer.
@@ -114,8 +124,8 @@ public final class IpfsTransfers {
   }
 
   /**
-   * Puts the user's gateway in place of, or before, the public IPFS gateways among the web seeds of
-   * a transfer; or takes it out again when the user turned it off. Returns at once.
+   * Puts the user's gateway in place of, or next to, the public IPFS gateways among the web seeds
+   * of a transfer; or takes it out again when the user turned it off. Returns at once.
    *
    * @param dl a transfer that was added, or whose settings changed
    */
@@ -154,8 +164,8 @@ public final class IpfsTransfers {
   }
 
   /**
-   * Adds the finished files of a transfer to the user's node because the user asked. Returns at
-   * once.
+   * Adds the finished files of a transfer to the user's node because the user asked. Private and
+   * I2P only torrents are refused. Returns at once.
    *
    * @param dl the transfer
    * @param done receives the CID, or null when it failed, on a background thread
@@ -175,101 +185,120 @@ public final class IpfsTransfers {
 
   // ---- web seeds ----
 
-  /** The web seeds of a torrent in the session. */
-  interface Seeds {
-    Set<String> urls();
-
-    void add(String url);
-
-    void remove(String url);
+  /** Waits for the updates of web seeds asked for so far; for tests. */
+  void awaitWebSeeds() throws Exception {
+    seedsQueue.submit(() -> {}).get();
   }
 
-  private void applyWebSeeds(BTDownload dl) throws InterruptedException {
+  private void applyWebSeeds(BTDownload dl) {
     TorrentHandle th = dl.getTorrentHandle();
     TorrentInfo ti = th.isValid() ? th.torrentFile() : null;
-    if (ti == null || isI2pOnly(dl)) {
+    if (ti == null) {
       return;
     }
-    Seeds seeds =
-        new Seeds() {
-          @Override
-          public Set<String> urls() {
-            return new LinkedHashSet<>(th.urlSeeds());
-          }
-
-          @Override
-          public void add(String url) {
-            th.addUrlSeed(url);
-          }
-
-          @Override
-          public void remove(String url) {
-            th.removeUrlSeed(url);
-          }
-        };
-    Set<String> current = seeds.urls();
-    // What the torrent had before this class changed it
-    Set<String> original = new LinkedHashSet<>(current);
-    original.removeAll(lines(dl, ADDED_SEEDS_EXTRA));
-    original.addAll(lines(dl, REMOVED_SEEDS_EXTRA));
-    IpfsAddress address = policy.gateway();
-    if (address != null) {
-      addNative(ti, original);
-    }
-    List<String> wanted = new ArrayList<>(original);
-    if (address != null && IpfsWebSeeds.hasIpfs(original)) {
-      if (!policy.networkAllowed()) {
-        return;
-      }
-      IpfsGateway gateway = new IpfsGateway(address);
-      int probe = fileToProbe(ti);
-      wanted =
-          IpfsWebSeeds.plan(
-              original,
-              content ->
-                  probe >= 0 && has(gateway, content, ti, probe) ? content.at(address) : null,
-              policy.onlyLocalGateway());
-      if (isI2pOnly(dl)) {
-        return; // changed while the gateway was asked
-      }
-    }
-    if (new HashSet<>(wanted).equals(current)) {
+    Set<String> current = webSeeds(th);
+    Set<String> original = original(dl.getExtra(), current);
+    IpfsAddress address = isPublic(dl) ? policy.gateway() : null;
+    if (address == null) {
+      change(dl, IpfsWebSeeds.plan(current, original, content -> null, false), original);
       return;
     }
-    change(seeds, current, wanted, RE_ADD_PAUSE_MS);
-    Set<String> now = seeds.urls();
-    dl.putExtra(ADDED_SEEDS_EXTRA, joinMissing(now, original));
-    dl.putExtra(REMOVED_SEEDS_EXTRA, joinMissing(original, now));
-    LOG.info("IPFS web seeds of " + dl.getInfoHash() + " are now " + now);
+    int probe = fileToProbe(th, ti);
+    if (probe < 0 || !IpfsWebSeeds.hasIpfs(original)) {
+      return;
+    }
+    boolean onlyLocal = policy.onlyLocalGateway();
+    BooleanSupplier allowed =
+        () ->
+            address.equals(policy.gateway())
+                && onlyLocal == policy.onlyLocalGateway()
+                && mayUseNetwork(dl);
+    IpfsGateway gateway = new IpfsGateway(address);
+    // Once something changed nothing more is asked, and what was found out is not used
+    boolean[] stopped = {false};
+    IpfsWebSeeds.Change change =
+        IpfsWebSeeds.plan(
+            current,
+            original,
+            content -> {
+              stopped[0] = stopped[0] || !allowed.getAsBoolean();
+              return !stopped[0] && has(gateway, content, ti, probe) ? content.at(address) : null;
+            },
+            onlyLocal);
+    if (stopped[0] || !allowed.getAsBoolean()) {
+      LOG.info("The IPFS web seeds stay as they are: the settings changed meanwhile");
+      return;
+    }
+    change(dl, change, original);
+  }
+
+  private void change(BTDownload dl, IpfsWebSeeds.Change change, Set<String> original) {
+    if (change.add().isEmpty() && change.remove().isEmpty()) {
+      return;
+    }
+    Set<String> added = lines(dl.getExtra(), ADDED_SEEDS_EXTRA);
+    added.addAll(change.add());
+    added.removeAll(original);
+    Set<String> removed = lines(dl.getExtra(), REMOVED_SEEDS_EXTRA);
+    removed.addAll(change.remove());
+    removed.retainAll(original);
+    dl.putExtras(
+        Map.of(
+            ADDED_SEEDS_EXTRA,
+            String.join("\n", added),
+            REMOVED_SEEDS_EXTRA,
+            String.join("\n", removed)));
+    beforeSeedsChange.run();
+    TorrentHandle th = dl.getTorrentHandle();
+    change.remove().forEach(th::removeUrlSeed);
+    change.add().forEach(th::addUrlSeed);
+    LOG.info("IPFS web seeds of " + dl.getInfoHash() + ": " + change);
   }
 
   /**
-   * Changes the web seeds from {@code current} to {@code wanted}. libtorrent connects to the first
-   * few of its list and only adds at the end, so to put one first all of them go and come back.
+   * The web seeds libtorrent saves with the torrent. {@link TorrentHandle#urlSeeds()} also lists
+   * where they redirected to, which is temporary.
    */
-  static void change(Seeds seeds, Set<String> current, List<String> wanted, long pauseMs)
-      throws InterruptedException {
-    boolean adds = !current.containsAll(wanted);
-    for (String url : current) {
-      if (adds || !wanted.contains(url)) {
-        seeds.remove(url);
-      }
+  private static Set<String> webSeeds(TorrentHandle th) {
+    add_torrent_params saved = th.swig().get_resume_data();
+    return new LinkedHashSet<>(Vectors.string_vector2list(saved.get_url_seeds()));
+  }
+
+  /** The web seeds the torrent has without the changes of this class. */
+  private static Set<String> original(Map<String, String> extra, Set<String> current) {
+    Set<String> original = new LinkedHashSet<>(current);
+    original.removeAll(lines(extra, ADDED_SEEDS_EXTRA));
+    original.addAll(lines(extra, REMOVED_SEEDS_EXTRA));
+    return original;
+  }
+
+  /** The web seeds of a torrent with these extras that may be told to others. */
+  static Set<String> originalWebSeeds(TorrentHandle th, Map<String, String> extra) {
+    return original(extra, webSeeds(th));
+  }
+
+  /** Whether the user's gateway was ever among the web seeds of a torrent with these extras. */
+  static boolean changedWebSeeds(Map<String, String> extra) {
+    return extra.containsKey(ADDED_SEEDS_EXTRA);
+  }
+
+  /**
+   * A magnet link of the torrent as libtorrent makes it, with its web seeds replaced by the
+   * torrent's own: libtorrent writes the ones in use, the user's gateway among them.
+   */
+  static String withOriginalWebSeeds(String magnet, BTDownload dl) {
+    if (magnet == null || !(magnet.contains("&ws=") || changedWebSeeds(dl.getExtra()))) {
+      return magnet;
     }
-    // One whose host name is being resolved stays until that ends, and meanwhile can't be added
-    // again, so look until they are all there.
-    for (int i = 0; i < RE_ADD_TRIES; i++) {
-      List<String> missing = new ArrayList<>(wanted);
-      missing.removeAll(seeds.urls());
-      if (missing.isEmpty()) {
-        return;
+    StringBuilder uri = new StringBuilder(magnet.replaceAll("&ws=[^&]*", ""));
+    try {
+      for (String url : originalWebSeeds(dl.getTorrentHandle(), dl.getExtra())) {
+        uri.append("&ws=").append(UrlUtils.encode(url));
       }
-      if (i > 0) {
-        Thread.sleep(pauseMs);
-      }
-      for (String url : missing) {
-        seeds.add(url);
-      }
+    } catch (RuntimeException e) {
+      LOG.warn("A magnet link goes without its web seeds", e);
     }
+    return uri.toString();
   }
 
   private static boolean has(IpfsGateway gateway, IpfsUrl content, TorrentInfo ti, int probe) {
@@ -277,95 +306,100 @@ public final class IpfsTransfers {
     return file != null && gateway.has(file, ti.files().fileSize(probe));
   }
 
-  /** libtorrent gives up on ipfs:// web seeds, so they are read from the torrent itself. */
-  private static void addNative(TorrentInfo ti, Set<String> seeds) {
-    for (WebSeedEntry entry : ti.webSeeds()) {
-      IpfsUrl url = IpfsUrl.parse(entry.url());
-      if (url != null && url.isNative()) {
-        seeds.add(entry.url());
-      }
-    }
-  }
-
-  /** The first file with content, or -1. */
-  private static int fileToProbe(TorrentInfo ti) {
+  /** The first file with content that the user selected, or -1. */
+  private static int fileToProbe(TorrentHandle th, TorrentInfo ti) {
     FileStorage files = ti.files();
+    Priority[] priorities = th.filePriorities();
     for (int i = 0; i < ti.numFiles(); i++) {
-      if (!files.padFileAt(i) && files.fileSize(i) > 0) {
+      if (isWanted(files, priorities, i) && files.fileSize(i) > 0) {
         return i;
       }
     }
     return -1;
   }
 
-  private static List<String> lines(BTDownload dl, String extra) {
-    String value = dl.getExtra().get(extra);
-    return value == null ? List.of() : List.of(value.split("\n"));
-  }
-
-  /** What {@code all} has and {@code others} doesn't, one per line, or null for nothing. */
-  private static String joinMissing(Collection<String> all, Collection<String> others) {
-    List<String> missing = new ArrayList<>(all);
-    missing.removeAll(others);
-    return missing.isEmpty() ? null : String.join("\n", missing);
+  private static Set<String> lines(Map<String, String> extra, String key) {
+    String value = extra.get(key);
+    return value == null || value.isEmpty()
+        ? new LinkedHashSet<>()
+        : new LinkedHashSet<>(Arrays.asList(value.split("\n")));
   }
 
   // ---- adding files ----
 
   private String addFiles(BTDownload dl, boolean automatic) throws IOException {
     IpfsAddress address = policy.node();
-    if (address == null || !mayPublish(dl)) {
-      LOG.info("Not adding a transfer to the IPFS node: the settings don't allow it");
+    BooleanSupplier allowed =
+        () -> address.equals(policy.node()) && isPublic(dl) && mayUseNetwork(dl);
+    if (address == null || !allowed.getAsBoolean()) {
+      LOG.info("Not adding a transfer to the IPFS node: it is not allowed");
       return null;
     }
     flush(dl);
     List<IpfsNode.Source> sources = finishedFiles(dl);
-    String hash = dl.getInfoHash();
-    if (sources.isEmpty() || (automatic && sources.equals(added.get(hash)))) {
+    String files = address + " " + fingerprint(sources);
+    if (sources.isEmpty() || (automatic && files.equals(dl.getExtra().get(ADDED_FILES_EXTRA)))) {
       return null;
     }
+    String hash = dl.getInfoHash();
     LOG.info("Adding " + sources.size() + " files of " + hash + " to the IPFS node " + address);
-    String cid = new IpfsNode(address).add(sources, stillAllowed(dl));
-    added.put(hash, sources);
-    dl.putExtra(CID_EXTRA, cid);
+    String cid = new IpfsNode(address).add(sources, allowed);
+    dl.putExtras(Map.of(CID_EXTRA, cid, ADDED_FILES_EXTRA, files));
     LOG.info("Added " + hash + " to the IPFS node: " + cid);
     return cid;
   }
 
-  private boolean mayPublish(BTDownload dl) {
-    return policy.node() != null && !isI2pOnly(dl) && policy.networkAllowed();
+  /** Tells one selection of a torrent's files from another. */
+  private static String fingerprint(List<IpfsNode.Source> sources) {
+    StringBuilder paths = new StringBuilder();
+    for (IpfsNode.Source source : sources) {
+      paths.append(source.path()).append('\n');
+    }
+    return sources.size() + "-" + Integer.toHexString(paths.toString().hashCode());
   }
 
-  /** {@link #mayPublish} during an upload, looked at every few seconds and not at every read. */
-  private BooleanSupplier stillAllowed(BTDownload dl) {
-    return new BooleanSupplier() {
-      private long lastCheck = System.nanoTime();
-      private boolean allowed = true;
+  private boolean mayUseNetwork(BTDownload dl) {
+    return clearnetAllowed(dl) && policy.networkAllowed();
+  }
 
-      @Override
-      public boolean getAsBoolean() {
-        if (System.nanoTime() - lastCheck > POLICY_CHECK_NANOS) {
-          allowed = mayPublish(dl);
-          lastCheck = System.nanoTime();
-        }
-        return allowed;
-      }
-    };
+  /** Whether the torrent is neither a private nor an I2P only one. */
+  private static boolean isPublic(BTDownload dl) {
+    TorrentInfo ti = dl.getTorrentHandle().torrentFile();
+    return ti != null && !ti.isPrivate() && clearnetAllowed(dl);
   }
 
   /**
-   * Whether the torrent is I2P only. The mode the engine remembers and the networks the torrent
-   * runs with are both asked, so a policy file that can't be read never looks like permission; a
-   * torrent that is gone counts as I2P only.
+   * Whether the torrent may use the clearnet. The mode the engine remembers and what the torrent
+   * runs with are both asked; when it can't be told (the torrent is gone, the session is stopping)
+   * the answer is no.
    */
-  private static boolean isI2pOnly(BTDownload dl) {
-    TorrentHandle th = dl.getTorrentHandle();
-    return dl.getNetworkMode() == TorrentNetworkMode.I2P_ONLY
-        || th.peerNetworks() == PeerNetworks.I2P_ONLY
-        || !th.isValid();
+  private static boolean clearnetAllowed(BTDownload dl) {
+    try {
+      TorrentHandle th = dl.getTorrentHandle();
+      return th.isValid()
+          && dl.getNetworkMode() != TorrentNetworkMode.I2P_ONLY
+          && TorrentNetworkFlags.clearnetAllowed(
+              th.peerNetworks(),
+              th.isI2pTorrent() || hasI2pTracker(th),
+              dl.engine()
+                  .settings()
+                  .getBoolean(settings_pack.bool_types.allow_i2p_mixed.swigValue()));
+    } catch (RuntimeException e) {
+      LOG.warn("Can't tell the networks of a torrent: taken as I2P only", e);
+      return false;
+    }
   }
 
-  /** The files the user selected, which must all be complete and on the disk. */
+  private static boolean hasI2pTracker(TorrentHandle th) {
+    for (AnnounceEntry tracker : th.trackers()) {
+      if (I2P_URL.matcher(tracker.url()).lookingAt()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The files the user selected, which must all be complete and in the torrent's folder. */
   private static List<IpfsNode.Source> finishedFiles(BTDownload dl) throws IOException {
     TorrentHandle th = dl.getTorrentHandle();
     TorrentInfo ti = th.torrentFile();
@@ -376,19 +410,30 @@ public final class IpfsTransfers {
     FileStorage files = ti.files();
     Priority[] priorities = th.filePriorities();
     long[] progress = th.fileProgress(TorrentHandle.PIECE_GRANULARITY);
+    Path folder = dl.getSavePath().toPath().toRealPath();
     for (int i = 0; i < ti.numFiles(); i++) {
-      boolean selected = i >= priorities.length || priorities[i] != Priority.IGNORE;
-      if (!selected || files.padFileAt(i) || isLink(files, i)) {
+      if (!isWanted(files, priorities, i)) {
         continue;
       }
-      File file = new File(dl.getSavePath(), files.filePath(i));
-      if (progress[i] < files.fileSize(i)
-          || !Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-        throw new IOException("not complete, or not where it was downloaded: " + file);
+      String path = path(files, i);
+      if (progress[i] < files.fileSize(i)) {
+        throw new IOException("not complete: " + path);
       }
-      sources.add(new IpfsNode.Source(path(files, i), file, files.fileSize(i)));
+      // The torrent's own folder must not be a link either
+      Path top = folder.resolve(path.split("/")[0]).toRealPath(LinkOption.NOFOLLOW_LINKS);
+      Path file = folder.resolve(path).toRealPath();
+      if (!file.startsWith(top) || !Files.isRegularFile(file)) {
+        throw new IOException("not in the torrent's folder: " + path);
+      }
+      sources.add(new IpfsNode.Source(path, file.toFile(), files.fileSize(i)));
     }
     return sources;
+  }
+
+  private static boolean isWanted(FileStorage files, Priority[] priorities, int index) {
+    return (index >= priorities.length || priorities[index] != Priority.IGNORE)
+        && !files.padFileAt(index)
+        && !isLink(files, index);
   }
 
   private static boolean isLink(FileStorage files, int index) {
@@ -399,7 +444,11 @@ public final class IpfsTransfers {
     return files.filePath(index).replace('\\', '/');
   }
 
-  /** Waits until what libtorrent still had in memory is in the files. */
+  /**
+   * Waits until what libtorrent still had in memory is in the files. "Finished" comes before that:
+   * on Windows more than half of the files just finished were still different when read back, for
+   * up to 0.2 seconds.
+   */
   private static void flush(BTDownload dl) throws IOException {
     TorrentHandle th = dl.getTorrentHandle();
     torrent_handle target = th.swig();

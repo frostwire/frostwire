@@ -7,16 +7,14 @@
 
 package com.frostwire.ipfs;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-/** Decides which web seeds a torrent should have when the user has an IPFS gateway. */
+/** Decides how a torrent's IPFS web seeds change when the user has an IPFS gateway. */
 public final class IpfsWebSeeds {
   /** Contents looked up per torrent: a torrent can list any number of IPFS web seeds. */
   static final int MAX_LOOKUPS = 8;
@@ -24,26 +22,35 @@ public final class IpfsWebSeeds {
   private IpfsWebSeeds() {}
 
   /**
-   * The web seeds a torrent should have, the ones on the user's gateway first. Web seeds that are
-   * not IPFS stay as they are, and so do public gateways unless {@code onlyLocal} is set and the
-   * user's gateway has the same content. Native {@code ipfs://} web seeds are left out: libtorrent
-   * can't use them.
+   * What to change in a torrent's web seeds.
    *
-   * @param seeds the torrent's web seeds
+   * @param add the web seeds to add
+   * @param remove the web seeds to remove
+   */
+  public record Change(Set<String> add, Set<String> remove) {}
+
+  /**
+   * How to go from the web seeds a torrent has to the ones it should have: its own, with the user's
+   * gateway for each IPFS content it has, joining the public gateways or replacing them. Only IPFS
+   * web seeds are ever added or removed. Native {@code ipfs://} ones stay: libtorrent can't use
+   * them and leaves them alone.
+   *
+   * @param current the web seeds the torrent has now
+   * @param original the web seeds it had before any change
    * @param local the URL of a content on the user's gateway, or null when it doesn't have it; asked
    *     once for each content, whatever the number of gateways listed for it
    * @param onlyLocal whether the user's gateway replaces the public ones instead of joining them
-   * @return the web seeds in the order they should be tried, without duplicates
    */
-  public static List<String> plan(
-      Collection<String> seeds, Function<IpfsUrl, String> local, boolean onlyLocal) {
+  public static Change plan(
+      Collection<String> current,
+      Collection<String> original,
+      Function<IpfsUrl, String> local,
+      boolean onlyLocal) {
     Map<IpfsUrl, String> found = new HashMap<>();
-    Set<String> first = new LinkedHashSet<>();
-    Set<String> rest = new LinkedHashSet<>();
-    for (String seed : seeds) {
+    Set<String> wanted = new LinkedHashSet<>();
+    for (String seed : original) {
       IpfsUrl content = IpfsUrl.parse(seed);
       if (content == null) {
-        rest.add(seed);
         continue;
       }
       if (!found.containsKey(content) && found.size() < MAX_LOOKUPS) {
@@ -51,14 +58,21 @@ public final class IpfsWebSeeds {
       }
       String url = found.get(content);
       if (url != null) {
-        first.add(url);
+        wanted.add(url);
       }
-      if (!content.isNative() && (url == null || !onlyLocal)) {
-        rest.add(seed);
+      if (content.isNative() || url == null || !onlyLocal) {
+        wanted.add(seed);
       }
     }
-    first.addAll(rest);
-    return new ArrayList<>(first);
+    Set<String> add = new LinkedHashSet<>(wanted);
+    add.removeAll(current);
+    Set<String> remove = new LinkedHashSet<>();
+    for (String seed : current) {
+      if (!wanted.contains(seed) && IpfsUrl.parse(seed) != null) {
+        remove.add(seed);
+      }
+    }
+    return new Change(add, remove);
   }
 
   /**

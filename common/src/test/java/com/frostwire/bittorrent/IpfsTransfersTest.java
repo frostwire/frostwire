@@ -15,22 +15,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.ipfs.FakeNodes;
 import com.frostwire.ipfs.IpfsAddress;
+import com.frostwire.jlibtorrent.AddTorrentParams;
+import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.SessionManager;
 import com.frostwire.jlibtorrent.SettingsPack;
+import com.frostwire.jlibtorrent.TorrentBuilder;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.jlibtorrent.Vectors;
 import com.frostwire.jlibtorrent.swig.settings_pack;
+import com.frostwire.util.UrlUtils;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,11 +61,22 @@ class IpfsTransfersTest {
   private final IpfsTransfers transfers = new IpfsTransfers(settings);
   private volatile String uploaded;
 
+  /** Runs when the gateway is asked for one byte, before it answers. */
+  private volatile Runnable onProbe = () -> {};
+
+  /** Whether the gateway only answers that it has the files, so the download stays unfinished. */
+  private volatile boolean onlyProbes;
+
   private static final class Settings implements IpfsTransfers.Policy {
     volatile IpfsAddress gateway;
     volatile IpfsAddress node;
     volatile boolean onlyLocal;
     volatile boolean allowed = true;
+
+    /**
+     * Runs after each time the VPN is asked about, which is what every look at the rules ends in.
+     */
+    volatile Runnable afterAsked = () -> {};
 
     @Override
     public IpfsAddress gateway() {
@@ -76,7 +95,9 @@ class IpfsTransfersTest {
 
     @Override
     public boolean networkAllowed() {
-      return allowed;
+      boolean answer = allowed;
+      afterAsked.run();
+      return answer;
     }
   }
 
@@ -104,9 +125,17 @@ class IpfsTransfersTest {
           .write(("{\"Name\":\"" + root + "\",\"Hash\":\"" + CID + "\"}\n").getBytes());
       return;
     }
+    boolean probe = "bytes=0-0".equals(exchange.getRequestHeaders().getFirst("Range"));
+    if (probe) {
+      onProbe.run();
+    }
     Path file = dir.resolve("content").resolve(path.replaceFirst("^/ipfs/" + CID + "/?", ""));
     if (!path.startsWith("/ipfs/" + CID) || !Files.isRegularFile(file)) {
       exchange.sendResponseHeaders(404, -1);
+      return;
+    }
+    if (!probe && onlyProbes) {
+      exchange.sendResponseHeaders(503, -1);
       return;
     }
     byte[] content = Files.readAllBytes(file);
@@ -122,10 +151,17 @@ class IpfsTransfersTest {
   }
 
   private TorrentInfo album(String name, String... seeds) throws Exception {
+    return album(name, builder -> {}, seeds);
+  }
+
+  private TorrentInfo album(String name, Consumer<TorrentBuilder> more, String... seeds)
+      throws Exception {
     Path folder = dir.resolve("content").resolve(name);
     LocalEngine.content(folder.resolve("one.mp3"), SIZE, name.hashCode());
     LocalEngine.content(folder.resolve("cover/two.jpg"), 40_000, 7);
-    TorrentInfo ti = LocalEngine.torrent(folder.toFile(), null);
+    TorrentBuilder builder = new TorrentBuilder().path(folder.toFile());
+    more.accept(builder);
+    TorrentInfo ti = TorrentInfo.bdecode(builder.generate().entry().bencode());
     for (String seed : seeds) {
       ti.addUrlSeed(seed);
     }
@@ -156,9 +192,30 @@ class IpfsTransfersTest {
 
   /** Runs what was queued before, and one more look, so nothing is still coming. */
   private void settle(BTDownload dl) throws Exception {
+    addByHand(dl);
+  }
+
+  private String addByHand(BTDownload dl) throws Exception {
     CompletableFuture<String> last = new CompletableFuture<>();
     transfers.add(dl, last::complete);
-    last.get(60, TimeUnit.SECONDS);
+    return last.get(60, TimeUnit.SECONDS);
+  }
+
+  /** Updates the web seeds and waits until that is done, whatever came out. */
+  private void updateNow(BTDownload dl) throws Exception {
+    transfers.updateWebSeeds(dl);
+    transfers.awaitWebSeeds();
+  }
+
+  /** A torrent of the user's own files, complete from the start. */
+  private BTDownload complete(TorrentInfo ti) throws Exception {
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+    return LocalEngine.Events.next(local.events.finished, ti.name());
+  }
+
+  private static Set<String> savedSeedsOf(BTDownload dl) {
+    return new LinkedHashSet<>(
+        Vectors.string_vector2list(dl.getTorrentHandle().swig().get_resume_data().get_url_seeds()));
   }
 
   @Test
@@ -170,17 +227,14 @@ class IpfsTransfersTest {
 
     transfers.updateWebSeeds(dl);
 
-    await(() -> seedsOf(dl).equals(Set.of(localSeed())), "only the local gateway is left");
+    await(() -> seedsOf(dl).equals(Set.of(localSeed(), NATIVE)), "the public gateway left");
     // Nobody else has it: libtorrent took it from the loopback web seed, SSRF mitigation on
     BTDownload finished = LocalEngine.Events.next(local.events.finished, "wholeway");
-    assertEquals(
-        -1,
-        Files.mismatch(
-            dir.resolve("content/wholeway/one.mp3"), dir.resolve("save/wholeway/one.mp3")));
     assertTrue(
         new SettingsPack(local.engine.swig().get_settings())
             .getBoolean(settings_pack.bool_types.ssrf_mitigation.swigValue()));
 
+    // At once: on Windows the file on the disk is often not whole yet
     transfers.finished(finished);
 
     await(() -> CID.equals(IpfsTransfers.cid(dl)), "the CID is kept with the transfer");
@@ -191,6 +245,9 @@ class IpfsTransfersTest {
     assertTrue(uploaded.contains(bytes), "the file as it was made");
     assertTrue(uploaded.contains("filename=\"wholeway%2Fcover%2Ftwo.jpg\""));
     assertFalse(uploaded.contains(".pad"));
+    await(
+        () -> same(dir.resolve("content/wholeway/one.mp3"), dir.resolve("save/wholeway/one.mp3")),
+        "the file is on the disk");
 
     // It finishes again (a recheck, another BTDownload of it): nothing new to add
     long uploads = uploads();
@@ -200,6 +257,14 @@ class IpfsTransfersTest {
     assertEquals(uploads + 1, uploads());
   }
 
+  private static boolean same(Path one, Path other) {
+    try {
+      return Files.mismatch(one, other) == -1;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
   private long uploads() {
     return node.requests.stream().filter(r -> r.startsWith("POST")).count();
   }
@@ -207,9 +272,8 @@ class IpfsTransfersTest {
   @Test
   void theLocalGatewayJoinsThePublicOnesAndLeavesWhenTurnedOff() throws Exception {
     settings.gateway = node.address();
-    TorrentInfo ti = album("joins", PUBLIC, MIRROR);
-    // Paused with nothing wanted, so it stays as it is
-    BTDownload dl = download(ti, new boolean[ti.numFiles()]);
+    onlyProbes = true;
+    BTDownload dl = download(album("joins", PUBLIC, MIRROR), null);
 
     transfers.updateWebSeeds(dl);
     await(
@@ -223,13 +287,10 @@ class IpfsTransfersTest {
     settings.gateway = null;
     transfers.updateWebSeeds(dl);
     await(() -> seedsOf(dl).equals(Set.of(PUBLIC, bare(MIRROR))), "all is as it was");
-    await(
-        () -> dl.getExtra().keySet().stream().noneMatch(k -> k.startsWith("ipfs_seeds")),
-        "nothing left to undo");
   }
 
   @Test
-  void aGatewayWithoutTheContentOnlyDropsTheNativeWebSeed() throws Exception {
+  void aGatewayWithoutTheContentChangesNothing() throws Exception {
     TorrentInfo ti = album("absent", PUBLIC, NATIVE, MIRROR);
     settings.gateway = node.address();
     settings.onlyLocal = true;
@@ -237,10 +298,10 @@ class IpfsTransfersTest {
     Files.delete(dir.resolve("content/absent/cover/two.jpg"));
     BTDownload dl = download(ti, null);
 
-    transfers.updateWebSeeds(dl);
+    updateNow(dl);
 
-    await(() -> !node.requests.isEmpty(), "the gateway was asked");
-    await(() -> seedsOf(dl).equals(Set.of(PUBLIC, bare(MIRROR))), "the public ones stay");
+    assertFalse(node.requests.isEmpty());
+    assertEquals(Set.of(PUBLIC, NATIVE, bare(MIRROR)), seedsOf(dl));
   }
 
   @Test
@@ -252,11 +313,9 @@ class IpfsTransfersTest {
     transfers.updateWebSeeds(ipfs); // off
     settings.gateway = node.address();
     settings.allowed = false;
-    transfers.updateWebSeeds(ipfs); // VPN-Drop protection
-    Thread.sleep(500);
+    updateNow(ipfs); // VPN-Drop protection
     settings.allowed = true;
-    transfers.updateWebSeeds(plain);
-    Thread.sleep(500);
+    updateNow(plain);
 
     assertEquals(List.of(), node.requests);
     assertEquals(before, seedsOf(ipfs));
@@ -273,13 +332,9 @@ class IpfsTransfersTest {
       LocalEngine.Events.next(local.events.finished, "hidden");
       assertTrue(dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
 
-      transfers.updateWebSeeds(dl);
+      updateNow(dl);
       transfers.finished(dl);
-      CompletableFuture<String> byHand = new CompletableFuture<>();
-      transfers.add(dl, cid -> byHand.complete(String.valueOf(cid)));
-
-      assertEquals("null", byHand.get(60, TimeUnit.SECONDS));
-      Thread.sleep(500);
+      assertNull(addByHand(dl));
       assertEquals(List.of(), node.requests);
       assertNull(IpfsTransfers.cid(dl));
     } finally {
@@ -376,67 +431,297 @@ class IpfsTransfersTest {
     assertEquals(0, uploads());
   }
 
-  /** Web seeds as libtorrent keeps them: a removed one that is being resolved blocks its add. */
-  private static class ListedSeeds implements IpfsTransfers.Seeds {
-    final List<String> order = new ArrayList<>();
-    final Set<String> resolving = new LinkedHashSet<>();
-    int blockedAdds;
+  @Test
+  void aTorrentWithAnI2pTrackerIsI2pOnlyUnlessMixedModeIsOn() throws Exception {
+    settings.gateway = node.address();
+    settings.node = node.address();
+    BTDownload dl =
+        complete(album("eepsite", b -> b.addTracker("http://tracker.i2p/announce"), PUBLIC));
+    assertEquals(TorrentNetworkMode.MIXED, dl.getNetworkMode(), "nobody chose I2P only");
 
-    ListedSeeds(String... urls) {
-      order.addAll(List.of(urls));
+    updateNow(dl);
+    assertNull(addByHand(dl));
+    assertEquals(List.of(), node.requests);
+
+    local.engine.applySettings(
+        new SettingsPack().setBoolean(settings_pack.bool_types.allow_i2p_mixed.swigValue(), true));
+    assertEquals(CID, addByHand(dl));
+  }
+
+  @Test
+  void aPrivateTorrentIsNeverAddedNorMentionedToTheGateway() throws Exception {
+    settings.gateway = node.address();
+    settings.node = node.address();
+    TorrentInfo ti = album("members", b -> b.setPrivate(true), PUBLIC);
+    SessionManager seeder = LocalEngine.seed(ti, dir.resolve("content").toFile());
+    try {
+      BTDownload dl = download(ti, null, seeder);
+      transfers.finished(LocalEngine.Events.next(local.events.finished, "members"));
+      updateNow(dl);
+      assertNull(addByHand(dl));
+      assertEquals(List.of(), node.requests);
+      dl.refreshStatusCache();
+      assertTrue(dl.isFinished(true));
+      assertFalse(dl.isFinishedPublicTorrent(), "nor offered in the menu");
+    } finally {
+      seeder.stop();
     }
+  }
 
-    @Override
-    public Set<String> urls() {
-      return new LinkedHashSet<>(order);
-    }
+  @Test
+  void theMenuReadsFromMemoryWhetherATorrentCanBeAdded() throws Exception {
+    BTDownload unfinished = download(album("half", MIRROR), null);
+    assertFalse(unfinished.isFinishedPublicTorrent());
+    BTDownload dl = complete(album("whole"));
+    assertTrue(dl.isFinishedPublicTorrent());
+    TorrentHandle th = dl.getTorrentHandle();
+    local.engine.remove(th);
+    await(() -> !th.isValid(), "libtorrent has nothing left to say");
+    assertTrue(dl.isFinishedPublicTorrent());
+  }
 
-    @Override
-    public void add(String url) {
-      if (resolving.contains(url)) {
-        if (++blockedAdds == 3) {
-          resolving.clear();
-        }
-        return;
+  @Test
+  void whatChangesWhileTheFilesAreFlushedStopsTheUpload() throws Exception {
+    BTDownload dl = complete(album("changed"));
+    try (FakeNodes.Http other = new FakeNodes.Http(this::answer)) {
+      List<Runnable> changes =
+          List.of(
+              () -> settings.node = null,
+              () -> settings.node = other.address(),
+              () -> settings.allowed = false,
+              () -> dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
+      for (Runnable change : changes) {
+        settings.node = node.address();
+        settings.allowed = true;
+        // The first look says yes, and then it changes
+        settings.afterAsked =
+            () -> {
+              settings.afterAsked = () -> {};
+              change.run();
+            };
+        assertNull(addByHand(dl));
       }
-      order.add(url);
-    }
-
-    @Override
-    public void remove(String url) {
-      order.remove(url);
+      assertEquals(List.of(), node.requests);
+      assertEquals(List.of(), other.requests);
     }
   }
 
   @Test
-  void theLocalWebSeedGoesFirstInLibtorrentsList() throws Exception {
-    ListedSeeds seeds = new ListedSeeds("a", "b", "c");
-    IpfsTransfers.change(seeds, seeds.urls(), List.of("local", "a", "c"), 1);
-    assertEquals(List.of("local", "a", "c"), seeds.order);
+  void whatChangesDuringAProbeStopsTheNextOnesAndTheChange() throws Exception {
+    onlyProbes = true;
+    TorrentInfo ti =
+        album("probed", "http://127.0.0.1:9/ipfs/" + CID, "http://127.0.0.1:9/ipfs/" + CID + "/x");
+    BTDownload dl = download(ti, null);
+    Set<String> before = seedsOf(dl);
+    List<Runnable> changes =
+        List.of(
+            () -> settings.gateway = null,
+            () -> settings.gateway = IpfsAddress.parse("127.0.0.1:9"),
+            () -> settings.onlyLocal = true,
+            () -> settings.allowed = false,
+            () -> dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
+    int asked = 0;
+    for (Runnable change : changes) {
+      settings.gateway = node.address();
+      settings.onlyLocal = false;
+      settings.allowed = true;
+      onProbe = change;
+      updateNow(dl);
+      assertEquals(++asked, node.requests.size(), "one probe and no more: " + node.requests);
+      assertEquals(before, seedsOf(dl));
+    }
   }
 
   @Test
-  void aWebSeedThatIsBeingResolvedComesBackToo() throws Exception {
-    ListedSeeds seeds = new ListedSeeds("a", "b");
-    seeds.resolving.add("a");
-    IpfsTransfers.change(seeds, seeds.urls(), List.of("local", "a", "b"), 1);
-    assertEquals(Set.of("local", "a", "b"), seeds.urls());
-    assertEquals("local", seeds.order.get(0));
+  void theUndoIsSavedWholeBeforeTheWebSeedsChange() throws Exception {
+    onlyProbes = true;
+    settings.gateway = node.address();
+    settings.onlyLocal = true;
+    BTDownload dl = download(album("undo", PUBLIC, MIRROR), null);
+    Set<String> before = savedSeedsOf(dl);
+    CompletableFuture<List<Object>> seen = new CompletableFuture<>();
+    transfers.beforeSeedsChange =
+        () ->
+            seen.complete(
+                List.of(
+                    savedSeedsOf(dl),
+                    dl.getExtra().get("ipfs_seeds_added"),
+                    bare(dl.getExtra().get("ipfs_seeds_removed"))));
+    updateNow(dl);
+    assertEquals(List.of(before, localSeed() + "/", PUBLIC), seen.get(1, TimeUnit.SECONDS));
+    assertEquals(Set.of(localSeed(), bare(MIRROR)), seedsOf(dl));
+    String hash = local.engine.canonicalInfoHash(dl.getTorrentHandle());
+    await(
+        () ->
+            LocalEngine.resumeExtra(local.engine.resumeDataFile(hash))
+                .containsKey("ipfs_seeds_removed"),
+        "saved");
+
+    local.restart();
+    local.engine.restoreDownloads();
+    BTDownload again = LocalEngine.Events.next(local.events.added, "undo");
+    settings.gateway = null;
+    updateNow(again);
+    assertEquals(before, savedSeedsOf(again), "turned off after a restart");
   }
 
   @Test
-  void droppingWebSeedsLeavesTheOthersConnected() throws Exception {
-    List<String> removed = new ArrayList<>();
-    ListedSeeds seeds =
-        new ListedSeeds("a", "b") {
-          @Override
-          public void remove(String url) {
-            removed.add(url);
-            super.remove(url);
-          }
-        };
-    IpfsTransfers.change(seeds, seeds.urls(), List.of("b"), 1);
-    assertEquals(List.of("a"), removed);
-    assertEquals(List.of("b"), seeds.order);
+  void whereAWebSeedRedirectsToIsNotTakenForAWebSeed() throws Exception {
+    onlyProbes = true;
+    settings.gateway = node.address();
+    settings.onlyLocal = true;
+    AtomicReference<String> target = new AtomicReference<>();
+    try (FakeNodes.Http cdn = new FakeNodes.Http(e -> e.sendResponseHeaders(503, -1));
+        FakeNodes.Http mirror =
+            new FakeNodes.Http(
+                exchange -> {
+                  exchange.getResponseHeaders().set("Location", target.get());
+                  exchange.sendResponseHeaders(302, -1);
+                })) {
+      // An IPFS one, the kind this class changes
+      target.set(cdn.address() + "/ipfs/" + CID + "/signed");
+      String seed = mirror.address() + "/files/";
+      BTDownload dl = download(album("redirected", seed, PUBLIC), null);
+      await(
+          () -> seedsOf(dl).stream().anyMatch(url -> url.startsWith(cdn.address().toString())),
+          "libtorrent lists where it was sent");
+
+      updateNow(dl);
+      settings.gateway = null;
+      updateNow(dl);
+
+      Set<String> saved = new LinkedHashSet<>();
+      savedSeedsOf(dl).forEach(url -> saved.add(bare(url)));
+      assertEquals(Set.of(bare(seed), PUBLIC), saved);
+      assertFalse(dl.magnetUri().contains("ws=" + UrlUtils.encode(cdn.address().toString())));
+    }
+  }
+
+  @Test
+  void noCopyOfTheTorrentCarriesTheUsersGateway() throws Exception {
+    onlyProbes = true;
+    settings.gateway = node.address();
+    settings.onlyLocal = true;
+    TorrentInfo ti = album("exported", b -> b.addTracker("http://127.0.0.1:9/a"), PUBLIC, MIRROR);
+    BTDownload dl = download(ti, null);
+    String before = dl.magnetUri();
+    updateNow(dl);
+    assertEquals(Set.of(localSeed(), bare(MIRROR)), seedsOf(dl));
+
+    String magnet = dl.magnetUri();
+    List<String> seeds =
+        Vectors.string_vector2list(AddTorrentParams.parseMagnetUri(magnet).swig().get_url_seeds());
+    assertEquals(savedOriginal(before), new HashSet<>(seeds));
+    assertEquals(2, seeds.size());
+    assertTrue(magnet.contains("&tr="));
+
+    String gateway = node.address().toString().substring("http://".length());
+    byte[] fetched = local.engine.fetchMagnet(magnet, 10, dir.resolve("tmp").toFile());
+    // The .torrent the engine writes again when its copy is missing
+    Path saved = local.engine.resumeTorrentFile(local.engine.canonicalInfoHash(ti)).toPath();
+    byte[] first = Files.readAllBytes(saved);
+    Files.delete(saved);
+    local.engine.ensureResumeTorrentFile(dl.getTorrentHandle());
+    byte[] file = Files.readAllBytes(saved);
+    for (byte[] copy : List.of(fetched, first, file)) {
+      assertFalse(new String(copy, StandardCharsets.ISO_8859_1).contains(gateway));
+    }
+    assertTrue(new String(file, StandardCharsets.ISO_8859_1).contains(PUBLIC));
+
+    settings.gateway = null;
+    updateNow(dl);
+    assertEquals(savedOriginal(before), savedOriginal(dl.magnetUri()));
+  }
+
+  private static Set<String> savedOriginal(String magnet) {
+    return new HashSet<>(
+        Vectors.string_vector2list(AddTorrentParams.parseMagnetUri(magnet).swig().get_url_seeds()));
+  }
+
+  @Test
+  void onlyASelectedFileIsAskedFor() throws Exception {
+    onlyProbes = true;
+    settings.gateway = node.address();
+    TorrentInfo ti = album("chosen", PUBLIC);
+    boolean[] selection = new boolean[ti.numFiles()];
+    BTDownload none = download(ti, selection);
+    updateNow(none);
+    assertEquals(List.of(), node.requests, "nothing is selected");
+
+    int last = -1;
+    for (int i = 0; i < ti.numFiles(); i++) {
+      if (!ti.files().padFileAt(i)) {
+        last = i;
+      }
+    }
+    TorrentHandle th = none.getTorrentHandle();
+    int chosen = last;
+    th.filePriority(chosen, Priority.FOUR);
+    await(() -> th.filePriorities()[chosen] == Priority.FOUR, "selected");
+    updateNow(none);
+    String name = ti.files().fileName(chosen);
+    assertTrue(node.requests.get(0).endsWith("/" + name), node.requests.toString());
+  }
+
+  @Test
+  void eachNodeGetsAFinishedTorrentOnceAndAgainAfterItWasRemoved() throws Exception {
+    settings.node = node.address();
+    TorrentInfo ti = album("again");
+    SessionManager seeder = LocalEngine.seed(ti, dir.resolve("content").toFile());
+    try (FakeNodes.Http other = new FakeNodes.Http(this::answer)) {
+      BTDownload dl = finishedDownload(ti, seeder);
+      transfers.finished(dl);
+      transfers.finished(dl);
+      await(() -> IpfsTransfers.cid(dl) != null, "added");
+      settings.node = other.address();
+      transfers.finished(dl);
+      await(() -> !other.requests.isEmpty(), "the other node doesn't have it");
+      settle(dl);
+      assertEquals(1, uploads());
+
+      settings.node = node.address();
+      dl.remove(true, true);
+      await(() -> !dl.getTorrentHandle().isValid(), "removed");
+      await(() -> !Files.exists(dir.resolve("save/again/one.mp3")), "deleted");
+      local.events.clear();
+      BTDownload anew = finishedDownload(ti, seeder);
+      assertNull(IpfsTransfers.cid(anew));
+      transfers.finished(anew);
+      await(() -> uploads() == 2, "downloaded again, added again");
+    } finally {
+      seeder.stop();
+    }
+  }
+
+  private BTDownload finishedDownload(TorrentInfo ti, SessionManager seeder) throws Exception {
+    local.engine.download(ti, dir.resolve("save").toFile(), null, LocalEngine.peers(seeder));
+    return LocalEngine.Events.next(local.events.finished, ti.name());
+  }
+
+  @Test
+  void aFolderReplacedByALinkIsNotFollowed() throws Exception {
+    settings.node = node.address();
+    BTDownload dl = complete(album("linked"));
+    Path inside = dir.resolve("content/linked/cover");
+    Path elsewhere = dir.resolve("elsewhere");
+    Files.move(inside, elsewhere);
+    try {
+      Files.createSymbolicLink(inside, elsewhere);
+    } catch (IOException | UnsupportedOperationException e) {
+      org.junit.jupiter.api.Assumptions.abort("no symbolic links here");
+    }
+    assertNull(addByHand(dl));
+
+    Files.delete(inside);
+    Files.move(elsewhere, inside);
+    Path top = dir.resolve("content/linked");
+    Files.move(top, elsewhere);
+    Files.createSymbolicLink(top, elsewhere);
+    assertNull(addByHand(dl), "nor the torrent's own folder");
+    assertEquals(List.of(), node.requests);
+
+    Files.delete(top);
+    Files.move(elsewhere, top);
+    assertEquals(CID, addByHand(dl));
   }
 }

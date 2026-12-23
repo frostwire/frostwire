@@ -75,6 +75,21 @@ final class TorrentNetworkFlags {
   }
 
   /**
+   * Whether a torrent may use the clearnet, as libtorrent decides it.
+   *
+   * @param current the networks the torrent was added with
+   * @param i2pTorrent whether it is an I2P torrent by itself (it has an {@code .i2p} tracker)
+   * @param mixedAllowed the user's global "allow mixed mode" setting
+   */
+  static boolean clearnetAllowed(PeerNetworks current, boolean i2pTorrent, boolean mixedAllowed) {
+    return switch (current) {
+      case I2P_ONLY -> false;
+      case CLEARNET_ONLY, MIXED -> true;
+      case AUTO -> !i2pTorrent || mixedAllowed;
+    };
+  }
+
+  /**
    * Whether a torrent running with {@code current} must be removed and added again to honor {@code
    * mode}. Only the explicit modes are checked: the automatic policy is what libtorrent does with
    * no flags, and is as good as an explicit "both" for a torrent that is not I2P-flagged by itself.

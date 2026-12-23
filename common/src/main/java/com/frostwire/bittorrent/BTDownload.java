@@ -105,6 +105,7 @@ public final class BTDownload implements BittorrentDownload {
   volatile Runnable beforeResumeDataWrite = () -> {};
 
   private volatile TorrentStatus cachedStatus;
+  private volatile boolean finishedPublic;
   private volatile long lastStatusUpdateTime;
   private final AtomicBoolean statusRefreshScheduled = new AtomicBoolean(false);
   private final Object statusRefreshLock = new Object();
@@ -138,6 +139,7 @@ public final class BTDownload implements BittorrentDownload {
     this.paymentOptions = loadPaymentOptions(ti);
     this.innerListener = new InnerListener();
     this.canonicalHash = engine.canonicalInfoHash(th);
+    noteFinished(initialStatus.isFinished());
     engine.addDownloadListener(th, innerListener);
     engine.trackDownload(canonicalHash, this);
     try {
@@ -175,16 +177,34 @@ public final class BTDownload implements BittorrentDownload {
   }
 
   /**
-   * Sets one of the {@link #getExtra() extras} and saves it with the torrent's resume data. Calls
-   * libtorrent: not on the UI thread.
-   *
-   * @param key the extra's name
-   * @param value its value, or null to remove it
+   * Sets {@link #getExtra() extras} together, so no resume data is saved with only some of them,
+   * and saves them. Calls libtorrent: not on the UI thread.
    */
-  void putExtra(String key, String value) {
-    String previous = value == null ? extra.remove(key) : extra.put(key, value);
-    if (!Objects.equals(previous, value)) {
-      doResumeData(true);
+  void putExtras(Map<String, String> values) {
+    synchronized (extra) {
+      if (extra.entrySet().containsAll(values.entrySet())) {
+        return;
+      }
+      extra.putAll(values);
+    }
+    doResumeData(true);
+  }
+
+  /**
+   * Returns whether everything selected of this torrent is downloaded and the torrent is not a
+   * private one, as last seen. Only memory is read, so the UI thread may ask.
+   */
+  public boolean isFinishedPublicTorrent() {
+    return finishedPublic;
+  }
+
+  /** Not on the UI thread: it asks libtorrent for the metadata when the torrent just finished. */
+  private void noteFinished(boolean finished) {
+    if (!finished) {
+      finishedPublic = false;
+    } else if (!finishedPublic) {
+      TorrentInfo ti = th.torrentFile();
+      finishedPublic = ti != null && !ti.isPrivate();
     }
   }
 
@@ -539,9 +559,12 @@ public final class BTDownload implements BittorrentDownload {
         // Forced: TorrentHandle hands out the status it read in the last half second, even
         // after that read failed, so a refresh showed the old status instead of the new one.
         int invalidations;
+        TorrentStatus status;
         do {
           invalidations = statusInvalidations();
-        } while (!publishStatus(th.status(true), invalidations));
+          status = th.status(true);
+        } while (!publishStatus(status, invalidations));
+        noteFinished(status.isFinished());
       } catch (Throwable t) {
         invalidateStatusCache();
         LOG.warn("Error refreshing torrent status cache", t);
@@ -1036,9 +1059,13 @@ public final class BTDownload implements BittorrentDownload {
     return false;
   }
 
+  /**
+   * Returns the torrent's magnet link, with its trackers and its own web seeds: never the user's
+   * IPFS gateway, nor where a web seed redirected to. Reads from libtorrent.
+   */
   @Override
   public String magnetUri() {
-    return th.makeMagnetUri();
+    return IpfsTransfers.withOriginalWebSeeds(th.makeMagnetUri(), this);
   }
 
   /**
@@ -1426,6 +1453,7 @@ public final class BTDownload implements BittorrentDownload {
             if (th.isValid()) {
               cachedStatus = th.status();
               lastStatusUpdateTime = System.currentTimeMillis();
+              noteFinished(true); // that status can be from just before
             }
           } catch (Throwable t) {
             invalidateStatusCache();
