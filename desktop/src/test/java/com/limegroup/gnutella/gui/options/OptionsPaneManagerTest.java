@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.util.FontWarmUps;
 import com.limegroup.gnutella.gui.options.panes.AbstractPaneItem;
 import com.limegroup.gnutella.gui.options.panes.DetailsPaneItem;
 import com.limegroup.gnutella.gui.options.panes.PartialFileSharingPaneItem;
@@ -19,11 +20,14 @@ import com.limegroup.gnutella.settings.SearchSettings;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -183,5 +187,32 @@ class OptionsPaneManagerTest {
           manager.show(node("OPTIONS_SAVE_BASIC_MAIN_TITLE", List.of(DetailsPaneItem.class)));
           assertEquals(1, ((JPanel) manager.getComponent()).getComponentCount());
         });
+  }
+
+  @Test
+  void openingOptionsAfterWarmUpMakesNoHeadingDeriveCall() throws Exception {
+    Object previous = UIManager.get("Label.font");
+    AtomicInteger deriveCalls = new AtomicInteger();
+    Font recording =
+        new Font(Font.DIALOG, Font.PLAIN, 12) {
+          @Override
+          public Font deriveFont(int style, float size) {
+            deriveCalls.incrementAndGet();
+            return super.deriveFont(style, size);
+          }
+        };
+    try {
+      UIManager.put("Label.font", recording);
+      FontWarmUps.optionsHeadingFont(recording);
+      deriveCalls.set(0);
+
+      OptionsPaneManager manager = manager();
+
+      assertEquals(0, deriveCalls.get(), "OptionsPaneManager derived the heading font on EDT");
+      assertEquals(Font.BOLD, manager.getHeading().getFont().getStyle());
+      assertEquals(18f, manager.getHeading().getFont().getSize2D());
+    } finally {
+      UIManager.put("Label.font", previous);
+    }
   }
 }

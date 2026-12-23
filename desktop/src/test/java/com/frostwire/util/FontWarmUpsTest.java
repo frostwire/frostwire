@@ -11,7 +11,9 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.gui.theme.PlatformFonts;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.UIDefaults;
 import org.junit.jupiter.api.Test;
 
@@ -177,5 +180,56 @@ class FontWarmUpsTest {
     assertTrue(
         suggestionLayout > readFontList && readFontList > lite,
         "Lite shapes a plain+bold suggestion layout after the existing Lite steps");
+  }
+
+  @Test
+  void optionsHeadingFontCachesPerBaseAndUpdatesOnChange() {
+    Font base12 = new Font(Font.DIALOG, Font.PLAIN, 12);
+    Font first = FontWarmUps.optionsHeadingFont(base12);
+    Font second = FontWarmUps.optionsHeadingFont(base12);
+    assertSame(first, second);
+    assertEquals(Font.BOLD, first.getStyle());
+    assertEquals(18f, first.getSize2D());
+
+    Font base14 = new Font(Font.DIALOG, Font.PLAIN, 14);
+    Font updated = FontWarmUps.optionsHeadingFont(base14);
+    assertNotSame(first, updated);
+    assertEquals(20f, updated.getSize2D());
+  }
+
+  @Test
+  void loadDerivedFacesPrimesOptionsHeadingFont() {
+    AtomicInteger deriveCalls = new AtomicInteger();
+    Font recording =
+        new Font(Font.DIALOG, Font.PLAIN, 12) {
+          @Override
+          public Font deriveFont(int style, float size) {
+            deriveCalls.incrementAndGet();
+            return super.deriveFont(style, size);
+          }
+        };
+    UIDefaults defaults = defaults();
+    defaults.put("Label.font", recording);
+
+    FontWarmUps.loadDerivedFaces(defaults);
+    deriveCalls.set(0);
+
+    Font cached = FontWarmUps.optionsHeadingFont(recording);
+    assertEquals(0, deriveCalls.get(), "cached during loadDerivedFaces");
+    assertEquals(Font.BOLD, cached.getStyle());
+    assertEquals(18f, cached.getSize2D());
+  }
+
+  @Test
+  void optionsPaneManagerUsesCachedHeadingFont() throws Exception {
+    String options =
+        Files.readString(
+            Path.of("src/main/java/com/limegroup/gnutella/gui/options/OptionsPaneManager.java"));
+    assertTrue(
+        options.contains("FontWarmUps.optionsHeadingFont("),
+        "OptionsPaneManager still derives its heading font on the EDT");
+    assertFalse(
+        options.contains(".deriveFont(Font.BOLD"),
+        "OptionsPaneManager still calls deriveFont directly");
   }
 }

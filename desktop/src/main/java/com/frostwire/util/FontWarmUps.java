@@ -36,7 +36,7 @@ import javax.swing.UIDefaults;
  * clipping text with supplementary characters, and the language names the setup wizard lists in
  * their own scripts. Each step is best effort and runs off the EDT, from {@link JdkWarmUp}.
  */
-final class FontWarmUps {
+public final class FontWarmUps {
 
   /** Printable text with supplementary characters: an emoji, a CJK extension B ideograph. */
   static final String SUPPLEMENTARY_SAMPLE =
@@ -58,7 +58,29 @@ final class FontWarmUps {
     "TableHeader.font", "List.font", "Button.font", "ToggleButton.font"
   };
 
+  private record CachedFont(Font base, Font derived) {}
+
+  private static volatile CachedFont optionsHeading;
+
   private FontWarmUps() {}
+
+  /**
+   * Returns {@code base} derived as bold at {@code base.getSize2D() + 6f} for {@code
+   * OptionsPaneManager}'s heading label. Reuses the instance cached during {@link
+   * #loadDerivedFaces(UIDefaults)} so opening Options does not call {@code Font.deriveFont} (which
+   * creates a {@code CompositeFont} under {@code SunFontManager}'s global lock) on the EDT. On a
+   * cache miss (before warm-up finishes or after a theme change), derives and caches it immediately
+   * without blocking.
+   */
+  public static Font optionsHeadingFont(Font base) {
+    CachedFont cached = optionsHeading;
+    if (cached != null && cached.base().equals(base)) {
+      return cached.derived();
+    }
+    Font derived = base.deriveFont(Font.BOLD, base.getSize2D() + 6f);
+    optionsHeading = new CachedFont(base, derived);
+    return derived;
+  }
 
   /**
    * Fonts the app derives from the UI's text fonts: bold and italic of each ({@code
@@ -110,6 +132,10 @@ final class FontWarmUps {
   static int loadDerivedFaces(UIDefaults defaults) {
     Set<Font> fonts = derivedUiFonts(defaults);
     fonts.addAll(platformFontSizes());
+    Font label = defaults.getFont("Label.font");
+    if (label != null) {
+      fonts.add(optionsHeadingFont(label));
+    }
     Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
     try {
       for (Font font : fonts) {

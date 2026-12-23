@@ -18,6 +18,7 @@
 
 package com.limegroup.gnutella.gui.options;
 
+import com.frostwire.util.FontWarmUps;
 import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
@@ -68,7 +69,7 @@ public final class OptionsPaneManager {
     heading.setOpaque(true);
     heading.setBackground(UIManager.getColor("TableHeader.background"));
     heading.setForeground(UIManager.getColor("TableHeader.foreground"));
-    heading.setFont(heading.getFont().deriveFont(Font.BOLD, heading.getFont().getSize2D() + 6));
+    heading.setFont(FontWarmUps.optionsHeadingFont(heading.getFont()));
     heading.setBorder(
         BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(0, 0, 1, 0, OptionsConstructor.DIVIDER),
