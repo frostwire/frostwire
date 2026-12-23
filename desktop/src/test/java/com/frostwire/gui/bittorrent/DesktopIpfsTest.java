@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import javax.swing.Action;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -160,7 +161,11 @@ class DesktopIpfsTest {
     List<String> failure = new ArrayList<>();
     List<Consumer<String>> pending = new ArrayList<>();
     DesktopIpfs.addAll(
-        List.of(DONE, RUNNING, ADDED), (dl, done) -> pending.add(done), success::add, failure::add);
+        List.of(DONE, RUNNING, ADDED),
+        (dl, done) -> pending.add(done),
+        dl -> false,
+        success::add,
+        failure::add);
 
     pending.get(0).accept("QmA");
     pending.get(1).accept(null);
@@ -176,7 +181,34 @@ class DesktopIpfsTest {
   @Test
   void withoutFailuresThereIsNoError() {
     List<String> failure = new ArrayList<>();
-    DesktopIpfs.addAll(List.of(DONE), (dl, done) -> done.accept("QmA"), m -> {}, failure::add);
+    DesktopIpfs.addAll(
+        List.of(DONE), (dl, done) -> done.accept("QmA"), dl -> false, m -> {}, failure::add);
     assertEquals(List.of(), failure);
+  }
+
+  @Test
+  void aRefusedTorrentIsNotBlamedOnTheNode() {
+    List<String> failure = new ArrayList<>();
+    DesktopIpfs.addAll(
+        List.of(DONE), (dl, done) -> done.accept(null), dl -> true, m -> {}, failure::add);
+    assertEquals(List.of(DesktopIpfs.publicWarning() + "\n\ndone"), failure);
+    assertTrue(failure.get(0).contains("I2P only are never added"));
+  }
+
+  @Test
+  void aChangeOfTheOptionsReachesTheTransfersTheFilterHides() throws Exception {
+    BTDownload shown = BTDownloadMediatorRemoveTest.download("shown", "aa", List.of());
+    BTDownload hidden = BTDownloadMediatorRemoveTest.download("hidden", "bb", List.of());
+    List<BTDownload> updated = new ArrayList<>();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          BTDownloadRowFilteredModel table =
+              new BTDownloadRowFilteredModel(line -> line.getInitializeObject() != hidden);
+          table.add(shown);
+          table.add(hidden);
+          assertEquals(1, table.getRowCount());
+          DesktopIpfs.updateWebSeeds(table, Runnable::run, updated::add);
+        });
+    assertEquals(List.of(shown, hidden), updated);
   }
 }

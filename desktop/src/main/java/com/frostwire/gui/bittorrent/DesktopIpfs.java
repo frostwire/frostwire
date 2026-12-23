@@ -23,6 +23,7 @@ import java.util.StringJoiner;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 
@@ -84,9 +85,29 @@ public final class DesktopIpfs {
 
   /** Applies a change of the gateway options to the current transfers. On the EDT. */
   public static void updateWebSeeds() {
-    List<Torrent> torrents = torrentsOf(BTDownloadMediator.instance().getDownloads());
-    DesktopParallelExecutor.execute(
-        () -> torrents.forEach(torrent -> TRANSFERS.updateWebSeeds(torrent.dl())));
+    updateWebSeeds(
+        BTDownloadMediator.instance().getDataModel(),
+        DesktopParallelExecutor::execute,
+        transfer -> {
+          if (transfer instanceof BittorrentDownload torrent) {
+            TRANSFERS.updateWebSeeds(torrent.getDl());
+          }
+        });
+  }
+
+  /** Also the transfers the table's filter hides. */
+  static void updateWebSeeds(
+      BTDownloadRowFilteredModel table,
+      Executor background,
+      Consumer<com.frostwire.gui.bittorrent.BTDownload> update) {
+    List<com.frostwire.gui.bittorrent.BTDownload> transfers = table.snapshotAllDownloads();
+    background.execute(() -> transfers.forEach(update));
+  }
+
+  /** What the user must know before adding anything, also shown when a torrent is refused. */
+  public static String publicWarning() {
+    return I18n.tr(
+        "Everything you add to IPFS becomes public: anyone can find it and download it, and it cannot be taken back. Torrents set to I2P only are never added.");
   }
 
   /**
@@ -164,7 +185,13 @@ public final class DesktopIpfs {
     addToNode(
         VPNDropGuard::canUseBitTorrent,
         DesktopParallelExecutor::execute,
-        () -> addAll(torrents, TRANSFERS::add, GUIMediator::showMessage, GUIMediator::showError));
+        () ->
+            addAll(
+                torrents,
+                TRANSFERS::add,
+                IpfsTransfers::isI2pOnly,
+                GUIMediator::showMessage,
+                GUIMediator::showError));
   }
 
   /** Off the EDT: looking for the VPN asks the system, and queueing can start a thread. */
@@ -179,10 +206,15 @@ public final class DesktopIpfs {
 
   /** Adds the torrents and says once, when all are done, what was added and what was not. */
   static void addAll(
-      List<Torrent> torrents, Adder adder, Consumer<String> success, Consumer<String> failure) {
+      List<Torrent> torrents,
+      Adder adder,
+      Predicate<BTDownload> refused,
+      Consumer<String> success,
+      Consumer<String> failure) {
     // The adder runs them one at a time, in order, so nothing here is shared between threads
     List<String> added = new ArrayList<>();
     List<String> failed = new ArrayList<>();
+    List<String> i2pOnly = new ArrayList<>();
     for (Torrent torrent : torrents) {
       adder.add(
           torrent.dl(),
@@ -190,14 +222,17 @@ public final class DesktopIpfs {
             if (cid != null) {
               added.add(torrent.name() + "\n" + cid);
             } else {
-              failed.add(torrent.name());
+              (refused.test(torrent.dl()) ? i2pOnly : failed).add(torrent.name());
             }
-            if (added.size() + failed.size() < torrents.size()) {
+            if (added.size() + failed.size() + i2pOnly.size() < torrents.size()) {
               return;
             }
             if (!added.isEmpty()) {
               success.accept(
                   I18n.tr("Added to your IPFS node:") + "\n\n" + String.join("\n\n", added));
+            }
+            if (!i2pOnly.isEmpty()) {
+              failure.accept(publicWarning() + "\n\n" + String.join("\n", i2pOnly));
             }
             if (!failed.isEmpty()) {
               failure.accept(

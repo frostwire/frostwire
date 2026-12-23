@@ -52,10 +52,7 @@ public final class IpfsPaneItem extends AbstractPaneItem {
     add(getVerticalSeparator());
     add(addToNode);
     addAddress(I18n.tr("Node RPC address:"), nodeAddress);
-    add(
-        TorrentNetworkChoice.plainNote(
-            I18n.tr(
-                "Everything you add to IPFS becomes public: anyone can find it and download it, and it cannot be taken back. Torrents set to I2P only are never added.")));
+    add(TorrentNetworkChoice.plainNote(DesktopIpfs.publicWarning()));
     useGateway.addItemListener(e -> enableFields());
     addToNode.addItemListener(e -> enableFields());
   }
