@@ -8,11 +8,16 @@
 package com.frostwire.i2p;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.InputStream;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.FieldInstruction;
 import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -28,12 +33,13 @@ import org.junit.jupiter.api.Test;
  */
 class I2pRouterPackagedPatchTest {
 
+  /** Text the patched class must hold; empty for the key factories, checked by their bytecode. */
   private static final Map<String, String> EXPECTED_MARKERS =
       Map.of(
-          "net/i2p/router/crypto/ratchet/Elg2KeyFactory.class", "_isShutdown",
+          "net/i2p/router/crypto/ratchet/Elg2KeyFactory.class", "",
           "net/i2p/router/crypto/ratchet/ECIESAEADEngine.class", "_isShutdown",
-          "net/i2p/router/transport/crypto/X25519KeyFactory.class", "_isShutdown",
-          "net/i2p/router/crypto/pqc/MLKEMKeyFactory.class", "_isShutdown",
+          "net/i2p/router/transport/crypto/X25519KeyFactory.class", "",
+          "net/i2p/router/crypto/pqc/MLKEMKeyFactory.class", "",
           "net/i2p/router/RouterContext.class", "isFinalShutdownInProgress");
 
   @Test
@@ -75,7 +81,13 @@ class I2pRouterPackagedPatchTest {
         ZipEntry entry = zip.getEntry(entryName);
         assertNotNull(entry, jarFile.getName() + " missing " + entryName);
         try (InputStream in = zip.getInputStream(entry)) {
-          String bytecodeUtf8 = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+          byte[] bytecode = in.readAllBytes();
+          if (expected.getValue().isEmpty()) {
+            assertFalse(
+                run2SetsAField(bytecode), jarFile.getName() + ":" + entryName + " is not patched");
+            continue;
+          }
+          String bytecodeUtf8 = new String(bytecode, StandardCharsets.ISO_8859_1);
           assertTrue(
               bytecodeUtf8.contains(expected.getValue()),
               jarFile.getName()
@@ -86,5 +98,24 @@ class I2pRouterPackagedPatchTest {
         }
       }
     }
+  }
+
+  /**
+   * The stock run2() sets _isRunning, which undoes an earlier shutdown(); the patched one doesn't.
+   */
+  private static boolean run2SetsAField(byte[] bytecode) {
+    MethodModel run2 =
+        ClassFile.of().parse(bytecode).methods().stream()
+            .filter(m -> m.methodName().equalsString("run2"))
+            .findFirst()
+            .orElseThrow();
+    return run2.code()
+        .orElseThrow()
+        .elementStream()
+        .anyMatch(
+            e ->
+                e instanceof FieldInstruction f
+                    && f.opcode() == Opcode.PUTFIELD
+                    && f.name().equalsString("_isRunning"));
   }
 }

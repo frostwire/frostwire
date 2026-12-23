@@ -62,8 +62,7 @@ the installer, GMP/jbigi (GPL v2 / LGPL v3 natives, only in `jbigi.jar`, which w
   compiles and overlays five modified router source files (`RouterContext`, `ECIESAEADEngine`,
   `Elg2KeyFactory`, `X25519KeyFactory`, `MLKEMKeyFactory`) into `i2p-router-relocated.jar` at build
   time (`tools/build-scripts/relocate-i2p-bouncycastle.gradle`) so key-precalc worker threads honor
-  shutdown before `run()` entry, terminate before `FortunaRandomSource.shutdown()`, and are never
-  lazily spawned during `Router.shutdown2()`. All five files are **Public Domain** under I2P's
+  shutdown before `run()` entry and are never lazily spawned during `Router.shutdown2()`. All five files are **Public Domain** under I2P's
   `LICENSE.txt` (`Router (router.jar)` — none is in the third-party exception list), so modifying and
   redistributing them imposes no additional license restrictions beyond I2P's `NO WARRANTY` disclaimer;
   FrostWire discloses the local modification in both apps' `NOTICES.txt` and ships the patched Java

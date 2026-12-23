@@ -32,19 +32,16 @@ from `Elg2KeyFactory.precalc`:
 
 All five files are **Public Domain** under I2P's `LICENSE.txt` (`Router (router.jar)`):
 
-- `net/i2p/router/crypto/ratchet/Elg2KeyFactory.java` — monotonic `_isShutdown`
-  flag, immediate exit in `run2()`, `IllegalStateException` suppression when
-  `_isShutdown`, bounded `join(2000)` in `shutdown()`.
-- `net/i2p/router/crypto/ratchet/ECIESAEADEngine.java` — monotonic `_isShutdown`
-  guard in `startup()`, `shutdown()`, and `getHybridKeyFactory(MLKEM768_X25519)`.
-- `net/i2p/router/RouterContext.java` — `initializeSessionKeyManager()` returns
-  a no-op `SessionKeyManager` when `_router.isFinalShutdownInProgress()` so
-  `Router.shutdown2()` never constructs `RatchetSKM` or starts `Elg2KeyFactory`
-  during teardown.
-- `net/i2p/router/transport/crypto/X25519KeyFactory.java` — same monotonic
-  `_isShutdown` + bounded `join(2000)` fix as `Elg2KeyFactory`.
-- `net/i2p/router/crypto/pqc/MLKEMKeyFactory.java` — same monotonic `_isShutdown`
-  + bounded `join(2000)` fix as `Elg2KeyFactory`.
+- `crypto/ratchet/Elg2KeyFactory.java`, `transport/crypto/X25519KeyFactory.java`,
+  `crypto/pqc/MLKEMKeyFactory.java`: `_isRunning` starts as `true` and `run2()` no longer sets it, so
+  an early `shutdown()` is not lost. The late exception is then ignored by the existing `catch`.
+- `crypto/ratchet/ECIESAEADEngine.java`: `_isShutdown` keeps `startup()` and
+  `getHybridKeyFactory()` from starting threads after `shutdown()`.
+- `RouterContext.java`: `initializeSessionKeyManager()` returns the dummy `SessionKeyManager` during
+  the final shutdown, so `Router.shutdown2()` starts no threads.
+
+The changes follow I2P's code style and apply to its master branch, so they can go upstream as they
+are.
 
 ## Retirement
 

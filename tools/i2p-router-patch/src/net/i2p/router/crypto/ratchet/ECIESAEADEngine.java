@@ -439,6 +439,7 @@ public final class ECIESAEADEngine {
               //return MLKEM.MLKEM768KeyFactory;
               // threaded, start on demand for now
               synchronized(this) {
+                  // too late to start a thread
                   if (_isShutdown)
                       return MLKEM.MLKEM768KeyFactory;
                   if (_mlkem768Thread == null) {

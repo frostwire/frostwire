@@ -32,8 +32,8 @@ public class MLKEMKeyFactory extends I2PThread implements KeyFactory {
     private final int _calcDelay;
     private final LinkedBlockingQueue<KeyPair> _keys;
     private final EncType _type;
-    private volatile boolean _isRunning;
-    private volatile boolean _isShutdown;
+    // true from the start, so run2() can't undo a shutdown() that came first
+    private volatile boolean _isRunning = true;
     private long _checkDelay = 10 * 1000;
 
     private final static String PROP_MLKEM_PRECALC_MIN = "crypto.mlkem.precalc.min";
@@ -83,40 +83,25 @@ public class MLKEMKeyFactory extends I2PThread implements KeyFactory {
      *  Fix this if you care. See Router.shutdown().
      */
     public void shutdown() {
-        _isShutdown = true;
         _isRunning = false;
         this.interrupt();
         _keys.clear();
-        if (Thread.currentThread() != this && getState() != Thread.State.NEW) {
-            boolean interrupted = Thread.interrupted();
-            try {
-                this.join(2000);
-            } catch (InterruptedException ie) {
-                interrupted = true;
-            } finally {
-                if (interrupted)
-                    Thread.currentThread().interrupt();
-            }
-        }
     }
 
     public void run() {
         try {
             run2();
         } catch (GeneralSecurityException gse) {
-            if (!_isShutdown)
+            if (_isRunning)
                 throw new IllegalStateException(gse);
         } catch (IllegalStateException ise) {
-            if (!_isShutdown)
+            if (_isRunning)
                 throw ise;
         }
     }
 
     private void run2() throws GeneralSecurityException {
-        if (_isShutdown)
-            return;
-        _isRunning = true;
-        while (_isRunning && !_isShutdown) {
+        while (_isRunning) {
             int startSize = getSize();
             // Adjust delay
             if (startSize <= (_minSize * 2 / 3) && _checkDelay > 1000)
@@ -126,7 +111,7 @@ public class MLKEMKeyFactory extends I2PThread implements KeyFactory {
             if (startSize < _minSize) {
                 // fill all the way up, do the check here so we don't
                 // throw away one when full in addValues()
-                while (getSize() < _maxSize && _isRunning && !_isShutdown) {
+                while (getSize() < _maxSize && _isRunning) {
                     long curStart = System.currentTimeMillis();
                     if (!addKeys(precalc()))
                         break;
@@ -139,7 +124,7 @@ public class MLKEMKeyFactory extends I2PThread implements KeyFactory {
                     }
                 }
             }
-            if (!_isRunning || _isShutdown)
+            if (!_isRunning)
                 break;
             try {
                 Thread.sleep(_checkDelay);

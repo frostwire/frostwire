@@ -21,10 +21,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import net.i2p.I2PAppContext;
 import net.i2p.router.RouterContext;
-import net.i2p.router.crypto.pqc.MLKEMKeyFactory;
 import net.i2p.router.crypto.ratchet.ECIESAEADEngine;
 import net.i2p.router.crypto.ratchet.Elg2KeyFactory;
-import net.i2p.router.transport.crypto.X25519KeyFactory;
 import net.i2p.util.FortunaRandomSource;
 import net.i2p.util.RandomSource;
 import org.junit.Rule;
@@ -45,11 +43,8 @@ public class I2pRouterPatchTest {
   @Rule public TemporaryFolder tempFolder = new TemporaryFolder();
 
   @Test
-  public void androidClasspathLoadsPatchedI2pShutdownClasses() throws Exception {
-    assertNotNull(Elg2KeyFactory.class.getDeclaredField("_isShutdown"));
+  public void androidClasspathLoadsThePatchedI2pEngine() throws Exception {
     assertNotNull(ECIESAEADEngine.class.getDeclaredField("_isShutdown"));
-    assertNotNull(X25519KeyFactory.class.getDeclaredField("_isShutdown"));
-    assertNotNull(MLKEMKeyFactory.class.getDeclaredField("_isShutdown"));
   }
 
   @Test
