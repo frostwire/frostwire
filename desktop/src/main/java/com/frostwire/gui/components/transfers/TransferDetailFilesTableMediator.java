@@ -286,6 +286,13 @@ public class TransferDetailFilesTableMediator
   }
 
   @Override
+  protected void setDefaultRenderers() {
+    super.setDefaultRenderers();
+    TABLE.setDefaultRenderer(
+        TransferDetailFiles.TransferItemHolder.class, getTransferDetailFileActionsRenderer());
+  }
+
+  @Override
   protected void setDefaultEditors() {
     TransferDetailFilesDataLine.ACTIONS_COLUMN.setCellEditor(
         new GenericCellEditor(getTransferDetailFileActionsRenderer()));

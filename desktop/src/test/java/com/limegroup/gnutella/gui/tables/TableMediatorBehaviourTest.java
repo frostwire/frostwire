@@ -21,8 +21,10 @@ package com.limegroup.gnutella.gui.tables;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.gui.components.transfers.TransferDetailFiles;
 import com.limegroup.gnutella.gui.PaddedPanel;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
@@ -48,6 +50,25 @@ import org.junit.jupiter.api.Test;
  * home folder.
  */
 class TableMediatorBehaviourTest {
+  @Test
+  void ordinaryTablesDoNotInstallFileActions() throws Exception {
+    LimeJTable table = mediator("MEDIATOR_FILE_ACTIONS").table();
+    SwingUtilities.invokeAndWait(
+        () ->
+            assertSame(
+                table.getDefaultRenderer(Object.class),
+                table.getDefaultRenderer(TransferDetailFiles.TransferItemHolder.class)));
+  }
+
+  @Test
+  void ordinaryTablesDoNotInstallUnusedIconActions() throws Exception {
+    LimeJTable table = mediator("MEDIATOR_ICON_ACTIONS").table();
+    SwingUtilities.invokeAndWait(
+        () ->
+            assertSame(
+                table.getDefaultRenderer(Object.class),
+                table.getDefaultRenderer(ActionIconAndNameHolder.class)));
+  }
 
   private static LookAndFeel previous;
 

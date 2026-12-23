@@ -22,7 +22,6 @@ import com.frostwire.gui.bittorrent.PaymentOptionsRenderer;
 import com.frostwire.gui.bittorrent.TransferActionsRenderer;
 import com.frostwire.gui.bittorrent.TransferDetailFilesActionsRenderer;
 import com.frostwire.gui.bittorrent.TransferSeedingRenderer;
-import com.frostwire.gui.components.transfers.TransferDetailFiles;
 import com.limegroup.gnutella.gui.ButtonRow;
 import com.limegroup.gnutella.gui.GUIConstants;
 import com.limegroup.gnutella.gui.PaddedPanel;
@@ -73,7 +72,6 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
   /** Variable for the IconAndNameRenderer for all components. */
   private static TableCellRenderer ICON_AND_NAME_RENDERER;
 
-  private static TableCellRenderer ACTION_ICON_AND_NAME_RENDERER;
   private static SourceRenderer SOURCE_RENDERER;
   private static SearchResultActionsRenderer SEARCH_RESULT_ACTIONS_RENDERER;
 
@@ -335,7 +333,6 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     TABLE.setDefaultRenderer(ColoredCell.class, getColorRenderer());
     TABLE.setDefaultRenderer(Icon.class, getIconRenderer());
     TABLE.setDefaultRenderer(IconAndNameHolder.class, getIconAndNameRenderer());
-    TABLE.setDefaultRenderer(ActionIconAndNameHolder.class, getActionIconAndNameRenderer());
     TABLE.setDefaultRenderer(SearchResultActionsHolder.class, getSearchResultsActionsRenderer());
     TABLE.setDefaultRenderer(SourceHolder.class, getSourceRenderer());
     TABLE.setDefaultRenderer(Object.class, getDefaultRenderer());
@@ -343,8 +340,6 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     TABLE.setDefaultRenderer(SpeedRenderer.class, getSpeedRenderer());
     TABLE.setDefaultRenderer(Date.class, getDateRenderer());
     TABLE.setDefaultRenderer(NameHolder.class, getNameHolderRenderer());
-    TABLE.setDefaultRenderer(
-        TransferDetailFiles.TransferItemHolder.class, getTransferDetailFileActionsRenderer());
     if (getAbstractActionsRenderer() != null) {
       TABLE.setDefaultRenderer(AbstractActionsHolder.class, getAbstractActionsRenderer());
     }
@@ -854,13 +849,6 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
       SOURCE_RENDERER = new SourceRenderer();
     }
     return SOURCE_RENDERER;
-  }
-
-  private TableCellRenderer getActionIconAndNameRenderer() {
-    if (ACTION_ICON_AND_NAME_RENDERER == null) {
-      ACTION_ICON_AND_NAME_RENDERER = new ActionIconAndNameRenderer();
-    }
-    return ACTION_ICON_AND_NAME_RENDERER;
   }
 
   /**
