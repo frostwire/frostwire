@@ -1,14 +1,15 @@
 version: 2
+registries:
+  # Public, no login. Dependabot's jobs can only connect to hosts declared here; without this every
+  # com.frostwire check fails with private_source_authentication_failure.
+  frostwire-maven:
+    type: maven-repository
+    url: https://dl.frostwire.com/maven
 updates:
   - package-ecosystem: "gradle"
-    directory: "/common"
-    schedule:
-      interval: "weekly"
-    groups:
-      common-minor-patch:
-        update-types: ["minor", "patch"]
-  - package-ecosystem: "gradle"
     directory: "/desktop"
+    registries:
+      - frostwire-maven
     schedule:
       interval: "weekly"
     ignore:
@@ -21,6 +22,8 @@ updates:
         update-types: ["minor", "patch"]
   - package-ecosystem: "gradle"
     directory: "/android"
+    registries:
+      - frostwire-maven
     schedule:
       interval: "weekly"
     groups:
