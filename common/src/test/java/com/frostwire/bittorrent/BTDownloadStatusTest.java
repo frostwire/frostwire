@@ -409,6 +409,27 @@ class BTDownloadStatusTest {
   }
 
   @Test
+  void aStatusReadBeforeAResumeIsNotShownAfterIt() throws Exception {
+    FakeTorrentHandle handle = handle("resumed", s -> s.setFlags(TorrentFlags.PAUSED));
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    CountDownLatch release = new CountDownLatch(1);
+    handle.statusGate = release;
+    int reads = handle.statusReads.get();
+    Thread refresh = new Thread(dl::refreshStatusCache, "refresh");
+    refresh.start();
+    await(() -> handle.statusReads.get() > reads, "the refresh read the paused status");
+
+    handle.status = new FakeStatus();
+    handle.statusGate = null;
+    dl.resume();
+    release.countDown();
+    refresh.join();
+
+    assertFalse(dl.isPaused());
+    assertEquals(TransferState.DOWNLOADING, dl.getState());
+  }
+
+  @Test
   void aRefreshReadsTheTorrentsStatusNowNotTheHandlesLastCopy() throws Exception {
     // A state change refreshes right away (Android does on each one), but TorrentHandle hands out
     // the status it read in the last half second.

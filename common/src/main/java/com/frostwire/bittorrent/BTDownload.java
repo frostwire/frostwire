@@ -109,6 +109,11 @@ public final class BTDownload implements BittorrentDownload {
   private final AtomicBoolean statusRefreshScheduled = new AtomicBoolean(false);
   private final Object statusRefreshLock = new Object();
 
+  /** Guards the cached status and {@link #statusInvalidations}; never held during a native call. */
+  private final Object statusCacheLock = new Object();
+
+  private int statusInvalidations;
+
   /**
    * Wraps a torrent that is already in the session. Reads the torrent's current status and metadata
    * (natively, so build it off the UI thread), registers an internal alert listener with the engine
@@ -514,8 +519,10 @@ public final class BTDownload implements BittorrentDownload {
       try {
         // Forced: TorrentHandle hands out the status it read in the last half second, even
         // after that read failed, so a refresh showed the old status instead of the new one.
-        cachedStatus = th.status(true);
-        lastStatusUpdateTime = System.currentTimeMillis();
+        int invalidations;
+        do {
+          invalidations = statusInvalidations();
+        } while (!publishStatus(th.status(true), invalidations));
       } catch (Throwable t) {
         invalidateStatusCache();
         LOG.warn("Error refreshing torrent status cache", t);
@@ -523,10 +530,34 @@ public final class BTDownload implements BittorrentDownload {
     }
   }
 
+  private int statusInvalidations() {
+    synchronized (statusCacheLock) {
+      return statusInvalidations;
+    }
+  }
+
+  /**
+   * Caches a status, unless the cache was invalidated since {@code invalidations} was read: the
+   * status may then be from before the pause or resume that invalidated it.
+   */
+  private boolean publishStatus(TorrentStatus status, int invalidations) {
+    synchronized (statusCacheLock) {
+      if (invalidations != statusInvalidations) {
+        return false;
+      }
+      cachedStatus = status;
+      lastStatusUpdateTime = System.currentTimeMillis();
+      return true;
+    }
+  }
+
   /** Invalidates the cached status to force a refresh on next access. */
   private void invalidateStatusCache() {
-    cachedStatus = null;
-    lastStatusUpdateTime = 0;
+    synchronized (statusCacheLock) {
+      statusInvalidations++;
+      cachedStatus = null;
+      lastStatusUpdateTime = 0;
+    }
     statusRefreshScheduled.set(false); // Allow immediate refresh on next access
   }
 

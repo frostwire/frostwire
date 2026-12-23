@@ -37,8 +37,11 @@ final class FakeTorrentHandle extends torrent_handle {
   volatile FakeStatus status = new FakeStatus();
   volatile RuntimeException statusFailure;
 
-  /** When set, reading the status waits until it is released. */
+  /** When set, a status read holds the status of the moment it began until this is released. */
   volatile CountDownLatch statusGate;
+
+  /** How many status reads have begun. */
+  final AtomicInteger statusReads = new AtomicInteger();
 
   final TorrentInfo metadata;
   String hash = "0123456789abcdef0123456789abcdef01234567";
@@ -72,7 +75,9 @@ final class FakeTorrentHandle extends torrent_handle {
 
   @Override
   public torrent_status status(status_flags_t flags) {
+    FakeStatus read = status;
     CountDownLatch gate = statusGate;
+    statusReads.incrementAndGet();
     if (gate != null) {
       try {
         gate.await(LocalEngine.TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -83,7 +88,7 @@ final class FakeTorrentHandle extends torrent_handle {
     if (statusFailure != null) {
       throw statusFailure;
     }
-    return status;
+    return read;
   }
 
   @Override

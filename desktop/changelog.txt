@@ -4,6 +4,7 @@ FrostWire 7.2.1 UNRELEASED
    - update:Netty 4.2.22 (security fixes)
    - fix:Fonts used by the transfer list and search suggestions are read in the background at startup, not when they are first drawn
    - fix:Stopping the built-in I2P router while it is still starting no longer leaves a failed background thread behind (#1730)
+   - fix:A torrent you resume no longer shows as paused for a moment when its status was being read just then
    - fix:search: a TPB mirror that cannot be reached (refused, or a failed secure connection) is no longer picked as the fastest one, which left TPB without results
    - fix:search: when FrostWire starts without a connection, TPB and Bitsearch look for a working address again by themselves instead of staying without results until the next restart
    - fix:search: Bitsearch works again when bitsearch.eu cannot be reached: the same search answers on solidtorrents.eu, and FrostWire uses whichever answers at startup
