@@ -14,6 +14,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
+import android.database.sqlite.SQLiteDatabase;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -25,17 +26,19 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
 public class AndroidLocalIndexTest {
 
+  private static final String DB_NAME = "test-shared-torrents.db";
   private AndroidLocalIndex index;
 
   @Before
   public void setUp() {
     Context ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext();
-    index = AndroidLocalIndex.open(ctx, "test-shared-torrents.db");
+    index = AndroidLocalIndex.open(ctx, DB_NAME);
   }
 
   @After
@@ -43,6 +46,31 @@ public class AndroidLocalIndexTest {
     if (index != null) {
       index.close();
     }
+  }
+
+  @Test
+  public void matchedFtsFileFindsIntegerTorrentRowId() {
+    openWithFullTextTables();
+    index.upsert(
+        makeTorrentWithFiles(
+            "rowid", "Collection", 500, "[{\"path\":\"manual.pdf\",\"size\":500}]"));
+
+    assertEquals("manual.pdf", index.search("manual", 10).get(0).matchedFile());
+  }
+
+  private void openWithFullTextTables() {
+    // Robolectric's SQLite lacks FTS5. FTS4 and a constant rank exercise the FTS5 branch's
+    // row ID comparison, not FTS5 itself.
+    // Reopen so the index detects the full-text tables.
+    SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
+    db.execSQL("CREATE VIRTUAL TABLE shared_torrents_fts USING fts4(name, tags)");
+    db.execSQL("CREATE VIRTUAL TABLE shared_files_fts USING fts4(file_path, torrent_rowid)");
+    index.close();
+    Context ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+    index = AndroidLocalIndex.open(ctx, DB_NAME);
+    db = ReflectionHelpers.getField(index, "db");
+    db.setCustomScalarFunction("bm25", ignored -> "0");
+    assertTrue(index.hasTrigger("shared_torrents_ai"));
   }
 
   @Test

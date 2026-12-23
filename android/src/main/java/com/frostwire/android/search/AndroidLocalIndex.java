@@ -672,11 +672,13 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     if (rowid == null) {
       return null;
     }
+    // FTS5 gives torrent_rowid no type affinity. Match the stored integer even though rawQuery
+    // binds selection arguments as text.
     try (Cursor c =
         db.rawQuery(
             "SELECT file_path FROM "
                 + FILES_FTS
-                + " WHERE torrent_rowid = ? AND "
+                + " WHERE torrent_rowid = CAST(? AS INTEGER) AND "
                 + FILES_FTS
                 + " MATCH ? LIMIT 1",
             new String[] {String.valueOf(rowid), ftsQuery})) {
