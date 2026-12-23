@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A two-file album (one.mp3, two.txt) made into a torrent, a real running {@link TestEngine} that
@@ -27,10 +28,13 @@ import java.util.List;
  */
 public final class LoopbackTorrent implements AutoCloseable {
 
+  private static final AtomicInteger SALTS = new AtomicInteger((int) System.nanoTime());
+
   public final TestEngine local;
   public final TorrentInfo album;
   public final File seedDir;
   private final Path root;
+  private final int salt;
   private final List<SessionManager> seeders = new ArrayList<>();
   private int downloads;
 
@@ -41,9 +45,9 @@ public final class LoopbackTorrent implements AutoCloseable {
     seedDir = root.resolve("seed").toFile();
     // different bytes, so a different info hash, in every test: the application's engine, which
     // every test restarts, remembers per-torrent settings (such as a pause) by info hash
-    int salt = (int) System.nanoTime();
+    salt = SALTS.incrementAndGet();
     TestEngine.content(seedDir.toPath().resolve("album/one.mp3"), 40_000, salt);
-    TestEngine.content(seedDir.toPath().resolve("album/two.txt"), 20_000, salt + 1);
+    TestEngine.content(seedDir.toPath().resolve("album/two.txt"), 20_000, ~salt);
     album = TestEngine.torrent(new File(seedDir, "album"), create_torrent.v1_only);
   }
 
@@ -61,10 +65,7 @@ public final class LoopbackTorrent implements AutoCloseable {
    */
   public TcpEndpoint partialSeederEndpoint() throws Exception {
     File partialDir = Files.createDirectories(root.resolve("partial")).toFile();
-    TestEngine.content(
-        partialDir.toPath().resolve("album/one.mp3"),
-        40_000,
-        saltOf(new File(seedDir, "album/one.mp3")));
+    TestEngine.content(partialDir.toPath().resolve("album/one.mp3"), 40_000, salt);
     SessionManager peer = new SessionManager(false);
     peer.start(new SessionParams(TestEngine.localOnlySettings()));
     seeders.add(peer);
@@ -79,11 +80,6 @@ public final class LoopbackTorrent implements AutoCloseable {
         "the partial peer checked its file");
     TestEngine.await(() -> peer.swig().listen_port() > 0, "the partial peer listens");
     return new TcpEndpoint("127.0.0.1", peer.swig().listen_port());
-  }
-
-  private static int saltOf(File mp3) throws Exception {
-    // the album's first byte is (0 * 31 + salt)
-    return Files.readAllBytes(mp3.toPath())[0];
   }
 
   /**

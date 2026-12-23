@@ -36,6 +36,7 @@ import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Random;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -174,13 +175,14 @@ public final class TestEngine implements AutoCloseable {
     return seeder;
   }
 
-  /** Writes {@code size} deterministic bytes to {@code file}, creating its folders. */
+  /**
+   * Writes {@code size} bytes to {@code file}, creating its folders. The same seed always gives the
+   * same bytes, and a different seed different ones.
+   */
   public static File content(Path file, int size, int seed) throws Exception {
     Files.createDirectories(file.getParent());
     byte[] bytes = new byte[size];
-    for (int i = 0; i < size; i++) {
-      bytes[i] = (byte) (i * 31 + seed);
-    }
+    new Random(seed).nextBytes(bytes);
     Files.write(file, bytes);
     return file.toFile();
   }
