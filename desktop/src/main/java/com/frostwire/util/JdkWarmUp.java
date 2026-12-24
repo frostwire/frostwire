@@ -1142,6 +1142,8 @@ public final class JdkWarmUp {
     initializeOptionalClasses(OPTIONAL_JDK_CLASSES_TO_INITIALIZE);
     warmUpToolTipManager();
     initializeClasses(SETTINGS_GROUPS_TO_INITIALIZE);
+    // Before the letters below load, so the garbage collector cannot drop them again.
+    FontWarmUps.keepUiFonts();
     try {
       Map<?, ?> desktopHints = desktopFontHints();
       for (Font font : mainWindowPlatformFonts()) {
@@ -1557,6 +1559,7 @@ public final class JdkWarmUp {
   static List<Font> mainWindowPlatformFonts() {
     return List.of(
         PlatformFonts.sansSerif(Font.BOLD, 10),
+        PlatformFonts.sansSerif(Font.BOLD, 12),
         PlatformFonts.sansSerif(Font.PLAIN, 12),
         // The transfer details' "hide" link (frostwire/frostwire#1537).
         PlatformFonts.TRANSFER_DETAIL_LINK);
@@ -1695,7 +1698,7 @@ public final class JdkWarmUp {
   }
 
   /** The default screen's transform (its display scale), or null when there is no screen. */
-  private static AffineTransform screenTransform() {
+  static AffineTransform screenTransform() {
     try {
       if (GraphicsEnvironment.isHeadless()) {
         return null;

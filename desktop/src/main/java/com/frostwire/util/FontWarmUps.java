@@ -11,12 +11,14 @@ import com.frostwire.gui.theme.PlatformFonts;
 import com.limegroup.gnutella.gui.LanguageUtils;
 import com.limegroup.gnutella.settings.ApplicationSettings;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.LineBreakMeasurer;
 import java.awt.font.TextAttribute;
 import java.awt.font.TextLayout;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.text.AttributedString;
 import java.text.BreakIterator;
@@ -28,6 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.UIDefaults;
+import javax.swing.UIManager;
 
 /**
  * Font work the EDT still did on first use after {@link JdkWarmUp}'s text steps
@@ -37,6 +40,7 @@ import javax.swing.UIDefaults;
  * their own scripts. Each step is best effort and runs off the EDT, from {@link JdkWarmUp}.
  */
 public final class FontWarmUps {
+  private static final Logger LOG = Logger.getLogger(FontWarmUps.class);
 
   /** Printable text with supplementary characters: an emoji, a CJK extension B ideograph. */
   static final String SUPPLEMENTARY_SAMPLE =
@@ -61,6 +65,9 @@ public final class FontWarmUps {
   private record CachedFont(Font base, Font derived) {}
 
   private static volatile CachedFont optionsHeading;
+
+  /** See {@link #keepUiFonts()}. Replaced as a whole, so the previous theme's fonts can go. */
+  private static volatile List<FontMetrics> keptMetrics = List.of();
 
   private FontWarmUps() {}
 
@@ -168,6 +175,83 @@ public final class FontWarmUps {
       JdkWarmUp.rasterizeGlyphs(font, desktopHints, JdkWarmUp.GLYPH_SAMPLE);
     }
     return fonts.size();
+  }
+
+  /**
+   * Keeps the letters of the current theme's fonts loaded. The JDK holds only the 5 font metrics
+   * used last; the others, and through them the strikes with every loaded letter, are soft
+   * references the garbage collector drops after about a second without use per free MB of heap.
+   * The next paint then read each letter from the font file again on the EDT, hours after the
+   * warm-up (Icebase #55eda4fe93bd, #169b3efcc1ff, frostwire/frostwire#1733).
+   *
+   * <p>Loads no letters itself. Call off the EDT, again after the theme or a font size changes.
+   */
+  public static void keepUiFonts() {
+    try {
+      keepUiFonts(UIManager.getDefaults(), JdkWarmUp.glyphTransforms(JdkWarmUp.screenTransform()));
+    } catch (Throwable t) {
+      LOG.warn("Could not keep the UI fonts: " + t.getMessage(), t);
+    }
+  }
+
+  static void keepUiFonts(UIDefaults defaults, List<AffineTransform> transforms) {
+    // What JComponent.getFontMetrics uses: the look and feel's hint, or none.
+    Object componentHint = defaults.get(RenderingHints.KEY_TEXT_ANTIALIASING);
+    if (componentHint == null) {
+      componentHint = RenderingHints.VALUE_TEXT_ANTIALIAS_OFF;
+    }
+    Font tableFont = defaults.getFont("Table.font");
+    List<FontMetrics> metrics = new ArrayList<>();
+    for (AffineTransform transform : transforms) {
+      for (Font font : keptFonts(defaults)) {
+        metrics.add(metrics(font, transform, componentHint));
+      }
+      if (tableFont != null) {
+        // Renderers that measure with the table's Graphics, see grayscaleTextHints.
+        metrics.add(metrics(tableFont, transform, RenderingHints.VALUE_TEXT_ANTIALIAS_ON));
+      }
+    }
+    keptMetrics = List.copyOf(metrics);
+  }
+
+  /**
+   * The JDK's shared metrics for this font, transform and hint. Fractional metrics must be the
+   * explicit default, as components ask for: a new Graphics says off, which is another cache entry.
+   */
+  private static FontMetrics metrics(Font font, AffineTransform transform, Object textHint) {
+    Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
+    try {
+      g.transform(transform);
+      g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, textHint);
+      g.setRenderingHint(
+          RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_DEFAULT);
+      return g.getFontMetrics(font);
+    } finally {
+      g.dispose();
+    }
+  }
+
+  /**
+   * Every font the warm-up loads letters of, plus the few on screen in the main window that it does
+   * not: the progress bars', the speed graph's (1 and 2 pt smaller) and the I2P badge's.
+   */
+  static Set<Font> keptFonts(UIDefaults defaults) {
+    Set<Font> fonts = uiFonts(defaults);
+    fonts.addAll(derivedUiFonts(defaults));
+    fonts.addAll(platformFontSizes());
+    fonts.addAll(JdkWarmUp.mainWindowPlatformFonts());
+    Font progressBar = defaults.getFont("ProgressBar.font");
+    if (progressBar != null) {
+      fonts.add(progressBar);
+    }
+    Font label = defaults.getFont("Label.font");
+    if (label != null) {
+      float size = label.getSize2D();
+      fonts.add(label.deriveFont(Math.max(9f, size - 1f)));
+      fonts.add(label.deriveFont(Math.max(9f, size - 2f)));
+      fonts.add(label.deriveFont(Font.BOLD, Math.max(9f, size - 2f)));
+    }
+    return fonts;
   }
 
   /**
