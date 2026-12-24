@@ -19,6 +19,7 @@ FrostWire 7.2.2 UNRELEASED
    - fix:Transfer details keep updating when a magnet link is unavailable, and copying skips missing links
    - fix:FrostWire does less work while its window opens: the welcome screen no longer builds a complete, hidden search tab behind it
    - fix:Fonts used by the transfer list and search suggestions are read in the background at startup, not when they are first drawn
+   - fix:Opening Transfers no longer waits for the seeding icon to load — FrostWire prepares it in the background at startup
    - fix:In Lite mode, the first list of search suggestions no longer reads its bold letters from disk as it opens
    - fix:The startup screen's progress bar no longer loads part of Java's drawing code while it is being painted
    - fix:Opening Options no longer waits for a font that FrostWire had already prepared at startup
