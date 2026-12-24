@@ -7364,6 +7364,10 @@ msgstr "Un raport este creat când FrostWire se prăbușește sau îngheață. C
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "Poți schimba asta mai târziu în Instrumente > Opțiuni > Avansat > Rapoarte de prăbușire."
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "Dacă FrostWire rămâne fără memorie, raportul include și numărul de torrente din indexul local și dimensiunea totală în octeți a listelor lor de fișiere salvate."
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "Performanță"

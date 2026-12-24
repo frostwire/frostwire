@@ -6785,6 +6785,10 @@ msgstr "ਜਦੋਂ FrostWire ਕ੍ਰੈਸ਼ ਹੁੰਦਾ ਹੈ ਜਾ�
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "ਤੁਸੀਂ ਇਸਨੂੰ ਬਾਅਦ ਵਿੱਚ ਟੂਲ > ਓਪਸ਼ੰਜ਼ > ਹੋਰ ਜਾਨਕਾਰੀ > ਕ੍ਰੈਸ਼ ਰਿਪੋਰਟਾਂ ਵਿੱਚ ਬਦਲ ਸਕਦੇ ਹੋ।"
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "ਜੇ FrostWire ਦੀ ਮੈਮੋਰੀ ਖਤਮ ਹੋ ਜਾਂਦੀ ਹੈ, ਤਾਂ ਰਿਪੋਰਟ ਵਿੱਚ ਸਥਾਨਕ ਇੰਡੈਕਸ ਵਿਚਲੇ ਟੋਰੈਂਟਾਂ ਦੀ ਗਿਣਤੀ ਅਤੇ ਉਹਨਾਂ ਦੀਆਂ ਸੰਭਾਲੀਆਂ ਫਾਈਲ ਸੂਚੀਆਂ ਦਾ ਕੁੱਲ ਆਕਾਰ (ਬਾਈਟਾਂ ਵਿੱਚ) ਵੀ ਸ਼ਾਮਲ ਹੁੰਦਾ ਹੈ।"
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "ਕਾਰਗੁਜ਼ਾਰੀ"

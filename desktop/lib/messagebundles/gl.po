@@ -6638,6 +6638,10 @@ msgstr "Créase un informe cando FrostWire falla ou se bloquea. Inclúe números
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "Podes cambiar isto máis tarde en Ferramentas > Opcións > Advanced > Informes de fallos."
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "Se FrostWire queda sen memoria, o informe tamén inclúe o número de torrents no índice local e o tamaño total en bytes das súas listas de ficheiros gardadas."
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "Rendemento"

@@ -6876,6 +6876,10 @@ msgstr "Caiff adroddiad ei greu pan fydd FrostWire yn chwalu neu'n rhewi. Mae'n 
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "Gallwch newid hyn yn nes ymlaen yn Offer > Opsiynau > Uwch > Adroddiadau chwalu."
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "Os bydd FrostWire yn rhedeg allan o gof, mae'r adroddiad hefyd yn cynnwys nifer y torrents yn y mynegai lleol a chyfanswm maint eu rhestrau ffeiliau wedi'u storio mewn beitiau."
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "Perfformiad"
