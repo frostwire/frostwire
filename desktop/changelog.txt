@@ -34,6 +34,7 @@ FrostWire 7.2.2 UNRELEASED
    - fix:The update window grows with the screen before it scrolls, opens at the top of the message, keeps the text clear of the scroll bar and no longer draws a frame the text ran past
    - new:The update window shows the status bar's heart opposite its buttons; it opens the donation page
    - fix:Crash reports for running out of memory now name the threads that allocated the most, so the cause can be found
+   - new:Out-of-memory reports now include the local torrent count and combined file list size to help diagnose memory problems
    - fix:The open source notices list the I2P version FrostWire ships (2.14.1) and the license of its new ML-KEM code
 
 FrostWire 7.2.1 DEC/19/2026
