@@ -1946,6 +1946,7 @@ public final class BTEngine extends SessionManager {
       return false;
     }
     try {
+      flushAndWait(th);
       byte[] resume = captureResumeData(th);
       if (resume == null) {
         LOG.warn("BTEngine: no resume data of " + hash + ", not changing its network mode");
@@ -1995,6 +1996,43 @@ public final class BTEngine extends SessionManager {
 
     static TorrentFlagsOverride of(TorrentNetworkMode mode) {
       return new TorrentFlagsOverride(mode == null ? TorrentNetworkMode.DEFAULT : mode);
+    }
+  }
+
+  /**
+   * Waits until libtorrent wrote what it holds of a torrent in memory to the files. Resume data
+   * only has the pieces that are in the files already, and on Windows a finished download can take
+   * a moment longer: added again before that, it lost progress. A torrent without its metadata has
+   * no files, and libtorrent would never answer.
+   */
+  private void flushAndWait(TorrentHandle th) throws InterruptedException {
+    if (!th.status(true).hasMetadata()) {
+      return;
+    }
+    final torrent_handle target = th.swig();
+    final CountDownLatch flushed = new CountDownLatch(1);
+    AlertListener listener =
+        new AlertListener() {
+          @Override
+          public int[] types() {
+            return new int[] {CACHE_FLUSHED.swig()};
+          }
+
+          @Override
+          public void alert(Alert<?> alert) {
+            if (((TorrentAlert<?>) alert).swig().getHandle().op_eq(target)) {
+              flushed.countDown();
+            }
+          }
+        };
+    addListener(listener);
+    try {
+      th.flushCache();
+      if (!flushed.await(RE_ADD_WAIT_MS, TimeUnit.MILLISECONDS)) {
+        LOG.warn("BTEngine: a torrent's files took too long to write, its last pieces may repeat");
+      }
+    } finally {
+      removeListener(listener);
     }
   }
 

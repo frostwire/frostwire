@@ -352,6 +352,45 @@ class BTEngineNetworkPolicyTest {
     assertEquals(64 * 1024, after.status(true).totalWantedDone(), "and its progress");
   }
 
+  /**
+   * The resume data only has the pieces that are in the files already. On Windows, where that takes
+   * longer, a torrent changed right after its download lost up to all of its progress.
+   */
+  @Test
+  void whatIsStillInMemoryIsWrittenBeforeTheProgressIsRead() throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = album("flushed");
+    local.engine.download(ti, dir.resolve("content").toFile(), null, null);
+    BTDownload dl = LocalEngine.Events.next(local.events.added, "flushed");
+    TorrentHandle before = dl.getTorrentHandle();
+    await(() -> before.status(true).isFinished(), "complete");
+    var flushes = new java.util.concurrent.atomic.AtomicInteger();
+    local.engine.addListener(
+        new com.frostwire.jlibtorrent.AlertListener() {
+          @Override
+          public int[] types() {
+            return new int[] {com.frostwire.jlibtorrent.alerts.AlertType.CACHE_FLUSHED.swig()};
+          }
+
+          @Override
+          public void alert(com.frostwire.jlibtorrent.alerts.Alert<?> alert) {
+            flushes.incrementAndGet();
+          }
+        });
+    Thread.sleep(500); // the flush libtorrent does by itself when a torrent finishes
+    int own = flushes.get();
+    var whenRead = new java.util.concurrent.atomic.AtomicInteger(-1);
+    local.engine.beforeResumeCapture = () -> whenRead.set(flushes.get());
+    try {
+      assertTrue(dl.setNetworkMode(TorrentNetworkMode.CLEARNET_ONLY));
+      await(() -> networksOf(dl) == PeerNetworks.CLEARNET_ONLY, "added again as clearnet only");
+    } finally {
+      local.engine.beforeResumeCapture = () -> {};
+    }
+
+    assertTrue(whenRead.get() > own, "written to the disk first");
+  }
+
   @Test
   void aTorrentStillWaitingForItsMetadataChangesItsMode() throws Exception {
     // It has no info dictionary to wait for: its resume data without one is the answer.
@@ -363,9 +402,13 @@ class BTEngineNetworkPolicyTest {
     BTDownload dl = LocalEngine.Events.next(local.events.added, "nometadata");
     assertFalse(dl.getTorrentHandle().status(true).hasMetadata(), "no metadata yet");
 
+    long start = System.nanoTime();
     assertTrue(dl.setNetworkMode(TorrentNetworkMode.CLEARNET_ONLY));
 
     await(() -> networksOf(dl) == PeerNetworks.CLEARNET_ONLY, "added again as clearnet only");
+    assertTrue(
+        System.nanoTime() - start < BTEngine.RE_ADD_WAIT_MS * 1_000_000,
+        "without waiting for files it doesn't have");
     assertEquals(TorrentNetworkMode.CLEARNET_ONLY, dl.getNetworkMode(), "and the mode is kept");
   }
 
