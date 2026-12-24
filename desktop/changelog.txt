@@ -11,6 +11,7 @@ FrostWire 7.2.2 UNRELEASED
    - update:Netty 4.2.22 (security fixes)
    - fix:FrostWire tries another port when the one picked for its peer connections is already used by another program, instead of going without them
    - fix:FrostWire uses far less memory when it lists or searches your shared torrents: it no longer loads every torrent's complete file list to do it
+   - fix:Selecting a transfer no longer searches its folder and checks the unfinished files of every torrent, which kept the disk and memory busy with many or large torrents
    - fix:Choosing which files to download from a torrent with thousands of files no longer freezes the window as the list appears
    - fix:Copying or dragging a torrent of many files from Transfers no longer freezes FrostWire on Windows, and pasting it keeps its folders
    - fix:Changing a torrent's network mode right after pausing it no longer starts it again
