@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * SQLite + FTS5 backed table holding every torrent this FrostWire node is sharing (or has seen).
@@ -213,6 +214,43 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
           + TABLE
           + " (last_published_at)";
 
+  /** Number of indexed torrents and total bytes of their stored files_json values. */
+  public record IndexTotals(long torrents, long filesJsonBytes) {}
+
+  // The desktop opens a single local index. Keep only its counters reachable from crash reporting.
+  private static final AtomicReference<IndexTotals> CURRENT = new AtomicReference<>();
+  private IndexTotals totals;
+
+  /** Returns the last committed totals without locking or querying SQLite, or null if unknown. */
+  public static IndexTotals cachedTotals() {
+    return CURRENT.get();
+  }
+
+  private void initializeTotals() {
+    // SQLite reads octet_length from record metadata without fetching the file lists.
+    try (Statement statement = connection.createStatement();
+        ResultSet rs =
+            statement.executeQuery(
+                "SELECT count(*), coalesce(sum(octet_length(files_json)), 0) FROM " + TABLE)) {
+      if (rs.next()) {
+        totals = new IndexTotals(rs.getLong(1), rs.getLong(2));
+      }
+    } catch (SQLException e) {
+      LOG.warn("Could not read local index totals", e);
+    }
+    CURRENT.set(totals);
+  }
+
+  // Called under the connection lock. An older table must never overwrite a newly opened one.
+  private void adjustTotals(long countDelta, long byteDelta) {
+    if (totals != null) {
+      IndexTotals next =
+          new IndexTotals(totals.torrents() + countDelta, totals.filesJsonBytes() + byteDelta);
+      CURRENT.compareAndSet(totals, next);
+      totals = next;
+    }
+  }
+
   private final Connection connection;
   private final File path;
   private final AtomicBoolean open = new AtomicBoolean(false);
@@ -228,6 +266,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
       this.connection = DriverManager.getConnection(url, "SA", "");
       configurePragmas();
       initializeSchema();
+      initializeTotals();
       open.set(true);
     } catch (Exception e) {
       throw new IllegalStateException("Failed to open LocalIndexTable at " + dbFile, e);
@@ -264,6 +303,9 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
   public void close() {
     if (!open.compareAndSet(true, false)) {
       return;
+    }
+    synchronized (connection) {
+      CURRENT.compareAndSet(totals, null);
     }
     try {
       connection.close();
@@ -304,8 +346,8 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
         // Preserve rowid: UPDATE in place when the torrent already
         // exists so shared_files/shared_files_fts rows keyed by the
         // stable rowid are never orphaned. INSERT only for new rows.
-        Long existingRowid = lookupTorrentRowid(normalizeHex(t.infoHashHex()));
-        if (existingRowid != null) {
+        TorrentRow previous = lookupTorrent(normalizeHex(t.infoHashHex()));
+        if (previous != null) {
           try (PreparedStatement ps = connection.prepareStatement(updateSql)) {
             ps.setString(1, t.name());
             ps.setLong(2, t.sizeBytes());
@@ -346,8 +388,12 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
             ps.executeUpdate();
           }
         }
-        syncSharedFiles(normalizeHex(t.infoHashHex()), t.filesJson());
+        TorrentRow stored = syncSharedFiles(normalizeHex(t.infoHashHex()), t.filesJson());
         connection.commit();
+        if (stored != null) {
+          adjustTotals(
+              previous == null ? 1 : 0, stored.bytes() - (previous == null ? 0 : previous.bytes()));
+        }
       } catch (SQLException e) {
         try {
           connection.rollback();
@@ -374,16 +420,17 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
    * FTS rows by indexed {@code rowid} instead of scanning the UNINDEXED {@code torrent_rowid}
    * column.
    */
-  private void syncSharedFiles(String infoHashHex, String filesJson) throws SQLException {
-    Long torrentRowid = lookupTorrentRowid(infoHashHex);
-    if (torrentRowid == null) {
-      return;
+  private TorrentRow syncSharedFiles(String infoHashHex, String filesJson) throws SQLException {
+    TorrentRow row = lookupTorrent(infoHashHex);
+    if (row == null) {
+      return null;
     }
+    long torrentRowid = row.rowid();
     deleteSharedFilesByTorrentRowid(torrentRowid);
     // Insert new shared_files rows and FTS entries.
     List<FileEntry> entries = parseFilesJson(filesJson);
     if (entries.isEmpty()) {
-      return;
+      return row;
     }
     try (PreparedStatement insFts =
         connection.prepareStatement(
@@ -407,6 +454,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
         insFile.executeBatch();
       }
     }
+    return row;
   }
 
   /**
@@ -473,18 +521,21 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     throw new SQLException("Could not obtain shared_files_fts rowid");
   }
 
+  private record TorrentRow(long rowid, long bytes) {}
+
   /**
-   * Resolve the {@code rowid} of the torrent with the given info_hash. Uses an explicit lookup
-   * instead of {@code last_insert_rowid()} because FTS5 trigger INSERTs can interfere with the
-   * latter.
+   * Resolve the {@code rowid} and stored file list length of the torrent with the given info_hash.
+   * Uses an explicit lookup instead of {@code last_insert_rowid()} because FTS5 trigger INSERTs can
+   * interfere with the latter.
    */
-  private Long lookupTorrentRowid(String infoHashHex) throws SQLException {
+  private TorrentRow lookupTorrent(String infoHashHex) throws SQLException {
     try (PreparedStatement ps =
-        connection.prepareStatement("SELECT rowid FROM " + TABLE + " WHERE info_hash = ?")) {
+        connection.prepareStatement(
+            "SELECT rowid, octet_length(files_json) FROM " + TABLE + " WHERE info_hash = ?")) {
       ps.setString(1, infoHashHex);
       try (ResultSet rs = ps.executeQuery()) {
         if (rs.next()) {
-          return rs.getLong(1);
+          return new TorrentRow(rs.getLong(1), rs.getLong(2));
         }
       }
     }
@@ -545,25 +596,17 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     ensureOpen();
     synchronized (connection) {
       try {
-        // Look up rowid before deleting the torrent so we can
-        // manually cascade to shared_files (no FK on rowid).
-        long torrentRowid = -1;
-        try (PreparedStatement ps =
-            connection.prepareStatement("SELECT rowid FROM " + TABLE + " WHERE info_hash = ?")) {
-          ps.setString(1, normalizeHex(infoHashHex));
-          try (ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) {
-              torrentRowid = rs.getLong(1);
-            }
-          }
+        TorrentRow previous = lookupTorrent(normalizeHex(infoHashHex));
+        if (previous == null) {
+          return;
         }
-        if (torrentRowid != -1) {
-          deleteSharedFilesByTorrentRowid(torrentRowid);
-        }
+        deleteSharedFilesByTorrentRowid(previous.rowid());
         try (PreparedStatement ps =
             connection.prepareStatement("DELETE FROM " + TABLE + " WHERE info_hash = ?")) {
           ps.setString(1, normalizeHex(infoHashHex));
-          ps.executeUpdate();
+          if (ps.executeUpdate() == 1) {
+            adjustTotals(-1, -previous.bytes());
+          }
         }
       } catch (SQLException e) {
         throw new IllegalStateException("delete failed for " + infoHashHex, e);

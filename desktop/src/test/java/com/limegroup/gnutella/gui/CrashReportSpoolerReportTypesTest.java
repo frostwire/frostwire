@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.gui.PerformanceMode;
+import com.frostwire.search.relay.LocalIndexTable;
+import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.util.JdkWarmUp;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -30,6 +32,50 @@ import org.junit.jupiter.api.io.TempDir;
 
 class CrashReportSpoolerReportTypesTest {
   @TempDir Path tempDir;
+
+  @Test
+  void onlyOutOfMemoryReportsIncludeKnownIndexTotals() throws Exception {
+    JsonObject unknown = crashJson("unknown", new OutOfMemoryError());
+    assertFalse(unknown.has("local_index_torrents"));
+    assertFalse(unknown.has("local_index_files_json_bytes"));
+    try (LocalIndexTable table = LocalIndexTable.open(tempDir.resolve("index.db").toFile())) {
+      table.upsert(
+          new LocalSharedTorrent.Builder()
+              .infoHash(new byte[20])
+              .name("private-name")
+              .fileCount(1)
+              .filesJson("[]")
+              .publisherNodeId(new byte[20])
+              .publisherEd25519Pub(new byte[32])
+              .addedAt(1)
+              .lastSeenAt(1)
+              .build());
+      // Make any attempt to query the database fail while the index is still registered.
+      var field = LocalIndexTable.class.getDeclaredField("connection");
+      field.setAccessible(true);
+      ((java.sql.Connection) field.get(table)).close();
+      JsonObject oom = crashJson("known", new OutOfMemoryError());
+      Set<String> added = new HashSet<>(oom.keySet());
+      added.removeAll(unknown.keySet());
+      assertEquals(Set.of("local_index_torrents", "local_index_files_json_bytes"), added);
+      assertEquals("1", oom.get("local_index_torrents").toString());
+      assertEquals("2", oom.get("local_index_files_json_bytes").toString());
+      assertFalse(oom.toString().contains("private-name"));
+
+      File strict = tempDir.resolve("strict").toFile();
+      File watchdog = tempDir.resolve("watchdog").toFile();
+      new CrashReportSpooler(strict, null, "7.1.5", 338, "").spoolStrictMode("a.B", 1);
+      new CrashReportSpooler(watchdog, null, "7.1.5", 338, "").spoolWatchdog(3);
+      for (JsonObject other :
+          List.of(
+              crashJson("ordinary", new IllegalStateException()),
+              spooledJson(strict.toPath()),
+              spooledJson(watchdog.toPath()))) {
+        assertFalse(other.has("local_index_torrents"));
+        assertFalse(other.has("local_index_files_json_bytes"));
+      }
+    }
+  }
 
   @Test
   void strictmodeReportCarriesWhereTheCpuWentWhenMeasured() {

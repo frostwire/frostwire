@@ -108,6 +108,29 @@ class LocalIndexTableTest {
   }
 
   @Test
+  void cachedTotalsTrackStoredBytesAcrossChangesAndReopen() {
+    assertEquals(new LocalIndexTable.IndexTotals(0, 0), LocalIndexTable.cachedTotals());
+    LocalSharedTorrent first = torrentWithFiles("first", "[]", 1);
+    LocalSharedTorrent second = torrentWithFiles("second", "[]", 1);
+    table.upsert(first);
+    assertEquals(new LocalIndexTable.IndexTotals(1, 2), LocalIndexTable.cachedTotals());
+    table.upsert(second);
+    String json = "[{\"path\":\"café.mp3\",\"size\":1}]";
+    long bytes = json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+    table.upsert(first.toBuilder().filesJson(json).build());
+    assertEquals(new LocalIndexTable.IndexTotals(2, bytes + 2), LocalIndexTable.cachedTotals());
+    table.delete(second.infoHashHex());
+    table.delete(second.infoHashHex());
+    assertEquals(new LocalIndexTable.IndexTotals(1, bytes), LocalIndexTable.cachedTotals());
+    table.close();
+    assertNull(LocalIndexTable.cachedTotals());
+    table = LocalIndexTable.open(dbFile);
+    assertEquals(new LocalIndexTable.IndexTotals(1, bytes), LocalIndexTable.cachedTotals());
+    table.delete(first.infoHashHex());
+    assertEquals(new LocalIndexTable.IndexTotals(0, 0), LocalIndexTable.cachedTotals());
+  }
+
+  @Test
   void summariesOmitFilesButGetPreservesThem() {
     String files = "[{\"path\":\"manual.pdf\",\"size\":500},{\"path\":\"notes.txt\",\"size\":500}]";
     LocalSharedTorrent torrent = torrentWithFiles("Collection", files, 1000);

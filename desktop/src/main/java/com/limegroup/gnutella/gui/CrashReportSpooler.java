@@ -10,6 +10,7 @@ package com.limegroup.gnutella.gui;
 import com.frostwire.gui.PerformanceMode;
 import com.frostwire.gui.PerformanceSuggestion;
 import com.frostwire.jlibtorrent.LibTorrent;
+import com.frostwire.search.relay.LocalIndexTable;
 import com.frostwire.search.telluride.TellurideBuild;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.JdkWarmUp;
@@ -900,6 +901,9 @@ public final class CrashReportSpooler {
     /** Null, and then left out of the JSON, for anything but an OutOfMemoryError. */
     private final String oom_kind;
 
+    private final Long local_index_torrents;
+    private final Long local_index_files_json_bytes;
+
     /** Null, and then left out of the JSON, for anything but a class loading error. */
     private final String missing_class;
 
@@ -964,6 +968,13 @@ public final class CrashReportSpooler {
       this.text_warmup_failure = JdkWarmUp.firstTextWarmUpFailure();
       this.exception_class = exceptionClass;
       this.oom_kind = oomKind;
+      LocalIndexTable.IndexTotals index = oomKind == null ? null : LocalIndexTable.cachedTotals();
+      this.local_index_torrents =
+          index == null || index.torrents() > 100_000_000L ? null : index.torrents();
+      this.local_index_files_json_bytes =
+          index == null || index.filesJsonBytes() > 1_099_511_627_776L
+              ? null
+              : index.filesJsonBytes();
       this.missing_class = missingClass;
       this.stack_frames = stackFrames;
       this.cause_class = causeClass;
