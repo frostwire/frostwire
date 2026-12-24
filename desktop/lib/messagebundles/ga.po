@@ -7023,6 +7023,10 @@ msgstr "Cruthaítear tuairisc nuair a thuairteálann nó a reonn FrostWire. Bío
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "Is féidir leat é seo a athrú níos déanaí in Uirlisí > Roghanna > Ardroghanna > Tuairiscí tuairteála."
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "Má ritheann FrostWire as cuimhne, áirítear sa tuairisc freisin líon na dtorrent san innéacs áitiúil agus méid iomlán a liostaí comhad stóráilte i mbearta."
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "Feidhmíocht"

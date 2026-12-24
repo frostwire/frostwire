@@ -6644,6 +6644,10 @@ msgstr "Un danevell a vez savet pa sac'h pe pa skorn FrostWire. Enni ez eus nive
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "Gallout a rit cheñch an dra-se diwezhatoc'h e Binvioù > Dibaboù > Advanced > Danevelloù sac'hadenn."
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "Ma ne chom ket a vemor gant FrostWire ez eus ivez en danevell an niver a dorrentoù er meneger lec'hel ha ment hollek o rolloù restroù enrollet, e bajtoù."
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "Efeduster"

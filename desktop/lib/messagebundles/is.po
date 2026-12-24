@@ -6881,6 +6881,10 @@ msgstr "Skýrsla verður til þegar FrostWire hrynur eða frýs. Hún inniheldur
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "Þú getur breytt þessu síðar í Verkfæri > Stillingar > Advanced > Hrunskýrslur."
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "Ef FrostWire verður uppiskroppa með minni inniheldur skýrslan einnig fjölda torrent-skráa í staðbundna atriðaskránni og heildarstærð vistaðra skráalista þeirra í bætum."
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "Afköst"

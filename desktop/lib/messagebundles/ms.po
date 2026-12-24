@@ -7326,6 +7326,10 @@ msgstr "Laporan dibuat apabila FrostWire ranap atau beku. Ia mengandungi nombor 
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "Anda boleh menukar ini kemudian di Alat > Pilihan > Lanjutan > Laporan Ranap."
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "Jika FrostWire kehabisan memori, laporan juga mengandungi bilangan torrent dalam indeks setempat dan jumlah saiz senarai fail tersimpannya dalam bait."
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "Prestasi"

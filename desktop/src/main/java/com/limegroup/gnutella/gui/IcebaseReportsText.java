@@ -37,8 +37,19 @@ public final class IcebaseReportsText {
 
   /** What a report is, what it holds and what it never holds, and why it matters. */
   public static String note() {
+    return reportNote() + " " + outOfMemoryNote();
+  }
+
+  /** What every report holds and never holds, and why it matters. */
+  public static String reportNote() {
     return I18n.tr(
         "A report is made when FrostWire crashes or freezes. It holds version numbers (FrostWire, Java, your system), memory, CPU and thread statistics, uptime, and where in the code it happened (class, method and line). Never error messages, your user name, file names, searches, downloads or anything that identifies you. Our server sees your IP address, as any server does, but does not store it. FrostWire also tells Icebase once a minute that it is running and whether it crashed or froze, so we can count sessions without problems. Most crashes and freezes we fix are found this way, often before anyone writes in.");
+  }
+
+  /** What only an out-of-memory report holds. */
+  public static String outOfMemoryNote() {
+    return I18n.tr(
+        "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes.");
   }
 
   /** Where the choice lives after the wizard. */

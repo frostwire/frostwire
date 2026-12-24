@@ -6915,6 +6915,10 @@ msgstr "Izveštaj nastaje kada se FrostWire sruši ili zamrzne. Sadrži brojeve 
 msgid "You can change this later in Tools > Options > Advanced > Crash Reports."
 msgstr "Ovo možete promeniti kasnije u Alatke > Podešavanja > Napredno > Izveštaji o padovima."
 
+#: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/IcebaseReportsText.java
+msgid "If FrostWire runs out of memory, the report also includes the number of torrents in the local index and the total size of their stored file lists in bytes."
+msgstr "Ako FrostWire ostane bez memorije, izveštaj sadrži i broj torenata u lokalnom indeksu i ukupnu veličinu njihovih sačuvanih spiskova datoteka u bajtovima."
+
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/options/OptionsConstructor.java
 msgid "Performance"
 msgstr "Performanse"

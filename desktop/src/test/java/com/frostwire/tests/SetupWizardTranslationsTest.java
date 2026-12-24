@@ -76,7 +76,8 @@ class SetupWizardTranslationsTest {
         IcebaseReportsText.optionsNodeTitle(),
         IcebaseReportsText.paneTitle(),
         IcebaseReportsText.label(),
-        IcebaseReportsText.note(),
+        IcebaseReportsText.reportNote(),
+        IcebaseReportsText.outOfMemoryNote(),
         IcebaseReportsText.whereToChangeIt());
   }
 
@@ -94,8 +95,8 @@ class SetupWizardTranslationsTest {
       assertEquals(3, where.split(" > ", -1).length - 1, lang + ": " + where);
       assertTrue(where.contains(node), lang + " names the pane differently: " + where);
       assertTrue(msgstr(catalog, IcebaseReportsText.label()).contains("Icebase"), lang);
-      assertTrue(msgstr(catalog, IcebaseReportsText.note()).contains("Icebase"), lang);
-      assertTrue(msgstr(catalog, IcebaseReportsText.note()).contains("IP"), lang);
+      assertTrue(msgstr(catalog, IcebaseReportsText.reportNote()).contains("Icebase"), lang);
+      assertTrue(msgstr(catalog, IcebaseReportsText.reportNote()).contains("IP"), lang);
     }
   }
 
