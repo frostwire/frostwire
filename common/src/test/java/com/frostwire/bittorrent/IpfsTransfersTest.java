@@ -666,24 +666,6 @@ class IpfsTransfersTest {
   }
 
   @Test
-  void aGatewayGetsAWebSeedConnectionOfItsOwn() throws Exception {
-    BTDownload dl = download(album("connections", MIRROR), null);
-    int usual = webSeedConnections();
-    settings.gateway = node.address();
-    updateNow(dl);
-    updateNow(dl);
-    assertEquals(usual + 1, webSeedConnections());
-    settings.gateway = null;
-    updateNow(dl);
-    assertEquals(usual, webSeedConnections());
-  }
-
-  private int webSeedConnections() {
-    return new SettingsPack(local.engine.swig().get_settings())
-        .getInteger(settings_pack.int_types.max_web_seed_connections.swigValue());
-  }
-
-  @Test
   void aTorrentNeverChangedIsExportedAsLibtorrentDoes() throws Exception {
     settings.gateway = node.address();
     try (FakeNodes.Http cdn = new FakeNodes.Http(e -> e.sendResponseHeaders(503, -1));

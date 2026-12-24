@@ -17,14 +17,12 @@ import com.frostwire.jlibtorrent.AlertListener;
 import com.frostwire.jlibtorrent.AnnounceEntry;
 import com.frostwire.jlibtorrent.FileStorage;
 import com.frostwire.jlibtorrent.Priority;
-import com.frostwire.jlibtorrent.SettingsPack;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.Vectors;
 import com.frostwire.jlibtorrent.alerts.Alert;
 import com.frostwire.jlibtorrent.alerts.AlertType;
 import com.frostwire.jlibtorrent.alerts.TorrentAlert;
-import com.frostwire.jlibtorrent.swig.libtorrent;
 import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.frostwire.jlibtorrent.swig.torrent_handle;
 import com.frostwire.util.Logger;
@@ -122,6 +120,10 @@ public final class IpfsTransfers {
    * Puts the user's gateway in place of, or next to, the public IPFS gateways among the web seeds
    * of a transfer; or takes it out again when the user turned it off. Returns at once.
    *
+   * <p>libtorrent downloads from a few web seeds of a torrent at a time, the first ones of its list
+   * that work, and the user's gateway comes last: next to several public ones that work it may have
+   * to wait until one of them fails.
+   *
    * @param dl a transfer that was added, or whose settings changed
    */
   public void updateWebSeeds(BTDownload dl) {
@@ -202,7 +204,6 @@ public final class IpfsTransfers {
       return;
     }
     IpfsAddress address = policy.gateway();
-    reserveConnection(dl.engine(), address != null);
     List<String> current = webSeeds(th);
     List<String> kept = dl.engine().originalWebSeeds(th);
     List<String> original = kept != null ? kept : current;
@@ -275,19 +276,6 @@ public final class IpfsTransfers {
             + change.remove().size()
             + " to remove, not done: "
             + (left.add().size() + left.remove().size()));
-  }
-
-  /**
-   * One web seed connection more per torrent while there is a gateway: libtorrent uses the first
-   * few web seeds of the list, and the gateway comes last.
-   */
-  private static void reserveConnection(BTEngine engine, boolean gateway) {
-    int limit = settings_pack.int_types.max_web_seed_connections.swigValue();
-    // From the default and not the current one, which is saved with the session
-    int wanted = libtorrent.default_settings().get_int(limit) + (gateway ? 1 : 0);
-    if (engine.settings().getInteger(limit) != wanted) {
-      engine.applySettings(new SettingsPack().setInteger(limit, wanted));
-    }
   }
 
   /**
