@@ -7570,3 +7570,56 @@ msgstr "FrostWire CLI"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
 msgid "Telluride CLI"
 msgstr "Telluride CLI"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "IPFS"
+msgstr "IPFS"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "FrostWire can use an IPFS node you already run, such as IPFS Desktop. It does not install or start one."
+msgstr "FrostWire може да користи IPFS чвор који већ покрећете, као што је IPFS Desktop. Не инсталира га нити га покреће."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Get IPFS web seeds through my local IPFS gateway"
+msgstr "Преузимај IPFS веб сидове преко мог локалног IPFS пролаза"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Gateway address:"
+msgstr "Адреса пролаза:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Use only my gateway, not the public ones, when it has the file"
+msgstr "Користи само мој пролаз, а не јавне, када он има датотеку"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Add finished downloads to my IPFS node"
+msgstr "Додај завршена преузимања у мој IPFS чвор"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Node RPC address:"
+msgstr "RPC адреса чвора:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Everything you add to IPFS becomes public: anyone can find it and download it, and it cannot be taken back. Torrents set to I2P only are never added."
+msgstr "Све што додате у IPFS постаје јавно: свако то може да пронађе и преузме, и не може се повући. Торенти подешени на Само I2P никада се не додају."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+#, java-format
+msgid "The IPFS address must look like {0}"
+msgstr "IPFS адреса мора да изгледа као {0}"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Add to my IPFS node"
+msgstr "Додај у мој IPFS чвор"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Copy IPFS CID"
+msgstr "Копирај IPFS CID"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Added to your IPFS node:"
+msgstr "Додато у ваш IPFS чвор:"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
+msgstr "Додавање у ваш IPFS чвор није успело. Проверите да ли ради и његову адресу у Опције, IPFS:"

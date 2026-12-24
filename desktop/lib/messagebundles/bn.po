@@ -7540,3 +7540,56 @@ msgstr "FrostWire CLI"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
 msgid "Telluride CLI"
 msgstr "Telluride CLI"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "IPFS"
+msgstr "IPFS"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "FrostWire can use an IPFS node you already run, such as IPFS Desktop. It does not install or start one."
+msgstr "আপনি আগে থেকে চালাচ্ছেন এমন একটি IPFS নোড FrostWire ব্যবহার করতে পারে, যেমন IPFS Desktop। এটি কোনো নোড ইনস্টল বা চালু করে না।"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Get IPFS web seeds through my local IPFS gateway"
+msgstr "আমার স্থানীয় IPFS গেটওয়ের মাধ্যমে IPFS ওয়েব সিড আনুন"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Gateway address:"
+msgstr "গেটওয়ের ঠিকানা:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Use only my gateway, not the public ones, when it has the file"
+msgstr "ফাইলটি থাকলে শুধু আমার গেটওয়ে ব্যবহার করুন, সর্বজনীনগুলি নয়"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Add finished downloads to my IPFS node"
+msgstr "সম্পূর্ণ হওয়া ডাউনলোড আমার IPFS নোডে যোগ করুন"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Node RPC address:"
+msgstr "নোডের RPC ঠিকানা:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Everything you add to IPFS becomes public: anyone can find it and download it, and it cannot be taken back. Torrents set to I2P only are never added."
+msgstr "আপনি IPFS-এ যা যোগ করেন তার সবই সর্বজনীন হয়ে যায়: যে কেউ তা খুঁজে পেতে ও ডাউনলোড করতে পারে, এবং তা আর ফিরিয়ে নেওয়া যায় না। শুধু I2P-তে সেট করা টরেন্ট কখনও যোগ করা হয় না।"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+#, java-format
+msgid "The IPFS address must look like {0}"
+msgstr "IPFS ঠিকানাটি {0}-এর মতো হতে হবে"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Add to my IPFS node"
+msgstr "আমার IPFS নোডে যোগ করুন"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Copy IPFS CID"
+msgstr "IPFS CID কপি করুন"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Added to your IPFS node:"
+msgstr "আপনার IPFS নোডে যোগ করা হয়েছে:"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
+msgstr "আপনার IPFS নোডে যোগ করা যায়নি। নোডটি চলছে কি না এবং অপশন, IPFS-এ তার ঠিকানা দেখে নিন:"

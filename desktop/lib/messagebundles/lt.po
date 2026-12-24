@@ -7076,3 +7076,56 @@ msgstr "FrostWire CLI"
 #: /Users/gubatron/workspace/frostwire/desktop/src/main/java/com/limegroup/gnutella/gui/search/SearchResultMediator.java
 msgid "Telluride CLI"
 msgstr "Telluride CLI"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "IPFS"
+msgstr "IPFS"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "FrostWire can use an IPFS node you already run, such as IPFS Desktop. It does not install or start one."
+msgstr "„FrostWire“ gali naudoti jūsų jau paleistą IPFS mazgą, pavyzdžiui, „IPFS Desktop“. Ji pati mazgo neįdiegia ir nepaleidžia."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Get IPFS web seeds through my local IPFS gateway"
+msgstr "Gauti IPFS žiniatinklio skleidėjus per mano vietinį IPFS tinklų sietuvą"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Gateway address:"
+msgstr "Tinklų sietuvo adresas:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Use only my gateway, not the public ones, when it has the file"
+msgstr "Naudoti tik mano tinklų sietuvą, o ne viešuosius, kai jis turi failą"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Add finished downloads to my IPFS node"
+msgstr "Pridėti baigtus atsiuntimus į mano IPFS mazgą"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Node RPC address:"
+msgstr "Mazgo RPC adresas:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+msgid "Everything you add to IPFS becomes public: anyone can find it and download it, and it cannot be taken back. Torrents set to I2P only are never added."
+msgstr "Viskas, ką pridedate į IPFS, tampa vieša: bet kas gali tai rasti ir atsisiųsti, ir to atšaukti negalima. Torentai, kuriems nustatyta Tik I2P, niekada nepridedami."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/IpfsPaneItem.java
+#, java-format
+msgid "The IPFS address must look like {0}"
+msgstr "IPFS adresas turi atrodyti taip: {0}"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Add to my IPFS node"
+msgstr "Pridėti į mano IPFS mazgą"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Copy IPFS CID"
+msgstr "Kopijuoti IPFS CID"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Added to your IPFS node:"
+msgstr "Pridėta į jūsų IPFS mazgą:"
+
+#: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
+msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
+msgstr "Nepavyko pridėti į jūsų IPFS mazgą. Patikrinkite, ar jis veikia, ir jo adresą: Parinktys, IPFS:"

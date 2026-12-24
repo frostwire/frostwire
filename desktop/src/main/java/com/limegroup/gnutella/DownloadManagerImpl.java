@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -21,6 +21,7 @@ package com.limegroup.gnutella;
 import com.frostwire.bittorrent.BTDownload;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.BTEngineAdapter;
+import com.frostwire.gui.bittorrent.DesktopIpfs;
 import com.frostwire.search.relay.BTEngineListenerChain;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.settings.UpdateSettings;
@@ -75,29 +76,20 @@ public final class DownloadManagerImpl implements DownloadManager {
                     "DownloadManagerImpl::loadSavedDownloadsAndScheduleWriting::BTEngineListener::downloadAdded: engine or dl are null, aborted.");
                 return;
               }
-              String name = dl.getName();
               LOG.info(
                   "DownloadManagerImpl::loadSavedDownloadsAndScheduleWriting::BTEngineListener::downloadAdded: name="
-                      + name);
-              if (name == null || name.contains("fetch_magnet:")) {
-                return;
+                      + dl.getName());
+              if (isUserTransfer(dl)) {
+                addDownload(dl);
+                DesktopIpfs.transfers().updateWebSeeds(dl);
               }
-              File savePath = dl.getSavePath();
-              if (savePath.toString().contains("fetch_magnet")) {
-                return;
+            }
+
+            @Override
+            public void downloadFinished(BTEngine engine, BTDownload dl) {
+              if (isUserTransfer(dl)) {
+                DesktopIpfs.transfers().finished(dl);
               }
-              // don't add frostwire update downloads to the download manager.
-              final File parentFile = savePath.getParentFile();
-              // save path must have been a root folder, like D:\, so no parent file.
-              if (Objects.requireNonNullElse(parentFile, savePath)
-                  .getAbsolutePath()
-                  .equals(UpdateSettings.UPDATES_DIR.getAbsolutePath())) {
-                LOG.info(
-                    "DownloadManagerImpl::loadSavedDownloadsAndScheduleWriting::BTEngineListener::downloadAdded: Update download, not adding to transfer manager: "
-                        + savePath);
-                return;
-              }
-              addDownload(dl);
             }
 
             @Override
@@ -109,5 +101,29 @@ public final class DownloadManagerImpl implements DownloadManager {
     } catch (Throwable e) {
       LOG.error("General error loading saved downloads", e);
     }
+  }
+
+  /** False for the metadata of a magnet being fetched and for FrostWire's own updates. */
+  private static boolean isUserTransfer(BTDownload dl) {
+    String name = dl.getName();
+    if (name == null || name.contains("fetch_magnet:")) {
+      return false;
+    }
+    File savePath = dl.getSavePath();
+    if (savePath.toString().contains("fetch_magnet")) {
+      return false;
+    }
+    // don't add frostwire update downloads to the download manager.
+    final File parentFile = savePath.getParentFile();
+    // save path must have been a root folder, like D:\, so no parent file.
+    if (Objects.requireNonNullElse(parentFile, savePath)
+        .getAbsolutePath()
+        .equals(UpdateSettings.UPDATES_DIR.getAbsolutePath())) {
+      LOG.info(
+          "DownloadManagerImpl::isUserTransfer: Update download, not adding to transfer manager: "
+              + savePath);
+      return false;
+    }
+    return true;
   }
 }

@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -21,7 +21,6 @@ package com.frostwire.bittorrent;
 import com.frostwire.concurrent.concurrent.ExecutorsHelper;
 import com.frostwire.jlibtorrent.*;
 import com.frostwire.jlibtorrent.alerts.*;
-import com.frostwire.jlibtorrent.swig.add_torrent_params;
 import com.frostwire.jlibtorrent.swig.entry;
 import com.frostwire.jlibtorrent.swig.string_entry_map;
 import com.frostwire.jlibtorrent.swig.string_vector;
@@ -30,6 +29,7 @@ import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Logger;
+import com.frostwire.util.UrlUtils;
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -87,6 +87,12 @@ public final class BTDownload implements BittorrentDownload {
   /** The torrent's canonical hash, read once: a removed torrent's handle cannot give it. */
   private final String canonicalHash;
 
+  /**
+   * Runs when the engine added the torrent again for its network mode, with its own web seeds and
+   * not the ones {@link IpfsTransfers} gave it.
+   */
+  volatile Runnable afterReAdd = () -> {};
+
   private final File savePath;
   private final Date created;
   private final PiecesTracker piecesTracker;
@@ -105,6 +111,7 @@ public final class BTDownload implements BittorrentDownload {
   volatile Runnable beforeResumeDataWrite = () -> {};
 
   private volatile TorrentStatus cachedStatus;
+  private volatile boolean finishedPublic;
   private volatile long lastStatusUpdateTime;
   private final AtomicBoolean statusRefreshScheduled = new AtomicBoolean(false);
   private final Object statusRefreshLock = new Object();
@@ -138,6 +145,7 @@ public final class BTDownload implements BittorrentDownload {
     this.paymentOptions = loadPaymentOptions(ti);
     this.innerListener = new InnerListener();
     this.canonicalHash = engine.canonicalInfoHash(th);
+    noteFinished(initialStatus.isFinished());
     engine.addDownloadListener(th, innerListener);
     engine.trackDownload(canonicalHash, this);
     try {
@@ -167,6 +175,43 @@ public final class BTDownload implements BittorrentDownload {
    */
   public Map<String, String> getExtra() {
     return extra;
+  }
+
+  /** The engine whose session has this torrent. */
+  BTEngine engine() {
+    return engine;
+  }
+
+  /**
+   * Sets {@link #getExtra() extras} together, so no resume data is saved with only some of them,
+   * and saves them. Calls libtorrent: not on the UI thread.
+   */
+  void putExtras(Map<String, String> values) {
+    synchronized (extra) {
+      if (extra.entrySet().containsAll(values.entrySet())) {
+        return;
+      }
+      extra.putAll(values);
+    }
+    doResumeData(true);
+  }
+
+  /**
+   * Returns whether everything selected of this torrent is downloaded and the torrent is not a
+   * private one, as last seen. Only memory is read, so the UI thread may ask.
+   */
+  public boolean isFinishedPublicTorrent() {
+    return finishedPublic;
+  }
+
+  /** Not on the UI thread: it asks libtorrent for the metadata when the torrent just finished. */
+  private void noteFinished(boolean finished) {
+    if (!finished) {
+      finishedPublic = false;
+    } else if (!finishedPublic) {
+      TorrentInfo ti = th.torrentFile();
+      finishedPublic = ti != null && !ti.isPrivate();
+    }
   }
 
   /** The signed-search source carried forward from the distributed result, if any. */
@@ -520,9 +565,12 @@ public final class BTDownload implements BittorrentDownload {
         // Forced: TorrentHandle hands out the status it read in the last half second, even
         // after that read failed, so a refresh showed the old status instead of the new one.
         int invalidations;
+        TorrentStatus status;
         do {
           invalidations = statusInvalidations();
-        } while (!publishStatus(th.status(true), invalidations));
+          status = th.status(true);
+        } while (!publishStatus(status, invalidations));
+        noteFinished(status.isFinished());
       } catch (Throwable t) {
         invalidateStatusCache();
         LOG.warn("Error refreshing torrent status cache", t);
@@ -1017,9 +1065,30 @@ public final class BTDownload implements BittorrentDownload {
     return false;
   }
 
+  /**
+   * Returns the torrent's magnet link as libtorrent makes it, with {@link BTEngine#ownWebSeeds}:
+   * never the user's IPFS gateway. Reads from libtorrent.
+   */
   @Override
   public String magnetUri() {
-    return th.makeMagnetUri();
+    String magnet = th.makeMagnetUri();
+    if (magnet == null || magnet.isEmpty() || !engine.webSeedsWereChanged()) {
+      return magnet;
+    }
+    List<String> webSeeds =
+        magnet.contains("&ws=")
+            ? Vectors.string_vector2list(
+                AddTorrentParams.parseMagnetUri(magnet).swig().get_url_seeds())
+            : List.of();
+    List<String> own = engine.ownWebSeeds(engine.canonicalInfoHash(th), webSeeds);
+    if (own.equals(webSeeds)) {
+      return magnet;
+    }
+    StringBuilder uri = new StringBuilder(magnet.replaceAll("&ws=[^&]*", ""));
+    for (String url : own) {
+      uri.append("&ws=").append(UrlUtils.encode(url));
+    }
+    return uri.toString();
   }
 
   /**
@@ -1260,7 +1329,7 @@ public final class BTDownload implements BittorrentDownload {
           return;
         }
         File file = engine.resumeDataFile(infoHash);
-        entry e = add_torrent_params.write_resume_data(alert.swig().getParams());
+        entry e = engine.resumeData(infoHash, alert.swig().getParams());
         Map<String, String> extraSnapshot;
         synchronized (extra) {
           extraSnapshot = new HashMap<>(extra);
@@ -1407,6 +1476,7 @@ public final class BTDownload implements BittorrentDownload {
             if (th.isValid()) {
               cachedStatus = th.status();
               lastStatusUpdateTime = System.currentTimeMillis();
+              noteFinished(true); // that status can be from just before
             }
           } catch (Throwable t) {
             invalidateStatusCache();

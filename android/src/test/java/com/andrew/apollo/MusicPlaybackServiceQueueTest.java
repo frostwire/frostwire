@@ -43,6 +43,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.LongStream;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -395,6 +396,67 @@ public class MusicPlaybackServiceQueueTest {
     assertEquals(3000000000L, restarted.getAudioId());
     assertEquals(4_000, restartedPlayer.getCurrentPosition());
     assertFalse("restored paused", restarted.isPlaying());
+  }
+
+  /** Too long to be ExoPlayer's playlist as a whole (GitHub #1705); saved and restored whole. */
+  @Test
+  public void aLongQueueIsReloadedWholeThoughThePlaylistHoldsAPartOfIt() throws Exception {
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(
+            ApplicationProvider.getApplicationContext(), "queue-test-" + UUID.randomUUID());
+    setField(service, "serviceDataStore", store);
+    long[] ids = LongStream.range(1, 5_001).toArray();
+    service.open(ids, 4_000);
+    TestPlayerRunHelper.advance(player).untilState(Player.STATE_READY);
+    service.gotoNext();
+    service.seek(4_000);
+    invoke(service, "saveQueue", true);
+
+    MusicPlaybackService restarted =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    ExoPlayer restartedPlayer = newPlayer();
+    restarted.attachPlayer(restartedPlayer);
+    setField(restarted, "serviceDataStore", store);
+    invoke(restarted, "reloadQueue");
+    restarted.setRepeatMode(MusicPlaybackService.REPEAT_ALL);
+    restarted.enableShuffle(true);
+
+    assertArrayEquals(ids, restarted.getQueue());
+    assertEquals(4_001, restarted.getQueuePosition());
+    assertEquals(4_002, restarted.getAudioId());
+    assertEquals(4_000, restartedPlayer.getCurrentPosition());
+    assertEquals(2 * PlaybackQueue.WINDOW_REACH + 1, restartedPlayer.getMediaItemCount());
+  }
+
+  /**
+   * The queue is opened before repeat all is set, so near its end fewer songs follow the current
+   * one in the playlist. They are enough, and the songs around the queue's end come in time.
+   */
+  @Test
+  public void aLongQueueReloadedNearItsEndIsWindowedToo() throws Exception {
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(
+            ApplicationProvider.getApplicationContext(), "queue-test-" + UUID.randomUUID());
+    setField(service, "serviceDataStore", store);
+    service.open(LongStream.range(1, 2_750).toArray(), 2_500);
+    invoke(service, "saveQueue", true);
+
+    MusicPlaybackService restarted =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    ExoPlayer restartedPlayer = newPlayer();
+    restarted.attachPlayer(restartedPlayer);
+    setField(restarted, "serviceDataStore", store);
+    invoke(restarted, "reloadQueue");
+    restarted.setRepeatMode(MusicPlaybackService.REPEAT_ALL);
+
+    assertEquals(2_749, restarted.getQueue().length);
+    assertEquals(2_500, restarted.getQueuePosition());
+    assertEquals(PlaybackQueue.WINDOW_REACH + 1 + 248, restartedPlayer.getMediaItemCount());
+
+    restarted.setQueuePosition(2_748);
+    assertEquals(2 * PlaybackQueue.WINDOW_REACH + 1, restartedPlayer.getMediaItemCount());
+    restarted.gotoNext();
+    assertEquals(0, restarted.getQueuePosition());
   }
 
   /**

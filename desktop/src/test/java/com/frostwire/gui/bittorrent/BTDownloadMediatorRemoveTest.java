@@ -103,7 +103,7 @@ class BTDownloadMediatorRemoveTest {
     BackgroundQueuedExecutorService.submit(() -> null).get(5, TimeUnit.SECONDS);
   }
 
-  private static BTDownload download(String name, String hash, List<Thread> removedOn) {
+  static BTDownload download(String name, String hash, List<Thread> removedOn) {
     return (BTDownload)
         Proxy.newProxyInstance(
             BTDownload.class.getClassLoader(),

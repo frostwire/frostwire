@@ -50,6 +50,7 @@ import android.provider.BaseColumns;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Audio.AlbumColumns;
 import android.provider.MediaStore.Audio.AudioColumns;
+import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -88,7 +89,9 @@ import java.net.URLDecoder;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -102,10 +105,11 @@ import java.util.function.ToIntFunction;
  * A background {@link Service} used to keep music playing between activities and when the user
  * moves Apollo into the background.
  *
- * <p>The queue is ExoPlayer's playlist ({@link PlaybackQueue}). Threading: ExoPlayer and the queue
- * are only used on the player thread ({@code mPlayerHandler}). Methods that change them run at once
- * when called there, else they are posted to it; the queue's getters read a snapshot that thread
- * publishes, so any thread may call them.
+ * <p>The queue is ExoPlayer's playlist, or the songs of it around the current one when it is long
+ * ({@link PlaybackQueue}). Threading: ExoPlayer and the queue are only used on the player thread
+ * ({@code mPlayerHandler}). Methods that change them run at once when called there, else they are
+ * posted to it; the queue's getters read a snapshot that thread publishes, so any thread may call
+ * them.
  */
 public class MusicPlaybackService extends MediaSessionService {
   private final Object cursorLock = new Object();
@@ -1063,14 +1067,15 @@ public class MusicPlaybackService extends MediaSessionService {
     if (mMediaSession != null) {
       return;
     }
-    final MultiPlayer player = mPlayer;
-    if (player == null) {
+    final PlaybackQueue queue = mQueue;
+    if (queue == null) {
       LOG.warn("setUpMediaSession() called before ExoPlayer is ready — deferring");
       return;
     }
     try {
       mMediaSession =
-          new MediaSession.Builder(this, player.mExoPlayer)
+          new MediaSession.Builder(this, queue.sessionPlayer())
+              .setCallback(SessionPlayer.CALLBACK)
               .setId("FrostWireApollo")
               .setSessionActivity(AudioPlayerNotificationActivity.createPendingIntent(this))
               .build();
@@ -1356,7 +1361,7 @@ public class MusicPlaybackService extends MediaSessionService {
                 songChanged(audioId);
               }
             });
-    // Every queued song carries its title, so controllers can show the whole queue (#1452).
+    // Every song in the playlist carries its title, so controllers can show them (#1452).
     queue.setMetadataLookup(ids -> songMetadata(this, ids));
     mQueue = queue;
   }
@@ -1365,9 +1370,9 @@ public class MusicPlaybackService extends MediaSessionService {
   private static final int METADATA_BATCH = 500;
 
   /**
-   * Title, artist, album and album art of the MediaStore songs {@code ids}, for the queue's media
-   * items. One query per {@value #METADATA_BATCH} songs; songs MediaStore doesn't know are left
-   * out. Off the main thread.
+   * Title, artist, album, album artist and album art of the MediaStore songs {@code ids}, for the
+   * queue's media items. Two queries per {@value #METADATA_BATCH} songs; songs MediaStore doesn't
+   * know are left out. Off the main thread.
    */
   static Map<Long, MediaMetadata> songMetadata(final Context context, final long[] ids) {
     final Map<Long, MediaMetadata> found = new HashMap<>();
@@ -1394,25 +1399,71 @@ public class MusicPlaybackService extends MediaSessionService {
                   BaseColumns._ID + " IN (" + in + ")",
                   null,
                   null)) {
+        final Set<Long> albums = new HashSet<>();
         while (cursor != null && cursor.moveToNext()) {
-          final MediaMetadata.Builder metadata =
-              new MediaMetadata.Builder()
-                  .setTitle(cursor.getString(1))
-                  .setArtist(cursor.getString(2))
-                  .setAlbumTitle(cursor.getString(3));
+          albums.add(cursor.getLong(4));
+        }
+        final Map<Long, String> albumArtists = albumArtists(context, albums);
+        for (int row = 0; cursor != null && cursor.moveToPosition(row); row++) {
           final long albumId = cursor.getLong(4);
-          if (albumId > 0) {
-            metadata.setArtworkUri(
-                ContentUris.withAppendedId(
-                    Uri.parse("content://media/external/audio/albumart"), albumId));
-          }
-          found.put(cursor.getLong(0), metadata.build());
+          found.put(
+              cursor.getLong(0),
+              metadataOf(
+                      cursor.getString(1),
+                      cursor.getString(2),
+                      cursor.getString(3),
+                      albumArtists.get(albumId),
+                      albumId)
+                  .build());
         }
       } catch (Throwable t) {
         LOG.warn("songMetadata: MediaStore query failed: " + t.getMessage());
       }
     }
     return found;
+  }
+
+  private static Map<Long, String> albumArtists(Context context, Set<Long> albumIds) {
+    final Map<Long, String> artists = new HashMap<>();
+    if (albumIds.isEmpty()) {
+      return artists;
+    }
+    try (Cursor cursor =
+        context
+            .getContentResolver()
+            .query(
+                MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                new String[] {BaseColumns._ID, AlbumColumns.ARTIST},
+                BaseColumns._ID + " IN (" + TextUtils.join(",", albumIds) + ")",
+                null,
+                null)) {
+      while (cursor != null && cursor.moveToNext()) {
+        artists.put(cursor.getLong(0), cursor.getString(1));
+      }
+    } catch (Throwable t) {
+      LOG.warn("albumArtists: MediaStore query failed: " + t.getMessage());
+    }
+    return artists;
+  }
+
+  /**
+   * The metadata of a MediaStore song. The queue's items and {@link #updateMediaSessionMetadata()}
+   * share it: where they differ, playing the song sends the whole queue to Bluetooth again (#1705).
+   */
+  private static MediaMetadata.Builder metadataOf(
+      String title, String artist, String album, String albumArtist, long albumId) {
+    final MediaMetadata.Builder metadata =
+        new MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(album)
+            .setAlbumArtist(albumArtist);
+    if (albumId > 0) {
+      metadata.setArtworkUri(
+          ContentUris.withAppendedId(
+              Uri.parse("content://media/external/audio/albumart"), albumId));
+    }
+    return metadata;
   }
 
   /** On the player thread: another song is current, so its metadata, Recent and notification. */
@@ -1729,30 +1780,18 @@ public class MusicPlaybackService extends MediaSessionService {
       String path = getPath();
       if (current == null || path == null) return;
       long albumId = getAlbumId();
-      androidx.media3.common.MediaMetadata.Builder metaBuilder =
-          new androidx.media3.common.MediaMetadata.Builder()
-              .setTitle(getTrackName())
-              .setArtist(getArtistName())
-              .setAlbumTitle(getAlbumName())
-              .setAlbumArtist(getAlbumArtistName());
-      Uri artworkUri = null;
-      if (albumId > 0) {
-        artworkUri =
-            ContentUris.withAppendedId(
-                Uri.parse("content://media/external/audio/albumart"), albumId);
-      }
-      if (artworkUri == null && path != null) {
+      final MediaMetadata.Builder metaBuilder =
+          metadataOf(
+              getTrackName(), getArtistName(), getAlbumName(), getAlbumArtistName(), albumId);
+      if (albumId <= 0) {
         File artFile = new File(path.substring(0, path.lastIndexOf('.')) + ".art");
         if (artFile.exists()) {
-          artworkUri = Uri.fromFile(artFile);
+          metaBuilder.setArtworkUri(Uri.fromFile(artFile));
         }
       }
-      if (artworkUri != null) {
-        metaBuilder.setArtworkUri(artworkUri);
-      }
-      final androidx.media3.common.MediaMetadata metadata = metaBuilder.build();
+      final MediaMetadata metadata = metaBuilder.build();
       if (metadata.equals(current.mediaMetadata)) {
-        return; // a replace re-sends the whole queue to every controller
+        return; // a replace re-sends the whole playlist to every controller
       }
       // Same URI and media id: ExoPlayer keeps playing it, and it stays the same queue entry.
       player.mExoPlayer.replaceMediaItem(
@@ -2718,8 +2757,8 @@ public class MusicPlaybackService extends MediaSessionService {
 
   /**
    * The ExoPlayer that plays the queue, and what other threads may read of it. ExoPlayer handles
-   * gapless playback, audio focus, wake mode and audio becoming noisy; its playlist is the queue,
-   * which {@link PlaybackQueue} keeps.
+   * gapless playback, audio focus, wake mode and audio becoming noisy; {@link PlaybackQueue} keeps
+   * the queue in its playlist.
    *
    * <p>Threading: ExoPlayer is built on mPlayerHandler's thread and only used there. The methods
    * that use it run at once when called on that thread, else they are posted to it. Position,

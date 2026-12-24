@@ -37,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -91,6 +92,16 @@ public final class BTEngine extends SessionManager {
 
   /** Each torrent's extra data by canonical hash, shared by all of its BTDownloads. */
   private final Map<String, Map<String, String>> downloadExtras = new ConcurrentHashMap<>();
+
+  /** What {@link #originalWebSeeds} returns, by canonical hash. Never written anywhere. */
+  private final Map<String, List<String>> originalWebSeeds = new ConcurrentHashMap<>();
+
+  /**
+   * Every web seed {@link IpfsTransfers} gave to any torrent since the start, without its last
+   * slash. Never written anywhere, and never forgotten: a copy can be made of a torrent that is
+   * just being removed, or that nobody recognizes by the hash it was asked for with.
+   */
+  private final Set<String> addedWebSeeds = ConcurrentHashMap.newKeySet();
 
   /**
    * Held while a download saves its resume data (check that its torrent isn't being removed, then
@@ -270,6 +281,82 @@ public final class BTEngine extends SessionManager {
     return infoHash == null
         ? load.get()
         : downloadExtras.computeIfAbsent(infoHash, h -> load.get());
+  }
+
+  /**
+   * The web seeds a torrent had before {@link IpfsTransfers} put the user's gateway among them, or
+   * null when it never did. libtorrent only takes web seeds when a torrent is added, so nothing
+   * else changes them.
+   */
+  List<String> originalWebSeeds(TorrentHandle th) {
+    String hash = canonicalInfoHash(th);
+    return hash == null ? null : originalWebSeeds.get(hash);
+  }
+
+  /**
+   * Call it before each change of a torrent's web seeds.
+   *
+   * @param original the ones it had before the first change; only the first call counts
+   * @param added the ones it is about to get, some of which can be original ones that come back
+   */
+  void keepOriginalWebSeeds(TorrentHandle th, List<String> original, Collection<String> added) {
+    originalWebSeeds.putIfAbsent(canonicalInfoHash(th), original);
+    for (String url : added) {
+      if (!original.contains(url)) {
+        addedWebSeeds.add(withoutLastSlash(url));
+      }
+    }
+  }
+
+  /** libtorrent adds a slash to the web seeds of a torrent with several files. */
+  private static String withoutLastSlash(String url) {
+    return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+  }
+
+  /** Whether {@link #ownWebSeeds} can answer anything but what it is asked with. */
+  boolean webSeedsWereChanged() {
+    return !addedWebSeeds.isEmpty() || !originalWebSeeds.isEmpty();
+  }
+
+  /**
+   * The web seeds for a copy of a torrent that leaves the session (resume data, magnet links,
+   * .torrent copies): the ones it had before {@link IpfsTransfers} changed them, while that is
+   * known, and never one that was added, whatever the torrent. The address of the user's gateway is
+   * the user's own business, and the next start begins from what was there before.
+   *
+   * @param canonicalHash the torrent's hash, or null when it can't be told
+   * @param webSeeds what libtorrent has, read before asking this
+   */
+  List<String> ownWebSeeds(String canonicalHash, List<String> webSeeds) {
+    List<String> original = canonicalHash == null ? null : originalWebSeeds.get(canonicalHash);
+    List<String> own = new ArrayList<>(original != null ? original : webSeeds);
+    own.removeIf(url -> addedWebSeeds.contains(withoutLastSlash(url)));
+    return own;
+  }
+
+  /** Leaves a copy of a torrent's metadata with {@link #ownWebSeeds}; false if it had them. */
+  private boolean keepOwnWebSeeds(TorrentInfo copy) {
+    List<String> webSeeds = new ArrayList<>();
+    copy.webSeeds().forEach(seed -> webSeeds.add(seed.url()));
+    List<String> own = ownWebSeeds(canonicalInfoHash(copy), webSeeds);
+    if (own.equals(webSeeds)) {
+      return false;
+    }
+    List<WebSeedEntry> entries = new ArrayList<>();
+    own.forEach(url -> entries.add(new WebSeedEntry(url)));
+    copy.setWebSeeds(entries);
+    return true;
+  }
+
+  /** libtorrent's resume data of a torrent, with {@link #ownWebSeeds}. */
+  entry resumeData(String canonicalHash, add_torrent_params params) {
+    entry data = add_torrent_params.write_resume_data(params);
+    List<String> webSeeds = Vectors.string_vector2list(params.get_url_seeds());
+    List<String> own = ownWebSeeds(canonicalHash, webSeeds);
+    if (!own.equals(webSeeds)) {
+      data.dict().put("url-list", Entry.fromList(own).swig());
+    }
+    return data;
   }
 
   /** Drops a removed torrent's extra data, so adding it again starts from its resume file. */
@@ -916,9 +1003,26 @@ public final class BTEngine extends SessionManager {
    * is not in the session already) the fetch itself is I2P only: through the I2P router, no
    * clearnet DHT, trackers, peers or web seeds, and no fetch at all, so {@code null}, when I2P is
    * not usable. Any other default is jlibtorrent's fetch as it always was.
+   *
+   * <p>A torrent in the session answers with the web seeds in use, so whatever comes out is left
+   * with {@link #ownWebSeeds}.
    */
   @Override
   public byte[] fetchMagnet(String uri, int timeout, File tempDir) {
+    byte[] torrent = fetchMetadata(uri, timeout, tempDir);
+    if (torrent == null || !webSeedsWereChanged()) {
+      return torrent;
+    }
+    try {
+      TorrentInfo ti = TorrentInfo.bdecode(torrent);
+      return keepOwnWebSeeds(ti) ? torrentBytes(ti) : torrent;
+    } catch (RuntimeException e) {
+      LOG.warn("BTEngine.fetchMagnet(): the metadata cannot be read again", e);
+      return null;
+    }
+  }
+
+  private byte[] fetchMetadata(String uri, int timeout, File tempDir) {
     if (swig() == null) {
       return null;
     }
@@ -1176,7 +1280,7 @@ public final class BTEngine extends SessionManager {
         if (resumeTorrentFile(hash).exists()) {
           return;
         }
-        byte[] bytes = sessionTorrentBytes(th);
+        byte[] bytes = sessionTorrentBytes(th, this::keepOwnWebSeeds);
         if (bytes == null) {
           return;
         }
@@ -1195,10 +1299,20 @@ public final class BTEngine extends SessionManager {
    * a v2-only torrent without them throws, so its copy was never written and the transfer vanished
    * after a restart (GitHub #1383). For a v2 magnet download whose piece layers haven't arrived yet
    * this still throws; the next resume save calls {@link #ensureResumeTorrentFile} again.
+   *
+   * @param keepOwnWebSeeds {@link #keepOwnWebSeeds(TorrentInfo)}
    */
-  static byte[] sessionTorrentBytes(TorrentHandle th) {
+  static byte[] sessionTorrentBytes(TorrentHandle th, Consumer<TorrentInfo> keepOwnWebSeeds) {
     TorrentInfo ti = th.torrentFileWithHashes();
-    return ti == null ? null : Vectors.byte_vector2bytes(ti.toEntry().swig().bencode());
+    if (ti == null) {
+      return null;
+    }
+    keepOwnWebSeeds.accept(ti);
+    return torrentBytes(ti);
+  }
+
+  private static byte[] torrentBytes(TorrentInfo ti) {
+    return Vectors.byte_vector2bytes(ti.toEntry().swig().bencode());
   }
 
   File torrentFile(String name) {
@@ -1918,7 +2032,11 @@ public final class BTEngine extends SessionManager {
           canonicalHash,
           (k, set) -> {
             set.remove(dl);
-            return set.isEmpty() ? null : set;
+            if (!set.isEmpty()) {
+              return set;
+            }
+            originalWebSeeds.remove(k);
+            return null;
           });
     }
   }
@@ -1947,7 +2065,7 @@ public final class BTEngine extends SessionManager {
     }
     try {
       flushAndWait(th);
-      byte[] resume = captureResumeData(th);
+      byte[] resume = captureResumeData(th, hash);
       if (resume == null) {
         LOG.warn("BTEngine: no resume data of " + hash + ", not changing its network mode");
         return false;
@@ -1981,6 +2099,9 @@ public final class BTEngine extends SessionManager {
         }
       }
       applyNetworkPolicy(added, hash);
+      if (downloads != null) {
+        downloads.forEach(dl -> dl.afterReAdd.run());
+      }
       return changed;
     } catch (Throwable t) {
       LOG.error("BTEngine.reAddWithNetworkMode() failed for " + hash, t);
@@ -2046,8 +2167,10 @@ public final class BTEngine extends SessionManager {
    * to a conditional save, never to this one. Both are skipped, and this capture waits for an
    * answer that can be its own. A torrent still waiting for its metadata has no info dictionary to
    * wait for: any resume data of it will do.
+   *
+   * <p>With {@link #ownWebSeeds}: by the time it is used the user may not want the others.
    */
-  private byte[] captureResumeData(TorrentHandle th) {
+  private byte[] captureResumeData(TorrentHandle th, String hash) {
     final torrent_handle target = th.swig();
     final boolean hasInfo = th.status(true).hasMetadata();
     final java.util.concurrent.atomic.AtomicReference<byte[]> data =
@@ -2072,9 +2195,7 @@ public final class BTEngine extends SessionManager {
                 return; // another save's answer, without the info dictionary
               }
               try {
-                data.set(
-                    Vectors.byte_vector2bytes(
-                        add_torrent_params.write_resume_data(params.swig()).bencode()));
+                data.set(Vectors.byte_vector2bytes(resumeData(hash, params.swig()).bencode()));
               } catch (Throwable e) {
                 LOG.error("Error serializing the resume data for a network change", e);
               }

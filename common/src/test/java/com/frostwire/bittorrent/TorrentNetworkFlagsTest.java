@@ -73,4 +73,17 @@ class TorrentNetworkFlagsTest {
     assertEquals(TorrentNetworkMode.MIXED, TorrentNetworkFlags.modeOf(PeerNetworks.MIXED));
     assertEquals(TorrentNetworkMode.MIXED, TorrentNetworkFlags.modeOf(null));
   }
+
+  @Test
+  void theClearnetIsAllowedAsLibtorrentDecidesIt() {
+    for (boolean i2p : new boolean[] {true, false}) {
+      for (boolean mixed : new boolean[] {true, false}) {
+        assertFalse(TorrentNetworkFlags.clearnetAllowed(PeerNetworks.I2P_ONLY, i2p, mixed));
+        assertTrue(TorrentNetworkFlags.clearnetAllowed(PeerNetworks.CLEARNET_ONLY, i2p, mixed));
+        assertTrue(TorrentNetworkFlags.clearnetAllowed(PeerNetworks.MIXED, i2p, mixed));
+        assertEquals(
+            !i2p || mixed, TorrentNetworkFlags.clearnetAllowed(PeerNetworks.AUTO, i2p, mixed));
+      }
+    }
+  }
 }

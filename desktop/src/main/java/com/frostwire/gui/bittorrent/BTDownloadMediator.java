@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -575,6 +575,9 @@ public final class BTDownloadMediator
     menu.add(new SkinMenuItem(shareTorrentAction));
     menu.add(new SkinMenuItem(copyMagnetAction));
     menu.add(new SkinMenuItem(copyHashAction));
+    for (Action action : DesktopIpfs.actionsFor(getSelectedDownloaders())) {
+      menu.add(new SkinMenuItem(action));
+    }
     if (endorseSourcePeerAction.isEnabled()) {
       menu.addSeparator();
       menu.add(new SkinMenuItem(endorseSourcePeerAction));

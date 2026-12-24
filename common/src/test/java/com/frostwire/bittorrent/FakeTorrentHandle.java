@@ -7,9 +7,12 @@
 
 package com.frostwire.bittorrent;
 
+import com.frostwire.jlibtorrent.AddTorrentParams;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.Sha1Hash;
 import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.jlibtorrent.swig.add_torrent_params;
+import com.frostwire.jlibtorrent.swig.announce_entry_vector;
 import com.frostwire.jlibtorrent.swig.bitfield;
 import com.frostwire.jlibtorrent.swig.file_progress_flags_t;
 import com.frostwire.jlibtorrent.swig.int64_vector;
@@ -17,12 +20,14 @@ import com.frostwire.jlibtorrent.swig.int_vector;
 import com.frostwire.jlibtorrent.swig.resume_data_flags_t;
 import com.frostwire.jlibtorrent.swig.sha1_hash;
 import com.frostwire.jlibtorrent.swig.status_flags_t;
+import com.frostwire.jlibtorrent.swig.string_vector;
 import com.frostwire.jlibtorrent.swig.torrent_flags_t;
 import com.frostwire.jlibtorrent.swig.torrent_handle;
 import com.frostwire.jlibtorrent.swig.torrent_info;
 import com.frostwire.jlibtorrent.swig.torrent_status;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -185,6 +190,46 @@ final class FakeTorrentHandle extends torrent_handle {
   @Override
   public void force_recheck() {
     record("recheck");
+  }
+
+  /** The web seeds, and how many of the next additions libtorrent forgets. */
+  final List<String> webSeeds = new CopyOnWriteArrayList<>();
+
+  volatile int refusedWebSeeds;
+  volatile Runnable onRefusedWebSeed = () -> {};
+
+  @Override
+  public add_torrent_params get_resume_data() {
+    add_torrent_params saved = AddTorrentParams.createInstance().swig();
+    string_vector urls = new string_vector();
+    urls.addAll(webSeeds);
+    saved.set_url_seeds(urls);
+    return saved;
+  }
+
+  @Override
+  public void add_url_seed(String url) {
+    if (refusedWebSeeds > 0) {
+      refusedWebSeeds--;
+      onRefusedWebSeed.run();
+    } else {
+      webSeeds.add(url);
+    }
+  }
+
+  @Override
+  public void remove_url_seed(String url) {
+    webSeeds.remove(url);
+  }
+
+  @Override
+  public torrent_flags_t flags() {
+    return new torrent_flags_t();
+  }
+
+  @Override
+  public announce_entry_vector trackers() {
+    return new announce_entry_vector();
   }
 
   private synchronized void record(String call) {

@@ -218,6 +218,7 @@ public class MusicPlaybackServiceLifecycleTest {
   }
 
   private androidx.media3.exoplayer.ExoPlayer servicePlayer() {
-    return (androidx.media3.exoplayer.ExoPlayer) service.getSessions().get(0).getPlayer();
+    return (androidx.media3.exoplayer.ExoPlayer)
+        ((SessionPlayer) service.getSessions().get(0).getPlayer()).getWrappedPlayer();
   }
 }
