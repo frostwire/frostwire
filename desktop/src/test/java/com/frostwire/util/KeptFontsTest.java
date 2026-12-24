@@ -13,16 +13,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.gui.theme.PlatformFonts;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
 import java.awt.image.ColorModel;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +51,12 @@ class KeptFontsTest {
   @Test
   void keptUiFontsKeepTheMetricsComponentsUse() throws Exception {
     assertEquals("kept 24 of 24", runFixture("kept"));
+  }
+
+  /** The I2P badge, status badges and speed graph force grayscale text (Icebase #6be0f5142bab). */
+  @Test
+  void keptUiFontsKeepTheMetricsGrayscaleTextIsPaintedWith() throws Exception {
+    assertEquals("kept 12 of 12", runFixture("painted"));
   }
 
   @Test
@@ -117,6 +126,12 @@ class KeptFontsTest {
         printKept(before);
         return;
       }
+      if ("painted".equals(args[0])) {
+        UIDefaults defaults = theme(12);
+        FontWarmUps.keepUiFonts(defaults, TRANSFORMS);
+        printGrayscaleKept(defaults);
+        return;
+      }
       UIDefaults defaults = theme(12);
       if ("kept".equals(args[0])) {
         FontWarmUps.keepUiFonts(defaults, TRANSFORMS);
@@ -140,6 +155,7 @@ class KeptFontsTest {
           RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
       UIManager.put("Label.font", new Font(Font.DIALOG, Font.PLAIN, size));
       UIManager.put("Table.font", new Font(Font.DIALOG, Font.PLAIN, size + 1));
+      UIManager.put("Button.font", new Font(Font.DIALOG, Font.PLAIN, size));
       UIManager.put("TextField.font", new Font(Font.DIALOG, Font.PLAIN, size));
       return UIManager.getDefaults();
     }
@@ -157,6 +173,48 @@ class KeptFontsTest {
 
     private static void printKept(Map<JLabel, WeakReference<FontMetrics>> before) {
       System.out.println("kept " + countKept(before) + " of " + before.size());
+    }
+
+    /** What {@code g2.getFontMetrics()} gives a component that turned grayscale text on. */
+    private static void printGrayscaleKept(UIDefaults defaults) {
+      Font label = defaults.getFont("Label.font");
+      List<Font> fonts =
+          List.of(
+              defaults.getFont("Table.font"),
+              label,
+              label.deriveFont(10f),
+              defaults.getFont("Button.font").deriveFont(Font.BOLD, 10f));
+      List<WeakReference<FontMetrics>> before = new ArrayList<>();
+      for (AffineTransform transform : TRANSFORMS) {
+        for (Font font : fonts) {
+          before.add(new WeakReference<>(painted(font, transform)));
+        }
+      }
+      countKept(Map.of());
+      int kept = 0;
+      int i = 0;
+      for (AffineTransform transform : TRANSFORMS) {
+        for (Font font : fonts) {
+          FontMetrics metrics = before.get(i++).get();
+          if (metrics != null && metrics == painted(font, transform)) {
+            kept++;
+          }
+        }
+      }
+      System.out.println("kept " + kept + " of " + before.size());
+    }
+
+    private static FontMetrics painted(Font font, AffineTransform transform) {
+      Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
+      try {
+        g.transform(transform);
+        g.setRenderingHint(
+            RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setFont(font);
+        return g.getFontMetrics();
+      } finally {
+        g.dispose();
+      }
     }
 
     private static int countKept(Map<JLabel, WeakReference<FontMetrics>> before) {

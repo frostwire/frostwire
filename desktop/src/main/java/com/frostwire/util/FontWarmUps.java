@@ -200,31 +200,34 @@ public final class FontWarmUps {
     if (componentHint == null) {
       componentHint = RenderingHints.VALUE_TEXT_ANTIALIAS_OFF;
     }
-    Font tableFont = defaults.getFont("Table.font");
     List<FontMetrics> metrics = new ArrayList<>();
     for (AffineTransform transform : transforms) {
       for (Font font : keptFonts(defaults)) {
-        metrics.add(metrics(font, transform, componentHint));
+        // Fractional metrics as components ask for them. A Graphics says off, another cache entry.
+        metrics.add(
+            metrics(
+                font, transform, componentHint, RenderingHints.VALUE_FRACTIONALMETRICS_DEFAULT));
       }
-      if (tableFont != null) {
-        // Renderers that measure with the table's Graphics, see grayscaleTextHints.
-        metrics.add(metrics(tableFont, transform, RenderingHints.VALUE_TEXT_ANTIALIAS_ON));
+      for (Font font : grayscaleFonts(defaults)) {
+        metrics.add(
+            metrics(
+                font,
+                transform,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_ON,
+                RenderingHints.VALUE_FRACTIONALMETRICS_OFF));
       }
     }
     keptMetrics = List.copyOf(metrics);
   }
 
-  /**
-   * The JDK's shared metrics for this font, transform and hint. Fractional metrics must be the
-   * explicit default, as components ask for: a new Graphics says off, which is another cache entry.
-   */
-  private static FontMetrics metrics(Font font, AffineTransform transform, Object textHint) {
+  /** The JDK's shared metrics for this font, transform and hints. */
+  private static FontMetrics metrics(
+      Font font, AffineTransform transform, Object textHint, Object fractionalHint) {
     Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
     try {
       g.transform(transform);
       g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, textHint);
-      g.setRenderingHint(
-          RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_DEFAULT);
+      g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, fractionalHint);
       return g.getFontMetrics(font);
     } finally {
       g.dispose();
@@ -250,6 +253,38 @@ public final class FontWarmUps {
       fonts.add(label.deriveFont(Math.max(9f, size - 1f)));
       fonts.add(label.deriveFont(Math.max(9f, size - 2f)));
       fonts.add(label.deriveFont(Font.BOLD, Math.max(9f, size - 2f)));
+    }
+    Font suggestions = suggestionFont(defaults, OSUtils.isWindows());
+    fonts.add(suggestions);
+    fonts.add(suggestions.deriveFont(Font.BOLD));
+    return fonts;
+  }
+
+  /**
+   * The fonts painted with grayscale antialiasing whatever the desktop's hint, so with ClearType
+   * their letters are not the ones {@link #keptFonts} holds: table cells ({@link
+   * #grayscaleTextHints}), the transfer status badges, the speed graph's small text and the I2P
+   * badge (Icebase #6be0f5142bab).
+   */
+  static Set<Font> grayscaleFonts(UIDefaults defaults) {
+    Set<Font> fonts = new LinkedHashSet<>();
+    Font table = defaults.getFont("Table.font");
+    if (table != null) {
+      fonts.add(table);
+    }
+    // A status badge has no font of its own: it paints with its panel's.
+    Font panel = defaults.getFont("Panel.font");
+    if (panel != null) {
+      fonts.add(panel);
+    }
+    Font label = defaults.getFont("Label.font");
+    if (label != null) {
+      fonts.add(label);
+      fonts.add(label.deriveFont(Math.max(9f, label.getSize2D() - 2f)));
+    }
+    Font button = defaults.getFont("Button.font");
+    if (button != null) {
+      fonts.add(button.deriveFont(Font.BOLD, Math.max(9f, button.getSize2D() - 2f)));
     }
     return fonts;
   }
