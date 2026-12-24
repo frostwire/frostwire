@@ -5,6 +5,7 @@ FrostWire 7.2.2 UNRELEASED
    - fix:search: when FrostWire starts without a connection, TPB and Bitsearch look for a working address again by themselves instead of staying without results until the next restart
    - fix:FrostWire starts even if a saved language or region is invalid. It keeps the valid part of the setting or falls back to English
    - fix:Changing a torrent's network mode no longer, now and then, brings it back without its file list and at 0% (for good while it is paused), or leaves the mode unchanged
+   - fix:Changing a torrent's network mode right after it downloads no longer loses some or all of its progress on Windows
    - update:jlibtorrent 2.1.3.5 brings libtorrent's latest security hardening (SSL torrents, SOCKS5, UDP trackers, DHT), looks up I2P peers only when connecting, and fixes hybrid torrents that failed after a piece failed twice
    - fix:The connections between FrostWire peers that carry searches can no longer be cut or blocked by other machines on the network, and messages survive when a peer restarts or changes address
    - update:Netty 4.2.22 (security fixes)
