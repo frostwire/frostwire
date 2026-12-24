@@ -1816,6 +1816,8 @@ class JdkWarmUpTest {
     assertTrue(
         fonts.stream().anyMatch(f -> f.getStyle() == Font.BOLD && f.getSize() == 10),
         fonts::toString);
+    // The tab buttons paint in 12 pt now, which no step loaded (Icebase #55eda4fe93bd, #1733).
+    assertTrue(fonts.contains(PlatformFonts.sansSerif(Font.BOLD, 12)), fonts::toString);
     assertTrue(
         warmUpSource().replaceAll("\\s+", "").contains("(Fontfont:mainWindowPlatformFonts())"),
         "not rasterized by warmUp");
