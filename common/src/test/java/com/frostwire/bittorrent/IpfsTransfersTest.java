@@ -643,26 +643,68 @@ class IpfsTransfersTest {
     assertEquals(before, savedSeedsOf(dl));
   }
 
+  /** A torrent with the gateway in place of its public seed, which can't be added for a while. */
+  private BTDownload refusing(FakeTorrentHandle handle, int times) {
+    handle.hash = local.engine.canonicalInfoHash(new TorrentInfo(handle.metadata.swigParams()));
+    handle.status.setSave_path(dir.toString());
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    local.engine.keepOriginalWebSeeds(dl.getTorrentHandle(), List.of(PUBLIC, MIRROR));
+    handle.webSeeds.addAll(List.of(MIRROR, localSeed()));
+    handle.refusedWebSeeds = times;
+    return dl;
+  }
+
   @Test
-  void aWebSeedLibtorrentDidNotTakeIsAddedAgainWhileTheOptionsAreTheSame() throws Exception {
+  void aWebSeedLibtorrentRefusesIsTriedUntilItTakesItAndNobodyWaitsForIt() throws Exception {
+    transfers.changePauseMs = 100;
+    FakeTorrentHandle resolving = new FakeTorrentHandle(album("resolving", PUBLIC, MIRROR));
+    FakeTorrentHandle other = new FakeTorrentHandle(album("other", PUBLIC, MIRROR));
+    transfers.updateWebSeeds(refusing(resolving, 15));
+    updateNow(refusing(other, 0));
+
+    assertEquals(List.of(MIRROR, PUBLIC), other.webSeeds);
+    assertTrue(resolving.refusedWebSeeds > 6, "nobody waits for the first one");
+    assertEquals(List.of(MIRROR), resolving.webSeeds, "the gateway left at once");
+    await(() -> resolving.webSeeds.equals(List.of(MIRROR, PUBLIC)), "it was taken in the end");
+  }
+
+  @Test
+  void aWebSeedIsNoLongerTriedOnceTheOptionsChangeOrTheTorrentGoes() throws Exception {
     transfers.changePauseMs = 1;
-    for (boolean changed : new boolean[] {false, true}) {
-      FakeTorrentHandle handle = new FakeTorrentHandle(album("refused" + changed, PUBLIC, MIRROR));
-      handle.hash = local.engine.canonicalInfoHash(new TorrentInfo(handle.metadata.swigParams()));
-      handle.status.setSave_path(dir.toString());
-      BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
-      local.engine.keepOriginalWebSeeds(dl.getTorrentHandle(), List.of(PUBLIC, MIRROR));
-      handle.webSeeds.addAll(List.of(MIRROR, localSeed()));
-      handle.refusedWebSeeds = 3;
-      if (changed) {
-        handle.onRefusedWebSeed = () -> settings.gateway = node.address();
-      }
+    FakeTorrentHandle changed = new FakeTorrentHandle(album("changed", PUBLIC, MIRROR));
+    changed.onRefusedWebSeed = () -> settings.gateway = node.address();
+    updateNow(refusing(changed, 3));
+    settle();
+    assertEquals(2, changed.refusedWebSeeds);
 
-      updateNow(dl);
+    settings.gateway = null;
+    FakeTorrentHandle gone = new FakeTorrentHandle(album("gone", PUBLIC, MIRROR));
+    gone.onRefusedWebSeed = () -> gone.valid = false;
+    updateNow(refusing(gone, 3));
+    settle();
+    assertEquals(2, gone.refusedWebSeeds);
+  }
 
-      assertEquals(changed ? List.of(MIRROR) : List.of(MIRROR, PUBLIC), handle.webSeeds);
-      assertEquals(changed ? 2 : 0, handle.refusedWebSeeds);
-    }
+  @Test
+  void aNewUpdateTakesThePlaceOfOneThatIsNotDone() throws Exception {
+    transfers.changePauseMs = 100;
+    FakeTorrentHandle handle = new FakeTorrentHandle(album("twice", PUBLIC, MIRROR));
+    BTDownload dl = refusing(handle, 2);
+    updateNow(dl);
+    updateNow(dl);
+    assertEquals(0, handle.refusedWebSeeds);
+    updateNow(dl);
+    assertEquals(List.of(MIRROR, PUBLIC), handle.webSeeds);
+    handle.webSeeds.remove(PUBLIC);
+    Thread.sleep(500);
+    transfers.awaitWebSeeds();
+    assertEquals(List.of(MIRROR), handle.webSeeds, "no old try is left");
+  }
+
+  /** Enough time for a try more, if there is one. */
+  private void settle() throws Exception {
+    Thread.sleep(300);
+    transfers.awaitWebSeeds();
   }
 
   @Test

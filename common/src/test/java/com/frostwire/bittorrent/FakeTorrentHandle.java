@@ -27,6 +27,7 @@ import com.frostwire.jlibtorrent.swig.torrent_info;
 import com.frostwire.jlibtorrent.swig.torrent_status;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -192,10 +193,10 @@ final class FakeTorrentHandle extends torrent_handle {
   }
 
   /** The web seeds, and how many of the next additions libtorrent forgets. */
-  final List<String> webSeeds = new ArrayList<>();
+  final List<String> webSeeds = new CopyOnWriteArrayList<>();
 
-  int refusedWebSeeds;
-  Runnable onRefusedWebSeed = () -> {};
+  volatile int refusedWebSeeds;
+  volatile Runnable onRefusedWebSeed = () -> {};
 
   @Override
   public add_torrent_params get_resume_data() {

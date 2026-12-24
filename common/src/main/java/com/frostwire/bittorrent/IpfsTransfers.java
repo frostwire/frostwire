@@ -33,12 +33,14 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -63,9 +65,6 @@ public final class IpfsTransfers {
   /** The extra that says what was added and to which node, so nothing is added twice by itself. */
   private static final String ADDED_FILES_EXTRA = "ipfs_added";
 
-  /** How often a change of web seeds is tried: libtorrent refuses some for a moment. */
-  private static final int CHANGE_TRIES = 10;
-
   private static final Pattern I2P_URL =
       Pattern.compile("[^/]*//[^/?#]*\\.i2p([:/?#]|$)", Pattern.CASE_INSENSITIVE);
 
@@ -89,12 +88,15 @@ public final class IpfsTransfers {
   private final Policy policy;
 
   // An upload can take hours, so web seeds don't wait behind it.
-  private final ExecutorService seedsQueue =
-      ExecutorsHelper.newFixedSizeUnboundedThreadPool(1, "ipfs-web-seeds");
+  private final ScheduledExecutorService seedsQueue =
+      ExecutorsHelper.newScheduledThreadPool(1, "ipfs-web-seeds");
   private final ExecutorService addQueue =
       ExecutorsHelper.newFixedSizeUnboundedThreadPool(1, "ipfs-add");
 
-  /** The pause between two tries; tests make it short. */
+  /** What libtorrent did not change yet, by transfer. Only the web seeds' thread uses it. */
+  private final Map<BTDownload, IpfsWebSeeds.Change> unfinished = new HashMap<>();
+
+  /** The pause before a change of web seeds is tried again; tests make it short. */
   volatile long changePauseMs = 1_000;
 
   /**
@@ -127,14 +129,7 @@ public final class IpfsTransfers {
    * @param dl a transfer that was added, or whose settings changed
    */
   public void updateWebSeeds(BTDownload dl) {
-    seedsQueue.execute(
-        () -> {
-          try {
-            applyWebSeeds(dl);
-          } catch (Throwable t) {
-            LOG.warn("Could not update the IPFS web seeds of a transfer: " + kind(t));
-          }
-        });
+    onSeedsQueue(0, () -> applyWebSeeds(dl));
   }
 
   /**
@@ -197,7 +192,21 @@ public final class IpfsTransfers {
     seedsQueue.submit(() -> {}).get();
   }
 
-  private void applyWebSeeds(BTDownload dl) throws InterruptedException {
+  private void onSeedsQueue(long delayMs, Runnable work) {
+    seedsQueue.schedule(
+        () -> {
+          try {
+            work.run();
+          } catch (Throwable t) {
+            LOG.warn("Could not update the IPFS web seeds of a transfer: " + kind(t));
+          }
+        },
+        delayMs,
+        TimeUnit.MILLISECONDS);
+  }
+
+  private void applyWebSeeds(BTDownload dl) {
+    unfinished.remove(dl);
     TorrentHandle th = dl.getTorrentHandle();
     TorrentInfo ti = th.isValid() ? th.torrentFile() : null;
     if (ti == null) {
@@ -245,37 +254,45 @@ public final class IpfsTransfers {
     change(dl, change, original, allowed);
   }
 
-  /**
-   * Makes a change and looks whether libtorrent did it: a web seed it is looking up in the DNS
-   * can't be added again until it is done with it.
-   */
   private void change(
-      BTDownload dl, IpfsWebSeeds.Change change, List<String> original, BooleanSupplier allowed)
-      throws InterruptedException {
+      BTDownload dl, IpfsWebSeeds.Change change, List<String> original, BooleanSupplier allowed) {
     if (change.isEmpty()) {
       return;
-    }
-    TorrentHandle th = dl.getTorrentHandle();
-    dl.engine().keepOriginalWebSeeds(th, original);
-    IpfsWebSeeds.Change left = change;
-    for (int i = 0; i < CHANGE_TRIES && !left.isEmpty(); i++) {
-      if (i > 0) {
-        Thread.sleep(changePauseMs);
-        if (!allowed.getAsBoolean()) {
-          break;
-        }
-      }
-      left.remove().forEach(th::removeUrlSeed);
-      left.add().forEach(th::addUrlSeed);
-      left = change.left(webSeeds(th));
     }
     LOG.info(
         "IPFS web seeds: "
             + change.add().size()
             + " to add, "
             + change.remove().size()
-            + " to remove, not done: "
-            + (left.add().size() + left.remove().size()));
+            + " to remove");
+    dl.engine().keepOriginalWebSeeds(dl.getTorrentHandle(), original);
+    tryChange(dl, change, allowed);
+  }
+
+  /**
+   * Makes a change and looks whether libtorrent did it: a web seed it is looking up in the DNS
+   * can't be added again until it is done with it. What is left is tried later, while it is still
+   * allowed, without keeping other transfers waiting.
+   */
+  private void tryChange(BTDownload dl, IpfsWebSeeds.Change change, BooleanSupplier allowed) {
+    TorrentHandle th = dl.getTorrentHandle();
+    change.remove().forEach(th::removeUrlSeed);
+    change.add().forEach(th::addUrlSeed);
+    IpfsWebSeeds.Change left = change.left(webSeeds(th));
+    if (left.isEmpty()) {
+      return;
+    }
+    unfinished.put(dl, left);
+    onSeedsQueue(
+        changePauseMs,
+        () -> {
+          // Nothing is left of it when the transfer was updated again meanwhile
+          if (unfinished.remove(dl, left)
+              && dl.getTorrentHandle().isValid()
+              && allowed.getAsBoolean()) {
+            tryChange(dl, left, allowed);
+          }
+        });
   }
 
   /**
