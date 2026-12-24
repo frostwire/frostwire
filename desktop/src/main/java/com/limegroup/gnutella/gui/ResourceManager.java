@@ -267,11 +267,11 @@ public final class ResourceManager {
    * Loads {@link #TRAY_THEME_IMAGES}, {@link #ANIMATED_THEME_IMAGES}, {@link
    * #STATUS_BAR_THEME_IMAGES}, {@link #SEARCH_SOURCE_THEME_IMAGES}, {@link
    * #SEARCH_RESULT_ROW_THEME_IMAGES}, {@link #SEARCH_TAB_THEME_IMAGES}, {@link
-   * #LIBRARY_TABLE_THEME_IMAGES}, {@link #LIBRARY_TREE_THEME_IMAGES} and the theme images behind
-   * the status bar buttons, {@link #SEARCH_BUTTON_ICONS}, {@link #LIBRARY_BUTTON_ICONS} and {@link
-   * #TRANSFER_BUTTON_ICONS} into the theme-image cache. Call it off the EDT, at startup before the
-   * main window is built, so the EDT finds them cached. Only this synchronized cache is filled; the
-   * button icon cache stays EDT-only.
+   * #LIBRARY_TABLE_THEME_IMAGES}, {@link #LIBRARY_TREE_THEME_IMAGES}, the Transfers seeding icon
+   * and the theme images behind the status bar buttons, {@link #SEARCH_BUTTON_ICONS}, {@link
+   * #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS} into the theme-image cache. Call it
+   * off the EDT, at startup before the main window is built, so the EDT finds them cached. Only
+   * this synchronized cache is filled; the button icon cache stays EDT-only.
    */
   static void preloadStartupThemeImages() {
     for (List<String> names :
@@ -283,7 +283,8 @@ public final class ResourceManager {
             SEARCH_RESULT_ROW_THEME_IMAGES,
             SEARCH_TAB_THEME_IMAGES,
             LIBRARY_TABLE_THEME_IMAGES,
-            LIBRARY_TREE_THEME_IMAGES)) {
+            LIBRARY_TREE_THEME_IMAGES,
+            List.of("transfers_seeding_over"))) {
       for (String name : names) {
         try {
           getThemeImage(name);
