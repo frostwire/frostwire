@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import com.frostwire.gui.bittorrent.TransferDetailFilesActionsRenderer;
 import com.limegroup.gnutella.gui.tables.LimeJTable;
+import com.limegroup.gnutella.gui.tables.TableSettings;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +22,12 @@ import org.junit.jupiter.api.Test;
 class TransferDetailFilesRendererTest {
 
   private static final class FilesTable extends TransferDetailFilesTableMediator {
+    // Settings are unique in a JVM, and another test may have built this table in it.
+    @Override
+    protected void buildSettings() {
+      SETTINGS = new TableSettings("TRANSFER_DETAIL_FILES_RENDERER_TEST");
+    }
+
     LimeJTable table() {
       return TABLE;
     }
