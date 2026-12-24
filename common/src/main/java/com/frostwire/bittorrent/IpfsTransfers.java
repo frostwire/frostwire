@@ -129,6 +129,7 @@ public final class IpfsTransfers {
    * @param dl a transfer that was added, or whose settings changed
    */
   public void updateWebSeeds(BTDownload dl) {
+    dl.afterReAdd = () -> updateWebSeeds(dl);
     onSeedsQueue(0, () -> applyWebSeeds(dl));
   }
 
@@ -265,7 +266,7 @@ public final class IpfsTransfers {
             + " to add, "
             + change.remove().size()
             + " to remove");
-    dl.engine().keepOriginalWebSeeds(dl.getTorrentHandle(), original);
+    dl.engine().keepOriginalWebSeeds(dl.getTorrentHandle(), original, change.add());
     tryChange(dl, change, allowed);
   }
 

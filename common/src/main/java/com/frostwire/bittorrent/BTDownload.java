@@ -21,7 +21,6 @@ package com.frostwire.bittorrent;
 import com.frostwire.concurrent.concurrent.ExecutorsHelper;
 import com.frostwire.jlibtorrent.*;
 import com.frostwire.jlibtorrent.alerts.*;
-import com.frostwire.jlibtorrent.swig.add_torrent_params;
 import com.frostwire.jlibtorrent.swig.entry;
 import com.frostwire.jlibtorrent.swig.string_entry_map;
 import com.frostwire.jlibtorrent.swig.string_vector;
@@ -87,6 +86,12 @@ public final class BTDownload implements BittorrentDownload {
 
   /** The torrent's canonical hash, read once: a removed torrent's handle cannot give it. */
   private final String canonicalHash;
+
+  /**
+   * Runs when the engine added the torrent again for its network mode, with its own web seeds and
+   * not the ones {@link IpfsTransfers} gave it.
+   */
+  volatile Runnable afterReAdd = () -> {};
 
   private final File savePath;
   private final Date created;
@@ -1061,18 +1066,26 @@ public final class BTDownload implements BittorrentDownload {
   }
 
   /**
-   * Returns the torrent's magnet link as libtorrent makes it, with the web seeds it had before
-   * {@link IpfsTransfers} changed them: never the user's IPFS gateway. Reads from libtorrent.
+   * Returns the torrent's magnet link as libtorrent makes it, with {@link BTEngine#ownWebSeeds}:
+   * never the user's IPFS gateway. Reads from libtorrent.
    */
   @Override
   public String magnetUri() {
     String magnet = th.makeMagnetUri();
-    List<String> original = engine.originalWebSeeds(th);
-    if (magnet == null || original == null) {
+    if (magnet == null || magnet.isEmpty() || !engine.webSeedsWereChanged()) {
+      return magnet;
+    }
+    List<String> webSeeds =
+        magnet.contains("&ws=")
+            ? Vectors.string_vector2list(
+                AddTorrentParams.parseMagnetUri(magnet).swig().get_url_seeds())
+            : List.of();
+    List<String> own = engine.ownWebSeeds(engine.canonicalInfoHash(th), webSeeds);
+    if (own.equals(webSeeds)) {
       return magnet;
     }
     StringBuilder uri = new StringBuilder(magnet.replaceAll("&ws=[^&]*", ""));
-    for (String url : original) {
+    for (String url : own) {
       uri.append("&ws=").append(UrlUtils.encode(url));
     }
     return uri.toString();
@@ -1316,11 +1329,7 @@ public final class BTDownload implements BittorrentDownload {
           return;
         }
         File file = engine.resumeDataFile(infoHash);
-        entry e = add_torrent_params.write_resume_data(alert.swig().getParams());
-        List<String> original = engine.originalWebSeeds(th);
-        if (original != null) {
-          e.dict().put("url-list", Entry.fromList(original).swig());
-        }
+        entry e = engine.resumeData(infoHash, alert.swig().getParams());
         Map<String, String> extraSnapshot;
         synchronized (extra) {
           extraSnapshot = new HashMap<>(extra);

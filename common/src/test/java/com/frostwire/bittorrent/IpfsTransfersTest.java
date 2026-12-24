@@ -626,21 +626,44 @@ class IpfsTransfersTest {
   }
 
   @Test
-  void aTorrentAddedAgainForItsNetworkStillKnowsItsWebSeeds() throws Exception {
+  void aTorrentAddedAgainForItsNetworkIsLookedAtAgain() throws Exception {
     onlyProbes = true;
     settings.gateway = node.address();
     settings.onlyLocal = true;
     BTDownload dl = download(album("readded", PUBLIC, MIRROR), null);
     Set<String> before = savedSeedsOf(dl);
     updateNow(dl);
-    assertTrue(dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
-    await(
-        () -> dl.getTorrentHandle().peerNetworks() == PeerNetworks.I2P_ONLY && dl.isPaused(),
-        "added again");
+    changeMode(dl, TorrentNetworkMode.I2P_ONLY, PeerNetworks.I2P_ONLY);
 
+    await(() -> before.equals(savedSeedsOf(dl)), "the gateway left");
     assertEquals(before, writtenSeeds(dl));
+
+    changeMode(dl, TorrentNetworkMode.MIXED, PeerNetworks.AUTO);
+    await(() -> seedsOf(dl).equals(Set.of(localSeed(), bare(MIRROR))), "the gateway is back");
+  }
+
+  @Test
+  void aTorrentIsAddedAgainWithItsOriginalWebSeeds() throws Exception {
+    onlyProbes = true;
+    settings.gateway = node.address();
+    settings.onlyLocal = true;
+    BTDownload dl = download(album("snapshot", PUBLIC, MIRROR), null);
+    Set<String> before = savedSeedsOf(dl);
     updateNow(dl);
+    assertEquals(Set.of(localSeed(), bare(MIRROR)), seedsOf(dl));
+
+    settings.allowed = false; // so nothing is changed after it was added again
+    changeMode(dl, TorrentNetworkMode.CLEARNET_ONLY, PeerNetworks.CLEARNET_ONLY);
+
     assertEquals(before, savedSeedsOf(dl));
+  }
+
+  private static void changeMode(BTDownload dl, TorrentNetworkMode mode, PeerNetworks networks) {
+    TorrentHandle old = dl.getTorrentHandle();
+    assertTrue(dl.setNetworkMode(mode));
+    await(
+        () -> dl.getTorrentHandle() != old && dl.getTorrentHandle().peerNetworks() == networks,
+        "added again");
   }
 
   /** A torrent with the gateway in place of its public seed, which can't be added for a while. */
@@ -648,7 +671,8 @@ class IpfsTransfersTest {
     handle.hash = local.engine.canonicalInfoHash(new TorrentInfo(handle.metadata.swigParams()));
     handle.status.setSave_path(dir.toString());
     BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
-    local.engine.keepOriginalWebSeeds(dl.getTorrentHandle(), List.of(PUBLIC, MIRROR));
+    local.engine.keepOriginalWebSeeds(
+        dl.getTorrentHandle(), List.of(PUBLIC, MIRROR), List.of(localSeed()));
     handle.webSeeds.addAll(List.of(MIRROR, localSeed()));
     handle.refusedWebSeeds = times;
     return dl;
@@ -723,6 +747,9 @@ class IpfsTransfersTest {
       TorrentHandle th = dl.getTorrentHandle();
       await(() -> !cdn.requests.isEmpty(), "libtorrent has a web seed that isn't the torrent's");
       updateNow(dl);
+      BTDownload changed = download(album("changedone", PUBLIC), null);
+      updateNow(changed);
+      assertTrue(seedsOf(changed).contains(localSeed()));
 
       assertEquals(th.makeMagnetUri(), dl.magnetUri());
       Path saved = local.engine.resumeTorrentFile(local.engine.canonicalInfoHash(th)).toPath();
@@ -735,20 +762,55 @@ class IpfsTransfersTest {
   }
 
   @Test
-  void aMagnetWithEitherHashOfAHybridTorrentGetsTheOriginalWebSeeds() throws Exception {
+  void aMagnetWithAWrongHashNextToTheRightOneDoesNotGetTheGateway() throws Exception {
     onlyProbes = true;
     settings.gateway = node.address();
     settings.onlyLocal = true;
-    TorrentInfo ti = album("hybrid", PUBLIC);
+    TorrentInfo ti = album("mixedup", PUBLIC);
     BTDownload dl = download(ti, null);
     updateNow(dl);
     assertEquals(Set.of(localSeed()), seedsOf(dl));
-    for (String hash :
-        List.of("btih:" + ti.infoHashV1().toHex(), "btmh:1220" + ti.infoHashV2().toHex())) {
+
+    String right = "xt=urn:btmh:1220" + ti.infoHashV2().toHex();
+    for (String hashes : List.of(right, "xt=urn:btih:" + "ab".repeat(20) + "&" + right)) {
       byte[] fetched =
-          local.engine.fetchMagnet("magnet:?xt=urn:" + hash, 10, dir.resolve("tmp").toFile());
+          local.engine.fetchMagnet("magnet:?" + hashes, 10, dir.resolve("tmp").toFile());
       assertNotLeaked(fetched);
-      assertTrue(new String(fetched, StandardCharsets.ISO_8859_1).contains(PUBLIC), hash);
+      assertTrue(new String(fetched, StandardCharsets.ISO_8859_1).contains(PUBLIC), hashes);
+    }
+  }
+
+  @Test
+  void aTorrentTheEngineForgotIsNotExportedWithTheGateway() throws Exception {
+    onlyProbes = true;
+    settings.gateway = node.address();
+    TorrentInfo ti = album("forgotten", PUBLIC, MIRROR);
+    BTDownload dl = download(ti, null);
+    Set<String> before = savedSeedsOf(dl);
+    updateNow(dl);
+    assertEquals(Set.of(localSeed(), PUBLIC, bare(MIRROR)), seedsOf(dl));
+    TorrentHandle th = dl.getTorrentHandle();
+    String hash = local.engine.canonicalInfoHash(ti);
+
+    // What a removal does between libtorrent's answer and the question for the originals
+    local.engine.untrackDownload(hash, dl);
+    local.events.updated.forEach(same -> local.engine.untrackDownload(hash, same));
+    local.events.finished.forEach(same -> local.engine.untrackDownload(hash, same));
+    assertNull(local.engine.originalWebSeeds(th));
+
+    assertEquals(before, savedOriginal(dl.magnetUri()));
+    assertNotLeaked(dl.magnetUri().getBytes(StandardCharsets.UTF_8));
+    assertNotLeaked(UrlUtils.decode(dl.magnetUri()).getBytes(StandardCharsets.UTF_8));
+    assertEquals(before, writtenSeeds(dl));
+    Path saved = local.engine.resumeTorrentFile(hash).toPath();
+    Files.delete(saved);
+    local.engine.ensureResumeTorrentFile(th);
+    byte[] fetched =
+        local.engine.fetchMagnet(
+            "magnet:?xt=urn:btmh:1220" + ti.infoHashV2().toHex(), 10, dir.resolve("tmp").toFile());
+    for (byte[] copy : List.of(Files.readAllBytes(saved), fetched)) {
+      assertNotLeaked(copy);
+      assertTrue(new String(copy, StandardCharsets.ISO_8859_1).contains(PUBLIC));
     }
   }
 
