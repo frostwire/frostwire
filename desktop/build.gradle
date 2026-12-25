@@ -443,7 +443,7 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.15.0'
     implementation 'com.squareup.okhttp3:okhttp:5.5.1'
     implementation 'com.googlecode.gettext-commons:gettext-commons:0.9.8'
-    implementation 'org.xerial:sqlite-jdbc:3.54.1.0'
+    implementation 'org.xerial:sqlite-jdbc:3.55.0.0'
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
 
     // FrostWire's own embedded I2P router (net.i2p, public domain). The SAM bridge is not on Maven
