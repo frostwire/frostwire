@@ -33,6 +33,7 @@ FrostWire 7.2.2 UNRELEASED
    - fix:Search and Transfers do less work at startup by skipping unused table buttons
    - fix:The Transfers toolbar does less work when you change the selection by keeping button icons in place as buttons become enabled or disabled
    - fix:Stopping the built-in I2P router while it is still starting no longer leaves a failed background thread behind (#1730)
+   - fix:The built-in I2P router accepts all of the servers that help it join the network again: FrostWire was missing the certificates of 8 of the 17, so a first start could waste time on servers it then refused, and renewed certificates now reach existing installs
    - fix:A torrent you resume no longer shows as paused for a moment when its status was being read just then
    - fix:Removing an I2P only torrent while it waits for I2P no longer leaves it marked as held back
    - fix:The update window grows with the screen before it scrolls, opens at the top of the message, keeps the text clear of the scroll bar and no longer draws a frame the text ran past
