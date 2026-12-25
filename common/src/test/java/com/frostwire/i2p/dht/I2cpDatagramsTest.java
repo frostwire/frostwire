@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 
 /** Two real transient destinations and DG1 signatures. Only the router is simulated. */
 class I2cpDatagramsTest {
-  private static final class Router {
+  static final class Router {
     final List<Integer> added = new ArrayList<>();
     final List<Integer> removed = new ArrayList<>();
     final I2PSession session;
@@ -37,6 +37,11 @@ class I2cpDatagramsTest {
     int from;
     int to;
     int discarded;
+    int sent;
+    int connected;
+    int destroyed;
+    I2cpDatagrams listener;
+    Runnable onRemove = () -> {};
     Runnable onLookup = () -> {};
 
     Router() throws Exception {
@@ -53,10 +58,18 @@ class I2cpDatagramsTest {
                   (proxy, method, args) -> {
                     switch (method.getName()) {
                       case "addMuxedSessionListener":
+                        listener = (I2cpDatagrams) args[0];
                         added.add((Integer) args[2]);
                         return null;
                       case "removeListener":
                         removed.add((Integer) args[1]);
+                        onRemove.run();
+                        return null;
+                      case "connect":
+                        connected++;
+                        return null;
+                      case "destroySession":
+                        destroyed++;
                         return null;
                       case "isClosed":
                         return false;
@@ -70,6 +83,7 @@ class I2cpDatagramsTest {
                         onLookup.run();
                         return remote.session.getMyDestination();
                       case "sendMessage":
+                        sent++;
                         remote.message = (byte[]) args[1];
                         remote.protocol = (Integer) args[4];
                         remote.from = (Integer) args[5];
@@ -129,6 +143,7 @@ class I2cpDatagramsTest {
       assertFalse(left.active());
     }
     assertEquals(List.of(9000, 9001), a.added);
+    assertEquals(0, a.destroyed);
     assertEquals(a.added, a.removed);
     assertEquals(b.added, b.removed);
   }

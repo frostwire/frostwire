@@ -14,8 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.i2p.FakeSamBridge;
 import com.frostwire.jlibtorrent.SettingsPack;
+import com.frostwire.jlibtorrent.Sha256Hash;
+import com.frostwire.jlibtorrent.TorrentBuilder;
+import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.swig.settings_pack;
+import com.frostwire.jlibtorrent.swig.sha256_hash;
+import com.frostwire.jlibtorrent.swig.torrent_flags_t;
+import com.frostwire.jlibtorrent.swig.torrent_handle;
 import com.frostwire.transfers.TransferState;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -91,6 +97,60 @@ class BTEngineI2pAutoPauseTest {
 
   private String hash(BTDownload dl) {
     return local.engine.canonicalInfoHash(dl.getTorrentHandle());
+  }
+
+  @Test
+  void dhtAllowsBareMagnetUntilPrivateMetadataAndHonorsModeAndShutdown() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    BTEngine.setBuiltinI2pReadiness(() -> true);
+    useBridge(sam.port());
+    await(local.engine::isI2pUsable, "SAM is usable");
+    Path file = dir.resolve("private.mp3");
+    LocalEngine.content(file, 65536, 123);
+    TorrentInfo ti =
+        TorrentInfo.bdecode(
+            new TorrentBuilder().path(file.toFile()).setPrivate(true).generate().entry().bencode());
+    String key = local.engine.canonicalInfoHash(ti);
+    var save = dir.resolve("save").toFile();
+    local.engine.download(ti.makeMagnetUri(), save, new torrent_flags_t());
+    BTDownload magnet = LocalEngine.Events.next(local.events.added, "private.mp3");
+    var lookup = local.engine.i2pDownload(magnet.getTorrentHandle(), key);
+    await(lookup.allowed(), "a bare magnet can use the I2P DHT");
+    assertTrue(lookup.needsPeers().getAsBoolean());
+    local.engine.download(ti, save, null, null);
+    BTDownload full = LocalEngine.Events.next(local.events.added, "private.mp3");
+    await(() -> !LocalEngine.isPaused(full), "the private torrent is running");
+    assertFalse(lookup.allowed().getAsBoolean());
+    assertFalse(local.engine.i2pDownload(full.getTorrentHandle(), key).allowed().getAsBoolean());
+
+    BTDownload mixed = add("mixed-dht", TorrentNetworkMode.MIXED);
+    var publicLookup = local.engine.i2pDownload(mixed.getTorrentHandle(), hash(mixed));
+    await(publicLookup.allowed(), "public torrent is eligible");
+    local.engine.setNetworkMode(hash(mixed), TorrentNetworkMode.CLEARNET_ONLY);
+    assertFalse(publicLookup.allowed().getAsBoolean());
+    BTDownload only = add("only-dht", TorrentNetworkMode.I2P_ONLY);
+    var onlyLookup = local.engine.i2pDownload(only.getTorrentHandle(), hash(only));
+    await(onlyLookup.allowed(), "I2P only is eligible");
+    turnI2pOff();
+    await(() -> !onlyLookup.allowed().getAsBoolean(), "disabled I2P stops a lookup");
+  }
+
+  @Test
+  void dhtConnectsUsingTheDestinationHashOverload() throws Exception {
+    local = LocalEngine.start(dir);
+    var received = new java.util.ArrayList<String>();
+    torrent_handle handle =
+        new torrent_handle(0, false) {
+          @Override
+          public void connect_peer(sha256_hash peer) {
+            received.add(new Sha256Hash(peer).toString());
+          }
+        };
+    byte[] peer = new byte[32];
+    peer[31] = 17;
+    local.engine.i2pDownload(new TorrentHandle(handle), "ab".repeat(20)).connect().accept(peer);
+    assertEquals(java.util.List.of("00".repeat(31) + "11"), received);
   }
 
   @Test

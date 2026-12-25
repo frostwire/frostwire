@@ -141,7 +141,7 @@ public final class BuiltinI2pRouter {
         EngineSettings::apply,
         ConnectionSettings.I2P_BUILTIN_SAM_PORT::getValue,
         runner::trafficBytes,
-        runner::clientTunnelsReady,
+        runner,
         com.frostwire.bittorrent.BTEngine::setBuiltinI2pReadiness);
   }
 

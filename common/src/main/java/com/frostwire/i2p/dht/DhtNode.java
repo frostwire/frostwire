@@ -88,7 +88,15 @@ final class DhtNode {
     return true;
   }
 
-  /** The caller must supply a live check for I2P enabled, opted in and known public. */
+  boolean searching() {
+    return search != null;
+  }
+
+  boolean hasContacts() {
+    return !known.isEmpty();
+  }
+
+  /** Recheck I2P, torrent policy and metadata before each send and result. */
   boolean lookup(byte[] infoHash, BooleanSupplier allowed, Consumer<byte[]> result) {
     if (search != null || known.isEmpty() || !allowed.getAsBoolean()) return false;
     search = new Search(infoHash, allowed, result);

@@ -33,6 +33,7 @@ final class ContactStore {
   }
 
   void save(DhtNode node) throws IOException {
+    Files.createDirectories(file.getParent());
     Path tmp = Files.createTempFile(file.getParent(), "i2p-dht-", ".tmp");
     try {
       Files.write(tmp, node.snapshot());
