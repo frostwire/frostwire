@@ -1372,8 +1372,60 @@ class JdkWarmUpTest {
   }
 
   @Test
+  void splashPreloadsTheClassesFirstUsedInsideRootPaneAndBoxLayout() {
+    for (String name :
+        List.of(
+            "javax.swing.LayoutComparator",
+            "javax.swing.plaf.basic.LazyActionMap",
+            "javax.swing.SizeRequirements")) {
+      assertTrue(JdkWarmUp.splashClassesToInitialize(true).contains(name), name);
+    }
+  }
+
+  @Test
+  void mainWindowHelpersAreReadyBeforeTheEdtBuildsTheMenusAndStatusBar(@TempDir Path dir)
+      throws Exception {
+    String source =
+        Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/Initializer.java"))
+            .replaceAll("\\s+", "");
+    int load = source.indexOf("privatevoidloadUI(){");
+    int helpers = source.indexOf("JdkWarmUp.initializeMainWindowHelpers();", load);
+    int build = source.indexOf("GUIMediator.safeInvokeAndWait(GUIMediator::instance);", load);
+    assertTrue(load >= 0 && helpers > load && helpers < build);
+    List<String> lines = initializationLog(dir, WindowProbe.class);
+    String startup = initializingThread(lines, "com/frostwire/util/JdkWarmUp");
+    for (String name :
+        List.of(
+            "javax/swing/LayoutComparator",
+            "javax/swing/plaf/basic/LazyActionMap",
+            "javax/swing/SizeRequirements",
+            "sun/swing/MenuItemLayoutHelper",
+            "javax/swing/plaf/basic/BasicPopupMenuUI$MenuKeyboardHelper$1",
+            "javax/swing/plaf/basic/BasicGraphicsUtils")) {
+      assertEquals(startup, initializingThread(lines, name), name);
+    }
+  }
+
+  static final class WindowProbe {
+    public static void main(String[] args) {
+      // Run only the synchronous steps. Background warm-up may not reach these classes in time.
+      JdkWarmUp.initializeSplashClasses();
+      JdkWarmUp.initializeMainWindowHelpers();
+    }
+  }
+
+  @Test
   void marlinCacheIsInitializedBeforeBackgroundWorkCanRaceTheFirstPaint(@TempDir Path dir)
       throws Exception {
+    List<String> lines = initializationLog(dir, MarlinProbe.class);
+    String startup = initializingThread(lines, "com/frostwire/util/JdkWarmUp");
+    assertEquals(startup, initializingThread(lines, "sun/java2d/marlin/MarlinCache"));
+    assertEquals(
+        startup,
+        initializingThread(lines, "sun/java2d/marlin/TransformingPathConsumer2D$PathTracer"));
+  }
+
+  private static List<String> initializationLog(Path dir, Class<?> probeClass) throws Exception {
     // Another test may already have painted. Observe actual class initialization in a cold JVM.
     Path output = dir.resolve("startup.txt");
     Process probe =
@@ -1383,16 +1435,14 @@ class JdkWarmUpTest {
                 "-Xlog:class+init=info:stdout:tid",
                 "-cp",
                 System.getProperty("java.class.path"),
-                MarlinProbe.class.getName())
+                probeClass.getName())
             .redirectErrorStream(true)
             .redirectOutput(output.toFile())
             .start();
     try {
       assertTrue(probe.waitFor(30, TimeUnit.SECONDS));
       assertEquals(0, probe.exitValue());
-      List<String> lines = Files.readAllLines(output);
-      String startup = initializingThread(lines, "com/frostwire/util/JdkWarmUp");
-      assertEquals(startup, initializingThread(lines, "sun/java2d/marlin/MarlinCache"));
+      return Files.readAllLines(output);
     } finally {
       probe.destroyForcibly();
     }
@@ -1404,7 +1454,8 @@ class JdkWarmUpTest {
             .filter(s -> s.contains("Initializing '" + name + "'"))
             .findFirst()
             .orElseThrow(() -> new AssertionError("Missing initialization of " + name));
-    return line.substring(0, line.indexOf(']'));
+    // Unified logging pads the thread ID when a wider ID appears during startup.
+    return line.substring(1, line.indexOf(']')).trim();
   }
 
   public static final class MarlinProbe {

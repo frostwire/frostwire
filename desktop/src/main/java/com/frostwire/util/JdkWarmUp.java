@@ -366,6 +366,8 @@ public final class JdkWarmUp {
           // the first (Icebase #2550522ba4dc). On the background warm-up thread a 2-CPU machine
           // hadn't reached it before the splash was built (Icebase #e6bb648dd725).
           "javax.swing.plaf.basic.BasicRootPaneUI",
+          // installKeyboardActions calls this separate class (Icebase #2c6b9ba593be).
+          "javax.swing.plaf.basic.LazyActionMap",
           // With Nimbus the root pane's UI is SynthRootPaneUI, created in SynthLookAndFeel.createUI
           // on the EDT as the splash was built (Icebase #e55c52246999).
           "javax.swing.plaf.synth.SynthRootPaneUI",
@@ -376,6 +378,8 @@ public final class JdkWarmUp {
           // frostwire/frostwire#1563). Both are needed by the splash anyway, so this moves the
           // work off the EDT without adding any before the splash.
           "javax.swing.BoxLayout",
+          // checkRequests allocates the first pair of arrays at pack() (#377ad69f93a7).
+          "javax.swing.SizeRequirements",
           "com.limegroup.gnutella.gui.GUIUtils",
           // The splash's JWindow is the first root pane: its UI asks UIManager for the default
           // focus traversal policy, which creates a LayoutFocusTraversalPolicy and ran
@@ -383,6 +387,8 @@ public final class JdkWarmUp {
           // the system idle (Icebase #1aefbe184b7d, #4961cab0e5c8, frostwire/frostwire#1563).
           // Initializing the subclass initializes its superclass too.
           "javax.swing.LayoutFocusTraversalPolicy",
+          // Its constructor creates this comparator on the first getUI (#5e3026153593).
+          "javax.swing.LayoutComparator",
           // The splash's StatusComponent builds a JProgressBar (its Synth UI, the Basic handler
           // and the range model) and its layout a Box.Filler, on the EDT, with the warm-up not
           // finished on slow machines (Icebase #ff8c88492d2e, #feaa3907753f, #1969053f78dd,
@@ -504,6 +510,19 @@ public final class JdkWarmUp {
    */
   public static void initializeTranslatedExecutorHolders() {
     initializeClasses(TRANSLATED_EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE);
+  }
+
+  /**
+   * Loads the first menu and status bar dependencies off the EDT before building the main window.
+   */
+  public static void initializeMainWindowHelpers() {
+    // The background popup warm-up can still be pending. The keyboard helper's anonymous focus
+    // listener isn't returned by getDeclaredClasses(), and its name can change between JDKs.
+    initializeOptionalClasses(
+        List.of(
+            "sun.swing.MenuItemLayoutHelper", // SynthMenuUI.updateStyle (#60f603280009)
+            "javax.swing.plaf.basic.BasicPopupMenuUI$MenuKeyboardHelper$1", // #22ef0212c651
+            "javax.swing.plaf.basic.BasicGraphicsUtils")); // Indeterminate progress (#ef8db5c0d57c)
   }
 
   /** The classes {@link #initializeSplashClasses} initializes: Windows-only ones too if asked. */
@@ -811,7 +830,11 @@ public final class JdkWarmUp {
       Supplier<String> earlyWindowText, LongConsumer jdkStepsDone, boolean fontSweep) {
     // RendererContext is per thread, but MarlinCache builds a shared off-heap alpha map. Do
     // that on the startup thread before the first progress bar can paint (Icebase #ad5933e8c978).
-    initializeOptionalClasses(List.of("sun.java2d.marlin.MarlinCache"));
+    // Each context also creates a PathTracer on its first antialiased fill (#4a10554f4186).
+    initializeOptionalClasses(
+        List.of(
+            "sun.java2d.marlin.MarlinCache",
+            "sun.java2d.marlin.TransformingPathConsumer2D$PathTracer"));
     // The JDK steps, the app class preload and, unless skipped, the fallback font sweep.
     PROGRESS.start(warmUpThreads(), System.nanoTime());
     Thread warmUp =

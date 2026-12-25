@@ -447,6 +447,7 @@ final class Initializer {
     // SearchMediator's executor, started here and not on the EDT (frostwire/frostwire#1700); it
     // waits for the wizard because its static strings are translated when it is initialized.
     JdkWarmUp.initializeTranslatedExecutorHolders();
+    JdkWarmUp.initializeMainWindowHelpers();
     GUIMediator.safeInvokeAndWait(GUIMediator::instance);
     GUIMediator.setSplashScreenString(I18n.tr("Loading Core Components..."));
   }
