@@ -79,6 +79,21 @@ impl Default for I2pSettings {
     }
 }
 
+/// IceBridge settings.
+///
+/// ```
+/// let s = frostwire::settings::IcebridgeSettings::default();
+/// assert_eq!(s.enabled, None); // never chosen: on
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct IcebridgeSettings {
+    /// Whether the engine runs the IceBridge node (`fw icebridge start` / `stop`). Absent
+    /// while the person never chose, which means on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+}
+
 /// Search settings: which web search engines `fw search` asks. Separate from IceBridge's
 /// distributed search, which has its own settings.
 ///
@@ -220,6 +235,8 @@ pub struct Settings {
     pub i2p: I2pSettings,
     /// Web search engines.
     pub search: SearchSettings,
+    /// The IceBridge node.
+    pub icebridge: IcebridgeSettings,
     /// Send anonymous crash and freeze reports ([`crate::reports`]).
     pub reports: bool,
     /// Ask GitHub once a day whether a newer fw exists ([`crate::update`]). Never installs it.
@@ -245,6 +262,7 @@ impl Default for Settings {
             vpn_required: false,
             i2p: I2pSettings::default(),
             search: SearchSettings::default(),
+            icebridge: IcebridgeSettings::default(),
             reports: true,
             update_check: true,
         }
@@ -268,7 +286,7 @@ pub struct Key {
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 26] = [
+pub const KEYS: [Key; 27] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -390,6 +408,11 @@ pub const KEYS: [Key; 26] = [
         description: "web search engines asked by default: all, or names (apibay,nyaa)",
     },
     Key {
+        name: "icebridge.enabled",
+        kind: "bool",
+        description: "run the IceBridge node, FrostWire's peer-to-peer search (fw icebridge start/stop)",
+    },
+    Key {
         name: "reports",
         kind: "bool",
         description: "send anonymous crash and freeze reports to FrostWire's developers",
@@ -447,6 +470,13 @@ impl Settings {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
             Err(e) => Err(FwError::io(&format!("reading {}", path.display()), &e)),
         }
+        .map(|mut s: Settings| {
+            // Someone who stopped the node of an older fw stays without it.
+            if s.icebridge.enabled.is_none() && crate::icebridge::stopped_before(home) {
+                s.icebridge.enabled = Some(false);
+            }
+            s
+        })
     }
 
     /// Writes `settings.json` into `home` (created when missing).
@@ -506,6 +536,7 @@ impl Settings {
             "i2p.default_network" => json!(self.i2p.default_network),
             "search.web" => json!(self.search.web),
             "search.engines" => json!(self.search.engines),
+            "icebridge.enabled" => json!(self.icebridge.enabled.unwrap_or(true)),
             "reports" => json!(self.reports),
             "update_check" => json!(self.update_check),
             _ => return Err(unknown_key(key)),
@@ -568,6 +599,7 @@ impl Settings {
             }
             "search.web" => self.search.web = parse_bool(value)?,
             "search.engines" => self.search.engines = parse_engines(value)?,
+            "icebridge.enabled" => self.icebridge.enabled = Some(parse_bool(value)?),
             "reports" => self.reports = parse_bool(value)?,
             "update_check" => self.update_check = parse_bool(value)?,
             _ => return Err(unknown_key(key)),
@@ -595,6 +627,10 @@ impl Settings {
         };
         if key == "listen_interfaces" {
             self.listen_interfaces = String::new();
+            return Ok(());
+        }
+        if key == "icebridge.enabled" {
+            self.icebridge.enabled = None;
             return Ok(());
         }
         self.set(key, &text)

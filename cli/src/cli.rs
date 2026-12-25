@@ -786,7 +786,7 @@ pub enum I2pCommand {
 /// `fw icebridge ...`.
 #[derive(Debug, Subcommand)]
 pub enum IcebridgeCommand {
-    /// Enable background distributed search and forwarding (public UDP and DHT by default).
+    /// Run the node, with these options (it already runs by default).
     Start {
         /// Bind only to loopback and skip public discovery.
         #[arg(long)]
@@ -801,7 +801,7 @@ pub enum IcebridgeCommand {
         #[arg(long)]
         peer: Vec<std::net::SocketAddr>,
     },
-    /// Disable the node and clear its published index.
+    /// Turn the node off, also after restarts, and clear its published index.
     Stop,
     /// Show port, peer count and explicitly shared hashes.
     Status,

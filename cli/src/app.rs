@@ -1178,6 +1178,11 @@ fn identity(
 ) -> Result<Done> {
     let path = file.map_or_else(|| home.identity_file(), std::path::Path::to_path_buf);
     let s = if create && !path.exists() {
+        if path == home.identity_file() {
+            // Making an identity is not choosing about the node.
+            home.ensure()?;
+            crate::paths::write_atomic(&crate::icebridge::recorded_file(home), b"", true)?;
+        }
         crate::icebridge::create(&path, bits)?
     } else {
         crate::icebridge::read(&path)?
@@ -1245,6 +1250,15 @@ fn version() -> Result<Done> {
     done("version", &v, human)
 }
 
+/// What the person must be told before the engine sends anything, one line each.
+fn notices(home: &Home) -> Option<String> {
+    let notices: Vec<&str> = [crate::reports::tell(home), crate::icebridge::tell(home)]
+        .into_iter()
+        .flatten()
+        .collect();
+    (!notices.is_empty()).then(|| notices.join("\n"))
+}
+
 fn start(home: &Home, foreground: bool) -> Result<Done> {
     let log_file = home.log_file().display().to_string();
     if let Ok(info) = client::ping(home) {
@@ -1256,13 +1270,17 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
             version: info.version,
             home: home.root().display().to_string(),
             log_file,
-            notice: None,
+            // An engine can be running that never said it.
+            notice: crate::icebridge::tell(home).map(Into::into),
         };
-        let human = format!("the FrostWire engine is already running (pid {})", r.pid);
+        let mut human = format!("the FrostWire engine is already running (pid {})", r.pid);
+        if let Some(notice) = &r.notice {
+            human = format!("{human}\n{notice}");
+        }
         return done("start", &r, human);
     }
     if foreground {
-        if let Some(notice) = crate::reports::tell(home) {
+        if let Some(notice) = notices(home) {
             crate::daemon_log!("{notice}");
         }
         crate::daemon::run(home)?;
@@ -1288,7 +1306,7 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
         version: info.version,
         home: home.root().display().to_string(),
         log_file,
-        notice: crate::reports::tell(home).map(Into::into),
+        notice: notices(home),
     };
     let mut human = format!(
         "{} the FrostWire engine is running (pid {}). Try `fw search <words>` or `fw download <magnet>`.",
@@ -1867,14 +1885,24 @@ fn mesh_command(home: &Home, cmd: &IcebridgeCommand) -> Result<Done> {
         IcebridgeCommand::Unshare { hash } => ("icebridge.unshare", Action::Unshare(hash.clone())),
         IcebridgeCommand::Identity { .. } => return Err(FwError::invalid("use identity")),
     };
-    let r: crate::mesh::Report = client::request_as(home, &Request::Icebridge { action })?;
+    let r: crate::mesh::Report = match client::request_as(home, &Request::Icebridge { action }) {
+        // Turning it off needs no engine.
+        Err(e) if e.code == ErrorCode::DaemonNotRunning && name == "icebridge.stop" => {
+            crate::icebridge::turn_off(home)?;
+            crate::mesh::Report::default()
+        }
+        r => r?,
+    };
     let human = mesh_status(&r);
     done(name, &r, human)
 }
 
 fn mesh_status(r: &crate::mesh::Report) -> String {
     if !r.running {
-        return "IceBridge stopped".into();
+        return match r.waiting {
+            Some(why) if r.enabled => format!("IceBridge is not running: {}", why.label()),
+            _ => "IceBridge stopped".into(),
+        };
     }
     let mut out = format!(
         "IceBridge UDP {} · {} peer{} · {} shared",
@@ -1911,30 +1939,81 @@ fn mesh_status(r: &crate::mesh::Report) -> String {
     out
 }
 
-fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
-    let mesh = if a.engine.is_empty() {
-        crate::mesh::enabled(home)
-    } else {
-        a.engine.iter().any(|n| n.eq_ignore_ascii_case("icebridge"))
+fn ask_mesh(home: &Home, query: &str, a: &SearchArgs) -> Result<Vec<crate::search::SearchResult>> {
+    let action = crate::mesh::Action::Search {
+        query: query.to_string(),
+        limit: a.limit,
+        seconds: a.timeout.min(3),
     };
+    client::request_as(home, &Request::Icebridge { action })
+}
+
+/// The web engines' report with the mesh's answer added.
+fn with_mesh(
+    query: String,
+    web: Result<crate::search::SearchReport>,
+    reply: Result<Vec<crate::search::SearchResult>>,
+    mesh_only: bool,
+    limit: usize,
+) -> Result<crate::search::SearchReport> {
+    use crate::search::{EngineReport, SearchReport};
+    let mut r = match web {
+        Ok(r) => r,
+        Err(e) if reply.is_ok() => SearchReport {
+            query,
+            results: vec![],
+            engines: vec![EngineReport {
+                engine: "web".into(),
+                results: 0,
+                error: Some(e.message),
+            }],
+        },
+        Err(e) => return Err(e),
+    };
+    let (rows, error) = match reply {
+        Ok(rows) => (rows, None),
+        Err(e) if !mesh_only => (vec![], Some(e.message)),
+        Err(e) => return Err(e),
+    };
+    r.engines.push(EngineReport {
+        engine: "icebridge".into(),
+        results: rows.len(),
+        error,
+    });
+    r.results.extend(rows);
+    r.results = crate::search::merge(r.results, limit);
+    Ok(r)
+}
+
+/// Why nothing is searched when there is no web engine and the mesh cannot answer.
+fn web_off(home: &Home) -> Result<FwError> {
+    let (why, fix) = if Settings::load(home)?.search.web {
+        (
+            "none of the engines in `search.engines` is known",
+            "fw settings set search.engines all",
+        )
+    } else {
+        (
+            "web search is off (`search.web`)",
+            "fw settings set search.web on",
+        )
+    };
+    Ok(FwError::new(ErrorCode::Conflict, why).with_hint(format!(
+        "turn it on with `{fix}`, or name engines with --engine"
+    )))
+}
+
+fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
+    // Without --engine, a node started by hand is asked as any engine is; the default node
+    // is asked too, but says nothing while it cannot answer.
+    let on = a.engine.is_empty() && Settings::load(home)?.icebridge.enabled != Some(false);
+    let by_hand = on && crate::mesh::enabled(home);
+    let by_default = on && !by_hand;
+    let mesh = by_hand || a.engine.iter().any(|n| n.eq_ignore_ascii_case("icebridge"));
     let engines = if a.engine.is_empty() {
-        let search = Settings::load(home)?.search;
-        let engines = search.enabled_engines();
-        if engines.is_empty() && !mesh {
-            let (why, fix) = if search.web {
-                (
-                    "none of the engines in `search.engines` is known",
-                    "fw settings set search.engines all",
-                )
-            } else {
-                (
-                    "web search is off (`search.web`)",
-                    "fw settings set search.web on",
-                )
-            };
-            return Err(FwError::new(ErrorCode::Conflict, why).with_hint(format!(
-                "turn it on with `{fix}`, or name engines with --engine"
-            )));
+        let engines = Settings::load(home)?.search.enabled_engines();
+        if engines.is_empty() && !mesh && !by_default {
+            return Err(web_off(home)?);
         }
         engines
     } else {
@@ -1956,49 +2035,28 @@ fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
             .collect::<Result<Vec<_>>>()?
     };
     let query = a.query.join(" ");
-    let web = crate::search::search(
-        &query,
-        &engines,
-        a.limit,
-        Duration::from_secs(a.timeout.max(1)),
-    );
-    let r = if mesh {
-        use crate::search::{EngineReport, SearchReport};
-        let action = crate::mesh::Action::Search {
-            query: query.clone(),
-            limit: a.limit,
-            seconds: a.timeout.min(3),
-        };
-        let reply: Result<Vec<crate::search::SearchResult>> =
-            client::request_as(home, &Request::Icebridge { action });
-        let mut r = match web {
-            Ok(r) => r,
-            Err(e) if reply.is_ok() => SearchReport {
-                query,
-                results: vec![],
-                engines: vec![EngineReport {
-                    engine: "web".into(),
-                    results: 0,
-                    error: Some(e.message),
-                }],
-            },
-            Err(e) => return Err(e),
-        };
-        let (rows, error) = match reply {
-            Ok(rows) => (rows, None),
-            Err(e) if !engines.is_empty() => (vec![], Some(e.message)),
-            Err(e) => return Err(e),
-        };
-        r.engines.push(EngineReport {
-            engine: "icebridge".into(),
-            results: rows.len(),
-            error,
+    // The mesh is asked while the web engines answer, so it adds no time of its own.
+    let (web, reply) = std::thread::scope(|scope| {
+        let asked = (mesh || by_default).then(|| scope.spawn(|| ask_mesh(home, &query, a)));
+        let web = crate::search::search(
+            &query,
+            &engines,
+            a.limit,
+            Duration::from_secs(a.timeout.max(1)),
+        );
+        let reply = asked.map(|t| {
+            t.join()
+                .unwrap_or_else(|_| Err(FwError::internal("the IceBridge search failed")))
         });
-        r.results.extend(rows);
-        r.results = crate::search::merge(r.results, a.limit);
-        r
-    } else {
-        web?
+        (web, reply)
+    });
+    let r = match reply {
+        Some(reply) if mesh || reply.is_ok() => {
+            with_mesh(query, web, reply, engines.is_empty(), a.limit)?
+        }
+        // The default node has nothing to say yet: search as without it.
+        _ if engines.is_empty() => return Err(web_off(home)?),
+        _ => web?,
     };
     let human = render_search(&r, style);
     done("search", &r, human)

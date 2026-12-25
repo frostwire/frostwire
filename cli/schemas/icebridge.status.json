@@ -84,6 +84,23 @@
           "format": "uint64",
           "minimum": 0,
           "default": 0
+        },
+        "enabled": {
+          "description": "Whether the node is wanted (the `icebridge.enabled` setting; on unless chosen off).",
+          "type": "boolean",
+          "default": false
+        },
+        "waiting": {
+          "description": "Why it does not run, while it does not.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Waiting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -136,6 +153,46 @@
         "port",
         "rounds",
         "candidates"
+      ]
+    },
+    "Waiting": {
+      "description": "Why the node does not run.\n\n```\nuse frostwire::icebridge::Waiting;\nassert_eq!(serde_json::to_string(&Waiting::I2pOnly).unwrap(), \"\\\"i2p_only\\\"\");\n```",
+      "oneOf": [
+        {
+          "description": "Turned off (`fw icebridge stop`, or `icebridge.enabled` off).",
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "description": "The person was not told yet; the next `fw start` does.",
+          "type": "string",
+          "const": "notice"
+        },
+        {
+          "description": "New transfers are I2P only, so the node does not start by default.",
+          "type": "string",
+          "const": "i2p_only"
+        },
+        {
+          "description": "VPN-Drop protection is on and no VPN is connected.",
+          "type": "string",
+          "const": "vpn"
+        },
+        {
+          "description": "A build from source starts no public node by itself.",
+          "type": "string",
+          "const": "source_build"
+        },
+        {
+          "description": "It is starting (the first time it mines an identity).",
+          "type": "string",
+          "const": "starting"
+        },
+        {
+          "description": "It could not start; `fw logs` says why. It is tried again.",
+          "type": "string",
+          "const": "failed"
+        }
       ]
     }
   }

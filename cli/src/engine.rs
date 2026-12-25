@@ -2005,6 +2005,20 @@ impl Engine {
         }
     }
 
+    /// Whether VPN-Drop protection holds traffic back right now.
+    ///
+    /// ```no_run
+    /// # fn f(engine: &frostwire::engine::Engine) {
+    /// if engine.vpn_blocked() {
+    ///     println!("waiting for the VPN");
+    /// }
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn vpn_blocked(&self) -> bool {
+        self.vpn_blocked.load(Ordering::SeqCst)
+    }
+
     fn router_sam(&self) -> std::sync::MutexGuard<'_, Option<SocketAddr>> {
         self.router_sam
             .lock()

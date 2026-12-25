@@ -48,7 +48,7 @@ By default payloads go to `~/Downloads/FrostWire` and torrent metadata to `~/Dow
 
 ## Publish and find a listing with IceBridge
 
-With permission, enable the public UDP node on each participating engine. It discovers peers through the Mainline DHT and forwards queries. Peers can see queries, shared names and your endpoint. I2P transfer settings and VPN-Drop do not cover IceBridge.
+The node is on by default and starts with the engine: it discovers peers through the Mainline DHT and forwards queries. Peers can see queries, shared names and the person's IP address and UDP port. It is not covered by I2P; with VPN-Drop protection on it waits for the VPN. `fw icebridge stop` turns it off for good; do that, or turn it back on, only when the person asks. Share only with permission. `data.waiting` in the status says why a node is not running.
 
 ```sh
 fw --json icebridge start
@@ -652,7 +652,7 @@ fw icebridge <COMMAND>
 
 ### `fw icebridge start`
 
-Enable background distributed search and forwarding (public UDP and DHT by default)
+Run the node, with these options (it already runs by default)
 
 ```text
 fw icebridge start [OPTIONS]
@@ -664,7 +664,7 @@ fw icebridge start [OPTIONS]
 
 ### `fw icebridge stop`
 
-Disable the node and clear its published index
+Turn the node off, also after restarts, and clear its published index
 
 ```text
 fw icebridge stop

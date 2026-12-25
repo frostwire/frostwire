@@ -145,18 +145,34 @@ $ echo $?
 
 ## Find a torrent through peers
 
-IceBridge is opt-in. Start the engine and enable the public UDP node on each machine.
+IceBridge, FrostWire's peer-to-peer search, is on by default: `fw start` runs a node, after
+saying so once. To turn it off, for good:
+
+```sh
+fw icebridge stop                       # works without the engine; also: settings set icebridge.enabled off
+```
+
+and to turn it on again, `fw icebridge start`. Someone who turned it off in an earlier fw stays
+off.
 
 ```sh
 fw start
-fw icebridge start
 fw --json icebridge status
 ```
 
-The first start creates an identity if needed. Allow time to find peers via the Mainline DHT.
-Public mode advertises your IP and UDP port and forwards queries. Queries and shared names
-are visible to peers. IceBridge uses its own sockets, separate from BitTorrent's I2P and
-VPN-Drop settings. Use `--local` for a loopback-only node.
+The node announces your IP address and UDP port, forwards other peers' searches, and your
+`fw search` goes to the peers too; they can see queries and shared names. Nothing is shared
+unless you run `fw icebridge share`. IceBridge uses its own sockets, separate from BitTorrent's,
+so I2P does not cover it:
+
+- with VPN-Drop protection on (`vpn_required`) a public node waits for the VPN and stops when it
+  drops;
+- if new transfers are I2P only (`i2p.default_network i2p`) it does not start by default;
+- `fw icebridge start --local` keeps a node on loopback.
+
+A build from a source checkout starts no public node by itself. `fw icebridge status` says why
+a node is not running (`waiting`). The first start makes an identity, which takes a few
+seconds; allow time to find peers through the Mainline DHT.
 
 Run `fw icebridge status` to follow discovery. The DHT port and routing nodes belong
 to IceBridge, separate from the torrent engine shown by `fw status`. A bootstrap
@@ -206,7 +222,8 @@ An I2P-only download refuses HTTP(S) torrent URLs because the HTTP client connec
 outside I2P. If an existing transfer uses another network, change it explicitly with
 `fw network <id> i2p`. Changing modes cannot undo prior public activity.
 
-By default, an enabled node adds IceBridge to configured web engines. Use
+By default a running node adds IceBridge to the configured web engines; while it has no
+peers yet, a search looks as without it. Use
 `fw settings set search.web off` to keep default searches on the mesh. An explicit
 `--engine` overrides defaults. The IceBridge search window is up to three seconds.
 `fw icebridge unshare <full-v1-hash>` withdraws one listing. It cannot recall existing
@@ -227,7 +244,8 @@ settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](d
 | `daemon.log` | the engine's log |
 | `reports/` | crash and freeze reports not sent yet |
 | `transfers/<id>.json`, `<id>.torrent` | transfers, restored at `fw start` |
-| `icebridge.json` | enabled node settings and explicit public listings |
+| `icebridge.json` | options of a node started by hand, and explicit public listings |
+| `icebridge.told`, `icebridge.recorded` | that you were told about the node; that the choice is in the settings |
 | `identity.dat` | the IceBridge identity, same format as FrostWire desktop |
 
 The home is `--home`, else `$FW_HOME`, else `$XDG_CONFIG_HOME/frostwire` (default

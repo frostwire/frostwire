@@ -140,6 +140,12 @@ fw --json download nonsense || echo "failed with $?"
 
 ## IceBridge discovery
 
+The node is on by default (`icebridge.enabled`). `icebridge.*` reports add `enabled` (false once
+turned off) and, while `running` is false, `waiting`: `off`, `notice` (the next `fw start` tells
+the person, then it starts), `i2p_only`, `vpn`, `source_build`, `starting`, `failed`, or `null`
+when the report was made without an engine. The first `start` that lets the default node run
+has the notice in `data.notice`, one line per notice when there are two; show it to the person.
+
 In `icebridge.status`, `data.peers` counts registered IceBridge peers. The optional
 `data.dht` snapshot is null when discovery is disabled. Its UDP `port` differs from the
 IceBridge service port. `phase` describes the current operation. `routing_nodes` counts

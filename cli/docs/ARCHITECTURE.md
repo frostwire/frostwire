@@ -149,8 +149,21 @@ final `watch` envelope.
 
 ## IceBridge
 
-The authenticated daemon API owns `src/mesh.rs`. It loads `icebridge.json` only after
-explicit activation. The node uses the same 20-bit identity format as desktop. A separate
+The daemon owns the node (`src/mesh.rs`), which is on by default. A thread of its own calls
+`Mesh::sync` every half second, so a slow start (the first one mines the identity) or a failed
+bind never delays the torrent engine; a failed start is tried again after a minute.
+`icebridge::Situation` decides whether it may run: not when `icebridge.enabled` is off, not
+before the person was told (`icebridge.told`), not while VPN-Drop protection holds traffic
+(unless loopback only), and not by default when new transfers are I2P only or in a build from
+source (`FW_ICEBRIDGE_BOOTSTRAP` names a loopback DHT for tests). A node started by hand keeps
+its options and shared list in `icebridge.json` and needs none of the default's conditions but
+the VPN. `fw` 0.1 left only `identity.dat` after `icebridge stop`; an identity without
+`icebridge.json` or `icebridge.recorded` is therefore read as turned off.
+
+A DHT round already in flight cannot be cancelled when the node is dropped; its thread ends
+between operations.
+
+The node uses the same 20-bit identity format as desktop. A separate
 DHT socket advertises the UDP port under the peers and relays topics. The service sends
 capabilities and keyword digests, forwards signed searches and answers from the explicit
 index. It never serves raw metainfo or an unrestricted catalog. Requests consume the

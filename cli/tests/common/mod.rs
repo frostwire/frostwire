@@ -32,6 +32,8 @@ impl TestHome {
             ("lsd", "off"),
             ("upnp", "off"),
             ("natpmp", "off"),
+            // No test reaches the public mesh by accident; those about the default reset it.
+            ("icebridge.enabled", "off"),
         ] {
             home.fw(&["settings", "set", k, v]).assert().success();
         }
