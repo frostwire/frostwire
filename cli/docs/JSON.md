@@ -105,6 +105,24 @@ The object behind `transfers`, `show`, `pause`, `resume` and `download.transfer`
 | `save_path` | string | the folder the content goes into |
 | `magnet` | string | |
 | `error` | string | present only when there is one |
+| `network` | string | `mixed`, `i2p` or `clearnet` |
+| `download_limit`, `upload_limit` | integer | the transfer's own rate limits, 0 for none |
+| `stop_reason` | string | present only when a seeding limit paused it: `ratio`, `time` or `no_seed`. Without it a `paused` transfer was paused by a person or for I2P |
+| `sharing` | object | upload, seeding time and the limits that apply, below |
+
+`sharing` holds `uploaded_bytes` (ever, also while downloading), `ratio` (`uploaded_bytes` over
+`total_bytes`, `null` while that is 0), `seeding_seconds`, `ratio_limit` and
+`time_limit_seconds` (`null` for none), `no_seed`, and `published` (made with
+`create-torrent --seed`, which global limits leave alone). The limits are the ones that apply to
+this transfer, after its own choices; a transfer resumed by hand past a limit reports none.
+
+A transfer is complete when its state is `finished` or `seeding`, or when it has a `stop_reason`
+and `progress` is 1. `download --wait` succeeds in all three cases, and so does
+`watch --until-complete`. A `watch` event of a stop is a `state` event to `paused` whose
+`transfer.stop_reason` says why.
+
+The settings `seed_ratio_limit` (a number, 0 for none), `seed_time_limit` (seconds, 0 for none)
+and `seeding` (boolean) give the defaults.
 
 ## Agent recipes
 

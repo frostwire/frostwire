@@ -52,6 +52,7 @@ fn envelopes_have_a_fixed_key_order() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "one of each request")]
 fn the_protocol_round_trips() {
     let reqs = vec![
         Request::Status,
@@ -74,6 +75,11 @@ fn the_protocol_round_trips() {
             only: vec!["*.mkv".into()],
             sequential: true,
             network: Some(frostwire::network::NetworkMode::I2pOnly),
+            seeding: frostwire::seeding::SeedOptions {
+                time: Some(frostwire::seeding::Choice::Set(60)),
+                ..Default::default()
+            },
+            published: true,
         },
         Request::Files { id: "a".into() },
         Request::Prioritize {
@@ -99,6 +105,11 @@ fn the_protocol_round_trips() {
             id: "a".into(),
             download: Some(1),
             upload: None,
+            seeding: frostwire::seeding::SeedOptions {
+                ratio: Some(frostwire::seeding::Choice::Default),
+                no_seed: Some(true),
+                ..Default::default()
+            },
         },
         Request::Network {
             id: "a".into(),

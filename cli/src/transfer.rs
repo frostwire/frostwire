@@ -170,6 +170,12 @@ pub struct Transfer {
     /// Its own upload limit, bytes per second (0: only the global limit).
     #[serde(default)]
     pub upload_limit: u64,
+    /// Why `fw` stopped it from seeding (it is then `paused`), when it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_reason: Option<crate::seeding::StopReason>,
+    /// What it uploaded, how long it seeded and the limits that apply to it.
+    #[serde(default)]
+    pub sharing: crate::seeding::Sharing,
 }
 
 impl Transfer {
@@ -198,7 +204,25 @@ impl Transfer {
             network: crate::network::NetworkMode::Mixed,
             download_limit: 0,
             upload_limit: 0,
+            stop_reason: None,
+            sharing: crate::seeding::Sharing::default(),
         }
+    }
+
+    /// Whether the download is complete: seeding, finished, or complete and then stopped by a
+    /// seeding limit.
+    ///
+    /// ```
+    /// use frostwire::seeding::StopReason;
+    /// use frostwire::transfer::{Transfer, TransferState};
+    /// let mut t = Transfer::example();
+    /// assert!(!t.is_complete());
+    /// (t.state, t.progress, t.stop_reason) = (TransferState::Paused, 1.0, Some(StopReason::NoSeed));
+    /// assert!(t.is_complete());
+    /// ```
+    #[must_use]
+    pub fn is_complete(&self) -> bool {
+        self.state.is_complete() || (self.stop_reason.is_some() && self.progress >= 1.0)
     }
 
     /// The first 8 characters of the id, as the human output shows it.

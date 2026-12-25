@@ -101,6 +101,16 @@ is checked. Every operation is a short libtorrent call.
   the transfer comes back from a snapshot, the `.torrent` or the magnet. Record updates from the
   alert thread and from requests go through one lock, so neither loses the other's edit.
 
+- **Seeding limits** (src/seeding.rs is the pure part, src/engine/sharing.rs applies it):
+  the policy of a transfer is its own choices over the settings. An alert listener stops a
+  transfer on `torrent_finished`, so `--no-seed` stops within the alert dispatch (milliseconds),
+  and the watcher thread calls `seed_tick` every second for the ratio, the time and anything the
+  alert missed. Stopping is a pause as by hand (auto-management off) plus `stop_reason` in the
+  record. The bytes uploaded and the time seeded are kept in the record (written every 15 s
+  while they grow, and on pause, stop and shutdown), because libtorrent's own counters live in
+  fast resume, which a crash loses; the larger of the two is used. A crash can lose up to 15 s
+  of them.
+
 ## Crash and freeze reports
 
 src/reports.rs, on by default (`reports`), sends to Icebase, the server that also takes FrostWire

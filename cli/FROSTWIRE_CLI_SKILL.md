@@ -129,14 +129,17 @@ Download a magnet link, an info hash, a .torrent URL or a .torrent file
 ```text
 fw download [OPTIONS] <SOURCE>
   <SOURCE>  A magnet link, an http(s) URL of a .torrent, a .torrent file, or a bare info hash (40 or 64 hex digits, or 32 base32 characters). A bare hash carries no trackers: its file list and peers come from the DHT, so rare torrents can take a while
-  -d, --dir <DIR>          Save into this folder instead of the `save_dir` setting [alias: --save-dir]
-      --peer <HOST:PORT>   Connect to this peer right away (host:port); repeat for more
-      --paused             Add it paused
-  -w, --wait               Wait until the download finishes, showing progress
-      --timeout <SECONDS>  With --wait: give up after this many seconds (exit status 9)
-      --only <PATTERN>     Download only the files matching this pattern (`*.mkv`, `Season 1/*`); repeat for more. For a magnet it applies when the file list arrives
-      --sequential         Download pieces in order, to play the file while it downloads
-      --network <NETWORK>  The networks it may use: mixed, i2p (only) or clearnet (only). Default: the `i2p.default_network` setting (mixed). I2P only requires a local torrent or magnet, not an HTTP URL
+  -d, --dir <DIR>           Save into this folder instead of the `save_dir` setting [alias: --save-dir]
+      --peer <HOST:PORT>    Connect to this peer right away (host:port); repeat for more
+      --paused              Add it paused
+  -w, --wait                Wait until the download finishes, showing progress
+      --timeout <SECONDS>   With --wait: give up after this many seconds (exit status 9)
+      --only <PATTERN>      Download only the files matching this pattern (`*.mkv`, `Season 1/*`); repeat for more. For a magnet it applies when the file list arrives
+      --sequential          Download pieces in order, to play the file while it downloads
+      --network <NETWORK>   The networks it may use: mixed, i2p (only) or clearnet (only). Default: the `i2p.default_network` setting (mixed). I2P only requires a local torrent or magnet, not an HTTP URL
+      --seed-ratio <RATIO>  Stop seeding at this share ratio, uploaded over wanted size (1.5, unlimited). Default: the `seed_ratio_limit` setting
+      --seed-time <TIME>    Stop after seeding this long (30m, 12h, 7d, unlimited). Default: the `seed_time_limit` setting
+      --no-seed             Do not seed: stop as soon as the download is complete. Pieces are still uploaded to peers while it downloads, as BitTorrent does
 ```
 
 ### `fw transfers` · `ls`
@@ -230,13 +233,18 @@ fw trackers [OPTIONS] <ID>
 
 ### `fw limit`
 
-Set a transfer's own speed limits (kept across restarts)
+Set a transfer's own speed and seeding limits (kept across restarts)
 
 ```text
-fw limit <--down <RATE>|--up <RATE>> <ID>
+fw limit <--down <RATE>|--up <RATE>|--seed-ratio <RATIO>|--seed-time <TIME>|--no-seed|--seed|--seed-defaults> <ID>
   <ID>  The transfer id, or a unique prefix of 4+ characters
-      --down <RATE>  Download limit (500K, 2M, unlimited)
-      --up <RATE>    Upload limit (500K, 2M, unlimited)
+      --down <RATE>         Download limit (500K, 2M, unlimited)
+      --up <RATE>           Upload limit (500K, 2M, unlimited)
+      --seed-ratio <RATIO>  Stop seeding at this share ratio (1.5, unlimited, or default for the setting)
+      --seed-time <TIME>    Stop after seeding this long (30m, 7d, unlimited, or default for the setting)
+      --no-seed             Do not seed it: stop once complete (pieces are still uploaded while downloading)
+      --seed                Seed it, even when the `seeding` setting is off
+      --seed-defaults       Forget its own seeding choices and follow the settings
 ```
 
 ### `fw files`

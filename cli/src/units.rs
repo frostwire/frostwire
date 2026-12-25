@@ -156,3 +156,87 @@ pub fn parse_bool(text: &str) -> Result<bool> {
             .with_hint("use true/false, yes/no, on/off or 1/0")),
     }
 }
+
+/// Parses a duration typed by a person, in seconds: a plain number of seconds, or numbers with
+/// the units `s`, `m`, `h`, `d`, `w`, which may be joined (`90m`, `1d12h`). `0`, `unlimited`
+/// and `none` are 0.
+///
+/// # Errors
+/// [`crate::error::ErrorCode::InvalidInput`] for anything else and on overflow.
+///
+/// ```
+/// use frostwire::units::parse_duration;
+/// assert_eq!(parse_duration("30m").unwrap(), 1800);
+/// assert_eq!(parse_duration("1d12h").unwrap(), 129_600);
+/// assert_eq!(parse_duration("90").unwrap(), 90);
+/// assert_eq!(parse_duration("unlimited").unwrap(), 0);
+/// assert!(parse_duration("1.5h").is_err());
+/// ```
+pub fn parse_duration(text: &str) -> Result<u64> {
+    let t = text.trim().to_ascii_lowercase();
+    if t == "unlimited" || t == "none" {
+        return Ok(0);
+    }
+    if let Ok(seconds) = t.parse::<u64>() {
+        return Ok(seconds);
+    }
+    let bad = || {
+        FwError::invalid(format!("`{text}` is not a duration"))
+            .with_hint("use a number of seconds or units: 30m, 12h, 7d, 1d12h, or `unlimited`")
+    };
+    let mut total = 0_u64;
+    let mut rest = t.as_str();
+    while !rest.is_empty() {
+        let digits = rest.find(|c: char| !c.is_ascii_digit()).ok_or_else(bad)?;
+        let (number, tail) = rest.split_at(digits);
+        let number: u64 = number.parse().map_err(|_| bad())?;
+        let unit = match tail.chars().next() {
+            Some('s') => 1,
+            Some('m') => 60,
+            Some('h') => 3600,
+            Some('d') => 86_400,
+            Some('w') => 604_800,
+            _ => return Err(bad()),
+        };
+        total = number
+            .checked_mul(unit)
+            .and_then(|n| total.checked_add(n))
+            .ok_or_else(bad)?;
+        rest = &tail[1..];
+    }
+    if t.is_empty() {
+        return Err(bad());
+    }
+    Ok(total)
+}
+
+/// Parses a share ratio typed by a person: a number such as `1`, `1.5` or `0.5`, or
+/// `unlimited` / `none` / `0` for no limit.
+///
+/// # Errors
+/// [`crate::error::ErrorCode::InvalidInput`] for anything else, negative numbers, numbers
+/// below 0.001 and above a million.
+///
+/// ```
+/// use frostwire::units::parse_ratio;
+/// assert_eq!(parse_ratio("1.5").unwrap().milli(), 1500);
+/// assert_eq!(parse_ratio("unlimited").unwrap().milli(), 0);
+/// assert!(parse_ratio("-1").is_err());
+/// assert!(parse_ratio("inf").is_err());
+/// ```
+pub fn parse_ratio(text: &str) -> Result<crate::seeding::Ratio> {
+    let t = text.trim().to_ascii_lowercase();
+    if t == "unlimited" || t == "none" {
+        return Ok(crate::seeding::Ratio::UNLIMITED);
+    }
+    let bad = || {
+        FwError::invalid(format!("`{text}` is not a ratio"))
+            .with_hint("use a number such as 1, 1.5 or 2, or `unlimited`")
+    };
+    let plain = !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || c == '.');
+    let value: f64 = t.parse().ok().filter(|_| plain).ok_or_else(bad)?;
+    if value > 1_000_000.0 {
+        return Err(bad());
+    }
+    crate::seeding::Ratio::try_from(value).map_err(|_| bad())
+}

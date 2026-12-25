@@ -33,6 +33,7 @@ use crate::output::{Style, fit};
 use crate::paths::Home;
 use crate::protocol::{AddSource, Request};
 use crate::router::{Phase, RouterKind, RouterStatus};
+use crate::seeding::SeedOptions;
 use crate::settings::{KEYS, Settings};
 use crate::transfer::{Transfer, TransferState};
 use crate::units::{format_bytes, format_duration, format_rate};
@@ -649,11 +650,30 @@ fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done>
             let human = format!("{} {}", style.green("announced"), describe(&t, style));
             done("announce", &t, human)
         }
-        Command::Limit { id, down, up } => {
+        Command::Limit {
+            id,
+            down,
+            up,
+            seed_ratio,
+            seed_time,
+            no_seed,
+            seed,
+            seed_defaults,
+        } => {
             let t = one(Request::Limit {
                 id: id.clone(),
                 download: *down,
                 upload: *up,
+                seeding: SeedOptions {
+                    ratio: *seed_ratio,
+                    time: *seed_time,
+                    no_seed: if *no_seed {
+                        Some(true)
+                    } else {
+                        seed.then_some(false)
+                    },
+                    defaults: *seed_defaults,
+                },
             })?;
             let shown = |n: u64| {
                 if n == 0 {
@@ -663,11 +683,12 @@ fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done>
                 }
             };
             let human = format!(
-                "{} {} limits: down {}, up {}",
+                "{} {} limits: down {}, up {}, seeding {}",
                 style.green("ok:"),
                 describe(&t, style),
                 shown(t.download_limit),
-                shown(t.upload_limit)
+                shown(t.upload_limit),
+                seed_limits(&t.sharing)
             );
             done("limit", &t, human)
         }
@@ -1421,6 +1442,13 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
             only: a.only.clone(),
             sequential: a.sequential,
             network: a.network,
+            seeding: SeedOptions {
+                ratio: a.seed_ratio,
+                time: a.seed_time,
+                no_seed: a.no_seed.then_some(true),
+                defaults: false,
+            },
+            published: false,
         },
     )?;
     if let AddSource::TorrentFile(p) = &add
@@ -1486,7 +1514,7 @@ fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) ->
             );
             let _ = stderr.flush();
         }
-        if t.state.is_complete() {
+        if t.is_complete() {
             if tty {
                 let _ = writeln!(stderr);
             }
@@ -1523,12 +1551,35 @@ fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) ->
     }
 }
 
+/// The word for a transfer's state: `stopped` when a seeding limit paused it.
+fn state_word(t: &Transfer) -> &'static str {
+    if t.stop_reason.is_some() {
+        "stopped"
+    } else {
+        t.state.label()
+    }
+}
+
+/// The seeding limits of a transfer, as one phrase.
+fn seed_limits(s: &crate::seeding::Sharing) -> String {
+    if s.no_seed {
+        return "off (stops once complete)".into();
+    }
+    let ratio = s
+        .ratio_limit
+        .map_or_else(|| "unlimited".into(), |r| r.to_string());
+    let time = s
+        .time_limit_seconds
+        .map_or_else(|| "unlimited".into(), |t| format_duration(Some(t)));
+    format!("ratio {ratio}, time {time}")
+}
+
 fn describe(t: &Transfer, style: Style) -> String {
     format!(
         "{} {} ({}, {:.1}% of {})",
         style.cyan(t.short_id()),
         t.name,
-        t.state.label(),
+        state_word(t),
         t.progress * 100.0,
         if t.total_bytes == 0 {
             "unknown size".to_string()
@@ -1553,9 +1604,7 @@ pub fn render_transfers(transfers: &[Transfer], style: Style) -> String {
             TransferState::Seeding | TransferState::Finished => {
                 style.green(&fit(t.state.label(), 11))
             }
-            TransferState::Paused | TransferState::Queued => {
-                style.yellow(&fit(t.state.label(), 11))
-            }
+            TransferState::Paused | TransferState::Queued => style.yellow(&fit(state_word(t), 11)),
             TransferState::Error => style.red(&fit(t.state.label(), 11)),
             _ => fit(t.state.label(), 11),
         };
@@ -1583,7 +1632,10 @@ pub fn render_transfers(transfers: &[Transfer], style: Style) -> String {
 fn render_transfer_detail(t: &Transfer, style: Style) -> String {
     let mut h = format!("{}\n", style.bold(&t.name));
     let _ = writeln!(h, "  id        {}", style.cyan(&t.id));
-    let _ = writeln!(h, "  state     {}", t.state.label());
+    let why = t
+        .stop_reason
+        .map_or_else(String::new, |r| format!(" (stopped: {})", r.label()));
+    let _ = writeln!(h, "  state     {}{why}", t.state.label());
     let _ = writeln!(
         h,
         "  progress  {:.1}% ({} of {})",
@@ -1616,6 +1668,22 @@ fn render_transfer_detail(t: &Transfer, style: Style) -> String {
             shown(t.upload_limit)
         );
     }
+    let shared = &t.sharing;
+    let _ = writeln!(
+        h,
+        "  sharing   uploaded {}{}, seeded {}{}",
+        format_bytes(shared.uploaded_bytes),
+        shared
+            .ratio
+            .map_or_else(String::new, |r| format!(" (ratio {r:.2})")),
+        format_duration(Some(shared.seeding_seconds)),
+        if shared.published {
+            ", published by you"
+        } else {
+            ""
+        }
+    );
+    let _ = writeln!(h, "  seeding   {}", seed_limits(shared));
     if let Some(e) = &t.error {
         let _ = writeln!(h, "  error     {}", style.red(e));
     }
@@ -1666,6 +1734,9 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
                 if let Some(prev) = e.previous_state {
                     let _ = write!(text, " (was {})", prev.label());
                 }
+                if let Some(reason) = e.transfer.stop_reason {
+                    let _ = write!(text, " ({})", reason.label());
+                }
                 text
             };
             let _ = writeln!(out, "{line}");
@@ -1675,9 +1746,7 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
         }
         let _ = out.flush();
         drop(out);
-        if end.is_none()
-            && a.until_complete
-            && transfers.first().is_some_and(|t| t.state.is_complete())
+        if end.is_none() && a.until_complete && transfers.first().is_some_and(Transfer::is_complete)
         {
             end = Some("complete");
         }
@@ -2096,6 +2165,8 @@ fn create_torrent(home: &Home, a: &CreateArgs, style: Style) -> Result<Done> {
                 only: vec![],
                 sequential: false,
                 network: None,
+                seeding: SeedOptions::default(),
+                published: true,
             },
         )?;
         Some(r.transfer)

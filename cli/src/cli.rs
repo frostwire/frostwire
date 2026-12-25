@@ -164,10 +164,10 @@ pub enum Command {
         #[arg(long, value_name = "URL")]
         remove: Vec<String>,
     },
-    /// Set a transfer's own speed limits (kept across restarts).
+    /// Set a transfer's own speed and seeding limits (kept across restarts).
     #[command(
-        group(clap::ArgGroup::new("rate").required(true).multiple(true).args(["down", "up"])),
-        after_help = "Examples:\n  fw limit c12f --down 2M\n  fw limit c12f --up 100K --down unlimited\n\nThe global limits (fw settings set download_limit 5M) still apply on top."
+        group(clap::ArgGroup::new("change").required(true).multiple(true).args(["down", "up", "seed_ratio", "seed_time", "no_seed", "seed", "seed_defaults"])),
+        after_help = "Examples:\n  fw limit c12f --down 2M\n  fw limit c12f --up 100K --down unlimited\n  fw limit c12f --seed-ratio 2 --seed-time 7d\n  fw limit c12f --seed-ratio unlimited   # this one has no ratio limit\n  fw limit c12f --no-seed               # stop seeding once complete\n  fw limit c12f --seed-defaults         # follow the settings again\n\nThe global speed limits (fw settings set download_limit 5M) still apply on top. A seeding\nlimit of a transfer replaces the global one (seed_ratio_limit, seed_time_limit, seeding).\nRaising or removing the limit that stopped a transfer starts it again."
     )]
     Limit {
         /// The transfer id, or a unique prefix of 4+ characters.
@@ -178,6 +178,21 @@ pub enum Command {
         /// Upload limit (500K, 2M, unlimited).
         #[arg(long, value_parser = parse_rate, value_name = "RATE")]
         up: Option<u64>,
+        /// Stop seeding at this share ratio (1.5, unlimited, or default for the setting).
+        #[arg(long, value_parser = parse_ratio_choice, value_name = "RATIO", conflicts_with = "no_seed")]
+        seed_ratio: Option<crate::seeding::Choice<crate::seeding::Ratio>>,
+        /// Stop after seeding this long (30m, 7d, unlimited, or default for the setting).
+        #[arg(long, value_parser = parse_time_choice, value_name = "TIME", conflicts_with = "no_seed")]
+        seed_time: Option<crate::seeding::Choice<u64>>,
+        /// Do not seed it: stop once complete (pieces are still uploaded while downloading).
+        #[arg(long, conflicts_with = "seed")]
+        no_seed: bool,
+        /// Seed it, even when the `seeding` setting is off.
+        #[arg(long)]
+        seed: bool,
+        /// Forget its own seeding choices and follow the settings.
+        #[arg(long)]
+        seed_defaults: bool,
     },
     /// List a transfer's files with their progress and priority.
     #[command(
@@ -369,6 +384,10 @@ pub enum Command {
 
 /// `fw download`.
 #[derive(Debug, Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent command line switches"
+)]
 pub struct DownloadArgs {
     /// A magnet link, an http(s) URL of a .torrent, a .torrent file, or a bare info hash
     /// (40 or 64 hex digits, or 32 base32 characters). A bare hash carries no trackers:
@@ -400,6 +419,18 @@ pub struct DownloadArgs {
     /// `i2p.default_network` setting (mixed). I2P only requires a local torrent or magnet, not an HTTP URL.
     #[arg(long, value_parser = parse_network, value_name = "NETWORK")]
     pub network: Option<crate::network::NetworkMode>,
+    /// Stop seeding at this share ratio, uploaded over wanted size (1.5, unlimited).
+    /// Default: the `seed_ratio_limit` setting.
+    #[arg(long, value_parser = parse_ratio_choice, value_name = "RATIO", conflicts_with = "no_seed")]
+    pub seed_ratio: Option<crate::seeding::Choice<crate::seeding::Ratio>>,
+    /// Stop after seeding this long (30m, 12h, 7d, unlimited). Default: the
+    /// `seed_time_limit` setting.
+    #[arg(long, value_parser = parse_time_choice, value_name = "TIME", conflicts_with = "no_seed")]
+    pub seed_time: Option<crate::seeding::Choice<u64>>,
+    /// Do not seed: stop as soon as the download is complete. Pieces are still uploaded to
+    /// peers while it downloads, as BitTorrent does.
+    #[arg(long)]
+    pub no_seed: bool,
 }
 
 /// `fw watch`.
@@ -434,6 +465,26 @@ fn parse_priority(text: &str) -> Result<crate::files::Priority, String> {
 
 fn parse_rate(text: &str) -> Result<u64, String> {
     crate::units::parse_size(text).map_err(|e| e.message)
+}
+
+fn parse_ratio_choice(text: &str) -> Result<crate::seeding::Choice<crate::seeding::Ratio>, String> {
+    use crate::seeding::Choice;
+    if text.trim().eq_ignore_ascii_case("default") {
+        return Ok(Choice::Default);
+    }
+    crate::units::parse_ratio(text)
+        .map(Choice::Set)
+        .map_err(|e| e.message)
+}
+
+fn parse_time_choice(text: &str) -> Result<crate::seeding::Choice<u64>, String> {
+    use crate::seeding::Choice;
+    if text.trim().eq_ignore_ascii_case("default") {
+        return Ok(Choice::Default);
+    }
+    crate::units::parse_duration(text)
+        .map(Choice::Set)
+        .map_err(|e| e.message)
 }
 
 fn parse_network(text: &str) -> Result<crate::network::NetworkMode, String> {

@@ -88,7 +88,9 @@ fn handle(engine: &Engine, mesh: &crate::mesh::Mesh, request: Request) -> Reply 
             only,
             sequential,
             network,
-        } => to(engine.add(
+            seeding,
+            published,
+        } => to(engine.add_seeding(
             &source,
             save_dir.as_deref(),
             &peers,
@@ -98,6 +100,8 @@ fn handle(engine: &Engine, mesh: &crate::mesh::Mesh, request: Request) -> Reply 
                 sequential,
                 network,
             },
+            &seeding,
+            published,
         )),
         Request::Network { id, mode } => to(engine.set_network(&id, mode)),
         Request::ReloadIpFilter => to(engine.apply_ip_filter()),
@@ -111,7 +115,14 @@ fn handle(engine: &Engine, mesh: &crate::mesh::Mesh, request: Request) -> Reply 
             id,
             download,
             upload,
-        } => to(engine.set_limits(&id, download, upload)),
+            seeding,
+        } => to(engine.set_limits(&id, download, upload).and_then(|t| {
+            if seeding.is_empty() {
+                Ok(t)
+            } else {
+                engine.set_seeding(&id, &seeding)
+            }
+        })),
         Request::List => to(engine.list()),
         Request::Get { id } => to(engine.get(&id)),
         Request::Settle { id } => to(engine.settle(&id)),
@@ -339,6 +350,7 @@ pub fn run(home: &Home) -> Result<()> {
                 if router.elapsed() >= ROUTER_CHECK_INTERVAL {
                     upkeep("upkeep.router", || engine.router_tick());
                     upkeep("upkeep.listen", || engine.listen_tick());
+                    upkeep("upkeep.seeding", || engine.seed_tick(Instant::now()));
                     router = Instant::now();
                 }
                 std::thread::sleep(Duration::from_millis(200));

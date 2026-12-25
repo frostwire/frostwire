@@ -1,4 +1,5 @@
 UNRELEASED
+ - feature: seeding limits. fw settings set seed_ratio_limit 2 and seed_time_limit 7d stop a finished download at a share ratio or after that long, whichever comes first, and seeding off (or fw download --no-seed) stops it as soon as it is complete. fw download and fw limit set them for one transfer (--seed-ratio, --seed-time, --no-seed). A stopped transfer stays stopped after a restart and says why (stop_reason); fw resume seeds it again without limits. All limits are off by default, and they never stop what you publish with fw create-torrent --seed.
  - feature: fw tells you when a newer version is out and how to update: in fw status (also in its JSON, as update), and once a day after any command on a terminal. It asks GitHub once a day and never installs anything by itself. fw settings set update_check off turns it off, and with VPN-Drop protection on it waits for the VPN.
  - fix: the report of an engine's first crash is sent at once; it could wait for a minute.
  - fix: fw watch no longer reports a paused transfer as running just before it is removed, and listing transfers no longer fails while one is being removed.

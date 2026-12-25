@@ -70,6 +70,7 @@ pub mod reports;
 pub mod router;
 pub mod schema;
 pub mod search;
+pub mod seeding;
 pub mod settings;
 mod skill;
 pub mod transfer;
