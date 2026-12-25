@@ -287,12 +287,17 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     return p;
   }
 
-  /** Copies the current certificates into {@code dir}, and hosts.txt when it is not there yet. */
+  /**
+   * Copies the current certificates and blocklists into {@code dir}, and hosts.txt when it is not
+   * there yet.
+   */
   static void prepareBaseDir(File dir) throws IOException {
     for (String rel : resourcePaths()) {
       File target = new File(dir, rel);
-      // Certificates are ours to keep current: they get renewed, and an expired one is useless.
-      if (target.isFile() && !rel.startsWith("certificates/")) {
+      // I2P renews certificates and blocklists with its releases, so ours replace what is there.
+      // The
+      // router adds hosts it learns to hosts.txt.
+      if (target.isFile() && rel.equals("hosts.txt")) {
         continue;
       }
       File parent = target.getParentFile();

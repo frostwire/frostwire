@@ -30,3 +30,5 @@ certificates/ssl/cubicchaos.net.crt
 certificates/ssl/i2pseed.creativecowpat.net.crt
 certificates/ssl/isrgrootx1.crt
 hosts.txt
+blocklist-tor.txt
+blocklist.txt

@@ -23,6 +23,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.stream.Collectors;
+import net.i2p.router.Blocklist;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -110,6 +111,26 @@ class EmbeddedI2pRunnerTest {
     Files.writeString(cert.toPath(), "the one from an older FrostWire");
     EmbeddedI2pRunner.prepareBaseDir(dir);
     assertArrayEquals(current, Files.readAllBytes(cert.toPath()));
+  }
+
+  /**
+   * I2P updates its two blocklists with every release (#1745), so the bundled copies replace the
+   * ones an older FrostWire left.
+   */
+  @Test
+  void theRouterGetsItsCurrentBlocklists(@TempDir File dir) throws Exception {
+    List<String> names = List.of(Blocklist.BLOCKLIST_FILE_DEFAULT, Blocklist.BLOCKLIST_TOR_FILE);
+    for (String name : names) {
+      Files.writeString(new File(dir, name).toPath(), "# from an older version\n");
+    }
+    EmbeddedI2pRunner.prepareBaseDir(dir);
+    for (String name : names) {
+      long entries =
+          Files.readAllLines(new File(dir, name).toPath()).stream()
+              .filter(line -> !line.isBlank() && !line.startsWith("#"))
+              .count();
+      assertTrue(entries > 50, name + " has " + entries + " entries");
+    }
   }
 
   /** The others are for the router console's news, plugins and updates, and we ship no console. */
