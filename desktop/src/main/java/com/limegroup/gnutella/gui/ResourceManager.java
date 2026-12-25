@@ -410,16 +410,20 @@ public final class ResourceManager {
    * Eagerly decodes a static image into a BufferedImage-backed icon, so icon paints never pay the
    * per-paint Toolkit conversion plus software blit that freezes the EDT on large paints. Animated
    * GIFs and unreadable images fall back to deferred Toolkit loading; image loading never fails
-   * here.
+   * here. When the decoder itself cannot run, the icon has no picture: the Toolkit would need the
+   * same blocked library, and waiting for its image would never end.
    */
-  private static ImageIcon createImageIcon(URL url) {
+  static ImageIcon createImageIcon(URL url) {
     if (!url.getPath().toLowerCase(Locale.ENGLISH).endsWith(".gif")) {
       try {
         BufferedImage image = InMemoryImageIO.read(url);
         if (image != null) {
           return new ImageIcon(image);
         }
-      } catch (IOException | RuntimeException ignored) {
+      } catch (IOException | RuntimeException e) {
+        if (InMemoryImageIO.isDecoderUnavailable(e)) {
+          return new ImageIcon();
+        }
         // fall through to deferred loading
       }
     }

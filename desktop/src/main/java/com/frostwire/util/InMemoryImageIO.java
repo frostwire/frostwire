@@ -42,9 +42,42 @@ public final class InMemoryImageIO {
   /**
    * Decodes {@code in}; returns null when no reader recognizes it. Leaves {@code in} open, as
    * ImageIO.read(InputStream) does.
+   *
+   * @throws IOException if the image cannot be read, or if its decoder cannot run because its
+   *     native library did not load ({@link #isDecoderUnavailable}), for which ImageIO throws an
+   *     Error
    */
   public static BufferedImage read(InputStream in) throws IOException {
     // ImageIO.read(ImageInputStream) closes the image stream (not the underlying InputStream).
-    return ImageIO.read(new MemoryCacheImageInputStream(in));
+    try {
+      return ImageIO.read(new MemoryCacheImageInputStream(in));
+    } catch (LinkageError e) {
+      if (!isFailedInitialization(e)) {
+        throw e; // a damaged or missing class: DamagedInstallation explains those
+      }
+      // Windows Application Control can block javajpeg.dll (Icebase #579fe88a559c).
+      throw new IOException("The image decoder cannot run", e);
+    }
+  }
+
+  /**
+   * Whether a class could not start: its native library did not load, or its static initializer
+   * failed now or earlier (the JVM then says "Could not initialize class X" on every later use).
+   */
+  private static boolean isFailedInitialization(LinkageError e) {
+    return e instanceof UnsatisfiedLinkError
+        || e instanceof ExceptionInInitializerError
+        || e instanceof NoClassDefFoundError
+            && e.getMessage() != null
+            && e.getMessage().startsWith("Could not initialize class");
+  }
+
+  /**
+   * Whether {@code problem}, thrown by a read here, means that the decoder itself cannot run, as
+   * opposed to an unreadable image. The Toolkit's image loader must not be tried then: for JPEGs it
+   * needs the same native library, and its thread dies without telling who waits for the image.
+   */
+  public static boolean isDecoderUnavailable(Exception problem) {
+    return problem instanceof IOException && problem.getCause() instanceof LinkageError;
   }
 }
