@@ -51,6 +51,20 @@ impl TestHome {
         }
     }
 
+    /// Gives the home a ready 20-bit identity (`n` is 1, 2 or 3), for loopback nodes only.
+    /// Mining one takes minutes in the coverage build on a slow machine.
+    pub fn mesh_key(&self, n: u8) {
+        let mut seed = [n; 32];
+        seed[29..].copy_from_slice(&match n {
+            1 => [23, 111, 153],
+            2 => [5, 211, 28],
+            _ => [8, 10, 134],
+        });
+        let id = icebridge::identity_file::IdentityFile::new(seed, [n; 32]);
+        std::fs::write(self.path().join("identity.dat"), id.encode()).unwrap();
+        assert_eq!(self.ok(&["icebridge", "identity"])["valid"], true);
+    }
+
     pub fn path(&self) -> &Path {
         self.dir.path()
     }

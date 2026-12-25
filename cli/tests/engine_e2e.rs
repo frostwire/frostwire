@@ -1309,18 +1309,6 @@ fn peers_and_trackers_of_a_transfer() {
     assert_eq!(me.err(&["peers", "ffffffff"]).1, 4);
 }
 
-// Deterministic 20-bit proof fixtures for isolated loopback nodes only.
-fn mesh_key(home: &TestHome, n: u8) {
-    let mut seed = [n; 32];
-    seed[29..].copy_from_slice(&match n {
-        1 => [23, 111, 153],
-        2 => [5, 211, 28],
-        _ => [8, 10, 134],
-    });
-    let id = icebridge::identity_file::IdentityFile::new(seed, [n; 32]);
-    std::fs::write(home.path().join("identity.dat"), id.encode()).unwrap();
-    assert_eq!(home.ok(&["icebridge", "identity"])["valid"], true);
-}
 fn assert_web_failure_falls_back_to_mesh(asker: &TestHome, seed: &Seeder) {
     let unavailable = asker
         .fw(&[
@@ -1346,9 +1334,9 @@ fn icebridge_forwarded_search_download_and_withdrawal() {
     relay.start();
     let asker = TestHome::new();
     asker.start();
-    mesh_key(&relay, 1);
-    mesh_key(&seed.home, 2);
-    mesh_key(&asker, 3);
+    relay.mesh_key(1);
+    seed.home.mesh_key(2);
+    asker.mesh_key(3);
     let reserve = || std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     let sockets = [reserve(), reserve(), reserve()];
     let [central, source, client] = sockets.each_ref().map(|s| s.local_addr().unwrap());
@@ -1438,7 +1426,7 @@ fn icebridge_disabled_and_private_by_default() {
     let home = TestHome::new();
     home.start();
     assert_eq!(home.ok(&["icebridge", "status"])["running"], false);
-    mesh_key(&home, 1);
+    home.mesh_key(1);
     home.err(&["icebridge", "start", "--local", "--peer", "192.0.2.1:9999"]);
     home.ok(&["icebridge", "start", "--local"]);
     home.err(&["icebridge", "start", "--local"]);
@@ -1495,8 +1483,8 @@ fn icebridge_discovers_peers_via_private_dht() {
     let b = TestHome::new();
     a.start();
     b.start();
-    mesh_key(&a, 1);
-    mesh_key(&b, 2);
+    a.mesh_key(1);
+    b.mesh_key(2);
     let boot = addr.to_string();
     let args = ["icebridge", "start", "--local", "--bootstrap", &boot];
     a.err(&[
@@ -1588,8 +1576,8 @@ fn icebridge_finds_a_peer_advertised_only_on_the_bootstrap_topic() {
     let client = TestHome::new();
     seed.start();
     client.start();
-    mesh_key(&seed, 1);
-    mesh_key(&client, 2);
+    seed.mesh_key(1);
+    client.mesh_key(2);
     let port = seed.ok(&["icebridge", "start", "--local"])["port"]
         .as_u64()
         .unwrap();
@@ -1626,7 +1614,7 @@ fn icebridge_rejects_corrupt_identity_and_weak_proof_and_recovers() {
     let (err, _) = home.err(&start);
     assert!(err["message"].as_str().unwrap().contains("20-bit"));
     assert!(!home.path().join("icebridge.json").exists());
-    mesh_key(&home, 2);
+    home.mesh_key(2);
     home.ok(&start);
     home.err(&["icebridge", "share", key.to_str().unwrap()]);
     assert_eq!(

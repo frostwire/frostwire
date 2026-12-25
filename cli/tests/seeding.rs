@@ -305,12 +305,22 @@ fn pass(engine: &frostwire::engine::Engine, clock: &mut Instant, seconds: u64) {
 fn seeding_time_counts_only_while_seeding_and_survives_a_restart() {
     let (engine, home, _dir, id) = engine_with_content();
     let mut clock = Instant::now();
+    engine.seed_tick(clock);
+    // What it really seeded before this clock took over; not zero on a busy machine.
+    let before = engine.get(&id).unwrap().sharing.seeding_seconds;
+    assert!(before < 10, "{before}");
     pass(&engine, &mut clock, 40);
-    assert_eq!(engine.get(&id).unwrap().sharing.seeding_seconds, 40);
+    assert_eq!(
+        engine.get(&id).unwrap().sharing.seeding_seconds,
+        before + 40
+    );
     // Paused time does not count, and neither does the time the engine is off.
     engine.pause(&id).unwrap();
     pass(&engine, &mut clock, 500);
-    assert_eq!(engine.get(&id).unwrap().sharing.seeding_seconds, 40);
+    assert_eq!(
+        engine.get(&id).unwrap().sharing.seeding_seconds,
+        before + 40
+    );
     engine.resume(&id).unwrap();
     engine.shutdown();
     clock += Duration::from_secs(3600);
@@ -322,7 +332,7 @@ fn seeding_time_counts_only_while_seeding_and_survives_a_restart() {
     let t = engine.get(&id).unwrap();
     assert_eq!(
         (t.sharing.seeding_seconds, t.stop_reason),
-        (90, None),
+        (before + 90, None),
         "{t:?}"
     );
     pass(&engine, &mut clock, 10);

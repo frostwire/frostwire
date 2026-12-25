@@ -24,6 +24,14 @@ fn undecided() -> TestHome {
     home
 }
 
+/// As [`undecided`], with the identity this version would mine on the first start.
+fn undecided_with_identity() -> TestHome {
+    let home = undecided();
+    std::fs::write(home.path().join("icebridge.recorded"), b"").unwrap();
+    home.mesh_key(1);
+    home
+}
+
 fn run(home: &TestHome, args: &[&str]) -> Value {
     let mut all = vec!["--json"];
     all.extend_from_slice(args);
@@ -64,7 +72,7 @@ fn assert_waits(home: &TestHome, why: &str) {
 
 #[test]
 fn it_is_on_by_default_after_saying_so_once() {
-    let home = undecided();
+    let home = undecided_with_identity();
     let started = run(&home, &["start"]);
     assert!(
         started["notice"].as_str().unwrap().contains(NOTICE),
@@ -157,7 +165,7 @@ fn an_i2p_only_person_is_left_alone() {
 
 #[test]
 fn starting_by_hand_replaces_the_default_node() {
-    let home = undecided();
+    let home = undecided_with_identity();
     run(&home, &["start"]);
     wait_running(&home);
     home.ok(&["icebridge", "start", "--local"]);
@@ -171,6 +179,7 @@ fn vpn_drop_protection_holds_the_node() {
         return;
     }
     let home = TestHome::new();
+    home.mesh_key(1);
     home.ok(&["settings", "set", "vpn_required", "on"]);
     home.start();
     let (e, _) = home.err(&["icebridge", "start"]);
@@ -280,7 +289,7 @@ fn search_is_not_disturbed_by_a_node_without_peers() {
             std::fs::read(fixture("nyaa.xml")).unwrap(),
         ),
     );
-    let home = undecided();
+    let home = undecided_with_identity();
     home.ok(&["settings", "set", "search.engines", "nyaa"]);
     let search = || {
         let out = home

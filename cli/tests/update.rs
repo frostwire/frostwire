@@ -204,6 +204,8 @@ fn only_explicit_commands_contact_the_release_api() {
         let server = std::thread::spawn(move || {
             for _ in 0..500 {
                 if let Ok((mut stream, _)) = listener.accept() {
+                    // On macOS it inherits the listener's non-blocking mode.
+                    stream.set_nonblocking(false).unwrap();
                     stream
                         .set_read_timeout(Some(Duration::from_secs(3)))
                         .unwrap();
