@@ -19,6 +19,8 @@ import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import java.io.*;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.*;
@@ -35,6 +37,8 @@ import javax.net.ssl.SSLContext;
  * as server-sent events.
  */
 public class StreamableHttpTransport implements MCPTransport {
+  private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
+
   private static final Pattern REJECTED_MEDIA_RANGE =
       Pattern.compile("(?i);\\s*q\\s*=\\s*0(?:\\.0{0,3})?\\s*(?:;|$)");
 
@@ -229,6 +233,13 @@ public class StreamableHttpTransport implements MCPTransport {
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
+      // Browsers name the page's origin; MCP clients send none. Leaving out the CORS headers only
+      // hides the answer from the page, so a foreign request must be refused before it runs.
+      List<String> origins = exchange.getRequestHeaders().getOrDefault("Origin", List.of());
+      if (!origins.stream().allMatch(McpHttpHandler::isLoopbackOrigin)) {
+        sendResponse(exchange, 403, "Forbidden");
+        return;
+      }
       setCorsHeaders(exchange);
       String method = exchange.getRequestMethod();
       switch (method) {
@@ -250,15 +261,21 @@ public class StreamableHttpTransport implements MCPTransport {
     }
 
     private static boolean isLoopbackOrigin(String origin) {
-      return origin.startsWith("http://127.0.0.1")
-          || origin.startsWith("http://localhost")
-          || origin.startsWith("https://127.0.0.1")
-          || origin.startsWith("https://localhost");
+      try {
+        URI uri = new URI(origin);
+        return ("http".equalsIgnoreCase(uri.getScheme())
+                || "https".equalsIgnoreCase(uri.getScheme()))
+            && uri.getRawUserInfo() == null
+            && uri.getHost() != null
+            && LOOPBACK_HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT));
+      } catch (URISyntaxException e) {
+        return false;
+      }
     }
 
     private void setCorsHeaders(HttpExchange exchange) {
       String origin = exchange.getRequestHeaders().getFirst("Origin");
-      if (origin != null && isLoopbackOrigin(origin)) {
+      if (origin != null) {
         exchange.getResponseHeaders().set("Access-Control-Allow-Origin", origin);
       }
       exchange
