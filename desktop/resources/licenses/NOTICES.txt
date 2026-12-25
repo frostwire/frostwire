@@ -7,6 +7,11 @@ The license texts follow the list and are in English.
 
 THIRD-PARTY SOFTWARE
 
+I2PSnark DHT (https://github.com/i2p/i2p.i2p/tree/9b12ffe29/apps/i2psnark/java/src/org/klomp/snark/dht)
+  - I2PSnark Copyright (C) 2003 Mark J. Wielaard. DHT by zzz, including NodeInfo from zzzot.
+    FrostWire adapts the GPLv2 KRPC and node information code for peer lookups. I2P LICENSE.txt
+    licenses I2PSnark under GNU GPL version 2 or any later version, used here under version 3.
+
 I2P 2.14.1 (FrostWire's own I2P router, https://geti2p.net), the jars i2p (core API), router,
 streaming and mstreaming, and sam from I2P 2.7.0:
   - Public domain: the I2P core, router, streaming and SAM code, except for the parts below.

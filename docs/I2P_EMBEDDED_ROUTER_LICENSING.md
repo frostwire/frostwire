@@ -41,7 +41,13 @@ from 2.7.0.
 | SipHashInline, json-simple 2.3.1, HostnameVerifier | i2p.jar | Apache 2.0 | Yes |
 | GeoIP data (DB-IP, CC BY 4.0) | not in the Maven jars (`LICENSE.txt` says "not included in most distribution packages") | CC BY 4.0 | Not shipped; no GeoIP data file is in router.jar |
 
-Not shipped, so not relevant: I2PSnark and I2PTunnel (GPL v2 or later), the router console, Jetty,
+FrostWire also adapts [I2PSnark DHT code by zzz](https://github.com/i2p/i2p.i2p/tree/9b12ffe29/apps/i2psnark/java/src/org/klomp/snark/dht)
+in `common/src/main/java/com/frostwire/i2p/dht`. This includes KRPC and NodeInfo (from zzzot).
+Their headers say GPLv2. The [I2PSnark entry in I2P LICENSE.txt](https://github.com/i2p/i2p.i2p/blob/9b12ffe29/LICENSE.txt#L234-L237)
+credits Copyright (C) 2003 Mark J. Wielaard and specifies GPLv2 or any later version.
+FrostWire uses version 3. Both apps include the attribution in `NOTICES.txt`.
+
+Neither app ships the I2PSnark client, I2PTunnel, the router console, Jetty,
 the installer, GMP/jbigi (GPL v2 / LGPL v3 natives, only in `jbigi.jar`, which we do not bundle).
 
 ## Decisions
