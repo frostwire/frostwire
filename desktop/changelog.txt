@@ -48,6 +48,7 @@ FrostWire 7.2.2 UNRELEASED
    - new:The update window shows the status bar's heart opposite its buttons; it opens the donation page
    - fix:Crash reports for running out of memory now name the threads that allocated the most, so the cause can be found
    - new:Out-of-memory reports now include the local torrent count and combined file list size to help diagnose memory problems
+   - new:Reports about a frozen window now measure almost the whole freeze, and show CPU use that no known part of FrostWire explains, so more causes can be found
    - fix:Closing FrostWire no longer sends a crash report when Windows blocks the file Java needs to show JPEG pictures; the closing window just has no background picture
    - fix:The open source notices list the I2P version FrostWire ships (2.14.1) and the license of its new ML-KEM code
 
