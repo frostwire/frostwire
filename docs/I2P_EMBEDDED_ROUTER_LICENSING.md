@@ -20,7 +20,7 @@ from 2.7.0.
 | `net.i2p.client:streaming:2.14.1` | 0.17 MB | Maven Central | Public domain |
 | `net.i2p.client:mstreaming:2.14.1` | 0.10 MB | Maven Central (transitive of `streaming`; without it every SAM HELLO dies with `NoClassDefFoundError`) | BSD style (`licenses/LICENSE-Ministreaming.txt`) |
 | `i2p-sam-2.7.0.jar` (SAM bridge) | 0.13 MB | not on Maven Central: built from the i2p.i2p 2.7.0 source with `ant buildSAM`, tracked as `desktop/lib/jars/i2p-sam-2.7.0.jar` | Public domain |
-| reseed, news, router and SSL certificates (`i2p/certificates/**.crt`) and `hosts.txt` | 0.18 MB | copied from the I2P install | Public keys and a host list; not code |
+| reseed, SSL and router family certificates (`i2p/certificates/**.crt`) and `hosts.txt` | 0.18 MB | copied from the I2P install | Public keys and a host list; not code |
 
 ## Third-party code inside those jars (from I2P's `LICENSE.txt` at tag `i2p-2.14.1`)
 

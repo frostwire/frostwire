@@ -7,14 +7,6 @@ certificates/family/mibhq.crt
 certificates/family/stormycloud.crt
 certificates/family/SUNYSB.crt
 certificates/family/volatile.crt
-certificates/news/ampernand_at_gmail.com.crt
-certificates/news/echelon_at_mail.i2p.crt
-certificates/news/hankhill19580_at_gmail.com.crt
-certificates/news/zzz_at_mail.i2p.crt
-certificates/plugin/backup_at_mail.i2p.crt
-certificates/plugin/hankhill19580_at_gmail.com.crt
-certificates/plugin/idki2p_at_mail.i2p.crt
-certificates/plugin/zzz-plugin_at_mail.i2p.crt
 certificates/reseed/admin_at_likogan.dev.crt
 certificates/reseed/admin_at_stormycloud.org.crt
 certificates/reseed/arnavbhatt288_at_mail.i2p.crt
@@ -34,9 +26,6 @@ certificates/reseed/reseedserver_at_mail.i2p.crt
 certificates/reseed/reseed_at_diva.exchange.crt
 certificates/reseed/sahil_at_mail.i2p.crt
 certificates/reseed/unixeno_at_cubicchaos.net.crt
-certificates/router/echelon_at_mail.i2p.crt
-certificates/router/hankhill19580_at_gmail.com.crt
-certificates/router/zzz_at_mail.i2p.crt
 certificates/ssl/cubicchaos.net.crt
 certificates/ssl/i2pseed.creativecowpat.net.crt
 certificates/ssl/isrgrootx1.crt

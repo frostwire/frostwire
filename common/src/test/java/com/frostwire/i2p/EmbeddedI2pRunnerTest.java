@@ -17,6 +17,8 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -104,6 +106,17 @@ class EmbeddedI2pRunnerTest {
     Files.writeString(cert.toPath(), "the one from an older FrostWire");
     EmbeddedI2pRunner.prepareBaseDir(dir);
     assertArrayEquals(current, Files.readAllBytes(cert.toPath()));
+  }
+
+  /** The others are for the router console's news, plugins and updates, and we ship no console. */
+  @Test
+  void onlyTheCertificatesAnEmbeddedRouterUsesAreBundled() throws Exception {
+    assertEquals(
+        Set.of("family", "reseed", "ssl"),
+        EmbeddedI2pRunner.resourcePaths().stream()
+            .filter(p -> p.startsWith("certificates/"))
+            .map(p -> p.split("/")[1])
+            .collect(Collectors.toSet()));
   }
 
   @Test
