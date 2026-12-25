@@ -19,14 +19,20 @@
 package com.limegroup.gnutella.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.limegroup.gnutella.settings.ApplicationSettings;
 import java.awt.Component;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import javax.swing.ImageIcon;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.ListCellRenderer;
@@ -98,6 +104,51 @@ class LanguageFlagFactoryTest {
           LanguageFlagFactory.getFlag(null, e.getKey(), false),
           e.getKey() + " -> " + e.getValue());
     }
+  }
+
+  @Test
+  void statusButtonPublishesAColdCountryFlagInALaterEdtEvent() throws Exception {
+    String previousCountry = ApplicationSettings.COUNTRY.getValue();
+    CountDownLatch installed = new CountDownLatch(1);
+    try {
+      ApplicationSettings.COUNTRY.setValue("AQ");
+      LanguageFlagFactory.preloadFlags(new Locale[] {Locale.US});
+      ResourceManager.forgetThemeImage("flags/AQ");
+      SwingUtilities.invokeAndWait(
+          () -> {
+            LanguageButton button = new LanguageButton();
+            JButton header = (JButton) button.getComponent(0);
+            header.addPropertyChangeListener(
+                "icon",
+                event -> {
+                  if (SwingUtilities.isEventDispatchThread() && event.getNewValue() != null) {
+                    installed.countDown();
+                  }
+                });
+            button.updateLanguageFlag();
+            assertNull(header.getIcon(), "the EDT must not wait for a cold GIF");
+          });
+      assertTrue(installed.await(10, TimeUnit.SECONDS));
+      assertTrue(ResourceManager.isThemeImageCached("flags/AQ"));
+    } finally {
+      ApplicationSettings.COUNTRY.setValue(previousCountry);
+    }
+  }
+
+  @Test
+  void rendererKeepsItsPreloadedFlagAfterThemeCacheEviction() throws Exception {
+    LanguageFlagFactory.preloadFlags(new Locale[] {Locale.FRANCE});
+    ImageIcon flag = LanguageFlagFactory.getFlag("FR", "fr", false);
+    ResourceManager.forgetThemeImage("flags/FR");
+    SwingUtilities.invokeAndWait(
+        () -> {
+          JLabel label =
+              (JLabel)
+                  LanguageFlagFactory.getListRenderer()
+                      .getListCellRendererComponent(new JList<>(), Locale.FRANCE, 0, false, false);
+          assertSame(flag, label.getIcon());
+          assertFalse(ResourceManager.isThemeImageCached("flags/FR"));
+        });
   }
 
   @Test

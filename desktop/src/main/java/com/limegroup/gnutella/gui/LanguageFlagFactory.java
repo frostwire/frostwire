@@ -29,6 +29,9 @@ import javax.swing.*;
 public class LanguageFlagFactory {
   private static final Map<String, String> lc2cc;
 
+  // Keep the picker icons even when other startup images evict them from the theme cache.
+  private static volatile Map<Locale, ImageIcon> pickerFlags = Map.of();
+
   static {
     // found using google, cia worldbook of facts and wikipedia.
     lc2cc = new HashMap<>();
@@ -176,9 +179,11 @@ public class LanguageFlagFactory {
    * blocking the EDT when the combo box renderer later requests flags during layout.
    */
   public static void preloadFlags(Locale[] locales) {
+    Map<Locale, ImageIcon> flags = new HashMap<>();
     for (Locale locale : locales) {
-      getFlag(locale.getCountry(), locale.getLanguage());
+      flags.put(locale, getFlag(locale.getCountry(), locale.getLanguage()));
     }
+    pickerFlags = Map.copyOf(flags);
   }
 
   /**
@@ -195,7 +200,8 @@ public class LanguageFlagFactory {
       super.getListCellRendererComponent(list, value, index, isSelected, hasFocus);
       if (value instanceof Locale) {
         Locale locale = (Locale) value;
-        setIcon(LanguageFlagFactory.getFlag(locale.getCountry(), locale.getLanguage()));
+        ImageIcon flag = pickerFlags.get(locale);
+        setIcon(flag != null ? flag : getFlag(locale.getCountry(), locale.getLanguage()));
         setText(
             locale.getDisplayName(locale).substring(0, 1).toUpperCase()
                 + locale
