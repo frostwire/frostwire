@@ -43,6 +43,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
@@ -93,7 +94,8 @@ public final class PreviewPlayerActivity extends AbstractActivity
    */
   public static WeakReference<FileSearchResult> srRef;
 
-  private static String definitiveStreamUrl;
+  /** How long the stream's host may take to accept the connection, and then to answer. */
+  @VisibleForTesting static int streamHostTimeoutMillis = 10_000;
 
   private ExoPlayer exoPlayer;
   private Surface surface;
@@ -261,27 +263,25 @@ public final class PreviewPlayerActivity extends AbstractActivity
   }
 
   /**
-   * Tries to get an alternate URI on a HTTP Location header, if the header isn't present it returns
-   * the url parameter The result is cached in the definitiveStreamUrl member variable.
+   * Asks the stream's host where the stream is.
+   *
+   * @return the address in the answer's Location header, {@code url} itself when there is none, or
+   *     null when the host can't be reached or doesn't answer in time
    */
   private static String getDefinitiveStreamUrl(String url) {
-    if (definitiveStreamUrl != null) {
-      return definitiveStreamUrl;
-    }
     HttpURLConnection con = null;
     try {
       con = (HttpURLConnection) (new URL(url).openConnection());
       con.setInstanceFollowRedirects(false);
-      con.connect();
+      con.setConnectTimeout(streamHostTimeoutMillis);
+      con.setReadTimeout(streamHostTimeoutMillis);
+      // getHeaderField() hides a timeout behind a null header; this throws it.
+      con.getResponseCode();
       String location = con.getHeaderField("Location");
-
-      if (location != null) {
-        definitiveStreamUrl = location;
-        return definitiveStreamUrl;
-      }
-      definitiveStreamUrl = url;
+      return location != null ? location : url;
     } catch (Throwable e) {
       LOG.error("Unable to detect final url", e);
+      return null;
     } finally {
       if (con != null) {
         try {
@@ -291,14 +291,12 @@ public final class PreviewPlayerActivity extends AbstractActivity
         }
       }
     }
-    return definitiveStreamUrl;
   }
 
   @Override
   public void onDialogClick(String tag, int which) {
     if (tag.equals(NewTransferDialog.TAG) && which == Dialog.BUTTON_POSITIVE) {
       if (Ref.alive(NewTransferDialog.srRef)) {
-        definitiveStreamUrl = null;
         releaseMediaPlayer();
         Intent i = new Intent(this, MainActivity.class);
         i.setAction(Constants.ACTION_START_TRANSFER_FROM_PREVIEW);
@@ -447,7 +445,7 @@ public final class PreviewPlayerActivity extends AbstractActivity
     SystemUtils.postToUIThread(
         () -> {
           PreviewPlayerActivity activity = Ref.get(contextRef);
-          if (activity != null) {
+          if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
             activity.finish();
             UIUtils.showLongMessage(activity, R.string.check_internet_connection);
           }
@@ -596,7 +594,6 @@ public final class PreviewPlayerActivity extends AbstractActivity
 
   @Override
   protected void onDestroy() {
-    definitiveStreamUrl = null;
     destroyMopubView();
     stopAnyOtherPlayers();
     releaseMediaPlayer();
@@ -652,7 +649,6 @@ public final class PreviewPlayerActivity extends AbstractActivity
   public void onAudioFocusChange(int focusChange) {
     if (focusChange == AudioManager.AUDIOFOCUS_LOSS
         || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-      definitiveStreamUrl = null;
       releaseMediaPlayer();
       int mediaTypeStrId = audio ? R.string.audio : R.string.video;
       setTitle(getString(R.string.media_preview, getString(mediaTypeStrId)));
