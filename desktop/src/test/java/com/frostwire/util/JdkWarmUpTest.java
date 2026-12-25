@@ -720,6 +720,22 @@ class JdkWarmUpTest {
   }
 
   /**
+   * JTable creates its default renderers from nested classes, which the first table's constructor
+   * read from disk on the EDT as the Search tab was built (Icebase #a4760dcbbded,
+   * frostwire/frostwire#1692).
+   */
+  @Test
+  void theDefaultTableRenderersAreLoadedOffTheEdt() throws Exception {
+    String table = "javax.swing.JTable";
+    assertTrue(
+        JdkWarmUp.MAIN_WINDOW_CLASSES_TO_INITIALIZE.contains(table), table + " is not warmed up");
+    assertTrue(
+        Arrays.stream(Class.forName(table).getDeclaredClasses())
+            .anyMatch(c -> c.getSimpleName().equals("BooleanRenderer")),
+        "BooleanRenderer is not a nested class of " + table + " on this JDK");
+  }
+
+  /**
    * The search field's suggestions list was the first JList: BasicListUI's static initializer ran
    * on the EDT as the first suggestions popped up (Icebase #c0e323953897,
    * frostwire/frostwire#1501).

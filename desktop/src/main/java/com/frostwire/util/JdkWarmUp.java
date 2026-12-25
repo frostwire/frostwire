@@ -220,6 +220,9 @@ public final class JdkWarmUp {
   static final List<String> MAIN_WINDOW_CLASSES_TO_INITIALIZE =
       List.of(
           "javax.swing.plaf.basic.BasicTableUI",
+          // JTable's default renderers are nested classes, which the first table's constructor read
+          // from disk on the EDT (Icebase #a4760dcbbded, frostwire/frostwire#1692).
+          "javax.swing.JTable",
           "com.limegroup.gnutella.gui.tables.TableSettings",
           "sun.java2d.pipe.ShapeSpanIterator",
           // First table header, slider, checkbox, panel and option pane UIs: their static
