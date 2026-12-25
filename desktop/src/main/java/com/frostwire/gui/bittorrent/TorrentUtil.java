@@ -42,10 +42,15 @@ import java.awt.*;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -60,27 +65,39 @@ public final class TorrentUtil {
   private static final Logger LOG = Logger.getLogger(TorrentUtil.class);
 
   /**
-   * Finds the BitTorrent transfer that contains the given file among its items. It walks all the
-   * transfers of the table, so do not call it on the EDT in a loop.
+   * Finds the BitTorrent transfers that contain each of the given files among their items. It lists
+   * every transfer of the table once, however many files are given; do not call it on the EDT.
    *
-   * @param f the file to look for, compared with {@code equals} against each item's file
-   * @return the owning transfer, or null when no transfer has this file
+   * @param files the files to look for, compared with {@code equals} against each item's file
+   * @return for each given file its owning transfers in table order, an empty list when no transfer
+   *     has it
    */
-  public static BittorrentDownload getDownloadManager(File f) {
-    List<BTDownload> downloads = BTDownloadMediator.instance().getDownloads();
-    for (BTDownload d : downloads) {
+  public static Map<File, List<BittorrentDownload>> getOwners(Collection<File> files) {
+    List<BittorrentDownload> transfers = new ArrayList<>();
+    for (BTDownload d : BTDownloadMediator.instance().getDownloads()) {
       if (d instanceof BittorrentDownload) {
-        BittorrentDownload bt = (BittorrentDownload) d;
-        com.frostwire.bittorrent.BTDownload dl = bt.getDl();
-        List<TransferItem> items = dl.getItems();
-        for (TransferItem item : items) {
-          if (f.equals(item.getFile())) {
-            return bt;
-          }
+        transfers.add((BittorrentDownload) d);
+      }
+    }
+    return ownersOfFiles(
+        files, transfers, bt -> bt.getDl().getItems().stream().map(TransferItem::getFile).toList());
+  }
+
+  static <T> Map<File, List<T>> ownersOfFiles(
+      Collection<File> files, List<T> transfers, Function<T, List<File>> filesOf) {
+    Map<File, List<T>> owners = new HashMap<>();
+    for (File file : files) {
+      owners.put(file, new ArrayList<>());
+    }
+    for (T transfer : transfers) {
+      for (File file : new HashSet<>(filesOf.apply(transfer))) {
+        List<T> fileOwners = owners.get(file);
+        if (fileOwners != null) {
+          fileOwners.add(transfer);
         }
       }
     }
-    return null;
+    return owners;
   }
 
   private static Set<File> getIncompleteFiles() {

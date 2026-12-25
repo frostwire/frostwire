@@ -526,16 +526,21 @@ public final class LibraryFilesTableMediator
           List<String> undeletedFileNames;
           undeletedFileNames = new ArrayList<>();
           boolean somethingWasRemoved = false;
+          Map<File, List<BittorrentDownload>> owners = TorrentUtil.getOwners(selected);
+          Set<BittorrentDownload> removedTransfers = new HashSet<>();
           for (File file : selected) {
             // stop seeding if seeding
-            final BittorrentDownload dm = TorrentUtil.getDownloadManager(file);
-            if (dm != null) {
+            for (BittorrentDownload dm : owners.get(file)) {
+              if (!removedTransfers.add(dm)) {
+                continue;
+              }
               dm.setDeleteDataWhenRemove(false);
               dm.setDeleteTorrentWhenRemove(false);
               // Release the file here, before deleting it, and drop the transfer's row on the EDT.
               dm.remove();
               GUIMediator.safeInvokeLater(
                   () -> BTDownloadMediator.instance().removeRowOfRemovedTransfer(dm));
+              break;
             }
             // close media player if still playing
             // Media player instance not available anymore, file can be deleted
