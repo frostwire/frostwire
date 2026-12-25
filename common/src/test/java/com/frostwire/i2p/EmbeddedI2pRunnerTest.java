@@ -14,10 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -138,6 +142,42 @@ class EmbeddedI2pRunnerTest {
                     "certificates/" + root.toPath().relativize(p).toString().replace('\\', '/');
                 assertTrue(paths.contains(rel), rel + " is missing from resources.txt");
               });
+    }
+  }
+
+  /**
+   * I2P's Router class switches the JVM to GMT when it loads, unless told not to, and FrostWire
+   * would then read and show every local time as UTC. Loaded apart from the other tests' classes,
+   * as that happens once.
+   */
+  @Test
+  void theRouterLeavesTheTimeZoneOfTheProcessAlone() throws Exception {
+    String override = "I2P_DISABLE_TIMEZONE_OVERRIDE";
+    String savedOverride = System.clearProperty(override);
+    String savedProperty = System.getProperty("user.timezone");
+    TimeZone saved = TimeZone.getDefault();
+    List<URL> classpath = new ArrayList<>();
+    for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
+      classpath.add(new File(entry).toURI().toURL());
+    }
+    try (URLClassLoader fresh =
+        new URLClassLoader(classpath.toArray(new URL[0]), ClassLoader.getPlatformClassLoader())) {
+      TimeZone.setDefault(TimeZone.getTimeZone("America/Denver"));
+      Class.forName(EmbeddedI2pRunner.class.getName(), true, fresh);
+      Class.forName("net.i2p.router.Router", true, fresh);
+      assertEquals("America/Denver", TimeZone.getDefault().getID());
+    } finally {
+      TimeZone.setDefault(saved);
+      restore("user.timezone", savedProperty);
+      restore(override, savedOverride);
+    }
+  }
+
+  private static void restore(String key, String value) {
+    if (value == null) {
+      System.clearProperty(key);
+    } else {
+      System.setProperty(key, value);
     }
   }
 

@@ -45,6 +45,12 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
   /** One path per line, relative to {@link #RESOURCE_ROOT}: the certificates and hosts.txt. */
   static final String RESOURCE_INDEX = RESOURCE_ROOT + "resources.txt";
 
+  static {
+    // Loading I2P's Router class otherwise switches the whole JVM to GMT, so that FrostWire reads
+    // and shows local times as UTC. This is I2P's switch for programs that embed the router.
+    System.setProperty("I2P_DISABLE_TIMEZONE_OVERRIDE", "true");
+  }
+
   private final File baseDir;
   private final int requestedSamPort;
   private final int requestedI2cpPort;
