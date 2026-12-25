@@ -77,19 +77,32 @@ class FinalizerShutdownThreadTest {
     assertEquals(List.of("tray", "core", "exit"), steps);
   }
 
+  /**
+   * Icebase #b555fece5f74: macOS stalled while it created the shutdown window, and the core did not
+   * start to shut down until that window was there.
+   */
   @Test
-  void theShutdownWindowIsShownBeforeTheShutdownThreadStarts() throws Exception {
-    List<String> steps = new CopyOnWriteArrayList<>();
+  void theCoreShutsDownWhileTheShutdownWindowIsStillBeingCreated() throws Exception {
+    CountDownLatch coreStopped = new CountDownLatch(1);
+    AtomicReference<Boolean> stoppedMeanwhile = new AtomicReference<>();
+    AtomicReference<Thread> windowThread = new AtomicReference<>();
     Thread thread =
         Finalizer.shutdown(
-            () -> steps.add("window on " + Thread.currentThread().getName()),
-            () -> steps.add("tray"),
-            () -> steps.add("core"),
-            () -> steps.add("exit"));
+            () -> {
+              windowThread.set(Thread.currentThread());
+              try {
+                stoppedMeanwhile.set(coreStopped.await(5, TimeUnit.SECONDS));
+              } catch (InterruptedException e) {
+                throw new AssertionError(e);
+              }
+            },
+            () -> {},
+            coreStopped::countDown,
+            () -> {});
     thread.join(10_000);
 
-    assertEquals(
-        List.of("window on " + Thread.currentThread().getName(), "tray", "core", "exit"), steps);
+    assertEquals(true, stoppedMeanwhile.get(), "the core waited for the window");
+    assertEquals(Thread.currentThread(), windowThread.get(), "the window is made by the caller");
   }
 
   @Test

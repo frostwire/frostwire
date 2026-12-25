@@ -46,20 +46,21 @@ public final class Finalizer {
   }
 
   /**
-   * Shows the shutdown window, then shuts down on the "Shutdown Thread" so the event thread this
-   * runs on is not locked up. The window is a courtesy: Windows refuses to create new windows for a
-   * process while the session is ending (the JDK then throws InternalError from {@code
-   * WComponentPeer.checkCreation}), and that used to stop the shutdown before it started, leaving
-   * FrostWire running with its main window hidden (frostwire/frostwire#1524).
+   * Starts shutting down on the "Shutdown Thread", so the event thread this runs on is not locked
+   * up, then shows the shutdown window. The window is a courtesy that must not hold the shutdown
+   * back: creating it can stall in the system (Icebase #b555fece5f74, a Metal layer on macOS), and
+   * Windows refuses new windows to a process while the session is ending (the JDK then throws
+   * InternalError from {@code WComponentPeer.checkCreation}, frostwire/frostwire#1524).
    */
   static Thread shutdown(
       Runnable showShutdownWindow, Runnable removeTrayIcon, Runnable shutdownCore, Runnable exit) {
+    Thread shutdown = startShutdownThread(removeTrayIcon, shutdownCore, exit);
     try {
       showShutdownWindow.run();
     } catch (Throwable t) {
       LOG.warn("Unable to show the shutdown window, shutting down without it", t);
     }
-    return startShutdownThread(removeTrayIcon, shutdownCore, exit);
+    return shutdown;
   }
 
   /**
