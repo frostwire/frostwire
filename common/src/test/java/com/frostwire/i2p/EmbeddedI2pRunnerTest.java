@@ -7,6 +7,7 @@
 
 package com.frostwire.i2p;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -63,6 +64,46 @@ class EmbeddedI2pRunnerTest {
     Files.writeString(hosts.toPath(), "mine");
     EmbeddedI2pRunner.prepareBaseDir(dir);
     assertEquals("mine", Files.readString(hosts.toPath()), "a second start does not overwrite");
+  }
+
+  /**
+   * Who signs for the reseed hosts of the I2P version we ship ({@code
+   * Reseeder.DEFAULT_SSL_SEED_URL}).
+   */
+  @Test
+  void everyReseedHostOfTheRouterHasItsSignersCertificate() throws Exception {
+    List<String> paths = EmbeddedI2pRunner.resourcePaths();
+    for (String signer :
+        List.of(
+            "idk_at_stormycloud.org",
+            "damian.buho_at_proton.me",
+            "freedompeer_at_skhron.eu",
+            "reseedserver_at_mail.i2p",
+            "admin_at_likogan.dev",
+            "sahil_at_mail.i2p",
+            "diyarciftci_at_protonmail.com",
+            "admin_at_stormycloud.org",
+            "r4sas-reseed_at_mail.i2p",
+            "i2p-reseed_at_mk16.de",
+            "echelon3_at_mail.i2p",
+            "reseed_at_diva.exchange",
+            "igor_at_novg.net",
+            "creativecowpat_at_mail.i2p",
+            "lazygravy_at_mail.i2p")) {
+      assertTrue(
+          paths.contains("certificates/reseed/" + signer + ".crt"),
+          signer + ": its hosts fail with 'unknown signer'");
+    }
+  }
+
+  @Test
+  void prepareReplacesACertificateThatWasRenewed(@TempDir File dir) throws Exception {
+    EmbeddedI2pRunner.prepareBaseDir(dir);
+    File cert = new File(dir, "certificates/reseed/lazygravy_at_mail.i2p.crt");
+    byte[] current = Files.readAllBytes(cert.toPath());
+    Files.writeString(cert.toPath(), "the one from an older FrostWire");
+    EmbeddedI2pRunner.prepareBaseDir(dir);
+    assertArrayEquals(current, Files.readAllBytes(cert.toPath()));
   }
 
   @Test

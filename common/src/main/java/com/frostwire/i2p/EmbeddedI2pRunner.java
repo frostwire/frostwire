@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -280,11 +281,12 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     return p;
   }
 
-  /** Copies the certificates and hosts.txt into {@code dir} when they are not there yet. */
+  /** Copies the current certificates into {@code dir}, and hosts.txt when it is not there yet. */
   static void prepareBaseDir(File dir) throws IOException {
     for (String rel : resourcePaths()) {
       File target = new File(dir, rel);
-      if (target.isFile()) {
+      // Certificates are ours to keep current: they get renewed, and an expired one is useless.
+      if (target.isFile() && !rel.startsWith("certificates/")) {
         continue;
       }
       File parent = target.getParentFile();
@@ -295,7 +297,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
         if (in == null) {
           throw new IOException("Missing I2P resource " + rel);
         }
-        Files.copy(in, target.toPath());
+        Files.copy(in, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
     }
   }
