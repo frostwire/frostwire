@@ -20,6 +20,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import net.i2p.router.ClientManagerFacade;
 import net.i2p.router.Router;
+import net.i2p.sam.FrostWireSamBridge;
 import net.i2p.sam.SAMBridge;
 
 /**
@@ -31,7 +32,8 @@ import net.i2p.sam.SAMBridge;
  * certificates (without them the first bootstrap fails with "unknown signer") and {@code
  * hosts.txt}. The SAM bridge listens on loopback only.
  */
-public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
+public final class EmbeddedI2pRunner
+    implements I2pRouterLifecycle.Runner, java.util.function.BooleanSupplier {
 
   /** Standard SAM bridge port of I2P routers (7656). */
   public static final int DEFAULT_SAM_PORT = 7656;
@@ -55,7 +57,8 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
   /** The running router, for {@link #clientTunnelsReady()}, which must not wait for a start. */
   private volatile Router liveRouter;
 
-  private SAMBridge sam;
+  private volatile FrostWireSamBridge sam;
+
   private Thread samThread;
 
   /** Stops the router if FrostWire exits while it runs; removed when the router stops. */
@@ -132,9 +135,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     Properties i2cp = new Properties();
     i2cp.setProperty("i2cp.tcp.host", "127.0.0.1");
     i2cp.setProperty("i2cp.tcp.port", Integer.toString(i2cpPort));
-    sam =
-        new SAMBridge(
-            "127.0.0.1", samPort, false, i2cp, new File(baseDir, "sam.keys").getPath(), baseDir);
+    sam = new FrostWireSamBridge(samPort, i2cp, baseDir);
     samThread = new Thread(sam, "I2P-SAM");
     samThread.setDaemon(true);
     samThread.start();
@@ -142,6 +143,23 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     liveRouter = router;
     exitHook = new Thread(this::stop, "I2P-router-exit");
     Runtime.getRuntime().addShutdownHook(exitHook);
+  }
+
+  /** Supplies readiness to the engine while this runner is selected. */
+  @Override
+  public boolean getAsBoolean() {
+    return clientTunnelsReady();
+  }
+
+  /** Router state directory, including the DHT contacts. */
+  public File directory() {
+    return baseDir;
+  }
+
+  /** Current borrowed streaming session, or null while SAM is between destinations. */
+  public net.i2p.client.I2PSession torrentSession() {
+    FrostWireSamBridge bridge = sam;
+    return bridge == null ? null : bridge.torrentSession();
   }
 
   /**

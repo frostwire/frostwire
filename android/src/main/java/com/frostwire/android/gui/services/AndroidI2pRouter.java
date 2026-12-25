@@ -61,7 +61,7 @@ public final class AndroidI2pRouter {
                   runner::getSamPort,
                   AndroidI2pRouter::fillEmbedded,
                   AndroidI2pRouter::fillSaved,
-                  runner::clientTunnelsReady,
+                  runner,
                   BTEngine::setBuiltinI2pReadiness));
     }
     return instance;

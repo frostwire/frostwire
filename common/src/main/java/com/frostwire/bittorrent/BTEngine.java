@@ -22,6 +22,8 @@ import static com.frostwire.jlibtorrent.alerts.AlertType.*;
 
 import com.frostwire.concurrent.concurrent.ExecutorsHelper;
 import com.frostwire.concurrent.concurrent.ThreadExecutor;
+import com.frostwire.i2p.EmbeddedI2pRunner;
+import com.frostwire.i2p.dht.I2pDht;
 import com.frostwire.jlibtorrent.*;
 import com.frostwire.jlibtorrent.alerts.*;
 import com.frostwire.jlibtorrent.swig.*;
@@ -223,6 +225,9 @@ public final class BTEngine extends SessionManager {
   /** How long a check waits for the router's SAM bridge to answer. */
   static volatile int I2P_PROBE_TIMEOUT_MS = 3_000;
 
+  private final I2pDht i2pDht = new I2pDht(this::i2pDownloads);
+  private long i2pGeneration;
+  private boolean i2pDhtStarted;
   private final Object i2pMonitorLock = new Object();
   private java.util.concurrent.ScheduledExecutorService i2pMonitor;
   private java.util.concurrent.ScheduledFuture<?> i2pNextCheck;
@@ -1474,10 +1479,14 @@ public final class BTEngine extends SessionManager {
    */
   @Override
   public void applySettings(SettingsPack sp) {
+    boolean bridgeChanged =
+        sp != null
+            && (sp.swig().has_val(settings_pack.string_types.i2p_hostname.swigValue())
+                || sp.swig().has_val(settings_pack.int_types.i2p_port.swigValue()));
+    if (bridgeChanged) stopI2pDht();
     super.applySettings(sp);
-    if (sp != null
-        && (sp.swig().has_val(settings_pack.string_types.i2p_hostname.swigValue())
-            || sp.swig().has_val(settings_pack.int_types.i2p_port.swigValue()))) {
+    if (bridgeChanged) {
+      stopI2pDht(); // discard a check racing the settings change
       checkI2pSoon();
     }
   }
@@ -1585,6 +1594,7 @@ public final class BTEngine extends SessionManager {
   private void stopI2pMonitor() {
     synchronized (i2pMonitorLock) {
       if (i2pMonitor != null) {
+        stopI2pDht();
         i2pMonitor.shutdownNow();
         i2pMonitor = null;
         i2pNextCheck = null;
@@ -1621,6 +1631,10 @@ public final class BTEngine extends SessionManager {
    * failing. When libtorrent lost its session to a router that came back, it is told to reconnect.
    */
   private void i2pCheck() {
+    long generation;
+    synchronized (i2pMonitorLock) {
+      generation = i2pGeneration;
+    }
     boolean usableChanged = false;
     try {
       if (swig() == null) {
@@ -1648,6 +1662,7 @@ public final class BTEngine extends SessionManager {
         if (i2pAvailability.takeReconnect()) {
           reopenI2pBridge(host, port);
         }
+        startI2pDht(generation, builtin, host);
       }
     } catch (Throwable t) {
       LOG.warn("BTEngine.i2pCheck() failed", t);
@@ -1692,9 +1707,83 @@ public final class BTEngine extends SessionManager {
             .setInteger(settings_pack.int_types.i2p_port.swigValue(), port));
   }
 
+  // A probe can finish after the user disabled I2P or selected another router.
+  private void startI2pDht(
+      long generation, java.util.function.BooleanSupplier builtin, String host) {
+    synchronized (i2pMonitorLock) {
+      if (generation != i2pGeneration
+          || i2pMonitor == null
+          || i2pDhtStarted
+          || !isI2pUsable()
+          || builtin != builtinI2pReadiness) return;
+      if (builtin instanceof EmbeddedI2pRunner runner) {
+        i2pDht.startShared(
+            runner.directory().toPath(),
+            runner::torrentSession,
+            () -> isI2pUsable() && builtinI2pReadiness == runner);
+      } else if (builtin == null && ctx != null && ctx.homeDir != null) {
+        i2pDht.startExternal(
+            ctx.homeDir.toPath().resolve("i2p"),
+            host,
+            () -> isI2pUsable() && builtinI2pReadiness == null);
+      } else {
+        return;
+      }
+      i2pDhtStarted = true;
+    }
+  }
+
+  private void stopI2pDht() {
+    synchronized (i2pMonitorLock) {
+      i2pGeneration++;
+      i2pDhtStarted = false;
+      i2pDht.stop();
+    }
+  }
+
+  /** Offers an I2P DHT contact for verification while I2P is usable. */
+  public void bootstrapI2pDht(byte[] destinationHash, int queryPort) {
+    i2pDht.bootstrap(destinationHash, queryPort);
+  }
+
+  private List<I2pDht.Download> i2pDownloads() {
+    List<I2pDht.Download> downloads = new ArrayList<>();
+    if (!isI2pUsable() || isPausedCached() || swig() == null) return downloads;
+    for (TorrentHandle th : getTorrentHandles()) {
+      if (th == null || !th.isValid()) continue;
+      String hash = canonicalInfoHash(th.infoHashes());
+      if (hash == null) continue;
+      downloads.add(i2pDownload(th, hash));
+    }
+    return downloads;
+  }
+
+  I2pDht.Download i2pDownload(TorrentHandle th, String hash) {
+    return new I2pDht.Download(
+        hash,
+        () -> i2pLookupAllowed(th, hash),
+        () -> th.peerInfo().stream().filter(PeerInfo::isI2p).limit(2).count() < 2,
+        peer -> th.connectPeer(new Sha256Hash(peer)));
+  }
+
+  private boolean i2pLookupAllowed(TorrentHandle th, String hash) {
+    if (!isI2pUsable()
+        || isPausedCached()
+        || networkPolicyUnreadable()
+        || !getNetworkMode(hash).allowsI2p()
+        || !th.isValid()
+        || !th.inSession()
+        || th.peerNetworks() == PeerNetworks.CLEARNET_ONLY) return false;
+    TorrentStatus status = th.status(true);
+    if (status.isFinished() || status.flags().and_(TorrentFlags.PAUSED).nonZero()) return false;
+    TorrentInfo info = th.torrentFile();
+    return info == null ? !status.hasMetadata() : info.isValid() && !info.isPrivate();
+  }
+
   /** The router became usable or stopped being so: every torrent's pause follows. */
   private void onI2pUsableChanged() {
     boolean usable = i2pAvailability.isUsable();
+    if (!usable) stopI2pDht();
     com.frostwire.i2p.I2pEventLog.instance()
         .info(
             com.frostwire.i2p.I2pEventLog.Source.ENGINE,

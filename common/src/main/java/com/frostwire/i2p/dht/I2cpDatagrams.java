@@ -20,9 +20,8 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.function.BooleanSupplier;
+import net.i2p.I2PAppContext;
 import net.i2p.I2PException;
-import net.i2p.client.I2PClient;
-import net.i2p.client.I2PClientFactory;
 import net.i2p.client.I2PSession;
 import net.i2p.client.I2PSessionException;
 import net.i2p.client.I2PSessionMuxedListener;
@@ -30,6 +29,7 @@ import net.i2p.client.SendMessageOptions;
 import net.i2p.client.datagram.I2PDatagramDissector;
 import net.i2p.client.datagram.I2PDatagramMaker;
 import net.i2p.client.datagram.I2PInvalidDatagramException;
+import net.i2p.client.impl.I2PClientImpl;
 import net.i2p.crypto.SigType;
 import net.i2p.data.DataFormatException;
 import net.i2p.data.Destination;
@@ -46,6 +46,7 @@ final class I2cpDatagrams implements Datagrams, I2PSessionMuxedListener, AutoClo
   private static final int MAX_SIGNED = Krpc.MAX_PACKET + 2048;
   private final I2PSession session;
   private final int port;
+  private final Hash identity;
   private final BooleanSupplier enabled;
   private final boolean owned;
   private final ArrayBlockingQueue<Frame> inbox = new ArrayBlockingQueue<>(64);
@@ -55,15 +56,30 @@ final class I2cpDatagrams implements Datagrams, I2PSessionMuxedListener, AutoClo
 
   private record Frame(int from, int to, byte[] data) {}
 
+  // A router context silently routes createSession through its internal client manager,
+  // ignoring the configured external I2CP host.
+  private static final class External {
+    static final I2PAppContext CONTEXT =
+        I2PAppContext.getGlobalContext().isRouterContext()
+            ? new I2PAppContext()
+            : I2PAppContext.getGlobalContext();
+  }
+
   /** Fresh transient destination for a configured I2CP endpoint. Never infer I2CP from SAM. */
   static I2cpDatagrams open(Properties settings, int port, BooleanSupplier enabled)
       throws I2PException, IOException {
     if (!enabled.getAsBoolean()) throw new IllegalStateException("I2P disabled");
-    I2PClient client = I2PClientFactory.createClient();
+    I2PClientImpl client = new I2PClientImpl();
     ByteArrayOutputStream keys = new ByteArrayOutputStream();
     client.createDestination(keys, SigType.EdDSA_SHA512_Ed25519);
     I2PSession session =
-        client.createSession(new ByteArrayInputStream(keys.toByteArray()), settings);
+        client.createSession(
+            External.CONTEXT, new ByteArrayInputStream(keys.toByteArray()), settings);
+    return connect(session, port, enabled);
+  }
+
+  static I2cpDatagrams connect(I2PSession session, int port, BooleanSupplier enabled)
+      throws I2PSessionException {
     try {
       if (!enabled.getAsBoolean()) throw new IllegalStateException("I2P disabled");
       session.connect();
@@ -82,6 +98,7 @@ final class I2cpDatagrams implements Datagrams, I2PSessionMuxedListener, AutoClo
   private I2cpDatagrams(I2PSession session, int port, BooleanSupplier enabled, boolean owned) {
     if (port < 1 || port > 65534) throw new IllegalArgumentException("Invalid I2P query port");
     this.session = session;
+    identity = session.getMyDestination().calculateHash();
     this.port = port;
     this.enabled = enabled;
     this.owned = owned;
@@ -96,15 +113,18 @@ final class I2cpDatagrams implements Datagrams, I2PSessionMuxedListener, AutoClo
   }
 
   DhtNode node() {
-    return new DhtNode(
-        session.getMyDestination().calculateHash().getData(),
-        port,
-        this,
-        () -> System.nanoTime() / 1_000_000L);
+    return new DhtNode(destination(), port, this, () -> System.nanoTime() / 1_000_000L);
+  }
+
+  byte[] destination() {
+    return identity.getData().clone();
   }
 
   boolean active() {
-    return !disconnected && enabled.getAsBoolean() && !session.isClosed();
+    return !disconnected
+        && enabled.getAsBoolean()
+        && !session.isClosed()
+        && identity.equals(session.getMyDestination().calculateHash());
   }
 
   @Override

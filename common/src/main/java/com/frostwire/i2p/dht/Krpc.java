@@ -115,7 +115,7 @@ final class Krpc {
     if (!valid) throw new IllegalArgumentException("Malformed I2P KRPC");
   }
 
-  // No outgoing announce. Our DHT destination cannot accept BitTorrent connections.
+  // No outgoing announces. Only a shared session could advertise a BitTorrent destination.
   static byte[] query(byte[] id, byte[] tx, byte[] infoHash) {
     Map<String, Object> args = new HashMap<>();
     if (infoHash != null) args.put("info_hash", infoHash);
