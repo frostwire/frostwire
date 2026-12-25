@@ -10,23 +10,63 @@ package com.frostwire.i2p.dht;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.i2p.I2PAppContext;
 import net.i2p.client.I2PClient;
 import net.i2p.client.I2PClientFactory;
 import net.i2p.client.I2PSession;
 import net.i2p.crypto.SigType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Two real transient destinations and DG1 signatures. Only the router is simulated. */
 class I2cpDatagramsTest {
+  @Test
+  void confinesExternalContext(@TempDir Path home) throws Exception {
+    Path dir = home.resolve("i2p");
+    var context = I2cpDatagrams.externalContext(dir);
+    assertEquals(dir, context.getConfigDir().toPath());
+    assertEquals(dir, context.getBaseDir().toPath());
+    assertEquals(dir, context.getRouterDir().toPath());
+    assertEquals(dir, context.getLogDir().toPath());
+    assertEquals(dir, context.getAppDir().toPath());
+    assertEquals(dir, context.getPIDDir().toPath());
+    assertTrue(context.getTempDir().toPath().startsWith(dir));
+    assertFalse(context.isRouterContext());
+    assertEquals(context, I2cpDatagrams.externalContext(dir));
+  }
+
+  @Test
+  void refusesUnrelatedGlobalClientBeforeCreatingKeys(@TempDir Path home) throws Exception {
+    initializeClient(home);
+    Path other = home.resolve("other");
+    assertThrows(IOException.class, () -> I2cpDatagrams.createSession(other, new Properties()));
+    assertFalse(Files.exists(other));
+  }
+
+  private static void initializeClient(Path dir) throws Exception {
+    if (I2PAppContext.getCurrentContext() == null) {
+      I2PSession session = I2cpDatagrams.createSession(dir, new Properties());
+      assertTrue(session.isClosed());
+      var client = I2PAppContext.getGlobalContext();
+      assertEquals(dir, client.getConfigDir().toPath());
+      client.random().saveSeed();
+      assertTrue(Files.isRegularFile(dir.resolve("prngseed.rnd")));
+    }
+  }
+
   static final class Router {
     final List<Integer> added = new ArrayList<>();
     final List<Integer> removed = new ArrayList<>();
@@ -44,7 +84,8 @@ class I2cpDatagramsTest {
     Runnable onRemove = () -> {};
     Runnable onLookup = () -> {};
 
-    Router() throws Exception {
+    Router(Path dir) throws Exception {
+      initializeClient(dir);
       I2PClient client = I2PClientFactory.createClient();
       ByteArrayOutputStream keys = new ByteArrayOutputStream();
       client.createDestination(keys, SigType.EdDSA_SHA512_Ed25519);
@@ -110,9 +151,9 @@ class I2cpDatagramsTest {
   }
 
   @Test
-  void signedPingRawPongAndBorrowedSessionCleanup() throws Exception {
-    Router a = new Router();
-    Router b = new Router();
+  void signedPingRawPongAndBorrowedSessionCleanup(@TempDir Path dir) throws Exception {
+    Router a = new Router(dir);
+    Router b = new Router(dir);
     a.remote = b;
     b.remote = a;
     try (I2cpDatagrams left = I2cpDatagrams.attach(a.session, 9000, () -> true);
@@ -149,9 +190,9 @@ class I2cpDatagramsTest {
   }
 
   @Test
-  void dropsOversizeWrongProtocolOverflowAndRevokedSend() throws Exception {
-    Router a = new Router();
-    Router b = new Router();
+  void dropsOversizeWrongProtocolOverflowAndRevokedSend(@TempDir Path dir) throws Exception {
+    Router a = new Router(dir);
+    Router b = new Router(dir);
     a.remote = b;
     AtomicBoolean allowed = new AtomicBoolean(true);
     a.onLookup = () -> allowed.set(false);

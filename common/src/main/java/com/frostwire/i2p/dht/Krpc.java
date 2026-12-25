@@ -115,7 +115,15 @@ final class Krpc {
     if (!valid) throw new IllegalArgumentException("Malformed I2P KRPC");
   }
 
-  // No outgoing announces. Only a shared session could advertise a BitTorrent destination.
+  static byte[] announce(byte[] id, byte[] tx, byte[] target, byte[] token, boolean seed) {
+    Map<String, Object> args = new HashMap<>();
+    args.put("info_hash", target);
+    args.put("token", token);
+    args.put("port", 6881); // Ignored on I2P, included for compatibility with I2PSnark.
+    args.put("seed", seed ? 1 : 0);
+    return encode(id, tx, "announce_peer", args);
+  }
+
   static byte[] query(byte[] id, byte[] tx, byte[] infoHash) {
     Map<String, Object> args = new HashMap<>();
     if (infoHash != null) args.put("info_hash", infoHash);

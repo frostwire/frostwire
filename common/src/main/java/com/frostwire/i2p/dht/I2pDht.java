@@ -31,15 +31,37 @@ import net.i2p.client.I2PClient;
 import net.i2p.client.I2PSession;
 
 /**
- * One lookup-only DHT per engine. A single daemon serializes shutdown, destination changes, contact
- * snapshots and protocol ticks. The caller can revoke permission even during lookupDest.
+ * One DHT per engine. A single daemon serializes shutdown, destination changes, contact snapshots
+ * and protocol ticks. The caller can revoke permission even during lookupDest.
  */
 public final class I2pDht {
   private static final Logger LOG = Logger.getLogger(I2pDht.class);
 
+  /** Live DHT permissions and completion state for a torrent. */
+  public enum State {
+    /** I2P or DHT use is forbidden. */
+    BLOCKED,
+    /** A magnet without metadata permits lookups only. */
+    MAGNET,
+    /** Public torrent with incomplete data. */
+    DOWNLOAD,
+    /** Public torrent with all data. */
+    SEED;
+
+    /** Only public torrents with known metadata may advertise a destination. */
+    public boolean canAnnounce() {
+      return this == DOWNLOAD || this == SEED;
+    }
+  }
+
   /** A download keyed by canonical hex info hash. All callbacks run on the DHT worker. */
   public record Download(
-      String hash, BooleanSupplier allowed, BooleanSupplier needsPeers, Consumer<byte[]> connect) {}
+      String hash, Supplier<State> state, BooleanSupplier needsPeers, Consumer<byte[]> connect) {
+    /** Recheck torrent policy and metadata on every invocation. */
+    public BooleanSupplier allowed() {
+      return () -> state.get() != State.BLOCKED;
+    }
+  }
 
   private final Supplier<List<Download>> downloads;
   private final ScheduledThreadPoolExecutor worker;
@@ -104,9 +126,12 @@ public final class I2pDht {
 
   private record Seed(byte[] hash, int port) {}
 
-  private record Retry(long after, long delay) {}
+  private static final long ANNOUNCE_INTERVAL = 19 * 60_000L; // I2PSnark TrackerClient
+
+  private record Retry(long after, long delay, long nextAnnounce) {}
 
   static final class Run {
+    private final Path directory;
     private final ContactStore store;
     private final Supplier<I2PSession> shared;
     private final String host;
@@ -133,6 +158,7 @@ public final class I2pDht {
         String host,
         BooleanSupplier enabled,
         Supplier<List<Download>> downloads) {
+      this.directory = directory;
       store = new ContactStore(directory);
       this.shared = shared;
       this.host = host;
@@ -169,7 +195,7 @@ public final class I2pDht {
             options.setProperty(
                 I2PClient.PROP_TCP_PORT, Integer.toString(I2PClient.DEFAULT_LISTEN_PORT));
             options.setProperty("i2cp.leaseSetEncType", "4,0");
-            transport = I2cpDatagrams.open(options, port, this::active);
+            transport = I2cpDatagrams.open(directory, options, port, this::active);
           }
           node = transport.node();
           try {
@@ -207,33 +233,48 @@ public final class I2pDht {
       List<Download> list = downloads.get();
       Set<String> live = new HashSet<>();
       for (Download d : list) {
-        if (retries.containsKey(d.hash) && d.allowed.getAsBoolean()) live.add(d.hash);
+        if (retries.containsKey(d.hash) && d.state.get() != State.BLOCKED) live.add(d.hash);
       }
       retries.keySet().retainAll(live);
       for (int i = 0; i < list.size(); i++) {
         if (cursor >= list.size()) cursor = 0;
         Download d = list.get(cursor++);
         Retry retry = retries.get(d.hash);
-        if (retry != null && now < retry.after) continue;
-        if (!d.allowed.getAsBoolean()) continue;
-        if (!d.needsPeers.getAsBoolean()) {
-          retries.remove(d.hash);
-          continue;
-        }
+        long nextAnnounce = retry == null ? Long.MIN_VALUE : retry.nextAnnounce;
+        State state = d.state.get();
+        if (state == State.BLOCKED) continue;
+        boolean announce = shared != null && state.canAnnounce() && now >= nextAnnounce;
+        boolean lookup =
+            state != State.SEED
+                && (retry == null || now >= retry.after)
+                && d.needsPeers.getAsBoolean();
+        if (!announce && !lookup) continue;
         BooleanSupplier allowed =
             () -> {
               if (!transport.active()) return false;
-              if (d.allowed.getAsBoolean()) return true;
+              if (d.state.get() != State.BLOCKED) return true;
               retries.remove(d.hash);
               return false;
             };
         // DhtNode checks permission for each result and the transport rechecks after resolution.
-        if (node.lookup(target(d.hash), allowed, d.connect)) {
+        Consumer<byte[]> connect =
+            peer -> {
+              if (!lookup) return;
+              State current = d.state.get();
+              if (current == State.MAGNET || current == State.DOWNLOAD) d.connect.accept(peer);
+            };
+        if (node.lookup(target(d.hash), allowed, connect, announce ? d.state : null)) {
           if (!allowed.getAsBoolean()) return;
-          long delay = retry == null ? 120_000 : Math.min(1_800_000, retry.delay * 2);
+          long delay = retry == null ? 0 : retry.delay;
+          long after = retry == null ? Long.MIN_VALUE : retry.after;
+          if (lookup) {
+            delay = delay == 0 ? 120_000 : Math.min(1_800_000, delay * 2);
+            after = now + delay;
+          }
           retries.remove(d.hash);
           if (retries.size() >= MAX_RETRIES) retries.remove(retries.keySet().iterator().next());
-          retries.put(d.hash, new Retry(now + delay, delay));
+          retries.put(
+              d.hash, new Retry(after, delay, announce ? now + ANNOUNCE_INTERVAL : nextAnnounce));
           return;
         }
       }
@@ -267,6 +308,8 @@ public final class I2pDht {
       }
       transport = null;
       borrowed = null;
+      retries.clear();
+      nextScan = Long.MIN_VALUE;
       if (node != null) save();
       node = null;
       saved = null;

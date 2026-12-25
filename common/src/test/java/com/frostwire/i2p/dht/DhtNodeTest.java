@@ -57,7 +57,7 @@ class DhtNodeTest {
       hash[0] = (byte) n;
       hash[1] = (byte) (n >>> 8);
       port = 40000 + n;
-      node = new DhtNode(hash, port, this, () -> now);
+      node = new DhtNode(hash, port, this, () -> now, true);
       network.put(Contact.key(hash), this);
     }
 
@@ -118,6 +118,35 @@ class DhtNodeTest {
         c,
         "announce_peer",
         Map.of("id", peer.id(), "info_hash", target, "token", token, "port", 6881, "seed", 1));
+  }
+
+  @Test
+  void announcesOnlyToFourClosestTokenIssuersAfterSearch() {
+    List<Endpoint> responders = new ArrayList<>();
+    for (int i = 10; i >= 5; i--) {
+      Endpoint endpoint = new Endpoint(i);
+      responders.add(endpoint);
+      a.bootstrap(endpoint);
+    }
+    byte[] target = TARGET.clone();
+    target[0] = 11; // XOR order 10, 9, 8, 7, 6, 5
+    assertTrue(a.node.lookup(target, () -> true, found::add, () -> I2pDht.State.DOWNLOAD));
+    for (int round = 0; round < 2; round++) {
+      assertFalse(a.sent.contains("announce_peer"));
+      for (Endpoint endpoint : responders) endpoint.node.tick();
+      a.node.tick();
+    }
+    assertFalse(a.node.searching());
+    assertEquals(4, a.sent.stream().filter("announce_peer"::equals).count());
+    for (Endpoint endpoint : responders) {
+      assertEquals(endpoint.hash[0] >= 7, !endpoint.inbox.isEmpty());
+      endpoint.node.tick();
+      Krpc reply =
+          peer.request(
+              endpoint, "get_peers", Map.of("id", peer.id(), "info_hash", target, "noseed", 1));
+      if (endpoint.hash[0] >= 7) assertArrayEquals(a.hash, reply.peers.get(0));
+      else assertTrue(reply.peers.isEmpty());
+    }
   }
 
   @Test

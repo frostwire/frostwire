@@ -28,12 +28,13 @@ class I2pDhtTest {
   private Contact contact;
   private boolean enabled = true;
   private boolean allowed = true;
+  private I2pDht.State state = I2pDht.State.MAGNET;
   private boolean sparse = true;
   private final List<byte[]> peers = new ArrayList<>();
 
   private I2pDht.Run setup() throws Exception {
-    local = new Router();
-    remote = new Router();
+    local = new Router(dir);
+    remote = new Router(dir);
     local.remote = remote;
     contact = Contact.local(remote.hash(), 9100, new SecureRandom());
     return new I2pDht.Run(
@@ -42,7 +43,12 @@ class I2pDhtTest {
         null,
         () -> enabled,
         () ->
-            List.of(new I2pDht.Download("ab".repeat(32), () -> allowed, () -> sparse, peers::add)));
+            List.of(
+                new I2pDht.Download(
+                    "ab".repeat(32),
+                    () -> allowed ? state : I2pDht.State.BLOCKED,
+                    () -> sparse,
+                    peers::add)));
   }
 
   private Krpc query() throws Exception {
@@ -55,7 +61,10 @@ class I2pDhtTest {
 
   private void reply(byte[] peer) throws Exception {
     Map<String, Object> fields = new HashMap<>();
-    if (peer != null) fields.put("values", List.of(peer));
+    if (peer != null) {
+      fields.put("values", List.of(peer));
+      fields.put("token", new byte[] {4, 2});
+    }
     local.message = Krpc.reply(contact.id, query().transaction, fields);
     local.protocol = I2PSession.PROTO_DATAGRAM_RAW;
     local.from = contact.port;
@@ -79,16 +88,19 @@ class I2pDhtTest {
 
   @Test
   void rotatesEligibleDownloadsWithoutStartingASecondSearchInTheSameInterval() throws Exception {
-    local = new Router();
-    remote = new Router();
+    local = new Router(dir);
+    remote = new Router(dir);
     local.remote = remote;
     contact = Contact.local(remote.hash(), 9100, new SecureRandom());
     List<I2pDht.Download> downloads =
         List.of(
-            new I2pDht.Download("01".repeat(20), () -> false, () -> true, peers::add),
-            new I2pDht.Download("02".repeat(20), () -> true, () -> false, peers::add),
-            new I2pDht.Download("03".repeat(20), () -> true, () -> true, peers::add),
-            new I2pDht.Download("04".repeat(20), () -> true, () -> true, peers::add));
+            new I2pDht.Download(
+                "01".repeat(20), () -> I2pDht.State.BLOCKED, () -> true, peers::add),
+            new I2pDht.Download(
+                "02".repeat(20), () -> I2pDht.State.MAGNET, () -> false, peers::add),
+            new I2pDht.Download("03".repeat(20), () -> I2pDht.State.MAGNET, () -> true, peers::add),
+            new I2pDht.Download(
+                "04".repeat(20), () -> I2pDht.State.MAGNET, () -> true, peers::add));
     I2pDht.Run run = new I2pDht.Run(dir, () -> local.session, null, () -> enabled, () -> downloads);
     bootstrap(run);
     assertEquals(3, query().target[0]);
@@ -103,8 +115,8 @@ class I2pDhtTest {
   @Test
   @Timeout(30)
   void stopRevokesInFlightResolutionAndDetachesOnSameWorker() throws Exception {
-    Router a = new Router();
-    Router b = new Router();
+    Router a = new Router(dir);
+    Router b = new Router(dir);
     a.remote = b;
     CountDownLatch resolving = new CountDownLatch(1);
     CountDownLatch resume = new CountDownLatch(1);
@@ -184,7 +196,7 @@ class I2pDhtTest {
     assertEquals(4, local.added.size());
     assertEquals(2, local.removed.size());
     Router old = local;
-    local = new Router();
+    local = new Router(dir);
     local.remote = remote;
     sparse = true;
     run.tick(30_002);
@@ -198,8 +210,96 @@ class I2pDhtTest {
   }
 
   @Test
+  void magnetWaitsForMetadataThenAnnouncesEvenWithEnoughPeersAndRefreshesAsSeed() throws Exception {
+    I2pDht.Run run = setup();
+    bootstrap(run);
+    reply(new byte[32]);
+    run.tick(3);
+    assertEquals(2, local.sent);
+    sparse = false;
+    state = I2pDht.State.DOWNLOAD;
+    run.tick(30_002);
+    assertEquals("get_peers", query().method);
+    reply(new byte[32]);
+    run.tick(30_003);
+    assertAnnouncement(false);
+    state = I2pDht.State.SEED;
+    run.tick(30_002 + 18 * 60_000);
+    assertEquals(4, local.sent);
+    run.tick(30_002 + 19 * 60_000);
+    assertEquals("get_peers", query().method);
+    reply(new byte[32]);
+    run.tick(30_003 + 19 * 60_000);
+    assertAnnouncement(true);
+    assertEquals(1, peers.size());
+    run.close();
+  }
+
+  private void assertAnnouncement(boolean seed) {
+    assertEquals(I2PSession.PROTO_DATAGRAM_RAW, remote.protocol);
+    assertEquals(contact.port + 1, remote.to);
+    Krpc packet = new Krpc(remote.message, false);
+    assertEquals("announce_peer", packet.method);
+    assertEquals(seed, packet.seed);
+    assertArrayEquals(new byte[] {4, 2}, packet.token);
+    assertArrayEquals(HexFormat.of().parseHex("ab".repeat(20)), packet.target);
+  }
+
+  @Test
+  void sparseDownloadRetriesLookupWithoutReannouncingEarly() throws Exception {
+    I2pDht.Run run = setup();
+    state = I2pDht.State.DOWNLOAD;
+    bootstrap(run);
+    reply(new byte[32]);
+    run.tick(3);
+    assertAnnouncement(false);
+    run.tick(120_002);
+    assertEquals("get_peers", query().method);
+    reply(new byte[32]);
+    run.tick(120_003);
+    assertEquals(4, local.sent);
+    assertEquals(2, peers.size());
+    run.close();
+  }
+
+  @Test
+  void revocationBeforeTokenProcessingStopsAnnouncements() throws Exception {
+    state = I2pDht.State.DOWNLOAD;
+    for (boolean turnOff : new boolean[] {false, true}) {
+      enabled = allowed = true;
+      I2pDht.Run run = setup();
+      bootstrap(run);
+      reply(new byte[32]);
+      enabled = !turnOff;
+      allowed = turnOff;
+      run.tick(3);
+      assertEquals(2, local.sent);
+      assertTrue(peers.isEmpty());
+      run.close();
+      dir = dir.resolve("next");
+    }
+  }
+
+  @Test
+  void externalNodeCannotAnnounceEvenWhenGivenPublicMetadata() throws Exception {
+    setup();
+    try (I2cpDatagrams owned = I2cpDatagrams.connect(local.session, 9000, () -> true)) {
+      DhtNode node = owned.node();
+      assertTrue(node.ping(remote.hash(), contact.port));
+      reply(null);
+      node.tick();
+      assertTrue(node.lookup(new byte[20], () -> true, peers::add, () -> I2pDht.State.DOWNLOAD));
+      reply(new byte[32]);
+      node.tick();
+      assertFalse(node.searching());
+      assertEquals(1, peers.size());
+      assertEquals(2, local.sent);
+    }
+  }
+
+  @Test
   void ownsOnlyTheExternalSession() throws Exception {
-    Router router = new Router();
+    Router router = new Router(dir);
     try (I2cpDatagrams owned = I2cpDatagrams.connect(router.session, 9000, () -> true)) {
       assertTrue(owned.active());
       assertEquals(1, router.connected);

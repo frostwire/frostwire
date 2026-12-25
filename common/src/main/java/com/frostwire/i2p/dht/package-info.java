@@ -16,6 +16,6 @@
  * the missing port.
  *
  * <p>Lookups may begin before metadata arrives. Stop on private metadata, policy changes or I2P
- * disablement. No outbound announces.
+ * disablement. Only built-in SAM announces public torrents with known metadata.
  */
 package com.frostwire.i2p.dht;

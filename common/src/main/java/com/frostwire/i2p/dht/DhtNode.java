@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * Single worker, driven by tick() with a monotonic millisecond clock. One lookup at a time, no
@@ -40,6 +41,8 @@ final class DhtNode {
   private static final long TIMEOUT = 30_000;
   private static final long TOKEN_LIFETIME = 10 * 60_000;
   private static final long PEER_LIFETIME = 30 * 60_000;
+  private static final int ANNOUNCE_PEERS = 4; // I2PSnark TrackerClient
+  private final boolean shared;
   private final SecureRandom random = new SecureRandom();
   private final Contact self;
   private final Datagrams wire;
@@ -58,22 +61,32 @@ final class DhtNode {
 
   private record Advertisement(Contact sender, boolean seed, long expires) {}
 
+  private record Offer(Contact contact, byte[] token, long expires) {}
+
   private static final class Search {
     final byte[] target;
     final BooleanSupplier allowed;
     final Consumer<byte[]> result;
+    final Supplier<I2pDht.State> announce;
+    final List<Offer> offers = new ArrayList<>();
     final Map<ByteBuffer, Contact> candidates = new HashMap<>();
     final Set<ByteBuffer> tried = new HashSet<>();
     final Set<ByteBuffer> found = new HashSet<>();
 
-    Search(byte[] target, BooleanSupplier allowed, Consumer<byte[]> result) {
+    Search(
+        byte[] target,
+        BooleanSupplier allowed,
+        Consumer<byte[]> result,
+        Supplier<I2pDht.State> announce) {
+      this.announce = announce;
       this.target = Krpc.bytes(target, 20).clone();
       this.allowed = allowed;
       this.result = result;
     }
   }
 
-  DhtNode(byte[] destination, int port, Datagrams wire, LongSupplier clock) {
+  DhtNode(byte[] destination, int port, Datagrams wire, LongSupplier clock, boolean shared) {
+    this.shared = shared;
     self = Contact.local(destination, port, random);
     this.wire = wire;
     this.clock = clock;
@@ -98,8 +111,16 @@ final class DhtNode {
 
   /** Recheck I2P, torrent policy and metadata before each send and result. */
   boolean lookup(byte[] infoHash, BooleanSupplier allowed, Consumer<byte[]> result) {
+    return lookup(infoHash, allowed, result, null);
+  }
+
+  boolean lookup(
+      byte[] infoHash,
+      BooleanSupplier allowed,
+      Consumer<byte[]> result,
+      Supplier<I2pDht.State> announce) {
     if (search != null || known.isEmpty() || !allowed.getAsBoolean()) return false;
-    search = new Search(infoHash, allowed, result);
+    search = new Search(infoHash, allowed, result, shared ? announce : null);
     search.candidates.putAll(known);
     advance();
     return true;
@@ -143,9 +164,33 @@ final class DhtNode {
       search.tried.add(next.hash);
       send(next.hash, next.port, next);
     }
-    if (requests.isEmpty()
-        || !search.allowed.getAsBoolean()
-        || search.found.size() >= Krpc.MAX_PEERS) cancel();
+    if (!search.allowed.getAsBoolean()) {
+      cancel();
+    } else if (requests.isEmpty() || search.found.size() >= Krpc.MAX_PEERS) {
+      Search completed = search;
+      cancel();
+      announce(completed);
+    }
+  }
+
+  // Offers belong only to this search and destination. Raw acknowledgments need no retries.
+  private void announce(Search completed) {
+    completed.offers.sort((a, b) -> a.contact.compareDistance(b.contact, completed.target));
+    int sent = 0;
+    for (Offer offer : completed.offers) {
+      if (clock.getAsLong() >= offer.expires) continue;
+      if (!completed.allowed.getAsBoolean()) return;
+      I2pDht.State state = completed.announce.get();
+      if (!state.canAnnounce()) return;
+      wire.send(
+          offer.contact.destination(),
+          offer.contact.port + 1,
+          false,
+          Krpc.announce(
+              self.id, nonce(), completed.target, offer.token, state == I2pDht.State.SEED),
+          () -> completed.allowed.getAsBoolean() && completed.announce.get() == state);
+      if (++sent == ANNOUNCE_PEERS) return;
+    }
   }
 
   void cancel() {
@@ -218,6 +263,9 @@ final class DhtNode {
     remember(source);
     if (r.expected == null) return;
     Search active = search;
+    if (active.announce != null && packet.token != null) {
+      active.offers.add(new Offer(source, packet.token, clock.getAsLong() + TOKEN_LIFETIME));
+    }
     // At most MAX_CONTACTS initial contacts and K referrals per query.
     for (Contact c : packet.nodes) {
       if (!c.hash.equals(self.hash)) active.candidates.putIfAbsent(c.hash, c);

@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.i2p.FakeSamBridge;
+import com.frostwire.i2p.dht.I2pDht;
 import com.frostwire.jlibtorrent.SettingsPack;
 import com.frostwire.jlibtorrent.Sha256Hash;
 import com.frostwire.jlibtorrent.TorrentBuilder;
@@ -117,6 +118,8 @@ class BTEngineI2pAutoPauseTest {
     BTDownload magnet = LocalEngine.Events.next(local.events.added, "private.mp3");
     var lookup = local.engine.i2pDownload(magnet.getTorrentHandle(), key);
     await(lookup.allowed(), "a bare magnet can use the I2P DHT");
+    assertEquals(I2pDht.State.MAGNET, lookup.state().get());
+    assertFalse(lookup.state().get().canAnnounce());
     assertTrue(lookup.needsPeers().getAsBoolean());
     local.engine.download(ti, save, null, null);
     BTDownload full = LocalEngine.Events.next(local.events.added, "private.mp3");
@@ -127,6 +130,7 @@ class BTEngineI2pAutoPauseTest {
     BTDownload mixed = add("mixed-dht", TorrentNetworkMode.MIXED);
     var publicLookup = local.engine.i2pDownload(mixed.getTorrentHandle(), hash(mixed));
     await(publicLookup.allowed(), "public torrent is eligible");
+    assertTrue(publicLookup.state().get().canAnnounce());
     local.engine.setNetworkMode(hash(mixed), TorrentNetworkMode.CLEARNET_ONLY);
     assertFalse(publicLookup.allowed().getAsBoolean());
     BTDownload only = add("only-dht", TorrentNetworkMode.I2P_ONLY);
