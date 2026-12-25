@@ -15,6 +15,8 @@ import com.frostwire.util.Logger;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -56,26 +58,50 @@ final class I2cpDatagrams implements Datagrams, I2PSessionMuxedListener, AutoClo
 
   private record Frame(int from, int to, byte[] data) {}
 
-  // A router context silently routes createSession through its internal client manager,
-  // ignoring the configured external I2CP host.
-  private static final class External {
-    static final I2PAppContext CONTEXT =
-        I2PAppContext.getGlobalContext().isRouterContext()
-            ? new I2PAppContext()
-            : I2PAppContext.getGlobalContext();
+  // createDestination and RandomSource.writeSeed use the global context even when createSession
+  // receives an explicit one. Initialize it before either can fall back to the working directory.
+  // Never use a RouterContext for createSession: it ignores the external I2CP host.
+  private static I2PAppContext external;
+
+  static synchronized I2PAppContext externalContext(Path directory) throws IOException {
+    Path root = Files.createDirectories(directory.toAbsolutePath());
+    // Android clears the global slot when its embedded router shuts down.
+    if (external == null
+        || I2PAppContext.getCurrentContext() == null
+        || !external.getConfigDir().toPath().equals(root)) {
+      Properties dirs = new Properties();
+      for (String name : new String[] {"base", "config", "router", "pid", "log", "app", "temp"}) {
+        dirs.setProperty("i2p.dir." + name, root.toString());
+      }
+      external = new I2PAppContext(dirs);
+    }
+    return external;
   }
 
   /** Fresh transient destination for a configured I2CP endpoint. Never infer I2CP from SAM. */
-  static I2cpDatagrams open(Properties settings, int port, BooleanSupplier enabled)
+  static I2cpDatagrams open(Path directory, Properties settings, int port, BooleanSupplier enabled)
       throws I2PException, IOException {
     if (!enabled.getAsBoolean()) throw new IllegalStateException("I2P disabled");
+    return connect(createSession(directory, settings), port, enabled);
+  }
+
+  static I2PSession createSession(Path directory, Properties settings)
+      throws I2PException, IOException {
+    // An unrelated global client cannot be redirected by createSession. Fail before key
+    // generation rather than writing a seed or logs to its directory. A running embedded
+    // router already owns its private I2P directories.
+    I2PAppContext global = I2PAppContext.getCurrentContext();
+    if (global != null
+        && !global.isRouterContext()
+        && (!global.getConfigDir().toPath().equals(directory.toAbsolutePath())
+            || !global.getLogDir().toPath().equals(directory.toAbsolutePath()))) {
+      throw new IOException("I2P client is bound to another directory");
+    }
+    I2PAppContext context = externalContext(directory);
     I2PClientImpl client = new I2PClientImpl();
     ByteArrayOutputStream keys = new ByteArrayOutputStream();
     client.createDestination(keys, SigType.EdDSA_SHA512_Ed25519);
-    I2PSession session =
-        client.createSession(
-            External.CONTEXT, new ByteArrayInputStream(keys.toByteArray()), settings);
-    return connect(session, port, enabled);
+    return client.createSession(context, new ByteArrayInputStream(keys.toByteArray()), settings);
   }
 
   static I2cpDatagrams connect(I2PSession session, int port, BooleanSupplier enabled)
@@ -113,7 +139,7 @@ final class I2cpDatagrams implements Datagrams, I2PSessionMuxedListener, AutoClo
   }
 
   DhtNode node() {
-    return new DhtNode(destination(), port, this, () -> System.nanoTime() / 1_000_000L);
+    return new DhtNode(destination(), port, this, () -> System.nanoTime() / 1_000_000L, !owned);
   }
 
   byte[] destination() {

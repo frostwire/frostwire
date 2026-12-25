@@ -1761,23 +1761,25 @@ public final class BTEngine extends SessionManager {
   I2pDht.Download i2pDownload(TorrentHandle th, String hash) {
     return new I2pDht.Download(
         hash,
-        () -> i2pLookupAllowed(th, hash),
+        () -> i2pDhtState(th, hash),
         () -> th.peerInfo().stream().filter(PeerInfo::isI2p).limit(2).count() < 2,
         peer -> th.connectPeer(new Sha256Hash(peer)));
   }
 
-  private boolean i2pLookupAllowed(TorrentHandle th, String hash) {
+  private I2pDht.State i2pDhtState(TorrentHandle th, String hash) {
     if (!isI2pUsable()
         || isPausedCached()
         || networkPolicyUnreadable()
         || !getNetworkMode(hash).allowsI2p()
         || !th.isValid()
         || !th.inSession()
-        || th.peerNetworks() == PeerNetworks.CLEARNET_ONLY) return false;
+        || th.peerNetworks() == PeerNetworks.CLEARNET_ONLY) return I2pDht.State.BLOCKED;
     TorrentStatus status = th.status(true);
-    if (status.isFinished() || status.flags().and_(TorrentFlags.PAUSED).nonZero()) return false;
+    if (status.flags().and_(TorrentFlags.PAUSED).nonZero()) return I2pDht.State.BLOCKED;
     TorrentInfo info = th.torrentFile();
-    return info == null ? !status.hasMetadata() : info.isValid() && !info.isPrivate();
+    if (info == null) return status.hasMetadata() ? I2pDht.State.BLOCKED : I2pDht.State.MAGNET;
+    if (!info.isValid() || info.isPrivate() || !status.hasMetadata()) return I2pDht.State.BLOCKED;
+    return status.isSeeding() ? I2pDht.State.SEED : I2pDht.State.DOWNLOAD;
   }
 
   /** The router became usable or stopped being so: every torrent's pause follows. */
