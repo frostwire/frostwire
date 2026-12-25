@@ -21,6 +21,7 @@ FrostWire 7.2.2 UNRELEASED
    - fix:FrostWire does less work while its window opens: the welcome screen no longer builds a complete, hidden search tab behind it
    - fix:The window no longer freezes while the status bar loads the language flag in the background
    - fix:Fonts used by the transfer list and search suggestions are read in the background at startup, not when they are first drawn
+   - fix:Building the first table, in the Search tab, no longer waits for parts of Java to be read from disk: FrostWire loads them in the background at startup
    - fix:Opening Transfers no longer waits for the seeding icon to load — FrostWire prepares it in the background at startup
    - fix:In Lite mode, the first list of search suggestions no longer reads its bold letters from disk as it opens
    - fix:The startup screen's progress bar no longer loads part of Java's drawing code while it is being painted
