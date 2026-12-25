@@ -76,10 +76,6 @@ public class ApplicationSettings extends LimeProps {
   public static final StringSetting LOCALE_VARIANT =
       FACTORY.createStringSetting("LOCALE_VARIANT", System.getProperty("user.variant", ""));
 
-  /** Setting for whether or not to create an additional manual GC thread. */
-  public static final BooleanSetting AUTOMATIC_MANUAL_GC =
-      FACTORY.createBooleanSetting("AUTOMATIC_MANUAL_GC", OSUtils.isMacOSX());
-
   /** Enable the MagnetClipboardListener on non Windows and Mac OS systems */
   public static final BooleanSetting MAGNET_CLIPBOARD_LISTENER =
       FACTORY.createBooleanSetting(
