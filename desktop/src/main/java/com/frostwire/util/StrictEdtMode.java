@@ -144,6 +144,7 @@ public final class StrictEdtMode {
     static final long SHUTDOWN_THRESHOLD_MS = 10_000;
 
     private static volatile long lastProductionReportMillis;
+    private final long firstDelayMs;
     private final long thresholdMs;
     private final AtomicLong ticket = new AtomicLong();
     private volatile long currentTicket = -1;
@@ -151,6 +152,7 @@ public final class StrictEdtMode {
 
     ProductionTimingEventQueue(Duration threshold) {
       this.thresholdMs = Math.max(1, threshold.toMillis());
+      firstDelayMs = baselineDelayMs(thresholdMs);
     }
 
     @Override
@@ -159,9 +161,9 @@ public final class StrictEdtMode {
       final long my = ticket.incrementAndGet();
       currentTicket = my;
 
-      // One timer per event, re-armed in steps: an early sample halfway, then the threshold check.
+      // One timer per event, re-armed in steps: counters, halfway stack, threshold.
       StallWatch watch = new StallWatch(event, my);
-      watch.timer = SCH.schedule(watch::takeEarlySample, earlySampleDelayMs(thresholdMs), MS);
+      watch.timer = SCH.schedule(watch::startWindow, firstDelayMs, MS);
 
       try {
         super.dispatchEvent(event);
@@ -187,13 +189,10 @@ public final class StrictEdtMode {
       /** The EDT stack halfway to the threshold, while this event was still running; or null. */
       private StackTraceElement[] earlySample;
 
-      /** GC totals and the time when the early sample was due; null until then. */
-      private GcTotals gcAtEarlySample;
-
-      private long earlySampleNanos;
-
-      /** CPU counters when the early sample was due; null until then or when unreadable. */
-      private StallCpu.Snapshot cpuAtEarlySample;
+      private Baseline baseline;
+      private long halfwayNanos;
+      private GcTotals halfwayGc;
+      private long halfwayEdtCpuNs = -1;
 
       StallWatch(AWTEvent event, long my) {
         this.event = event;
@@ -205,6 +204,28 @@ public final class StrictEdtMode {
       }
 
       /**
+       * Reads the counters the report compares against. Only events already running this long pay
+       * for it; a fast one still costs one timer, scheduled and cancelled.
+       */
+      void startWindow() {
+        if (!stillRunning()) {
+          return;
+        }
+        GcTotals gc = GcTotals.now();
+        StallCpu.Snapshot cpu = StallCpu.take(edt);
+        baseline = new Baseline(System.nanoTime(), gc, cpu);
+        scheduleAfter(this::takeEarlySample, earlySampleDelayMs(thresholdMs) - firstDelayMs);
+      }
+
+      /**
+       * Counts from now, not from the dispatch: after the computer slept, the event gets the rest
+       * of its time to finish instead of being reported at once.
+       */
+      private void scheduleAfter(Runnable action, long delayMs) {
+        timer = SCH.schedule(action, delayMs, MS);
+      }
+
+      /**
        * Samples the EDT halfway to the threshold, so a stall that ends just before the threshold
        * sample still has a stack showing what it was doing.
        */
@@ -212,16 +233,14 @@ public final class StrictEdtMode {
         if (!stillRunning()) {
           return;
         }
-        // Only events already running this long pay for reading the GC counters.
-        gcAtEarlySample = GcTotals.now();
-        cpuAtEarlySample = StallCpu.take(edt);
-        earlySampleNanos = System.nanoTime();
+        halfwayGc = GcTotals.now();
+        halfwayEdtCpuNs = StallCpu.threadCpuNs(edt);
+        halfwayNanos = System.nanoTime();
         StackTraceElement[] stack = edt.getStackTrace();
         if (stillRunning() && isInsideWatchedDispatch(stack)) {
           earlySample = stack;
         }
-        timer =
-            SCH.schedule(this::checkThreshold, thresholdMs - earlySampleDelayMs(thresholdMs), MS);
+        scheduleAfter(this::checkThreshold, thresholdMs - earlySampleDelayMs(thresholdMs));
       }
 
       void checkThreshold() {
@@ -231,34 +250,38 @@ public final class StrictEdtMode {
         // Only the event running Finalizer.shutdown gets extra time; everything else,
         // including later events while the app exits, keeps the normal threshold.
         if (isShutdownSequence(edt.getStackTrace()) && SHUTDOWN_THRESHOLD_MS > thresholdMs) {
-          timer =
-              SCH.schedule(
-                  () -> {
-                    if (stillRunning()) {
-                      dumpEdtAndQueueReport(
-                          event,
-                          edt,
-                          SHUTDOWN_THRESHOLD_MS,
-                          SHUTDOWN_TAG,
-                          this::stillRunning,
-                          null,
-                          null,
-                          null);
-                    }
-                  },
-                  SHUTDOWN_THRESHOLD_MS - thresholdMs,
-                  MS);
+          scheduleAfter(
+              () -> {
+                if (stillRunning()) finish(SHUTDOWN_THRESHOLD_MS, SHUTDOWN_TAG);
+              },
+              SHUTDOWN_THRESHOLD_MS - thresholdMs);
         } else {
-          dumpEdtAndQueueReport(
-              event,
-              edt,
-              thresholdMs,
-              "",
-              this::stillRunning,
-              earlySample,
-              gcWindow(gcAtEarlySample, earlySampleNanos, GcTotals.now(), System.nanoTime()),
-              StallCpu.since(cpuAtEarlySample, edt));
+          finish(thresholdMs, "");
         }
+      }
+
+      private void finish(long limit, String tag) {
+        GcTotals end = GcTotals.now();
+        long now = System.nanoTime();
+        var window = baseline.window(end, now);
+        // The tags describe the second half, as in earlier builds: they are part of Icebase's
+        // fingerprint, and work early in the event would hide a later pause.
+        Integer edtCpuMs = StallCpu.deltaMs(halfwayEdtCpuNs, StallCpu.threadCpuNs(edt));
+        String processTag =
+            tag.isEmpty()
+                ? processStallTag(gcWindow(halfwayGc, halfwayNanos, end, now), thresholdMs)
+                : "";
+        dumpEdtAndQueueReport(
+            event,
+            edt,
+            limit,
+            tag,
+            this::stillRunning,
+            earlySample,
+            window,
+            StallCpu.since(baseline.cpu(), edt),
+            processTag,
+            edtCpuMs);
       }
     }
 
@@ -270,7 +293,9 @@ public final class StrictEdtMode {
         BooleanSupplier stalledEventStillRunning,
         StackTraceElement[] earlySample,
         CrashReportSpooler.GcWindow gcWindow,
-        StallCpu.Window cpuWindow) {
+        StallCpu.Window cpuWindow,
+        String windowTag,
+        Integer secondHalfEdtCpuMs) {
       System.err.printf(
           "=== STRICT-EDT VIOLATION: event took > %,d ms on %s ===%n", thresholdMs, edt);
       System.err.println("Event: " + event);
@@ -327,9 +352,11 @@ public final class StrictEdtMode {
             cpuWindow.edtCpuMs(), cpuWindow.processCpuMs(), cpuWindow.systemCpuPct());
         System.err.flush();
       }
-      String windowTag = processStallTag(gcWindow, thresholdMs);
-      if (windowTag.isEmpty()) {
-        windowTag = idleStallTag(cpuWindow, report.tag(), report.stack());
+      System.err.printf(
+          "--- CPU, GC and allocation cover the event's last %,d ms ---%n", gcWindow.windowMs());
+      if (windowTag.isEmpty() && tag.isEmpty()) {
+        windowTag =
+            idleStallTag(secondHalf(cpuWindow, secondHalfEdtCpuMs), report.tag(), report.stack());
       }
       maybeQueueProductionReport(
           windowTag + report.tag() + event.getClass().getName() + "#" + event.getID(),
@@ -356,6 +383,18 @@ public final class StrictEdtMode {
     }
   }
 
+  /** When the counters are first read: early in the event, but late enough to skip fast ones. */
+  static long baselineDelayMs(long thresholdMs) {
+    return Math.min(250, earlySampleDelayMs(thresholdMs));
+  }
+
+  /** The counters early in a slow event, and when they were read. */
+  record Baseline(long sampledNanos, GcTotals gc, StallCpu.Snapshot cpu) {
+    CrashReportSpooler.GcWindow window(GcTotals end, long now) {
+      return gcWindow(gc, sampledNanos, end, now);
+    }
+  }
+
   /** Collections and time spent in them since the JVM started, over every collector. */
   record GcTotals(long count, long timeMs) {
     static GcTotals now() {
@@ -379,7 +418,11 @@ public final class StrictEdtMode {
     if (start == null || end == null) {
       return null;
     }
-    int windowMs = (int) Math.max(1, TimeUnit.NANOSECONDS.toMillis(endNanos - startNanos));
+    int windowMs =
+        (int)
+            Math.min(
+                Integer.MAX_VALUE,
+                Math.max(1, TimeUnit.NANOSECONDS.toMillis(endNanos - startNanos)));
     int count = (int) Math.max(0, end.count() - start.count());
     int timeMs = (int) Math.min(windowMs, Math.max(0, end.timeMs() - start.timeMs()));
     return new CrashReportSpooler.GcWindow(count, timeMs, windowMs);
@@ -451,6 +494,22 @@ public final class StrictEdtMode {
       }
     }
     return IDLE_STALL_TAG;
+  }
+
+  /**
+   * What {@link #idleStallTag} looks at: {@code window} with the EDT's CPU time from the second
+   * half of the event only. An event that worked first and then stopped being scheduled is idle
+   * there.
+   */
+  static StallCpu.Window secondHalf(StallCpu.Window window, Integer edtCpuMs) {
+    return window == null
+        ? null
+        : new StallCpu.Window(
+            edtCpuMs,
+            window.processCpuMs(),
+            window.systemCpuPct(),
+            window.physFreeMb(),
+            window.busiestThreads());
   }
 
   private static final String[] WAITING_FRAME_PREFIXES = {

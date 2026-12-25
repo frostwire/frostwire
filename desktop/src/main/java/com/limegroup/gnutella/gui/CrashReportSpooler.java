@@ -535,6 +535,15 @@ public final class CrashReportSpooler {
       StackTraceElement[] capturedStack,
       GcWindow gcWindow,
       StallCpu.Window cpuWindow) {
+    // An unusually long suspension can exceed Icebase's one-hour limit. Keep the
+    // stack, but never shorten the window or substitute lifetime allocations.
+    ThreadCensus census =
+        gcWindow == null ? ThreadCensus.take() : cpuWindow == null ? null : cpuWindow.census();
+    if (gcWindow != null && (gcWindow.windowMs() > 3_600_000 || gcWindow.count() > 1_000_000)) {
+      gcWindow = null;
+      cpuWindow = null;
+      census = null;
+    }
     return new StrictModeReport(
         appVersion,
         appBuild,
@@ -550,8 +559,8 @@ public final class CrashReportSpooler {
         Runtime.getRuntime().maxMemory() / (1024 * 1024),
         memoryBucket(),
         heapUsedMb(),
-        ThreadCensus.take(),
-        runTag + sanitizeViolationClass(violationClass),
+        census,
+        runTag + sanitizeViolationClass(violationClass, 200 - runTag.length()),
         clamp(violationCount, 1, 1000),
         capturedStack == null ? null : framesFor(capturedStack),
         gcWindow,
@@ -581,11 +590,15 @@ public final class CrashReportSpooler {
   }
 
   private static String sanitizeViolationClass(String violationClass) {
+    return sanitizeViolationClass(violationClass, 200);
+  }
+
+  private static String sanitizeViolationClass(String violationClass, int limit) {
     if (violationClass == null) {
       return "unknown";
     }
-    StringBuilder ascii = new StringBuilder(Math.min(violationClass.length(), 200));
-    for (int i = 0; i < violationClass.length() && ascii.length() < 200; i++) {
+    StringBuilder ascii = new StringBuilder(Math.min(violationClass.length(), limit));
+    for (int i = 0; i < violationClass.length() && ascii.length() < limit; i++) {
       char c = violationClass.charAt(i);
       ascii.append(c >= 0x20 && c <= 0x7E ? c : '?');
     }

@@ -78,6 +78,53 @@ class CrashReportSpoolerReportTypesTest {
   }
 
   @Test
+  void oversizedWindowsAreOmittedTogetherWithoutLosingTheStall() {
+    File dir = new File(tempDir.toFile(), "long-window");
+    var spooler = new CrashReportSpooler(dir, null, "7.1.4", 337, "dev:");
+    spooler.spoolStrictMode(
+        "a".repeat(200),
+        1,
+        null,
+        new CrashReportSpooler.GcWindow(0, 0, 3600001),
+        new StallCpu.Window(3600001, 3600001, 25, 1, List.of()));
+    var report = spooledJson(dir.toPath());
+    assertEquals(200, report.get("violation_class").getAsString().length());
+    assertFalse(report.has("gc_window_ms"));
+    assertFalse(report.has("edt_cpu_ms"));
+  }
+
+  @Test
+  void stallUsesAllocationDeltasAtThresholdEvenWhenTheSpoolerRunsLater() {
+    File dir = new File(tempDir.toFile(), "window");
+    var spooler = new CrashReportSpooler(dir, null, "7.1.4", 337, "dev:");
+    long mb = 1024 * 1024;
+    var start =
+        new StallCpu.Snapshot(0, 0, new long[] {1, 2, 3}, null, new long[] {900 * mb, 10 * mb, -1});
+    var end =
+        new StallCpu.Snapshot(
+            0, 0, new long[] {2, 4, 1, 3}, null, new long[] {13 * mb, 2 * mb, 901 * mb, 700 * mb});
+    var window =
+        StallCpu.between(
+            start,
+            end,
+            new String[] {"Worker-1: private", "Worker-2", "Old", "Unknown"},
+            null,
+            null);
+    spooler.spoolStrictMode(
+        "java.awt.event.InvocationEvent#1200",
+        1,
+        null,
+        new CrashReportSpooler.GcWindow(0, 0, 4750),
+        window);
+    var groups = spooledJson(dir.toPath()).getAsJsonArray("thread_groups");
+    var first = groups.get(0).getAsJsonObject();
+    assertEquals("Worker-N", first.get("name").getAsString());
+    assertEquals(5, first.get("alloc_mb").getAsLong());
+    assertEquals(2, first.get("count").getAsInt());
+    assertFalse(groups.get(2).getAsJsonObject().has("alloc_mb"));
+  }
+
+  @Test
   void strictmodeReportCarriesWhereTheCpuWentWhenMeasured() {
     File spoolDir = new File(tempDir.toFile(), "strictmode-cpu");
     CrashReportSpooler spooler = new CrashReportSpooler(spoolDir, null, "7.1.4", 337, "");

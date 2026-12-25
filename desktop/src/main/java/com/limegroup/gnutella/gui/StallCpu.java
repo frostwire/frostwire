@@ -8,7 +8,6 @@
 package com.limegroup.gnutella.gui;
 
 import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -41,12 +40,16 @@ public final class StallCpu {
   public static final class Snapshot {
     final long edtCpuNs;
     final long processCpuNs;
-    final Map<Long, Long> threadCpuNs;
+    final long[] ids;
+    final long[] cpuNs;
+    final long[] allocated;
 
-    Snapshot(long edtCpuNs, long processCpuNs, Map<Long, Long> threadCpuNs) {
+    Snapshot(long edtCpuNs, long processCpuNs, long[] ids, long[] cpuNs, long[] allocated) {
       this.edtCpuNs = edtCpuNs;
       this.processCpuNs = processCpuNs;
-      this.threadCpuNs = threadCpuNs;
+      this.ids = ids;
+      this.cpuNs = cpuNs;
+      this.allocated = allocated;
     }
   }
 
@@ -78,14 +81,28 @@ public final class StallCpu {
   }
 
   /**
-   * CPU use in a window. Each number is null, and left out of the report, when it couldn't be read.
+   * CPU and allocation use in a window. The census ranks allocation deltas, and CPU groups include
+   * OtherJava (remaining live threads) and Unattributed (process less all measured Java CPU) when
+   * available. System load is the JVM's recent estimate at the end. Missing counters are null and
+   * omitted from the report.
    */
   public record Window(
       Integer edtCpuMs,
       Integer processCpuMs,
       Integer systemCpuPct,
       Integer physFreeMb,
-      List<ThreadCpu> busiestThreads) {}
+      List<ThreadCpu> busiestThreads,
+      ThreadCensus census) {
+    /** A CPU-only sample, without allocation measurements. */
+    public Window(
+        Integer edtCpuMs,
+        Integer processCpuMs,
+        Integer systemCpuPct,
+        Integer physFreeMb,
+        List<ThreadCpu> busiestThreads) {
+      this(edtCpuMs, processCpuMs, systemCpuPct, physFreeMb, busiestThreads, null);
+    }
+  }
 
   private StallCpu() {}
 
@@ -100,23 +117,17 @@ public final class StallCpu {
   private static Snapshot take(Thread edt, boolean primeSystemLoad) {
     try {
       ThreadMXBean threads = ManagementFactory.getThreadMXBean();
-      Map<Long, Long> perThread = new HashMap<>();
       long[] ids = threads.getAllThreadIds();
       long[] cpu = HotSpot.AVAILABLE ? HotSpot.threadCpuTimes(threads, ids) : null;
-      if (cpu != null) {
-        for (int i = 0; i < ids.length; i++) {
-          if (cpu[i] >= 0) {
-            perThread.put(ids[i], cpu[i]);
-          }
-        }
-      }
-      long edtCpu = threadCpuTimeSupported(threads) ? threads.getThreadCpuTime(edt.threadId()) : -1;
+      long[] allocated = ThreadCensus.allocatedBytes(threads, ids);
+      long edtCpu = threadCpuNs(edt);
       long processCpu = HotSpot.AVAILABLE ? HotSpot.processCpuTime() : -1;
       if (primeSystemLoad && HotSpot.AVAILABLE) {
-        // The load is measured since the previous call, so this one starts the window.
+        // Prime implementations that measure since the previous call. The JVM
+        // does not guarantee an exact interval across platforms.
         HotSpot.systemCpuLoad();
       }
-      return new Snapshot(edtCpu, processCpu, perThread);
+      return new Snapshot(edtCpu, processCpu, ids, cpu, allocated);
     } catch (RuntimeException | LinkageError e) {
       return null;
     }
@@ -133,19 +144,6 @@ public final class StallCpu {
       if (end == null) {
         return null;
       }
-      long[] ids = new long[end.threadCpuNs.size()];
-      int n = 0;
-      for (Long id : end.threadCpuNs.keySet()) {
-        ids[n++] = id;
-      }
-      ThreadInfo[] infos = threads.getThreadInfo(ids, 0);
-      String[] names = new String[ids.length];
-      long[] cpuNs = new long[ids.length];
-      for (int i = 0; i < ids.length; i++) {
-        names[i] = infos[i] == null ? null : infos[i].getThreadName();
-        // A thread started inside the window used all its CPU time in it.
-        cpuNs[i] = end.threadCpuNs.get(ids[i]) - start.threadCpuNs.getOrDefault(ids[i], 0L);
-      }
       Integer systemPct = null;
       Integer freeMb = null;
       if (HotSpot.AVAILABLE) {
@@ -158,15 +156,58 @@ public final class StallCpu {
           freeMb = (int) Math.min(Integer.MAX_VALUE, free / (1024 * 1024));
         }
       }
-      return new Window(
-          deltaMs(start.edtCpuNs, end.edtCpuNs),
-          deltaMs(start.processCpuNs, end.processCpuNs),
-          systemPct,
-          freeMb,
-          busiest(names, cpuNs));
+      return between(start, end, ThreadCensus.names(threads, end.ids), systemPct, freeMb);
     } catch (RuntimeException | LinkageError e) {
       return null;
     }
+  }
+
+  static Window between(
+      Snapshot start, Snapshot end, String[] names, Integer systemPct, Integer freeMb) {
+    long[] cpu = deltas(start.ids, start.cpuNs, end.ids, end.cpuNs);
+    Integer edtMs = deltaMs(start.edtCpuNs, end.edtCpuNs);
+    Integer processMs = deltaMs(start.processCpuNs, end.processCpuNs);
+    return new Window(
+        edtMs != null && edtMs > 3_600_000 ? null : edtMs,
+        processMs,
+        systemPct,
+        freeMb,
+        cpu == null ? List.of() : accounted(names, cpu, processMs),
+        ThreadCensus.from(names, deltas(start.ids, start.allocated, end.ids, end.allocated)));
+  }
+
+  // Reserve one of Icebase's five slots for the residual. Include all measurable Java CPU
+  // before rounding, even sub-ms groups and threads too far down the list to name separately.
+  private static List<ThreadCpu> accounted(String[] names, long[] cpu, Integer processMs) {
+    List<ThreadCpu> groups = busiest(names, cpu);
+    if (processMs == null) return groups;
+    long javaNs = 0;
+    for (int i = 0; i < names.length; i++) {
+      if (names[i] != null && cpu[i] > 0) javaNs += cpu[i];
+    }
+    long javaMs = TimeUnit.NANOSECONDS.toMillis(javaNs);
+    int keep = Math.min(groups.size(), MAX_THREAD_GROUPS - 1);
+    long other = javaMs;
+    for (int i = 0; i < keep; i++) other -= groups.get(i).cpuMs();
+    if (other > 0 && keep == MAX_THREAD_GROUPS - 1) other += groups.get(--keep).cpuMs();
+    List<ThreadCpu> result = new ArrayList<>(groups.subList(0, keep));
+    if (other > 0) result.add(new ThreadCpu("OtherJava", other));
+    result.add(new ThreadCpu("Unattributed", Math.max(0, processMs - javaMs)));
+    return result;
+  }
+
+  // A new thread started within the window. An existing thread with an unreadable
+  // baseline must never contribute its lifetime total.
+  private static long[] deltas(long[] ids, long[] before, long[] endIds, long[] after) {
+    if (before == null || after == null) return null;
+    Map<Long, Long> baseline = new HashMap<>();
+    for (int i = 0; i < ids.length; i++) baseline.put(ids[i], before[i]);
+    long[] result = new long[endIds.length];
+    for (int i = 0; i < endIds.length; i++) {
+      long start = baseline.getOrDefault(endIds[i], 0L);
+      result[i] = start < 0 || after[i] < start ? -1 : after[i] - start;
+    }
+    return result;
   }
 
   /**
@@ -197,11 +238,21 @@ public final class StallCpu {
   }
 
   /** {@code end - start} in whole milliseconds, or null when either reading is missing. */
-  static Integer deltaMs(long startNs, long endNs) {
-    if (startNs < 0 || endNs < 0) {
+  public static Integer deltaMs(long startNs, long endNs) {
+    if (startNs < 0 || endNs < startNs) {
       return null;
     }
     return (int) Math.min(Integer.MAX_VALUE, TimeUnit.NANOSECONDS.toMillis(endNs - startNs));
+  }
+
+  /** CPU time {@code thread} has used, in nanoseconds; -1 when the JVM can't tell. */
+  public static long threadCpuNs(Thread thread) {
+    try {
+      ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+      return threadCpuTimeSupported(threads) ? threads.getThreadCpuTime(thread.threadId()) : -1;
+    } catch (RuntimeException | LinkageError e) {
+      return -1;
+    }
   }
 
   private static boolean threadCpuTimeSupported(ThreadMXBean threads) {

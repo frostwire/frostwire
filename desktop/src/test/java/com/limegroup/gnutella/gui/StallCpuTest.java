@@ -84,6 +84,36 @@ class StallCpuTest {
   }
 
   @Test
+  void accountsForUnseenCpuAfterSummingEvenSmallAndUnlistedThreads() {
+    var start = new StallCpu.Snapshot(0, 50 * MS, new long[] {9, 1}, new long[] {MS, 2 * MS}, null);
+    var end =
+        new StallCpu.Snapshot(
+            3 * MS,
+            100 * MS,
+            new long[] {1, 2, 3, 4, 5, 6, 7, 8},
+            new long[] {12 * MS, 9 * MS, 8 * MS, 7 * MS, 6 * MS, MS / 2, MS / 2, 5 * MS},
+            null);
+    var groups =
+        StallCpu.between(
+                start, end, new String[] {"a", "b", "c", "d", "e", "f", "g", null}, null, null)
+            .busiestThreads();
+    assertEquals(5, groups.size());
+    assertEquals("Unattributed", groups.getLast().name());
+    assertEquals(9, groups.getLast().cpuMs());
+    assertEquals(50, groups.stream().mapToLong(StallCpu.ThreadCpu::cpuMs).sum());
+  }
+
+  @Test
+  void unavailableAndRegressingCountersDoNotInventWork() {
+    assertNull(StallCpu.deltaMs(10 * MS, MS));
+    var start = new StallCpu.Snapshot(0, 0, new long[] {1}, null, null);
+    var end = new StallCpu.Snapshot(0, MS, new long[] {1}, new long[] {MS}, new long[] {9000000});
+    var window = StallCpu.between(start, end, new String[] {"worker"}, null, null);
+    assertTrue(window.busiestThreads().isEmpty());
+    assertNull(window.census().groups.getFirst().allocMb());
+  }
+
+  @Test
   void noStartNoWindow() {
     assertNull(StallCpu.since(null, Thread.currentThread()));
   }

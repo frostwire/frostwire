@@ -9,6 +9,7 @@ package com.frostwire.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,6 +20,17 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class StrictEdtModeTest {
+  @Test
+  void theMeasuredWindowStartsEarlyInTheEvent() {
+    assertEquals(250, StrictEdtMode.baselineDelayMs(5000));
+    assertTrue(StrictEdtMode.baselineDelayMs(100) <= StrictEdtMode.earlySampleDelayMs(100));
+    long sampled = TimeUnit.SECONDS.toNanos(12);
+    var baseline = new StrictEdtMode.Baseline(sampled, new StrictEdtMode.GcTotals(3, 20), null);
+    assertEquals(
+        new CrashReportSpooler.GcWindow(1, 50, 4750),
+        baseline.window(new StrictEdtMode.GcTotals(4, 70), sampled + 4_750_000_000L));
+  }
+
   @Test
   void gcWindowIsTheActivityBetweenTwoReadings() {
     long start = TimeUnit.SECONDS.toNanos(100);
@@ -1084,6 +1096,19 @@ class StrictEdtModeTest {
     assertEquals(
         StrictEdtMode.IDLE_STALL_TAG,
         StrictEdtMode.idleStallTag(cpu(0, 2), StrictEdtMode.EARLY_SAMPLE_TAG, label));
+  }
+
+  /** The report's CPU covers the whole event; the tag still asks only about its second half. */
+  @Test
+  void workEarlyInTheEventDoesNotHideAnIdleSecondHalf() {
+    StackTraceElement[] paint = dispatch(f("javax.swing.JComponent", "paintChildren", 860));
+    StallCpu.Window whole = cpu(900, 12);
+    assertEquals("", StrictEdtMode.idleStallTag(whole, "", paint));
+    assertEquals(
+        StrictEdtMode.IDLE_STALL_TAG,
+        StrictEdtMode.idleStallTag(StrictEdtMode.secondHalf(whole, 0), "", paint));
+    assertEquals("", StrictEdtMode.idleStallTag(StrictEdtMode.secondHalf(whole, null), "", paint));
+    assertNull(StrictEdtMode.secondHalf(null, 0));
   }
 
   @Test
