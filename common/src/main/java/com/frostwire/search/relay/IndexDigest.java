@@ -235,14 +235,18 @@ public final class IndexDigest {
     if (queryTokens == null || queryTokens.isEmpty()) {
       return false;
     }
+    return exactMatchCount(queryTokens) >= requiredHits(queryTokens.size());
+  }
+
+  // PeerDirectory already tokenized the query. The routing count also ranks matching holders.
+  int exactMatchCount(Collection<String> queryTokens) {
     int hits = 0;
-    int need = requiredHits(queryTokens.size());
     for (String token : queryTokens) {
       if (token != null && mightContainExact(token)) {
         hits++;
       }
     }
-    return hits >= need;
+    return hits;
   }
 
   /**

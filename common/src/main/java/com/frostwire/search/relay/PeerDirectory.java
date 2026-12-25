@@ -594,37 +594,34 @@ public final class PeerDirectory {
     if (!mayVerify(peerPub)) {
       return;
     }
-    byte[] parsedBytes = null;
-    if (digest != null) {
-      IndexDigest parsed = IndexDigest.fromBytes(digest);
-      if (parsed == null) {
-        return; // malformed frame: ignore before touching the directory
-      }
-      parsedBytes = parsed.toBytes();
+    // fromBytes validates and owns a copy. Keep that immutable digest across searches.
+    IndexDigest parsed = IndexDigest.fromBytes(digest);
+    if (digest != null && parsed == null) {
+      return;
     }
     String key = com.frostwire.util.Hex.encode(peerPub);
     Entry e = entries.get(key);
     if (e == null) {
-      if (parsedBytes == null) {
+      if (parsed == null) {
         return; // clearing an unknown peer's digest is a no-op
       }
       long now = System.currentTimeMillis();
       e = new Entry(peerPub, "", 0, 0, now, 0L, false, true, NodeCapabilities.NONE, "");
       e.lastContactMs = now;
-      e.indexDigest = parsedBytes;
+      e.indexDigest = parsed;
       entries.put(key, e);
       evictIfNeeded();
       version.incrementAndGet();
       return;
     }
-    if (parsedBytes != null) {
+    if (parsed != null) {
       // Authenticated digest = proof the sender is reachable and holds content.
       e.verified = true;
       if (e.lastContactMs <= 0) {
         e.lastContactMs = System.currentTimeMillis();
       }
     }
-    e.indexDigest = parsedBytes;
+    e.indexDigest = parsed;
     version.incrementAndGet();
   }
 
@@ -655,7 +652,7 @@ public final class PeerDirectory {
         e.lastContactMs = now;
       }
     }
-    e.clusterDigest = parsed.toBytes();
+    e.clusterDigest = parsed;
     version.incrementAndGet();
   }
 
@@ -673,7 +670,7 @@ public final class PeerDirectory {
       if (NodeCapabilities.has(e.capabilities, NodeCapabilities.RELAY)) {
         continue;
       }
-      out.add(e.indexDigest.clone());
+      out.add(e.indexDigest.toBytes());
     }
     return out;
   }
@@ -691,8 +688,7 @@ public final class PeerDirectory {
     if (e == null || e.clusterDigest == null) {
       return true;
     }
-    IndexDigest parsed = IndexDigest.fromBytes(e.clusterDigest);
-    return parsed == null || parsed.routes(queryTokens);
+    return e.clusterDigest.routes(queryTokens);
   }
 
   /**
@@ -849,24 +845,11 @@ public final class PeerDirectory {
     if (queryTokens.isEmpty()) {
       return List.of();
     }
-    List<Entry> matched = new ArrayList<>();
-    for (Entry e : liveEligible(excludeHex, NodeCapabilities.NONE)) {
-      if (digestRoutes(e, queryTokens)) {
-        matched.add(e);
-      }
-    }
-    matched.sort(
-        (a, b) -> {
-          int sa = digestMatchScore(a, queryTokens);
-          int sb = digestMatchScore(b, queryTokens);
-          if (sa != sb) {
-            return Integer.compare(sb, sa);
-          }
-          return Double.compare(trustScore(b.peerPub), trustScore(a.peerPub));
-        });
+    List<ScoredEntry> matched =
+        rankedHolders(liveEligible(excludeHex, NodeCapabilities.NONE), queryTokens, null);
     List<PeerInfo> out = new ArrayList<>(Math.min(limit, matched.size()));
     for (int i = 0; i < matched.size() && i < limit; i++) {
-      out.add(toPeerInfo(matched.get(i)));
+      out.add(toPeerInfo(matched.get(i).entry));
     }
     return out;
   }
@@ -894,29 +877,13 @@ public final class PeerDirectory {
     }
     List<String> queryTokens = IndexDigest.tokenize(keywords);
     List<Entry> live = liveEligible(excludeHex, requiredCaps);
-    List<Entry> matched = new ArrayList<>();
     List<Entry> rest = new ArrayList<>();
-    for (Entry e : live) {
-      if (digestRoutes(e, queryTokens)) {
-        matched.add(e);
-      } else {
-        rest.add(e);
-      }
-    }
-    matched.sort(
-        (a, b) -> {
-          int sa = digestMatchScore(a, queryTokens);
-          int sb = digestMatchScore(b, queryTokens);
-          if (sa != sb) {
-            return Integer.compare(sb, sa);
-          }
-          return Double.compare(trustScore(b.peerPub), trustScore(a.peerPub));
-        });
+    List<ScoredEntry> matched = rankedHolders(live, queryTokens, rest);
     int explore = matched.isEmpty() ? limit : Math.max(0, Math.min(exploreSlots, limit - 1));
     int holderSlots = Math.max(1, limit - explore);
     List<PeerInfo> out = new ArrayList<>(limit);
     for (int i = 0; i < matched.size() && i < holderSlots; i++) {
-      out.add(toPeerInfo(matched.get(i)));
+      out.add(toPeerInfo(matched.get(i).entry));
     }
     if (out.size() < limit) {
       out.addAll(sampleEntries(rest, limit - out.size(), random));
@@ -983,22 +950,31 @@ public final class PeerDirectory {
     return eligible;
   }
 
-  private static boolean digestRoutes(Entry e, List<String> queryTokens) {
-    byte[] digest = e.indexDigest;
-    if (digest == null || queryTokens.isEmpty()) {
-      return false;
+  private List<ScoredEntry> rankedHolders(
+      List<Entry> live, List<String> queryTokens, List<Entry> rest) {
+    int required = IndexDigest.requiredHits(queryTokens.size());
+    List<ScoredEntry> matched = new ArrayList<>();
+    for (Entry e : live) {
+      int hits = digestMatchScore(e, queryTokens);
+      if (hits >= required) {
+        matched.add(new ScoredEntry(e, hits));
+      } else if (rest != null) {
+        rest.add(e);
+      }
     }
-    IndexDigest parsed = IndexDigest.fromBytes(digest);
-    return parsed != null && parsed.routes(queryTokens);
+    matched.sort(
+        (a, b) -> {
+          int byHits = Double.compare(b.key, a.key);
+          return byHits != 0
+              ? byHits
+              : Double.compare(trustScore(b.entry.peerPub), trustScore(a.entry.peerPub));
+        });
+    return matched;
   }
 
   private static int digestMatchScore(Entry e, List<String> queryTokens) {
-    byte[] digest = e.indexDigest;
-    if (digest == null || queryTokens.isEmpty()) {
-      return 0;
-    }
-    IndexDigest parsed = IndexDigest.fromBytes(digest);
-    return parsed == null ? 0 : parsed.matchCount(queryTokens);
+    IndexDigest digest = e.indexDigest;
+    return digest == null ? 0 : digest.exactMatchCount(queryTokens);
   }
 
   private List<PeerInfo> sampleEntries(List<Entry> candidates, int limit, Random random) {
@@ -1051,8 +1027,8 @@ public final class PeerDirectory {
     volatile boolean verified;
     volatile long capabilities;
     final String icebridgeVersion;
-    volatile byte[] indexDigest;
-    volatile byte[] clusterDigest;
+    volatile IndexDigest indexDigest;
+    volatile IndexDigest clusterDigest;
     volatile long lastContactMs;
     volatile int failures;
     final java.util.Set<String> endorsers = ConcurrentHashMap.newKeySet();

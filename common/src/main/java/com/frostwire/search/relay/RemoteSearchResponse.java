@@ -9,6 +9,8 @@ package com.frostwire.search.relay;
 
 import com.frostwire.util.Hex;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -179,7 +181,11 @@ public final class RemoteSearchResponse {
    */
   public byte[] canonicalBytes() {
     try {
-      byte[] rowsHash = sha256(rowsHashBytes());
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      for (Row row : rows) {
+        updateRow(digest, row, version);
+      }
+      byte[] rowsHash = digest.digest();
       // v|nonce|ts|rows_hash|chunk|final — chunk/final are part of the
       // signature domain so stream frames cannot be reordered or forged.
       ByteBuffer buf = ByteBuffer.allocate(4 + 4 + nonce.length + 8 + 32 + 4 + 1);
@@ -196,65 +202,40 @@ public final class RemoteSearchResponse {
     }
   }
 
-  private byte[] rowsHashBytes() {
-    // Concatenate the bencoded rows in a deterministic order
-    // (the row list is already in insertion order).
-    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-    for (Row r : rows) {
-      appendRowBencode(out, r, version);
-    }
-    return out.toByteArray();
-  }
-
-  private static void appendRowBencode(java.io.ByteArrayOutputStream out, Row r, int version) {
-    // Bencode a dict with sorted keys: bt?, fc, ih, mf?, n, nid?, pc?, pub, s
-    java.util.Map<String, byte[]> parts = new java.util.TreeMap<>();
+  // Feed the canonical bencoded dictionaries directly to SHA-256, in sorted key order.
+  // Even numeric fields are strings in this signature format.
+  private static void updateRow(MessageDigest digest, Row r, int version) {
+    digest.update((byte) 'd');
     if (!r.seederEndpoints.isEmpty()) {
-      parts.put(
-          "bt",
-          String.join(",", r.seederEndpoints).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      updateField(digest, "bt", String.join(",", r.seederEndpoints));
     }
-    parts.put("fc", Long.toString(r.fileCount).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-    parts.put("ih", Hex.encode(r.infoHash).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    updateField(digest, "fc", Integer.toString(r.fileCount));
+    updateField(digest, "ih", Hex.encode(r.infoHash));
     if (r.matchedFile != null) {
-      parts.put("mf", r.matchedFile.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      updateField(digest, "mf", r.matchedFile);
     }
-    parts.put("n", r.name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    updateField(digest, "n", r.name);
     if (r.publisherNodeId != null) {
-      parts.put(
-          "nid", Hex.encode(r.publisherNodeId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      updateField(digest, "nid", Hex.encode(r.publisherNodeId));
     }
     if (version >= VERSION_4 && r.publicCatalog) {
-      parts.put("pc", "1".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      updateField(digest, "pc", "1");
     }
-    parts.put(
-        "pub",
-        Base64.getEncoder()
-            .withoutPadding()
-            .encodeToString(r.publisherEd25519Pub)
-            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-    parts.put("s", Long.toString(r.sizeBytes).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-    try {
-      out.write("d".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-      for (Map.Entry<String, byte[]> e : parts.entrySet()) {
-        out.write(encodeBencodeString(e.getKey()));
-        out.write(
-            encodeBencodeString(new String(e.getValue(), java.nio.charset.StandardCharsets.UTF_8)));
-      }
-      out.write("e".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-    } catch (java.io.IOException ex) {
-      throw new IllegalStateException("ByteArrayOutputStream should not throw", ex);
-    }
+    updateField(
+        digest, "pub", Base64.getEncoder().withoutPadding().encodeToString(r.publisherEd25519Pub));
+    updateField(digest, "s", Long.toString(r.sizeBytes));
+    digest.update((byte) 'e');
   }
 
-  private static byte[] encodeBencodeString(String s) {
-    byte[] data = s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    return (data.length + ":" + new String(data, java.nio.charset.StandardCharsets.UTF_8))
-        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-  }
-
-  private static byte[] sha256(byte[] data) throws Exception {
-    return java.security.MessageDigest.getInstance("SHA-256").digest(data);
+  private static void updateField(MessageDigest digest, String key, String value) {
+    // All wire keys are short ASCII strings with a single decimal length digit.
+    digest.update((byte) ('0' + key.length()));
+    digest.update((byte) ':');
+    digest.update(key.getBytes(StandardCharsets.US_ASCII));
+    byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+    digest.update(Integer.toString(bytes.length).getBytes(StandardCharsets.US_ASCII));
+    digest.update((byte) ':');
+    digest.update(bytes);
   }
 
   /** Returns a new builder writing the current {@link #VERSION}. */
