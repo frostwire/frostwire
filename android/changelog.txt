@@ -13,6 +13,7 @@ FrostWire 3.3.2 build 784 UNRELEASED
   - fix:When FrostWire starts without a connection, TPB and Bitsearch look for a working address again by themselves instead of staying without results until the next restart
   - update:jlibtorrent 2.1.3.5 brings libtorrent's latest security hardening (SSL torrents, SOCKS5, UDP trackers, DHT), looks up I2P peers only when connecting, and fixes hybrid torrents that failed after a piece failed twice
   - fix:The connections between FrostWire peers that carry searches can no longer be cut or blocked by other machines on the network, and messages survive when a peer restarts or changes address
+  - fix:FrostWire uses less memory to answer other peers' searches and pass them on
   - update:Netty 4.2.22 (security fixes)
   - fix:FrostWire tries another port when the one picked for its peer connections is already used by another program, instead of going without them
   - fix:FrostWire uses far less memory when it lists or searches your shared torrents: it no longer loads every torrent's complete file list to do it
