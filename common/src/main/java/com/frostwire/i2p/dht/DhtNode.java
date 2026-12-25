@@ -232,22 +232,29 @@ final class DhtNode {
       put(tokens, Contact.key(token), new Grant(sender, target, now + TOKEN_LIFETIME), MAX_GRANTS);
       response.put("token", token);
       List<byte[]> values = new ArrayList<>();
+      boolean hasEligiblePeer = false;
       for (Map.Entry<PeerKey, Advertisement> entry : tracker.entrySet()) {
         Advertisement a = entry.getValue();
-        if (a.expires > now
-            && entry.getKey().target.equals(target)
-            && !sender.hash.equals(a.sender.hash)
-            && !(q.noSeed && a.seed)) {
+        if (a.expires > now && entry.getKey().target.equals(target) && !(q.noSeed && a.seed)) {
+          // Snark chooses values before excluding the requester, even for a lone peer.
+          hasEligiblePeer = true;
+          if (sender.hash.equals(a.sender.hash)) continue;
           values.add(a.sender.destination());
           if (values.size() == Krpc.MAX_PEERS) break;
         }
       }
-      if (!values.isEmpty()) response.put("values", values);
+      if (hasEligiblePeer) response.put("values", values);
     }
     if (q.target != null && !response.containsKey("values")) {
       List<Contact> nearest = new ArrayList<>(known.values());
-      nearest.removeIf(c -> c.hash.equals(sender.hash));
       nearest.sort((a, b) -> a.compareDistance(b, q.target));
+      if ("find_node".equals(q.method)
+          && !nearest.isEmpty()
+          && Arrays.equals(nearest.get(0).id, q.target)) {
+        nearest = nearest.subList(0, 1);
+      } else {
+        nearest.removeIf(c -> c.hash.equals(sender.hash));
+      }
       int count = Math.min(Krpc.K, nearest.size());
       ByteBuffer out = ByteBuffer.allocate(count * Contact.SIZE);
       for (int i = 0; i < count; i++) nearest.get(i).write(out);

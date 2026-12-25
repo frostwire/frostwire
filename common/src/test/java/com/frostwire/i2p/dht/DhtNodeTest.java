@@ -94,6 +94,14 @@ class DhtNodeTest {
     }
 
     Krpc request(Endpoint to, String method, Map<String, Object> fields) {
+      byte[] reply = requestBytes(to, method, fields);
+      if (reply == null) return null;
+      Krpc response = new Krpc(reply, false);
+      assertArrayEquals(TX, response.transaction);
+      return response;
+    }
+
+    byte[] requestBytes(Endpoint to, String method, Map<String, Object> fields) {
       boolean signed = !"announce_peer".equals(method);
       byte[] data = Bencode.encode(Map.of("t", TX, "y", "q", "q", method, "a", fields));
       to.inbox.add(new Frame(signed ? hash : null, port, to.port + (signed ? 0 : 1), data));
@@ -101,9 +109,7 @@ class DhtNodeTest {
       Frame f = inbox.poll();
       if (f == null) return null;
       assertNull(f.sender);
-      Krpc response = new Krpc(f.data, false);
-      assertArrayEquals(TX, response.transaction);
-      return response;
+      return f.data;
     }
   }
 
@@ -168,6 +174,32 @@ class DhtNodeTest {
     now += 31 * 60_000;
     assertTrue(
         a.request(c, "get_peers", Map.of("id", a.id(), "info_hash", TARGET)).peers.isEmpty());
+  }
+
+  @Test
+  void findNodeReturnsOnlyTheExactMatch() {
+    b.bootstrap(c);
+    b.bootstrap(peer);
+    byte[] exact = Contact.read(ByteBuffer.wrap(b.node.snapshot())).id;
+    Krpc response = a.request(b, "find_node", Map.of("id", a.id(), "target", exact));
+    assertEquals(1, response.nodes.size());
+    assertArrayEquals(exact, response.nodes.get(0).id);
+  }
+
+  @Test
+  void onlyEligiblePeerReceivesEmptyValuesInsteadOfReferrals() {
+    c.bootstrap(b);
+    Map<String, Object> args = Map.of("id", peer.id(), "info_hash", TARGET);
+    Krpc grant = peer.request(c, "get_peers", args);
+    assertNotNull(announce(grant.token, TARGET));
+    byte[] reply = peer.requestBytes(c, "get_peers", args);
+    Map<String, Object> response = Bencode.asDictionary(Bencode.decodeDictionary(reply).get("r"));
+    assertNotNull(response.get("token"));
+    assertEquals(List.of(), response.get("values"));
+    assertFalse(response.containsKey("nodes"));
+    Krpc filtered =
+        peer.request(c, "get_peers", Map.of("id", peer.id(), "info_hash", TARGET, "noseed", 1));
+    assertEquals(1, filtered.nodes.size());
   }
 
   @Test
