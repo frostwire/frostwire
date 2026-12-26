@@ -512,10 +512,11 @@ public final class JdkWarmUp {
     initializeClasses(TRANSLATED_EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE);
   }
 
-  /**
-   * Loads the first menu and status bar dependencies off the EDT before building the main window.
-   */
+  /** Loads header, menu and status bar dependencies off the EDT before building the main window. */
   public static void initializeMainWindowHelpers() {
+    // ApplicationHeader constructs this listener before deferring search field setup. The package
+    // preload can still be running when the EDT builds the header (Icebase #58a74720c889).
+    initializeClasses(List.of("com.limegroup.gnutella.gui.ApplicationHeader$SchemaListener"));
     // The background popup warm-up can still be pending. The keyboard helper's anonymous focus
     // listener isn't returned by getDeclaredClasses(), and its name can change between JDKs.
     initializeOptionalClasses(

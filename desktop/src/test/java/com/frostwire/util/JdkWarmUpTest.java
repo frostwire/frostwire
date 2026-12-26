@@ -1383,7 +1383,7 @@ class JdkWarmUpTest {
   }
 
   @Test
-  void mainWindowHelpersAreReadyBeforeTheEdtBuildsTheMenusAndStatusBar(@TempDir Path dir)
+  void mainWindowHelpersAreReadyBeforeTheEdtBuildsTheMainWindow(@TempDir Path dir)
       throws Exception {
     String source =
         Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/Initializer.java"))
@@ -1399,6 +1399,7 @@ class JdkWarmUpTest {
             "javax/swing/LayoutComparator",
             "javax/swing/plaf/basic/LazyActionMap",
             "javax/swing/SizeRequirements",
+            "com/limegroup/gnutella/gui/ApplicationHeader$SchemaListener",
             "sun/swing/MenuItemLayoutHelper",
             "javax/swing/plaf/basic/BasicPopupMenuUI$MenuKeyboardHelper$1",
             "javax/swing/plaf/basic/BasicGraphicsUtils")) {
