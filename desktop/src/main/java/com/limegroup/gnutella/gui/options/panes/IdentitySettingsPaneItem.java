@@ -96,8 +96,8 @@ public final class IdentitySettingsPaneItem extends AbstractPaneItem {
   private final JButton COPY_FINGERPRINT_BUTTON = new JButton(I18n.tr("Copy"));
   private final JProgressBar GENERATE_PROGRESS = new JProgressBar();
   private volatile boolean generating;
-  // EDT only: drops a karma load that a later refresh superseded.
-  private int karmaGeneration;
+  // EDT only: drops a load that a later refresh superseded.
+  private int refreshGeneration;
 
   /**
    * Builds the page: the identity's fingerprint, node id, public key and karma figures, with
@@ -187,6 +187,7 @@ public final class IdentitySettingsPaneItem extends AbstractPaneItem {
   }
 
   private void refreshIdentityInfo() {
+    int generation = ++refreshGeneration;
     IdentityKeys identity = resolveIdentity();
     boolean hasIdentity = identity != null;
     INITIALIZE_BUTTON.setEnabled(!generating);
@@ -225,13 +226,12 @@ public final class IdentitySettingsPaneItem extends AbstractPaneItem {
                 : " (below required " + KarmaConstants.IDENTITY_DIFFICULTY + ")"));
 
     KARMA_LABEL.setText("—");
-    int generation = ++karmaGeneration;
     loadLocalKarma(
         pubRaw,
         DistributedSearchEngineWire::getPeerDirectory,
         DesktopParallelExecutor::execute,
         text -> {
-          if (generation == karmaGeneration) {
+          if (generation == refreshGeneration) {
             KARMA_LABEL.setText(text);
           }
         });
@@ -240,11 +240,19 @@ public final class IdentitySettingsPaneItem extends AbstractPaneItem {
         () -> DesktopSearchEngines.distributed().karmaChainWriter(),
         DesktopParallelExecutor::execute,
         text -> {
-          if (generation == karmaGeneration) {
+          if (generation == refreshGeneration) {
             PARTICIPATION_LABEL.setText(text);
           }
         });
-    SHARED_COUNT_LABEL.setText(getSharedCount() + " torrents");
+    SHARED_COUNT_LABEL.setText("—");
+    loadSharedCount(
+        this::getSharedCount,
+        DesktopParallelExecutor::execute,
+        text -> {
+          if (generation == refreshGeneration) {
+            SHARED_COUNT_LABEL.setText(text);
+          }
+        });
   }
 
   private IdentityKeys resolveIdentity() {
@@ -373,13 +381,22 @@ public final class IdentitySettingsPaneItem extends AbstractPaneItem {
         });
   }
 
+  static void loadSharedCount(Supplier<Integer> count, Executor background, Consumer<String> show) {
+    background.execute(
+        () -> {
+          String text = count.get() + " torrents";
+          SwingUtilities.invokeLater(() -> show.accept(text));
+        });
+  }
+
   private int getSharedCount() {
     try {
       var index = localEngine().localIndex();
       if (index != null) {
         return index.size();
       }
-    } catch (Throwable ignored) {
+    } catch (RuntimeException e) {
+      LOG.warn("Failed to count shared torrents", e);
     }
     return 0;
   }

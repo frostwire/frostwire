@@ -125,6 +125,30 @@ class IdentityLocalKarmaTest {
     assertEquals(I18n.tr("(not available)"), loadParticipation(() -> null).text);
   }
 
+  @Test
+  void sharedCountDoesNotWaitForTheIndexOnTheEdt() throws Exception {
+    AtomicReference<Boolean> readOnEdt = new AtomicReference<>();
+    Shown shown = new Shown();
+    CountDownLatch done = new CountDownLatch(1);
+    SwingUtilities.invokeAndWait(
+        () ->
+            IdentitySettingsPaneItem.loadSharedCount(
+                () -> {
+                  readOnEdt.set(SwingUtilities.isEventDispatchThread());
+                  return 42;
+                },
+                OFF_EDT,
+                text -> {
+                  shown.text = text;
+                  shown.onEdt = SwingUtilities.isEventDispatchThread();
+                  done.countDown();
+                }));
+    assertTrue(done.await(10, TimeUnit.SECONDS));
+    assertEquals(Boolean.FALSE, readOnEdt.get(), "the shared index must not be read on the EDT");
+    assertTrue(shown.onEdt);
+    assertEquals("42 torrents", shown.text);
+  }
+
   private static Shown loadParticipation(Supplier<KarmaChainWriter> writer) throws Exception {
     CountDownLatch done = new CountDownLatch(1);
     Shown shown = new Shown();
