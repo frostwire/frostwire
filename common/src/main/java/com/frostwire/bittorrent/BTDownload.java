@@ -1071,7 +1071,7 @@ public final class BTDownload implements BittorrentDownload {
    */
   @Override
   public String magnetUri() {
-    String magnet = th.makeMagnetUri();
+    String magnet = I2pTracker.magnet(th);
     if (magnet == null || magnet.isEmpty() || !engine.webSeedsWereChanged()) {
       return magnet;
     }
@@ -1154,7 +1154,7 @@ public final class BTDownload implements BittorrentDownload {
     if (!th.isValid()) {
       return new HashSet<>();
     }
-    List<AnnounceEntry> trackers = th.trackers();
+    List<AnnounceEntry> trackers = I2pTracker.own(th);
     Set<String> urls = new HashSet<>(trackers.size());
     for (AnnounceEntry e : trackers) {
       urls.add(e.url());
@@ -1173,6 +1173,7 @@ public final class BTDownload implements BittorrentDownload {
       list.add(new AnnounceEntry(url));
     }
     th.replaceTrackers(list);
+    engine.applyNetworkPolicy(th);
     doResumeData(true);
   }
 

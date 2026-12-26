@@ -37,6 +37,7 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
 import com.frostwire.android.gui.views.EditTextDialog;
 import com.frostwire.android.util.SystemUtils;
+import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.jlibtorrent.AnnounceEntry;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.regex.Matcher;
@@ -178,8 +179,7 @@ public class TransferDetailTrackersFragment extends AbstractTransferDetailFragme
               adapterRef.get(),
               () -> {
                 torrentHandle.addTracker(newTracker);
-                torrentHandle.saveResumeData();
-                torrentHandle.forceReannounce();
+                trackersChanged(torrentHandle);
               });
         } else if (Ref.alive(clickedViewRef)) {
           UIUtils.showShortMessage(clickedViewRef.get(), R.string.invalid_tracker_url);
@@ -274,8 +274,7 @@ public class TransferDetailTrackersFragment extends AbstractTransferDetailFragme
                   }
                   trackers.set(trackerIndex, newTracker);
                   th.replaceTrackers(trackers);
-                  th.saveResumeData();
-                  th.forceReannounce();
+                  trackersChanged(th);
                 });
           } else {
             UIUtils.showShortMessage(vhRef.get().itemView, R.string.invalid_tracker_url);
@@ -326,8 +325,7 @@ public class TransferDetailTrackersFragment extends AbstractTransferDetailFragme
                         }
                         trackers.remove(trackerIndex);
                         th.replaceTrackers(trackers);
-                        th.saveResumeData();
-                        th.forceReannounce();
+                        trackersChanged(th);
                       });
                 }
               });
@@ -349,6 +347,15 @@ public class TransferDetailTrackersFragment extends AbstractTransferDetailFragme
       }
       return trackerOffset >= 0 && trackerOffset < trackers.size() ? trackerOffset : -1;
     }
+  }
+
+  private static void trackersChanged(TorrentHandle handle) {
+    BTEngine engine = BTEngine.getInstanceIfReady();
+    if (engine != null) {
+      engine.applyNetworkPolicy(handle);
+    }
+    handle.saveResumeData();
+    handle.forceReannounce();
   }
 
   /** A copy of the torrent's trackers, read from its handle (a call that waits for libtorrent). */

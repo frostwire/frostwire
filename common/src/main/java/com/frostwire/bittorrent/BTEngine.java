@@ -60,6 +60,7 @@ public final class BTEngine extends SessionManager {
   private static final int[] INNER_LISTENER_TYPES =
       new int[] {
         ADD_TORRENT.swig(),
+        METADATA_RECEIVED.swig(),
         I2P.swig(),
         LISTEN_SUCCEEDED.swig(),
         LISTEN_FAILED.swig(),
@@ -1130,6 +1131,8 @@ public final class BTEngine extends SessionManager {
       } finally {
         ec.delete();
       }
+      // SessionManager suppresses ADD_TORRENT for temporary metadata fetches.
+      I2pTracker.apply(new TorrentHandle(th), isI2pUsable());
       th.resume();
       signal.await(timeout, TimeUnit.SECONDS);
     } catch (InterruptedException e) {
@@ -1312,6 +1315,7 @@ public final class BTEngine extends SessionManager {
     if (ti == null) {
       return null;
     }
+    I2pTracker.clean(th, ti);
     keepOwnWebSeeds.accept(ti);
     return torrentBytes(ti);
   }
@@ -1811,15 +1815,17 @@ public final class BTEngine extends SessionManager {
   }
 
   /**
-   * Brings one torrent's pause in line with its network mode. The networks themselves are enforced
-   * by libtorrent through the flags the torrent was added with; what is left for the engine is to
-   * fail closed: an I2P only torrent never runs while the I2P router in use is not usable. One that
-   * was running (or queued) when that happened is remembered as paused for I2P ({@link
-   * I2pHoldStore}) and resumed when the router is usable again or its mode changes; one that was
-   * already paused, for any reason, stays paused. Idempotent; runs on engine threads, never the
-   * EDT.
+   * Brings one torrent's pause and fallback tracker in line with its network mode. The networks
+   * themselves are enforced by libtorrent through the flags the torrent was added with; what is
+   * left for the engine is to fail closed: an I2P only torrent never runs while the I2P router in
+   * use is not usable. One that was running (or queued) when that happened is remembered as paused
+   * for I2P ({@link I2pHoldStore}) and resumed when the router is usable again or its mode changes;
+   * one that was already paused, for any reason, stays paused. Run off the UI thread after editing
+   * trackers.
+   *
+   * @param th the live torrent handle, ignored if null or invalid
    */
-  void applyNetworkPolicy(TorrentHandle th) {
+  public void applyNetworkPolicy(TorrentHandle th) {
     applyNetworkPolicy(th, th == null ? null : canonicalInfoHash(th));
   }
 
@@ -1857,8 +1863,10 @@ public final class BTEngine extends SessionManager {
           // Like a pause by hand (BTDownload.pause): off the queue, or libtorrent resumes it.
           th.unsetFlags(TorrentFlags.AUTO_MANAGED);
           th.pause();
+          I2pTracker.apply(th, false);
           return;
         }
+        I2pTracker.apply(th, true);
       }
       if (hash != null) {
         networkBlocked.remove(hash);
@@ -2364,7 +2372,7 @@ public final class BTEngine extends SessionManager {
    */
   private TorrentHandle addFromResumeData(
       byte[] resume, String hash, TorrentFlagsOverride override, torrent_flags_t runState) {
-    AddTorrentParams params = AddTorrentParams.readResumeData(resume);
+    AddTorrentParams params = I2pTracker.readResume(resume, null);
     torrent_flags_t flags = params.flags().and_(RUN_STATE_FLAGS.inv()).or_(runState);
     if (override.mode() != null) {
       flags = TorrentNetworkFlags.overrideIn(flags, override.mode());
@@ -2903,7 +2911,7 @@ public final class BTEngine extends SessionManager {
     AddTorrentParams params = null;
     if (resumeFile != null && resumeFile.isFile() && resumeFile.canRead()) {
       try {
-        params = AddTorrentParams.readResumeData(FileUtils.readFileToByteArray(resumeFile));
+        params = I2pTracker.readResume(FileUtils.readFileToByteArray(resumeFile), ti);
       } catch (Throwable e) {
         LOG.warn("BTEngine.download(): unable to read the resume data " + resumeFile, e);
       }
@@ -3101,6 +3109,9 @@ public final class BTEngine extends SessionManager {
     @Override
     public void alert(Alert<?> alert) {
       if (alert instanceof TorrentAlert<?> torrentAlert) {
+        if (alert instanceof SaveResumeDataAlert save) {
+          I2pTracker.clean(save.swig().getParams());
+        }
         downloadAlerts.dispatch(torrentAlert.swig().getHandle(), alert);
       }
     }
@@ -3116,6 +3127,9 @@ public final class BTEngine extends SessionManager {
     public void alert(Alert<?> alert) {
       AlertType type = alert.type();
       switch (type) {
+        case METADATA_RECEIVED:
+          I2pTracker.metadataReceived(((TorrentAlert<?>) alert).handle());
+          break;
         case ADD_TORRENT:
           TorrentAlert<?> torrentAlert = (TorrentAlert<?>) alert;
           // Before anyone hears of the torrent: restored and magnet torrents included.

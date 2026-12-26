@@ -15,9 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.jlibtorrent.AddTorrentParams;
 import com.frostwire.jlibtorrent.PeerNetworks;
 import com.frostwire.jlibtorrent.SettingsPack;
 import com.frostwire.jlibtorrent.TorrentBuilder;
+import com.frostwire.jlibtorrent.TorrentFlags;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.swig.settings_pack;
@@ -1152,6 +1154,92 @@ class BTEngineNetworkPolicyTest {
     assertEquals(TorrentNetworkMode.I2P_ONLY, local.engine.getNetworkMode(hash));
     assertEquals(PeerNetworks.I2P_ONLY, networksOf(dl), "libtorrent drops the clearnet itself");
     await(() -> local.engine.getNetworkBlockReason(hash) != null, "held back without I2P");
+  }
+
+  @Test
+  void rawResumeWithRuntimeTrackerDoesNotTurnAutoIntoI2pOnly() throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = album("raw");
+    AddTorrentParams saved = AddTorrentParams.parseMagnetUri(ti.makeMagnetUri());
+    saved.savePath(dir.resolve("save").toString());
+    saved.peerNetworks(PeerNetworks.I2P_ONLY);
+    saved.trackers(List.of(I2pTracker.BACKUP));
+    byte[] bytes = AddTorrentParams.writeResumeData(saved).bencode();
+    assertTrue(
+        TorrentFlags.has(AddTorrentParams.readResumeData(bytes).flags(), TorrentFlags.I2P_TORRENT),
+        "the resume parser itself infers I2P from the live tracker");
+    File resume = local.engine.resumeDataFile(ti.infoHashV1().toHex());
+    Files.write(resume.toPath(), bytes);
+    local.engine.download(
+        ti, dir.resolve("save").toFile(), resume, null, null, TorrentFlags.PAUSED);
+    TorrentHandle restored = LocalEngine.Events.next(local.events.added, "raw").getTorrentHandle();
+    assertEquals(PeerNetworks.AUTO, restored.peerNetworks());
+    assertFalse(restored.isI2pTorrent());
+    assertTrue(restored.trackers().isEmpty());
+  }
+
+  @Test
+  void fallbackIsLiveOnlyAndNeverChangesAutoOnReAddOrRestart() throws Exception {
+    local = LocalEngine.start(dir);
+    TorrentInfo ti = album("fallback");
+    ti.addTracker("http://127.0.0.1:1/announce", 2);
+    String hash = ti.infoHashV1().toHex();
+    local.engine.setNetworkMode(hash, TorrentNetworkMode.I2P_ONLY);
+    local.engine.download(ti, dir.resolve("save").toFile(), null, null);
+    BTDownload dl = LocalEngine.Events.next(local.events.added, "fallback");
+    assertEquals(1, dl.getTorrentHandle().trackers().size(), "no fallback while disabled");
+    long confirm = BTEngine.I2P_CONFIRM_EXTERNAL_MS;
+    try (var sam = com.frostwire.i2p.FakeSamBridge.start()) {
+      enableSam(sam);
+      await(() -> dl.getTorrentHandle().trackers().size() == 2, "backup on I2P availability");
+      TorrentHandle handle = dl.getTorrentHandle();
+      assertFalse(handle.isI2pTorrent());
+      assertEquals(1, dl.trackers().size());
+      assertTrue(handle.torrentFile().trackers().isEmpty(), "session metadata used by IceBridge");
+      assertEquals(
+          List.of("http://127.0.0.1:1/announce"),
+          AddTorrentParams.parseMagnetUri(dl.magnetUri()).trackers());
+      assertEquals(
+          1,
+          TorrentInfo.bdecode(BTEngine.sessionTorrentBytes(handle, copy -> {})).trackers().size());
+      assertEquals(
+          1,
+          TorrentInfo.bdecode(local.engine.fetchMagnet(ti.makeMagnetUri(), 5, dir.toFile()))
+              .trackers()
+              .size());
+      assertTrue(dl.setNetworkMode(TorrentNetworkMode.MIXED));
+      await(() -> networksOf(dl) == PeerNetworks.AUTO, "back to AUTO");
+      assertFalse(dl.getTorrentHandle().isI2pTorrent());
+      assertEquals(1, dl.getTorrentHandle().trackers().size());
+      assertTrue(dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
+      await(() -> dl.getTorrentHandle().trackers().size() == 2, "backup restored");
+      assertTrue(dl.setNetworkMode(TorrentNetworkMode.CLEARNET_ONLY));
+      await(() -> networksOf(dl) == PeerNetworks.CLEARNET_ONLY, "clearnet only");
+      assertFalse(dl.getTorrentHandle().isI2pTorrent());
+      assertEquals(1, dl.getTorrentHandle().trackers().size());
+      assertTrue(dl.setNetworkMode(TorrentNetworkMode.I2P_ONLY));
+      await(() -> dl.getTorrentHandle().trackers().size() == 2, "backup before restart");
+      dl.pause();
+      await(() -> local.engine.readSavePath(hash) != null, "resume saved");
+      local.restart(() -> Files.writeString(local.engine.networkPolicyFile().toPath(), ""));
+      local.engine.restoreDownloads();
+      TorrentHandle restored =
+          LocalEngine.Events.next(local.events.added, "fallback").getTorrentHandle();
+      assertEquals(PeerNetworks.AUTO, restored.peerNetworks());
+      assertFalse(restored.isI2pTorrent());
+      assertEquals(1, restored.trackers().size());
+    } finally {
+      BTEngine.I2P_CONFIRM_EXTERNAL_MS = confirm;
+    }
+  }
+
+  private void enableSam(com.frostwire.i2p.FakeSamBridge sam) {
+    BTEngine.I2P_CONFIRM_EXTERNAL_MS = 300;
+    local.engine.applySettings(
+        new SettingsPack()
+            .setString(settings_pack.string_types.i2p_hostname.swigValue(), "127.0.0.1")
+            .setInteger(settings_pack.int_types.i2p_port.swigValue(), sam.port()));
+    await(local.engine::isI2pUsable, "fake router is usable");
   }
 
   private TorrentInfo albumWithWebSeed(String name) throws Exception {

@@ -14,6 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.i2p.FakeSamBridge;
 import com.frostwire.i2p.dht.I2pDht;
+import com.frostwire.jlibtorrent.AddTorrentParams;
+import com.frostwire.jlibtorrent.AnnounceEntry;
+import com.frostwire.jlibtorrent.PeerNetworks;
 import com.frostwire.jlibtorrent.SettingsPack;
 import com.frostwire.jlibtorrent.Sha256Hash;
 import com.frostwire.jlibtorrent.TorrentBuilder;
@@ -98,6 +101,115 @@ class BTEngineI2pAutoPauseTest {
 
   private String hash(BTDownload dl) {
     return local.engine.canonicalInfoHash(dl.getTorrentHandle());
+  }
+
+  @Test
+  void bareMagnetAnnouncesThroughSamAndPrivateMetadataWithdrawsTheBackup() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    await(local.engine::isI2pUsable, "SAM is usable");
+    Path file = dir.resolve("members.mp3");
+    LocalEngine.content(file, 65536, 123);
+    TorrentInfo ti =
+        TorrentInfo.bdecode(
+            new TorrentBuilder().path(file.toFile()).setPrivate(true).generate().entry().bencode());
+    local.engine.setNetworkMode(local.engine.canonicalInfoHash(ti), TorrentNetworkMode.I2P_ONLY);
+    var save = dir.resolve("save").toFile();
+    local.engine.download(ti.makeMagnetUri(), save, new torrent_flags_t());
+    BTDownload magnet = LocalEngine.Events.next(local.events.added, "members.mp3");
+    TorrentHandle handle = magnet.getTorrentHandle();
+    assertFalse(handle.status(true).hasMetadata());
+    assertEquals(I2pTracker.BACKUP, handle.trackers().get(0).url());
+    assertTrue(AddTorrentParams.parseMagnetUri(magnet.magnetUri()).trackers().isEmpty());
+    String host = java.net.URI.create(I2pTracker.BACKUP).getHost();
+    await(() -> sam.lookedUp(host), "tracker lookup over fake SAM before metadata");
+    local.engine.download(ti, save, null, null);
+    TorrentHandle full =
+        LocalEngine.Events.next(local.events.added, "members.mp3").getTorrentHandle();
+    assertEquals(PeerNetworks.I2P_ONLY, full.peerNetworks());
+    assertTrue(full.trackers().isEmpty());
+    // Same state as a magnet receiving the private info dictionary on its existing handle.
+    full.addTracker(new AnnounceEntry(I2pTracker.BACKUP));
+    assertEquals(1, full.trackers().size());
+    I2pTracker.metadataReceived(full);
+    assertTrue(full.trackers().isEmpty());
+  }
+
+  @Test
+  void temporaryMetadataFetchUsesTheBackupEvenWithoutAnAddAlert() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    await(local.engine::isI2pUsable, "SAM is usable");
+    TorrentInfo ti = album("fetch");
+    local.engine.setNetworkMode(local.engine.canonicalInfoHash(ti), TorrentNetworkMode.I2P_ONLY);
+    String uri = ti.makeMagnetUri();
+    Thread fetch = new Thread(() -> local.engine.fetchMagnet(uri, 60, dir.toFile()), "fetch");
+    fetch.start();
+    try {
+      String host = java.net.URI.create(I2pTracker.BACKUP).getHost();
+      await(() -> sam.lookedUp(host), "temporary handle looked up DG2");
+    } finally {
+      fetch.interrupt();
+      fetch.join();
+    }
+  }
+
+  @Test
+  void originalI2pTrackersSurviveEvenWhenTheyAreDg2() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    await(local.engine::isI2pUsable, "SAM is usable");
+    for (boolean magnet : new boolean[] {false, true}) {
+      String name = magnet ? "user-magnet" : "user-file";
+      TorrentInfo ti = album(name);
+      ti.addTracker(I2pTracker.BACKUP, 0);
+      local.engine.setNetworkMode(local.engine.canonicalInfoHash(ti), TorrentNetworkMode.I2P_ONLY);
+      var save = dir.resolve("save").toFile();
+      if (magnet) local.engine.download(ti.makeMagnetUri(), save, new torrent_flags_t());
+      else local.engine.download(ti, save, null, null);
+      BTDownload dl = LocalEngine.Events.next(local.events.added, name);
+      assertTrue(dl.getTorrentHandle().isI2pTorrent());
+      assertEquals(
+          java.util.List.of(I2pTracker.BACKUP),
+          AddTorrentParams.parseMagnetUri(dl.magnetUri()).trackers());
+      assertTrue(dl.setNetworkMode(TorrentNetworkMode.MIXED));
+      await(() -> dl.getTorrentHandle().peerNetworks() == PeerNetworks.AUTO, "back to AUTO");
+      assertTrue(dl.getTorrentHandle().isI2pTorrent());
+      assertEquals(java.util.Set.of(I2pTracker.BACKUP), dl.trackers());
+    }
+    TorrentInfo ti = album("other");
+    ti.addTracker("http://other.I2P:8080/announce", 1);
+    local.engine.setNetworkMode(local.engine.canonicalInfoHash(ti), TorrentNetworkMode.I2P_ONLY);
+    local.engine.download(ti, dir.resolve("save").toFile(), null, null);
+    BTDownload dl = LocalEngine.Events.next(local.events.added, "other");
+    assertEquals(1, dl.getTorrentHandle().trackers().size());
+    assertFalse(dl.trackers().contains(I2pTracker.BACKUP));
+  }
+
+  @Test
+  void backupFollowsRouterAndOnlyExplicitI2pOnlyHandles() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    useBridge(sam.port());
+    await(local.engine::isI2pUsable, "SAM is usable");
+    assertTrue(add("mixed", TorrentNetworkMode.MIXED).getTorrentHandle().trackers().isEmpty());
+    assertTrue(
+        add("clear", TorrentNetworkMode.CLEARNET_ONLY).getTorrentHandle().trackers().isEmpty());
+    BTDownload dl = add("only", TorrentNetworkMode.I2P_ONLY);
+    TorrentHandle handle = dl.getTorrentHandle();
+    local.engine.applyNetworkPolicy(handle);
+    assertEquals(1, handle.trackers().size());
+    handle.addTracker(new AnnounceEntry("http://added.i2p/announce"));
+    local.engine.applyNetworkPolicy(handle);
+    assertEquals(1, handle.trackers().size());
+    assertEquals("http://added.i2p/announce", handle.trackers().get(0).url());
+    dl.trackers(java.util.Set.of());
+    assertEquals(I2pTracker.BACKUP, handle.trackers().get(0).url());
+    turnI2pOff();
+    await(() -> handle.trackers().isEmpty(), "withdrawn when the router goes away");
   }
 
   @Test
