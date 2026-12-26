@@ -18,15 +18,19 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.Window;
 import androidx.appcompat.view.menu.MenuBuilder;
+import com.andrew.apollo.adapters.SongAdapter;
 import com.andrew.apollo.model.Song;
 import com.andrew.apollo.ui.ApolloUiTestSupport;
 import com.andrew.apollo.ui.FakeMediaProvider;
 import com.andrew.apollo.ui.activities.AudioPlayerActivity;
+import com.andrew.apollo.ui.fragments.profile.ApolloFragment;
 import com.andrew.apollo.utils.MusicUtils;
 import com.frostwire.android.R;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -82,7 +86,6 @@ public class QueueFragmentTest {
     for (Song song : songs) {
       fragment.getAdapter().add(song);
     }
-    fragment.getAdapter().buildCache();
     fragment.getAdapter().notifyDataSetChanged();
     return fragment;
   }
@@ -108,6 +111,46 @@ public class QueueFragmentTest {
 
     assertTrue(calls.toString(), calls.contains("removeTrack[2]"));
     assertEquals(-1, queue.getAdapter().getPosition(new Song(2, "Song 2", "Artist", "Album", 180)));
+  }
+
+  /** Each swipe rebuilt the text of all the rows, on the main thread (GitHub #1705). */
+  @Test
+  public void editingOneRowOfALongQueueDoesNotVisitTheOthers() throws Exception {
+    QueueFragment queue = queue();
+    AtomicInteger visits = new AtomicInteger();
+    SongAdapter counting =
+        new SongAdapter(queue.getActivity(), R.layout.edit_track_list_item) {
+          @Override
+          public Song getItem(int position) {
+            visits.incrementAndGet();
+            return super.getItem(position);
+          }
+        };
+    List<Song> songs = new ArrayList<>();
+    for (int i = 0; i < 5_000; i++) {
+      songs.add(new Song(i, "Song " + i, "Artist", "Album", 180));
+    }
+    counting.setDataList(songs);
+    counting.addAll(songs);
+    Field adapter = ApolloFragment.class.getDeclaredField("mAdapter");
+    adapter.setAccessible(true);
+    adapter.set(queue, counting);
+
+    visits.set(0);
+    queue.remove(100);
+    assertTrue("removing: " + visits, visits.get() < 10);
+    assertEquals(4_999, counting.getCount());
+    assertEquals("Song 101", counting.getItem(100).mSongName);
+
+    visits.set(0);
+    queue.drop(10, 20);
+    assertTrue("moving: " + visits, visits.get() < 10);
+    assertEquals("Song 10", counting.getItem(20).mSongName);
+
+    visits.set(0);
+    counting.removeItemsById(new long[] {500});
+    assertTrue("deleting: " + visits, visits.get() < 10);
+    assertEquals(4_998, counting.getCount());
   }
 
   @Test

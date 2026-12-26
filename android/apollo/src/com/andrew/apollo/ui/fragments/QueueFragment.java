@@ -190,8 +190,6 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
       mItem = mAdapter.getItem(which);
       mAdapter.remove(mItem);
       MusicUtils.removeTrack(mItem.mSongId);
-      // Build the cache
-      mAdapter.buildCache();
       mAdapter.notifyDataSetChanged();
     }
   }
@@ -223,7 +221,6 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
       mAdapter.insert(mItem, adjustedTo);
       mAdapter.notifyDataSetChanged();
       MusicUtils.moveQueueItem(from, adjustedTo);
-      mAdapter.buildCache();
     } catch (Throwable ignored) {
     }
   }
