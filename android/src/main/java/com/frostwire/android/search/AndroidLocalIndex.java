@@ -328,9 +328,16 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
   @Override
   public Optional<LocalSharedTorrent> getSummary(String infoHashHex) {
     ensureOpen();
-    synchronized (db) {
-      LocalSharedTorrent.Builder summary = queryTorrentByHash(infoHashHex);
+    try {
+      LocalSharedTorrent.Builder summary;
+      synchronized (db) {
+        summary = queryTorrentByHash(infoHashHex);
+      }
       return summary == null ? Optional.empty() : Optional.of(summary.build());
+    } catch (IllegalArgumentException e) {
+      // Like get(): one bad row must not stop a caller that goes through many.
+      LOG.warn("getSummary failed for " + infoHashHex, e);
+      return Optional.empty();
     }
   }
 

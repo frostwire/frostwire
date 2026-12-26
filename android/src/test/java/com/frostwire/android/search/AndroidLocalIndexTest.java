@@ -148,6 +148,17 @@ public class AndroidLocalIndexTest {
     assertFalse(index.getSummary(null).isPresent());
   }
 
+  /** One such row must not stop the announcement of all the others. */
+  @Test
+  public void anInvalidRowHasNoSummary() {
+    LocalSharedTorrent torrent = makeTorrent("clock", "Clock set back", 1, 1);
+    index.upsert(torrent);
+    SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
+    db.execSQL("UPDATE shared_torrents SET last_seen_at = added_at - 1");
+
+    assertFalse(index.getSummary(torrent.infoHashHex()).isPresent());
+  }
+
   @Test
   public void aFileListTooBigForOneCursorRowDoesNotHideTheTorrent() {
     // Android reads rows through a 2 MB window, and get() fails when the list does not fit.
