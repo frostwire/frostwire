@@ -19,13 +19,16 @@ import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -308,6 +311,9 @@ class LocalIndexTableTest {
   /** What a connection call throws, by the start of its SQL, or by its name for the others. */
   private final Map<String, Throwable> failures = new ConcurrentHashMap<>();
 
+  /** How often a full-text query ran on the connection of {@link #reopenWithFailures}. */
+  private final AtomicInteger fullTextSearches = new AtomicInteger();
+
   private Connection real;
 
   /** Reopens the table on a connection that throws {@link #failures}. */
@@ -331,12 +337,32 @@ class LocalIndexTableTest {
                     }
                   }
                   try {
-                    return method.invoke(real, args);
+                    Object result = method.invoke(real, args);
+                    return method.getName().equals("prepareStatement") && call.contains(" MATCH ")
+                        ? countingExecutions((PreparedStatement) result)
+                        : result;
                   } catch (InvocationTargetException e) {
                     throw e.getCause();
                   }
                 });
     table = openWith(sqlite, failing);
+  }
+
+  private PreparedStatement countingExecutions(PreparedStatement statement) {
+    return (PreparedStatement)
+        Proxy.newProxyInstance(
+            getClass().getClassLoader(),
+            new Class<?>[] {PreparedStatement.class},
+            (proxy, method, args) -> {
+              if (method.getName().equals("executeQuery")) {
+                fullTextSearches.incrementAndGet();
+              }
+              try {
+                return method.invoke(statement, args);
+              } catch (InvocationTargetException e) {
+                throw e.getCause();
+              }
+            });
   }
 
   @Test
@@ -456,6 +482,118 @@ class LocalIndexTableTest {
     } finally {
       DriverManager.deregisterDriver(first);
     }
+  }
+
+  @Test
+  void theFullTextSearchDoesNotRunOncePerResult() throws Exception {
+    reopenWithFailures();
+    for (int i = 0; i < 20; i++) {
+      table.upsert(
+          torrentWithFiles("Other " + i, "[{\"path\":\"song " + i + ".mp3\",\"size\":1}]", 1000));
+    }
+    fullTextSearches.set(0);
+    assertEquals(20, table.search("song", 20).size());
+    assertEquals(2, fullTextSearches.get(), "one over the names and one over the files");
+  }
+
+  @Test
+  void aTorrentWithThousandsOfMatchingFilesDoesNotHideTheOthers() {
+    LocalSharedTorrent large = torrentWithFiles("Large", fileList(10_000), 1000);
+    table.upsert(large);
+    for (int i = 0; i < 5; i++) {
+      table.upsert(
+          torrentWithFiles("Other " + i, "[{\"path\":\"document " + i + "\",\"size\":1}]", 1000));
+    }
+    table.search("document", 10);
+    long before = ThreadAllocation.bytes();
+    List<LocalSharedTorrent> found = table.search("document", 10);
+    long allocated = ThreadAllocation.bytes() - before;
+    assertEquals(6, found.size());
+    assertEquals(1, found.stream().filter(t -> t.name().equals("Large")).count());
+    // Reading the paths of all the matching files would take over 1 MB.
+    assertTrue(allocated < 700 * 1024, "bytes to search 10,005 matching files: " + allocated);
+  }
+
+  @Test
+  void fileMatchesAreTheSameAsWithOneSearchPerTorrent() throws Exception {
+    String[] words = {"alpha", "beta", "gamma", "live", "café"};
+    int results = 0;
+    for (int seed = 0; seed < 20; seed++) {
+      java.util.Random random = new java.util.Random(seed);
+      List<String> stored = new java.util.ArrayList<>();
+      for (int i = 0; i < 15; i++) {
+        StringBuilder files = new StringBuilder("[");
+        for (int f = random.nextInt(random.nextInt(4) == 0 ? 60 : 6); f >= 0; f--) {
+          files.append(files.length() > 1 ? "," : "").append("{\"path\":\"");
+          for (int w = random.nextInt(5); w >= 0; w--) {
+            files.append(words[random.nextInt(words.length)]).append(' ');
+          }
+          files.append(random.nextBoolean() ? "" : f).append(".bin\",\"size\":1}");
+        }
+        String name = random.nextInt(3) == 0 ? words[random.nextInt(words.length)] : "other";
+        LocalSharedTorrent torrent = torrentWithFiles(name + " " + i, files + "]", 1000);
+        table.upsert(torrent);
+        stored.add(torrent.infoHashHex());
+      }
+      for (int q = 0; q < 10; q++) {
+        String query = words[random.nextInt(words.length)];
+        if (random.nextBoolean()) {
+          query += " " + words[random.nextInt(words.length)];
+        }
+        int limit = 1 + random.nextInt(18);
+        List<LocalSharedTorrent> found = table.search(query, limit);
+        List<String> byFile = new java.util.ArrayList<>();
+        Set<String> byName = new java.util.HashSet<>();
+        for (LocalSharedTorrent t : found) {
+          if (t.matchedFile() == null) {
+            byName.add(t.infoHashHex());
+          } else {
+            byFile.add(t.infoHashHex() + "=" + t.matchedFile());
+          }
+        }
+        assertEquals(
+            searchOncePerTorrent(query, byName, limit), byFile, "seed " + seed + ": " + query);
+        results += byFile.size();
+      }
+      for (String hash : stored) {
+        table.delete(hash);
+      }
+    }
+    assertTrue(results > 500, "results compared: " + results);
+  }
+
+  /** The file matches as they were read before: the torrents first, then a search for each. */
+  private List<String> searchOncePerTorrent(String query, Set<String> byName, int limit)
+      throws SQLException {
+    String from =
+        " FROM shared_torrents s JOIN shared_files_fts f ON f.torrent_rowid = s.rowid"
+            + " WHERE shared_files_fts MATCH ?";
+    String order = " ORDER BY bm25(shared_files_fts) LIMIT ";
+    List<String> found = new java.util.ArrayList<>();
+    try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+        PreparedStatement torrents =
+            other.prepareStatement("SELECT DISTINCT s.info_hash" + from + order + limit);
+        PreparedStatement file =
+            other.prepareStatement(
+                "SELECT f.file_path" + from + " AND s.info_hash = ?" + order + 1)) {
+      String fts = "\"" + query.replace(" ", "\" \"") + "\"";
+      torrents.setString(1, fts);
+      try (ResultSet hashes = torrents.executeQuery()) {
+        while (hashes.next() && byName.size() + found.size() < limit) {
+          String hash = hashes.getString(1);
+          if (byName.contains(hash)) {
+            continue;
+          }
+          file.setString(1, fts);
+          file.setString(2, hash);
+          try (ResultSet best = file.executeQuery()) {
+            assertTrue(best.next());
+            found.add(hash + "=" + best.getString(1));
+          }
+        }
+      }
+    }
+    return found;
   }
 
   @Test
