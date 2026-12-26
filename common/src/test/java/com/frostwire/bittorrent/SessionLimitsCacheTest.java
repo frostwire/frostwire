@@ -62,6 +62,30 @@ class SessionLimitsCacheTest {
     assertEquals(1, sessionReads.get());
   }
 
+  /**
+   * The first read runs in the background while the app starts and applies its settings: a change
+   * made between that read and storing what it read was lost, and Options showed the old value.
+   */
+  @Test
+  void aChangeMadeWhileTheSessionIsReadIsNotLost() {
+    AtomicReference<SessionLimitsCache> self = new AtomicReference<>();
+    AtomicInteger reads = new AtomicInteger();
+    self.set(
+        new SessionLimitsCache(
+            () -> {
+              SessionLimits read = inSession.get();
+              if (reads.getAndIncrement() == 0) {
+                inSession.set(FIRST.withDhtRunning(false));
+                self.get().update(l -> l.withDhtRunning(false));
+              }
+              return read;
+            }));
+
+    self.get().refresh();
+
+    assertFalse(self.get().get().dhtRunning(), "the older read replaced the change");
+  }
+
   @Test
   void changesMadeThroughTheEngineAreSeenWithoutAskingTheSession() {
     cache.refresh();
