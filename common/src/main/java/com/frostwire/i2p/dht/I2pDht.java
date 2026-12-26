@@ -63,6 +63,12 @@ public final class I2pDht {
     }
   }
 
+  /** Time between two rounds of the worker while it has contacts to ask or to answer. */
+  static final long BUSY_MS = 1_000;
+
+  /** The same while there is nobody to talk to: enough to notice that I2P or a session is back. */
+  static final long IDLE_MS = 10_000;
+
   private final Supplier<List<Download>> downloads;
   private final ScheduledThreadPoolExecutor worker;
   private volatile Run current;
@@ -103,9 +109,20 @@ public final class I2pDht {
     stop();
     Run run = new Run(directory, session, host, enabled, downloads);
     current = run;
+    schedule(run, 0);
+  }
+
+  private synchronized void schedule(Run run, long delay) {
+    if (current != run) return;
+    if (timer != null) timer.cancel(false);
     timer =
-        worker.scheduleWithFixedDelay(
-            () -> run.tick(System.nanoTime() / 1_000_000L), 0, 1, TimeUnit.SECONDS);
+        worker.schedule(
+            () -> {
+              run.tick(System.nanoTime() / 1_000_000L);
+              schedule(run, run.pause());
+            },
+            delay,
+            TimeUnit.MILLISECONDS);
   }
 
   /** Revokes sends immediately. Listener removal and saving contacts never block the caller. */
@@ -121,7 +138,7 @@ public final class I2pDht {
   /** Offers one unverified contact for a ping. Invalid, excess and disabled offers are ignored. */
   public void bootstrap(byte[] destination, int queryPort) {
     Run run = current;
-    if (run != null) run.offer(destination, queryPort);
+    if (run != null && run.offer(destination, queryPort)) schedule(run, 0);
   }
 
   private record Seed(byte[] hash, int port) {}
@@ -151,6 +168,14 @@ public final class I2pDht {
     private long nextSave;
     private byte[] saved;
     private int cursor;
+    private boolean retrying;
+    private final Opener opener;
+
+    /** Opens a session of its own on an external router. */
+    interface Opener {
+      I2cpDatagrams open(Properties options, int port, BooleanSupplier active)
+          throws I2PException, IOException;
+    }
 
     Run(
         Path directory,
@@ -158,6 +183,23 @@ public final class I2pDht {
         String host,
         BooleanSupplier enabled,
         Supplier<List<Download>> downloads) {
+      this(
+          directory,
+          shared,
+          host,
+          enabled,
+          downloads,
+          (options, port, active) -> I2cpDatagrams.open(directory, options, port, active));
+    }
+
+    Run(
+        Path directory,
+        Supplier<I2PSession> shared,
+        String host,
+        BooleanSupplier enabled,
+        Supplier<List<Download>> downloads,
+        Opener opener) {
+      this.opener = opener;
       this.directory = directory;
       store = new ContactStore(directory);
       this.shared = shared;
@@ -166,12 +208,19 @@ public final class I2pDht {
       this.downloads = downloads;
     }
 
-    void offer(byte[] destination, int queryPort) {
-      if (!stopped
+    boolean offer(byte[] destination, int queryPort) {
+      return !stopped
           && destination != null
           && destination.length == 32
           && queryPort > 0
-          && queryPort < 65535) seeds.offer(new Seed(destination.clone(), queryPort));
+          && queryPort < 65535
+          && seeds.offer(new Seed(destination.clone(), queryPort));
+    }
+
+    /** How long the worker may sleep before the next {@link #tick}. */
+    long pause() {
+      if (stopped || !enabled.getAsBoolean() || retrying) return IDLE_MS;
+      return !seeds.isEmpty() || (node != null && node.hasContacts()) ? BUSY_MS : IDLE_MS;
     }
 
     private boolean active() {
@@ -190,14 +239,18 @@ public final class I2pDht {
             if (borrowed == null || borrowed.isClosed()) return;
             transport = I2cpDatagrams.attach(borrowed, port, this::active);
           } else {
+            // A session of our own is only good for asking: without a contact there is nobody to
+            // ask, and this router may not even offer I2CP.
+            if (seeds.isEmpty() && !store.exists()) return;
             Properties options = new Properties();
             options.setProperty(I2PClient.PROP_TCP_HOST, host);
             options.setProperty(
                 I2PClient.PROP_TCP_PORT, Integer.toString(I2PClient.DEFAULT_LISTEN_PORT));
             options.setProperty("i2cp.leaseSetEncType", "4,0");
-            transport = I2cpDatagrams.open(directory, options, port, this::active);
+            transport = opener.open(options, port, this::active);
           }
           node = transport.node();
+          retrying = false;
           try {
             store.load(node);
           } catch (IOException failure) {
@@ -226,6 +279,7 @@ public final class I2pDht {
         LOG.debug("I2P DHT unavailable, will retry");
         close();
         nextOpen = now + 60_000;
+        retrying = true;
       }
     }
 

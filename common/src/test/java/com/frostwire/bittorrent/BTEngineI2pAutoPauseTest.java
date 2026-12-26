@@ -176,7 +176,12 @@ class BTEngineI2pAutoPauseTest {
           java.util.List.of(I2pTracker.BACKUP),
           AddTorrentParams.parseMagnetUri(dl.magnetUri()).trackers());
       assertTrue(dl.setNetworkMode(TorrentNetworkMode.MIXED));
-      await(() -> dl.getTorrentHandle().peerNetworks() == PeerNetworks.AUTO, "back to AUTO");
+      // The old handle, dead until the torrent is added again, answers AUTO and no I2P.
+      await(
+          () ->
+              dl.getTorrentHandle().peerNetworks() == PeerNetworks.AUTO
+                  && dl.getTorrentHandle().inSession(),
+          "back to AUTO");
       assertTrue(dl.getTorrentHandle().isI2pTorrent());
       assertEquals(java.util.Set.of(I2pTracker.BACKUP), dl.trackers());
     }
@@ -418,6 +423,54 @@ class BTEngineI2pAutoPauseTest {
     await(() -> sam.sessions() >= 2, "libtorrent opened a new SAM session on the router");
     BTDownload later = add("later", TorrentNetworkMode.I2P_ONLY);
     await(() -> !LocalEngine.isPaused(later), "an I2P only torrent added now runs");
+  }
+
+  /** VPN-Drop protection pauses the engine, and a user can turn DHT off: both stop this DHT too. */
+  @Test
+  void theI2pDhtStopsWithAPausedEngineAndWithTheDhtSetting() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    local.engine.startDht();
+    assertFalse(local.engine.i2pDhtAllowed(), "I2P is off");
+    useBridge(sam.port());
+    await(local.engine::i2pDhtAllowed, "I2P is usable");
+    local.engine.pause();
+    assertFalse(local.engine.i2pDhtAllowed(), "a paused engine");
+    local.engine.resume();
+    assertTrue(local.engine.i2pDhtAllowed());
+    local.engine.stopDht();
+    assertFalse(local.engine.i2pDhtAllowed(), "DHT turned off");
+    local.engine.startDht();
+    assertTrue(local.engine.i2pDhtAllowed());
+  }
+
+  /** The reconnect to a router that came back must not undo a settings change made meanwhile. */
+  @Test
+  void aCheckThatWasRunningDoesNotBringBackTheRouterTheUserTurnedOff() throws Exception {
+    sam = FakeSamBridge.start();
+    local = LocalEngine.start(dir);
+    var turnOff = new java.util.concurrent.atomic.AtomicBoolean();
+    var turnedOff = new java.util.concurrent.CountDownLatch(1);
+    BTEngine.setBuiltinI2pReadiness(
+        () -> {
+          if (turnOff.getAndSet(false)) {
+            turnI2pOff();
+            turnedOff.countDown();
+          }
+          return true;
+        });
+    useBridge(sam.port());
+    await(local.engine::isI2pUsable, "SAM is usable");
+    sam.kill();
+    await(() -> !local.engine.isI2pUsable(), "the router went away");
+    turnOff.set(true);
+    sam.revive();
+    assertTrue(turnedOff.await(30, java.util.concurrent.TimeUnit.SECONDS));
+    Thread.sleep(1_000);
+    assertEquals(
+        "",
+        local.engine.settings().getString(settings_pack.string_types.i2p_hostname.swigValue()),
+        "the old router's address came back");
   }
 
   private TorrentInfo album(String name) throws Exception {

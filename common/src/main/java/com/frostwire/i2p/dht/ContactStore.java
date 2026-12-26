@@ -21,6 +21,10 @@ final class ContactStore {
     file = routerDirectory.resolve("frostwire-i2p.dht");
   }
 
+  boolean exists() {
+    return Files.isRegularFile(file);
+  }
+
   void load(DhtNode node) throws IOException {
     if (!Files.isRegularFile(file)) return;
     long size = Files.size(file);

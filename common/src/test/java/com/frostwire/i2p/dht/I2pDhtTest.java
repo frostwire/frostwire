@@ -298,6 +298,59 @@ class I2pDhtTest {
   }
 
   @Test
+  void withNoContactAnExternalRouterIsNotContactedAndTheWorkerSleepsLonger() throws Exception {
+    int[] opened = {0};
+    I2pDht.Run run =
+        new I2pDht.Run(
+            dir,
+            null,
+            "127.0.0.1",
+            () -> enabled,
+            List::of,
+            (options, port, active) -> {
+              opened[0]++;
+              throw new java.io.IOException("no I2CP here");
+            });
+    run.tick(0);
+    assertEquals(0, opened[0]);
+    assertEquals(I2pDht.IDLE_MS, run.pause());
+    run.offer(new byte[32], 9100);
+    assertEquals(I2pDht.BUSY_MS, run.pause());
+    run.tick(1);
+    assertEquals(1, opened[0]);
+    assertEquals(I2pDht.IDLE_MS, run.pause(), "it waits a minute before it tries again");
+    run.tick(60_001);
+    assertEquals(2, opened[0]);
+    java.nio.file.Files.write(dir.resolve("frostwire-i2p.dht"), new byte[Contact.SIZE]);
+    I2pDht.Run saved =
+        new I2pDht.Run(
+            dir,
+            null,
+            "127.0.0.1",
+            () -> enabled,
+            List::of,
+            (options, port, active) -> {
+              opened[0]++;
+              throw new java.io.IOException("no I2CP here");
+            });
+    saved.tick(0);
+    assertEquals(3, opened[0], "saved contacts are a reason to connect");
+  }
+
+  @Test
+  void theWorkerIsQuickOnlyWhileThereIsSomethingToDo() throws Exception {
+    I2pDht.Run run = setup();
+    run.tick(0);
+    assertEquals(I2pDht.IDLE_MS, run.pause());
+    bootstrap(run);
+    assertEquals(I2pDht.BUSY_MS, run.pause());
+    enabled = false;
+    run.tick(3);
+    assertEquals(I2pDht.IDLE_MS, run.pause());
+    run.close();
+  }
+
+  @Test
   void ownsOnlyTheExternalSession() throws Exception {
     Router router = new Router(dir);
     try (I2cpDatagrams owned = I2cpDatagrams.connect(router.session, 9000, () -> true)) {

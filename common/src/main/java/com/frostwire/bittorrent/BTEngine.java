@@ -229,6 +229,10 @@ public final class BTEngine extends SessionManager {
   private final I2pDht i2pDht = new I2pDht(this::i2pDownloads);
   private long i2pGeneration;
   private boolean i2pDhtStarted;
+
+  /** The user's DHT setting. libtorrent may still be starting its DHT when it is on. */
+  private volatile boolean dhtWanted;
+
   private final Object i2pMonitorLock = new Object();
   private java.util.concurrent.ScheduledExecutorService i2pMonitor;
   private java.util.concurrent.ScheduledFuture<?> i2pNextCheck;
@@ -492,6 +496,7 @@ public final class BTEngine extends SessionManager {
     sp.set_int(settings_pack.int_types.active_limit.swigValue(), 2000);
     sp.set_int(settings_pack.int_types.stop_tracker_timeout.swigValue(), 0);
     sp.set_int(settings_pack.int_types.alert_queue_size.swigValue(), 5000);
+    dhtWanted = ctx.enableDht;
     sp.set_bool(settings_pack.bool_types.enable_dht.swigValue(), ctx.enableDht);
     applyContextSettings(new SettingsPack(sp), ctx);
     // sp.set_bool(settings_pack.bool_types.upnp_ignore_nonrouters.swigValue(), true); // will be
@@ -795,12 +800,14 @@ public final class BTEngine extends SessionManager {
 
   @Override
   public void startDht() {
+    dhtWanted = true;
     super.startDht();
     limitsCache.update(l -> l.withDhtRunning(true));
   }
 
   @Override
   public void stopDht() {
+    dhtWanted = false;
     super.stopDht();
     limitsCache.update(l -> l.withDhtRunning(false));
   }
@@ -1661,6 +1668,11 @@ public final class BTEngine extends SessionManager {
             com.frostwire.i2p.I2pSamProbe.probe(host, port, I2P_PROBE_TIMEOUT_MS).ok();
         java.util.function.BooleanSupplier builtin = builtinI2pReadiness;
         boolean ready = answers && (builtin == null || readinessOf(builtin));
+        synchronized (i2pMonitorLock) {
+          // The router was changed or turned off while this one was asked: its answer is void, and
+          // a reconnect would put its address back.
+          if (generation != i2pGeneration) return;
+        }
         long confirm = builtin == null ? I2P_CONFIRM_EXTERNAL_MS : I2P_CONFIRM_BUILTIN_MS;
         usableChanged |= i2pAvailability.check(answers, ready, confirm, monotonicMillis());
         if (i2pAvailability.takeReconnect()) {
@@ -1724,12 +1736,12 @@ public final class BTEngine extends SessionManager {
         i2pDht.startShared(
             runner.directory().toPath(),
             runner::torrentSession,
-            () -> isI2pUsable() && builtinI2pReadiness == runner);
+            () -> i2pDhtAllowed() && builtinI2pReadiness == runner);
       } else if (builtin == null && ctx != null && ctx.homeDir != null) {
         i2pDht.startExternal(
             ctx.homeDir.toPath().resolve("i2p"),
             host,
-            () -> isI2pUsable() && builtinI2pReadiness == null);
+            () -> i2pDhtAllowed() && builtinI2pReadiness == null);
       } else {
         return;
       }
@@ -1743,6 +1755,14 @@ public final class BTEngine extends SessionManager {
       i2pDhtStarted = false;
       i2pDht.stop();
     }
+  }
+
+  /**
+   * Whether the node of I2P's DHT may talk now: I2P is usable, the engine is not paused (VPN-Drop
+   * protection pauses it) and the user has not turned DHT off. It is read again before each send.
+   */
+  boolean i2pDhtAllowed() {
+    return isI2pUsable() && !isPausedCached() && dhtWanted;
   }
 
   /** Offers an I2P DHT contact for verification while I2P is usable. */
@@ -1781,7 +1801,10 @@ public final class BTEngine extends SessionManager {
     TorrentStatus status = th.status(true);
     if (status.flags().and_(TorrentFlags.PAUSED).nonZero()) return I2pDht.State.BLOCKED;
     TorrentInfo info = th.torrentFile();
-    if (info == null) return status.hasMetadata() ? I2pDht.State.BLOCKED : I2pDht.State.MAGNET;
+    if (info == null) {
+      // A torrent removed since the checks above, a private one too, also answers "no metadata".
+      return status.hasMetadata() || !th.inSession() ? I2pDht.State.BLOCKED : I2pDht.State.MAGNET;
+    }
     if (!info.isValid() || info.isPrivate() || !status.hasMetadata()) return I2pDht.State.BLOCKED;
     return status.isSeeding() ? I2pDht.State.SEED : I2pDht.State.DOWNLOAD;
   }
