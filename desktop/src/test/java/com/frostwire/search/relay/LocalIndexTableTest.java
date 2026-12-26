@@ -515,7 +515,24 @@ class LocalIndexTableTest {
   }
 
   @Test
-  void fileMatchesAreTheSameAsWithOneSearchPerTorrent() throws Exception {
+  void aTorrentIsRankedByItsBestFileNotItsFirst() {
+    // The fewer other words in a path, the better it matches.
+    table.upsert(
+        torrentWithFiles(
+            "Best",
+            "[{\"path\":\"song with many other words in its path\",\"size\":1},"
+                + "{\"path\":\"song\",\"size\":1}]",
+            1000));
+    table.upsert(torrentWithFiles("Other", "[{\"path\":\"song two three\",\"size\":1}]", 1000));
+
+    List<LocalSharedTorrent> found = table.search("song", 10);
+    assertEquals(List.of("Best", "Other"), found.stream().map(t -> t.name()).toList());
+    assertEquals("song", found.get(0).matchedFile());
+    assertEquals("Best", table.search("song", 1).get(0).name());
+  }
+
+  @Test
+  void fileMatchesAreTheBestFileOfEachTorrentInOrder() throws Exception {
     String[] words = {"alpha", "beta", "gamma", "live", "café"};
     int results = 0;
     for (int seed = 0; seed < 20; seed++) {
@@ -552,7 +569,7 @@ class LocalIndexTableTest {
           }
         }
         assertEquals(
-            searchOncePerTorrent(query, byName, limit), byFile, "seed " + seed + ": " + query);
+            bestFilePerTorrent(query, byName, limit), byFile, "seed " + seed + ": " + query);
         results += byFile.size();
       }
       for (String hash : stored) {
@@ -562,33 +579,22 @@ class LocalIndexTableTest {
     assertTrue(results > 500, "results compared: " + results);
   }
 
-  /** The file matches as they were read before: the torrents first, then a search for each. */
-  private List<String> searchOncePerTorrent(String query, Set<String> byName, int limit)
+  /** All the matching files, best first, reduced to the first one of each torrent. */
+  private List<String> bestFilePerTorrent(String query, Set<String> byName, int limit)
       throws SQLException {
-    String from =
-        " FROM shared_torrents s JOIN shared_files_fts f ON f.torrent_rowid = s.rowid"
-            + " WHERE shared_files_fts MATCH ?";
-    String order = " ORDER BY bm25(shared_files_fts) LIMIT ";
     List<String> found = new java.util.ArrayList<>();
+    Set<String> seen = new java.util.HashSet<>(byName);
     try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
-        PreparedStatement torrents =
-            other.prepareStatement("SELECT DISTINCT s.info_hash" + from + order + limit);
-        PreparedStatement file =
+        PreparedStatement files =
             other.prepareStatement(
-                "SELECT f.file_path" + from + " AND s.info_hash = ?" + order + 1)) {
-      String fts = "\"" + query.replace(" ", "\" \"") + "\"";
-      torrents.setString(1, fts);
-      try (ResultSet hashes = torrents.executeQuery()) {
-        while (hashes.next() && byName.size() + found.size() < limit) {
-          String hash = hashes.getString(1);
-          if (byName.contains(hash)) {
-            continue;
-          }
-          file.setString(1, fts);
-          file.setString(2, hash);
-          try (ResultSet best = file.executeQuery()) {
-            assertTrue(best.next());
-            found.add(hash + "=" + best.getString(1));
+                "SELECT s.info_hash, f.file_path"
+                    + " FROM shared_torrents s JOIN shared_files_fts f ON f.torrent_rowid = s.rowid"
+                    + " WHERE shared_files_fts MATCH ? ORDER BY bm25(shared_files_fts), f.rowid")) {
+      files.setString(1, "\"" + query.replace(" ", "\" \"") + "\"");
+      try (ResultSet rows = files.executeQuery()) {
+        while (rows.next() && seen.size() < limit) {
+          if (seen.add(rows.getString(1))) {
+            found.add(rows.getString(1) + "=" + rows.getString(2));
           }
         }
       }

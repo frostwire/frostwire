@@ -700,7 +700,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
    * Full-text search over the torrent names, followed by the file paths inside torrents. The query
    * is reduced to lower-case letter and digit tokens, each matched as an exact FTS5 phrase. Name
    * matches come first, ordered by bm25 rank; remaining slots are filled with torrents that only
-   * match through a file path, and for those the best matching file path is set as the result's
+   * match through a file path, ordered by their best matching file, whose path is the result's
    * matched file. A torrent appears at most once.
    *
    * @param query free text typed by the user; a query without any letter or digit gives an empty
@@ -766,11 +766,11 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
                 + TABLE
                 + " WHERE rowid = ?";
         try (PreparedStatement ps = connection.prepareStatement(rowSql)) {
-          for (FileMatches match : matchFiles(ftsQuery)) {
+          for (FileMatch match : matchFiles(ftsQuery)) {
             if (out.size() >= cap) {
               break;
             }
-            ps.setLong(1, match.bestFile);
+            ps.setLong(1, match.file);
             ps.setLong(2, match.torrent);
             try (ResultSet rs = ps.executeQuery()) {
               if (rs.next() && !seen.contains(rs.getString("info_hash"))) {
@@ -786,31 +786,26 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     return out;
   }
 
-  /** The matching files of one torrent, reduced to what ranks it and what is shown for it. */
-  private static final class FileMatches {
+  /** A torrent and its best matching file, which ranks it and is shown for it. */
+  private static final class FileMatch {
     final long torrent;
+    long file;
+    double rank;
 
-    /** Rank of the torrent's first matching file, which places the torrent among the others. */
-    final double rank;
-
-    long bestFile;
-    double bestRank;
-
-    FileMatches(long torrent, long file, double rank) {
+    FileMatch(long torrent, long file, double rank) {
       this.torrent = torrent;
+      this.file = file;
       this.rank = rank;
-      this.bestFile = file;
-      this.bestRank = rank;
     }
   }
 
   /**
-   * Runs the full-text search over the file paths once and groups the files by torrent, in result
-   * order. Keeps one small object per torrent, however many of its files match. A lower bm25 rank
-   * is better, and the first file found wins a tie.
+   * Runs the full-text search over the file paths once and keeps the best file of each torrent, in
+   * result order. Keeps one small object per torrent, however many of its files match. A lower bm25
+   * rank is better, and the first file found wins a tie.
    */
-  private List<FileMatches> matchFiles(String ftsQuery) throws SQLException {
-    java.util.Map<Long, FileMatches> byTorrent = new java.util.LinkedHashMap<>();
+  private List<FileMatch> matchFiles(String ftsQuery) throws SQLException {
+    java.util.Map<Long, FileMatch> byTorrent = new java.util.HashMap<>();
     try (PreparedStatement ps =
         connection.prepareStatement(
             "SELECT torrent_rowid, rowid, bm25("
@@ -825,18 +820,19 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
         while (rs.next()) {
           long torrent = rs.getLong(1);
           double rank = rs.getDouble(3);
-          FileMatches match = byTorrent.get(torrent);
+          FileMatch match = byTorrent.get(torrent);
           if (match == null) {
-            byTorrent.put(torrent, new FileMatches(torrent, rs.getLong(2), rank));
-          } else if (rank < match.bestRank) {
-            match.bestRank = rank;
-            match.bestFile = rs.getLong(2);
+            byTorrent.put(torrent, new FileMatch(torrent, rs.getLong(2), rank));
+          } else if (rank < match.rank) {
+            match.rank = rank;
+            match.file = rs.getLong(2);
           }
         }
       }
     }
-    List<FileMatches> matches = new ArrayList<>(byTorrent.values());
-    matches.sort((a, b) -> Double.compare(a.rank, b.rank));
+    List<FileMatch> matches = new ArrayList<>(byTorrent.values());
+    matches.sort(
+        (a, b) -> a.rank != b.rank ? Double.compare(a.rank, b.rank) : Long.compare(a.file, b.file));
     return matches;
   }
 
