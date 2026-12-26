@@ -512,7 +512,9 @@ public final class JdkWarmUp {
     initializeClasses(TRANSLATED_EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE);
   }
 
-  /** Loads header, menu and status bar dependencies off the EDT before building the main window. */
+  /**
+   * Loads helpers for the header, menus, transfer details and status bar before building the UI.
+   */
   public static void initializeMainWindowHelpers() {
     // ApplicationHeader constructs this listener before deferring search field setup. The package
     // preload can still be running when the EDT builds the header (Icebase #58a74720c889).
@@ -521,6 +523,9 @@ public final class JdkWarmUp {
     // listener isn't returned by getDeclaredClasses(), and its name can change between JDKs.
     initializeOptionalClasses(
         List.of(
+            "javax.swing.JToggleButton$ToggleButtonModel", // View menu (#a8bc4628d86c)
+            // Transfer details create a network selector (#a05c4ea7511f).
+            "javax.swing.plaf.synth.SynthComboBoxUI$SynthComboBoxRenderer",
             "sun.swing.MenuItemLayoutHelper", // SynthMenuUI.updateStyle (#60f603280009)
             "javax.swing.plaf.basic.BasicPopupMenuUI$MenuKeyboardHelper$1", // #22ef0212c651
             "javax.swing.plaf.basic.BasicGraphicsUtils")); // Indeterminate progress (#ef8db5c0d57c)
@@ -831,11 +836,19 @@ public final class JdkWarmUp {
       Supplier<String> earlyWindowText, LongConsumer jdkStepsDone, boolean fontSweep) {
     // RendererContext is per thread, but MarlinCache builds a shared off-heap alpha map. Do
     // that on the startup thread before the first progress bar can paint (Icebase #ad5933e8c978).
-    // Each context also creates a PathTracer on its first antialiased fill (#4a10554f4186).
+    // Each context creates a simplifier and a path tracer (#ec5b953aac9a, #4a10554f4186).
     initializeOptionalClasses(
         List.of(
             "sun.java2d.marlin.MarlinCache",
-            "sun.java2d.marlin.TransformingPathConsumer2D$PathTracer"));
+            "sun.java2d.marlin.CollinearSimplifier",
+            "sun.java2d.marlin.TransformingPathConsumer2D$PathTracer",
+            // The first root pane and panel can precede the background look-and-feel warm-up.
+            "javax.swing.JRootPane$RootLayout", // #21bff486008c
+            "javax.swing.FocusManager", // #b152e2bd2dd7
+            "javax.swing.plaf.nimbus.NimbusStyle$Values", // #cf4ccbdcafdf
+            // The setup wizard can create scroll bars before the main window does.
+            "javax.swing.JScrollBar$ModelListener", // #a75ebc39726e
+            "javax.swing.plaf.basic.BasicScrollBarUI$Handler")); // #035168b7e789
     // The JDK steps, the app class preload and, unless skipped, the fallback font sweep.
     PROGRESS.start(warmUpThreads(), System.nanoTime());
     Thread warmUp =

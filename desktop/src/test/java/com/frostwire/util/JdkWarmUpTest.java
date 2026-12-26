@@ -7,6 +7,7 @@
 
 package com.frostwire.util;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -1392,19 +1393,18 @@ class JdkWarmUpTest {
     int helpers = source.indexOf("JdkWarmUp.initializeMainWindowHelpers();", load);
     int build = source.indexOf("GUIMediator.safeInvokeAndWait(GUIMediator::instance);", load);
     assertTrue(load >= 0 && helpers > load && helpers < build);
-    List<String> lines = initializationLog(dir, WindowProbe.class);
-    String startup = initializingThread(lines, "com/frostwire/util/JdkWarmUp");
-    for (String name :
+    assertInitializedOnStartupThread(
+        initializationLog(dir, WindowProbe.class),
         List.of(
             "javax/swing/LayoutComparator",
             "javax/swing/plaf/basic/LazyActionMap",
             "javax/swing/SizeRequirements",
             "com/limegroup/gnutella/gui/ApplicationHeader$SchemaListener",
+            "javax/swing/JToggleButton$ToggleButtonModel",
+            "javax/swing/plaf/synth/SynthComboBoxUI$SynthComboBoxRenderer",
             "sun/swing/MenuItemLayoutHelper",
             "javax/swing/plaf/basic/BasicPopupMenuUI$MenuKeyboardHelper$1",
-            "javax/swing/plaf/basic/BasicGraphicsUtils")) {
-      assertEquals(startup, initializingThread(lines, name), name);
-    }
+            "javax/swing/plaf/basic/BasicGraphicsUtils"));
   }
 
   static final class WindowProbe {
@@ -1416,14 +1416,27 @@ class JdkWarmUpTest {
   }
 
   @Test
-  void marlinCacheIsInitializedBeforeBackgroundWorkCanRaceTheFirstPaint(@TempDir Path dir)
+  void startupPreparesFirstPaintAndSetupControlsBeforeBackgroundWork(@TempDir Path dir)
       throws Exception {
-    List<String> lines = initializationLog(dir, MarlinProbe.class);
+    assertInitializedOnStartupThread(
+        initializationLog(dir, StartupProbe.class),
+        List.of(
+            "sun/java2d/marlin/MarlinCache",
+            "sun/java2d/marlin/TransformingPathConsumer2D$PathTracer",
+            "sun/java2d/marlin/CollinearSimplifier",
+            "javax/swing/plaf/nimbus/NimbusStyle$Values",
+            "javax/swing/JRootPane$RootLayout",
+            "javax/swing/FocusManager",
+            "javax/swing/JScrollBar$ModelListener",
+            "javax/swing/plaf/basic/BasicScrollBarUI$Handler"));
+  }
+
+  private static void assertInitializedOnStartupThread(
+      List<String> lines, List<String> classNames) {
     String startup = initializingThread(lines, "com/frostwire/util/JdkWarmUp");
-    assertEquals(startup, initializingThread(lines, "sun/java2d/marlin/MarlinCache"));
-    assertEquals(
-        startup,
-        initializingThread(lines, "sun/java2d/marlin/TransformingPathConsumer2D$PathTracer"));
+    assertAll(
+        classNames.stream()
+            .map(name -> () -> assertEquals(startup, initializingThread(lines, name), name)));
   }
 
   private static List<String> initializationLog(Path dir, Class<?> probeClass) throws Exception {
@@ -1459,7 +1472,7 @@ class JdkWarmUpTest {
     return line.substring(1, line.indexOf(']')).trim();
   }
 
-  public static final class MarlinProbe {
+  public static final class StartupProbe {
     public static void main(String[] args) {
       JdkWarmUp.startInBackground(() -> "test", elapsed -> {}, false);
       System.exit(0);
