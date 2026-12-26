@@ -36,6 +36,9 @@ import java.awt.event.ActionListener;
 import java.text.DecimalFormat;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
@@ -320,7 +323,7 @@ final class BTDownloadMediatorAdvancedMenuFactory {
       errorLabel.setForeground(Color.RED);
       panel.add(errorLabel, "cell 0 2");
       JButton buttonAdd = new JButton(I18n.tr("Add"));
-      buttonAdd.addActionListener(e -> addTracker(textTracker.getText(), errorLabel));
+      buttonAdd.addActionListener(e -> addTracker(textTracker.getText(), errorLabel, buttonAdd));
       panel.add(buttonAdd, "cell 0 3, split 2, right");
       JButton buttonCancel = new JButton(I18n.tr("Cancel"));
       buttonCancel.addActionListener(e -> AddTrackerDialog.this.dispose());
@@ -329,22 +332,73 @@ final class BTDownloadMediatorAdvancedMenuFactory {
       getRootPane().setDefaultButton(buttonAdd);
     }
 
-    private void addTracker(String text, JLabel errorLabel) {
+    private void addTracker(String text, JLabel errorLabel, JButton buttonAdd) {
       String url = text == null ? "" : text.trim();
       if (!TrackerUrlValidator.isValidTrackerUrl(url)) {
         errorLabel.setText(
             I18n.tr("Invalid tracker URL. Use http(s)://host/announce or udp://host:port."));
         return;
       }
-      Set<String> urls = new HashSet<>(dm.trackers());
-      if (!urls.add(url)) {
-        errorLabel.setText(I18n.tr("That tracker is already on the list."));
-        return;
-      }
-      Set<String> updated = urls;
-      BackgroundQueuedExecutorService.schedule(() -> dm.trackers(updated));
-      dispose();
+      buttonAdd.setEnabled(false);
+      BTDownloadMediatorAdvancedMenuFactory.addTracker(
+          url,
+          dm::trackers,
+          dm::trackers,
+          this::dispose,
+          () -> {
+            errorLabel.setText(I18n.tr("That tracker is already on the list."));
+            buttonAdd.setEnabled(true);
+          },
+          BackgroundQueuedExecutorService::schedule);
     }
+  }
+
+  /**
+   * Adds {@code url} to a torrent's trackers. Reading and writing them waits for libtorrent's
+   * session thread, which can take seconds, so both run on {@code background}; {@code added} or
+   * {@code duplicate} then runs on the EDT.
+   */
+  static void addTracker(
+      String url,
+      Supplier<Set<String>> read,
+      Consumer<Set<String>> write,
+      Runnable added,
+      Runnable duplicate,
+      Executor background) {
+    background.execute(
+        () -> {
+          Set<String> urls = new HashSet<>(read.get());
+          boolean isNew = urls.add(url);
+          if (isNew) {
+            write.accept(urls);
+          }
+          SwingUtilities.invokeLater(isNew ? added : duplicate);
+        });
+  }
+
+  /**
+   * Fills {@code text} with a torrent's trackers, read on {@code background}. Until they arrive
+   * nothing can be typed or accepted: accepting an empty list would replace the real one.
+   */
+  static void loadTrackers(
+      Supplier<Set<String>> read, JTextArea text, JButton accept, Executor background) {
+    text.setEnabled(false);
+    accept.setEnabled(false);
+    background.execute(
+        () -> {
+          StringBuilder lines = new StringBuilder();
+          for (String tracker : read.get()) {
+            if (!StringUtils.isNullOrEmpty(tracker, true)) {
+              lines.append(tracker.trim()).append(System.lineSeparator());
+            }
+          }
+          SwingUtilities.invokeLater(
+              () -> {
+                text.setText(lines.toString());
+                text.setEnabled(true);
+                accept.setEnabled(true);
+              });
+        });
   }
 
   static class EditTrackersAction extends AbstractAction {
@@ -438,24 +492,16 @@ final class BTDownloadMediatorAdvancedMenuFactory {
       ThemeMediator.fixKeyStrokes(textTrackers);
       JScrollPane scrollPane = new JScrollPane(textTrackers);
       scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
-      fillTrackers(textTrackers);
       panel.add(scrollPane, "cell 0 1, growx, growy");
       JButton buttonAccept = new JButton(I18n.tr("Accept"));
       buttonAccept.addActionListener(e -> changeTrackers(textTrackers.getText()));
+      loadTrackers(
+          dm::trackers, textTrackers, buttonAccept, BackgroundQueuedExecutorService::schedule);
       panel.add(buttonAccept, "cell 0 2, split 2, right");
       JButton buttonCancel = new JButton(I18n.tr("Cancel"));
       buttonCancel.addActionListener(e -> EditTrackerDialog.this.dispose());
       panel.add(buttonCancel);
       setContentPane(panel);
-    }
-
-    private void fillTrackers(JTextArea textTrackers) {
-      Set<String> set = dm.trackers();
-      for (String tracker : set) {
-        if (!StringUtils.isNullOrEmpty(tracker, true)) {
-          textTrackers.append(tracker.trim() + System.lineSeparator());
-        }
-      }
     }
 
     private void changeTrackers(String text) {
@@ -503,7 +549,8 @@ final class BTDownloadMediatorAdvancedMenuFactory {
     }
 
     private void setTrackersUrls(List<String> urls) {
-      dm.trackers(new HashSet<>(urls));
+      Set<String> updated = new HashSet<>(urls);
+      BackgroundQueuedExecutorService.schedule(() -> dm.trackers(updated));
     }
   }
 }
