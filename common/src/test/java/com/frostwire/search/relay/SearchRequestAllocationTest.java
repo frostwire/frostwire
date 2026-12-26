@@ -145,6 +145,32 @@ class SearchRequestAllocationTest {
   }
 
   @Test
+  void rankingTiedHoldersComputesTheTrustOfEachOnce() throws Exception {
+    PeerDirectory peers = directory();
+    byte[] digest = IndexDigest.build(List.of("concert")).toBytes();
+    int count = 100;
+    List<String> best = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      byte[] key = PowTestIdentities.get(i).ed25519PubRaw();
+      peers.upsertVerified(key, "10.0.0." + i, 6889);
+      peers.setIndexDigest(key, digest);
+      // Every third peer is trusted by one more, which ranks it before the others.
+      if (i % 3 == 0) {
+        peers.addEndorser(key, PowTestIdentities.get((i + 1) % count).ed25519PubRaw());
+        best.add(Hex.encode(key));
+      }
+    }
+    long[] query = IndexDigest.hashTokens(List.of("concert"));
+    List<String> ranked = keys(peers.matchingHoldersHashed(query, count, Set.of()));
+    assertEquals(count, ranked.size());
+    assertEquals(Set.copyOf(best), Set.copyOf(ranked.subList(0, best.size())));
+    long before = ThreadAllocation.bytes();
+    peers.matchingHoldersHashed(query, 1, Set.of());
+    long allocated = ThreadAllocation.bytes() - before;
+    assertTrue(allocated < count * 2048L, "bytes to rank " + count + " tied: " + allocated);
+  }
+
+  @Test
   void holdersAndClustersFoundWithHashedTokensAreTheSame() throws Exception {
     PeerDirectory peers = directory();
     byte[] holder = PowTestIdentities.get(0).ed25519PubRaw();

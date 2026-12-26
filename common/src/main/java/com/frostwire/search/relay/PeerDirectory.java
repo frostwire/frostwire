@@ -537,6 +537,9 @@ public final class PeerDirectory {
     final Entry entry;
     final double key;
 
+    /** NaN until {@link #trustOf} computes it. */
+    double trust = Double.NaN;
+
     ScoredEntry(Entry entry, double key) {
       this.entry = entry;
       this.key = key;
@@ -995,9 +998,17 @@ public final class PeerDirectory {
     matched.sort(
         (a, b) -> {
           int byHits = Double.compare(b.key, a.key);
-          return byHits != 0 ? byHits : Double.compare(trustScore(b.entry), trustScore(a.entry));
+          return byHits != 0 ? byHits : Double.compare(trustOf(b), trustOf(a));
         });
     return matched;
+  }
+
+  /** Trust breaks ties only, so it is computed for the first tie and kept for the others. */
+  private double trustOf(ScoredEntry scored) {
+    if (Double.isNaN(scored.trust)) {
+      scored.trust = trustScore(scored.entry);
+    }
+    return scored.trust;
   }
 
   private static int digestMatchScore(Entry e, long[] tokenHashes) {
