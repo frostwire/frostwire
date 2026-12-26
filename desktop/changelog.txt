@@ -1,5 +1,6 @@
 FrostWire 7.2.4 UNRELEASED
    - fix:Options shows the DHT state and transfer limits you just chose, also when you change them while FrostWire is still starting. They could show the old values until the next restart
+   - fix:The first-run setup and the window for choosing a torrent's files load more of their letters in the background, so slow font files are less likely to freeze them (#1733)
 
 FrostWire 7.2.3 DEC/26/2026
    - fix:Video links find their videos again, and the About window shows Telluride's version, when FrostWire was moved to another folder after it first ran. In 7.2.2 a moved FrostWire no longer found Telluride or IceBridge, not even after a restart
