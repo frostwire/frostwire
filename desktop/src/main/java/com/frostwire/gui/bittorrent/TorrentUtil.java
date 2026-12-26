@@ -182,20 +182,28 @@ public final class TorrentUtil {
   /**
    * Resumes the given transfers after making sure the user accepts seeding. When seeding finished
    * torrents is off and one of the transfers is complete (or {@code downloaders} is null) it shows
-   * a yes/no dialog, and turns the seeding setting on if the user agrees; it blocks until the
-   * dialog is answered, so call it on the EDT. Nothing is resumed while the VPN drop guard blocks
+   * a yes/no dialog, and turns the seeding setting on if the user agrees. Call it on the EDT. With
+   * VPN-Drop protection on, the VPN is looked for in the background first, so this can return
+   * before anything is asked or resumed. Nothing is resumed while the VPN drop guard blocks
    * BitTorrent.
    *
    * @param downloaders the transfers to resume, or null to only ask about enabling seeding
-   * @return true when seeding is allowed (the transfers were resumed), false when the user declined
-   *     or BitTorrent is blocked
+   * @param onAllowed runs on the EDT when seeding is allowed, after the transfers were resumed; it
+   *     does not run when the user declined or BitTorrent is blocked
    */
-  public static boolean askForPermissionToSeedAndSeedDownloads(BTDownload[] downloaders) {
+  public static void askForPermissionToSeedAndSeedDownloads(
+      BTDownload[] downloaders, Runnable onAllowed) {
+    VPNDropGuard.runIfAllowed(
+        () -> {
+          if (askToSeedAndResume(downloaders)) {
+            onAllowed.run();
+          }
+        });
+  }
+
+  private static boolean askToSeedAndResume(BTDownload[] downloaders) {
     boolean allowedToResume = true;
     boolean oneIsCompleted = false;
-    if (!VPNDropGuard.canUseBitTorrent()) {
-      return false;
-    }
     if (downloaders != null) {
       for (BTDownload downloader : downloaders) {
         if (downloader.isCompleted()) {

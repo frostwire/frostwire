@@ -234,10 +234,10 @@ public final class SearchResultMediator
             final SearchResult sr = lines[0].getInitializeObject().getSearchResult();
             if (sr instanceof TorrentSearchResult) {
               // Check VPN-Drop protection for torrent transfers
-              if (!VPNDropGuard.canUseBitTorrent()) {
-                return;
-              }
-              GUIMediator.instance().openTorrentSearchResult((TorrentSearchResult) sr, true);
+              VPNDropGuard.runIfAllowed(
+                  () ->
+                      GUIMediator.instance()
+                          .openTorrentSearchResult((TorrentSearchResult) sr, true));
             }
           }
         };

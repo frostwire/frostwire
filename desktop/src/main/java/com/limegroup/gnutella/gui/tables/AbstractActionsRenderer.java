@@ -28,6 +28,7 @@ import com.limegroup.gnutella.gui.search.FWAbstractJPanelTableCellRenderer;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.File;
 import javax.swing.*;
 
 /**
@@ -179,9 +180,10 @@ public abstract class AbstractActionsRenderer extends FWAbstractJPanelTableCellR
           || BTDownloadMediator.instance().isActiveTorrentDownload(actionsHolder.getFile())) {
         return;
       }
-      if (TorrentUtil.askForPermissionToSeedAndSeedDownloads(null)) {
-        TorrentUtil.makeTorrentAndDownload(actionsHolder.getFile(), null, true);
-      }
+      // This renderer moves on to other rows while the VPN check runs: keep the clicked file.
+      File clicked = actionsHolder.getFile();
+      TorrentUtil.askForPermissionToSeedAndSeedDownloads(
+          null, () -> TorrentUtil.makeTorrentAndDownload(clicked, null, true));
     }
   }
 

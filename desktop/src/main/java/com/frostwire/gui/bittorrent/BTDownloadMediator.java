@@ -981,15 +981,16 @@ public final class BTDownloadMediator
       final File torrentFile,
       final boolean partialDownload,
       final Consumer<String> onOpenedForUIThread) {
-    if (VPNDropGuard.canUseBitTorrent()) {
-      readThenShow(
-          () -> readTorrentFile(torrentFile),
-          BackgroundQueuedExecutorService::schedule,
-          GUIMediator::safeInvokeLater,
-          opened ->
-              showOpenedTorrentFile(torrentFile, partialDownload, opened, onOpenedForUIThread),
-          e -> reportTorrentOpenFailure(torrentFile, e));
-    }
+    VPNDropGuard.runIfAllowed(
+        () ->
+            readThenShow(
+                () -> readTorrentFile(torrentFile),
+                BackgroundQueuedExecutorService::schedule,
+                GUIMediator::safeInvokeLater,
+                opened ->
+                    showOpenedTorrentFile(
+                        torrentFile, partialDownload, opened, onOpenedForUIThread),
+                e -> reportTorrentOpenFailure(torrentFile, e)));
   }
 
   /** What {@link #openTorrentFile} reads from the disk before it shows anything. */
@@ -1158,9 +1159,10 @@ public final class BTDownloadMediator
    */
   public void openTorrentSearchResult(final TorrentSearchResult sr, final boolean partialDownload) {
     // Check VPN-Drop protection before initiating torrent search result download
-    if (!VPNDropGuard.canUseBitTorrent()) {
-      return;
-    }
+    VPNDropGuard.runIfAllowed(() -> addSearchResultFetcher(sr, partialDownload));
+  }
+
+  private void addSearchResultFetcher(TorrentSearchResult sr, boolean partialDownload) {
     GUIMediator.safeInvokeLater(
         () -> {
           TorrentFetcherDownload d;

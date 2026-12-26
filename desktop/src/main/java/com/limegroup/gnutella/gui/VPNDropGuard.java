@@ -23,8 +23,11 @@ import static com.limegroup.gnutella.gui.I18n.tr;
 
 import com.frostwire.bittorrent.BTEngine;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
+import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import java.awt.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
 
@@ -42,21 +45,58 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
    * which is the EDT. Pausing and resuming the engine wait for libtorrent's session thread and
    * froze the window while it was busy (#1535).
    */
-  static java.util.function.Consumer<Runnable> background =
-      BackgroundQueuedExecutorService::schedule;
+  static Consumer<Runnable> background = BackgroundQueuedExecutorService::schedule;
 
-  private static boolean canUseBitTorrent(boolean showExplanationDialog) {
-    return canUseBitTorrent(showExplanationDialog, null);
+  /** The live VPN check. It lists adapters and routes, natively or with netstat: never the EDT. */
+  static BooleanSupplier vpnActive = VPNs::isVPNActive;
+
+  /** Where {@link #runIfAllowed} looks for the VPN when it is called on the EDT. */
+  static Consumer<Runnable> checker = DesktopParallelExecutor::execute;
+
+  /** Shows why BitTorrent is off; its argument runs if the user disables the protection there. */
+  static Consumer<Runnable> explainer = VPNDropGuard::showExplanationDialog;
+
+  /**
+   * Runs {@code action} if BitTorrent may be used right now, and otherwise shows the dialog that
+   * explains why not. This is the check for actions the user starts in the UI.
+   *
+   * <p>With VPN-Drop protection off, {@code action} runs before this returns. With it on, a call on
+   * the EDT looks for the VPN in the background and then runs {@code action} on the EDT, after this
+   * has returned: the check blocks and froze the window (#1750). It looks for the VPN each time
+   * instead of using the last known status, which could start a torrent after the VPN dropped. A
+   * call on another thread checks and runs {@code action} on that thread.
+   *
+   * @param action what to do when BitTorrent is allowed
+   */
+  public static void runIfAllowed(Runnable action) {
+    runIfAllowed(action, null);
   }
 
-  static boolean canUseBitTorrent(boolean showExplanationDialog, Runnable uiCallback) {
-    if (ConnectionSettings.VPN_DROP_PROTECTION.getValue() && !VPNs.isVPNActive()) {
-      if (showExplanationDialog) {
-        showExplanationDialog(uiCallback);
-      }
-      return false;
+  /**
+   * Like {@link #runIfAllowed(Runnable)}, with something to run on the EDT when the user disables
+   * the protection in the dialog.
+   */
+  static void runIfAllowed(Runnable action, Runnable onProtectionDisabled) {
+    if (!ConnectionSettings.VPN_DROP_PROTECTION.getValue()) {
+      action.run();
+      return;
     }
-    return true;
+    if (!SwingUtilities.isEventDispatchThread()) {
+      if (vpnActive.getAsBoolean()) {
+        action.run();
+      } else {
+        explainer.accept(onProtectionDisabled);
+      }
+      return;
+    }
+    checker.accept(
+        () -> {
+          if (vpnActive.getAsBoolean()) {
+            GUIMediator.safeInvokeLater(action);
+          } else {
+            explainer.accept(onProtectionDisabled);
+          }
+        });
   }
 
   private static void showExplanationDialog(final Runnable uiCallback) {
@@ -157,12 +197,17 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
    * Checks whether BitTorrent may be used right now: false when VPN-Drop protection is on and no
    * VPN is active, true otherwise. When false, also shows, later on the EDT, the dialog that
    * explains why and offers to disable the protection. The VPN check is {@code VPNs.isVPNActive()},
-   * which never waits for the engine to start.
+   * which never waits for the engine to start but does block: call this on a background thread
+   * only, and use {@link #runIfAllowed(Runnable)} on the EDT.
    *
    * @return true if the caller may start or open a torrent
    */
   public static boolean canUseBitTorrent() {
-    return canUseBitTorrent(true);
+    if (ConnectionSettings.VPN_DROP_PROTECTION.getValue() && !vpnActive.getAsBoolean()) {
+      explainer.accept(null);
+      return false;
+    }
+    return true;
   }
 
   /**

@@ -37,9 +37,10 @@ import java.util.Locale;
  */
 public final class VPNs {
   /**
-   * Reports whether a VPN is active, or false while the engine is not set up yet. Callers include
-   * the EDT (VPN-Drop protection checks on torrent actions), so this must never wait for startup to
-   * set up BTEngine: BTEngine.getInstance() parks the caller on a latch until then.
+   * Reports whether a VPN is active, or false while the engine is not set up yet. It lists network
+   * adapters and routes, which can take seconds on a busy computer: call it on a background thread
+   * (#1750). It never waits for startup to set up BTEngine: BTEngine.getInstance() parks the caller
+   * on a latch until then.
    */
   public static boolean isVPNActive() {
     boolean result = false;

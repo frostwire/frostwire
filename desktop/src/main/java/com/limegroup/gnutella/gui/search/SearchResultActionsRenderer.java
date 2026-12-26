@@ -340,24 +340,31 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
   /** Handles both preliminary and direct downloads */
   private void labelDownloadAction_mouseReleased(MouseEvent e) {
     if (e.getButton() == MouseEvent.BUTTON1 && uiSearchResult != null) {
-      SearchResult sr = uiSearchResult.getSearchResult();
+      // This renderer moves on to other rows while the VPN check runs: keep the clicked result.
+      UISearchResult clicked = uiSearchResult;
+      SearchResult sr = clicked.getSearchResult();
       boolean isTorrent = sr instanceof TorrentSearchResult || sr instanceof CrawlableSearchResult;
       // Check VPN-Drop protection for torrent transfers
-      if (isTorrent && !VPNDropGuard.canUseBitTorrent()) {
-        return;
+      if (isTorrent) {
+        VPNDropGuard.runIfAllowed(() -> download(clicked, true));
+      } else {
+        download(clicked, false);
       }
-      uiSearchResult.download(isTorrent);
-      DownloadedSearchResults.instance().add(DownloadedSearchResults.keyOf(uiSearchResult));
-      repaintTable(); // shows the downloaded mark in the Name column
-      // Only show Transfers tab for direct downloads, not for preliminary results that trigger
-      // secondary searches
-      boolean isPreliminary =
-          sr.isPreliminary()
-              || uiSearchResult instanceof TelluridePartialUISearchResult
-              || uiSearchResult instanceof TelluridePlaylistPartialUISearchResult;
-      if (!isPreliminary) {
-        GUIMediator.instance().showTransfers(TransfersTab.FilterMode.ALL);
-      }
+    }
+  }
+
+  private void download(UISearchResult result, boolean isTorrent) {
+    result.download(isTorrent);
+    DownloadedSearchResults.instance().add(DownloadedSearchResults.keyOf(result));
+    repaintTable(); // shows the downloaded mark in the Name column
+    // Only show Transfers tab for direct downloads, not for preliminary results that trigger
+    // secondary searches
+    boolean isPreliminary =
+        result.getSearchResult().isPreliminary()
+            || result instanceof TelluridePartialUISearchResult
+            || result instanceof TelluridePlaylistPartialUISearchResult;
+    if (!isPreliminary) {
+      GUIMediator.instance().showTransfers(TransfersTab.FilterMode.ALL);
     }
   }
 }
