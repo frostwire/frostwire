@@ -14,7 +14,6 @@ import com.frostwire.ipfs.IpfsNode;
 import com.frostwire.ipfs.IpfsUrl;
 import com.frostwire.ipfs.IpfsWebSeeds;
 import com.frostwire.jlibtorrent.AlertListener;
-import com.frostwire.jlibtorrent.AnnounceEntry;
 import com.frostwire.jlibtorrent.FileStorage;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.TorrentHandle;
@@ -44,7 +43,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 
 /**
  * Lets torrents work with an IPFS node the user already runs (frostwire/frostwire#996, #997): their
@@ -64,9 +62,6 @@ public final class IpfsTransfers {
 
   /** The extra that says what was added and to which node, so nothing is added twice by itself. */
   private static final String ADDED_FILES_EXTRA = "ipfs_added";
-
-  private static final Pattern I2P_URL =
-      Pattern.compile("[^/]*//[^/?#]*\\.i2p([:/?#]|$)", Pattern.CASE_INSENSITIVE);
 
   private static final long FLUSH_WAIT_SECONDS = 30;
 
@@ -384,7 +379,7 @@ public final class IpfsTransfers {
           && dl.getNetworkMode() != TorrentNetworkMode.I2P_ONLY
           && TorrentNetworkFlags.clearnetAllowed(
               th.peerNetworks(),
-              th.isI2pTorrent() || hasI2pTracker(th),
+              th.isI2pTorrent() || I2pTracker.hasI2pTracker(th.trackers()),
               dl.engine()
                   .settings()
                   .getBoolean(settings_pack.bool_types.allow_i2p_mixed.swigValue()));
@@ -392,15 +387,6 @@ public final class IpfsTransfers {
       LOG.warn("Can't tell the networks of a torrent, taken as I2P only: " + kind(e));
       return false;
     }
-  }
-
-  private static boolean hasI2pTracker(TorrentHandle th) {
-    for (AnnounceEntry tracker : th.trackers()) {
-      if (I2P_URL.matcher(tracker.url()).lookingAt()) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /** The files the user selected, without the ones that only fill space, and the links. */

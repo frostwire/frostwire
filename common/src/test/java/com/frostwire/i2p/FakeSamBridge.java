@@ -36,6 +36,7 @@ public final class FakeSamBridge implements AutoCloseable {
   private final AtomicInteger hellos = new AtomicInteger();
   private final AtomicInteger sessions = new AtomicInteger();
   private final AtomicInteger accepts = new AtomicInteger();
+  private final List<String> lookups = new CopyOnWriteArrayList<>();
   private volatile ServerSocket server;
   private volatile boolean refuseSessions;
 
@@ -56,6 +57,11 @@ public final class FakeSamBridge implements AutoCloseable {
   /** HELLO commands answered so far (each probe and each libtorrent connection says one). */
   public int hellos() {
     return hellos.get();
+  }
+
+  /** Whether a client asked the fake SAM bridge to resolve this destination. */
+  public boolean lookedUp(String name) {
+    return lookups.contains(name);
   }
 
   /** SESSION CREATE commands answered with OK so far. */
@@ -155,6 +161,7 @@ public final class FakeSamBridge implements AutoCloseable {
       return "SESSION STATUS RESULT=OK DESTINATION=" + DESTINATION;
     }
     if (line.startsWith("NAMING LOOKUP")) {
+      lookups.add(line.substring(line.indexOf("NAME=") + 5));
       return "NAMING REPLY RESULT=OK NAME=ME VALUE=" + DESTINATION;
     }
     if (line.startsWith("STREAM ACCEPT")) {
