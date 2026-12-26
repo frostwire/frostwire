@@ -196,10 +196,7 @@ public final class FontWarmUps {
 
   static void keepUiFonts(UIDefaults defaults, List<AffineTransform> transforms) {
     // What JComponent.getFontMetrics uses: the look and feel's hint, or none.
-    Object componentHint = defaults.get(RenderingHints.KEY_TEXT_ANTIALIASING);
-    if (componentHint == null) {
-      componentHint = RenderingHints.VALUE_TEXT_ANTIALIAS_OFF;
-    }
+    Object componentHint = componentHint(defaults);
     List<FontMetrics> metrics = new ArrayList<>();
     for (AffineTransform transform : transforms) {
       for (Font font : keptFonts(defaults)) {
@@ -218,6 +215,73 @@ public final class FontWarmUps {
       }
     }
     keptMetrics = List.copyOf(metrics);
+  }
+
+  private static Object componentHint(UIDefaults defaults) {
+    Object hint = defaults.get(RenderingHints.KEY_TEXT_ANTIALIASING);
+    return hint == null ? RenderingHints.VALUE_TEXT_ANTIALIAS_OFF : hint;
+  }
+
+  // WelcomeWindow's MultiLineLabel derives the skin's label, which need not be Dialog.
+  // Measure while the splash is loading, before the much later variant rasterization.
+  static void warmUpWelcome(UIDefaults defaults, String text) {
+    Font label = defaults.getFont("Label.font");
+    if (label == null || ApplicationSettings.INSTALLED.getValue()) {
+      return;
+    }
+    for (AffineTransform transform : JdkWarmUp.glyphTransforms(JdkWarmUp.screenTransform())) {
+      metrics(
+              label.deriveFont(16f),
+              transform,
+              componentHint(defaults),
+              RenderingHints.VALUE_FRACTIONALMETRICS_DEFAULT)
+          .stringWidth(text);
+    }
+  }
+
+  /**
+   * Called on the torrent reader's thread. Lite samples only a few letters per script and only in
+   * the first two text fonts. Measure the actual title and bounded width candidates in the metrics
+   * Swing will use. Never retain the strings or log a font failure containing them.
+   */
+  public static void warmUpFileNames(Font titleFont, String title, String[] candidates) {
+    try {
+      Font table = UIManager.getFont("Table.font");
+      for (FontMetrics fm : keptMetrics) {
+        if (fm.getFontRenderContext().getFractionalMetricsHint()
+            != RenderingHints.VALUE_FRACTIONALMETRICS_DEFAULT) {
+          continue;
+        }
+        if (fm.getFont().equals(titleFont)) {
+          measureName(fm, title);
+        }
+        if (fm.getFont().equals(table)) {
+          for (String candidate : candidates) {
+            measureName(fm, candidate);
+          }
+        }
+      }
+    } catch (RuntimeException | LinkageError ignored) {
+      // A font failure must not prevent opening the torrent.
+    }
+  }
+
+  static void measureName(FontMetrics fm, String name) {
+    if (name == null) {
+      return;
+    }
+    // Printable ASCII is already loaded. Bound the work even for pathological torrent paths.
+    // Ask for advances directly, without laying out each path or splitting a surrogate pair.
+    for (int i = 0; i < Math.min(128, name.length()); ) {
+      int cp = name.codePointAt(i);
+      if (Character.isSupplementaryCodePoint(cp)) {
+        fm.charWidth(cp);
+      } else if (cp > '~') {
+        // Only the char overload fills FontDesignMetrics' Latin-1 advance cache.
+        fm.charWidth((char) cp);
+      }
+      i += Character.charCount(cp);
+    }
   }
 
   /** The JDK's shared metrics for this font, transform and hints. */
@@ -249,6 +313,9 @@ public final class FontWarmUps {
     }
     Font label = defaults.getFont("Label.font");
     if (label != null) {
+      if (!ApplicationSettings.INSTALLED.getValue()) {
+        fonts.add(label.deriveFont(16f));
+      }
       float size = label.getSize2D();
       fonts.add(label.deriveFont(Math.max(9f, size - 1f)));
       fonts.add(label.deriveFont(Math.max(9f, size - 2f)));

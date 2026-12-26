@@ -1082,6 +1082,7 @@ public final class JdkWarmUp {
           for (Font font : fallbackSlotFonts(UIManager.getDefaults())) {
             initializeSlotsFor(font, text);
           }
+          FontWarmUps.warmUpWelcome(UIManager.getDefaults(), text);
         });
     try {
       Font label = UIManager.getFont("Label.font");

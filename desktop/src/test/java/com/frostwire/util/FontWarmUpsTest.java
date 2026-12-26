@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.gui.theme.PlatformFonts;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.RenderingHints;
 import java.awt.font.TextLayout;
 import java.nio.file.Files;
@@ -58,6 +59,27 @@ class FontWarmUpsTest {
     Font label = new Font(Font.SERIF, Font.PLAIN, 14);
     defaults.put("Label.font", label);
     assertTrue(FontWarmUps.derivedUiFonts(defaults).contains(label.deriveFont(Font.BOLD, 15f)));
+  }
+
+  @Test
+  void fileNamesMeasureUnsampledLettersAndWholeSupplementaryCharactersWithinTheBound() {
+    List<Integer> measured = new ArrayList<>();
+    FontMetrics metrics =
+        new FontMetrics(PlatformFonts.dialog(Font.BOLD, 18)) {
+          @Override
+          public int charWidth(char c) {
+            return charWidth((int) c);
+          }
+
+          @Override
+          public int charWidth(int codePoint) {
+            measured.add(codePoint);
+            return 1;
+          }
+        };
+    String extra = "東" + Character.toString(0x20000);
+    FontWarmUps.measureName(metrics, "a".repeat(126) + extra + "月".repeat(2000));
+    assertEquals(List.of((int) '東', 0x20000), measured);
   }
 
   @Test
