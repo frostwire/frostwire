@@ -16,13 +16,18 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.content.Context;
 import android.database.SQLException;
+import android.database.sqlite.SQLiteCursor;
 import android.database.sqlite.SQLiteDatabase;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.util.Hex;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -71,6 +76,85 @@ public class AndroidLocalIndexTest {
             "rowid", "Collection", 500, "[{\"path\":\"manual.pdf\",\"size\":500}]"));
 
     assertEquals("manual.pdf", index.search("manual", 10).get(0).matchedFile());
+  }
+
+  @Test
+  public void torrentsFoundByNameDoNotReduceTheOthersWithLike() {
+    assertNameMatchesDoNotReduceTheOthers();
+  }
+
+  @Test
+  public void torrentsFoundByNameDoNotReduceTheOthersWithFts5Queries() {
+    openWithFullTextTables();
+    assertNameMatchesDoNotReduceTheOthers();
+  }
+
+  private void assertNameMatchesDoNotReduceTheOthers() {
+    // The first three match by name and by file, the others by file only.
+    for (int i = 0; i < 6; i++) {
+      index.upsert(
+          makeTorrentWithFiles(
+              "t" + i, (i < 3 ? "Ubuntu " : "Other ") + i, 1, fileList("ubuntu " + i + ".iso")));
+    }
+
+    List<String> found = new ArrayList<>();
+    for (LocalSharedTorrent t : index.search("ubuntu", 5)) {
+      found.add(t.name() + "=" + t.matchedFile());
+    }
+    assertEquals(5, found.size());
+    assertEquals(
+        Set.of("Ubuntu 0=null", "Ubuntu 1=null", "Ubuntu 2=null"), Set.copyOf(found.subList(0, 3)));
+    assertEquals(List.of("Other 3=ubuntu 3.iso", "Other 4=ubuntu 4.iso"), found.subList(3, 5));
+  }
+
+  @Test
+  public void fileMatchesAreSortedByRankAndShowTheBestFile() {
+    openWithFullTextTables();
+    index.upsert(makeTorrentWithFiles("a", "First", 1, fileList("song 1", "song 2", "song 3")));
+    index.upsert(makeTorrentWithFiles("b", "Second", 1, fileList("song 4")));
+    index.upsert(makeTorrentWithFiles("c", "Third", 1, fileList("song 5", "song 6")));
+    // Ranks of the six files, in the order they are read. Lower is better.
+    ArrayDeque<String> ranks = new ArrayDeque<>(List.of("-1", "-9", "-9", "-3", "-2", "-1"));
+    SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
+    db.setCustomScalarFunction("bm25", ignored -> ranks.remove());
+
+    List<String> found = new ArrayList<>();
+    for (LocalSharedTorrent t : index.search("song", 10)) {
+      found.add(t.name() + "=" + t.matchedFile());
+    }
+    // The first file of a torrent places it, as on the desktop. The best one is shown.
+    assertEquals(List.of("Second=song 4", "Third=song 5", "First=song 2"), found);
+  }
+
+  @Test
+  public void theFullTextSearchDoesNotRunOncePerResult() {
+    openWithFullTextTables();
+    for (int i = 0; i < 20; i++) {
+      String hash = "t" + (char) ('a' + i);
+      index.upsert(makeTorrentWithFiles(hash, "Other " + i, 1, fileList("song " + i)));
+    }
+    AtomicInteger searches = new AtomicInteger();
+    SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
+    SQLiteDatabase.CursorFactory counting =
+        (database, driver, table, query) -> {
+          if (query.toString().contains(" MATCH ")) {
+            searches.incrementAndGet();
+          }
+          return new SQLiteCursor(driver, table, query);
+        };
+    ReflectionHelpers.setField(db, "mCursorFactory", counting);
+
+    assertEquals(20, index.search("song", 20).size());
+    assertEquals("one over the names and one over the files", 2, searches.get());
+  }
+
+  private static String fileList(String... paths) {
+    StringBuilder files = new StringBuilder("[");
+    for (String path : paths) {
+      files.append(files.length() > 1 ? "," : "");
+      files.append("{\"path\":\"").append(path).append("\",\"size\":10}");
+    }
+    return files.append(']').toString();
   }
 
   private void openWithFullTextTables() {

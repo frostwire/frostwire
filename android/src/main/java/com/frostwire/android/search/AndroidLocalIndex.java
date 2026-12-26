@@ -31,8 +31,10 @@ import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -402,33 +404,17 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       } catch (Throwable e) {
         LOG.warn("search (torrent-name) failed for query: " + ftsQuery, e);
       }
+      // Torrents that match through a file path only.
       if (out.size() < cap) {
-        // Distinct info_hash first so one torrent with many matching
-        // files cannot eat the LIMIT and hide a second torrent.
-        String hashSql =
-            "SELECT DISTINCT s.info_hash "
-                + "FROM "
-                + TABLE
-                + " s "
-                + "JOIN "
-                + FILES_FTS
-                + " ffts ON ffts.torrent_rowid = s.rowid "
-                + "WHERE "
-                + FILES_FTS
-                + " MATCH ? "
-                + "LIMIT ?";
-        int remaining = cap - out.size();
-        try (Cursor c = db.rawQuery(hashSql, new String[] {ftsQuery, String.valueOf(remaining)})) {
-          while (c.moveToNext() && out.size() < cap) {
-            String hash = c.getString(0);
-            if (!seen.add(hash)) {
-              continue;
+        try {
+          for (FileMatches match : matchFiles(ftsQuery)) {
+            if (out.size() >= cap) {
+              break;
             }
-            LocalSharedTorrent.Builder t = queryTorrentByHash(hash);
-            if (t == null) {
-              continue;
+            LocalSharedTorrent t = readFileMatch(match);
+            if (t != null && !seen.contains(t.infoHashHex())) {
+              out.add(t);
             }
-            out.add(t.matchedFile(matchedFtsFile(hash, ftsQuery)).build());
           }
         } catch (Throwable e) {
           LOG.warn("search (file-path) failed for query: " + ftsQuery, e);
@@ -436,6 +422,79 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       }
     }
     return out;
+  }
+
+  /** The matching files of one torrent, reduced to what ranks it and what is shown for it. */
+  private static final class FileMatches {
+    final long torrent;
+
+    /** Rank of the torrent's first matching file, which places the torrent among the others. */
+    final double rank;
+
+    long bestFile;
+    double bestRank;
+
+    FileMatches(long torrent, long file, double rank) {
+      this.torrent = torrent;
+      this.rank = rank;
+      this.bestFile = file;
+      this.bestRank = rank;
+    }
+  }
+
+  /**
+   * Runs the full-text search over the file paths once and groups the files by torrent, in result
+   * order, like the desktop's {@code LocalIndexTable}. Keeps one small object per torrent, however
+   * many of its files match. A lower bm25 rank is better, and the first file found wins a tie.
+   */
+  private List<FileMatches> matchFiles(String ftsQuery) {
+    Map<Long, FileMatches> byTorrent = new LinkedHashMap<>();
+    try (Cursor c =
+        db.rawQuery(
+            "SELECT torrent_rowid, rowid, bm25("
+                + FILES_FTS
+                + ") FROM "
+                + FILES_FTS
+                + " WHERE "
+                + FILES_FTS
+                + " MATCH ? ORDER BY rowid",
+            new String[] {ftsQuery})) {
+      while (c.moveToNext()) {
+        long torrent = c.getLong(0);
+        double rank = c.getDouble(2);
+        FileMatches match = byTorrent.get(torrent);
+        if (match == null) {
+          byTorrent.put(torrent, new FileMatches(torrent, c.getLong(1), rank));
+        } else if (rank < match.bestRank) {
+          match.bestRank = rank;
+          match.bestFile = c.getLong(1);
+        }
+      }
+    }
+    List<FileMatches> matches = new ArrayList<>(byTorrent.values());
+    matches.sort((a, b) -> Double.compare(a.rank, b.rank));
+    return matches;
+  }
+
+  /** Reads the torrent with its best matching file, or null when the torrent is gone. */
+  private LocalSharedTorrent readFileMatch(FileMatches match) {
+    // rawQuery binds arguments as text.
+    try (Cursor c =
+        db.rawQuery(
+            "SELECT info_hash, name, size_bytes, file_count, tags, "
+                + "publisher_node_id, publisher_ed25519_pub, publisher_utp_port, "
+                + "added_at, last_seen_at, last_published_at, "
+                + "(SELECT file_path FROM "
+                + FILES_FTS
+                + " WHERE rowid = CAST(? AS INTEGER)) AS matched_file "
+                + "FROM "
+                + TABLE
+                + " WHERE rowid = CAST(? AS INTEGER)",
+            new String[] {String.valueOf(match.bestFile), String.valueOf(match.torrent)})) {
+      return c.moveToFirst()
+          ? readSummary(c).matchedFile(c.getString(c.getColumnIndexOrThrow("matched_file"))).build()
+          : null;
+    }
   }
 
   private List<LocalSharedTorrent> searchLike(String query, int cap) {
@@ -479,8 +538,8 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
                 + " sf ON sf.torrent_rowid = s.rowid "
                 + "WHERE LOWER(sf.file_path) LIKE ? ESCAPE '\\' "
                 + "LIMIT ?";
-        int remaining = cap - out.size();
-        try (Cursor c = db.rawQuery(hashSql, new String[] {pattern, String.valueOf(remaining)})) {
+        // As many as the limit, not as are missing: those found by name can be among them.
+        try (Cursor c = db.rawQuery(hashSql, new String[] {pattern, String.valueOf(cap)})) {
           while (c.moveToNext() && out.size() < cap) {
             String hash = c.getString(0);
             if (!seen.add(hash)) {
@@ -703,33 +762,6 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       }
     } catch (Throwable e) {
       LOG.warn("queryTorrentByHash failed for " + infoHashHex, e);
-    }
-    return null;
-  }
-
-  private String matchedFtsFile(String infoHashHex, String ftsQuery) {
-    if (!fts5Available) {
-      return null;
-    }
-    Long rowid = lookupRowid(infoHashHex);
-    if (rowid == null) {
-      return null;
-    }
-    // FTS5 gives torrent_rowid no type affinity. Match the stored integer even though rawQuery
-    // binds selection arguments as text.
-    try (Cursor c =
-        db.rawQuery(
-            "SELECT file_path FROM "
-                + FILES_FTS
-                + " WHERE torrent_rowid = CAST(? AS INTEGER) AND "
-                + FILES_FTS
-                + " MATCH ? LIMIT 1",
-            new String[] {String.valueOf(rowid), ftsQuery})) {
-      if (c.moveToFirst()) {
-        return c.getString(0);
-      }
-    } catch (Throwable e) {
-      LOG.warn("matchedFtsFile failed for " + infoHashHex, e);
     }
     return null;
   }
