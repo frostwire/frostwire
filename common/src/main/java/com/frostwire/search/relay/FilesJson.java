@@ -57,10 +57,8 @@ public final class FilesJson {
     try (JsonReader reader = new JsonReader(new StringReader(json))) {
       reader.setStrictness(Strictness.LENIENT);
       reader.beginArray();
-      while (reader.hasNext()) {
-        if (files.size() >= maxFiles) {
-          return files;
-        }
+      // The cap goes first: hasNext() already reads on, and fails on a list that ends there.
+      while (files.size() < maxFiles && reader.hasNext()) {
         JsonElement element = JsonParser.parseReader(reader);
         try {
           FileEntry file = toFile(element.getAsJsonObject());
@@ -71,6 +69,9 @@ public final class FilesJson {
           LOG.warn("Stopped at an unexpected value after " + files.size() + " files", e);
           return files;
         }
+      }
+      if (files.size() >= maxFiles) {
+        return files;
       }
       reader.endArray();
       reader.setStrictness(Strictness.LEGACY_STRICT);
