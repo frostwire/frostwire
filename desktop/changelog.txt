@@ -1,3 +1,5 @@
+FrostWire 7.2.4 UNRELEASED
+
 FrostWire 7.2.3 DEC/26/2026
    - fix:Video links find their videos again, and the About window shows Telluride's version, when FrostWire was moved to another folder after it first ran. In 7.2.2 a moved FrostWire no longer found Telluride or IceBridge, not even after a restart
    - new:Options > IPFS: get a torrent's IPFS web seeds through your own local IPFS gateway, alongside or instead of the public ones. Off by default (#996)
