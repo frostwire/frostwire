@@ -30,8 +30,8 @@ import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -407,7 +407,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       // Torrents that match through a file path only.
       if (out.size() < cap) {
         try {
-          for (FileMatches match : matchFiles(ftsQuery)) {
+          for (FileMatch match : matchFiles(ftsQuery)) {
             if (out.size() >= cap) {
               break;
             }
@@ -424,31 +424,27 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     return out;
   }
 
-  /** The matching files of one torrent, reduced to what ranks it and what is shown for it. */
-  private static final class FileMatches {
+  /** A torrent and its best matching file, which ranks it and is shown for it. */
+  private static final class FileMatch {
     final long torrent;
+    long file;
+    double rank;
 
-    /** Rank of the torrent's first matching file, which places the torrent among the others. */
-    final double rank;
-
-    long bestFile;
-    double bestRank;
-
-    FileMatches(long torrent, long file, double rank) {
+    FileMatch(long torrent, long file, double rank) {
       this.torrent = torrent;
+      this.file = file;
       this.rank = rank;
-      this.bestFile = file;
-      this.bestRank = rank;
     }
   }
 
   /**
-   * Runs the full-text search over the file paths once and groups the files by torrent, in result
-   * order, like the desktop's {@code LocalIndexTable}. Keeps one small object per torrent, however
-   * many of its files match. A lower bm25 rank is better, and the first file found wins a tie.
+   * Runs the full-text search over the file paths once and keeps the best file of each torrent, in
+   * result order, like the desktop's {@code LocalIndexTable}. Keeps one small object per torrent,
+   * however many of its files match. A lower bm25 rank is better, and the first file found wins a
+   * tie.
    */
-  private List<FileMatches> matchFiles(String ftsQuery) {
-    Map<Long, FileMatches> byTorrent = new LinkedHashMap<>();
+  private List<FileMatch> matchFiles(String ftsQuery) {
+    Map<Long, FileMatch> byTorrent = new HashMap<>();
     try (Cursor c =
         db.rawQuery(
             "SELECT torrent_rowid, rowid, bm25("
@@ -462,22 +458,23 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       while (c.moveToNext()) {
         long torrent = c.getLong(0);
         double rank = c.getDouble(2);
-        FileMatches match = byTorrent.get(torrent);
+        FileMatch match = byTorrent.get(torrent);
         if (match == null) {
-          byTorrent.put(torrent, new FileMatches(torrent, c.getLong(1), rank));
-        } else if (rank < match.bestRank) {
-          match.bestRank = rank;
-          match.bestFile = c.getLong(1);
+          byTorrent.put(torrent, new FileMatch(torrent, c.getLong(1), rank));
+        } else if (rank < match.rank) {
+          match.rank = rank;
+          match.file = c.getLong(1);
         }
       }
     }
-    List<FileMatches> matches = new ArrayList<>(byTorrent.values());
-    matches.sort((a, b) -> Double.compare(a.rank, b.rank));
+    List<FileMatch> matches = new ArrayList<>(byTorrent.values());
+    matches.sort(
+        (a, b) -> a.rank != b.rank ? Double.compare(a.rank, b.rank) : Long.compare(a.file, b.file));
     return matches;
   }
 
-  /** Reads the torrent with its best matching file, or null when the torrent is gone. */
-  private LocalSharedTorrent readFileMatch(FileMatches match) {
+  /** Reads the torrent with its best matching file, or null when it is gone or its row is bad. */
+  private LocalSharedTorrent readFileMatch(FileMatch match) {
     // rawQuery binds arguments as text.
     try (Cursor c =
         db.rawQuery(
@@ -490,10 +487,14 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
                 + "FROM "
                 + TABLE
                 + " WHERE rowid = CAST(? AS INTEGER)",
-            new String[] {String.valueOf(match.bestFile), String.valueOf(match.torrent)})) {
+            new String[] {String.valueOf(match.file), String.valueOf(match.torrent)})) {
       return c.moveToFirst()
           ? readSummary(c).matchedFile(c.getString(c.getColumnIndexOrThrow("matched_file"))).build()
           : null;
+    } catch (IllegalArgumentException e) {
+      // As in getSummary: one bad row must not drop the torrents after it.
+      LOG.warn("Skipped a bad row in the search results, rowid " + match.torrent, e);
+      return null;
     }
   }
 

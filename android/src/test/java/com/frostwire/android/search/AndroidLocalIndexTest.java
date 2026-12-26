@@ -122,8 +122,27 @@ public class AndroidLocalIndexTest {
     for (LocalSharedTorrent t : index.search("song", 10)) {
       found.add(t.name() + "=" + t.matchedFile());
     }
-    // The first file of a torrent places it, as on the desktop. The best one is shown.
-    assertEquals(List.of("Second=song 4", "Third=song 5", "First=song 2"), found);
+    // The best file of a torrent places it and is shown, as on the desktop.
+    assertEquals(List.of("First=song 2", "Second=song 4", "Third=song 5"), found);
+  }
+
+  @Test
+  public void aBadRowDoesNotDropTheTorrentsAfterIt() {
+    openWithFullTextTables();
+    index.upsert(makeTorrentWithFiles("a", "First", 1, fileList("song 1")));
+    index.upsert(makeTorrentWithFiles("b", "Bad", 1, fileList("song 2")));
+    index.upsert(makeTorrentWithFiles("c", "Third", 1, fileList("song 3")));
+    SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
+    // FTS4 rejects the 'delete' command of the update trigger, and the indexed text stays the same.
+    db.execSQL("DROP TRIGGER shared_torrents_au");
+    // Last seen before it was added, which the torrent's builder rejects.
+    db.execSQL("UPDATE shared_torrents SET last_seen_at = added_at - 1 WHERE name = 'Bad'");
+
+    List<String> found = new ArrayList<>();
+    for (LocalSharedTorrent t : index.search("song", 10)) {
+      found.add(t.name());
+    }
+    assertEquals(List.of("First", "Third"), found);
   }
 
   @Test
