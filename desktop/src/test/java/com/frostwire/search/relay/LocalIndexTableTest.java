@@ -20,10 +20,12 @@ import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -299,51 +301,134 @@ class LocalIndexTableTest {
     return files;
   }
 
-  @Test
-  void anErrorWhileStoringFilesLeavesTheIndexAsItWas() throws Exception {
+  private static final String INSERT_FILE = "INSERT INTO shared_files ";
+  private static final String FIRST = "[{\"path\":\"first.pdf\",\"size\":1}]";
+  private static final String SECOND = "[{\"path\":\"second.pdf\",\"size\":1}]";
+
+  /** What a connection call throws, by the start of its SQL, or by its name for the others. */
+  private final Map<String, Throwable> failures = new ConcurrentHashMap<>();
+
+  private Connection real;
+
+  /** Reopens the table on a connection that throws {@link #failures}. */
+  private void reopenWithFailures() throws Exception {
     table.close();
     Driver sqlite = DriverManager.getDriver("jdbc:sqlite:" + dbFile);
-    AtomicBoolean fail = new AtomicBoolean();
-    try (Connection real = sqlite.connect("jdbc:sqlite:" + dbFile, new java.util.Properties())) {
-      Connection failing =
-          (Connection)
-              Proxy.newProxyInstance(
-                  getClass().getClassLoader(),
-                  new Class<?>[] {Connection.class},
-                  (proxy, method, args) -> {
-                    if (fail.get()
-                        && method.getName().equals("prepareStatement")
-                        && args[0].toString().startsWith("INSERT INTO shared_files ")) {
-                      throw new OutOfMemoryError("injected");
+    real = sqlite.connect("jdbc:sqlite:" + dbFile, new java.util.Properties());
+    Connection failing =
+        (Connection)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {Connection.class},
+                (proxy, method, args) -> {
+                  String call =
+                      method.getName().equals("prepareStatement")
+                          ? args[0].toString()
+                          : method.getName();
+                  for (Map.Entry<String, Throwable> failure : failures.entrySet()) {
+                    if (call.startsWith(failure.getKey())) {
+                      throw failure.getValue();
                     }
-                    try {
-                      return method.invoke(real, args);
-                    } catch (InvocationTargetException e) {
-                      throw e.getCause();
-                    }
-                  });
-      table = openWith(sqlite, failing);
-      LocalSharedTorrent kept =
-          torrentWithFiles("Before", "[{\"path\":\"first.pdf\",\"size\":1}]", 1000);
-      LocalSharedTorrent added =
-          torrentWithFiles("Added", "[{\"path\":\"second.pdf\",\"size\":1}]", 1000);
-      table.upsert(kept);
+                  }
+                  try {
+                    return method.invoke(real, args);
+                  } catch (InvocationTargetException e) {
+                    throw e.getCause();
+                  }
+                });
+    table = openWith(sqlite, failing);
+  }
+
+  @Test
+  void anErrorWhileStoringFilesLeavesTheIndexAsItWas() throws Exception {
+    reopenWithFailures();
+    LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
+    LocalSharedTorrent added = torrentWithFiles("Added", SECOND, 1000);
+    table.upsert(kept);
+    LocalIndexTable.IndexTotals totals = LocalIndexTable.cachedTotals();
+
+    failures.put(INSERT_FILE, new OutOfMemoryError("injected"));
+    assertThrows(OutOfMemoryError.class, () -> table.upsert(added));
+    assertThrows(
+        OutOfMemoryError.class, () -> table.upsert(kept.toBuilder().name("After").build()));
+    failures.clear();
+
+    assertFalse(table.contains(added.infoHashHex()), "stored without its files");
+    assertEquals("Before", table.get(kept.infoHashHex()).orElseThrow().name());
+    assertEquals(1, table.search("first", 10).size());
+    assertEquals(totals, LocalIndexTable.cachedTotals());
+    table.upsert(added);
+    assertEquals(1, table.search("second", 10).size());
+  }
+
+  @Test
+  void aFailedRollbackNeverStoresHalfATorrent() throws Exception {
+    LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
+    LocalSharedTorrent added = torrentWithFiles("Added", SECOND, 1000);
+    table.upsert(kept);
+    for (Throwable cleanup :
+        List.of(
+            new SQLException("rollback injected"),
+            new IllegalStateException("rollback injected"),
+            new OutOfMemoryError("rollback injected"))) {
+      reopenWithFailures();
+      OutOfMemoryError original = new OutOfMemoryError("write injected");
+      failures.put(INSERT_FILE, original);
+      failures.put("rollback", cleanup);
+      assertSame(original, assertThrows(OutOfMemoryError.class, () -> table.upsert(added)));
+      failures.clear();
+      boolean open = table.isOpen();
       LocalIndexTable.IndexTotals totals = LocalIndexTable.cachedTotals();
 
-      fail.set(true);
-      assertThrows(OutOfMemoryError.class, () -> table.upsert(added));
-      assertThrows(
-          OutOfMemoryError.class, () -> table.upsert(kept.toBuilder().name("After").build()));
-      fail.set(false);
-
-      assertFalse(table.contains(added.infoHashHex()), "stored without its files");
-      assertEquals("Before", table.get(kept.infoHashHex()).orElseThrow().name());
-      assertEquals(1, table.search("first", 10).size());
-      assertEquals(totals, LocalIndexTable.cachedTotals());
-      table.upsert(added);
-      assertEquals(1, table.search("second", 10).size());
       table.close();
+      table = LocalIndexTable.open(dbFile);
+      assertFalse(table.contains(added.infoHashHex()), "stored without its files");
+      assertEquals(1, table.search("first", 10).size());
+      assertFalse(open, "a later write could commit what was pending");
+      assertNull(totals);
+      assertEquals(List.of(cleanup), List.of(original.getSuppressed()));
     }
+  }
+
+  @Test
+  void anErrorThatSqliteRollsBackItselfDoesNotCloseTheTable() throws Exception {
+    // As a full disk can: the rollback of the connection then fails, with nothing left to undo.
+    reopenWithFailures();
+    LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
+    LocalSharedTorrent added = torrentWithFiles("Added", SECOND, 1000);
+    table.upsert(kept);
+    try (Statement trigger = real.createStatement()) {
+      trigger.execute(
+          "CREATE TRIGGER injected BEFORE INSERT ON shared_files"
+              + " BEGIN SELECT RAISE(ROLLBACK, 'injected'); END");
+      assertThrows(IllegalStateException.class, () -> table.upsert(added));
+      assertTrue(table.isOpen());
+      trigger.execute("DROP TRIGGER injected");
+    }
+    assertFalse(table.contains(added.infoHashHex()));
+    assertEquals(1, table.search("first", 10).size());
+    table.upsert(added);
+    assertEquals(1, table.search("second", 10).size());
+  }
+
+  @Test
+  void anErrorWhileDeletingKeepsTheTorrentWithItsFiles() throws Exception {
+    reopenWithFailures();
+    LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
+    table.upsert(kept);
+    LocalIndexTable.IndexTotals totals = LocalIndexTable.cachedTotals();
+    for (Throwable failure : List.of(new SQLException("injected"), new OutOfMemoryError("inj"))) {
+      failures.put("DELETE FROM shared_torrents ", failure);
+      Throwable thrown = assertThrows(Throwable.class, () -> table.delete(kept.infoHashHex()));
+      assertSame(failure, failure instanceof SQLException ? thrown.getCause() : thrown);
+      failures.clear();
+      assertTrue(table.contains(kept.infoHashHex()));
+      assertEquals(1, table.search("first", 10).size(), "its files are still found");
+      assertEquals(totals, LocalIndexTable.cachedTotals());
+    }
+    table.delete(kept.infoHashHex());
+    assertFalse(table.contains(kept.infoHashHex()));
+    assertEquals(new LocalIndexTable.IndexTotals(0, 0), LocalIndexTable.cachedTotals());
   }
 
   /**
