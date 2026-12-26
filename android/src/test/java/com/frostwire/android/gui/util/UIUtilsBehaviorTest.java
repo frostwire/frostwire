@@ -28,6 +28,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
 import androidx.test.core.app.ApplicationProvider;
@@ -199,13 +200,43 @@ public class UIUtilsBehaviorTest {
     assertTrue(background.isEmpty());
   }
 
+  /**
+   * Starting anything through an activity walks its views, which only the main thread may do: the
+   * walk crashed when the screen changed under it.
+   */
+  public static class ViewsOnMainThreadOnlyActivity extends Activity {
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+      throw new AssertionError("started through the activity from a background thread");
+    }
+  }
+
   @Test
-  public void openUrlFromAnActivityDoesNotForceANewTask() {
-    Activity activity = Robolectric.buildActivity(Activity.class).create().get();
+  public void openUrlFromAnActivityLeavesItsViewsAlone() {
+    Activity activity =
+        Robolectric.buildActivity(ViewsOnMainThreadOnlyActivity.class).create().get();
     UIUtils.openURL(new ContextWrapper(activity), "https://www.frostwire.com/");
     background.get(0).run();
-    Intent launched = Shadows.shadowOf(activity).getNextStartedActivity();
-    assertEquals(0, launched.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK);
+    Intent launched = Shadows.shadowOf(app).getNextStartedActivity();
+    assertEquals("https://www.frostwire.com/", launched.getDataString());
+    assertTrue((launched.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0);
+  }
+
+  @Test
+  public void openFileFromAnActivityLeavesItsViewsAlone() throws Exception {
+    File doc = File.createTempFile("doc", ".txt");
+    try {
+      Activity activity =
+          Robolectric.buildActivity(ViewsOnMainThreadOnlyActivity.class).create().get();
+      UIUtils.openFile(activity, doc.getAbsolutePath(), "text/plain", false);
+      background.get(0).run();
+      assertEquals("no error toast", 0, ui.size());
+      Intent launched = Shadows.shadowOf(app).getNextStartedActivity();
+      assertEquals(Uri.fromFile(doc), launched.getData());
+      assertTrue((launched.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0);
+    } finally {
+      doc.delete();
+    }
   }
 
   @Test

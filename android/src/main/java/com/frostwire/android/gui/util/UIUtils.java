@@ -26,7 +26,6 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnClickListener;
 import android.content.Intent;
@@ -403,7 +402,7 @@ public final class UIUtils {
             MusicUtils.playPauseOrResume();
           }
         }
-        context.startActivity(i);
+        startFromBackground(context, i);
         LOG.info("UIUtils.openFileBackground() startActivity called");
       }
       LOG.info("UIUtils.openFileBackground() END");
@@ -530,8 +529,7 @@ public final class UIUtils {
    * Opens a link in the browser, from the HIGH_PRIORITY handler thread. Shows a toast when no
    * browser is installed. A null context, or a null or blank URL, is ignored with a warning.
    *
-   * @param context any context; an {@code Activity} is found by unwrapping, and otherwise the
-   *     new-task flag is used
+   * @param context any context; the browser is started in its own task
    * @param url the link, trimmed before use
    */
   public static void openURL(Context context, String url) {
@@ -550,20 +548,11 @@ public final class UIUtils {
     Intent intent = new Intent(Intent.ACTION_VIEW, uri);
     intent.addCategory(Intent.CATEGORY_BROWSABLE);
 
-    Activity activity = unwrapActivity(context);
-    Context applicationContext = context.getApplicationContext();
-    Context launchContext =
-        activity != null ? activity : applicationContext != null ? applicationContext : context;
-
-    if (activity == null) {
-      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-    }
-
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.HIGH_PRIORITY,
         () -> {
           try {
-            launchContext.startActivity(intent);
+            startFromBackground(context, intent);
           } catch (ActivityNotFoundException e) {
             LOG.error("openURL: No activity found to open URL: " + trimmedUrl, e);
             SystemUtils.postToUIThread(() -> showShortMessage(context, R.string.no_browser_found));
@@ -571,14 +560,15 @@ public final class UIUtils {
         });
   }
 
-  private static Activity unwrapActivity(Context context) {
-    Context current = context;
-    int depth = 0;
-    while (current instanceof ContextWrapper && !(current instanceof Activity) && depth < 10) {
-      current = ((ContextWrapper) current).getBaseContext();
-      depth++;
-    }
-    return current instanceof Activity ? (Activity) current : null;
+  /**
+   * Starts an activity of another app from a background thread, where the call to the system can
+   * take its time. Never through an {@code Activity}: that walks its views, which only the main
+   * thread may touch.
+   */
+  private static void startFromBackground(Context context, Intent intent) {
+    Context applicationContext = context.getApplicationContext();
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    (applicationContext != null ? applicationContext : context).startActivity(intent);
   }
 
   /**
