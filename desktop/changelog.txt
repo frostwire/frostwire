@@ -19,6 +19,7 @@ FrostWire 7.2.2 UNRELEASED
    - fix:Quitting FrostWire saves and closes everything right away, even when macOS is slow to show the "Shutting down" window
    - fix:On macOS, FrostWire no longer pauses every five minutes to clean up memory that Java already cleans up when it needs to
    - fix:Choosing which files to download from a torrent with thousands of files no longer freezes the window as the list appears
+   - fix:Adding or editing the trackers of a torrent no longer freezes the window while the torrent engine is busy
    - fix:Copying or dragging a torrent of many files from Transfers no longer freezes FrostWire on Windows, and pasting it keeps its folders
    - fix:Deleting many files at once from the Library is faster when you have many torrents
    - fix:Changing a torrent's network mode right after pausing it no longer starts it again
