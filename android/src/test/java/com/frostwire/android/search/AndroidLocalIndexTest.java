@@ -16,6 +16,7 @@ import android.app.Application;
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 import com.frostwire.search.relay.LocalSharedTorrent;
+import com.frostwire.util.Hex;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -97,6 +98,73 @@ public class AndroidLocalIndexTest {
     assertEquals(
         List.of("[]", "[]", "[]"), List.of(name.filesJson(), path.filesJson(), listed.filesJson()));
     assertEquals("manual.pdf", path.matchedFile());
+  }
+
+  @Test
+  public void summaryAndContainsDoNotReadTheFileList() {
+    LocalSharedTorrent torrent =
+        makeTorrent("nofiles", "Collection", 1000, 2, 1000, 2000).toBuilder()
+            .tags("music;live")
+            .lastPublishedAt(3000L)
+            .build();
+    index.upsert(torrent);
+    String hash = torrent.infoHashHex();
+    assertEquals(fieldsButFiles(torrent), fieldsButFiles(index.get(hash).orElseThrow()));
+    SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
+    // Any query that still names the column now fails.
+    db.execSQL("ALTER TABLE shared_torrents RENAME COLUMN files_json TO hidden_files_json");
+
+    assertFalse(index.get(hash).isPresent());
+    assertTrue(index.contains(hash));
+    LocalSharedTorrent summary = index.getSummary(hash).orElseThrow();
+    assertEquals(fieldsButFiles(torrent), fieldsButFiles(summary));
+    assertEquals("[]", summary.filesJson());
+  }
+
+  private static List<Object> fieldsButFiles(LocalSharedTorrent t) {
+    return Arrays.asList(
+        t.infoHashHex(),
+        t.name(),
+        t.sizeBytes(),
+        t.fileCount(),
+        t.tags(),
+        Hex.encode(t.publisherNodeId()),
+        Hex.encode(t.publisherEd25519Pub()),
+        t.publisherUtpPort(),
+        t.addedAt(),
+        t.lastSeenAt(),
+        t.lastPublishedAt(),
+        t.matchedFile());
+  }
+
+  @Test
+  public void summaryAndContainsAgreeOnWhatIsMissing() {
+    String missing = makeTorrent("missing", "Never stored", 1, 1).infoHashHex();
+    assertFalse(index.contains(missing));
+    assertFalse(index.getSummary(missing).isPresent());
+    assertFalse(index.contains(null));
+    assertFalse(index.getSummary(null).isPresent());
+  }
+
+  @Test
+  public void aFileListTooBigForOneCursorRowDoesNotHideTheTorrent() {
+    // Android reads rows through a 2 MB window, and get() fails when the list does not fit.
+    LocalSharedTorrent torrent =
+        makeTorrentWithFiles("huge", "Huge collection", 1000, manyFiles(60_000));
+    assertTrue(torrent.filesJson().length() > 2 * 1024 * 1024);
+    index.upsert(torrent);
+
+    assertTrue(index.contains(torrent.infoHashHex()));
+    assertEquals("Huge collection", index.getSummary(torrent.infoHashHex()).orElseThrow().name());
+  }
+
+  private static String manyFiles(int count) {
+    StringBuilder files = new StringBuilder("[");
+    for (int i = 0; i < count; i++) {
+      if (i > 0) files.append(',');
+      files.append("{\"path\":\"file-").append(i).append(".txt\",\"size\":10}");
+    }
+    return files.append(']').toString();
   }
 
   @Test

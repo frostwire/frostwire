@@ -323,6 +323,24 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     return Optional.empty();
   }
 
+  /** Reads every column but the file list, which can be many megabytes. */
+  @Override
+  public Optional<LocalSharedTorrent> getSummary(String infoHashHex) {
+    ensureOpen();
+    synchronized (db) {
+      LocalSharedTorrent.Builder summary = queryTorrentByHash(infoHashHex);
+      return summary == null ? Optional.empty() : Optional.of(summary.build());
+    }
+  }
+
+  @Override
+  public boolean contains(String infoHashHex) {
+    ensureOpen();
+    synchronized (db) {
+      return lookupRowid(infoHashHex) != null;
+    }
+  }
+
   @Override
   public List<LocalSharedTorrent> search(String query, int limit) {
     ensureOpen();

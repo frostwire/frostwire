@@ -645,6 +645,44 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     return Optional.empty();
   }
 
+  @Override
+  public Optional<LocalSharedTorrent> getSummary(String infoHashHex) {
+    ensureOpen();
+    String sql =
+        "SELECT info_hash, name, size_bytes, file_count, tags, "
+            + "publisher_node_id, publisher_ed25519_pub, publisher_utp_port, "
+            + "added_at, last_seen_at, last_published_at "
+            + "FROM "
+            + TABLE
+            + " WHERE info_hash = ?";
+    synchronized (connection) {
+      try (PreparedStatement ps = connection.prepareStatement(sql)) {
+        ps.setString(1, normalizeHex(infoHashHex));
+        try (ResultSet rs = ps.executeQuery()) {
+          return rs.next() ? Optional.of(readSummary(rs).build()) : Optional.empty();
+        }
+      } catch (SQLException e) {
+        throw new IllegalStateException("getSummary failed for " + infoHashHex, e);
+      }
+    }
+  }
+
+  @Override
+  public boolean contains(String infoHashHex) {
+    ensureOpen();
+    synchronized (connection) {
+      try (PreparedStatement ps =
+          connection.prepareStatement("SELECT 1 FROM " + TABLE + " WHERE info_hash = ?")) {
+        ps.setString(1, normalizeHex(infoHashHex));
+        try (ResultSet rs = ps.executeQuery()) {
+          return rs.next();
+        }
+      } catch (SQLException e) {
+        throw new IllegalStateException("contains failed for " + infoHashHex, e);
+      }
+    }
+  }
+
   /**
    * Full-text search over the torrent names, followed by the file paths inside torrents. The query
    * is reduced to lower-case letter and digit tokens, each matched as an exact FTS5 phrase. Name

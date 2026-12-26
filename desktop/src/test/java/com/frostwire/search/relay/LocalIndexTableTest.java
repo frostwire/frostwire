@@ -14,6 +14,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -143,6 +146,96 @@ class LocalIndexTableTest {
     assertEquals(files, table.get(torrent.infoHashHex()).orElseThrow().filesJson());
     assertEquals(
         List.of("[]", "[]", "[]"), List.of(name.filesJson(), path.filesJson(), listed.filesJson()));
+  }
+
+  private static String fileList(int files) {
+    StringBuilder json = new StringBuilder("[");
+    for (int i = 0; i < files; i++) {
+      json.append(i == 0 ? "" : ",")
+          .append("{\"path\":\"Collection/folder/document number ")
+          .append(i)
+          .append(".pdf\",\"size\":1000}");
+    }
+    return json.append(']').toString();
+  }
+
+  @Test
+  void announcingTheCatalogDoesNotLoadFileLists() throws Exception {
+    for (int i = 0; i < 20; i++) {
+      table.upsert(torrentWithFiles("Collection " + i, fileList(3000), 1000 + i));
+    }
+    IndexAnnouncementPublisher publisher =
+        new IndexAnnouncementPublisher(
+            table, IdentityKeys.generate(0), ShareVisibilityPolicy.INCLUDE_ALL);
+    com.frostwire.jlibtorrent.SessionManager session =
+        new com.frostwire.jlibtorrent.SessionManager() {
+          @Override
+          public void dhtPutItem(
+              byte[] publicKey,
+              byte[] privateKey,
+              com.frostwire.jlibtorrent.Entry entry,
+              byte[] salt) {}
+        };
+    assertTrue(publisher.publishIfNeeded(session) > 0);
+    // The manifest has room for a few rows, so the others are due again on the next tick.
+    assertFalse(table.needsRepublish(System.currentTimeMillis() / 1000L, 100_000).isEmpty());
+    long before = ThreadAllocation.bytes();
+    assertTrue(publisher.publishIfNeeded(session) > 0);
+    long allocated = ThreadAllocation.bytes() - before;
+    assertTrue(allocated < 1024 * 1024, "bytes per announcement of 20 torrents: " + allocated);
+  }
+
+  @Test
+  void summaryAndContainsAgreeWithGet() {
+    LocalSharedTorrent torrent = fullTorrent();
+    String hash = torrent.infoHashHex();
+    assertFalse(table.contains(hash));
+    assertTrue(table.getSummary(hash).isEmpty());
+    table.upsert(torrent);
+    assertTrue(table.contains(hash.toUpperCase(java.util.Locale.ROOT)));
+    LocalSharedTorrent summary = table.getSummary(hash).orElseThrow();
+    assertEquals("[]", summary.filesJson());
+    assertEquals(fieldsButFiles(torrent), fieldsButFiles(summary));
+    assertEquals(fieldsButFiles(torrent), fieldsButFiles(table.get(hash).orElseThrow()));
+  }
+
+  @Test
+  void summaryAndContainsDoNotReadTheFileList() throws Exception {
+    LocalSharedTorrent torrent = fullTorrent();
+    String hash = torrent.infoHashHex();
+    table.upsert(torrent);
+    // Any query that still names the column now fails.
+    try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+        Statement rename = other.createStatement()) {
+      rename.execute("ALTER TABLE shared_torrents RENAME COLUMN files_json TO hidden_files_json");
+    }
+    assertThrows(IllegalStateException.class, () -> table.get(hash));
+    assertTrue(table.contains(hash));
+    assertEquals(fieldsButFiles(torrent), fieldsButFiles(table.getSummary(hash).orElseThrow()));
+  }
+
+  private LocalSharedTorrent fullTorrent() {
+    return torrentWithFiles("Collection", fileList(3), 1000).toBuilder()
+        .tags("music;live")
+        .lastSeenAt(2000)
+        .lastPublishedAt(3000L)
+        .build();
+  }
+
+  private static List<Object> fieldsButFiles(LocalSharedTorrent t) {
+    return java.util.Arrays.asList(
+        t.infoHashHex(),
+        t.name(),
+        t.sizeBytes(),
+        t.fileCount(),
+        t.tags(),
+        Hex.encode(t.publisherNodeId()),
+        Hex.encode(t.publisherEd25519Pub()),
+        t.publisherUtpPort(),
+        t.addedAt(),
+        t.lastSeenAt(),
+        t.lastPublishedAt(),
+        t.matchedFile());
   }
 
   @Test

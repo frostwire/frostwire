@@ -73,7 +73,7 @@ public class PeerKarmaCache implements AutoCloseable {
       throw new IllegalArgumentException("null argument");
     }
     byte[] own = ownPub.clone();
-    received.setSelf(own, infoHash -> index.get(Hex.encode(infoHash)).isPresent());
+    received.setSelf(own, infoHash -> index.contains(Hex.encode(infoHash)));
     received.setClock(writer::currentEpoch);
     if (relayHomeDir != null) {
       received.persistTo(new File(relayHomeDir, RelayConstants.KARMA_FIRST_SEEN_FILE));

@@ -44,6 +44,29 @@ public interface LocalIndex {
   Optional<LocalSharedTorrent> get(String infoHashHex);
 
   /**
+   * Looks up one torrent without keeping its file list, which can be many megabytes. Use it to hold
+   * several torrents at once. The default drops the list after {@link #get} loaded it; an
+   * implementation backed by a database should not read the list at all.
+   *
+   * @param infoHashHex info hash in hex
+   * @return a summary with {@link LocalSharedTorrent#filesJson()} set to {@code "[]"}, or empty
+   *     when none has that hash
+   */
+  default Optional<LocalSharedTorrent> getSummary(String infoHashHex) {
+    return get(infoHashHex).map(t -> t.toBuilder().filesJson("[]").build());
+  }
+
+  /**
+   * Returns true when a torrent with the given info hash is stored. An implementation backed by a
+   * database should answer without reading the torrent's file list.
+   *
+   * @param infoHashHex info hash in hex
+   */
+  default boolean contains(String infoHashHex) {
+    return get(infoHashHex).isPresent();
+  }
+
+  /**
    * Searches the index by torrent name and by the file paths inside torrents.
    *
    * <p>Results are summaries with {@link LocalSharedTorrent#filesJson()} set to {@code "[]"}.
