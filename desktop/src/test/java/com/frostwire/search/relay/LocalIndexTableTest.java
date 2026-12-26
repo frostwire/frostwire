@@ -12,13 +12,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.frostwire.util.Hex;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.security.SecureRandom;
 import java.sql.Connection;
+import java.sql.Driver;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -236,6 +241,149 @@ class LocalIndexTableTest {
         t.lastSeenAt(),
         t.lastPublishedAt(),
         t.matchedFile());
+  }
+
+  @Test
+  void unusualFileListsAreIndexedAsAlways() throws Exception {
+    // A list with a syntax error has no files, not even those before the error.
+    assertEquals(
+        List.of(), indexedFiles("[{\"path\":\"first.pdf\",\"size\":1},{\"path\":"), "truncated");
+    assertEquals(List.of(), indexedFiles("[{\"path\":\"a\",\"size\":1}"), "no closing bracket");
+    assertEquals(List.of(), indexedFiles("[{\"path\":\"a\",\"size\":1}] garbage"));
+    assertEquals(List.of(), indexedFiles("[{\"path\":\"a\",\"size\":1}][]"));
+    assertEquals(List.of(), indexedFiles("{\"path\":\"a\",\"size\":1}"), "not a list");
+    assertEquals(List.of(), indexedFiles("null"));
+    assertEquals(List.of("a=1"), indexedFiles("[{\"path\":\"a\",\"size\":1}] \n"));
+
+    // The last of two fields with one name counts, and a file without a path is skipped.
+    String next = ",{\"path\":\"next\",\"size\":2}]";
+    assertEquals(List.of("next=2"), indexedFiles("[{\"size\":\"bad\",\"path\":null}" + next));
+    assertEquals(List.of("next=2"), indexedFiles("[{\"path\":\"a\",\"path\":null}" + next));
+    assertEquals(List.of("next=2"), indexedFiles("[{\"path\":\"\",\"size\":\"bad\"}" + next));
+    assertEquals(List.of("next=2"), indexedFiles("[{\"size\":5}" + next));
+    assertEquals(
+        List.of("a=0", "next=2"),
+        indexedFiles("[{\"path\":\"a\",\"size\":8,\"size\":null}" + next));
+
+    // Values of another kind are converted.
+    assertEquals(List.of("a=1", "next=2"), indexedFiles("[{\"path\":\"a\",\"size\":1.5}" + next));
+    assertEquals(List.of("a=7", "next=2"), indexedFiles("[{\"path\":\"a\",\"size\":\"7\"}" + next));
+    assertEquals(List.of("true=0", "next=2"), indexedFiles("[{\"path\":true}" + next));
+    assertEquals(List.of("a=0", "next=2"), indexedFiles("[{\"path\":[\"a\"]}" + next));
+    assertEquals(
+        List.of("a=1", "next=2"),
+        indexedFiles("[{\"x\":{\"path\":[1]},\"size\":1,\"path\":\"a\"}" + next));
+
+    // One that can't be converted ends the list, and the files before it stay.
+    String first = "[{\"path\":\"first\",\"size\":3},";
+    assertEquals(
+        List.of("first=3"), indexedFiles(first + "{\"path\":\"a\",\"size\":\"bad\"}" + next));
+    assertEquals(List.of("first=3"), indexedFiles(first + "{\"path\":{}}" + next));
+    assertEquals(List.of("first=3"), indexedFiles(first + "7" + next));
+    assertEquals(List.of("first=3"), indexedFiles(first + "null" + next));
+  }
+
+  private List<String> indexedFiles(String filesJson) throws Exception {
+    LocalSharedTorrent torrent = torrentWithFiles("Collection", filesJson, 1000);
+    table.upsert(torrent);
+    List<String> files = new java.util.ArrayList<>();
+    try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+        Statement query = other.createStatement();
+        ResultSet rows =
+            query.executeQuery("SELECT file_path, file_size FROM shared_files ORDER BY rowid")) {
+      while (rows.next()) {
+        files.add(rows.getString(1) + "=" + rows.getLong(2));
+      }
+    }
+    table.delete(torrent.infoHashHex());
+    return files;
+  }
+
+  @Test
+  void anErrorWhileStoringFilesLeavesTheIndexAsItWas() throws Exception {
+    table.close();
+    Driver sqlite = DriverManager.getDriver("jdbc:sqlite:" + dbFile);
+    AtomicBoolean fail = new AtomicBoolean();
+    try (Connection real = sqlite.connect("jdbc:sqlite:" + dbFile, new java.util.Properties())) {
+      Connection failing =
+          (Connection)
+              Proxy.newProxyInstance(
+                  getClass().getClassLoader(),
+                  new Class<?>[] {Connection.class},
+                  (proxy, method, args) -> {
+                    if (fail.get()
+                        && method.getName().equals("prepareStatement")
+                        && args[0].toString().startsWith("INSERT INTO shared_files ")) {
+                      throw new OutOfMemoryError("injected");
+                    }
+                    try {
+                      return method.invoke(real, args);
+                    } catch (InvocationTargetException e) {
+                      throw e.getCause();
+                    }
+                  });
+      table = openWith(sqlite, failing);
+      LocalSharedTorrent kept =
+          torrentWithFiles("Before", "[{\"path\":\"first.pdf\",\"size\":1}]", 1000);
+      LocalSharedTorrent added =
+          torrentWithFiles("Added", "[{\"path\":\"second.pdf\",\"size\":1}]", 1000);
+      table.upsert(kept);
+      LocalIndexTable.IndexTotals totals = LocalIndexTable.cachedTotals();
+
+      fail.set(true);
+      assertThrows(OutOfMemoryError.class, () -> table.upsert(added));
+      assertThrows(
+          OutOfMemoryError.class, () -> table.upsert(kept.toBuilder().name("After").build()));
+      fail.set(false);
+
+      assertFalse(table.contains(added.infoHashHex()), "stored without its files");
+      assertEquals("Before", table.get(kept.infoHashHex()).orElseThrow().name());
+      assertEquals(1, table.search("first", 10).size());
+      assertEquals(totals, LocalIndexTable.cachedTotals());
+      table.upsert(added);
+      assertEquals(1, table.search("second", 10).size());
+      table.close();
+    }
+  }
+
+  /**
+   * Opens the table on the given connection, by putting a driver that returns it before SQLite's.
+   */
+  private LocalIndexTable openWith(Driver sqlite, Connection connection) throws Exception {
+    Driver first =
+        (Driver)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {Driver.class},
+                (proxy, method, args) ->
+                    switch (method.getName()) {
+                      case "connect" ->
+                          args[0].toString().endsWith(dbFile.getPath()) ? connection : null;
+                      case "equals" -> proxy == args[0];
+                      case "hashCode" -> System.identityHashCode(proxy);
+                      default -> null;
+                    });
+    DriverManager.deregisterDriver(sqlite);
+    DriverManager.registerDriver(first);
+    DriverManager.registerDriver(sqlite);
+    try {
+      return LocalIndexTable.open(dbFile);
+    } finally {
+      DriverManager.deregisterDriver(first);
+    }
+  }
+
+  @Test
+  void indexingAHugeTorrentReadsOnlyTheFilesItKeeps() {
+    LocalSharedTorrent torrent = torrentWithFiles("Collection", fileList(200_000), 1000);
+    long before = ThreadAllocation.bytes();
+    table.upsert(torrent);
+    long allocated = ThreadAllocation.bytes() - before;
+    // Storing the list itself takes about one copy of it.
+    long limit = torrent.filesJson().length() + 40L * 1024 * 1024;
+    assertTrue(allocated < limit, "bytes to index 200,000 files: " + allocated);
+    assertEquals(1, table.search("document 9999", 10).size());
+    assertEquals(0, table.search("document 10000", 10).size(), "files past the cap aren't indexed");
   }
 
   @Test

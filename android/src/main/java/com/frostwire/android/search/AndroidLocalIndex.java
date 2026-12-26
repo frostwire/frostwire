@@ -21,14 +21,15 @@ package com.frostwire.android.search;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.SQLException;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import com.frostwire.search.relay.FilesJson;
 import com.frostwire.search.relay.LocalIndex;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -626,26 +627,28 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       deleteFilesFtsRows(torrentRowid);
     }
     db.delete(FILES_TABLE, "torrent_rowid = ?", new String[] {String.valueOf(torrentRowid)});
-    List<FileEntry> entries = parseFilesJson(filesJson);
+    List<FilesJson.FileEntry> entries = FilesJson.parse(filesJson, MAX_FILES_PER_TORRENT);
     if (entries.isEmpty()) {
       return;
     }
-    for (FileEntry e : entries) {
+    // insertOrThrow, not insert, which only logs a failure: the torrent would be stored without
+    // files.
+    for (FilesJson.FileEntry e : entries) {
       long ftsRowid = -1;
       if (fts5Available) {
         ContentValues ftsCv = new ContentValues(2);
-        ftsCv.put("file_path", e.path);
+        ftsCv.put("file_path", e.path());
         ftsCv.put("torrent_rowid", torrentRowid);
-        ftsRowid = db.insert(FILES_FTS, null, ftsCv);
+        ftsRowid = db.insertOrThrow(FILES_FTS, null, ftsCv);
       }
       ContentValues fileCv = new ContentValues(4);
       fileCv.put("torrent_rowid", torrentRowid);
-      fileCv.put("file_path", e.path);
-      fileCv.put("file_size", e.size);
+      fileCv.put("file_path", e.path());
+      fileCv.put("file_size", e.size());
       if (ftsRowid >= 0) {
         fileCv.put("fts_rowid", ftsRowid);
       }
-      db.insert(FILES_TABLE, null, fileCv);
+      db.insertOrThrow(FILES_TABLE, null, fileCv);
     }
   }
 
@@ -665,13 +668,13 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       while (c.moveToNext()) {
         ftsRowids.add(c.getLong(0));
       }
-    } catch (Throwable e) {
+    } catch (SQLException e) {
       LOG.warn("deleteFilesFtsRows lookup failed for rowid " + torrentRowid, e);
     }
     for (Long ftsRowid : ftsRowids) {
       try {
         db.delete(FILES_FTS, "rowid = ?", new String[] {String.valueOf(ftsRowid)});
-      } catch (Throwable e) {
+      } catch (SQLException e) {
         LOG.warn("deleteFilesFtsRows delete failed for fts rowid " + ftsRowid, e);
       }
     }
@@ -831,50 +834,6 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
 
   private static String normalizeHex(String hex) {
     return hex == null ? "" : hex.toLowerCase();
-  }
-
-  private static List<FileEntry> parseFilesJson(String json) {
-    if (json == null || json.isEmpty() || "[]".equals(json)) {
-      return Collections.emptyList();
-    }
-    List<FileEntry> out = new ArrayList<>();
-    try {
-      var arr = com.google.gson.JsonParser.parseString(json).getAsJsonArray();
-      for (var el : arr) {
-        if (out.size() >= MAX_FILES_PER_TORRENT) {
-          break;
-        }
-        var obj = el.getAsJsonObject();
-        var pathEl = obj.get("path");
-        if (pathEl == null || pathEl.isJsonNull()) {
-          continue;
-        }
-        String path = pathEl.getAsString();
-        if (path == null || path.isEmpty()) {
-          continue;
-        }
-        long size = 0;
-        var sizeEl = obj.get("size");
-        if (sizeEl != null && !sizeEl.isJsonNull()) {
-          size = sizeEl.getAsLong();
-        }
-        out.add(new FileEntry(path, size));
-      }
-    } catch (Throwable t) {
-      String preview = json.length() > 200 ? json.substring(0, 200) + "..." : json;
-      LOG.warn("parseFilesJson failed: " + preview, t);
-    }
-    return out;
-  }
-
-  private static final class FileEntry {
-    final String path;
-    final long size;
-
-    FileEntry(String path, long size) {
-      this.path = path;
-      this.size = size;
-    }
   }
 
   /**

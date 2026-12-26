@@ -10,10 +10,12 @@ package com.frostwire.android.search;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
+import android.database.SQLException;
 import android.database.sqlite.SQLiteDatabase;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.util.Hex;
@@ -156,6 +158,50 @@ public class AndroidLocalIndexTest {
 
     assertTrue(index.contains(torrent.infoHashHex()));
     assertEquals("Huge collection", index.getSummary(torrent.infoHashHex()).orElseThrow().name());
+  }
+
+  @Test
+  public void indexingReadsOnlyTheFilesItKeeps() {
+    // The list breaks right after the last file that is kept. Reading further would fail.
+    String files = manyFiles(AndroidLocalIndex.MAX_FILES_PER_TORRENT);
+    String brokenAfterCap = files.substring(0, files.length() - 1) + ",{\"path\":";
+    index.upsert(makeTorrentWithFiles("capped", "Collection", 1000, brokenAfterCap));
+
+    assertEquals("file-9999.txt", index.search("file-9999", 10).get(0).matchedFile());
+  }
+
+  @Test
+  public void aBrokenFileListHasNoFiles() {
+    String first = "[{\"path\":\"first.pdf\",\"size\":1}";
+    index.upsert(makeTorrentWithFiles("cut", "Cut short", 1, first + ",{\"path\":"));
+    index.upsert(makeTorrentWithFiles("tail", "Text after it", 1, first + "] garbage"));
+    index.upsert(
+        makeTorrentWithFiles("odd", "Odd values", 1, first + ",{\"path\":true},{\"path\":null}]"));
+
+    List<LocalSharedTorrent> found = index.search("first.pdf", 10);
+    assertEquals(1, found.size());
+    assertEquals("Odd values", found.get(0).name());
+    assertEquals("true", index.search("true", 10).get(0).matchedFile());
+  }
+
+  @Test
+  public void aFailureWhileStoringFilesLeavesTheIndexAsItWas() {
+    LocalSharedTorrent kept =
+        makeTorrentWithFiles("kept", "Before", 1, "[{\"path\":\"first.pdf\",\"size\":1}]");
+    LocalSharedTorrent added =
+        makeTorrentWithFiles("added", "Added", 1, "[{\"path\":\"second.pdf\",\"size\":1}]");
+    index.upsert(kept);
+    SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
+    db.execSQL(
+        "CREATE TRIGGER injected BEFORE INSERT ON shared_files"
+            + " BEGIN SELECT RAISE(ABORT, 'injected'); END");
+    assertThrows(SQLException.class, () -> index.upsert(added));
+    assertThrows(SQLException.class, () -> index.upsert(kept.toBuilder().name("After").build()));
+    db.execSQL("DROP TRIGGER injected");
+
+    assertFalse("stored without its files", index.contains(added.infoHashHex()));
+    assertEquals("Before", index.get(kept.infoHashHex()).orElseThrow().name());
+    assertEquals(1, index.search("first.pdf", 10).size());
   }
 
   private static String manyFiles(int count) {

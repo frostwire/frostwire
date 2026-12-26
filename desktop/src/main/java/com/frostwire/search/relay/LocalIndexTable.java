@@ -340,6 +340,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
             + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
     synchronized (connection) {
       boolean prevAutoCommit = true;
+      boolean committed = false;
       try {
         prevAutoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
@@ -390,18 +391,23 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
         }
         TorrentRow stored = syncSharedFiles(normalizeHex(t.infoHashHex()), t.filesJson());
         connection.commit();
+        committed = true;
         if (stored != null) {
           adjustTotals(
               previous == null ? 1 : 0, stored.bytes() - (previous == null ? 0 : previous.bytes()));
         }
       } catch (SQLException e) {
-        try {
-          connection.rollback();
-        } catch (SQLException rb) {
-          LOG.warn("upsert rollback failed for " + t.infoHashHex(), rb);
-        }
         throw new IllegalStateException("upsert failed for " + t.infoHashHex(), e);
       } finally {
+        // Whatever ended it, an OutOfMemoryError included: restoring auto-commit below commits
+        // what is pending, which would store a torrent without its files.
+        if (!committed) {
+          try {
+            connection.rollback();
+          } catch (SQLException rb) {
+            LOG.warn("upsert rollback failed for " + t.infoHashHex(), rb);
+          }
+        }
         try {
           connection.setAutoCommit(prevAutoCommit);
         } catch (SQLException e) {
@@ -428,7 +434,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     long torrentRowid = row.rowid();
     deleteSharedFilesByTorrentRowid(torrentRowid);
     // Insert new shared_files rows and FTS entries.
-    List<FileEntry> entries = parseFilesJson(filesJson);
+    List<FilesJson.FileEntry> entries = FilesJson.parse(filesJson, MAX_FILES_PER_TORRENT);
     if (entries.isEmpty()) {
       return row;
     }
@@ -440,14 +446,14 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
               "INSERT INTO "
                   + FILES_TABLE
                   + " (torrent_rowid, file_path, file_size, fts_rowid) VALUES (?,?,?,?)")) {
-        for (FileEntry e : entries) {
-          insFts.setString(1, e.path);
+        for (FilesJson.FileEntry e : entries) {
+          insFts.setString(1, e.path());
           insFts.setLong(2, torrentRowid);
           insFts.executeUpdate();
           long ftsRowid = readLastInsertRowid();
           insFile.setLong(1, torrentRowid);
-          insFile.setString(2, e.path);
-          insFile.setLong(3, e.size);
+          insFile.setString(2, e.path());
+          insFile.setLong(3, e.size());
           insFile.setLong(4, ftsRowid);
           insFile.addBatch();
         }
@@ -540,49 +546,6 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
       }
     }
     return null;
-  }
-
-  private static List<FileEntry> parseFilesJson(String json) {
-    if (json == null || json.isEmpty() || "[]".equals(json)) {
-      return java.util.Collections.emptyList();
-    }
-    List<FileEntry> out = new ArrayList<>();
-    try {
-      var arr = com.google.gson.JsonParser.parseString(json).getAsJsonArray();
-      for (var el : arr) {
-        if (out.size() >= MAX_FILES_PER_TORRENT) {
-          break;
-        }
-        var obj = el.getAsJsonObject();
-        var pathEl = obj.get("path");
-        if (pathEl == null || pathEl.isJsonNull()) {
-          continue;
-        }
-        String path = pathEl.getAsString();
-        if (path == null || path.isEmpty()) {
-          continue;
-        }
-        long size = 0;
-        var sizeEl = obj.get("size");
-        if (sizeEl != null && !sizeEl.isJsonNull()) {
-          size = sizeEl.getAsLong();
-        }
-        out.add(new FileEntry(path, size));
-      }
-    } catch (Throwable t) {
-      LOG.warn("parseFilesJson failed: " + json, t);
-    }
-    return out;
-  }
-
-  private static final class FileEntry {
-    final String path;
-    final long size;
-
-    FileEntry(String path, long size) {
-      this.path = path;
-      this.size = size;
-    }
   }
 
   /**
