@@ -1,4 +1,5 @@
 FrostWire 7.2.4 UNRELEASED
+   - fix:FrostWire no longer runs out of memory while it announces your shared torrents or adds a very large one, if they have a great many files. Answering other people's searches takes less memory too (#1726)
    - fix:Options shows the DHT state and transfer limits you just chose, also when you change them while FrostWire is still starting. They could show the old values until the next restart
    - fix:The first-run setup and the window for choosing a torrent's files load more of their letters in the background, so slow font files are less likely to freeze them (#1733)
 
