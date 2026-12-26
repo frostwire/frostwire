@@ -1,5 +1,6 @@
 FrostWire 3.3.3 UNRELEASED
   - fix:Sharing many torrents with long file lists takes much less memory, and torrents with extremely long lists can now be announced to other people (#1726)
+  - fix:Removing or moving a song in a very long play queue takes much less memory and no longer stutters (#1705)
   - fix:Searching your shared torrents by file name no longer leaves out results, and puts the torrents with the best matching file first (#1751)
 
 FrostWire 3.3.2 build 784 DEC/26/2026
