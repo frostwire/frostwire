@@ -16,6 +16,7 @@ import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
+import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.settings.SearchEnginesSettings;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
@@ -25,6 +26,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 
@@ -44,6 +47,9 @@ public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
               + "Search by name or file path, inspect info hashes and publisher keys, "
               + "and copy magnet links for any shared torrent.");
 
+  private final Supplier<LocalIndex> indexSource;
+  private final Executor background;
+  private int loadGeneration; // EDT only
   private final JLabel TOTAL_LABEL = new JLabel("—");
   private final JLabel DB_SIZE_LABEL = new JLabel("—");
   private final JCheckBox INCLUDE_INACTIVE =
@@ -59,7 +65,13 @@ public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
    * table.
    */
   public SharedTorrentsDatabasePaneItem() {
+    this(SharedTorrentsDatabasePaneItem::localIndexOrNull, DesktopParallelExecutor::execute);
+  }
+
+  SharedTorrentsDatabasePaneItem(Supplier<LocalIndex> indexSource, Executor background) {
     super(TITLE, LABEL);
+    this.indexSource = indexSource;
+    this.background = background;
 
     INCLUDE_INACTIVE.setToolTipText(
         I18n.tr(
@@ -155,36 +167,12 @@ public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
   }
 
   private void refresh() {
-    LocalIndex index = localIndexOrNull();
-    if (index == null) {
-      TOTAL_LABEL.setText(I18n.tr("Database not initialized"));
-      DB_SIZE_LABEL.setText("—");
-      TABLE_MODEL.set(Collections.emptyList());
-      return;
-    }
-    try {
-      TOTAL_LABEL.setText(index.size() + " " + I18n.tr("torrents"));
-    } catch (Throwable t) {
-      LOG.warn("LocalIndex.size() failed", t);
-      TOTAL_LABEL.setText("—");
-    }
-    DB_SIZE_LABEL.setText(formatDbSize(index));
-    loadTorrentsInBackground(index, null);
+    load(null);
   }
 
   private void doSearch() {
-    String query = SEARCH_FIELD.getText();
-    if (query == null || query.trim().isEmpty()) {
-      refresh();
-      return;
-    }
-    LocalIndex index = localIndexOrNull();
-    if (index == null) {
-      TOTAL_LABEL.setText(I18n.tr("Database not initialized"));
-      TABLE_MODEL.set(Collections.emptyList());
-      return;
-    }
-    loadTorrentsInBackground(index, query.trim());
+    String query = SEARCH_FIELD.getText().trim();
+    load(query.isEmpty() ? null : query);
   }
 
   private void clearSearch() {
@@ -192,27 +180,46 @@ public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
     refresh();
   }
 
-  private void loadTorrentsInBackground(LocalIndex index, String query) {
-    Thread t =
-        new Thread(
-            () -> {
-              List<LocalSharedTorrent> torrents;
-              try {
-                if (query == null) {
-                  torrents = index.listAll();
-                } else {
-                  torrents = index.search(query, 100);
+  private void load(String query) {
+    int generation = ++loadGeneration;
+    TOTAL_LABEL.setText("—");
+    DB_SIZE_LABEL.setText("—");
+    background.execute(
+        () -> {
+          LocalIndex index = indexSource.get();
+          String total = index == null ? I18n.tr("Database not initialized") : countLabel(index);
+          String size = formatDbSize(index);
+          List<LocalSharedTorrent> rows = readRows(index, query);
+          SwingUtilities.invokeLater(
+              () -> {
+                if (generation == loadGeneration) {
+                  TOTAL_LABEL.setText(total);
+                  DB_SIZE_LABEL.setText(size);
+                  TABLE_MODEL.set(rows);
                 }
-              } catch (Throwable ex) {
-                LOG.warn("Failed to load torrents (query=" + query + ")", ex);
-                torrents = Collections.emptyList();
-              }
-              final List<LocalSharedTorrent> result = torrents;
-              SwingUtilities.invokeLater(() -> TABLE_MODEL.set(result));
-            },
-            "SharedTorrentsDBLoader");
-    t.setDaemon(true);
-    t.start();
+              });
+        });
+  }
+
+  private static String countLabel(LocalIndex index) {
+    try {
+      return index.size() + " " + I18n.tr("torrents");
+    } catch (RuntimeException e) {
+      LOG.warn("LocalIndex.size() failed", e);
+      return "—";
+    }
+  }
+
+  private static List<LocalSharedTorrent> readRows(LocalIndex index, String query) {
+    if (index == null) {
+      return Collections.emptyList();
+    }
+    try {
+      return query == null ? index.listAll() : index.search(query, 100);
+    } catch (RuntimeException e) {
+      LOG.warn("Failed to load torrents", e);
+      return Collections.emptyList();
+    }
   }
 
   private static String formatDbSize(LocalIndex index) {
