@@ -17,6 +17,7 @@ FrostWire 7.2.2 UNRELEASED
    - fix:FrostWire uses far less memory when it lists or searches your shared torrents: it no longer loads every torrent's complete file list to do it
    - fix:FrostWire uses less memory to answer other peers' searches and pass them on
    - fix:Selecting a transfer no longer searches its folder and checks the unfinished files of every torrent, which kept the disk and memory busy with many or large torrents
+   - fix:Transfer details open faster for torrents with long comments because FrostWire no longer wraps the text into a narrow column during layout
    - fix:Quitting FrostWire saves and closes everything right away, even when macOS is slow to show the "Shutting down" window
    - fix:On macOS, FrostWire no longer pauses every five minutes to clean up memory that Java already cleans up when it needs to
    - fix:Choosing which files to download from a torrent with thousands of files no longer freezes the window as the list appears
