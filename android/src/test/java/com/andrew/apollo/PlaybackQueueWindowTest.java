@@ -21,8 +21,11 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.WrappingMediaSource;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.MediaSession;
 import androidx.media3.test.utils.FakeMediaSourceFactory;
@@ -39,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.stream.LongStream;
 import org.junit.After;
@@ -95,6 +99,7 @@ public class PlaybackQueueWindowTest {
       player =
           new TestExoPlayerBuilder(ApplicationProvider.getApplicationContext())
               .setMediaSourceFactory(media)
+              .setUseLazyPreparation(true) // as the app's player
               .build();
       queue =
           new PlaybackQueue(
@@ -591,6 +596,59 @@ public class PlaybackQueueWindowTest {
     assertEquals(5 + 1 + PlaybackQueue.WINDOW_REACH, rig.player.getMediaItemCount());
     rig.queue.remove(new long[] {-7});
     assertEquals(PlaybackQueue.MAX_PLAYLIST, rig.player.getMediaItemCount());
+  }
+
+  /**
+   * As in the app: a player that opened every song of its playlist at once would also handle
+   * thousands of messages for each window, one thread switch each, and time out on a busy computer.
+   */
+  @Test
+  public void onlyTheSongsAboutToPlayAreOpened() {
+    final Set<String> opened = ConcurrentHashMap.newKeySet();
+    final MediaSource.Factory media = new RecordingFactory(opened);
+    final Rig rig = newRig(PlaybackQueue.MAX_PLAYLIST, PlaybackQueue.WINDOW_REACH, 1, media);
+
+    rig.queue.open(LongStream.range(0, 30_000).toArray(), 15_000, 0);
+    rig.settle();
+
+    assertEquals(2 * PlaybackQueue.WINDOW_REACH + 1, rig.player.getMediaItemCount());
+    assertTrue("opened " + opened, opened.contains("15000") && opened.size() <= 2);
+  }
+
+  /** Fake media that notes the media id of every song ExoPlayer opens. */
+  private static final class RecordingFactory implements MediaSource.Factory {
+    private final MediaSource.Factory fake = new FakeMediaSourceFactory();
+    private final Set<String> opened;
+
+    RecordingFactory(Set<String> opened) {
+      this.opened = opened;
+    }
+
+    @Override
+    public MediaSource.Factory setDrmSessionManagerProvider(DrmSessionManagerProvider provider) {
+      return this;
+    }
+
+    @Override
+    public MediaSource.Factory setLoadErrorHandlingPolicy(LoadErrorHandlingPolicy policy) {
+      return this;
+    }
+
+    @Override
+    public int[] getSupportedTypes() {
+      return fake.getSupportedTypes();
+    }
+
+    @Override
+    public MediaSource createMediaSource(MediaItem item) {
+      return new WrappingMediaSource(fake.createMediaSource(item)) {
+        @Override
+        protected void prepareSourceInternal() {
+          opened.add(item.mediaId);
+          super.prepareSourceInternal();
+        }
+      };
+    }
   }
 
   private Rig hugeRig() {
