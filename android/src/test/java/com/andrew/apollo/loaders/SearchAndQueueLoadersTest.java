@@ -19,6 +19,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.Application;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.CursorWrapper;
 import android.os.Looper;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
@@ -229,6 +230,33 @@ public class SearchAndQueueLoadersTest {
   private List<String> titles() {
     return new QueueLoader(context)
         .loadInBackground().stream().map(song -> song.mSongName).collect(Collectors.toList());
+  }
+
+  /**
+   * GitHub #1754: MediaStore gives a part of a long answer at a time and runs the query again for
+   * each jump out of it, so reading it in the order of the queue took minutes.
+   */
+  @Test
+  public void mediaStoresAnswerIsReadFromStartToEndWhateverTheOrderOfTheQueue() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    fixture.service.open(new long[] {3, 1, 4, 2, 3}, 0);
+    shadowOf(Looper.getMainLooper()).idle();
+    List<Integer> read = new ArrayList<>();
+    FakeMediaStore.onQuery =
+        (u, p, s, a, o) ->
+            new CursorWrapper(songsInSelection(p, s, 1, 2, 3, 4)) {
+              @Override
+              public String getString(int column) {
+                read.add(getPosition());
+                return super.getString(column);
+              }
+            };
+
+    assertEquals(List.of("t3", "t1", "t4", "t2", "t3"), titles());
+
+    assertEquals(List.of(0, 1, 2, 3), read.stream().distinct().collect(Collectors.toList()));
+    assertEquals("never back", read.stream().sorted().collect(Collectors.toList()), read);
   }
 
   @Test

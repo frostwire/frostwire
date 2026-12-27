@@ -47,18 +47,18 @@ public class NowPlayingCursor extends AbstractCursor {
 
   private long[] mNowPlaying;
 
-  private long[] mCursorIndexes;
+  /**
+   * The songs MediaStore has, by id, then those it doesn't have, one for each place in the queue.
+   */
+  private MatrixCursor mRows;
 
-  private int mSize;
+  /** The row in {@link #mRows} of each position in the queue. */
+  private int[] mRowOf;
 
-  private Cursor mQueueCursor;
+  /** How many of {@link #mRows} MediaStore has. */
+  private int mFound;
 
-  /** The songs MediaStore doesn't have, and the row of each by its position in the queue. */
-  private MatrixCursor mMissing;
-
-  private Map<Integer, Integer> mMissingRows;
-
-  /** The one of the two that has the current row. */
+  /** {@link #mRows} on the current row; null before the first one, and once closed. */
   private Cursor mRow;
 
   /**
@@ -76,7 +76,7 @@ public class NowPlayingCursor extends AbstractCursor {
   /** {@inheritDoc} */
   @Override
   public int getCount() {
-    return mSize;
+    return mRowOf != null ? mRowOf.length : 0;
   }
 
   /** {@inheritDoc} */
@@ -86,19 +86,11 @@ public class NowPlayingCursor extends AbstractCursor {
       return true;
     }
 
-    if (mNowPlaying == null || mCursorIndexes == null || newPosition >= mNowPlaying.length) {
+    if (newPosition >= getCount()) {
       return false;
     }
-
-    final Integer missingRow = mMissingRows.get(newPosition);
-    if (missingRow != null) {
-      mRow = mMissing;
-      mMissing.moveToPosition(missingRow);
-      return true;
-    }
-    mRow = mQueueCursor;
-    mQueueCursor.moveToPosition(Arrays.binarySearch(mCursorIndexes, mNowPlaying[newPosition]));
-    return true;
+    mRow = mRows;
+    return mRows.moveToPosition(mRowOf[newPosition]);
   }
 
   /** {@inheritDoc} */
@@ -171,15 +163,6 @@ public class NowPlayingCursor extends AbstractCursor {
   }
 
   /** {@inheritDoc} */
-  @SuppressWarnings("deprecation")
-  @Override
-  public void deactivate() {
-    if (mQueueCursor != null) {
-      mQueueCursor.deactivate();
-    }
-  }
-
-  /** {@inheritDoc} */
   @Override
   public boolean requery() {
     mQueue = MusicUtils.getQueueSnapshot();
@@ -190,73 +173,84 @@ public class NowPlayingCursor extends AbstractCursor {
   /** {@inheritDoc} */
   @Override
   public void close() {
-    try {
-      if (mQueueCursor != null) {
-        mQueueCursor.close();
-        mQueueCursor = null;
-      }
-      mRow = null;
-    } catch (Throwable ignored) {
-    }
+    mRow = null;
     super.close();
   }
 
-  /** Actually makes the queue */
+  /**
+   * Actually makes the queue. MediaStore's answer is read once from start to end, not in the order
+   * of the queue: it gives a part of a long answer at a time, and a jump out of that part runs the
+   * query again. With 20,000 songs that took more than a minute (GitHub #1754).
+   */
   private void makeNowPlayingCursor() {
-    mQueueCursor = null;
-    mCursorIndexes = null;
     mRow = null;
-    mMissing = new MatrixCursor(PROJECTION);
-    mMissingRows = new HashMap<>();
+    mRowOf = null;
+    mFound = 0;
     mNowPlaying = mQueue.ids();
-    mSize = mNowPlaying.length;
-    if (mSize == 0) {
+    if (mNowPlaying.length == 0) {
       return;
     }
+    mRows = new MatrixCursor(PROJECTION, mNowPlaying.length);
+    final Map<Long, Integer> rowOfSong = new HashMap<>();
+    if (!readSongs(rowOfSong)) {
+      return;
+    }
+    mFound = mRows.getCount();
+    final int[] rowOf = new int[mNowPlaying.length];
+    for (int position = 0; position < rowOf.length; position++) {
+      final Integer row = rowOfSong.get(mNowPlaying[position]);
+      rowOf[position] = row != null ? row : mRows.getCount();
+      if (row == null) {
+        addMissing(position);
+      }
+    }
+    mRowOf = rowOf;
+  }
 
+  /** Adds the songs MediaStore has to {@link #mRows}; false when it doesn't answer. */
+  private boolean readSongs(Map<Long, Integer> rowOfSong) {
     final String songs =
         Arrays.stream(mNowPlaying)
             .filter(id -> id >= 0)
             .mapToObj(Long::toString)
             .collect(Collectors.joining(","));
-    try {
-      mQueueCursor =
-          songs.isEmpty()
-              ? new MatrixCursor(PROJECTION)
-              : mContext
-                  .getContentResolver()
-                  .query(
-                      MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                      PROJECTION,
-                      MediaStore.Audio.Media._ID + " IN (" + songs + ")",
-                      null,
-                      MediaStore.Audio.Media._ID);
+    if (songs.isEmpty()) {
+      return true;
+    }
+    try (Cursor cursor =
+        mContext
+            .getContentResolver()
+            .query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                PROJECTION,
+                MediaStore.Audio.Media._ID + " IN (" + songs + ")",
+                null,
+                MediaStore.Audio.Media._ID)) {
+      while (cursor != null && cursor.moveToNext()) {
+        rowOfSong.put(cursor.getLong(0), mRows.getCount());
+        mRows.addRow(
+            new Object[] {
+              cursor.getLong(0),
+              cursor.getString(1),
+              cursor.getString(2),
+              cursor.getString(3),
+              cursor.getLong(4)
+            });
+      }
+      return cursor != null;
     } catch (Throwable e) {
       // possible android.database.sqlite.SQLiteDiskIOException (Runtime Exception)
-      mQueueCursor = null;
+      return false;
     }
-
-    if (mQueueCursor == null) {
-      mSize = 0;
-      return;
-    }
-
-    final int playlistSize = mQueueCursor.getCount();
-    mCursorIndexes = new long[playlistSize];
-    mQueueCursor.moveToFirst();
-    final int columnIndex = mQueueCursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
-    for (int i = 0; i < playlistSize; i++) {
-      mCursorIndexes[i] = mQueueCursor.getLong(columnIndex);
-      mQueueCursor.moveToNext();
-    }
-    mQueueCursor.moveToFirst();
-
-    addMissing();
   }
 
   /** Whether MediaStore has the song of the current row. */
   boolean isInMediaStore() {
-    return !mMissingRows.containsKey(getPosition());
+    return isFound(getPosition());
+  }
+
+  private boolean isFound(int position) {
+    return mRowOf[position] < mFound;
   }
 
   /**
@@ -267,33 +261,24 @@ public class NowPlayingCursor extends AbstractCursor {
     if (mNowPlaying.length == 0) {
       return new long[0];
     }
-    if (mCursorIndexes == null) {
+    if (mRowOf == null) {
       return null;
     }
-    return Arrays.stream(mNowPlaying).filter(this::isFound).toArray();
-  }
-
-  private boolean isFound(long id) {
-    return Arrays.binarySearch(mCursorIndexes, id) >= 0;
+    return IntStream.range(0, mNowPlaying.length)
+        .filter(this::isFound)
+        .mapToLong(position -> mNowPlaying[position])
+        .toArray();
   }
 
   /**
-   * The rows of the songs MediaStore doesn't have. They stay in the queue: it never had other apps'
-   * files, and it leaves out songs on a storage card that is not there for the moment. Playback
-   * skips those it can't open.
+   * Adds the row of a song MediaStore doesn't have. It stays in the queue: MediaStore never had
+   * other apps' files, and it leaves out songs on a storage card that is not there for the moment.
+   * Playback skips those it can't open.
    */
-  private void addMissing() {
-    final int[] missing =
-        IntStream.range(0, mNowPlaying.length).filter(i -> !isFound(mNowPlaying[i])).toArray();
-    if (missing.length == 0) {
-      return;
-    }
-    for (int position : missing) {
-      final MediaItem item = mQueue.itemAt(position);
-      final CharSequence artist = item != null ? item.mediaMetadata.artist : null;
-      mMissingRows.put(position, mMissing.getCount());
-      mMissing.addRow(new Object[] {mNowPlaying[position], titleOf(item), artist, null, 0L});
-    }
+  private void addMissing(int position) {
+    final MediaItem item = mQueue.itemAt(position);
+    final CharSequence artist = item != null ? item.mediaMetadata.artist : null;
+    mRows.addRow(new Object[] {mNowPlaying[position], titleOf(item), artist, null, 0L});
   }
 
   private String titleOf(MediaItem item) {
