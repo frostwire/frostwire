@@ -197,6 +197,7 @@ public class NowPlayingCursor extends AbstractCursor {
   /** Actually makes the queue */
   private void makeNowPlayingCursor() {
     mQueueCursor = null;
+    mCursorIndexes = null;
     mRow = null;
     mMissing = new MatrixCursor(PROJECTION);
     mMissingRows = new HashMap<>();
@@ -251,10 +252,16 @@ public class NowPlayingCursor extends AbstractCursor {
     return !mMissingRows.containsKey(getPosition());
   }
 
-  /** The queue without the songs MediaStore doesn't have, which a playlist can't have either. */
+  /**
+   * The queue without the songs MediaStore doesn't have, which a playlist can't have either. Null
+   * when MediaStore didn't answer, so nobody knows which those are.
+   */
   public long[] idsInMediaStore() {
-    if (mSize == 0) {
+    if (mNowPlaying.length == 0) {
       return new long[0];
+    }
+    if (mCursorIndexes == null) {
+      return null;
     }
     return Arrays.stream(mNowPlaying).filter(this::isFound).toArray();
   }

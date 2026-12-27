@@ -11,6 +11,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -32,6 +33,9 @@ import android.widget.AdapterView;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.appcompat.view.menu.MenuBuilder;
+import androidx.fragment.app.DialogFragment;
+import com.andrew.apollo.ApolloServiceFixture;
+import com.andrew.apollo.FakeMediaStore;
 import com.andrew.apollo.adapters.SongAdapter;
 import com.andrew.apollo.model.Song;
 import com.andrew.apollo.ui.ApolloUiTestSupport;
@@ -40,10 +44,14 @@ import com.andrew.apollo.ui.activities.AudioPlayerActivity;
 import com.andrew.apollo.ui.fragments.profile.ApolloFragment;
 import com.andrew.apollo.utils.MusicUtils;
 import com.frostwire.android.R;
+import com.frostwire.android.gui.adapters.menu.CreateNewPlaylistMenuAction;
+import com.frostwire.android.util.SystemUtils;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.After;
 import org.junit.Before;
@@ -53,6 +61,7 @@ import org.mockito.MockedStatic;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config.*;
+import org.robolectric.shadows.ShadowToast;
 
 /**
  * The play queue shown under the now-playing screen: a list whose rows can be tapped, dragged to a
@@ -297,6 +306,61 @@ public class QueueFragmentTest {
     ApolloUiTestSupport.settle();
 
     assertTrue(queue.isAdded());
+  }
+
+  /** It offered to make a playlist, which was then empty. */
+  @Test
+  public void savingTheQueueWhenMediaStoreDoesNotAnswerMakesNoPlaylist() throws Exception {
+    // the queue is read on another thread, where MusicUtils is not a mock
+    ApolloServiceFixture fixture = ApolloServiceFixture.start();
+    try {
+      fixture.service.open(new long[] {2}, 0);
+      saveWithAndWithoutMediaStore();
+    } finally {
+      fixture.stop();
+      ApolloServiceFixture.noService();
+    }
+  }
+
+  private static void settleWithBackground() throws InterruptedException {
+    CountDownLatch done = new CountDownLatch(1);
+    SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, done::countDown);
+    assertTrue(done.await(10, TimeUnit.SECONDS));
+    ApolloUiTestSupport.settle();
+  }
+
+  private void saveWithAndWithoutMediaStore() throws Exception {
+    AudioPlayerActivity[] holder = new AudioPlayerActivity[1];
+    QueueFragment queue = queue(holder);
+    AudioPlayerActivity activity = holder[0];
+    Menu menu = new MenuBuilder(activity);
+    activity.onCreatePanelMenu(Window.FEATURE_OPTIONS_PANEL, menu);
+    MenuItem save = menu.findItem(R.id.menu_player_save_queue);
+
+    FakeMediaStore.install();
+    FakeMediaStore.onQuery =
+        (u, p, s, a, o) -> FakeMediaStore.cursor(p, FakeMediaStore.row("_id", 2L));
+    activity.onMenuItemSelected(Window.FEATURE_OPTIONS_PANEL, save);
+    settleWithBackground();
+    assertNotNull("it asks for a name", playlistDialog(queue));
+    playlistDialog(queue).dismissNow();
+    ShadowToast.reset();
+
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> null;
+    activity.onMenuItemSelected(Window.FEATURE_OPTIONS_PANEL, save);
+    settleWithBackground();
+
+    assertNull(playlistDialog(queue));
+    assertEquals("Save queue: Error", ShadowToast.getTextOfLatestToast());
+  }
+
+  private static DialogFragment playlistDialog(QueueFragment queue) {
+    queue.getParentFragmentManager().executePendingTransactions();
+    return queue.getParentFragmentManager().getFragments().stream()
+        .filter(CreateNewPlaylistMenuAction.CreateNewPlaylistDialog.class::isInstance)
+        .map(DialogFragment.class::cast)
+        .findFirst()
+        .orElse(null);
   }
 
   @Test

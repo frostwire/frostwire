@@ -45,6 +45,7 @@ import com.andrew.apollo.utils.MusicUtils;
 import com.andrew.apollo.utils.PreferenceUtils;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.adapters.menu.CreateNewPlaylistMenuAction;
+import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.util.SystemUtils;
 import java.util.List;
 
@@ -113,6 +114,7 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
             getViewLifecycleOwner());
   }
 
+  /** Null when MediaStore did not answer. */
   private long[] loadQueuedSongList() {
     final Activity activity = getActivity();
     if (activity == null || activity.isFinishing()) {
@@ -131,6 +133,14 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
 
   private void showCreatePlaylistDialog(long[] songList) {
     if (!isAdded()) {
+      return;
+    }
+    if (songList == null) {
+      UIUtils.showLongMessage(
+          getActivity(),
+          getString(R.string.menu_save_queue)
+              + ": "
+              + getString(R.string.azureus_manager_item_error));
       return;
     }
     FragmentManager fragmentManager = getParentFragmentManager();

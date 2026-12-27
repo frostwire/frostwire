@@ -12,6 +12,7 @@ import static com.andrew.apollo.FakeMediaStore.row;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -213,6 +214,7 @@ public class SearchAndQueueLoadersTest {
     FakeMediaStore.onQuery = (u, p, s, a, o) -> null;
 
     assertTrue(new QueueLoader(context).loadInBackground().isEmpty());
+    assertNull(((NowPlayingCursor) QueueLoader.makeQueueCursor(context)).idsInMediaStore());
 
     assertArrayEquals(new long[] {3, 2, 1}, MusicUtils.getQueue());
     assertEquals(1, fixture.service.getQueuePosition());
