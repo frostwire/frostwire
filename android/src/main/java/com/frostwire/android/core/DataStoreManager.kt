@@ -11,13 +11,17 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.frostwire.util.Logger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toPath
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Consumer
 
 object DataStoreManager {
+
+    private val LOG = Logger.getLogger(DataStoreManager::class.java)
 
     private val dataStores = ConcurrentHashMap<String, DataStore<Preferences>>()
 
@@ -95,10 +99,19 @@ object DataStoreManager {
     /**
      * Changes several values in one write and waits for it. The put methods write the whole file
      * each time.
+     *
+     * @return false if it could not be written, for example because the disk is full; then the
+     *     values stay as they were
      */
     @JvmStatic
-    fun edit(dataStore: DataStore<Preferences>, change: Consumer<MutablePreferences>) {
-        runBlocking { dataStore.edit { change.accept(it) } }
+    fun edit(dataStore: DataStore<Preferences>, change: Consumer<MutablePreferences>): Boolean {
+        return try {
+            runBlocking { dataStore.edit { change.accept(it) } }
+            true
+        } catch (e: IOException) {
+            LOG.warn("Preferences could not be saved", e)
+            false
+        }
     }
 
     @JvmStatic

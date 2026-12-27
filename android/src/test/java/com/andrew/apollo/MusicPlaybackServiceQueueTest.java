@@ -37,6 +37,7 @@ import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
 import com.frostwire.platform.Platform;
 import com.frostwire.platform.Platforms;
+import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -478,6 +479,49 @@ public class MusicPlaybackServiceQueueTest {
 
     invoke(service, "saveQueue", false);
     assertEquals("position and modes", 2, writes.get());
+  }
+
+  /** GitHub #1754: a full disk made every save throw, on the thread that plays. */
+  @Test
+  public void aQueueThatCannotBeSavedIsSavedLaterAndPlaybackGoesOn() throws Exception {
+    String name = "queue-test-" + UUID.randomUUID();
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(ApplicationProvider.getApplicationContext(), name);
+    setField(service, "serviceDataStore", store);
+    service.open(new long[] {10, 20, 30}, 1);
+    service.enableShuffle(true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    File blocker = blockWrites(name);
+    service.open(new long[] {40, 50, 60, 70}, 2);
+    boolean playing = player.getPlayWhenReady();
+
+    invoke(service, "saveQueue", true);
+    assertEquals("playback goes on", playing, player.getPlayWhenReady());
+    assertEquals(4, player.getMediaItemCount());
+
+    assertTrue(new File(blocker, "x").delete());
+    assertTrue(blocker.delete());
+    invoke(service, "saveQueue", false); // only the position, as every few seconds
+    assertArrayEquals(
+        "the songs that position belongs to",
+        new long[] {40, 50, 60, 70},
+        MusicPlaybackService.decodeQueue(DataStoreManager.getString(store, "queue", "")));
+    assertEquals(
+        "the order that failed is saved too",
+        4,
+        MusicPlaybackService.decodeQueue(DataStoreManager.getString(store, "shuffleorder", ""))
+            .length);
+  }
+
+  /** Makes writes fail for real: DataStore puts its new file where this folder is now. */
+  private static File blockWrites(String storeName) throws Exception {
+    File blocker =
+        new File(
+            ApplicationProvider.getApplicationContext().getFilesDir(),
+            "datastore/" + storeName + ".preferences_pb.tmp");
+    assertTrue(blocker.mkdir());
+    assertTrue(new File(blocker, "x").createNewFile());
+    return blocker;
   }
 
   /** GitHub #1752: only pausing saved the position, so a seek after it was lost. */

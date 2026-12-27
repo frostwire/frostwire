@@ -1870,44 +1870,50 @@ public class MusicPlaybackService extends MediaSessionService {
   /** The shuffled order as last saved, since it is as long as the queue; player thread only. */
   @Nullable private int[] mSavedOrder;
 
+  /** The last save of the songs failed: the next one writes them too, with their position. */
+  private boolean mSongsNotSaved;
+
   /**
    * Saves the queue, from its snapshot, in the format Apollo always used: "queue" holds the audio
    * ids, "curpos" the current song's position in it. "shuffleorder", only right while shuffle is
    * on, holds the queue positions in the order they play in (GitHub #1752).
    *
-   * @param full True to save the songs too, not only the position and modes
+   * @param withSongs True to save the songs too, not only the position and modes
    */
-  private void saveQueue(final boolean full) {
+  private void saveQueue(final boolean withSongs) {
     final PlaybackQueue current = mQueue;
     if (!mQueueIsSaveable || serviceDataStore == null || current == null) {
       // Without a queue the service is destroyed, maybe while it starts: what is saved stays.
       return;
     }
+    final boolean full = withSongs || mSongsNotSaved;
     final PlaybackQueue.Snapshot queue = current.snapshot();
     final int[] order = queue.order();
     final boolean newOrder = order != null && !Arrays.equals(order, mSavedOrder);
     final MultiPlayer player = mPlayer;
     // One write for all: each writes the whole file again, the songs included (GitHub #1754).
-    DataStoreManager.edit(
-        serviceDataStore,
-        saved -> {
-          if (full) {
-            saved.set(PreferencesKeys.stringKey("queue"), encodeQueue(queue.ids()));
-            saved.set(PreferencesKeys.intKey("cardid"), mCardId);
-          }
-          if (newOrder) {
-            saved.set(
-                PreferencesKeys.stringKey("shuffleorder"),
-                encodeQueue(Arrays.stream(order).asLongStream().toArray()));
-          }
-          saved.set(PreferencesKeys.intKey("curpos"), queue.index());
-          if (player != null) {
-            saved.set(PreferencesKeys.longKey("seekpos"), player.position());
-          }
-          saved.set(PreferencesKeys.intKey("repeatmode"), mRepeatMode);
-          saved.set(PreferencesKeys.booleanKey("shufflemode"), mShuffleEnabled);
-        });
-    if (newOrder) {
+    final boolean saved =
+        DataStoreManager.edit(
+            serviceDataStore,
+            values -> {
+              if (full) {
+                values.set(PreferencesKeys.stringKey("queue"), encodeQueue(queue.ids()));
+                values.set(PreferencesKeys.intKey("cardid"), mCardId);
+              }
+              if (newOrder) {
+                values.set(
+                    PreferencesKeys.stringKey("shuffleorder"),
+                    encodeQueue(Arrays.stream(order).asLongStream().toArray()));
+              }
+              values.set(PreferencesKeys.intKey("curpos"), queue.index());
+              if (player != null) {
+                values.set(PreferencesKeys.longKey("seekpos"), player.position());
+              }
+              values.set(PreferencesKeys.intKey("repeatmode"), mRepeatMode);
+              values.set(PreferencesKeys.booleanKey("shufflemode"), mShuffleEnabled);
+            });
+    mSongsNotSaved = full && !saved;
+    if (saved && newOrder) {
       mSavedOrder = order;
     }
   }
