@@ -1088,8 +1088,12 @@ public final class JdkWarmUp {
       Font label = UIManager.getFont("Label.font");
       if (label != null) {
         Map<?, ?> desktopHints = desktopFontHints();
+        Font bold = label.deriveFont(Font.BOLD);
         rasterizeGlyphs(label, desktopHints);
-        rasterizeGlyphs(label.deriveFont(Font.BOLD), desktopHints);
+        rasterizeGlyphs(bold, desktopHints);
+        if (OSUtils.isMacOSX()) {
+          warmUpLabelCascades(label, bold);
+        }
       }
     } catch (Throwable t) {
       LOG.warn("Glyph warm-up failed: " + t.getMessage(), t);
@@ -1684,6 +1688,19 @@ public final class JdkWarmUp {
       throws InterruptedException {
     if (!splashShown.await(timeoutMs, TimeUnit.MILLISECONDS)) {
       LOG.info("Splash not shown after " + timeoutMs + " ms, warming up anyway");
+    }
+  }
+
+  /**
+   * On macOS, measuring and drawing ASCII can leave CFont's native fallback list unloaded until
+   * Swing sizes a label with complex text. Shape one letter per face to make GlyphLayout request
+   * that list here, without scanning fallback scripts before the splash (Icebase #05535dd5c647).
+   */
+  static void warmUpLabelCascades(Font label, Font bold) {
+    FontRenderContext context = new FontRenderContext(null, true, true);
+    char[] sample = {'A'};
+    for (Font font : List.of(label, bold)) {
+      font.layoutGlyphVector(context, sample, 0, sample.length, Font.LAYOUT_LEFT_TO_RIGHT);
     }
   }
 

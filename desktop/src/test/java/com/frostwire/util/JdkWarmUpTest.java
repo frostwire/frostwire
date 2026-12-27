@@ -23,6 +23,8 @@ import java.awt.EventQueue;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.RenderingHints;
+import java.awt.font.FontRenderContext;
+import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -60,6 +62,32 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class JdkWarmUpTest {
+
+  @Test
+  void macLabelsShapeBothFacesBeforeTheFirstComplexTabLabel() throws Exception {
+    String source = warmUpSource().replaceAll("\\s+", "");
+    int warm = source.indexOf("if(OSUtils.isMacOSX()){warmUpLabelCascades(label,bold);");
+    assertTrue(warm >= 0 && warm < source.indexOf("awaitSplashShown(SPLASH_SHOWN"));
+    List<Integer> shaped = new ArrayList<>();
+    class LabelFont extends Font {
+      private static final long serialVersionUID = 1L;
+
+      LabelFont(int style) {
+        super(Font.SANS_SERIF, style, 12);
+      }
+
+      @Override
+      public GlyphVector layoutGlyphVector(
+          FontRenderContext context, char[] text, int start, int limit, int flags) {
+        if (limit > start) {
+          shaped.add(getStyle());
+        }
+        return super.layoutGlyphVector(context, text, start, limit, flags);
+      }
+    }
+    JdkWarmUp.warmUpLabelCascades(new LabelFont(Font.PLAIN), new LabelFont(Font.BOLD));
+    assertEquals(List.of(Font.PLAIN, Font.BOLD), shaped);
+  }
 
   @Test
   void distinctFontsKeepsOneFontPerFamilyAndStyleAndSkipsOtherValues() {
