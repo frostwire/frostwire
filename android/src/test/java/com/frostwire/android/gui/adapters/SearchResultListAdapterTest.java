@@ -557,6 +557,29 @@ public class SearchResultListAdapterTest {
     assertFalse(started.getBooleanExtra("hasVideo", true));
   }
 
+  /** GitHub #1754: the thumbnail still loading for the row's last result came up on this one. */
+  @Test
+  public void aResultWithoutAThumbnailStopsTheOneBeforeIt() {
+    View row = row();
+    ImageView icon = row.findViewById(R.id.view_bittorrent_search_result_list_item_filetype_icon);
+    CompositeFileSearchResult withThumb =
+        CompositeFileSearchResult.builder()
+            .displayName("v")
+            .filename("v.mp4")
+            .size(1)
+            .detailsUrl("https://example.com/v")
+            .source("src")
+            .thumbnailUrl("https://img.example.com/t.jpg")
+            .creationTime(1L)
+            .build();
+
+    adapter.populateView(row, withThumb);
+    loaders.verify(() -> FWImageLoader.cancel(any()), never());
+    adapter.populateView(row, file("plain", "plain.pdf"));
+
+    loaders.verify(() -> FWImageLoader.cancel(icon));
+  }
+
   @Test
   public void previewClickWithoutATagDoesNothing() {
     View row = row();

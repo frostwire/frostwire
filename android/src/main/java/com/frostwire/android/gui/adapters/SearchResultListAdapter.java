@@ -268,6 +268,8 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
         findView(view, R.id.view_bittorrent_search_result_list_item_filetype_icon);
     if (sr.getThumbnailUrl() != null) {
       thumbLoader.load(Uri.parse(sr.getThumbnailUrl()), fileTypeIcon, 96, 96, getFileTypeIconId());
+    } else {
+      FWImageLoader.cancel(fileTypeIcon); // the thumbnail of the result this row showed before
     }
     MediaPlaybackStatusOverlayView overlayView =
         findView(
