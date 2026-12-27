@@ -1318,7 +1318,7 @@ public final class TransferManager {
   private void listTorrentsInSession(BTEngine btEngine) {
     for (TorrentHandle th : btEngine.getTorrentHandles()) {
       try {
-        BTDownload dl = new BTDownload(btEngine, th);
+        BTDownload dl = btEngine.downloadOf(th);
         if (dl.getInfoHash() != null) {
           addOrUpdateUiDownload(dl);
         }

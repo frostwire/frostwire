@@ -2026,6 +2026,28 @@ public final class BTEngine extends SessionManager {
     }
   }
 
+  /**
+   * The download of a torrent that is in the session: the one made for it before, or a new one.
+   * Each {@link BTDownload} listens to its torrent until it is removed, so making another for a
+   * torrent that has one repeats every save and every event. Reads the torrent natively: not for
+   * the UI thread.
+   *
+   * @param th the valid handle of a torrent of this session
+   * @return a download bound to that torrent
+   */
+  public BTDownload downloadOf(TorrentHandle th) {
+    String hash = canonicalInfoHash(th);
+    Set<BTDownload> live = hash != null ? liveDownloads.get(hash) : null;
+    if (live != null) {
+      for (BTDownload dl : live) {
+        if (dl.getTorrentHandle().isValid()) {
+          return dl;
+        }
+      }
+    }
+    return new BTDownload(this, th);
+  }
+
   void untrackDownload(String canonicalHash, BTDownload dl) {
     if (canonicalHash != null) {
       liveDownloads.computeIfPresent(

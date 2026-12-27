@@ -497,9 +497,12 @@ public class TransferManagerEngineTest {
     BittorrentDownload fetching = mock(BittorrentDownload.class);
     ((List<Transfer>) listField("httpDownloads")).add(cloud);
     ((List<BittorrentDownload>) listField("bittorrentDownloadsList")).add(fetching);
+    int listening = downloadsListening();
 
     stopServices(true);
     startServices();
+
+    assertEquals("no torrent is listened to twice", listening, downloadsListening());
 
     assertTrue("the torrent", manager.getTransfers().contains(ui));
     assertNotNull(manager.getBittorrentDownload(torrent.album.infoHashV1().toHex()));
@@ -513,9 +516,13 @@ public class TransferManagerEngineTest {
     torrent.add(null, false);
     awaitTransfer();
 
+    int listening = downloadsListening();
+
     stopServices(false);
     assertTrue(manager.getTransfers().isEmpty());
     startServices();
+
+    assertEquals("no torrent is listened to twice", listening, downloadsListening());
 
     assertEquals(1, manager.getTransfers().size());
     BittorrentDownload again = manager.getBittorrentDownload(torrent.album.infoHashV1().toHex());
@@ -542,6 +549,18 @@ public class TransferManagerEngineTest {
 
     assertNull(manager.getBittorrentDownload(torrent.album.infoHashV1().toHex()));
     assertTrue(manager.getTransfers().isEmpty());
+  }
+
+  /** How many downloads the engine sends alerts to, over all torrents. */
+  private int downloadsListening() throws Exception {
+    java.lang.reflect.Field live =
+        com.frostwire.bittorrent.BTEngine.class.getDeclaredField("liveDownloads");
+    live.setAccessible(true);
+    int count = 0;
+    for (Object downloads : ((java.util.Map<?, ?>) live.get(local.engine)).values()) {
+      count += ((java.util.Set<?>) downloads).size();
+    }
+    return count;
   }
 
   private Object listField(String name) throws Exception {
