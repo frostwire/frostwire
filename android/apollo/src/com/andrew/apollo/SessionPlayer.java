@@ -34,7 +34,10 @@ import java.util.stream.IntStream;
  * <p>An edit that makes the queue too long goes through it as well, before ExoPlayer gets all those
  * songs. Controllers can't edit the playlist of a long queue: they see too little of the queue for
  * their positions to mean the same songs here. The commands are unavailable, and an edit that was
- * already on its way does nothing. Player thread only.
+ * already on its way does nothing. So an app that adds songs in batches loses those it sends after
+ * the queue got too long. Adding at the end would be safe, but Media3 has one command for all
+ * edits: removing and moving would look available too, and do nothing (GitHub #1753). Player thread
+ * only.
  */
 final class SessionPlayer extends ForwardingPlayer {
 
@@ -191,6 +194,9 @@ final class SessionPlayer extends ForwardingPlayer {
       super.seekTo(mediaItemIndex, positionMs);
       return;
     }
+    // The command has only an index. If the playlist moved on after the controller last saw it,
+    // that is another song, and nothing here can tell (GitHub #1753). seen() is right for commands
+    // sent at once.
     final int[] playlist = seen();
     // Media3 makes -1 of some queue ids of legacy controllers; ExoPlayer ignores it too.
     if (mediaItemIndex >= 0 && mediaItemIndex < playlist.length) {

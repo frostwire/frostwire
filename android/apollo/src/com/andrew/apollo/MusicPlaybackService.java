@@ -1365,6 +1365,10 @@ public class MusicPlaybackService extends MediaSessionService {
    * waits for it, at most {@link #QUEUE_CHANGE_TIMEOUT_MS}, so what it reads next shows the change.
    * The main thread must not wait: it gets {@code estimate}, worked out from the queue's snapshot
    * before the change.
+   *
+   * <p>So does a caller that waited in vain, though the change still runs later: a caller must not
+   * take the count as proof that it is done. Screens hear of it by {@link #QUEUE_CHANGED} instead
+   * (GitHub #1753).
    */
   private int changeQueue(IntSupplier change, IntSupplier estimate) {
     if (onPlayerThread()) {

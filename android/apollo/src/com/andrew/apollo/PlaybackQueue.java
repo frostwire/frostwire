@@ -116,7 +116,8 @@ public final class PlaybackQueue {
 
     /**
      * True if both hold the same songs in the same order. Files MediaStore doesn't know all have
-     * the id -1, so their URIs tell them apart (GitHub #1753).
+     * the id -1, so their URIs tell them apart (GitHub #1753): two entries with the same URI play
+     * the same file, so swapping them changes nothing worth telling.
      */
     private boolean hasSongsOf(Snapshot other) {
       if (!Arrays.equals(ids, other.ids)) {
