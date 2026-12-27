@@ -1050,7 +1050,6 @@ public final class FWImageLoader {
       this.uri = uri;
       this.target = Ref.weak(target);
       this.params = params;
-      this.params.callback = null; // avoid infinite recursion
     }
 
     @Override
@@ -1061,6 +1060,7 @@ public final class FWImageLoader {
       LOG.warn("RetryCallback.onError() attempting retry for URI: " + uri, e);
       if (Ref.alive(target) && Ref.alive(loader)) {
         try {
+          params.callback = null; // once: this failing too would try it again, without end
           loader.get().load(uri, target.get(), params);
         } catch (Throwable retryError) {
           LOG.error("Failed to retry image loading for URI: " + uri, retryError);

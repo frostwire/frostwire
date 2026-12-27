@@ -396,6 +396,26 @@ public class FWImageLoaderLoadTest {
   }
 
   @Test
+  public void aSecondImageIsTriedOnceWhenTheFirstFails() throws Exception {
+    noCovers();
+
+    loader.load(
+        FWImageLoader.getArtistArtUri("Ann"),
+        FWImageLoader.getAlbumArtUri(1),
+        null,
+        target,
+        true,
+        android.R.drawable.ic_menu_gallery);
+
+    assertTrue(awaitMain(() -> NoCovers.asked.contains("1")));
+    for (int i = 0; i < 20; i++) {
+      ShadowLooper.idleMainLooper();
+      Thread.sleep(10);
+    }
+    assertEquals(List.of("Ann", "1"), NoCovers.asked);
+  }
+
+  @Test
   public void aLoadWithNeitherAUriNorAResourceFailsLoudlyInDebugBuilds() {
     FWImageLoader.Params p = new FWImageLoader.Params();
     loader.load(-1, target, p);
