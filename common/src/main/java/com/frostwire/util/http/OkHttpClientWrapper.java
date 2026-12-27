@@ -69,7 +69,15 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
   private static final long MAX_BYTES_RESPONSE_BYTES = 32L * 1024 * 1024;
 
   private static final Pattern CONTENT_RANGE_PATTERN =
-      Pattern.compile("^bytes (\\d+)-\\d+/(?:\\d+|\\*)$", Pattern.CASE_INSENSITIVE);
+      Pattern.compile("^bytes (\\d+)-\\d+/(\\d+|\\*)$", Pattern.CASE_INSENSITIVE);
+
+  /**
+   * Bytes asked for at a time from a host that slows down whole-file requests. Telluride's formats
+   * carry the same number as {@code http_chunk_size}.
+   */
+  private static final long PACED_HOST_RANGE_BYTES = 10L * 1024 * 1024;
+
+  private static final int HTTP_RANGE_NOT_SATISFIABLE = 416;
 
   private final ThreadPool pool;
   private final OkHttpClient sharedClient;
@@ -298,17 +306,10 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       String referrer,
       Map<String, String> extraHeaders)
       throws IOException {
-    FileOutputStream fos;
-    BufferedOutputStream bos = null;
-    long rangeStart;
-    if (resume && file.exists()) {
-      fos = new FileOutputStream(file, true);
-      rangeStart = file.length();
-    } else {
-      fos = new FileOutputStream(file, false);
-      rangeStart = -1;
-    }
-    bos = new BufferedOutputStream(fos, 32768); // 32 KiB buffer
+    final boolean append = resume && file.exists();
+    final long rangeStart = append ? file.length() : -1;
+    final FileOutputStream fos = new FileOutputStream(file, append);
+    final BufferedOutputStream bos = new BufferedOutputStream(fos, 32768); // 32 KiB buffer
     OkHttpClient client =
         sharedClient
             .newBuilder()
@@ -318,64 +319,16 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
             .build();
     final Request.Builder builder = prepareRequestBuilder(url, userAgent, referrer, null);
     addCustomHeaders(extraHeaders, builder);
-    addRangeHeader(rangeStart, -1, builder);
-    Response response = null;
-    long totalBytesWritten = 0;
+    final long totalBytesWritten;
     try {
-      response = getSyncResponse(client, builder);
-      LOG.info(
-          "OkHttpClientWrapper::save - HTTP "
-              + response.code()
-              + " "
-              + response.message()
-              + " url="
-              + UrlUtils.logAddress(url));
-      if (!response.isSuccessful()) {
-        if (!resume) {
-          closeQuietly(bos);
-          closeQuietly(fos);
-          file.delete(); // remove the 0-byte file created by FileOutputStream before the request
-        }
-        throw new IOException(
-            "HTTP "
-                + response.code()
-                + " "
-                + response.message()
-                + " url="
-                + UrlUtils.logAddress(url));
-      }
-      if (rangeStart >= 0 && response.code() != HttpURLConnection.HTTP_PARTIAL) {
-        throw new RangeNotSupportedException(
-            "Server ignored bytes range request for " + UrlUtils.logAddress(url));
-      }
-      if (rangeStart >= 0) {
-        long responseRangeStart = contentRangeStart(response.header("Content-Range"));
-        if (responseRangeStart != rangeStart) {
-          throw new HttpRangeOutOfBoundsException(responseRangeStart, rangeStart);
-        }
-      }
-      final Headers headers = response.headers();
-      onHeaders(headers);
-      ResponseBody responseBody = response.body();
-      if (responseBody == null) {
-        throw new IOException("Empty HTTP response body for " + UrlUtils.logAddress(url));
-      }
-      final InputStream in = responseBody.byteStream();
-      byte[] b = new byte[32768]; // 32 KiB buffer
-      int n;
-      while (!canceled && (n = in.read(b, 0, b.length)) != -1) {
-        if (!canceled) {
-          bos.write(b, 0, n);
-          totalBytesWritten += n;
-          onData(b, 0, n);
-        }
-      }
+      long rangeBytes = hasRange(extraHeaders) ? 0 : rangeBytes(url);
+      totalBytesWritten =
+          rangeBytes > 0
+              ? saveInRanges(client, builder, url, file, resume, rangeStart, rangeBytes, bos, fos)
+              : saveAtOnce(client, builder, url, file, resume, rangeStart, bos, fos);
     } finally {
       closeQuietly(bos);
       closeQuietly(fos);
-      if (response != null) {
-        closeQuietly(response.body());
-      }
     }
     LOG.info(
         "OkHttpClientWrapper::save - finished, totalBytesWritten="
@@ -387,6 +340,186 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
     } else {
       onComplete();
     }
+  }
+
+  /**
+   * How many bytes to ask for at a time when saving {@code url}, 0 to ask for the whole file. The
+   * video host of YouTube sends a whole file at about twice the speed it plays at, and a range of
+   * it as fast as the connection allows.
+   */
+  long rangeBytes(String url) {
+    HttpUrl parsed = HttpUrl.parse(url);
+    if (parsed == null) {
+      return 0;
+    }
+    String host = parsed.host();
+    return host.equals("googlevideo.com") || host.endsWith(".googlevideo.com")
+        ? PACED_HOST_RANGE_BYTES
+        : 0;
+  }
+
+  private static boolean hasRange(Map<String, String> headers) {
+    if (headers != null) {
+      for (String name : headers.keySet()) {
+        if ("Range".equalsIgnoreCase(name)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** One request for everything from {@code rangeStart}, or for the whole file when it is -1. */
+  private long saveAtOnce(
+      OkHttpClient client,
+      Request.Builder builder,
+      String url,
+      File file,
+      boolean resume,
+      long rangeStart,
+      BufferedOutputStream bos,
+      FileOutputStream fos)
+      throws IOException {
+    addRangeHeader(rangeStart, -1, builder);
+    try (Response response = getSyncResponse(client, builder)) {
+      logSave(response, url);
+      requireSuccess(response, url, file, resume, bos, fos);
+      if (rangeStart >= 0) {
+        requireRange(response, url, rangeStart);
+      }
+      onHeaders(response.headers());
+      return writeBody(response, url, bos);
+    }
+  }
+
+  /**
+   * Saves the file with one request after another, each for the next {@code rangeBytes}. To the
+   * listener it is one download: it gets the headers of the first response only, whose
+   * Content-Range has the size of the file. A server that does not do ranges gets one request for
+   * the whole file, as {@link #saveAtOnce} makes.
+   */
+  private long saveInRanges(
+      OkHttpClient client,
+      Request.Builder builder,
+      String url,
+      File file,
+      boolean resume,
+      long rangeStart,
+      long rangeBytes,
+      BufferedOutputStream bos,
+      FileOutputStream fos)
+      throws IOException {
+    final long start = Math.max(0, rangeStart);
+    long offset = start;
+    long size = -1;
+    while (!canceled) {
+      final boolean first = offset == start;
+      addRangeHeader(offset, offset + rangeBytes - 1, builder);
+      try (Response response = getSyncResponse(client, builder)) {
+        if (first) {
+          logSave(response, url);
+        }
+        if (response.code() == HTTP_RANGE_NOT_SATISFIABLE) {
+          if (first && rangeStart < 0) {
+            builder.removeHeader("Range");
+            return saveAtOnce(client, builder, url, file, resume, rangeStart, bos, fos);
+          }
+          if (!first && size < 0) {
+            break; // the server never said the size, and the file ended with the last range
+          }
+        }
+        requireSuccess(response, url, file, resume || !first, bos, fos);
+        if (first && rangeStart < 0 && response.code() != HttpURLConnection.HTTP_PARTIAL) {
+          onHeaders(response.headers()); // it ignored the range: this is the whole file
+          return writeBody(response, url, bos);
+        }
+        requireRange(response, url, offset);
+        long total = contentRangeTotal(response.header("Content-Range"));
+        if (first) {
+          size = total;
+          onHeaders(response.headers());
+        } else if (size >= 0 && total >= 0 && total != size) {
+          throw new IOException(
+              "The file changed while downloading, from "
+                  + size
+                  + " to "
+                  + total
+                  + " bytes: "
+                  + UrlUtils.logAddress(url));
+        }
+        long written = writeBody(response, url, bos);
+        offset += written;
+        if (size >= 0 ? offset >= size : written < rangeBytes) {
+          break;
+        }
+        if (written == 0 && !canceled) {
+          throw new IOException("Empty bytes range from " + UrlUtils.logAddress(url));
+        }
+      }
+    }
+    return offset - start;
+  }
+
+  private static void logSave(Response response, String url) {
+    LOG.info(
+        "OkHttpClientWrapper::save - HTTP "
+            + response.code()
+            + " "
+            + response.message()
+            + " url="
+            + UrlUtils.logAddress(url));
+  }
+
+  private static void requireSuccess(
+      Response response,
+      String url,
+      File file,
+      boolean keepFile,
+      BufferedOutputStream bos,
+      FileOutputStream fos)
+      throws IOException {
+    if (response.isSuccessful()) {
+      return;
+    }
+    if (!keepFile) {
+      closeQuietly(bos);
+      closeQuietly(fos);
+      file.delete(); // remove the 0-byte file created by FileOutputStream before the request
+    }
+    throw new IOException(
+        "HTTP " + response.code() + " " + response.message() + " url=" + UrlUtils.logAddress(url));
+  }
+
+  private void requireRange(Response response, String url, long rangeStart) throws IOException {
+    if (response.code() != HttpURLConnection.HTTP_PARTIAL) {
+      throw new RangeNotSupportedException(
+          "Server ignored bytes range request for " + UrlUtils.logAddress(url));
+    }
+    long responseRangeStart = contentRangeStart(response.header("Content-Range"));
+    if (responseRangeStart != rangeStart) {
+      throw new HttpRangeOutOfBoundsException(responseRangeStart, rangeStart);
+    }
+  }
+
+  /** Copies the body to {@code out}, telling the listener, until it ends or is canceled. */
+  private long writeBody(Response response, String url, BufferedOutputStream out)
+      throws IOException {
+    ResponseBody responseBody = response.body();
+    if (responseBody == null) {
+      throw new IOException("Empty HTTP response body for " + UrlUtils.logAddress(url));
+    }
+    final InputStream in = responseBody.byteStream();
+    long written = 0;
+    byte[] b = new byte[32768]; // 32 KiB buffer
+    int n;
+    while (!canceled && (n = in.read(b, 0, b.length)) != -1) {
+      if (!canceled) {
+        out.write(b, 0, n);
+        written += n;
+        onData(b, 0, n);
+      }
+    }
+    return written;
   }
 
   private void onHeaders(Headers headers) {
@@ -506,7 +639,16 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
     builderRef.header("Range", sb.toString());
   }
 
-  private long contentRangeStart(String contentRange) {
+  private static long contentRangeStart(String contentRange) {
+    return contentRangeNumber(contentRange, 1);
+  }
+
+  /** The size of the whole file, or -1 when the server does not say it. */
+  private static long contentRangeTotal(String contentRange) {
+    return contentRangeNumber(contentRange, 2);
+  }
+
+  private static long contentRangeNumber(String contentRange, int group) {
     if (contentRange == null) {
       return -1;
     }
@@ -515,7 +657,7 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       return -1;
     }
     try {
-      return Long.parseLong(matcher.group(1));
+      return Long.parseLong(matcher.group(group));
     } catch (NumberFormatException ignored) {
       return -1;
     }
