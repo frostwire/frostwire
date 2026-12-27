@@ -64,9 +64,11 @@ import org.junit.jupiter.api.io.TempDir;
 class JdkWarmUpTest {
 
   @Test
-  void macLabelsShapeBothFacesBeforeTheFirstComplexTabLabel() throws Exception {
+  void macLabelsShapeAllTabLabelFacesBeforeTheFirstComplexTabLabel() throws Exception {
     String source = warmUpSource().replaceAll("\\s+", "");
-    int warm = source.indexOf("if(OSUtils.isMacOSX()){warmUpLabelCascades(label,bold);");
+    int warm =
+        source.indexOf(
+            "if(OSUtils.isMacOSX()){warmUpLabelCascades(label,bold,PlatformFonts.TRANSFER_DETAIL_LINK);");
     assertTrue(warm >= 0 && warm < source.indexOf("awaitSplashShown(SPLASH_SHOWN"));
     List<Integer> shaped = new ArrayList<>();
     class LabelFont extends Font {
@@ -85,8 +87,9 @@ class JdkWarmUpTest {
         return super.layoutGlyphVector(context, text, start, limit, flags);
       }
     }
-    JdkWarmUp.warmUpLabelCascades(new LabelFont(Font.PLAIN), new LabelFont(Font.BOLD));
-    assertEquals(List.of(Font.PLAIN, Font.BOLD), shaped);
+    JdkWarmUp.warmUpLabelCascades(
+        new LabelFont(Font.PLAIN), new LabelFont(Font.BOLD), new LabelFont(Font.PLAIN));
+    assertEquals(List.of(Font.PLAIN, Font.BOLD, Font.PLAIN), shaped);
   }
 
   @Test

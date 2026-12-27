@@ -1092,7 +1092,7 @@ public final class JdkWarmUp {
         rasterizeGlyphs(label, desktopHints);
         rasterizeGlyphs(bold, desktopHints);
         if (OSUtils.isMacOSX()) {
-          warmUpLabelCascades(label, bold);
+          warmUpLabelCascades(label, bold, PlatformFonts.TRANSFER_DETAIL_LINK);
         }
       }
     } catch (Throwable t) {
@@ -1696,10 +1696,10 @@ public final class JdkWarmUp {
    * Swing sizes a label with complex text. Shape one letter per face to make GlyphLayout request
    * that list here, without scanning fallback scripts before the splash (Icebase #05535dd5c647).
    */
-  static void warmUpLabelCascades(Font label, Font bold) {
+  static void warmUpLabelCascades(Font... fonts) {
     FontRenderContext context = new FontRenderContext(null, true, true);
     char[] sample = {'A'};
-    for (Font font : List.of(label, bold)) {
+    for (Font font : fonts) {
       font.layoutGlyphVector(context, sample, 0, sample.length, Font.LAYOUT_LEFT_TO_RIGHT);
     }
   }
