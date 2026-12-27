@@ -420,12 +420,9 @@ public final class SearchResultMediator
     for (int i = 0; i < rows.length; i++) {
       SearchResultDataLine line = lines[i];
       int row = DATA_MODEL.getRow(line);
-      if (row != -1) {
-        TABLE.addRowSelectionInterval(row, row);
-        if (inView != null && inView.contains(line)) {
-          TABLE.ensureRowVisible(row);
-          inView = null;
-        }
+      if (selectRowIfPresent(row) && inView != null && inView.contains(line)) {
+        TABLE.ensureRowVisible(row);
+        inView = null;
       }
     }
     // update the tab count.
