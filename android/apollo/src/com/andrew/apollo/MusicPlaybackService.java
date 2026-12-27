@@ -2144,20 +2144,35 @@ public class MusicPlaybackService extends MediaSessionService {
 
   /**
    * Removes the queue entry at {@code position} if it still is {@code id}, only that one: the queue
-   * may have changed since a screen showed it. Waits as {@link #removeTracks(int, int)} does.
+   * may have changed since a screen showed it. If it is not, listeners hear {@link #QUEUE_CHANGED},
+   * so the screen shows the queue as it is. Waits as {@link #removeTracks(int, int)} does.
    *
    * @return how many entries were removed, 0 or 1
    */
   public int removeQueueItem(final int position, final long id) {
     return changeQueue(
         () ->
-            queueSnapshot().idAt(position) == id
+            isStillAt(position, id)
                 ? removeFromQueue(queue -> queue.removeRange(position, position))
                 : 0,
         () ->
             queueSnapshot().idAt(position) == id
                 ? queueSnapshot().countRange(position, position)
                 : 0);
+  }
+
+  /**
+   * On the player thread, before a change a screen asked for: whether the queue entry at {@code
+   * position} still is {@code id}. If not, tells the screens that they show an old queue.
+   */
+  private boolean isStillAt(int position, long id) {
+    final PlaybackQueue.Snapshot queue = queueSnapshot();
+    if (position >= 0 && position < queue.size() && queue.idAt(position) == id) {
+      return true;
+    }
+    LOG.info("isStillAt() refused a change to queue position " + position + ", another song now");
+    notifyChange(QUEUE_CHANGED);
+    return false;
   }
 
   /**
@@ -2616,16 +2631,17 @@ public class MusicPlaybackService extends MediaSessionService {
 
   /**
    * Moves an item in the queue from one position to another; the playing song keeps playing. Posted
-   * to the player thread.
+   * to the player thread, which checks the item as {@link #removeQueueItem} does.
    *
    * @param from The position the item is currently at
    * @param to The position the item is being moved to
+   * @param id The item's audio id in {@link #getQueue()}
    */
-  public void moveQueueItem(final int from, final int to) {
+  public void moveQueueItem(final int from, final int to, final long id) {
     runOnPlayerThread(
         () -> {
           final PlaybackQueue queue = mQueue;
-          if (queue != null) {
+          if (queue != null && isStillAt(from, id)) {
             queue.move(from, to);
           }
         });
@@ -2698,15 +2714,17 @@ public class MusicPlaybackService extends MediaSessionService {
   }
 
   /**
-   * Plays the song at {@code index} in the queue from its start. Posted to the player thread.
+   * Plays the song at {@code index} in the queue from its start. Posted to the player thread, which
+   * checks the song as {@link #removeQueueItem} does.
    *
    * @param index The position to place the track
+   * @param id The song's audio id in {@link #getQueue()}
    */
-  public void setQueuePosition(final int index) {
+  public void setQueuePosition(final int index, final long id) {
     runOnPlayerThread(
         () -> {
           final PlaybackQueue queue = mQueue;
-          if (queue != null) {
+          if (queue != null && isStillAt(index, id)) {
             queue.seekTo(index);
             play();
           }

@@ -80,8 +80,8 @@ public class MusicUtilsServiceDelegatesTest {
     MusicUtils.cycleShuffle();
     MusicUtils.toggleFavorite();
     MusicUtils.seek(10);
-    MusicUtils.setQueuePosition(1);
-    MusicUtils.moveQueueItem(0, 1);
+    MusicUtils.setQueuePosition(1, 20);
+    MusicUtils.moveQueueItem(0, 1, 10);
     MusicUtils.clearQueue();
     MusicUtils.refresh();
   }
@@ -98,10 +98,10 @@ public class MusicUtilsServiceDelegatesTest {
     assertArrayEquals(new long[] {10, 20, 30}, MusicUtils.getQueue());
     assertEquals(20, MusicUtils.getCurrentAudioId());
     assertEquals(1, fixture.service.getQueuePosition());
-    MusicUtils.setQueuePosition(2);
+    MusicUtils.setQueuePosition(2, 30);
     idle();
     assertEquals(30, MusicUtils.getCurrentAudioId());
-    MusicUtils.moveQueueItem(2, 0);
+    MusicUtils.moveQueueItem(2, 0, 30);
     idle();
     assertArrayEquals(new long[] {30, 10, 20}, MusicUtils.getQueue());
     assertEquals(1, MusicUtils.removeTrack(10));

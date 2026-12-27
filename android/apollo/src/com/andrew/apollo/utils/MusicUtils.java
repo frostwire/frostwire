@@ -2483,16 +2483,18 @@ public final class MusicUtils {
   }
 
   /**
-   * Moves a song within the play queue, for example after a drag and drop in the queue screen.
+   * Moves the queue entry at {@code from} to {@code to}, if it still is {@code id}. Does nothing
+   * when the service is not running.
    *
-   * @param from 0-based index the song is at
-   * @param to 0-based index it moves to
+   * @param from 0-based index in the queue
+   * @param to the index it gets
+   * @param id its id in {@link #getQueue()}
    */
-  public static void moveQueueItem(final int from, final int to) {
+  public static void moveQueueItem(final int from, final int to, final long id) {
     try {
       MusicPlaybackService svc = getService();
       if (svc != null) {
-        svc.moveQueueItem(from, to);
+        svc.moveQueueItem(from, to, id);
       }
     } catch (final Throwable ignored) {
     }
@@ -2805,12 +2807,13 @@ public final class MusicUtils {
    * nothing when the service is not running.
    *
    * @param position 0-based index in the queue
+   * @param id the song's id in {@link #getQueue()}; if another one is there now, nothing plays
    */
-  public static void setQueuePosition(final int position) {
+  public static void setQueuePosition(final int position, final long id) {
     MusicPlaybackService svc = getService();
     if (svc != null) {
       try {
-        svc.setQueuePosition(position);
+        svc.setQueuePosition(position, id);
       } catch (final Throwable ignored) {
       }
     }

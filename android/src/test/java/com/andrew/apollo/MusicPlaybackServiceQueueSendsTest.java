@@ -231,7 +231,7 @@ public class MusicPlaybackServiceQueueSendsTest {
           }
         });
 
-    service.setQueuePosition(70);
+    service.setQueuePosition(70, service.getQueue()[70]);
     settle();
 
     assertEquals(List.of(), sends);

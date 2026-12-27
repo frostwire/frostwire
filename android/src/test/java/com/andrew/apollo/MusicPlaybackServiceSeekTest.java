@@ -96,7 +96,7 @@ public class MusicPlaybackServiceSeekTest {
   public void aSeekRightAfterPickingASongIsKept() throws Exception {
     final Player player = service.getSessions().get(0).getPlayer();
     service.open(new long[] {1, 2, 3, 4}, 0);
-    service.setQueuePosition(2);
+    service.setQueuePosition(2, 3);
     // Media3 lets controllers seek only when it knows that the song can be seeked.
     assertFalse(player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM));
     service.seek(28_500);

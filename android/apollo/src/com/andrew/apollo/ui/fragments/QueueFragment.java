@@ -184,7 +184,7 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     // When selecting a track from the queue, just jump there instead of
     // reloading the queue. This is both faster, and prevents accidentally
     // dropping out of party shuffle.
-    MusicUtils.setQueuePosition(position);
+    MusicUtils.setQueuePosition(position, id);
     notifyAdapterDataSetChanged();
   }
 
@@ -245,7 +245,7 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
       int adjustedTo = (to >= count) ? count - 1 : to;
       mAdapter.insert(mItem, adjustedTo);
       mAdapter.notifyDataSetChanged();
-      MusicUtils.moveQueueItem(from, adjustedTo);
+      MusicUtils.moveQueueItem(from, adjustedTo, mItem.mSongId);
     } catch (Throwable ignored) {
     }
   }

@@ -114,7 +114,7 @@ public class QueueFragmentTest {
 
     queue.onItemClick(null, null, 2, 3);
 
-    assertTrue(calls.toString(), calls.contains("setQueuePosition[2]"));
+    assertTrue(calls.toString(), calls.contains("setQueuePosition[2 3]"));
   }
 
   @Test
@@ -237,7 +237,7 @@ public class QueueFragmentTest {
 
     queue.drop(0, 2);
 
-    assertTrue(calls.toString(), calls.contains("moveQueueItem[0 2]"));
+    assertTrue(calls.toString(), calls.contains("moveQueueItem[0 2 1]"));
     assertEquals("Song 1", queue.getAdapter().getItem(2).mSongName);
   }
 
@@ -247,7 +247,7 @@ public class QueueFragmentTest {
 
     queue.drop(0, 10);
 
-    assertTrue(calls.toString(), calls.contains("moveQueueItem[0 2]"));
+    assertTrue(calls.toString(), calls.contains("moveQueueItem[0 2 1]"));
   }
 
   @Test

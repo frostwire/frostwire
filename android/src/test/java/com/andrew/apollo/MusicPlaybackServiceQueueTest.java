@@ -200,7 +200,7 @@ public class MusicPlaybackServiceQueueTest {
   public void movingASongKeepsThePlayingSongPlaying() {
     service.open(new long[] {1, 2, 3, 4}, 1);
 
-    service.moveQueueItem(1, 3);
+    service.moveQueueItem(1, 3, 2);
 
     assertArrayEquals(new long[] {1, 3, 4, 2}, service.getQueue());
     assertPlaying(2, 3);
@@ -346,6 +346,42 @@ public class MusicPlaybackServiceQueueTest {
     assertArrayEquals(new long[] {1, 2, 3}, service.getQueue());
   }
 
+  /**
+   * Another app added song 9 before the row the user touched, and the screen didn't show it yet.
+   */
+  @Test
+  public void aTapDropOrSwipeOnAnOldRowIsRefusedAndReloadsTheScreen() {
+    service.open(new long[] {1, 2, 3}, 0);
+    service.pause();
+    player.addMediaItem(1, PlaybackQueue.mediaItemOf(9));
+    List<Runnable> old =
+        List.of(
+            () -> service.setQueuePosition(2, 3),
+            () -> service.setQueuePosition(7, 3),
+            () -> service.moveQueueItem(1, 0, 2),
+            () -> service.moveQueueItem(7, 0, 3),
+            () -> service.removeQueueItem(1, 2),
+            () -> service.setQueuePosition(7, -1));
+    for (int i = 0; i < old.size(); i++) {
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+      long queueChanges = broadcasts(MusicPlaybackService.QUEUE_CHANGED);
+
+      old.get(i).run();
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+      assertArrayEquals("" + i, new long[] {1, 9, 2, 3}, service.getQueue());
+      assertPlaying(1, 0);
+      assertFalse("" + i, service.isPlaying());
+      assertEquals("" + i, 1, broadcasts(MusicPlaybackService.QUEUE_CHANGED) - queueChanges);
+    }
+
+    service.setQueuePosition(3, 3);
+    service.moveQueueItem(1, 0, 9);
+    assertArrayEquals(new long[] {9, 1, 2, 3}, service.getQueue());
+    assertPlaying(3, 3);
+    assertTrue(service.isPlaying());
+  }
+
   @Test
   public void theSnapshotOtherThreadsReadMatchesThePlayerAfterEachChange() throws Exception {
     usePlayerThread();
@@ -354,11 +390,11 @@ public class MusicPlaybackServiceQueueTest {
             () -> service.open(new long[] {1, 2, 3, 4, 5}, 1),
             () -> service.enqueue(new long[] {6}, MusicPlaybackService.NEXT),
             () -> service.enqueue(new long[] {7}, MusicPlaybackService.LAST),
-            () -> service.moveQueueItem(0, 5),
+            () -> service.moveQueueItem(0, 5, 1),
             () -> service.enableShuffle(true),
             service::gotoNext,
             service::gotoPrev,
-            () -> service.setQueuePosition(4),
+            () -> service.setQueuePosition(4, 5),
             () -> service.removeTrack(3),
             () -> service.removeTracks(0, 1),
             () -> service.enableShuffle(false),
@@ -464,7 +500,7 @@ public class MusicPlaybackServiceQueueTest {
     assertEquals(2_500, restarted.getQueuePosition());
     assertEquals(PlaybackQueue.WINDOW_REACH + 1 + 248, restartedPlayer.getMediaItemCount());
 
-    restarted.setQueuePosition(2_748);
+    restarted.setQueuePosition(2_748, restarted.getQueue()[2_748]);
     assertEquals(2 * PlaybackQueue.WINDOW_REACH + 1, restartedPlayer.getMediaItemCount());
     restarted.gotoNext();
     assertEquals(0, restarted.getQueuePosition());
