@@ -10,6 +10,7 @@ import android.provider.MediaStore;
 import android.provider.MediaStore.Audio.AudioColumns;
 import android.text.TextUtils;
 import androidx.media3.common.MediaItem;
+import com.andrew.apollo.PlaybackQueue;
 import com.andrew.apollo.utils.MusicUtils;
 import com.frostwire.android.R;
 import java.util.Arrays;
@@ -40,6 +41,9 @@ public class NowPlayingCursor extends AbstractCursor {
       };
 
   private final Context mContext;
+
+  /** The queue the rows are of: ids and titles come from the same moment (GitHub #1753). */
+  private PlaybackQueue.Snapshot mQueue;
 
   private long[] mNowPlaying;
 
@@ -201,7 +205,8 @@ public class NowPlayingCursor extends AbstractCursor {
     mRow = null;
     mMissing = new MatrixCursor(PROJECTION);
     mMissingRows = new HashMap<>();
-    mNowPlaying = MusicUtils.getQueue();
+    mQueue = MusicUtils.getQueueSnapshot();
+    mNowPlaying = mQueue.ids();
     mSize = mNowPlaying.length;
     if (mSize == 0) {
       return;
@@ -281,10 +286,8 @@ public class NowPlayingCursor extends AbstractCursor {
     if (missing.length == 0) {
       return;
     }
-    // If the queue changes meanwhile, a title can be wrong until the screen hears of that change.
-    final Map<Integer, MediaItem> items = MusicUtils.getQueueItems(missing);
     for (int position : missing) {
-      final MediaItem item = items.get(position);
+      final MediaItem item = mQueue.itemAt(position);
       final CharSequence artist = item != null ? item.mediaMetadata.artist : null;
       mMissingRows.put(position, mMissing.getCount());
       mMissing.addRow(new Object[] {mNowPlaying[position], titleOf(item), artist, null, 0L});

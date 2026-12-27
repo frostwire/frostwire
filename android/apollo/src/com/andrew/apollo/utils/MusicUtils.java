@@ -55,8 +55,8 @@ import androidx.annotation.RequiresApi;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.loader.content.CursorLoader;
-import androidx.media3.common.MediaItem;
 import com.andrew.apollo.MusicPlaybackService;
+import com.andrew.apollo.PlaybackQueue;
 import com.andrew.apollo.loaders.FavoritesLoader;
 import com.andrew.apollo.loaders.LastAddedLoader;
 import com.andrew.apollo.loaders.PlaylistLoader;
@@ -972,18 +972,18 @@ public final class MusicUtils {
   }
 
   /**
-   * The MediaItems at these queue positions, by position; see {@link
-   * MusicPlaybackService#getQueueItems}. None on the main thread.
+   * The queue as it is now: unlike {@link #getQueue()}, with the MediaItems of its songs. Empty
+   * when the service is not running.
    */
-  public static Map<Integer, MediaItem> getQueueItems(final int[] positions) {
+  public static PlaybackQueue.Snapshot getQueueSnapshot() {
     try {
       MusicPlaybackService svc = getService();
       if (svc != null) {
-        return svc.getQueueItems(positions);
+        return svc.queueSnapshot();
       }
     } catch (final Throwable ignored) {
     }
-    return new HashMap<>();
+    return PlaybackQueue.Snapshot.EMPTY;
   }
 
   /**

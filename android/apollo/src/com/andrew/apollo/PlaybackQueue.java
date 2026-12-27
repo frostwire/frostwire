@@ -44,7 +44,7 @@ import java.util.function.Supplier;
  * for ExoPlayer itself. After every change that thread publishes an immutable {@link Snapshot},
  * which {@link #snapshot()} returns to any thread without locking: one writer, immutable reads.
  */
-final class PlaybackQueue {
+public final class PlaybackQueue {
 
   /** Told on the player thread, once per change, after the snapshot shows it. */
   interface Listener {
@@ -56,8 +56,9 @@ final class PlaybackQueue {
   }
 
   /** What the queue holds, as of the last change. Immutable, so any thread may read it. */
-  static final class Snapshot {
-    static final Snapshot EMPTY = new Snapshot(new long[0], null, C.INDEX_UNSET, null);
+  public static final class Snapshot {
+    /** No songs. */
+    public static final Snapshot EMPTY = new Snapshot(new long[0], null, C.INDEX_UNSET, null);
 
     private final long[] ids;
     @Nullable private final MediaItem[] items;
@@ -72,7 +73,7 @@ final class PlaybackQueue {
     }
 
     /** The queue's audio ids, in queue order (a copy). */
-    long[] ids() {
+    public long[] ids() {
       return ids.clone();
     }
 
@@ -109,7 +110,7 @@ final class PlaybackQueue {
      * the song's audio id is all that is kept.
      */
     @Nullable
-    MediaItem itemAt(int position) {
+    public MediaItem itemAt(int position) {
       return items != null && position >= 0 && position < items.length ? items[position] : null;
     }
 
@@ -249,18 +250,6 @@ final class PlaybackQueue {
   @Nullable
   Uri currentUri() {
     return currentUri;
-  }
-
-  /**
-   * The MediaItem at queue position {@code index}. Null when there is none, or when the queue is
-   * windowed and the song's audio id is all that is kept.
-   */
-  @Nullable
-  MediaItem itemAt(int index) {
-    if (index < 0 || index >= size()) {
-      return null;
-    }
-    return window != null ? window.fileAt(index) : player.getMediaItemAt(index);
   }
 
   /** The player for the MediaSession: controllers move through the whole queue with it. */

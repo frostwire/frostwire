@@ -205,6 +205,32 @@ public class SearchAndQueueLoadersTest {
         ((NowPlayingCursor) QueueLoader.makeQueueCursor(context)).idsInMediaStore());
   }
 
+  /** GitHub #1753: the ids were read first and the titles after MediaStore's answer. */
+  @Test
+  public void everyRowHasItsOwnTitleWhenTheQueueChangesWhileItLoads() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    fixture.service.open(new long[] {3}, 0);
+    fixture.player.addMediaItem(file("a", "file:///music/a.mp3", "Tape A"));
+    fixture.player.addMediaItem(file("b", "file:///music/b.mp3", "Tape B"));
+    shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery =
+        (u, p, s, a, o) -> {
+          if (fixture.player.getMediaItemCount() == 3) {
+            fixture.player.moveMediaItem(1, 2); // a watch or a car, meanwhile
+          }
+          return songsInSelection(p, s, 3);
+        };
+
+    assertEquals(List.of("t3", "Tape A", "Tape B"), titles());
+    assertEquals("the next load", List.of("t3", "Tape B", "Tape A"), titles());
+  }
+
+  private List<String> titles() {
+    return new QueueLoader(context)
+        .loadInBackground().stream().map(song -> song.mSongName).collect(Collectors.toList());
+  }
+
   @Test
   public void aMediaStoreThatDoesNotAnswerShowsNothingAndLeavesTheQueueAlone() throws Exception {
     fixture = ApolloServiceFixture.start();

@@ -1386,8 +1386,8 @@ public class MusicPlaybackService extends MediaSessionService {
     return expected;
   }
 
-  /** What the queue holds now; any thread. */
-  private PlaybackQueue.Snapshot queueSnapshot() {
+  /** What the queue holds now, its songs and what other apps say of them; any thread. */
+  public PlaybackQueue.Snapshot queueSnapshot() {
     final PlaybackQueue queue = mQueue;
     return queue != null ? queue.snapshot() : PlaybackQueue.Snapshot.EMPTY;
   }
@@ -2232,42 +2232,6 @@ public class MusicPlaybackService extends MediaSessionService {
     LOG.info("isStillAt() refused a change to queue position " + position + ", another song now");
     notifyChange(QUEUE_CHANGED);
     return false;
-  }
-
-  /**
-   * The MediaItems at these queue positions, by position, for what the app that queued them says of
-   * them; a position is left out when only the song's id is kept. Waits for the player thread; the
-   * main thread must not, and gets none.
-   */
-  public Map<Integer, MediaItem> getQueueItems(final int[] positions) {
-    final FutureTask<Map<Integer, MediaItem>> items =
-        new FutureTask<>(
-            () -> {
-              final Map<Integer, MediaItem> found = new HashMap<>();
-              final PlaybackQueue queue = mQueue;
-              for (int position : positions) {
-                final MediaItem item = queue != null ? queue.itemAt(position) : null;
-                if (item != null) {
-                  found.put(position, item);
-                }
-              }
-              return found;
-            });
-    if (onPlayerThread()) {
-      items.run();
-    } else if (SystemUtils.isUIThread()) {
-      return new HashMap<>();
-    } else {
-      safePost(items);
-    }
-    try {
-      return items.get(QUEUE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    } catch (ExecutionException | TimeoutException e) {
-      LOG.warn("getQueueItems() did not finish on the player thread: " + e);
-    }
-    return new HashMap<>();
   }
 
   /**

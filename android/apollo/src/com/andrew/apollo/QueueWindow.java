@@ -155,12 +155,6 @@ final class QueueWindow {
     return file != null ? PlaybackQueue.audioIdOf(file) : id;
   }
 
-  /** The kept MediaItem at queue position {@code index}, or null for one made from its audio id. */
-  @Nullable
-  MediaItem fileAt(int index) {
-    return files.get(ids[index]);
-  }
-
   int size() {
     return ids.length;
   }
