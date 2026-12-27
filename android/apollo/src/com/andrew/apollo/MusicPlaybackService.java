@@ -1391,7 +1391,7 @@ public class MusicPlaybackService extends MediaSessionService {
    * which must be {@code exoPlayer}'s application thread.
    */
   void attachPlayer(ExoPlayer exoPlayer) {
-    mPlayer = new MultiPlayer(exoPlayer);
+    mPlayer = new MultiPlayer(exoPlayer, this);
     final PlaybackQueue queue =
         new PlaybackQueue(
             exoPlayer,
@@ -2858,9 +2858,12 @@ public class MusicPlaybackService extends MediaSessionService {
       return exoPlayer;
     }
 
+    private final MusicPlaybackService mOwner;
+
     /** On {@code exoPlayer}'s application thread. */
-    MultiPlayer(ExoPlayer exoPlayer) {
+    MultiPlayer(ExoPlayer exoPlayer, MusicPlaybackService owner) {
       mExoPlayer = exoPlayer;
+      mOwner = owner;
       mAudioSessionId = exoPlayer.getAudioSessionId();
       exoPlayer.addListener(
           new Player.Listener() {
@@ -2868,7 +2871,7 @@ public class MusicPlaybackService extends MediaSessionService {
             public void onPlaybackStateChanged(int state) {
               LOG.info("MultiPlayer: onPlaybackStateChanged state=" + state);
               mIdle = state == Player.STATE_IDLE;
-              final MusicPlaybackService service = MusicPlaybackService.getInstance();
+              final MusicPlaybackService service = liveOwner();
               if (state == Player.STATE_ENDED) {
                 LOG.info("MultiPlayer: onPlaybackStateChanged STATE_ENDED — the queue finished");
                 mCachedIsPlaying = false;
@@ -2887,7 +2890,7 @@ public class MusicPlaybackService extends MediaSessionService {
 
             @Override
             public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
-              syncPlaying(MusicPlaybackService.getInstance());
+              syncPlaying(liveOwner());
             }
 
             @Override
@@ -2929,7 +2932,7 @@ public class MusicPlaybackService extends MediaSessionService {
                 removeCallbacks(mPositionPoller);
                 post(mPositionPoller);
               }
-              MusicPlaybackService svc = MusicPlaybackService.getInstance();
+              MusicPlaybackService svc = liveOwner();
               if (svc != null) {
                 svc.notifyChange(PLAYSTATE_CHANGED);
                 if (isPlaying) {
@@ -2958,12 +2961,21 @@ public class MusicPlaybackService extends MediaSessionService {
               LOG.error("MultiPlayer: onPlayerError: " + error.getMessage(), error);
               mCachedIsPlaying = false;
               final Handler handler = MusicPlaybackService.mPlayerHandler;
-              if (handler != null) {
+              if (handler != null && liveOwner() != null) {
                 handler.removeCallbacks(mPositionPoller);
                 handler.sendMessageDelayed(handler.obtainMessage(SERVER_DIED), 2000);
               }
             }
           });
+    }
+
+    /**
+     * The service this player is for, or null once it is destroyed: until its release runs, the
+     * player still calls its listener, and by then another service may be running.
+     */
+    @Nullable
+    private MusicPlaybackService liveOwner() {
+      return mOwner.mDestroyed ? null : mOwner;
     }
 
     /**
@@ -2980,7 +2992,7 @@ public class MusicPlaybackService extends MediaSessionService {
     }
 
     private void modesChanged() {
-      final MusicPlaybackService service = MusicPlaybackService.getInstance();
+      final MusicPlaybackService service = liveOwner();
       if (service != null) {
         service.modesChangedByPlayer(
             mExoPlayer.getShuffleModeEnabled(),

@@ -10,7 +10,9 @@ package com.andrew.apollo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -24,6 +26,7 @@ import android.os.Looper;
 import android.os.Message;
 import androidx.datastore.core.DataStore;
 import androidx.datastore.preferences.core.Preferences;
+import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 import com.frostwire.android.core.DataStoreManager;
@@ -310,6 +313,51 @@ public class MusicPlaybackServiceLifecycleTest {
     }
   }
 
+  /** The old player still speaks after its service is destroyed, until it is released. */
+  @Test
+  public void aDestroyedServicesPlayerDoesNotChangeTheNextService() throws Exception {
+    HandlerThread playerThread = usePlayerThread();
+    try {
+      StartingService old = Robolectric.buildService(StartingService.class).create().get();
+      old.handleCommandIntent(new Intent());
+      finish(playerThread);
+      ExoPlayer oldPlayer = old.exoPlayer;
+      CountDownLatch replaced = new CountDownLatch(1);
+      new Handler(playerThread.getLooper())
+          .post(
+              () -> {
+                await(replaced);
+                oldPlayer.setShuffleModeEnabled(true);
+                oldPlayer.setRepeatMode(Player.REPEAT_MODE_ALL);
+                oldPlayer.setPlayWhenReady(true);
+              });
+
+      old.onDestroy();
+      StartingService next = Robolectric.buildService(StartingService.class).create().get();
+      assertSame(next, MusicPlaybackService.getInstance());
+      int repeatMode = next.getRepeatMode();
+      replaced.countDown();
+      finish(playerThread);
+
+      assertFalse("playing", next.isPlaying());
+      assertFalse("shuffling", next.isShuffleEnabled());
+      assertEquals(repeatMode, next.getRepeatMode());
+      assertReleased("old", old);
+
+      next.handleCommandIntent(new Intent());
+      finish(playerThread);
+      assertNotNull("the next one starts", next.mMediaSession);
+      assertNotSame(oldPlayer, next.exoPlayer);
+      assertFalse(isReleased(next.exoPlayer));
+      assertFalse(next.isPlaying());
+      next.onDestroy();
+      finish(playerThread);
+      assertReleased("next", next);
+    } finally {
+      playerThread.quitSafely();
+    }
+  }
+
   private static HandlerThread usePlayerThread() throws Exception {
     HandlerThread thread = new HandlerThread("test player");
     thread.start();
@@ -346,18 +394,22 @@ public class MusicPlaybackServiceLifecycleTest {
     }
   }
 
-  private static void assertReleased(String step, StartingService service) throws Exception {
-    assertNotNull(step, service.exoPlayer);
+  private static boolean isReleased(ExoPlayer player) {
     AtomicBoolean released = new AtomicBoolean();
     CountDownLatch asked = new CountDownLatch(1);
-    new Handler(service.exoPlayer.getApplicationLooper())
+    new Handler(player.getApplicationLooper())
         .post(
             () -> {
-              released.set(service.exoPlayer.isReleased());
+              released.set(player.isReleased());
               asked.countDown();
             });
     await(asked);
-    assertTrue(step + ": the player is released", released.get());
+    return released.get();
+  }
+
+  private static void assertReleased(String step, StartingService service) throws Exception {
+    assertNotNull(step, service.exoPlayer);
+    assertTrue(step + ": the player is released", isReleased(service.exoPlayer));
     assertNull(step, playerOf(service));
     assertNull(step, service.mMediaSession);
     ExoPlayer other = new ExoPlayer.Builder(service).build();
