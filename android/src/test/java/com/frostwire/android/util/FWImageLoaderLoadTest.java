@@ -34,6 +34,7 @@ import android.provider.MediaStore;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import androidx.test.core.app.ApplicationProvider;
+import com.andrew.apollo.cache.ImageFetcher;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -323,6 +324,50 @@ public class FWImageLoaderLoadTest {
     awaitFallbacks();
 
     assertFalse("album 1's cover on album 2", showsCoverFile());
+  }
+
+  /** The row now shows a song without an artist, or none: it gets no picture from the loader. */
+  @Test
+  public void aCoverFoundLateDoesNotGoOnARowWithoutAPicture() throws Exception {
+    noCovers();
+    ImageFetcher fetcher = ImageFetcher.getInstance(context);
+    String song = songWithCoverFile("one.mp3");
+    List<Runnable> noPicture =
+        List.of(
+            () -> fetcher.loadArtistImage(null, target), () -> fetcher.loadCurrentArtwork(target));
+
+    for (Runnable show : noPicture) {
+      NoCovers.asked.clear();
+      CountDownLatch hold = holdFallbacks();
+      try {
+        loader.load(
+            FWImageLoader.getAlbumArtUri(1), target, android.R.drawable.ic_menu_gallery, song);
+        assertTrue(failed("1"));
+        show.run();
+      } finally {
+        hold.countDown();
+      }
+      awaitFallbacks();
+      assertFalse(showsCoverFile());
+    }
+  }
+
+  @Test
+  public void aLoadThatHasNotStartedDoesNotReplaceTheRowsNoPicture() throws Exception {
+    noCovers();
+
+    loader.load(
+        FWImageLoader.getAlbumArtUri(1),
+        target,
+        android.R.drawable.ic_menu_gallery,
+        songWithCoverFile("one.mp3"));
+    ImageFetcher.getInstance(context).loadArtistImage(null, target);
+    for (int i = 0; i < 20; i++) {
+      ShadowLooper.idleMainLooper();
+      Thread.sleep(10);
+    }
+
+    assertEquals(List.of(), NoCovers.asked);
   }
 
   /** Songs MediaStore doesn't know all have the album -1: only their files tell them apart. */

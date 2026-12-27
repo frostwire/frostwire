@@ -37,6 +37,7 @@ import coil3.request.ErrorResult;
 import coil3.request.ImageRequest;
 import coil3.request.SuccessResult;
 import coil3.target.ImageViewTarget;
+import coil3.util.CoilUtils;
 import coil3.util.DebugLogger;
 import com.frostwire.android.BuildConfig;
 import com.frostwire.android.gui.MainApplication;
@@ -516,6 +517,20 @@ public final class FWImageLoader {
     }
   }
 
+  /**
+   * Drops what a view was asked to show, loading or still to be found, for a caller that puts its
+   * own image or none on it. Without this the older image could replace it.
+   *
+   * @param target the view; call on the main thread
+   */
+  public static void cancel(ImageView target) {
+    synchronized (pendingRequests) {
+      pendingRequests.remove(target);
+      wantedImages.remove(target);
+    }
+    CoilUtils.dispose(target);
+  }
+
   /** Songs MediaStore doesn't know share one album URI; the file their cover is in differs. */
   private static String requestKey(int resourceId, Uri uri, Params p) {
     final String key = uri != null ? uri.toString() : String.valueOf(resourceId);
@@ -589,6 +604,9 @@ public final class FWImageLoader {
               }
 
               ImageView target = targetRef.get();
+              if (!isStillWanted(target, requestKey(resourceId, uri, p))) {
+                return; // a newer request, or cancel(), came first
+              }
               Context context = target.getContext();
 
               // Build Coil request
