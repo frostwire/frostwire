@@ -38,6 +38,7 @@ import com.andrew.apollo.cache.ImageFetcher;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +53,7 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -233,6 +235,7 @@ public class FWImageLoaderLoadTest {
         .get()
         .setContentView(target, new ViewGroup.LayoutParams(8, 8));
     NoCovers.asked.clear();
+    NoCovers.answer = new CountDownLatch(0);
     Robolectric.setupContentProvider(NoCovers.class, MediaStore.AUTHORITY);
   }
 
@@ -290,6 +293,76 @@ public class FWImageLoaderLoadTest {
     } catch (ReflectiveOperationException e) {
       throw new AssertionError(e);
     }
+  }
+
+  /** Coil waits for a view to be on screen, and tells nobody when that never happens. */
+  @Test
+  public void aViewThatNeverGetsOnScreenIsNotKept() throws Exception {
+    noCovers();
+    WeakReference<ImageView> view = new WeakReference<>(new ImageView(context));
+
+    loader.load(FWImageLoader.getAlbumArtUri(1), view.get(), 0, null);
+
+    assertTrue("the static map keeps the view", isCollected(view));
+  }
+
+  /** The screen closes while a cover still loads. */
+  @Test
+  public void aClosedScreenIsNotKeptByTheImageItWasLoading() throws Exception {
+    noCovers();
+    NoCovers.answer = new CountDownLatch(1);
+    WeakReference<Activity> screen;
+    try {
+      screen = new WeakReference<>(screenLoadingAnImage());
+    } finally {
+      NoCovers.answer.countDown();
+    }
+
+    assertTrue("the static map keeps the screen", isCollected(screen));
+  }
+
+  private Activity screenLoadingAnImage() throws Exception {
+    ActivityController<Activity> screen = Robolectric.buildActivity(Activity.class).setup();
+    ImageView view = new ImageView(screen.get());
+    screen.get().setContentView(view, new ViewGroup.LayoutParams(8, 8));
+    loader.load(FWImageLoader.getAlbumArtUri(1), view, 0, null);
+    assertTrue(awaitMain(() -> NoCovers.asked.contains("1")));
+    screen.pause().stop().destroy();
+    ShadowLooper.idleMainLooper();
+    return screen.get();
+  }
+
+  private static boolean isCollected(WeakReference<?> object) throws Exception {
+    for (int i = 0; i < 50 && object.get() != null; i++) {
+      ShadowLooper.idleMainLooper();
+      System.gc();
+      Thread.sleep(20);
+    }
+    return object.get() == null;
+  }
+
+  /** Coil starts the request again itself, so the loader needn't when it is asked again. */
+  @Test
+  public void aViewTakenOffTheScreenGetsItsImageWhenItIsBack() throws Exception {
+    noCovers();
+    NoCovers.answer = new CountDownLatch(1);
+    ViewGroup parent = (ViewGroup) target.getParent();
+    try {
+      loader.load(FWImageLoader.getAlbumArtUri(1), target, 0, null);
+      assertTrue(awaitMain(() -> NoCovers.asked.contains("1")));
+      parent.removeView(target);
+      ShadowLooper.idleMainLooper();
+      loader.load(FWImageLoader.getAlbumArtUri(1), target, 0, null);
+      ShadowLooper.idleMainLooper();
+      assertEquals(List.of("1"), NoCovers.asked);
+    } finally {
+      NoCovers.answer.countDown();
+    }
+
+    parent.addView(target);
+
+    assertTrue(awaitMain(() -> NoCovers.asked.size() == 2));
+    assertTrue(awaitMain(() -> !isPending(target)));
   }
 
   @Test

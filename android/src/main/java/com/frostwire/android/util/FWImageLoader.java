@@ -46,7 +46,6 @@ import com.frostwire.util.Ref;
 import com.frostwire.util.http.OkHttpClientWrapper;
 import java.io.File;
 import java.lang.ref.WeakReference;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 import kotlin.jvm.internal.Reflection;
@@ -78,7 +77,11 @@ public final class FWImageLoader {
 
   private static final boolean DEBUG_ERRORS = false;
 
-  private static final Map<ImageView, String> pendingRequests = new HashMap<>();
+  /**
+   * The image each view is loading. Weak: a view that leaves the screen first never gets an answer,
+   * and Coil starts its request again only if it comes back.
+   */
+  private static final Map<ImageView, String> pendingRequests = new WeakHashMap<>();
 
   /**
    * The image each view was last asked to show, also once it loaded or failed. A list gives its
