@@ -2,6 +2,8 @@ FrostWire 7.2.4 UNRELEASED
    - fix:FrostWire no longer runs out of memory while it announces your shared torrents or adds a very large one, if they have a great many files. Answering other people's searches takes less memory too (#1726)
    - fix:If FrostWire crashes or the disk is full while it saves a transfer's progress, the last saved progress and folder are kept instead of being lost
    - fix:Finishing a search in Lite mode no longer causes an error if a selected result disappears during sorting (#1755)
+   - fix:Videos and music from video links download many times faster from the largest video website, which slowed FrostWire down to about the speed the video plays at
+   - fix:FrostWire no longer keeps the processor busy when the search for other FrostWire computers on your local network loses its connection, and finds them again afterwards
    - fix:Searching your shared torrents by file name is much faster when many files match, also when it answers other people's searches, and puts the torrents with the best matching file first (#1751)
    - fix:Options shows the DHT state and transfer limits you just chose, also when you change them while FrostWire is still starting. They could show the old values until the next restart
    - fix:The first-run setup and the window for choosing a torrent's files load more of their letters in the background, so slow font files are less likely to freeze them (#1733)
