@@ -1606,9 +1606,9 @@ public final class MusicUtils {
   }
 
   /**
-   * Replaces the play queue with the given songs and starts playing at {@code position}. Does
-   * nothing when the list is null or empty or the service is not running; when called off the
-   * player thread the work is posted to it.
+   * Replaces the play queue with the given songs and starts playing at {@code position}, starting
+   * the playback service first when it is not running. Does nothing when the list is null or empty;
+   * when called off the player thread the work is posted to it.
    *
    * @param list MediaStore ids of the songs
    * @param position 0-based index of the song to start with
@@ -1624,7 +1624,11 @@ public final class MusicUtils {
       return;
     }
     if (getService() == null) {
-      LOG.info("playFDs() aborted, getService() is null");
+      LOG.info("playFDs() service not running, starting it first");
+      // Without a service callers read shuffle as off: ask again once it has loaded the setting.
+      startServiceAndRun(
+          SystemUtils.getApplicationContext(),
+          () -> playFDsOnHandlerThread(list, position, forceShuffle || isShuffleEnabled()));
       return;
     }
 
@@ -1640,6 +1644,15 @@ public final class MusicUtils {
     }
 
     playFDsOnHandlerThread(list, position, forceShuffle);
+  }
+
+  /** Runs {@code task} on the player thread once the playback service, not running yet, is up. */
+  private static void startServiceAndRun(final Context context, final Runnable task) {
+    if (context == null) {
+      LOG.warn("startServiceAndRun() aborted, no context to start the service with");
+      return;
+    }
+    startMusicPlaybackService(context, buildStartMusicPlaybackServiceIntent(context), task);
   }
 
   /** Performs the actual playback operations on the music player handler thread */
@@ -1712,8 +1725,9 @@ public final class MusicUtils {
 
   /**
    * Replaces the play queue with every song on the device and plays it shuffled; when the same
-   * queue is already playing it continues instead of restarting. Called on the main thread it posts
-   * the work to a background handler.
+   * queue is already playing it continues instead of restarting. The playback service is started
+   * first when it is not running. Called on the main thread it posts the work to a background
+   * handler.
    *
    * @param context used to query the songs
    */
@@ -1732,28 +1746,37 @@ public final class MusicUtils {
     try {
       cursor = new SongLoader(appContext).makeCursor(appContext);
       final long[] mTrackList = getSongListForCursor(cursor);
-      final int position = 0;
-      if (mTrackList.length == 0 || getService() == null) {
+      if (mTrackList.length == 0) {
         return;
       }
+      if (getService() == null) {
+        startServiceAndRun(appContext, () -> shuffleSongs(mTrackList));
+      } else {
+        shuffleSongs(mTrackList);
+      }
+    } catch (final Throwable t) {
+      LOG.error("shuffleAll() " + t.getMessage(), t);
+    } finally {
+      if (cursor != null) {
+        cursor.close();
+      }
+    }
+  }
+
+  private static void shuffleSongs(final long[] trackList) {
+    try {
       MusicPlaybackService svc = getService();
       if (svc == null) {
         return;
       }
       svc.enableShuffle(true);
-      final long mCurrentId = svc.getAudioId();
-      final int mCurrentQueuePosition = getQueuePosition();
-
-      if (continuedPlayingCurrentQueue(mTrackList, position, mCurrentId, mCurrentQueuePosition)) {
+      if (continuedPlayingCurrentQueue(trackList, 0, svc.getAudioId(), getQueuePosition())) {
         return;
       }
-      svc.open(mTrackList, -1);
+      svc.open(trackList, -1);
       svc.play();
-    } catch (final Throwable ignored) {
-    } finally {
-      if (cursor != null) {
-        cursor.close();
-      }
+    } catch (final Throwable t) {
+      LOG.error("shuffleSongs() " + t.getMessage(), t);
     }
   }
 

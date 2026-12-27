@@ -111,6 +111,15 @@ public final class ApolloServiceFixture {
     forgetCachedService();
   }
 
+  /** After {@link #noService()}: the system started the service that was asked for. */
+  public void serviceIsUp() throws Exception {
+    setStatic(MusicPlaybackService.class, "INSTANCE", service);
+    setStatic(
+        MusicPlaybackService.class,
+        "mPlayerHandler",
+        new MusicPlaybackService.MusicPlayerHandler(Looper.getMainLooper()));
+  }
+
   /** The static handler the service posts its player-thread work to. */
   public static void setPlayerHandler(Handler handler) throws Exception {
     setStatic(MusicPlaybackService.class, "mPlayerHandler", handler);

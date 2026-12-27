@@ -13,6 +13,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -31,12 +32,15 @@ import com.andrew.apollo.FakeConfig;
 import com.andrew.apollo.FakeMediaStore;
 import com.andrew.apollo.MusicPlaybackService;
 import com.andrew.apollo.model.Song;
+import com.frostwire.android.util.SystemUtils;
 import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
@@ -247,6 +251,64 @@ public class MusicUtilsPlaybackTest {
     Intent started = shadowOf((Application) context).getNextStartedService();
     assertNotNull("the service was asked to start", started);
     assertEquals(MusicPlaybackService.SERVICECMD, started.getAction());
+  }
+
+  private void serviceIsDown() throws Exception {
+    ApolloServiceFixture.noService();
+    shadowOf((Application) context)
+        .setComponentNameAndServiceForBindService(
+            new ComponentName(context, MusicPlaybackService.class), new Binder());
+  }
+
+  /** The service that was just asked for starts and is bound. */
+  private void serviceStarts() throws Exception {
+    assertNotNull(
+        "the service was asked to start", shadowOf((Application) context).getNextStartedService());
+    fixture.serviceIsUp();
+    idle();
+  }
+
+  @Test
+  public void shuffleAllStartsTheServiceWhenItIsDownAndThenPlays() throws Exception {
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> cursor(p, row("_id", 11L), row("_id", 12L));
+    serviceIsDown();
+
+    MusicUtils.shuffleAll(context);
+    serviceStarts();
+
+    assertTrue(MusicUtils.isShuffleEnabled());
+    assertEquals(2, MusicUtils.getQueue().length);
+    assertTrue(MusicUtils.isPlaying());
+  }
+
+  @Test
+  public void shuffleAllWithoutSongsDoesNotStartTheService() throws Exception {
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> cursor(p);
+    serviceIsDown();
+
+    MusicUtils.shuffleAll(context);
+
+    assertNull(shadowOf((Application) context).getNextStartedService());
+  }
+
+  @Test
+  public void playingAListStartsTheServiceWhenItIsDownAndKeepsTheShuffleSetting() throws Exception {
+    fixture.service.enableShuffle(true);
+    idle();
+    serviceIsDown();
+
+    try (MockedStatic<SystemUtils> system =
+        Mockito.mockStatic(SystemUtils.class, Mockito.CALLS_REAL_METHODS)) {
+      system.when(SystemUtils::getApplicationContext).thenReturn(context);
+      // as the artist and album covers do: without a service the setting reads as off
+      MusicUtils.playFDs(new long[] {4, 5, 6}, 1, MusicUtils.isShuffleEnabled());
+      serviceStarts();
+    }
+
+    assertEquals(3, MusicUtils.getQueue().length);
+    assertEquals(5, MusicUtils.getCurrentAudioId());
+    assertTrue(MusicUtils.isPlaying());
+    assertTrue("shuffle stays on", MusicUtils.isShuffleEnabled());
   }
 
   @Test
