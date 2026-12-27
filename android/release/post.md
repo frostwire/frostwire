@@ -6,10 +6,15 @@
 
 **Video links from Share buttons work again.** Links copied with a social media website's Share button had stopped working, and now they download. If a video is blocked in your region, FrostWire says so. This comes with Telluride 55.
 
+**Much faster video downloads.** The largest video website slows down apps that ask for a whole file at once. FrostWire now asks for it in pieces, so the file arrives as fast as your connection allows.
+
 **Telluride, the engine that finds the videos behind links, is a video backup tool. Use it for your own videos and for videos that are in the public domain, under a Creative Commons license, or otherwise legal for you to download. Please read the [Legal section](https://github.com/frostwire/telluride#legal).**
 
 **Fixes you may notice**
 
+- Your transfers no longer disappear from the list after you turn BitTorrent off and on, and their progress is safe if the app is closed while saving it.
+- FrostWire no longer keeps the processor busy, which drains the battery, when it loses the Wi-Fi network.
+- The music player's play queue is more reliable: tapping, removing and moving songs does what you expect, your queue is no longer lost, and Shuffle all works from the start.
 - Playing or shuffling thousands of songs no longer fills the phone's memory, which could close the app while music played in the background.
 - Changing songs in a very long queue no longer overloads the phone's Bluetooth.
 - Tapping a link no longer crashes the app now and then instead of opening the browser.
