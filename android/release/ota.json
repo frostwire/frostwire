@@ -8,7 +8,7 @@
     "Fixed: video links copied with a social media website's Share button work again.",
     "Faster: videos and music from the largest video website download as fast as your connection allows.",
     "Fixed: a more reliable music play queue, and thousands of songs no longer fill the phone's memory.",
-    "Fixed: transfers no longer disappear after turning BitTorrent off and on, and losing the Wi-Fi no longer drains the battery.",
+    "Fixed: transfers no longer disappear after turning BitTorrent off and on, and FrostWire no longer keeps the processor busy when a network search fails.",
     "Fixed: crashes when tapping a link, when stopping the I2P router while it starts, and with screen readers on Android 12.",
     "Safer: jlibtorrent 2.1.3.5 and Netty 4.2.22 bring the latest security fixes."
   ],

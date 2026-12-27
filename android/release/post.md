@@ -13,7 +13,7 @@
 **Fixes you may notice**
 
 - Your transfers no longer disappear from the list after you turn BitTorrent off and on, and their progress is safe if the app is closed while saving it.
-- FrostWire no longer keeps the processor busy, which drains the battery, when it loses the Wi-Fi network.
+- FrostWire no longer keeps the processor busy, which drains the battery, when its search for other FrostWire devices on your network fails.
 - The music player's play queue is more reliable: tapping, removing and moving songs does what you expect, your queue is no longer lost, and Shuffle all works from the start.
 - Playing or shuffling thousands of songs no longer fills the phone's memory, which could close the app while music played in the background.
 - Changing songs in a very long queue no longer overloads the phone's Bluetooth.
