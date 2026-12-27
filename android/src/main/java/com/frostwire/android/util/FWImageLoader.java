@@ -540,6 +540,13 @@ public final class FWImageLoader {
     return p.fallbackFilePath != null ? key + '\n' + p.fallbackFilePath : key;
   }
 
+  /** Ends a request, unless the view is loading a newer one by now. */
+  private static void finished(ImageView target, String requestKey) {
+    synchronized (pendingRequests) {
+      pendingRequests.remove(target, requestKey);
+    }
+  }
+
   private static boolean isStillWanted(ImageView target, String requestKey) {
     synchronized (pendingRequests) {
       return requestKey.equals(wantedImages.get(target));
@@ -667,9 +674,7 @@ public final class FWImageLoader {
                         @org.jetbrains.annotations.NotNull ImageRequest request,
                         @org.jetbrains.annotations.NotNull SuccessResult result) {
                       LOG.info("FWImageLoader: Image loaded successfully");
-                      synchronized (pendingRequests) {
-                        pendingRequests.remove(target);
-                      }
+                      finished(target, requestKey(resourceId, uri, p));
                       if (callback != null) {
                         callback.onSuccess();
                       }
@@ -682,9 +687,7 @@ public final class FWImageLoader {
                       LOG.warn(
                           "FWImageLoader: Image load failed: "
                               + result.getThrowable().getMessage());
-                      synchronized (pendingRequests) {
-                        pendingRequests.remove(target);
-                      }
+                      finished(target, requestKey(resourceId, uri, p));
                       final boolean wanted = isStillWanted(target, requestKey(resourceId, uri, p));
                       if (wanted && uri != null && uri.toString().contains("albumart")) {
                         loadAlbumArtFallback(

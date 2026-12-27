@@ -365,6 +365,33 @@ public class FWImageLoaderLoadTest {
     assertTrue(awaitMain(() -> !isPending(target)));
   }
 
+  /** What an older image leaves behind when it fails is not the newer one's to lose. */
+  @Test
+  public void anOlderImageThatFailsDoesNotMakeTheNewerOneLoadTwice() throws Exception {
+    noCovers();
+    CountDownLatch first = new CountDownLatch(1);
+    CountDownLatch second = new CountDownLatch(1);
+    try {
+      NoCovers.answer = first;
+      loader.load(FWImageLoader.getAlbumArtUri(1), target, 0, null);
+      assertTrue(awaitMain(() -> NoCovers.asked.contains("1")));
+      NoCovers.answer = second;
+      first.countDown();
+      Thread.sleep(300); // the failure waits for the main thread
+      loader.load(FWImageLoader.getAlbumArtUri(2), target, 0, null);
+      assertTrue(awaitMain(() -> NoCovers.asked.contains("2")));
+      loader.load(FWImageLoader.getAlbumArtUri(2), target, 0, null);
+      for (int i = 0; i < 20; i++) {
+        ShadowLooper.idleMainLooper();
+        Thread.sleep(10);
+      }
+      assertEquals(List.of("1", "2"), NoCovers.asked);
+    } finally {
+      first.countDown();
+      second.countDown();
+    }
+  }
+
   @Test
   public void anAlbumWithoutACoverShowsTheOneNextToItsSong() throws Exception {
     noCovers();
