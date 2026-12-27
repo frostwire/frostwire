@@ -16,6 +16,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.os.Looper;
 import androidx.media3.common.Player;
 import java.io.File;
@@ -59,6 +60,10 @@ public class MusicPlaybackServiceSeekTest {
                 : cursor(
                     columns,
                     row("_id", 3L, "title", "Song", "album_id", 9L, "_data", song.getPath()));
+    // Without audio focus nothing plays: here even a moment of playing can end the song, or the
+    // next one, since Robolectric's AudioTrack takes all of it at once.
+    shadowOf(service.getSystemService(AudioManager.class))
+        .setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED);
     service.handleCommandIntent(new Intent()); // the service makes its own player, for real files
     idle();
   }
@@ -97,6 +102,85 @@ public class MusicPlaybackServiceSeekTest {
     service.seek(28_500);
     service.pause();
 
+    waitUntilReady(player);
+    assertEquals(30_000, player.getDuration());
+    assertEquals(2, service.getQueuePosition());
+    assertEquals(28_500, player.getCurrentPosition());
+    assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM));
+  }
+
+  /**
+   * The player thread hasn't got to the pick when the slider moves; the song before was shorter.
+   */
+  @Test
+  public void aSeekIsNotLimitedByTheSongBefore() throws Exception {
+    final Player player = service.getSessions().get(0).getPlayer();
+    service.open(new long[] {1}, 0); // alone: ExoPlayer opens the next songs early
+    service.pause();
+    waitUntilReady(player);
+    assertEquals(30_000, service.duration());
+    final File longer = folder.newFile("longer.wav");
+    Files.write(longer.toPath(), silence(60));
+    FakeMediaStore.openableFile = longer;
+
+    final Thread screen =
+        new Thread(
+            () -> {
+              service.open(new long[] {2}, 0);
+              service.seek(45_000);
+              service.pause();
+            });
+    screen.start();
+    screen.join();
+    idle();
+    waitUntilReady(player);
+
+    assertEquals(2, service.getAudioId());
+    assertEquals(60_000, player.getDuration());
+    assertEquals(45_000, player.getCurrentPosition());
+    assertEquals("not past the end", 60_000, service.seek(70_000));
+    assertEquals(60_000, player.getCurrentPosition(), 10);
+  }
+
+  /** The player thread has neither the queue nor the seek yet when the screen sends both. */
+  @Test
+  public void aSeekRightAfterOpeningTheFirstQueueIsKept() throws Exception {
+    final Player player = service.getSessions().get(0).getPlayer();
+    assertEquals("nothing is queued", 0, service.getQueue().length);
+
+    final Thread screen =
+        new Thread(
+            () -> {
+              service.open(new long[] {1, 2, 3, 4}, 1);
+              service.seek(20_000);
+              service.pause();
+            });
+    screen.start();
+    screen.join();
+    idle();
+    waitUntilReady(player);
+
+    assertEquals(1, service.getQueuePosition());
+    assertEquals(20_000, player.getCurrentPosition());
+    assertEquals(20_000, service.position());
+  }
+
+  /** ExoPlayer would keep the position for songs a controller adds, which come without one. */
+  @Test
+  public void aSeekWithNothingQueuedDoesNotMoveTheNextSong() throws Exception {
+    final Player player = service.getSessions().get(0).getPlayer();
+
+    assertEquals(-1, service.seek(20_000));
+    idle();
+    player.addMediaItem(PlaybackQueue.mediaItemOf(2));
+    player.prepare();
+    waitUntilReady(player);
+
+    assertEquals(0, player.getCurrentPosition());
+    assertEquals(0, service.position());
+  }
+
+  private static void waitUntilReady(Player player) throws InterruptedException {
     final long deadline = System.currentTimeMillis() + 20_000;
     while (player.getPlaybackState() != Player.STATE_READY
         && System.currentTimeMillis() < deadline) {
@@ -104,11 +188,6 @@ public class MusicPlaybackServiceSeekTest {
       Thread.sleep(5); // for the player's other threads
     }
     idle();
-
     assertEquals(Player.STATE_READY, player.getPlaybackState());
-    assertEquals(30_000, player.getDuration());
-    assertEquals(2, service.getQueuePosition());
-    assertEquals(28_500, player.getCurrentPosition());
-    assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM));
   }
 }

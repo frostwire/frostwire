@@ -2340,17 +2340,23 @@ public class MusicPlaybackService extends MediaSessionService {
    * and broadcasts a position change.
    *
    * @param position target position in milliseconds
-   * @return the position actually seeked to in milliseconds, or -1 when nothing is queued
+   * @return where the song that plays now will be, in milliseconds, or -1 when nothing is queued
+   *     yet. When a queue was just opened or another song picked, the seek is in that song, up to
+   *     its own duration.
    */
   @SuppressWarnings("unused")
   public long seek(long position) {
     final MultiPlayer player = mPlayer;
-    if (player == null || queueSnapshot().size() == 0) {
+    if (player == null) {
+      return -1;
+    }
+    if (queueSnapshot().size() == 0) {
+      player.seek(position, 0); // the player thread may be about to open a queue
       return -1;
     }
     final long duration = player.duration();
     final long target = Math.max(0, duration > 0 ? Math.min(position, duration) : position);
-    player.seek(target);
+    player.seek(position, target);
     notifyChange(POSITION_CHANGED);
     return target;
   }
@@ -3074,10 +3080,20 @@ public class MusicPlaybackService extends MediaSessionService {
       return mCachedPosition;
     }
 
-    /** Seeks within the current song; {@link #position()} returns {@code whereto} at once. */
-    void seek(final long whereto) {
-      mCachedPosition = whereto;
-      runOnPlayerThread(() -> mExoPlayer.seekTo(whereto));
+    /**
+     * Seeks to {@code whereto} within the song that is current once the player thread gets here:
+     * one picked just before may not be yet. {@link #position()} returns {@code expected} at once.
+     */
+    void seek(final long whereto, final long expected) {
+      mCachedPosition = expected;
+      runOnPlayerThread(
+          () -> {
+            if (mExoPlayer.getMediaItemCount() == 0) {
+              return; // ExoPlayer would keep the position for the next song
+            }
+            final long duration = knownDuration(mExoPlayer.getDuration());
+            mExoPlayer.seekTo(Math.max(0, duration > 0 ? Math.min(whereto, duration) : whereto));
+          });
     }
 
     /** Sets the playback volume (0.0–1.0). */
