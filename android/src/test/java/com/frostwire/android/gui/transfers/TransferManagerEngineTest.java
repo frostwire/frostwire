@@ -473,6 +473,81 @@ public class TransferManagerEngineTest {
     verify(observed).forceReannounce(0, -1, TorrentHandle.IGNORE_MIN_INTERVAL);
   }
 
+  /** What the engine service does when BitTorrent is switched off, or the app is left. */
+  private void stopServices(boolean disconnected) {
+    manager.onShutdown(disconnected);
+    local.engine.pause();
+  }
+
+  /** What it does when BitTorrent comes back: the session was only paused. */
+  private void startServices() {
+    manager.reset();
+    local.engine.resume();
+    manager.ensureTorrentsRestored();
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  public void reconnectingKeepsEveryTransferOfThePausedSession() throws Exception {
+    torrent.add(null, false);
+    UIBittorrentDownload ui = awaitTransfer();
+    Transfer cloud = mock(Transfer.class);
+    BittorrentDownload fetching = mock(BittorrentDownload.class);
+    ((List<Transfer>) listField("httpDownloads")).add(cloud);
+    ((List<BittorrentDownload>) listField("bittorrentDownloadsList")).add(fetching);
+
+    stopServices(true);
+    startServices();
+
+    assertTrue("the torrent", manager.getTransfers().contains(ui));
+    assertNotNull(manager.getBittorrentDownload(torrent.album.infoHashV1().toHex()));
+    assertTrue("the cloud download", manager.getTransfers().contains(cloud));
+    assertTrue("the link being fetched", manager.getTransfers().contains(fetching));
+    assertEquals(3, manager.getTransfers().size());
+  }
+
+  @Test
+  public void startingAgainAfterLeavingListsTheTorrentsTheSessionStillHas() throws Exception {
+    torrent.add(null, false);
+    awaitTransfer();
+
+    stopServices(false);
+    assertTrue(manager.getTransfers().isEmpty());
+    startServices();
+
+    assertEquals(1, manager.getTransfers().size());
+    BittorrentDownload again = manager.getBittorrentDownload(torrent.album.infoHashV1().toHex());
+    assertSame(manager.getTransfers().get(0), again);
+    assertTrue(
+        ((UIBittorrentDownload) again).getDl().getListener() instanceof UIBTDownloadListener);
+  }
+
+  @Test
+  public void aTorrentThatLeftTheSessionIsNotListedAgain() throws Exception {
+    BTDownload dl = torrent.add(null, false);
+    awaitTransfer();
+    stopServices(true);
+    TorrentHandle handle = dl.getTorrentHandle();
+    local.engine.remove(handle);
+    TestEngine.await(
+        () -> !handle.isValid() || !handle.inSession(), "the torrent left the session");
+    // its session copy would restore it
+    for (File f : local.ctx.homeDir.listFiles((d, name) -> name.endsWith(".torrent"))) {
+      f.delete();
+    }
+
+    startServices();
+
+    assertNull(manager.getBittorrentDownload(torrent.album.infoHashV1().toHex()));
+    assertTrue(manager.getTransfers().isEmpty());
+  }
+
+  private Object listField(String name) throws Exception {
+    java.lang.reflect.Field list = TransferManager.class.getDeclaredField(name);
+    list.setAccessible(true);
+    return list.get(manager);
+  }
+
   /** TestEngine.await that adds the transfer's state to the failure, to read a CI log. */
   private static void awaitWithState(
       UIBittorrentDownload ui, java.util.function.BooleanSupplier condition, String what) {
