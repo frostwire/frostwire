@@ -80,7 +80,7 @@ public class MusicPlaybackServiceSeekTest {
     shadowOf(Looper.getMainLooper()).idle();
   }
 
-  private static byte[] silence(int seconds) {
+  static byte[] silence(int seconds) {
     final int rate = 8_000;
     final int size = 2 * rate * seconds;
     final ByteBuffer wav = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN);

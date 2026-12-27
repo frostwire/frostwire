@@ -27,10 +27,12 @@ import com.andrew.apollo.FakeConfig;
 import com.andrew.apollo.FakeMediaStore;
 import com.andrew.apollo.model.Song;
 import com.andrew.apollo.utils.MusicUtils;
+import com.frostwire.android.R;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -130,17 +132,16 @@ public class SearchAndQueueLoadersTest {
   }
 
   @Test
-  public void theQueueCursorWalksTheQueueInOrderAndDropsSongsMediaStoreForgot() throws Exception {
+  public void theQueueCursorWalksTheQueueInOrder() throws Exception {
     fixture = ApolloServiceFixture.start();
     ApolloServiceFixture.installPlatform(false);
-    fixture.service.open(new long[] {3, 1, 2}, 0);
+    fixture.service.open(new long[] {3, 1}, 0);
     shadowOf(Looper.getMainLooper()).idle();
     FakeMediaStore.onQuery = (u, p, s, a, o) -> songsInSelection(p, s, 1, 3);
 
     Cursor queue = QueueLoader.makeQueueCursor(context);
 
-    assertEquals("song 2 is gone from MediaStore", 2, queue.getCount());
-    assertArrayEquals("and from the queue", new long[] {3, 1}, MusicUtils.getQueue());
+    assertEquals(2, queue.getCount());
     assertTrue(queue.moveToFirst());
     assertEquals("t3", queue.getString(1));
     assertEquals(3, queue.getLong(0));
@@ -172,42 +173,81 @@ public class SearchAndQueueLoadersTest {
         .build();
   }
 
-  /** MediaStore never had them, so not finding them there says nothing (GitHub #1705). */
+  /** Opening the screen removed them, and stopped the one that played (GitHub #1705). */
   @Test
-  public void otherAppsFilesStayInTheQueueWithARowAtTheirPosition() throws Exception {
+  public void songsMediaStoreDoesNotHaveStayInTheQueueWithARowAtTheirPosition() throws Exception {
     fixture = ApolloServiceFixture.start();
     ApolloServiceFixture.installPlatform(false);
     fixture.service.open(new long[] {3, 2, 1}, 0);
-    fixture.player.addMediaItem(1, file("7", "file:///music/My%20tape.mp3", null));
-    fixture.player.addMediaItem(4, file("x", "file:///music/b.mp3", "Live, 1999"));
+    fixture.player.addMediaItem(1, file("a", "file:///music/My%20tape.mp3", null));
+    fixture.player.addMediaItem(4, file("b", "file:///music/b.mp3", "Live, 1999"));
     fixture.player.seekTo(1, 0);
     shadowOf(Looper.getMainLooper()).idle();
-    FakeMediaStore.onQuery = (u, p, s, a, o) -> songsInSelection(p, s, 1, 3, 7);
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> songsInSelection(p, s, 1, 3);
 
     List<Song> rows = new QueueLoader(context).loadInBackground();
 
-    assertEquals("song 2 is gone from MediaStore", 4, fixture.player.getMediaItemCount());
-    assertEquals("7", fixture.player.getCurrentMediaItem().mediaId);
-    assertArrayEquals(new long[] {3, -1, 1, -1}, MusicUtils.getQueue());
+    assertArrayEquals(new long[] {3, -1, 2, 1, -1}, MusicUtils.getQueue());
+    assertEquals("a", fixture.player.getCurrentMediaItem().mediaId);
     assertEquals(
-        List.of("t3", "My tape.mp3", "t1", "Live, 1999"),
+        List.of("t3", "My tape.mp3", context.getString(R.string.unknown), "t1", "Live, 1999"),
         rows.stream().map(song -> song.mSongName).collect(Collectors.toList()));
     assertEquals(
-        List.of(3L, -1L, 1L, -1L),
+        List.of(3L, -1L, 2L, 1L, -1L),
         rows.stream().map(song -> song.mSongId).collect(Collectors.toList()));
+    assertEquals(
+        List.of(true, false, false, true, false),
+        rows.stream().map(song -> song.mInMediaStore).collect(Collectors.toList()));
+    assertArrayEquals(
+        "what a playlist gets",
+        new long[] {3, 1},
+        ((NowPlayingCursor) QueueLoader.makeQueueCursor(context)).idsInMediaStore());
   }
 
   @Test
-  public void aQueueOfOnlyAnotherAppsFileKeepsPlayingIt() throws Exception {
+  public void aMediaStoreThatDoesNotAnswerShowsNothingAndLeavesTheQueueAlone() throws Exception {
     fixture = ApolloServiceFixture.start();
     ApolloServiceFixture.installPlatform(false);
-    fixture.player.setMediaItem(file("a", "file:///music/a.mp3", null));
+    fixture.service.open(new long[] {3, 2, 1}, 1);
     shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> null;
+
+    assertTrue(new QueueLoader(context).loadInBackground().isEmpty());
+
+    assertArrayEquals(new long[] {3, 2, 1}, MusicUtils.getQueue());
+    assertEquals(1, fixture.service.getQueuePosition());
+  }
+
+  @Test
+  public void aFileWithTheNumberOfASongIsShownAsTheFile() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    fixture.player.setMediaItem(file("1", "file:///music/a.mp3", null));
+    shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> songsInSelection(p, s, 1);
 
     List<Song> rows = new QueueLoader(context).loadInBackground();
 
-    assertEquals(1, fixture.player.getMediaItemCount());
     assertEquals("a.mp3", rows.get(0).mSongName);
+    assertFalse(rows.get(0).mInMediaStore);
+  }
+
+  /** As while the storage card with all the songs is not there. */
+  @Test
+  public void aMediaStoreWithoutTheSongsDoesNotEmptyALongQueue() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    long[] songs = LongStream.range(0, 2_500).toArray();
+    fixture.service.open(songs, 1_000);
+    shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> cursor(p, List.of());
+
+    List<Song> rows = new QueueLoader(context).loadInBackground();
+
+    assertArrayEquals(songs, MusicUtils.getQueue());
+    assertEquals(2_500, rows.size());
+    assertEquals(2_499, rows.get(2_499).mSongId);
+    assertFalse(rows.get(2_499).mInMediaStore);
   }
 
   @Test

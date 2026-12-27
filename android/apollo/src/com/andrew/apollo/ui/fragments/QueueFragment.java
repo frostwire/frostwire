@@ -46,7 +46,6 @@ import com.andrew.apollo.utils.PreferenceUtils;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.adapters.menu.CreateNewPlaylistMenuAction;
 import com.frostwire.android.util.SystemUtils;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -122,17 +121,12 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     NowPlayingCursor queue = null;
     try {
       queue = (NowPlayingCursor) QueueLoader.makeQueueCursor(activity);
-      return withoutFiles(MusicUtils.getSongListForCursor(queue));
+      return queue.idsInMediaStore();
     } finally {
       if (queue != null) {
         queue.close();
       }
     }
-  }
-
-  /** A playlist can't have the files MediaStore doesn't have. */
-  static long[] withoutFiles(long[] ids) {
-    return Arrays.stream(ids).filter(id -> id >= 0).toArray();
   }
 
   private void showCreatePlaylistDialog(long[] songList) {
@@ -174,12 +168,12 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     return true;
   }
 
-  /** None for a file MediaStore doesn't have: what the menu does needs its id there. */
+  /** None for a song MediaStore doesn't have: what the menu does needs its id there. */
   @Override
   public void onCreateContextMenu(
       final ContextMenu menu, final View v, final ContextMenu.ContextMenuInfo menuInfo) {
     final Song song = mAdapter.getItem(((AdapterView.AdapterContextMenuInfo) menuInfo).position);
-    if (song == null || song.mSongId != -1) {
+    if (song == null || song.mInMediaStore) {
       super.onCreateContextMenu(menu, v, menuInfo);
     }
   }

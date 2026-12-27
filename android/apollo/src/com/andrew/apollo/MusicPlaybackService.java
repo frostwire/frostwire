@@ -88,12 +88,10 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -1358,9 +1356,9 @@ public class MusicPlaybackService extends MediaSessionService {
 
   /**
    * Runs a queue change that returns a count on the player thread. A caller off the main thread
-   * waits for it, at most {@link #QUEUE_CHANGE_TIMEOUT_MS}, so what it reads next shows the change
-   * (NowPlayingCursor reads the queue right after removing songs). The main thread must not wait:
-   * it gets {@code estimate}, worked out from the queue's snapshot before the change.
+   * waits for it, at most {@link #QUEUE_CHANGE_TIMEOUT_MS}, so what it reads next shows the change.
+   * The main thread must not wait: it gets {@code estimate}, worked out from the queue's snapshot
+   * before the change.
    */
   private int changeQueue(IntSupplier change, IntSupplier estimate) {
     if (onPlayerThread()) {
@@ -2163,30 +2161,39 @@ public class MusicPlaybackService extends MediaSessionService {
   }
 
   /**
-   * What to call the queued files MediaStore doesn't have, whose id in {@link #getQueue()} is -1,
-   * by queue position. Waits for the player thread; the main thread must not, and gets none.
+   * The MediaItems at these queue positions, by position, for what the app that queued them says of
+   * them; a position is left out when only the song's id is kept. Waits for the player thread; the
+   * main thread must not, and gets none.
    */
-  public Map<Integer, String> getQueueFileTitles() {
-    final Callable<Map<Integer, String>> titles =
-        () -> {
-          final PlaybackQueue queue = mQueue;
-          return queue != null ? queue.fileTitles() : Collections.emptyMap();
-        };
+  public Map<Integer, MediaItem> getQueueItems(final int[] positions) {
+    final FutureTask<Map<Integer, MediaItem>> items =
+        new FutureTask<>(
+            () -> {
+              final Map<Integer, MediaItem> found = new HashMap<>();
+              final PlaybackQueue queue = mQueue;
+              for (int position : positions) {
+                final MediaItem item = queue != null ? queue.itemAt(position) : null;
+                if (item != null) {
+                  found.put(position, item);
+                }
+              }
+              return found;
+            });
+    if (onPlayerThread()) {
+      items.run();
+    } else if (SystemUtils.isUIThread()) {
+      return new HashMap<>();
+    } else {
+      safePost(items);
+    }
     try {
-      if (onPlayerThread()) {
-        return titles.call();
-      }
-      if (!SystemUtils.isUIThread()) {
-        final FutureTask<Map<Integer, String>> task = new FutureTask<>(titles);
-        safePost(task);
-        return task.get(QUEUE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-      }
+      return items.get(QUEUE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-    } catch (Exception e) {
-      LOG.warn("getQueueFileTitles() " + e);
+    } catch (ExecutionException | TimeoutException e) {
+      LOG.warn("getQueueItems() did not finish on the player thread: " + e);
     }
-    return Collections.emptyMap();
+    return new HashMap<>();
   }
 
   /**

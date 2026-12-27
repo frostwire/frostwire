@@ -41,6 +41,7 @@ import com.andrew.apollo.model.Playlist;
 import com.andrew.apollo.model.Song;
 import com.andrew.apollo.ui.MusicViewHolder;
 import com.frostwire.android.R;
+import com.frostwire.android.util.SystemUtils;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
@@ -189,6 +190,21 @@ public class ApolloListAdaptersTest {
     assertEquals("still remembered", Long.valueOf(77), adapter.mAlbumIds.get(2L));
     verify(fetcher).loadAlbumImage(eq("Bob"), eq("Next"), eq(9L), any(ImageView.class));
     verify(fetcher, never()).loadAlbumImage(any(), any(), eq(77L), any(ImageView.class));
+  }
+
+  @Test
+  public void aSongMediaStoreDoesNotHaveIsNotLookedUpThere() throws Exception {
+    Song file = new Song(-1, "a.mp3", null, null, 65);
+    file.mInMediaStore = false;
+    FakeMediaStore.queries.clear();
+
+    songs(file).getView(0, null, parent);
+    CountDownLatch lookedUp = new CountDownLatch(1);
+    SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, lookedUp::countDown);
+
+    assertTrue(lookedUp.await(10, TimeUnit.SECONDS));
+    assertEquals(List.of(), FakeMediaStore.queries);
+    verify(fetcher).loadAlbumImage(eq(null), eq("a.mp3"), eq(-1L), any(ImageView.class));
   }
 
   @Test

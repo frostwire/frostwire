@@ -55,6 +55,7 @@ import androidx.annotation.RequiresApi;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.loader.content.CursorLoader;
+import androidx.media3.common.MediaItem;
 import com.andrew.apollo.MusicPlaybackService;
 import com.andrew.apollo.loaders.FavoritesLoader;
 import com.andrew.apollo.loaders.LastAddedLoader;
@@ -78,7 +79,6 @@ import com.frostwire.util.Logger;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -972,19 +972,18 @@ public final class MusicUtils {
   }
 
   /**
-   * What to call the queued files MediaStore doesn't have, whose id in {@link #getQueue()} is -1,
-   * by queue position; none on the main thread. See {@link
-   * MusicPlaybackService#getQueueFileTitles()}.
+   * The MediaItems at these queue positions, by position; see {@link
+   * MusicPlaybackService#getQueueItems}. None on the main thread.
    */
-  public static Map<Integer, String> getQueueFileTitles() {
+  public static Map<Integer, MediaItem> getQueueItems(final int[] positions) {
     try {
       MusicPlaybackService svc = getService();
       if (svc != null) {
-        return svc.getQueueFileTitles();
+        return svc.getQueueItems(positions);
       }
     } catch (final Throwable ignored) {
     }
-    return Collections.emptyMap();
+    return new HashMap<>();
   }
 
   /**

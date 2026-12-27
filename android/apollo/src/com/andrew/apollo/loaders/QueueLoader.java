@@ -20,6 +20,7 @@ package com.andrew.apollo.loaders;
 
 import android.content.Context;
 import android.database.Cursor;
+import com.andrew.apollo.model.Song;
 
 /**
  * Used to return the current playlist or queue.
@@ -44,6 +45,11 @@ public class QueueLoader extends SongLoader {
    */
   public Cursor makeCursor(final Context context) {
     return makeQueueCursor(context);
+  }
+
+  @Override
+  protected void onSongRead(Song song, Cursor cursor) {
+    song.mInMediaStore = ((NowPlayingCursor) cursor).isInMediaStore();
   }
 
   /**

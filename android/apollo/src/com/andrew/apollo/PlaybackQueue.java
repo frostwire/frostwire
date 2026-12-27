@@ -21,7 +21,6 @@ import androidx.media3.exoplayer.source.ShuffleOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -208,29 +207,15 @@ final class PlaybackQueue {
   }
 
   /**
-   * What to call the songs without an audio id, by queue position: the title their app gave them,
-   * else their file name.
+   * The MediaItem at queue position {@code index}. Null when there is none, or when the queue is
+   * windowed and the song's audio id is all that is kept.
    */
-  Map<Integer, String> fileTitles() {
-    final Map<Integer, String> titles = new HashMap<>();
-    for (int i = 0; i < snapshot.ids.length; i++) {
-      if (snapshot.ids[i] == -1) {
-        titles.put(i, titleOf(window != null ? window.fileAt(i) : player.getMediaItemAt(i)));
-      }
+  @Nullable
+  MediaItem itemAt(int index) {
+    if (index < 0 || index >= size()) {
+      return null;
     }
-    return titles;
-  }
-
-  private static String titleOf(@Nullable MediaItem item) {
-    if (item == null) {
-      return "";
-    }
-    if (item.mediaMetadata.title != null) {
-      return item.mediaMetadata.title.toString();
-    }
-    final Uri uri = uriOf(item);
-    final String name = uri != null ? uri.getLastPathSegment() : null;
-    return name != null ? name : item.mediaId;
+    return window != null ? window.fileAt(index) : player.getMediaItemAt(index);
   }
 
   /** The player for the MediaSession: controllers move through the whole queue with it. */

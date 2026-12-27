@@ -4,19 +4,24 @@ import android.content.Context;
 import android.database.AbstractCursor;
 import android.database.Cursor;
 import android.database.MatrixCursor;
+import android.net.Uri;
 import android.provider.BaseColumns;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Audio.AudioColumns;
+import android.text.TextUtils;
+import androidx.media3.common.MediaItem;
 import com.andrew.apollo.utils.MusicUtils;
+import com.frostwire.android.R;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * A custom {@link Cursor} used to return the queue and allow for easy dragging and dropping of the
- * items in it. It has a row for every entry of the queue: files MediaStore doesn't have, because
- * another app sent them, have the id -1, a title and nothing else.
+ * items in it. It has a row for every entry of the queue: one MediaStore doesn't have (another
+ * app's file, a deleted song) has what its app says of it, or its file name.
  */
 public class NowPlayingCursor extends AbstractCursor {
 
@@ -44,10 +49,10 @@ public class NowPlayingCursor extends AbstractCursor {
 
   private Cursor mQueueCursor;
 
-  /** The files MediaStore doesn't have, and the row of each by its position in the queue. */
-  private MatrixCursor mFiles;
+  /** The songs MediaStore doesn't have, and the row of each by its position in the queue. */
+  private MatrixCursor mMissing;
 
-  private Map<Integer, Integer> mFileRows;
+  private Map<Integer, Integer> mMissingRows;
 
   /** The one of the two that has the current row. */
   private Cursor mRow;
@@ -79,10 +84,10 @@ public class NowPlayingCursor extends AbstractCursor {
       return false;
     }
 
-    final Integer fileRow = mFileRows.get(newPosition);
-    if (fileRow != null) {
-      mRow = mFiles;
-      mFiles.moveToPosition(fileRow);
+    final Integer missingRow = mMissingRows.get(newPosition);
+    if (missingRow != null) {
+      mRow = mMissing;
+      mMissing.moveToPosition(missingRow);
       return true;
     }
     mRow = mQueueCursor;
@@ -193,8 +198,8 @@ public class NowPlayingCursor extends AbstractCursor {
   private void makeNowPlayingCursor() {
     mQueueCursor = null;
     mRow = null;
-    mFiles = new MatrixCursor(PROJECTION);
-    mFileRows = new HashMap<>();
+    mMissing = new MatrixCursor(PROJECTION);
+    mMissingRows = new HashMap<>();
     mNowPlaying = MusicUtils.getQueue();
     mSize = mNowPlaying.length;
     if (mSize == 0) {
@@ -238,35 +243,58 @@ public class NowPlayingCursor extends AbstractCursor {
     }
     mQueueCursor.moveToFirst();
 
-    // Songs MediaStore no longer has leave the queue together, so playback never opens one of
-    // them on the way past another. Files it never had (-1) stay.
-    final long[] missing =
-        Arrays.stream(mNowPlaying)
-            .filter(id -> id >= 0 && Arrays.binarySearch(mCursorIndexes, id) < 0)
-            .toArray();
-    if (missing.length > 0 && MusicUtils.removeTracks(missing) > 0) {
-      mNowPlaying = MusicUtils.getQueue();
-      mSize = mNowPlaying.length;
-      if (mSize == 0) {
-        mCursorIndexes = null;
-      }
-    }
-    addFiles();
+    addMissing();
   }
 
-  /** The rows of the files MediaStore doesn't have. */
-  private void addFiles() {
-    if (Arrays.stream(mNowPlaying).noneMatch(id -> id < 0)) {
+  /** Whether MediaStore has the song of the current row. */
+  boolean isInMediaStore() {
+    return !mMissingRows.containsKey(getPosition());
+  }
+
+  /** The queue without the songs MediaStore doesn't have, which a playlist can't have either. */
+  public long[] idsInMediaStore() {
+    if (mSize == 0) {
+      return new long[0];
+    }
+    return Arrays.stream(mNowPlaying).filter(this::isFound).toArray();
+  }
+
+  private boolean isFound(long id) {
+    return Arrays.binarySearch(mCursorIndexes, id) >= 0;
+  }
+
+  /**
+   * The rows of the songs MediaStore doesn't have. They stay in the queue: it never had other apps'
+   * files, and it leaves out songs on a storage card that is not there for the moment. Playback
+   * skips those it can't open.
+   */
+  private void addMissing() {
+    final int[] missing =
+        IntStream.range(0, mNowPlaying.length).filter(i -> !isFound(mNowPlaying[i])).toArray();
+    if (missing.length == 0) {
       return;
     }
-    // If the queue changes meanwhile, a title is missing until the screen hears of that change.
-    final Map<Integer, String> titles = MusicUtils.getQueueFileTitles();
-    for (int i = 0; i < mNowPlaying.length; i++) {
-      if (mNowPlaying[i] < 0) {
-        final String title = titles.get(i);
-        mFileRows.put(i, mFiles.getCount());
-        mFiles.addRow(new Object[] {-1L, title != null ? title : "", null, null, 0L});
-      }
+    // If the queue changes meanwhile, a title can be wrong until the screen hears of that change.
+    final Map<Integer, MediaItem> items = MusicUtils.getQueueItems(missing);
+    for (int position : missing) {
+      final MediaItem item = items.get(position);
+      final CharSequence artist = item != null ? item.mediaMetadata.artist : null;
+      mMissingRows.put(position, mMissing.getCount());
+      mMissing.addRow(new Object[] {mNowPlaying[position], titleOf(item), artist, null, 0L});
     }
+  }
+
+  private String titleOf(MediaItem item) {
+    if (item != null && !TextUtils.isEmpty(item.mediaMetadata.title)) {
+      return item.mediaMetadata.title.toString();
+    }
+    final Uri uri =
+        item != null && item.localConfiguration != null ? item.localConfiguration.uri : null;
+    // MediaStore's URIs end in the song's id
+    final String name =
+        uri != null && !MediaStore.AUTHORITY.equals(uri.getAuthority())
+            ? uri.getLastPathSegment()
+            : null;
+    return !TextUtils.isEmpty(name) ? name : mContext.getString(R.string.unknown);
   }
 }

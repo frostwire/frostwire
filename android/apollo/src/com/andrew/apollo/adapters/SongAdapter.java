@@ -111,7 +111,7 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
           .mLineOneRight
           .get()
           .setText(
-              song.mSongId != -1 ? MusicUtils.makeTimeString(getContext(), song.mDuration) : "");
+              song.mInMediaStore ? MusicUtils.makeTimeString(getContext(), song.mDuration) : "");
     }
     // Set the artist name (line two)
     if (Ref.alive(musicViewHolder.mLineTwo)) {
@@ -139,7 +139,7 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
     if (mImageFetcher == null || !Ref.alive(holder.mImage)) {
       return;
     }
-    final Long albumId = song.mSongId != -1 ? mAlbumIds.get(song.mSongId) : NO_ALBUM;
+    final Long albumId = song.mInMediaStore ? mAlbumIds.get(song.mSongId) : NO_ALBUM;
     mImageFetcher.loadAlbumImage(
         song.mArtistName, song.mSongName, albumId != null ? albumId : -1, holder.mImage.get());
     if (albumId != null) {

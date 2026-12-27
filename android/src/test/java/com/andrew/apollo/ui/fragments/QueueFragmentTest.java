@@ -7,7 +7,6 @@
 
 package com.andrew.apollo.ui.fragments;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -136,6 +135,7 @@ public class QueueFragmentTest {
     Song song = new Song(1, "Song 1", "Artist", "Album", 180);
     Song file = new Song(-1, "a.mp3", null, null, 0);
     Song sameName = new Song(-1, "a.mp3", null, null, 0);
+    file.mInMediaStore = sameName.mInMediaStore = false;
     List<Song> rows = List.of(song, file, song, sameName);
     adapter.unload();
     adapter.setDataList(rows);
@@ -172,26 +172,23 @@ public class QueueFragmentTest {
     return text(adapter, row, id).getText().toString();
   }
 
-  /** Its actions need a MediaStore id: "Delete" with -1 would empty the queue of all files. */
   @Test
-  public void aFileMediaStoreDoesNotHaveHasNoMenu() {
+  public void aSongMediaStoreDoesNotHaveHasNoMenuOrDuration() {
     QueueFragment queue = queue();
     SongAdapter adapter = queue.getAdapter();
-    adapter.setDataList(
-        List.of(new Song(1, "Song 1", "Artist", "Album", 180), new Song(-1, "a", "", "", 0)));
+    Song file = new Song(-1, "a.mp3", null, null, 0);
+    file.mInMediaStore = false;
+    ApolloUiTestSupport.settle(); // the queue loader fills the same adapter
+    adapter.setDataList(List.of(new Song(1, "Song 1", "Artist", "Album", 180), file));
     ContextMenu menu = mock(ContextMenu.class, RETURNS_DEEP_STUBS);
-    View row = new View(queue.getActivity());
+    View row = adapter.getView(1, null, new FrameLayout(adapter.getContext()));
+
+    assertEquals("", row.<TextView>findViewById(R.id.line_one_right).getText().toString());
 
     queue.onCreateContextMenu(menu, row, new AdapterView.AdapterContextMenuInfo(row, 1, -1));
     verify(menu, never()).add(anyInt(), anyInt(), anyInt(), anyString());
-
     queue.onCreateContextMenu(menu, row, new AdapterView.AdapterContextMenuInfo(row, 0, 1));
     verify(menu, atLeastOnce()).add(anyInt(), anyInt(), anyInt(), anyString());
-  }
-
-  @Test
-  public void savingTheQueueLeavesOutFilesMediaStoreDoesNotHave() {
-    assertArrayEquals(new long[] {4, 5}, QueueFragment.withoutFiles(new long[] {4, -1, 5, -1}));
   }
 
   /** Each swipe rebuilt the text of all the rows, on the main thread (GitHub #1705). */
