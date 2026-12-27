@@ -513,6 +513,23 @@ public class MusicPlaybackServiceQueueTest {
             .length);
   }
 
+  /** GitHub #1754: closing the player also notes that no song is current, on its own. */
+  @Test
+  public void thePlayerClosesWithAFullDisk() throws Exception {
+    String name = "queue-test-" + UUID.randomUUID();
+    setField(
+        service,
+        "serviceDataStore",
+        DataStoreManager.dataStore(ApplicationProvider.getApplicationContext(), name));
+    service.open(new long[] {10, 20, 30}, 1);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    blockWrites(name);
+
+    invoke(service, "releaseServiceUiAndStop", true);
+
+    assertFalse(service.isPlaying());
+  }
+
   /** Makes writes fail for real: DataStore puts its new file where this folder is now. */
   private static File blockWrites(String storeName) throws Exception {
     File blocker =

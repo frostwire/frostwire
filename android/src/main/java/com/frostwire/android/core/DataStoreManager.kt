@@ -78,27 +78,27 @@ object DataStoreManager {
 
     @JvmStatic
     fun putString(dataStore: DataStore<Preferences>, key: String, value: String) {
-        runBlocking { dataStore.edit { it[stringPreferencesKey(key)] = value } }
+        edit(dataStore) { it[stringPreferencesKey(key)] = value }
     }
 
     @JvmStatic
     fun putInt(dataStore: DataStore<Preferences>, key: String, value: Int) {
-        runBlocking { dataStore.edit { it[intPreferencesKey(key)] = value } }
+        edit(dataStore) { it[intPreferencesKey(key)] = value }
     }
 
     @JvmStatic
     fun putLong(dataStore: DataStore<Preferences>, key: String, value: Long) {
-        runBlocking { dataStore.edit { it[longPreferencesKey(key)] = value } }
+        edit(dataStore) { it[longPreferencesKey(key)] = value }
     }
 
     @JvmStatic
     fun putBoolean(dataStore: DataStore<Preferences>, key: String, value: Boolean) {
-        runBlocking { dataStore.edit { it[booleanPreferencesKey(key)] = value } }
+        edit(dataStore) { it[booleanPreferencesKey(key)] = value }
     }
 
     /**
      * Changes several values in one write and waits for it. The put methods write the whole file
-     * each time.
+     * each time; they too only log a value that could not be written.
      *
      * @return false if it could not be written, for example because the disk is full; then the
      *     values stay as they were

@@ -92,6 +92,26 @@ public class DataStoreManagerTest {
     assertEquals(3, DataStoreManager.getInt(store, "i", 0));
   }
 
+  /** GitHub #1754: with a full disk each of these ended the app. */
+  @Test
+  public void aValueThatCannotBeWrittenDoesNotThrow() throws Exception {
+    DataStore<Preferences> store = storeWithValueOne("dsm_test_full_put");
+    File blocker = blockWrites("dsm_test_full_put");
+
+    DataStoreManager.putInt(store, "i", 2);
+    DataStoreManager.putString(store, "s", "v");
+    DataStoreManager.putLong(store, "l", 2L);
+    DataStoreManager.putBoolean(store, "b", true);
+
+    assertEquals(1, DataStoreManager.getInt(store, "i", 0));
+    assertFalse(DataStoreManager.containsKey(store, "s"));
+    assertFalse(DataStoreManager.containsKey(store, "l"));
+    assertFalse(DataStoreManager.containsKey(store, "b"));
+    unblock(blocker);
+    DataStoreManager.putInt(store, "i", 3);
+    assertEquals(3, DataStoreManager.getInt(store, "i", 0));
+  }
+
   private DataStore<Preferences> storeWithValueOne(String name) {
     DataStore<Preferences> store = DataStoreManager.dataStore(context, name);
     DataStoreManager.putInt(store, "i", 1);
