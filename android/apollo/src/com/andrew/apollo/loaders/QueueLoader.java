@@ -20,7 +20,9 @@ package com.andrew.apollo.loaders;
 
 import android.content.Context;
 import android.database.Cursor;
+import com.andrew.apollo.PlaybackQueue;
 import com.andrew.apollo.model.Song;
+import com.andrew.apollo.utils.MusicUtils;
 
 /**
  * Used to return the current playlist or queue.
@@ -59,6 +61,18 @@ public class QueueLoader extends SongLoader {
    * @return a new cursor, never null
    */
   public static Cursor makeQueueCursor(final Context context) {
-    return new NowPlayingCursor(context);
+    return makeQueueCursor(context, MusicUtils.getQueueSnapshot());
+  }
+
+  /**
+   * Returns a cursor over the songs {@code queue} holds, whatever the play queue is by now.
+   *
+   * @param context used by the cursor to ask MediaStore for the songs
+   * @param queue the queue to list, from {@link MusicUtils#getQueueSnapshot()}
+   * @return a new cursor, never null
+   */
+  public static NowPlayingCursor makeQueueCursor(
+      final Context context, final PlaybackQueue.Snapshot queue) {
+    return new NowPlayingCursor(context, queue);
   }
 }

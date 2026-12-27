@@ -65,9 +65,11 @@ public class NowPlayingCursor extends AbstractCursor {
    * Constructor of <code>NowPlayingCursor</code>
    *
    * @param context The {@link Context} to use
+   * @param queue The queue to list
    */
-  NowPlayingCursor(final Context context) {
+  NowPlayingCursor(final Context context, final PlaybackQueue.Snapshot queue) {
     mContext = context;
+    mQueue = queue;
     makeNowPlayingCursor();
   }
 
@@ -180,6 +182,7 @@ public class NowPlayingCursor extends AbstractCursor {
   /** {@inheritDoc} */
   @Override
   public boolean requery() {
+    mQueue = MusicUtils.getQueueSnapshot();
     makeNowPlayingCursor();
     return true;
   }
@@ -205,7 +208,6 @@ public class NowPlayingCursor extends AbstractCursor {
     mRow = null;
     mMissing = new MatrixCursor(PROJECTION);
     mMissingRows = new HashMap<>();
-    mQueue = MusicUtils.getQueueSnapshot();
     mNowPlaying = mQueue.ids();
     mSize = mNowPlaying.length;
     if (mSize == 0) {

@@ -7,6 +7,7 @@
 
 package com.andrew.apollo.ui.fragments;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -90,7 +91,7 @@ public class QueueFragmentTest {
 
   @After
   public void tearDown() {
-    music.close();
+    music.closeOnDemand();
   }
 
   private QueueFragment queue(AudioPlayerActivity[] holder) {
@@ -317,6 +318,52 @@ public class QueueFragmentTest {
       fixture.service.open(new long[] {2}, 0);
       saveWithAndWithoutMediaStore();
     } finally {
+      fixture.stop();
+      ApolloServiceFixture.noService();
+    }
+  }
+
+  /** GitHub #1753: the queue was read later, on another thread. */
+  @Test
+  public void savingTheQueueSavesItAsItWasWhenTapped() throws Exception {
+    ApolloServiceFixture fixture = ApolloServiceFixture.start();
+    CountDownLatch busy = new CountDownLatch(1);
+    try {
+      fixture.service.open(new long[] {1, 2}, 0);
+      AudioPlayerActivity[] holder = new AudioPlayerActivity[1];
+      QueueFragment queue = queue(holder);
+      Menu menu = new MenuBuilder(holder[0]);
+      holder[0].onCreatePanelMenu(Window.FEATURE_OPTIONS_PANEL, menu);
+      FakeMediaStore.install();
+      FakeMediaStore.onQuery =
+          (u, p, s, a, o) ->
+              FakeMediaStore.cursor(
+                  p,
+                  FakeMediaStore.row("_id", 1L),
+                  FakeMediaStore.row("_id", 2L),
+                  FakeMediaStore.row("_id", 3L));
+      music.closeOnDemand(); // the queue is the service's from here on
+      SystemUtils.postToHandler(
+          SystemUtils.HandlerThreadName.MISC,
+          () -> {
+            try {
+              busy.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+              Thread.currentThread().interrupt();
+            }
+          });
+
+      holder[0].onMenuItemSelected(
+          Window.FEATURE_OPTIONS_PANEL, menu.findItem(R.id.menu_player_save_queue));
+      fixture.service.open(new long[] {3}, 0);
+      busy.countDown();
+      settleWithBackground();
+
+      assertArrayEquals(new long[] {3}, MusicUtils.getQueue());
+      assertArrayEquals(
+          new long[] {1, 2}, playlistDialog(queue).getArguments().getLongArray("file_descriptors"));
+    } finally {
+      busy.countDown();
       fixture.stop();
       ApolloServiceFixture.noService();
     }

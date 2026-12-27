@@ -32,6 +32,7 @@ import androidx.annotation.NonNull;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.FragmentManager;
 import androidx.loader.content.Loader;
+import com.andrew.apollo.PlaybackQueue;
 import com.andrew.apollo.adapters.SongAdapter;
 import com.andrew.apollo.dragdrop.DragSortListView;
 import com.andrew.apollo.dragdrop.DragSortListView.DragScrollProfile;
@@ -92,15 +93,17 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
               public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
                 int itemId = menuItem.getItemId();
                 if (itemId == R.id.menu_player_save_queue) {
+                  // Now: it can change before the other thread gets to it.
+                  final PlaybackQueue.Snapshot queue = MusicUtils.getQueueSnapshot();
                   if (SystemUtils.isUIThread()) {
                     SystemUtils.postToHandler(
                         SystemUtils.HandlerThreadName.MISC,
                         () -> {
-                          long[] songList = loadQueuedSongList();
+                          long[] songList = songsForPlaylist(queue);
                           SystemUtils.postToUIThread(() -> showCreatePlaylistDialog(songList));
                         });
                   } else {
-                    showCreatePlaylistDialog(loadQueuedSongList());
+                    showCreatePlaylistDialog(songsForPlaylist(queue));
                   }
                   return true;
                 } else if (itemId == R.id.menu_player_clear_queue) {
@@ -114,19 +117,19 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
             getViewLifecycleOwner());
   }
 
-  /** Null when MediaStore did not answer. */
-  private long[] loadQueuedSongList() {
+  /** The songs of {@code queue} a playlist can have. Null when MediaStore did not answer. */
+  private long[] songsForPlaylist(PlaybackQueue.Snapshot queue) {
     final Activity activity = getActivity();
     if (activity == null || activity.isFinishing()) {
       return MusicUtils.getSongListForCursor(null);
     }
-    NowPlayingCursor queue = null;
+    NowPlayingCursor songs = null;
     try {
-      queue = (NowPlayingCursor) QueueLoader.makeQueueCursor(activity);
-      return queue.idsInMediaStore();
+      songs = QueueLoader.makeQueueCursor(activity, queue);
+      return songs.idsInMediaStore();
     } finally {
-      if (queue != null) {
-        queue.close();
+      if (songs != null) {
+        songs.close();
       }
     }
   }

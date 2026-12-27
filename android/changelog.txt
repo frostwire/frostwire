@@ -3,6 +3,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Music player: with shuffle on, the play queue goes on in the same order after the app restarts. It was shuffled again, so songs you had just heard could come back right away and Previous no longer went to the song before (#1752)
   - fix:Music player: the play queue screen follows when another app, such as a car's or a watch's, moves or replaces files it added that are not in the phone's music library (#1753)
   - fix:Music player: every row of the play queue shows its own title, also when the queue changes while the screen is loading (#1753)
+  - fix:Music player: Save queue saves the songs that were in the play queue when you tapped it, even if the queue changes right after (#1753)
 
 FrostWire 3.3.2 build 784 DEC/26/2026
   - new:Optional daily data limit, off by default: turn on Daily data limit in Settings and choose how many MB downloads and uploads may use together each day (500 MB unless you change it). Once they reach it, torrents pause until midnight, cloud downloads in progress are cancelled and new ones do not start, and a notification says why; the paused torrents resume by themselves at midnight or as soon as you raise or turn off the limit, and torrents you paused yourself stay paused. With Only on mobile data, on by default, only traffic over the phone's cellular connection counts: Wi-Fi, a Wi-Fi hotspot included, is never counted or stopped, and held torrents run again while you are on Wi-Fi (#28)
