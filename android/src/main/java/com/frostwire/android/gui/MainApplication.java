@@ -20,7 +20,10 @@ package com.frostwire.android.gui;
 
 import android.app.Application;
 import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
 import android.os.Build;
+import androidx.annotation.RequiresApi;
 import com.frostwire.android.AndroidPlatform;
 import com.frostwire.android.BuildConfig;
 import com.frostwire.android.core.ConfigurationManager;
@@ -31,6 +34,7 @@ import com.frostwire.android.gui.services.BackgroundTimeLimit;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.views.AbstractActivity;
 import com.frostwire.android.util.FWImageLoader;
+import com.frostwire.android.util.GooglePlayServices;
 import com.frostwire.android.util.PreviousAnrReporter;
 import com.frostwire.android.util.RunStrict;
 import com.frostwire.android.util.SavedStateSizes;
@@ -48,6 +52,7 @@ import dalvik.system.ZipPathValidator;
 import java.io.File;
 import java.util.Locale;
 import java.util.Random;
+import java.util.concurrent.Executor;
 import org.apache.commons.io.FileUtils;
 
 /**
@@ -103,6 +108,20 @@ public class MainApplication extends Application {
 
     // Register lifecycle callbacks to handle app background/foreground transitions
     registerActivityLifecycleCallbacks(new ImageLoaderLifecycleCallbacks());
+  }
+
+  /** Google's libraries bind through here too, see {@link GooglePlayServices}. */
+  @Override
+  public boolean bindService(Intent service, ServiceConnection conn, int flags) {
+    return GooglePlayServices.mayBind(this, service) && super.bindService(service, conn, flags);
+  }
+
+  /** The variant for Android 10 and later. */
+  @Override
+  @RequiresApi(Build.VERSION_CODES.Q)
+  public boolean bindService(Intent service, int flags, Executor executor, ServiceConnection conn) {
+    return GooglePlayServices.mayBind(this, service)
+        && super.bindService(service, flags, executor, conn);
   }
 
   /**
