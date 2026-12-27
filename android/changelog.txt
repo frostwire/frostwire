@@ -10,6 +10,7 @@ FrostWire 3.3.3 UNRELEASED
   - fix:Music player: a song that is in the play queue twice is highlighted only where it is playing, and rows show the wrong cover less often after fast scrolling (#1705)
   - fix:Music player: a song change while you drag a song in a list no longer drops it in the wrong place, and saving the queue no longer creates an empty playlist when the music library can't be read (#1705)
   - fix:Searching your shared torrents by file name no longer leaves out results, and puts the torrents with the best matching file first (#1751)
+  - fix:Settings changed while FrostWire is still starting are no longer shown with their old values until the next restart
 
 FrostWire 3.3.2 build 784 DEC/26/2026
   - new:Optional daily data limit, off by default: turn on Daily data limit in Settings and choose how many MB downloads and uploads may use together each day (500 MB unless you change it). Once they reach it, torrents pause until midnight, cloud downloads in progress are cancelled and new ones do not start, and a notification says why; the paused torrents resume by themselves at midnight or as soon as you raise or turn off the limit, and torrents you paused yourself stay paused. With Only on mobile data, on by default, only traffic over the phone's cellular connection counts: Wi-Fi, a Wi-Fi hotspot included, is never counted or stopped, and held torrents run again while you are on Wi-Fi (#28)
