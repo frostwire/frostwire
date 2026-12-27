@@ -320,6 +320,19 @@ public class UIUtilsBehaviorTest {
   }
 
   @Test
+  public void aCopiedLinkNeverReplacesWhatIsInTheField() {
+    ClipboardManager clipboard = (ClipboardManager) app.getSystemService(Context.CLIPBOARD_SERVICE);
+    clipboard.setPrimaryClip(ClipData.newPlainText("l", "https://example.com/a.torrent"));
+    ClearableEditTextView typed = mock(ClearableEditTextView.class);
+    when(typed.getText()).thenReturn("ubuntu 24.04");
+    UIUtils.autoPasteMagnetOrURL(app, typed);
+    verify(typed, never()).setText(anyString());
+    when(typed.getText()).thenReturn(" ");
+    UIUtils.autoPasteMagnetOrURL(app, typed);
+    verify(typed).setText("https://example.com/a.torrent");
+  }
+
+  @Test
   public void appIconColorResolvesFromResources() {
     assertEquals(
         androidx.core.content.ContextCompat.getColor(app, R.color.app_icon_primary),

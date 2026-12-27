@@ -1040,11 +1040,15 @@ public final class UIUtils {
 
   /**
    * Pastes the first clipboard item into the field when it is text that starts with {@code http} or
-   * is a magnet link, after trimming it. Anything else leaves the field unchanged.
+   * is a magnet link, after trimming it. Anything else leaves the field unchanged, and so does a
+   * field that already has text: what the user typed is never replaced.
    *
    * @param targetTextView the field to fill
    */
   public static void autoPasteMagnetOrURL(Context context, ClearableEditTextView targetTextView) {
+    if (!StringUtils.isNullOrEmpty(targetTextView.getText(), true)) {
+      return;
+    }
     ClipboardManager clipboard =
         (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
     if (clipboard == null) {
