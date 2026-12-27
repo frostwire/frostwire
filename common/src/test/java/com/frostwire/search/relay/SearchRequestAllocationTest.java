@@ -110,9 +110,7 @@ class SearchRequestAllocationTest {
     String query = "concert live zzzz qqqq";
     assertEquals(
         0, peers.matchingHolders(query, 8, Set.of("00")).size(), "two of four is no match");
-    long before = ThreadAllocation.bytes();
-    peers.matchingHolders(query, 8, Set.of("00"));
-    long allocated = ThreadAllocation.bytes() - before;
+    long allocated = ThreadAllocation.least(() -> peers.matchingHolders(query, 8, Set.of("00")));
     assertTrue(
         allocated < count * 256L, "bytes to route one query over " + count + ": " + allocated);
   }
@@ -138,9 +136,8 @@ class SearchRequestAllocationTest {
       }
     }
     assertEquals(expected, ranked);
-    long before = ThreadAllocation.bytes();
-    peers.rankByHoldership("concert live", candidates);
-    long allocated = ThreadAllocation.bytes() - before;
+    long allocated =
+        ThreadAllocation.least(() -> peers.rankByHoldership("concert live", candidates));
     assertTrue(allocated < count * 512L, "bytes to rank " + count + " candidates: " + allocated);
   }
 
@@ -164,9 +161,7 @@ class SearchRequestAllocationTest {
     List<String> ranked = keys(peers.matchingHoldersHashed(query, count, Set.of()));
     assertEquals(count, ranked.size());
     assertEquals(Set.copyOf(best), Set.copyOf(ranked.subList(0, best.size())));
-    long before = ThreadAllocation.bytes();
-    peers.matchingHoldersHashed(query, 1, Set.of());
-    long allocated = ThreadAllocation.bytes() - before;
+    long allocated = ThreadAllocation.least(() -> peers.matchingHoldersHashed(query, 1, Set.of()));
     assertTrue(allocated < count * 2048L, "bytes to rank " + count + " tied: " + allocated);
   }
 
@@ -217,7 +212,7 @@ class SearchRequestAllocationTest {
   }
 
   @Test
-  void signingDoesNotReencodeEachFieldSeveralTimes() {
+  void signingDoesNotReencodeEachFieldSeveralTimes() throws Exception {
     RemoteSearchResponse.Builder builder =
         RemoteSearchResponse.builder().nonce(new byte[32]).signature(new byte[64]);
     for (int i = 0; i < 25; i++) {
@@ -226,10 +221,8 @@ class SearchRequestAllocationTest {
     }
     RemoteSearchResponse response = builder.build();
     byte[] expected = response.canonicalBytes();
-    long before = ThreadAllocation.bytes();
-    byte[] actual = response.canonicalBytes();
-    long allocated = ThreadAllocation.bytes() - before;
-    assertArrayEquals(expected, actual);
+    assertArrayEquals(expected, response.canonicalBytes());
+    long allocated = ThreadAllocation.least(response::canonicalBytes);
     assertTrue(allocated < 64 * 1024, "bytes per 25-row signing input: " + allocated);
   }
 

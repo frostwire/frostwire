@@ -29,4 +29,24 @@ final class ThreadAllocation {
     assertTrue(bytes >= 0, "allocation reading: " + bytes);
     return bytes;
   }
+
+  /** A call to measure. */
+  interface Measured {
+    void run() throws Exception;
+  }
+
+  /**
+   * The bytes {@code call} allocates: the least of several runs. The JVM now and then charges a
+   * thread for much more than it asked for, which failed a test in CI with 328 KB for a call that
+   * always takes 92 KB.
+   */
+  static long least(Measured call) throws Exception {
+    long least = Long.MAX_VALUE;
+    for (int i = 0; i < 5; i++) {
+      long before = bytes();
+      call.run();
+      least = Math.min(least, bytes() - before);
+    }
+    return least;
+  }
 }
