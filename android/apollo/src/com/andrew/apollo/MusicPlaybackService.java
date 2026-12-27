@@ -339,7 +339,7 @@ public class MusicPlaybackService extends MediaSessionService {
   private boolean mQueueIsSaveable = true;
   private boolean mPausedByTransientLossOfFocus = false;
   private volatile boolean musicPlaybackActivityInForeground = false;
-  MediaSession mMediaSession;
+  volatile MediaSession mMediaSession;
   private int mCardId;
   private int mFailedSongsInARow = 0; // player thread
   private int mMediaMountedCount = 0;
@@ -386,6 +386,9 @@ public class MusicPlaybackService extends MediaSessionService {
 
   private static CountDownLatch initServiceLatch = new CountDownLatch(1);
   private final AtomicBoolean serviceInitialized = new AtomicBoolean(false);
+
+  /** Set for good by onDestroy(), which may run while the player thread is in initService(). */
+  private volatile boolean mDestroyed = false;
 
   // mediaButtonLock removed — no longer manually registering media button receiver.
 
@@ -490,6 +493,9 @@ public class MusicPlaybackService extends MediaSessionService {
   @Nullable
   @Override
   public MediaSession onGetSession(@NonNull MediaSession.ControllerInfo controllerInfo) {
+    if (mDestroyed) {
+      return null; // a session made now would never be released
+    }
     if (mMediaSession == null) {
       setUpMediaSession();
     }
@@ -655,6 +661,9 @@ public class MusicPlaybackService extends MediaSessionService {
    */
   @Override
   public void onUpdateNotification(MediaSession session, boolean startInForegroundRequired) {
+    if (mDestroyed) {
+      return; // the session is released a moment later, and nothing would remove a notification
+    }
     MusicForegroundNotificationPolicy.Action action =
         MusicForegroundNotificationPolicy.resolve(
             Build.VERSION.SDK_INT, startInForegroundRequired, isNotificationPromotionAllowed());
@@ -861,6 +870,7 @@ public class MusicPlaybackService extends MediaSessionService {
   public void onDestroy() {
     LOG.info("onDestroy() destroying MusicPlaybackService");
     super.onDestroy();
+    mDestroyed = true;
     mForegroundNotificationStarted = false;
     if (mNotificationProvider != null) {
       mNotificationProvider.clear();
@@ -880,41 +890,65 @@ public class MusicPlaybackService extends MediaSessionService {
       mPlayerHandler.removeCallbacksAndMessages(null);
     }
 
-    mQueue = null;
-    if (mPlayer != null) {
-      mPlayer.release();
-      mPlayer = null;
-    }
+    releaseOnPlayerThread();
 
     if (mSimplePlayer != null) {
       mSimplePlayer.release();
       mSimplePlayer = null;
     }
 
-    if (mMediaSession != null) {
-      try {
-        mMediaSession.release();
-      } catch (Throwable ignored) {
-      }
-      mMediaSession = null;
-    }
-
-    closeCursor();
     unregisterReceivers();
 
     // WakeLock release not needed — ExoPlayer handles it internally via WAKE_MODE_LOCAL.
 
     try {
       stopSelf();
-      initServiceLatch = new CountDownLatch(1);
-      serviceInitialized.set(false);
     } catch (Throwable ignored) {
     }
     synchronized (safePostLock) {
+      initServiceLatch = new CountDownLatch(1);
+      serviceInitialized.set(false);
       pendingSafePosts.clear();
     }
     INSTANCE = null;
     mServiceInUse = false;
+  }
+
+  /**
+   * Releases what the player thread made, there: it may still be in {@link #initService()}, so only
+   * after that is it known what there is (#1705). Doesn't wait for it.
+   */
+  private void releaseOnPlayerThread() {
+    final Handler handler = mPlayerHandler;
+    if (handler == null || onPlayerThread()) {
+      releasePlayerAndSession();
+      return;
+    }
+    // Not with mPlayerHandler: the next service's onDestroy() cancels all that waits in that one.
+    if (!new Handler(handler.getLooper()).post(this::releasePlayerAndSession)) {
+      LOG.warn("onDestroy() the player thread is gone; ExoPlayer not released");
+    }
+  }
+
+  /** The end of a destroyed service, on the player thread. */
+  private void releasePlayerAndSession() {
+    final MediaSession session = mMediaSession;
+    mMediaSession = null;
+    if (session != null) {
+      try {
+        session.release();
+      } catch (Throwable t) {
+        LOG.warn("releasePlayerAndSession() session: " + t.getMessage());
+      }
+    }
+    mQueue = null;
+    final MultiPlayer player = mPlayer;
+    mPlayer = null;
+    if (player != null) {
+      player.release();
+    }
+    closeCursor();
+    unregisterReceivers(); // initService() may have registered them after onDestroy() did this
   }
 
   /**
@@ -1136,12 +1170,26 @@ public class MusicPlaybackService extends MediaSessionService {
     if (mPlayerHandler == null) {
       throw new RuntimeException("check your logic, can't init service without mPlayerHandler.");
     }
-    if (serviceInitialized.get()) {
-      // onCreate() and handleCommandIntent() can both post this; one player is enough.
+    if (serviceInitialized.get() || mDestroyed) {
+      // onCreate() and handleCommandIntent() can both post this; one player is enough. A command
+      // can reach a destroyed service too, where nothing would release the player and the session,
+      // and the next service couldn't make its own session while that one exists (#1705).
       return;
     }
     LOG.info("initService() invoked", true);
+    setUpService();
+    synchronized (safePostLock) {
+      if (mDestroyed) {
+        return; // the latch is the next service's now, and onDestroy() has posted the release
+      }
+      serviceInitialized.set(true);
+      initServiceLatch.countDown();
+    }
+    flushPendingSafePosts();
+  }
 
+  /** {@link #initService()}'s work: the player, its queue, the session and the receivers. */
+  private void setUpService() {
     mFavoritesCache = FavoritesStore.getInstance(this);
     mRecentsCache = RecentStore.getInstance(this);
 
@@ -1189,9 +1237,6 @@ public class MusicPlaybackService extends MediaSessionService {
     notifyChange(META_CHANGED);
 
     updateNotification();
-    serviceInitialized.set(true);
-    initServiceLatch.countDown();
-    flushPendingSafePosts();
   }
 
   /**
@@ -1810,10 +1855,12 @@ public class MusicPlaybackService extends MediaSessionService {
    * @param full True to save the songs too, not only the position and modes
    */
   private void saveQueue(final boolean full) {
-    if (!mQueueIsSaveable || serviceDataStore == null) {
+    final PlaybackQueue current = mQueue;
+    if (!mQueueIsSaveable || serviceDataStore == null || current == null) {
+      // Without a queue the service is destroyed, maybe while it starts: what is saved stays.
       return;
     }
-    final PlaybackQueue.Snapshot queue = queueSnapshot();
+    final PlaybackQueue.Snapshot queue = current.snapshot();
     if (full) {
       DataStoreManager.putString(serviceDataStore, "queue", encodeQueue(queue.ids()));
       DataStoreManager.putInt(serviceDataStore, "cardid", mCardId);
@@ -2996,14 +3043,11 @@ public class MusicPlaybackService extends MediaSessionService {
           });
     }
 
-    /** Releases all ExoPlayer resources. */
+    /** Releases all ExoPlayer resources. On the player thread. */
     void release() {
       mCachedIsPlaying = false;
       removeCallbacks(mPositionPoller);
-      final Handler handler = MusicPlaybackService.mPlayerHandler;
-      if (handler == null || !handler.post(mExoPlayer::release)) {
-        LOG.warn("MultiPlayer::release() the player thread is gone; ExoPlayer not released");
-      }
+      mExoPlayer.release();
     }
 
     /** Pauses playback. */
