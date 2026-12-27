@@ -129,10 +129,9 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
     return convertView;
   }
 
-  /** All files MediaStore doesn't have share the id -1; those are only in the queue. */
-  private static boolean isPlaying(Song song, int position) {
-    return MusicUtils.getCurrentAudioId() == song.mSongId
-        && (song.mSongId != -1 || MusicUtils.getQueuePosition() == position);
+  /** Whether the row at {@code position}, showing {@code song}, is highlighted as playing. */
+  protected boolean isPlaying(Song song, int position) {
+    return MusicUtils.getCurrentAudioId() == song.mSongId;
   }
 
   /** Shows the song's album art; its album is looked up off the main thread the first time. */

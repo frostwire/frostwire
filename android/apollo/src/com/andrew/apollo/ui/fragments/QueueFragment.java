@@ -153,6 +153,14 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
       protected boolean isShown(Song song) {
         return true; // a row's position is its position in the queue
       }
+
+      /**
+       * A song can be in the queue twice, and all files MediaStore doesn't have share the id -1.
+       */
+      @Override
+      protected boolean isPlaying(Song song, int position) {
+        return super.isPlaying(song, position) && position == MusicUtils.getQueuePosition();
+      }
     };
   }
 

@@ -146,6 +146,10 @@ public class QueueFragmentTest {
     int playing = colorOf(adapter, 3);
     assertNotEquals("only the file that plays", playing, colorOf(adapter, 1));
     assertEquals("no duration", "", textOf(adapter, 1, R.id.line_one_right));
+    music.when(MusicUtils::getCurrentAudioId).thenReturn(1L);
+    music.when(MusicUtils::getQueuePosition).thenReturn(2);
+    assertEquals(playing, colorOf(adapter, 2));
+    assertNotEquals("not the other copy of the song", playing, colorOf(adapter, 0));
 
     queue.drop(3, 0);
     assertSame(sameName, adapter.getItem(0));
