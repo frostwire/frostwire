@@ -308,6 +308,7 @@ public class EngineForegroundService extends Service implements IEngineService {
     }
     // Whatever happened above: stopping is what the system waits for.
     stopSelf();
+    BackgroundTimeLimit.onSystemTimeout();
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.MISC,
         () -> {
