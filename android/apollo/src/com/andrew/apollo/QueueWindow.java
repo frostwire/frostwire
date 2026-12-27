@@ -123,6 +123,12 @@ final class QueueWindow {
     return shown;
   }
 
+  /** The order the songs play in with shuffle on, else null. Not a copy: for reading only. */
+  @Nullable
+  int[] order() {
+    return order;
+  }
+
   private long shownId(long id) {
     final MediaItem file = files.get(id);
     return file != null ? PlaybackQueue.audioIdOf(file) : id;

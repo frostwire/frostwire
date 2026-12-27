@@ -87,6 +87,18 @@ final class PlayOrder {
     return left;
   }
 
+  /** True if {@code order} holds each position of a queue of {@code size} songs once. */
+  static boolean isOrderOf(int[] order, int size) {
+    final BitSet positions = new BitSet(size);
+    for (int position : order) {
+      if (position < 0 || position >= size) {
+        return false;
+      }
+      positions.set(position);
+    }
+    return order.length == size && positions.cardinality() == size;
+  }
+
   /** Where in {@code order} the song at queue position {@code position} plays. */
   static int placeOf(int position, int[] order) {
     int place = 0;

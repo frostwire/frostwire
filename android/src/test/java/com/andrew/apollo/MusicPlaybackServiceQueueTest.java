@@ -22,13 +22,16 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import androidx.datastore.core.DataStore;
 import androidx.datastore.preferences.core.Preferences;
+import androidx.media3.common.C;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.test.utils.FakeMediaSourceFactory;
 import androidx.media3.test.utils.TestExoPlayerBuilder;
 import androidx.media3.test.utils.robolectric.TestPlayerRunHelper;
 import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.core.ConfigurationManager;
+import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
 import com.frostwire.platform.Platform;
 import com.frostwire.platform.Platforms;
@@ -37,6 +40,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -492,6 +496,143 @@ public class MusicPlaybackServiceQueueTest {
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
 
     assertEquals(-1, DataStoreManager.getInt(store, "curpos", -9));
+  }
+
+  /** GitHub #1752: a restart shuffled again, so songs came back and Previous went nowhere. */
+  @Test
+  public void aShuffledQueueGoesOnInTheSameOrderAfterARestart() throws Exception {
+    assertSameOrderAfterARestart(LongStream.range(1, 31).toArray());
+  }
+
+  @Test
+  public void aLongShuffledQueueGoesOnInTheSameOrderAfterARestart() throws Exception {
+    assertSameOrderAfterARestart(LongStream.range(1, 2_502).toArray());
+  }
+
+  private void assertSameOrderAfterARestart(long[] ids) throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    service.open(ids, 3);
+    service.enableShuffle(true);
+    for (int i = 0; i < 10; i++) {
+      service.gotoNext();
+    }
+    service.pause();
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    shuffleIsPreferred(true);
+    ExoPlayer restartedPlayer = newPlayer();
+    MusicPlaybackService restarted = restart(store, restartedPlayer);
+
+    assertTrue(restarted.isShuffleEnabled());
+    assertArrayEquals(ids, restarted.getQueue());
+    assertEquals(service.getAudioId(), restarted.getAudioId());
+    List<Long> around = fivePreviousAndFiveNext(service);
+    assertEquals(10, new HashSet<>(around).size());
+    assertEquals(around, fivePreviousAndFiveNext(restarted));
+  }
+
+  /** What the queue plays before and after the current song; ends five songs further. */
+  private static List<Long> fivePreviousAndFiveNext(MusicPlaybackService service) throws Exception {
+    Player controller = ((PlaybackQueue) getField(service, "mQueue")).sessionPlayer();
+    List<Long> songs = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      controller.seekToPreviousMediaItem();
+      songs.add(service.getAudioId());
+    }
+    for (int i = 0; i < 5; i++) {
+      controller.seekToNextMediaItem();
+    }
+    for (int i = 0; i < 5; i++) {
+      controller.seekToNextMediaItem();
+      songs.add(service.getAudioId());
+    }
+    return songs;
+  }
+
+  /** A headset or the lock screen shuffles ExoPlayer itself; that order is saved as well. */
+  @Test
+  public void theOrderAControllerShuffledIsSaved() throws Exception {
+    assertAControllersOrderIsBackAfterARestart(LongStream.range(1, 31).toArray());
+  }
+
+  @Test
+  public void theOrderAControllerShuffledALongQueueInIsSaved() throws Exception {
+    assertAControllersOrderIsBackAfterARestart(LongStream.range(1, 2_502).toArray());
+  }
+
+  private void assertAControllersOrderIsBackAfterARestart(long[] ids) throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    service.open(ids, 3);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    PlaybackQueue queue = (PlaybackQueue) getField(service, "mQueue");
+    queue.sessionPlayer().setShuffleModeEnabled(true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    shuffleIsPreferred(true);
+    MusicPlaybackService restarted = restart(store, newPlayer());
+
+    PlaybackQueue restored = (PlaybackQueue) getField(restarted, "mQueue");
+    assertEquals(ids.length, queue.snapshot().order().length);
+    assertArrayEquals(queue.snapshot().order(), restored.snapshot().order());
+  }
+
+  @Test
+  public void aQueueShuffledBeforeShuffleWasTurnedOffComesBackInQueueOrder() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    service.open(LongStream.range(1, 31).toArray(), 3);
+    service.enableShuffle(true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    service.enableShuffle(false);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    shuffleIsPreferred(false);
+    Mockito.clearInvocations(ConfigurationManager.instance());
+    MusicPlaybackService restarted = restart(store, newPlayer());
+
+    assertFalse(restarted.isShuffleEnabled());
+    Mockito.verify(ConfigurationManager.instance(), Mockito.never())
+        .setBoolean(Constants.PREF_KEY_GUI_PLAYER_SHUFFLE_ENABLED, true);
+    restarted.gotoNext();
+    assertEquals(5, restarted.getAudioId());
+  }
+
+  /** Earlier versions saved no order, and a process can end between two writes. */
+  @Test
+  public void aSavedOrderThatDoesNotFitTheQueueIsReplacedByANewOne() throws Exception {
+    for (String saved : new String[] {"", "0;1;", "0;1;1;", "0;1;3;", "0;1;2;3;", "x"}) {
+      DataStore<Preferences> store = useNewStore();
+      DataStoreManager.putString(
+          store, "queue", MusicPlaybackService.encodeQueue(new long[] {7, 8, 9}));
+      DataStoreManager.putInt(store, "curpos", 1);
+      DataStoreManager.putString(store, "shuffleorder", saved);
+
+      shuffleIsPreferred(true);
+      ExoPlayer restartedPlayer = newPlayer();
+      MusicPlaybackService restarted = restart(store, restartedPlayer);
+
+      assertArrayEquals(saved, new long[] {7, 8, 9}, restarted.getQueue());
+      assertEquals(saved, 8, restarted.getAudioId());
+      assertEquals(saved + ": the others follow", 1, (int) playbackOrder(restartedPlayer).get(0));
+      assertEquals(saved, 3, playbackOrder(restartedPlayer).size());
+    }
+  }
+
+  private static List<Integer> playbackOrder(ExoPlayer player) {
+    Timeline timeline = player.getCurrentTimeline();
+    List<Integer> order = new ArrayList<>();
+    for (int i = timeline.getFirstWindowIndex(true);
+        i != C.INDEX_UNSET;
+        i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)) {
+      order.add(i);
+    }
+    return order;
+  }
+
+  private static void shuffleIsPreferred(boolean on) {
+    Mockito.when(
+            ConfigurationManager.instance()
+                .getBoolean(Constants.PREF_KEY_GUI_PLAYER_SHUFFLE_ENABLED))
+        .thenReturn(on);
   }
 
   private void pauseTheSecondSongAt(long positionMs, DataStore<Preferences> store)

@@ -1248,6 +1248,9 @@ public class MusicPlaybackService extends MediaSessionService {
    * restart forgot where the user was.
    */
   private void restoreQueue() {
+    // The queue comes back in the order it was shuffled in only if shuffle is still on.
+    mShuffleEnabled =
+        ConfigurationManager.instance().getBoolean(Constants.PREF_KEY_GUI_PLAYER_SHUFFLE_ENABLED);
     reloadQueue();
     MusicPlaybackService.initRepeatModeAndShuffleTask(this);
   }
@@ -1690,6 +1693,7 @@ public class MusicPlaybackService extends MediaSessionService {
       return;
     }
     if (SHUFFLEMODE_CHANGED.equals(change)) {
+      musicPlaybackService.saveQueue(false); // turning it on made a new order
       return;
     }
     if (REPEATMODE_CHANGED.equals(change)) {
@@ -1854,9 +1858,13 @@ public class MusicPlaybackService extends MediaSessionService {
     }
   }
 
+  /** The shuffled order as last saved, since it is as long as the queue; player thread only. */
+  @Nullable private int[] mSavedOrder;
+
   /**
    * Saves the queue, from its snapshot, in the format Apollo always used: "queue" holds the audio
-   * ids, "curpos" the current song's position in it.
+   * ids, "curpos" the current song's position in it. "shuffleorder", only right while shuffle is
+   * on, holds the queue positions in the order they play in (GitHub #1752).
    *
    * @param full True to save the songs too, not only the position and modes
    */
@@ -1870,6 +1878,14 @@ public class MusicPlaybackService extends MediaSessionService {
     if (full) {
       DataStoreManager.putString(serviceDataStore, "queue", encodeQueue(queue.ids()));
       DataStoreManager.putInt(serviceDataStore, "cardid", mCardId);
+    }
+    final int[] order = queue.order();
+    if (order != null && !Arrays.equals(order, mSavedOrder)) {
+      DataStoreManager.putString(
+          serviceDataStore,
+          "shuffleorder",
+          encodeQueue(Arrays.stream(order).asLongStream().toArray()));
+      mSavedOrder = order;
     }
     DataStoreManager.putInt(serviceDataStore, "curpos", queue.index());
     final MultiPlayer player = mPlayer;
@@ -1982,8 +1998,13 @@ public class MusicPlaybackService extends MediaSessionService {
       return;
     }
     final long seekpos = DataStoreManager.getLong(serviceDataStore, "seekpos", 0);
+    final int[] order = mShuffleEnabled ? savedOrder(ids.length) : null;
     // The repeat and shuffle modes come from the preferences right after (initService).
-    queue.open(ids, pos, Math.max(seekpos, 0));
+    if (order != null) {
+      queue.restoreShuffled(ids, pos, Math.max(seekpos, 0), order);
+    } else {
+      queue.open(ids, pos, Math.max(seekpos, 0));
+    }
     if (D) LOG.info("restored queue of " + ids.length + " at " + pos + ", " + seekpos + " ms");
 
     if (mCursor == null) {
@@ -1998,6 +2019,18 @@ public class MusicPlaybackService extends MediaSessionService {
           },
           500);
     }
+  }
+
+  /**
+   * The saved shuffled order, or null when there is none for a queue of {@code size} songs: earlier
+   * versions saved none.
+   */
+  @Nullable
+  private int[] savedOrder(int size) {
+    final long[] saved =
+        decodeQueue(DataStoreManager.getString(serviceDataStore, "shuffleorder", ""));
+    final int[] order = Arrays.stream(saved).mapToInt(position -> (int) position).toArray();
+    return PlayOrder.isOrderOf(order, size) ? order : null;
   }
 
   long getIdFromContextUri(String path) {
@@ -2730,7 +2763,8 @@ public class MusicPlaybackService extends MediaSessionService {
     if (shuffle != mShuffleEnabled) {
       mShuffleEnabled = shuffle;
       SystemUtils.exceptionSafePost(mPlayerHandler, () -> saveLastShuffleStateAsync(shuffle));
-      notifyChange(SHUFFLEMODE_CHANGED);
+      // Not at once: it saves the new order, which the queue doesn't have yet.
+      MultiPlayer.post(() -> notifyChange(SHUFFLEMODE_CHANGED));
     }
     if (repeatMode != mRepeatMode) {
       mRepeatMode = repeatMode;

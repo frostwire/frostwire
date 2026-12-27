@@ -57,14 +57,16 @@ final class PlaybackQueue {
 
   /** What the queue holds, as of the last change. Immutable, so any thread may read it. */
   static final class Snapshot {
-    static final Snapshot EMPTY = new Snapshot(new long[0], C.INDEX_UNSET);
+    static final Snapshot EMPTY = new Snapshot(new long[0], C.INDEX_UNSET, null);
 
     private final long[] ids;
     private final int index;
+    @Nullable private final int[] order;
 
-    private Snapshot(long[] ids, int index) {
+    private Snapshot(long[] ids, int index, @Nullable int[] order) {
       this.ids = ids;
       this.index = index;
+      this.order = order;
     }
 
     /** The queue's audio ids, in queue order (a copy). */
@@ -79,6 +81,15 @@ final class PlaybackQueue {
     /** The current song's position in the queue, or -1 when the queue is empty. */
     int index() {
       return index;
+    }
+
+    /**
+     * The queue positions in the order they play in with shuffle on, else null. Not a copy: for
+     * reading only.
+     */
+    @Nullable
+    int[] order() {
+      return order;
     }
 
     /** The current song's audio id, or -1. */
@@ -181,6 +192,13 @@ final class PlaybackQueue {
           }
 
           @Override
+          public void onShuffleModeEnabledChanged(boolean shuffleModeEnabled) {
+            if (changing == 0) {
+              publish(); // a controller changed it
+            }
+          }
+
+          @Override
           public void onEvents(@NonNull Player exoPlayer, @NonNull Player.Events events) {
             // The next song started. The callbacks above are too early to change the playlist; see
             // QueueWindow.
@@ -268,6 +286,20 @@ final class PlaybackQueue {
           } else {
             replaceQueue(ids, index, positionMs);
           }
+          prepareIfIdle();
+          return null;
+        });
+  }
+
+  /**
+   * Makes {@code ids} the queue again, shuffled in the {@code order} its {@link Snapshot} had, with
+   * the song at {@code start} current at {@code positionMs}. Turns shuffle on.
+   */
+  void restoreShuffled(long[] ids, int start, long positionMs, int[] order) {
+    change(
+        () -> {
+          player.setShuffleModeEnabled(true);
+          replaceQueue(ids, start, positionMs, order);
           prepareIfIdle();
           return null;
         });
@@ -567,7 +599,7 @@ final class PlaybackQueue {
     if (window != null) {
       // Halfway a change the playlist and the queue don't match; change() publishes after it.
       if (changing == 0) {
-        snapshot = new Snapshot(window.ids(), window.index());
+        snapshot = new Snapshot(window.ids(), window.index(), window.order());
       }
       return;
     }
@@ -576,7 +608,11 @@ final class PlaybackQueue {
     for (int i = 0; i < size; i++) {
       ids[i] = audioIdOf(player.getMediaItemAt(i));
     }
-    snapshot = new Snapshot(ids, size == 0 ? C.INDEX_UNSET : player.getCurrentMediaItemIndex());
+    snapshot =
+        new Snapshot(
+            ids,
+            size == 0 ? C.INDEX_UNSET : player.getCurrentMediaItemIndex(),
+            player.getShuffleModeEnabled() ? playlistOrder() : null);
   }
 
   private int size() {
@@ -596,17 +632,21 @@ final class PlaybackQueue {
       start = shuffle ? random.nextInt(ids.length) : 0;
       startMs = C.TIME_UNSET;
     }
+    replaceQueue(
+        ids, start, startMs, shuffle ? PlayOrder.shuffledFrom(start, ids.length, random) : null);
+  }
+
+  /** Makes {@code ids} the queue; it plays in {@code order}, not null with shuffle on. */
+  private void replaceQueue(long[] ids, int start, long startMs, @Nullable int[] order) {
     if (isTooLong(ids.length)) {
-      window =
-          newWindow(
-              ids.clone(), shuffle ? PlayOrder.shuffledFrom(start, ids.length, random) : null);
+      window = newWindow(ids.clone(), order);
       window.start(start, startMs);
       return;
     }
     player.setMediaItems(mediaItemsOf(ids), start, startMs);
     forgetWindow();
-    if (shuffle) {
-      shuffleFromCurrent();
+    if (order != null && order.length > 1) {
+      setPlaylistOrder(order);
     }
   }
 
