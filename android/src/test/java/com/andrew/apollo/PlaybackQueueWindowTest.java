@@ -1031,6 +1031,51 @@ public class PlaybackQueueWindowTest {
     assertControllerAgrees(rig);
   }
 
+  /** The queue the app opens has MediaStore's song 12345, not the file with that media id. */
+  @Test
+  public void openingAQueueNeverReusesAFileThatOnlySharesASongsNumber() {
+    final MediaItem file = file("a.mp3").buildUpon().setMediaId("12345").build();
+    final Uri song = PlaybackQueue.mediaItemOf(12345).localConfiguration.uri;
+    final long[] ids = LongStream.range(12_340, 12_360).toArray();
+    for (long[] opened : new long[][] {ids, {12345}}) {
+      final Rig rig = longQueue(3, 0);
+      rig.controller().setMediaItem(file);
+      rig.settle();
+
+      rig.queue.open(opened, opened.length == 1 ? 0 : 5, 0);
+      rig.settle();
+
+      assertEquals(12345, rig.queue.snapshot().audioId());
+      assertEquals(song, rig.player.getCurrentMediaItem().localConfiguration.uri);
+      tearDown();
+    }
+  }
+
+  /** Another app's file, whose media id is the audio id of a MediaStore song. */
+  private static MediaItem numberedFile(long number) {
+    return file("a.mp3").buildUpon().setMediaId(Long.toString(number)).build();
+  }
+
+  /** The saved queue has only audio ids, so the next start would play an unrelated song. */
+  @Test
+  public void aFileWithANumberAsItsMediaIdIsNotSavedAsTheSongWithThatNumber() {
+    for (int added : new int[] {0, 20}) {
+      final Rig rig = longQueue(3, 0);
+      final MediaItem song = PlaybackQueue.mediaItemOf(2);
+      rig.controller().setMediaItems(List.of(song, numberedFile(12_345), song), 1, 0);
+      rig.settle();
+      rig.queue.add(LongStream.range(0, added).toArray(), false);
+      rig.settle();
+
+      assertEquals(added > 0, rig.queue.isWindowed());
+      assertEquals(-1, rig.queue.snapshot().audioId());
+      assertArrayEquals(new long[] {2, -1, 2}, Arrays.copyOf(rig.queueIds(), 3));
+      assertEquals("", MusicPlaybackService.encodeQueue(rig.queueIds()));
+      assertEquals("another song", 0, rig.queue.remove(new long[] {12_345}));
+      tearDown();
+    }
+  }
+
   /** Media3 makes -1 of some queue ids that legacy controllers send. */
   @Test
   public void aSeekToANegativeIndexDoesNothing() {

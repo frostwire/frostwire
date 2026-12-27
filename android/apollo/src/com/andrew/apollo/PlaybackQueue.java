@@ -456,16 +456,21 @@ final class PlaybackQueue {
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI + "/" + audioId);
   }
 
-  /** The audio id a MediaItem stands for, or -1 when it isn't a MediaStore song. */
+  /**
+   * The audio id a MediaItem stands for, or -1 when it isn't a MediaStore song: another app can
+   * give a file a media id that is a number too.
+   */
   static long audioIdOf(@Nullable MediaItem mediaItem) {
-    if (mediaItem == null) {
+    if (mediaItem == null || mediaItem.localConfiguration == null) {
       return -1;
     }
+    final long id;
     try {
-      return Long.parseLong(mediaItem.mediaId);
+      id = Long.parseLong(mediaItem.mediaId);
     } catch (NumberFormatException e) {
       return -1;
     }
+    return mediaItem.localConfiguration.uri.equals(uriOf(id)) ? id : -1;
   }
 
   /** Runs one queue operation; listeners hear of it once, after it, from the published snapshot. */
@@ -558,20 +563,12 @@ final class PlaybackQueue {
     }
   }
 
-  /**
-   * A window keeps audio ids and one song without, but controllers may have added more of those, or
-   * songs whose media id is a number of their own.
-   */
+  /** A window keeps audio ids and one song without, but controllers may have added more. */
   private boolean canTakeOver() {
     int files = 0;
     for (int i = 0; i < player.getMediaItemCount(); i++) {
-      final MediaItem item = player.getMediaItemAt(i);
-      final long id = audioIdOf(item);
-      if (id == -1) {
+      if (audioIdOf(player.getMediaItemAt(i)) == -1) {
         files++;
-      } else if (item.localConfiguration == null
-          || !item.localConfiguration.uri.equals(uriOf(id))) {
-        return false;
       }
     }
     return files <= 1;

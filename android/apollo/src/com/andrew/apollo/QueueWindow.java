@@ -58,6 +58,9 @@ final class QueueWindow {
 
   private int count;
 
+  /** ExoPlayer's playlist is this window's, not what played before. */
+  private boolean started;
+
   /** The queue changed, so the playlist may hold the wrong songs. */
   private boolean changed;
 
@@ -114,6 +117,7 @@ final class QueueWindow {
         file = player.getMediaItemAt(i);
       }
     }
+    started = true;
     currentIs(player.getCurrentMediaItemIndex());
   }
 
@@ -124,6 +128,7 @@ final class QueueWindow {
     final int before = songsBefore(place, reach);
     final long[] songs = idsAt(place - before, before + 1 + after);
     player.setMediaItems(itemsOf(songs), before, positionMs);
+    started = true;
     first = place - before;
     count = songs.length;
     changed = false;
@@ -317,7 +322,8 @@ final class QueueWindow {
   /** The MediaItems of {@code songs}: those the playlist has now, and new ones for the others. */
   private List<MediaItem> itemsOf(long[] songs) {
     final Map<Long, MediaItem> items = new HashMap<>();
-    if (songs.length > 0) {
+    // What played before isn't this queue's: another app's title may be in it.
+    if (started && songs.length > 0) {
       for (int i = 0; i < player.getMediaItemCount(); i++) {
         items.put(idInPlaylist(i), player.getMediaItemAt(i));
       }
