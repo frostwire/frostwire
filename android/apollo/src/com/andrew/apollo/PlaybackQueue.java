@@ -57,14 +57,16 @@ final class PlaybackQueue {
 
   /** What the queue holds, as of the last change. Immutable, so any thread may read it. */
   static final class Snapshot {
-    static final Snapshot EMPTY = new Snapshot(new long[0], C.INDEX_UNSET, null);
+    static final Snapshot EMPTY = new Snapshot(new long[0], null, C.INDEX_UNSET, null);
 
     private final long[] ids;
+    @Nullable private final MediaItem[] items;
     private final int index;
     @Nullable private final int[] order;
 
-    private Snapshot(long[] ids, int index, @Nullable int[] order) {
+    private Snapshot(long[] ids, @Nullable MediaItem[] items, int index, @Nullable int[] order) {
       this.ids = ids;
+      this.items = items;
       this.index = index;
       this.order = order;
     }
@@ -100,6 +102,31 @@ final class PlaybackQueue {
     /** The audio id at {@code position}, or -1. */
     long idAt(int position) {
       return position >= 0 && position < ids.length ? ids[position] : -1;
+    }
+
+    /**
+     * The MediaItem at {@code position}. Null when there is none, or when the queue is windowed and
+     * the song's audio id is all that is kept.
+     */
+    @Nullable
+    MediaItem itemAt(int position) {
+      return items != null && position >= 0 && position < items.length ? items[position] : null;
+    }
+
+    /**
+     * True if both hold the same songs in the same order. Files MediaStore doesn't know all have
+     * the id -1, so their URIs tell them apart (GitHub #1753).
+     */
+    private boolean hasSongsOf(Snapshot other) {
+      if (!Arrays.equals(ids, other.ids)) {
+        return false;
+      }
+      for (int i = 0; i < ids.length; i++) {
+        if (ids[i] == -1 && !Objects.equals(uriOf(itemAt(i)), uriOf(other.itemAt(i)))) {
+          return false;
+        }
+      }
+      return true;
     }
 
     /** How many queue entries are one of {@code wanted}. */
@@ -164,7 +191,7 @@ final class PlaybackQueue {
           public void onTimelineChanged(@NonNull Timeline timeline, int reason) {
             final Snapshot before = snapshot;
             publish();
-            if (changing == 0 && !Arrays.equals(before.ids, snapshot.ids)) {
+            if (changing == 0 && !snapshot.hasSongsOf(before)) {
               listener.onQueueChanged();
             }
           }
@@ -584,7 +611,7 @@ final class PlaybackQueue {
       if (wasWindowed != isWindowed()) {
         sessionPlayer.availableCommandsChanged();
       }
-      if (!Arrays.equals(before.ids, snapshot.ids)) {
+      if (!snapshot.hasSongsOf(before)) {
         listener.onQueueChanged();
       }
       if (songChangedWhileChanging) {
@@ -599,18 +626,21 @@ final class PlaybackQueue {
     if (window != null) {
       // Halfway a change the playlist and the queue don't match; change() publishes after it.
       if (changing == 0) {
-        snapshot = new Snapshot(window.ids(), window.index(), window.order());
+        snapshot = new Snapshot(window.ids(), window.items(), window.index(), window.order());
       }
       return;
     }
     final int size = player.getMediaItemCount();
     final long[] ids = new long[size];
+    final MediaItem[] items = new MediaItem[size];
     for (int i = 0; i < size; i++) {
-      ids[i] = audioIdOf(player.getMediaItemAt(i));
+      items[i] = player.getMediaItemAt(i);
+      ids[i] = audioIdOf(items[i]);
     }
     snapshot =
         new Snapshot(
             ids,
+            items,
             size == 0 ? C.INDEX_UNSET : player.getCurrentMediaItemIndex(),
             player.getShuffleModeEnabled() ? playlistOrder() : null);
   }

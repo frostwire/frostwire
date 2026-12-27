@@ -58,6 +58,9 @@ final class QueueWindow {
   /** The queue as {@link #ids()} shows it, made from {@link #shownFrom}. */
   private long[] shown;
 
+  /** The files at their queue positions, made with {@link #shown}; null without any. */
+  @Nullable private MediaItem[] shownFiles;
+
   @Nullable private long[] shownFrom;
 
   /** The {@link PlayOrder} with shuffle on, else null: songs play in queue order. */
@@ -116,11 +119,29 @@ final class QueueWindow {
 
   /** The whole queue, as {@link PlaybackQueue#audioIdOf} has it. Not a copy: for reading only. */
   long[] ids() {
+    show();
+    return shown;
+  }
+
+  /**
+   * The kept MediaItems at their queue positions, null where one is made from its audio id; null
+   * when all are. Not a copy: for reading only.
+   */
+  @Nullable
+  MediaItem[] items() {
+    show();
+    return shownFiles;
+  }
+
+  private void show() {
     if (shownFrom != ids) {
       shown = files.isEmpty() ? ids : Arrays.stream(ids).map(this::shownId).toArray();
+      shownFiles =
+          files.isEmpty()
+              ? null
+              : Arrays.stream(ids).mapToObj(files::get).toArray(MediaItem[]::new);
       shownFrom = ids;
     }
-    return shown;
   }
 
   /** The order the songs play in with shuffle on, else null. Not a copy: for reading only. */

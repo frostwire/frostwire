@@ -23,6 +23,8 @@ import android.os.Looper;
 import androidx.datastore.core.DataStore;
 import androidx.datastore.preferences.core.Preferences;
 import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -633,6 +635,56 @@ public class MusicPlaybackServiceQueueTest {
             ConfigurationManager.instance()
                 .getBoolean(Constants.PREF_KEY_GUI_PLAYER_SHUFFLE_ENABLED))
         .thenReturn(on);
+  }
+
+  /** GitHub #1753: both files have the id -1, so the queue looked the same and no screen heard. */
+  @Test
+  public void swappingTwoFilesMediaStoreDoesNotHaveIsAQueueChange() throws Exception {
+    player.setMediaItems(List.of(file("a"), file("b"), PlaybackQueue.mediaItemOf(3)));
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    long before = broadcasts(MusicPlaybackService.QUEUE_CHANGED);
+
+    player.moveMediaItem(0, 1);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    assertArrayEquals(new long[] {-1, -1, 3}, service.getQueue());
+    assertEquals(1, broadcasts(MusicPlaybackService.QUEUE_CHANGED) - before);
+  }
+
+  @Test
+  public void swappingTwoFilesInALongQueueIsAQueueChange() throws Exception {
+    List<MediaItem> items = new ArrayList<>(List.of(file("a"), file("b")));
+    LongStream.range(1, 2_100).forEach(id -> items.add(PlaybackQueue.mediaItemOf(id)));
+    ((PlaybackQueue) getField(service, "mQueue")).sessionPlayer().setMediaItems(items);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    long before = broadcasts(MusicPlaybackService.QUEUE_CHANGED);
+
+    service.moveQueueItem(0, 1, -1);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    assertEquals(1, broadcasts(MusicPlaybackService.QUEUE_CHANGED) - before);
+  }
+
+  /** The session, or another app, gives the playing file a title: the queue is still the same. */
+  @Test
+  public void anotherTitleForAFileIsNoQueueChange() throws Exception {
+    player.setMediaItems(List.of(file("a"), file("b")));
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    long before = broadcasts(MusicPlaybackService.QUEUE_CHANGED);
+
+    player.replaceMediaItem(
+        0,
+        file("a")
+            .buildUpon()
+            .setMediaMetadata(new MediaMetadata.Builder().setTitle("A").build())
+            .build());
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    assertEquals(0, broadcasts(MusicPlaybackService.QUEUE_CHANGED) - before);
+  }
+
+  private static MediaItem file(String name) {
+    return new MediaItem.Builder().setMediaId(name).setUri("file:///music/" + name).build();
   }
 
   private void pauseTheSecondSongAt(long positionMs, DataStore<Preferences> store)

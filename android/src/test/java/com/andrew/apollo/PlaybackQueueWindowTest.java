@@ -1234,7 +1234,7 @@ public class PlaybackQueueWindowTest {
   }
 
   @Test
-  public void oneFileAfterAnotherIsASongChange() {
+  public void oneFileAfterAnotherIsASongAndAQueueChange() {
     final Rig rig = longQueue(3, 0);
     rig.controller().setMediaItem(file("a.mp3"));
     rig.settle();
@@ -1242,7 +1242,7 @@ public class PlaybackQueueWindowTest {
 
     rig.controller().setMediaItem(file("b.mp3"));
     rig.settle();
-    assertEquals(List.of("song -1 at 0"), rig.events);
+    assertEquals(List.of("queue [-1]", "song -1 at 0"), rig.events);
 
     rig.events.clear();
     rig.controller().setMediaItem(file("b.mp3"));
