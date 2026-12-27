@@ -80,6 +80,7 @@ import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
@@ -603,6 +604,8 @@ public class MusicPlaybackService extends MediaSessionService {
               ? mNotificationProvider.getCachedNotification(mMediaSession)
               : null;
       if (current != null) {
+        ForegroundNotificationRecorder.record(
+            ForegroundNotificationRecorder.MUSIC_START, this, current.notification);
         startForeground(current.notificationId, current.notification);
       } else {
         Notification tempNotification =
@@ -613,6 +616,8 @@ public class MusicPlaybackService extends MediaSessionService {
                 .setCategory(Notification.CATEGORY_TRANSPORT)
                 .setOnlyAlertOnce(true)
                 .build();
+        ForegroundNotificationRecorder.record(
+            ForegroundNotificationRecorder.MUSIC_START, this, tempNotification);
         startForeground(Constants.JOB_ID_MUSIC_PLAYBACK_SERVICE, tempNotification);
       }
       mForegroundNotificationStarted = true;

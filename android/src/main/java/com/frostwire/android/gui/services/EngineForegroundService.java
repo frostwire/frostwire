@@ -41,6 +41,7 @@ import com.frostwire.android.gui.NotificationUpdateDaemon;
 import com.frostwire.android.gui.activities.MainActivity;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.search.AndroidRelayStack;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.util.Logger;
@@ -349,6 +350,8 @@ public class EngineForegroundService extends Service implements IEngineService {
   }
 
   private void showPersistentNotification(Notification notification) {
+    ForegroundNotificationRecorder.record(
+        ForegroundNotificationRecorder.ENGINE, this, notification);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       startForeground(
           Constants.NOTIFICATION_FROSTWIRE_STATUS,
