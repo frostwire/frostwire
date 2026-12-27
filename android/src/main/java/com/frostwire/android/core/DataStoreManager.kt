@@ -2,6 +2,7 @@ package com.frostwire.android.core
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toPath
 import java.util.concurrent.ConcurrentHashMap
+import java.util.function.Consumer
 
 object DataStoreManager {
 
@@ -88,6 +90,15 @@ object DataStoreManager {
     @JvmStatic
     fun putBoolean(dataStore: DataStore<Preferences>, key: String, value: Boolean) {
         runBlocking { dataStore.edit { it[booleanPreferencesKey(key)] = value } }
+    }
+
+    /**
+     * Changes several values in one write and waits for it. The put methods write the whole file
+     * each time.
+     */
+    @JvmStatic
+    fun edit(dataStore: DataStore<Preferences>, change: Consumer<MutablePreferences>) {
+        runBlocking { dataStore.edit { change.accept(it) } }
     }
 
     @JvmStatic

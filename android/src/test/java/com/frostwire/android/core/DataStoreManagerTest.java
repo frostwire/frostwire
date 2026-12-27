@@ -18,6 +18,7 @@ import android.app.Application;
 import android.content.Context;
 import androidx.datastore.core.DataStore;
 import androidx.datastore.preferences.core.Preferences;
+import androidx.datastore.preferences.core.PreferencesKeys;
 import androidx.test.core.app.ApplicationProvider;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -56,6 +57,24 @@ public class DataStoreManagerTest {
     assertTrue(DataStoreManager.getBoolean(store, "b", false));
     assertTrue(DataStoreManager.containsKey(store, "s"));
     assertNull(DataStoreManager.getString(store, "other", null));
+  }
+
+  @Test
+  public void anEditChangesSeveralValuesAndKeepsTheOthers() {
+    DataStore<Preferences> store = DataStoreManager.dataStore(context, "dsm_test_edit");
+    DataStoreManager.putString(store, "s", "v");
+    DataStoreManager.putInt(store, "i", 1);
+
+    DataStoreManager.edit(
+        store,
+        values -> {
+          values.set(PreferencesKeys.intKey("i"), 2);
+          values.set(PreferencesKeys.longKey("l"), 3L);
+        });
+
+    assertEquals("v", DataStoreManager.getString(store, "s", null));
+    assertEquals(2, DataStoreManager.getInt(store, "i", 0));
+    assertEquals(3L, DataStoreManager.getLong(store, "l", 0));
   }
 
   @Test

@@ -451,6 +451,35 @@ public class MusicPlaybackServiceQueueTest {
     assertFalse("restored paused", restarted.isPlaying());
   }
 
+  /** GitHub #1754: six writes of the whole file, one after the other, on the player's thread. */
+  @Test
+  public void savingTheQueueIsOneWrite() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    service.open(new long[] {10, 20, 30}, 1);
+    service.enableShuffle(true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    AtomicInteger writes = new AtomicInteger();
+    setField(
+        service,
+        "serviceDataStore",
+        Proxy.newProxyInstance(
+            DataStore.class.getClassLoader(),
+            new Class<?>[] {DataStore.class},
+            (proxy, method, args) -> {
+              if (method.getName().equals("updateData")) {
+                writes.incrementAndGet();
+              }
+              return method.invoke(store, args);
+            }));
+    setField(service, "mSavedOrder", null);
+
+    invoke(service, "saveQueue", true);
+    assertEquals("songs, order, position and modes", 1, writes.get());
+
+    invoke(service, "saveQueue", false);
+    assertEquals("position and modes", 2, writes.get());
+  }
+
   /** GitHub #1752: only pausing saved the position, so a seek after it was lost. */
   @Test
   public void aSeekWhilePausedIsWhereTheSongResumesAfterARestart() throws Exception {

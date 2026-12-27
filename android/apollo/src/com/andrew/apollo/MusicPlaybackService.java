@@ -56,6 +56,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.datastore.core.DataStore;
 import androidx.datastore.preferences.core.Preferences;
+import androidx.datastore.preferences.core.PreferencesKeys;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -1883,25 +1884,32 @@ public class MusicPlaybackService extends MediaSessionService {
       return;
     }
     final PlaybackQueue.Snapshot queue = current.snapshot();
-    if (full) {
-      DataStoreManager.putString(serviceDataStore, "queue", encodeQueue(queue.ids()));
-      DataStoreManager.putInt(serviceDataStore, "cardid", mCardId);
-    }
     final int[] order = queue.order();
-    if (order != null && !Arrays.equals(order, mSavedOrder)) {
-      DataStoreManager.putString(
-          serviceDataStore,
-          "shuffleorder",
-          encodeQueue(Arrays.stream(order).asLongStream().toArray()));
+    final boolean newOrder = order != null && !Arrays.equals(order, mSavedOrder);
+    final MultiPlayer player = mPlayer;
+    // One write for all: each writes the whole file again, the songs included (GitHub #1754).
+    DataStoreManager.edit(
+        serviceDataStore,
+        saved -> {
+          if (full) {
+            saved.set(PreferencesKeys.stringKey("queue"), encodeQueue(queue.ids()));
+            saved.set(PreferencesKeys.intKey("cardid"), mCardId);
+          }
+          if (newOrder) {
+            saved.set(
+                PreferencesKeys.stringKey("shuffleorder"),
+                encodeQueue(Arrays.stream(order).asLongStream().toArray()));
+          }
+          saved.set(PreferencesKeys.intKey("curpos"), queue.index());
+          if (player != null) {
+            saved.set(PreferencesKeys.longKey("seekpos"), player.position());
+          }
+          saved.set(PreferencesKeys.intKey("repeatmode"), mRepeatMode);
+          saved.set(PreferencesKeys.booleanKey("shufflemode"), mShuffleEnabled);
+        });
+    if (newOrder) {
       mSavedOrder = order;
     }
-    DataStoreManager.putInt(serviceDataStore, "curpos", queue.index());
-    final MultiPlayer player = mPlayer;
-    if (player != null) {
-      DataStoreManager.putLong(serviceDataStore, "seekpos", player.position());
-    }
-    DataStoreManager.putInt(serviceDataStore, "repeatmode", mRepeatMode);
-    DataStoreManager.putBoolean(serviceDataStore, "shufflemode", mShuffleEnabled);
   }
 
   /** How long after the last seek the position is saved: dragging the slider seeks all the time. */
