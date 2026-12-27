@@ -1,4 +1,5 @@
 FrostWire 7.2.4 UNRELEASED
+   - fix:FrostWire no longer runs out of memory soon after it starts when you have many torrents. The speed graph set aside about a third of a megabyte for each one, moving data or not; now it takes only what it needs, up to a limit for all of them (#1726)
    - fix:FrostWire no longer runs out of memory while it announces your shared torrents or adds a very large one, if they have a great many files. Answering other people's searches takes less memory too (#1726)
    - fix:If FrostWire crashes or the disk is full while it saves a transfer's progress, the last saved progress and folder are kept instead of being lost
    - fix:Finishing a search in Lite mode no longer causes an error if a selected result disappears during sorting (#1755)

@@ -10,7 +10,7 @@
  *
  * <p>{@link com.frostwire.transfers.speed.SpeedHistoryRegistry} holds one {@link
  * com.frostwire.transfers.speed.TransferSpeedHistory} per transfer: 30 second samples (average and
- * peak, down and up) for 7 days in primitive ring buffers, and capped {@link
+ * peak, down and up) for up to 7 days in ring buffers that grow with the traffic, and capped {@link
  * com.frostwire.transfers.speed.SpeedMarker event markers}. {@link
  * com.frostwire.transfers.speed.SpeedWindow} is a drawable copy of a time range. The drawing math
  * that is not tied to a UI toolkit lives here too: {@link com.frostwire.transfers.speed.NiceScale}

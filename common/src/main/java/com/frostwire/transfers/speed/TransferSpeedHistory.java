@@ -20,7 +20,8 @@ import java.util.List;
  *
  * <p>Feed it with {@link #observe} every second or so from a background thread; read it with {@link
  * #window} from any thread, the UI thread included. All methods are synchronized and cheap: the
- * samples live in fixed primitive arrays (16 bytes a sample, about 315 KiB for 7 days).
+ * samples live in primitive arrays that grow with the traffic (16 bytes a sample, at most about 315
+ * KiB for 7 days, about 1 KB for a transfer that moves nothing).
  */
 public final class TransferSpeedHistory {
   /** Length of one sample: 30 seconds. */
@@ -122,6 +123,16 @@ public final class TransferSpeedHistory {
    */
   public synchronized int sampleCount() {
     return ring.size();
+  }
+
+  /** Memory the stored samples take. */
+  synchronized long storedBytes() {
+    return ring.storedBytes();
+  }
+
+  /** Forgets the oldest samples until the stored ones take at most {@code maxBytes}. */
+  synchronized void trimTo(long maxBytes) {
+    ring.trimTo(maxBytes);
   }
 
   /**

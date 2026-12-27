@@ -10,6 +10,9 @@ package com.frostwire.transfers.speed;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 class SpeedSampleRingTest {
@@ -97,5 +100,73 @@ class SpeedSampleRingTest {
   @Test
   void capacityMustBePositive() {
     assertThrows(IllegalArgumentException.class, () -> new SpeedSampleRing(0));
+  }
+
+  /** The ring reads the same as plain arrays would, over several turns and every kind of value. */
+  @Test
+  void readsBackWhatWasStoredWhateverTheMixOfZerosGapsAndSpeeds() {
+    int capacity = 2 * SpeedSampleRing.BLOCK_SLOTS + 17;
+    SpeedSampleRing ring = new SpeedSampleRing(capacity);
+    Map<Long, Integer> expected = new HashMap<>();
+    Random random = new Random(1726);
+    long slot = 500;
+    int kind = 0;
+    for (int step = 0; step < 5_000; step++) {
+      if (random.nextInt(70) == 0) {
+        kind = random.nextInt(3);
+      }
+      long skipped = kind == 2 ? random.nextInt(100) : 0;
+      for (long s = slot + 1; s <= slot + skipped; s++) {
+        expected.put(s, SpeedSampleRing.NO_DATA);
+      }
+      slot += skipped + 1;
+      int value = kind == 1 ? 1 + random.nextInt(1_000) : 0;
+      ring.put(slot, value, value, value, value);
+      expected.put(slot, value);
+      for (long s = ring.oldestSlot(); s <= slot; s++) {
+        int index = ring.indexOf(s);
+        int want = expected.get(s);
+        assertEquals(want, ring.down(index), "slot " + s + " at step " + step);
+        assertEquals(want, ring.up(index));
+        assertEquals(want, ring.peakDown(index));
+        assertEquals(want, ring.peakUp(index));
+      }
+    }
+  }
+
+  @Test
+  void zerosAndGapsTakeNoMemory() {
+    int block = SpeedSampleRing.BLOCK_SLOTS;
+    SpeedSampleRing ring = new SpeedSampleRing(4 * block);
+    for (int s = 0; s < block; s++) {
+      ring.put(s, 0, 0, 0, 0);
+    }
+    assertEquals(0, ring.storedBytes());
+    ring.put(3L * block, 9, 0, 9, 0);
+    assertEquals(SpeedSampleRing.BLOCK_BYTES, ring.storedBytes());
+    assertEquals(SpeedSampleRing.NO_DATA, ring.down(ring.indexOf(block)));
+    // A turn of zeros later the speed is overwritten and its memory is given back.
+    for (int s = 3 * block + 1; s < 8 * block; s++) {
+      ring.put(s, 0, 0, 0, 0);
+    }
+    assertEquals(0, ring.storedBytes());
+  }
+
+  @Test
+  void trimmingForgetsTheOldestAndKeepsTheBlockBeingFilled() {
+    int block = SpeedSampleRing.BLOCK_SLOTS;
+    SpeedSampleRing ring = new SpeedSampleRing(3 * block);
+    for (int s = 0; s < 3 * block + 5; s++) {
+      ring.put(s, 7, 7, 7, 7);
+    }
+    ring.trimTo(2 * SpeedSampleRing.BLOCK_BYTES);
+    assertEquals(2 * SpeedSampleRing.BLOCK_BYTES, ring.storedBytes());
+    assertEquals(SpeedSampleRing.NO_DATA, ring.down(ring.indexOf(block)));
+    assertEquals(7, ring.down(ring.indexOf(2L * block)));
+    ring.trimTo(0);
+    assertEquals(SpeedSampleRing.BLOCK_BYTES, ring.storedBytes());
+    assertEquals(7, ring.down(ring.indexOf(3L * block + 4)));
+    ring.put(3L * block + 5, 8, 8, 8, 8);
+    assertEquals(8, ring.down(ring.indexOf(3L * block + 5)));
   }
 }
