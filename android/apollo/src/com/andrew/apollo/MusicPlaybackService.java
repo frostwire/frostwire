@@ -1139,6 +1139,9 @@ public class MusicPlaybackService extends MediaSessionService {
       stop(false);
     }
     if (force && serviceDataStore != null) {
+      if (mPlayerHandler != null) {
+        mPlayerHandler.removeCallbacks(mSavePositionTask); // it would save the song again
+      }
       DataStoreManager.putInt(serviceDataStore, "curpos", -1);
     }
     // Only the player's own messages: removing every callback also dropped posted queue changes
@@ -1875,6 +1878,29 @@ public class MusicPlaybackService extends MediaSessionService {
     }
     DataStoreManager.putInt(serviceDataStore, "repeatmode", mRepeatMode);
     DataStoreManager.putBoolean(serviceDataStore, "shufflemode", mShuffleEnabled);
+  }
+
+  /** How long after the last seek the position is saved: dragging the slider seeks all the time. */
+  private static final long SAVE_POSITION_DELAY_MS = 500;
+
+  private final Runnable mSavePositionTask =
+      () -> {
+        if (!isPlaying()) {
+          saveQueue(false);
+        }
+      };
+
+  /**
+   * On the player thread, after a seek: saves where the song is once the seeks stop. Only while
+   * paused, when nothing else would save it before Android ends the process (GitHub #1752); pausing
+   * a playing song saves it.
+   */
+  private void savePositionSoon() {
+    final Handler handler = mPlayerHandler;
+    if (handler != null) {
+      handler.removeCallbacks(mSavePositionTask);
+      handler.postDelayed(mSavePositionTask, SAVE_POSITION_DELAY_MS);
+    }
   }
 
   /**
@@ -2997,6 +3023,12 @@ public class MusicPlaybackService extends MediaSessionService {
                 int reason) {
               // Also a seek from the lock screen or a headset while paused, when nothing polls.
               mCachedPosition = mExoPlayer.getCurrentPosition();
+              final MusicPlaybackService service = liveOwner();
+              if (service != null
+                  && (reason == Player.DISCONTINUITY_REASON_SEEK
+                      || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT)) {
+                service.savePositionSoon();
+              }
             }
 
             @Override

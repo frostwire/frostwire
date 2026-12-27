@@ -445,6 +445,86 @@ public class MusicPlaybackServiceQueueTest {
     assertFalse("restored paused", restarted.isPlaying());
   }
 
+  /** GitHub #1752: only pausing saved the position, so a seek after it was lost. */
+  @Test
+  public void aSeekWhilePausedIsWhereTheSongResumesAfterARestart() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    pauseTheSecondSongAt(2_000, store);
+
+    service.seek(8_000);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    ExoPlayer restartedPlayer = newPlayer();
+    MusicPlaybackService restarted = restart(store, restartedPlayer);
+    assertEquals(1, restarted.getQueuePosition());
+    assertEquals(8_000, restartedPlayer.getCurrentPosition());
+  }
+
+  /** The MediaSession's player gets those, not the service's seek(). */
+  @Test
+  public void aSeekOrANextOnTheLockScreenWhilePausedIsSavedToo() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    pauseTheSecondSongAt(2_000, store);
+
+    PlaybackQueue queue = (PlaybackQueue) getField(service, "mQueue");
+    queue.sessionPlayer().seekToNext();
+    queue.sessionPlayer().seekTo(7_000);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    ExoPlayer restartedPlayer = newPlayer();
+    MusicPlaybackService restarted = restart(store, restartedPlayer);
+    assertEquals(2, restarted.getQueuePosition());
+    assertEquals(7_000, restartedPlayer.getCurrentPosition());
+  }
+
+  /** Closing the player forgets the song; a seek just before must not bring it back. */
+  @Test
+  public void aSeekJustBeforeThePlayerIsClosedDoesNotSaveTheSongAgain() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    pauseTheSecondSongAt(2_000, store);
+
+    service.seek(8_000);
+    shadowOf(Looper.getMainLooper()).idle();
+    Method close =
+        MusicPlaybackService.class.getDeclaredMethod("releaseServiceUiAndStop", boolean.class);
+    close.setAccessible(true);
+    close.invoke(service, true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    assertEquals(-1, DataStoreManager.getInt(store, "curpos", -9));
+  }
+
+  private void pauseTheSecondSongAt(long positionMs, DataStore<Preferences> store)
+      throws Exception {
+    service.open(new long[] {10, 20, 30}, 1);
+    TestPlayerRunHelper.advance(player).untilState(Player.STATE_READY);
+    service.seek(positionMs);
+    service.play();
+    service.pause();
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    assertEquals("saved by the pause", 1, DataStoreManager.getInt(store, "curpos", -9));
+    assertEquals(positionMs, DataStoreManager.getLong(store, "seekpos", -9), 500);
+  }
+
+  private DataStore<Preferences> useNewStore() throws Exception {
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(
+            ApplicationProvider.getApplicationContext(), "queue-test-" + UUID.randomUUID());
+    setField(service, "serviceDataStore", store);
+    return store;
+  }
+
+  /** A new service that starts with what {@code store} holds, as after Android ended the app. */
+  private static MusicPlaybackService restart(DataStore<Preferences> store, ExoPlayer player)
+      throws Exception {
+    MusicPlaybackService restarted =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    restarted.attachPlayer(player);
+    setField(restarted, "serviceDataStore", store);
+    invoke(restarted, "restoreQueue");
+    return restarted;
+  }
+
   /** Too long to be ExoPlayer's playlist as a whole (GitHub #1705); saved and restored whole. */
   @Test
   public void aLongQueueIsReloadedWholeThoughThePlaylistHoldsAPartOfIt() throws Exception {
@@ -636,6 +716,12 @@ public class MusicPlaybackServiceQueueTest {
     Field field = ConfigurationManager.class.getDeclaredField("instance");
     field.setAccessible(true);
     field.set(null, instance);
+  }
+
+  private static Object getField(Object target, String name) throws Exception {
+    Field field = MusicPlaybackService.class.getDeclaredField(name);
+    field.setAccessible(true);
+    return field.get(target);
   }
 
   private static void setField(Object target, String name, Object value) throws Exception {
