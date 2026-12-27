@@ -2,10 +2,12 @@ FrostWire 3.3.3 UNRELEASED
   - fix:Sharing many torrents with long file lists takes much less memory, and torrents with extremely long lists can now be announced to other people (#1726)
   - fix:Music player: tapping a song in the play queue always plays that song, and swiping one away removes only that one, also when it is in the queue twice (#1705)
   - fix:Music player: the saved play queue is no longer lost, and the lock screen and Bluetooth controls no longer go missing, when the player closes while it is still starting (#1705)
+  - fix:Music player: opening the play queue no longer removes songs that can't be found at the moment, for example while the storage card is out (#1705)
   - fix:Music player: files sent by other apps no longer play or load as a different song, and stay in the queue when you open it (#1705)
   - fix:Music player: jumping ahead right after choosing a song lands where you asked (#1705)
   - fix:Removing or moving a song in a very long play queue takes much less memory and no longer stutters (#1705)
   - fix:Music player: a song that is in the play queue twice is highlighted only where it is playing, and rows show the wrong cover less often after fast scrolling (#1705)
+  - fix:Music player: a song change while you drag a song in a list no longer drops it in the wrong place, and saving the queue no longer creates an empty playlist when the music library can't be read (#1705)
   - fix:Searching your shared torrents by file name no longer leaves out results, and puts the torrents with the best matching file first (#1751)
 
 FrostWire 3.3.2 build 784 DEC/26/2026
