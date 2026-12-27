@@ -1,5 +1,6 @@
 FrostWire 3.3.3 UNRELEASED
   - fix:Sharing many torrents with long file lists takes much less memory, and torrents with extremely long lists can now be announced to other people (#1726)
+  - fix:If FrostWire crashes or the disk is full while it saves a transfer's progress, the last saved progress and folder are kept instead of being lost
   - fix:Music player: tapping a song in the play queue always plays that song, and swiping one away removes only that one, also when it is in the queue twice (#1705)
   - fix:Music player: the saved play queue is no longer lost, and the lock screen and Bluetooth controls no longer go missing, when the player closes while it is still starting (#1705)
   - fix:Music player: opening the play queue no longer removes songs that can't be found at the moment, for example while the storage card is out (#1705)
