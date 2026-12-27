@@ -9,7 +9,9 @@ package com.andrew.apollo;
 
 import static com.andrew.apollo.FakeMediaStore.cursor;
 import static com.andrew.apollo.FakeMediaStore.row;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -210,6 +212,38 @@ public class MusicPlaybackServiceQueueSendsTest {
       assertTrue(controlled.getDuration() != C.TIME_UNSET);
     }
     assertEquals(List.of(), sends);
+  }
+
+  /** GitHub #1753: Android's own title and cover replaced them when the song started. */
+  @Test
+  public void aSongAnotherAppQueuedKeepsItsTitleAndCoverAndGetsTheRest() throws Exception {
+    final MediaMetadata theirs =
+        new MediaMetadata.Builder()
+            .setTitle("Live, 1999")
+            .setArtworkData(new byte[] {1, 2, 3}, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            .build();
+    session
+        .getPlayer()
+        .setMediaItem(
+            PlaybackQueue.mediaItemOf(5).buildUpon().setTag(null).setMediaMetadata(theirs).build());
+    session.getPlayer().prepare();
+    settle();
+
+    final MediaMetadata shown = session.getPlayer().getMediaMetadata();
+    assertEquals("Singer 5", shown.artist);
+    assertEquals("LP 1", shown.albumTitle);
+    assertEquals("Live, 1999", shown.title);
+    assertArrayEquals(theirs.artworkData, shown.artworkData);
+    assertNull("Android's cover", shown.artworkUri);
+  }
+
+  @Test
+  public void aSongAnotherAppQueuedWithoutATitleOrCoverGetsAndroids() throws Exception {
+    session.getPlayer().setMediaItem(PlaybackQueue.mediaItemOf(5).buildUpon().setTag(null).build());
+    session.getPlayer().prepare();
+    settle();
+
+    assertMetadata(session.getPlayer(), 5);
   }
 
   /** The queue isn't sent, but controllers must still learn that they can seek, and how far. */

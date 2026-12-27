@@ -1823,7 +1823,8 @@ public class MusicPlaybackService extends MediaSessionService {
   }
 
   /**
-   * Pushes current track metadata into the MediaSession via a refreshed MediaItem. Media3's
+   * Pushes current track metadata into the MediaSession via a refreshed MediaItem. A song another
+   * app queued keeps what that app says of it and gets only what is missing (#1753). Media3's
    * MediaSession reads metadata directly from ExoPlayer's current MediaItem — the system lock
    * screen and Bluetooth devices receive it automatically.
    */
@@ -1843,6 +1844,9 @@ public class MusicPlaybackService extends MediaSessionService {
         if (artFile.exists()) {
           metaBuilder.setArtworkUri(Uri.fromFile(artFile));
         }
+      }
+      if (!PlaybackQueue.isOwn(current)) {
+        metaBuilder.populate(current.mediaMetadata); // what the app that queued it says goes first
       }
       final MediaMetadata metadata = metaBuilder.build();
       if (metadata.equals(current.mediaMetadata)) {

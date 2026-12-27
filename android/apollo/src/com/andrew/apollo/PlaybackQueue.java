@@ -577,7 +577,8 @@ public final class PlaybackQueue {
         : CANNOT_REMAKE;
   }
 
-  private static boolean isOwn(MediaItem item) {
+  /** True for an item made here, false for one another app queued. */
+  static boolean isOwn(MediaItem item) {
     return item.localConfiguration != null && item.localConfiguration.tag == OWN;
   }
 
