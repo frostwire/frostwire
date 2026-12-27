@@ -1,6 +1,6 @@
 # FrostWire 3.3.2 for Android: four new search engines and a daily data limit
 
-**Four new search engines.** TheRARBG finds movies, TV, music and software. TorrentDownload searches many torrent sites at once. YTS is for movies, and LinuxTracker is for Linux distributions and other free software. They are on from the start, and you can turn each one on or off in Settings, Search. TPB and Bitsearch also look for a working address by themselves now, so a site that moves or a phone that starts offline no longer leaves you without results.
+**Four new search engines.** TheRARBG, TorrentDownload, YTS and LinuxTracker. They are on from the start, and you can turn each one on or off in Settings, Search. TPB and Bitsearch also look for a working address by themselves now, so a site that moves or a phone that starts offline no longer leaves you without results.
 
 **A daily data limit, if you want one.** Turn on "Daily data limit" in Settings and choose how many MB downloads and uploads may use together each day. When they reach it, torrents pause until midnight and a notification tells you why. It counts only mobile data unless you change that, so Wi-Fi stays free. It is off until you turn it on.
 
