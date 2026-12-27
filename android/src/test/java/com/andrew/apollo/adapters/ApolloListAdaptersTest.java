@@ -44,6 +44,8 @@ import com.frostwire.android.R;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -157,6 +159,36 @@ public class ApolloListAdaptersTest {
       }
     }
     verify(fetcher).loadAlbumImage(eq("Ann"), eq("Fine"), eq(77L), any(ImageView.class));
+  }
+
+  @Test
+  public void aRowReusedForAnotherSongDoesNotGetTheCoverLookedUpForTheOneBefore() throws Exception {
+    SongAdapter adapter =
+        songs(new Song(2, "Fine", "Ann", "LP", 65), new Song(3, "Next", "Bob", "EP", 65));
+    adapter.mAlbumIds.put(3L, 9L);
+    CountDownLatch scrolled = new CountDownLatch(1);
+    FakeMediaStore.onQuery =
+        (u, p, s, a, o) -> {
+          try {
+            scrolled.await(10, TimeUnit.SECONDS);
+          } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+          }
+          return cursor(p, row("album_id", 77L));
+        };
+
+    View row = adapter.getView(0, null, parent);
+    adapter.getView(1, row, parent);
+    scrolled.countDown();
+    long deadline = System.nanoTime() + 10_000_000_000L;
+    while (!adapter.mAlbumIds.containsKey(2L) && System.nanoTime() < deadline) {
+      shadowOf(Looper.getMainLooper()).idle();
+      Thread.onSpinWait();
+    }
+
+    assertEquals("still remembered", Long.valueOf(77), adapter.mAlbumIds.get(2L));
+    verify(fetcher).loadAlbumImage(eq("Bob"), eq("Next"), eq(9L), any(ImageView.class));
+    verify(fetcher, never()).loadAlbumImage(any(), any(), eq(77L), any(ImageView.class));
   }
 
   @Test

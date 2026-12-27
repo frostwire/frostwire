@@ -96,6 +96,7 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
     if (Ref.alive(musicViewHolder.mLineThree)) {
       musicViewHolder.mLineThree.get().setVisibility(View.GONE);
     }
+    musicViewHolder.mShownItem = song;
     if (song == null) {
       return convertView;
     }
@@ -153,7 +154,7 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
             SystemUtils.postToUIThread(
                 () -> {
                   mAlbumIds.put(song.mSongId, found);
-                  if (Ref.alive(holder.mImage)) {
+                  if (holder.mShownItem == song && Ref.alive(holder.mImage)) {
                     mImageFetcher.loadAlbumImage(
                         song.mArtistName, song.mSongName, found, holder.mImage.get());
                   }
