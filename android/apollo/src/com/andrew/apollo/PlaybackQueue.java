@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -114,6 +115,10 @@ final class PlaybackQueue {
 
   // Player thread only.
   private long currentSongId = -1;
+
+  /** Tells the songs without an audio id apart. */
+  @Nullable private Uri currentUri;
+
   private int changing;
   private boolean songChangedWhileChanging;
 
@@ -152,12 +157,14 @@ final class PlaybackQueue {
           public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
             publish();
             final long id = audioIdOf(mediaItem);
+            final Uri uri = uriOf(mediaItem);
             final boolean newSong =
                 reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
                     || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
                     || (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
-                        && id != currentSongId);
+                        && (id != currentSongId || (id == -1 && !Objects.equals(uri, currentUri))));
             currentSongId = id;
+            currentUri = uri;
             if (!newSong) {
               return;
             }
@@ -180,6 +187,18 @@ final class PlaybackQueue {
     sessionPlayer = new SessionPlayer(player, this);
     publish();
     currentSongId = snapshot.audioId();
+    currentUri = uriOf(player.getCurrentMediaItem());
+  }
+
+  @Nullable
+  private static Uri uriOf(@Nullable MediaItem item) {
+    return item != null && item.localConfiguration != null ? item.localConfiguration.uri : null;
+  }
+
+  /** The URI of the current song, or null. */
+  @Nullable
+  Uri currentUri() {
+    return currentUri;
   }
 
   /** The player for the MediaSession: controllers move through the whole queue with it. */

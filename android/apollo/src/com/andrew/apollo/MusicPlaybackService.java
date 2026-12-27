@@ -1518,8 +1518,11 @@ public class MusicPlaybackService extends MediaSessionService {
       updateCursor(audioId);
     } else {
       closeCursor();
-      if (queueSnapshot().size() == 0) {
-        mCurrentFilePath = null;
+      final PlaybackQueue queue = mQueue;
+      final String path = mCurrentFilePath;
+      if (path != null
+          && (queue == null || !MultiPlayer.resolveUri(path).equals(queue.currentUri()))) {
+        mCurrentFilePath = null; // the file before
       }
     }
     notifyChange(META_CHANGED);

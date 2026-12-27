@@ -1217,6 +1217,23 @@ public class PlaybackQueueWindowTest {
     }
   }
 
+  @Test
+  public void oneFileAfterAnotherIsASongChange() {
+    final Rig rig = longQueue(3, 0);
+    rig.controller().setMediaItem(file("a.mp3"));
+    rig.settle();
+    rig.events.clear();
+
+    rig.controller().setMediaItem(file("b.mp3"));
+    rig.settle();
+    assertEquals(List.of("song -1 at 0"), rig.events);
+
+    rig.events.clear();
+    rig.controller().setMediaItem(file("b.mp3"));
+    rig.settle();
+    assertEquals("the same file again", List.of(), rig.events);
+  }
+
   /** Its own title and clipping aren't MediaStore's, so they can't be made again. */
   @Test
   public void aSongKeepsWhatAControllerPutInItInALongQueue() {
