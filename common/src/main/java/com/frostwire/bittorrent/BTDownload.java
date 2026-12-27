@@ -1336,7 +1336,7 @@ public final class BTDownload implements BittorrentDownload {
         }
         e.dict().put(EXTRA_DATA_KEY, Entry.fromMap(extraSnapshot).swig());
         beforeResumeDataWrite.run();
-        FileUtils.writeByteArrayToFile(file, Vectors.byte_vector2bytes(e.bencode()));
+        WholeFiles.write(file, Vectors.byte_vector2bytes(e.bencode()));
         LOG.info("BTDownload::serializeResumeData saved resume for " + infoHash);
         engine.ensureResumeTorrentFile(th);
       }

@@ -700,7 +700,7 @@ public final class BTEngine extends SessionManager {
     }
     try {
       byte[] data = saveState();
-      FileUtils.writeByteArrayToFile(settingsFile(), data);
+      WholeFiles.write(settingsFile(), data);
     } catch (Throwable e) {
       LOG.error("Error saving session state", e);
     }
@@ -1285,7 +1285,7 @@ public final class BTEngine extends SessionManager {
           return;
         }
         beforeResumeTorrentBackfill.run();
-        FileUtils.writeByteArrayToFile(resumeTorrentFile(hash), bytes);
+        WholeFiles.write(resumeTorrentFile(hash), bytes);
       }
     } catch (Throwable t) {
       LOG.warn("Error ensuring resume torrent file", t);
@@ -2569,7 +2569,7 @@ public final class BTEngine extends SessionManager {
       String hash = canonicalInfoHash(ti);
       if (hash != null) {
         synchronized (resumeTorrentLock) {
-          FileUtils.writeByteArrayToFile(resumeTorrentFile(hash), arr);
+          WholeFiles.write(resumeTorrentFile(hash), arr);
         }
       } else {
         LOG.warn("Cannot save session torrent - no usable info hash");
