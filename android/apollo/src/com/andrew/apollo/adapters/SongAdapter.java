@@ -48,6 +48,8 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
   /** Number of views (TextView) */
   private static final int VIEW_TYPE_COUNT = 1;
 
+  private static final Long NO_ALBUM = -1L;
+
   private final Object mDataListLock = new Object();
 
   private final int itemsOffset;
@@ -107,7 +109,8 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
       musicViewHolder
           .mLineOneRight
           .get()
-          .setText(MusicUtils.makeTimeString(getContext(), song.mDuration));
+          .setText(
+              song.mSongId != -1 ? MusicUtils.makeTimeString(getContext(), song.mDuration) : "");
     }
     // Set the artist name (line two)
     if (Ref.alive(musicViewHolder.mLineTwo)) {
@@ -116,7 +119,7 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
     final int color =
         ContextCompat.getColor(
             getContext(),
-            MusicUtils.getCurrentAudioId() == song.mSongId
+            isPlaying(song, position)
                 ? com.frostwire.android.R.color.app_text_highlight
                 : com.frostwire.android.R.color.app_text_primary);
     musicViewHolder.mLineOne.get().setTextColor(color);
@@ -125,12 +128,18 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
     return convertView;
   }
 
+  /** All files MediaStore doesn't have share the id -1; those are only in the queue. */
+  private static boolean isPlaying(Song song, int position) {
+    return MusicUtils.getCurrentAudioId() == song.mSongId
+        && (song.mSongId != -1 || MusicUtils.getQueuePosition() == position);
+  }
+
   /** Shows the song's album art; its album is looked up off the main thread the first time. */
   private void loadAlbumImage(Song song, MusicViewHolder holder) {
     if (mImageFetcher == null || !Ref.alive(holder.mImage)) {
       return;
     }
-    final Long albumId = mAlbumIds.get(song.mSongId);
+    final Long albumId = song.mSongId != -1 ? mAlbumIds.get(song.mSongId) : NO_ALBUM;
     mImageFetcher.loadAlbumImage(
         song.mArtistName, song.mSongName, albumId != null ? albumId : -1, holder.mImage.get());
     if (albumId != null) {
@@ -198,9 +207,31 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
   }
 
   /**
-   * Replaces the model list with the songs of {@code data} that have a duration greater than zero;
-   * null entries and zero-length songs are skipped. Unlike the base class, it does not copy the
-   * whole list and does not notify the adapter.
+   * Removes the song at {@code position}, not another one equal to it.
+   *
+   * @param position 0-based index into the songs shown
+   * @return the song, or null when there is none
+   */
+  public Song removeAt(int position) {
+    synchronized (mDataListLock) {
+      final Song song = getItem(position);
+      if (song != null) {
+        super.remove(song);
+        mDataList.remove(position);
+      }
+      return song;
+    }
+  }
+
+  /** Whether a song has a row; the library leaves out those without a duration. */
+  protected boolean isShown(Song song) {
+    return song.mDuration > 0;
+  }
+
+  /**
+   * Replaces the model list with the songs of {@code data} that have a row (see {@link #isShown});
+   * null entries are skipped. Unlike the base class, it does not copy the whole list and does not
+   * notify the adapter.
    *
    * @param data the songs to show, may be null to empty the model list
    */
@@ -208,7 +239,7 @@ public class SongAdapter extends ApolloFragmentAdapter<Song> {
     mDataList.clear();
     if (data != null) {
       for (Song song : data) {
-        if (song != null && song.mDuration > 0) {
+        if (song != null && isShown(song)) {
           mDataList.add(song);
         }
       }

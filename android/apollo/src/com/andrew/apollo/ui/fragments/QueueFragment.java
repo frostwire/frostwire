@@ -20,6 +20,7 @@ package com.andrew.apollo.ui.fragments;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.ContextMenu;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -45,6 +46,7 @@ import com.andrew.apollo.utils.PreferenceUtils;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.adapters.menu.CreateNewPlaylistMenuAction;
 import com.frostwire.android.util.SystemUtils;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -120,12 +122,17 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     NowPlayingCursor queue = null;
     try {
       queue = (NowPlayingCursor) QueueLoader.makeQueueCursor(activity);
-      return MusicUtils.getSongListForCursor(queue);
+      return withoutFiles(MusicUtils.getSongListForCursor(queue));
     } finally {
       if (queue != null) {
         queue.close();
       }
     }
+  }
+
+  /** A playlist can't have the files MediaStore doesn't have. */
+  static long[] withoutFiles(long[] ids) {
+    return Arrays.stream(ids).filter(id -> id >= 0).toArray();
   }
 
   private void showCreatePlaylistDialog(long[] songList) {
@@ -141,7 +148,12 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
 
   @Override
   protected SongAdapter createAdapter() {
-    return new SongAdapter(getActivity(), R.layout.edit_track_list_item);
+    return new SongAdapter(getActivity(), R.layout.edit_track_list_item) {
+      @Override
+      protected boolean isShown(Song song) {
+        return true; // a row's position is its position in the queue
+      }
+    };
   }
 
   @Override
@@ -152,6 +164,16 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
   @Override
   protected boolean isSimpleLayout() {
     return true;
+  }
+
+  /** None for a file MediaStore doesn't have: what the menu does needs its id there. */
+  @Override
+  public void onCreateContextMenu(
+      final ContextMenu menu, final View v, final ContextMenu.ContextMenuInfo menuInfo) {
+    final Song song = mAdapter.getItem(((AdapterView.AdapterContextMenuInfo) menuInfo).position);
+    if (song == null || song.mSongId != -1) {
+      super.onCreateContextMenu(menu, v, menuInfo);
+    }
   }
 
   @Override
@@ -187,9 +209,10 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
    */
   public void remove(final int which) {
     if (mAdapter != null) {
-      mItem = mAdapter.getItem(which);
-      mAdapter.remove(mItem);
-      MusicUtils.removeTrack(mItem.mSongId);
+      mItem = mAdapter.removeAt(which);
+      if (mItem != null) {
+        MusicUtils.removeQueueItem(which, mItem.mSongId);
+      }
       mAdapter.notifyDataSetChanged();
     }
   }
@@ -216,7 +239,7 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
         return;
       }
       int count = mAdapter.getCount();
-      mAdapter.remove(mItem);
+      mAdapter.removeAt(from);
       int adjustedTo = (to >= count) ? count - 1 : to;
       mAdapter.insert(mItem, adjustedTo);
       mAdapter.notifyDataSetChanged();

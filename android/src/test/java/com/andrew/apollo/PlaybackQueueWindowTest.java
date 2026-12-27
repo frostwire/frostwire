@@ -1217,6 +1217,22 @@ public class PlaybackQueueWindowTest {
     }
   }
 
+  /** -1 is no song's id; every file has it. */
+  @Test
+  public void removingSongsByIdNeverRemovesOtherFiles() {
+    for (int added : new int[] {0, 20}) {
+      final Rig rig = longQueue(3, 0);
+      rig.controller().setMediaItems(List.of(file("a.mp3"), numberedFile(7)));
+      rig.settle();
+      rig.queue.add(LongStream.range(0, added).toArray(), false);
+
+      assertEquals(0, rig.queue.remove(new long[] {-1}));
+      assertEquals(0, rig.queue.snapshot().count(new long[] {-1}));
+      assertEquals(2 + added, rig.queue.snapshot().size());
+      tearDown();
+    }
+  }
+
   @Test
   public void oneFileAfterAnotherIsASongChange() {
     final Rig rig = longQueue(3, 0);

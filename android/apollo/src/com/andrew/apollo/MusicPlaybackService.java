@@ -88,10 +88,12 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -2140,6 +2142,51 @@ public class MusicPlaybackService extends MediaSessionService {
     return changeQueue(
         () -> removeFromQueue(queue -> queue.removeRange(first, last)),
         () -> queueSnapshot().countRange(first, last));
+  }
+
+  /**
+   * Removes the queue entry at {@code position} if it still is {@code id}, only that one: the queue
+   * may have changed since a screen showed it. Waits as {@link #removeTracks(int, int)} does.
+   *
+   * @return how many entries were removed, 0 or 1
+   */
+  public int removeQueueItem(final int position, final long id) {
+    return changeQueue(
+        () ->
+            queueSnapshot().idAt(position) == id
+                ? removeFromQueue(queue -> queue.removeRange(position, position))
+                : 0,
+        () ->
+            queueSnapshot().idAt(position) == id
+                ? queueSnapshot().countRange(position, position)
+                : 0);
+  }
+
+  /**
+   * What to call the queued files MediaStore doesn't have, whose id in {@link #getQueue()} is -1,
+   * by queue position. Waits for the player thread; the main thread must not, and gets none.
+   */
+  public Map<Integer, String> getQueueFileTitles() {
+    final Callable<Map<Integer, String>> titles =
+        () -> {
+          final PlaybackQueue queue = mQueue;
+          return queue != null ? queue.fileTitles() : Collections.emptyMap();
+        };
+    try {
+      if (onPlayerThread()) {
+        return titles.call();
+      }
+      if (!SystemUtils.isUIThread()) {
+        final FutureTask<Map<Integer, String>> task = new FutureTask<>(titles);
+        safePost(task);
+        return task.get(QUEUE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    } catch (Exception e) {
+      LOG.warn("getQueueFileTitles() " + e);
+    }
+    return Collections.emptyMap();
   }
 
   /**

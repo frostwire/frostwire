@@ -3,15 +3,20 @@ package com.andrew.apollo.loaders;
 import android.content.Context;
 import android.database.AbstractCursor;
 import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.provider.BaseColumns;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Audio.AudioColumns;
 import com.andrew.apollo.utils.MusicUtils;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * A custom {@link Cursor} used to return the queue and allow for easy dragging and dropping of the
- * items in it.
+ * items in it. It has a row for every entry of the queue: files MediaStore doesn't have, because
+ * another app sent them, have the id -1, a title and nothing else.
  */
 public class NowPlayingCursor extends AbstractCursor {
 
@@ -38,6 +43,14 @@ public class NowPlayingCursor extends AbstractCursor {
   private int mSize;
 
   private Cursor mQueueCursor;
+
+  /** The files MediaStore doesn't have, and the row of each by its position in the queue. */
+  private MatrixCursor mFiles;
+
+  private Map<Integer, Integer> mFileRows;
+
+  /** The one of the two that has the current row. */
+  private Cursor mRow;
 
   /**
    * Constructor of <code>NowPlayingCursor</code>
@@ -66,9 +79,14 @@ public class NowPlayingCursor extends AbstractCursor {
       return false;
     }
 
-    final long id = mNowPlaying[newPosition];
-    final int cursorIndex = Arrays.binarySearch(mCursorIndexes, id);
-    mQueueCursor.moveToPosition(cursorIndex);
+    final Integer fileRow = mFileRows.get(newPosition);
+    if (fileRow != null) {
+      mRow = mFiles;
+      mFiles.moveToPosition(fileRow);
+      return true;
+    }
+    mRow = mQueueCursor;
+    mQueueCursor.moveToPosition(Arrays.binarySearch(mCursorIndexes, mNowPlaying[newPosition]));
     return true;
   }
 
@@ -76,7 +94,7 @@ public class NowPlayingCursor extends AbstractCursor {
   @Override
   public String getString(final int column) {
     try {
-      return mQueueCursor.getString(column);
+      return mRow.getString(column);
     } catch (final Exception ignored) {
       onChange(true);
       return "";
@@ -86,14 +104,14 @@ public class NowPlayingCursor extends AbstractCursor {
   /** {@inheritDoc} */
   @Override
   public short getShort(final int column) {
-    return mQueueCursor.getShort(column);
+    return mRow.getShort(column);
   }
 
   /** {@inheritDoc} */
   @Override
   public int getInt(final int column) {
     try {
-      return mQueueCursor.getInt(column);
+      return mRow.getInt(column);
     } catch (final Exception ignored) {
       onChange(true);
       return 0;
@@ -104,7 +122,7 @@ public class NowPlayingCursor extends AbstractCursor {
   @Override
   public long getLong(final int column) {
     try {
-      return mQueueCursor.getLong(column);
+      return mRow.getLong(column);
     } catch (final Exception ignored) {
       onChange(true);
       return 0;
@@ -114,25 +132,25 @@ public class NowPlayingCursor extends AbstractCursor {
   /** {@inheritDoc} */
   @Override
   public float getFloat(final int column) {
-    return mQueueCursor.getFloat(column);
+    return mRow.getFloat(column);
   }
 
   /** {@inheritDoc} */
   @Override
   public double getDouble(final int column) {
-    return mQueueCursor.getDouble(column);
+    return mRow.getDouble(column);
   }
 
   /** {@inheritDoc} */
   @Override
   public int getType(final int column) {
-    return mQueueCursor.getType(column);
+    return mRow.getType(column);
   }
 
   /** {@inheritDoc} */
   @Override
   public boolean isNull(final int column) {
-    return mQueueCursor.isNull(column);
+    return mRow.isNull(column);
   }
 
   /** {@inheritDoc} */
@@ -165,6 +183,7 @@ public class NowPlayingCursor extends AbstractCursor {
         mQueueCursor.close();
         mQueueCursor = null;
       }
+      mRow = null;
     } catch (Throwable ignored) {
     }
     super.close();
@@ -173,32 +192,32 @@ public class NowPlayingCursor extends AbstractCursor {
   /** Actually makes the queue */
   private void makeNowPlayingCursor() {
     mQueueCursor = null;
+    mRow = null;
+    mFiles = new MatrixCursor(PROJECTION);
+    mFileRows = new HashMap<>();
     mNowPlaying = MusicUtils.getQueue();
     mSize = mNowPlaying.length;
     if (mSize == 0) {
       return;
     }
 
-    final StringBuilder selection = new StringBuilder();
-    selection.append(MediaStore.Audio.Media._ID + " IN (");
-    for (int i = 0; i < mSize; i++) {
-      selection.append(mNowPlaying[i]);
-      if (i < mSize - 1) {
-        selection.append(",");
-      }
-    }
-    selection.append(")");
-
+    final String songs =
+        Arrays.stream(mNowPlaying)
+            .filter(id -> id >= 0)
+            .mapToObj(Long::toString)
+            .collect(Collectors.joining(","));
     try {
       mQueueCursor =
-          mContext
-              .getContentResolver()
-              .query(
-                  MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                  PROJECTION,
-                  selection.toString(),
-                  null,
-                  MediaStore.Audio.Media._ID);
+          songs.isEmpty()
+              ? new MatrixCursor(PROJECTION)
+              : mContext
+                  .getContentResolver()
+                  .query(
+                      MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                      PROJECTION,
+                      MediaStore.Audio.Media._ID + " IN (" + songs + ")",
+                      null,
+                      MediaStore.Audio.Media._ID);
     } catch (Throwable e) {
       // possible android.database.sqlite.SQLiteDiskIOException (Runtime Exception)
       mQueueCursor = null;
@@ -220,21 +239,33 @@ public class NowPlayingCursor extends AbstractCursor {
     mQueueCursor.moveToFirst();
 
     // Songs MediaStore no longer has leave the queue together, so playback never opens one of
-    // them on the way past another.
-    final long[] missing = new long[mNowPlaying.length];
-    int missingCount = 0;
-    for (final long trackId : mNowPlaying) {
-      if (Arrays.binarySearch(mCursorIndexes, trackId) < 0) {
-        missing[missingCount++] = trackId;
-      }
-    }
-    final int removed =
-        missingCount > 0 ? MusicUtils.removeTracks(Arrays.copyOf(missing, missingCount)) : 0;
-    if (removed > 0) {
+    // them on the way past another. Files it never had (-1) stay.
+    final long[] missing =
+        Arrays.stream(mNowPlaying)
+            .filter(id -> id >= 0 && Arrays.binarySearch(mCursorIndexes, id) < 0)
+            .toArray();
+    if (missing.length > 0 && MusicUtils.removeTracks(missing) > 0) {
       mNowPlaying = MusicUtils.getQueue();
       mSize = mNowPlaying.length;
       if (mSize == 0) {
         mCursorIndexes = null;
+      }
+    }
+    addFiles();
+  }
+
+  /** The rows of the files MediaStore doesn't have. */
+  private void addFiles() {
+    if (Arrays.stream(mNowPlaying).noneMatch(id -> id < 0)) {
+      return;
+    }
+    // If the queue changes meanwhile, a title is missing until the screen hears of that change.
+    final Map<Integer, String> titles = MusicUtils.getQueueFileTitles();
+    for (int i = 0; i < mNowPlaying.length; i++) {
+      if (mNowPlaying[i] < 0) {
+        final String title = titles.get(i);
+        mFileRows.put(i, mFiles.getCount());
+        mFiles.addRow(new Object[] {-1L, title != null ? title : "", null, null, 0L});
       }
     }
   }

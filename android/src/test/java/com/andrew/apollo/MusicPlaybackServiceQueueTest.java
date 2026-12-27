@@ -336,6 +336,17 @@ public class MusicPlaybackServiceQueueTest {
   }
 
   @Test
+  public void aQueueItemIsRemovedByItsPositionUnlessItIsAnotherSongNow() {
+    service.open(new long[] {1, 2, 3, 2}, 0);
+
+    assertEquals(1, service.removeQueueItem(3, 2));
+    assertArrayEquals("not the other copy", new long[] {1, 2, 3}, service.getQueue());
+    assertEquals(0, service.removeQueueItem(0, 2));
+    assertEquals(0, service.removeQueueItem(3, 2));
+    assertArrayEquals(new long[] {1, 2, 3}, service.getQueue());
+  }
+
+  @Test
   public void theSnapshotOtherThreadsReadMatchesThePlayerAfterEachChange() throws Exception {
     usePlayerThread();
     List<Runnable> changes =

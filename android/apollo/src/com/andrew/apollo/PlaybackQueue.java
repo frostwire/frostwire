@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.source.ShuffleOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -84,6 +85,11 @@ final class PlaybackQueue {
     /** The current song's audio id, or -1. */
     long audioId() {
       return index >= 0 && index < ids.length ? ids[index] : -1;
+    }
+
+    /** The audio id at {@code position}, or -1. */
+    long idAt(int position) {
+      return position >= 0 && position < ids.length ? ids[position] : -1;
     }
 
     /** How many queue entries are one of {@code wanted}. */
@@ -199,6 +205,32 @@ final class PlaybackQueue {
   @Nullable
   Uri currentUri() {
     return currentUri;
+  }
+
+  /**
+   * What to call the songs without an audio id, by queue position: the title their app gave them,
+   * else their file name.
+   */
+  Map<Integer, String> fileTitles() {
+    final Map<Integer, String> titles = new HashMap<>();
+    for (int i = 0; i < snapshot.ids.length; i++) {
+      if (snapshot.ids[i] == -1) {
+        titles.put(i, titleOf(window != null ? window.fileAt(i) : player.getMediaItemAt(i)));
+      }
+    }
+    return titles;
+  }
+
+  private static String titleOf(@Nullable MediaItem item) {
+    if (item == null) {
+      return "";
+    }
+    if (item.mediaMetadata.title != null) {
+      return item.mediaMetadata.title.toString();
+    }
+    final Uri uri = uriOf(item);
+    final String name = uri != null ? uri.getLastPathSegment() : null;
+    return name != null ? name : item.mediaId;
   }
 
   /** The player for the MediaSession: controllers move through the whole queue with it. */
@@ -785,7 +817,7 @@ final class PlaybackQueue {
     return items;
   }
 
-  /** The positions in {@code queue} holding one of {@code wanted}. */
+  /** The positions in {@code queue} holding one of {@code wanted}; -1 is no song's id. */
   private static BitSet marked(long[] queue, long[] wanted) {
     final BitSet positions = new BitSet();
     if (wanted == null || wanted.length == 0) {
@@ -794,7 +826,7 @@ final class PlaybackQueue {
     final long[] sorted = wanted.clone();
     Arrays.sort(sorted);
     for (int i = 0; i < queue.length; i++) {
-      if (Arrays.binarySearch(sorted, queue[i]) >= 0) {
+      if (queue[i] != -1 && Arrays.binarySearch(sorted, queue[i]) >= 0) {
         positions.set(i);
       }
     }

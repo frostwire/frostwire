@@ -7,16 +7,31 @@
 
 package com.andrew.apollo.ui.fragments;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import android.app.Application;
 import android.content.Intent;
+import android.view.ContextMenu;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.View;
 import android.view.Window;
+import android.widget.AdapterView;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 import androidx.appcompat.view.menu.MenuBuilder;
 import com.andrew.apollo.adapters.SongAdapter;
 import com.andrew.apollo.model.Song;
@@ -109,8 +124,70 @@ public class QueueFragmentTest {
 
     queue.remove(1);
 
-    assertTrue(calls.toString(), calls.contains("removeTrack[2]"));
+    assertTrue(calls.toString(), calls.contains("removeQueueItem[1 2]"));
     assertEquals(-1, queue.getAdapter().getPosition(new Song(2, "Song 2", "Artist", "Album", 180)));
+  }
+
+  /** Other apps' files all have the id -1, and the same song can be queued twice. */
+  @Test
+  public void rowsWithTheSameIdAreToldApartByTheirPosition() {
+    QueueFragment queue = queue();
+    SongAdapter adapter = queue.getAdapter();
+    Song song = new Song(1, "Song 1", "Artist", "Album", 180);
+    Song file = new Song(-1, "a.mp3", null, null, 0);
+    Song sameName = new Song(-1, "a.mp3", null, null, 0);
+    List<Song> rows = List.of(song, file, song, sameName);
+    adapter.unload();
+    adapter.setDataList(rows);
+    adapter.addAll(rows);
+    assertEquals("also without a duration", 4, adapter.getCount());
+    music.when(MusicUtils::getQueuePosition).thenReturn(3);
+
+    int playing = colorOf(adapter, 3);
+    assertNotEquals("only the file that plays", playing, colorOf(adapter, 1));
+    assertEquals("no duration", "", textOf(adapter, 1, R.id.line_one_right));
+
+    queue.drop(3, 0);
+    assertSame(sameName, adapter.getItem(0));
+    assertSame(file, adapter.getItem(2));
+    queue.remove(3);
+    assertTrue(calls.toString(), calls.contains("removeQueueItem[3 1]"));
+    assertEquals(3, adapter.getCount());
+    assertSame("the other copy stays", song, adapter.getItem(1));
+  }
+
+  private static TextView text(SongAdapter adapter, int row, int id) {
+    return adapter.getView(row, null, new FrameLayout(adapter.getContext())).findViewById(id);
+  }
+
+  private static int colorOf(SongAdapter adapter, int row) {
+    return text(adapter, row, R.id.line_one).getCurrentTextColor();
+  }
+
+  private static String textOf(SongAdapter adapter, int row, int id) {
+    return text(adapter, row, id).getText().toString();
+  }
+
+  /** Its actions need a MediaStore id: "Delete" with -1 would empty the queue of all files. */
+  @Test
+  public void aFileMediaStoreDoesNotHaveHasNoMenu() {
+    QueueFragment queue = queue();
+    SongAdapter adapter = queue.getAdapter();
+    adapter.setDataList(
+        List.of(new Song(1, "Song 1", "Artist", "Album", 180), new Song(-1, "a", "", "", 0)));
+    ContextMenu menu = mock(ContextMenu.class, RETURNS_DEEP_STUBS);
+    View row = new View(queue.getActivity());
+
+    queue.onCreateContextMenu(menu, row, new AdapterView.AdapterContextMenuInfo(row, 1, -1));
+    verify(menu, never()).add(anyInt(), anyInt(), anyInt(), anyString());
+
+    queue.onCreateContextMenu(menu, row, new AdapterView.AdapterContextMenuInfo(row, 0, 1));
+    verify(menu, atLeastOnce()).add(anyInt(), anyInt(), anyInt(), anyString());
+  }
+
+  @Test
+  public void savingTheQueueLeavesOutFilesMediaStoreDoesNotHave() {
+    assertArrayEquals(new long[] {4, 5}, QueueFragment.withoutFiles(new long[] {4, -1, 5, -1}));
   }
 
   /** Each swipe rebuilt the text of all the rows, on the main thread (GitHub #1705). */

@@ -78,6 +78,7 @@ import com.frostwire.util.Logger;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -955,6 +956,38 @@ public final class MusicUtils {
   }
 
   /**
+   * Removes the queue entry at {@code position} if it still is {@code id}, and no other copy of it.
+   *
+   * @return how many queue entries were removed, 0 when the service is not running
+   */
+  public static int removeQueueItem(final int position, final long id) {
+    try {
+      MusicPlaybackService svc = getService();
+      if (svc != null) {
+        return svc.removeQueueItem(position, id);
+      }
+    } catch (final Throwable ignored) {
+    }
+    return 0;
+  }
+
+  /**
+   * What to call the queued files MediaStore doesn't have, whose id in {@link #getQueue()} is -1,
+   * by queue position; none on the main thread. See {@link
+   * MusicPlaybackService#getQueueFileTitles()}.
+   */
+  public static Map<Integer, String> getQueueFileTitles() {
+    try {
+      MusicPlaybackService svc = getService();
+      if (svc != null) {
+        return svc.getQueueFileTitles();
+      }
+    } catch (final Throwable ignored) {
+    }
+    return Collections.emptyMap();
+  }
+
+  /**
    * Removes every instance of {@code ids} from the queue at once.
    *
    * @return how many queue entries were removed
@@ -971,9 +1004,10 @@ public final class MusicUtils {
   }
 
   /**
-   * @return The position of the current track in the queue.
+   * The position of the current song in the queue, 0-based; -1 when the queue is empty, 0 when the
+   * service is not running.
    */
-  private static int getQueuePosition() {
+  public static int getQueuePosition() {
     try {
       MusicPlaybackService svc = getService();
       if (svc != null) {
