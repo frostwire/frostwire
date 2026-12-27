@@ -241,6 +241,8 @@ public class TransferManagerEngineTest {
   @Test
   public void ensuringATransferForAHandleListsItOnceAndRefusesInvalidHandles() throws Exception {
     BTDownload dl = torrent.add(null, false);
+    // let the engine's listener list it first, or it can do so after the list is emptied
+    awaitTransfer();
     // the engine's own listener is not wired: the manager lists the handle itself
     manager.onShutdown(false);
     assertNull(manager.getBittorrentDownload(torrent.album.infoHashV1().toHex()));
