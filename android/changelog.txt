@@ -1,5 +1,6 @@
 FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Music player: when the phone's storage is full, the app no longer crashes because the play queue can't be saved, while playing or when you close the player. The music plays on, and the queue is saved with the next change once there is room (#1754)
+  - fix:Updating from a version from before April 2026 while the phone's storage is full no longer loses your settings or crashes the app at startup. FrostWire uses them right away and saves them at a later start, when there is room (#1757)
   - fix:Music player: moving to another point of a paused song is remembered, so after Android closes the app the song resumes there and not where you paused it (#1752)
   - fix:Music player: with shuffle on, the play queue goes on in the same order after the app restarts. It was shuffled again, so songs you had just heard could come back right away and Previous no longer went to the song before (#1752)
   - fix:Music player: the play queue screen follows when another app, such as a car's or a watch's, moves or replaces files it added that are not in the phone's music library (#1753)

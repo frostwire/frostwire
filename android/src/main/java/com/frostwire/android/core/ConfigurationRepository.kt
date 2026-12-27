@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Environment
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -247,22 +248,24 @@ object ConfigurationRepository {
     private fun persistAsync(key: String, value: Any?) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                dataStore.edit { prefs ->
-                    when (value) {
-                        is String -> prefs[stringPreferencesKey(key)] = value
-                        is Int -> prefs[intPreferencesKey(key)] = value
-                        is Long -> prefs[longPreferencesKey(key)] = value
-                        is Boolean -> prefs[booleanPreferencesKey(key)] = value
-                        is Set<*> -> {
-                            @Suppress("UNCHECKED_CAST")
-                            prefs[stringSetPreferencesKey(key)] = value as Set<String>
-                        }
-                        null -> prefs.remove(stringPreferencesKey(key))
-                    }
-                }
+                dataStore.edit { prefs -> put(prefs, key, value) }
             } catch (e: Throwable) {
                 LOG.warn("persistAsync(key=$key) failed", e)
             }
+        }
+    }
+
+    private fun put(prefs: MutablePreferences, key: String, value: Any?) {
+        when (value) {
+            is String -> prefs[stringPreferencesKey(key)] = value
+            is Int -> prefs[intPreferencesKey(key)] = value
+            is Long -> prefs[longPreferencesKey(key)] = value
+            is Boolean -> prefs[booleanPreferencesKey(key)] = value
+            is Set<*> -> {
+                @Suppress("UNCHECKED_CAST")
+                prefs[stringSetPreferencesKey(key)] = value as Set<String>
+            }
+            null -> prefs.remove(stringPreferencesKey(key))
         }
     }
 
@@ -344,6 +347,11 @@ object ConfigurationRepository {
         persistAsync(key, value)
     }
 
+    /**
+     * Moves the settings of versions before 3.0.17 to DataStore, all in one write. The old ones are
+     * removed only when it worked; otherwise this start uses them from memory and the next one
+     * tries again (#1757).
+     */
     @Suppress("DEPRECATION")
     private fun migrateFromSharedPreferences(context: Context) {
         val oldPrefs = try {
@@ -355,6 +363,7 @@ object ConfigurationRepository {
 
         if (oldPrefs.contains("_migrated_to_datastore")) return
 
+        val moved = HashMap<String, Any>()
         val editor = oldPrefs.edit()
         for ((key, defaultValue) in defaults) {
             if (!oldPrefs.contains(key)) continue
@@ -390,20 +399,25 @@ object ConfigurationRepository {
                     }
                     else -> continue
                 }
-                cache[key] = value
+                moved[key] = value
                 editor.remove(key)
             } catch (e: Throwable) {
                 LOG.warn("migrateFromSharedPreferences: key=$key failed", e)
             }
         }
 
-        for ((key, value) in cache) {
-            if (key == Constants.PREF_KEY_ICEBRIDGE_RUDP_PORT && value is String) {
-                // Complete this import before the one-time port upgrade reads DataStore.
-                runBlocking { dataStore.edit { it[stringPreferencesKey(key)] = value } }
-            } else {
-                persistAsync(key, value)
+        cache.putAll(moved)
+        // What DataStore already has is newer: it was saved after an earlier try that failed.
+        // Defaults aren't among it, since seedDefaults() skips the keys that are in the cache.
+        val saved = moved.isEmpty() || DataStoreManager.edit(dataStore) { prefs ->
+            val stored = prefs.asMap().keys.map { it.name }
+            for ((key, value) in moved) {
+                if (key !in stored) put(prefs, key, value)
             }
+        }
+        if (!saved) {
+            LOG.warn("migrateFromSharedPreferences: not saved, trying again at the next start")
+            return
         }
 
         editor.putBoolean("_migrated_to_datastore", true)
