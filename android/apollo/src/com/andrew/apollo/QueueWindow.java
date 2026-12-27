@@ -20,7 +20,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * A play queue too long to be ExoPlayer's playlist: a MediaItem takes about 3 KB, so tens of
@@ -47,8 +49,16 @@ final class QueueWindow {
   private final int limit;
   private final int reach;
 
-  /** The queue; never changed in place, since snapshots share it. */
+  /**
+   * The queue: songs by their audio id, and those in {@link #files} by their number there. Never
+   * changed in place, since snapshots share it.
+   */
   private long[] ids;
+
+  /** The queue as {@link #ids()} shows it, made from {@link #shownFrom}. */
+  private long[] shown;
+
+  @Nullable private long[] shownFrom;
 
   /** The {@link PlayOrder} with shuffle on, else null: songs play in queue order. */
   @Nullable private int[] order;
@@ -64,8 +74,17 @@ final class QueueWindow {
   /** The queue changed, so the playlist may hold the wrong songs. */
   private boolean changed;
 
-  /** The one song without an audio id a queue may have: a file MediaStore doesn't know. */
-  @Nullable private MediaItem file;
+  /**
+   * The songs whose MediaItems the window can't make again from an audio id: files MediaStore
+   * doesn't know, and what another app sent with its own title or clipping. It keeps them, each
+   * under a number no audio id has.
+   */
+  private final Map<Long, MediaItem> files = new HashMap<>();
+
+  /** The number of each file in {@link #files}. */
+  private final Map<MediaItem, Long> numbers = new HashMap<>();
+
+  private long nextNumber = PlaybackQueue.CANNOT_REMAKE + 1;
 
   /**
    * Follow it with {@link #start} or {@link #takeOverPlaylist()}.
@@ -95,9 +114,47 @@ final class QueueWindow {
     player.setShuffleOrder(new ShuffleOrder.UnshuffledShuffleOrder(player.getMediaItemCount()));
   }
 
-  /** The whole queue. Not a copy: for reading only. */
+  /** The whole queue, as {@link PlaybackQueue#audioIdOf} has it. Not a copy: for reading only. */
   long[] ids() {
-    return ids;
+    if (shownFrom != ids) {
+      shown = files.isEmpty() ? ids : Arrays.stream(ids).map(this::shownId).toArray();
+      shownFrom = ids;
+    }
+    return shown;
+  }
+
+  private long shownId(long id) {
+    final MediaItem file = files.get(id);
+    return file != null ? PlaybackQueue.audioIdOf(file) : id;
+  }
+
+  int size() {
+    return ids.length;
+  }
+
+  /** Makes {@code items} the queue; follow it with {@link #start}. */
+  void hold(List<MediaItem> items) {
+    ids = idsOf(items);
+  }
+
+  /** What stands for each of {@code items} in this queue. */
+  private long[] idsOf(List<MediaItem> items) {
+    final long[] result = new long[items.size()];
+    for (int i = 0; i < result.length; i++) {
+      final MediaItem item = items.get(i);
+      result[i] = PlaybackQueue.remadeFrom(item);
+      if (result[i] != PlaybackQueue.CANNOT_REMAKE) {
+        continue;
+      }
+      Long number = numbers.get(item);
+      if (number == null) {
+        number = nextNumber++;
+        numbers.put(item, number);
+        files.put(number, item);
+      }
+      result[i] = number;
+    }
+    return result;
   }
 
   /** The current song's position in the queue, or -1 when the queue is empty. */
@@ -112,11 +169,11 @@ final class QueueWindow {
 
   /** The queue is what ExoPlayer's playlist holds, in queue order; its current song stays. */
   void takeOverPlaylist() {
-    for (int i = 0; i < player.getMediaItemCount() && file == null; i++) {
-      if (idInPlaylist(i) == -1) {
-        file = player.getMediaItemAt(i);
-      }
+    final List<MediaItem> playlist = new ArrayList<>();
+    for (int i = 0; i < player.getMediaItemCount(); i++) {
+      playlist.add(player.getMediaItemAt(i));
     }
+    hold(playlist);
     started = true;
     currentIs(player.getCurrentMediaItemIndex());
   }
@@ -140,8 +197,8 @@ final class QueueWindow {
    * @return true if the playlist was replaced, so ExoPlayer doesn't report it as a seek
    */
   boolean seekTo(int index, long positionMs) {
-    final int offset = Math.floorMod(placeOf(index) - first, ids.length);
-    if (offset < count) {
+    final int offset = offsetOf(placeOf(index));
+    if (offset != C.INDEX_UNSET) {
       player.seekTo(offset, positionMs);
       return false;
     }
@@ -156,7 +213,12 @@ final class QueueWindow {
     currentIs(index);
   }
 
-  /** Inserts {@code added} at {@code at}, after the current song; see {@link PlayOrder}. */
+  /** Inserts {@code items} at {@code at}, to play after the current song with shuffle on. */
+  void add(int at, List<MediaItem> items) {
+    add(at, idsOf(items), false);
+  }
+
+  /** Inserts {@code added} at {@code at}; see {@link PlayOrder}. */
   void add(int at, long[] added, boolean next) {
     final int index = index();
     if (order != null) {
@@ -166,7 +228,7 @@ final class QueueWindow {
     System.arraycopy(added, 0, longer, at, added.length);
     System.arraycopy(ids, at, longer, at + added.length, ids.length - at);
     ids = longer;
-    currentIs(index);
+    currentIs(index < at ? index : index + added.length);
   }
 
   /**
@@ -204,10 +266,10 @@ final class QueueWindow {
     while (doomed.get(positionAt(place))) {
       place++;
     }
-    final int offset = Math.floorMod(place - first, ids.length);
+    final int offset = offsetOf(place);
     final int index = positionAt(place);
     final int indexAfter = index - doomed.get(0, index).cardinality();
-    final boolean replaced = offset >= count;
+    final boolean replaced = offset == C.INDEX_UNSET;
     if (!replaced && offset != player.getCurrentMediaItemIndex()) {
       player.seekToDefaultPosition(offset);
     }
@@ -328,19 +390,19 @@ final class QueueWindow {
         items.put(idInPlaylist(i), player.getMediaItemAt(i));
       }
     }
-    items.remove(-1L);
-    if (file != null) {
-      items.put(-1L, file);
-    }
-    final long[] unknown = Arrays.stream(songs).filter(id -> !items.containsKey(id)).toArray();
+    final long[] unknown =
+        Arrays.stream(songs)
+            .filter(id -> !items.containsKey(id) && !files.containsKey(id))
+            .toArray();
     if (unknown.length > 0) {
       for (MediaItem item : newItems.apply(unknown)) {
-        items.put(PlaybackQueue.audioIdOf(item), item);
+        items.put(PlaybackQueue.remadeFrom(item), item);
       }
     }
     final List<MediaItem> result = new ArrayList<>(songs.length);
     for (long id : songs) {
-      result.add(items.get(id));
+      final MediaItem file = files.get(id);
+      result.add(file != null ? file : items.get(id));
     }
     return result;
   }
@@ -358,6 +420,11 @@ final class QueueWindow {
       }
     }
     ids = left;
+    if (!files.isEmpty()) {
+      final Set<Long> kept = Arrays.stream(left).boxed().collect(Collectors.toSet());
+      files.keySet().retainAll(kept);
+      numbers.values().retainAll(kept);
+    }
   }
 
   /** ExoPlayer's current song is now at queue position {@code index}; the rest may differ. */
@@ -365,6 +432,16 @@ final class QueueWindow {
     first = placeOf(index) - player.getCurrentMediaItemIndex();
     count = player.getMediaItemCount();
     changed = true;
+  }
+
+  /**
+   * Where ExoPlayer's playlist has the song at {@code place}, or -1. After a change to the queue
+   * only the current song is known to be where it was, until {@link #sync()}.
+   */
+  private int offsetOf(int place) {
+    final int offset = Math.floorMod(place - first, ids.length);
+    final boolean known = changed ? offset == player.getCurrentMediaItemIndex() : offset < count;
+    return known ? offset : C.INDEX_UNSET;
   }
 
   /** The current song's place in playback order. */
@@ -409,7 +486,10 @@ final class QueueWindow {
     return songs;
   }
 
+  /** What stands for that song in {@link #ids}, or CANNOT_REMAKE: one that left the queue. */
   private long idInPlaylist(int index) {
-    return PlaybackQueue.audioIdOf(player.getMediaItemAt(index));
+    final MediaItem item = player.getMediaItemAt(index);
+    final Long number = files.isEmpty() ? null : numbers.get(item);
+    return number != null ? number : PlaybackQueue.remadeFrom(item);
   }
 }

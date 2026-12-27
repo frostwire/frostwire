@@ -38,11 +38,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.LongStream;
 import org.junit.After;
@@ -955,11 +957,12 @@ public class PlaybackQueueWindowTest {
   }
 
   @Test
-  public void aControllerEditsAShortQueueWithoutALimit() {
+  public void aControllerEditsAShortQueue() {
+    final int size = MAX_PLAYLIST - 2; // the edits add up to two songs
     for (Consumer<Player> edit : EDITS) {
-      final Rig rig = longQueue(MAX_PLAYLIST, 1);
+      final Rig rig = longQueue(size, 1);
       final ExoPlayer plain = newRig(MAX_PLAYLIST, REACH, 1, new FakeMediaSourceFactory()).player;
-      for (long id = 0; id < MAX_PLAYLIST; id++) {
+      for (long id = 0; id < size; id++) {
         plain.addMediaItem(PlaybackQueue.mediaItemOf(id));
       }
       plain.seekTo(1, 0);
@@ -977,20 +980,21 @@ public class PlaybackQueueWindowTest {
     }
   }
 
-  /** It is long only for the app, which windows it when it adds songs. */
+  /** One song at a time; after that the queue is long, and a controller can't edit it. */
   @Test
-  public void aQueueAControllerMadeLongIsWindowedWhenTheAppAddsSongs() {
+  public void aQueueAControllerMakesLongIsWindowedAtOnce() {
     final Rig rig = longQueue(MAX_PLAYLIST, 2);
     rig.controller().addMediaItem(file("a.mp3"));
-    rig.settle();
-    assertEquals(MAX_PLAYLIST + 1, rig.player.getMediaItemCount());
-    assertTrue(canEdit(rig.controller()));
-
-    rig.queue.add(new long[] {100}, false);
     assertControllerAgrees(rig);
-    assertEquals(MAX_PLAYLIST + 2, rig.queue.snapshot().size());
+    assertEquals(MAX_PLAYLIST + 1, rig.queue.snapshot().size());
     assertTrue(rig.player.getMediaItemCount() <= 2 * REACH + 1);
     assertFalse(canEdit(rig.controller()));
+
+    rig.queue.remove(new long[] {0});
+    assertControllerAgrees(rig);
+    assertEquals(MAX_PLAYLIST, rig.player.getMediaItemCount());
+    assertEquals("a.mp3", rig.player.getMediaItemAt(MAX_PLAYLIST - 1).mediaId);
+    assertTrue(canEdit(rig.controller()));
   }
 
   @Test
@@ -1051,9 +1055,146 @@ public class PlaybackQueueWindowTest {
     }
   }
 
+  /** Files and MediaStore songs, as another app sends them; every third is a song. */
+  private static List<MediaItem> mixed(int count) {
+    final List<MediaItem> items = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      items.add(i % 3 == 0 ? PlaybackQueue.mediaItemOf(1_000 + i) : file(i + ".mp3"));
+    }
+    return items;
+  }
+
+  /** Every way a controller can make the queue too long to be the playlist (GitHub #1705). */
+  @Test
+  public void aControllerCannotMakeThePlaylistTooLong() {
+    final List<MediaItem> many = mixed(20);
+    final Map<Consumer<Player>, Integer> edits = new LinkedHashMap<>(); // and the current song
+    edits.put(p -> p.setMediaItems(many), 0);
+    edits.put(p -> p.setMediaItems(many, false), 4);
+    edits.put(p -> p.setMediaItems(many, 13, 2_000), 13);
+    edits.put(p -> p.addMediaItems(many), 4);
+    edits.put(p -> p.addMediaItems(2, many), 24);
+    edits.put(p -> p.addMediaItems(5, many), 4);
+    edits.put(p -> p.replaceMediaItems(0, 2, many), 22);
+    edits.put(p -> p.replaceMediaItems(5, 8, many), 4);
+    edits.put(p -> p.replaceMediaItems(4, 5, many), 4); // the current song too
+    edits.put(p -> p.replaceMediaItems(2, 7, many), 2);
+    edits.forEach(
+        (edit, index) -> {
+          final Rig rig = longQueue(MAX_PLAYLIST, 4);
+          final ExoPlayer plain =
+              newRig(MAX_PLAYLIST, REACH, 1, new FakeMediaSourceFactory()).player;
+          for (long id = 0; id < MAX_PLAYLIST; id++) {
+            plain.addMediaItem(PlaybackQueue.mediaItemOf(id));
+          }
+          plain.seekTo(4, 0);
+
+          edit.accept(rig.controller());
+          edit.accept(plain);
+          assertControllerAgrees(rig);
+
+          assertTrue("up to " + rig.longestPlaylist, rig.longestPlaylist <= MAX_PLAYLIST);
+          assertEquals(plain.getMediaItemCount(), rig.queue.snapshot().size());
+          assertEquals((int) index, rig.queueIndex());
+          assertEquals((int) index, plain.getCurrentMediaItemIndex());
+          for (int i = 0; i < plain.getMediaItemCount(); i++) {
+            rig.queue.seekTo(i);
+            assertEquals(plain.getMediaItemAt(i), rig.player.getCurrentMediaItem());
+          }
+          tearDown();
+        });
+  }
+
+  @Test
+  public void aShuffledQueueAControllerMakesLongPlaysEverySongOnce() {
+    final Rig rig = longQueue(MAX_PLAYLIST, 4);
+    rig.queue.setShuffle(true);
+    rig.settle();
+
+    rig.controller().addMediaItems(0, mixed(20));
+    rig.settle();
+
+    assertEquals(24, rig.queueIndex());
+    final Set<MediaItem> played = new HashSet<>();
+    played.add(rig.player.getCurrentMediaItem());
+    while (rig.player.hasPreviousMediaItem()) {
+      rig.queue.sessionPlayer().seekToPreviousMediaItem();
+    }
+    played.add(rig.player.getCurrentMediaItem());
+    while (rig.player.hasNextMediaItem()) {
+      rig.queue.next();
+      played.add(rig.player.getCurrentMediaItem());
+    }
+    assertEquals(MAX_PLAYLIST + 20, played.size());
+    assertTrue(rig.longestPlaylist <= MAX_PLAYLIST);
+  }
+
+  /** What plays then is the song the queue says it is, and no song moved (GitHub #1705). */
+  @Test
+  public void aControllerReplacesTheCurrentSongOfAShuffledQueueWithMany() {
+    for (int current = 0; current < MAX_PLAYLIST; current++) {
+      final Rig rig = longQueue(MAX_PLAYLIST, current);
+      rig.queue.setShuffle(true);
+      rig.settle();
+      final List<MediaItem> expected = new ArrayList<>(mixed(20));
+      for (long id = 0; id < MAX_PLAYLIST; id++) {
+        if (id != current) {
+          expected.add((int) id + (id < current ? 0 : 19), PlaybackQueue.mediaItemOf(id));
+        }
+      }
+
+      rig.controller().replaceMediaItems(current, current + 1, mixed(20));
+      assertControllerAgrees(rig);
+
+      assertEquals(expected.size(), rig.queue.snapshot().size());
+      final int index = rig.queueIndex();
+      assertEquals(expected.get(index), rig.player.getCurrentMediaItem());
+      for (int i = 0; i < expected.size(); i++) {
+        rig.queue.seekTo(i);
+        assertEquals(expected.get(i), rig.player.getCurrentMediaItem());
+      }
+      tearDown();
+    }
+  }
+
+  /** The seek is on its way with the new playlist, and means that one. */
+  @Test
+  public void aControllerSeeksInTheLongPlaylistItJustSent() {
+    final Rig rig = longQueue(MAX_PLAYLIST, 4);
+
+    rig.controller().setMediaItems(mixed(20));
+    rig.controller().seekTo(16, 0);
+    assertControllerAgrees(rig);
+
+    assertTrue("only the songs around it", rig.longestPlaylist <= MAX_PLAYLIST);
+    assertTrue(rig.queue.isWindowed());
+    assertEquals(16, rig.queueIndex());
+    assertEquals(mixed(20).get(16), rig.player.getCurrentMediaItem());
+  }
+
   /** Another app's file, whose media id is the audio id of a MediaStore song. */
   private static MediaItem numberedFile(long number) {
     return file("a.mp3").buildUpon().setMediaId(Long.toString(number)).build();
+  }
+
+  @Test
+  public void aRemovedFileDoesNotComeBackAsTheSongWithItsNumber() {
+    final Rig rig = longQueue(3, 0);
+    final List<MediaItem> items = new ArrayList<>(mixed(20));
+    items.set(1, numberedFile(7));
+    items.set(2, PlaybackQueue.mediaItemOf(7));
+    rig.controller().setMediaItems(items);
+    rig.settle();
+
+    assertTrue(rig.queue.isWindowed());
+    assertEquals("loaded with the current song", items.get(1), rig.player.getMediaItemAt(1));
+    rig.queue.removeRange(1, 1);
+    rig.settle();
+
+    assertEquals(0, rig.queueIndex());
+    assertEquals(PlaybackQueue.mediaItemOf(7), rig.player.getMediaItemAt(1));
+    rig.queue.next();
+    assertEquals(PlaybackQueue.mediaItemOf(7), rig.player.getCurrentMediaItem());
   }
 
   /** The saved queue has only audio ids, so the next start would play an unrelated song. */
@@ -1074,6 +1215,94 @@ public class PlaybackQueueWindowTest {
       assertEquals("another song", 0, rig.queue.remove(new long[] {12_345}));
       tearDown();
     }
+  }
+
+  /** Its own title and clipping aren't MediaStore's, so they can't be made again. */
+  @Test
+  public void aSongKeepsWhatAControllerPutInItInALongQueue() {
+    final MediaItem own =
+        PlaybackQueue.mediaItemOf(7)
+            .buildUpon()
+            .setMediaMetadata(new MediaMetadata.Builder().setTitle("Live, 1999").build())
+            .setClippingConfiguration(
+                new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(2_000).build())
+            .build();
+    for (int sent : new int[] {3, 20}) {
+      final Rig rig = longQueue(3, 0);
+      final List<MediaItem> items = new ArrayList<>(mixed(sent));
+      items.set(1, own);
+      items.set(2, PlaybackQueue.mediaItemOf(7));
+      rig.controller().setMediaItems(items);
+      rig.settle();
+      if (sent < MAX_PLAYLIST) {
+        rig.queue.add(LongStream.range(0, 20).toArray(), false); // the app's songs, 7 as well
+      }
+      rig.settle();
+      assertTrue(rig.queue.isWindowed());
+
+      rig.queue.seekTo(15);
+      rig.settle();
+      rig.queue.seekTo(1);
+      rig.settle();
+
+      final MediaItem playing = rig.player.getCurrentMediaItem();
+      assertEquals("Live, 1999", playing.mediaMetadata.title.toString());
+      assertEquals(own.clippingConfiguration, playing.clippingConfiguration);
+      assertEquals("still MediaStore's", 7, rig.queue.snapshot().audioId());
+      rig.queue.next();
+      assertEquals(PlaybackQueue.mediaItemOf(7), rig.player.getCurrentMediaItem());
+      tearDown();
+    }
+  }
+
+  /**
+   * Guards the memory limit, not an old bug: the window always made these songs again. Kept, the
+   * MediaItems of a queue the app opened would stay in memory with it (#1705).
+   */
+  @Test
+  public void theAppsOwnSongsAreMadeAgainNotKept() {
+    final Rig rig = newRig(MAX_PLAYLIST, REACH, 1, new FakeMediaSourceFactory());
+    final AtomicReference<String> title = new AtomicReference<>("old");
+    rig.queue.setMetadataLookup(
+        ids -> {
+          final Map<Long, MediaMetadata> found = new HashMap<>();
+          for (long id : ids) {
+            found.put(id, new MediaMetadata.Builder().setTitle(title.get()).build());
+          }
+          return found;
+        });
+    rig.queue.open(LongStream.range(0, MAX_PLAYLIST).toArray(), 0, 0);
+    rig.queue.add(LongStream.range(100, 120).toArray(), false);
+    rig.settle();
+    assertTrue(rig.queue.isWindowed());
+
+    title.set("new");
+    rig.queue.seekTo(20);
+    rig.queue.seekTo(1);
+
+    assertEquals("new", rig.player.getCurrentMediaItem().mediaMetadata.title.toString());
+  }
+
+  @Test
+  public void aHugeAdditionToFilesMediaStoreDoesNotKnowStaysOutOfThePlaylist() {
+    final Rig rig = hugeRig();
+    final MediaItem numbered = file("c.mp3").buildUpon().setMediaId("12345").build();
+    final List<MediaItem> files = List.of(file("a.mp3"), file("b.mp3"), numbered);
+    rig.queue.sessionPlayer().setMediaItems(files);
+
+    rig.queue.add(LongStream.range(0, 30_000).toArray(), false);
+    rig.settle();
+
+    assertEquals(30_003, rig.queue.snapshot().size());
+    assertTrue("up to " + rig.longestPlaylist, rig.longestPlaylist <= PlaybackQueue.MAX_PLAYLIST);
+    rig.queue.move(1, 20_000);
+    rig.queue.removeRange(0, 0);
+    rig.queue.seekTo(19_999);
+    assertEquals(files.get(1), rig.player.getCurrentMediaItem());
+    rig.queue.seekTo(0);
+    assertEquals(numbered, rig.player.getCurrentMediaItem());
+    rig.queue.seekTo(12_346);
+    assertEquals(PlaybackQueue.mediaItemOf(12_345), rig.player.getCurrentMediaItem());
   }
 
   /** Media3 makes -1 of some queue ids that legacy controllers send. */

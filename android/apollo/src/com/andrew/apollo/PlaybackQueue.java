@@ -270,9 +270,8 @@ final class PlaybackQueue {
           final int at = next ? currentIndex() + 1 : size;
           final int[] order =
               window == null && player.getShuffleModeEnabled() ? playlistOrder() : null;
-          if (window == null && size + ids.length > maxPlaylist && canTakeOver()) {
-            window = newWindow(snapshot.ids, order);
-            window.takeOverPlaylist();
+          if (isTooLong(size + ids.length) && window == null) {
+            windowPlaylist(order);
           }
           if (window != null) {
             window.add(at, ids, next);
@@ -443,11 +442,18 @@ final class PlaybackQueue {
     }
   }
 
+  /** Marks the MediaItems made here; it doesn't leave the process, so no other app's has it. */
+  private static final Object OWN = new Object();
+
+  /** What {@link #remadeFrom} returns for an item that has to be kept. */
+  static final long CANNOT_REMAKE = Long.MIN_VALUE;
+
   /** The MediaItem for a MediaStore song: its audio id as media id, its content URI. */
   static MediaItem mediaItemOf(long audioId) {
     return new MediaItem.Builder()
         .setMediaId(Long.toString(audioId))
         .setUri(uriOf(audioId))
+        .setTag(OWN)
         .build();
   }
 
@@ -470,7 +476,25 @@ final class PlaybackQueue {
     } catch (NumberFormatException e) {
       return -1;
     }
-    return mediaItem.localConfiguration.uri.equals(uriOf(id)) ? id : -1;
+    return isOwn(mediaItem) || mediaItem.localConfiguration.uri.equals(uriOf(id)) ? id : -1;
+  }
+
+  /**
+   * The audio id that {@code item} can be made from again with nothing lost, or {@link
+   * #CANNOT_REMAKE}: it is a file, or a song in which another app put its own title or clipping.
+   */
+  static long remadeFrom(MediaItem item) {
+    if (isOwn(item)) {
+      return Long.parseLong(item.mediaId);
+    }
+    final long id = audioIdOf(item);
+    return id != -1 && item.equals(mediaItemOf(id).buildUpon().setTag(null).build())
+        ? id
+        : CANNOT_REMAKE;
+  }
+
+  private static boolean isOwn(MediaItem item) {
+    return item.localConfiguration != null && item.localConfiguration.tag == OWN;
   }
 
   /** Runs one queue operation; listeners hear of it once, after it, from the published snapshot. */
@@ -520,7 +544,7 @@ final class PlaybackQueue {
   }
 
   private int size() {
-    return window != null ? window.ids().length : player.getMediaItemCount();
+    return window != null ? window.size() : player.getMediaItemCount();
   }
 
   private int currentIndex() {
@@ -536,7 +560,7 @@ final class PlaybackQueue {
       start = shuffle ? random.nextInt(ids.length) : 0;
       startMs = C.TIME_UNSET;
     }
-    if (ids.length > maxPlaylist) {
+    if (isTooLong(ids.length)) {
       window =
           newWindow(
               ids.clone(), shuffle ? PlayOrder.shuffledFrom(start, ids.length, random) : null);
@@ -563,15 +587,57 @@ final class PlaybackQueue {
     }
   }
 
-  /** A window keeps audio ids and one song without, but controllers may have added more. */
-  private boolean canTakeOver() {
-    int files = 0;
-    for (int i = 0; i < player.getMediaItemCount(); i++) {
-      if (audioIdOf(player.getMediaItemAt(i)) == -1) {
-        files++;
-      }
+  /** ExoPlayer's playlist can't hold a queue of {@code size} songs. */
+  boolean isTooLong(int size) {
+    return size > maxPlaylist;
+  }
+
+  /** The queue is about to get too long for the playlist it is now. */
+  private void windowPlaylist(@Nullable int[] order) {
+    window = newWindow(snapshot.ids, order);
+    window.takeOverPlaylist();
+  }
+
+  /**
+   * Makes {@code items}, too many for ExoPlayer's playlist, the queue, for a controller; with a
+   * negative {@code index}, at the first song to play. Doesn't prepare the player, as ExoPlayer.
+   */
+  void openItems(List<MediaItem> items, int index, long positionMs) {
+    change(
+        () -> {
+          final int size = items.size();
+          final boolean shuffle = player.getShuffleModeEnabled();
+          int start = Math.min(index, size - 1);
+          if (index < 0) {
+            start = shuffle ? random.nextInt(size) : 0;
+          }
+          window =
+              newWindow(new long[0], shuffle ? PlayOrder.shuffledFrom(start, size, random) : null);
+          window.hold(items);
+          window.start(start, index < 0 ? C.TIME_UNSET : positionMs);
+          return null;
+        });
+  }
+
+  /**
+   * Replaces the songs {@code from} to {@code to}, exclusive, with {@code items}, for a controller,
+   * when that makes the queue too long for ExoPlayer's playlist. Positions past the end are the
+   * end.
+   */
+  void replaceItems(int from, int to, List<MediaItem> items) {
+    final int size = size();
+    if (size == 0) {
+      openItems(items, -1, C.TIME_UNSET);
+      return;
     }
-    return files <= 1;
+    change(
+        () -> {
+          final int end = Math.min(to, size);
+          windowPlaylist(player.getShuffleModeEnabled() ? playlistOrder() : null);
+          window.add(end, items);
+          removeRange(from, end - 1);
+          return null;
+        });
   }
 
   private QueueWindow newWindow(long[] ids, @Nullable int[] order) {

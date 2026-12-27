@@ -23,6 +23,7 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
 
 /**
  * The player controllers get through the MediaSession: Bluetooth, the lock screen, Android Auto,
@@ -30,9 +31,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * playlist holds only a part of a longer queue (GitHub #1705), next, previous, seeks and mode
  * changes go through {@link PlaybackQueue}, so the playlist is right again before the next command.
  *
- * <p>Controllers can't edit the playlist then: they see too little of the queue for their positions
- * to mean the same songs here. The commands are unavailable, and an edit that was already on its
- * way does nothing. Player thread only.
+ * <p>An edit that makes the queue too long goes through it as well, before ExoPlayer gets all those
+ * songs. Controllers can't edit the playlist of a long queue: they see too little of the queue for
+ * their positions to mean the same songs here. The commands are unavailable, and an edit that was
+ * already on its way does nothing. Player thread only.
  */
 final class SessionPlayer extends ForwardingPlayer {
 
@@ -220,6 +222,44 @@ final class SessionPlayer extends ForwardingPlayer {
     }
   }
 
+  /**
+   * Replaces the songs {@code from} to {@code to}, exclusive.
+   *
+   * @param command does it when ExoPlayer's playlist can hold the result
+   */
+  private void replace(int from, int to, List<MediaItem> items, Runnable command) {
+    edit(
+        () -> {
+          final int size = getMediaItemCount();
+          final int end = Math.min(to, size);
+          final int newSize = size - (end - from) + items.size();
+          if (from < 0 || from > end || !queue.isTooLong(newSize)) {
+            command.run();
+            return;
+          }
+          queue.replaceItems(from, end, items);
+          seeWholeQueue(newSize);
+        });
+  }
+
+  private void replaceAll(List<MediaItem> items, int index, long positionMs, Runnable command) {
+    edit(
+        () -> {
+          if (queue.isTooLong(items.size())) {
+            queue.openItems(items, index, positionMs);
+            seeWholeQueue(items.size());
+          } else {
+            command.run();
+          }
+        });
+  }
+
+  /** The controller sent all those songs, so a seek that came with them means one of them. */
+  private void seeWholeQueue(int size) {
+    seen(); // forgets it in time
+    seen = IntStream.range(0, size).toArray();
+  }
+
   @Override
   public void setMediaItem(@NonNull MediaItem mediaItem) {
     edit(() -> super.setMediaItem(mediaItem));
@@ -237,38 +277,48 @@ final class SessionPlayer extends ForwardingPlayer {
 
   @Override
   public void setMediaItems(@NonNull List<MediaItem> mediaItems) {
-    edit(() -> super.setMediaItems(mediaItems));
+    replaceAll(mediaItems, -1, C.TIME_UNSET, () -> super.setMediaItems(mediaItems));
   }
 
   @Override
   public void setMediaItems(@NonNull List<MediaItem> mediaItems, boolean resetPosition) {
-    edit(() -> super.setMediaItems(mediaItems, resetPosition));
+    replaceAll(
+        mediaItems,
+        resetPosition ? -1 : getCurrentMediaItemIndex(),
+        resetPosition ? C.TIME_UNSET : getCurrentPosition(),
+        () -> super.setMediaItems(mediaItems, resetPosition));
   }
 
   @Override
   public void setMediaItems(
       @NonNull List<MediaItem> mediaItems, int startIndex, long startPositionMs) {
-    edit(() -> super.setMediaItems(mediaItems, startIndex, startPositionMs));
+    replaceAll(
+        mediaItems,
+        startIndex,
+        startPositionMs,
+        () -> super.setMediaItems(mediaItems, startIndex, startPositionMs));
   }
 
   @Override
   public void addMediaItem(@NonNull MediaItem mediaItem) {
-    edit(() -> super.addMediaItem(mediaItem));
+    addMediaItems(List.of(mediaItem));
   }
 
   @Override
   public void addMediaItem(int index, @NonNull MediaItem mediaItem) {
-    edit(() -> super.addMediaItem(index, mediaItem));
+    addMediaItems(index, List.of(mediaItem));
   }
 
   @Override
   public void addMediaItems(@NonNull List<MediaItem> mediaItems) {
-    edit(() -> super.addMediaItems(mediaItems));
+    final int end = getMediaItemCount();
+    replace(end, end, mediaItems, () -> super.addMediaItems(mediaItems));
   }
 
   @Override
   public void addMediaItems(int index, @NonNull List<MediaItem> mediaItems) {
-    edit(() -> super.addMediaItems(index, mediaItems));
+    final int at = Math.min(index, getMediaItemCount());
+    replace(at, at, mediaItems, () -> super.addMediaItems(index, mediaItems));
   }
 
   @Override
@@ -288,7 +338,11 @@ final class SessionPlayer extends ForwardingPlayer {
 
   @Override
   public void replaceMediaItems(int fromIndex, int toIndex, @NonNull List<MediaItem> mediaItems) {
-    edit(() -> super.replaceMediaItems(fromIndex, toIndex, mediaItems));
+    replace(
+        fromIndex,
+        toIndex,
+        mediaItems,
+        () -> super.replaceMediaItems(fromIndex, toIndex, mediaItems));
   }
 
   @Override
