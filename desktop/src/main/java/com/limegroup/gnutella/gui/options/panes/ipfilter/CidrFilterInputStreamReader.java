@@ -28,6 +28,7 @@ import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 
 /**
  * Reads CIDR block lists, one {@code a.b.c.d/prefix} IPv4 entry per line, converting each into the
@@ -36,6 +37,9 @@ import java.nio.charset.StandardCharsets;
  * address/prefix} text.
  */
 public class CidrFilterInputStreamReader implements IPFilterInputStreamReader {
+  private static final String OCTET = "(?!\\d{4})0*(25[0-5]|2[0-4]\\d|1?\\d?\\d)";
+  private static final Pattern IPV4 = Pattern.compile(OCTET + "(\\." + OCTET + "){3}");
+
   private final BufferedReader br;
   private final InputStream is;
   private int bytesRead;
@@ -98,7 +102,11 @@ public class CidrFilterInputStreamReader implements IPFilterInputStreamReader {
           continue;
         }
         try {
-          InetAddress inet = InetAddress.getByName(ipAddress);
+          if (!IPV4.matcher(ipAddress).matches()) {
+            continue; // Java would look up a name
+          }
+          InetAddress inet =
+              InetAddress.getByName(IPFilterRangeValidator.withoutLeadingZeros(ipAddress));
           int ip = ByteBuffer.wrap(inet.getAddress()).getInt();
           int network;
           int broadcast;
@@ -132,16 +140,6 @@ public class CidrFilterInputStreamReader implements IPFilterInputStreamReader {
   @Override
   public int bytesRead() {
     return bytesRead;
-  }
-
-  @Override
-  public int available() {
-    try {
-      return is.available();
-    } catch (IOException e) {
-      e.printStackTrace();
-      return -1;
-    }
   }
 
   @Override

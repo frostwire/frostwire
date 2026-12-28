@@ -7,14 +7,12 @@
 
 package com.frostwire.mcp.desktop.tools.ipfilter;
 
-import com.frostwire.bittorrent.BTEngine;
-import com.frostwire.jlibtorrent.swig.ip_filter;
 import com.frostwire.mcp.MCPTool;
 import com.frostwire.util.Logger;
 import com.google.gson.JsonObject;
-import java.io.File;
+import com.limegroup.gnutella.gui.options.panes.IPFilterTableMediator;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.SavedIPFilter;
 import java.io.IOException;
-import org.limewire.util.CommonUtils;
 
 /**
  * MCP tool {@code frostwire_ipfilter_clear}: Clear all IP filter ranges from the block list. Takes
@@ -47,27 +45,14 @@ public class IPFilterClearTool implements MCPTool {
     JsonObject result = new JsonObject();
 
     try {
-      IPFilterTableAccess.clear();
-    } catch (RuntimeException e) {
-      LOG.error("IPFilterClearTool: Failed to clear IP filter table", e);
-      result.addProperty("error", "Failed to clear IP filter table: " + e.getMessage());
+      SavedIPFilter.clear();
+    } catch (IOException | RuntimeException e) {
+      LOG.error("IPFilterClearTool: Failed to clear the IP filter", e);
+      result.addProperty("error", "Failed to clear the IP filter: " + e.getMessage());
       result.addProperty("cleared", false);
       return result;
     }
-
-    File ipFilterDBFile = new File(CommonUtils.getUserSettingsDir(), "ip_filter.db");
-    ipFilterDBFile.delete();
-    try {
-      ipFilterDBFile.createNewFile();
-    } catch (IOException e) {
-      LOG.warn("IPFilterClearTool: Could not recreate ip_filter.db: " + e.getMessage());
-    }
-
-    BTEngine engine = BTEngine.getInstance();
-    if (engine != null && engine.swig() != null) {
-      ip_filter freshFilter = new ip_filter();
-      engine.swig().set_ip_filter(freshFilter);
-    }
+    IPFilterTableMediator.showSavedRanges();
 
     result.addProperty("cleared", true);
     return result;

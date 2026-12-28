@@ -99,7 +99,11 @@ public class IPRange {
     int descriptionLength = readByteOrEof(is);
     byte[] descBuffer = new byte[descriptionLength];
     readFully(is, descBuffer);
-    String description = new String(descBuffer, StandardCharsets.UTF_8);
+    return readAddressesFrom(is, new String(descBuffer, StandardCharsets.UTF_8));
+  }
+
+  /** Reads the part of a record that comes after the description. */
+  static IPRange readAddressesFrom(InputStream is, String description) throws IOException {
     String startAddress = null;
     int ipVersionType = readByteOrEof(is);
     if (ipVersionType == 4) {
@@ -154,26 +158,27 @@ public class IPRange {
   /**
    * Writes this range in the {@code ip_filter.db} record format read back by {@link
    * #readObjectFrom(InputStream)} (description length byte, UTF-8 description, then start and end
-   * as version byte plus raw address bytes) and flushes the stream. The description is cut to 255
-   * characters first, so a description whose UTF-8 form is longer than 255 bytes would corrupt the
-   * length byte.
+   * as version byte plus raw address bytes) and flushes the stream. The description is cut to the
+   * 255 bytes that its length byte allows. Nothing is written if an address is not valid.
    *
    * @param os the destination stream
    * @throws IOException if writing fails; an address text that {@code InetAddress.getByName} cannot
    *     resolve surfaces as an {@code UnknownHostException}
    */
   public void writeObjectTo(OutputStream os) throws IOException {
-    String safeDesc = description.length() > 255 ? description.substring(0, 255) : description;
-    os.write(safeDesc.length()); // DESCRIPTION LENGTH (max 255)
-    os.write(safeDesc.getBytes(StandardCharsets.UTF_8)); // DESCRIPTION
-    InetAddress bufferRange = InetAddress.getByName(startAddress);
-    boolean isIPv4 = bufferRange instanceof Inet4Address;
-    os.write(isIPv4 ? 4 : 6); // START RANGE IP VERSION TYPE <4 | 6>
-    os.write(bufferRange.getAddress()); // START RANGE IP <4 bytes (32bits)>|[ 16 bytes (128bits)]
-    bufferRange = InetAddress.getByName(endAddress);
-    isIPv4 = bufferRange instanceof Inet4Address;
-    os.write(isIPv4 ? 4 : 6); // END RANGE IP VERSION TYPE <4 | 6>
-    os.write(bufferRange.getAddress()); // END RANGE IP <4 bytes (32bits)>|[ 16 bytes (128bits)]
+    InetAddress start = InetAddress.getByName(startAddress);
+    InetAddress end = InetAddress.getByName(endAddress);
+    byte[] text = description.getBytes(StandardCharsets.UTF_8);
+    int length = Math.min(text.length, 255);
+    while (length < text.length && (text[length] & 0xc0) == 0x80) {
+      length--; // not in the middle of a character
+    }
+    os.write(length);
+    os.write(text, 0, length);
+    for (InetAddress address : new InetAddress[] {start, end}) {
+      os.write(address instanceof Inet4Address ? 4 : 6);
+      os.write(address.getAddress()); // 4 or 16 bytes
+    }
     os.flush();
   }
 

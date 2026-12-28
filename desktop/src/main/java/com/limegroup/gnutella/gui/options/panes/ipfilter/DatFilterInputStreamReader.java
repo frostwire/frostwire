@@ -75,7 +75,10 @@ public class DatFilterInputStreamReader implements IPFilterInputStreamReader {
         Matcher emule = EMULE_LINE_PATTERN.matcher(line);
         if (emule.find()) {
           String description = emule.group(3) == null ? "" : emule.group(3).trim();
-          return new IPRange(description, stripZeros(emule.group(1)), stripZeros(emule.group(2)));
+          return new IPRange(
+              description,
+              IPFilterRangeValidator.withoutLeadingZeros(emule.group(1)),
+              IPFilterRangeValidator.withoutLeadingZeros(emule.group(2)));
         }
         Matcher matcher = P2P_LINE_PATTERN.matcher(line);
         if (matcher.find()) {
@@ -88,32 +91,9 @@ public class DatFilterInputStreamReader implements IPFilterInputStreamReader {
     return null;
   }
 
-  /** `001.002.000.010` to `1.2.0.10`. */
-  private static String stripZeros(String address) {
-    String[] octets = address.split("\\.");
-    StringBuilder sb = new StringBuilder();
-    for (int i = 0; i < octets.length; i++) {
-      if (i > 0) {
-        sb.append('.');
-      }
-      sb.append(Integer.parseInt(octets[i]));
-    }
-    return sb.toString();
-  }
-
   @Override
   public int bytesRead() {
     return bytesRead;
-  }
-
-  @Override
-  public int available() {
-    try {
-      return is.available();
-    } catch (IOException e) {
-      e.printStackTrace();
-      return -1;
-    }
   }
 
   @Override

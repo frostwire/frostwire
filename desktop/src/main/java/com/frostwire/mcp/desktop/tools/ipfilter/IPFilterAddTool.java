@@ -7,12 +7,13 @@
 
 package com.frostwire.mcp.desktop.tools.ipfilter;
 
-import com.frostwire.bittorrent.BTEngine;
-import com.frostwire.jlibtorrent.swig.ip_filter;
 import com.frostwire.mcp.MCPTool;
 import com.frostwire.util.Logger;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.gui.options.panes.IPFilterTableMediator;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.IPFilterRangeValidator;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.SavedIPFilter;
 import java.util.List;
 
 /**
@@ -79,15 +80,9 @@ public class IPFilterAddTool implements MCPTool {
 
     try {
       IPRange ipRange = new IPRange(description, start, end);
-      IPFilterRangeValidator.ParsedRange parsed = IPFilterRangeValidator.parse(ipRange);
-      BTEngine engine = BTEngine.getInstance();
-      if (engine != null && engine.swig() != null) {
-        ip_filter currentFilter = engine.swig().get_ip_filter();
-        currentFilter.add_rule(
-            parsed.start(), parsed.end(), ip_filter.access_flags.blocked.swigValue());
-        engine.swig().set_ip_filter(currentFilter);
-      }
-      IPFilterTableAccess.add(List.of(ipRange));
+      IPFilterRangeValidator.parse(ipRange);
+      SavedIPFilter.add(List.of(ipRange));
+      IPFilterTableMediator.showSavedRanges();
     } catch (IllegalArgumentException e) {
       result.addProperty("error", e.getMessage());
       return result;

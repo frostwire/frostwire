@@ -87,16 +87,6 @@ public class HostsFilterInputStreamReader implements IPFilterInputStreamReader {
   }
 
   @Override
-  public int available() {
-    try {
-      return is.available();
-    } catch (IOException e) {
-      e.printStackTrace();
-      return -1;
-    }
-  }
-
-  @Override
   public void close() {
     try {
       is.close();

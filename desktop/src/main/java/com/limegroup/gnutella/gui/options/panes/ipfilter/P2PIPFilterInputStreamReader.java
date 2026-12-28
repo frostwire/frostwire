@@ -66,7 +66,8 @@ public class P2PIPFilterInputStreamReader implements IPFilterInputStreamReader {
         }
         Matcher matcher = P2P_LINE_PATTERN.matcher(line);
         if (matcher.find()) {
-          return new IPRange(matcher.group(1), matcher.group(2), matcher.group(3));
+          return new IPRange(
+              matcher.group(1).trim(), matcher.group(2).trim(), matcher.group(3).trim());
         }
       }
     } catch (IOException e) {
@@ -78,16 +79,6 @@ public class P2PIPFilterInputStreamReader implements IPFilterInputStreamReader {
   @Override
   public int bytesRead() {
     return bytesRead;
-  }
-
-  @Override
-  public int available() {
-    try {
-      return is.available();
-    } catch (IOException e) {
-      e.printStackTrace();
-      return -1;
-    }
   }
 
   @Override

@@ -20,7 +20,6 @@ package com.limegroup.gnutella.gui.options.panes.ipfilter;
 
 import static com.frostwire.gui.theme.ThemeMediator.fixKeyStrokes;
 
-import com.frostwire.regex.Pattern;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.I18n;
@@ -40,13 +39,6 @@ import net.miginfocom.swing.MigLayout;
  */
 public class AddRangeManuallyDialog extends JDialog {
   private static final Logger LOG = Logger.getLogger(AddRangeManuallyDialog.class);
-  private static final Pattern IPV4_PATTERN =
-      Pattern.compile(
-          "(([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\.){3}([01]?\\d\\d?|2[0-4]\\d|25[0-5])",
-          java.util.regex.Pattern.CASE_INSENSITIVE);
-  private static final Pattern IPV6_PATTERN =
-      Pattern.compile(
-          "([0-9a-f]{1,4}\\:{1,2}){4,7}([0-9a-f]){1,4}", java.util.regex.Pattern.CASE_INSENSITIVE);
   private final IPFilterPaneItem dialogListener;
   private final JTextField descriptionTextField;
   private final JTextField rangeStartTextField;
@@ -132,9 +124,9 @@ public class AddRangeManuallyDialog extends JDialog {
     dispose();
     IPRange newRange =
         new IPRange(
-            descriptionTextField.getText(),
-            rangeStartTextField.getText(),
-            rangeEndTextField.getText());
+            descriptionTextField.getText().trim(),
+            rangeStartTextField.getText().trim(),
+            rangeEndTextField.getText().trim());
     if (editOldRange != null) {
       dialogListener.onRangeEdited(editOldRange, newRange);
     } else {
@@ -145,41 +137,25 @@ public class AddRangeManuallyDialog extends JDialog {
   private boolean validateInput() {
     String rangeStart = rangeStartTextField.getText().trim();
     String rangeEnd = rangeEndTextField.getText().trim();
-    if (isInvalidIPAddress(rangeStart, IPAddressFormat.IPV4)
-        && isInvalidIPAddress(rangeStart, IPAddressFormat.IPV6)) {
+    if (!isRange(rangeStart, rangeStart)) {
       rangeStartTextField.selectAll();
       rangeStartTextField.requestFocus();
       return false;
     }
-    if (!rangeEnd.isEmpty()
-        && isInvalidIPAddress(rangeEnd, IPAddressFormat.IPV4)
-        && isInvalidIPAddress(rangeEnd, IPAddressFormat.IPV6)) {
+    if (!isRange(rangeStart, rangeEnd)) {
       rangeEndTextField.selectAll();
       rangeEndTextField.requestFocus();
-      return false;
-    }
-    String description = descriptionTextField.getText().trim();
-    if (description.isEmpty()) {
-      description = I18n.tr("Not available");
-    }
-    try {
-      new IPRange(description, rangeStart, rangeEnd);
-    } catch (IllegalArgumentException e) {
       return false;
     }
     return true;
   }
 
-  private boolean isInvalidIPAddress(String potentialIPAddress, IPAddressFormat format) {
-    if (potentialIPAddress == null || potentialIPAddress.isEmpty()) {
+  static boolean isRange(String start, String end) {
+    try {
+      IPFilterRangeValidator.parse(new IPRange("", start, end));
       return true;
+    } catch (IllegalArgumentException e) {
+      return false;
     }
-    Pattern pattern = format == IPAddressFormat.IPV4 ? IPV4_PATTERN : IPV6_PATTERN;
-    return !pattern.matcher(potentialIPAddress).find();
-  }
-
-  private enum IPAddressFormat {
-    IPV4,
-    IPV6
   }
 }

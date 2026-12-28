@@ -16,6 +16,7 @@ import com.frostwire.mcp.desktop.EngineContext;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.SavedIPFilter;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -37,9 +38,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.limewire.util.CommonUtils;
 
 /**
- * The MCP IP filter tools list, add, clear and import blocked ranges. The Swing table is replaced
- * by a list (it can't be built without a display), the engine has startup's context but no session,
- * and the home folder, where the filter is saved as ip_filter.db, is a temp folder.
+ * The MCP IP filter tools list, add, clear and import blocked ranges. The engine has startup's
+ * context but no session, and the home folder, where the filter is saved as ip_filter.db, is a temp
+ * folder.
  */
 class IPFilterToolsTest {
 
@@ -55,8 +56,6 @@ class IPFilterToolsTest {
 
   @TempDir Path home;
 
-  private final List<IPRange> table = new ArrayList<>();
-  private final StandInTable standIn = new StandInTable();
   private String originalHome;
   private EngineContext engine;
   private File settingsDir;
@@ -72,12 +71,10 @@ class IPFilterToolsTest {
     }
     Files.createDirectories(settingsDir.toPath());
     engine = EngineContext.install(home.resolve("engine").toFile());
-    IPFilterTableAccess.setStandIn(standIn);
   }
 
   @AfterEach
   void tearDown() {
-    IPFilterTableAccess.setStandIn(null);
     if (engine != null) {
       engine.close();
     }
@@ -85,9 +82,9 @@ class IPFilterToolsTest {
   }
 
   @Test
-  void listPagesTheRanges() {
+  void listPagesTheSavedRanges() throws IOException {
     for (int i = 0; i < 5; i++) {
-      table.add(new IPRange("range " + i, "10.0.0." + i, "10.0.0." + (i + 100)));
+      SavedIPFilter.add(List.of(new IPRange("range " + i, "10.0.0." + i, "10.0.0." + (i + 100))));
     }
 
     JsonObject all = new IPFilterListTool().execute(new JsonObject());
@@ -111,18 +108,19 @@ class IPFilterToolsTest {
   }
 
   @Test
-  void listReportsATableThatCannotBeRead() {
-    standIn.failure = new IllegalStateException("no table");
+  void listReportsAFilterThatCannotBeRead() throws IOException {
+    makeTheFilterUnreadable();
 
     JsonObject out = new IPFilterListTool().execute(new JsonObject());
 
-    assertEquals("Failed to list IP filter ranges: no table", out.get("error").getAsString());
+    String error = out.get("error").getAsString();
+    assertTrue(error.startsWith("Failed to list IP filter ranges: "), error);
     assertEquals(0, out.get("total").getAsInt());
     assertEquals(0, out.getAsJsonArray("ranges").size());
   }
 
   @Test
-  void addBlocksAValidRange() {
+  void addSavesAValidRange() throws IOException {
     JsonObject args = range("203.0.113.1", "203.0.113.9");
     args.addProperty("description", "spammer");
 
@@ -132,9 +130,8 @@ class IPFilterToolsTest {
     assertEquals("203.0.113.1", out.get("start").getAsString());
     assertEquals("203.0.113.9", out.get("end").getAsString());
     assertEquals("spammer", out.get("description").getAsString());
-    assertEquals(1, table.size());
-    assertEquals("spammer", table.get(0).description());
-    assertEquals("203.0.113.9", table.get(0).endAddress());
+    assertEquals("203.0.113.9", readSavedFilter().get(0).endAddress());
+    assertEquals("spammer", readSavedFilter().get(0).description());
 
     JsonObject noDescription = range("2001:db8::1", "2001:db8::ff");
     noDescription.add("description", new JsonObject());
@@ -142,57 +139,66 @@ class IPFilterToolsTest {
   }
 
   @Test
-  void addRejectsInvalidAddressesAndReportsTableFailures() {
+  void addRejectsInvalidAddressesAndReportsAFailedSave() throws IOException {
     assertEquals(
         "Invalid start IP address: 300.1.1.1",
         new IPFilterAddTool().execute(range("300.1.1.1", "1.1.1.1")).get("error").getAsString());
     assertEquals(
         "Invalid end IP address: nope",
         new IPFilterAddTool().execute(range("1.1.1.1", "nope")).get("error").getAsString());
-    assertTrue(table.isEmpty());
 
-    standIn.failure = new IllegalStateException("table gone");
+    assertEquals(
+        "Not a range: 1.1.1.9 to 1.1.1.1",
+        new IPFilterAddTool().execute(range("1.1.1.9", "1.1.1.1")).get("error").getAsString());
+
+    makeTheFilterUnreadable();
     String error =
         new IPFilterAddTool().execute(range("1.1.1.1", "1.1.1.2")).get("error").getAsString();
     assertTrue(error.startsWith("Failed to add IP filter range: "), error);
   }
 
   @Test
-  void clearEmptiesTheTableAndTheSavedFilter() throws IOException {
-    table.add(new IPRange("x", "10.0.0.1", "10.0.0.2"));
+  void clearEmptiesTheSavedFilterEvenIfItIsDamaged() throws IOException {
+    SavedIPFilter.add(List.of(new IPRange("x", "10.0.0.1", "10.0.0.2")));
     File saved = new File(settingsDir, "ip_filter.db");
     Files.write(saved.toPath(), new byte[] {1, 2, 3});
 
     JsonObject out = new IPFilterClearTool().execute(new JsonObject());
 
     assertTrue(out.get("cleared").getAsBoolean());
-    assertTrue(table.isEmpty());
     assertTrue(saved.exists(), "an empty filter file is left");
     assertEquals(0, saved.length());
   }
 
   @Test
-  void clearReportsATableThatCannotBeCleared() {
-    standIn.failure = new IllegalStateException("busy");
+  void clearReportsAFilterThatCannotBeCleared() throws IOException {
+    makeTheFilterUnreadable();
+
     JsonObject out = new IPFilterClearTool().execute(new JsonObject());
+
     assertFalse(out.get("cleared").getAsBoolean());
-    assertEquals("Failed to clear IP filter table: busy", out.get("error").getAsString());
+    String error = out.get("error").getAsString();
+    assertTrue(error.startsWith("Failed to clear the IP filter: "), error);
   }
 
   @Test
   void importReadsAPeerGuardianFileAndSavesTheFilter() throws IOException {
-    table.add(new IPRange("existing", "10.0.0.1", "10.0.0.1"));
+    SavedIPFilter.add(List.of(new IPRange("existing", "10.0.0.1", "10.0.0.1")));
     Path list = home.resolve("list.p2p");
     Files.writeString(list, BLOCKLIST);
 
     JsonObject out = new IPFilterImportTool().execute(path(list));
 
     assertEquals(2, out.get("imported").getAsInt(), "comments, blanks and bad lines are skipped");
-    assertEquals(3, table.size());
-    assertEquals("Bad Corp", table.get(1).description());
     List<IPRange> saved = readSavedFilter();
-    assertEquals(3, saved.size(), "the whole table is saved, not just the import");
+    assertEquals(3, saved.size(), "the ranges from before are kept");
+    assertEquals("existing", saved.get(0).description());
     assertEquals("198.51.100.20", saved.get(2).endAddress());
+
+    JsonObject again = new IPFilterImportTool().execute(path(list));
+    assertEquals(0, again.get("imported").getAsInt());
+    assertEquals(2, again.get("alreadySaved").getAsInt());
+    assertEquals(3, readSavedFilter().size());
   }
 
   @Test
@@ -203,7 +209,7 @@ class IPFilterToolsTest {
     JsonObject out = new IPFilterImportTool().execute(path(list));
 
     assertEquals(2, out.get("imported").getAsInt());
-    assertFalse(new File(settingsDir, "mcp_blocklist_decompressed.temp").exists());
+    assertEquals(0, settingsDir.list((dir, name) -> name.endsWith(".temp")).length);
     assertTrue(Files.exists(list), "the user's own file is kept");
   }
 
@@ -253,9 +259,9 @@ class IPFilterToolsTest {
     Path useless = home.resolve("useless.p2p");
     Files.writeString(useless, "# nothing here\n");
     assertEquals(0, new IPFilterImportTool().execute(path(useless)).get("imported").getAsInt());
-    assertTrue(table.isEmpty());
+    assertEquals(0, SavedIPFilter.load().size());
 
-    standIn.failure = new IllegalStateException("table gone");
+    makeTheFilterUnreadable();
     Path list = home.resolve("list.p2p");
     Files.writeString(list, BLOCKLIST);
     JsonObject failed = new IPFilterImportTool().execute(path(list));
@@ -270,6 +276,12 @@ class IPFilterToolsTest {
     assertTrue(new IPFilterImportTool().inputSchema().getAsJsonObject("properties").has("url"));
     assertEquals("object", new IPFilterListTool().inputSchema().get("type").getAsString());
     assertEquals("object", new IPFilterClearTool().inputSchema().get("type").getAsString());
+  }
+
+  private void makeTheFilterUnreadable() throws IOException {
+    Path saved = settingsDir.toPath().resolve("ip_filter.db");
+    Files.deleteIfExists(saved);
+    Files.createDirectories(saved.resolve("not a file"));
   }
 
   private List<IPRange> readSavedFilter() throws IOException {
@@ -301,34 +313,5 @@ class IPFilterToolsTest {
       gz.write(text.getBytes(StandardCharsets.UTF_8));
     }
     return bytes.toByteArray();
-  }
-
-  /** The table as a list; set {@code failure} to make every operation fail. */
-  private final class StandInTable implements IPFilterTableAccess.Table {
-    RuntimeException failure;
-
-    @Override
-    public List<IPRange> snapshot() {
-      fail();
-      return new ArrayList<>(table);
-    }
-
-    @Override
-    public void add(List<IPRange> ranges) {
-      fail();
-      table.addAll(ranges);
-    }
-
-    @Override
-    public void clear() {
-      fail();
-      table.clear();
-    }
-
-    private void fail() {
-      if (failure != null) {
-        throw failure;
-      }
-    }
   }
 }

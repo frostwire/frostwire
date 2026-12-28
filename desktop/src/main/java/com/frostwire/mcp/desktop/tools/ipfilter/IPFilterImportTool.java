@@ -7,8 +7,6 @@
 
 package com.frostwire.mcp.desktop.tools.ipfilter;
 
-import com.frostwire.bittorrent.BTEngine;
-import com.frostwire.jlibtorrent.swig.ip_filter;
 import com.frostwire.mcp.MCPTool;
 import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.regex.Matcher;
@@ -16,17 +14,19 @@ import com.frostwire.regex.Pattern;
 import com.frostwire.util.Logger;
 import com.frostwire.util.http.JdkHttpClient;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.gui.options.panes.IPFilterTableMediator;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.BlockListFile;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.IPFilterRangeValidator;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.SavedIPFilter;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.zip.GZIPInputStream;
 import org.limewire.util.CommonUtils;
 
 /**
@@ -115,24 +115,26 @@ public class IPFilterImportTool implements MCPTool {
     }
 
     try {
-      File decompressedFile = decompressIfNeeded(sourceFile);
-      boolean shouldCleanupDecompressed = (decompressedFile != sourceFile);
-
-      int imported = importP2PFile(decompressedFile);
-
-      if (shouldCleanupDecompressed && decompressedFile.exists()) {
-        decompressedFile.delete();
+      File plain =
+          BlockListFile.decompress(sourceFile, CommonUtils.getUserSettingsDir(), percentage -> {});
+      List<IPRange> ranges;
+      try {
+        ranges = readP2PFile(plain);
+      } finally {
+        if (plain != sourceFile) {
+          plain.delete();
+        }
       }
-      if (shouldCleanup && sourceFile.exists()) {
-        sourceFile.delete();
-      }
-
-      result.addProperty("imported", imported);
+      int added = ranges.isEmpty() ? 0 : SavedIPFilter.add(ranges).size();
+      IPFilterTableMediator.showSavedRanges();
+      result.addProperty("imported", added);
+      result.addProperty("alreadySaved", ranges.size() - added);
     } catch (Exception e) {
       LOG.error("IPFilterImportTool: Import failed: " + e.getMessage(), e);
       result.addProperty("error", "Import failed: " + e.getMessage());
       result.addProperty("imported", 0);
-      if (shouldCleanup && sourceFile.exists()) {
+    } finally {
+      if (shouldCleanup) {
         sourceFile.delete();
       }
     }
@@ -145,34 +147,6 @@ public class IPFilterImportTool implements MCPTool {
     JdkHttpClient http = new JdkHttpClient();
     http.save(url, tempFile, false, 60000, null, null);
     return tempFile;
-  }
-
-  private File decompressIfNeeded(File file) throws IOException {
-    if (isGZipped(file)) {
-      File output = new File(CommonUtils.getUserSettingsDir(), "mcp_blocklist_decompressed.temp");
-      if (output.exists()) {
-        output.delete();
-      }
-      try (GZIPInputStream gis = new GZIPInputStream(new FileInputStream(file));
-          FileOutputStream fos = new FileOutputStream(output)) {
-        byte[] buffer = new byte[32768];
-        int len;
-        while ((len = gis.read(buffer)) != -1) {
-          fos.write(buffer, 0, len);
-        }
-      }
-      return output;
-    }
-    return file;
-  }
-
-  private boolean isGZipped(File f) throws IOException {
-    try (FileInputStream fis = new FileInputStream(f)) {
-      byte[] signature = new byte[2];
-      int read = fis.read(signature);
-      if (read < 2) return false;
-      return signature[0] == (byte) 0x1f && signature[1] == (byte) 0x8b;
-    }
   }
 
   static List<IPRange> validRanges(List<String> lines) {
@@ -215,7 +189,7 @@ public class IPFilterImportTool implements MCPTool {
     }
   }
 
-  private int importP2PFile(File file) {
+  private static List<IPRange> readP2PFile(File file) throws IOException {
     List<String> lines = new ArrayList<>();
     try (BufferedReader reader =
         new BufferedReader(
@@ -224,47 +198,7 @@ public class IPFilterImportTool implements MCPTool {
       while ((line = reader.readLine()) != null) {
         lines.add(line);
       }
-    } catch (IOException e) {
-      LOG.error("IPFilterImportTool: Error reading blocklist file: " + e.getMessage(), e);
-      return 0;
     }
-
-    List<IPRange> ranges = validRanges(lines);
-    if (ranges.isEmpty()) {
-      return 0;
-    }
-
-    BTEngine engine = BTEngine.getInstance();
-    if (engine != null && engine.swig() != null) {
-      try {
-        ip_filter currentFilter = engine.swig().get_ip_filter();
-        for (IPRange range : ranges) {
-          IPFilterRangeValidator.ParsedRange parsed = IPFilterRangeValidator.parse(range);
-          currentFilter.add_rule(
-              parsed.start(), parsed.end(), ip_filter.access_flags.blocked.swigValue());
-        }
-        engine.swig().set_ip_filter(currentFilter);
-      } catch (Exception e) {
-        LOG.error("IPFilterImportTool: Error setting ip_filter on BTEngine: " + e.getMessage(), e);
-        return 0;
-      }
-    }
-
-    IPFilterTableAccess.add(ranges);
-    persistFilter(IPFilterTableAccess.snapshot());
-    return ranges.size();
-  }
-
-  private void persistFilter(List<IPRange> ranges) {
-    File ipFilterDBFile = new File(CommonUtils.getUserSettingsDir(), "ip_filter.db");
-    try (FileOutputStream fos = new FileOutputStream(ipFilterDBFile)) {
-      for (IPRange ipRange : ranges) {
-        if (ipRange != null) {
-          ipRange.writeObjectTo(fos);
-        }
-      }
-    } catch (IOException e) {
-      LOG.error("IPFilterImportTool: Error writing ip_filter.db: " + e.getMessage(), e);
-    }
+    return validRanges(lines);
   }
 }

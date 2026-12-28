@@ -253,11 +253,10 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
       sorted.removeIf(entry -> !current.contains(entry.line));
       for (T line : _list) {
         if (!before.contains(line)) {
-          SortEntry<T> entry = new SortEntry<>(line, sortKey(line, column));
-          int at = Collections.binarySearch(sorted, entry, byKey);
-          sorted.add(at < 0 ? -(at + 1) : at + 1, entry);
+          sorted.add(new SortEntry<>(line, sortKey(line, column)));
         }
       }
+      sorted.sort(byKey); // at once, because inserting many lines one by one takes seconds
       _list.clear();
       for (SortEntry<T> entry : sorted) {
         _list.add(entry.line);

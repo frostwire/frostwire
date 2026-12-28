@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.IPFilterRangeValidator;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
 import org.junit.jupiter.api.Test;
 

@@ -22,9 +22,6 @@ import static com.frostwire.gui.theme.ThemeMediator.fixKeyStrokes;
 
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.concurrent.concurrent.ExecutorsHelper;
-import com.frostwire.jlibtorrent.swig.address;
-import com.frostwire.jlibtorrent.swig.error_code;
-import com.frostwire.jlibtorrent.swig.ip_filter;
 import com.frostwire.regex.Matcher;
 import com.frostwire.regex.Pattern;
 import com.frostwire.util.Logger;
@@ -36,30 +33,21 @@ import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.IconButton;
 import com.limegroup.gnutella.gui.ShellFolderWarmUp;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.AddRangeManuallyDialog;
-import com.limegroup.gnutella.gui.options.panes.ipfilter.CidrFilterInputStreamReader;
-import com.limegroup.gnutella.gui.options.panes.ipfilter.DatFilterInputStreamReader;
-import com.limegroup.gnutella.gui.options.panes.ipfilter.HostsFilterInputStreamReader;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.BlockListFile;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPFilterFormat;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPFilterHttpListener;
-import com.limegroup.gnutella.gui.options.panes.ipfilter.IPFilterInputStreamReader;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
-import com.limegroup.gnutella.gui.options.panes.ipfilter.P2PIPFilterInputStreamReader;
-import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.SavedIPFilter;
 import java.io.*;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileFilter;
 import net.miginfocom.swing.MigLayout;
-import org.apache.commons.io.IOUtils;
 import org.limewire.util.CommonUtils;
 
 /**
@@ -85,7 +73,10 @@ public class IPFilterPaneItem extends AbstractPaneItem {
   private static final Logger LOG = Logger.getLogger(IPFilterPaneItem.class);
   private final String decompressingString = I18n.tr("Decompressing");
   private final ExecutorService httpExecutor;
-  private static final Object IP_FILTER_DB_LOCK = new Object();
+
+  /** Changes to the saved filter, in the order they were made. */
+  private final ExecutorService saveExecutor;
+
   private IPFilterTableMediator ipFilterTable;
   private JTextField fileUrlTextField;
   private JProgressBar progressBar;
@@ -100,27 +91,10 @@ public class IPFilterPaneItem extends AbstractPaneItem {
     super(TITLE, LABEL);
     ipFilterTable = null;
     httpExecutor = ExecutorsHelper.newProcessingQueue("IPFilterPanelItem-http");
+    saveExecutor = ExecutorsHelper.newProcessingQueue("IPFilterPaneItem-save");
     // Importing a filter file opens a JFileChooser, which waits on the Windows shell on the EDT
     // (frostwire/frostwire#1411).
     ShellFolderWarmUp.warmUpForDirectoryChooser();
-  }
-
-  private static boolean isGZipped(File f) throws IOException {
-    try (FileInputStream fis = new FileInputStream(f)) {
-      byte[] signature = new byte[2];
-      int read = fis.read(signature);
-      if (read < 2) return false;
-      return signature[0] == (byte) 0x1f && signature[1] == (byte) 0x8b;
-    }
-  }
-
-  private static boolean isZipped(File f) throws IOException {
-    try (FileInputStream fis = new FileInputStream(f)) {
-      byte[] signature = new byte[2];
-      int read = fis.read(signature);
-      if (read < 2) return false;
-      return signature[0] == (byte) 0x50 && signature[1] == (byte) 0x4b; // PK magic bytes
-    }
   }
 
   @Override
@@ -142,7 +116,7 @@ public class IPFilterPaneItem extends AbstractPaneItem {
       return;
     }
     ipFilterTable.setPaneItem(this);
-    DesktopParallelExecutor.execute(this::loadSerializedIPFilter);
+    save(SavedIPFilter::blockAll);
     panel.add(ipFilterTable.getComponent(), "span, pad 0 0 0 0, grow, wrap");
     panel.add(
         new JLabel(
@@ -239,8 +213,7 @@ public class IPFilterPaneItem extends AbstractPaneItem {
                 final String finalMsg = errorMsg;
                 GUIMediator.safeInvokeLater(
                     () -> {
-                      GUIMediator.showError(
-                          I18n.tr("Failed to download block list: {0}", finalMsg));
+                      errorReporter.accept(I18n.tr("Failed to download block list: {0}", finalMsg));
                       enableImportControls(true);
                       fileUrlTextField.selectAll();
                     });
@@ -248,7 +221,7 @@ public class IPFilterPaneItem extends AbstractPaneItem {
             });
       } catch (Throwable t) {
         LOG.error(t.getMessage(), t);
-        GUIMediator.showError(I18n.tr("Invalid URI or file path"));
+        errorReporter.accept(I18n.tr("Invalid URI or file path"));
         enableImportControls(true);
         fileUrlTextField.selectAll();
         return;
@@ -260,192 +233,105 @@ public class IPFilterPaneItem extends AbstractPaneItem {
 
   private void onClearFilterAction() {
     enableImportControls(false);
-    ipFilterTable.clearTable();
-    synchronized (IP_FILTER_DB_LOCK) {
-      File ipFilterDBFile = getIPFilterDBFile();
-      ipFilterDBFile.delete();
-      try {
-        ipFilterDBFile.createNewFile();
-      } catch (IOException e) {
-        LOG.error("onClearFilterAction(): " + e.getMessage(), e);
-      }
-    }
-    DesktopParallelExecutor.execute(
+    save(SavedIPFilter::clear);
+    saveExecutor.execute(() -> enableImportControls(true));
+  }
+
+  /** A change to the saved filter. */
+  private interface Change {
+    void save() throws IOException;
+  }
+
+  /**
+   * Saves a change on a background thread, and then shows what is saved in the table. If saving
+   * fails it tells the person.
+   */
+  private void save(Change change) {
+    saveExecutor.execute(
         () -> {
-          BTEngine engine = BTEngine.getInstance();
-          if (engine != null) {
-            engine.swig().set_ip_filter(new ip_filter());
+          try {
+            change.save();
+          } catch (IOException | RuntimeException e) {
+            LOG.error("Could not save the IP filter", e);
+            showSaveFailed();
           }
-          GUIMediator.safeInvokeLater(() -> enableImportControls(true));
+          IPFilterTableMediator.showSavedRanges();
+        });
+  }
+
+  private static void showSaveFailed() {
+    GUIMediator.safeInvokeLater(() -> errorReporter.accept(TITLE + ": " + I18n.tr("Save failed")));
+  }
+
+  /**
+   * Imports a block-list file on a background thread: decompresses it when it is a gzip or zip
+   * file, detects its format, and adds its ranges to the saved ones, to the engine's IP filter as
+   * blocked and to the table. Ranges that are saved already are not added again. Progress and the
+   * re-enabling of the import controls are posted to the EDT, and errors are reported to the user.
+   *
+   * @param blockList the downloaded or user-chosen file, plain or gzip or zip compressed
+   * @param removeInputFileWhenDone true to delete {@code blockList} once it was read, used for the
+   *     temporary file of a URL download
+   */
+  public void importFromIPBlockFileAsync(final File blockList, boolean removeInputFileWhenDone) {
+    enableImportControls(false);
+    saveExecutor.execute(
+        () -> {
+          try {
+            List<IPRange> ranges = read(blockList);
+            SavedIPFilter.add(ranges);
+            IPFilterTableMediator.showSavedRanges();
+            GUIMediator.safeInvokeLater(
+                () -> {
+                  updateProgressBar(100, "");
+                  fileUrlTextField.setText("");
+                });
+          } catch (IllegalArgumentException e) {
+            LOG.error("Not a block list: " + blockList, e);
+            GUIMediator.safeInvokeLater(
+                () ->
+                    errorReporter.accept(
+                        I18n.tr(
+                            "Invalid IP Filter file format. Supported: P2P, DAT, CIDR, Hosts")));
+          } catch (IOException | RuntimeException e) {
+            LOG.error("Could not import " + blockList, e);
+            showSaveFailed();
+          } finally {
+            if (removeInputFileWhenDone) {
+              blockList.delete();
+            }
+            enableImportControls(true);
+          }
         });
   }
 
   /**
-   * Imports a block-list file on a background thread: decompresses it when it starts with the gzip
-   * or zip magic bytes, detects its format, appends each range to the table and to {@code
-   * ip_filter.db} (via a temporary file renamed over the database only on success), and adds each
-   * range to the engine's IP filter as blocked. Progress and the re-enabling of the import controls
-   * are posted to the EDT, and errors are reported to the user.
+   * The ranges of a block list.
    *
-   * @param potentialGunzipFile the downloaded or user-chosen file, plain or gzip or zip compressed
-   * @param removeInputFileWhenDone true to delete {@code potentialGunzipFile} once it was read,
-   *     used for the temporary file of a URL download
+   * @throws IllegalArgumentException if it is damaged or in no format that we know
    */
-  public void importFromIPBlockFileAsync(
-      final File potentialGunzipFile, boolean removeInputFileWhenDone) {
-    // decompress if zip file
-    // import file
-    DesktopParallelExecutor.execute(
-        () -> {
-          LOG.info("importFromStreamAsync(): thread invoked", true);
-          File decompressedFile;
-          try {
-            if (isGZipped(potentialGunzipFile)) {
-              decompressedFile =
-                  gunzipFile(
-                      potentialGunzipFile,
-                      new File(CommonUtils.getUserSettingsDir(), "gunzipped_blocklist.temp"));
-              if (removeInputFileWhenDone) {
-                potentialGunzipFile.delete();
-              }
-            } else if (isZipped(potentialGunzipFile)) {
-              decompressedFile =
-                  unzipFile(
-                      potentialGunzipFile,
-                      new File(CommonUtils.getUserSettingsDir(), "unzipped_blocklist.temp"));
-              if (removeInputFileWhenDone) {
-                potentialGunzipFile.delete();
-              }
-            } else {
-              decompressedFile = potentialGunzipFile;
-            }
-          } catch (IOException e) {
-            LOG.error("importFromIPBlockFileAsync(): " + e.getMessage(), e);
-            GUIMediator.safeInvokeLater(
-                () -> {
-                  fileUrlTextField.selectAll();
-                  enableImportControls(true);
-                });
-            return;
-          }
-          final IPFilterFormat format = getIPFilterFileFormat(decompressedFile);
-          if (format == null) {
-            LOG.error("importFromStreamAsync(): IPFilterFormat could not be determined");
-            GUIMediator.safeInvokeLater(
-                () -> {
-                  fileUrlTextField.selectAll();
-                  enableImportControls(true);
-                });
-            GUIMediator.showError(
-                I18n.tr("Invalid IP Filter file format. Supported: P2P, DAT, CIDR, Hosts"));
-            return;
-          }
-          final long decompressedFileSize = decompressedFile.length();
-          final IPFilterInputStreamReader ipFilterReader;
-          switch (format) {
-            case P2P:
-              ipFilterReader = new P2PIPFilterInputStreamReader(decompressedFile);
-              break;
-            case DAT:
-              ipFilterReader = new DatFilterInputStreamReader(decompressedFile);
-              break;
-            case CIDR:
-              ipFilterReader = new CidrFilterInputStreamReader(decompressedFile);
-              break;
-            case HOSTS:
-              ipFilterReader = new HostsFilterInputStreamReader(decompressedFile);
-              break;
-            default:
-              ipFilterReader = null;
-          }
-          if (ipFilterReader == null) {
-            LOG.error("importFromStreamAsync(): Invalid IP Filter file format");
-            GUIMediator.safeInvokeLater(
-                () -> {
-                  fileUrlTextField.selectAll();
-                  enableImportControls(true);
-                });
-            return;
-          }
-          File tmpDBFile = new File(CommonUtils.getUserSettingsDir(), "ip_filter.db.tmp");
-          FileOutputStream fos = null;
-          try {
-            fos = new FileOutputStream(tmpDBFile);
-            IPFilterTableMediator.IPFilterModel dataModel = ipFilterTable.getDataModel();
-            final String importingString = I18n.tr("Importing");
-            BTEngine engine = BTEngine.getInstance();
-            ip_filter currentFilter = null;
-            if (engine != null) {
-              currentFilter = engine.swig().get_ip_filter();
-            }
-            while (ipFilterReader.available() > 0) {
-              IPRange ipRange = ipFilterReader.readLine();
-              if (ipRange != null) {
-                try {
-                  ipRange.writeObjectTo(fos);
-                  dataModel.add(ipRange, dataModel.getRowCount());
-                  if (currentFilter != null) {
-                    error_code ec = new error_code();
-                    address addrStart = address.from_string(ipRange.startAddress(), ec);
-                    if (!ec.failed()) {
-                      address addrEnd = address.from_string(ipRange.endAddress(), ec);
-                      if (!ec.failed()) {
-                        currentFilter.add_rule(
-                            addrStart, addrEnd, ip_filter.access_flags.blocked.swigValue());
-                      }
-                    }
-                  }
-                  if (dataModel.getRowCount() % 100 == 0) {
-                    GUIMediator.safeInvokeLater(
-                        () ->
-                            updateProgressBar(
-                                (int)
-                                    ((ipFilterReader.bytesRead() * 100.0f / decompressedFileSize)),
-                                importingString));
-                  }
-                } catch (Throwable t) {
-                  LOG.warn(t.getMessage(), t);
-                }
-              }
-            }
-            if (engine != null && currentFilter != null) {
-              engine.swig().set_ip_filter(currentFilter);
-            }
-            // Atomic rename: only swap db if import succeeded
-            synchronized (IP_FILTER_DB_LOCK) {
-              fos.flush();
-              fos.close();
-              fos = null;
-              File dbFile = getIPFilterDBFile();
-              if (!tmpDBFile.renameTo(dbFile)) {
-                LOG.error(
-                    "importFromIPBlockFileAsync(): failed to atomically rename ip_filter.db.tmp");
-              }
-            }
-            GUIMediator.safeInvokeLater(
-                () -> {
-                  updateProgressBar(100, "");
-                  ipFilterTable.refresh();
-                  enableImportControls(true);
-                  fileUrlTextField.setText("");
-                  LOG.info("importFromStreamAsync() - done");
-                });
-            if (removeInputFileWhenDone) {
-              potentialGunzipFile.delete();
-            }
-            if (decompressedFile.getAbsolutePath().contains("gunzipped_blocklist.temp")
-                || decompressedFile.getAbsolutePath().contains("unzipped_blocklist.temp")) {
-              decompressedFile.delete();
-            }
-          } catch (Throwable t) {
-            LOG.error("importFromStreamAsync(): " + t.getMessage(), t);
-            tmpDBFile.delete();
-          } finally {
-            IOUtils.closeQuietly(fos);
-            ipFilterReader.close();
-            enableImportControls(true);
-          }
-        });
+  private List<IPRange> read(File blockList) {
+    File plain = blockList;
+    try {
+      plain =
+          BlockListFile.decompress(
+              blockList,
+              CommonUtils.getUserSettingsDir(),
+              percentage -> updateProgressBar(percentage, decompressingString));
+      IPFilterFormat format = getIPFilterFileFormat(plain);
+      if (format == null) {
+        throw new IllegalArgumentException("Unknown format");
+      }
+      String importing = I18n.tr("Importing");
+      return BlockListFile.read(
+          plain, format, percentage -> updateProgressBar(percentage, importing));
+    } catch (IOException e) {
+      throw new IllegalArgumentException("Damaged or not there", e);
+    } finally {
+      if (plain != blockList) {
+        plain.delete();
+      }
+    }
   }
 
   /**
@@ -563,10 +449,6 @@ public class IPFilterPaneItem extends AbstractPaneItem {
         });
   }
 
-  private void onGunzipProgress(int percentage) {
-    updateProgressBar(percentage, decompressingString);
-  }
-
   /**
    * Enables or disables the URL field, file chooser, import, clear and add-range controls, and
    * shows the progress bar while disabled. While disabled the import button reads "Importing...".
@@ -616,282 +498,34 @@ public class IPFilterPaneItem extends AbstractPaneItem {
     return false;
   }
 
-  private File gunzipFile(File gzipped, File gunzipped) {
-    if (gunzipped.exists()) {
-      gunzipped.delete();
-      try {
-        gunzipped.createNewFile();
-      } catch (IOException e) {
-        e.printStackTrace();
-        return null;
-      }
-    }
-    try {
-      // NOTE: will work for files under 4GB only, should be fine for IPBlock lists, usually < 10MB
-      RandomAccessFile raf = new RandomAccessFile(gzipped, "r");
-      raf.seek(raf.length() - 4);
-      int b4 = raf.read();
-      int b3 = raf.read();
-      int b2 = raf.read();
-      int b1 = raf.read();
-      raf.close();
-      final int uncompressedSize = (b1 << 24) | (b2 << 16) + (b3 << 8) + b4;
-      byte[] buffer = new byte[32768];
-      GZIPInputStream gzipInputStream =
-          new GZIPInputStream(new FileInputStream(gzipped), buffer.length);
-      FileOutputStream fileOutputStream = new FileOutputStream(gunzipped, false);
-      int totalGunzipped = 0;
-      while (gzipInputStream.available() == 1) {
-        int read = gzipInputStream.read(buffer);
-        if (read > 0) {
-          if (read != buffer.length) {
-            LOG.info("gunzipFile(): read = " + read);
-          }
-          totalGunzipped += read;
-          fileOutputStream.write(buffer, 0, read);
-          onGunzipProgress((int) ((totalGunzipped * 100.0f / uncompressedSize)));
-        }
-      }
-      onGunzipProgress(100);
-      gzipInputStream.close();
-      fileOutputStream.flush();
-      fileOutputStream.close();
-    } catch (Throwable t) {
-      LOG.error("gunzipFile(): " + t.getMessage(), t);
-      gunzipped.delete();
-      return null;
-    }
-    return new File(gunzipped.getAbsolutePath());
-  }
-
-  private File unzipFile(File zipped, File unzipped) {
-    if (unzipped.exists()) {
-      unzipped.delete();
-      try {
-        unzipped.createNewFile();
-      } catch (IOException e) {
-        e.printStackTrace();
-        return null;
-      }
-    }
-    try (FileInputStream fis = new FileInputStream(zipped);
-        ZipInputStream zis = new ZipInputStream(fis);
-        FileOutputStream fos = new FileOutputStream(unzipped, false)) {
-      ZipEntry entry = zis.getNextEntry();
-      if (entry == null) {
-        LOG.error("unzipFile(): No entries found in zip file");
-        return null;
-      }
-      byte[] buffer = new byte[32768];
-      int totalUnzipped = 0;
-      long estimatedSize =
-          entry.getSize() > 0 ? entry.getSize() : zipped.length() * 3; // rough estimate
-      int read;
-      while ((read = zis.read(buffer)) > 0) {
-        fos.write(buffer, 0, read);
-        totalUnzipped += read;
-        if (estimatedSize > 0) {
-          onGunzipProgress((int) ((totalUnzipped * 100.0f / estimatedSize)));
-        }
-      }
-      onGunzipProgress(100);
-      fos.flush();
-    } catch (Throwable t) {
-      LOG.error("unzipFile(): " + t.getMessage(), t);
-      unzipped.delete();
-      return null;
-    }
-    return new File(unzipped.getAbsolutePath());
-  }
-
   /**
-   * Appends a range created in {@link
-   * com.limegroup.gnutella.gui.options.panes.ipfilter.AddRangeManuallyDialog} to the table and
-   * rebuilds the saved filter in the background. Called on the EDT by the dialog.
+   * Saves, blocks and shows a range created in {@link
+   * com.limegroup.gnutella.gui.options.panes.ipfilter.AddRangeManuallyDialog}, in the background.
    *
    * @param ipRange the new range
    */
   public void onRangeManuallyAdded(IPRange ipRange) {
-    LOG.info("onRangeManuallyAdded() - " + ipRange);
-    ipFilterTable.getDataModel().add(ipRange, ipFilterTable.getDataModel().getRowCount());
-    ipFilterTable.refresh();
-    rebuildIPFilter();
+    save(() -> SavedIPFilter.add(List.of(ipRange)));
   }
 
   /**
-   * Replaces an edited range in the table, keeping its row, and rebuilds the saved filter in the
-   * background. If the old range is no longer in the table the new one is appended. Called on the
-   * EDT by the dialog.
+   * Replaces an edited range in the saved filter and the table, in the background. If the old range
+   * is no longer saved the new one is added.
    *
    * @param oldRange the range as it was before the edit
    * @param newRange the range after the edit
    */
   public void onRangeEdited(IPRange oldRange, IPRange newRange) {
-    int row = ipFilterTable.getDataModel().getRow(oldRange);
-    LOG.info("onRangeEdited() - row=" + row + ", oldRange=" + oldRange + ", newRange=" + newRange);
-    if (row != -1) {
-      ipFilterTable.getDataModel().remove(row);
-      ipFilterTable.getDataModel().add(newRange, row);
-    } else {
-      LOG.warn("onRangeEdited() - oldRange not found in model, appending newRange");
-      ipFilterTable.getDataModel().add(newRange, ipFilterTable.getDataModel().getRowCount());
-    }
-    ipFilterTable.refresh();
-    rebuildIPFilter();
+    save(() -> SavedIPFilter.edit(oldRange, newRange));
   }
 
   /**
-   * Removes a range from the table (the table popup's Remove action, on the EDT) and rebuilds the
-   * saved filter in the background.
+   * Removes a range from the saved filter and the table (the table popup's Remove action), in the
+   * background.
    *
    * @param range the range to remove
    */
   public void onRangeRemoved(IPRange range) {
-    LOG.info("onRangeRemoved() - " + range);
-    ipFilterTable.getDataModel().remove(range);
-    ipFilterTable.refresh();
-    rebuildIPFilter();
-  }
-
-  private void rebuildIPFilter() {
-    List<IPRange> ranges = new ArrayList<>();
-    IPFilterTableMediator.IPFilterModel dataModel = ipFilterTable.getDataModel();
-    int rowCount = dataModel.getRowCount();
-    for (int i = 0; i < rowCount; i++) {
-      IPFilterTableMediator.IPFilterDataLine dataLine = dataModel.get(i);
-      if (dataLine == null) continue;
-      IPRange ipRange = dataLine.getInitializeObject();
-      if (ipRange != null) {
-        ranges.add(ipRange);
-      }
-    }
-    DesktopParallelExecutor.execute(
-        () -> {
-          ip_filter freshFilter = new ip_filter();
-          File tmpFile = new File(getIPFilterDBFile().getAbsolutePath() + ".tmp");
-          FileOutputStream fos = null;
-          try {
-            fos = new FileOutputStream(tmpFile);
-            for (IPRange ipRange : ranges) {
-              error_code ec = new error_code();
-              address addrStart = address.from_string(ipRange.startAddress(), ec);
-              if (!ec.failed()) {
-                address addrEnd = address.from_string(ipRange.endAddress(), ec);
-                if (!ec.failed()) {
-                  freshFilter.add_rule(
-                      addrStart, addrEnd, ip_filter.access_flags.blocked.swigValue());
-                }
-              }
-              ipRange.writeObjectTo(fos);
-            }
-            fos.flush();
-            fos.close();
-            fos = null;
-            synchronized (IP_FILTER_DB_LOCK) {
-              if (!tmpFile.renameTo(getIPFilterDBFile())) {
-                LOG.error("rebuildIPFilter(): failed to atomically rename ip_filter.db.tmp");
-              }
-            }
-            BTEngine engine = BTEngine.getInstance();
-            if (engine != null) {
-              engine.swig().set_ip_filter(freshFilter);
-            }
-          } catch (IOException e) {
-            LOG.error("rebuildIPFilter(): " + e.getMessage(), e);
-            tmpFile.delete();
-          } finally {
-            if (fos != null) {
-              try {
-                fos.close();
-              } catch (IOException ignored) {
-              }
-            }
-          }
-        });
-  }
-
-  private void loadSerializedIPFilter() {
-    LOG.info("loadSerializedIPFilter() invoked - " + hashCode());
-    File ipFilterDBFile = getIPFilterDBFile();
-    if (!ipFilterDBFile.exists()) {
-      try {
-        ipFilterDBFile.createNewFile();
-      } catch (IOException e) {
-        e.printStackTrace();
-        return;
-      }
-      LOG.info("loadSerializedIPFilter(): done, initialized empty ip filter file");
-      return;
-    }
-    if (ipFilterDBFile.length() == 0) {
-      LOG.info("loadSerializedIPFilter(): done, ip filter file existed but it was empty");
-      return;
-    }
-    try {
-      long start = System.currentTimeMillis();
-      LOG.info(
-          "loadSerializedIPFilter(): loading "
-              + ipFilterDBFile.length()
-              + " bytes from ip filter file");
-      final IPFilterTableMediator.IPFilterModel dataModel = ipFilterTable.getDataModel();
-      dataModel.clear();
-      int ranges = 0;
-      BTEngine engine = BTEngine.getInstance();
-      ip_filter currentFilter = null;
-      if (engine != null) {
-        currentFilter = engine.swig().get_ip_filter();
-      }
-      synchronized (IP_FILTER_DB_LOCK) {
-        final FileInputStream fis = new FileInputStream(ipFilterDBFile);
-        try {
-          while (true) {
-            try {
-              IPRange ipRange = IPRange.readObjectFrom(fis);
-              dataModel.add(ipRange, dataModel.getRowCount());
-              if (currentFilter != null) {
-                try {
-                  error_code ec = new error_code();
-                  address addrStart = address.from_string(ipRange.startAddress(), ec);
-                  if (!ec.failed()) {
-                    address addrEnd = address.from_string(ipRange.endAddress(), ec);
-                    if (!ec.failed()) {
-                      currentFilter.add_rule(
-                          addrStart, addrEnd, ip_filter.access_flags.blocked.swigValue());
-                    }
-                  }
-                } catch (RuntimeException t) {
-                  LOG.warn(
-                      "Skipping invalid IP range for filter: " + ipRange + " - " + t.getMessage());
-                }
-              }
-              ranges++;
-            } catch (EOFException e) {
-              break; // normal end of file or corruption
-            } catch (IOException e) {
-              LOG.error("Error reading IP filter entry, stopping load", e);
-              break;
-            } catch (RuntimeException e2) {
-              LOG.error("Invalid IPRange entry detected, stopping load (db likely corrupted)", e2);
-              break;
-            }
-          }
-        } finally {
-          fis.close();
-        }
-      }
-      if (engine != null && currentFilter != null) {
-        engine.swig().set_ip_filter(currentFilter);
-      }
-      long end = System.currentTimeMillis();
-      long delta = end - start;
-      LOG.info(
-          "loadSerializedIPFilter(): loaded " + ranges + " ip filter ranges in " + delta + "ms");
-    } catch (IOException e) {
-      LOG.error("loadSerializedIPFilter(): " + e.getMessage(), e);
-    }
-  }
-
-  private File getIPFilterDBFile() {
-    return new File(CommonUtils.getUserSettingsDir(), "ip_filter.db");
+    save(() -> SavedIPFilter.remove(range));
   }
 }

@@ -38,12 +38,6 @@ public interface IPFilterInputStreamReader {
    */
   int bytesRead();
 
-  /**
-   * Returns the number of bytes the underlying stream can still deliver without blocking, or -1 on
-   * an I/O error. The import loops while this is greater than zero.
-   */
-  int available();
-
   /** Releases the underlying file. Failures are printed, not thrown. */
   void close();
 }

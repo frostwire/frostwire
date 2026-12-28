@@ -12,6 +12,7 @@ import com.frostwire.util.Logger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.SavedIPFilter;
 import java.util.List;
 
 /**
@@ -66,7 +67,7 @@ public class IPFilterListTool implements MCPTool {
 
     JsonObject result = new JsonObject();
     try {
-      List<IPRange> snapshot = IPFilterTableAccess.snapshot();
+      List<IPRange> snapshot = SavedIPFilter.load();
       int total = snapshot.size();
 
       JsonArray ranges = new JsonArray();
