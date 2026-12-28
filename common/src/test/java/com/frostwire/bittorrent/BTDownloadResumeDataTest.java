@@ -18,7 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.bittorrent.LocalEngine.Events;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
@@ -59,10 +62,10 @@ class BTDownloadResumeDataTest {
     dl.pause();
     await(() -> "true".equals(extraOf(hash).get("was_paused")), "the pause was saved");
     Path resume = local.engine.resumeDataFile(hash).toPath();
-    Path sameResume = Files.createLink(dir.resolve("old.resume"), resume);
+    Path sameResume = linkTo(resume, "old.resume");
     Path torrentFile = local.engine.resumeTorrentFile(hash).toPath();
     Files.write(torrentFile, new byte[] {1, 2, 3});
-    Path sameTorrent = Files.createLink(dir.resolve("old.torrent"), torrentFile);
+    Path sameTorrent = linkTo(torrentFile, "old.torrent");
 
     dl.resume();
     local.engine.saveResumeTorrent(ti);
@@ -150,6 +153,27 @@ class BTDownloadResumeDataTest {
     await(
         () -> Arrays.equals(first, DistributedSourceAttribution.get(extraOf(hash))),
         "the resume file keeps the first source");
+  }
+
+  /**
+   * A second name for the file that is at {@code file} now. Tries again when the engine replaces
+   * the file at that very moment: linking then fails as if it did not exist, which it always does.
+   */
+  private Path linkTo(Path file, String name) {
+    Path link = dir.resolve(name);
+    await(
+        () -> {
+          try {
+            Files.createLink(link, file);
+            return true;
+          } catch (NoSuchFileException replaced) {
+            return false;
+          } catch (IOException e) {
+            throw new UncheckedIOException(e);
+          }
+        },
+        "linked " + name);
+    return link;
   }
 
   private Map<String, String> extraOf(String hash) {
