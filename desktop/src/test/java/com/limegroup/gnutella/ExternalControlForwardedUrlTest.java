@@ -45,7 +45,7 @@ class ExternalControlForwardedUrlTest {
                 });
     // The request path testForFrostWire sends, without the HTTP method and version.
     new ExternalControl(callback)
-        .process("/download?url=" + UrlUtils.encode(magnet), new ByteArrayOutputStream());
+        .process("/download?url=" + UrlUtils.encode(magnet), true, new ByteArrayOutputStream());
     assertEquals(List.of(magnet), handled);
   }
 

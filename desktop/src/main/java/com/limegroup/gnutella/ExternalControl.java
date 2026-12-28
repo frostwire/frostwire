@@ -36,8 +36,9 @@ import org.limewire.util.StringUtils;
 /**
  * Local control channel used to hand work to an already running FrostWire. A second instance, or a
  * browser, sends an HTTP GET to a tiny server bound to 127.0.0.1 on port 45099 ({@code /download}
- * for magnets and torrents, {@code /show} to bring the window to the front). Also queues a request
- * given on the command line until the UI is ready.
+ * for magnets and torrents, {@code /show} to bring the window to the front). Web pages can send
+ * such a request too, so only another FrostWire may name a file. Also queues a request given on the
+ * command line until the UI is ready.
  */
 public class ExternalControl {
   private static final Logger LOG = Logger.getLogger(ExternalControl.class);
@@ -45,10 +46,17 @@ public class ExternalControl {
   private static final String LOCALHOST_IP = "127.0.0.1";
   private static final String LOCALHOST_NAME = "localhost";
   private static final int SERVER_PORT = 45099;
+  private static final int READ_TIMEOUT_MS = 10_000;
+  private static final int MAX_REQUEST_LENGTH = 1024 * 1024;
+
+  /** Sent by a FrostWire that hands a link or file to the one already running. */
+  private static final String INSTANCE_HEADER = "X-FrostWire-Instance";
+
   private static ExternalControl INSTANCE;
   private final ActivityCallback activityCallback;
   private volatile String enqueuedRequest = null;
-  // seams for tests: ask a running FrostWire, tell the user, end this process
+  // seams for tests: the port, ask a running FrostWire, tell the user, end this process
+  int serverPort = SERVER_PORT;
   Predicate<String> otherInstanceProbe = this::testForFrostWire;
   Runnable otherInstanceNotice = OtherInstanceNotice::show;
   IntConsumer exit = System::exit;
@@ -80,7 +88,7 @@ public class ExternalControl {
             () -> {
               try {
                 ServerSocket serverSocket =
-                    new ServerSocket(SERVER_PORT, 50, InetAddress.getByName(LOCALHOST_IP));
+                    new ServerSocket(serverPort, 50, InetAddress.getByName(LOCALHOST_IP));
                 while (true) {
                   final Socket socket = serverSocket.accept();
                   new Thread(
@@ -89,19 +97,9 @@ public class ExternalControl {
                             try {
                               String address = socket.getInetAddress().getHostAddress();
                               if (address.equals(LOCALHOST_NAME) || address.equals(LOCALHOST_IP)) {
-                                BufferedReader br =
-                                    new BufferedReader(
-                                        new InputStreamReader(
-                                            socket.getInputStream(), GUIUtils.DEFAULT_ENCODING));
-                                String line = br.readLine();
-                                if (line != null) {
-                                  if (line.toUpperCase().startsWith("GET ")) {
-                                    line = line.substring(4);
-                                    int pos = line.lastIndexOf(' ');
-                                    line = line.substring(0, pos);
-                                    closeSocket = process(line, socket.getOutputStream());
-                                  }
-                                }
+                                socket.setSoTimeout(READ_TIMEOUT_MS);
+                                closeSocket =
+                                    serve(socket.getInputStream(), socket.getOutputStream());
                               }
                             } catch (Exception e) {
                               e.printStackTrace();
@@ -123,8 +121,67 @@ public class ExternalControl {
         .start();
   }
 
+  /**
+   * Reads one request and answers it. One that is too large gets no answer. Returns whether the
+   * connection can be closed.
+   */
+  boolean serve(InputStream is, OutputStream os) throws IOException {
+    Reader reader = new BufferedReader(new InputStreamReader(is, GUIUtils.DEFAULT_ENCODING));
+    int left = MAX_REQUEST_LENGTH;
+    String request = null;
+    Map<String, String> headers = new HashMap<>();
+    while (true) {
+      String line = readLine(reader, left);
+      if (line == null) {
+        return true;
+      }
+      left -= line.length() + 1;
+      if (request == null) {
+        request = line;
+      } else if (line.isEmpty()) {
+        break;
+      } else {
+        int colon = line.indexOf(':');
+        if (colon > 0) {
+          headers.putIfAbsent(
+              line.substring(0, colon).trim().toLowerCase(Locale.ROOT),
+              line.substring(colon + 1).trim());
+        }
+      }
+    }
+    int end = request.lastIndexOf(' ');
+    if (!request.toUpperCase(Locale.ROOT).startsWith("GET ") || end < 4) {
+      return true;
+    }
+    return process(request.substring(4, end), isFromFrostWire(headers), os);
+  }
+
+  /** Returns a line without its end, or null if it is longer than {@code max} or has no end. */
+  private static String readLine(Reader reader, int max) throws IOException {
+    StringBuilder line = new StringBuilder();
+    int c;
+    while ((c = reader.read()) != '\n') {
+      if (c == -1 || line.length() >= max) {
+        return null;
+      }
+      line.append((char) c);
+    }
+    int last = line.length() - 1;
+    return last >= 0 && line.charAt(last) == '\r' ? line.substring(0, last) : line.toString();
+  }
+
+  /**
+   * Whether another FrostWire sent the request, not a web page. A browser doesn't let a page add
+   * our header to a request to another site without asking that site first, which this server never
+   * allows. A page whose own domain name points at 127.0.0.1 can add it, but not change Host.
+   */
+  private boolean isFromFrostWire(Map<String, String> headers) {
+    return headers.containsKey(INSTANCE_HEADER.toLowerCase(Locale.ROOT))
+        && (LOCALHOST_IP + ":" + serverPort).equals(headers.get("host"));
+  }
+
   @SuppressWarnings("RedundantThrows")
-  boolean process(String get, OutputStream os) throws IOException {
+  boolean process(String get, boolean fromFrostWire, OutputStream os) throws IOException {
     Map<String, String> original_params = new HashMap<>();
     Map<String, String> lc_params = new HashMap<>();
     List<String> source_params = new ArrayList<>();
@@ -179,7 +236,13 @@ public class ExternalControl {
           if (url.startsWith("magnet:?")) {
             handleTorrentMagnetRequest(url);
           } else if (url.startsWith("file://") || url.endsWith(".torrent")) {
-            // local torrent files
+            // Opening a file asks the user nothing, and a network path makes Windows log in to the
+            // server it names.
+            if (!fromFrostWire) {
+              LOG.warn("Refused a request to open a file that didn't come from FrostWire");
+              writeForbidden(os);
+              return true;
+            }
             handleTorrentRequest(url);
           }
         }
@@ -193,6 +256,12 @@ public class ExternalControl {
     }
     writeNotFound(os);
     return true;
+  }
+
+  private void writeForbidden(OutputStream os) {
+    PrintWriter pw = new PrintWriter(new OutputStreamWriter(os));
+    pw.print("HTTP/1.1 403 Forbidden" + NL + "Content-Length: 0" + NL + NL);
+    pw.flush();
   }
 
   private void writeNotFound(OutputStream os) {
@@ -387,7 +456,13 @@ public class ExternalControl {
       // LOG.info("urlParameter = " + urlParameter);
       final String response =
           HttpClientFactory.getInstance(HttpClientFactory.HttpContext.MISC)
-              .get("http://" + LOCALHOST_IP + ":" + SERVER_PORT + urlParameter, 1000);
+              .get(
+                  "http://" + LOCALHOST_IP + ":" + serverPort + urlParameter,
+                  1000,
+                  null,
+                  null,
+                  null,
+                  Map.of(INSTANCE_HEADER, "1"));
       if (response != null) {
         return true;
       }
