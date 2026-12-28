@@ -27,7 +27,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - update:The built-in I2P router: the part that connects torrents to it is now I2P 2.14.1, like the router itself. It was still 2.7.0. The addresses of other people on I2P are now looked up through your torrents' own private tunnels
   - fix:Settings > Search no longer shows switches for BTDigg and TorrentDownloads, two search engines it no longer uses. They did nothing
   - update:FrostWire no longer asks Android for nine permissions it doesn't use, among them in-app purchases, physical activity, changing the wallpaper and changing the Wi-Fi settings
-  - update:The app is slightly smaller, without five libraries it no longer used, among them Google's ad consent library
+  - update:The app is slightly smaller, without five libraries it no longer used, among them Google's ad consent library, and without the pictures of old ads
   - update:Coil 3.7.0, which loads the pictures in the app, keeps smaller pictures in memory that it used to drop, so fewer are loaded again. Also androidx.core 1.20.0, Gradle 9.9.4 and Groovy 6.0.2 (#1732)
 
 FrostWire 3.3.2 build 784 DEC/26/2026
