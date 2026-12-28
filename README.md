@@ -27,7 +27,7 @@ fw transfers                               # list your transfers
 fw --json status                           # the engine's status as JSON, for scripts and agents
 ```
 
-`fw` is in development and not released yet, so for now you [build it from the sources](#command-line-fw). The [`cli` README](/cli/README.md) has a complete session, the JSON format and the roadmap.
+[Download `fw`](https://www.frostwire.com/downloads) for Windows, macOS or Linux, or [build it from the sources](#command-line-fw). The [`cli` README](/cli/README.md) has a complete session, the JSON format and the roadmap.
 
 # Coding Guidelines
 
@@ -108,7 +108,7 @@ make android-release      # release FrostWire for Android in one step: shows the
 make desktop-release      # release FrostWire Desktop (the installers and their release live in frostwire-tools)
 ```
 
-To build desktop or Android you will need the [Java Developer Kit 19](https://jdk.java.net/19/)
+You need a Java Developer Kit: [JDK 27](https://jdk.java.net/27/) for desktop, and [JDK 21](https://jdk.java.net/21/) to run Gradle for Android, which compiles with a JDK 17 toolchain. Those are the versions our CI uses.
 
 ### Desktop
 Go inside the [`desktop`](/desktop) directory and follow the build instructions in the [README.md](/desktop/README.md) file.
@@ -163,7 +163,7 @@ FrostWire includes **IceBridge**, a standalone relay servent that provides relia
 #### What it does
 
 - Enables peer-to-peer search without a central index server
-- Each FrostWire instance runs a local IceBridge daemon (in-process on desktop, separate JAR for testing)
+- Each FrostWire instance runs a local IceBridge daemon (a child process on desktop, inside the app on Android, or a standalone JAR on a server)
 - Daemons communicate over **rUDP** (Reliable UDP) — a custom protocol built on Netty with Ed25519-authenticated handshakes, ACK/retransmission, and fragmentation/reassembly for payloads exceeding the UDP MTU
 - The desktop client talks to its local daemon over a **localhost HTTP control API**
 - Search requests are signed with the peer's Ed25519 key; responses are verified by the requester
@@ -190,16 +190,25 @@ builds it as the current user and prints root-owned staging plus install command
 
 #### Running IceBridge standalone
 
+The control API needs a token. Create one first: this prints it once and adds it to the file.
+
+```bash
+java -jar icebridge.jar --generate-token --auth-tokens-file ~/.frostwire/icebridge-tokens.txt
+```
+
+Then start the server with the same file:
+
 ```bash
 java -jar icebridge.jar \
   --rudp-port 6889 \
   --control-http-port 50066 \
   --role BOTH \
   --host 127.0.0.1 \
-  --identity-file ~/.frostwire/icebridge-identity.dat
+  --identity-file ~/.frostwire/icebridge-identity.dat \
+  --auth-tokens-file ~/.frostwire/icebridge-tokens.txt
 ```
 
-On startup, IceBridge prints `ICEBRIDGE_AUTH_TOKEN=<hex>` to stdout. All control API endpoints (except `/health`) require this token in the `X-IceBridge-Token` header.
+All control API endpoints (except `/health`) require the token in the `X-IceBridge-Token` header. IceBridge never prints it at startup.
 
 #### Control API endpoints
 
@@ -207,23 +216,28 @@ On startup, IceBridge prints `ICEBRIDGE_AUTH_TOKEN=<hex>` to stdout. All control
 |----------|--------|------|-------------|
 | `/health` | GET | No | Health check (`{"ok":true,"data":"ok"}`) |
 | `/register` | POST | Yes | Ed25519-signed peer registration |
+| `/consumer` | POST | Yes | Turn the delivery of messages for a local public key on or off |
 | `/route` | POST | Yes | Localhost-trusted peer routing (no signature required) |
-| `/lookup` | GET | Yes | Look up a peer by Ed25519 public key |
+| `/probe` | POST | Yes | Find out who is at an `ip:port` by opening a handshake |
+| `/lookup` | GET | Yes | List the known peers, at most `count`, or only the forwarders |
 | `/send` | POST | Yes | Send an opaque payload to a remote peer via rUDP |
 | `/poll` | GET | Yes | Drain inbound messages |
 | `/metrics` | GET | Yes | Runtime metrics (packet counts, registry size, etc.) |
+| `/events` | GET | Yes | Recent log events, filtered by level, category, text, peer or time |
+| `/catalog` | GET | Yes | The torrents that a peer shares |
+| `/torrent` | GET | Yes | A torrent's metadata, fetched from a peer that has it |
 
 #### rUDP protocol
 
 The rUDP layer implements:
 
-- **HELLO** — Ed25519-authenticated handshake with timestamp replay prevention (300s skew window)
-- **DATA** — Sequence-numbered reliable delivery with ACK and retransmission (500ms interval, 5 retries, 5s timeout)
-- **DATA_FRAG / DATA_END** — Fragmentation for payloads >1024 bytes (12-byte fragment headers, max 4096 fragments per group, max 16MB assembled)
+- **HELLO** — Ed25519-authenticated handshake with timestamp replay prevention
+- **DATA** — Sequence-numbered reliable delivery with ACK and retransmission
+- **DATA_FRAG / DATA_END** — Fragmentation of payloads that do not fit in one packet
 - **HOLE_PUNCH** — NAT traversal (requires authenticated session)
 - **RELAY** — Forwarding through forwarder peers (source identity verified)
 
-Sessions are capped at 256 per daemon. Incoming search requests are rate-limited to 30 requests/minute per source.
+The limits (clock skew, retransmission, fragments, sessions) are constants in `RudpAuth`, `RudpSessionManager`, `FragmentReassembler` and `IceBridgeConfig`. Incoming search requests are rate-limited to 30 requests/minute per source.
 
 #### File-level search
 
