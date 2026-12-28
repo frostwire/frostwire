@@ -30,6 +30,7 @@ import com.frostwire.transfers.TransferItem;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
+import com.frostwire.util.WholeFiles;
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.ExecutorService;

@@ -8,6 +8,7 @@
 package com.frostwire.bittorrent;
 
 import com.frostwire.util.Logger;
+import com.frostwire.util.WholeFiles;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -136,7 +137,7 @@ public final class I2pHoldStore {
           out.write(text.toString().getBytes(StandardCharsets.UTF_8));
           out.getFD().sync();
         }
-        TorrentNetworkPolicyStore.replaceFile(tmp.toPath(), file.toPath());
+        WholeFiles.replace(tmp.toPath(), file.toPath());
         return true;
       } catch (IOException | SecurityException e) {
         dirty.set(true);

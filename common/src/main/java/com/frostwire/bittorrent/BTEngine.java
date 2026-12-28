@@ -31,6 +31,7 @@ import com.frostwire.search.torrent.TorrentCrawledSearchResult;
 import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
 import com.frostwire.util.StaleJlibtorrentCopies;
+import com.frostwire.util.WholeFiles;
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;

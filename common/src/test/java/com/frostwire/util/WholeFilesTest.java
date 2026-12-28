@@ -5,12 +5,13 @@
  *     Licensed under GPL v3. See LICENSE file.
  */
 
-package com.frostwire.bittorrent;
+package com.frostwire.util;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +19,9 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -58,12 +61,13 @@ class WholeFilesTest {
     WholeFiles.write(
         file.toFile(),
         NEW,
+        false,
         (tmp, target) -> {
           // what Windows does while another program has the file open
           if (tries.incrementAndGet() < 4) {
             throw new AccessDeniedException(target.toString());
           }
-          TorrentNetworkPolicyStore.replaceFile(tmp, target);
+          WholeFiles.replace(tmp, target);
         });
 
     assertArrayEquals(NEW, Files.readAllBytes(file));
@@ -117,6 +121,113 @@ class WholeFilesTest {
     assertNothingLeft(1);
   }
 
+  @Test
+  void aPrivateFileStaysPrivateAlsoWhileItIsWritten() throws Exception {
+    Path file = Files.write(dir.resolve("a.props"), OLD);
+    assumeTrue(Files.getFileStore(file).supportsFileAttributeView("posix"));
+    Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+    AtomicReference<String> whileWriting = new AtomicReference<>();
+
+    WholeFiles.write(
+        file.toFile(),
+        NEW,
+        false,
+        (tmp, target) -> {
+          whileWriting.set(PosixFilePermissions.toString(Files.getPosixFilePermissions(tmp)));
+          WholeFiles.replace(tmp, target);
+        });
+
+    assertEquals("rw-------", whileWriting.get());
+    assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+  }
+
+  @Test
+  void aSharedFileStaysSharedAndAReadOnlyOneIsReplaced() throws Exception {
+    Path file = Files.write(dir.resolve("a.props"), OLD);
+    assumeTrue(Files.getFileStore(file).supportsFileAttributeView("posix"));
+    Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--rw-rw-"));
+
+    WholeFiles.write(file.toFile(), NEW);
+
+    assertArrayEquals(NEW, Files.readAllBytes(file));
+    assertEquals("rw-rw-rw-", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+  }
+
+  @Test
+  void aLinkGoesOnPointingToTheReplacedFile() throws Exception {
+    Path file = Files.createDirectories(dir.resolve("elsewhere")).resolve("a.props");
+    Files.write(file, OLD);
+    Path link = dir.resolve("link.props");
+    try {
+      Files.createSymbolicLink(link, file);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "links need a special right on Windows");
+    }
+
+    WholeFiles.write(link.toFile(), NEW);
+
+    assertTrue(Files.isSymbolicLink(link));
+    assertArrayEquals(NEW, Files.readAllBytes(file));
+    assertNothingLeft(2);
+    try (var left = Files.list(file.getParent())) {
+      assertEquals(1, left.count());
+    }
+  }
+
+  @Test
+  void aLinkToAMissingFileMakesThatFile() throws Exception {
+    Path file = dir.resolve("missing.props");
+    Path link = dir.resolve("link.props");
+    try {
+      Files.createSymbolicLink(link, file);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "links need a special right on Windows");
+    }
+
+    WholeFiles.write(link.toFile(), NEW);
+
+    assertTrue(Files.isSymbolicLink(link));
+    assertArrayEquals(NEW, Files.readAllBytes(file));
+    assertNothingLeft(2);
+  }
+
+  @Test
+  void aFileInAFolderThatCannotBeWrittenToIsStillWritten() throws Exception {
+    Path folder = Files.createDirectories(dir.resolve("locked"));
+    Path file = Files.write(folder.resolve("a.props"), OLD);
+    assumeTrue(Files.getFileStore(file).supportsFileAttributeView("posix"));
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"));
+    try {
+      WholeFiles.write(file.toFile(), NEW);
+      assertArrayEquals(NEW, Files.readAllBytes(file));
+    } finally {
+      Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxr-xr-x"));
+    }
+  }
+
+  @Test
+  void aSyncedFileIsReplacedTheSameWay() throws Exception {
+    Path file = Files.write(dir.resolve("a.props"), OLD);
+    Path sameFile = Files.createLink(dir.resolve("link"), file);
+
+    WholeFiles.writeAndSync(file.toFile(), NEW);
+
+    assertArrayEquals(NEW, Files.readAllBytes(file));
+    assertArrayEquals(OLD, Files.readAllBytes(sameFile), "the old bytes were never touched");
+    assertNothingLeft(2);
+  }
+
+  @Test
+  void aTemporaryFileLeftByACrashIsReplaced() throws Exception {
+    Path file = Files.write(dir.resolve("a.resume"), OLD);
+    Files.write(dir.resolve("a.resume.tmp"), OLD);
+
+    WholeFiles.write(file.toFile(), NEW);
+
+    assertArrayEquals(NEW, Files.readAllBytes(file));
+    assertNothingLeft(1);
+  }
+
   /** Writes over a file whose replacement always fails, and returns how often it was tried. */
   private int triesUntilWrittenInPlace(IOException failure) throws IOException {
     Path file = Files.write(dir.resolve("a.resume"), OLD);
@@ -125,6 +236,7 @@ class WholeFilesTest {
     WholeFiles.write(
         file.toFile(),
         NEW,
+        false,
         (tmp, target) -> {
           tries.incrementAndGet();
           throw failure;

@@ -8,6 +8,7 @@
 package com.frostwire.bittorrent;
 
 import com.frostwire.util.Logger;
+import com.frostwire.util.WholeFiles;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -204,7 +205,7 @@ public final class TorrentNetworkPolicyStore {
           out.write(bytes);
           out.getFD().sync();
         }
-        replaceFile(tmp.toPath(), file.toPath());
+        WholeFiles.replace(tmp.toPath(), file.toPath());
         return true;
       } catch (IOException | SecurityException e) {
         dirty.set(true);
@@ -212,23 +213,6 @@ public final class TorrentNetworkPolicyStore {
         tmp.delete();
         return false;
       }
-    }
-  }
-
-  /**
-   * Moves {@code tmp} over {@code target} without a moment in which neither exists: atomic where
-   * the file system can, else a replacing move. Deleting the target first (what this used to do on
-   * Windows) loses the policy if the machine stops in between.
-   */
-  static void replaceFile(java.nio.file.Path tmp, java.nio.file.Path target) throws IOException {
-    try {
-      java.nio.file.Files.move(
-          tmp,
-          target,
-          java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-          java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-    } catch (java.nio.file.AtomicMoveNotSupportedException notAtomic) {
-      java.nio.file.Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
   }
 

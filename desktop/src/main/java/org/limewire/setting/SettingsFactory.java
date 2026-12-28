@@ -18,6 +18,7 @@
 
 package org.limewire.setting;
 
+import com.frostwire.util.WholeFiles;
 import java.awt.*;
 import java.io.*;
 import java.util.ArrayList;
@@ -109,6 +110,9 @@ public final class SettingsFactory implements Iterable<AbstractSetting> {
 
   /** List of all settings associated with this factory LOCKING: must hold this monitor */
   private final ArrayList<AbstractSetting> settings = new ArrayList<>(10);
+
+  /** Held while saving, so an older save never replaces a newer one. Taken before the monitor. */
+  private final Object saveLock = new Object();
 
   /** Whether or not expirable settings have expired. */
   private boolean expired = false;
@@ -214,48 +218,36 @@ public final class SettingsFactory implements Iterable<AbstractSetting> {
    * are default and aren't required to be saved. It is important to do it this way (as opposed to
    * creating a new properties object and adding only those that should be saved or aren't default)
    * because 'adding' properties may fail if certain settings classes haven't been statically loaded
-   * yet. (Note that we cannot use 'store' since it's only available in 1.2)
+   * yet.
+   *
+   * <p>The new file replaces the old one only once it is complete. If it can't be written, the old
+   * settings stay in the file and {@link #hasLoadSaveFailure()} turns true. Writing waits for the
+   * disk and for other programs, so it doesn't hold this factory's monitor, which the UI thread
+   * needs.
    */
-  public synchronized void save() {
+  public void save() {
+    synchronized (saveLock) {
+      try {
+        byte[] content = contentToSave();
+        // some bugs were reported where the settings file was a directory.
+        if (SETTINGS_FILE.isDirectory()) SETTINGS_FILE.delete();
+        SETTINGS_FILE.setWritable(true);
+        WholeFiles.writeAndSync(SETTINGS_FILE, content);
+      } catch (IOException e) {
+        markFailure();
+      }
+    }
+  }
+
+  private synchronized byte[] contentToSave() throws IOException {
     Properties toSave = (Properties) PROPS.clone();
     // Add any settings which require saving or aren't default
     for (Setting set : settings) {
       if (!set.shouldAlwaysSave() && set.isDefault()) toSave.remove(set.getKey());
     }
-    OutputStream out = null;
-    try {
-      // some bugs were reported where the settings file was a directory.
-      if (SETTINGS_FILE.isDirectory()) SETTINGS_FILE.delete();
-      // some bugs were reported where the settings file's parent
-      // directory was deleted.
-      File parent = SETTINGS_FILE.getParentFile();
-      if (parent != null) {
-        parent.mkdirs();
-      }
-      SETTINGS_FILE.setWritable(true);
-      if (SETTINGS_FILE.exists() && !SETTINGS_FILE.canRead()) {
-        SETTINGS_FILE.delete();
-      }
-      try {
-        out = new BufferedOutputStream(new FileOutputStream(SETTINGS_FILE));
-      } catch (IOException ioe) {
-        // Try again.
-        if (SETTINGS_FILE.exists()) {
-          SETTINGS_FILE.delete();
-          out = new BufferedOutputStream(new FileOutputStream(SETTINGS_FILE));
-        }
-      }
-      if (out != null) {
-        // save the properties to disk.
-        toSave.store(out, HEADING);
-      } else {
-        markFailure();
-      }
-    } catch (IOException e) {
-      markFailure();
-    } finally {
-      IOUtils.closeQuietly(out);
-    }
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    toSave.store(out, HEADING);
+    return out.toByteArray();
   }
 
   /** Returns the string form of the backing properties, with the current value of every setting. */

@@ -1,6 +1,7 @@
 FrostWire 7.2.4 UNRELEASED
    - fix:FrostWire no longer runs out of memory soon after it starts when you have many torrents. The speed graph set aside about a third of a megabyte for each one, moving data or not; now it takes only what it needs, up to a limit for all of them (#1726)
    - fix:FrostWire no longer runs out of memory while it announces your shared torrents or adds a very large one, if they have a great many files. Answering other people's searches takes less memory too (#1726)
+   - fix:If FrostWire crashes or the disk is full while it saves your settings, the last saved ones are kept. All of them could go back to their defaults, VPN-Drop protection, I2P and the proxy included
    - fix:If FrostWire crashes or the disk is full while it saves a transfer's progress, the last saved progress and folder are kept instead of being lost
    - fix:Web pages can no longer make FrostWire open a .torrent file by its path, which added the torrent without asking and, on Windows, could make the computer log in to a stranger's file server. Magnet links and opening .torrent files work as before
    - fix:The names of torrents, files and peers, and the text of error messages, are always shown as plain text. A name written as a web page was drawn as one, which could load a picture from a stranger's server without a click

@@ -311,6 +311,34 @@ class SettingsFactoryTest {
     assertFalse(SettingsFactory.hasLoadSaveFailure());
   }
 
+  @Test
+  void theOldSettingsStayWhenTheNewOnesCannotBeWritten() throws Exception {
+    IntSetting size = factory.createIntSetting("SIZE", 1);
+    size.setValue(2);
+    factory.save();
+    byte[] saved = Files.readAllBytes(file.toPath());
+    // a folder where the new file is written first stands for a full disk
+    Files.createDirectories(tmp.resolve("test.props.tmp/occupied"));
+    SettingsFactory.resetLoadSaveFailure();
+    try {
+      size.setValue(3);
+      factory.save();
+      assertTrue(SettingsFactory.hasLoadSaveFailure());
+    } finally {
+      SettingsFactory.resetLoadSaveFailure();
+    }
+    assertArrayEquals(saved, Files.readAllBytes(file.toPath()));
+  }
+
+  @Test
+  void aSettingsFileThatCouldNotBeReadIsSavedAndReadableAgain() throws Exception {
+    factory.createIntSetting("SIZE", 1).setValue(2);
+    factory.save();
+    assertTrue(file.setReadable(false) || !file.canRead() || File.separatorChar == '\\');
+    factory.save();
+    assertEquals(2, reopen().createIntSetting("SIZE", 1).getValue());
+  }
+
   private SettingsFactory reopenWithExpiry(long lastExpireTime) throws Exception {
     Properties props = new Properties();
     props.setProperty("LAST_EXPIRE_TIME", String.valueOf(lastExpireTime));

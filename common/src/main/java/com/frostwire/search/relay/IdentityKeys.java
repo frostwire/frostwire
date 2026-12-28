@@ -8,9 +8,9 @@
 package com.frostwire.search.relay;
 
 import com.frostwire.util.Logger;
+import com.frostwire.util.WholeFiles;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
@@ -577,17 +577,16 @@ public final class IdentityKeys {
     return out;
   }
 
-  /** Persist identity keys to a file. See {@link #encode} for format. */
+  /**
+   * Persist identity keys to a file. See {@link #encode} for format. If they can't be written, the
+   * identity that was in the file stays.
+   */
   public static void save(IdentityKeys keys, File file) throws IOException {
     File parent = file.getAbsoluteFile().getParentFile();
     if (parent != null && !parent.exists() && !parent.mkdirs()) {
       throw new IOException("Could not create directory: " + parent);
     }
-    byte[] out = encode(keys);
-    try (FileOutputStream fos = new FileOutputStream(file)) {
-      fos.write(out);
-      fos.flush();
-    }
+    WholeFiles.writeAndSync(file, encode(keys));
   }
 
   private static byte[] requireEncoded(byte[] encoded, String label) {

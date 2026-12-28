@@ -362,6 +362,20 @@ class IdentityKeysTest {
     assertArrayEquals(keys.nodeId(), loaded.nodeId());
   }
 
+  @Test
+  void theOldIdentityStaysWhenTheNewOneCannotBeWritten() throws Exception {
+    File file = new File(tempDir, "identity.dat");
+    IdentityKeys.save(IdentityKeys.generate(), file);
+    byte[] saved = Files.readAllBytes(file.toPath());
+    // a folder where the new file is written first stands for a full disk
+    Files.createDirectories(tempDir.toPath().resolve("identity.dat.tmp/occupied"));
+
+    IdentityKeys other = IdentityKeys.generate();
+    assertThrows(IOException.class, () -> IdentityKeys.save(other, file));
+
+    assertArrayEquals(saved, Files.readAllBytes(file.toPath()));
+  }
+
   private static void deleteRecursive(File f) {
     if (f == null || !f.exists()) return;
     if (f.isDirectory()) {
