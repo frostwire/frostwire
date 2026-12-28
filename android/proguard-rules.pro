@@ -59,9 +59,6 @@
 -dontwarn org.conscrypt.Conscrypt
 -dontwarn org.conscrypt.OpenSSLProvider
 
-# GoogleBillingClient
--keep class com.android.billingclient.api.BillingClientImpl$* { *; }
-
 # jlibtorrent: its keep rules ship in the jlibtorrent-android AAR (proguard.txt)
 
 -keep class libcore.io.Memory { *; }
