@@ -95,8 +95,37 @@ final class BTDownloadMediatorAdvancedMenuFactory {
 
   private static volatile SpeedLimits speedLimits;
 
+  /** Says no to the same key again within a second. Not thread safe. */
+  static final class OncePerSecond {
+    private Object last;
+    private long at;
+
+    boolean isDue(Object key, long nowNanos) {
+      if (key.equals(last) && nowNanos - at < 1_000_000_000L) {
+        return false;
+      }
+      last = key;
+      at = nowNanos;
+      return true;
+    }
+  }
+
+  private static final OncePerSecond SELECTED = new OncePerSecond();
+
+  /**
+   * Reads the rate limits of the single selected torrent for the next popup. The table also calls
+   * this for each row that is added while a torrent is selected, which at the start is every
+   * torrent there is (frostwire/frostwire#1760). EDT only.
+   */
+  static void selectionChanged() {
+    com.frostwire.bittorrent.BTDownload[] dms = getSingleSelectedDownloadManagers();
+    if (dms != null && SELECTED.isDue(dms[0], System.nanoTime())) {
+      prefetchSpeedLimits();
+    }
+  }
+
   /** Refreshes the cached rate limits of the single selected torrent in the background. */
-  static void prefetchSpeedLimits() {
+  private static void prefetchSpeedLimits() {
     final com.frostwire.bittorrent.BTDownload[] dms = getSingleSelectedDownloadManagers();
     if (dms == null) {
       return;

@@ -692,7 +692,7 @@ public final class BTDownloadMediator
     shareTorrentAction.setEnabled(getSelectedDownloaders().length == 1 && dl.isPausable());
     updatePlayActionAsync(dl);
     // Read libtorrent rate limits off the EDT so the right-click menu can show them instantly
-    BTDownloadMediatorAdvancedMenuFactory.prefetchSpeedLimits();
+    BTDownloadMediatorAdvancedMenuFactory.selectionChanged();
     // ... and the network modes of the selected torrents, for the I2P submenu
     TransferNetworkMenu.prefetch();
 

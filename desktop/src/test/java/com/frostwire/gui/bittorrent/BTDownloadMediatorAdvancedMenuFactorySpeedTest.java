@@ -20,6 +20,7 @@ package com.frostwire.gui.bittorrent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.gui.theme.SkinMenu;
 import java.awt.EventQueue;
@@ -70,6 +71,21 @@ class BTDownloadMediatorAdvancedMenuFactorySpeedTest {
     } finally {
       Locale.setDefault(Locale.Category.FORMAT, previous);
     }
+  }
+
+  /** Each row added selects the selected torrent again (frostwire/frostwire#1760). */
+  @Test
+  void theSameTorrentIsNotReadAgainForEachRowThatIsAdded() {
+    var once = new BTDownloadMediatorAdvancedMenuFactory.OncePerSecond();
+    Object torrent = "a torrent";
+    long start = -5; // nanoTime can be negative
+
+    assertTrue(once.isDue(torrent, start));
+    assertFalse(once.isDue(torrent, start + 1));
+    assertFalse(once.isDue(torrent, start + 999_999_999L));
+    assertTrue(once.isDue("another", start + 999_999_999L));
+    assertTrue(once.isDue(torrent, start + 999_999_999L), "selected again after another one");
+    assertTrue(once.isDue(torrent, start + 2_000_000_000L), "its limits can have changed");
   }
 
   @Test

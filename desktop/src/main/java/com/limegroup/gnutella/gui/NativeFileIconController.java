@@ -1,5 +1,6 @@
 package com.limegroup.gnutella.gui;
 
+import com.frostwire.gui.PerformanceMode;
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.util.WarmExecutors;
@@ -65,9 +66,18 @@ public class NativeFileIconController implements FileIconController {
   NativeFileIconController() {
     this(
         getNativeFileView(),
-        UISettings.PRELOAD_NATIVE_ICONS.getValue(),
+        readsIconsAhead(UISettings.PRELOAD_NATIVE_ICONS.getValue(), PerformanceMode.isLite()),
         lookupQueue(),
         new BasicFileIconController()::getIconForExtension);
+  }
+
+  /**
+   * Whether to read the icons of all known file types at the start. Not in Lite: on a computer with
+   * two processors that competes with the window for them (frostwire/frostwire#1760), and an icon
+   * that is needed is read then.
+   */
+  static boolean readsIconsAhead(boolean setting, boolean lite) {
+    return setting && !lite;
   }
 
   NativeFileIconController(

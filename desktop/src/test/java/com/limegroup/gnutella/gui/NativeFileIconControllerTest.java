@@ -73,6 +73,14 @@ class NativeFileIconControllerTest {
     assertFalse(view.lookedUpOnEdt(), "native icon lookups ran on the EDT: " + view.threads);
   }
 
+  /** Lite reads an icon when it is needed, not some 200 at the start (frostwire/frostwire#1760). */
+  @Test
+  void liteDoesNotReadIconsAheadOfTime() {
+    assertTrue(NativeFileIconController.readsIconsAhead(true, false));
+    assertFalse(NativeFileIconController.readsIconsAhead(true, true));
+    assertFalse(NativeFileIconController.readsIconsAhead(false, false));
+  }
+
   /** Icebase 7e593a7c43d0: the Library table asked for a file's icon while painting. */
   @Test
   void edtRequestsReturnAPlaceholderAndLoadInTheBackground(@TempDir Path dir) throws Exception {
