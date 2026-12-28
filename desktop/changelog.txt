@@ -4,6 +4,8 @@ FrostWire 7.2.4 UNRELEASED
    - fix:If FrostWire crashes or the disk is full while it saves a transfer's progress, the last saved progress and folder are kept instead of being lost
    - fix:Web pages can no longer make FrostWire open a .torrent file by its path, which added the torrent without asking and, on Windows, could make the computer log in to a stranger's file server. Magnet links and opening .torrent files work as before
    - fix:The names of torrents, files and peers, and the text of error messages, are always shown as plain text. A name written as a web page was drawn as one, which could load a picture from a stranger's server without a click
+   - fix:AI agents connected to FrostWire can only save, delete and open files inside your library, and only open music, videos, pictures, documents and torrents. They could do it anywhere on your computer, and start programs. To let an agent use another folder, add it in Options > Library
+   - fix:FrostWire also refuses to launch a downloaded program when its extension is in capital letters, like .EXE
    - fix:Options > MCP Server: adding FrostWire to an AI agent no longer erases the agent's other servers and settings when its file has an extra comma, has comments or can't be read. FrostWire leaves such a file as it is and says so. Adding FrostWire to Codex, or removing it, no longer leaves a file that Codex can't start with
    - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites
    - fix:Finishing a search in Lite mode no longer causes an error if a selected result disappears during sorting (#1755)
