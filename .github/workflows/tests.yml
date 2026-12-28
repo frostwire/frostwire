@@ -77,6 +77,50 @@ jobs:
           path: desktop/build/jacoco/test.exec
           retention-days: 2
 
+  # Windows has its own rules for open files, paths and flushing to disk, so the engine and the code
+  # that replaces, moves or walks files also run there. Add a test here when its code does that.
+  windows:
+    name: engine and files on Windows
+    if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == ''
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Git defaults
+        run: git config --global init.defaultBranch master
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@v6
+        with:
+          java-version: '27'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Run tests
+        shell: bash
+        run: |
+          cd desktop
+          ./gradlew test \
+            --tests 'com.frostwire.bittorrent.*' \
+            --tests 'com.frostwire.mcp.*' \
+            --tests 'org.limewire.util.*' \
+            --tests 'com.limegroup.gnutella.ExternalControl*' \
+            --tests '*IceBridgeHostCacheTest' \
+            --tests '*HttpDownloadCompletionTest' \
+            --tests '*FileSystemWalkTest' \
+            --tests '*ZipUtilsUnzipTest' \
+            --tests '*JdkWarmUpTest'
+
+      - name: Upload test results
+        if: failure() && hashFiles('desktop/build/test-results/test/*.xml') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-windows
+          path: desktop/build/test-results/test/*.xml
+          retention-days: 7
+
   # The coverage minimums, and the fuzz corpus replay, over the slices' execution data. This is the
   # job whose name used to be the whole run; it needs every slice green.
   coverage:
