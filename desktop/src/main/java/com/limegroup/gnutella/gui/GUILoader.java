@@ -45,9 +45,7 @@ class GUILoader {
   public static void load(String[] args, Frame frame) {
     try {
       Platforms.set(new DesktopPlatform());
-      System.out.printf(
-          "FrostWire version %s build %d\n",
-          FrostWireUtils.getFrostWireVersion(), FrostWireUtils.getBuildNumber());
+      printVersion(System.out);
       // java.runtime.version is the full build, e.g. 27.0.1.0.3+1-2 (java.version would only say
       // 27.0.1.0.3, or 27 for 27+35)
       System.out.println(
@@ -100,6 +98,14 @@ class GUILoader {
       if (SplashWindow.isSplashConstructed()) SplashWindow.instance().setVisible(false);
     } catch (Throwable ignored) {
     }
+  }
+
+  /** The first lines on a terminal: which FrostWire this is and how to support its development. */
+  static void printVersion(PrintStream out) {
+    out.printf(
+        "FrostWire version %s build %d\n",
+        FrostWireUtils.getFrostWireVersion(), FrostWireUtils.getBuildNumber());
+    out.print("Support development: https://www.frostwire.com/give\n");
   }
 
   /**

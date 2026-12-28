@@ -20,6 +20,7 @@ import com.frostwire.search.relay.icebridge.udp.RudpSessionManager;
 import com.frostwire.util.Logger;
 import java.io.File;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.security.GeneralSecurityException;
 import java.util.HashMap;
 import java.util.Map;
@@ -39,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 public final class IceBridgeServer implements AutoCloseable {
 
   private static final Logger LOG = Logger.getLogger(IceBridgeServer.class);
+  private static final String SUPPORT = "Support development: https://www.frostwire.com/give";
   private static final long JANITOR_INITIAL_DELAY_SEC = 10;
   private static final long JANITOR_INTERVAL_SEC = 30;
 
@@ -88,14 +90,7 @@ public final class IceBridgeServer implements AutoCloseable {
     File tokensFile = config.authTokensFile();
     IceBridgeTokens authTokens = new IceBridgeTokens(tokensFile);
 
-    System.out.println("IceBridge — FrostWire relay servent");
-    System.out.println(
-        "  software version           = "
-            + IceBridgeConstants.SOFTWARE_VERSION
-            + " (code "
-            + IceBridgeConstants.SOFTWARE_VERSION_CODE
-            + ")");
-    System.out.println("  protocol version           = " + IceBridgeConstants.PROTOCOL_VERSION);
+    printVersion(System.out);
     System.out.println(
         "  topology N (mesh fanout)   = "
             + IceBridgeTopology.get().meshBroadcastFanout()
@@ -694,7 +689,7 @@ public final class IceBridgeServer implements AutoCloseable {
           // Handled early in main.
           break;
         case "--help":
-          printHelp();
+          printHelp(System.out);
           System.exit(0);
           break;
         default:
@@ -715,45 +710,57 @@ public final class IceBridgeServer implements AutoCloseable {
     return Integer.parseInt(s);
   }
 
-  private static void printHelp() {
-    System.out.println("IceBridge — FrostWire relay servent");
-    System.out.println("Options:");
-    System.out.println(
+  static void printVersion(PrintStream out) {
+    out.println("IceBridge — FrostWire relay servent");
+    out.println(
+        "  software version           = "
+            + IceBridgeConstants.SOFTWARE_VERSION
+            + " (code "
+            + IceBridgeConstants.SOFTWARE_VERSION_CODE
+            + ")");
+    out.println("  protocol version           = " + IceBridgeConstants.PROTOCOL_VERSION);
+    out.println("  " + SUPPORT);
+  }
+
+  static void printHelp(PrintStream out) {
+    out.println("IceBridge — FrostWire relay servent");
+    out.println("Options:");
+    out.println(
         "  CLI overrides exported ICEBRIDGE_* env, then system properties/.env, then role"
             + " defaults.");
-    System.out.println(
-        "  --rudp-port PORT           rUDP listen port (0 = disable, auto for local)");
-    System.out.println(
+    out.println("  --rudp-port PORT           rUDP listen port (0 = disable, auto for local)");
+    out.println(
         "  --relay-port PORT          ignored by peer verification (rUDP); non-zero selects"
             + " standalone forwarder mode (default 6888)");
-    System.out.println(
+    out.println(
         "  --control-http-port PORT   HTTP control port on 127.0.0.1 (0 = any free port; the"
             + " bound port is printed as "
             + IceBridgeControlPortAnnouncement.PREFIX
             + "<port>)");
-    System.out.println("  --role ROLE                FORWARDER, CLIENT, or BOTH");
-    System.out.println("  --identity-file PATH       Ed25519 identity file");
-    System.out.println("  --max-peers N              Maximum tracked peers");
-    System.out.println(
-        "  --max-sessions N           Maximum concurrent rUDP sessions (default 1024)");
-    System.out.println("  --peer-ttl-sec N           Peer eviction TTL");
-    System.out.println("  --max-qps-per-key N        Registration rate limit per public key");
-    System.out.println(
+    out.println("  --role ROLE                FORWARDER, CLIENT, or BOTH");
+    out.println("  --identity-file PATH       Ed25519 identity file");
+    out.println("  --max-peers N              Maximum tracked peers");
+    out.println("  --max-sessions N           Maximum concurrent rUDP sessions (default 1024)");
+    out.println("  --peer-ttl-sec N           Peer eviction TTL");
+    out.println("  --max-qps-per-key N        Registration rate limit per public key");
+    out.println(
         "  --bootstrap / --no-bootstrap  Enable/disable bootstrap topic (independent of DHT)");
-    System.out.println(
+    out.println(
         "  --dht                      Embed DHT SessionManager and announce on relay topics");
-    System.out.println(
+    out.println(
         "  --no-dht                   Disable embedded DHT (default enabled for FORWARDER/BOTH)");
-    System.out.println("  --host HOST                Bind host");
-    System.out.println(
+    out.println("  --host HOST                Bind host");
+    out.println(
         "  --auth-tokens-file PATH    File with one bearer token per line (default"
             + " icebridge-tokens.txt)");
-    System.out.println(
+    out.println(
         "  --generate-token           Generate + print one new token (only the token to stdout),"
             + " store it, exit");
-    System.out.println(
+    out.println(
         "  --parent-pid PID           Exit when the parent process dies (child mode; prevents"
             + " orphans)");
+    out.println();
+    out.println(SUPPORT);
   }
 
   /**
