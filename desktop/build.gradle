@@ -876,8 +876,9 @@ tasks.register('verifySimulationIsolation') {
 // Coverage-guided fuzzing with Jazzer (skills/frostwire-fuzz-pipeline).
 // Harnesses live in ../common/fuzz/src/test/java, their committed seed and
 // crash inputs in ../common/fuzz/src/test/resources/<pkg>/<Class>Inputs/<method>/.
-// Neither task is wired into test, check or build, so CI never runs them.
-//   ./gradlew fuzzTest
+// Neither task is wired into test, check or build. CI replays the inputs in a step of its own and
+// never fuzzes. FuzzHarnessInputsTest fails when a harness has no input.
+//   ./gradlew fuzzTest (make desktop-fuzz-replay)
 //       replays every committed input as plain JUnit (regression mode, no fuzzing)
 //   ./gradlew fuzz -Pfuzz.target=<FQCN> [-Pfuzz.duration=300s] [-Pfuzz.keepGoing=N]
 //       fuzzes ONE harness for a fixed time (Jazzer runs one fuzz test per JVM)
@@ -1193,6 +1194,9 @@ test {
     })
     inputs.files(fileTree('scripts'), fileTree('src/test/scripts'))
             .withPropertyName('scriptsUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
+    // FuzzHarnessInputsTest compares the fuzz harnesses with their saved inputs.
+    inputs.files(fileTree('../common/fuzz/src/test'))
+            .withPropertyName('fuzzHarnessesUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
     if (testShardSpec) {
         def parts = testShardSpec.toString().split('/')
         int shardIndex = parts[0] as int
