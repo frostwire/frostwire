@@ -24,6 +24,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:The first-run setup and the window for choosing a torrent's files load more of their letters in the background, so slow font files are less likely to freeze them (#1733)
    - fix:Switching tabs on macOS is less likely to pause while measuring text. FrostWire prepares fallback fonts for regular and bold labels in the background (#1758)
    - fix:The Proxy page in Options now says that the proxy is used for torrents only: searches, video links and other downloads from the web connect without it (#1759)
+   - fix:A speed limit that an AI agent sets for a torrent is now in KB/s, as FrostWire tells the agent. It was taken as bytes per second, about a thousand times too slow, which could all but stop the transfer. If an agent set one for you, check it in the transfer's details and set it again
    - fix:Turning off DHT, turning off the sharing of finished torrents, choosing an I2P router, or turning on VPN-Drop protection through an AI agent takes effect at once. FrostWire answered that it was done, but could keep running with the old choice, in most cases until the next start
    - fix:Turning off DHT in Options right after FrostWire starts is no longer ignored until the next start, and choosing your own I2P router while the built-in one is still starting stops the built-in one
    - fix:Turning Sequential download on or off for a torrent stays the way you chose, also after a restart. FrostWire's own rule for playing a file while it downloads changed it back within seconds

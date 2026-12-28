@@ -32,7 +32,7 @@ public class TransfersListTool implements MCPTool {
 
   @Override
   public String description() {
-    return "List all torrent transfers with optional state filtering and pagination";
+    return "List all torrent transfers with optional state filtering and pagination. Speeds are in bytes per second";
   }
 
   @Override

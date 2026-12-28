@@ -20,6 +20,7 @@ import com.frostwire.mcp.desktop.adapters.TestLibrary;
 import com.frostwire.mcp.desktop.adapters.TestTransfers;
 import com.frostwire.mcp.desktop.adapters.TestTransfers.Download;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import java.nio.file.Path;
 import java.util.List;
@@ -170,20 +171,80 @@ class TransferToolsTest {
         new TransferSpeedLimitTool().execute(id(ubuntu)).get("error").getAsString());
 
     JsonObject both = id(ubuntu);
-    both.addProperty("downloadLimit", 100_000);
-    both.addProperty("uploadLimit", 20_000);
+    both.addProperty("downloadLimit", 100);
+    both.addProperty("uploadLimit", 20);
     JsonObject set = new TransferSpeedLimitTool().execute(both);
-    assertEquals(100_000, set.get("downloadLimit").getAsInt());
-    assertEquals(20_000, set.get("uploadLimit").getAsInt());
-    assertEquals(100_000, ubuntu.handle().downloadLimit);
-    assertEquals(20_000, ubuntu.handle().uploadLimit);
+    assertEquals(100, set.get("downloadLimit").getAsInt());
+    assertEquals(20, set.get("uploadLimit").getAsInt());
+    assertEquals(100 * 1024, ubuntu.handle().downloadLimit, "libtorrent takes bytes per second");
+    assertEquals(20 * 1024, ubuntu.handle().uploadLimit);
 
     JsonObject uploadOnly = id(ubuntu);
     uploadOnly.addProperty("uploadLimit", 0);
     JsonObject changed = new TransferSpeedLimitTool().execute(uploadOnly);
-    assertEquals(100_000, changed.get("downloadLimit").getAsInt(), "the other limit is reported");
+    assertEquals(100, changed.get("downloadLimit").getAsInt(), "the other limit is reported");
     assertEquals(0, changed.get("uploadLimit").getAsInt());
-    assertEquals(100_000, ubuntu.handle().downloadLimit);
+    assertEquals(100 * 1024, ubuntu.handle().downloadLimit);
+    assertEquals(0, ubuntu.handle().uploadLimit, "0 is unlimited");
+  }
+
+  @Test
+  void aLimitThatIsNotChangedIsReportedInKilobytes() {
+    JsonObject uploadOnly = id(ubuntu);
+    uploadOnly.addProperty("uploadLimit", 5);
+
+    ubuntu.handle().downloadLimit = -1;
+    JsonObject unlimited = new TransferSpeedLimitTool().execute(uploadOnly);
+    assertEquals(0, unlimited.get("downloadLimit").getAsInt(), "libtorrent's unlimited");
+
+    ubuntu.handle().downloadLimit = 500;
+    JsonObject slow = new TransferSpeedLimitTool().execute(uploadOnly);
+    assertEquals(1, slow.get("downloadLimit").getAsInt(), "0 would mean unlimited");
+    assertEquals(500, ubuntu.handle().downloadLimit);
+  }
+
+  @Test
+  void aSpeedLimitOfNullIsLeftAlone() {
+    ubuntu.handle().uploadLimit = 8 * 1024;
+    JsonObject args = id(ubuntu);
+    args.add("uploadLimit", JsonNull.INSTANCE);
+    assertEquals(
+        "At least one of downloadLimit or uploadLimit is required",
+        new TransferSpeedLimitTool().execute(args).get("error").getAsString());
+
+    args.addProperty("downloadLimit", 100);
+    JsonObject set = new TransferSpeedLimitTool().execute(args);
+    assertEquals(100, set.get("downloadLimit").getAsInt());
+    assertEquals(8, set.get("uploadLimit").getAsInt());
+    assertEquals(8 * 1024, ubuntu.handle().uploadLimit);
+  }
+
+  @Test
+  void aWrongSpeedLimitChangesNeither() {
+    ubuntu.handle().downloadLimit = 7 * 1024;
+    ubuntu.handle().uploadLimit = 8 * 1024;
+    int most = Integer.MAX_VALUE / 1024;
+    for (Number wrong : List.<Number>of(-1, 0.5, most + 1, 1e30)) {
+      for (String name : List.of("downloadLimit", "uploadLimit")) {
+        JsonObject args = id(ubuntu);
+        args.addProperty("downloadLimit", 100);
+        args.addProperty("uploadLimit", 20);
+        args.addProperty(name, wrong);
+        assertEquals(
+            "Failed to set speed limit: "
+                + name
+                + " must be a whole number of KB/s from 0 (unlimited) to "
+                + most,
+            new TransferSpeedLimitTool().execute(args).get("error").getAsString());
+        assertEquals(7 * 1024, ubuntu.handle().downloadLimit, name + " " + wrong);
+        assertEquals(8 * 1024, ubuntu.handle().uploadLimit, name + " " + wrong);
+      }
+    }
+
+    JsonObject highest = id(ubuntu);
+    highest.addProperty("downloadLimit", most);
+    new TransferSpeedLimitTool().execute(highest);
+    assertEquals(most * 1024, ubuntu.handle().downloadLimit);
   }
 
   @Test

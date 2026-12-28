@@ -17,9 +17,14 @@ import java.util.concurrent.CompletableFuture;
 /**
  * MCP tool {@code frostwire_transfer_set_speed_limit}: Set download and/or upload speed limits for
  * a torrent transfer (KB/s, 0 = unlimited). Takes the {@code downloadId} and optional {@code
- * downloadLimit} and {@code uploadLimit}, in KB/s.
+ * downloadLimit} and {@code uploadLimit}, in KB/s, and answers with both in KB/s. 1 KB is 1024
+ * bytes, as in the transfer's details.
  */
 public class TransferSpeedLimitTool implements MCPTool {
+  private static final int BYTES_PER_KB = 1024;
+
+  /** Libtorrent takes the limit as an int of bytes per second. */
+  private static final int MAX_KB = Integer.MAX_VALUE / BYTES_PER_KB;
 
   @Override
   public String name() {
@@ -42,11 +47,13 @@ public class TransferSpeedLimitTool implements MCPTool {
     properties.add("downloadId", downloadId);
     JsonObject downloadLimit = new JsonObject();
     downloadLimit.addProperty("type", "integer");
-    downloadLimit.addProperty("description", "Download speed limit in KB/s (0 = unlimited)");
+    downloadLimit.addProperty(
+        "description", "Download speed limit in KB/s, 1 KB = 1024 bytes (0 = unlimited)");
     properties.add("downloadLimit", downloadLimit);
     JsonObject uploadLimit = new JsonObject();
     uploadLimit.addProperty("type", "integer");
-    uploadLimit.addProperty("description", "Upload speed limit in KB/s (0 = unlimited)");
+    uploadLimit.addProperty(
+        "description", "Upload speed limit in KB/s, 1 KB = 1024 bytes (0 = unlimited)");
     properties.add("uploadLimit", uploadLimit);
     schema.add("properties", properties);
     JsonArray required = new JsonArray();
@@ -64,7 +71,7 @@ public class TransferSpeedLimitTool implements MCPTool {
       return TransferAdapter.errorJson("downloadId is required");
     }
 
-    if (!arguments.has("downloadLimit") && !arguments.has("uploadLimit")) {
+    if (!isGiven(arguments, "downloadLimit") && !isGiven(arguments, "uploadLimit")) {
       return TransferAdapter.errorJson("At least one of downloadLimit or uploadLimit is required");
     }
 
@@ -76,15 +83,22 @@ public class TransferSpeedLimitTool implements MCPTool {
                   if (dl == null) {
                     return TransferAdapter.errorJson("Download not found: " + downloadId);
                   }
-                  int dlLimit = dl.getDownloadRateLimit();
-                  int ulLimit = dl.getUploadRateLimit();
-                  if (arguments.has("downloadLimit")) {
-                    dlLimit = arguments.get("downloadLimit").getAsInt();
-                    dl.setDownloadRateLimit(dlLimit);
+                  boolean setDownload = isGiven(arguments, "downloadLimit");
+                  boolean setUpload = isGiven(arguments, "uploadLimit");
+                  // Both are read before either is set, so a wrong one changes nothing.
+                  int dlLimit =
+                      setDownload
+                          ? kilobytes(arguments, "downloadLimit")
+                          : toKilobytes(dl.getDownloadRateLimit());
+                  int ulLimit =
+                      setUpload
+                          ? kilobytes(arguments, "uploadLimit")
+                          : toKilobytes(dl.getUploadRateLimit());
+                  if (setDownload) {
+                    dl.setDownloadRateLimit(dlLimit * BYTES_PER_KB);
                   }
-                  if (arguments.has("uploadLimit")) {
-                    ulLimit = arguments.get("uploadLimit").getAsInt();
-                    dl.setUploadRateLimit(ulLimit);
+                  if (setUpload) {
+                    dl.setUploadRateLimit(ulLimit * BYTES_PER_KB);
                   }
                   JsonObject result = new JsonObject();
                   result.addProperty("downloadId", downloadId);
@@ -99,5 +113,25 @@ public class TransferSpeedLimitTool implements MCPTool {
     } catch (Exception e) {
       return TransferAdapter.errorJson("Failed to set speed limit: " + e.getMessage());
     }
+  }
+
+  /** The server lets null through for an argument that is not required. */
+  private static boolean isGiven(JsonObject arguments, String name) {
+    return arguments.has(name) && !arguments.get(name).isJsonNull();
+  }
+
+  private static int kilobytes(JsonObject arguments, String name) {
+    double value = arguments.get(name).getAsDouble();
+    // A fraction is refused too: 0.5 cut to 0 would mean unlimited.
+    if (!(value >= 0 && value <= MAX_KB) || value != Math.rint(value)) {
+      throw new IllegalArgumentException(
+          name + " must be a whole number of KB/s from 0 (unlimited) to " + MAX_KB);
+    }
+    return (int) value;
+  }
+
+  /** A limit under 1 KB/s is answered as 1, since 0 means unlimited. */
+  private static int toKilobytes(int bytesPerSecond) {
+    return bytesPerSecond <= 0 ? 0 : Math.max(1, bytesPerSecond / BYTES_PER_KB);
   }
 }

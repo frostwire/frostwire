@@ -99,7 +99,7 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_settings_get(category: string)` — Read FrostWire settings by category. Returns all settings in the requested category.
 - `frostwire_settings_set(key: string, value: any)` — Set a FrostWire setting to a new value. Only whitelisted settings can be modified. The change applies at once, unless the answer has restartRequired=true: then it applies the next time FrostWire starts.
 - `frostwire_transfer_announce(downloadId: string)` — Force a tracker announce (re-announce) for a torrent transfer
-- `frostwire_transfer_detail(downloadId: string)` — Get detailed information about a specific torrent transfer including file items
+- `frostwire_transfer_detail(downloadId: string)` — Get detailed information about a specific torrent transfer including file items. Speeds are in bytes per second
 - `frostwire_transfer_file_priority(downloadId: string, fileIndices: array, priority: string)` — Set file priority for specific files in a torrent transfer (download, skip, normal, high)
 - `frostwire_transfer_force_recheck(downloadId: string)` — Force a hash recheck of a torrent transfer's downloaded data
 - `frostwire_transfer_pause(downloadId: string)` — Pause a torrent transfer
@@ -107,6 +107,6 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_transfer_resume(downloadId: string)` — Resume a paused torrent transfer
 - `frostwire_transfer_set_sequential(downloadId: string, sequential: boolean)` — Enable or disable sequential download mode for a torrent transfer
 - `frostwire_transfer_set_speed_limit(downloadId: string, downloadLimit?: integer, uploadLimit?: integer)` — Set download and/or upload speed limits for a torrent transfer (KB/s, 0 = unlimited)
-- `frostwire_transfers_list(filter?: string, limit?: integer, offset?: integer)` — List all torrent transfers with optional state filtering and pagination
+- `frostwire_transfers_list(filter?: string, limit?: integer, offset?: integer)` — List all torrent transfers with optional state filtering and pagination. Speeds are in bytes per second
 - `frostwire_vpn_set_drop_protection(enabled: boolean)` — Enable or disable VPN drop protection. When enabled, BitTorrent will only run when a VPN connection is active.
 - `frostwire_vpn_status()` — Check VPN connection status and VPN drop protection setting.

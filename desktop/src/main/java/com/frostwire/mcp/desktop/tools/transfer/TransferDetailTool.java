@@ -29,7 +29,7 @@ public class TransferDetailTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Get detailed information about a specific torrent transfer including file items";
+    return "Get detailed information about a specific torrent transfer including file items. Speeds are in bytes per second";
   }
 
   @Override
