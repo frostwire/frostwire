@@ -31,7 +31,7 @@ import org.apache.commons.io.FilenameUtils;
 final class TellurideSearchPerformerDesktopListener implements TellurideSearchPerformerListener {
   @Override
   public void onTellurideBinaryNotFound(IllegalArgumentException e) {
-    GUIMediator.showError(
+    GUIMediator.showHtmlError(
         I18n.tr(
                 "telluride component not found.<br><br>Please check your installation or contact support@frostwire.com letting them know about this issue with your")
             + " FrostWire "

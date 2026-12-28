@@ -16,6 +16,7 @@ import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.search.DistributedSearchEngineWire;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.*;
@@ -56,7 +57,7 @@ public final class PeerDirectorySettingsPaneItem extends AbstractPaneItem {
   };
 
   private final PeerTableModel TABLE_MODEL = new PeerTableModel();
-  private final JTable PEER_TABLE = new JTable(TABLE_MODEL);
+  private final JTable PEER_TABLE = PlainText.table(TABLE_MODEL);
   private final JLabel COUNT_LABEL = new JLabel(I18n.tr("Showing 0 of 0 peers"));
   private final JButton REFRESH_BUTTON = new JButton(I18n.tr("Refresh"));
 
@@ -233,7 +234,7 @@ public final class PeerDirectorySettingsPaneItem extends AbstractPaneItem {
     statusLabel.setPreferredSize(new Dimension(640, 30));
 
     TorrentTableModel torrentModel = new TorrentTableModel();
-    JTable torrentTable = new JTable(torrentModel);
+    JTable torrentTable = PlainText.table(torrentModel);
     torrentTable.setAutoCreateRowSorter(true);
     torrentTable.getTableHeader().setReorderingAllowed(false);
     JScrollPane scroll = new JScrollPane(torrentTable);

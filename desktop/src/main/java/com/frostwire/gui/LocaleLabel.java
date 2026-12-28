@@ -21,6 +21,7 @@ package com.frostwire.gui;
 import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.util.OSUtils;
 import com.frostwire.util.SafeText;
+import com.limegroup.gnutella.gui.PlainText;
 import java.awt.*;
 import javax.swing.*;
 
@@ -33,6 +34,11 @@ import javax.swing.*;
  */
 public class LocaleLabel extends JLabel {
   private static final Font SAFE_FONT = PlatformFonts.dialog(Font.PLAIN, 12);
+
+  /** Creates an empty label that shows text as it is, never as HTML. */
+  public LocaleLabel() {
+    PlainText.only(this);
+  }
 
   /**
    * Sets the label text, switching to the dialog font when the parent's font cannot display every

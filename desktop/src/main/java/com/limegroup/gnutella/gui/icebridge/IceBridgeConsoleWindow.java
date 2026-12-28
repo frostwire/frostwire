@@ -18,6 +18,7 @@ import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.FileChooserHandler;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.ShellFolderWarmUp;
 import com.limegroup.gnutella.gui.TrafficBar;
 import java.awt.BorderLayout;
@@ -83,7 +84,7 @@ public final class IceBridgeConsoleWindow {
 
   private final JFrame frame = new JFrame(I18n.tr("IceBridge Console"));
   private final EventTableModel model = new EventTableModel();
-  private final JTable table = new JTable(model);
+  private final JTable table = PlainText.table(model);
   private final JComboBox<String> levelFilter = new JComboBox<>();
   private final JComboBox<String> categoryFilter = new JComboBox<>();
   private final JTextField textFilter = new JTextField(16);

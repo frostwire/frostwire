@@ -21,6 +21,7 @@ package com.frostwire.gui.library;
 import com.frostwire.gui.theme.ThemeMediator;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.MultiLineLabel;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.trees.FileTreeModel;
 import com.limegroup.gnutella.settings.LibrarySettings;
 import com.limegroup.gnutella.settings.SharingSettings;
@@ -504,8 +505,9 @@ public class RecursiveLibraryDirectoryPanel extends JPanel {
 
   /** Check box tree cell renderer. */
   private class FileTreeCellRenderer extends DefaultTreeCellRenderer {
-    private final JCheckBox checkBox = configureCheckBox(new JCheckBox());
-    private final DefaultTreeCellRenderer labelRenderer = new DefaultTreeCellRenderer();
+    private final JCheckBox checkBox = configureCheckBox(PlainText.only(new JCheckBox()));
+    private final DefaultTreeCellRenderer labelRenderer =
+        PlainText.only(new DefaultTreeCellRenderer());
 
     @Override
     public Component getTreeCellRendererComponent(
@@ -545,7 +547,7 @@ public class RecursiveLibraryDirectoryPanel extends JPanel {
   private class FileTreeCellEditor extends DefaultCellEditor {
     /** */
     FileTreeCellEditor() {
-      super(configureCheckBox(new JCheckBox()));
+      super(configureCheckBox(PlainText.only(new JCheckBox())));
       // setColors((JCheckBox)editorComponent, true);
       delegate =
           new EditorDelegate() {

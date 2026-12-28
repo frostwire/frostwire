@@ -21,6 +21,7 @@ package com.limegroup.gnutella.gui.search;
 import com.frostwire.util.SafeText;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.SizeStableLabel;
 import java.awt.*;
 import java.awt.event.ActionEvent;
@@ -129,7 +130,7 @@ final class SearchTabbedPane extends JTabbedPane {
       buttonClose.addActionListener(new CloseActionHandler());
       add(buttonClose, "h 17!, w 20!");
       // its "(N results)" count changes with every search result; see SizeStableLabel
-      labelText = new SizeStableLabel();
+      labelText = PlainText.only(new SizeStableLabel());
       labelText.setText(SafeText.sanitize(text.trim()));
       labelText.setOpaque(false);
       labelText.setIconTextGap(6);

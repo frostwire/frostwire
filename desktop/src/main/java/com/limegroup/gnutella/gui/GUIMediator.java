@@ -866,6 +866,17 @@ public final class GUIMediator {
   }
 
   /**
+   * Shows an error message written in HTML, for example with a link. Text that isn't ours must go
+   * through {@link PlainText#toHtml(String)} first.
+   *
+   * @param html the message to display
+   */
+  public static void showHtmlError(final String html) {
+    closeStartupDialogs();
+    MessageService.instance().showHtmlError(html);
+  }
+
+  /**
    * Acts as a proxy for the `MessageService` class. Displays a locale-specific message to the user.
    *
    * <p>The `messageKey` parameter must be the key for a locale- specific message `String` and not a

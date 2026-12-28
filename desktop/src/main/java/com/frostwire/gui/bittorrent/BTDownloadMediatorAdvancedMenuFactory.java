@@ -28,6 +28,7 @@ import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.GUIUtils;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.MultiLineLabel;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import java.awt.*;
@@ -510,7 +511,7 @@ final class BTDownloadMediatorAdvancedMenuFactory {
       if (invalid != null) {
         JOptionPane.showMessageDialog(
             this,
-            I18n.tr("Invalid tracker URL:") + "\n" + invalid,
+            new MultiLineLabel(I18n.tr("Invalid tracker URL:") + "\n" + invalid, 400),
             I18n.tr("Invalid Tracker URL"),
             JOptionPane.ERROR_MESSAGE);
       } else if (urls.isEmpty()) {

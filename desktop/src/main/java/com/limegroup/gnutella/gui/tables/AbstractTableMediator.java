@@ -868,7 +868,7 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
 
   private TableCellRenderer getDefaultRenderer() {
     if (DEFAULT_RENDERER == null) {
-      DEFAULT_RENDERER = new DefaultTableBevelledCellRenderer(); // new DefaultTableCellRenderer();
+      DEFAULT_RENDERER = new DefaultTableBevelledCellRenderer();
     }
     return DEFAULT_RENDERER;
   }

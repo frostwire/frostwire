@@ -15,6 +15,7 @@ import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.settings.SearchEnginesSettings;
@@ -58,7 +59,7 @@ public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
   private final JButton REFRESH_BUTTON = new JButton(I18n.tr("Refresh"));
   private final JButton CLEAR_BUTTON = new JButton(I18n.tr("Clear Search"));
   private final TorrentTableModel TABLE_MODEL = new TorrentTableModel();
-  private final JTable TABLE = new JTable(TABLE_MODEL);
+  private final JTable TABLE = PlainText.table(TABLE_MODEL);
 
   /**
    * Builds the page: statistics, the include-inactive checkbox, the search box and the results

@@ -737,7 +737,7 @@ public class CheckBoxList<E> extends BoxPanel {
       super(BoxPanel.X_AXIS);
       sepBorder = new SeperatorBorder();
       blankBorder = BorderFactory.createMatteBorder(4, 4, 4, 4, (Icon) null);
-      label = new JLabel();
+      label = PlainText.only(new JLabel());
       label.setBorder(blankBorder);
       checkBox = new JCheckBox("", true);
       button = new DeleteButton();

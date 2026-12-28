@@ -38,6 +38,7 @@ import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.GUIUtils;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.MultiLineLabel;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import java.awt.*;
 import java.awt.datatransfer.Clipboard;
@@ -282,9 +283,12 @@ public final class IceBridgeUrlHandler {
               if (rows.isEmpty()) {
                 JOptionPane.showMessageDialog(
                     GUIMediator.getAppFrame(),
-                    I18n.tr(
-                        "No results from peer {0} for \"{1}\".",
-                        pubHex.substring(0, 12) + "...", kwFinal),
+                    // Not a String: a line of the link's text could start with <html>.
+                    new MultiLineLabel(
+                        I18n.tr(
+                            "No results from peer {0} for \"{1}\".",
+                            pubHex.substring(0, 12) + "...", kwFinal),
+                        400),
                     I18n.tr("IceBridge Search"),
                     JOptionPane.INFORMATION_MESSAGE);
                 return;
@@ -541,7 +545,7 @@ public final class IceBridgeUrlHandler {
         () ->
             JOptionPane.showMessageDialog(
                 GUIMediator.getAppFrame(),
-                message,
+                new MultiLineLabel(message, 400),
                 I18n.tr("IceBridge Error"),
                 JOptionPane.ERROR_MESSAGE));
   }

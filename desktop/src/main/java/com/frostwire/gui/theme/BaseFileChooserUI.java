@@ -19,6 +19,7 @@
 package com.frostwire.gui.theme;
 
 import com.frostwire.util.OSUtils;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.util.WarmExecutors;
 import java.awt.*;
 import java.awt.event.*;
@@ -996,6 +997,10 @@ public class BaseFileChooserUI extends BasicFileChooserUI {
   //
   class DirectoryComboBoxRenderer extends DefaultListCellRenderer {
     final IndentIcon ii = new IndentIcon();
+
+    DirectoryComboBoxRenderer() {
+      PlainText.only(this);
+    }
 
     public Component getListCellRendererComponent(
         JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {

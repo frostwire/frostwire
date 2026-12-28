@@ -47,7 +47,9 @@ import com.frostwire.util.PlaybackUtil;
 import com.frostwire.util.http.HttpClient;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.MultiLineLabel;
 import com.limegroup.gnutella.gui.PaddedPanel;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.VPNDropGuard;
 import com.limegroup.gnutella.gui.actions.LimeAction;
 import com.limegroup.gnutella.gui.dnd.DNDUtils;
@@ -818,11 +820,14 @@ public final class BTDownloadMediator
     int answer =
         JOptionPane.showConfirmDialog(
             GUIMediator.getAppFrame(),
-            I18n.tr("Endorse this source peer for the torrent you are seeding?")
-                + "\n\n"
-                + download.getDisplayName()
-                + "\n"
-                + Hex.encode(source),
+            // Not a String: JOptionPane would draw a name that starts with <html> as a web page.
+            new MultiLineLabel(
+                I18n.tr("Endorse this source peer for the torrent you are seeding?")
+                    + "\n\n"
+                    + download.getDisplayName()
+                    + "\n"
+                    + Hex.encode(source),
+                400),
             I18n.tr("Endorse Source Peer"),
             JOptionPane.YES_NO_OPTION,
             JOptionPane.QUESTION_MESSAGE);
@@ -1429,12 +1434,12 @@ public final class BTDownloadMediator
               if (results.isEmpty()) {
                 GUIMediator.safeInvokeLater(
                     () ->
-                        GUIMediator.showError(
+                        GUIMediator.showHtmlError(
                             I18n.tr("Sorry, Couldn't find a valid download location at")
                                 + "<br><br><a href=\""
-                                + trackUrl
+                                + PlainText.toHtml(trackUrl)
                                 + "\">"
-                                + trackUrl
+                                + PlainText.toHtml(trackUrl)
                                 + "</a>"));
                 return;
               }

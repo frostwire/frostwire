@@ -48,11 +48,21 @@ public final class MessageService {
   }
 
   /**
-   * Display a standardly formatted error message with the specified String.
+   * Display a standardly formatted error message with the specified String, shown as it is.
    *
    * @param message the message to display to the user
    */
   public final void showError(final String message) {
+    showHtmlError(PlainText.toHtml(message));
+  }
+
+  /**
+   * Displays an error message written in HTML. Text that isn't ours must go through {@link
+   * PlainText#toHtml(String)} first.
+   *
+   * @param html the message to display to the user
+   */
+  final void showHtmlError(final String html) {
     GUIMediator.safeInvokeLater(
         () -> {
           JOptionPane optionPane = new JOptionPane();
@@ -70,7 +80,7 @@ public final class MessageService {
                   GUIMediator.openURL(e.getURL().toString());
                 }
               });
-          editorPane.setText(message);
+          editorPane.setText(html);
           optionPane.setMessage(editorPane);
           optionPane.setOpaque(ThemeMediator.isLightThemeOn());
           // The message is an editor pane, which the look and feel gives a drop target (#1471).

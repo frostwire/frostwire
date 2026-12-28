@@ -20,6 +20,7 @@ package com.limegroup.gnutella.gui.search;
 
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.GUIMediator;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.tables.DefaultTableBevelledCellRenderer;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
@@ -89,7 +90,7 @@ public class SourceRenderer extends DefaultTableBevelledCellRenderer implements 
   public SourceRenderer() {
     setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     setIconTextGap(6);
-    putClientProperty("html.disable", Boolean.TRUE);
+    PlainText.only(this);
     initMouseListener();
   }
 

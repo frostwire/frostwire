@@ -2,6 +2,7 @@ package com.limegroup.gnutella.gui.dnd;
 
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.IconManager;
+import com.limegroup.gnutella.gui.PlainText;
 import java.awt.*;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
@@ -59,7 +60,7 @@ class TransferVisualizer {
     int height = IMAGE_ROW_HEIGHT * rows;
     BufferedImage buffer = new BufferedImage(IMAGE_WIDTH, height, BufferedImage.TYPE_INT_ARGB);
     Graphics g = buffer.getGraphics();
-    JLabel label = new JLabel();
+    JLabel label = PlainText.only(new JLabel());
     label.setVerticalAlignment(SwingConstants.TOP);
     label.setOpaque(false);
     IconManager icons = IconManager.instance();

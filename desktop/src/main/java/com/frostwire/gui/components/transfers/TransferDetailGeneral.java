@@ -33,6 +33,7 @@ import com.limegroup.gnutella.gui.GUIUtils;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.IconButton;
 import com.limegroup.gnutella.gui.LinkLabel;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.SizeStableLabel;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.*;
@@ -120,6 +121,7 @@ public final class TransferDetailGeneral extends JPanel
     JLabel completeLabel = new JLabel();
     upperPanel.add(nameLabel);
     upperPanel.add(torrentNameLabel = new SizeStableLabel(), "wmin 0, growx, pushx");
+    PlainText.only(torrentNameLabel);
     torrentNameLabel.setFont(torrentNameLabel.getFont().deriveFont(Font.BOLD, 15f));
     completionPercentageLabel = new SizeStableLabel();
     // Bold through the font, not HTML: the text changes every second, and every new HTML text is

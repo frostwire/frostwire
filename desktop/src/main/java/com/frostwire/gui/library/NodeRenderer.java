@@ -19,6 +19,7 @@
 package com.frostwire.gui.library;
 
 import com.frostwire.gui.theme.IconRepainter;
+import com.limegroup.gnutella.gui.PlainText;
 import java.awt.*;
 import javax.swing.*;
 import javax.swing.border.Border;
@@ -48,6 +49,7 @@ class NodeRenderer extends DefaultTreeCellRenderer {
 
   NodeRenderer() {
     super();
+    PlainText.only(this);
     setIconTextGap(ICON_TEXT_GAP);
   }
 

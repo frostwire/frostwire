@@ -19,6 +19,7 @@
 package com.limegroup.gnutella.gui.tables;
 
 import com.frostwire.util.SafeText;
+import com.limegroup.gnutella.gui.PlainText;
 import java.awt.*;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -30,6 +31,10 @@ import javax.swing.table.DefaultTableCellRenderer;
  * painting the border are swallowed.
  */
 public class DefaultTableBevelledCellRenderer extends DefaultTableCellRenderer {
+  /** Creates a renderer that shows text as it is, never as HTML. */
+  public DefaultTableBevelledCellRenderer() {
+    PlainText.only(this);
+  }
 
   @Override
   public Component getTableCellRendererComponent(

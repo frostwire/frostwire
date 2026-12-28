@@ -23,6 +23,7 @@ import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.GUIUtils;
 import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -39,6 +40,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -76,7 +78,7 @@ public final class PeerCatalogWindow {
 
   private final JFrame frame = new JFrame(I18n.tr("Browse Shared Torrents"));
   private final CatalogTableModel model = new CatalogTableModel();
-  private final JTable table = new JTable(model);
+  private final JTable table = PlainText.table(model);
   private final JLabel peerLabel = new JLabel();
   private final JLabel status = new JLabel(I18n.tr("Browsing peer catalog..."));
   private final JButton downloadButton = new JButton(I18n.tr("Download"));
@@ -136,6 +138,7 @@ public final class PeerCatalogWindow {
     }
     List<PeerChoice> choices = knownPeers();
     JComboBox<Object> combo = new JComboBox<>(choices.toArray());
+    PlainText.only((JComponent) combo.getRenderer());
     combo.setEditable(true);
     if (choices.isEmpty()) {
       combo.setSelectedItem("");

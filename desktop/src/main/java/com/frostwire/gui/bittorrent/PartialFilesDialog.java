@@ -26,6 +26,7 @@ import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.gui.*;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.search.NamedMediaType;
 import com.limegroup.gnutella.gui.tables.SizeHolder;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
@@ -444,10 +445,9 @@ class PartialFilesDialog extends JDialog {
 
   private void setupTable() {
     GridBagConstraints c;
-    table = new JTable();
+    table = PlainText.table(model);
     table.setPreferredScrollableViewportSize(new Dimension(600, 300));
     table.setRowSelectionAllowed(false);
-    table.setModel(model);
     table.getColumnModel().getColumn(0).setHeaderValue(""); // checkbox
     table.getColumnModel().getColumn(1).setHeaderValue(""); // icon
     table.getColumnModel().getColumn(2).setHeaderValue(I18n.tr("File"));
@@ -559,7 +559,8 @@ class PartialFilesDialog extends JDialog {
   private static final Font TITLE_FONT = PlatformFonts.dialog(Font.BOLD, 18);
 
   static JLabel titleLabel(String title) {
-    JLabel label = new JLabel(title);
+    JLabel label = PlainText.only(new JLabel());
+    label.setText(title);
     SwingUtilities.invokeLater(() -> label.setFont(TITLE_FONT));
     label.setHorizontalAlignment(SwingConstants.LEFT);
     return label;

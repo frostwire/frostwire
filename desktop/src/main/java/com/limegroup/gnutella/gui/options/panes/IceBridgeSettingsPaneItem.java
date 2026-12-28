@@ -9,6 +9,7 @@ package com.limegroup.gnutella.gui.options.panes;
 
 import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.init.SeedingPublishingText;
 import com.limegroup.gnutella.settings.SearchEnginesSettings;
 import java.awt.*;
@@ -45,7 +46,7 @@ public final class IceBridgeSettingsPaneItem extends AbstractPaneItem {
 
   // IceBridge discovered relays table (populated from icebridge_host_cache.txt, only pingable ones)
   private final IceBridgeHostsTableModel hostsTableModel = new IceBridgeHostsTableModel();
-  private final JTable hostsTable = new JTable(hostsTableModel);
+  private final JTable hostsTable = PlainText.table(hostsTableModel);
   private final JButton hostsRefreshButton = new JButton(I18n.tr("Refresh / Ping"));
 
   // Sub panels for local vs remote (visibility toggled so unselected mode doesn't waste vertical

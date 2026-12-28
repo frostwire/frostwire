@@ -27,6 +27,7 @@ import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.jlibtorrent.Priority;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.PaddedPanel;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.dnd.DNDUtils;
 import com.limegroup.gnutella.gui.search.GenericCellEditor;
 import com.limegroup.gnutella.gui.tables.AbstractTableMediator;
@@ -170,6 +171,7 @@ public class TransferDetailFilesTableMediator
             return c;
           }
         };
+    PlainText.only(skippedRenderer);
     TABLE.getColumnModel().getColumn(2).setCellRenderer(skippedRenderer); // Name column
 
     // Click on Priority column shows popup menu

@@ -2,6 +2,7 @@ package com.frostwire.gui.bittorrent;
 
 import com.frostwire.transfers.TransferState;
 import com.frostwire.transfers.speed.TransferStatusCategory;
+import com.limegroup.gnutella.gui.PlainText;
 import java.awt.*;
 import java.util.HashMap;
 import java.util.Map;
@@ -55,7 +56,7 @@ public final class TransferStatusRenderer extends DefaultTableCellRenderer {
 
   TransferStatusRenderer(Map<TransferState, String> labels) {
     setHorizontalAlignment(CENTER);
-    putClientProperty("html.disable", Boolean.TRUE);
+    PlainText.only(this);
     // In case two states share a translation, use a neutral badge for an ambiguous label.
     labels.forEach(
         (state, label) -> tones.merge(label, Tone.of(state), (a, b) -> a == b ? a : Tone.GRAY));

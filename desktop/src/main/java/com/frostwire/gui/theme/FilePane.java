@@ -18,6 +18,7 @@
 
 package com.frostwire.gui.theme;
 
+import com.limegroup.gnutella.gui.PlainText;
 import java.awt.*;
 import java.awt.event.*;
 import java.beans.PropertyChangeEvent;
@@ -1701,6 +1702,7 @@ public class FilePane extends JPanel implements PropertyChangeListener {
     final DateFormat df;
 
     DetailsTableCellRenderer(JFileChooser chooser) {
+      PlainText.only(this);
       this.chooser = chooser;
       df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, chooser.getLocale());
     }
@@ -1833,6 +1835,11 @@ public class FilePane extends JPanel implements PropertyChangeListener {
    * file view, and when there is no icon appends the path separator to directory names.
    */
   protected class FileRenderer extends DefaultListCellRenderer {
+    /** Creates a renderer that shows file names as they are, never as HTML. */
+    protected FileRenderer() {
+      PlainText.only(this);
+    }
+
     /**
      * Configures the renderer for one file; with the Windows-style list a row is shown unselected
      * while the list is not the focus owner.

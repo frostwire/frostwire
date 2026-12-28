@@ -33,6 +33,7 @@ import com.frostwire.util.OSUtils;
 import com.frostwire.util.PlaybackUtil;
 import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.*;
+import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.actions.AbstractAction;
 import com.limegroup.gnutella.gui.actions.LimeAction;
 import com.limegroup.gnutella.gui.actions.SearchAction;
@@ -726,6 +727,10 @@ public final class LibraryFilesTableMediator
 
   /** Sets an icon based on the filename extension. */
   private static class FileNameListCellRenderer extends DefaultListCellRenderer {
+    FileNameListCellRenderer() {
+      PlainText.only(this);
+    }
+
     @Override
     public Component getListCellRendererComponent(
         JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
