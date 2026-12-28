@@ -642,6 +642,8 @@ jar {
         'peer/**',
         'udp/**',
     ].collect { icebridge + it })
+    // The daemon's search service and the crawler use those classes; only their own jars run them.
+    exclude('com/frostwire/search/relay/SearchRelayApp*', 'com/frostwire/search/relay/crawl/**')
 
     from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
     // JNA (Windows builds only) carries jnidispatch for ~25 platforms; frostwire.jar keeps Windows'.
