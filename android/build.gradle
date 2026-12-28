@@ -434,14 +434,14 @@ dependencies {
 
     // FrostWire's own embedded I2P router (net.i2p, public domain plus GPLv2+/LGPL/Apache/BSD parts:
     // see docs/I2P_EMBEDDED_ROUTER_LICENSING.md), the same jars as the desktop. The SAM bridge is not
-    // on Maven Central: ../desktop/lib/jars/i2p-sam-2.7.0.jar is built from the i2p.i2p 2.7.0 source
-    // (ant buildSAM). streaming brings mstreaming, without which every SAM HELLO fails.
+    // on Maven Central: ../desktop/lib/jars/i2p-sam-2.14.1.jar is built from the i2p.i2p source of the
+    // same release, for Java 8 (the document has the command). Update both together. streaming brings mstreaming, without which every SAM HELLO fails.
     implementation 'net.i2p:i2p:2.14.1'
     // Relocated by ../tools/build-scripts/relocate-i2p-bouncycastle.gradle (bundled BouncyCastle clashes with bcprov/bcpkix).
     i2pRouterRaw 'net.i2p:router:2.14.1'
     implementation i2pRouterRelocated
     implementation 'net.i2p.client:streaming:2.14.1'
-    implementation files('../desktop/lib/jars/i2p-sam-2.7.0.jar')
+    implementation files('../desktop/lib/jars/i2p-sam-2.14.1.jar')
 
     // Netty for IceBridge rUDP transport (in-process daemon on Android)
     implementation('io.netty:netty-all:4.2.22.Final') {

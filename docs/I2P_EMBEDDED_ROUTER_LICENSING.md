@@ -10,8 +10,8 @@ not verified is listed at the end.
 
 ## What the embedded router needs
 
-Version bundled on Desktop and Android: **I2P 2.14.1** (Maven Central), with the SAM bridge still built
-from 2.7.0.
+Version bundled on Desktop and Android: **I2P 2.14.1** (Maven Central), with the SAM bridge built from
+the source of the same release.
 
 | Artifact | Size | Source | License of the artifact |
 | --- | --- | --- | --- |
@@ -19,8 +19,23 @@ from 2.7.0.
 | `net.i2p:router:2.14.1` | 2.42 MB | Maven Central | Public domain, plus the parts listed below |
 | `net.i2p.client:streaming:2.14.1` | 0.17 MB | Maven Central | Public domain |
 | `net.i2p.client:mstreaming:2.14.1` | 0.10 MB | Maven Central (transitive of `streaming`; without it every SAM HELLO dies with `NoClassDefFoundError`) | BSD style (`licenses/LICENSE-Ministreaming.txt`) |
-| `i2p-sam-2.7.0.jar` (SAM bridge) | 0.13 MB | not on Maven Central: built from the i2p.i2p 2.7.0 source with `ant buildSAM`, tracked as `desktop/lib/jars/i2p-sam-2.7.0.jar` | Public domain |
+| `i2p-sam-2.14.1.jar` (SAM bridge) | 0.14 MB | not on Maven Central: built from the i2p.i2p source at tag `i2p-2.14.1` (see below), tracked as `desktop/lib/jars/i2p-sam-2.14.1.jar` | Public domain |
 | reseed, SSL and router family certificates (`i2p/certificates/**.crt`), `hosts.txt`, `blocklist.txt` and `blocklist-tor.txt` | 0.11 MB | copied from the I2P source (`installer/resources`); refresh them when bumping the I2P version | Public keys, a host list and address lists; not code |
+
+### Building the SAM bridge
+
+Do this whenever the router's version changes; `EmbeddedI2pRunnerTest` fails until both come from the
+same release. In a clean clone of https://github.com/i2p/i2p.i2p at the release tag:
+
+```bash
+git checkout i2p-2.14.1
+ant -Djavac.version=1.8 -Djavac.release=8 buildSAM   # writes build/sam.jar
+```
+
+Keep the two Java 8 options. I2P now builds for Java 17 by default, and code compiled that way can call
+methods that Android 8 and 8.1 do not have: the default 2.14.1 build has one,
+`ByteBuffer.position(int)` returning a `ByteBuffer`. I2P's own jars on Maven Central are compiled for
+older Java versions too.
 
 ## Third-party code inside those jars (from I2P's `LICENSE.txt` at tag `i2p-2.14.1`)
 

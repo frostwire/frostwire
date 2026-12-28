@@ -375,4 +375,31 @@ class EmbeddedI2pRunnerTest {
       assertTrue(elapsedMs < 2_000, "must fail fast, took " + elapsedMs + " ms");
     }
   }
+
+  /**
+   * The SAM bridge is a jar we build ourselves, so no dependency update brings it along with the
+   * router: it stayed at 2.7.0 while the router went to 2.14.1.
+   */
+  @Test
+  void theSamBridgeIsFromTheSameI2pReleaseAsTheRouter() throws Exception {
+    java.net.URI jar =
+        net.i2p.sam.SAMBridge.class.getProtectionDomain().getCodeSource().getLocation().toURI();
+    try (java.util.jar.JarFile sam = new java.util.jar.JarFile(new File(jar))) {
+      assertEquals(
+          net.i2p.CoreVersion.VERSION + "-0",
+          sam.getManifest()
+              .getMainAttributes()
+              .getValue(java.util.jar.Attributes.Name.IMPLEMENTATION_VERSION),
+          "build sam.jar from the router's release: docs/I2P_EMBEDDED_ROUTER_LICENSING.md");
+      for (java.util.jar.JarEntry entry : java.util.Collections.list(sam.entries())) {
+        if (entry.getName().endsWith(".class")) {
+          byte[] code = sam.getInputStream(entry).readAllBytes();
+          assertEquals(
+              52,
+              (code[6] & 0xff) << 8 | code[7] & 0xff,
+              entry.getName() + " is not Java 8: it can call methods Android 8 does not have");
+        }
+      }
+    }
+  }
 }

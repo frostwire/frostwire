@@ -21,6 +21,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import net.i2p.data.Destination;
 import net.i2p.router.RouterContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -74,6 +75,18 @@ class EmbeddedI2pRunnerLiveTest {
         String reply = r.readLine();
         assertTrue(
             reply != null && reply.startsWith("SESSION STATUS RESULT=OK"), () -> "SAM: " + reply);
+
+        // libtorrent looks up peers on the session's own connection.
+        w.println("NAMING LOOKUP NAME=ME");
+        String me = r.readLine();
+        String destination = me.substring(me.indexOf("VALUE=") + "VALUE=".length());
+        w.println("NAMING LOOKUP NAME=" + new Destination(destination).toBase32());
+        String found = r.readLine();
+        assertTrue(
+            found != null
+                && found.startsWith("NAMING REPLY RESULT=OK")
+                && found.endsWith("VALUE=" + destination),
+            () -> "SAM: " + found);
       }
     } finally {
       l.stop();
