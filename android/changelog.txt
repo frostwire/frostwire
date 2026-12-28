@@ -2,6 +2,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Transfers are no longer stopped after about six hours in the background. That happened since 3.2.5 on Android 15 and later, and on some phones the app then closed with a crash (#1702)
   - fix:The app no longer closes by itself on devices without Google's services, such as Amazon Fire tablets (#1756)
   - fix:Nyaa shows all of its search results. Most were missing: only those with comments appeared. Downloads use the trackers the site lists
+  - fix:Starting with many torrents takes less work: the app no longer writes an error to its log each time it looks at an ordinary torrent, and asks about the files of a torrent all at once
   - fix:Search results that arrive while the list is being sorted are no longer lost, and those of the last search no longer come back in a new one. Long searches also use less processor and battery
   - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites
   - fix:Another app installed on the phone can no longer make FrostWire hand one of its private files, or another file of its choice, to a different app
