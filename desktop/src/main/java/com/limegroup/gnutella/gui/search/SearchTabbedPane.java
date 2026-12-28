@@ -130,7 +130,8 @@ final class SearchTabbedPane extends JTabbedPane {
       buttonClose.addActionListener(new CloseActionHandler());
       add(buttonClose, "h 17!, w 20!");
       // its "(N results)" count changes with every search result; see SizeStableLabel
-      labelText = PlainText.only(new SizeStableLabel());
+      labelText = new SizeStableLabel();
+      PlainText.only(labelText);
       labelText.setText(SafeText.sanitize(text.trim()));
       labelText.setOpaque(false);
       labelText.setIconTextGap(6);
