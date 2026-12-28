@@ -1,4 +1,5 @@
 FrostWire 3.3.3 build 785 UNRELEASED
+  - fix:Transfers are no longer stopped after about six hours in the background. That happened since 3.2.5 on Android 15 and later, and on some phones the app then closed with a crash (#1702)
   - fix:The app no longer closes by itself on devices without Google's services, such as Amazon Fire tablets (#1756)
   - fix:Nyaa shows all of its search results. Most were missing: only those with comments appeared. Downloads use the trackers the site lists
   - fix:Search results that arrive while the list is being sorted are no longer lost, and those of the last search no longer come back in a new one. Long searches also use less processor and battery
