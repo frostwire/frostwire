@@ -36,6 +36,12 @@ import java.util.concurrent.TimeUnit;
 public final class StallCpu {
   static final int MAX_THREAD_GROUPS = 5;
 
+  private static final String JIT = "JitCompiler";
+  private static final String GC = "GarbageCollector";
+
+  private static final Comparator<ThreadCpu> BUSIEST_FIRST =
+      Comparator.comparingLong(ThreadCpu::cpuMs).reversed().thenComparing(ThreadCpu::name);
+
   /** CPU counters at one moment. */
   public static final class Snapshot {
     final long edtCpuNs;
@@ -44,12 +50,30 @@ public final class StallCpu {
     final long[] cpuNs;
     final long[] allocated;
 
+    /** What the JVM's own threads used so far, in nanoseconds; -1 when the JVM can't tell. */
+    final long jitNs;
+
+    final long gcCpuNs;
+
     Snapshot(long edtCpuNs, long processCpuNs, long[] ids, long[] cpuNs, long[] allocated) {
+      this(edtCpuNs, processCpuNs, ids, cpuNs, allocated, -1, -1);
+    }
+
+    Snapshot(
+        long edtCpuNs,
+        long processCpuNs,
+        long[] ids,
+        long[] cpuNs,
+        long[] allocated,
+        long jitNs,
+        long gcCpuNs) {
       this.edtCpuNs = edtCpuNs;
       this.processCpuNs = processCpuNs;
       this.ids = ids;
       this.cpuNs = cpuNs;
       this.allocated = allocated;
+      this.jitNs = jitNs;
+      this.gcCpuNs = gcCpuNs;
     }
   }
 
@@ -82,9 +106,9 @@ public final class StallCpu {
 
   /**
    * CPU and allocation use in a window. The census ranks allocation deltas, and CPU groups include
-   * OtherJava (remaining live threads) and Unattributed (process less all measured Java CPU) when
-   * available. System load is the JVM's recent estimate at the end. Missing counters are null and
-   * omitted from the report.
+   * OtherJava (remaining live threads), JitCompiler (an estimate) and GarbageCollector and
+   * Unattributed (the rest of the process, such as libtorrent) when available. System load is the
+   * JVM's recent estimate at the end. Missing counters are null and omitted from the report.
    */
   public record Window(
       Integer edtCpuMs,
@@ -127,7 +151,7 @@ public final class StallCpu {
         // does not guarantee an exact interval across platforms.
         HotSpot.systemCpuLoad();
       }
-      return new Snapshot(edtCpu, processCpu, ids, cpu, allocated);
+      return new Snapshot(edtCpu, processCpu, ids, cpu, allocated, jitNs(), gcCpuNs());
     } catch (RuntimeException | LinkageError e) {
       return null;
     }
@@ -172,27 +196,54 @@ public final class StallCpu {
         processMs,
         systemPct,
         freeMb,
-        cpu == null ? List.of() : accounted(names, cpu, processMs),
+        cpu == null
+            ? List.of()
+            : accounted(
+                names,
+                cpu,
+                processMs,
+                deltaMs(start.jitNs, end.jitNs),
+                deltaMs(start.gcCpuNs, end.gcCpuNs)),
         ThreadCensus.from(names, deltas(start.ids, start.allocated, end.ids, end.allocated)));
   }
 
-  // Reserve one of Icebase's five slots for the residual. Include all measurable Java CPU
-  // before rounding, even sub-ms groups and threads too far down the list to name separately.
-  private static List<ThreadCpu> accounted(String[] names, long[] cpu, Integer processMs) {
-    List<ThreadCpu> groups = busiest(names, cpu);
-    if (processMs == null) return groups;
+  // Icebase takes five groups: the four largest, or three and OtherJava, and the residual. The
+  // JVM's own threads compete with ours for a place (#1692: most of a busy process had no name).
+  // Include all measurable Java CPU before rounding, even sub-ms groups and threads too far down
+  // the list to name separately.
+  private static List<ThreadCpu> accounted(
+      String[] names, long[] cpu, Integer processMs, Integer jitMs, Integer gcMs) {
+    List<ThreadCpu> ours = busiest(names, cpu);
+    if (processMs == null) return ours;
     long javaNs = 0;
     for (int i = 0; i < names.length; i++) {
       if (names[i] != null && cpu[i] > 0) javaNs += cpu[i];
     }
-    long javaMs = TimeUnit.NANOSECONDS.toMillis(javaNs);
-    int keep = Math.min(groups.size(), MAX_THREAD_GROUPS - 1);
-    long other = javaMs;
-    for (int i = 0; i < keep; i++) other -= groups.get(i).cpuMs();
-    if (other > 0 && keep == MAX_THREAD_GROUPS - 1) other += groups.get(--keep).cpuMs();
-    List<ThreadCpu> result = new ArrayList<>(groups.subList(0, keep));
+    long other = TimeUnit.NANOSECONDS.toMillis(javaNs);
+    long unseen = Math.max(0, processMs - other);
+    long gc = gcMs == null ? 0 : Math.min(gcMs, unseen);
+    // The JVM counts compile time by the clock, so it is a guess at the CPU used. More than there
+    // is to explain says nothing about the compiler's part, which then stays unattributed.
+    long jit = jitMs == null || jitMs > unseen - gc ? 0 : jitMs;
+    List<ThreadCpu> ranked = new ArrayList<>(ours);
+    if (jit > 0) ranked.add(new ThreadCpu(JIT, jit));
+    if (gc > 0) ranked.add(new ThreadCpu(GC, gc));
+    ranked.sort(BUSIEST_FIRST);
+    List<ThreadCpu> result = new ArrayList<>();
+    for (ThreadCpu group : ranked) {
+      boolean jvm = group.name().equals(JIT) || group.name().equals(GC);
+      long left = jvm ? other : other - group.cpuMs();
+      // The last free place goes to OtherJava when some of our threads are still unnamed.
+      if (result.size() == MAX_THREAD_GROUPS - 1
+          || (result.size() == MAX_THREAD_GROUPS - 2 && left > 0)) {
+        break;
+      }
+      result.add(group);
+      if (jvm) unseen -= group.cpuMs();
+      other = left;
+    }
     if (other > 0) result.add(new ThreadCpu("OtherJava", other));
-    result.add(new ThreadCpu("Unattributed", Math.max(0, processMs - javaMs)));
+    result.add(new ThreadCpu("Unattributed", unseen));
     return result;
   }
 
@@ -230,8 +281,7 @@ public final class StallCpu {
             groups.add(new ThreadCpu(name, ms));
           }
         });
-    groups.sort(
-        Comparator.comparingLong(ThreadCpu::cpuMs).reversed().thenComparing(ThreadCpu::name));
+    groups.sort(BUSIEST_FIRST);
     return groups.size() > MAX_THREAD_GROUPS
         ? List.copyOf(groups.subList(0, MAX_THREAD_GROUPS))
         : groups;
@@ -252,6 +302,27 @@ public final class StallCpu {
       return threadCpuTimeSupported(threads) ? threads.getThreadCpuTime(thread.threadId()) : -1;
     } catch (RuntimeException | LinkageError e) {
       return -1;
+    }
+  }
+
+  /** Time spent compiling since the JVM started, or -1 when it can't tell. */
+  private static long jitNs() {
+    try {
+      var compiler = ManagementFactory.getCompilationMXBean();
+      return compiler != null && compiler.isCompilationTimeMonitoringSupported()
+          ? TimeUnit.MILLISECONDS.toNanos(compiler.getTotalCompilationTime())
+          : -1;
+    } catch (RuntimeException | LinkageError e) {
+      return -1;
+    }
+  }
+
+  /** CPU time of the garbage collector's threads since the JVM started, or -1. */
+  private static long gcCpuNs() {
+    try {
+      return ManagementFactory.getMemoryMXBean().getTotalGcCpuTime();
+    } catch (RuntimeException | LinkageError e) {
+      return -1; // Java 25 and older don't have it; the other counters still count.
     }
   }
 

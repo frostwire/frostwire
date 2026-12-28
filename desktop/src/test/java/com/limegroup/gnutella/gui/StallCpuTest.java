@@ -67,16 +67,17 @@ class StallCpuTest {
     Thread self = Thread.currentThread();
     StallCpu.Snapshot start = StallCpu.take(self);
     assertNotNull(start);
-    long until = System.nanoTime() + 300 * MS;
+    // Until it used the CPU time, not the clock's: on a busy machine 300 ms can bring a third.
+    long until = StallCpu.threadCpuNs(self) + 300 * MS;
     long spin = 0;
-    while (System.nanoTime() < until) {
+    while (StallCpu.threadCpuNs(self) < until) {
       spin++;
     }
     StallCpu.Window window = StallCpu.since(start, self);
     assertNotNull(window);
     assertTrue(spin > 0);
     assertNotNull(window.edtCpuMs(), "thread CPU time is supported on HotSpot");
-    assertTrue(window.edtCpuMs() >= 100, "spun ~300 ms, measured " + window.edtCpuMs());
+    assertTrue(window.edtCpuMs() >= 290, "used 300 ms, measured " + window.edtCpuMs());
     assertTrue(window.processCpuMs() >= window.edtCpuMs() - 20);
     assertTrue(
         window.busiestThreads().stream().anyMatch(t -> t.cpuMs() >= 100),
@@ -101,6 +102,57 @@ class StallCpuTest {
     assertEquals("Unattributed", groups.getLast().name());
     assertEquals(9, groups.getLast().cpuMs());
     assertEquals(50, groups.stream().mapToLong(StallCpu.ThreadCpu::cpuMs).sum());
+  }
+
+  /** Icebase #fa176cf9ab7b: 12.4 of 13.2 seconds of our own CPU had no name. */
+  @Test
+  void namesTheCompilerAndTheCollector() {
+    long[] ids = {1, 2, 3, 4};
+    var start = new StallCpu.Snapshot(0, 0, ids, new long[4], null, 100 * MS, 0);
+    var end =
+        new StallCpu.Snapshot(
+            0,
+            1_000 * MS,
+            ids,
+            new long[] {40 * MS, 30 * MS, 20 * MS, 10 * MS},
+            null,
+            700 * MS,
+            50 * MS);
+    var groups =
+        StallCpu.between(start, end, new String[] {"a", "b", "c", "d"}, null, null)
+            .busiestThreads();
+    assertEquals(
+        List.of(
+            "JitCompiler 600", "GarbageCollector 50", "a 40", "OtherJava 60", "Unattributed 250"),
+        groups.stream().map(g -> g.name() + " " + g.cpuMs()).toList());
+  }
+
+  /** Our own busy threads keep their names when the JVM's threads did little. */
+  @Test
+  void theJvmsThreadsOnlyTakeAPlaceTheyEarn() {
+    long[] ids = {1, 2, 3};
+    var start = new StallCpu.Snapshot(0, 0, ids, new long[3], null, 0, 0);
+    var end =
+        new StallCpu.Snapshot(
+            0, 100 * MS, ids, new long[] {40 * MS, 30 * MS, 20 * MS}, null, 2 * MS, 1 * MS);
+    var groups =
+        StallCpu.between(start, end, new String[] {"a", "b", "c"}, null, null).busiestThreads();
+    assertEquals(
+        List.of("a 40", "b 30", "c 20", "JitCompiler 2", "Unattributed 8"),
+        groups.stream().map(g -> g.name() + " " + g.cpuMs()).toList());
+  }
+
+  /** Compile time is counted by the clock: too much of it must not hide native work. */
+  @Test
+  void compileTimeBeyondTheUnseenCpuStaysUnattributed() {
+    long[] ids = {1};
+    var start = new StallCpu.Snapshot(0, 0, ids, new long[1], null, 0, 0);
+    var end =
+        new StallCpu.Snapshot(0, 100 * MS, ids, new long[] {40 * MS}, null, 900 * MS, 10 * MS);
+    var groups = StallCpu.between(start, end, new String[] {"a"}, null, null).busiestThreads();
+    assertEquals(
+        List.of("a 40", "GarbageCollector 10", "Unattributed 50"),
+        groups.stream().map(g -> g.name() + " " + g.cpuMs()).toList());
   }
 
   @Test

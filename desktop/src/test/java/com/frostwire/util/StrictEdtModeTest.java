@@ -9,7 +9,6 @@ package com.frostwire.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -1074,81 +1073,65 @@ class StrictEdtModeTest {
     return all;
   }
 
-  private static StallCpu.Window cpu(int edtMs, int systemPct) {
-    return new StallCpu.Window(edtMs, 281, systemPct, 9000, java.util.List.of());
+  private static final StackTraceElement[] PAINT =
+      dispatch(
+          f("javax.swing.JComponent", "paintChildren", 860),
+          f("javax.swing.JComponent", "paint", 1123),
+          f("javax.swing.RepaintManager", "paintDirtyRegions", 786));
+
+  private static CrashReportSpooler.GcWindow window(int gcMs) {
+    return new CrashReportSpooler.GcWindow(gcMs > 0 ? 1 : 0, gcMs, 2500);
   }
 
-  /** Icebase #4a7293b05945 and #b979dedc6e56: 0 ms of EDT CPU, idle machine, cheap top frame. */
+  private static String starved(int edtMs, int gcMs, StackTraceElement[] stack) {
+    return StrictEdtMode.starvedTag(window(gcMs), edtMs, "", stack);
+  }
+
+  /** Icebase #3923a2ff8935, #4a7293b05945: plain painting code, 0 to 46 ms of CPU in seconds. */
   @Test
-  void aCheapFrameOnAnIdleMachineWithNoEdtCpuIsAnIdleStall() {
-    StackTraceElement[] paint =
-        dispatch(
-            f("javax.swing.JComponent", "paintChildren", 860),
-            f("javax.swing.JComponent", "paint", 1123),
-            f("javax.swing.RepaintManager", "paintDirtyRegions", 786));
-    StackTraceElement[] label =
-        dispatch(
-            f("java.awt.Component", "invalidate", 2970),
-            f("javax.swing.JComponent", "revalidate", 4919),
-            f("com.limegroup.gnutella.gui.SizeStableLabel", "revalidate", 43));
-    assertEquals(StrictEdtMode.IDLE_STALL_TAG, StrictEdtMode.idleStallTag(cpu(0, 12), "", paint));
-    assertEquals(StrictEdtMode.IDLE_STALL_TAG, StrictEdtMode.idleStallTag(cpu(0, 2), "", label));
+  void anEdtThatWantedToRunAndHardlyCouldIsStarved() {
+    assertEquals(StrictEdtMode.STARVED_TAG, starved(0, 0, PAINT));
+    assertEquals(StrictEdtMode.STARVED_TAG, starved(249, 0, PAINT));
     assertEquals(
-        StrictEdtMode.IDLE_STALL_TAG,
-        StrictEdtMode.idleStallTag(cpu(0, 2), StrictEdtMode.EARLY_SAMPLE_TAG, label));
+        StrictEdtMode.STARVED_TAG,
+        StrictEdtMode.starvedTag(window(0), 0, StrictEdtMode.EARLY_SAMPLE_TAG, PAINT));
   }
 
-  /** The report's CPU covers the whole event; the tag still asks only about its second half. */
+  /** Icebase #5452b05c2793: painting while a dialog is open. The dialog's own wait is below. */
   @Test
-  void workEarlyInTheEventDoesNotHideAnIdleSecondHalf() {
-    StackTraceElement[] paint = dispatch(f("javax.swing.JComponent", "paintChildren", 860));
-    StallCpu.Window whole = cpu(900, 12);
-    assertEquals("", StrictEdtMode.idleStallTag(whole, "", paint));
-    assertEquals(
-        StrictEdtMode.IDLE_STALL_TAG,
-        StrictEdtMode.idleStallTag(StrictEdtMode.secondHalf(whole, 0), "", paint));
-    assertEquals("", StrictEdtMode.idleStallTag(StrictEdtMode.secondHalf(whole, null), "", paint));
-    assertNull(StrictEdtMode.secondHalf(null, 0));
-  }
-
-  @Test
-  void anEdtThatWorkedOrAMachineThatWasBusyIsNeverAnIdleStall() {
-    StackTraceElement[] paint = dispatch(f("javax.swing.JComponent", "paintChildren", 860));
-    assertEquals("", StrictEdtMode.idleStallTag(cpu(93, 12), "", paint));
-    assertEquals("", StrictEdtMode.idleStallTag(cpu(1, 12), "", paint));
-    assertEquals("", StrictEdtMode.idleStallTag(cpu(0, 100), "", paint));
-    assertEquals("", StrictEdtMode.idleStallTag(null, "", paint));
-    assertEquals(
-        "",
-        StrictEdtMode.idleStallTag(
-            new StallCpu.Window(null, 1, 5, 1, java.util.List.of()), "", paint));
-  }
-
-  /** A blocked EDT also uses 0 ms of CPU: native calls, locks and I/O must stay reportable. */
-  @Test
-  void aBlockedEdtIsNeverAnIdleStall() {
-    StackTraceElement[] clipboard =
+  void aDialogWaitingBelowTheStalledEventDoesNotCount() {
+    StackTraceElement[] inDialog =
         dispatch(
-            f("sun.awt.windows.WClipboard", "openClipboard0", -2),
-            f("sun.awt.datatransfer.SunClipboard", "setContents", 96),
-            f("com.limegroup.gnutella.gui.GUIMediator", "setClipboardContent", 1017));
-    StackTraceElement[] park =
-        dispatch(
-            f("jdk.internal.misc.Unsafe", "park", -2),
-            f("java.util.concurrent.locks.LockSupport", "park", 223),
-            f("com.limegroup.gnutella.gui.Foo", "bar", 1));
-    StackTraceElement[] io =
-        dispatch(
-            f("java.io.FileInputStream", "readBytes", 1),
-            f("com.limegroup.gnutella.gui.Foo", "bar", 1));
-    assertEquals("", StrictEdtMode.idleStallTag(cpu(0, 2), "", clipboard));
-    assertEquals("", StrictEdtMode.idleStallTag(cpu(0, 2), "", park));
-    assertEquals("", StrictEdtMode.idleStallTag(cpu(0, 2), "", io));
+            f("java.awt.WaitDispatchSupport$2", "run", 194),
+            f("java.awt.WaitDispatchSupport", "enter", 234),
+            f("java.awt.Dialog", "show", 1072));
+    StackTraceElement[] stack = new StackTraceElement[PAINT.length + inDialog.length];
+    System.arraycopy(PAINT, 0, stack, 0, PAINT.length);
+    System.arraycopy(inDialog, 0, stack, PAINT.length, inDialog.length);
+    assertEquals(StrictEdtMode.STARVED_TAG, starved(0, 0, stack));
+    assertEquals("", starved(0, 0, inDialog), "the stalled event itself waits");
+  }
+
+  /** Whatever FrostWire can fix stays a report of its own. */
+  @Test
+  void aStallTheStackOrTheHeapExplainsIsNeverStarved() {
+    assertEquals("", starved(250, 0, PAINT), "the EDT worked");
+    assertEquals("", starved(0, 625, PAINT), "the heap was part of it");
+    for (StackTraceElement top :
+        new StackTraceElement[] {
+          f("sun.awt.windows.WClipboard", "openClipboard0", -2),
+          f("java.util.concurrent.locks.LockSupport", "park", 223),
+          f("java.io.FileInputStream", "readBytes", 1)
+        }) {
+      assertEquals("", starved(0, 0, dispatch(top, PAINT[0])), top.toString());
+    }
+    assertEquals("", StrictEdtMode.starvedTag(window(0), null, "", PAINT), "not measured");
+    assertEquals("", StrictEdtMode.starvedTag(null, 0, "", PAINT), "not measured");
+    assertEquals("", starved(0, 0, new StackTraceElement[] {PAINT[0]}), "not the watched event");
   }
 
   @Test
-  void idleStallNeverReplacesAMoreSpecificTag() {
-    StackTraceElement[] paint = dispatch(f("javax.swing.JComponent", "paintChildren", 860));
+  void starvedNeverReplacesAMoreSpecificTag() {
     for (String tag :
         new String[] {
           StrictEdtMode.STACK_MISSED_TAG,
@@ -1158,13 +1141,95 @@ class StrictEdtModeTest {
           StrictEdtMode.SHELL_FOLDER_TAG,
           StrictEdtMode.SHUTDOWN_TAG
         }) {
-      assertEquals("", StrictEdtMode.idleStallTag(cpu(0, 2), tag, paint), tag);
+      assertEquals("", StrictEdtMode.starvedTag(window(0), 0, tag, PAINT), tag);
     }
-    assertEquals(
-        "",
-        StrictEdtMode.idleStallTag(
-            cpu(0, 2), "", new StackTraceElement[] {f("javax.swing.JComponent", "paint", 1)}),
-        "a stack outside the watched dispatch is not an idle stall");
+  }
+
+  /** Waiting for a synchronized lock looks like plain Java code, but its owner is ours to fix. */
+  @Test
+  void aLockWaitIsNoticedWhileItLastsAndAfterIt() throws Exception {
+    Object lock = new Object();
+    Thread waiter = new Thread(() -> takeAndWaitForInterrupt(lock));
+    StrictEdtMode.EdtWaits before;
+    synchronized (lock) {
+      waiter.start();
+      while (waiter.getState() != Thread.State.BLOCKED) {
+        Thread.sleep(1);
+      }
+      before = StrictEdtMode.EdtWaits.of(waiter);
+      assertTrue(StrictEdtMode.EdtWaits.waited(before, before), "still blocked");
+    }
+    while (waiter.getState() != Thread.State.TIMED_WAITING) {
+      Thread.sleep(1);
+    }
+    var after = StrictEdtMode.EdtWaits.of(waiter);
+    assertFalse(StrictEdtMode.EdtWaits.waited(after, after), "nothing new since");
+    waiter.interrupt();
+    waiter.join();
+    var running = new StrictEdtMode.EdtWaits(false, 3, 7);
+    var blockedSince = new StrictEdtMode.EdtWaits(false, 4, 7);
+    var waitedSince = new StrictEdtMode.EdtWaits(false, 3, 8);
+    assertFalse(StrictEdtMode.EdtWaits.waited(running, running));
+    assertTrue(StrictEdtMode.EdtWaits.waited(running, blockedSince));
+    assertTrue(StrictEdtMode.EdtWaits.waited(running, waitedSince));
+    assertTrue(StrictEdtMode.EdtWaits.waited(null, running), "not known");
+    assertTrue(StrictEdtMode.EdtWaits.waited(running, null), "not known");
+  }
+
+  private static void takeAndWaitForInterrupt(Object lock) {
+    synchronized (lock) {
+      try {
+        Thread.sleep(60_000);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  private static StallCpu.Window process(Integer ms) {
+    return new StallCpu.Window(0, ms, 100, 9000, java.util.List.of());
+  }
+
+  /** Our own threads keeping the EDT waiting is a FrostWire bug (frostwire/frostwire#1760). */
+  @Test
+  void frostWireUsingTheProcessorsIsOwnLoad() {
+    assertTrue(StrictEdtMode.isOwnLoad(process(2000), window(0), 2));
+    assertFalse(StrictEdtMode.isOwnLoad(process(1999), window(0), 2));
+    assertFalse(StrictEdtMode.isOwnLoad(process(2000), window(0), 8));
+    assertTrue(StrictEdtMode.isOwnLoad(process(null), window(0), 8), "not known");
+    assertTrue(StrictEdtMode.isOwnLoad(null, window(0), 8), "not known");
+    assertTrue(StrictEdtMode.isOwnLoad(process(1), null, 8), "not known");
+  }
+
+  private static final java.util.concurrent.CountDownLatch INITIALIZING =
+      new java.util.concurrent.CountDownLatch(1);
+  private static final java.util.concurrent.CountDownLatch FINISH =
+      new java.util.concurrent.CountDownLatch(1);
+
+  private static final class SlowToInitialize {
+    static final int READY = initialize();
+
+    private static int initialize() {
+      INITIALIZING.countDown();
+      try {
+        FINISH.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+      return 1;
+    }
+  }
+
+  /** The JVM reports a thread that waits for another one's static initializer as running. */
+  @Test
+  void anotherThreadsStaticInitializerIsNoticed() throws Exception {
+    Thread initializer = new Thread(() -> assertEquals(1, SlowToInitialize.READY));
+    initializer.start();
+    INITIALIZING.await();
+    assertTrue(StrictEdtMode.isAClassBeingInitialized(Thread.currentThread()));
+    assertFalse(StrictEdtMode.isAClassBeingInitialized(initializer));
+    FINISH.countDown();
+    initializer.join();
   }
 
   /** Icebase #2b1089fbcfa1 (D3D), #7f60e8dd6328 (Metal), #edd721963e48 and #b9b13fabccb0 (D3D). */

@@ -16,6 +16,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 
 /**
  * Drop this utility in your app and call it before you create any Swing UI. It will:
@@ -194,6 +195,13 @@ public final class StrictEdtMode {
       private GcTotals halfwayGc;
       private long halfwayEdtCpuNs = -1;
 
+      private EdtWaits halfwayWaits;
+
+      /**
+       * Read first: a warm-up that ends during the event can still be what the event waited for.
+       */
+      private boolean warmedUp;
+
       StallWatch(AWTEvent event, long my) {
         this.event = event;
         this.my = my;
@@ -211,6 +219,8 @@ public final class StrictEdtMode {
         if (!stillRunning()) {
           return;
         }
+        WarmUpProgress.Snapshot warmUp = JdkWarmUp.progress();
+        warmedUp = warmUp != null && warmUp.done();
         GcTotals gc = GcTotals.now();
         StallCpu.Snapshot cpu = StallCpu.take(edt);
         baseline = new Baseline(System.nanoTime(), gc, cpu);
@@ -236,6 +246,7 @@ public final class StrictEdtMode {
         halfwayGc = GcTotals.now();
         halfwayEdtCpuNs = StallCpu.threadCpuNs(edt);
         halfwayNanos = System.nanoTime();
+        halfwayWaits = EdtWaits.of(edt);
         StackTraceElement[] stack = edt.getStackTrace();
         if (stillRunning() && isInsideWatchedDispatch(stack)) {
           earlySample = stack;
@@ -267,10 +278,11 @@ public final class StrictEdtMode {
         // The tags describe the second half, as in earlier builds: they are part of Icebase's
         // fingerprint, and work early in the event would hide a later pause.
         Integer edtCpuMs = StallCpu.deltaMs(halfwayEdtCpuNs, StallCpu.threadCpuNs(edt));
-        String processTag =
-            tag.isEmpty()
-                ? processStallTag(gcWindow(halfwayGc, halfwayNanos, end, now), thresholdMs)
-                : "";
+        var secondHalf = gcWindow(halfwayGc, halfwayNanos, end, now);
+        String processTag = tag.isEmpty() ? processStallTag(secondHalf, thresholdMs) : "";
+        boolean waited = EdtWaits.waited(halfwayWaits, EdtWaits.of(edt));
+        StallCpu.Window cpu = StallCpu.since(baseline.cpu(), edt);
+        boolean ownLoad = isOwnLoad(cpu, window, Runtime.getRuntime().availableProcessors());
         dumpEdtAndQueueReport(
             event,
             edt,
@@ -279,9 +291,15 @@ public final class StrictEdtMode {
             this::stillRunning,
             earlySample,
             window,
-            StallCpu.since(baseline.cpu(), edt),
+            cpu,
             processTag,
-            edtCpuMs);
+            report -> {
+              String starved =
+                  waited || ownLoad || !warmedUp
+                      ? ""
+                      : starvedTag(secondHalf, edtCpuMs, report.tag(), report.stack());
+              return starved.isEmpty() || isAClassBeingInitialized(edt) ? "" : starved;
+            });
       }
     }
 
@@ -295,7 +313,7 @@ public final class StrictEdtMode {
         CrashReportSpooler.GcWindow gcWindow,
         StallCpu.Window cpuWindow,
         String windowTag,
-        Integer secondHalfEdtCpuMs) {
+        Function<StallReport, String> starvedTag) {
       System.err.printf(
           "=== STRICT-EDT VIOLATION: event took > %,d ms on %s ===%n", thresholdMs, edt);
       System.err.println("Event: " + event);
@@ -355,14 +373,12 @@ public final class StrictEdtMode {
       System.err.printf(
           "--- CPU, GC and allocation cover the event's last %,d ms ---%n", gcWindow.windowMs());
       if (windowTag.isEmpty() && tag.isEmpty()) {
-        windowTag =
-            idleStallTag(secondHalf(cpuWindow, secondHalfEdtCpuMs), report.tag(), report.stack());
+        windowTag = starvedTag.apply(report);
       }
-      maybeQueueProductionReport(
-          windowTag + report.tag() + event.getClass().getName() + "#" + event.getID(),
-          report.stack(),
-          gcWindow,
-          cpuWindow);
+      String title = windowTag + report.tag() + event.getClass().getName() + "#" + event.getID();
+      System.err.println("--- Reported as " + title + " ---");
+      System.err.flush();
+      maybeQueueProductionReport(title, report.stack(), gcWindow, cpuWindow);
     }
 
     private static void maybeQueueProductionReport(
@@ -452,64 +468,114 @@ public final class StrictEdtMode {
     return lateMs - gcWindow.timeMs() >= PROCESS_STALL_LATE_MS ? PROCESS_STALL_TAG : "";
   }
 
-  static final String IDLE_STALL_TAG = "idle-stall:";
+  /** How often the EDT had waited, for a lock or otherwise, when it was looked at. */
+  record EdtWaits(boolean blocked, long blockedCount, long waitedCount) {
+    /** The EDT's waits so far, or null when the JVM can't tell. */
+    static EdtWaits of(Thread edt) {
+      ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(edt.threadId());
+      return info == null
+          ? null
+          : new EdtWaits(
+              info.getThreadState() == Thread.State.BLOCKED,
+              info.getBlockedCount(),
+              info.getWaitedCount());
+    }
 
-  /** The most system CPU load (percent) a machine can have and still count as idle. */
-  static final int IDLE_STALL_MAX_SYSTEM_CPU_PCT = 30;
+    /**
+     * True when the EDT waited between the two readings, or that isn't known. Waiting for a {@code
+     * synchronized} lock looks like plain Java code in a stack, but its owner is ours to fix.
+     */
+    static boolean waited(EdtWaits start, EdtWaits end) {
+      return start == null
+          || end == null
+          || start.blocked
+          || end.blocked
+          || start.blockedCount != end.blockedCount
+          || start.waitedCount != end.waitedCount;
+    }
+  }
+
+  /** FrostWire using this share (percent) of all processors can be what starved the EDT. */
+  static final int OWN_LOAD_PCT = 40;
 
   /**
-   * {@link #IDLE_STALL_TAG} when the EDT did no work during the stall and nothing explains why: it
-   * used 0 ms of CPU in the window, the machine was not starved, and the sampled stack is a plain
-   * Java frame with no native call and no wait of any kind (lock, sleep, I/O, socket) anywhere in
-   * it. A thread that is neither running nor waiting for something was not scheduled: the process
-   * was paused (sleep or hibernation, a hypervisor, an OS stall), and the stack is whatever line it
-   * stopped on. The report is kept and counted; the tag only groups it apart from stalls the app
-   * can fix. It never applies to a stack that already has a more specific tag (render queue, native
-   * menu or modal, shell folder, stack missed, process stall), only to untagged and {@link
-   * #EARLY_SAMPLE_TAG} reports, and a blocked EDT (native call, lock, I/O) never matches.
+   * True when FrostWire itself used {@link #OWN_LOAD_PCT} percent or more of the machine's {@code
+   * processors} during {@code window}, or that wasn't measured (frostwire/frostwire#1760).
+   */
+  static boolean isOwnLoad(
+      StallCpu.Window cpu, CrashReportSpooler.GcWindow window, int processors) {
+    return cpu == null
+        || cpu.processCpuMs() == null
+        || window == null
+        || cpu.processCpuMs() * 100L >= (long) window.windowMs() * processors * OWN_LOAD_PCT;
+  }
+
+  /**
+   * True when a thread other than the EDT is running a static initializer. An EDT that needs that
+   * class waits for it, which the JVM reports as running plain Java code, with no wait counted.
+   */
+  static boolean isAClassBeingInitialized(Thread edt) {
+    for (var entry : Thread.getAllStackTraces().entrySet()) {
+      if (entry.getKey() == edt) {
+        continue;
+      }
+      for (StackTraceElement frame : entry.getValue()) {
+        if ("<clinit>".equals(frame.getMethodName())) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  static final String STARVED_TAG = "starved:";
+
+  /** With this share (percent) of the window or more, the EDT's own work can explain the stall. */
+  static final int STARVED_MAX_EDT_PCT = 10;
+
+  /** With this share (percent) of the window or more in GC, the heap can explain the stall. */
+  static final int STARVED_MAX_GC_PCT = 25;
+
+  /**
+   * {@link #STARVED_TAG} when the EDT wanted to run and hardly could: it got under {@link
+   * #STARVED_MAX_EDT_PCT} percent of {@code window} and the stalled event's stack is plain Java
+   * code, with no native call and no wait in it. The computer held it up (its memory was on disk,
+   * other programs had the processors, or the process was paused), and the stack is whatever line
+   * it was on (frostwire/frostwire#1692). Icebase keeps these reports in one issue per build, so
+   * the caller first rules out what FrostWire can fix and a stack doesn't show: {@link
+   * EdtWaits#waited}, {@link #isOwnLoad}, {@link #isAClassBeingInitialized} and a warm-up still
+   * running. A more specific tag is never replaced, except {@link #EARLY_SAMPLE_TAG}, which stays
+   * behind this one.
+   *
+   * <p>Builds 338 to 343 sent {@code idle-stall:} for some of these, without those checks.
    *
    * <p>Thread-safe: stateless.
    */
-  static String idleStallTag(
-      StallCpu.Window cpuWindow, String reportTag, StackTraceElement[] stack) {
-    if (cpuWindow == null
-        || cpuWindow.edtCpuMs() == null
-        || cpuWindow.edtCpuMs() != 0
-        || cpuWindow.systemCpuPct() == null
-        || cpuWindow.systemCpuPct() > IDLE_STALL_MAX_SYSTEM_CPU_PCT) {
-      return "";
-    }
-    if (!reportTag.isEmpty() && !EARLY_SAMPLE_TAG.equals(reportTag)) {
-      return "";
-    }
-    if (stack == null || stack.length == 0 || !isInsideWatchedDispatch(stack)) {
+  static String starvedTag(
+      CrashReportSpooler.GcWindow window,
+      Integer edtCpuMs,
+      String reportTag,
+      StackTraceElement[] stack) {
+    if (window == null
+        || edtCpuMs == null
+        || edtCpuMs * 100L >= (long) window.windowMs() * STARVED_MAX_EDT_PCT
+        || window.timeMs() * 100L >= (long) window.windowMs() * STARVED_MAX_GC_PCT
+        || !(reportTag.isEmpty() || EARLY_SAMPLE_TAG.equals(reportTag))
+        || !isInsideWatchedDispatch(stack)) {
       return "";
     }
     for (StackTraceElement frame : stack) {
       if (frame == null || frame.getClassName() == null) {
         continue;
       }
+      if (frame.getClassName().startsWith(WATCHDOG_PREFIX)) {
+        break; // Below is the event that opened a dialog, not the stalled one.
+      }
       if (frame.isNativeMethod() || isWaitingFrame(frame.getClassName())) {
         return "";
       }
     }
-    return IDLE_STALL_TAG;
-  }
-
-  /**
-   * What {@link #idleStallTag} looks at: {@code window} with the EDT's CPU time from the second
-   * half of the event only. An event that worked first and then stopped being scheduled is idle
-   * there.
-   */
-  static StallCpu.Window secondHalf(StallCpu.Window window, Integer edtCpuMs) {
-    return window == null
-        ? null
-        : new StallCpu.Window(
-            edtCpuMs,
-            window.processCpuMs(),
-            window.systemCpuPct(),
-            window.physFreeMb(),
-            window.busiestThreads());
+    return STARVED_TAG;
   }
 
   private static final String[] WAITING_FRAME_PREFIXES = {
