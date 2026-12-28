@@ -27,6 +27,7 @@ import com.frostwire.search.SizeParser;
 import com.frostwire.util.HtmlManipulator;
 import com.frostwire.util.Logger;
 import com.frostwire.util.StringUtils;
+import com.frostwire.util.UrlUtils;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.io.FilenameUtils;
@@ -40,16 +41,18 @@ import org.apache.commons.io.FilenameUtils;
 public class NyaaSearchPattern implements SearchPattern {
   private static final Logger LOG = Logger.getLogger(NyaaSearchPattern.class);
   private static final String DOMAIN = "nyaa.si";
+
+  /** The data of one row. Its link to the comments, which most rows lack, is not matched. */
   private static final Pattern searchPattern =
       Pattern.compile(
-          "(?is)<tr class=\"default\">.*?<img src=\"(?<thumbnailurl>.*?)\" alt=.*?<a href=\".*?\""
-              + " class=\"comments\" title=\".*?\">.*?<i class=\"fa fa-comments-o\"></i>.*?<a"
-              + " href=\"(?<detailsurl>.*?)\" title=\"(?<displayname>.*?)\">.*?<td"
-              + " class=\"text-center\">.*?<a href=\"(?<torrenturl>.*?)\"><i class=\"fa fa-fw"
-              + " fa-download\"></i></a>.*?<a href=\"(?<magneturl>.*?)\"><i class=\"fa fa-fw"
-              + " fa-magnet\"></i></a>.*?<td class=\"text-center\">(?<filesize>.*?)</td>.*?<td"
-              + " class=\"text-center\" data-timestamp=\"(?<timestamp>.*?)\">.*?<td"
-              + " class=\"text-center\">(?<seeds>.*?)</td>");
+          "(?is)<img src=\"(?<thumbnailurl>[^\"]*)\".*?<a href=\"(?<detailsurl>/view/\\d+)\""
+              + " title=\"(?<displayname>[^\"]*)\">.*?<a href=\"(?<torrenturl>[^\"]*)\"><i"
+              + " class=\"fa fa-fw fa-download\"></i></a>.*?<a href=\"(?<magneturl>[^\"]*)\"><i"
+              + " class=\"fa fa-fw fa-magnet\"></i></a>.*?<td"
+              + " class=\"text-center\">(?<filesize>[^<]*)</td>.*?<td class=\"text-center\""
+              + " data-timestamp=\"(?<timestamp>[^\"]*)\">.*?<td"
+              + " class=\"text-center\">(?<seeds>[^<]*)</td>");
+
   private static final int MAX_RESULTS = 75;
 
   /** Creates the pattern; it keeps no state. Search results are limited to 75 per page. */
@@ -77,13 +80,22 @@ public class NyaaSearchPattern implements SearchPattern {
       }
       String reducedPage = responseBody.substring(offset);
 
-      Matcher matcher = searchPattern.matcher(reducedPage);
       int resultCount = 0;
 
-      while (matcher.find() && resultCount < MAX_RESULTS) {
+      // One row at a time, of any class (trusted uploads and remakes have their own), so that a
+      // broken row, even one that is never closed, can't take data from the next.
+      for (String row : reducedPage.split("(?i)<tr\\b")) {
+        if (resultCount == MAX_RESULTS) {
+          break;
+        }
         try {
+          Matcher matcher = searchPattern.matcher(row);
+          if (!matcher.find()) {
+            LOG.debug("Nyaa: Skipping a row without the expected data");
+            continue;
+          }
           String displayName = matcher.group("displayname");
-          String magnetUrl = matcher.group("magneturl");
+          String magnetUrl = HtmlManipulator.replaceHtmlEntities(matcher.group("magneturl"));
           String torrentUrl = matcher.group("torrenturl");
           String filesizeStr = matcher.group("filesize");
           String detailsUrl = matcher.group("detailsurl");
@@ -91,7 +103,9 @@ public class NyaaSearchPattern implements SearchPattern {
           String timestamp = matcher.group("timestamp");
           String seeds = matcher.group("seeds");
 
-          if (StringUtils.isNullOrEmpty(displayName) || StringUtils.isNullOrEmpty(magnetUrl)) {
+          String hash = UrlUtils.magnetHexInfoHash(magnetUrl);
+
+          if (StringUtils.isNullOrEmpty(displayName) || hash == null) {
             LOG.debug("Nyaa: Skipping result with missing required fields");
             continue;
           }
@@ -104,7 +118,6 @@ public class NyaaSearchPattern implements SearchPattern {
           long fileSize = parseSize(filesizeStr);
           long creationTime = parseLong(timestamp) * 1000; // Convert to milliseconds
           int seedCount = parseInt(seeds, 0);
-          String hash = parseHash(magnetUrl);
 
           // Build complete URL strings
           String fullDetailsUrl = "https://" + DOMAIN + detailsUrl;
@@ -168,18 +181,6 @@ public class NyaaSearchPattern implements SearchPattern {
     }
 
     return results;
-  }
-
-  private String parseHash(String magneturl) {
-    if (StringUtils.isNullOrEmpty(magneturl)) {
-      return "";
-    }
-    if (magneturl.startsWith("magnet:?xt=urn:btih:")) {
-      if (magneturl.length() >= 52) {
-        return magneturl.substring(20, 52);
-      }
-    }
-    return "";
   }
 
   private long parseSize(String sizeStr) {
