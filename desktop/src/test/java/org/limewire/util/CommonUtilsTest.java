@@ -7,18 +7,25 @@
 
 package org.limewire.util;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.frostwire.util.OSUtils;
+import com.limegroup.gnutella.LimeCoreGlue;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Properties;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -104,5 +111,94 @@ final class CommonUtilsTest {
     } else {
       assertNull(resolved);
     }
+  }
+
+  @Test
+  void theDefaultSettingsFolderIsClosedToOtherAccounts(@TempDir File tmp) throws IOException {
+    File existing = folder(tmp, "existing", "rwxr-xr-x");
+    assertEquals(existing, CommonUtils.openSettingsDir(existing, existing));
+    assertEquals("rwx------", permissions(existing));
+
+    File fresh = new File(tmp, "fresh");
+    CommonUtils.openSettingsDir(fresh, fresh);
+    assertEquals("rwx------", permissions(fresh));
+  }
+
+  /** In a process of its own, because the settings folder can be set only once in each. */
+  @Test
+  void startingClosesTheSettingsFolderInTheHome(@TempDir File home) throws Exception {
+    folder(home, "probe", "rwx------");
+    File log = new File(home, "log.txt");
+    Process start =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Duser.home=" + home,
+                "-Djava.awt.headless=true",
+                "-cp",
+                System.getProperty("java.class.path"),
+                Start.class.getName())
+            .directory(home)
+            .redirectErrorStream(true)
+            .redirectOutput(log)
+            .start();
+    try {
+      assertTrue(start.waitFor(60, TimeUnit.SECONDS));
+    } finally {
+      start.destroyForcibly();
+    }
+    String output = Files.readString(log.toPath());
+    assertEquals(0, start.exitValue(), output);
+    File settings = new File(output.strip().lines().reduce((a, b) -> b).orElseThrow());
+    assertTrue(settings.toPath().startsWith(home.toPath()), output);
+    assertEquals("rwx------", permissions(settings));
+  }
+
+  /** What FrostWire does first when it starts. */
+  static final class Start {
+    public static void main(String[] args) {
+      LimeCoreGlue.preinstall();
+      System.out.println(CommonUtils.getUserSettingsDir());
+    }
+  }
+
+  @Test
+  void aPortableSettingsFolderThatExistsKeepsItsPermissions(@TempDir File tmp) throws IOException {
+    File portable = folder(tmp, "portable", "rwxr-xr-x");
+    assertEquals(portable, CommonUtils.getPortableSettingsDir(portableMeta(portable)));
+    CommonUtils.openSettingsDir(portable, new File(tmp, "default"));
+    assertEquals("rwxr-xr-x", permissions(portable));
+  }
+
+  @Test
+  void aNewPortableSettingsFolderIsClosedToOtherAccounts(@TempDir File tmp) throws IOException {
+    folder(tmp, "probe", "rwx------");
+    File portable = new File(tmp, "portable");
+    assertEquals(portable, CommonUtils.getPortableSettingsDir(portableMeta(portable)));
+    assertEquals("rwx------", permissions(portable));
+  }
+
+  @Test
+  void aFolderWhosePermissionsCannotBeChangedIsNoError(@TempDir File tmp) {
+    assertDoesNotThrow(() -> CommonUtils.closeToOtherAccounts(new File(tmp, "missing")));
+  }
+
+  private static Properties portableMeta(File settings) {
+    Properties meta = new Properties();
+    for (String os : new String[] {"windows", "mac", "posix"}) {
+      meta.setProperty("user.settings.dir." + os, settings.getPath());
+    }
+    return meta;
+  }
+
+  /** Makes a folder with these permissions, or skips the test where there are none. */
+  private static File folder(File parent, String name, String permissions) throws IOException {
+    assumeTrue(Files.getFileStore(parent.toPath()).supportsFileAttributeView("posix"));
+    Path folder = Files.createDirectory(parent.toPath().resolve(name));
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString(permissions));
+    return folder.toFile();
+  }
+
+  private static String permissions(File file) throws IOException {
+    return PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath()));
   }
 }

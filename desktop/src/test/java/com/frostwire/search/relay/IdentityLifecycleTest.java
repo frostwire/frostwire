@@ -14,11 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.frostwire.crypto.Bip39Mnemonic;
 import com.frostwire.util.Hex;
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -101,6 +103,31 @@ class IdentityLifecycleTest {
     IdentityKeys imported = IdentityLifecycle.importFromFile(exported, installed);
     assertArrayEquals(keys.ed25519PubRaw(), imported.ed25519PubRaw());
     assertArrayEquals(keys.ed25519PubRaw(), IdentityKeys.load(installed).ed25519PubRaw());
+  }
+
+  @Test
+  void onlyTheOwnerCanReadAnExportedIdentity() throws Exception {
+    assumeTrue(Files.getFileStore(tmp.toPath()).supportsFileAttributeView("posix"));
+    IdentityKeys keys = IdentityKeys.generate(0);
+    File fresh = new File(tmp, "fresh.dat");
+    File replaced = new File(tmp, "replaced.dat");
+    Files.write(replaced.toPath(), new byte[] {1});
+    Files.setPosixFilePermissions(replaced.toPath(), PosixFilePermissions.fromString("rw-r--r--"));
+
+    File elsewhere = new File(tmp, "elsewhere.dat");
+    File link = new File(tmp, "link.dat");
+    Files.createSymbolicLink(link.toPath(), elsewhere.toPath());
+
+    for (File file : new File[] {fresh, replaced, link}) {
+      IdentityLifecycle.exportToFile(keys, file);
+      assertEquals(
+          "rw-------",
+          PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())),
+          file.getName());
+      assertArrayEquals(IdentityLifecycle.exportBytes(keys), Files.readAllBytes(file.toPath()));
+    }
+    assertFalse(elsewhere.exists(), "the keys don't go where a link points");
+    assertEquals(3, tmp.list().length, "no temporary file is left");
   }
 
   @Test

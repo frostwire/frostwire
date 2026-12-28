@@ -10,12 +10,15 @@ package com.frostwire.search.relay;
 import com.frostwire.crypto.Bip39Mnemonic;
 import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
+import com.frostwire.util.WholeFiles;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.List;
@@ -162,7 +165,10 @@ public final class IdentityLifecycle {
     return bytes;
   }
 
-  /** Write identity bytes to {@code destFile} (creates parent dirs). */
+  /**
+   * Write identity bytes to {@code destFile} (creates parent dirs). They hold the private keys, so
+   * only the owner can read the file where the file system has such permissions.
+   */
   public static void exportToFile(IdentityKeys identity, File destFile) throws IOException {
     Objects.requireNonNull(destFile, "destFile");
     File parent = destFile.getParentFile();
@@ -170,9 +176,15 @@ public final class IdentityLifecycle {
       throw new IOException("Could not create directory: " + parent);
     }
     byte[] bytes = exportBytes(identity);
-    try (FileOutputStream fos = new FileOutputStream(destFile)) {
-      fos.write(bytes);
-      fos.flush();
+    // A new file, never one that is there: that one may be a link or belong to someone else.
+    // createTempFile lets only the owner read it.
+    Path dest = destFile.getAbsoluteFile().toPath();
+    Path tmp = Files.createTempFile(dest.getParent(), "identity", ".tmp");
+    try {
+      Files.write(tmp, bytes);
+      WholeFiles.replace(tmp, dest);
+    } finally {
+      Files.deleteIfExists(tmp);
     }
     if (!destFile.isFile() || destFile.length() != bytes.length) {
       throw new IOException(

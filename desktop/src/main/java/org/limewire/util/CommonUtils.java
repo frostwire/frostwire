@@ -18,6 +18,7 @@
 
 package org.limewire.util;
 
+import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
 import java.io.*;
 import java.lang.management.ManagementFactory;
@@ -27,7 +28,11 @@ import java.nio.CharBuffer;
 import java.nio.charset.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.EnumSet;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * Provides convenience functionality ranging from getting user information, copying files to
@@ -361,11 +366,49 @@ public class CommonUtils {
    *
    * <p>If the directory can't be set (because it isn't a folder, can't be made into a folder, or
    * isn't readable and writable), an IOException is thrown.
+   *
+   * <p>On Linux and macOS the default directory is closed to the other accounts of the computer. A
+   * portable one that exists keeps its permissions: people may share it on purpose.
    */
   public static void setUserSettingsDir(File settingsDir) throws IOException {
     if (settingsDirectory != null)
       throw new IllegalStateException("settings directory already set!");
-    settingsDirectory = validateSettingsDirectory(settingsDir);
+    settingsDirectory = openSettingsDir(settingsDir, getDefaultSettingsDir());
+  }
+
+  static File openSettingsDir(File dir, File defaultDir) throws IOException {
+    File validated = validateSettingsDirectory(dir);
+    if (validated.equals(defaultDir.getAbsoluteFile())) {
+      closeToOtherAccounts(validated);
+    }
+    return validated;
+  }
+
+  /**
+   * Takes the group's and everyone's permissions off a folder: the settings hold the proxy password
+   * and the private keys of the search identity. An access list that someone added stays. Windows
+   * protects the folders in a user's home by itself.
+   */
+  static void closeToOtherAccounts(File folder) {
+    PosixFileAttributeView view =
+        Files.getFileAttributeView(folder.toPath(), PosixFileAttributeView.class);
+    if (view == null) {
+      return;
+    }
+    try {
+      Set<PosixFilePermission> permissions = EnumSet.noneOf(PosixFilePermission.class);
+      permissions.addAll(view.readAttributes().permissions());
+      if (permissions.retainAll(
+          EnumSet.of(
+              PosixFilePermission.OWNER_READ,
+              PosixFilePermission.OWNER_WRITE,
+              PosixFilePermission.OWNER_EXECUTE))) {
+        view.setPermissions(permissions);
+      }
+    } catch (IOException e) {
+      Logger.getLogger(CommonUtils.class)
+          .warn("Other accounts may be able to read " + folder + ": " + e);
+    }
   }
 
   /** Returns the location where the user settings directory should be placed. */
@@ -388,6 +431,10 @@ public class CommonUtils {
       // override this logic if it's been specified in .meta configuration file.
       return CommonUtils.getPortableSettingsDir(metaConfiguration);
     }
+    return getDefaultSettingsDir();
+  }
+
+  private static File getDefaultSettingsDir() {
     File userDir = CommonUtils.getUserHomeDir();
     // Changing permissions without permission in Unix is rude
     if (OSUtils.isWindows() && userDir.exists()) userDir.setWritable(true);
@@ -597,7 +644,8 @@ public class CommonUtils {
         metaConfiguration,
         CommonUtils.META_SETTINGS_KEY_USER_SETTINGS_WINDOWS,
         CommonUtils.META_SETTINGS_KEY_USER_SETTINGS_MAC,
-        CommonUtils.META_SETTINGS_KEY_USER_SETTINGS_POSIX);
+        CommonUtils.META_SETTINGS_KEY_USER_SETTINGS_POSIX,
+        true);
   }
 
   /** The root folder where all the default save directories exist. */
@@ -611,20 +659,23 @@ public class CommonUtils {
         metaConfiguration,
         CommonUtils.META_SETTINGS_KEY_ROOT_FOLDER_WINDOWS,
         CommonUtils.META_SETTINGS_KEY_ROOT_FOLDER_MAC,
-        CommonUtils.META_SETTINGS_KEY_ROOT_FOLDER_POSIX);
+        CommonUtils.META_SETTINGS_KEY_ROOT_FOLDER_POSIX,
+        false);
   }
 
   /**
    * Get the file/dir pointed out by a configuration key form the .meta Properties object depending
    * on what operating system you are on.
    *
+   * @param closeNewFolder whether a folder made here is closed to the computer's other accounts
    * @return The file if the key has been specified, otherwise null.
    */
   private static File getPortableMetaFile(
       Properties metaConfiguration,
       final String windowsKey,
       final String macKey,
-      final String posixKey) {
+      final String posixKey,
+      final boolean closeNewFolder) {
     File portableMetaDir = null;
     String metaKey = null;
     if (OSUtils.isWindows() && metaConfiguration.containsKey(windowsKey)) {
@@ -637,7 +688,9 @@ public class CommonUtils {
     if (metaKey != null) {
       portableMetaDir = new File(metaConfiguration.getProperty(metaKey));
       if (!portableMetaDir.exists()) {
-        portableMetaDir.mkdirs();
+        if (portableMetaDir.mkdirs() && closeNewFolder) {
+          closeToOtherAccounts(portableMetaDir);
+        }
       }
       if (OSUtils.isWindows()) {
         portableMetaDir.setWritable(true);
