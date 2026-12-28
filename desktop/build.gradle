@@ -458,7 +458,7 @@ dependencies {
     // Netty for IceBridge relay daemon (shared by desktop control path and headless server fat jar)
     implementation 'io.netty:netty-all:4.2.22.Final'
 
-    // Also used by icebridgeCloudNatives / icebridgeJar multi-arch packaging below.
+    // Also used by icebridgeCloudNatives below.
     ext.jlibtorrent_version = '2.1.3.5'
     def jlibtorrent_version = ext.jlibtorrent_version
 
@@ -657,8 +657,9 @@ jar {
     }
 }
 
-// Extra jlibtorrent natives always packed into icebridge.jar so a Mac-built
-// fat JAR still runs DHT/Ed25519 on Linux EC2 (and vice versa). Paths inside
+// Extra jlibtorrent natives for a fat JAR that is built on one system and copied to another, such
+// as a Mac-built relay for a Linux server. The crawler's JAR always has them, icebridge.jar only
+// with -PicebridgeAllPlatforms: installers are built on their own system and ship that JAR. Paths inside
 // the jars do not collide (lib/arm64/*.dylib vs lib/x86_64/*.so).
 configurations {
     icebridgeCloudNatives
@@ -684,7 +685,9 @@ dependencies {
 // Reuses common/ sources but packages only the classes Netty/JVM need.
 tasks.register('icebridgeJar', Jar) {
     group = 'build'
-    description = 'Builds the standalone IceBridge relay servent fat JAR (multi-arch jlibtorrent natives for EC2).'
+    description = 'Builds the standalone IceBridge relay servent fat JAR for this system (-PicebridgeAllPlatforms: for Linux and macOS).'
+    def allPlatforms = project.hasProperty('icebridgeAllPlatforms')
+    inputs.property('icebridgeAllPlatforms', allPlatforms)
 
     archiveFileName = 'icebridge.jar'
 
@@ -699,8 +702,10 @@ tasks.register('icebridgeJar', Jar) {
 
     from sourceSets.main.output
     from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
-    // Host OS only pulls one platform native via runtimeClasspath; add cloud targets.
-    from { configurations.icebridgeCloudNatives.collect { it.isDirectory() ? it : zipTree(it) } }
+    // runtimeClasspath has this system's native; add the others for a JAR that goes to a server.
+    if (allPlatforms) {
+        from { configurations.icebridgeCloudNatives.collect { it.isDirectory() ? it : zipTree(it) } }
+    }
 
     manifest {
         attributes 'Main-Class': 'com.frostwire.search.relay.icebridge.IceBridgeServer',
@@ -1220,6 +1225,7 @@ test {
     inputs.file('FROSTWIRE_SKILL.md')
     // Packaged-runtime tests must see the current artifact, including packaging-only changes.
     inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+    inputs.file(tasks.named('icebridgeJar').flatMap { it.archiveFile })
     systemProperty 'fw.test.packagedJar', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
     failFast = false
     enabled = gradle.startParameter.taskNames.contains("test")

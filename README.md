@@ -185,6 +185,9 @@ cd desktop
 # Output: desktop/build/libs/icebridge.jar
 ```
 
+The JAR runs on the system it was built on. For a JAR that you copy to another Linux or macOS
+computer, such as a server, use `./gradlew icebridgeJar -PicebridgeAllPlatforms`.
+
 For an EC2 systemd install, `./scripts/icebridge-systemd-install.sh --build`
 builds it as the current user and prints root-owned staging plus install commands.
 

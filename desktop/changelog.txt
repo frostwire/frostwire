@@ -11,6 +11,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Finishing a search in Lite mode no longer causes an error if a selected result disappears during sorting (#1755)
    - fix:Videos and music from video links download many times faster from the largest video website, which slowed FrostWire down to about the speed the video plays at
    - fix:The window responds sooner while FrostWire starts with many torrents, most of all in Lite mode on computers with two processor cores. It no longer writes an error to its log each time it looks at an ordinary torrent, asks about the files of a torrent all at once, and in Lite mode reads file icons only when they are needed (#1760)
+   - update:The installer is about 16 to 22 MB smaller: the relay program inside it no longer carries the torrent libraries of other systems
    - fix:search: Nyaa shows all of its results. Most were missing: only those with comments appeared. Copy Hash gives their complete hash, and downloads use the trackers the site lists
    - fix:FrostWire no longer keeps the processor busy when the search for other FrostWire computers on your local network loses its connection, and finds them again afterwards
    - fix:Searching your shared torrents by file name is much faster when many files match, also when it answers other people's searches, and puts the torrents with the best matching file first (#1751)

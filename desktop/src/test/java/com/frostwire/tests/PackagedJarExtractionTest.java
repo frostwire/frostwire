@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -31,9 +32,36 @@ class PackagedJarExtractionTest {
     verify("icebridge.jar");
   }
 
-  private void verify(String filename) throws Exception {
+  /**
+   * Each installer is built on its own system. The relay's jar carried the torrent libraries of
+   * four, which made every download about 20 MB larger.
+   */
+  @Test
+  void bothJarsCarryOnlyTheTorrentLibraryOfTheBuildPlatform() throws Exception {
+    List<String> application = torrentLibraries("frostwire.jar");
+
+    assertEquals(1, application.size(), () -> "in frostwire.jar: " + application);
+    assertEquals(application, torrentLibraries("icebridge.jar"));
+  }
+
+  private static List<String> torrentLibraries(String filename) throws Exception {
+    try (ZipFile archive = new ZipFile(builtJar(filename).toFile())) {
+      return archive.stream()
+          .map(ZipEntry::getName)
+          .filter(name -> name.matches(".*jlibtorrent[^/]*\\.(so|dylib|dll)"))
+          .sorted()
+          .toList();
+    }
+  }
+
+  private static Path builtJar(String filename) {
     Path jar = Path.of(System.getProperty("user.dir"), "build", "libs", filename);
     assertTrue(Files.isRegularFile(jar), "test must run against the built artifact");
+    return jar;
+  }
+
+  private void verify(String filename) throws Exception {
+    Path jar = builtJar(filename);
     try (ZipFile archive = new ZipFile(jar.toFile())) {
       Map<String, String> files = new HashMap<>();
       for (ZipEntry entry : archive.stream().toList()) {

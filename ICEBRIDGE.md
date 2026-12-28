@@ -155,8 +155,10 @@ Firewall: open **UDP rUDP**. No TCP port is needed by peers. Control HTTP should
 ### EC2 / pure-forwarder DHT smoke
 
 **Critical:** the fat JAR must include **Linux** jlibtorrent natives (`lib/x86_64/*.so`).
-`./gradlew icebridgeJar` packs multi-arch natives (Linux x86_64/arm64 + macOS) so a Mac-built
-`icebridge.jar` works on EC2. Verify before upload:
+`./gradlew icebridgeJar` packs only the native of the system it runs on, which is right when you
+build on the server itself. For a jar you build on another computer, use
+`./gradlew icebridgeJar -PicebridgeAllPlatforms`: it packs the Linux x86_64/arm64 and macOS natives,
+so a Mac-built `icebridge.jar` works on EC2. Verify before upload:
 
 ```bash
 # Prefer unzip (no JDK jar tool required); jar tf also works
@@ -180,7 +182,7 @@ cd ~/frostwire/desktop
 
 #### Manual steps (same outcome)
 
-1. **Build** on laptop or EC2: `cd desktop && ./gradlew icebridgeJar`
+1. **Build** on a laptop: `cd desktop && ./gradlew icebridgeJar -PicebridgeAllPlatforms` (on EC2 itself: `./gradlew icebridgeJar`)
 2. **Upload** `build/libs/icebridge.jar` to the instance (Amazon Linux 2023 or Ubuntu; Java 19 or later) and put it in a root-owned folder: `sudo install -D -o root -g root -m 0644 icebridge.jar /root/icebridge-build/icebridge.jar`. The installer refuses a jar from `/opt/icebridge/`.
 3. **Install unit** with `sudo bash scripts/icebridge-systemd-install.sh --jar=/root/icebridge-build/icebridge.jar` (writes `/etc/icebridge/icebridge.env`, generates a token once, systemd `icebridge.service`, `ICEBRIDGE_DHT=true`). Running it again keeps your settings and token: to change a setting, edit `icebridge.env` and restart the service.
 4. **Security group** (inbound):
@@ -208,7 +210,7 @@ cd ~/frostwire/desktop
 
 | Symptom | Cause | Fix |
 |---------|--------|-----|
-| UnsatisfiedLinkError / no DHT | Mac-only natives in jar | Rebuild with multi-arch `icebridgeJar`; verify `.so` present |
+| UnsatisfiedLinkError / no DHT | Jar built on another system without its natives | Rebuild with `./gradlew icebridgeJar -PicebridgeAllPlatforms`; verify `.so` present |
 | Desktop never verifies peer | Security group blocks UDP 6889 | Open the rUDP port (`ss -lunp \| grep 6889` on the host) |
 | Auth spam / self | Co-located ports / host-cache | Use pure DHT path; host-cache is UI only |
 | Control 401 | Wrong/missing token | `X-IceBridge-Token` from tokens file |
