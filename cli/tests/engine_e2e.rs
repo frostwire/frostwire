@@ -131,7 +131,8 @@ fn a_magnet_without_metadata_does_not_leave_rejected_snapshots() {
     let me = TestHome::new();
     me.start();
     let id = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
-    me.ok(&["download", id]);
+    let added = me.ok(&["download", id]);
+    assert_eq!(added["transfer"]["name"], id, "a magnet without a name");
     me.ok(&["pause", id]);
     me.ok(&["stop"]);
     let file = me.path().join(format!("transfers/{id}.fastresume"));

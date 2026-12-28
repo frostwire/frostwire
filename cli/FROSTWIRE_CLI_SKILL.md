@@ -11,7 +11,7 @@ Use the standalone `fw` executable for terminal workflows. To control an existin
 
 For a [standalone download](https://www.frostwire.com/downloads#fw), use `fw.exe` on Windows. On macOS and Linux, extract the platform ZIP into a fresh folder and run `./fw --help` there.
 
-Update checks are opt-in. Only when asked, run `fw --json update --check` to compare versions on GitHub. With permission to install, run `fw update` or `fw upgrade`. Both verify and replace the executable if a newer stable release exists. Restart a running engine separately when convenient.
+Once a day, a published `fw` asks GitHub whether a newer version exists. It never installs one by itself. If `data.update` is present in `fw --json status`, tell the person about it. `fw settings set update_check off` stops the daily check. Leave that choice, and installing, to them. With VPN-Drop protection on the check waits for the VPN, and builds from source never make it. Run `fw --json update --check` to compare versions right away. With permission to install, run `fw update` or `fw upgrade`. Both verify and replace the executable if a newer stable release exists. Restart a running engine separately when convenient.
 
 Run `fw skill` offline for the guide bundled with your installed version. Use `fw --json skill` for `data.version` and `data.markdown`. The website tracks master and may be ahead of your build. Check `fw --version` and `fw <command> --help` locally. If needed, build from the [CLI source and prerequisites](https://github.com/frostwire/frostwire/tree/master/cli) with `cargo install --path cli --locked` from the repository root.
 

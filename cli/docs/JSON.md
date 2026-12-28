@@ -95,7 +95,7 @@ The object behind `transfers`, `show`, `pause`, `resume` and `download.transfer`
 | Field | Type | Notes |
 |---|---|---|
 | `id` | string | the v1 info hash in hex (the v2 hash for v2-only torrents). Any unique prefix of 4+ characters is accepted |
-| `name` | string | empty until the metadata arrives |
+| `name` | string | until the metadata arrives, the magnet's name, or the `id` if it has none |
 | `state` | string | `checking`, `metadata`, `downloading`, `finished`, `seeding`, `paused`, `queued`, `error`, `unknown` |
 | `progress` | number | 0.0 to 1.0 |
 | `total_bytes`, `done_bytes` | integer | `total_bytes` is 0 until the metadata arrives |
@@ -157,9 +157,17 @@ recent pass. A completed announce does not guarantee a reachable peer.
 `data.packets_in`, `data.packets_out` and `data.hello_rejected` count IceBridge
 traffic since the node started, excluding DHT packets. Older engines omit these fields.
 
-## Manual updates
+## Updates
+
+Once a day, a published `fw` asks GitHub whether a newer version exists: the running engine
+does, and so do `search`, `download`, `video` and `get`. Builds from source never ask. With
+VPN-Drop protection on it waits for the VPN. `fw settings set update_check off` stops it.
+
+When the check found a newer version, `fw --json status` has `data.update` with the running
+version (`current`), the newest one (`latest`), the `command` that installs it and the `url` of
+its release notes. Otherwise the field is absent. Nothing is ever installed without a command.
 
 Both `fw --json update` and `fw --json upgrade` return command `update`.
 The data includes the invoking `current` version, `latest` stable CLI version
 (null if none was found), `update_available` at invocation and `installed`.
-Use `--check` to fetch only release metadata. Checks are always opt-in.
+Use `--check` to fetch only release metadata, whether the daily check is on or off.
