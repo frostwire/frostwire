@@ -49,8 +49,6 @@
     <string name="files">dosyalar</string>
     <string name="minimize_frostwire">FrostWire\'ı Küçültün</string>
     <string name="are_you_sure_you_wanna_leave">Ana sayfaya geri dönmek istediğinize emin misiniz?</string>
-    <string name="set_as_wallpaper">Duvar-kağıdı olarak ayarla</string>
-    <string name="failed_to_set_wallpaper">Duvar-kağıdı olarak ayarlanamadı</string>
     <string name="unknown">Bilinmeyen</string>
     <string name="name">İsim</string>
     <string name="disabled">devre dışı</string>
@@ -195,7 +193,6 @@
     <string name="scanning">Bitirme - Tarama</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Ayarlarınıza göre, Wi-Fi olmadığı sürece tohumlamaya başlayamam. İnternet üzerinden bir Wi-Fi ağına geri döndüğünüzde dosya otomatik olarak ekim için hazır olacaktır.</string>
     <string name="checking_ellipsis">Kontrol etme&#8230;</string>
-    <string name="ringtone_not_set">Cep Melodisi ayarlanamadı</string>
     <string name="playlist">çalma listesi</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Torrent aktarımı, bir Wi-Fi şebekesine bağlandığınızda otomatik olarak indirilmeye başlanacaktır (3G/4G veri kullanımı ile ilgili Ağ Ayarlarınızı kontrol edin).</string>
     <string name="error_wrong_md5_hash">Hata: Yanlış MD5 karması</string>
@@ -351,7 +348,6 @@
     <string name="fullscreen">tam ekran</string>
     <string name="date">tarih</string>
     <string name="size">Boyut</string>
-    <string name="your_android_wall_paper_will_change">Android duvar kağıdınız birkaç saniye içinde değişecek</string>
     <string name="file_information">Dosya bilgileri</string>
     <string name="add_transfer">Aktarımı ekle</string>
     <string name="filter_ellipsis">Filtre…</string>

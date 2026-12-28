@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">重新命名</string>
   <string name="context_menu_delete">刪除</string>
     <string name="context_menu_remove_from_recent">從最近播放中移除</string>
-  <string name="context_menu_use_as_ringtone">用作為鈴聲</string>
   <string name="context_menu_remove_from_playlist">從播放清單中移除</string>
   <string name="accessibility_play">播放</string>
   <string name="accessibility_pause">暫停</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">單曲重複播放</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> 已釘選到你的主螢幕</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> 無法被釘選到你的主螢幕</string>
-  <string name="set_as_ringtone">「<xliff:g id="name" example="Alarm Bell">%s</xliff:g>」設為鈴聲</string>
     <string name="now_listening_to">#正在播放 <xliff:g id="artist">%2$s</xliff:g> - <xliff:g id="title">%1$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">曲目分享方式:</string>
     <string name="no_effects_for_you">無法打開等化器。</string>

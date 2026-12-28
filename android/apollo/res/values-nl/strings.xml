@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Naam wijzigen</string>
   <string name="context_menu_delete">Verwijderen</string>
     <string name="context_menu_remove_from_recent">Verwijderen uit recente</string>
-  <string name="context_menu_use_as_ringtone">Gebruiken als beltoon</string>
   <string name="context_menu_remove_from_playlist">Verwijderen uit afspeellijst</string>
   <string name="accessibility_play">Afspelen</string>
   <string name="accessibility_pause">Pauzeren</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Eén herhalen</string>
   <string name="pinned_to_home_screen">\'<xliff:g id="name">%s</xliff:g>\' geplaatst op uw startscherm</string>
   <string name="could_not_be_pinned_to_home_screen">Kan \'<xliff:g id="name">%s</xliff:g>\' niet plaatsen op uw startscherm</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' ingesteld als beltoon</string>
     <string name="now_listening_to">#NowPlaying <xliff:g id="title">%1$s</xliff:g> door <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Nummer delen via:</string>
     <string name="no_effects_for_you">Kan equalizer niet openen.</string>

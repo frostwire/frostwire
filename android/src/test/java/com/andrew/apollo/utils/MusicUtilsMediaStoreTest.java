@@ -407,32 +407,6 @@ public class MusicUtilsMediaStoreTest {
     assertEquals(41, (long) values[1].getAsLong("play_order"));
   }
 
-  // --- ringtone ---
-
-  @Test
-  public void settingARingtoneMarksTheSongAsRingtoneAndAlarm() {
-    FakeMediaStore.onQuery =
-        (u, p, s, a, o) -> cursor(p, row("_id", 5L, "_data", "/x.mp3", "title", "Tune"));
-
-    MusicUtils.setRingtone(context, 5, (byte) 0);
-    MusicUtils.setRingtone(null, 5, (byte) 0);
-
-    assertEquals(1, FakeMediaStore.updates.size());
-    assertTrue(FakeMediaStore.updates.get(0).contains("/audio/media/5"));
-    assertEquals("1", FakeMediaStore.updatedValues.get(0).getAsString("is_ringtone"));
-    assertEquals("1", FakeMediaStore.updatedValues.get(0).getAsString("is_alarm"));
-  }
-
-  @Test
-  public void aRingtoneFileTypeIsSetInTheInternalStore() {
-    FakeMediaStore.onQuery =
-        (u, p, s, a, o) -> cursor(p, row("_id", 5L, "_data", "/x.mp3", "title", "Tune"));
-
-    MusicUtils.setRingtone(context, 5, com.frostwire.android.core.Constants.FILE_TYPE_RINGTONES);
-
-    assertTrue(FakeMediaStore.updates.get(0).contains("/internal/"));
-  }
-
   // --- file lookups ---
 
   @Test
@@ -548,22 +522,5 @@ public class MusicUtilsMediaStoreTest {
     MusicUtils.playFileFromUserItemClick(context, null);
     assertNull(MusicUtils.getLastAlbumForArtist(context, "nobody"));
     assertFalse(MusicUtils.isPaused());
-  }
-
-  /**
-   * setRingtone runs on a worker thread; its failure message used to be shown from there, which
-   * UIUtils refuses (it crashes off the UI thread). It is posted to the UI thread now.
-   */
-  @Test
-  public void aRingtoneThatCouldNotBeSetIsReportedOnTheUiThread() throws Exception {
-    FakeMediaStore.onQuery = (u, p, s, a, o) -> cursor(p);
-
-    MusicUtils.setRingtone(context, 5, (byte) 0);
-
-    ApolloServiceFixture.installPlatform(true);
-    org.robolectric.shadows.ShadowLooper.idleMainLooper();
-    assertEquals(
-        context.getString(com.frostwire.android.R.string.ringtone_not_set),
-        org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
   }
 }

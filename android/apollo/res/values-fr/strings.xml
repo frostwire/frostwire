@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Renommer</string>
   <string name="context_menu_delete">Supprimer</string>
     <string name="context_menu_remove_from_recent">Supprimer des récents</string>
-  <string name="context_menu_use_as_ringtone">Utiliser comme sonnerie</string>
   <string name="context_menu_remove_from_playlist">Supprimer de la liste de lecture</string>
   <string name="accessibility_play">Lecture</string>
   <string name="accessibility_pause">Pause</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Répéter un</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> épinglé à votre écran d\'accueil</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> ne peut pas être épinglé à votre écran d\'accueil</string>
-  <string name="set_as_ringtone">\"<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\" défini comme sonnerie</string>
     <string name="now_listening_to">#Lecture de <xliff:g id="title">%1$s</xliff:g> par <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Partager le titre via\u00A0:</string>
     <string name="no_effects_for_you">L\'égaliseur ne peut pas être ouvert.</string>

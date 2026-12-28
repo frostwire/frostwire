@@ -187,7 +187,6 @@
     <string name="open">उघडा</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">आपल्या सेटिंग्ज नुसार मी वाय-फाय वर नाही तोपर्यंत मी बीजन सुरू करू शकत नाही. जेव्हा आपण इंटरनेट सक्षम Wi-Fi नेटवर्कवर परत येता तेव्हा फाइल आपोआप बीजारोपण करण्यास तयार होईल.</string>
     <string name="checking_ellipsis">तपासत आहे&#8230;</string>
-    <string name="ringtone_not_set">रिंगटोन सेट करणे शक्य नाही</string>
     <string name="playlist">प्लेलिस्ट</string>
     <string name="seed_finished_torrents_wifi_only">केवळ Wi-Fi वर बी</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">जेव्हा आपण एखाद्या Wi-Fi नेटवर्कशी कनेक्ट करता तेव्हा जोराचा प्रवाह हस्तांतरण स्वयंचलितपणे डाउनलोड होईल. (3 जी/4 जी डेटा वापरासंबंधी आपल्या नेटवर्क सेटिंग्ज तपासा)</string>
@@ -198,7 +197,6 @@
     <string name="general_settings">सामान्य</string>
     <string name="wifi_networks_only">केवळ Wi-Fi नेटवर्क</string>
     <string name="error_no_space_left_on_device">त्रुटी: फाइल जतन करण्यासाठी स्थान शिल्लक नाही</string>
-    <string name="failed_to_set_wallpaper">वॉलपेपर सेट करण्यात अयशस्वी</string>
     <string name="are_you_sure_delete_playlist">आपली खात्री आहे की आपण %s प्लेलिस्ट हटवू इच्छिता</string>
     <string name="storage_picker_treeuri_null">कोणतेही स्टोरेज पथ निवडले नाही</string>
     <string name="use_soundcloud">Soundcloud.com वापरा</string>
@@ -256,7 +254,6 @@
     <string name="enable_seeding">बीजन सक्षम करा</string>
     <string name="data_saving_turn_off_transfers">कोणतेही Wi-Fi उपलब्ध नाही, सर्व हस्तांतरण थांबविले गेले आहेत</string>
     <string name="finishing">समाप्त</string>
-    <string name="set_as_wallpaper">वॉलपेपर म्हणून सेट करा</string>
     <string name="available">उपलब्ध</string>
     <string name="check_internet_connection">इंटरनेट कनेक्शन तपासा</string>
     <string name="azureus_manager_item_stopped">थांबले</string>
@@ -321,7 +318,6 @@
     <string name="cancel_delete_menu_action">थांबवा डेटा हटवा</string>
     <string name="torrent_transfer_aborted_on_mobile_data">जोपर्यंत आपण Wi-Fi नेटवर्कशी कनेक्ट होत नाही तोपर्यंत टॉरेंट स्थानांतर सुरु होणार नाही. (3 जी/4 जी डेटा वापरासंबंधी आपल्या नेटवर्क सेटिंग्ज तपासा)</string>
     <string name="distraction_free_search_results">वितरण विनामूल्य शोध (बीटा)</string>
-    <string name="your_android_wall_paper_will_change">आपला Android वॉलपेपर काही सेकंदात बदलेल</string>
     <string name="automatic_renewal">स्वयंचलित नूतनीकरण</string>
     <string name="sources_channels">स्त्रोत / चॅनेल</string>
     <string name="remove_tracker">ट्रॅकर काढा</string>

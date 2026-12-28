@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">重命名</string>
   <string name="context_menu_delete">删除</string>
     <string name="context_menu_remove_from_recent">从最近播放列表移除</string>
-  <string name="context_menu_use_as_ringtone">设为铃声</string>
   <string name="context_menu_remove_from_playlist">从播放列表中移除</string>
   <string name="accessibility_play">播放</string>
   <string name="accessibility_pause">暂停</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">单曲重复播放</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g>已固定到主屏幕</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g>不能被固定到主屏幕</string>
-  <string name="set_as_ringtone">\"<xliff:g id="name" example="警钟">%s</xliff:g>\" 设置为铃声</string>
     <string name="now_listening_to">#NowPlaying <xliff:g id="title">%1$s</xliff:g> - <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">曲目分享方式:</string>
     <string name="no_effects_for_you">无法打开均衡器.</string>

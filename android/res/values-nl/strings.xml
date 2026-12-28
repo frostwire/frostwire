@@ -51,8 +51,6 @@
     <string name="files">files</string>
     <string name="minimize_frostwire">Minimaliseer FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Weet je zeker dat je terug wilt gaan naar het homescherm?</string>
-    <string name="set_as_wallpaper">Stel in als Wallpaper</string>
-    <string name="failed_to_set_wallpaper">Instellen als Wallpaper mislukt</string>
     <string name="unknown">Onbekend</string>
     <string name="name">Naam</string>
     <string name="disabled">geblokkeerd</string>
@@ -188,7 +186,6 @@
     <string name="scanning">Afwerking - Scanning</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Volgens uw instellingen schuin ik beginnen zaaien tenzij je op Wi-Fi. Het bestand zal klaar zijn voor het automatisch zaaien zijn als je terug naar een internet enabled Wi-Fi-netwerk.</string>
     <string name="checking_ellipsis">Controleren&#8230;</string>
-    <string name="ringtone_not_set">Ringtone kon niet worden vastgesteld</string>
     <string name="playlist">afspeellijst</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">De torrent-overdracht start automatisch gedownload wanneer u verbinding maakt met een Wi-Fi-netwerk. (Controleer uw Instellingen Netwerk over 3G/4G dataverbruik)</string>
     <string name="error_wrong_md5_hash">Fout: Verkeerde MD5 hash</string>
@@ -354,7 +351,6 @@
     <string name="fullscreen">volledig scherm</string>
     <string name="date">Datum</string>
     <string name="size">Grootte</string>
-    <string name="your_android_wall_paper_will_change">Uw Android-wallpaper verandert in een paar seconden</string>
     <string name="file_information">Bestandsinformatie</string>
     <string name="add_transfer">Voeg transfer toe</string>
     <string name="filter_ellipsis">Filter…</string>

@@ -51,8 +51,6 @@
     <string name="files">file</string>
     <string name="minimize_frostwire">Riduci FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Sicuro di voler tornare alla schermata iniziale?</string>
-    <string name="set_as_wallpaper">Imposta come sfondo</string>
-    <string name="failed_to_set_wallpaper">Impossibile impostare come sfondo</string>
     <string name="unknown">Sconosciuto</string>
     <string name="name">Nome</string>
     <string name="disabled">Disabilitato</string>
@@ -188,7 +186,6 @@
     <string name="scanning">Finitura - Scansione</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Secondo le impostazioni che non può avviare la semina a meno che non si è in Wi-Fi. Il file sarà pronto per la semina automaticamente quando si torna a un internet abilitato rete Wi-Fi.</string>
     <string name="checking_ellipsis">Verifica&#8230;</string>
-    <string name="ringtone_not_set">Suoneria non poteva essere impostata</string>
     <string name="playlist">elenco di riproduzione</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Il trasferimento torrente inizia a scaricare automaticamente quando si collega a una rete Wi-Fi. (Controllare le impostazioni di rete per quanto riguarda l\'uso di dati 3G/4G)</string>
     <string name="error_wrong_md5_hash">Errore: Sbagliato hash MD5</string>
@@ -355,7 +352,6 @@
     <string name="fullscreen">a schermo intero</string>
     <string name="date">Data</string>
     <string name="size">Dimensione</string>
-    <string name="your_android_wall_paper_will_change">La tua carta da parati Android cambierà in pochi secondi</string>
     <string name="file_information">Informazioni sul file</string>
     <string name="add_transfer">Aggiungi trasferimento</string>
     <string name="filter_ellipsis">Filtrare…</string>

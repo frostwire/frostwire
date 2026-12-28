@@ -68,7 +68,6 @@
     <string name="context_menu_rename_playlist">Renombrar</string>
     <string name="context_menu_delete">Eliminar</string>
     <string name="context_menu_remove_from_recent">Quitar de recientes</string>
-    <string name="context_menu_use_as_ringtone">Usar como tono</string>
     <string name="context_menu_remove_from_playlist">Quitar de la lista</string>
     <string name="accessibility_play">Reproducir</string>
     <string name="accessibility_pause">Pausar</string>
@@ -81,7 +80,6 @@
     <string name="accessibility_repeat_one">Repetir una</string>
     <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> añadida al escritorio</string>
     <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> no ha podido ser añadida al escritorio</string>
-    <string name="set_as_ringtone">\u00AB<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\u00BB establecida como tono de llamada</string>
     <string name="now_listening_to">#Escuchando <xliff:g id="title">%1$s</xliff:g> de <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
     <string name="share_track_using">Compartir canción usando:</string>
     <string name="no_effects_for_you">El ecualizador no se ha podido abrir.</string>

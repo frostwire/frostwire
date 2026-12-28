@@ -31,7 +31,6 @@ import android.content.ServiceConnection;
 import android.database.Cursor;
 import android.database.CursorIndexOutOfBoundsException;
 import android.graphics.drawable.Drawable;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -69,7 +68,6 @@ import com.andrew.apollo.provider.FavoritesStore.FavoriteColumns;
 import com.andrew.apollo.provider.RecentStore;
 import com.devspark.appmsg.AppMsg;
 import com.frostwire.android.R;
-import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.MainApplication;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.util.SystemUtils;
@@ -2349,67 +2347,6 @@ public final class MusicUtils {
       final String message = makeLabel(context, R.plurals.NNNtrackstoqueue, list.length);
       AppMsg.makeText(context, message, AppMsg.STYLE_CONFIRM).show();
     } catch (final Throwable ignored) {
-    }
-  }
-
-  /** setRingtone runs on a worker thread; a Toast may only be shown from the UI thread. */
-  private static void showRingtoneNotSet(Context context) {
-    SystemUtils.postToUIThread(() -> UIUtils.showLongMessage(context, R.string.ringtone_not_set));
-  }
-
-  /**
-   * Marks a song as ringtone and alarm in MediaStore, makes it the default ringtone and shows a
-   * message with its title, or a failure message when that was not possible. Called on the main
-   * thread it posts the work to a background handler.
-   *
-   * @param context used to reach MediaStore and show messages
-   * @param id MediaStore id of the song
-   * @param fileType media file type; for {@code Constants.FILE_TYPE_RINGTONES} the internal table
-   *     is used instead of the external one
-   */
-  public static void setRingtone(final Context context, final long id, byte fileType) {
-    if (SystemUtils.isUIThread()) {
-      SystemUtils.postToHandler(
-          SystemUtils.HandlerThreadName.MISC, () -> setRingtone(context, id, fileType));
-      return;
-    }
-    if (context == null) {
-      LOG.warn("context was null, not setting ringtone.");
-      return;
-    }
-    final ContentResolver resolver = context.getContentResolver();
-
-    Uri contentUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-    if (fileType == Constants.FILE_TYPE_RINGTONES) {
-      contentUri = Media.INTERNAL_CONTENT_URI;
-    }
-
-    final Uri uri = ContentUris.withAppendedId(contentUri, id);
-    try {
-      final ContentValues values = new ContentValues(2);
-      values.put(AudioColumns.IS_RINGTONE, "1");
-      values.put(AudioColumns.IS_ALARM, "1");
-      resolver.update(uri, values, null, null);
-    } catch (final Throwable t) {
-      // return;
-      LOG.error(t.getMessage(), t);
-    }
-
-    final String[] projection =
-        new String[] {BaseColumns._ID, MediaColumns.DATA, MediaColumns.TITLE};
-
-    final String selection = BaseColumns._ID + "=" + id;
-    try (Cursor cursor = resolver.query(contentUri, projection, selection, null, null)) {
-      if (cursor != null && cursor.getCount() == 1) {
-        cursor.moveToFirst();
-        RingtoneManager.setActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE, uri);
-        final String message = context.getString(R.string.set_as_ringtone, cursor.getString(2));
-        AppMsg.makeText(context, message, AppMsg.STYLE_CONFIRM).show();
-      } else {
-        showRingtoneNotSet(context);
-      }
-    } catch (Throwable ignored) {
-      showRingtoneNotSet(context);
     }
   }
 

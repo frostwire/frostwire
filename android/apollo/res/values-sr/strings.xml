@@ -66,7 +66,6 @@
     <string name="context_menu_rename_playlist">Преименуј</string>
     <string name="context_menu_delete">Избриши</string>
     <string name="context_menu_remove_from_recent">Уклони из недавних</string>
-    <string name="context_menu_use_as_ringtone">Користи као тон звона</string>
     <string name="context_menu_remove_from_playlist">Уклони из плејлисте</string>
     <string name="accessibility_play">Пусти</string>
     <string name="accessibility_pause">Пауза</string>
@@ -79,7 +78,6 @@
     <string name="accessibility_repeat_one">Понови једну</string>
     <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> додато на твој почетни екран</string>
     <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> није могуће додати на твој почетни екран</string>
-    <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' постављено као тон звона</string>
     <string name="now_listening_to">#Тренутно се слуша <xliff:g id="title">%1$s</xliff:g> од <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
     <string name="share_track_using">Дели песму путем:</string>
     <string name="no_effects_for_you">Еквилајзер не може бити отворен.</string>

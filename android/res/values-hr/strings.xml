@@ -50,8 +50,6 @@
     <string name="files">datoteke</string>
     <string name="minimize_frostwire">Sakriti FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Jeste li sigurni da želite ići natrag na početni zaslon?</string>
-    <string name="set_as_wallpaper">Postaviti kao pozadinu</string>
-    <string name="failed_to_set_wallpaper">Nemoguce postaviti pozadinsku sliku</string>
     <string name="unknown">Nepoznato</string>
     <string name="name">Ime</string>
     <string name="disabled">onemogućeno</string>
@@ -250,7 +248,6 @@
     <string name="i_have_read_and_agree_to_the">Pročitao sam i slažem se</string>
     <string name="scanning">Dovršavanje - Skeniranje</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Prema postavkama ne mogu početi zasijavanja, osim ako ste na Wi-Fi. Datoteka će biti spreman za automatski zasijavanje kad se vratiš na internetu omogućena Wi-Fi mreže.</string>
-    <string name="ringtone_not_set">Ringtone ne može se postaviti</string>
     <string name="wifi_networks_only">Samo Wi-Fi mreže</string>
     <string name="are_you_sure_delete_playlist">Jeste li sigurni da želite obrisati %s popis pjesama</string>
     <string name="storage_picker_treeuri_null">Ne staza za pohranu je izabran</string>
@@ -352,7 +349,6 @@
     <string name="fullscreen">puni zaslon</string>
     <string name="date">Datum</string>
     <string name="size">Veličina</string>
-    <string name="your_android_wall_paper_will_change">Vaša pozadina za Android promijenit će se za nekoliko sekundi</string>
     <string name="file_information">Informacije o datotekama</string>
     <string name="add_transfer">Dodaj prijenos</string>
     <string name="filter_ellipsis">Filtriraj…</string>

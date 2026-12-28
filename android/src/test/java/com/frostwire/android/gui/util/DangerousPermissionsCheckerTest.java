@@ -71,8 +71,6 @@ public class DangerousPermissionsCheckerTest {
             .resume()
             .visible()
             .get();
-    DangerousPermissionsChecker.AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = -1;
-    DangerousPermissionsChecker.FILE_TYPE_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = -1;
   }
 
   @After
@@ -269,27 +267,5 @@ public class DangerousPermissionsCheckerTest {
     }
     // an unrelated request code is ignored
     checker.onRequestPermissionsResult(77, new String[0], new int[0]);
-  }
-
-  @Test
-  public void withWriteSettingsPermissionThePendingRingtoneIsSetInTheBackground() {
-    DangerousPermissionsChecker.AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = 5;
-    DangerousPermissionsChecker.FILE_TYPE_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = 2;
-    assertTrue(DangerousPermissionsChecker.hasPermissionToWriteSettings(activity));
-    assertTrue(DangerousPermissionsChecker.handleOnWriteSettingsActivityResult(activity));
-    assertEquals(-1, DangerousPermissionsChecker.AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK);
-    assertEquals(-1, DangerousPermissionsChecker.FILE_TYPE_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK);
-    assertEquals(1, posted.size());
-    // the task runs after the statics were reset: it must still carry the pending song
-    try (MockedStatic<MusicUtils> music = mockStatic(MusicUtils.class)) {
-      posted.get(0).run();
-      music.verify(() -> MusicUtils.setRingtone(activity, 5L, (byte) 2));
-    }
-  }
-
-  @Test
-  public void theRingtoneRequestIsIgnoredWhenNoneWasPending() {
-    assertFalse(DangerousPermissionsChecker.handleOnWriteSettingsActivityResult(activity));
-    assertTrue(posted.isEmpty());
   }
 }

@@ -67,7 +67,6 @@
     <string name="context_menu_rename_playlist">Pervardyti</string>
     <string name="context_menu_delete">Ištrinti</string>
     <string name="context_menu_remove_from_recent">Pašalinti iš naujų</string>
-    <string name="context_menu_use_as_ringtone">Naudoti kaip skambėjimo toną</string>
     <string name="context_menu_remove_from_playlist">Pašalinti iš grojaraščio</string>
     <string name="accessibility_play">Paleisti</string>
     <string name="accessibility_pause">Sustabdyti</string>
@@ -80,7 +79,6 @@
     <string name="accessibility_repeat_one">Pakartoti vieną</string>
     <string name="pinned_to_home_screen">„<xliff:g id="name">%s</xliff:g>“ prisegta į pagrindinį ekraną</string>
     <string name="could_not_be_pinned_to_home_screen">„<xliff:g id="name">%s</xliff:g>“ nepavyko prisegti į pagrindinį ekraną</string>
-    <string name="set_as_ringtone">„<xliff:g id="name" example="Alarm Bell">%s</xliff:g>“ nustatytas kaip skambėjimo tonas</string>
     <string name="now_listening_to">#Dabar grojama <xliff:g id="title">%1$s</xliff:g> pagal <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
     <string name="share_track_using">Bendrinti dainą naudojant:</string>
     <string name="no_effects_for_you">Nepavyko atidaryti ekvalaizerio.</string>

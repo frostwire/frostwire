@@ -149,7 +149,6 @@
     <string name="open">Åpen</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Henhold til innstillingene dine Jeg kan ikke starte seeding med mindre du er på Wi-Fi. Filen vil være klar for såing automatisk når du kommer tilbake til en Internett-aktivert Wi-Fi-nettverk.</string>
     <string name="checking_ellipsis">Kontrollere&#8230;</string>
-    <string name="ringtone_not_set">Ringtone kunne ikke settes</string>
     <string name="playlist">spilleliste</string>
     <string name="seed_finished_torrents_wifi_only">Seed bare på Wifi</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Torrenten Overføringen vil starte nedlastingen automatisk når du kobler til et Wi-Fi-nettverk. (Kontroller nettverksinnstillingene vedrørende 3G/4G databruk)</string>
@@ -204,7 +203,6 @@
     <string name="storage_path">Lagring Sti</string>
     <string name="settings">Innstillinger</string>
     <string name="finishing">Ferdigbehandling</string>
-    <string name="set_as_wallpaper">Sett som bakgrunn</string>
     <string name="available">tilgjengelig</string>
     <string name="check_internet_connection">Sjekk Internett-tilkobling</string>
     <string name="azureus_manager_item_stopped">Stoppet</string>
@@ -258,7 +256,6 @@
     <string name="advertisement">annonse</string>
     <string name="pick_the_files_you_want_to_download_from_this_torrent">Plukk filene du ønsker å laste ned fra denne torrenten</string>
     <string name="minimize_frostwire">Minimer Frostwire</string>
-    <string name="failed_to_set_wallpaper">Kunne sette Bakgrunn</string>
     <string name="cancel_delete_menu_action">Stopp og Slett data</string>
     <string name="seeding_settings_explanation">BitTorrent-brukere på Internett vil være i stand til å laste ned filen biter av data til torrents frø.</string>
     <string name="torrent_transfer_aborted_on_mobile_data">Torrent overføringer vil ikke starte før du kobler til et Wi-Fi-nettverk. (Kontroller nettverksinnstillingene vedrørende 3G/4G databruk)</string>
@@ -352,7 +349,6 @@
     <string name="fullscreen">full skjerm</string>
     <string name="date">Dato</string>
     <string name="size">Størrelse</string>
-    <string name="your_android_wall_paper_will_change">Android-tapetet ditt vil endres om noen få sekunder</string>
     <string name="file_information">Filinformasjon</string>
     <string name="add_transfer">Legg til overføring</string>
     <string name="filter_ellipsis">Filtrer…</string>

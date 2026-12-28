@@ -21,7 +21,6 @@ package com.frostwire.android.gui.util;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.pm.PackageManager;
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
@@ -35,7 +34,6 @@ import com.frostwire.android.util.SystemUtils;
 import com.frostwire.util.Logger;
 import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Method;
 
 /**
  * Requests and checks one group of runtime permissions for an activity, chosen by the request code:
@@ -43,8 +41,7 @@ import java.lang.reflect.Method;
  * depends on the Android version: granular {@code READ_MEDIA_*} on 13+, {@code
  * READ_EXTERNAL_STORAGE} on 11+, read and write below) or {@code POST_NOTIFICATIONS}. The activity
  * is held weakly. As the result callback it starts follow-up work: fixing playlist ownership once
- * storage is granted, creating the music playback service once notifications are granted. It also
- * tracks the write-settings permission needed to set a ringtone.
+ * storage is granted, creating the music playback service once notifications are granted.
  *
  * @author gubatron
  * @author aldenml
@@ -60,11 +57,6 @@ public final class DangerousPermissionsChecker<
 
   /** Request code (11) of the {@code POST_NOTIFICATIONS} permission request. */
   public static final int POST_NOTIFICATIONS_PERMISSIONS_REQUEST_CODE = 0x000B; // 11
-
-  // HACK: just couldn't find another way, and this saved a lot of overcomplicated logic in the
-  // onActivityResult handling activities.
-  static long AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = -1;
-  static byte FILE_TYPE_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = -1;
 
   private final WeakReference<Activity> activityRef;
   private final int requestCode;
@@ -202,70 +194,6 @@ public final class DangerousPermissionsChecker<
           == PackageManager.PERMISSION_DENIED) {
         return true;
       }
-    }
-    return false;
-  }
-
-  /**
-   * Continues a ringtone change after the user returns from the system write-settings screen: if
-   * the permission is now granted and a pending audio id was recorded, sets the ringtone on the
-   * MISC handler thread. The pending audio id and file type are always cleared.
-   *
-   * @param handlerActivity the activity used to set the ringtone
-   * @return true if the ringtone task was posted, false if the permission is still missing or no
-   *     request was pending
-   */
-  public static boolean handleOnWriteSettingsActivityResult(Activity handlerActivity) {
-    boolean hasWriteSettings =
-        DangerousPermissionsChecker.hasPermissionToWriteSettings(handlerActivity);
-
-    if (!hasWriteSettings) {
-      LOG.warn("handleOnWriteSettingsActivityResult! had no permission to write settings");
-      AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = -1;
-      FILE_TYPE_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = -1;
-      return false;
-    }
-
-    if (AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK == -1) {
-      LOG.warn(
-          "handleOnWriteSettingsActivityResult! AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK not set");
-      return false;
-    }
-
-    // The task runs later, after the statics below are reset: hand it the values now.
-    final long audioId = AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK;
-    final byte fileType = FILE_TYPE_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK;
-    SystemUtils.postToHandler(
-        SystemUtils.HandlerThreadName.MISC,
-        () -> MusicUtils.setRingtone(handlerActivity, audioId, fileType));
-    AUDIO_ID_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = -1;
-    FILE_TYPE_FOR_WRITE_SETTINGS_RINGTONE_CALLBACK = -1;
-    return true;
-  }
-
-  /**
-   * Tells whether the app may write system settings ({@code Settings.System.canWrite}, called by
-   * reflection).
-   *
-   * @return true if allowed; false if not or if the call fails
-   */
-  public static boolean hasPermissionToWriteSettings(Context context) {
-    return DangerousPermissionsChecker.canWriteSettingsAPILevel24andUp(context);
-  }
-
-  private static boolean canWriteSettingsAPILevel24andUp(Context context) {
-    // TODO: See what's up with this reflection hack, this smell like a bug waiting to happen if
-    // it's not happening already
-    try {
-      final Class<?> SystemClass = android.provider.Settings.System.class;
-      final Method canWriteMethod = SystemClass.getMethod("canWrite", Context.class);
-      Object boolResult = canWriteMethod.invoke(null, context);
-      if (boolResult == null) {
-        return false;
-      }
-      return (boolean) boolResult;
-    } catch (Throwable t) {
-      LOG.error(t.getMessage(), t);
     }
     return false;
   }

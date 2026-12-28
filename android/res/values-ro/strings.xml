@@ -126,7 +126,6 @@
     <string name="open">Deschide</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">În conformitate cu setările Nu pot începe seed decât dacă sunteți pe Wi-Fi. Fișierul va fi gata pentru însămânțarea în mod automat atunci când ajunge înapoi la un Internet activat rețea Wi-Fi.</string>
     <string name="checking_ellipsis">Verificare&#8230;</string>
-    <string name="ringtone_not_set">Ton de apel nu a putut fi stabilită</string>
     <string name="playlist">lista de redare</string>
     <string name="seed_finished_torrents_wifi_only">Semințelor numai pe Wi-Fi</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Transferul torent va începe să se descarce în mod automat atunci când vă conectați la o rețea Wi-Fi. (Verificați setările rețelei în ceea ce privește utilizarea de date 3G/4G)</string>
@@ -178,7 +177,6 @@
     <string name="storage_path">Cale de stocare</string>
     <string name="settings">Setările</string>
     <string name="finishing">Finisare</string>
-    <string name="set_as_wallpaper">Seteaza ca imagine de fundal</string>
     <string name="available">disponibil</string>
     <string name="check_internet_connection">Verificați conexiunea la Internet</string>
     <string name="azureus_manager_item_stopped">Oprit</string>
@@ -231,7 +229,6 @@
     <string name="advertisement">publicitate</string>
     <string name="pick_the_files_you_want_to_download_from_this_torrent">Alege fișierele pe care doriți să îl descărcați de pe acest torrent</string>
     <string name="minimize_frostwire">Minimiza FrostWire</string>
-    <string name="failed_to_set_wallpaper">Nu s-a stabilit monitorului</string>
     <string name="cancel_delete_menu_action">Opriți-vă și ștergerea datelor</string>
     <string name="seeding_settings_explanation">Utilizatorii BitTorrent pe internet va fi capabil să descarce bucăți de fișiere de date sămânța ta torente.</string>
     <string name="torrent_transfer_aborted_on_mobile_data">Transferurile torrent nu va începe până când vă conectați la o rețea Wi-Fi. (Verificați setările rețelei în ceea ce privește utilizarea de date 3G/4G)</string>
@@ -351,7 +348,6 @@
     <string name="fullscreen">ecran complet</string>
     <string name="date">Data</string>
     <string name="size">Dimensiune</string>
-    <string name="your_android_wall_paper_will_change">Imaginea dvs. de fundal Android se va schimba în câteva secunde</string>
     <string name="file_information">Informații despre fișier</string>
     <string name="add_transfer">Adăugați transferul</string>
     <string name="filter_ellipsis">Filtrați…</string>

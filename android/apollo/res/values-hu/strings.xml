@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Átnevezés</string>
   <string name="context_menu_delete">Törlés</string>
     <string name="context_menu_remove_from_recent">Törlés az előzményekből</string>
-  <string name="context_menu_use_as_ringtone">Beállítás csengőhangként</string>
   <string name="context_menu_remove_from_playlist">Eltávolítás a lejátszási listából</string>
   <string name="accessibility_play">Lejátszás</string>
   <string name="accessibility_pause">Szünet</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Egy dal ismétlése</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> felvéve a kezdőképernyőre</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> nem lett felvéve a kezdőképernyőre</string>
-  <string name="set_as_ringtone">\"<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\" beállítva csengőhangként</string>
     <string name="now_listening_to">#MostHallgatom <xliff:g id="title">%1$s</xliff:g> ettől: <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Szám megosztása:</string>
     <string name="no_effects_for_you">Nem sikerült megnyitni a hangszínszabályzót.</string>

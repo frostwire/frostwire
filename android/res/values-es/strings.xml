@@ -54,8 +54,6 @@
     <string name="files">archivos</string>
     <string name="minimize_frostwire">Minimizar FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">¿Seguro que quieres volver a la pantalla de inicio?</string>
-    <string name="set_as_wallpaper">Poner como fondo de pantalla</string>
-    <string name="failed_to_set_wallpaper">No se pudo poner como fondo</string>
     <string name="unknown">Desconocido</string>
     <string name="name">Nombre</string>
     <string name="disabled">deshabilitado</string>
@@ -239,7 +237,6 @@
     <string name="transfers_context_menu_copy_magnet">Copiar Magnet</string>
     <string name="transfers_context_menu_copy_infohash">Copiar InfoHash</string>
     <string name="request_again">Intenta nuevamente</string>
-    <string name="ringtone_not_set">El Ringtone no pudo ser cambiado</string>
     <string name="protected_connection">Conexión Protegida</string>
     <string name="notify_frostwire_is_running_summary">Mostrar una notificación permanente de Android con el estado de las transferencias.</string>
     <string name="frostwire_is_running">FrostWire está corriendo</string>
@@ -361,7 +358,6 @@
     <string name="fullscreen">pantalla completa</string>
     <string name="date">Fecha</string>
     <string name="size">Tamaño</string>
-    <string name="your_android_wall_paper_will_change">El fondo de pantalla de Android cambiará en pocos segundos</string>
     <string name="file_information">Información del archivo</string>
     <string name="add_transfer">Añadir transferencia</string>
     <string name="filter_ellipsis">Filtra…</string>

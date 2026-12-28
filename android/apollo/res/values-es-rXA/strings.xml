@@ -67,7 +67,6 @@
     <string name="context_menu_rename_playlist">Renomar</string>
     <string name="context_menu_delete">Desaniciar</string>
     <string name="context_menu_remove_from_recent">Quitar de recientes</string>
-    <string name="context_menu_use_as_ringtone">Usar como tonu</string>
     <string name="context_menu_remove_from_playlist">Quitar de la llista</string>
     <string name="accessibility_play">Reproducir</string>
     <string name="accessibility_pause">Posar</string>
@@ -80,7 +79,6 @@
     <string name="accessibility_repeat_one">Repetir una</string>
     <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> amestada al escritoriu</string>
     <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> nun pudo amestase al escritoriu</string>
-    <string name="set_as_ringtone">\u00AB<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\u00BB afitóse como tonu de llamada</string>
     <string name="now_listening_to">#Sintiendo <xliff:g id="title">%1$s</xliff:g> de <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
     <string name="share_track_using">Compartir canción usando:</string>
     <string name="no_effects_for_you">L\'ecualizador nun pudo abrise.</string>

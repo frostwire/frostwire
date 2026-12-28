@@ -51,8 +51,6 @@
     <string name="files">ファイル</string>
     <string name="minimize_frostwire">FrostWireを最小化する</string>
     <string name="are_you_sure_you_wanna_leave">ホームに移動しますか？</string>
-    <string name="set_as_wallpaper">壁紙に設定する</string>
-    <string name="failed_to_set_wallpaper">壁紙の設定に失敗しました</string>
     <string name="unknown">未知</string>
     <string name="name">名前</string>
     <string name="disabled">無効</string>
@@ -78,7 +76,6 @@
     <string name="media_player_failed">メディアプレイヤーに失敗しました</string>
     <string name="use_tpb">ThePirateBay.orgを使用する</string>
     <string name="use_yify">Yifyを使用する</string>
-    <string name="ringtone_not_set">呼び出し音は設定されていません</string>
     <string name="search">検索</string>
     <string name="transfers">転送</string>
     <string name="yes_no_cancel_transfer_question">このダウンロードを中止してリストから削除しますか(データは一切削除されません)？</string>
@@ -354,7 +351,6 @@
     <string name="fullscreen">全画面表示</string>
     <string name="date">日付</string>
     <string name="size">サイズ</string>
-    <string name="your_android_wall_paper_will_change">あなたのAndroidの壁紙は数秒で変更されます</string>
     <string name="file_information">ファイル情報</string>
     <string name="add_transfer">転送を追加</string>
     <string name="filter_ellipsis">フィルタ…</string>

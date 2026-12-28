@@ -129,7 +129,6 @@
     <string name="open">Отворете</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Според настройките си, че не може да започне засяването, освен ако не сте на Wi-Fi. Файлът ще бъде готова за засяване автоматично, когато се върнем към интернет поддръжка за Wi-Fi мрежа.</string>
     <string name="checking_ellipsis">Проверка&#8230;</string>
-    <string name="ringtone_not_set">Мелодия не може да бъде установена</string>
     <string name="playlist">плейлист</string>
     <string name="seed_finished_torrents_wifi_only">Семе само на Wifi</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Трансферът на торент ще започне да се изтегля автоматично, когато се свържете към Wi-Fi мрежа. (Проверете настройките на мрежата по отношение на използването на данни 3G/4G)</string>
@@ -183,7 +182,6 @@
     <string name="storage_path">пътека за съхранение</string>
     <string name="settings">Настройки</string>
     <string name="finishing">Довършителни</string>
-    <string name="set_as_wallpaper">Задай като тапет</string>
     <string name="available">на разположение</string>
     <string name="check_internet_connection">Проверете интернет връзката</string>
     <string name="azureus_manager_item_stopped">Спряна</string>
@@ -237,7 +235,6 @@
     <string name="advertisement">реклама</string>
     <string name="pick_the_files_you_want_to_download_from_this_torrent">Изберете файловете, които искате да изтеглите от този торент</string>
     <string name="minimize_frostwire">Минимизиране FrostWire</string>
-    <string name="failed_to_set_wallpaper">Не може да се определи тапети</string>
     <string name="cancel_delete_menu_action">Спрете и изтриване на данни</string>
     <string name="seeding_settings_explanation">потребители на BitTorrent в интернет ще могат да свалят файлове парчета на данни ви торенти семена..</string>
     <string name="torrent_transfer_aborted_on_mobile_data">Торент трансфери няма да започнат, докато не се свържете към Wi-Fi мрежа. (Проверете настройките на мрежата по отношение на използването на данни 3G/4G)</string>
@@ -354,7 +351,6 @@
     <string name="size">размер</string>
     <string name="file_information">Информация за файла</string>
     <string name="add_transfer">Добавяне на трансфер</string>
-    <string name="your_android_wall_paper_will_change">Вашият тапет за Android ще се промени след няколко секунди</string>
     <string name="filter_ellipsis">Филтрирайте…</string>
     <string name="include">включите</string>
     <string name="exclude">изключите</string>

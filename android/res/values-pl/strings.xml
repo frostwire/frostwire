@@ -52,8 +52,6 @@
     <string name="files">pliki</string>
     <string name="minimize_frostwire">Minimalizuj FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Czy na pewno chcesz wrócić do ekranu głównego?</string>
-    <string name="set_as_wallpaper">Ustaw jako Tapetę</string>
-    <string name="failed_to_set_wallpaper">Nie udało się ustawić Tapety</string>
     <string name="unknown">nieznany</string>
     <string name="name">Nazwa</string>
     <string name="disabled">wyłączony</string>
@@ -221,7 +219,6 @@
     <string name="choose_email_app">Wybież Apkę Emailową…</string>
     <string name="remove_torrent_and_data">Usuń Torrent i Dane</string>
     <string name="love_frostwire">Lubisz FrostWire?</string>
-    <string name="ringtone_not_set">Dzwonek nie został zmieniony, nie wystarczające pozwolenia.</string>
     <string name="transfers_context_menu_copy_infohash_copied">Infohash skopiowany do schowka</string>
     <string name="transfers_context_menu_copy_infohash">Skopiuj InfoHash</string>
     <string name="why_we_need_storage_permissions">Dlaczego potrzebujemy uprawnienia pamięci.</string>
@@ -346,7 +343,6 @@
     <string name="fullscreen">pełny ekran</string>
     <string name="size">Rozmiar</string>
     <string name="date">Data</string>
-    <string name="your_android_wall_paper_will_change">Twoja tapeta telefonu zmieni się za kilka sekund</string>
     <string name="file_information">Informacje pliku</string>
     <string name="add_transfer">Dodaj transfer</string>
     <string name="filter_ellipsis">Filtruj…</string>

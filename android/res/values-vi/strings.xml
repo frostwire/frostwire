@@ -52,8 +52,6 @@
     <string name="files">những tập tin</string>
     <string name="minimize_frostwire">Thu nhỏ FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Bạn có chắc chắn muốn trở lại màn hình chính?</string>
-    <string name="set_as_wallpaper">Đặt làm hình nền</string>
-    <string name="failed_to_set_wallpaper">Thất bại khi thiết lập hình nền</string>
     <string name="unknown">Không rõ</string>
     <string name="name">Tên</string>
     <string name="disabled">vô hiệu hóa</string>
@@ -189,7 +187,6 @@
     <string name="scanning">Hoàn thiện - Quét</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Theo các thiết lập của bạn, tôi không thể bắt đầu gieo hạt, trừ khi bạn đang trên Wi-Fi. Các tập tin sẽ được sẵn sàng để gieo hạt tự động khi bạn trở lại với một internet kích hoạt mạng Wi-Fi.</string>
     <string name="checking_ellipsis">Kiểm tra&#8230;</string>
-    <string name="ringtone_not_set">Nhạc chuông không thể được thiết lập</string>
     <string name="playlist">playlist</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Việc chuyển giao torrent sẽ bắt đầu tải về tự động khi bạn kết nối với một mạng Wi-Fi. (Kiểm tra Network Settings của bạn liên quan đến việc sử dụng dữ liệu 3G/4G)</string>
     <string name="error_wrong_md5_hash">Lỗi: sai MD5 băm</string>
@@ -353,7 +350,6 @@
     <string name="data_saving_kill_http_warning_title">Cảnh báo: Http chuyển in progress</string>
     <string name="fullscreen">toàn màn hình</string>
     <string name="date">ngày</string>
-    <string name="your_android_wall_paper_will_change">Hình nền Android của bạn sẽ thay đổi trong vài giây</string>
     <string name="file_information">Thông tin về tệp</string>
     <string name="add_transfer">Thêm chuyển khoản</string>
     <string name="filter_ellipsis">Bộ lọc…</string>

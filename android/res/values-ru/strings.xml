@@ -154,8 +154,6 @@
     <string name="or_enter_url">или введите URL</string>
     <string name="minimize_frostwire">Свернуть FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Вы уверены, что хотите вернуться к экрану заставки?</string>
-    <string name="set_as_wallpaper">Установить в качестве обоев</string>
-    <string name="failed_to_set_wallpaper">Не удалось установить в качестве обоев</string>
     <string name="unknown">Неизвестный</string>
     <string name="name">Название</string>
     <string name="disabled">отключено</string>
@@ -319,7 +317,6 @@
     <string name="send_feedback">Оставить отзыв</string>
     <string name="choose_email_app">Выберите приложение эл.почты…</string>
     <string name="remove_torrent_and_data">Удалить торрент и данные</string>
-    <string name="ringtone_not_set">Рингтон не может быть установлен</string>
     <string name="wifi_seeding_has_been_turned_off">Wi-Fi недоступен, раздача была прекращена</string>
     <string name="transfers_context_menu_copy_infohash_copied">ИнфоХеш скопирован в буфер обмена</string>
     <string name="transfers_context_menu_copy_magnet_copied">Магнет-ссылка скопирована в буфер обмена</string>
@@ -455,7 +452,6 @@
     <string name="fullscreen">полноэкранный</string>
     <string name="date">дата</string>
     <string name="size">Размер</string>
-    <string name="your_android_wall_paper_will_change">Ваши обои для Android будут изменены за несколько секунд</string>
     <string name="file_information">Информация о файле</string>
     <string name="add_transfer">Добавить перевод</string>
     <string name="filter_ellipsis">фильтровать…</string>

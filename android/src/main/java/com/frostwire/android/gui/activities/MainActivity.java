@@ -560,13 +560,6 @@ public class MainActivity extends AbstractActivity
     SoftwareUpdater.getInstance().checkForUpdate(this);
   }
 
-  @Override
-  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-    if (!DangerousPermissionsChecker.handleOnWriteSettingsActivityResult(this)) {
-      super.onActivityResult(requestCode, resultCode, data);
-    }
-  }
-
   private void checkLastSeenVersionBuild() {
     final ConfigurationManager CM = ConfigurationManager.instance();
     final String lastSeenVersionBuild =

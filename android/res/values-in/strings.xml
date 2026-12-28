@@ -51,8 +51,6 @@
     <string name="files">arsip-arsip</string>
     <string name="minimize_frostwire">Memperkecil FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Apakah Anda yakin kembali ke tampilan beranda?</string>
-    <string name="set_as_wallpaper">Atur sebagai Wallpaper</string>
-    <string name="failed_to_set_wallpaper">Gagal mengatur Wallpaper</string>
     <string name="unknown">Tidak diketahui</string>
     <string name="name">Nama</string>
     <string name="disabled">dinon-aktifkan</string>
@@ -187,7 +185,6 @@
     <string name="scanning">Menyelesaikan - Memindai</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Sesuai dengan pengaturan saya tidak bisa memulai penyemaian kecuali Anda berada di Wi-Fi. File akan siap untuk penyemaian secara otomatis ketika Anda kembali ke internet diaktifkan jaringan Wi-Fi.</string>
     <string name="checking_ellipsis">Memeriksa&#8230;</string>
-    <string name="ringtone_not_set">Nada dering tidak bisa diatur</string>
     <string name="playlist">daftar main</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Transfer torrent akan mulai men-download secara otomatis ketika Anda menghubungkan ke jaringan Wi-Fi. (Periksa Pengaturan Jaringan Anda mengenai penggunaan data 3G/4G)</string>
     <string name="error_wrong_md5_hash">Kesalahan: Salah MD5 hash</string>
@@ -354,7 +351,6 @@
     <string name="date">tanggal</string>
     <string name="size">Ukuran</string>
     <string name="file_information">Informasi file</string>
-    <string name="your_android_wall_paper_will_change">Wallpaper Android Anda akan berubah dalam beberapa detik</string>
     <string name="filter_ellipsis">Menyaring…</string>
     <string name="include">Sertakan</string>
     <string name="exclude">Mengecualikan</string>

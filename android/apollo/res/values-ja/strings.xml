@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">名前の変更</string>
   <string name="context_menu_delete">削除</string>
     <string name="context_menu_remove_from_recent">履歴から削除</string>
-  <string name="context_menu_use_as_ringtone">着信音として使用</string>
   <string name="context_menu_remove_from_playlist">プレイリストから削除</string>
   <string name="accessibility_play">再生</string>
   <string name="accessibility_pause">一時停止</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">1曲リピート</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g>をホーム画面に追加しました</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g>をホーム画面に追加できませんでした</string>
-  <string name="set_as_ringtone">｢<xliff:g id="name" example="Alarm Bell">%s</xliff:g>｣を着信音として設定しました</string>
     <string name="now_listening_to">#NowPlaying <xliff:g id="title">%1$s</xliff:g> by <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">トラックを共有する方法:</string>
     <string name="no_effects_for_you">イコライザーを開けませんでした。</string>

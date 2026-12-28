@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Berrizendatu</string>
   <string name="context_menu_delete">Ezabatu</string>
     <string name="context_menu_remove_from_recent">Berrikietatik kendu</string>
-  <string name="context_menu_use_as_ringtone">Dei doinu bezala erabili</string>
   <string name="context_menu_remove_from_playlist">Zerrendatik kendu</string>
   <string name="accessibility_play">Erreproduzitu</string>
   <string name="accessibility_pause">Pausatu</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Bat errepikatu</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> mahaigainera gehituta</string>
   <string name="could_not_be_pinned_to_home_screen">Ezin izan da <xliff:g id="name">%s</xliff:g> mahaigainera gehitu</string>
-  <string name="set_as_ringtone">\u00AB<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\u00BB dei doinu bezala ezarrita</string>
     <string name="now_listening_to"><xliff:g id="title">%1$s</xliff:g> de <xliff:g id="artist">%2$s</xliff:g> #Entzuten #FrostWire</string>
   <string name="share_track_using">Abestia honela elkarbanatu:</string>
     <string name="no_effects_for_you">Ezin izan da ekualizadorea ireki.</string>

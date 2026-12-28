@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Hernoem</string>
   <string name="context_menu_delete">Verwyder</string>
     <string name="context_menu_remove_from_recent">Verwyder van onlangse lys</string>
-  <string name="context_menu_use_as_ringtone">Gebruik as luitoon</string>
   <string name="context_menu_remove_from_playlist">Verwyder van speellys</string>
   <string name="accessibility_play">Speel</string>
   <string name="accessibility_pause">Pouseer</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Herhaal eenkeer</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> vasgepen op tuisskerm</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> kon nie vasgepen word op tuisskerm nie</string>
-  <string name="set_as_ringtone">\"<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\" gestel as luitoon</string>
     <string name="now_listening_to">#Speel nou <xliff:g id="title">%1$s</xliff:g> deur <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Deel liedtjie d.m.v.:</string>
     <string name="no_effects_for_you">Die equalizer kon nie oopgemaak word nie.</string>

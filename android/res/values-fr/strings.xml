@@ -51,8 +51,6 @@
     <string name="files">fichiers</string>
     <string name="minimize_frostwire">Réduire FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Êtes-vous sûr de vouloir retourner sur l\'écran d\'accueil?</string>
-    <string name="set_as_wallpaper">Définir comme fond d\'écran</string>
-    <string name="failed_to_set_wallpaper">Echec de configuration fond d\'écran</string>
     <string name="unknown">Inconnu</string>
     <string name="name">Nom</string>
     <string name="disabled">désactiver</string>
@@ -222,7 +220,6 @@
     <string name="scanning">Finition - Scanning</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Selon vos paramètres, je ne peux pas commencer le seeding, sauf si vous êtes sur une connexion Wi-Fi. Le fichier sera prêt pour l\'ensemencement automatiquement lorsque vous revenez à un internet activé réseau Wi-Fi.</string>
     <string name="checking_ellipsis">Vérification&#8230;</string>
-    <string name="ringtone_not_set">Sonnerie n\'a pas pu être réglée</string>
     <string name="error_wrong_md5_hash">Erreur: erroné hachage MD5</string>
     <string name="error_wrong_signature">Erreur: signature erroné</string>
     <string name="error_no_space_left_on_device">Erreur: Pas d\'espace laissé pour enregistrer le fichier</string>
@@ -359,7 +356,6 @@
     <string name="size">Taille</string>
     <string name="file_information">Informations sur le fichier</string>
     <string name="add_transfer">Ajouter un transfert</string>
-    <string name="your_android_wall_paper_will_change">Votre fond d\'écran Android changera en quelques secondes</string>
     <string name="filter_ellipsis">Filtre…</string>
     <string name="include">Inclure</string>
     <string name="exclude">Exclure</string>

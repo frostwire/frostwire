@@ -56,7 +56,6 @@
     <string name="sort_order_entry_date_added">Datum hinzugefügt</string>
   <string name="delete_dialog_title">Läschen <xliff:g id="item" example="album">%s</xliff:g>?</string>
   <string name="menu_equalizer">Ausgläich</string>
-    <string name="context_menu_use_as_ringtone">Benotzt als Klingelton</string>
   <string name="remove_from_favorites">Fuert aus Favoritten</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> op Ärer Heemechtsplaz gestréckt</string>
   <string name="empty_recent">Lidder déi Dir héieren hutt wäert et hei weisen. Probéiert eng Musek ze spillen.</string>
@@ -78,7 +77,6 @@
   <string name="empty_music">Nach keng Songs. Versucht e puer Inhalt ze lueden</string>
   <string name="context_menu_remove_from_playlist">Aus vun der Lëscht vun de Songs ze spillen</string>
   <string name="menu_grid">Grid</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' als Klingong</string>
   <string name="are_you_sure_delete_files_text">Sidd Dir sécher datt Dir déi gewielte Fichier vu Ärem Apparat unzehuelen?</string>
   <string name="menu_shuffle">All kuscheleg</string>
     <string name="menu_clear_queue">Klore Sequenz</string>

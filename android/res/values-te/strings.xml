@@ -184,7 +184,6 @@
     <string name="open">ఓపెన్</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">మీ సెట్టింగుల ప్రకారం మీరు Wi-Fi లో ఉండకపోతే నేను నాటడం ప్రారంభించలేను. మీరు ఇంటర్నెట్ ఎనేబుల్ చేయబడిన Wi-Fi నెట్వర్క్కు తిరిగి వచ్చినప్పుడు స్వయంచాలకంగా సీడింగ్ కోసం ఫైల్ సిద్ధంగా ఉంటుంది.</string>
     <string name="checking_ellipsis">తనిఖీ చేస్తోంది&#8230;</string>
-    <string name="ringtone_not_set">రింగ్టోన్ సెట్ చేయబడలేదు</string>
     <string name="playlist">ప్లేజాబితా</string>
     <string name="seed_finished_torrents_wifi_only">Wi-Fi లో మాత్రమే సీడ్ చేయండి</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">మీరు Wi-Fi నెట్వర్క్కు కనెక్ట్ చేసినప్పుడు స్వయంచాలకంగా డౌన్లోడ్ చేయడాన్ని Torrent బదిలీ చేస్తుంది. (3G / 4G డేటా వినియోగానికి సంబంధించి మీ నెట్వర్క్ సెట్టింగ్లను తనిఖీ చేయండి)</string>
@@ -195,7 +194,6 @@
     <string name="general_settings">జనరల్</string>
     <string name="wifi_networks_only">Wi-Fi నెట్వర్క్లు మాత్రమే</string>
     <string name="error_no_space_left_on_device">లోపం: ఫైల్ను సేవ్ చేయడానికి ఖాళీ లేదు</string>
-    <string name="failed_to_set_wallpaper">వాల్పేపర్ను సెట్ చేయడం విఫలమైంది</string>
     <string name="are_you_sure_delete_playlist">మీరు ఖచ్చితంగా %s ప్లేజాబితాని తొలగించాలనుకుంటున్నారా</string>
     <string name="storage_picker_treeuri_null">నిల్వ మార్గం ఎంచుకోబడలేదు</string>
     <string name="use_soundcloud">Soundcloud.com ఉపయోగించండి</string>
@@ -253,7 +251,6 @@
     <string name="enable_seeding">నాటడం ప్రారంభించు</string>
     <string name="data_saving_turn_off_transfers">Wi-fi అందుబాటులో లేదు, అన్ని బదిలీలు నిలిపివేయబడ్డాయి</string>
     <string name="finishing">పూర్తి</string>
-    <string name="set_as_wallpaper">వాల్పేపర్గా సెట్ చేయండి</string>
     <string name="available">అందుబాటులో</string>
     <string name="check_internet_connection">ఇంటర్నెట్ కనెక్షన్ను తనిఖీ చేయండి</string>
     <string name="azureus_manager_item_stopped">ఆగిపోయింది</string>
@@ -318,7 +315,6 @@
     <string name="cancel_delete_menu_action">ఆపు మరియు డేటా తొలగించు</string>
     <string name="torrent_transfer_aborted_on_mobile_data">మీరు Wi-Fi నెట్వర్క్కు కనెక్ట్ చేసే వరకు టోరెంట్ బదిలీలు ప్రారంభం కావు. (3G/4G డేటా వినియోగానికి సంబంధించి మీ నెట్వర్క్ సెట్టింగ్లను తనిఖీ చేయండి)</string>
     <string name="distraction_free_search_results">డిస్ట్రాక్షన్ ఫ్రీ సెర్చ్ (బీటా)</string>
-    <string name="your_android_wall_paper_will_change">మీ Android వాల్పేపర్ కొద్ది సెకన్లలో మారుతుంది</string>
     <string name="automatic_renewal">స్వయంచాలక పునరుద్ధరణ</string>
     <string name="sources_channels">సోర్సెస్ / ఛానెల్లు</string>
     <string name="remove_tracker">ట్రాకర్ను తీసివేయండి</string>

@@ -66,7 +66,6 @@
   <string name="context_menu_rename_playlist">Redenumire</string>
   <string name="context_menu_delete">Șterge</string>
     <string name="context_menu_remove_from_recent">Elimină din recente</string>
-  <string name="context_menu_use_as_ringtone">Folosește ca ton de apel</string>
   <string name="context_menu_remove_from_playlist">Elimină din lista de redare</string>
   <string name="accessibility_play">Redare</string>
   <string name="accessibility_pause">Pauză</string>
@@ -79,7 +78,6 @@
   <string name="accessibility_repeat_one">Repetă una</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> fixată în ecranul dvs acasă</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> nu s-a putut fixa în ecranul dvs acasă</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' setare ca ton de apel</string>
     <string name="now_listening_to">#AcumAsculți <xliff:g id="title">%1$s</xliff:g> de <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Distribuie melodia folosind:</string>
     <string name="no_effects_for_you">Egalizatorul nu a putut fi deschis.</string>

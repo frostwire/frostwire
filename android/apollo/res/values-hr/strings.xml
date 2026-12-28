@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Preimenuj</string>
   <string name="context_menu_delete">Obriši</string>
     <string name="context_menu_remove_from_recent">Izbriši iz nedavnih</string>
-  <string name="context_menu_use_as_ringtone">Koristi kao melodiju zvona</string>
   <string name="context_menu_remove_from_playlist">Obriši iz playliste</string>
   <string name="accessibility_play">Sviraj</string>
   <string name="accessibility_pause">Pauziraj</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Ponovi jedan</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> pribodeno na vaš home screen</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> ne može biti pribodeno na vaš home screen</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' postavi kao melodiju zvona</string>
     <string name="now_listening_to">#Izvođenje <xliff:g id="title">%1$s</xliff:g> by <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Dijeli pjesmu preko:</string>
     <string name="no_effects_for_you">Ekvalizer se ne može otvoriti.</string>

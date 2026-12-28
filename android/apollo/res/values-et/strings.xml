@@ -67,7 +67,6 @@
     <string name="context_menu_rename_playlist">Nimeta ümber</string>
     <string name="context_menu_delete">Kustuta</string>
     <string name="context_menu_remove_from_recent">Eemalda hiljutistest</string>
-    <string name="context_menu_use_as_ringtone">Kasuta telefoni helinana</string>
     <string name="context_menu_remove_from_playlist">Eemalda esitusloendist</string>
     <string name="accessibility_play">Esita</string>
     <string name="accessibility_pause">Paus</string>
@@ -80,7 +79,6 @@
     <string name="accessibility_repeat_one">Korda ühte</string>
     <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> on kinnitatud avakuvale</string>
     <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> ei saa kinnitada avakuvale</string>
-    <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' kasuta telefoni helinana</string>
     <string name="now_listening_to">#PraeguEsitusel <xliff:g id="artist">%2$s</xliff:g> - <xliff:g id="title">%1$s</xliff:g> #FrostWire</string>
     <string name="share_track_using">Jaga lugu, kasutades:</string>
     <string name="no_effects_for_you">Ekvalaiserit ei saanud avada.</string>

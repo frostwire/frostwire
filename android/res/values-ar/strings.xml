@@ -49,8 +49,6 @@
     <string name="files">ملفات</string>
     <string name="minimize_frostwire">تصغير فروست واير</string>
     <string name="are_you_sure_you_wanna_leave">هل أنت متأكد من رغبتك في العودة إلى الشاشة الرئيسية؟</string>
-    <string name="set_as_wallpaper">وضعها كخلفية</string>
-    <string name="failed_to_set_wallpaper">فشل في وضع الخلفية</string>
     <string name="unknown">غير معروف</string>
     <string name="name">الاسم</string>
     <string name="disabled">معطل</string>
@@ -195,7 +193,6 @@
     <string name="scanning">التشطيب - المسح الضوئي</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">وفقا للإعدادات الخاصة بك وأنا لا يمكن أن تبدأ البذر إلا إذا كنت على خدمة الواي فاي. سوف يكون الملف جاهزا لبذر تلقائيا عند العودة إلى الإنترنت تمكين شبكة واي فاي.</string>
     <string name="checking_ellipsis">تدقيق&#8230;</string>
-    <string name="ringtone_not_set">تعذر تعيين نغمة</string>
     <string name="playlist">قائمة التشغيل</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">سيبدأ نقل سيل تحميل تلقائيا عند الاتصال بشبكة واي فاي. (التحقق من إعدادات الشبكة بشأن استخدام بيانات الجيل الثالث 3G / 4G)</string>
     <string name="error_wrong_md5_hash">الخطأ: خطأ تجزئة MD5</string>
@@ -350,7 +347,6 @@
     <string name="data_saving_kill_http_warning_title">تحذير: المتشعب نقل في التقدم</string>
     <string name="date">تاريخ</string>
     <string name="size">حجم</string>
-    <string name="your_android_wall_paper_will_change">سوف خلفية الروبوت الخاص بك تتغير في بضع ثوان</string>
     <string name="file_information">معلومات الملف</string>
     <string name="add_transfer">إضافة نقل</string>
     <string name="filter_ellipsis">الفلتر…</string>

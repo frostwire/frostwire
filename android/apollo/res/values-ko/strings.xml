@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">이름 바꾸기</string>
   <string name="context_menu_delete">삭제</string>
     <string name="context_menu_remove_from_recent">최근 목록에서 제거</string>
-  <string name="context_menu_use_as_ringtone">벨소리로 지정</string>
   <string name="context_menu_remove_from_playlist">재생목록에서 제거</string>
   <string name="accessibility_play">재생</string>
   <string name="accessibility_pause">일시 정지</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">한 곡 반복</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g>을(를) 홈 화면에 추가했습니다</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g>을(를) 홈 화면에 추가하지 못했습니다</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\'을(를) 벨소리로 지정했습니다</string>
     <string name="now_listening_to">#NowPlaying <xliff:g id="title">%1$s</xliff:g> by <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">이 트랙을 공유:</string>
     <string name="no_effects_for_you">이퀄라이저를 열 수 없습니다.</string>

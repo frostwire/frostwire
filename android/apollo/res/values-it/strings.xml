@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Rinomina</string>
   <string name="context_menu_delete">Elimina</string>
     <string name="context_menu_remove_from_recent">Rimuovi dai recenti</string>
-  <string name="context_menu_use_as_ringtone">Usa come suoneria</string>
   <string name="context_menu_remove_from_playlist">Rimuovi dalla playlist</string>
   <string name="accessibility_play">Riproduci</string>
   <string name="accessibility_pause">Pausa</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Ripeti singolo</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> aggiunto alla schermata home</string>
   <string name="could_not_be_pinned_to_home_screen">impossibile aggiungere alla schermata home <xliff:g id="name">%s</xliff:g></string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' impostata come suoneria</string>
     <string name="now_listening_to">#Ascoltando <xliff:g id="title">%1$s</xliff:g> di <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Condividi canzone:</string>
     <string name="no_effects_for_you">L\'equalizzatore non può essere aperto.</string>

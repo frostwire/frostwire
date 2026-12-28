@@ -51,8 +51,6 @@
     <string name="files">soubory</string>
     <string name="minimize_frostwire">Minimalizovat FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Jste si jisti, že chcete vrátit na úvodní obrazovku?</string>
-    <string name="set_as_wallpaper">Nastavit jako Tapetu</string>
-    <string name="failed_to_set_wallpaper">Nepodařilo se nastavit Tapety</string>
     <string name="unknown">Neznámý</string>
     <string name="name">Název</string>
     <string name="disabled">vypnuté</string>
@@ -188,7 +186,6 @@
     <string name="scanning">Povrchová úprava - Skenování</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">V závislosti na nastavení Nemohu zahájit setí, pokud jste na Wi-Fi. Soubor bude připravena k setí automaticky, když se vrátíš k internetu povoleno síť Wi-Fi.</string>
     <string name="checking_ellipsis">Kontrola&#8230;</string>
-    <string name="ringtone_not_set">Vyzvánění nelze nastavit</string>
     <string name="playlist">playlist</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Převod torrent začne automaticky stahovat při připojení k síti Wi-Fi. (Zkontrolujte nastavení sítě týkající se využití dat 3G/4G)</string>
     <string name="error_wrong_md5_hash">Chyba: Chybný MD5 hash</string>
@@ -353,7 +350,6 @@
     <string name="fullscreen">celá obrazovka</string>
     <string name="date">Datum</string>
     <string name="size">velikost</string>
-    <string name="your_android_wall_paper_will_change">Tapeta Android se změní během několika sekund</string>
     <string name="file_information">Informace o souboru</string>
     <string name="add_transfer">Přidat přenos</string>
     <string name="filter_ellipsis">Filtr…</string>

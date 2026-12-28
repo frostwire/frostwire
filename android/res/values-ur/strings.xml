@@ -149,7 +149,6 @@
     <string name="open">کھولیں</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">آپ کی ترتیبات کے مطابق میں بوائ شروع نہیں کر سکتا جب تک کہ آپ کو وائی فائی پر ہیں. جب آپ کو وائی فائی نیٹ ورک چالو حالت میں ایک انٹرنیٹ کو واپس مل فائل خود کار طریقے کی بوائ کے لئے تیار ہو جائے گا.</string>
     <string name="checking_ellipsis">پڑتال کر رہا ہے&#8230;</string>
-    <string name="ringtone_not_set">رنگ ٹون طے نہیں ہوسکی</string>
     <string name="playlist">پلے لسٹ</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">سیلاب کی منتقلی خود کار طریقے سے ڈاؤن لوڈ کی آپ کو ایک وائی فائی نیٹ ورک سے منسلک ہے جب شروع ہو جائے گا. (3G/4G ڈیٹا کے استعمال کے سلسلے میں آپ کے نیٹ ورک کی ترتیبات چیک کریں)</string>
     <string name="unknown">نامعلوم</string>
@@ -196,7 +195,6 @@
     <string name="storage_path">ذخیرہ راہ</string>
     <string name="settings">ترتیبات</string>
     <string name="finishing">ختم</string>
-    <string name="set_as_wallpaper">وال پیپر کے طور پر مقرر</string>
     <string name="available">دستیاب</string>
     <string name="check_internet_connection">انٹرنیٹ کنکشن چیک کریں</string>
     <string name="use_yify">استعمال Yify</string>
@@ -246,7 +244,6 @@
     <string name="advertisement">اشتہار</string>
     <string name="pick_the_files_you_want_to_download_from_this_torrent">فائلوں اٹھاو آپ کو اس سیلاب سے ڈاؤن لوڈ کرنا چاہتے ہیں</string>
     <string name="minimize_frostwire">FrostWire کو کم سے کم</string>
-    <string name="failed_to_set_wallpaper">وال پیپر سیٹ کرنے میں ناکام ہوگیا</string>
     <string name="cancel_delete_menu_action">بند کرو اور ڈیٹا حذف</string>
     <string name="seeding_settings_explanation">انٹرنیٹ پر BitTorrent کے صارفین کا ڈیٹا آپ بارشیں بیج کی فائل کو حصوں کو ڈاؤن لوڈ کرنے کے قابل ہو جائے گا.</string>
     <string name="torrent_transfer_aborted_on_mobile_data">آپ ایک وائی فائی نیٹ ورک سے منسلک ہے جب تک اوپر کی منتقلی شروع نہیں کرے گا. (3G / 4G ڈیٹا کے استعمال کے سلسلے میں آپ کے نیٹ ورک کی ترتیبات چیک کریں)</string>
@@ -351,7 +348,6 @@
     <string name="data_saving_kill_http_warning_title">Wانتباہ: پیش رفت میں HTTP ٹرانسفر</string>
     <string name="fullscreen">مکمل اسکرین یا بڑی اسکرین</string>
     <string name="date">تاریخ</string>
-    <string name="your_android_wall_paper_will_change">آپ لوڈ، اتارنا Android وال پیپر چند لمحوں میں بدل جائے گی</string>
     <string name="file_information">فائل کی معلومات</string>
     <string name="add_transfer">منتقلی کے لئے شامل کریں</string>
     <string name="filter_ellipsis">فلٹر…</string>

@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Μετονομασία</string>
   <string name="context_menu_delete">Διαγραφή</string>
     <string name="context_menu_remove_from_recent">Αφαίρεση από πρόσφατα</string>
-  <string name="context_menu_use_as_ringtone">Χρήση ως ήχος κλήσης</string>
   <string name="context_menu_remove_from_playlist">Αφαίρεση από τη λίστα</string>
   <string name="accessibility_play">Αναπαραγωγή</string>
   <string name="accessibility_pause">Παύση</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Επανάληψη ενός</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> καρφιτσώθηκε στην αρχική οθόνη σας</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> δεν μπορεί να καρφιτσωθεί στην αρχική οθόνη σας</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' ορίστηκε ως ήχος κλήσης</string>
     <string name="now_listening_to">#NowPlaying <xliff:g id="title">%1$s</xliff:g> by <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Κοινή χρήση κομματιού με τη χρήση:</string>
     <string name="no_effects_for_you">Δεν ήταν δυνατό το άνοιγμα του ισοσταθμιστή.</string>

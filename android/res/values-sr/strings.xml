@@ -57,8 +57,6 @@
     <string name="files">фајлови</string>
     <string name="minimize_frostwire">минимизира FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Да ли сте сигурни да желите да се вратите на почетни екран?</string>
-    <string name="set_as_wallpaper">Поставите као позадину</string>
-    <string name="failed_to_set_wallpaper">Фаилед то сет Валлпапер</string>
     <string name="unknown">Непознат</string>
     <string name="name">име</string>
     <string name="disabled">онемогућен</string>
@@ -87,7 +85,6 @@
     <string name="media_player_failed">Медиа плаиер фаилед</string>
     <string name="use_tpb">Користе TPB</string>
     <string name="use_yify">Користе Yify</string>
-    <string name="ringtone_not_set">Рингтоне Није могуће поставити</string>
     <string name="search">Претраживање</string>
     <string name="transfers">Трансфери</string>
     <string name="yes_no_cancel_transfer_question">Да ли сте сигурни да желите да зауставите и уклоните ову ставку за преузимање са листе (нема података ће бити избрисани)?</string>
@@ -355,7 +352,6 @@
     <string name="fullscreen">цео екран</string>
     <string name="date">датум</string>
     <string name="size">Величина</string>
-    <string name="your_android_wall_paper_will_change">Андроид тапета ће се променити за неколико секунди</string>
     <string name="file_information">File информатион</string>
     <string name="add_transfer">Додај трансфер</string>
     <string name="filter_ellipsis">Филтер…</string>

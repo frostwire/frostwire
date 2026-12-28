@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Přejmenovat</string>
   <string name="context_menu_delete">Smazat</string>
     <string name="context_menu_remove_from_recent">Odstranit z nedávných</string>
-  <string name="context_menu_use_as_ringtone">Použít jako zvuk vyzvánění</string>
   <string name="context_menu_remove_from_playlist">Odstranit ze seznamu skladeb</string>
   <string name="accessibility_play">Přehrávat</string>
   <string name="accessibility_pause">Pozastavit</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Opakovat jednu</string>
   <string name="pinned_to_home_screen">\u201a<xliff:g id="name">%s</xliff:g>\u2018 přidána na plochu</string>
   <string name="could_not_be_pinned_to_home_screen">\u201a<xliff:g id="name">%s</xliff:g>\u2018 nelze přidat na plochu</string>
-  <string name="set_as_ringtone">\u201a<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\u2018 nastaven jako vyzvánění</string>
     <string name="now_listening_to">#Přehrávání \u201a<xliff:g id="title">%1$s</xliff:g>\u2018 / \u201a<xliff:g id="artist">%2$s</xliff:g>\u2018 #FrostWire</string>
   <string name="share_track_using">Sdílet skladbu pomocí:</string>
     <string name="no_effects_for_you">Nelze otevřít ekvalizér.</string>

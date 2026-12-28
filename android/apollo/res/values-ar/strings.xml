@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">إعادة تسمية</string>
   <string name="context_menu_delete">حذف</string>
     <string name="context_menu_remove_from_recent">إزالة من الأخيرة</string>
-  <string name="context_menu_use_as_ringtone">استخدام كنغمة رنين</string>
   <string name="context_menu_remove_from_playlist">إزالة من قائمة التشغيل</string>
   <string name="accessibility_play">تشغيل</string>
   <string name="accessibility_pause">توقف</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">كرّر مره</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> مثبت على الشاشة الرئيسية</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> لا يمكن أن تكون معلقة للشاشة الرئيسية</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' تعيين كنغمة رنين</string>
     <string name="now_listening_to">#تشغيل جديد <xliff:g id="title">%1$s</xliff:g> بي <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">مشاركة المسار ااستخدام:</string>
     <string name="no_effects_for_you">المساوي لم يستطع الفتح.</string>

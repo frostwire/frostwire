@@ -75,8 +75,6 @@
     <string name="files">files</string>
     <string name="minimize_frostwire">Minimize FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Are you sure you want to go back to the home screen?</string>
-    <string name="set_as_wallpaper">Set as Wallpaper</string>
-    <string name="failed_to_set_wallpaper">Failed to set Wallpaper</string>
     <string name="unknown">Unknown</string>
     <string name="name">Name</string>
     <string name="disabled">disabled</string>
@@ -115,7 +113,6 @@
     <string name="use_yts">Use YTS</string>
     <string name="use_linuxtracker">Use LinuxTracker</string>
     <string name="use_magnet_summary">Magnet based, works only on Wi-Fi</string>
-    <string name="ringtone_not_set">Ringtone could not be set</string>
     <string name="search">Search</string>
     <string name="transfers">Transfers</string>
     <string name="dummy_title" translatable="false">[Title]</string>
@@ -564,7 +561,6 @@
     <string name="fullscreen">fullscreen</string>
     <string name="size">Size</string>
     <string name="date">Date</string>
-    <string name="your_android_wall_paper_will_change">Your Android wallpaper will change in a few seconds</string>
     <string name="file_information">File information</string>
     <string name="filter_ellipsis">Filter…</string>
     <string name="filter">Filter</string>

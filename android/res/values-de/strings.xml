@@ -52,8 +52,6 @@
     <string name="files">Dateien</string>
     <string name="minimize_frostwire">FrostWire minimieren</string>
     <string name="are_you_sure_you_wanna_leave">Bist du sicher, dass du zurück zum Startbildschirm willst?</string>
-    <string name="set_as_wallpaper">Als Hintergrundbild einstellen</string>
-    <string name="failed_to_set_wallpaper">Hintergrund-Einstellung ist fehlgeschlagen</string>
     <string name="unknown">Unbekannt</string>
     <string name="name">Name</string>
     <string name="disabled">Deaktiviert</string>
@@ -198,7 +196,6 @@
     <string name="scanning">Abschluss – Scan läuft</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Je nach Ihren Einstellungen kann ich nicht Impfen beginnen, wenn Sie auf Wi-Fi sind. Die Datei wird für Aussaat automatisch bereit sein, wenn Sie zu einem Internet-fähigen Wi-Fi-Netzwerk zurück.</string>
     <string name="checking_ellipsis">Überprüfung&#8230;</string>
-    <string name="ringtone_not_set">Klingelton konnte nicht festgelegt werden</string>
     <string name="playlist">Wiedergabeliste</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Die Torrent-Übertragung wird das Herunterladen startet automatisch, wenn Sie mit einem Wi-Fi-Netzwerk zu verbinden. (Überprüfen Sie Ihre Netzwerkeinstellungen über 3G/4G-Datennutzung)</string>
     <string name="error_wrong_md5_hash">Fehler: Falsche MD5-Hash</string>
@@ -358,7 +355,6 @@
     <string name="fullscreen">Vollbild</string>
     <string name="date">Datum</string>
     <string name="size">Größe</string>
-    <string name="your_android_wall_paper_will_change">Die Tapete deines Android wird sich in wenigen Sekunden ändern</string>
     <string name="file_information">Dateiinformationen</string>
     <string name="add_transfer">Transfer hinzufügen</string>
     <string name="filter_ellipsis">Filtern…</string>

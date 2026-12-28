@@ -67,7 +67,6 @@
     <string name="context_menu_rename_playlist">Переименовать</string>
     <string name="context_menu_delete">Удалить</string>
     <string name="context_menu_remove_from_recent">Удалить из недавних</string>
-    <string name="context_menu_use_as_ringtone">Использовать как рингтон</string>
     <string name="context_menu_remove_from_playlist">Удалить из плейлиста</string>
     <string name="accessibility_play">Воспроизведение</string>
     <string name="accessibility_pause">Пауза</string>
@@ -80,7 +79,6 @@
     <string name="accessibility_repeat_one">Повтор трека</string>
     <string name="pinned_to_home_screen">Ярлык «<xliff:g id="name">%s</xliff:g>» добавлен на главный экран.</string>
     <string name="could_not_be_pinned_to_home_screen">Невозможно добавить «<xliff:g id="name">%s</xliff:g>» на главный экран.</string>
-    <string name="set_as_ringtone">Трек «<xliff:g id="name" example="Alarm Bell">%s</xliff:g>» установлен как рингтон.</string>
     <string name="now_listening_to">#NowPlaying <xliff:g id="title">%1$s</xliff:g> от <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
     <string name="share_track_using">Опубликовать сведения в:</string>
     <string name="no_effects_for_you">Эквалайзер не может быть открыт</string>

@@ -367,7 +367,7 @@ public final class AudioPlayerActivity extends AbstractActivity
 
     // Favorite action
     menuInflater.inflate(R.menu.player_favorite, menu);
-    // Share, ringtone, and equalizer
+    // Share and equalizer
     menuInflater.inflate(R.menu.player_audio_player, menu);
     // Shuffle all
     menuInflater.inflate(R.menu.player_shuffle, menu);

@@ -52,8 +52,6 @@
     <string name="files">arquivos</string>
     <string name="minimize_frostwire">Minimizar FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Você tem certeza que deseja voltar para a tela de início?</string>
-    <string name="set_as_wallpaper">Definir como Papel de Parede</string>
-    <string name="failed_to_set_wallpaper">Falha ao definir Papel de Parede</string>
     <string name="unknown">Desconhecido</string>
     <string name="name">Nome</string>
     <string name="disabled">desativado</string>
@@ -240,7 +238,6 @@
     <string name="i_have_read_and_agree_to_the">Eu li e concordo com o</string>
     <string name="scanning">Acabamento - Scanning</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">De acordo com suas configurações eu não posso começar a semeadura, a menos que você estiver em Wi-Fi. O arquivo estará pronto para semear automaticamente quando você voltar para uma internet habilitado rede Wi-Fi.</string>
-    <string name="ringtone_not_set">Toque não pôde ser definido</string>
     <string name="are_you_sure_delete_playlist">Tem certeza de que deseja deletar a lista de reprodução %s?</string>
     <string name="storage_picker_treeuri_null">No foi selecionado nenhum caminho de armazenamento</string>
     <string name="best_value">Melhor oferta!</string>
@@ -356,7 +353,6 @@
     <string name="date">Data</string>
     <string name="size">Tamanho</string>
     <string name="file_information">Informações sobre o arquivo</string>
-    <string name="your_android_wall_paper_will_change">O seu papel de parede Android mudará em alguns segundos</string>
     <string name="add_transfer">Adicionar transferência</string>
     <string name="filter_ellipsis">Filtra…</string>
     <string name="include">Incluir</string>

@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Zmień nazwę</string>
   <string name="context_menu_delete">Usuń</string>
     <string name="context_menu_remove_from_recent">Usuń z ostatnio słuchanych</string>
-  <string name="context_menu_use_as_ringtone">Ustaw jako dzwonek</string>
   <string name="context_menu_remove_from_playlist">Usuń z playlisty</string>
   <string name="accessibility_play">Odtwórz</string>
   <string name="accessibility_pause">Pauza</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Powtarzaj bieżący</string>
   <string name="pinned_to_home_screen">Przypięto <xliff:g id="name">%s</xliff:g> do ekranu głównego</string>
   <string name="could_not_be_pinned_to_home_screen">Nie udało się przypiąć <xliff:g id="name">%s</xliff:g> do ekranu głównego</string>
-  <string name="set_as_ringtone">\"<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\" ustawiono jako dzwonek</string>
     <string name="now_listening_to">#NowPlaying <xliff:g id="title">%1$s</xliff:g> wykonawcy <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Udostępnij utwór za pomocą:</string>
     <string name="no_effects_for_you">Equalizer nie może zostać uruchomiony.</string>

@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Ganti nama</string>
   <string name="context_menu_delete">Hapus</string>
     <string name="context_menu_remove_from_recent">Hapus dari terakhir</string>
-  <string name="context_menu_use_as_ringtone">Gunakan sebagai nada dering</string>
   <string name="context_menu_remove_from_playlist">Hapus dari daftar putar</string>
   <string name="accessibility_play">Putar</string>
   <string name="accessibility_pause">Jeda</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Ulangi sekali</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> disematkan ke layar beranda anda</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> tidak dapat disematkan ke layar beranda anda</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' dijadikan sebagai nada dering</string>
     <string name="now_listening_to">#SekarangMemutar <xliff:g id="title">%1$s</xliff:g> oleh <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Bagikan lagu menggunakan:</string>
     <string name="no_effects_for_you">Ekualisir tidak dapat dibuka.</string>

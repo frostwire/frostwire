@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Reanomena</string>
   <string name="context_menu_delete">Esborra</string>
     <string name="context_menu_remove_from_recent">Treu dels recents</string>
-  <string name="context_menu_use_as_ringtone">Utilitza com a to de trucada</string>
   <string name="context_menu_remove_from_playlist">Treu de la llista de reproducció</string>
   <string name="accessibility_play">Reprodueix</string>
   <string name="accessibility_pause">Pausa</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Repeteix un</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> fixat a la teva pantalla d\'inici</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> no s\'ha pogut fixar a la teva pantalla d\'inici</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' fixat com a to de trucada</string>
     <string name="now_listening_to">#AraReproduint <xliff:g id="title">%1$s</xliff:g> de <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Comparteix la pista utilitzant:</string>
     <string name="no_effects_for_you">L\'equalitzador no s\'ha pogut obrir.</string>

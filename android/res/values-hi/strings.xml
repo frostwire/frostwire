@@ -52,8 +52,6 @@
     <string name="files">फाइलें</string>
     <string name="minimize_frostwire">फ्रॉस्टवाइर मिनिमाइज़ करें </string>
     <string name="are_you_sure_you_wanna_leave">क्या आप सुनिश्चित करें कि आप होम स्क्रीन पर वापस जाना चाहते हैं?</string>
-    <string name="set_as_wallpaper">वॉलपेपर के रूप में सेट करें</string>
-    <string name="failed_to_set_wallpaper">वॉलपेपर सेट करने में विफल</string>
     <string name="unknown">अज्ञात</string>
     <string name="name">नाम</string>
     <string name="disabled">पंगु बनाया हुआ</string>
@@ -186,7 +184,6 @@
     <string name="scanning">फिनिशिंग - स्कैनिंग</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">अपनी सेटिंग्स के अनुसार मैं बोने शुरू नहीं कर सकते जब तक कि आप वाई-फाई पर हैं। जब तुम वापस एक इंटरनेट को पाने के लिए वाई-फाई नेटवर्क सक्षम फ़ाइल स्वचालित रूप से बोने के लिए तैयार हो जाएगा।</string>
     <string name="checking_ellipsis">जाँच हो रही है&#8230;</string>
-    <string name="ringtone_not_set">रिंगटोन सेट नहीं की जा सकी</string>
     <string name="playlist">playlist</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Wi-Fi नेटवर्क से कनेक्ट होते ही टोरेंट ट्रांसफ़र अपने आप डाउनलोड होना शुरू हो जाएगा। (3G/4G डेटा उपयोग के संबंध में अपनी नेटवर्क सेटिंग्स जाँचें)</string>
     <string name="error_wrong_md5_hash">त्रुटि: गलत एमडी 5 हैश</string>
@@ -357,7 +354,6 @@
     <string name="date">तिथि</string>
     <string name="size">आकार</string>
     <string name="file_information">फ़ाइल जानकारी</string>
-    <string name="your_android_wall_paper_will_change">आपका एंड्रॉइड वॉलपेपर कुछ ही सेकंड में बदल जाएगा</string>
     <string name="add_transfer">स्थानांतरण जोड़ें</string>
     <string name="filter_ellipsis">फ़िल्टर…</string>
     <string name="include">शामिल</string>

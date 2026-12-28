@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Byt namn</string>
   <string name="context_menu_delete">Ta bort</string>
     <string name="context_menu_remove_from_recent">Ta bort från Nya</string>
-  <string name="context_menu_use_as_ringtone">Använd som ringsignal</string>
   <string name="context_menu_remove_from_playlist">Ta bort från spellista</string>
   <string name="accessibility_play">Spela</string>
   <string name="accessibility_pause">Pausa</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Upprepa en</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> fästes vid din hemskärm</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> kunde inte fästas vid din hemskärm</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' vald som ringsignal</string>
     <string name="now_listening_to">#NowPlaying <xliff:g id="title">%1$s</xliff:g> av <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Dela låt med:</string>
     <string name="no_effects_for_you">Equalizern kan inte öppnas.</string>

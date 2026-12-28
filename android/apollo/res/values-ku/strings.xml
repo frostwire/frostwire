@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">ناوگۆڕین</string>
   <string name="context_menu_delete">سڕینه‌وه‌</string>
     <string name="context_menu_remove_from_recent">سڕینه‌وه‌ له‌ تازه‌کان</string>
-  <string name="context_menu_use_as_ringtone">خستنه‌ سه‌ر زه‌نگ</string>
   <string name="context_menu_remove_from_playlist">سڕینه‌وه‌ له‌ لیستی لێدراوه‌کان</string>
   <string name="accessibility_play">لێدان</string>
   <string name="accessibility_pause">وه‌ستان</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">دووباره‌کردنه‌وه‌ی یه‌کدانه‌</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> کرایه‌ سه‌ر ڕوونماکه‌ت</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> ناتوانرێ بخرێته‌ سه‌ر ڕوونماکه‌ت</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' خستنه‌ سه‌ر زه‌نگ</string>
     <string name="now_listening_to">ئێشتا <xliff:g id="title">%1$s</xliff:g> by <xliff:g id="artist">%2$s</xliff:g> لێده‌درێت</string>
   <string name="share_track_using">به‌شاریکردنی تراک به‌ به‌کارهێنانی:</string>
     <string name="no_effects_for_you">یه‌کسانکه‌ری ده‌نگ ناکرێته‌وه‌.</string>

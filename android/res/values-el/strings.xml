@@ -52,8 +52,6 @@
     <string name="files">αρχεία</string>
     <string name="minimize_frostwire">Ελαχιστοποίηση FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Σίγουρα θέλεις να επιστρέψεις στην αρχική;</string>
-    <string name="set_as_wallpaper">Ορισμός ως Φόντο</string>
-    <string name="failed_to_set_wallpaper">Αποτύχαμε να το θέσουμε ως Φόντο</string>
     <string name="unknown">Άγνωστο</string>
     <string name="name">Όνομα</string>
     <string name="disabled">απενεργοποιημένα</string>
@@ -222,7 +220,6 @@
     <string name="scanning">Φινίρισμα - Σάρωση</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">Σύμφωνα με τις ρυθμίσεις σας, δεν μπορώ να ξεκινήσετε τη σπορά, εκτός αν είστε σε Wi-Fi. Το αρχείο θα είναι έτοιμο για σπορά αυτόματα όταν γυρίσεις σε ένα internet ενεργοποιημένη δίκτυο Wi-Fi.</string>
     <string name="checking_ellipsis">Έλεγχος&#8230;</string>
-    <string name="ringtone_not_set">Ringtone δεν θα μπορούσε να οριστεί</string>
     <string name="error_wrong_md5_hash">Σφάλμα: Λάθος MD5 hash</string>
     <string name="error_wrong_signature">Σφάλμα: Λάθος υπογραφή</string>
     <string name="error_no_space_left_on_device">Σφάλμα: Δεν υπάρχει χώρος για να αποθηκεύσετε το αρχείο</string>
@@ -354,7 +351,6 @@
     <string name="fullscreen">πλήρους οθόνης</string>
     <string name="date">Ημερομηνία</string>
     <string name="size">μέγεθος</string>
-    <string name="your_android_wall_paper_will_change">Η ταπετσαρία σας Android θα αλλάξει σε λίγα δευτερόλεπτα</string>
     <string name="file_information">Πληροφορίες αρχείου</string>
     <string name="add_transfer">Προσθήκη μεταφοράς</string>
     <string name="filter_ellipsis">Φίλτρο…</string>

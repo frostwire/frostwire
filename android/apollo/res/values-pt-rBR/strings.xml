@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Renomear</string>
   <string name="context_menu_delete">Excluir</string>
     <string name="context_menu_remove_from_recent">Remover das recentes</string>
-  <string name="context_menu_use_as_ringtone">Usar como toque</string>
   <string name="context_menu_remove_from_playlist">Remover da lista de reprodução</string>
   <string name="accessibility_play">Reproduzir</string>
   <string name="accessibility_pause">Pausar</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Repetir um</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> foi colocada na sua tela inicial</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> não pode ser colocada na sua tela inicial</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' foi definido como toque de celular</string>
     <string name="now_listening_to">#TocandoAgora <xliff:g id="title">%1$s</xliff:g> por <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Compartilhar faixa usando:</string>
     <string name="no_effects_for_you">O equalizador não pôde ser aberto.</string>

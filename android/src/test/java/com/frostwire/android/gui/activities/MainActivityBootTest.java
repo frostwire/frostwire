@@ -732,13 +732,6 @@ public class MainActivityBootTest {
   }
 
   @Test
-  public void activityResultsAreLeftToTheFrameworkWhenNoSettingsPermissionFlowIsPending() {
-    MainActivity activity = boot();
-    activity.onActivityResult(1, android.app.Activity.RESULT_CANCELED, null);
-    assertFalse(activity.isFinishing());
-  }
-
-  @Test
   public void theShutdownDialogIsNotShownOnceTheStateWasSaved() {
     ActivityController<MainActivity> controller =
         controller(new Intent()).create().start().resume();

@@ -66,7 +66,6 @@
   <string name="context_menu_rename_playlist">Перейменувати</string>
   <string name="context_menu_delete">Видалити</string>
     <string name="context_menu_remove_from_recent">Видалити з недавніх</string>
-  <string name="context_menu_use_as_ringtone">Встановити як дзвінок</string>
   <string name="context_menu_remove_from_playlist">Видалити з плейлиста</string>
   <string name="accessibility_play">Відтворити</string>
   <string name="accessibility_pause">Призупинити</string>
@@ -79,7 +78,6 @@
   <string name="accessibility_repeat_one">Повторити одну</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> додано на робочий стіл</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> не можна додати на робочий стіл</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' встановити мелодією</string>
     <string name="now_listening_to">#яЗаразСлухаю <xliff:g id="title">%1$s</xliff:g> від <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Відправити трек за допомогою:</string>
     <string name="no_effects_for_you">Неможливо відкрити еквалайзер.</string>

@@ -129,7 +129,6 @@
     <string name="open">Otvorený</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">V závislosti od nastavenia Nemôžem začať siatie, ak ste na Wi-Fi. Súbor bude pripravená na siatie automaticky, keď sa vrátiš k internetu povolené sieť Wi-Fi.</string>
     <string name="checking_ellipsis">Kontrola&#8230;</string>
-    <string name="ringtone_not_set">Vyzváňanie nemožno nastaviť</string>
     <string name="playlist">playlist</string>
     <string name="seed_finished_torrents_wifi_only">Osiva iba na Wifi</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Prevod torrent začne automaticky sťahovať pri pripojení k sieti Wi-Fi. (Skontrolujte nastavenie siete týkajúce sa využitia dát 3G/4G)</string>
@@ -183,7 +182,6 @@
     <string name="storage_path">Cesta k miestu uloženia</string>
     <string name="settings">Nastavenie</string>
     <string name="finishing">Dokončenie</string>
-    <string name="set_as_wallpaper">Nastaviť ako pozadie</string>
     <string name="available">k dispozícii</string>
     <string name="check_internet_connection">Skontrolujte pripojenie k internetu</string>
     <string name="azureus_manager_item_stopped">Zastavil</string>
@@ -237,7 +235,6 @@
     <string name="advertisement">reklama</string>
     <string name="pick_the_files_you_want_to_download_from_this_torrent">Vybrať súbory, ktoré chcete stiahnuť z tohto torrent</string>
     <string name="minimize_frostwire">Minimalizovať FrostWire</string>
-    <string name="failed_to_set_wallpaper">Nepodarilo sa nastaviť tapetu</string>
     <string name="cancel_delete_menu_action">Zastaviť a mazať dáta</string>
     <string name="seeding_settings_explanation">Používatelia BitTorrent na internete budú môcť stiahnuť kúsky súboru dátového vašej torrentov semena.</string>
     <string name="torrent_transfer_aborted_on_mobile_data">Prevody Torrent sa nespustí, kým sa pripojiť k sieti Wi-Fi. (Skontrolujte nastavenie siete týkajúce sa využitia dát 3G/4G)</string>
@@ -353,7 +350,6 @@
     <string name="fullscreen">celá obrazovka</string>
     <string name="date">Dátum</string>
     <string name="size">Veľkosť</string>
-    <string name="your_android_wall_paper_will_change">Vaša tapeta so systémom Android sa po niekoľkých sekundách zmení</string>
     <string name="file_information">Informácie o súbore</string>
     <string name="add_transfer">Pridať prenos</string>
     <string name="filter_ellipsis">Filtrovať…</string>

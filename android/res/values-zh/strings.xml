@@ -51,8 +51,6 @@
     <string name="files">文件</string>
     <string name="minimize_frostwire">FrostWire最小化</string>
     <string name="are_you_sure_you_wanna_leave">确定想回到主界面?</string>
-    <string name="set_as_wallpaper">设为墙纸</string>
-    <string name="failed_to_set_wallpaper">无法设为墙纸</string>
     <string name="unknown">未知</string>
     <string name="name">名称</string>
     <string name="disabled">关闭</string>
@@ -231,7 +229,6 @@
     <string name="i_have_read_and_agree_to_the">我已经阅读并且同意</string>
     <string name="scanning">完成 - 扫描</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">根据您的设置，我不能开始播种，除非你在Wi-Fi。 当您返回启用互联网的Wi-Fi网络时，该文件将可以自动播种.</string>
-    <string name="ringtone_not_set">无法设置铃声</string>
     <string name="are_you_sure_delete_playlist">您确定要删除播放列表 %s</string>
     <string name="storage_picker_treeuri_null">未选择存储路径</string>
     <string name="best_value">最超值</string>
@@ -350,7 +347,6 @@
     <string name="mobile_data_saving">移动数据保存</string>
     <string name="data_saving_kill_http_warning_title">警告：Http正在进行传输</string>
     <string name="fullscreen">全屏</string>
-    <string name="your_android_wall_paper_will_change">您的Android壁纸将在几秒钟内更改</string>
     <string name="file_information">文件信息</string>
     <string name="size">尺寸</string>
     <string name="add_transfer">添加转移</string>

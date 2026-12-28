@@ -67,7 +67,6 @@
   <string name="context_menu_rename_playlist">Yeniden adlandır</string>
   <string name="context_menu_delete">Sil</string>
     <string name="context_menu_remove_from_recent">En son listesinden kaldır</string>
-  <string name="context_menu_use_as_ringtone">Zil sesi olarak kullan</string>
   <string name="context_menu_remove_from_playlist">Çalma listesinden sil</string>
   <string name="accessibility_play">Oynat</string>
   <string name="accessibility_pause">Duraklat</string>
@@ -80,7 +79,6 @@
   <string name="accessibility_repeat_one">Birini tekrarla</string>
   <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> ana ekranınıza tutturuldu</string>
   <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> ana ekranınıza tutturalamadı</string>
-  <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' zil sesi olarak ayarlandı</string>
     <string name="now_listening_to">#ŞimdiÇalınıyor <xliff:g id="title">%1$s</xliff:g>, Sanatçı: <xliff:g id="artist">%2$s</xliff:g> #FrostWire</string>
   <string name="share_track_using">Parçayı şunu kullanarak paylaş:</string>
     <string name="no_effects_for_you">Equalizer açılamadı</string>

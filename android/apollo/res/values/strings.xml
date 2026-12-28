@@ -85,7 +85,6 @@
     <string name="context_menu_rename_playlist">Rename</string>
     <string name="context_menu_delete">Delete</string>
     <string name="context_menu_remove_from_recent">Remove from recent</string>
-    <string name="context_menu_use_as_ringtone">Use as ringtone</string>
     <string name="context_menu_remove_from_playlist">Remove from playlist</string>
 
     <!-- Content descriptions -->
@@ -102,7 +101,6 @@
     <!-- Toast messages -->
     <string name="pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> pinned to your home screen</string>
     <string name="could_not_be_pinned_to_home_screen"><xliff:g id="name">%s</xliff:g> could not be pinned to your home screen</string>
-    <string name="set_as_ringtone">\'<xliff:g id="name" example="Alarm Bell">%s</xliff:g>\' set as ringtone</string>
 
     <!-- Settings -->
 

@@ -51,8 +51,6 @@
     <string name="files">filer</string>
     <string name="minimize_frostwire">Minimer FrostWire</string>
     <string name="are_you_sure_you_wanna_leave">Er du sikker du ønsker at gå tilbage til startskærmen?</string>
-    <string name="set_as_wallpaper">Sæt som Baggrund</string>
-    <string name="failed_to_set_wallpaper">Kunne ikke sætte Baggrund</string>
     <string name="unknown">Ukendt</string>
     <string name="name">Navn</string>
     <string name="disabled">deaktiveret</string>
@@ -188,7 +186,6 @@
     <string name="scanning">Efterbehandling - Scanning</string>
     <string name="according_to_settings_i_cant_seed_unless_wifi">I henhold til dine indstillinger kan jeg ikke starte såning medmindre du er på Wi-Fi. Filen vil være klar til såning automatisk, når du kommer tilbage til en internet aktiveret Wi-Fi-netværk.</string>
     <string name="checking_ellipsis">Kontrol&#8230;</string>
-    <string name="ringtone_not_set">Ringetone kunne ikke indstilles</string>
     <string name="playlist">playlist</string>
     <string name="torrent_transfer_enqueued_on_mobile_data">Den torrent overførsel vil begynde at downloade automatisk, når du opretter forbindelse til et Wi-Fi-netværk. (Tjek dine Netværksindstillinger vedrørende 3G/4G dataforbrug)</string>
     <string name="error_wrong_md5_hash">Fejl: Forkert MD5 hash</string>
@@ -353,7 +350,6 @@
     <string name="fullscreen">fuld skærm</string>
     <string name="date">Dato</string>
     <string name="size">Størrelse</string>
-    <string name="your_android_wall_paper_will_change">Din Android-tapet vil ændre sig om få sekunder</string>
     <string name="file_information">Filoplysninger</string>
     <string name="add_transfer">Tilføj overførsel</string>
     <string name="filter_ellipsis">Filtrer…</string>
