@@ -486,6 +486,44 @@ public class SearchFragmentTest {
     assertEquals(View.VISIBLE, box.getVisibility());
   }
 
+  /** Scrolling down hid the search box; the user has to get it back without scrolling up. */
+  private TestSearchFragment launchWithHiddenSearchBox() {
+    TestSearchFragment fragment = launch(Collections.emptyList());
+    input(fragment).selectTabByMediaType(Constants.FILE_TYPE_AUDIO);
+    search(fragment, "creative commons");
+    input(fragment).hideTextInput();
+    return fragment;
+  }
+
+  private static void assertSearchBoxVisible(SearchFragment f) {
+    shadowOf(Looper.getMainLooper()).idle();
+    assertEquals(
+        View.VISIBLE, input(f).findViewById(R.id.view_search_input_text_input).getVisibility());
+  }
+
+  @Test
+  public void pickingAFileTypeBringsAHiddenSearchBoxBack() {
+    TestSearchFragment fragment = launchWithHiddenSearchBox();
+    input(fragment).selectTabByMediaType(Constants.FILE_TYPE_VIDEOS);
+    assertSearchBoxVisible(fragment);
+  }
+
+  @Test
+  public void cancellingBringsAHiddenSearchBoxBack() {
+    when(mediator.isSearchFinished()).thenReturn(false);
+    TestSearchFragment fragment = launchWithHiddenSearchBox();
+    fragment.requireView().findViewById(R.id.view_search_progress_button_cancel).performClick();
+    assertSearchBoxVisible(fragment);
+  }
+
+  @Test
+  public void retryingBringsAHiddenSearchBoxBack() {
+    when(mediator.isSearchFinished()).thenReturn(true);
+    TestSearchFragment fragment = launchWithHiddenSearchBox();
+    fragment.requireView().findViewById(R.id.view_search_progress_button_cancel).performClick();
+    assertSearchBoxVisible(fragment);
+  }
+
   /** Promotions come from here instead of the server. */
   public static class TestSearchFragment extends SearchFragment {
     static volatile List<Slide> slidesFromServer = Collections.emptyList();

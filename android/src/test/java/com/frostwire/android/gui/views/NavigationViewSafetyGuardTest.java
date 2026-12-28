@@ -27,10 +27,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/**
- * Runs with a plain Application: build.gradle excludes the old NavigationViewSafetyTest name
- * because it booted MainApplication.
- */
+/** Runs with a plain Application, because booting MainApplication is slow and not needed here. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
 public class NavigationViewSafetyGuardTest {
