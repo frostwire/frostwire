@@ -9,9 +9,12 @@ package com.frostwire.mcp.desktop.tools.cloud;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
+import com.frostwire.mcp.desktop.adapters.TestLibrary;
 import com.frostwire.search.telluride.TellurideListener;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -98,7 +101,7 @@ class CloudToolsTest {
   }
 
   @Test
-  void downloadCompletesIntoTheGivenFolder() {
+  void downloadCompletesIntoTheGivenFolder() throws IOException {
     telluride.answer =
         listener -> {
           listener.onDestination("/videos/A video.mp4");
@@ -108,14 +111,49 @@ class CloudToolsTest {
     args.addProperty("saveDir", dir.toString());
     args.addProperty("audioOnly", true);
 
-    JsonObject out = new CloudDownloadTool(telluride).execute(args);
+    JsonObject out;
+    try (TestLibrary library = new TestLibrary(dir.toFile())) {
+      assertNotNull(library);
+      out = new CloudDownloadTool(telluride).execute(args);
+    }
 
     assertEquals("completed", out.get("state").getAsString());
     assertEquals("/videos/A video.mp4", out.get("destination").getAsString());
     assertTrue(out.get("downloadId").getAsString().matches("[0-9a-f-]{36}"));
-    assertEquals(dir.toFile(), telluride.saveDir);
+    assertEquals(dir.toRealPath().toFile(), telluride.saveDir);
     assertTrue(telluride.audioOnly);
     assertFalse(telluride.metaOnly);
+  }
+
+  /** Telluride would save in FrostWire's own folder instead. */
+  @Test
+  void downloadCreatesItsFolderOrStops() throws IOException {
+    telluride.answer = listener -> listener.onFinished(0);
+    Files.createFile(dir.resolve("file"));
+    JsonObject args = url(PAGE);
+    try (TestLibrary library = new TestLibrary(dir.toFile())) {
+      assertNotNull(library);
+      args.addProperty("saveDir", dir.resolve("file/new").toString());
+      JsonObject out = new CloudDownloadTool(telluride).execute(args);
+      assertTrue(out.get("error").getAsString().startsWith("Can't save files in "));
+      assertNull(telluride.url);
+
+      args.addProperty("saveDir", dir.resolve("new/deep").toString());
+      new CloudDownloadTool(telluride).execute(args);
+      assertTrue(Files.isDirectory(dir.resolve("new/deep")));
+      assertEquals(PAGE, telluride.url);
+    }
+  }
+
+  @Test
+  void downloadRefusesAFolderOutsideTheLibrary() {
+    JsonObject args = url(PAGE);
+    args.addProperty("saveDir", dir.toString());
+
+    JsonObject out = new CloudDownloadTool(telluride).execute(args);
+
+    assertEquals(LibraryAdapter.SAVE_FOLDER_REFUSED, out.get("error").getAsString());
+    assertNull(telluride.url, "nothing was downloaded");
   }
 
   @Test

@@ -8,6 +8,7 @@
 package com.frostwire.mcp.desktop.tools.library;
 
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.util.BoundedFileWalker;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.settings.SharingSettings;
@@ -63,7 +64,9 @@ public final class LibraryScanTool implements MCPTool {
     } else {
       scanDir = SharingSettings.TORRENT_DATA_DIR_SETTING.getValue();
     }
-    if (!scanDir.exists() || !scanDir.isDirectory()) {
+    if (LibraryAdapter.isForeignNetworkPath(scanDir.getPath())
+        || !scanDir.exists()
+        || !scanDir.isDirectory()) {
       JsonObject result = new JsonObject();
       result.addProperty("error", "Directory does not exist: " + scanDir.getAbsolutePath());
       return result;

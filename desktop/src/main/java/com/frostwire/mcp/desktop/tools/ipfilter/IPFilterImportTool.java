@@ -10,6 +10,7 @@ package com.frostwire.mcp.desktop.tools.ipfilter;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.jlibtorrent.swig.ip_filter;
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.regex.Matcher;
 import com.frostwire.regex.Pattern;
 import com.frostwire.util.Logger;
@@ -104,7 +105,9 @@ public class IPFilterImportTool implements MCPTool {
       }
     } else {
       sourceFile = new File(path);
-      if (!sourceFile.exists() || !sourceFile.canRead()) {
+      if (LibraryAdapter.isForeignNetworkPath(path)
+          || !sourceFile.exists()
+          || !sourceFile.canRead()) {
         result.addProperty("error", "File not found or not readable: " + path);
         result.addProperty("imported", 0);
         return result;

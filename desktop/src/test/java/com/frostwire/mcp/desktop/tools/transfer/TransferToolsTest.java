@@ -9,12 +9,14 @@ package com.frostwire.mcp.desktop.tools.transfer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.mcp.MCPTool;
 import com.frostwire.mcp.desktop.EngineContext;
+import com.frostwire.mcp.desktop.adapters.TestLibrary;
 import com.frostwire.mcp.desktop.adapters.TestTransfers;
 import com.frostwire.mcp.desktop.adapters.TestTransfers.Download;
 import com.google.gson.JsonArray;
@@ -122,12 +124,20 @@ class TransferToolsTest {
   }
 
   @Test
-  void removeTakesTheTransferOutOfTheSession() {
+  void removeTakesTheTransferOutAndDeletesOnlyLibraryData() {
     EngineContext engine = EngineContext.install(dir.toFile());
     try {
       JsonObject args = id(ubuntu);
       args.addProperty("deleteData", true);
-      JsonObject removed = new TransferRemoveTool().execute(args);
+      JsonObject refused = new TransferRemoveTool().execute(args);
+      assertTrue(refused.get("error").getAsString().contains("not in the library"));
+      assertFalse(refused.has("removed"));
+
+      JsonObject removed;
+      try (TestLibrary library = new TestLibrary(dir.toFile())) {
+        assertNotNull(library);
+        removed = new TransferRemoveTool().execute(args);
+      }
       assertEquals(ubuntu.id(), removed.get("downloadId").getAsString());
       assertTrue(removed.get("removed").getAsBoolean());
     } finally {

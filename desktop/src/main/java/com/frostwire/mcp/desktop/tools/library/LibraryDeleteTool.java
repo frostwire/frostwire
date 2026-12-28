@@ -8,13 +8,15 @@
 package com.frostwire.mcp.desktop.tools.library;
 
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.File;
 
 /**
  * MCP tool {@code frostwire_library_delete}: Delete one or more files from the library. Takes
- * {@code paths}, an array of absolute file paths.
+ * {@code paths}, an array of absolute file paths. Paths outside the library are left alone, counted
+ * as failed and returned in {@code notInLibrary}.
  */
 public final class LibraryDeleteTool implements MCPTool {
 
@@ -25,7 +27,8 @@ public final class LibraryDeleteTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Delete one or more files from the library.";
+    return "Delete one or more files from the library. Files outside the library's folders are never"
+        + " deleted; they are listed in notInLibrary.";
   }
 
   @Override
@@ -61,14 +64,16 @@ public final class LibraryDeleteTool implements MCPTool {
     }
     int deleted = 0;
     int failed = 0;
+    JsonArray notInLibrary = new JsonArray();
     for (int i = 0; i < paths.size(); i++) {
       String pathStr = paths.get(i).getAsString();
       if (pathStr == null || pathStr.isEmpty()) {
         failed++;
         continue;
       }
-      File file = new File(pathStr);
-      if (!file.exists()) {
+      File file = LibraryAdapter.findInLibrary(pathStr);
+      if (file == null) {
+        notInLibrary.add(pathStr);
         failed++;
         continue;
       }
@@ -81,6 +86,9 @@ public final class LibraryDeleteTool implements MCPTool {
     JsonObject result = new JsonObject();
     result.addProperty("deleted", deleted);
     result.addProperty("failed", failed);
+    if (notInLibrary.size() > 0) {
+      result.add("notInLibrary", notInLibrary);
+    }
     return result;
   }
 

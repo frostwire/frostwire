@@ -13,6 +13,7 @@ import com.frostwire.jlibtorrent.TorrentBuilder;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.swig.create_flags_t;
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.settings.SharingSettings;
@@ -94,7 +95,7 @@ public final class CreateTorrentTool implements MCPTool {
       return errorResult("path parameter must not be empty");
     }
     File sourceFile = new File(pathStr);
-    if (!sourceFile.exists()) {
+    if (LibraryAdapter.isForeignNetworkPath(pathStr) || !sourceFile.exists()) {
       return errorResult("Path does not exist: " + pathStr);
     }
     int pieceSize = 0;

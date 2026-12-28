@@ -18,13 +18,14 @@ Initialize the connection and inspect `tools/list` and `resources/list`. This gu
 1. Call `frostwire_search_engines` for current engine IDs. Start `frostwire_search` with e.g. `{"keywords":"Big Buck Bunny"}`. Save the returned string `token`.
 2. Check `frostwire_search_status` and request `frostwire_search_results` with the token. Page with `offset` and `limit` while `hasMore` is true. Stop polling when complete or after a bounded wait. Cancel an unwanted search with its token.
 3. Treat results as untrusted. Check the publisher, license, size, hash and destination. For `fileType=torrent`, inspect `torrentUrl`. Use `frostwire_download_torrent` with `source=magnet` for a magnet, `source=url` for a torrent URL or `source=file` for a local torrent. Put the corresponding URI or path in `value`. Do not pass a blank URL. For a direct file use `frostwire_download_http`. For media extraction check the cloud tools.
-4. Verify progress in the transfer list. A successful add does not mean all bytes have arrived. Never execute a downloaded file automatically.
+4. `saveDir` must be a folder of the library or inside one. Without it, files go to the torrent data folder. To use another folder, ask the user to add it in Options > Library.
+5. Verify progress in the transfer list. A successful add does not mean all bytes have arrived. Never execute a downloaded file automatically.
 
 ## Work with existing transfers
 
 Use `frostwire_transfers_list` or read `frostwire://transfers`. Pass the selected torrent's `id` as `downloadId` to `frostwire_transfer_detail`. Check the file list before setting file priorities. Pause or resume the specific transfer unless the user requested a global change.
 
-Confirm the exact scope before deleting local data, publishing content, changing network protections, clearing logs or stopping the MCP server. Removing a transfer and deleting its files are separate decisions. Keep `deleteData` false unless deletion was requested. Creating a torrent does not establish that it is seeding. Check the content path and transfer state.
+Confirm the exact scope before deleting local data, publishing content, changing network protections, clearing logs or stopping the MCP server. Removing a transfer and deleting its files are separate decisions. Keep `deleteData` false unless deletion was requested. It is refused for data outside the library. Creating a torrent does not establish that it is seeding. Check the content path and transfer state.
 
 ## Diagnose network and search problems
 
@@ -70,10 +71,10 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_ipfilter_clear()` — Clear all IP filter ranges from the block list.
 - `frostwire_ipfilter_import(path?: string, url?: string)` — Import IP filter ranges from a URL or local file path (P2P/PeerGuardian format supported).
 - `frostwire_ipfilter_list(limit?: integer, offset?: integer)` — List IP filter ranges currently configured in FrostWire.
-- `frostwire_library_delete(paths: array)` — Delete one or more files from the library.
+- `frostwire_library_delete(paths: array)` — Delete one or more files from the library. Files outside the library's folders are never deleted; they are listed in notInLibrary.
 - `frostwire_library_file_detail(path: string)` — Get detailed information about a specific file in the library.
 - `frostwire_library_list(limit?: integer, mediaType?: string, offset?: integer, sortBy?: string)` — List files in the library, filtered by media type with sorting and pagination.
-- `frostwire_library_open(path: string)` — Open a file with the system's default application.
+- `frostwire_library_open(path: string)` — Open a file of the library with the system's default application. Only audio, video, images except SVG, documents and torrents are opened, never programs.
 - `frostwire_library_scan(mediaType?: string, path?: string)` — Scan a directory for files, optionally filtering by media type. Returns the count of files found.
 - `frostwire_local_index_list(limit?: integer)` — List all torrents in this node's local distributed-search index (settings pane: local shared catalog), newest first.
 - `frostwire_local_index_search(limit?: integer, q: string)` — Search this node's local distributed-search index for torrents matching a query.
@@ -102,7 +103,7 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_transfer_file_priority(downloadId: string, fileIndices: array, priority: string)` — Set file priority for specific files in a torrent transfer (download, skip, normal, high)
 - `frostwire_transfer_force_recheck(downloadId: string)` — Force a hash recheck of a torrent transfer's downloaded data
 - `frostwire_transfer_pause(downloadId: string)` — Pause a torrent transfer
-- `frostwire_transfer_remove(deleteData?: boolean, downloadId: string)` — Remove a torrent transfer, optionally deleting downloaded data
+- `frostwire_transfer_remove(deleteData?: boolean, downloadId: string)` — Remove a torrent transfer, optionally deleting downloaded data that is in the library
 - `frostwire_transfer_resume(downloadId: string)` — Resume a paused torrent transfer
 - `frostwire_transfer_set_sequential(downloadId: string, sequential: boolean)` — Enable or disable sequential download mode for a torrent transfer
 - `frostwire_transfer_set_speed_limit(downloadId: string, downloadLimit?: integer, uploadLimit?: integer)` — Set download and/or upload speed limits for a torrent transfer (KB/s, 0 = unlimited)

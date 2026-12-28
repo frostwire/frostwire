@@ -10,13 +10,13 @@ package com.frostwire.mcp.desktop.tools.transfer;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.mcp.desktop.adapters.TransferAdapter;
 import com.frostwire.search.LibTorrentMagnetDownloader;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -57,7 +57,8 @@ public class DownloadTorrentTool implements MCPTool {
     properties.add("value", value);
     JsonObject saveDir = new JsonObject();
     saveDir.addProperty("type", "string");
-    saveDir.addProperty("description", "Optional save directory path");
+    saveDir.addProperty(
+        "description", "Optional save directory: a library folder or one inside it");
     properties.add("saveDir", saveDir);
     schema.add("properties", properties);
     JsonArray required = new JsonArray();
@@ -71,13 +72,13 @@ public class DownloadTorrentTool implements MCPTool {
   public JsonObject execute(JsonObject arguments) {
     String source = arguments.has("source") ? arguments.get("source").getAsString() : "";
     String value = arguments.has("value") ? arguments.get("value").getAsString() : "";
-    File saveDir =
-        arguments.has("saveDir")
-            ? new File(arguments.get("saveDir").getAsString())
-            : SharingSettings.TORRENT_DATA_DIR_SETTING.getValue();
+    File saveDir = LibraryAdapter.saveFolder(arguments);
 
     if (source.isEmpty() || value.isEmpty()) {
       return TransferAdapter.errorJson("source and value are required");
+    }
+    if (saveDir == null) {
+      return TransferAdapter.errorJson(LibraryAdapter.SAVE_FOLDER_REFUSED);
     }
 
     try {
@@ -115,6 +116,9 @@ public class DownloadTorrentTool implements MCPTool {
         return TransferAdapter.errorJson("Failed to fetch torrent metadata from magnet URI");
       }
       TorrentInfo ti = TorrentInfo.bdecode(data);
+      if (!LibraryAdapter.isTorrentInLibrary(saveDir, ti)) {
+        return TransferAdapter.errorJson(LibraryAdapter.TORRENT_REFUSED);
+      }
       BTEngine.getInstance()
           .download(ti, saveDir, null, LibTorrentMagnetDownloader.parsePeers(magnetUri), true);
       String infoHash =
@@ -146,8 +150,11 @@ public class DownloadTorrentTool implements MCPTool {
           new java.io.ByteArrayInputStream(data),
           tempFile.toPath(),
           StandardCopyOption.REPLACE_EXISTING);
-      BTEngine.getInstance().download(tempFile, saveDir, null);
       TorrentInfo ti = new TorrentInfo(tempFile);
+      if (!LibraryAdapter.isTorrentInLibrary(saveDir, ti)) {
+        return TransferAdapter.errorJson(LibraryAdapter.TORRENT_REFUSED);
+      }
+      BTEngine.getInstance().download(tempFile, saveDir, null);
       String infoHash =
           ti.infoHashV1() != null
               ? ti.infoHashV1().toString().toLowerCase()
@@ -166,11 +173,16 @@ public class DownloadTorrentTool implements MCPTool {
   private JsonObject downloadFile(String filePath, File saveDir) {
     try {
       File torrentFile = new File(filePath);
-      if (!torrentFile.exists() || !torrentFile.canRead()) {
+      if (LibraryAdapter.isForeignNetworkPath(filePath)
+          || !torrentFile.exists()
+          || !torrentFile.canRead()) {
         return TransferAdapter.errorJson("Torrent file not found or not readable: " + filePath);
       }
-      BTEngine.getInstance().download(torrentFile, saveDir, null);
       TorrentInfo ti = new TorrentInfo(torrentFile);
+      if (!LibraryAdapter.isTorrentInLibrary(saveDir, ti)) {
+        return TransferAdapter.errorJson(LibraryAdapter.TORRENT_REFUSED);
+      }
+      BTEngine.getInstance().download(torrentFile, saveDir, null);
       String infoHash =
           ti.infoHashV1() != null
               ? ti.infoHashV1().toString().toLowerCase()

@@ -8,13 +8,13 @@
 package com.frostwire.mcp.desktop.tools.transfer;
 
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.mcp.desktop.adapters.TransferAdapter;
 import com.frostwire.search.telluride.TellurideLauncher;
 import com.frostwire.search.telluride.TellurideListener;
 import com.frostwire.util.Logger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.limegroup.gnutella.settings.SharingSettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
 import java.io.File;
 import java.util.UUID;
@@ -54,7 +54,8 @@ public class DownloadHttpTool implements MCPTool {
     properties.add("filename", filename);
     JsonObject saveDir = new JsonObject();
     saveDir.addProperty("type", "string");
-    saveDir.addProperty("description", "Optional save directory path");
+    saveDir.addProperty(
+        "description", "Optional save directory: a library folder or one inside it");
     properties.add("saveDir", saveDir);
     JsonObject extractAudio = new JsonObject();
     extractAudio.addProperty("type", "boolean");
@@ -72,13 +73,13 @@ public class DownloadHttpTool implements MCPTool {
     String url = arguments.has("url") ? arguments.get("url").getAsString() : "";
     boolean audioOnly =
         arguments.has("extractAudio") && arguments.get("extractAudio").getAsBoolean();
-    File saveDir =
-        arguments.has("saveDir")
-            ? new File(arguments.get("saveDir").getAsString())
-            : SharingSettings.TORRENT_DATA_DIR_SETTING.getValue();
+    File saveDir = LibraryAdapter.saveFolder(arguments);
 
     if (url.isEmpty()) {
       return TransferAdapter.errorJson("url is required");
+    }
+    if (saveDir == null) {
+      return TransferAdapter.errorJson(LibraryAdapter.SAVE_FOLDER_REFUSED);
     }
 
     String downloadId = UUID.randomUUID().toString();
@@ -90,6 +91,9 @@ public class DownloadHttpTool implements MCPTool {
                   File executable = FrostWireUtils.getTellurideLauncherFile();
                   if (executable == null || !executable.exists()) {
                     return TransferAdapter.errorJson("Telluride executable not found");
+                  }
+                  if (!LibraryAdapter.isReadyForFiles(saveDir)) {
+                    return TransferAdapter.errorJson("Can't save files in " + saveDir);
                   }
                   TellurideLauncher.launch(
                       executable,

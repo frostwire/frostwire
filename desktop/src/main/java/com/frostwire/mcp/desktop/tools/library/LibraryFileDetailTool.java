@@ -55,7 +55,7 @@ public final class LibraryFileDetailTool implements MCPTool {
       return errorResult("path parameter must not be empty");
     }
     File file = new File(path);
-    if (!file.exists()) {
+    if (LibraryAdapter.isForeignNetworkPath(path) || !file.exists()) {
       return errorResult("File does not exist: " + path);
     }
     if (file.isDirectory()) {

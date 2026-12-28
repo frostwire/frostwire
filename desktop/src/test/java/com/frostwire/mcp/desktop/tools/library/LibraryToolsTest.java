@@ -9,12 +9,17 @@ package com.frostwire.mcp.desktop.tools.library;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
+import com.frostwire.mcp.desktop.adapters.TestLibrary;
+import com.frostwire.mcp.desktop.adapters.TestTransfers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.settings.LibrarySettings;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
@@ -23,6 +28,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,13 +42,13 @@ import org.junit.jupiter.api.io.TempDir;
 class LibraryToolsTest {
 
   @TempDir Path dataDir;
+  @TempDir Path elsewhere;
 
-  private File originalDataDir;
+  private TestLibrary library;
 
   @BeforeEach
   void pointTheDataFolderAtATempFolder() throws IOException {
-    originalDataDir = SharingSettings.TORRENT_DATA_DIR_SETTING.getValue();
-    SharingSettings.TORRENT_DATA_DIR_SETTING.setValue(dataDir.toFile());
+    library = new TestLibrary(dataDir.toFile());
     write("song.mp3", 3, 3_000);
     write("Movie.MKV", 10, 1_000);
     write("notes.txt", 5, 2_000);
@@ -52,7 +59,7 @@ class LibraryToolsTest {
 
   @AfterEach
   void restoreTheDataFolder() {
-    SharingSettings.TORRENT_DATA_DIR_SETTING.setValue(originalDataDir);
+    library.close();
   }
 
   @Test
@@ -217,6 +224,193 @@ class LibraryToolsTest {
     assertTrue(Files.exists(dataDir.resolve("song.mp3")));
   }
 
+  /** An agent acts on text from strangers, so it must not reach the user's other files. */
+  @Test
+  void deleteAndOpenRefuseWhatIsNotInTheLibrary() throws IOException {
+    Path secret = Files.writeString(elsewhere.resolve("taxes.pdf"), "private");
+    Path dots = dataDir.resolve("album/../..").resolve(elsewhere.getFileName() + "/taxes.pdf");
+    for (Path path : List.of(secret, dots, dataDir, elsewhere)) {
+      assertNotDeleted(path);
+      assertError(
+          new LibraryOpenTool().execute(path(path.toString())), "Not in the library: " + path);
+    }
+    assertTrue(Files.exists(secret));
+    for (String path : List.of("/", dataDir + "/.", dataDir + "/album/..")) {
+      assertError(new LibraryOpenTool().execute(path(path)), "Not in the library: " + path);
+    }
+  }
+
+  @Test
+  void aLinkInTheLibraryDoesNotReachOutsideIt() throws IOException {
+    Path secret = Files.writeString(elsewhere.resolve("taxes.pdf"), "private");
+    Path link = dataDir.resolve("friendly");
+    try {
+      Files.createSymbolicLink(link, elsewhere);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "links need a permission on Windows");
+    }
+    Path through = link.resolve("taxes.pdf");
+    assertNotDeleted(through);
+    assertError(
+        new LibraryOpenTool().execute(path(through.toString())), "Not in the library: " + through);
+    assertTrue(Files.exists(secret));
+  }
+
+  @Test
+  void theFoldersInTheOptionsDecideWhatIsInTheLibrary() throws IOException {
+    Path song = Files.writeString(elsewhere.resolve("song.ogg"), "x");
+    Path removed = Files.createDirectories(elsewhere.resolve("removed/again"));
+    Path hidden = Files.writeString(removed.getParent().resolve("a.ogg"), "x");
+    Path back = Files.writeString(removed.resolve("b.ogg"), "x");
+    LibrarySettings.DIRECTORIES_TO_INCLUDE.setValue(
+        Set.of(elsewhere.toFile(), removed.toFile(), new File(elsewhere.toFile(), "gone")));
+    LibrarySettings.DIRECTORIES_NOT_TO_INCLUDE.setValue(Set.of(removed.getParent().toFile()));
+    assertNotDeleted(hidden);
+    assertEquals(1, delete(song).get("deleted").getAsInt());
+    assertEquals(1, delete(back).get("deleted").getAsInt());
+  }
+
+  @Test
+  void openNeverStartsAProgram() throws IOException {
+    write("setup.EXE", 1, 1_000);
+    write("run.command", 1, 1_000);
+    write("page.SVG", 1, 1_000);
+    write("Player.app/Contents/Info", 1, 1_000);
+    List<String> programs =
+        new ArrayList<>(List.of("setup.EXE", "run.command", "page.SVG", "Player.app", "album"));
+    try {
+      Files.createSymbolicLink(dataDir.resolve("fake.mp3"), dataDir.resolve("run.command"));
+      programs.add("fake.mp3");
+    } catch (IOException | UnsupportedOperationException e) {
+      // links need a permission on Windows
+    }
+    for (String program : programs) {
+      String path = dataDir.resolve(program).toString();
+      assertError(
+          new LibraryOpenTool().execute(path(path)),
+          "Only audio, video, images, documents and torrents can be opened: " + path);
+    }
+  }
+
+  /** Only the link itself is judged and deleted, never by where it leads. */
+  @Test
+  void deletingALinkDependsOnWhereTheLinkIs() throws IOException {
+    Path target = dataDir.resolve("song.mp3");
+    Path outside = elsewhere.resolve("link.mp3");
+    Path inside = dataDir.resolve("link.pdf");
+    Path secret = Files.writeString(elsewhere.resolve("taxes.pdf"), "private");
+    try {
+      Files.createSymbolicLink(outside, target);
+      Files.createSymbolicLink(inside, secret);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "links need a permission on Windows");
+    }
+    assertNotDeleted(outside);
+    assertError(
+        new LibraryOpenTool().execute(path(inside.toString())), "Not in the library: " + inside);
+    assertEquals(1, delete(inside).get("deleted").getAsInt());
+    assertTrue(Files.exists(secret));
+    assertTrue(Files.exists(target));
+  }
+
+  /** Just asking Windows whether such a file exists can log in to the server it names. */
+  @Test
+  void networkPathsOfStrangersAreRefused() {
+    File nas = new File("\\\\nas\\music");
+    LibrarySettings.DIRECTORIES_TO_INCLUDE.setValue(Set.of(nas));
+    assertFalse(LibraryAdapter.isForeignNetworkPath(new File(nas, "a.mp3").getPath()));
+    assertFalse(LibraryAdapter.isForeignNetworkPath(dataDir.toString()));
+    assertTrue(LibraryAdapter.isForeignNetworkPath("\\\\stranger\\share\\a.mp3"));
+    assertTrue(LibraryAdapter.isForeignNetworkPath("\\\\?\\UNC\\stranger\\a.mp3"));
+    for (String path : List.of("\\\\stranger\\share\\a.mp3", "\\\\?\\UNC\\stranger\\a.mp3")) {
+      assertError(new LibraryOpenTool().execute(path(path)), "Not in the library: " + path);
+    }
+  }
+
+  @Test
+  void theFolderOfTorrentFilesIsInTheLibrary() throws IOException {
+    SharingSettings.TORRENTS_DIR_SETTING.setValue(elsewhere.toFile());
+    Path torrent = Files.writeString(elsewhere.resolve("a.torrent"), "x");
+    assertEquals(1, delete(torrent).get("deleted").getAsInt());
+  }
+
+  @Test
+  void aSaveFolderIsALibraryFolderOrOneInsideIt() throws IOException {
+    Path root = dataDir.toRealPath();
+    assertEquals(root.toFile(), LibraryAdapter.findFolderInLibrary(dataDir.toString()));
+    assertEquals(
+        root.resolve("new/deep").toFile(),
+        LibraryAdapter.findFolderInLibrary(dataDir.resolve("new/deep").toString()));
+    for (String path :
+        List.of(
+            elsewhere.toString(),
+            elsewhere.resolve("new").toString(),
+            dataDir + "/..",
+            dataDir + "/new/../../x",
+            "/")) {
+      assertNull(LibraryAdapter.findFolderInLibrary(path), path);
+    }
+    try {
+      Files.createSymbolicLink(dataDir.resolve("out"), elsewhere);
+      Files.createSymbolicLink(dataDir.resolve("dangling"), elsewhere.resolve("later"));
+    } catch (IOException | UnsupportedOperationException e) {
+      return; // links need a permission on Windows
+    }
+    assertNull(LibraryAdapter.findFolderInLibrary(dataDir.resolve("out/new").toString()));
+    assertNull(LibraryAdapter.findFolderInLibrary(dataDir.resolve("dangling/new").toString()));
+  }
+
+  /** The torrent's own folders count too: one may have been removed from the library, or linked. */
+  @Test
+  void everyFolderOfATorrentMustBeInTheLibrary() throws IOException {
+    TorrentInfo torrent = TestTransfers.torrent(elsewhere, "private", 10, 10);
+    File saveDir = dataDir.toFile();
+    assertTrue(LibraryAdapter.isTorrentInLibrary(saveDir, null));
+    assertTrue(LibraryAdapter.isTorrentInLibrary(saveDir, torrent));
+    assertFalse(LibraryAdapter.isTorrentInLibrary(elsewhere.toFile(), torrent));
+
+    LibrarySettings.DIRECTORIES_NOT_TO_INCLUDE.setValue(Set.of(new File(saveDir, "private")));
+    assertFalse(LibraryAdapter.isTorrentInLibrary(saveDir, torrent), "removed, also when missing");
+    LibrarySettings.DIRECTORIES_NOT_TO_INCLUDE.setValue(Set.of(saveDir));
+    assertTrue(LibraryAdapter.isTorrentInLibrary(saveDir, torrent), "the data folder counts");
+
+    try {
+      Path folder = Files.createDirectory(dataDir.resolve("private"));
+      Path link = folder.resolve("file1.bin");
+      Files.createSymbolicLink(link, elsewhere.resolve("private/file1.bin"));
+      assertFalse(LibraryAdapter.isTorrentInLibrary(saveDir, torrent), "a linked file");
+      Files.delete(link);
+      Files.delete(folder);
+      Files.createSymbolicLink(folder, elsewhere.resolve("private"));
+      assertFalse(LibraryAdapter.isTorrentInLibrary(saveDir, torrent), "a linked folder");
+    } catch (UnsupportedOperationException | java.nio.file.FileSystemException e) {
+      // links need a permission on Windows
+    }
+  }
+
+  @Test
+  void aMissingLibraryFolderStillCounts() {
+    File unplugged = elsewhere.resolve("drive/music").toFile();
+    LibrarySettings.DIRECTORIES_TO_INCLUDE.setValue(Set.of(unplugged));
+    assertEquals("music", LibraryAdapter.findFolderInLibrary(unplugged.getPath()).getName());
+  }
+
+  private static JsonObject delete(Path path) {
+    JsonArray paths = new JsonArray();
+    paths.add(path.toString());
+    JsonObject args = new JsonObject();
+    args.add("paths", paths);
+    return new LibraryDeleteTool().execute(args);
+  }
+
+  private static void assertNotDeleted(Path path) {
+    JsonObject out = delete(path);
+    assertTrue(Files.exists(path), path + " is gone");
+    assertEquals(0, out.get("deleted").getAsInt());
+    assertEquals(1, out.get("failed").getAsInt());
+    assertEquals(path.toString(), out.getAsJsonArray("notInLibrary").get(0).getAsString());
+  }
+
   @Test
   void openValidatesThePathBeforeOpeningIt() {
     assertError(new LibraryOpenTool().execute(null), "Missing required parameter: path");
@@ -240,6 +434,14 @@ class LibraryToolsTest {
   void mediaTypesFollowTheExtensionIgnoringCase() {
     assertEquals("audio", LibraryAdapter.getMediaType("FLAC"));
     assertEquals("video", LibraryAdapter.getMediaType("webm"));
+    assertEquals("video", LibraryAdapter.getMediaType("mpg"));
+    Locale original = Locale.getDefault();
+    try {
+      Locale.setDefault(Locale.forLanguageTag("tr"));
+      assertEquals("images", LibraryAdapter.getMediaType("GIF"));
+    } finally {
+      Locale.setDefault(original);
+    }
     assertEquals("images", LibraryAdapter.getMediaType("PNG"));
     assertEquals("documents", LibraryAdapter.getMediaType("epub"));
     assertEquals("torrents", LibraryAdapter.getMediaType("torrent"));

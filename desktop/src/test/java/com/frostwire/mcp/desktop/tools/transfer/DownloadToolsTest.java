@@ -8,15 +8,19 @@
 package com.frostwire.mcp.desktop.tools.transfer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.mcp.desktop.EngineContext;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
+import com.frostwire.mcp.desktop.adapters.TestLibrary;
 import com.frostwire.mcp.desktop.adapters.TestTransfers;
 import com.frostwire.mcp.desktop.tools.cloud.CloudDownloadTool;
 import com.frostwire.mcp.desktop.tools.cloud.CloudSearchTool;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.settings.LibrarySettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
@@ -25,6 +29,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -44,6 +49,7 @@ class DownloadToolsTest {
   @TempDir Path dir;
 
   private EngineContext context;
+  private TestLibrary library;
   private HttpServer http;
   private TorrentInfo torrent;
   private byte[] torrentBytes;
@@ -51,6 +57,7 @@ class DownloadToolsTest {
   @BeforeEach
   void setUp() throws Exception {
     context = EngineContext.install(dir.resolve("engine").toFile());
+    library = new TestLibrary(Files.createDirectory(dir.resolve("library")).toFile());
     torrent = TestTransfers.torrent(dir, "iso", 30_000);
     torrentBytes = torrent.bencode();
     http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -68,6 +75,7 @@ class DownloadToolsTest {
   @AfterEach
   void tearDown() {
     http.stop(0);
+    library.close();
     context.close();
   }
 
@@ -87,12 +95,41 @@ class DownloadToolsTest {
   void aTorrentUrlIsFetchedAndIdentified() {
     String url = "http://127.0.0.1:" + http.getAddress().getPort() + "/ubuntu.torrent";
     JsonObject args = source("url", url);
-    args.addProperty("saveDir", dir.resolve("downloads").toString());
+    args.addProperty("saveDir", dir.resolve("library/downloads").toString());
 
     JsonObject out = new DownloadTorrentTool().execute(args);
 
     assertEquals(expectedId(), out.get("downloadId").getAsString(), out.toString());
     assertEquals("iso", out.get("name").getAsString());
+  }
+
+  /** A stranger's torrent must not reach the folders the system starts programs from. */
+  @Test
+  void downloadsStayInTheLibrary() throws Exception {
+    Path file = Files.write(dir.resolve("iso.torrent"), torrentBytes);
+    Path startup = dir.resolve("startup");
+    JsonObject args = source("file", file.toString());
+    args.addProperty("saveDir", startup.toString());
+    args.addProperty("url", "http://127.0.0.1:" + http.getAddress().getPort() + "/video");
+
+    for (JsonObject out :
+        List.of(new DownloadTorrentTool().execute(args), new DownloadHttpTool().execute(args))) {
+      assertEquals(LibraryAdapter.SAVE_FOLDER_REFUSED, out.get("error").getAsString());
+    }
+    assertFalse(Files.exists(startup));
+  }
+
+  @Test
+  void aTorrentCannotNameAFolderRemovedFromTheLibrary() throws Exception {
+    Path file = Files.write(dir.resolve("iso.torrent"), torrentBytes);
+    LibrarySettings.DIRECTORIES_NOT_TO_INCLUDE.setValue(
+        Set.of(dir.resolve("library/iso").toFile()));
+    String url = "http://127.0.0.1:" + http.getAddress().getPort() + "/ubuntu.torrent";
+    for (JsonObject args : List.of(source("file", file.toString()), source("url", url))) {
+      assertEquals(
+          LibraryAdapter.TORRENT_REFUSED,
+          new DownloadTorrentTool().execute(args).get("error").getAsString());
+    }
   }
 
   @Test

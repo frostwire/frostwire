@@ -8,10 +8,10 @@
 package com.frostwire.mcp.desktop.tools.cloud;
 
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.search.telluride.TellurideAbstractListener;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -71,7 +71,9 @@ public final class CloudDownloadTool implements MCPTool {
     props.add("audioOnly", audioOnlyProp);
     JsonObject saveDirProp = new JsonObject();
     saveDirProp.addProperty("type", "string");
-    saveDirProp.addProperty("description", "Save directory (defaults to torrent data directory)");
+    saveDirProp.addProperty(
+        "description",
+        "Save directory: a library folder or one inside it (defaults to torrent data directory)");
     props.add("saveDir", saveDirProp);
     schema.add("properties", props);
     JsonArray required = new JsonArray();
@@ -94,11 +96,12 @@ public final class CloudDownloadTool implements MCPTool {
     if (executable == null || !executable.exists()) {
       return errorResult("Telluride executable not found");
     }
-    File saveDir;
-    if (arguments.has("saveDir") && !arguments.get("saveDir").isJsonNull()) {
-      saveDir = new File(arguments.get("saveDir").getAsString());
-    } else {
-      saveDir = SharingSettings.TORRENT_DATA_DIR_SETTING.getValue();
+    File saveDir = LibraryAdapter.saveFolder(arguments);
+    if (saveDir == null) {
+      return errorResult(LibraryAdapter.SAVE_FOLDER_REFUSED);
+    }
+    if (!LibraryAdapter.isReadyForFiles(saveDir)) {
+      return errorResult("Can't save files in " + saveDir);
     }
     String downloadId = UUID.randomUUID().toString();
     CountDownLatch latch = new CountDownLatch(1);

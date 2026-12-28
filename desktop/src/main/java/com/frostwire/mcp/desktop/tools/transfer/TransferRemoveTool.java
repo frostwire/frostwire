@@ -9,6 +9,7 @@ package com.frostwire.mcp.desktop.tools.transfer;
 
 import com.frostwire.bittorrent.BTDownload;
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.mcp.desktop.adapters.TransferAdapter;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -27,7 +28,7 @@ public class TransferRemoveTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Remove a torrent transfer, optionally deleting downloaded data";
+    return "Remove a torrent transfer, optionally deleting downloaded data that is in the library";
   }
 
   @Override
@@ -68,6 +69,13 @@ public class TransferRemoveTool implements MCPTool {
                   BTDownload dl = TransferAdapter.findDownload(downloadId);
                   if (dl == null) {
                     return TransferAdapter.errorJson("Download not found: " + downloadId);
+                  }
+                  if (deleteData
+                      && !LibraryAdapter.isTorrentInLibrary(
+                          dl.getSavePath(), dl.getTorrentHandle().torrentFile())) {
+                    return TransferAdapter.errorJson(
+                        "Its files are not in the library, so they can't be deleted. Remove it"
+                            + " without deleteData.");
                   }
                   dl.remove(deleteData);
                   JsonObject result = new JsonObject();
