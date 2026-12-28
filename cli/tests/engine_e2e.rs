@@ -956,6 +956,22 @@ fn start_returns_while_its_output_is_captured() {
     me.ok(&["stop"]);
 }
 
+/// Starting the engine asks for support once, on the terminal and in the log, never in JSON.
+#[test]
+fn start_says_how_to_support_development() {
+    const SUPPORT: &str = "Support development: https://www.frostwire.com/give";
+    let me = TestHome::new();
+    let out = me.fw(&["start"]).assert().success();
+    let text = String::from_utf8_lossy(&out.get_output().stdout).to_string();
+    assert_eq!(text.matches(SUPPORT).count(), 1, "{text}");
+    let log = me.ok(&["logs"]);
+    assert_eq!(log.to_string().matches(SUPPORT).count(), 1, "{log}");
+    me.ok(&["stop"]);
+    let json = me.ok(&["start"]);
+    assert!(!json.to_string().contains("frostwire.com/give"), "{json}");
+    me.ok(&["stop"]);
+}
+
 #[test]
 fn move_puts_the_files_in_another_folder_and_a_restart_keeps_it() {
     let seed = seeder(200_000);

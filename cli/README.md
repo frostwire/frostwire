@@ -43,6 +43,7 @@ Installing an update is always your choice. Once a day, a published `fw` asks Gi
 ```text
 $ fw start
 started: the FrostWire engine is running (pid 78433). Try `fw search <words>` or `fw download <magnet>`.
+Support development: https://www.frostwire.com/give
 
 $ fw search --limit 3 big buck bunny
   #   SEEDS        SIZE  NAME                                     ENGINE       INFO HASH

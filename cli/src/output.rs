@@ -28,6 +28,10 @@ use std::io::IsTerminal;
 /// compatible and does not raise it.
 pub const SCHEMA_VERSION: u32 = 1;
 
+/// How to support development: shown to people with the help, `fw version` and when the engine
+/// starts, never in `--json`.
+pub const SUPPORT: &str = "Support development: https://www.frostwire.com/give";
+
 /// The success envelope: `{"schema_version":1,"ok":true,"command":"...","data":{...}}`.
 ///
 /// ```

@@ -1240,7 +1240,7 @@ fn version() -> Result<Done> {
         arch: std::env::consts::ARCH.into(),
     };
     let human = format!(
-        "fw {} (libtorrent {}, {} {})\n  frostwire-rlibtorrent {}\n  frostwire-dht {}\n  icebridge-rs {} (FrostWire IceBridge)\n  frostwire-i2p {}",
+        "fw {} (libtorrent {}, {} {})\n  frostwire-rlibtorrent {}\n  frostwire-dht {}\n  icebridge-rs {} (FrostWire IceBridge)\n  frostwire-i2p {}\n{}",
         v.fw,
         v.libtorrent,
         v.os,
@@ -1248,7 +1248,8 @@ fn version() -> Result<Done> {
         v.frostwire_rlibtorrent,
         v.frostwire_dht,
         v.icebridge_rs,
-        v.frostwire_i2p
+        v.frostwire_i2p,
+        crate::output::SUPPORT
     );
     done("version", &v, human)
 }
@@ -1319,6 +1320,7 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
     if let Some(notice) = &r.notice {
         let _ = write!(human, "\n{notice}");
     }
+    let _ = write!(human, "\n{}", crate::output::SUPPORT);
     done("start", &r, human)
 }
 

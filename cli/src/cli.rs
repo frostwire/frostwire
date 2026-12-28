@@ -45,7 +45,9 @@ Examples:
 
 Exit status: 0 ok, 1 internal, 2 usage, 3 engine not running, 4 not found, 5 invalid input,
 6 network, 7 io, 8 conflict, 9 timeout, 10 VPN required, 11 I2P unavailable, 12 engine
-error, 13 unsupported. Docs: https://github.com/frostwire/frostwire/tree/master/cli";
+error, 13 unsupported. Docs: https://github.com/frostwire/frostwire/tree/master/cli
+
+Support development: https://www.frostwire.com/give";
 
 /// `fw`: the parsed command line.
 #[derive(Debug, Parser)]

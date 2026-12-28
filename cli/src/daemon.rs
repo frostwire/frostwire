@@ -351,6 +351,7 @@ pub fn run(home: &Home) -> Result<()> {
         info.version,
         info.pid
     );
+    crate::daemon_log!("{}", crate::output::SUPPORT);
 
     reports::watch_engine();
     crate::update::check_in_background(home, true);

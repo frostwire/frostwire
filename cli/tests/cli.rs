@@ -16,6 +16,9 @@ fn fw() -> Command {
     c
 }
 
+/// The reminder shown with the help, `fw version` and `fw start`, never in JSON.
+const SUPPORT: &str = "Support development: https://www.frostwire.com/give";
+
 #[test]
 fn help_lists_every_command_with_examples() {
     let out = fw().arg("--help").assert().success();
@@ -57,6 +60,7 @@ fn help_lists_every_command_with_examples() {
         assert!(text.contains(cmd), "--help misses {cmd}");
     }
     assert!(text.contains("Examples:") && text.contains("Exit status"));
+    assert!(text.trim_end().ends_with(SUPPORT), "{text}");
     assert!(!text.contains("daemon "), "the daemon command is hidden");
 }
 
@@ -100,6 +104,8 @@ fn version_flag_and_command() {
     let output = home.fw(&["version"]).assert().success().stderr("");
     let text = std::str::from_utf8(&output.get_output().stdout).unwrap();
     assert!(text.contains(&format!("libtorrent {}", v["libtorrent"].as_str().unwrap())));
+    assert!(text.trim_end().ends_with(SUPPORT), "{text}");
+    assert!(!v.to_string().contains("frostwire.com/give"), "{v}");
     let schema = home.ok(&["schema", "version"]);
     for name in [
         "frostwire-rlibtorrent",
