@@ -62,7 +62,10 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
 
   private static final Logger LOG = Logger.getLogger(OkHttpClientWrapper.class);
 
-  /** Maximum response body size for get() (16 MB). Prevents OOM from malicious servers. */
+  /**
+   * Maximum response body size for get() and post() (16 MB, unzipped). Prevents OOM from malicious
+   * servers.
+   */
   private static final long MAX_STRING_RESPONSE_BYTES = 16L * 1024 * 1024;
 
   /** Maximum response body size for getBytes() (32 MB — allows large .torrent files). */
@@ -220,11 +223,10 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       }
       responseBody = response.body();
       if (responseBody != null) {
-        long contentLength = responseBody.contentLength();
-        if (contentLength > MAX_BYTES_RESPONSE_BYTES) {
+        if (isLargerThan(responseBody, MAX_BYTES_RESPONSE_BYTES)) {
           LOG.warn(
-              "OkHttpClientWrapper::getBytes - response too large ("
-                  + contentLength
+              "OkHttpClientWrapper::getBytes - response too large (over "
+                  + MAX_BYTES_RESPONSE_BYTES
                   + " bytes) for "
                   + UrlUtils.logAddress(url));
           closeQuietly(responseBody);
@@ -272,11 +274,10 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       }
       responseBody = response.body();
       if (responseBody != null) {
-        long contentLength = responseBody.contentLength();
-        if (contentLength > MAX_STRING_RESPONSE_BYTES) {
+        if (isLargerThan(responseBody, MAX_STRING_RESPONSE_BYTES)) {
           LOG.warn(
-              "OkHttpClientWrapper::get - response too large ("
-                  + contentLength
+              "OkHttpClientWrapper::get - response too large (over "
+                  + MAX_STRING_RESPONSE_BYTES
                   + " bytes) for "
                   + UrlUtils.logAddress(url));
           closeQuietly(responseBody);
@@ -616,13 +617,26 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       if (canceled) {
         onCancel();
       } else {
-        result = response.body().string();
+        ResponseBody body = response.body();
+        if (isLargerThan(body, MAX_STRING_RESPONSE_BYTES)) {
+          throw new IOException("Response over " + MAX_STRING_RESPONSE_BYTES + " bytes");
+        }
+        result = body.string();
         onComplete();
       }
     } finally {
       closeQuietly(response.body());
     }
     return result;
+  }
+
+  /**
+   * Whether a response body has more than {@code limit} bytes, reading no more than it takes to
+   * tell. What it reads stays buffered for {@code bytes()} or {@code string()}. The declared length
+   * alone is not enough: a chunked reply has none, and neither has one that OkHttp unzips.
+   */
+  private static boolean isLargerThan(ResponseBody body, long limit) throws IOException {
+    return body.contentLength() > limit || body.source().request(limit + 1);
   }
 
   private void addRangeHeader(long rangeStart, long rangeEnd, Request.Builder builderRef) {

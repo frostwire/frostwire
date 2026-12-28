@@ -27,6 +27,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** Drives {@link OkHttpClientWrapper} against a loopback server; no external network is used. */
 final class OkHttpClientWrapperLoopbackTest {
+
+  private static final int MB = 1024 * 1024;
 
   private HttpServer server;
   private ThreadPool pool;
@@ -253,6 +257,62 @@ final class OkHttpClientWrapperLoopbackTest {
         () -> client.post(base + "/fail", 5000, "x", "text/plain"));
     assertThrows(
         IOException.class, () -> client.post("http://127.0.0.1:1/x", 500, "x", "text/plain"));
+  }
+
+  @Test
+  void repliesOverTheLimitAreRejectedWhenTheirLengthIsNotDeclared() throws IOException {
+    for (boolean gzip : new boolean[] {false, true}) {
+      String text = serve("/text-over-" + gzip, 16 * MB + 1, gzip);
+      assertNull(client.get(text), "get, gzip: " + gzip);
+      assertThrows(IOException.class, () -> client.post(text, 5000, "x", "text/plain"));
+      String bytes = serve("/bytes-over-" + gzip, 32 * MB + 1, gzip);
+      assertNull(client.getBytes(bytes), "getBytes, gzip: " + gzip);
+    }
+  }
+
+  @Test
+  void repliesAtTheLimitArriveWhole() throws IOException {
+    for (boolean gzip : new boolean[] {false, true}) {
+      String text = serve("/text-" + gzip, 16 * MB, gzip);
+      assertEquals(16 * MB, client.get(text).length());
+      assertEquals(16 * MB, client.post(text, 5000, "x", "text/plain").length());
+      assertEquals(32 * MB, client.getBytes(serve("/bytes-" + gzip, 32 * MB, gzip)).length);
+    }
+  }
+
+  @Test
+  void theDeclaredCharsetIsStillUsed() throws IOException {
+    server.createContext(
+        "/latin1",
+        ex -> {
+          ex.getResponseHeaders().add("Content-Type", "text/html; charset=ISO-8859-1");
+          reply(ex, 200, "canci\u00f3n".getBytes(StandardCharsets.ISO_8859_1));
+        });
+    assertEquals("canci\u00f3n", client.get(base + "/latin1"));
+  }
+
+  /** Serves {@code size} letters without a Content-Length and returns the address. */
+  private String serve(String path, int size, boolean gzip) {
+    server.createContext(
+        path,
+        ex -> {
+          ex.getRequestBody().readAllBytes();
+          if (gzip) {
+            ex.getResponseHeaders().add("Content-Encoding", "gzip");
+          }
+          ex.sendResponseHeaders(200, 0); // 0 means chunked
+          byte[] part = new byte[64 * 1024];
+          Arrays.fill(part, (byte) 'a');
+          try (OutputStream out =
+              gzip ? new GZIPOutputStream(ex.getResponseBody()) : ex.getResponseBody()) {
+            for (int left = size; left > 0; left -= part.length) {
+              out.write(part, 0, Math.min(left, part.length));
+            }
+          } finally {
+            ex.close();
+          }
+        });
+    return base + path;
   }
 
   @Test
