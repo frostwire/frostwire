@@ -139,6 +139,35 @@ public class TransferManagerTest {
   }
 
   @Test
+  public void aThreadThatWaitedForTheFirstManagerGetsThatOne() throws Exception {
+    java.lang.reflect.Field field = TransferManager.class.getDeclaredField("instance");
+    java.lang.reflect.Field lock = TransferManager.class.getDeclaredField("instanceLock");
+    field.setAccessible(true);
+    lock.setAccessible(true);
+    java.util.concurrent.FutureTask<TransferManager> second =
+        new java.util.concurrent.FutureTask<>(TransferManager::instance);
+    Thread thread = new Thread(second, "second");
+    try {
+      synchronized (lock.get(null)) {
+        field.set(null, null);
+        thread.start();
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while (thread.getState() != Thread.State.BLOCKED) {
+          assertTrue("it never asked for the lock", System.nanoTime() < deadline);
+          Thread.sleep(1);
+        }
+        field.set(null, manager);
+      }
+      assertSame(manager, second.get(10, java.util.concurrent.TimeUnit.SECONDS));
+    } catch (java.util.concurrent.ExecutionException e) {
+      // The mocks are this thread's: creating one there fails.
+      throw new AssertionError("it created a second manager", e);
+    } finally {
+      field.set(null, manager);
+    }
+  }
+
+  @Test
   public void theManagerIsASingleton() {
     assertSame(manager, TransferManager.instance());
     assertTrue(manager.getTransfers().isEmpty());

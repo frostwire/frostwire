@@ -175,7 +175,10 @@ public final class TransferManager {
   public static TransferManager instance() {
     if (instance == null) {
       synchronized (instanceLock) {
-        instance = new TransferManager();
+        // again: another thread may have created it while this one waited for the lock
+        if (instance == null) {
+          instance = new TransferManager();
+        }
       }
     }
     return instance;
