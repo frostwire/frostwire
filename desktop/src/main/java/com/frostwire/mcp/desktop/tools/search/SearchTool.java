@@ -20,9 +20,9 @@ import java.util.stream.Collectors;
 /**
  * MCP tool {@code frostwire_search}: Search for torrents and cloud content on FrostWire. Returns a
  * search token for polling results. Takes {@code keywords} and optionally {@code engines} (engine
- * ids; all enabled engines when omitted) and {@code timeout} in seconds. It returns at once with a
- * {@code token} that identifies the session started in {@code SearchSessionManager}; poll with
- * {@code frostwire_search_status} and {@code frostwire_search_results}.
+ * ids; all enabled engines when omitted). It returns at once with a {@code token} that identifies
+ * the session started in {@code SearchSessionManager}; poll with {@code frostwire_search_status}
+ * and {@code frostwire_search_results}.
  */
 public class SearchTool implements MCPTool {
   @Override
@@ -56,13 +56,6 @@ public class SearchTool implements MCPTool {
     enginesItems.addProperty("type", "string");
     enginesProp.add("items", enginesItems);
     properties.add("engines", enginesProp);
-
-    JsonObject timeoutProp = new JsonObject();
-    timeoutProp.addProperty("type", "integer");
-    timeoutProp.addProperty(
-        "description",
-        "Optional timeout in seconds for the search to complete (default: no timeout, poll with frostwire_search_status)");
-    properties.add("timeout", timeoutProp);
 
     schema.add("properties", properties);
 

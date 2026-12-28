@@ -25,10 +25,12 @@ import com.limegroup.gnutella.settings.ConnectionSettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -94,6 +96,45 @@ class FrostWireMCPServerFactoryTest {
             "frostwire_mcp_control")) {
       assertTrue(names.contains(expected), expected);
     }
+  }
+
+  /**
+   * An argument that is offered but never read does nothing, and the agent is told that the call
+   * worked. Looks for each argument's name in the tool's source, outside its schema.
+   */
+  @Test
+  void everyArgumentThatIsOfferedIsRead() throws Exception {
+    List<String> sources = new ArrayList<>();
+    try (Stream<Path> files =
+        Files.walk(Path.of("src/main/java/com/frostwire/mcp/desktop/tools"))) {
+      for (Path file : files.filter(f -> f.toString().endsWith("Tool.java")).toList()) {
+        sources.add(Files.readString(file));
+      }
+    }
+    List<String> ignored = new ArrayList<>();
+    for (JsonElement element : result("tools/list", null).getAsJsonArray("tools")) {
+      JsonObject tool = element.getAsJsonObject();
+      String name = tool.get("name").getAsString();
+      List<String> own =
+          sources.stream().filter(s -> s.contains("return \"" + name + "\";")).toList();
+      assertEquals(1, own.size(), "sources of " + name);
+      String source = own.get(0);
+      int schema = source.indexOf("public JsonObject inputSchema()");
+      int schemaEnd = source.indexOf("\n  }\n", schema);
+      assertTrue(schema >= 0 && schemaEnd > schema, "schema of " + name);
+      String rest = source.substring(0, schema) + source.substring(schemaEnd);
+      JsonObject properties = tool.getAsJsonObject("inputSchema").getAsJsonObject("properties");
+      for (String argument : properties == null ? Set.<String>of() : properties.keySet()) {
+        boolean read =
+            rest.contains("\"" + argument + "\"")
+                || (argument.equals("saveDir")
+                    && rest.contains("LibraryAdapter.saveFolder(arguments)"));
+        if (!read) {
+          ignored.add(name + " " + argument);
+        }
+      }
+    }
+    assertEquals(List.of(), ignored);
   }
 
   private static List<JsonObject> ordered(JsonArray entries, String key) {

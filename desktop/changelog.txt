@@ -29,6 +29,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Turning off DHT in Options right after FrostWire starts is no longer ignored until the next start, and choosing your own I2P router while the built-in one is still starting stops the built-in one
    - fix:Turning Sequential download on or off for a torrent stays the way you chose, also after a restart. FrostWire's own rule for playing a file while it downloads changed it back within seconds
    - fix:AI agents connected to FrostWire are no longer offered three settings that did nothing (sharing of partial files, looking up video links, and a search engine FrostWire no longer uses). Changing one of them was answered as if it had worked
+   - fix:AI agents connected to FrostWire are no longer offered a video format, a file name or a search time limit to choose. FrostWire ignored all three and answered as if it had used them
    - update:The built-in I2P router: the part that connects torrents to it is now I2P 2.14.1, like the router itself. It was still 2.7.0. The addresses of other people on I2P are now looked up through your torrents' own private tunnels
    - update:SQLite 3.55, the database behind the search cache and the index of your shared torrents, with its latest fixes
    - update:Anonymous freeze reports tell a computer that is out of memory or busy with other programs from slow code in FrostWire, so the freezes we can fix stand out (#1692)

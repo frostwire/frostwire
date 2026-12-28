@@ -53,11 +53,11 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_btengine_pause()` — Pause the BitTorrent engine. All active torrents will be paused.
 - `frostwire_btengine_resume()` — Resume the BitTorrent engine. All paused torrents will resume.
 - `frostwire_btengine_status()` — Get the current status of the BitTorrent engine including download/upload rates, DHT nodes, and settings.
-- `frostwire_cloud_download(audioOnly?: boolean, formatId?: string, saveDir?: string, url: string)` — Download media from a cloud URL (YouTube, SoundCloud, etc.) using Telluride.
+- `frostwire_cloud_download(audioOnly?: boolean, saveDir?: string, url: string)` — Download media from a cloud URL (YouTube, SoundCloud, etc.) using Telluride, which chooses the format.
 - `frostwire_cloud_search(url: string)` — Search for downloadable media from a cloud URL (YouTube, SoundCloud, etc.). Returns available formats and metadata.
 - `frostwire_digest_status()` — Summarize the distributed peer directory and local index: peer counts, how many peers announced an index digest, and local index size.
 - `frostwire_discovered_peers()` — Returns top verified peers/relayers from the PeerDirectory (discovered via DHT peers + relays topics). Includes hostname, ports, verified status. Use to test DHT discovery of IceBridge nodes and relayers.
-- `frostwire_download_http(extractAudio?: boolean, filename?: string, saveDir?: string, url: string)` — Download a file from an HTTP/HTTPS URL using Telluride (supports YouTube, SoundCloud, etc.)
+- `frostwire_download_http(extractAudio?: boolean, saveDir?: string, url: string)` — Download a file from an HTTP/HTTPS URL using Telluride (supports YouTube, SoundCloud, etc.)
 - `frostwire_download_torrent(saveDir?: string, source: string, value: string)` — Start a torrent download from a magnet link, URL, or local .torrent file
 - `frostwire_hostcache_add(host: string, port: integer, role?: string)` — Add or update a known IceBridge relay host in the local host cache.
 - `frostwire_hostcache_list(limit?: integer)` — List known IceBridge relay hosts from the local host cache, including port, role, last successful ping and consecutive failure count.
@@ -90,7 +90,7 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_relay_metrics()` — Returns aggregated IceBridge/distributed-search relay metrics: readiness, peer directory size, live peers, peers with digest, event log size/enabled, identity and local index presence.
 - `frostwire_relay_status()` — Returns readiness and basic stats for the DISTRIBUTED (IceBridge/rUDP) decentralized search stack. Includes peer count and identity presence.
 - `frostwire_remote_logs_query(category?: string, level?: string, limit?: integer, peer?: string, q?: string, since?: integer)` — Query the event log of a configured remote IceBridge relay, newest first. All filters are optional: level, category (csv), q (message substring), peer (pubkey substring), since (epoch ms) and limit (1-1000, default 100).
-- `frostwire_search(engines?: array, keywords: string, timeout?: integer)` — Search for torrents and cloud content on FrostWire. Returns a search token for polling results.
+- `frostwire_search(engines?: array, keywords: string)` — Search for torrents and cloud content on FrostWire. Returns a search token for polling results.
 - `frostwire_search_cancel(token: string)` — Cancel a running search session.
 - `frostwire_search_engine_toggle(enabled: boolean, engineId: string)` — Enable or disable a specific search engine.
 - `frostwire_search_engines()` — List all available search engines and their current status.

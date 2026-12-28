@@ -22,8 +22,8 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * MCP tool {@code frostwire_download_http}: Download a file from an HTTP/HTTPS URL using Telluride
- * (supports YouTube, SoundCloud, etc.). Takes the {@code url} and optionally {@code filename},
- * {@code saveDir} and {@code extractAudio}.
+ * (supports YouTube, SoundCloud, etc.). Takes the {@code url} and optionally {@code saveDir} and
+ * {@code extractAudio}.
  */
 public class DownloadHttpTool implements MCPTool {
 
@@ -48,10 +48,6 @@ public class DownloadHttpTool implements MCPTool {
     url.addProperty("type", "string");
     url.addProperty("description", "The HTTP/HTTPS URL to download");
     properties.add("url", url);
-    JsonObject filename = new JsonObject();
-    filename.addProperty("type", "string");
-    filename.addProperty("description", "Optional output filename");
-    properties.add("filename", filename);
     JsonObject saveDir = new JsonObject();
     saveDir.addProperty("type", "string");
     saveDir.addProperty(

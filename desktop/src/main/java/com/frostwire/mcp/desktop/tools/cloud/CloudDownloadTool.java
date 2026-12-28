@@ -20,8 +20,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * MCP tool {@code frostwire_cloud_download}: Download media from a cloud URL (YouTube, SoundCloud,
- * etc.) using Telluride. Takes the cloud {@code url} and optionally {@code formatId}, {@code
- * audioOnly} and {@code saveDir}.
+ * etc.) using Telluride. Takes the cloud {@code url} and optionally {@code audioOnly} and {@code
+ * saveDir}. Telluride has no option to choose a format.
  */
 public final class CloudDownloadTool implements MCPTool {
 
@@ -48,7 +48,7 @@ public final class CloudDownloadTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Download media from a cloud URL (YouTube, SoundCloud, etc.) using Telluride.";
+    return "Download media from a cloud URL (YouTube, SoundCloud, etc.) using Telluride, which chooses the format.";
   }
 
   @Override
@@ -60,11 +60,6 @@ public final class CloudDownloadTool implements MCPTool {
     urlProp.addProperty("type", "string");
     urlProp.addProperty("description", "The cloud URL to download from");
     props.add("url", urlProp);
-    JsonObject formatIdProp = new JsonObject();
-    formatIdProp.addProperty("type", "string");
-    formatIdProp.addProperty(
-        "description", "The format ID to download (from cloud search results)");
-    props.add("formatId", formatIdProp);
     JsonObject audioOnlyProp = new JsonObject();
     audioOnlyProp.addProperty("type", "boolean");
     audioOnlyProp.addProperty("description", "Download audio only");
