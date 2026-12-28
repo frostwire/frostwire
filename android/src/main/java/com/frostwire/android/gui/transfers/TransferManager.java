@@ -51,10 +51,12 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.commons.io.FileUtils;
@@ -1257,12 +1259,7 @@ public final class TransferManager {
       return;
     }
     LOG.info("Restoring previous-session torrents");
-    synchronized (downloadsListMonitor) {
-      bittorrentDownloadsList.clear();
-    }
-    synchronized (downloadsMapMonitor) {
-      bittorrentDownloadsMap.clear();
-    }
+    dropTorrentsNotInSession();
 
     UIBittorrentDownload.SEQUENTIAL_DOWNLOADS =
         ConfigurationManager.instance()
@@ -1273,6 +1270,7 @@ public final class TransferManager {
       // relay listeners installed by AndroidRelayStack.
       BTEngineListenerChain.install(btEngine, engineListener);
       btEngine.restoreDownloads();
+      listTorrentsInSession(btEngine);
       if (isBittorrentOnVpnOnlyAndNoVpn()) {
         suspendTorrentsForPolicy();
         LOG.info("VPN guard enabled without VPN. Paused restored torrents.");
@@ -1281,6 +1279,52 @@ public final class TransferManager {
       sessionTorrentsRestored.set(false);
       MainApplication.recordBTEngineInitializationFailure(t);
       LOG.warn("Could not restore previous-session torrents", t);
+    }
+  }
+
+  /**
+   * Forgets the rows of torrents that are gone with an earlier session. Disconnecting only pauses
+   * the session, so after it the torrents are still there and their rows stay, as do the rows that
+   * are no torrent of the session yet (fetching a magnet link or a .torrent, or failed).
+   */
+  private void dropTorrentsNotInSession() {
+    Set<BittorrentDownload> gone = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (BittorrentDownload d : bittorrentDownloadsList) {
+      if (d instanceof UIBittorrentDownload && !isInSession((UIBittorrentDownload) d)) {
+        gone.add(d);
+      }
+    }
+    synchronized (downloadsListMonitor) {
+      bittorrentDownloadsList.removeIf(gone::contains);
+    }
+    synchronized (downloadsMapMonitor) {
+      bittorrentDownloadsMap.values().removeIf(gone::contains);
+    }
+  }
+
+  private static boolean isInSession(UIBittorrentDownload d) {
+    try {
+      TorrentHandle th = d.getDl().getTorrentHandle();
+      return th != null && th.isValid() && th.inSession();
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
+  /**
+   * Lists the torrents the session already has. libtorrent announces a torrent only when it is
+   * added, so those that stayed in a paused session are never announced again.
+   */
+  private void listTorrentsInSession(BTEngine btEngine) {
+    for (TorrentHandle th : btEngine.getTorrentHandles()) {
+      try {
+        BTDownload dl = btEngine.downloadOf(th);
+        if (dl.getInfoHash() != null) {
+          addOrUpdateUiDownload(dl);
+        }
+      } catch (Throwable t) {
+        LOG.warn("Could not list a torrent that is in the session", t);
+      }
     }
   }
 }

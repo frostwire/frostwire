@@ -89,7 +89,7 @@ class SessionTorrentCopyTest {
     session.download(original, data.toFile());
     TorrentHandle th = awaitHandle(original);
 
-    byte[] copy = BTEngine.sessionTorrentBytes(th);
+    byte[] copy = BTEngine.sessionTorrentBytes(th, ti -> {});
 
     assertNotNull(copy, "the session copy of a " + name + " torrent must be written");
     TorrentInfo restored = TorrentInfo.bdecode(copy);

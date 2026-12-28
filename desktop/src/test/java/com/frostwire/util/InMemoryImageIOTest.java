@@ -8,9 +8,13 @@
 package com.frostwire.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.jpeg.JPEGImageIO;
 import java.awt.image.BufferedImage;
@@ -37,10 +41,11 @@ class InMemoryImageIOTest {
 
   @BeforeEach
   void breakImageIoFileCache() throws IOException {
-    png = encode("png");
-    jpeg = encode("jpg");
+    // First, so that a failure below cannot make restoreImageIo() set the wrong values.
     useCache = ImageIO.getUseCache();
     cacheDirectory = ImageIO.getCacheDirectory();
+    png = encode("png");
+    jpeg = encode("jpg");
     Path gone = Files.createTempDirectory("imageio-cache");
     ImageIO.setUseCache(true);
     ImageIO.setCacheDirectory(gone.toFile());
@@ -81,6 +86,65 @@ class InMemoryImageIOTest {
   @Test
   void unknownDataDecodesToNullLikeImageIo() throws Exception {
     assertNull(InMemoryImageIO.read(new byte[] {1, 2, 3, 4}));
+  }
+
+  /**
+   * Windows can block javajpeg.dll (Application Control), and then every JPEG decode throws a
+   * NoClassDefFoundError. Callers handle an IOException, so that is what they must get (Icebase
+   * #579fe88a559c: the shutdown window's thread died).
+   */
+  @Test
+  void aDecoderWhoseLibraryIsBlockedIsAnIoException() throws Throwable {
+    BlockedImageDecoder.during(
+        () -> {
+          IOException e =
+              assertThrows(IOException.class, () -> InMemoryImageIO.read(BlockedImageDecoder.DATA));
+          assertInstanceOf(NoClassDefFoundError.class, e.getCause());
+          assertTrue(InMemoryImageIO.isDecoderUnavailable(e));
+        });
+  }
+
+  @Test
+  void aLibraryThatFailsToLoadOrAFailedInitializerIsAnIoException() throws Throwable {
+    for (LinkageError problem :
+        new LinkageError[] {
+          new UnsatisfiedLinkError("javajpeg.dll: blocked"), new ExceptionInInitializerError("x")
+        }) {
+      BlockedImageDecoder.during(
+          problem,
+          () ->
+              assertSame(
+                  problem,
+                  assertThrows(
+                          IOException.class, () -> InMemoryImageIO.read(BlockedImageDecoder.DATA))
+                      .getCause()));
+    }
+  }
+
+  /** A damaged installation is not an unreadable image: Main has to see it and explain it. */
+  @Test
+  void damagedAndMissingClassesAreNotHidden() throws Throwable {
+    for (LinkageError problem :
+        new LinkageError[] {
+          new ClassFormatError("bad magic"),
+          new NoClassDefFoundError("javax/imageio/ImageReader"),
+          new NoClassDefFoundError()
+        }) {
+      BlockedImageDecoder.during(
+          problem,
+          () ->
+              assertSame(
+                  problem,
+                  assertThrows(
+                      LinkageError.class, () -> InMemoryImageIO.read(BlockedImageDecoder.DATA))));
+    }
+  }
+
+  @Test
+  void anUnreadableImageDoesNotSayTheDecoderIsUnavailable() {
+    assertFalse(InMemoryImageIO.isDecoderUnavailable(new IOException("truncated")));
+    assertFalse(
+        InMemoryImageIO.isDecoderUnavailable(new IOException(new IllegalStateException("bad"))));
   }
 
   /** Song artwork falls back to JPEGImageIO for JPEGs ImageIO rejects; it reads in memory too. */

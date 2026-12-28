@@ -26,7 +26,7 @@ public class UIUtilsOpenUrlStrictModeTest {
     assertTrue(
         openUrl.contains(
             code("SystemUtils.postToHandler(SystemUtils.HandlerThreadName.HIGH_PRIORITY, () ->")));
-    assertTrue(openUrl.contains(code("launchContext.startActivity(intent);")));
+    assertTrue(openUrl.contains(code("startFromBackground(context, intent);")));
     assertTrue(openUrl.contains(code("SystemUtils.postToUIThread(")));
     assertFalse(openUrl.contains(code("StrictMode")));
   }

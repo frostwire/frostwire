@@ -23,6 +23,7 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import com.frostwire.gui.tabs.SearchTab;
+import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.gui.CrashReportSpooler;
@@ -256,6 +257,7 @@ public final class ThemeMediator {
               e.printStackTrace();
             }
           }
+          BackgroundQueuedExecutorService.schedule(FontWarmUps::keepUiFonts);
         });
 
     // Inform the user that a restart is needed for a 100% clean switch
@@ -576,6 +578,7 @@ public final class ThemeMediator {
       ApplicationSettings.GUI_TABLES_FONT_SIZE.setValue(currentSize + delta);
       Font f = setupTableFont(UIManager.getLookAndFeelDefaults());
       changeTablesFont(f);
+      BackgroundQueuedExecutorService.schedule(FontWarmUps::keepUiFonts);
     }
   }
 

@@ -16,6 +16,8 @@ fn every_key_can_be_read_set_and_reset() {
         let value = match k.kind {
             "path" => "/tmp/fw-x".to_string(),
             "bytes_per_second" => "1K".to_string(),
+            "ratio" => "1.5".to_string(),
+            "duration" => "7d".to_string(),
             "port" => "1234".to_string(),
             "count" => "7".to_string(),
             "engines" => "nyaa,apibay".to_string(),

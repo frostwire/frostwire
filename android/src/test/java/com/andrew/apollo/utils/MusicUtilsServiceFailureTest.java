@@ -88,8 +88,8 @@ public class MusicUtilsServiceFailureTest {
     MusicUtils.cycleRepeat();
     MusicUtils.cycleShuffle();
     MusicUtils.seek(10);
-    MusicUtils.setQueuePosition(1);
-    MusicUtils.moveQueueItem(0, 1);
+    MusicUtils.setQueuePosition(1, 20);
+    MusicUtils.moveQueueItem(0, 1, 10);
     MusicUtils.clearQueue();
     MusicUtils.toggleFavorite();
     MusicUtils.refresh();

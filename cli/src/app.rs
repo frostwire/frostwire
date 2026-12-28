@@ -33,6 +33,7 @@ use crate::output::{Style, fit};
 use crate::paths::Home;
 use crate::protocol::{AddSource, Request};
 use crate::router::{Phase, RouterKind, RouterStatus};
+use crate::seeding::SeedOptions;
 use crate::settings::{KEYS, Settings};
 use crate::transfer::{Transfer, TransferState};
 use crate::units::{format_bytes, format_duration, format_rate};
@@ -553,6 +554,9 @@ fn swarm(home: &Home, command: &Command, style: Style) -> Result<Done> {
                     t.tier,
                     style.cyan(&t.url)
                 );
+                if t.fallback {
+                    human.push_str("  (added by fw: it has no I2P tracker)");
+                }
                 if t.seeds >= 0 || t.peers >= 0 {
                     let _ = write!(human, "  seeds {} peers {}", t.seeds.max(0), t.peers.max(0));
                 }
@@ -649,11 +653,30 @@ fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done>
             let human = format!("{} {}", style.green("announced"), describe(&t, style));
             done("announce", &t, human)
         }
-        Command::Limit { id, down, up } => {
+        Command::Limit {
+            id,
+            down,
+            up,
+            seed_ratio,
+            seed_time,
+            no_seed,
+            seed,
+            seed_defaults,
+        } => {
             let t = one(Request::Limit {
                 id: id.clone(),
                 download: *down,
                 upload: *up,
+                seeding: SeedOptions {
+                    ratio: *seed_ratio,
+                    time: *seed_time,
+                    no_seed: if *no_seed {
+                        Some(true)
+                    } else {
+                        seed.then_some(false)
+                    },
+                    defaults: *seed_defaults,
+                },
             })?;
             let shown = |n: u64| {
                 if n == 0 {
@@ -663,11 +686,12 @@ fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done>
                 }
             };
             let human = format!(
-                "{} {} limits: down {}, up {}",
+                "{} {} limits: down {}, up {}, seeding {}",
                 style.green("ok:"),
                 describe(&t, style),
                 shown(t.download_limit),
-                shown(t.upload_limit)
+                shown(t.upload_limit),
+                seed_limits(&t.sharing)
             );
             done("limit", &t, human)
         }
@@ -1157,6 +1181,11 @@ fn identity(
 ) -> Result<Done> {
     let path = file.map_or_else(|| home.identity_file(), std::path::Path::to_path_buf);
     let s = if create && !path.exists() {
+        if path == home.identity_file() {
+            // Making an identity is not choosing about the node.
+            home.ensure()?;
+            crate::paths::write_atomic(&crate::icebridge::recorded_file(home), b"", true)?;
+        }
         crate::icebridge::create(&path, bits)?
     } else {
         crate::icebridge::read(&path)?
@@ -1224,6 +1253,15 @@ fn version() -> Result<Done> {
     done("version", &v, human)
 }
 
+/// What the person must be told before the engine sends anything, one line each.
+fn notices(home: &Home) -> Option<String> {
+    let notices: Vec<&str> = [crate::reports::tell(home), crate::icebridge::tell(home)]
+        .into_iter()
+        .flatten()
+        .collect();
+    (!notices.is_empty()).then(|| notices.join("\n"))
+}
+
 fn start(home: &Home, foreground: bool) -> Result<Done> {
     let log_file = home.log_file().display().to_string();
     if let Ok(info) = client::ping(home) {
@@ -1235,13 +1273,17 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
             version: info.version,
             home: home.root().display().to_string(),
             log_file,
-            notice: None,
+            // An engine can be running that never said it.
+            notice: crate::icebridge::tell(home).map(Into::into),
         };
-        let human = format!("the FrostWire engine is already running (pid {})", r.pid);
+        let mut human = format!("the FrostWire engine is already running (pid {})", r.pid);
+        if let Some(notice) = &r.notice {
+            human = format!("{human}\n{notice}");
+        }
         return done("start", &r, human);
     }
     if foreground {
-        if let Some(notice) = crate::reports::tell(home) {
+        if let Some(notice) = notices(home) {
             crate::daemon_log!("{notice}");
         }
         crate::daemon::run(home)?;
@@ -1267,7 +1309,7 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
         version: info.version,
         home: home.root().display().to_string(),
         log_file,
-        notice: crate::reports::tell(home).map(Into::into),
+        notice: notices(home),
     };
     let mut human = format!(
         "{} the FrostWire engine is running (pid {}). Try `fw search <words>` or `fw download <magnet>`.",
@@ -1421,6 +1463,13 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
             only: a.only.clone(),
             sequential: a.sequential,
             network: a.network,
+            seeding: SeedOptions {
+                ratio: a.seed_ratio,
+                time: a.seed_time,
+                no_seed: a.no_seed.then_some(true),
+                defaults: false,
+            },
+            published: false,
         },
     )?;
     if let AddSource::TorrentFile(p) = &add
@@ -1486,7 +1535,7 @@ fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) ->
             );
             let _ = stderr.flush();
         }
-        if t.state.is_complete() {
+        if t.is_complete() {
             if tty {
                 let _ = writeln!(stderr);
             }
@@ -1523,12 +1572,35 @@ fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) ->
     }
 }
 
+/// The word for a transfer's state: `stopped` when a seeding limit paused it.
+fn state_word(t: &Transfer) -> &'static str {
+    if t.stop_reason.is_some() {
+        "stopped"
+    } else {
+        t.state.label()
+    }
+}
+
+/// The seeding limits of a transfer, as one phrase.
+fn seed_limits(s: &crate::seeding::Sharing) -> String {
+    if s.no_seed {
+        return "off (stops once complete)".into();
+    }
+    let ratio = s
+        .ratio_limit
+        .map_or_else(|| "unlimited".into(), |r| r.to_string());
+    let time = s
+        .time_limit_seconds
+        .map_or_else(|| "unlimited".into(), |t| format_duration(Some(t)));
+    format!("ratio {ratio}, time {time}")
+}
+
 fn describe(t: &Transfer, style: Style) -> String {
     format!(
         "{} {} ({}, {:.1}% of {})",
         style.cyan(t.short_id()),
         t.name,
-        t.state.label(),
+        state_word(t),
         t.progress * 100.0,
         if t.total_bytes == 0 {
             "unknown size".to_string()
@@ -1553,9 +1625,7 @@ pub fn render_transfers(transfers: &[Transfer], style: Style) -> String {
             TransferState::Seeding | TransferState::Finished => {
                 style.green(&fit(t.state.label(), 11))
             }
-            TransferState::Paused | TransferState::Queued => {
-                style.yellow(&fit(t.state.label(), 11))
-            }
+            TransferState::Paused | TransferState::Queued => style.yellow(&fit(state_word(t), 11)),
             TransferState::Error => style.red(&fit(t.state.label(), 11)),
             _ => fit(t.state.label(), 11),
         };
@@ -1583,7 +1653,10 @@ pub fn render_transfers(transfers: &[Transfer], style: Style) -> String {
 fn render_transfer_detail(t: &Transfer, style: Style) -> String {
     let mut h = format!("{}\n", style.bold(&t.name));
     let _ = writeln!(h, "  id        {}", style.cyan(&t.id));
-    let _ = writeln!(h, "  state     {}", t.state.label());
+    let why = t
+        .stop_reason
+        .map_or_else(String::new, |r| format!(" (stopped: {})", r.label()));
+    let _ = writeln!(h, "  state     {}{why}", t.state.label());
     let _ = writeln!(
         h,
         "  progress  {:.1}% ({} of {})",
@@ -1616,6 +1689,22 @@ fn render_transfer_detail(t: &Transfer, style: Style) -> String {
             shown(t.upload_limit)
         );
     }
+    let shared = &t.sharing;
+    let _ = writeln!(
+        h,
+        "  sharing   uploaded {}{}, seeded {}{}",
+        format_bytes(shared.uploaded_bytes),
+        shared
+            .ratio
+            .map_or_else(String::new, |r| format!(" (ratio {r:.2})")),
+        format_duration(Some(shared.seeding_seconds)),
+        if shared.published {
+            ", published by you"
+        } else {
+            ""
+        }
+    );
+    let _ = writeln!(h, "  seeding   {}", seed_limits(shared));
     if let Some(e) = &t.error {
         let _ = writeln!(h, "  error     {}", style.red(e));
     }
@@ -1666,6 +1755,9 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
                 if let Some(prev) = e.previous_state {
                     let _ = write!(text, " (was {})", prev.label());
                 }
+                if let Some(reason) = e.transfer.stop_reason {
+                    let _ = write!(text, " ({})", reason.label());
+                }
                 text
             };
             let _ = writeln!(out, "{line}");
@@ -1675,9 +1767,7 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
         }
         let _ = out.flush();
         drop(out);
-        if end.is_none()
-            && a.until_complete
-            && transfers.first().is_some_and(|t| t.state.is_complete())
+        if end.is_none() && a.until_complete && transfers.first().is_some_and(Transfer::is_complete)
         {
             end = Some("complete");
         }
@@ -1798,14 +1888,24 @@ fn mesh_command(home: &Home, cmd: &IcebridgeCommand) -> Result<Done> {
         IcebridgeCommand::Unshare { hash } => ("icebridge.unshare", Action::Unshare(hash.clone())),
         IcebridgeCommand::Identity { .. } => return Err(FwError::invalid("use identity")),
     };
-    let r: crate::mesh::Report = client::request_as(home, &Request::Icebridge { action })?;
+    let r: crate::mesh::Report = match client::request_as(home, &Request::Icebridge { action }) {
+        // Turning it off needs no engine.
+        Err(e) if e.code == ErrorCode::DaemonNotRunning && name == "icebridge.stop" => {
+            crate::icebridge::turn_off(home)?;
+            crate::mesh::Report::default()
+        }
+        r => r?,
+    };
     let human = mesh_status(&r);
     done(name, &r, human)
 }
 
 fn mesh_status(r: &crate::mesh::Report) -> String {
     if !r.running {
-        return "IceBridge stopped".into();
+        return match r.waiting {
+            Some(why) if r.enabled => format!("IceBridge is not running: {}", why.label()),
+            _ => "IceBridge stopped".into(),
+        };
     }
     let mut out = format!(
         "IceBridge UDP {} · {} peer{} · {} shared",
@@ -1842,30 +1942,81 @@ fn mesh_status(r: &crate::mesh::Report) -> String {
     out
 }
 
-fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
-    let mesh = if a.engine.is_empty() {
-        crate::mesh::enabled(home)
-    } else {
-        a.engine.iter().any(|n| n.eq_ignore_ascii_case("icebridge"))
+fn ask_mesh(home: &Home, query: &str, a: &SearchArgs) -> Result<Vec<crate::search::SearchResult>> {
+    let action = crate::mesh::Action::Search {
+        query: query.to_string(),
+        limit: a.limit,
+        seconds: a.timeout.min(3),
     };
+    client::request_as(home, &Request::Icebridge { action })
+}
+
+/// The web engines' report with the mesh's answer added.
+fn with_mesh(
+    query: String,
+    web: Result<crate::search::SearchReport>,
+    reply: Result<Vec<crate::search::SearchResult>>,
+    mesh_only: bool,
+    limit: usize,
+) -> Result<crate::search::SearchReport> {
+    use crate::search::{EngineReport, SearchReport};
+    let mut r = match web {
+        Ok(r) => r,
+        Err(e) if reply.is_ok() => SearchReport {
+            query,
+            results: vec![],
+            engines: vec![EngineReport {
+                engine: "web".into(),
+                results: 0,
+                error: Some(e.message),
+            }],
+        },
+        Err(e) => return Err(e),
+    };
+    let (rows, error) = match reply {
+        Ok(rows) => (rows, None),
+        Err(e) if !mesh_only => (vec![], Some(e.message)),
+        Err(e) => return Err(e),
+    };
+    r.engines.push(EngineReport {
+        engine: "icebridge".into(),
+        results: rows.len(),
+        error,
+    });
+    r.results.extend(rows);
+    r.results = crate::search::merge(r.results, limit);
+    Ok(r)
+}
+
+/// Why nothing is searched when there is no web engine and the mesh cannot answer.
+fn web_off(home: &Home) -> Result<FwError> {
+    let (why, fix) = if Settings::load(home)?.search.web {
+        (
+            "none of the engines in `search.engines` is known",
+            "fw settings set search.engines all",
+        )
+    } else {
+        (
+            "web search is off (`search.web`)",
+            "fw settings set search.web on",
+        )
+    };
+    Ok(FwError::new(ErrorCode::Conflict, why).with_hint(format!(
+        "turn it on with `{fix}`, or name engines with --engine"
+    )))
+}
+
+fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
+    // Without --engine, a node started by hand is asked as any engine is; the default node
+    // is asked too, but says nothing while it cannot answer.
+    let on = a.engine.is_empty() && Settings::load(home)?.icebridge.enabled != Some(false);
+    let by_hand = on && crate::mesh::enabled(home);
+    let by_default = on && !by_hand;
+    let mesh = by_hand || a.engine.iter().any(|n| n.eq_ignore_ascii_case("icebridge"));
     let engines = if a.engine.is_empty() {
-        let search = Settings::load(home)?.search;
-        let engines = search.enabled_engines();
-        if engines.is_empty() && !mesh {
-            let (why, fix) = if search.web {
-                (
-                    "none of the engines in `search.engines` is known",
-                    "fw settings set search.engines all",
-                )
-            } else {
-                (
-                    "web search is off (`search.web`)",
-                    "fw settings set search.web on",
-                )
-            };
-            return Err(FwError::new(ErrorCode::Conflict, why).with_hint(format!(
-                "turn it on with `{fix}`, or name engines with --engine"
-            )));
+        let engines = Settings::load(home)?.search.enabled_engines();
+        if engines.is_empty() && !mesh && !by_default {
+            return Err(web_off(home)?);
         }
         engines
     } else {
@@ -1887,49 +2038,28 @@ fn search(a: &SearchArgs, home: &Home, style: Style) -> Result<Done> {
             .collect::<Result<Vec<_>>>()?
     };
     let query = a.query.join(" ");
-    let web = crate::search::search(
-        &query,
-        &engines,
-        a.limit,
-        Duration::from_secs(a.timeout.max(1)),
-    );
-    let r = if mesh {
-        use crate::search::{EngineReport, SearchReport};
-        let action = crate::mesh::Action::Search {
-            query: query.clone(),
-            limit: a.limit,
-            seconds: a.timeout.min(3),
-        };
-        let reply: Result<Vec<crate::search::SearchResult>> =
-            client::request_as(home, &Request::Icebridge { action });
-        let mut r = match web {
-            Ok(r) => r,
-            Err(e) if reply.is_ok() => SearchReport {
-                query,
-                results: vec![],
-                engines: vec![EngineReport {
-                    engine: "web".into(),
-                    results: 0,
-                    error: Some(e.message),
-                }],
-            },
-            Err(e) => return Err(e),
-        };
-        let (rows, error) = match reply {
-            Ok(rows) => (rows, None),
-            Err(e) if !engines.is_empty() => (vec![], Some(e.message)),
-            Err(e) => return Err(e),
-        };
-        r.engines.push(EngineReport {
-            engine: "icebridge".into(),
-            results: rows.len(),
-            error,
+    // The mesh is asked while the web engines answer, so it adds no time of its own.
+    let (web, reply) = std::thread::scope(|scope| {
+        let asked = (mesh || by_default).then(|| scope.spawn(|| ask_mesh(home, &query, a)));
+        let web = crate::search::search(
+            &query,
+            &engines,
+            a.limit,
+            Duration::from_secs(a.timeout.max(1)),
+        );
+        let reply = asked.map(|t| {
+            t.join()
+                .unwrap_or_else(|_| Err(FwError::internal("the IceBridge search failed")))
         });
-        r.results.extend(rows);
-        r.results = crate::search::merge(r.results, a.limit);
-        r
-    } else {
-        web?
+        (web, reply)
+    });
+    let r = match reply {
+        Some(reply) if mesh || reply.is_ok() => {
+            with_mesh(query, web, reply, engines.is_empty(), a.limit)?
+        }
+        // The default node has nothing to say yet: search as without it.
+        _ if engines.is_empty() => return Err(web_off(home)?),
+        _ => web?,
     };
     let human = render_search(&r, style);
     done("search", &r, human)
@@ -2096,6 +2226,8 @@ fn create_torrent(home: &Home, a: &CreateArgs, style: Style) -> Result<Done> {
                 only: vec![],
                 sequential: false,
                 network: None,
+                seeding: SeedOptions::default(),
+                published: true,
             },
         )?;
         Some(r.transfer)

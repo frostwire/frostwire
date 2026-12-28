@@ -20,6 +20,7 @@ package com.andrew.apollo.ui.fragments;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.ContextMenu;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -31,6 +32,7 @@ import androidx.annotation.NonNull;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.FragmentManager;
 import androidx.loader.content.Loader;
+import com.andrew.apollo.PlaybackQueue;
 import com.andrew.apollo.adapters.SongAdapter;
 import com.andrew.apollo.dragdrop.DragSortListView;
 import com.andrew.apollo.dragdrop.DragSortListView.DragScrollProfile;
@@ -44,6 +46,7 @@ import com.andrew.apollo.utils.MusicUtils;
 import com.andrew.apollo.utils.PreferenceUtils;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.adapters.menu.CreateNewPlaylistMenuAction;
+import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.util.SystemUtils;
 import java.util.List;
 
@@ -90,15 +93,17 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
               public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
                 int itemId = menuItem.getItemId();
                 if (itemId == R.id.menu_player_save_queue) {
+                  // Now: it can change before the other thread gets to it.
+                  final PlaybackQueue.Snapshot queue = MusicUtils.getQueueSnapshot();
                   if (SystemUtils.isUIThread()) {
                     SystemUtils.postToHandler(
                         SystemUtils.HandlerThreadName.MISC,
                         () -> {
-                          long[] songList = loadQueuedSongList();
+                          long[] songList = songsForPlaylist(queue);
                           SystemUtils.postToUIThread(() -> showCreatePlaylistDialog(songList));
                         });
                   } else {
-                    showCreatePlaylistDialog(loadQueuedSongList());
+                    showCreatePlaylistDialog(songsForPlaylist(queue));
                   }
                   return true;
                 } else if (itemId == R.id.menu_player_clear_queue) {
@@ -112,24 +117,33 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
             getViewLifecycleOwner());
   }
 
-  private long[] loadQueuedSongList() {
+  /** The songs of {@code queue} a playlist can have. Null when MediaStore did not answer. */
+  private long[] songsForPlaylist(PlaybackQueue.Snapshot queue) {
     final Activity activity = getActivity();
     if (activity == null || activity.isFinishing()) {
       return MusicUtils.getSongListForCursor(null);
     }
-    NowPlayingCursor queue = null;
+    NowPlayingCursor songs = null;
     try {
-      queue = (NowPlayingCursor) QueueLoader.makeQueueCursor(activity);
-      return MusicUtils.getSongListForCursor(queue);
+      songs = QueueLoader.makeQueueCursor(activity, queue);
+      return songs.idsInMediaStore();
     } finally {
-      if (queue != null) {
-        queue.close();
+      if (songs != null) {
+        songs.close();
       }
     }
   }
 
   private void showCreatePlaylistDialog(long[] songList) {
     if (!isAdded()) {
+      return;
+    }
+    if (songList == null) {
+      UIUtils.showLongMessage(
+          getActivity(),
+          getString(R.string.menu_save_queue)
+              + ": "
+              + getString(R.string.azureus_manager_item_error));
       return;
     }
     FragmentManager fragmentManager = getParentFragmentManager();
@@ -141,7 +155,20 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
 
   @Override
   protected SongAdapter createAdapter() {
-    return new SongAdapter(getActivity(), R.layout.edit_track_list_item);
+    return new SongAdapter(getActivity(), R.layout.edit_track_list_item) {
+      @Override
+      protected boolean isShown(Song song) {
+        return true; // a row's position is its position in the queue
+      }
+
+      /**
+       * A song can be in the queue twice, and all files MediaStore doesn't have share the id -1.
+       */
+      @Override
+      protected boolean isPlaying(Song song, int position) {
+        return super.isPlaying(song, position) && position == MusicUtils.getQueuePosition();
+      }
+    };
   }
 
   @Override
@@ -154,13 +181,23 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
     return true;
   }
 
+  /** None for a song MediaStore doesn't have: what the menu does needs its id there. */
+  @Override
+  public void onCreateContextMenu(
+      final ContextMenu menu, final View v, final ContextMenu.ContextMenuInfo menuInfo) {
+    final Song song = mAdapter.getItem(((AdapterView.AdapterContextMenuInfo) menuInfo).position);
+    if (song == null || song.mInMediaStore) {
+      super.onCreateContextMenu(menu, v, menuInfo);
+    }
+  }
+
   @Override
   public void onItemClick(
       final AdapterView<?> parent, final View view, final int position, final long id) {
     // When selecting a track from the queue, just jump there instead of
     // reloading the queue. This is both faster, and prevents accidentally
     // dropping out of party shuffle.
-    MusicUtils.setQueuePosition(position);
+    MusicUtils.setQueuePosition(position, id);
     notifyAdapterDataSetChanged();
   }
 
@@ -187,11 +224,10 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
    */
   public void remove(final int which) {
     if (mAdapter != null) {
-      mItem = mAdapter.getItem(which);
-      mAdapter.remove(mItem);
-      MusicUtils.removeTrack(mItem.mSongId);
-      // Build the cache
-      mAdapter.buildCache();
+      mItem = mAdapter.removeAt(which);
+      if (mItem != null) {
+        MusicUtils.removeQueueItem(which, mItem.mSongId);
+      }
       mAdapter.notifyDataSetChanged();
     }
   }
@@ -218,12 +254,11 @@ public final class QueueFragment extends ApolloFragment<SongAdapter, Song>
         return;
       }
       int count = mAdapter.getCount();
-      mAdapter.remove(mItem);
+      mAdapter.removeAt(from);
       int adjustedTo = (to >= count) ? count - 1 : to;
       mAdapter.insert(mItem, adjustedTo);
       mAdapter.notifyDataSetChanged();
-      MusicUtils.moveQueueItem(from, adjustedTo);
-      mAdapter.buildCache();
+      MusicUtils.moveQueueItem(from, adjustedTo, mItem.mSongId);
     } catch (Throwable ignored) {
     }
   }

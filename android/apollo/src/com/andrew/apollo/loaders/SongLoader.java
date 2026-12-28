@@ -103,6 +103,8 @@ public class SongLoader extends WrappedAsyncTaskLoader<List<Song>> {
         // Create a new song
         final Song song = new Song(id, songName, artist, album, durationInSecs);
 
+        onSongRead(song, mCursor);
+
         // Add everything up
         mSongList.add(song);
       } while (mCursor.moveToNext());
@@ -114,6 +116,9 @@ public class SongLoader extends WrappedAsyncTaskLoader<List<Song>> {
     // LOGGER.info("loadInBackground() done (" + mSongList.size() + " songs)");
     return mSongList;
   }
+
+  /** Called for each song just read from the current row of {@code cursor}, to add to it. */
+  protected void onSongRead(Song song, Cursor cursor) {}
 
   /**
    * Queries {@code MediaStore.Audio.Media} for all music with a title, sorted with the song sort

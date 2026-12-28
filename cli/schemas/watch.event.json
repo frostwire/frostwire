@@ -250,6 +250,30 @@
           "format": "uint64",
           "minimum": 0,
           "default": 0
+        },
+        "stop_reason": {
+          "description": "Why `fw` stopped it from seeding (it is then `paused`), when it did.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StopReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sharing": {
+          "description": "What it uploaded, how long it seeded and the limits that apply to it.",
+          "$ref": "#/$defs/Sharing",
+          "default": {
+            "uploaded_bytes": 0,
+            "ratio": null,
+            "seeding_seconds": 0,
+            "ratio_limit": null,
+            "time_limit_seconds": null,
+            "no_seed": false,
+            "published": false
+          }
         }
       },
       "required": [
@@ -286,6 +310,84 @@
           "const": "clearnet_only"
         }
       ]
+    },
+    "StopReason": {
+      "description": "Why `fw` stopped a transfer from seeding.\n\n```\nuse frostwire::seeding::StopReason;\nassert_eq!(serde_json::to_string(&StopReason::NoSeed).unwrap(), \"\\\"no_seed\\\"\");\nassert_eq!(StopReason::Time.label(), \"seed time limit reached\");\n```",
+      "oneOf": [
+        {
+          "description": "The share ratio limit was reached.",
+          "type": "string",
+          "const": "ratio"
+        },
+        {
+          "description": "It seeded for as long as the limit allows.",
+          "type": "string",
+          "const": "time"
+        },
+        {
+          "description": "It is not to be seeded (`--no-seed`, or `seeding` off).",
+          "type": "string",
+          "const": "no_seed"
+        }
+      ]
+    },
+    "Sharing": {
+      "description": "How a transfer is sharing, as every transfer command reports it.\n\n```\nlet s = frostwire::seeding::Sharing::default();\nassert!(s.ratio.is_none() && !s.no_seed);\n```",
+      "type": "object",
+      "properties": {
+        "uploaded_bytes": {
+          "description": "Bytes uploaded, ever (also while downloading).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "ratio": {
+          "description": "`uploaded_bytes` over the wanted bytes, `null` while those are unknown or zero.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "seeding_seconds": {
+          "description": "Seconds spent seeding, ever: not while paused or while the engine was off.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "ratio_limit": {
+          "description": "The ratio that stops it, `null` for none.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "time_limit_seconds": {
+          "description": "The seeding time that stops it, seconds, `null` for none.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "default": null
+        },
+        "no_seed": {
+          "description": "Whether it stops as soon as it is complete.",
+          "type": "boolean",
+          "default": false
+        },
+        "published": {
+          "description": "Whether the person published it (`fw create-torrent --seed`): the global limits leave\nit alone.",
+          "type": "boolean",
+          "default": false
+        }
+      }
     }
   }
 }

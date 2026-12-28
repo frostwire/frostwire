@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -575,6 +575,9 @@ public final class BTDownloadMediator
     menu.add(new SkinMenuItem(shareTorrentAction));
     menu.add(new SkinMenuItem(copyMagnetAction));
     menu.add(new SkinMenuItem(copyHashAction));
+    for (Action action : DesktopIpfs.actionsFor(getSelectedDownloaders())) {
+      menu.add(new SkinMenuItem(action));
+    }
     if (endorseSourcePeerAction.isEnabled()) {
       menu.addSeparator();
       menu.add(new SkinMenuItem(endorseSourcePeerAction));
@@ -599,49 +602,34 @@ public final class BTDownloadMediator
         || d instanceof TellurideDownload;
   }
 
-  /** Computes "has media?" flags off the EDT and updates UI if this selection is still current. */
-  private void updateMediaUIAsync(BTDownload dl, boolean isTransferFinished) {
+  /** Decides off the EDT whether Play applies, and shows it if this selection is still current. */
+  private void updatePlayActionAsync(BTDownload dl) {
     final int seq = selectionSeq.incrementAndGet();
-    final File saveLocation = dl.getSaveLocation();
-
     LibraryUtils.getExecutor()
         .submit(
             () -> {
-              boolean isSingleFile = saveLocation != null && saveLocation.isFile();
-              boolean hasMediaFiles = false;
-              boolean hasMP4s = false;
-
-              try {
-                if (dl instanceof SoundcloudDownload) {
-                  hasMediaFiles = true;
-                } else if (saveLocation != null) {
-                  if (saveLocation.isFile()) {
-                    hasMediaFiles = PlaybackUtil.isPlayableFile(saveLocation);
-                    hasMP4s =
-                        org.limewire.util.FileUtils.hasExtension(
-                            saveLocation.getAbsolutePath(), "mp4");
-                  } else if (saveLocation.isDirectory()) {
-                    // directory scans are off-EDT here
-                    hasMediaFiles = LibraryUtils.directoryContainsPlayableExtensions(saveLocation);
-                    hasMP4s = LibraryUtils.directoryContainsExtension(saveLocation, "mp4");
-                  }
-                }
-              } catch (Throwable t) {
-                // swallow and leave defaults (disabled)
-              }
-
-              final boolean fHasMediaFiles = hasMediaFiles;
-              final boolean fHasMP4s = hasMP4s;
-              final boolean fIsSingleFile = isSingleFile;
-
+              boolean playable = isSingleMediaFile(dl);
               GUIMediator.safeInvokeLater(
                   () -> {
                     // Drop stale results if selection changed again
                     if (seq != selectionSeq.get()) return;
                     playSingleMediaFileAction.setEnabled(
-                        getSelectedDownloaders().length == 1 && fHasMediaFiles && fIsSingleFile);
+                        getSelectedDownloaders().length == 1 && playable);
                   });
             });
+  }
+
+  /**
+   * Whether the transfer saved one playable file, which is all {@link #playSingleMediaFileAction}
+   * plays. A folder is never searched: that went through the files of every torrent on each
+   * selection, for an answer that was always no (Icebase #d5bfb1068c5e). Reads the disk, so call it
+   * off the EDT.
+   */
+  static boolean isSingleMediaFile(BTDownload dl) {
+    File saveLocation = dl.getSaveLocation();
+    return saveLocation != null
+        && saveLocation.isFile()
+        && (dl instanceof SoundcloudDownload || PlaybackUtil.isPlayableFile(saveLocation));
   }
 
   /**
@@ -682,7 +670,6 @@ public final class BTDownloadMediator
     BTDownload dl = dataLine.getInitializeObject();
     boolean pausable = dl.isPausable();
     boolean resumable = dl.isResumable();
-    boolean isTransferFinished = dl.isCompleted();
 
     // Defer expensive filesystem checks off-EDT; pessimistic UI for now
     playSingleMediaFileAction.setEnabled(false);
@@ -701,8 +688,7 @@ public final class BTDownloadMediator
     updateEndorseActionAsync(dl);
 
     shareTorrentAction.setEnabled(getSelectedDownloaders().length == 1 && dl.isPausable());
-    // Compute media flags asynchronously and update actions when ready
-    updateMediaUIAsync(dl, isTransferFinished);
+    updatePlayActionAsync(dl);
     // Read libtorrent rate limits off the EDT so the right-click menu can show them instantly
     BTDownloadMediatorAdvancedMenuFactory.prefetchSpeedLimits();
     // ... and the network modes of the selected torrents, for the I2P submenu
@@ -998,15 +984,16 @@ public final class BTDownloadMediator
       final File torrentFile,
       final boolean partialDownload,
       final Consumer<String> onOpenedForUIThread) {
-    if (VPNDropGuard.canUseBitTorrent()) {
-      readThenShow(
-          () -> readTorrentFile(torrentFile),
-          BackgroundQueuedExecutorService::schedule,
-          GUIMediator::safeInvokeLater,
-          opened ->
-              showOpenedTorrentFile(torrentFile, partialDownload, opened, onOpenedForUIThread),
-          e -> reportTorrentOpenFailure(torrentFile, e));
-    }
+    VPNDropGuard.runIfAllowed(
+        () ->
+            readThenShow(
+                () -> readTorrentFile(torrentFile),
+                BackgroundQueuedExecutorService::schedule,
+                GUIMediator::safeInvokeLater,
+                opened ->
+                    showOpenedTorrentFile(
+                        torrentFile, partialDownload, opened, onOpenedForUIThread),
+                e -> reportTorrentOpenFailure(torrentFile, e)));
   }
 
   /** What {@link #openTorrentFile} reads from the disk before it shows anything. */
@@ -1175,9 +1162,10 @@ public final class BTDownloadMediator
    */
   public void openTorrentSearchResult(final TorrentSearchResult sr, final boolean partialDownload) {
     // Check VPN-Drop protection before initiating torrent search result download
-    if (!VPNDropGuard.canUseBitTorrent()) {
-      return;
-    }
+    VPNDropGuard.runIfAllowed(() -> addSearchResultFetcher(sr, partialDownload));
+  }
+
+  private void addSearchResultFetcher(TorrentSearchResult sr, boolean partialDownload) {
     GUIMediator.safeInvokeLater(
         () -> {
           TorrentFetcherDownload d;

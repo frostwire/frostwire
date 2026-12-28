@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -43,6 +44,12 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
 
   /** One path per line, relative to {@link #RESOURCE_ROOT}: the certificates and hosts.txt. */
   static final String RESOURCE_INDEX = RESOURCE_ROOT + "resources.txt";
+
+  static {
+    // Loading I2P's Router class otherwise switches the whole JVM to GMT, so that FrostWire reads
+    // and shows local times as UTC. This is I2P's switch for programs that embed the router.
+    System.setProperty("I2P_DISABLE_TIMEZONE_OVERRIDE", "true");
+  }
 
   private final File baseDir;
   private final int requestedSamPort;
@@ -280,11 +287,17 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
     return p;
   }
 
-  /** Copies the certificates and hosts.txt into {@code dir} when they are not there yet. */
+  /**
+   * Copies the current certificates and blocklists into {@code dir}, and hosts.txt when it is not
+   * there yet.
+   */
   static void prepareBaseDir(File dir) throws IOException {
     for (String rel : resourcePaths()) {
       File target = new File(dir, rel);
-      if (target.isFile()) {
+      // I2P renews certificates and blocklists with its releases, so ours replace what is there.
+      // The
+      // router adds hosts it learns to hosts.txt.
+      if (target.isFile() && rel.equals("hosts.txt")) {
         continue;
       }
       File parent = target.getParentFile();
@@ -295,7 +308,7 @@ public final class EmbeddedI2pRunner implements I2pRouterLifecycle.Runner {
         if (in == null) {
           throw new IOException("Missing I2P resource " + rel);
         }
-        Files.copy(in, target.toPath());
+        Files.copy(in, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
     }
   }

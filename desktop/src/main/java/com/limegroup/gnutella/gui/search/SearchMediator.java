@@ -386,12 +386,19 @@ public final class SearchMediator {
     }
     SearchResult sr = line.getSearchResult().getSearchResult();
     boolean isTorrent = sr instanceof TorrentSearchResult || sr instanceof CrawlableSearchResult;
+    // Read now: the VPN check may run the download later, and the row can change until then.
+    UISearchResult result = line.getSearchResult();
+    Runnable download =
+        () -> {
+          result.download(isTorrent);
+          DownloadedSearchResults.instance().add(DownloadedSearchResults.keyOf(result));
+        };
     // Check VPN-Drop protection for torrent transfers
-    if (isTorrent && !VPNDropGuard.canUseBitTorrent()) {
-      return;
+    if (isTorrent) {
+      VPNDropGuard.runIfAllowed(download);
+    } else {
+      download.run();
     }
-    line.getSearchResult().download(isTorrent);
-    DownloadedSearchResults.instance().add(DownloadedSearchResults.keyOf(line.getSearchResult()));
   }
 
   /**

@@ -2,6 +2,7 @@ package com.frostwire.android.core
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -10,12 +11,17 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.frostwire.util.Logger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toPath
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.function.Consumer
 
 object DataStoreManager {
+
+    private val LOG = Logger.getLogger(DataStoreManager::class.java)
 
     private val dataStores = ConcurrentHashMap<String, DataStore<Preferences>>()
 
@@ -72,22 +78,40 @@ object DataStoreManager {
 
     @JvmStatic
     fun putString(dataStore: DataStore<Preferences>, key: String, value: String) {
-        runBlocking { dataStore.edit { it[stringPreferencesKey(key)] = value } }
+        edit(dataStore) { it[stringPreferencesKey(key)] = value }
     }
 
     @JvmStatic
     fun putInt(dataStore: DataStore<Preferences>, key: String, value: Int) {
-        runBlocking { dataStore.edit { it[intPreferencesKey(key)] = value } }
+        edit(dataStore) { it[intPreferencesKey(key)] = value }
     }
 
     @JvmStatic
     fun putLong(dataStore: DataStore<Preferences>, key: String, value: Long) {
-        runBlocking { dataStore.edit { it[longPreferencesKey(key)] = value } }
+        edit(dataStore) { it[longPreferencesKey(key)] = value }
     }
 
     @JvmStatic
     fun putBoolean(dataStore: DataStore<Preferences>, key: String, value: Boolean) {
-        runBlocking { dataStore.edit { it[booleanPreferencesKey(key)] = value } }
+        edit(dataStore) { it[booleanPreferencesKey(key)] = value }
+    }
+
+    /**
+     * Changes several values in one write and waits for it. The put methods write the whole file
+     * each time; they too only log a value that could not be written.
+     *
+     * @return false if it could not be written, for example because the disk is full; then the
+     *     values stay as they were
+     */
+    @JvmStatic
+    fun edit(dataStore: DataStore<Preferences>, change: Consumer<MutablePreferences>): Boolean {
+        return try {
+            runBlocking { dataStore.edit { change.accept(it) } }
+            true
+        } catch (e: IOException) {
+            LOG.warn("Preferences could not be saved", e)
+            false
+        }
     }
 
     @JvmStatic

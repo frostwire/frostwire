@@ -2,9 +2,11 @@
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! Opt-in, daemon-owned IceBridge node. Only explicit public entries are indexed.
+//! The daemon's IceBridge node, on by default ([`crate::icebridge::Situation`] says when it
+//! runs). Only explicit public entries are indexed.
 use crate::{
     error::{ErrorCode, FwError, Result},
+    icebridge::{Situation, Waiting, config_file as config},
     magnet::hex,
     paths::{Home, write_atomic},
     search::{ResultKind, SearchResult},
@@ -63,6 +65,12 @@ pub struct Report {
     pub packets_out: u64,
     #[serde(default)]
     pub hello_rejected: u64,
+    /// Whether the node is wanted (the `icebridge.enabled` setting; on unless chosen off).
+    #[serde(default)]
+    pub enabled: bool,
+    /// Why it does not run, while it does not.
+    #[serde(default)]
+    pub waiting: Option<Waiting>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -132,6 +140,23 @@ impl LocalIndex for Index {
     }
 }
 
+/// The home's identity, made on first use.
+fn identity(home: &Home) -> Result<IdentityFile> {
+    let file = home.identity_file();
+    if !file.exists() {
+        write_atomic(&crate::icebridge::recorded_file(home), b"", true)?;
+        crate::icebridge::create(&file, crate::icebridge::POW_BITS)?;
+    }
+    let id = IdentityFile::decode(
+        &std::fs::read(&file).map_err(|e| FwError::io("reading IceBridge identity", &e))?,
+    )
+    .ok_or_else(|| FwError::invalid("invalid IceBridge identity"))?;
+    if !crate::icebridge::summarize(&id, file).valid {
+        return Err(FwError::invalid("IceBridge requires a 20-bit identity"));
+    }
+    Ok(id)
+}
+
 struct Node {
     options: Options,
     handle: Arc<Handle>,
@@ -141,17 +166,44 @@ struct Node {
 pub(crate) struct Mesh {
     home: Home,
     node: Mutex<Option<Node>>,
+    /// Held while the node is started, stopped or replaced, which can take seconds; the value
+    /// is when a failed start is tried again.
+    lifecycle: Mutex<Option<Instant>>,
+    waiting: Mutex<Option<Waiting>>,
 }
 
-fn config(home: &Home) -> PathBuf {
-    home.root().join("icebridge.json")
-}
+/// How long after a failed start the node is tried again.
+const RETRY: Duration = Duration::from_mins(1);
+
+/// Whether a node was started by hand, which a search then always asks.
 pub(crate) fn enabled(home: &Home) -> bool {
     config(home).is_file()
 }
 
 fn save(home: &Home, opts: &Options) -> Result<()> {
     write_atomic(&config(home), &serde_json::to_vec(opts)?, true)
+}
+
+/// The options of a node nobody asked for: public, unless a private DHT is named for tests.
+fn default_options() -> Options {
+    let bootstrap = crate::icebridge::test_bootstrap();
+    Options {
+        bootstrap,
+        local: bootstrap.is_some(),
+        port: 0,
+        peers: vec![],
+        entries: vec![],
+    }
+}
+
+fn saved_options(home: &Home) -> Result<Options> {
+    let bytes =
+        std::fs::read(config(home)).map_err(|e| FwError::io("reading IceBridge settings", &e))?;
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+fn lock_of<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn entry(path: &std::path::Path) -> Result<Entry> {
@@ -180,107 +232,216 @@ fn entry(path: &std::path::Path) -> Result<Entry> {
 }
 
 impl Mesh {
-    pub(crate) fn new(home: &Home) -> Self {
-        let node = if enabled(home) {
-            let restored = std::fs::read(config(home))
-                .map_err(|e| FwError::io("reading IceBridge settings", &e))
-                .and_then(|b| Ok(serde_json::from_slice(&b)?))
-                .and_then(|o| Node::start(home, o));
-            match restored {
-                Ok(n) => Some(n),
-                Err(e) => {
-                    crate::daemon_log!("IceBridge restore failed: {}", e.message);
-                    None
-                }
-            }
-        } else {
-            None
-        };
-        Self {
+    /// The engine's side of the node. A node started by hand is back before the first command
+    /// is served; the default one starts from [`Mesh::sync`].
+    pub(crate) fn new(home: &Home, vpn_blocked: bool) -> Self {
+        let mesh = Self {
             home: home.clone(),
-            node: Mutex::new(node),
+            node: Mutex::new(None),
+            lifecycle: Mutex::new(None),
+            waiting: Mutex::new(None),
+        };
+        if enabled(home) {
+            mesh.sync(vpn_blocked);
+        }
+        mesh
+    }
+
+    /// Starts or stops the node to match the settings and VPN-Drop protection.
+    pub(crate) fn sync(&self, vpn_blocked: bool) {
+        let mut retry = lock_of(&self.lifecycle);
+        let Ok(settings) = crate::settings::Settings::load(&self.home) else {
+            return;
+        };
+        let configured = enabled(&self.home);
+        let options = if configured {
+            saved_options(&self.home)
+        } else {
+            Ok(default_options())
+        };
+        let running_local = lock_of(&self.node).as_ref().map(|n| n.options.local);
+        let waiting = Situation {
+            setting: settings.icebridge.enabled,
+            configured,
+            may_default: crate::icebridge::may_default(),
+            default_network: settings.i2p.default_network,
+            told: crate::icebridge::told(&self.home),
+            vpn_blocked,
+            local: running_local.unwrap_or_else(|| options.as_ref().is_ok_and(|o| o.local)),
+        }
+        .waiting();
+        if let Some(why) = waiting {
+            // Dropped outside the lock: stopping waits for the node's threads.
+            let node = lock_of(&self.node).take();
+            drop(node);
+            if why == Waiting::Off {
+                if configured && let Err(e) = crate::icebridge::forget(&self.home) {
+                    crate::daemon_log!("{}", e.message);
+                }
+                *retry = None;
+            }
+            *lock_of(&self.waiting) = Some(why);
+            return;
+        }
+        if running_local.is_some() || retry.is_some_and(|at| Instant::now() < at) {
+            return;
+        }
+        *lock_of(&self.waiting) = Some(Waiting::Starting);
+        match options.and_then(|o| Node::start(&self.home, o)) {
+            Ok(node) => {
+                *lock_of(&self.node) = Some(node);
+                *lock_of(&self.waiting) = None;
+                *retry = None;
+            }
+            Err(e) => {
+                crate::daemon_log!("IceBridge did not start: {}", e.message);
+                *lock_of(&self.waiting) = Some(Waiting::Failed);
+                *retry = Some(Instant::now() + RETRY);
+            }
         }
     }
-    pub(crate) fn request(&self, action: Action) -> Result<serde_json::Value> {
-        let mut slot = self
-            .node
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    fn report(&self) -> Result<Report> {
+        let mut report = lock_of(&self.node)
+            .as_ref()
+            .map_or_else(Report::default, Node::report);
+        report.enabled = crate::settings::Settings::load(&self.home)?
+            .icebridge
+            .enabled
+            != Some(false);
+        if !report.running {
+            report.waiting = *lock_of(&self.waiting);
+        }
+        Ok(report)
+    }
+
+    /// `fw icebridge start`: the person's choice, which replaces a default node.
+    fn start(&self, options: Options, vpn_blocked: bool) -> Result<()> {
+        let mut retry = lock_of(&self.lifecycle);
+        if enabled(&self.home) && lock_of(&self.node).is_some() {
+            return Err(FwError::new(
+                ErrorCode::Conflict,
+                "IceBridge is already running",
+            ));
+        }
+        if vpn_blocked && !options.local {
+            return Err(FwError::new(
+                ErrorCode::VpnRequired,
+                "VPN-Drop protection is on and no VPN is connected",
+            )
+            .with_hint("connect your VPN; IceBridge would show your own address"));
+        }
+        let default = lock_of(&self.node).take();
+        drop(default);
+        let node = Node::start(&self.home, options)?;
+        save(&self.home, &node.options)?;
+        crate::icebridge::choose(&self.home, true)?;
+        *lock_of(&self.node) = Some(node);
+        *lock_of(&self.waiting) = None;
+        *retry = None;
+        Ok(())
+    }
+
+    fn stop(&self) -> Result<()> {
+        let mut retry = lock_of(&self.lifecycle);
+        crate::icebridge::turn_off(&self.home)?;
+        let node = lock_of(&self.node).take();
+        drop(node);
+        *lock_of(&self.waiting) = Some(Waiting::Off);
+        *retry = None;
+        Ok(())
+    }
+
+    fn not_running(&self) -> FwError {
+        let why = lock_of(&self.waiting).map_or("turned off", Waiting::label);
+        FwError::new(
+            ErrorCode::Conflict,
+            format!("IceBridge is not running: {why}"),
+        )
+        .with_hint("run fw icebridge start first")
+    }
+
+    pub(crate) fn request(&self, action: Action, vpn_blocked: bool) -> Result<serde_json::Value> {
         match action {
             Action::Start {
                 local,
                 port,
                 peers,
                 bootstrap,
-            } => {
-                if slot.is_some() {
-                    return Err(FwError::new(
-                        ErrorCode::Conflict,
-                        "IceBridge is already running",
-                    ));
-                }
-                let n = Node::start(
-                    &self.home,
-                    Options {
-                        bootstrap,
-                        local,
-                        port,
-                        peers,
-                        entries: vec![],
-                    },
-                )?;
-                save(&self.home, &n.options)?;
-                *slot = Some(n);
-            }
+            } => self.start(
+                Options {
+                    bootstrap,
+                    local,
+                    port,
+                    peers,
+                    entries: vec![],
+                },
+                vpn_blocked,
+            )?,
             Action::Status => {}
-            Action::Stop => {
-                if enabled(&self.home) {
-                    std::fs::remove_file(config(&self.home))
-                        .map_err(|e| FwError::io("disabling IceBridge", &e))?;
-                }
-                *slot = None;
+            Action::Stop => self.stop()?,
+            Action::Search {
+                query,
+                limit,
+                seconds,
+            } => {
+                let mut slot = lock_of(&self.node);
+                let Some(node) = slot.as_mut() else {
+                    drop(slot);
+                    return Err(self.not_running());
+                };
+                return Ok(serde_json::to_value(node.search(&query, limit, seconds)?)?);
             }
-            other => {
-                let node = slot.as_mut().ok_or_else(|| {
-                    FwError::new(ErrorCode::Conflict, "run fw icebridge start first")
-                })?;
-                if let Action::Search {
-                    query,
-                    limit,
-                    seconds,
-                } = other
-                {
-                    return Ok(serde_json::to_value(node.search(&query, limit, seconds)?)?);
-                }
-                let mut opts = node.options.clone();
-                if let Action::Share(path) = other {
-                    let item = entry(&path)?;
-                    opts.entries.retain(|i| i.hash != item.hash);
-                    if opts.entries.len() >= 1024 {
-                        return Err(FwError::invalid("IceBridge index is full"));
-                    }
-                    opts.entries.push(item);
-                } else if let Action::Unshare(hash) = other {
-                    opts.entries
-                        .retain(|i| !hex(&i.hash).eq_ignore_ascii_case(&hash));
-                    if opts.entries.len() == node.options.entries.len() {
-                        return Err(FwError::invalid("expected the full shared info hash"));
-                    }
-                }
-                save(&self.home, &opts)?;
-                lock(node.client.shared())
-                    .index()
-                    .entries
-                    .write()
-                    .map_err(|_| FwError::internal("index lock"))?
-                    .clone_from(&opts.entries);
-                node.options = opts;
-                announce(&node.handle, &node.client, &mut HashSet::new());
-            }
+            Action::Share(path) => self.share(&path)?,
+            Action::Unshare(hash) => self.unshare(&hash)?,
         }
-        Ok(serde_json::to_value(
-            slot.as_ref().map_or_else(Report::default, Node::report),
-        )?)
+        Ok(serde_json::to_value(self.report()?)?)
+    }
+
+    fn share(&self, path: &std::path::Path) -> Result<()> {
+        let item = entry(path)?;
+        self.publish(|entries| {
+            entries.retain(|i| i.hash != item.hash);
+            if entries.len() >= 1024 {
+                return Err(FwError::invalid("IceBridge index is full"));
+            }
+            entries.push(item);
+            Ok(())
+        })
+    }
+
+    fn unshare(&self, hash: &str) -> Result<()> {
+        self.publish(|entries| {
+            let before = entries.len();
+            entries.retain(|i| !hex(&i.hash).eq_ignore_ascii_case(hash));
+            if entries.len() == before {
+                return Err(FwError::invalid("expected the full shared info hash"));
+            }
+            Ok(())
+        })
+    }
+
+    /// Changes what the running node shares, and keeps it. Sharing from the default node
+    /// makes it the person's own.
+    fn publish(&self, change: impl FnOnce(&mut Vec<Entry>) -> Result<()>) -> Result<()> {
+        let _lifecycle = lock_of(&self.lifecycle);
+        let mut slot = lock_of(&self.node);
+        let Some(node) = slot.as_mut() else {
+            drop(slot);
+            return Err(self.not_running());
+        };
+        let mut opts = node.options.clone();
+        change(&mut opts.entries)?;
+        save(&self.home, &opts)?;
+        lock(node.client.shared())
+            .index()
+            .entries
+            .write()
+            .map_err(|_| FwError::internal("index lock"))?
+            .clone_from(&opts.entries);
+        node.options = opts;
+        announce(&node.handle, &node.client, &mut HashSet::new());
+        Ok(())
     }
 }
 
@@ -459,17 +620,7 @@ impl Node {
         {
             return Err(FwError::invalid("invalid IceBridge peer for this network"));
         }
-        let file = home.identity_file();
-        if !file.exists() {
-            crate::icebridge::create(&file, crate::icebridge::POW_BITS)?;
-        }
-        let id = IdentityFile::decode(
-            &std::fs::read(&file).map_err(|e| FwError::io("reading IceBridge identity", &e))?,
-        )
-        .ok_or_else(|| FwError::invalid("invalid IceBridge identity"))?;
-        if !crate::icebridge::summarize(&id, file).valid {
-            return Err(FwError::invalid("IceBridge requires a 20-bit identity"));
-        }
+        let id = identity(home)?;
         let index = Index {
             key: *id.identity().public(),
             entries: RwLock::new(options.entries.clone()),
@@ -564,6 +715,8 @@ impl Node {
             packets_out: status.metrics.packets_out,
             hello_rejected: status.metrics.hello_rejected,
             running: true,
+            enabled: true,
+            waiting: None,
             local: self.options.local,
             port: self.handle.local_addr().port(),
             peers: status.registry_size,

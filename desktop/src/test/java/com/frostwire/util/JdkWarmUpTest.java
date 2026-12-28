@@ -7,6 +7,7 @@
 
 package com.frostwire.util;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,6 +23,8 @@ import java.awt.EventQueue;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.RenderingHints;
+import java.awt.font.FontRenderContext;
+import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -49,6 +52,7 @@ import javax.swing.ActionMap;
 import javax.swing.InputMap;
 import javax.swing.KeyStroke;
 import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
@@ -58,6 +62,35 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class JdkWarmUpTest {
+
+  @Test
+  void macLabelsShapeAllTabLabelFacesBeforeTheFirstComplexTabLabel() throws Exception {
+    String source = warmUpSource().replaceAll("\\s+", "");
+    int warm =
+        source.indexOf(
+            "if(OSUtils.isMacOSX()){warmUpLabelCascades(label,bold,PlatformFonts.TRANSFER_DETAIL_LINK);");
+    assertTrue(warm >= 0 && warm < source.indexOf("awaitSplashShown(SPLASH_SHOWN"));
+    List<Integer> shaped = new ArrayList<>();
+    class LabelFont extends Font {
+      private static final long serialVersionUID = 1L;
+
+      LabelFont(int style) {
+        super(Font.SANS_SERIF, style, 12);
+      }
+
+      @Override
+      public GlyphVector layoutGlyphVector(
+          FontRenderContext context, char[] text, int start, int limit, int flags) {
+        if (limit > start) {
+          shaped.add(getStyle());
+        }
+        return super.layoutGlyphVector(context, text, start, limit, flags);
+      }
+    }
+    JdkWarmUp.warmUpLabelCascades(
+        new LabelFont(Font.PLAIN), new LabelFont(Font.BOLD), new LabelFont(Font.PLAIN));
+    assertEquals(List.of(Font.PLAIN, Font.BOLD, Font.PLAIN), shaped);
+  }
 
   @Test
   void distinctFontsKeepsOneFontPerFamilyAndStyleAndSkipsOtherValues() {
@@ -720,6 +753,22 @@ class JdkWarmUpTest {
   }
 
   /**
+   * JTable creates its default renderers from nested classes, which the first table's constructor
+   * read from disk on the EDT as the Search tab was built (Icebase #a4760dcbbded,
+   * frostwire/frostwire#1692).
+   */
+  @Test
+  void theDefaultTableRenderersAreLoadedOffTheEdt() throws Exception {
+    String table = "javax.swing.JTable";
+    assertTrue(
+        JdkWarmUp.MAIN_WINDOW_CLASSES_TO_INITIALIZE.contains(table), table + " is not warmed up");
+    assertTrue(
+        Arrays.stream(Class.forName(table).getDeclaredClasses())
+            .anyMatch(c -> c.getSimpleName().equals("BooleanRenderer")),
+        "BooleanRenderer is not a nested class of " + table + " on this JDK");
+  }
+
+  /**
    * The search field's suggestions list was the first JList: BasicListUI's static initializer ran
    * on the EDT as the first suggestions popped up (Icebase #c0e323953897,
    * frostwire/frostwire#1501).
@@ -888,6 +937,34 @@ class JdkWarmUpTest {
         Files.readString(Path.of("src/main/java/com/frostwire/util/JdkWarmUp.java"))
             .replaceAll("\\s+", "");
     assertTrue(source.contains("warmUpPopupMenus();"), "the startup warm-up calls it");
+  }
+
+  /**
+   * FrostWire's theme registers a popup menu UI that refuses to be created off the EDT, and the
+   * warm-up runs on its own thread: the menu got no UI, so the action map was never installed and
+   * every start printed a UiThreadingViolationException.
+   */
+  @Test
+  void thePopupMenuWarmUpWorksOffTheEdtWithFrostWiresTheme() throws Exception {
+    UIDefaults lookAndFeel = UIManager.getLookAndFeelDefaults();
+    Object previousMap = lookAndFeel.remove("PopupMenu.actionMap");
+    UIManager.put("PopupMenuUI", "com.frostwire.gui.theme.SkinPopupMenuUI");
+    try {
+      assertFalse(SwingUtilities.isEventDispatchThread());
+      JdkWarmUp.warmUpPopupMenus();
+
+      ActionMap popupActions =
+          assertInstanceOf(
+              ActionMap.class,
+              lookAndFeel.get("PopupMenu.actionMap"),
+              "no popup menu action map was installed");
+      assertNotNull(popupActions.getParent(), "the popup menu action map was not loaded");
+    } finally {
+      UIManager.put("PopupMenuUI", null);
+      if (previousMap != null) {
+        lookAndFeel.put("PopupMenu.actionMap", previousMap);
+      }
+    }
   }
 
   /**
@@ -1356,8 +1433,73 @@ class JdkWarmUpTest {
   }
 
   @Test
-  void marlinCacheIsInitializedBeforeBackgroundWorkCanRaceTheFirstPaint(@TempDir Path dir)
+  void splashPreloadsTheClassesFirstUsedInsideRootPaneAndBoxLayout() {
+    for (String name :
+        List.of(
+            "javax.swing.LayoutComparator",
+            "javax.swing.plaf.basic.LazyActionMap",
+            "javax.swing.SizeRequirements")) {
+      assertTrue(JdkWarmUp.splashClassesToInitialize(true).contains(name), name);
+    }
+  }
+
+  @Test
+  void mainWindowHelpersAreReadyBeforeTheEdtBuildsTheMainWindow(@TempDir Path dir)
       throws Exception {
+    String source =
+        Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/Initializer.java"))
+            .replaceAll("\\s+", "");
+    int load = source.indexOf("privatevoidloadUI(){");
+    int helpers = source.indexOf("JdkWarmUp.initializeMainWindowHelpers();", load);
+    int build = source.indexOf("GUIMediator.safeInvokeAndWait(GUIMediator::instance);", load);
+    assertTrue(load >= 0 && helpers > load && helpers < build);
+    assertInitializedOnStartupThread(
+        initializationLog(dir, WindowProbe.class),
+        List.of(
+            "javax/swing/LayoutComparator",
+            "javax/swing/plaf/basic/LazyActionMap",
+            "javax/swing/SizeRequirements",
+            "com/limegroup/gnutella/gui/ApplicationHeader$SchemaListener",
+            "javax/swing/JToggleButton$ToggleButtonModel",
+            "javax/swing/plaf/synth/SynthComboBoxUI$SynthComboBoxRenderer",
+            "sun/swing/MenuItemLayoutHelper",
+            "javax/swing/plaf/basic/BasicPopupMenuUI$MenuKeyboardHelper$1",
+            "javax/swing/plaf/basic/BasicGraphicsUtils"));
+  }
+
+  static final class WindowProbe {
+    public static void main(String[] args) {
+      // Run only the synchronous steps. Background warm-up may not reach these classes in time.
+      JdkWarmUp.initializeSplashClasses();
+      JdkWarmUp.initializeMainWindowHelpers();
+    }
+  }
+
+  @Test
+  void startupPreparesFirstPaintAndSetupControlsBeforeBackgroundWork(@TempDir Path dir)
+      throws Exception {
+    assertInitializedOnStartupThread(
+        initializationLog(dir, StartupProbe.class),
+        List.of(
+            "sun/java2d/marlin/MarlinCache",
+            "sun/java2d/marlin/TransformingPathConsumer2D$PathTracer",
+            "sun/java2d/marlin/CollinearSimplifier",
+            "javax/swing/plaf/nimbus/NimbusStyle$Values",
+            "javax/swing/JRootPane$RootLayout",
+            "javax/swing/FocusManager",
+            "javax/swing/JScrollBar$ModelListener",
+            "javax/swing/plaf/basic/BasicScrollBarUI$Handler"));
+  }
+
+  private static void assertInitializedOnStartupThread(
+      List<String> lines, List<String> classNames) {
+    String startup = initializingThread(lines, "com/frostwire/util/JdkWarmUp");
+    assertAll(
+        classNames.stream()
+            .map(name -> () -> assertEquals(startup, initializingThread(lines, name), name)));
+  }
+
+  private static List<String> initializationLog(Path dir, Class<?> probeClass) throws Exception {
     // Another test may already have painted. Observe actual class initialization in a cold JVM.
     Path output = dir.resolve("startup.txt");
     Process probe =
@@ -1367,16 +1509,14 @@ class JdkWarmUpTest {
                 "-Xlog:class+init=info:stdout:tid",
                 "-cp",
                 System.getProperty("java.class.path"),
-                MarlinProbe.class.getName())
+                probeClass.getName())
             .redirectErrorStream(true)
             .redirectOutput(output.toFile())
             .start();
     try {
       assertTrue(probe.waitFor(30, TimeUnit.SECONDS));
       assertEquals(0, probe.exitValue());
-      List<String> lines = Files.readAllLines(output);
-      String startup = initializingThread(lines, "com/frostwire/util/JdkWarmUp");
-      assertEquals(startup, initializingThread(lines, "sun/java2d/marlin/MarlinCache"));
+      return Files.readAllLines(output);
     } finally {
       probe.destroyForcibly();
     }
@@ -1388,10 +1528,11 @@ class JdkWarmUpTest {
             .filter(s -> s.contains("Initializing '" + name + "'"))
             .findFirst()
             .orElseThrow(() -> new AssertionError("Missing initialization of " + name));
-    return line.substring(0, line.indexOf(']'));
+    // Unified logging pads the thread ID when a wider ID appears during startup.
+    return line.substring(1, line.indexOf(']')).trim();
   }
 
-  public static final class MarlinProbe {
+  public static final class StartupProbe {
     public static void main(String[] args) {
       JdkWarmUp.startInBackground(() -> "test", elapsed -> {}, false);
       System.exit(0);
@@ -1816,6 +1957,8 @@ class JdkWarmUpTest {
     assertTrue(
         fonts.stream().anyMatch(f -> f.getStyle() == Font.BOLD && f.getSize() == 10),
         fonts::toString);
+    // The tab buttons paint in 12 pt now, which no step loaded (Icebase #55eda4fe93bd, #1733).
+    assertTrue(fonts.contains(PlatformFonts.sansSerif(Font.BOLD, 12)), fonts::toString);
     assertTrue(
         warmUpSource().replaceAll("\\s+", "").contains("(Fontfont:mainWindowPlatformFonts())"),
         "not rasterized by warmUp");

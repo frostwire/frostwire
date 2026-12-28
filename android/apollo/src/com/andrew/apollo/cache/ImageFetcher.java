@@ -24,6 +24,7 @@ import android.widget.ImageView;
 import com.andrew.apollo.Config;
 import com.andrew.apollo.MusicPlaybackService;
 import com.andrew.apollo.utils.MusicUtils;
+import com.frostwire.android.util.FWImageLoader;
 
 /** A subclass of {@link ImageWorker} that fetches images from a URL. */
 public class ImageFetcher extends ImageWorker {
@@ -99,6 +100,7 @@ public class ImageFetcher extends ImageWorker {
         Context context = imageView.getContext();
         Bitmap defaultArtwork = ImageFetcher.getInstance(context).getDefaultArtwork();
         if (defaultArtwork != null) {
+          FWImageLoader.cancel(imageView);
           imageView.setImageBitmap(defaultArtwork);
         }
       }

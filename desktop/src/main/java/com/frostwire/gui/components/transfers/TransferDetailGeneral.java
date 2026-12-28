@@ -90,9 +90,10 @@ public final class TransferDetailGeneral extends JPanel
   private final JLabel createdOnLabel;
 
   /**
-   * The torrent's comment as plain text, wrapped at 600 px. It used to be an HTML label, which
-   * parsed an HTML document on the EDT for every transfer shown (frostwire/frostwire#1362) and
-   * rendered whatever markup the .torrent's author put in the comment.
+   * The torrent's comment as plain text, wrapped to the available width. It used to be an HTML
+   * label, which parsed an HTML document on the EDT for every transfer shown
+   * (frostwire/frostwire#1362) and rendered whatever markup the .torrent's author put in the
+   * comment.
    */
   private final JTextArea commentText;
 
@@ -228,7 +229,9 @@ public final class TransferDetailGeneral extends JPanel
     commentText.setBackground(surface);
     commentText.setBorder(BorderFactory.createEmptyBorder());
     commentText.setFont(UIManager.getFont("Label.font"));
-    lowerPanel.add(commentText, "span 2, w 0:300:, growx, wrap");
+    // MigLayout also measures at minimum width. A zero minimum wraps the entire comment
+    // at roughly the copy button's width and inflates the scroll pane's preferred height.
+    lowerPanel.add(commentText, "span 2, w 300:300:, growx, wrap");
     copyInfoHashButton.setPressedIcon(copy_paste);
     copyInfoHashButton.setContentAreaFilled(false);
     copyMagnetURLButton.setContentAreaFilled(false);

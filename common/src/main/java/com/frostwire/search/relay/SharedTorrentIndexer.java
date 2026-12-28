@@ -265,7 +265,7 @@ public final class SharedTorrentIndexer implements BTEngineListener {
       return;
     }
     try {
-      if (index.get(alias).isPresent()) {
+      if (index.contains(alias)) {
         index.delete(alias);
         notifyIndexChanged();
       }

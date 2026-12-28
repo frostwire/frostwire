@@ -112,7 +112,11 @@ class StreamableHttpTransportProtocolTest {
     start();
     for (String origin :
         new String[] {
-          "http://127.0.0.1:3000", "http://localhost", "https://127.0.0.1", "https://localhost:1"
+          "http://127.0.0.1:3000",
+          "http://localhost",
+          "https://127.0.0.1",
+          "https://localhost:1",
+          "http://[::1]:3000"
         }) {
       HttpResponse<String> preflight =
           send(request().header("Origin", origin).method("OPTIONS", none()));
@@ -132,10 +136,50 @@ class StreamableHttpTransportProtocolTest {
 
     HttpResponse<String> foreign =
         send(request().header("Origin", "https://evil.example").method("OPTIONS", none()));
-    assertEquals(200, foreign.statusCode());
+    assertEquals(403, foreign.statusCode());
     assertTrue(
         foreign.headers().firstValue("Access-Control-Allow-Origin").isEmpty(),
         "a web page from another origin must not be allowed to call the local MCP server");
+  }
+
+  @Test
+  void requestsFromOtherOriginsNeverReachTheServer() throws Exception {
+    AtomicBoolean dispatched = new AtomicBoolean();
+    transport = new StreamableHttpTransport("127.0.0.1", 0);
+    transport.start(
+        request -> {
+          dispatched.set(true);
+          return echoHandler.handleRequest(request);
+        });
+    port = transport.getPort();
+    for (String origin :
+        new String[] {
+          "https://evil.example",
+          "http://localhost.evil.example",
+          "http://127.0.0.1.evil.example",
+          "http://localhost@evil.example",
+          "ftp://localhost",
+          "null",
+          "not an origin"
+        }) {
+      HttpResponse<String> answer =
+          send(
+              request()
+                  .header("Origin", origin)
+                  .header("Content-Type", "text/plain")
+                  .POST(HttpRequest.BodyPublishers.ofString(rpc(1, "ping"))));
+      assertEquals(403, answer.statusCode(), origin);
+      assertTrue(answer.headers().firstValue("Access-Control-Allow-Origin").isEmpty(), origin);
+      assertFalse(dispatched.get(), origin);
+    }
+
+    HttpResponse<String> local =
+        send(
+            request()
+                .header("Origin", "http://localhost:3000")
+                .POST(HttpRequest.BodyPublishers.ofString(rpc(1, "ping"))));
+    assertEquals(200, local.statusCode());
+    assertTrue(dispatched.get());
   }
 
   @Test

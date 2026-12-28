@@ -10,6 +10,8 @@ package com.frostwire.android.gui.services;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.util.Logger;
 
@@ -35,13 +37,22 @@ public final class BackgroundTimeLimit {
   private static final Handler HANDLER = new Handler(Looper.getMainLooper());
   private static final Runnable STOP = BackgroundTimeLimit::stopEngine;
 
+  private static final long NONE = -1;
+
   private static volatile boolean appVisible;
+
+  /** Uptime when the current count started and when its stop ran; {@link #NONE} if it hasn't. */
+  private static long countStartedAt = NONE;
+
+  private static long stopRanAt = NONE;
 
   private BackgroundTimeLimit() {}
 
   /** The first activity became visible: the time in the background no longer counts. */
   public static void onAppForegrounded() {
     appVisible = true;
+    countStartedAt = NONE;
+    stopRanAt = NONE;
     HANDLER.removeCallbacks(STOP);
   }
 
@@ -58,7 +69,26 @@ public final class BackgroundTimeLimit {
     }
   }
 
+  /**
+   * Android's limit was reached although the engine should have stopped before it. Adds to the
+   * crash report that may follow whether the stop ran late (the phone had suspended the app), was
+   * not due yet, or was never scheduled because an activity still counted as visible.
+   */
+  static void onSystemTimeout() {
+    long now = SystemClock.uptimeMillis();
+    ForegroundNotificationRecorder.record(
+        ForegroundNotificationRecorder.TIME_LIMIT,
+        "visible="
+            + appVisible
+            + " countedMs="
+            + (countStartedAt == NONE ? "none" : now - countStartedAt)
+            + " stopRanMsAgo="
+            + (stopRanAt == NONE ? "never" : now - stopRanAt));
+  }
+
   private static void restart() {
+    countStartedAt = SystemClock.uptimeMillis();
+    stopRanAt = NONE;
     HANDLER.removeCallbacks(STOP);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
       HANDLER.postDelayed(STOP, BACKGROUND_LIMIT_MS);
@@ -66,6 +96,7 @@ public final class BackgroundTimeLimit {
   }
 
   private static void stopEngine() {
+    stopRanAt = SystemClock.uptimeMillis();
     if (EngineForegroundService.getInstance() == null) {
       return;
     }

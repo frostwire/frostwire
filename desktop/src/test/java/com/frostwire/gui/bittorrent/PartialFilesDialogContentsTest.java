@@ -12,15 +12,30 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.util.FontWarmUps;
+import com.limegroup.gnutella.gui.MultiLineLabel;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.plaf.nimbus.NimbusLookAndFeel;
 import javax.swing.table.AbstractTableModel;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The file selection dialog read its torrent through jlibtorrent on the EDT: two JNI calls per file
@@ -33,6 +48,121 @@ class PartialFilesDialogContentsTest {
   private static final String TWO_FILES =
       "d4:infod5:filesld6:lengthi3e4:pathl5:a.txteed6:lengthi5e4:pathl3:sub5:b.mp3eee"
           + "4:name4:pack12:piece lengthi16384e6:pieces20:xxxxxxxxxxxxxxxxxxxxee";
+
+  @Test
+  void componentMeasurementsUseKeptMetricsAndPreparedLetters(@TempDir Path home) throws Exception {
+    Process child =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Duser.home=" + home,
+                "-Xmx512m",
+                "--enable-native-access=ALL-UNNAMED",
+                "-Djava.awt.headless=true",
+                "--add-opens=java.desktop/sun.font=ALL-UNNAMED",
+                "-cp",
+                System.getProperty("java.class.path"),
+                FontFixture.class.getName())
+            .redirectErrorStream(true)
+            .start();
+    String log = new String(child.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    assertEquals(0, child.waitFor(), log);
+  }
+
+  /** Isolate Swing defaults and the JDK's per-metrics Latin-1 advance cache. */
+  static final class FontFixture {
+    private static JLabel title;
+
+    public static void main(String[] args) throws Exception {
+      UIManager.setLookAndFeel(new NimbusLookAndFeel());
+      UIManager.put(
+          RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+      var defaults = UIManager.getLookAndFeelDefaults();
+      defaults.put("Label.font", new Font(Font.SERIF, Font.PLAIN, 12));
+      defaults.put("Button.font", new Font(Font.DIALOG, Font.PLAIN, 12));
+      defaults.put("Table.font", new Font(Font.DIALOG, Font.PLAIN, 17));
+      var early =
+          FontWarmUps.class.getDeclaredMethod(
+              "warmUpWelcome", javax.swing.UIDefaults.class, String.class);
+      early.setAccessible(true);
+      early.invoke(null, UIManager.getDefaults(), "Welcome");
+      FontWarmUps.keepUiFonts();
+      Field field = FontWarmUps.class.getDeclaredField("keptMetrics");
+      field.setAccessible(true);
+      List<?> held = (List<?>) field.get(null);
+      String data = TWO_FILES.replace("pack", "péx").replace("5:a.txt", "6:ø.txt");
+      var contents =
+          PartialFilesDialog.contentsOf(TorrentInfo.bdecode(data.getBytes(StandardCharsets.UTF_8)));
+      SwingUtilities.invokeAndWait(() -> title = PartialFilesDialog.titleLabel(contents.title()));
+      SwingUtilities.invokeAndWait(
+          () -> {
+            JTable table = new JTable(1, 1);
+            FontMetrics cell = checkHeld(held, table);
+            FontMetrics heading = checkHeld(held, title);
+            // Read before layout or paint has had a chance to fill the cache.
+            boolean fileReady = cached(cell, 'ø');
+            boolean titleReady = cached(heading, 'é');
+            PartialFilesDialog.applyPreferredWidth(
+                table, 0, contents.fileWidthCandidates(), 620, 10);
+            title.getPreferredSize();
+            table.setValueAt(contents.files()[0].path, 0, 0);
+            JComponent renderer =
+                (JComponent) table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0);
+            checkHeld(held, renderer);
+            renderer.setSize(180, 25);
+            var g = new BufferedImage(180, 25, BufferedImage.TYPE_INT_RGB).createGraphics();
+            try {
+              renderer.paint(g);
+            } finally {
+              g.dispose();
+            }
+            checkHeld(held, new JButton("Next", UIManager.getIcon("Tree.leafIcon")));
+            JTextArea description = new JTextArea("Welcome");
+            description.setFont(new Font(Font.DIALOG, Font.PLAIN, 12));
+            checkHeld(held, description);
+            MultiLineLabel welcome = new MultiLineLabel("Welcome", 400);
+            welcome.setFont(welcome.getFont().deriveFont(16f));
+            System.out.println("file ready " + fileReady + ", title ready " + titleReady);
+            if (!cached(welcome.getFontMetrics(welcome.getFont()), 'W')) {
+              throw new AssertionError("cold welcome text before first layout");
+            }
+            checkHeld(held, welcome);
+            if (!fileReady || !titleReady) {
+              throw new AssertionError("cold Latin-1 advances before first layout");
+            }
+          });
+    }
+
+    private static FontMetrics checkHeld(List<?> held, JComponent component) {
+      FontMetrics metrics = component.getFontMetrics(component.getFont());
+      var context = metrics.getFontRenderContext();
+      String key =
+          component.getClass()
+              + " "
+              + metrics.getFont()
+              + " "
+              + context.getAntiAliasingHint()
+              + " "
+              + context.getFractionalMetricsHint();
+      System.out.println(key);
+      if (held.stream().noneMatch(entry -> entry == metrics)) {
+        throw new AssertionError(key);
+      }
+      if (!(component instanceof JTable || component == title)) {
+        component.getPreferredSize();
+      }
+      return metrics;
+    }
+
+    private static boolean cached(FontMetrics metrics, char letter) {
+      try {
+        Field advances = metrics.getClass().getDeclaredField("advCache");
+        advances.setAccessible(true);
+        return ((float[]) advances.get(metrics))[letter] > 0;
+      } catch (ReflectiveOperationException e) {
+        throw new AssertionError(e);
+      }
+    }
+  }
 
   @Test
   void contentsHoldTheTitleAndEveryFile() {

@@ -37,6 +37,7 @@ import coil3.request.ErrorResult;
 import coil3.request.ImageRequest;
 import coil3.request.SuccessResult;
 import coil3.target.ImageViewTarget;
+import coil3.util.CoilUtils;
 import coil3.util.DebugLogger;
 import com.frostwire.android.BuildConfig;
 import com.frostwire.android.gui.MainApplication;
@@ -45,8 +46,8 @@ import com.frostwire.util.Ref;
 import com.frostwire.util.http.OkHttpClientWrapper;
 import java.io.File;
 import java.lang.ref.WeakReference;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 import kotlin.jvm.internal.Reflection;
 import kotlin.reflect.KClass;
 import okhttp3.OkHttpClient;
@@ -76,7 +77,18 @@ public final class FWImageLoader {
 
   private static final boolean DEBUG_ERRORS = false;
 
-  private static final Map<ImageView, String> pendingRequests = new HashMap<>();
+  /**
+   * The image each view is loading. Weak: a view that leaves the screen first never gets an answer,
+   * and Coil starts its request again only if it comes back.
+   */
+  private static final Map<ImageView, String> pendingRequests = new WeakHashMap<>();
+
+  /**
+   * The image each view was last asked to show, also once it loaded or failed. A list gives its
+   * views to other rows, so what is found late for one may not be what it shows by then (#1754).
+   * Guarded by {@link #pendingRequests}.
+   */
+  private static final Map<ImageView, String> wantedImages = new WeakHashMap<>();
 
   private coil3.ImageLoader coilImageLoader;
 
@@ -483,13 +495,14 @@ public final class FWImageLoader {
       }
       return;
     }
-    String requestKey = (uri != null ? uri.toString() : String.valueOf(resourceId));
+    String requestKey = requestKey(resourceId, uri, p);
     synchronized (pendingRequests) {
       String existing = pendingRequests.get(target);
       if (requestKey.equals(existing)) {
         return;
       }
       pendingRequests.put(target, requestKey);
+      wantedImages.put(target, requestKey);
     }
     AsyncLoader asyncLoader =
         new AsyncLoader(resourceId, uri, Ref.weak(target), p, shutdown, Ref.weak(coilImageLoader));
@@ -504,6 +517,39 @@ public final class FWImageLoader {
       } catch (Throwable fallbackError) {
         LOG.error("Failed to run AsyncLoader directly", fallbackError);
       }
+    }
+  }
+
+  /**
+   * Drops what a view was asked to show, loading or still to be found, for a caller that puts its
+   * own image or none on it. Without this the older image could replace it.
+   *
+   * @param target the view; call on the main thread
+   */
+  public static void cancel(ImageView target) {
+    synchronized (pendingRequests) {
+      pendingRequests.remove(target);
+      wantedImages.remove(target);
+    }
+    CoilUtils.dispose(target);
+  }
+
+  /** Songs MediaStore doesn't know share one album URI; the file their cover is in differs. */
+  private static String requestKey(int resourceId, Uri uri, Params p) {
+    final String key = uri != null ? uri.toString() : String.valueOf(resourceId);
+    return p.fallbackFilePath != null ? key + '\n' + p.fallbackFilePath : key;
+  }
+
+  /** Ends a request, unless the view is loading a newer one by now. */
+  private static void finished(ImageView target, String requestKey) {
+    synchronized (pendingRequests) {
+      pendingRequests.remove(target, requestKey);
+    }
+  }
+
+  private static boolean isStillWanted(ImageView target, String requestKey) {
+    synchronized (pendingRequests) {
+      return requestKey.equals(wantedImages.get(target));
     }
   }
 
@@ -568,6 +614,9 @@ public final class FWImageLoader {
               }
 
               ImageView target = targetRef.get();
+              if (!isStillWanted(target, requestKey(resourceId, uri, p))) {
+                return; // a newer request, or cancel(), came first
+              }
               Context context = target.getContext();
 
               // Build Coil request
@@ -625,9 +674,7 @@ public final class FWImageLoader {
                         @org.jetbrains.annotations.NotNull ImageRequest request,
                         @org.jetbrains.annotations.NotNull SuccessResult result) {
                       LOG.info("FWImageLoader: Image loaded successfully");
-                      synchronized (pendingRequests) {
-                        pendingRequests.remove(target);
-                      }
+                      finished(target, requestKey(resourceId, uri, p));
                       if (callback != null) {
                         callback.onSuccess();
                       }
@@ -640,13 +687,13 @@ public final class FWImageLoader {
                       LOG.warn(
                           "FWImageLoader: Image load failed: "
                               + result.getThrowable().getMessage());
-                      synchronized (pendingRequests) {
-                        pendingRequests.remove(target);
+                      finished(target, requestKey(resourceId, uri, p));
+                      final boolean wanted = isStillWanted(target, requestKey(resourceId, uri, p));
+                      if (wanted && uri != null && uri.toString().contains("albumart")) {
+                        loadAlbumArtFallback(
+                            target, uri, p.fallbackFilePath, requestKey(resourceId, uri, p));
                       }
-                      if (uri != null && uri.toString().contains("albumart")) {
-                        loadAlbumArtFallback(target, uri, p.fallbackFilePath);
-                      }
-                      if (callback != null) {
+                      if (callback != null && (wanted || !(callback instanceof RetryCallback))) {
                         callback.onError(result.getThrowable());
                       }
                     }
@@ -680,7 +727,7 @@ public final class FWImageLoader {
   }
 
   private static void loadAlbumArtFallback(
-      ImageView target, Uri albumArtUri, String fallbackFilePath) {
+      ImageView target, Uri albumArtUri, String fallbackFilePath, String requestKey) {
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.MISC,
         () -> {
@@ -739,7 +786,12 @@ public final class FWImageLoader {
             }
             if (bitmap != null) {
               final Bitmap finalBitmap = bitmap;
-              SystemUtils.postToUIThread(() -> target.setImageBitmap(finalBitmap));
+              SystemUtils.postToUIThread(
+                  () -> {
+                    if (isStillWanted(target, requestKey)) {
+                      target.setImageBitmap(finalBitmap);
+                    }
+                  });
             }
           } catch (Throwable t) {
             LOG.warn("loadAlbumArtFallback() failed: " + t.getMessage());
@@ -1022,7 +1074,6 @@ public final class FWImageLoader {
       this.uri = uri;
       this.target = Ref.weak(target);
       this.params = params;
-      this.params.callback = null; // avoid infinite recursion
     }
 
     @Override
@@ -1033,6 +1084,7 @@ public final class FWImageLoader {
       LOG.warn("RetryCallback.onError() attempting retry for URI: " + uri, e);
       if (Ref.alive(target) && Ref.alive(loader)) {
         try {
+          params.callback = null; // once: this failing too would try it again, without end
           loader.get().load(uri, target.get(), params);
         } catch (Throwable retryError) {
           LOG.error("Failed to retry image loading for URI: " + uri, retryError);

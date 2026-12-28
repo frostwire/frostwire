@@ -24,11 +24,9 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.StringReader;
-import java.net.URISyntaxException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.CodeSource;
 import java.text.AttributedString;
 import java.text.BreakIterator;
 import java.text.Collator;
@@ -58,8 +56,10 @@ import javax.swing.JPopupMenu;
 import javax.swing.LookAndFeel;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
+import javax.swing.plaf.basic.BasicPopupMenuUI;
 import javax.swing.text.Document;
 import javax.swing.text.html.HTMLEditorKit;
+import org.limewire.util.CodeLocation;
 
 /**
  * Pays the JDK's one-time initialization costs on a background thread at startup, so the first
@@ -220,6 +220,9 @@ public final class JdkWarmUp {
   static final List<String> MAIN_WINDOW_CLASSES_TO_INITIALIZE =
       List.of(
           "javax.swing.plaf.basic.BasicTableUI",
+          // JTable's default renderers are nested classes, which the first table's constructor read
+          // from disk on the EDT (Icebase #a4760dcbbded, frostwire/frostwire#1692).
+          "javax.swing.JTable",
           "com.limegroup.gnutella.gui.tables.TableSettings",
           "sun.java2d.pipe.ShapeSpanIterator",
           // First table header, slider, checkbox, panel and option pane UIs: their static
@@ -363,6 +366,8 @@ public final class JdkWarmUp {
           // the first (Icebase #2550522ba4dc). On the background warm-up thread a 2-CPU machine
           // hadn't reached it before the splash was built (Icebase #e6bb648dd725).
           "javax.swing.plaf.basic.BasicRootPaneUI",
+          // installKeyboardActions calls this separate class (Icebase #2c6b9ba593be).
+          "javax.swing.plaf.basic.LazyActionMap",
           // With Nimbus the root pane's UI is SynthRootPaneUI, created in SynthLookAndFeel.createUI
           // on the EDT as the splash was built (Icebase #e55c52246999).
           "javax.swing.plaf.synth.SynthRootPaneUI",
@@ -373,6 +378,8 @@ public final class JdkWarmUp {
           // frostwire/frostwire#1563). Both are needed by the splash anyway, so this moves the
           // work off the EDT without adding any before the splash.
           "javax.swing.BoxLayout",
+          // checkRequests allocates the first pair of arrays at pack() (#377ad69f93a7).
+          "javax.swing.SizeRequirements",
           "com.limegroup.gnutella.gui.GUIUtils",
           // The splash's JWindow is the first root pane: its UI asks UIManager for the default
           // focus traversal policy, which creates a LayoutFocusTraversalPolicy and ran
@@ -380,6 +387,8 @@ public final class JdkWarmUp {
           // the system idle (Icebase #1aefbe184b7d, #4961cab0e5c8, frostwire/frostwire#1563).
           // Initializing the subclass initializes its superclass too.
           "javax.swing.LayoutFocusTraversalPolicy",
+          // Its constructor creates this comparator on the first getUI (#5e3026153593).
+          "javax.swing.LayoutComparator",
           // The splash's StatusComponent builds a JProgressBar (its Synth UI, the Basic handler
           // and the range model) and its layout a Box.Filler, on the EDT, with the warm-up not
           // finished on slow machines (Icebase #ff8c88492d2e, #feaa3907753f, #1969053f78dd,
@@ -501,6 +510,25 @@ public final class JdkWarmUp {
    */
   public static void initializeTranslatedExecutorHolders() {
     initializeClasses(TRANSLATED_EXECUTOR_HOLDER_CLASSES_TO_INITIALIZE);
+  }
+
+  /**
+   * Loads helpers for the header, menus, transfer details and status bar before building the UI.
+   */
+  public static void initializeMainWindowHelpers() {
+    // ApplicationHeader constructs this listener before deferring search field setup. The package
+    // preload can still be running when the EDT builds the header (Icebase #58a74720c889).
+    initializeClasses(List.of("com.limegroup.gnutella.gui.ApplicationHeader$SchemaListener"));
+    // The background popup warm-up can still be pending. The keyboard helper's anonymous focus
+    // listener isn't returned by getDeclaredClasses(), and its name can change between JDKs.
+    initializeOptionalClasses(
+        List.of(
+            "javax.swing.JToggleButton$ToggleButtonModel", // View menu (#a8bc4628d86c)
+            // Transfer details create a network selector (#a05c4ea7511f).
+            "javax.swing.plaf.synth.SynthComboBoxUI$SynthComboBoxRenderer",
+            "sun.swing.MenuItemLayoutHelper", // SynthMenuUI.updateStyle (#60f603280009)
+            "javax.swing.plaf.basic.BasicPopupMenuUI$MenuKeyboardHelper$1", // #22ef0212c651
+            "javax.swing.plaf.basic.BasicGraphicsUtils")); // Indeterminate progress (#ef8db5c0d57c)
   }
 
   /** The classes {@link #initializeSplashClasses} initializes: Windows-only ones too if asked. */
@@ -808,7 +836,19 @@ public final class JdkWarmUp {
       Supplier<String> earlyWindowText, LongConsumer jdkStepsDone, boolean fontSweep) {
     // RendererContext is per thread, but MarlinCache builds a shared off-heap alpha map. Do
     // that on the startup thread before the first progress bar can paint (Icebase #ad5933e8c978).
-    initializeOptionalClasses(List.of("sun.java2d.marlin.MarlinCache"));
+    // Each context creates a simplifier and a path tracer (#ec5b953aac9a, #4a10554f4186).
+    initializeOptionalClasses(
+        List.of(
+            "sun.java2d.marlin.MarlinCache",
+            "sun.java2d.marlin.CollinearSimplifier",
+            "sun.java2d.marlin.TransformingPathConsumer2D$PathTracer",
+            // The first root pane and panel can precede the background look-and-feel warm-up.
+            "javax.swing.JRootPane$RootLayout", // #21bff486008c
+            "javax.swing.FocusManager", // #b152e2bd2dd7
+            "javax.swing.plaf.nimbus.NimbusStyle$Values", // #cf4ccbdcafdf
+            // The setup wizard can create scroll bars before the main window does.
+            "javax.swing.JScrollBar$ModelListener", // #a75ebc39726e
+            "javax.swing.plaf.basic.BasicScrollBarUI$Handler")); // #035168b7e789
     // The JDK steps, the app class preload and, unless skipped, the fallback font sweep.
     PROGRESS.start(warmUpThreads(), System.nanoTime());
     Thread warmUp =
@@ -1042,13 +1082,18 @@ public final class JdkWarmUp {
           for (Font font : fallbackSlotFonts(UIManager.getDefaults())) {
             initializeSlotsFor(font, text);
           }
+          FontWarmUps.warmUpWelcome(UIManager.getDefaults(), text);
         });
     try {
       Font label = UIManager.getFont("Label.font");
       if (label != null) {
         Map<?, ?> desktopHints = desktopFontHints();
+        Font bold = label.deriveFont(Font.BOLD);
         rasterizeGlyphs(label, desktopHints);
-        rasterizeGlyphs(label.deriveFont(Font.BOLD), desktopHints);
+        rasterizeGlyphs(bold, desktopHints);
+        if (OSUtils.isMacOSX()) {
+          warmUpLabelCascades(label, bold, PlatformFonts.TRANSFER_DETAIL_LINK);
+        }
       }
     } catch (Throwable t) {
       LOG.warn("Glyph warm-up failed: " + t.getMessage(), t);
@@ -1142,6 +1187,8 @@ public final class JdkWarmUp {
     initializeOptionalClasses(OPTIONAL_JDK_CLASSES_TO_INITIALIZE);
     warmUpToolTipManager();
     initializeClasses(SETTINGS_GROUPS_TO_INITIALIZE);
+    // Before the letters below load, so the garbage collector cannot drop them again.
+    FontWarmUps.keepUiFonts();
     try {
       Map<?, ?> desktopHints = desktopFontHints();
       for (Font font : mainWindowPlatformFonts()) {
@@ -1557,6 +1604,7 @@ public final class JdkWarmUp {
   static List<Font> mainWindowPlatformFonts() {
     return List.of(
         PlatformFonts.sansSerif(Font.BOLD, 10),
+        PlatformFonts.sansSerif(Font.BOLD, 12),
         PlatformFonts.sansSerif(Font.PLAIN, 12),
         // The transfer details' "hide" link (frostwire/frostwire#1537).
         PlatformFonts.TRANSFER_DETAIL_LINK);
@@ -1644,6 +1692,19 @@ public final class JdkWarmUp {
   }
 
   /**
+   * On macOS, measuring and drawing ASCII can leave CFont's native fallback list unloaded until
+   * Swing sizes a label with complex text. Shape one letter per face to make GlyphLayout request
+   * that list here, without scanning fallback scripts before the splash (Icebase #05535dd5c647).
+   */
+  static void warmUpLabelCascades(Font... fonts) {
+    FontRenderContext context = new FontRenderContext(null, true, true);
+    char[] sample = {'A'};
+    for (Font font : fonts) {
+      font.layoutGlyphVector(context, sample, 0, sample.length, Font.LAYOUT_LEFT_TO_RIGHT);
+    }
+  }
+
+  /**
    * Measures and draws the printable ASCII characters in the font into an offscreen image, with the
    * desktop's text antialiasing hints so the glyph cache entries (one per font, size, style and
    * hints) are the ones labels use. The first measurement of each glyph rasterizes it (on Windows
@@ -1695,7 +1756,7 @@ public final class JdkWarmUp {
   }
 
   /** The default screen's transform (its display scale), or null when there is no screen. */
-  private static AffineTransform screenTransform() {
+  static AffineTransform screenTransform() {
     try {
       if (GraphicsEnvironment.isHeadless()) {
         return null;
@@ -1711,14 +1772,7 @@ public final class JdkWarmUp {
 
   /** The jar or class directory a class was loaded from, or null when unknown. */
   static Path codeSourceOf(Class<?> type) {
-    try {
-      CodeSource source = type.getProtectionDomain().getCodeSource();
-      return source == null || source.getLocation() == null
-          ? null
-          : Path.of(source.getLocation().toURI());
-    } catch (URISyntaxException | RuntimeException e) {
-      return null;
-    }
+    return CodeLocation.of(type);
   }
 
   /**
@@ -1956,7 +2010,13 @@ public final class JdkWarmUp {
    * helper under a lock.
    */
   static void warmUpPopupMenus() {
-    new JPopupMenu();
+    new JPopupMenu() {
+      @Override
+      public void updateUI() {
+        // Not the theme's UI: SkinPopupMenuUI refuses to be created off the EDT, where this runs.
+        setUI(new BasicPopupMenuUI());
+      }
+    };
     resolveActionMaps(UIManager.getLookAndFeelDefaults());
   }
 

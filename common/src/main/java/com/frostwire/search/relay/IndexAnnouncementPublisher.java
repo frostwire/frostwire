@@ -111,7 +111,7 @@ public final class IndexAnnouncementPublisher {
           index.needsRepublish(now, RelayConstants.RELAY_REPUBLISH_INTERVAL_SEC);
       boolean withdrawn = false;
       for (String hash : publishedHashes) {
-        if (!ShareVisibility.isPubliclyShared(hash, visibility) || index.get(hash).isEmpty()) {
+        if (!ShareVisibility.isPubliclyShared(hash, visibility) || !index.contains(hash)) {
           withdrawn = true;
           break;
         }
@@ -126,7 +126,8 @@ public final class IndexAnnouncementPublisher {
       candidates.addAll(publishedHashes);
       for (String infoHashHex : candidates) {
         if (ShareVisibility.isPubliclyShared(infoHashHex, visibility)) {
-          index.get(infoHashHex).ifPresent(rows::add);
+          // Every due row is held at once, so without its file list: a manifest never carries it.
+          index.getSummary(infoHashHex).ifPresent(rows::add);
         }
       }
       if (rows.isEmpty() && publishedHashes.isEmpty() && published) {

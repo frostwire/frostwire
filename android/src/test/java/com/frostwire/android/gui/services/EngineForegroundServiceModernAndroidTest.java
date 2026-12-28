@@ -23,7 +23,11 @@ import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.search.AndroidRelayStack;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.frostwire.android.util.SystemUtils;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.BiConsumer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -95,5 +99,21 @@ public class EngineForegroundServiceModernAndroidTest {
         Service.START_STICKY,
         service.onStartCommand(new Intent(service, EngineForegroundService.class), 0, 2));
     assertFalse(Shadows.shadowOf(service).isForegroundStopped());
+  }
+
+  /** A rejected notification crashes the app without naming it (frostwire/frostwire#1392). */
+  @Test
+  public void thePromotionIsRecordedForCrashReports() {
+    system.when(() -> SystemUtils.isAppInForeground(any())).thenReturn(true);
+    Map<String, String> keys = new HashMap<>();
+    BiConsumer<String, String> realSink = ForegroundNotificationRecorder.sink;
+    ForegroundNotificationRecorder.sink = keys::put;
+    try {
+      service.onStartCommand(new Intent(service, EngineForegroundService.class), 0, 1);
+    } finally {
+      ForegroundNotificationRecorder.sink = realSink;
+    }
+    String value = keys.get(ForegroundNotificationRecorder.ENGINE);
+    assertTrue(value, value != null && value.startsWith("channel=frostwire importance=2 "));
   }
 }

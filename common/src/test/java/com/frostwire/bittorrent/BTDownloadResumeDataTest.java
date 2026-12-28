@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.bittorrent.LocalEngine.Events;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
@@ -46,6 +47,30 @@ class BTDownloadResumeDataTest {
   @AfterEach
   void stopEngine() {
     local.close();
+  }
+
+  /** Written in place, a crash at that moment would lose the torrent's folder and state. */
+  @Test
+  void theStateFilesOfATorrentAreReplacedNotOverwritten() throws Exception {
+    TorrentInfo ti = album("whole");
+    local.engine.download(ti, dir.resolve("save").toFile(), null, null);
+    BTDownload dl = Events.next(local.events.added, "whole");
+    String hash = ti.infoHashV1().toHex();
+    dl.pause();
+    await(() -> "true".equals(extraOf(hash).get("was_paused")), "the pause was saved");
+    Path resume = local.engine.resumeDataFile(hash).toPath();
+    Path sameResume = Files.createLink(dir.resolve("old.resume"), resume);
+    Path torrentFile = local.engine.resumeTorrentFile(hash).toPath();
+    Files.write(torrentFile, new byte[] {1, 2, 3});
+    Path sameTorrent = Files.createLink(dir.resolve("old.torrent"), torrentFile);
+
+    dl.resume();
+    local.engine.saveResumeTorrent(ti);
+
+    await(() -> "false".equals(extraOf(hash).get("was_paused")), "the resume was saved");
+    assertEquals("true", LocalEngine.resumeExtra(sameResume.toFile()).get("was_paused"));
+    assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(sameTorrent));
+    assertTrue(Files.size(torrentFile) > 3);
   }
 
   @Test

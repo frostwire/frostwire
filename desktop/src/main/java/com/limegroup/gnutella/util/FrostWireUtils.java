@@ -26,6 +26,7 @@ import java.util.Properties;
 import java.util.Set;
 import org.apache.commons.io.IOUtils;
 import org.limewire.setting.SettingsFactory;
+import org.limewire.util.CodeLocation;
 import org.limewire.util.CommonUtils;
 import org.limewire.util.SystemUtils;
 import org.limewire.util.SystemUtils.SpecialLocations;
@@ -33,10 +34,10 @@ import org.limewire.util.SystemUtils.SpecialLocations;
 /** This class handles common utility functions that many classes may want to access. */
 public final class FrostWireUtils {
   /** Constant for the current version of FrostWire. */
-  private static final String FROSTWIRE_VERSION = "7.2.2";
+  private static final String FROSTWIRE_VERSION = "7.2.4";
 
   /** Build number for the current version, gets reset to 1 on every version bump */
-  private static final int BUILD_NUMBER = 342;
+  private static final int BUILD_NUMBER = 344;
 
   private static final boolean IS_RUNNING_FROM_SOURCE = new File("README.md").exists();
 
@@ -76,13 +77,11 @@ public final class FrostWireUtils {
   }
 
   /**
-   * Returns the path of the FrostWire.jar executable. For a windows binary distribution this is the
-   * same path as FrostWire.exe since those files live together.
+   * Returns the folder that holds FrostWire.jar. For a windows binary distribution this is also the
+   * folder of FrostWire.exe since those files live together.
    */
   public static String getFrostWireJarPath() {
-    return new File(
-            FrostWireUtils.class.getProtectionDomain().getCodeSource().getLocation().getPath())
-        .getParent();
+    return CodeLocation.of(FrostWireUtils.class).getParent().toString();
   }
 
   /** Returns the root folder from which all Saved/Shared/etc.. folders should be placed. */

@@ -1,5 +1,5 @@
 /*
- *     Created by Angel Leon (@gubatron), Alden Torres (aldenml)
+ *     Created by Angel Leon (@gubatron)
  *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
  *
  *     This program is free software: you can redistribute it and/or modify
@@ -95,6 +95,7 @@ public final class OptionsConstructor {
   /** The key of the Options &gt; I2P &gt; Router page, for opening Options on it. */
   public static final String I2P_KEY = "OPTIONS_I2P_MAIN_TITLE";
 
+  private static final String IPFS_KEY = "OPTIONS_IPFS_MAIN_TITLE";
   private static final String MCP_KEY = "OPTIONS_MCP_MAIN_TITLE";
   private static final String DISTRIBUTED_SEARCH_KEY = "OPTIONS_DISTRIBUTED_SEARCH_MAIN_TITLE";
   private static final String IDENTITY_KEY = "OPTIONS_IDENTITY_MAIN_TITLE";
@@ -300,6 +301,7 @@ public final class OptionsConstructor {
     addOption(I2P_GROUP_KEY, I2P_KEY, I18n.tr("Router"), I2PRouterPaneItem.class);
     addOption(I2P_GROUP_KEY, I2P_TORRENTS_KEY, I18n.tr("Torrents"), I2PTorrentsPaneItem.class);
     addOption(I2P_GROUP_KEY, I2P_TUNNELS_KEY, I18n.tr("Tunnels"), I2PTunnelsPaneItem.class);
+    addOption(OptionsMediator.ROOT_NODE_KEY, IPFS_KEY, I18n.tr("IPFS"), IpfsPaneItem.class);
     // advanced options
     addGroupTreeNode(OptionsMediator.ROOT_NODE_KEY, ADVANCED_KEY, I18n.tr("Advanced"));
     addOption(

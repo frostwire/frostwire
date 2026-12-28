@@ -19,6 +19,9 @@ import javax.swing.plaf.basic.BasicHTML;
  * <p>Thread-safe: stateless.
  */
 public final class ToolTipText {
+  /** The most characters from an entity's '&' to its ';'. */
+  private static final int MAX_ENTITY_LENGTH = 10;
+
   private ToolTipText() {}
 
   /** True when Swing would render {@code text} as HTML: it starts with {@code <html>}. */
@@ -186,18 +189,15 @@ public final class ToolTipText {
     }
   }
 
-  private static String decodeEntities(String s) {
-    if (s.indexOf('&') < 0) {
-      return s;
-    }
+  /** Replaces the entities it knows; reads each character a bounded number of times. */
+  static String decodeEntities(CharSequence s) {
     StringBuilder sb = new StringBuilder(s.length());
     int i = 0;
     while (i < s.length()) {
       char c = s.charAt(i);
-      int semi = c == '&' ? s.indexOf(';', i + 1) : -1;
-      if (semi > i + 1 && semi - i <= 10) {
-        String name = s.substring(i + 1, semi);
-        String decoded = entity(name);
+      int semi = c == '&' ? entityEnd(s, i) : -1;
+      if (semi > i + 1) {
+        String decoded = entity(s.subSequence(i + 1, semi).toString());
         if (decoded != null) {
           sb.append(decoded);
           i = semi + 1;
@@ -208,6 +208,17 @@ public final class ToolTipText {
       i++;
     }
     return sb.toString();
+  }
+
+  /** Index of the ';' that ends the entity at {@code amp}, or -1 when none is near enough. */
+  private static int entityEnd(CharSequence s, int amp) {
+    int limit = Math.min(s.length(), amp + MAX_ENTITY_LENGTH + 1);
+    for (int i = amp + 1; i < limit; i++) {
+      if (s.charAt(i) == ';') {
+        return i;
+      }
+    }
+    return -1;
   }
 
   private static String entity(String name) {

@@ -50,11 +50,13 @@ import android.provider.BaseColumns;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Audio.AlbumColumns;
 import android.provider.MediaStore.Audio.AudioColumns;
+import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.datastore.core.DataStore;
 import androidx.datastore.preferences.core.Preferences;
+import androidx.datastore.preferences.core.PreferencesKeys;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -78,6 +80,7 @@ import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
@@ -88,7 +91,9 @@ import java.net.URLDecoder;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -102,10 +107,11 @@ import java.util.function.ToIntFunction;
  * A background {@link Service} used to keep music playing between activities and when the user
  * moves Apollo into the background.
  *
- * <p>The queue is ExoPlayer's playlist ({@link PlaybackQueue}). Threading: ExoPlayer and the queue
- * are only used on the player thread ({@code mPlayerHandler}). Methods that change them run at once
- * when called there, else they are posted to it; the queue's getters read a snapshot that thread
- * publishes, so any thread may call them.
+ * <p>The queue is ExoPlayer's playlist, or the songs of it around the current one when it is long
+ * ({@link PlaybackQueue}). Threading: ExoPlayer and the queue are only used on the player thread
+ * ({@code mPlayerHandler}). Methods that change them run at once when called there, else they are
+ * posted to it; the queue's getters read a snapshot that thread publishes, so any thread may call
+ * them.
  */
 public class MusicPlaybackService extends MediaSessionService {
   private final Object cursorLock = new Object();
@@ -335,7 +341,7 @@ public class MusicPlaybackService extends MediaSessionService {
   private boolean mQueueIsSaveable = true;
   private boolean mPausedByTransientLossOfFocus = false;
   private volatile boolean musicPlaybackActivityInForeground = false;
-  MediaSession mMediaSession;
+  volatile MediaSession mMediaSession;
   private int mCardId;
   private int mFailedSongsInARow = 0; // player thread
   private int mMediaMountedCount = 0;
@@ -382,6 +388,9 @@ public class MusicPlaybackService extends MediaSessionService {
 
   private static CountDownLatch initServiceLatch = new CountDownLatch(1);
   private final AtomicBoolean serviceInitialized = new AtomicBoolean(false);
+
+  /** Set for good by onDestroy(), which may run while the player thread is in initService(). */
+  private volatile boolean mDestroyed = false;
 
   // mediaButtonLock removed — no longer manually registering media button receiver.
 
@@ -486,6 +495,9 @@ public class MusicPlaybackService extends MediaSessionService {
   @Nullable
   @Override
   public MediaSession onGetSession(@NonNull MediaSession.ControllerInfo controllerInfo) {
+    if (mDestroyed) {
+      return null; // a session made now would never be released
+    }
     if (mMediaSession == null) {
       setUpMediaSession();
     }
@@ -592,6 +604,8 @@ public class MusicPlaybackService extends MediaSessionService {
               ? mNotificationProvider.getCachedNotification(mMediaSession)
               : null;
       if (current != null) {
+        ForegroundNotificationRecorder.record(
+            ForegroundNotificationRecorder.MUSIC_START, this, current.notification);
         startForeground(current.notificationId, current.notification);
       } else {
         Notification tempNotification =
@@ -602,6 +616,8 @@ public class MusicPlaybackService extends MediaSessionService {
                 .setCategory(Notification.CATEGORY_TRANSPORT)
                 .setOnlyAlertOnce(true)
                 .build();
+        ForegroundNotificationRecorder.record(
+            ForegroundNotificationRecorder.MUSIC_START, this, tempNotification);
         startForeground(Constants.JOB_ID_MUSIC_PLAYBACK_SERVICE, tempNotification);
       }
       mForegroundNotificationStarted = true;
@@ -651,6 +667,9 @@ public class MusicPlaybackService extends MediaSessionService {
    */
   @Override
   public void onUpdateNotification(MediaSession session, boolean startInForegroundRequired) {
+    if (mDestroyed) {
+      return; // the session is released a moment later, and nothing would remove a notification
+    }
     MusicForegroundNotificationPolicy.Action action =
         MusicForegroundNotificationPolicy.resolve(
             Build.VERSION.SDK_INT, startInForegroundRequired, isNotificationPromotionAllowed());
@@ -857,6 +876,7 @@ public class MusicPlaybackService extends MediaSessionService {
   public void onDestroy() {
     LOG.info("onDestroy() destroying MusicPlaybackService");
     super.onDestroy();
+    mDestroyed = true;
     mForegroundNotificationStarted = false;
     if (mNotificationProvider != null) {
       mNotificationProvider.clear();
@@ -876,41 +896,65 @@ public class MusicPlaybackService extends MediaSessionService {
       mPlayerHandler.removeCallbacksAndMessages(null);
     }
 
-    mQueue = null;
-    if (mPlayer != null) {
-      mPlayer.release();
-      mPlayer = null;
-    }
+    releaseOnPlayerThread();
 
     if (mSimplePlayer != null) {
       mSimplePlayer.release();
       mSimplePlayer = null;
     }
 
-    if (mMediaSession != null) {
-      try {
-        mMediaSession.release();
-      } catch (Throwable ignored) {
-      }
-      mMediaSession = null;
-    }
-
-    closeCursor();
     unregisterReceivers();
 
     // WakeLock release not needed — ExoPlayer handles it internally via WAKE_MODE_LOCAL.
 
     try {
       stopSelf();
-      initServiceLatch = new CountDownLatch(1);
-      serviceInitialized.set(false);
     } catch (Throwable ignored) {
     }
     synchronized (safePostLock) {
+      initServiceLatch = new CountDownLatch(1);
+      serviceInitialized.set(false);
       pendingSafePosts.clear();
     }
     INSTANCE = null;
     mServiceInUse = false;
+  }
+
+  /**
+   * Releases what the player thread made, there: it may still be in {@link #initService()}, so only
+   * after that is it known what there is (#1705). Doesn't wait for it.
+   */
+  private void releaseOnPlayerThread() {
+    final Handler handler = mPlayerHandler;
+    if (handler == null || onPlayerThread()) {
+      releasePlayerAndSession();
+      return;
+    }
+    // Not with mPlayerHandler: the next service's onDestroy() cancels all that waits in that one.
+    if (!new Handler(handler.getLooper()).post(this::releasePlayerAndSession)) {
+      LOG.warn("onDestroy() the player thread is gone; ExoPlayer not released");
+    }
+  }
+
+  /** The end of a destroyed service, on the player thread. */
+  private void releasePlayerAndSession() {
+    final MediaSession session = mMediaSession;
+    mMediaSession = null;
+    if (session != null) {
+      try {
+        session.release();
+      } catch (Throwable t) {
+        LOG.warn("releasePlayerAndSession() session: " + t.getMessage());
+      }
+    }
+    mQueue = null;
+    final MultiPlayer player = mPlayer;
+    mPlayer = null;
+    if (player != null) {
+      player.release();
+    }
+    closeCursor();
+    unregisterReceivers(); // initService() may have registered them after onDestroy() did this
   }
 
   /**
@@ -1063,14 +1107,15 @@ public class MusicPlaybackService extends MediaSessionService {
     if (mMediaSession != null) {
       return;
     }
-    final MultiPlayer player = mPlayer;
-    if (player == null) {
+    final PlaybackQueue queue = mQueue;
+    if (queue == null) {
       LOG.warn("setUpMediaSession() called before ExoPlayer is ready — deferring");
       return;
     }
     try {
       mMediaSession =
-          new MediaSession.Builder(this, player.mExoPlayer)
+          new MediaSession.Builder(this, queue.sessionPlayer())
+              .setCallback(SessionPlayer.CALLBACK)
               .setId("FrostWireApollo")
               .setSessionActivity(AudioPlayerNotificationActivity.createPendingIntent(this))
               .build();
@@ -1100,6 +1145,9 @@ public class MusicPlaybackService extends MediaSessionService {
       stop(false);
     }
     if (force && serviceDataStore != null) {
+      if (mPlayerHandler != null) {
+        mPlayerHandler.removeCallbacks(mSavePositionTask); // it would save the song again
+      }
       DataStoreManager.putInt(serviceDataStore, "curpos", -1);
     }
     // Only the player's own messages: removing every callback also dropped posted queue changes
@@ -1131,12 +1179,26 @@ public class MusicPlaybackService extends MediaSessionService {
     if (mPlayerHandler == null) {
       throw new RuntimeException("check your logic, can't init service without mPlayerHandler.");
     }
-    if (serviceInitialized.get()) {
-      // onCreate() and handleCommandIntent() can both post this; one player is enough.
+    if (serviceInitialized.get() || mDestroyed) {
+      // onCreate() and handleCommandIntent() can both post this; one player is enough. A command
+      // can reach a destroyed service too, where nothing would release the player and the session,
+      // and the next service couldn't make its own session while that one exists (#1705).
       return;
     }
     LOG.info("initService() invoked", true);
+    setUpService();
+    synchronized (safePostLock) {
+      if (mDestroyed) {
+        return; // the latch is the next service's now, and onDestroy() has posted the release
+      }
+      serviceInitialized.set(true);
+      initServiceLatch.countDown();
+    }
+    flushPendingSafePosts();
+  }
 
+  /** {@link #initService()}'s work: the player, its queue, the session and the receivers. */
+  private void setUpService() {
     mFavoritesCache = FavoritesStore.getInstance(this);
     mRecentsCache = RecentStore.getInstance(this);
 
@@ -1184,9 +1246,6 @@ public class MusicPlaybackService extends MediaSessionService {
     notifyChange(META_CHANGED);
 
     updateNotification();
-    serviceInitialized.set(true);
-    initServiceLatch.countDown();
-    flushPendingSafePosts();
   }
 
   /**
@@ -1195,6 +1254,9 @@ public class MusicPlaybackService extends MediaSessionService {
    * restart forgot where the user was.
    */
   private void restoreQueue() {
+    // The queue comes back in the order it was shuffled in only if shuffle is still on.
+    mShuffleEnabled =
+        ConfigurationManager.instance().getBoolean(Constants.PREF_KEY_GUI_PLAYER_SHUFFLE_ENABLED);
     reloadQueue();
     MusicPlaybackService.initRepeatModeAndShuffleTask(this);
   }
@@ -1306,9 +1368,13 @@ public class MusicPlaybackService extends MediaSessionService {
 
   /**
    * Runs a queue change that returns a count on the player thread. A caller off the main thread
-   * waits for it, at most {@link #QUEUE_CHANGE_TIMEOUT_MS}, so what it reads next shows the change
-   * (NowPlayingCursor reads the queue right after removing songs). The main thread must not wait:
-   * it gets {@code estimate}, worked out from the queue's snapshot before the change.
+   * waits for it, at most {@link #QUEUE_CHANGE_TIMEOUT_MS}, so what it reads next shows the change.
+   * The main thread must not wait: it gets {@code estimate}, worked out from the queue's snapshot
+   * before the change.
+   *
+   * <p>So does a caller that waited in vain, though the change still runs later: a caller must not
+   * take the count as proof that it is done. Screens hear of it by {@link #QUEUE_CHANGED} instead
+   * (GitHub #1753).
    */
   private int changeQueue(IntSupplier change, IntSupplier estimate) {
     if (onPlayerThread()) {
@@ -1330,8 +1396,8 @@ public class MusicPlaybackService extends MediaSessionService {
     return expected;
   }
 
-  /** What the queue holds now; any thread. */
-  private PlaybackQueue.Snapshot queueSnapshot() {
+  /** What the queue holds now, its songs and what other apps say of them; any thread. */
+  public PlaybackQueue.Snapshot queueSnapshot() {
     final PlaybackQueue queue = mQueue;
     return queue != null ? queue.snapshot() : PlaybackQueue.Snapshot.EMPTY;
   }
@@ -1341,7 +1407,7 @@ public class MusicPlaybackService extends MediaSessionService {
    * which must be {@code exoPlayer}'s application thread.
    */
   void attachPlayer(ExoPlayer exoPlayer) {
-    mPlayer = new MultiPlayer(exoPlayer);
+    mPlayer = new MultiPlayer(exoPlayer, this);
     final PlaybackQueue queue =
         new PlaybackQueue(
             exoPlayer,
@@ -1356,7 +1422,7 @@ public class MusicPlaybackService extends MediaSessionService {
                 songChanged(audioId);
               }
             });
-    // Every queued song carries its title, so controllers can show the whole queue (#1452).
+    // Every song in the playlist carries its title, so controllers can show them (#1452).
     queue.setMetadataLookup(ids -> songMetadata(this, ids));
     mQueue = queue;
   }
@@ -1365,9 +1431,9 @@ public class MusicPlaybackService extends MediaSessionService {
   private static final int METADATA_BATCH = 500;
 
   /**
-   * Title, artist, album and album art of the MediaStore songs {@code ids}, for the queue's media
-   * items. One query per {@value #METADATA_BATCH} songs; songs MediaStore doesn't know are left
-   * out. Off the main thread.
+   * Title, artist, album, album artist and album art of the MediaStore songs {@code ids}, for the
+   * queue's media items. Two queries per {@value #METADATA_BATCH} songs; songs MediaStore doesn't
+   * know are left out. Off the main thread.
    */
   static Map<Long, MediaMetadata> songMetadata(final Context context, final long[] ids) {
     final Map<Long, MediaMetadata> found = new HashMap<>();
@@ -1394,25 +1460,71 @@ public class MusicPlaybackService extends MediaSessionService {
                   BaseColumns._ID + " IN (" + in + ")",
                   null,
                   null)) {
+        final Set<Long> albums = new HashSet<>();
         while (cursor != null && cursor.moveToNext()) {
-          final MediaMetadata.Builder metadata =
-              new MediaMetadata.Builder()
-                  .setTitle(cursor.getString(1))
-                  .setArtist(cursor.getString(2))
-                  .setAlbumTitle(cursor.getString(3));
+          albums.add(cursor.getLong(4));
+        }
+        final Map<Long, String> albumArtists = albumArtists(context, albums);
+        for (int row = 0; cursor != null && cursor.moveToPosition(row); row++) {
           final long albumId = cursor.getLong(4);
-          if (albumId > 0) {
-            metadata.setArtworkUri(
-                ContentUris.withAppendedId(
-                    Uri.parse("content://media/external/audio/albumart"), albumId));
-          }
-          found.put(cursor.getLong(0), metadata.build());
+          found.put(
+              cursor.getLong(0),
+              metadataOf(
+                      cursor.getString(1),
+                      cursor.getString(2),
+                      cursor.getString(3),
+                      albumArtists.get(albumId),
+                      albumId)
+                  .build());
         }
       } catch (Throwable t) {
         LOG.warn("songMetadata: MediaStore query failed: " + t.getMessage());
       }
     }
     return found;
+  }
+
+  private static Map<Long, String> albumArtists(Context context, Set<Long> albumIds) {
+    final Map<Long, String> artists = new HashMap<>();
+    if (albumIds.isEmpty()) {
+      return artists;
+    }
+    try (Cursor cursor =
+        context
+            .getContentResolver()
+            .query(
+                MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                new String[] {BaseColumns._ID, AlbumColumns.ARTIST},
+                BaseColumns._ID + " IN (" + TextUtils.join(",", albumIds) + ")",
+                null,
+                null)) {
+      while (cursor != null && cursor.moveToNext()) {
+        artists.put(cursor.getLong(0), cursor.getString(1));
+      }
+    } catch (Throwable t) {
+      LOG.warn("albumArtists: MediaStore query failed: " + t.getMessage());
+    }
+    return artists;
+  }
+
+  /**
+   * The metadata of a MediaStore song. The queue's items and {@link #updateMediaSessionMetadata()}
+   * share it: where they differ, playing the song sends the whole queue to Bluetooth again (#1705).
+   */
+  private static MediaMetadata.Builder metadataOf(
+      String title, String artist, String album, String albumArtist, long albumId) {
+    final MediaMetadata.Builder metadata =
+        new MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(album)
+            .setAlbumArtist(albumArtist);
+    if (albumId > 0) {
+      metadata.setArtworkUri(
+          ContentUris.withAppendedId(
+              Uri.parse("content://media/external/audio/albumart"), albumId));
+    }
+    return metadata;
   }
 
   /** On the player thread: another song is current, so its metadata, Recent and notification. */
@@ -1422,8 +1534,11 @@ public class MusicPlaybackService extends MediaSessionService {
       updateCursor(audioId);
     } else {
       closeCursor();
-      if (queueSnapshot().size() == 0) {
-        mCurrentFilePath = null;
+      final PlaybackQueue queue = mQueue;
+      final String path = mCurrentFilePath;
+      if (path != null
+          && (queue == null || !MultiPlayer.resolveUri(path).equals(queue.currentUri()))) {
+        mCurrentFilePath = null; // the file before
       }
     }
     notifyChange(META_CHANGED);
@@ -1588,6 +1703,7 @@ public class MusicPlaybackService extends MediaSessionService {
       return;
     }
     if (SHUFFLEMODE_CHANGED.equals(change)) {
+      musicPlaybackService.saveQueue(false); // turning it on made a new order
       return;
     }
     if (REPEATMODE_CHANGED.equals(change)) {
@@ -1717,7 +1833,8 @@ public class MusicPlaybackService extends MediaSessionService {
   }
 
   /**
-   * Pushes current track metadata into the MediaSession via a refreshed MediaItem. Media3's
+   * Pushes current track metadata into the MediaSession via a refreshed MediaItem. A song another
+   * app queued keeps what that app says of it and gets only what is missing (#1753). Media3's
    * MediaSession reads metadata directly from ExoPlayer's current MediaItem — the system lock
    * screen and Bluetooth devices receive it automatically.
    */
@@ -1729,30 +1846,21 @@ public class MusicPlaybackService extends MediaSessionService {
       String path = getPath();
       if (current == null || path == null) return;
       long albumId = getAlbumId();
-      androidx.media3.common.MediaMetadata.Builder metaBuilder =
-          new androidx.media3.common.MediaMetadata.Builder()
-              .setTitle(getTrackName())
-              .setArtist(getArtistName())
-              .setAlbumTitle(getAlbumName())
-              .setAlbumArtist(getAlbumArtistName());
-      Uri artworkUri = null;
-      if (albumId > 0) {
-        artworkUri =
-            ContentUris.withAppendedId(
-                Uri.parse("content://media/external/audio/albumart"), albumId);
-      }
-      if (artworkUri == null && path != null) {
+      final MediaMetadata.Builder metaBuilder =
+          metadataOf(
+              getTrackName(), getArtistName(), getAlbumName(), getAlbumArtistName(), albumId);
+      if (albumId <= 0) {
         File artFile = new File(path.substring(0, path.lastIndexOf('.')) + ".art");
         if (artFile.exists()) {
-          artworkUri = Uri.fromFile(artFile);
+          metaBuilder.setArtworkUri(Uri.fromFile(artFile));
         }
       }
-      if (artworkUri != null) {
-        metaBuilder.setArtworkUri(artworkUri);
+      if (!PlaybackQueue.isOwn(current)) {
+        metaBuilder.populate(current.mediaMetadata); // what the app that queued it says goes first
       }
-      final androidx.media3.common.MediaMetadata metadata = metaBuilder.build();
+      final MediaMetadata metadata = metaBuilder.build();
       if (metadata.equals(current.mediaMetadata)) {
-        return; // a replace re-sends the whole queue to every controller
+        return; // a replace re-sends the whole playlist to every controller
       }
       // Same URI and media id: ExoPlayer keeps playing it, and it stays the same queue entry.
       player.mExoPlayer.replaceMediaItem(
@@ -1764,28 +1872,78 @@ public class MusicPlaybackService extends MediaSessionService {
     }
   }
 
+  /** The shuffled order as last saved, since it is as long as the queue; player thread only. */
+  @Nullable private int[] mSavedOrder;
+
+  /** The last save of the songs failed: the next one writes them too, with their position. */
+  private boolean mSongsNotSaved;
+
   /**
    * Saves the queue, from its snapshot, in the format Apollo always used: "queue" holds the audio
-   * ids, "curpos" the current song's position in it.
+   * ids, "curpos" the current song's position in it. "shuffleorder", only right while shuffle is
+   * on, holds the queue positions in the order they play in (GitHub #1752).
    *
-   * @param full True to save the songs too, not only the position and modes
+   * @param withSongs True to save the songs too, not only the position and modes
    */
-  private void saveQueue(final boolean full) {
-    if (!mQueueIsSaveable || serviceDataStore == null) {
+  private void saveQueue(final boolean withSongs) {
+    final PlaybackQueue current = mQueue;
+    if (!mQueueIsSaveable || serviceDataStore == null || current == null) {
+      // Without a queue the service is destroyed, maybe while it starts: what is saved stays.
       return;
     }
-    final PlaybackQueue.Snapshot queue = queueSnapshot();
-    if (full) {
-      DataStoreManager.putString(serviceDataStore, "queue", encodeQueue(queue.ids()));
-      DataStoreManager.putInt(serviceDataStore, "cardid", mCardId);
-    }
-    DataStoreManager.putInt(serviceDataStore, "curpos", queue.index());
+    final boolean full = withSongs || mSongsNotSaved;
+    final PlaybackQueue.Snapshot queue = current.snapshot();
+    final int[] order = queue.order();
+    final boolean newOrder = order != null && !Arrays.equals(order, mSavedOrder);
     final MultiPlayer player = mPlayer;
-    if (player != null) {
-      DataStoreManager.putLong(serviceDataStore, "seekpos", player.position());
+    // One write for all: each writes the whole file again, the songs included (GitHub #1754).
+    final boolean saved =
+        DataStoreManager.edit(
+            serviceDataStore,
+            values -> {
+              if (full) {
+                values.set(PreferencesKeys.stringKey("queue"), encodeQueue(queue.ids()));
+                values.set(PreferencesKeys.intKey("cardid"), mCardId);
+              }
+              if (newOrder) {
+                values.set(
+                    PreferencesKeys.stringKey("shuffleorder"),
+                    encodeQueue(Arrays.stream(order).asLongStream().toArray()));
+              }
+              values.set(PreferencesKeys.intKey("curpos"), queue.index());
+              if (player != null) {
+                values.set(PreferencesKeys.longKey("seekpos"), player.position());
+              }
+              values.set(PreferencesKeys.intKey("repeatmode"), mRepeatMode);
+              values.set(PreferencesKeys.booleanKey("shufflemode"), mShuffleEnabled);
+            });
+    mSongsNotSaved = full && !saved;
+    if (saved && newOrder) {
+      mSavedOrder = order;
     }
-    DataStoreManager.putInt(serviceDataStore, "repeatmode", mRepeatMode);
-    DataStoreManager.putBoolean(serviceDataStore, "shufflemode", mShuffleEnabled);
+  }
+
+  /** How long after the last seek the position is saved: dragging the slider seeks all the time. */
+  private static final long SAVE_POSITION_DELAY_MS = 500;
+
+  private final Runnable mSavePositionTask =
+      () -> {
+        if (!isPlaying()) {
+          saveQueue(false);
+        }
+      };
+
+  /**
+   * On the player thread, after a seek: saves where the song is once the seeks stop. Only while
+   * paused, when nothing else would save it before Android ends the process (GitHub #1752); pausing
+   * a playing song saves it.
+   */
+  private void savePositionSoon() {
+    final Handler handler = mPlayerHandler;
+    if (handler != null) {
+      handler.removeCallbacks(mSavePositionTask);
+      handler.postDelayed(mSavePositionTask, SAVE_POSITION_DELAY_MS);
+    }
   }
 
   /**
@@ -1867,8 +2025,13 @@ public class MusicPlaybackService extends MediaSessionService {
       return;
     }
     final long seekpos = DataStoreManager.getLong(serviceDataStore, "seekpos", 0);
+    final int[] order = mShuffleEnabled ? savedOrder(ids.length) : null;
     // The repeat and shuffle modes come from the preferences right after (initService).
-    queue.open(ids, pos, Math.max(seekpos, 0));
+    if (order != null) {
+      queue.restoreShuffled(ids, pos, Math.max(seekpos, 0), order);
+    } else {
+      queue.open(ids, pos, Math.max(seekpos, 0));
+    }
     if (D) LOG.info("restored queue of " + ids.length + " at " + pos + ", " + seekpos + " ms");
 
     if (mCursor == null) {
@@ -1883,6 +2046,18 @@ public class MusicPlaybackService extends MediaSessionService {
           },
           500);
     }
+  }
+
+  /**
+   * The saved shuffled order, or null when there is none for a queue of {@code size} songs: earlier
+   * versions saved none.
+   */
+  @Nullable
+  private int[] savedOrder(int size) {
+    final long[] saved =
+        decodeQueue(DataStoreManager.getString(serviceDataStore, "shuffleorder", ""));
+    final int[] order = Arrays.stream(saved).mapToInt(position -> (int) position).toArray();
+    return PlayOrder.isOrderOf(order, size) ? order : null;
   }
 
   long getIdFromContextUri(String path) {
@@ -2051,6 +2226,39 @@ public class MusicPlaybackService extends MediaSessionService {
     return changeQueue(
         () -> removeFromQueue(queue -> queue.removeRange(first, last)),
         () -> queueSnapshot().countRange(first, last));
+  }
+
+  /**
+   * Removes the queue entry at {@code position} if it still is {@code id}, only that one: the queue
+   * may have changed since a screen showed it. If it is not, listeners hear {@link #QUEUE_CHANGED},
+   * so the screen shows the queue as it is. Waits as {@link #removeTracks(int, int)} does.
+   *
+   * @return how many entries were removed, 0 or 1
+   */
+  public int removeQueueItem(final int position, final long id) {
+    return changeQueue(
+        () ->
+            isStillAt(position, id)
+                ? removeFromQueue(queue -> queue.removeRange(position, position))
+                : 0,
+        () ->
+            queueSnapshot().idAt(position) == id
+                ? queueSnapshot().countRange(position, position)
+                : 0);
+  }
+
+  /**
+   * On the player thread, before a change a screen asked for: whether the queue entry at {@code
+   * position} still is {@code id}. If not, tells the screens that they show an old queue.
+   */
+  private boolean isStillAt(int position, long id) {
+    final PlaybackQueue.Snapshot queue = queueSnapshot();
+    if (position >= 0 && position < queue.size() && queue.idAt(position) == id) {
+      return true;
+    }
+    LOG.info("isStillAt() refused a change to queue position " + position + ", another song now");
+    notifyChange(QUEUE_CHANGED);
+    return false;
   }
 
   /**
@@ -2254,17 +2462,23 @@ public class MusicPlaybackService extends MediaSessionService {
    * and broadcasts a position change.
    *
    * @param position target position in milliseconds
-   * @return the position actually seeked to in milliseconds, or -1 when nothing is queued
+   * @return where the song that plays now will be, in milliseconds, or -1 when nothing is queued
+   *     yet. When a queue was just opened or another song picked, the seek is in that song, up to
+   *     its own duration.
    */
   @SuppressWarnings("unused")
   public long seek(long position) {
     final MultiPlayer player = mPlayer;
-    if (player == null || queueSnapshot().size() == 0) {
+    if (player == null) {
+      return -1;
+    }
+    if (queueSnapshot().size() == 0) {
+      player.seek(position, 0); // the player thread may be about to open a queue
       return -1;
     }
     final long duration = player.duration();
     final long target = Math.max(0, duration > 0 ? Math.min(position, duration) : position);
-    player.seek(target);
+    player.seek(position, target);
     notifyChange(POSITION_CHANGED);
     return target;
   }
@@ -2467,16 +2681,17 @@ public class MusicPlaybackService extends MediaSessionService {
 
   /**
    * Moves an item in the queue from one position to another; the playing song keeps playing. Posted
-   * to the player thread.
+   * to the player thread, which checks the item as {@link #removeQueueItem} does.
    *
    * @param from The position the item is currently at
    * @param to The position the item is being moved to
+   * @param id The item's audio id in {@link #getQueue()}
    */
-  public void moveQueueItem(final int from, final int to) {
+  public void moveQueueItem(final int from, final int to, final long id) {
     runOnPlayerThread(
         () -> {
           final PlaybackQueue queue = mQueue;
-          if (queue != null) {
+          if (queue != null && isStillAt(from, id)) {
             queue.move(from, to);
           }
         });
@@ -2539,7 +2754,8 @@ public class MusicPlaybackService extends MediaSessionService {
     if (shuffle != mShuffleEnabled) {
       mShuffleEnabled = shuffle;
       SystemUtils.exceptionSafePost(mPlayerHandler, () -> saveLastShuffleStateAsync(shuffle));
-      notifyChange(SHUFFLEMODE_CHANGED);
+      // Not at once: it saves the new order, which the queue doesn't have yet.
+      MultiPlayer.post(() -> notifyChange(SHUFFLEMODE_CHANGED));
     }
     if (repeatMode != mRepeatMode) {
       mRepeatMode = repeatMode;
@@ -2549,15 +2765,17 @@ public class MusicPlaybackService extends MediaSessionService {
   }
 
   /**
-   * Plays the song at {@code index} in the queue from its start. Posted to the player thread.
+   * Plays the song at {@code index} in the queue from its start. Posted to the player thread, which
+   * checks the song as {@link #removeQueueItem} does.
    *
    * @param index The position to place the track
+   * @param id The song's audio id in {@link #getQueue()}
    */
-  public void setQueuePosition(final int index) {
+  public void setQueuePosition(final int index, final long id) {
     runOnPlayerThread(
         () -> {
           final PlaybackQueue queue = mQueue;
-          if (queue != null) {
+          if (queue != null && isStillAt(index, id)) {
             queue.seekTo(index);
             play();
           }
@@ -2718,8 +2936,8 @@ public class MusicPlaybackService extends MediaSessionService {
 
   /**
    * The ExoPlayer that plays the queue, and what other threads may read of it. ExoPlayer handles
-   * gapless playback, audio focus, wake mode and audio becoming noisy; its playlist is the queue,
-   * which {@link PlaybackQueue} keeps.
+   * gapless playback, audio focus, wake mode and audio becoming noisy; {@link PlaybackQueue} keeps
+   * the queue in its playlist.
    *
    * <p>Threading: ExoPlayer is built on mPlayerHandler's thread and only used there. The methods
    * that use it run at once when called on that thread, else they are posted to it. Position,
@@ -2766,9 +2984,12 @@ public class MusicPlaybackService extends MediaSessionService {
       return exoPlayer;
     }
 
+    private final MusicPlaybackService mOwner;
+
     /** On {@code exoPlayer}'s application thread. */
-    MultiPlayer(ExoPlayer exoPlayer) {
+    MultiPlayer(ExoPlayer exoPlayer, MusicPlaybackService owner) {
       mExoPlayer = exoPlayer;
+      mOwner = owner;
       mAudioSessionId = exoPlayer.getAudioSessionId();
       exoPlayer.addListener(
           new Player.Listener() {
@@ -2776,7 +2997,7 @@ public class MusicPlaybackService extends MediaSessionService {
             public void onPlaybackStateChanged(int state) {
               LOG.info("MultiPlayer: onPlaybackStateChanged state=" + state);
               mIdle = state == Player.STATE_IDLE;
-              final MusicPlaybackService service = MusicPlaybackService.getInstance();
+              final MusicPlaybackService service = liveOwner();
               if (state == Player.STATE_ENDED) {
                 LOG.info("MultiPlayer: onPlaybackStateChanged STATE_ENDED — the queue finished");
                 mCachedIsPlaying = false;
@@ -2795,7 +3016,7 @@ public class MusicPlaybackService extends MediaSessionService {
 
             @Override
             public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
-              syncPlaying(MusicPlaybackService.getInstance());
+              syncPlaying(liveOwner());
             }
 
             @Override
@@ -2827,6 +3048,12 @@ public class MusicPlaybackService extends MediaSessionService {
                 int reason) {
               // Also a seek from the lock screen or a headset while paused, when nothing polls.
               mCachedPosition = mExoPlayer.getCurrentPosition();
+              final MusicPlaybackService service = liveOwner();
+              if (service != null
+                  && (reason == Player.DISCONTINUITY_REASON_SEEK
+                      || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT)) {
+                service.savePositionSoon();
+              }
             }
 
             @Override
@@ -2837,7 +3064,7 @@ public class MusicPlaybackService extends MediaSessionService {
                 removeCallbacks(mPositionPoller);
                 post(mPositionPoller);
               }
-              MusicPlaybackService svc = MusicPlaybackService.getInstance();
+              MusicPlaybackService svc = liveOwner();
               if (svc != null) {
                 svc.notifyChange(PLAYSTATE_CHANGED);
                 if (isPlaying) {
@@ -2866,12 +3093,21 @@ public class MusicPlaybackService extends MediaSessionService {
               LOG.error("MultiPlayer: onPlayerError: " + error.getMessage(), error);
               mCachedIsPlaying = false;
               final Handler handler = MusicPlaybackService.mPlayerHandler;
-              if (handler != null) {
+              if (handler != null && liveOwner() != null) {
                 handler.removeCallbacks(mPositionPoller);
                 handler.sendMessageDelayed(handler.obtainMessage(SERVER_DIED), 2000);
               }
             }
           });
+    }
+
+    /**
+     * The service this player is for, or null once it is destroyed: until its release runs, the
+     * player still calls its listener, and by then another service may be running.
+     */
+    @Nullable
+    private MusicPlaybackService liveOwner() {
+      return mOwner.mDestroyed ? null : mOwner;
     }
 
     /**
@@ -2888,7 +3124,7 @@ public class MusicPlaybackService extends MediaSessionService {
     }
 
     private void modesChanged() {
-      final MusicPlaybackService service = MusicPlaybackService.getInstance();
+      final MusicPlaybackService service = liveOwner();
       if (service != null) {
         service.modesChangedByPlayer(
             mExoPlayer.getShuffleModeEnabled(),
@@ -2957,14 +3193,11 @@ public class MusicPlaybackService extends MediaSessionService {
           });
     }
 
-    /** Releases all ExoPlayer resources. */
+    /** Releases all ExoPlayer resources. On the player thread. */
     void release() {
       mCachedIsPlaying = false;
       removeCallbacks(mPositionPoller);
-      final Handler handler = MusicPlaybackService.mPlayerHandler;
-      if (handler == null || !handler.post(mExoPlayer::release)) {
-        LOG.warn("MultiPlayer::release() the player thread is gone; ExoPlayer not released");
-      }
+      mExoPlayer.release();
     }
 
     /** Pauses playback. */
@@ -2991,10 +3224,20 @@ public class MusicPlaybackService extends MediaSessionService {
       return mCachedPosition;
     }
 
-    /** Seeks within the current song; {@link #position()} returns {@code whereto} at once. */
-    void seek(final long whereto) {
-      mCachedPosition = whereto;
-      runOnPlayerThread(() -> mExoPlayer.seekTo(whereto));
+    /**
+     * Seeks to {@code whereto} within the song that is current once the player thread gets here:
+     * one picked just before may not be yet. {@link #position()} returns {@code expected} at once.
+     */
+    void seek(final long whereto, final long expected) {
+      mCachedPosition = expected;
+      runOnPlayerThread(
+          () -> {
+            if (mExoPlayer.getMediaItemCount() == 0) {
+              return; // ExoPlayer would keep the position for the next song
+            }
+            final long duration = knownDuration(mExoPlayer.getDuration());
+            mExoPlayer.seekTo(Math.max(0, duration > 0 ? Math.min(whereto, duration) : whereto));
+          });
     }
 
     /** Sets the playback volume (0.0–1.0). */

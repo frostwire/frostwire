@@ -7,15 +7,23 @@
 
 package com.frostwire.i2p;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
+import java.util.TimeZone;
+import java.util.stream.Collectors;
+import net.i2p.router.Blocklist;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -65,6 +73,77 @@ class EmbeddedI2pRunnerTest {
     assertEquals("mine", Files.readString(hosts.toPath()), "a second start does not overwrite");
   }
 
+  /**
+   * Who signs for the reseed hosts of the I2P version we ship ({@code
+   * Reseeder.DEFAULT_SSL_SEED_URL}).
+   */
+  @Test
+  void everyReseedHostOfTheRouterHasItsSignersCertificate() throws Exception {
+    List<String> paths = EmbeddedI2pRunner.resourcePaths();
+    for (String signer :
+        List.of(
+            "idk_at_stormycloud.org",
+            "damian.buho_at_proton.me",
+            "freedompeer_at_skhron.eu",
+            "reseedserver_at_mail.i2p",
+            "admin_at_likogan.dev",
+            "sahil_at_mail.i2p",
+            "diyarciftci_at_protonmail.com",
+            "admin_at_stormycloud.org",
+            "r4sas-reseed_at_mail.i2p",
+            "i2p-reseed_at_mk16.de",
+            "echelon3_at_mail.i2p",
+            "reseed_at_diva.exchange",
+            "igor_at_novg.net",
+            "creativecowpat_at_mail.i2p",
+            "lazygravy_at_mail.i2p")) {
+      assertTrue(
+          paths.contains("certificates/reseed/" + signer + ".crt"),
+          signer + ": its hosts fail with 'unknown signer'");
+    }
+  }
+
+  @Test
+  void prepareReplacesACertificateThatWasRenewed(@TempDir File dir) throws Exception {
+    EmbeddedI2pRunner.prepareBaseDir(dir);
+    File cert = new File(dir, "certificates/reseed/lazygravy_at_mail.i2p.crt");
+    byte[] current = Files.readAllBytes(cert.toPath());
+    Files.writeString(cert.toPath(), "the one from an older FrostWire");
+    EmbeddedI2pRunner.prepareBaseDir(dir);
+    assertArrayEquals(current, Files.readAllBytes(cert.toPath()));
+  }
+
+  /**
+   * I2P updates its two blocklists with every release (#1745), so the bundled copies replace the
+   * ones an older FrostWire left.
+   */
+  @Test
+  void theRouterGetsItsCurrentBlocklists(@TempDir File dir) throws Exception {
+    List<String> names = List.of(Blocklist.BLOCKLIST_FILE_DEFAULT, Blocklist.BLOCKLIST_TOR_FILE);
+    for (String name : names) {
+      Files.writeString(new File(dir, name).toPath(), "# from an older version\n");
+    }
+    EmbeddedI2pRunner.prepareBaseDir(dir);
+    for (String name : names) {
+      long entries =
+          Files.readAllLines(new File(dir, name).toPath()).stream()
+              .filter(line -> !line.isBlank() && !line.startsWith("#"))
+              .count();
+      assertTrue(entries > 50, name + " has " + entries + " entries");
+    }
+  }
+
+  /** The others are for the router console's news, plugins and updates, and we ship no console. */
+  @Test
+  void onlyTheCertificatesAnEmbeddedRouterUsesAreBundled() throws Exception {
+    assertEquals(
+        Set.of("family", "reseed", "ssl"),
+        EmbeddedI2pRunner.resourcePaths().stream()
+            .filter(p -> p.startsWith("certificates/"))
+            .map(p -> p.split("/")[1])
+            .collect(Collectors.toSet()));
+  }
+
   @Test
   void everyReseedCertificateOnDiskIsIndexed() throws Exception {
     File certs = new File("../common/src/main/resources/i2p/certificates");
@@ -84,6 +163,42 @@ class EmbeddedI2pRunnerTest {
                     "certificates/" + root.toPath().relativize(p).toString().replace('\\', '/');
                 assertTrue(paths.contains(rel), rel + " is missing from resources.txt");
               });
+    }
+  }
+
+  /**
+   * I2P's Router class switches the JVM to GMT when it loads, unless told not to, and FrostWire
+   * would then read and show every local time as UTC. Loaded apart from the other tests' classes,
+   * as that happens once.
+   */
+  @Test
+  void theRouterLeavesTheTimeZoneOfTheProcessAlone() throws Exception {
+    String override = "I2P_DISABLE_TIMEZONE_OVERRIDE";
+    String savedOverride = System.clearProperty(override);
+    String savedProperty = System.getProperty("user.timezone");
+    TimeZone saved = TimeZone.getDefault();
+    List<URL> classpath = new ArrayList<>();
+    for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
+      classpath.add(new File(entry).toURI().toURL());
+    }
+    try (URLClassLoader fresh =
+        new URLClassLoader(classpath.toArray(new URL[0]), ClassLoader.getPlatformClassLoader())) {
+      TimeZone.setDefault(TimeZone.getTimeZone("America/Denver"));
+      Class.forName(EmbeddedI2pRunner.class.getName(), true, fresh);
+      Class.forName("net.i2p.router.Router", true, fresh);
+      assertEquals("America/Denver", TimeZone.getDefault().getID());
+    } finally {
+      TimeZone.setDefault(saved);
+      restore("user.timezone", savedProperty);
+      restore(override, savedOverride);
+    }
+  }
+
+  private static void restore(String key, String value) {
+    if (value == null) {
+      System.clearProperty(key);
+    } else {
+      System.setProperty(key, value);
     }
   }
 

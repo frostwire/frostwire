@@ -26,6 +26,7 @@ import androidx.media3.session.MediaStyleNotificationHelper.MediaStyle;
 import com.andrew.apollo.ui.activities.AudioPlayerNotificationActivity;
 import com.frostwire.android.R;
 import com.frostwire.android.core.Constants;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.google.common.collect.ImmutableList;
 
 final class ApolloMediaNotificationProvider implements MediaNotification.Provider {
@@ -91,6 +92,8 @@ final class ApolloMediaNotificationProvider implements MediaNotification.Provide
             .setOngoing(false)
             .build();
 
+    ForegroundNotificationRecorder.record(
+        ForegroundNotificationRecorder.MUSIC_PLAYER, service, notification);
     return new MediaNotification(Constants.JOB_ID_MUSIC_PLAYBACK_SERVICE, notification);
   }
 

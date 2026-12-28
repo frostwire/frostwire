@@ -19,7 +19,7 @@
 
 use crate::error::{ErrorCode, FwError, Result};
 use crate::paths::{Home, default_save_dir, write_atomic};
-use crate::units::{parse_bool, parse_size};
+use crate::units::{parse_bool, parse_duration, parse_ratio, parse_size};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -77,6 +77,21 @@ impl Default for I2pSettings {
             default_network: crate::network::NetworkMode::Mixed,
         }
     }
+}
+
+/// IceBridge settings.
+///
+/// ```
+/// let s = frostwire::settings::IcebridgeSettings::default();
+/// assert_eq!(s.enabled, None); // never chosen: on
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct IcebridgeSettings {
+    /// Whether the engine runs the IceBridge node (`fw icebridge start` / `stop`). Absent
+    /// while the person never chose, which means on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
 }
 
 /// Search settings: which web search engines `fw search` asks. Separate from IceBridge's
@@ -210,10 +225,18 @@ pub struct Settings {
     pub natpmp: bool,
     /// VPN-Drop protection: BitTorrent only runs while a VPN is connected.
     pub vpn_required: bool,
+    /// The share ratio at which a complete transfer stops seeding; 0 for no limit.
+    pub seed_ratio_limit: crate::seeding::Ratio,
+    /// Seconds a complete transfer seeds before it stops; 0 for no limit.
+    pub seed_time_limit: u64,
+    /// Whether complete transfers are seeded at all.
+    pub seeding: bool,
     /// The I2P router.
     pub i2p: I2pSettings,
     /// Web search engines.
     pub search: SearchSettings,
+    /// The IceBridge node.
+    pub icebridge: IcebridgeSettings,
     /// Send anonymous crash and freeze reports ([`crate::reports`]).
     pub reports: bool,
     /// Ask GitHub once a day whether a newer fw exists ([`crate::update`]). Never installs it.
@@ -226,6 +249,9 @@ impl Default for Settings {
             save_dir: default_save_dir(),
             download_limit: 0,
             upload_limit: 0,
+            seed_ratio_limit: crate::seeding::Ratio::UNLIMITED,
+            seed_time_limit: 0,
+            seeding: true,
             listen_port: 0,
             listen_interfaces: String::new(),
             max_connections: 200,
@@ -236,6 +262,7 @@ impl Default for Settings {
             vpn_required: false,
             i2p: I2pSettings::default(),
             search: SearchSettings::default(),
+            icebridge: IcebridgeSettings::default(),
             reports: true,
             update_check: true,
         }
@@ -252,14 +279,14 @@ impl Default for Settings {
 pub struct Key {
     /// The stable name (`i2p.port`).
     pub name: &'static str,
-    /// `path`, `bytes_per_second`, `port`, `string`, `count`, `bool`, `engines` or `network`.
+    /// `ratio`, `duration`, `path`, `bytes_per_second`, `port`, `string`, `count`, `bool`, `engines` or `network`.
     pub kind: &'static str,
     /// One line for `fw settings list`.
     pub description: &'static str,
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 23] = [
+pub const KEYS: [Key; 27] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -274,6 +301,21 @@ pub const KEYS: [Key; 23] = [
         name: "upload_limit",
         kind: "bytes_per_second",
         description: "upload limit (500K, 2M, unlimited)",
+    },
+    Key {
+        name: "seed_ratio_limit",
+        kind: "ratio",
+        description: "stop seeding at this share ratio (1.5, 2, unlimited)",
+    },
+    Key {
+        name: "seed_time_limit",
+        kind: "duration",
+        description: "stop seeding after this long (30m, 12h, 7d, unlimited)",
+    },
+    Key {
+        name: "seeding",
+        kind: "bool",
+        description: "seed complete downloads (off: stop as soon as they finish)",
     },
     Key {
         name: "listen_port",
@@ -366,6 +408,11 @@ pub const KEYS: [Key; 23] = [
         description: "web search engines asked by default: all, or names (apibay,nyaa)",
     },
     Key {
+        name: "icebridge.enabled",
+        kind: "bool",
+        description: "run the IceBridge node, FrostWire's peer-to-peer search (fw icebridge start/stop)",
+    },
+    Key {
         name: "reports",
         kind: "bool",
         description: "send anonymous crash and freeze reports to FrostWire's developers",
@@ -423,6 +470,13 @@ impl Settings {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
             Err(e) => Err(FwError::io(&format!("reading {}", path.display()), &e)),
         }
+        .map(|mut s: Settings| {
+            // Someone who stopped the node of an older fw stays without it.
+            if s.icebridge.enabled.is_none() && crate::icebridge::stopped_before(home) {
+                s.icebridge.enabled = Some(false);
+            }
+            s
+        })
     }
 
     /// Writes `settings.json` into `home` (created when missing).
@@ -461,6 +515,9 @@ impl Settings {
             "save_dir" => json!(self.save_dir),
             "download_limit" => json!(self.download_limit),
             "upload_limit" => json!(self.upload_limit),
+            "seed_ratio_limit" => json!(self.seed_ratio_limit),
+            "seed_time_limit" => json!(self.seed_time_limit),
+            "seeding" => json!(self.seeding),
             "listen_port" => json!(self.listen_port),
             "listen_interfaces" => json!(self.listen_interfaces),
             "max_connections" => json!(self.max_connections),
@@ -479,6 +536,7 @@ impl Settings {
             "i2p.default_network" => json!(self.i2p.default_network),
             "search.web" => json!(self.search.web),
             "search.engines" => json!(self.search.engines),
+            "icebridge.enabled" => json!(self.icebridge.enabled.unwrap_or(true)),
             "reports" => json!(self.reports),
             "update_check" => json!(self.update_check),
             _ => return Err(unknown_key(key)),
@@ -509,6 +567,9 @@ impl Settings {
             }
             "download_limit" => self.download_limit = parse_size(value)?,
             "upload_limit" => self.upload_limit = parse_size(value)?,
+            "seed_ratio_limit" => self.seed_ratio_limit = parse_ratio(value)?,
+            "seed_time_limit" => self.seed_time_limit = parse_duration(value)?,
+            "seeding" => self.seeding = parse_bool(value)?,
             "listen_port" => self.listen_port = parse_port(value)?,
             "listen_interfaces" => self.listen_interfaces = value.trim().to_string(),
             "max_connections" => {
@@ -538,6 +599,7 @@ impl Settings {
             }
             "search.web" => self.search.web = parse_bool(value)?,
             "search.engines" => self.search.engines = parse_engines(value)?,
+            "icebridge.enabled" => self.icebridge.enabled = Some(parse_bool(value)?),
             "reports" => self.reports = parse_bool(value)?,
             "update_check" => self.update_check = parse_bool(value)?,
             _ => return Err(unknown_key(key)),
@@ -565,6 +627,10 @@ impl Settings {
         };
         if key == "listen_interfaces" {
             self.listen_interfaces = String::new();
+            return Ok(());
+        }
+        if key == "icebridge.enabled" {
+            self.icebridge.enabled = None;
             return Ok(());
         }
         self.set(key, &text)

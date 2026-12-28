@@ -18,7 +18,8 @@ Write (the pipeline's "close once the ticket exists" step):
   crashlytics.py set-state ISSUE_ID... CLOSED|OPEN|MUTED
 
 Prints only what a public ticket may carry: stacks, device model, OS, app version, process
-state, memory. Never user ids, installation ids, custom keys, logs or breadcrumbs.
+state, memory, and the app's own foreground_* keys (which notification a service started with).
+Never user ids, installation ids, other custom keys, logs or breadcrumbs.
 """
 
 import argparse
@@ -143,6 +144,9 @@ def cmd_events(c, args):
         mem = e.get("memory") or {}
         if mem:
             print(f'   memory used {mem.get("used")} free {mem.get("free")}')
+        for key, value in sorted((e.get("customKeys") or {}).items()):
+            if key.startswith("foreground_"):  # written by ForegroundNotificationRecorder, no user data
+                print(f'   KEY {key}: {value}')
         for ex in e.get("exceptions") or []:
             print(f'   EXCEPTION {ex.get("type")}: {ex.get("exceptionMessage") or ""}')
             print_frames(ex.get("frames"), 40)

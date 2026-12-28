@@ -22,27 +22,35 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import androidx.datastore.core.DataStore;
 import androidx.datastore.preferences.core.Preferences;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.test.utils.FakeMediaSourceFactory;
 import androidx.media3.test.utils.TestExoPlayerBuilder;
 import androidx.media3.test.utils.robolectric.TestPlayerRunHelper;
 import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.core.ConfigurationManager;
+import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
 import com.frostwire.platform.Platform;
 import com.frostwire.platform.Platforms;
+import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.LongStream;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -199,7 +207,7 @@ public class MusicPlaybackServiceQueueTest {
   public void movingASongKeepsThePlayingSongPlaying() {
     service.open(new long[] {1, 2, 3, 4}, 1);
 
-    service.moveQueueItem(1, 3);
+    service.moveQueueItem(1, 3, 2);
 
     assertArrayEquals(new long[] {1, 3, 4, 2}, service.getQueue());
     assertPlaying(2, 3);
@@ -335,6 +343,53 @@ public class MusicPlaybackServiceQueueTest {
   }
 
   @Test
+  public void aQueueItemIsRemovedByItsPositionUnlessItIsAnotherSongNow() {
+    service.open(new long[] {1, 2, 3, 2}, 0);
+
+    assertEquals(1, service.removeQueueItem(3, 2));
+    assertArrayEquals("not the other copy", new long[] {1, 2, 3}, service.getQueue());
+    assertEquals(0, service.removeQueueItem(0, 2));
+    assertEquals(0, service.removeQueueItem(3, 2));
+    assertArrayEquals(new long[] {1, 2, 3}, service.getQueue());
+  }
+
+  /**
+   * Another app added song 9 before the row the user touched, and the screen didn't show it yet.
+   */
+  @Test
+  public void aTapDropOrSwipeOnAnOldRowIsRefusedAndReloadsTheScreen() {
+    service.open(new long[] {1, 2, 3}, 0);
+    service.pause();
+    player.addMediaItem(1, PlaybackQueue.mediaItemOf(9));
+    List<Runnable> old =
+        List.of(
+            () -> service.setQueuePosition(2, 3),
+            () -> service.setQueuePosition(7, 3),
+            () -> service.moveQueueItem(1, 0, 2),
+            () -> service.moveQueueItem(7, 0, 3),
+            () -> service.removeQueueItem(1, 2),
+            () -> service.setQueuePosition(7, -1));
+    for (int i = 0; i < old.size(); i++) {
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+      long queueChanges = broadcasts(MusicPlaybackService.QUEUE_CHANGED);
+
+      old.get(i).run();
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+      assertArrayEquals("" + i, new long[] {1, 9, 2, 3}, service.getQueue());
+      assertPlaying(1, 0);
+      assertFalse("" + i, service.isPlaying());
+      assertEquals("" + i, 1, broadcasts(MusicPlaybackService.QUEUE_CHANGED) - queueChanges);
+    }
+
+    service.setQueuePosition(3, 3);
+    service.moveQueueItem(1, 0, 9);
+    assertArrayEquals(new long[] {9, 1, 2, 3}, service.getQueue());
+    assertPlaying(3, 3);
+    assertTrue(service.isPlaying());
+  }
+
+  @Test
   public void theSnapshotOtherThreadsReadMatchesThePlayerAfterEachChange() throws Exception {
     usePlayerThread();
     List<Runnable> changes =
@@ -342,11 +397,11 @@ public class MusicPlaybackServiceQueueTest {
             () -> service.open(new long[] {1, 2, 3, 4, 5}, 1),
             () -> service.enqueue(new long[] {6}, MusicPlaybackService.NEXT),
             () -> service.enqueue(new long[] {7}, MusicPlaybackService.LAST),
-            () -> service.moveQueueItem(0, 5),
+            () -> service.moveQueueItem(0, 5, 1),
             () -> service.enableShuffle(true),
             service::gotoNext,
             service::gotoPrev,
-            () -> service.setQueuePosition(4),
+            () -> service.setQueuePosition(4, 5),
             () -> service.removeTrack(3),
             () -> service.removeTracks(0, 1),
             () -> service.enableShuffle(false),
@@ -395,6 +450,423 @@ public class MusicPlaybackServiceQueueTest {
     assertEquals(3000000000L, restarted.getAudioId());
     assertEquals(4_000, restartedPlayer.getCurrentPosition());
     assertFalse("restored paused", restarted.isPlaying());
+  }
+
+  /** GitHub #1754: six writes of the whole file, one after the other, on the player's thread. */
+  @Test
+  public void savingTheQueueIsOneWrite() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    service.open(new long[] {10, 20, 30}, 1);
+    service.enableShuffle(true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    AtomicInteger writes = new AtomicInteger();
+    setField(
+        service,
+        "serviceDataStore",
+        Proxy.newProxyInstance(
+            DataStore.class.getClassLoader(),
+            new Class<?>[] {DataStore.class},
+            (proxy, method, args) -> {
+              if (method.getName().equals("updateData")) {
+                writes.incrementAndGet();
+              }
+              return method.invoke(store, args);
+            }));
+    setField(service, "mSavedOrder", null);
+
+    invoke(service, "saveQueue", true);
+    assertEquals("songs, order, position and modes", 1, writes.get());
+
+    invoke(service, "saveQueue", false);
+    assertEquals("position and modes", 2, writes.get());
+  }
+
+  /** GitHub #1754: a full disk made every save throw, on the thread that plays. */
+  @Test
+  public void aQueueThatCannotBeSavedIsSavedLaterAndPlaybackGoesOn() throws Exception {
+    String name = "queue-test-" + UUID.randomUUID();
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(ApplicationProvider.getApplicationContext(), name);
+    setField(service, "serviceDataStore", store);
+    service.open(new long[] {10, 20, 30}, 1);
+    service.enableShuffle(true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    File blocker = blockWrites(name);
+    service.open(new long[] {40, 50, 60, 70}, 2);
+    boolean playing = player.getPlayWhenReady();
+
+    invoke(service, "saveQueue", true);
+    assertEquals("playback goes on", playing, player.getPlayWhenReady());
+    assertEquals(4, player.getMediaItemCount());
+
+    assertTrue(new File(blocker, "x").delete());
+    assertTrue(blocker.delete());
+    invoke(service, "saveQueue", false); // only the position, as every few seconds
+    assertArrayEquals(
+        "the songs that position belongs to",
+        new long[] {40, 50, 60, 70},
+        MusicPlaybackService.decodeQueue(DataStoreManager.getString(store, "queue", "")));
+    assertEquals(
+        "the order that failed is saved too",
+        4,
+        MusicPlaybackService.decodeQueue(DataStoreManager.getString(store, "shuffleorder", ""))
+            .length);
+  }
+
+  /** GitHub #1754: closing the player also notes that no song is current, on its own. */
+  @Test
+  public void thePlayerClosesWithAFullDisk() throws Exception {
+    String name = "queue-test-" + UUID.randomUUID();
+    setField(
+        service,
+        "serviceDataStore",
+        DataStoreManager.dataStore(ApplicationProvider.getApplicationContext(), name));
+    service.open(new long[] {10, 20, 30}, 1);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    blockWrites(name);
+
+    invoke(service, "releaseServiceUiAndStop", true);
+
+    assertFalse(service.isPlaying());
+  }
+
+  /** Makes writes fail for real: DataStore puts its new file where this folder is now. */
+  private static File blockWrites(String storeName) throws Exception {
+    File blocker =
+        new File(
+            ApplicationProvider.getApplicationContext().getFilesDir(),
+            "datastore/" + storeName + ".preferences_pb.tmp");
+    assertTrue(blocker.mkdir());
+    assertTrue(new File(blocker, "x").createNewFile());
+    return blocker;
+  }
+
+  /** GitHub #1752: only pausing saved the position, so a seek after it was lost. */
+  @Test
+  public void aSeekWhilePausedIsWhereTheSongResumesAfterARestart() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    pauseTheSecondSongAt(2_000, store);
+
+    service.seek(8_000);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    ExoPlayer restartedPlayer = newPlayer();
+    MusicPlaybackService restarted = restart(store, restartedPlayer);
+    assertEquals(1, restarted.getQueuePosition());
+    assertEquals(8_000, restartedPlayer.getCurrentPosition());
+  }
+
+  /** The MediaSession's player gets those, not the service's seek(). */
+  @Test
+  public void aSeekOrANextOnTheLockScreenWhilePausedIsSavedToo() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    pauseTheSecondSongAt(2_000, store);
+
+    PlaybackQueue queue = (PlaybackQueue) getField(service, "mQueue");
+    queue.sessionPlayer().seekToNext();
+    queue.sessionPlayer().seekTo(7_000);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    ExoPlayer restartedPlayer = newPlayer();
+    MusicPlaybackService restarted = restart(store, restartedPlayer);
+    assertEquals(2, restarted.getQueuePosition());
+    assertEquals(7_000, restartedPlayer.getCurrentPosition());
+  }
+
+  /** Closing the player forgets the song; a seek just before must not bring it back. */
+  @Test
+  public void aSeekJustBeforeThePlayerIsClosedDoesNotSaveTheSongAgain() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    pauseTheSecondSongAt(2_000, store);
+
+    service.seek(8_000);
+    shadowOf(Looper.getMainLooper()).idle();
+    Method close =
+        MusicPlaybackService.class.getDeclaredMethod("releaseServiceUiAndStop", boolean.class);
+    close.setAccessible(true);
+    close.invoke(service, true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    assertEquals(-1, DataStoreManager.getInt(store, "curpos", -9));
+  }
+
+  /** GitHub #1752: a restart shuffled again, so songs came back and Previous went nowhere. */
+  @Test
+  public void aShuffledQueueGoesOnInTheSameOrderAfterARestart() throws Exception {
+    assertSameOrderAfterARestart(LongStream.range(1, 31).toArray());
+  }
+
+  @Test
+  public void aLongShuffledQueueGoesOnInTheSameOrderAfterARestart() throws Exception {
+    assertSameOrderAfterARestart(LongStream.range(1, 2_502).toArray());
+  }
+
+  private void assertSameOrderAfterARestart(long[] ids) throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    service.open(ids, 3);
+    service.enableShuffle(true);
+    for (int i = 0; i < 10; i++) {
+      service.gotoNext();
+    }
+    service.pause();
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    shuffleIsPreferred(true);
+    ExoPlayer restartedPlayer = newPlayer();
+    MusicPlaybackService restarted = restart(store, restartedPlayer);
+
+    assertTrue(restarted.isShuffleEnabled());
+    assertArrayEquals(ids, restarted.getQueue());
+    assertEquals(service.getAudioId(), restarted.getAudioId());
+    List<Long> around = fivePreviousAndFiveNext(service);
+    assertEquals(10, new HashSet<>(around).size());
+    assertEquals(around, fivePreviousAndFiveNext(restarted));
+  }
+
+  /** What the queue plays before and after the current song; ends five songs further. */
+  private static List<Long> fivePreviousAndFiveNext(MusicPlaybackService service) throws Exception {
+    Player controller = ((PlaybackQueue) getField(service, "mQueue")).sessionPlayer();
+    List<Long> songs = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      controller.seekToPreviousMediaItem();
+      songs.add(service.getAudioId());
+    }
+    for (int i = 0; i < 5; i++) {
+      controller.seekToNextMediaItem();
+    }
+    for (int i = 0; i < 5; i++) {
+      controller.seekToNextMediaItem();
+      songs.add(service.getAudioId());
+    }
+    return songs;
+  }
+
+  /** A headset or the lock screen shuffles ExoPlayer itself; that order is saved as well. */
+  @Test
+  public void theOrderAControllerShuffledIsSaved() throws Exception {
+    assertAControllersOrderIsBackAfterARestart(LongStream.range(1, 31).toArray());
+  }
+
+  @Test
+  public void theOrderAControllerShuffledALongQueueInIsSaved() throws Exception {
+    assertAControllersOrderIsBackAfterARestart(LongStream.range(1, 2_502).toArray());
+  }
+
+  private void assertAControllersOrderIsBackAfterARestart(long[] ids) throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    service.open(ids, 3);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    PlaybackQueue queue = (PlaybackQueue) getField(service, "mQueue");
+    queue.sessionPlayer().setShuffleModeEnabled(true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    shuffleIsPreferred(true);
+    MusicPlaybackService restarted = restart(store, newPlayer());
+
+    PlaybackQueue restored = (PlaybackQueue) getField(restarted, "mQueue");
+    assertEquals(ids.length, queue.snapshot().order().length);
+    assertArrayEquals(queue.snapshot().order(), restored.snapshot().order());
+  }
+
+  @Test
+  public void aQueueShuffledBeforeShuffleWasTurnedOffComesBackInQueueOrder() throws Exception {
+    DataStore<Preferences> store = useNewStore();
+    service.open(LongStream.range(1, 31).toArray(), 3);
+    service.enableShuffle(true);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    service.enableShuffle(false);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    shuffleIsPreferred(false);
+    Mockito.clearInvocations(ConfigurationManager.instance());
+    MusicPlaybackService restarted = restart(store, newPlayer());
+
+    assertFalse(restarted.isShuffleEnabled());
+    Mockito.verify(ConfigurationManager.instance(), Mockito.never())
+        .setBoolean(Constants.PREF_KEY_GUI_PLAYER_SHUFFLE_ENABLED, true);
+    restarted.gotoNext();
+    assertEquals(5, restarted.getAudioId());
+  }
+
+  /** Earlier versions saved no order, and a process can end between two writes. */
+  @Test
+  public void aSavedOrderThatDoesNotFitTheQueueIsReplacedByANewOne() throws Exception {
+    for (String saved : new String[] {"", "0;1;", "0;1;1;", "0;1;3;", "0;1;2;3;", "x"}) {
+      DataStore<Preferences> store = useNewStore();
+      DataStoreManager.putString(
+          store, "queue", MusicPlaybackService.encodeQueue(new long[] {7, 8, 9}));
+      DataStoreManager.putInt(store, "curpos", 1);
+      DataStoreManager.putString(store, "shuffleorder", saved);
+
+      shuffleIsPreferred(true);
+      ExoPlayer restartedPlayer = newPlayer();
+      MusicPlaybackService restarted = restart(store, restartedPlayer);
+
+      assertArrayEquals(saved, new long[] {7, 8, 9}, restarted.getQueue());
+      assertEquals(saved, 8, restarted.getAudioId());
+      assertEquals(saved + ": the others follow", 1, (int) playbackOrder(restartedPlayer).get(0));
+      assertEquals(saved, 3, playbackOrder(restartedPlayer).size());
+    }
+  }
+
+  private static List<Integer> playbackOrder(ExoPlayer player) {
+    Timeline timeline = player.getCurrentTimeline();
+    List<Integer> order = new ArrayList<>();
+    for (int i = timeline.getFirstWindowIndex(true);
+        i != C.INDEX_UNSET;
+        i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)) {
+      order.add(i);
+    }
+    return order;
+  }
+
+  private static void shuffleIsPreferred(boolean on) {
+    Mockito.when(
+            ConfigurationManager.instance()
+                .getBoolean(Constants.PREF_KEY_GUI_PLAYER_SHUFFLE_ENABLED))
+        .thenReturn(on);
+  }
+
+  /** GitHub #1753: both files have the id -1, so the queue looked the same and no screen heard. */
+  @Test
+  public void swappingTwoFilesMediaStoreDoesNotHaveIsAQueueChange() throws Exception {
+    player.setMediaItems(List.of(file("a"), file("b"), PlaybackQueue.mediaItemOf(3)));
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    long before = broadcasts(MusicPlaybackService.QUEUE_CHANGED);
+
+    player.moveMediaItem(0, 1);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    assertArrayEquals(new long[] {-1, -1, 3}, service.getQueue());
+    assertEquals(1, broadcasts(MusicPlaybackService.QUEUE_CHANGED) - before);
+  }
+
+  @Test
+  public void swappingTwoFilesInALongQueueIsAQueueChange() throws Exception {
+    List<MediaItem> items = new ArrayList<>(List.of(file("a"), file("b")));
+    LongStream.range(1, 2_100).forEach(id -> items.add(PlaybackQueue.mediaItemOf(id)));
+    ((PlaybackQueue) getField(service, "mQueue")).sessionPlayer().setMediaItems(items);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    long before = broadcasts(MusicPlaybackService.QUEUE_CHANGED);
+
+    service.moveQueueItem(0, 1, -1);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    assertEquals(1, broadcasts(MusicPlaybackService.QUEUE_CHANGED) - before);
+  }
+
+  /** The session, or another app, gives the playing file a title: the queue is still the same. */
+  @Test
+  public void anotherTitleForAFileIsNoQueueChange() throws Exception {
+    player.setMediaItems(List.of(file("a"), file("b")));
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    long before = broadcasts(MusicPlaybackService.QUEUE_CHANGED);
+
+    player.replaceMediaItem(
+        0,
+        file("a")
+            .buildUpon()
+            .setMediaMetadata(new MediaMetadata.Builder().setTitle("A").build())
+            .build());
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+    assertEquals(0, broadcasts(MusicPlaybackService.QUEUE_CHANGED) - before);
+  }
+
+  private static MediaItem file(String name) {
+    return new MediaItem.Builder().setMediaId(name).setUri("file:///music/" + name).build();
+  }
+
+  private void pauseTheSecondSongAt(long positionMs, DataStore<Preferences> store)
+      throws Exception {
+    service.open(new long[] {10, 20, 30}, 1);
+    TestPlayerRunHelper.advance(player).untilState(Player.STATE_READY);
+    service.seek(positionMs);
+    service.play();
+    service.pause();
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    assertEquals("saved by the pause", 1, DataStoreManager.getInt(store, "curpos", -9));
+    assertEquals(positionMs, DataStoreManager.getLong(store, "seekpos", -9), 500);
+  }
+
+  private DataStore<Preferences> useNewStore() throws Exception {
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(
+            ApplicationProvider.getApplicationContext(), "queue-test-" + UUID.randomUUID());
+    setField(service, "serviceDataStore", store);
+    return store;
+  }
+
+  /** A new service that starts with what {@code store} holds, as after Android ended the app. */
+  private static MusicPlaybackService restart(DataStore<Preferences> store, ExoPlayer player)
+      throws Exception {
+    MusicPlaybackService restarted =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    restarted.attachPlayer(player);
+    setField(restarted, "serviceDataStore", store);
+    invoke(restarted, "restoreQueue");
+    return restarted;
+  }
+
+  /** Too long to be ExoPlayer's playlist as a whole (GitHub #1705); saved and restored whole. */
+  @Test
+  public void aLongQueueIsReloadedWholeThoughThePlaylistHoldsAPartOfIt() throws Exception {
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(
+            ApplicationProvider.getApplicationContext(), "queue-test-" + UUID.randomUUID());
+    setField(service, "serviceDataStore", store);
+    long[] ids = LongStream.range(1, 5_001).toArray();
+    service.open(ids, 4_000);
+    TestPlayerRunHelper.advance(player).untilState(Player.STATE_READY);
+    service.gotoNext();
+    service.seek(4_000);
+    invoke(service, "saveQueue", true);
+
+    MusicPlaybackService restarted =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    ExoPlayer restartedPlayer = newPlayer();
+    restarted.attachPlayer(restartedPlayer);
+    setField(restarted, "serviceDataStore", store);
+    invoke(restarted, "reloadQueue");
+    restarted.setRepeatMode(MusicPlaybackService.REPEAT_ALL);
+    restarted.enableShuffle(true);
+
+    assertArrayEquals(ids, restarted.getQueue());
+    assertEquals(4_001, restarted.getQueuePosition());
+    assertEquals(4_002, restarted.getAudioId());
+    assertEquals(4_000, restartedPlayer.getCurrentPosition());
+    assertEquals(2 * PlaybackQueue.WINDOW_REACH + 1, restartedPlayer.getMediaItemCount());
+  }
+
+  /**
+   * The queue is opened before repeat all is set, so near its end fewer songs follow the current
+   * one in the playlist. They are enough, and the songs around the queue's end come in time.
+   */
+  @Test
+  public void aLongQueueReloadedNearItsEndIsWindowedToo() throws Exception {
+    DataStore<Preferences> store =
+        DataStoreManager.dataStore(
+            ApplicationProvider.getApplicationContext(), "queue-test-" + UUID.randomUUID());
+    setField(service, "serviceDataStore", store);
+    service.open(LongStream.range(1, 2_750).toArray(), 2_500);
+    invoke(service, "saveQueue", true);
+
+    MusicPlaybackService restarted =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    ExoPlayer restartedPlayer = newPlayer();
+    restarted.attachPlayer(restartedPlayer);
+    setField(restarted, "serviceDataStore", store);
+    invoke(restarted, "reloadQueue");
+    restarted.setRepeatMode(MusicPlaybackService.REPEAT_ALL);
+
+    assertEquals(2_749, restarted.getQueue().length);
+    assertEquals(2_500, restarted.getQueuePosition());
+    assertEquals(PlaybackQueue.WINDOW_REACH + 1 + 248, restartedPlayer.getMediaItemCount());
+
+    restarted.setQueuePosition(2_748, restarted.getQueue()[2_748]);
+    assertEquals(2 * PlaybackQueue.WINDOW_REACH + 1, restartedPlayer.getMediaItemCount());
+    restarted.gotoNext();
+    assertEquals(0, restarted.getQueuePosition());
   }
 
   /**
@@ -527,6 +999,12 @@ public class MusicPlaybackServiceQueueTest {
     Field field = ConfigurationManager.class.getDeclaredField("instance");
     field.setAccessible(true);
     field.set(null, instance);
+  }
+
+  private static Object getField(Object target, String name) throws Exception {
+    Field field = MusicPlaybackService.class.getDeclaredField(name);
+    field.setAccessible(true);
+    return field.get(target);
   }
 
   private static void setField(Object target, String name, Object value) throws Exception {

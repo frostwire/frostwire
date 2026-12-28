@@ -1729,9 +1729,9 @@ dependencies = [
 
 [[package]]
 name = "telluride-rs"
-version = "54.0.0"
+version = "55.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dbaa4a540c5489e0dbb785270bb2001db27e035b37543dc77aa1be0235b16d21"
+checksum = "2c5dd9f10f612e95bb0672a3b75b67dc41775eeb07fe50d2f345f2eaa49b85ff"
 dependencies = [
  "aes",
  "cbc",

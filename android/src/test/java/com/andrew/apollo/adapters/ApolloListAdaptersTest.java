@@ -41,8 +41,12 @@ import com.andrew.apollo.model.Playlist;
 import com.andrew.apollo.model.Song;
 import com.andrew.apollo.ui.MusicViewHolder;
 import com.frostwire.android.R;
+import com.frostwire.android.util.SystemUtils;
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -97,7 +101,6 @@ public class ApolloListAdaptersTest {
   private SongAdapter songs(Song... songs) {
     SongAdapter adapter = new SongAdapter(activity, R.layout.list_item_simple_image);
     adapter.setDataList(List.of(songs));
-    adapter.buildCache();
     return adapter;
   }
 
@@ -119,7 +122,7 @@ public class ApolloListAdaptersTest {
   public void aSongRowShowsTitleArtistAndDurationAndAsksForItsAlbumArt() {
     Song song = new Song(2, "Fine", "Ann", "LP", 65);
     SongAdapter adapter = songs(song);
-    adapter.mData[0].mParentId = 9;
+    adapter.mAlbumIds.put(2L, 9L);
 
     View row = adapter.getView(0, null, parent);
 
@@ -138,13 +141,13 @@ public class ApolloListAdaptersTest {
 
     adapter.getView(0, null, parent);
     long deadline = System.nanoTime() + 10_000_000_000L;
-    while (adapter.mData[0].mParentId == -1 && System.nanoTime() < deadline) {
+    while (adapter.mAlbumIds.isEmpty() && System.nanoTime() < deadline) {
       shadowOf(Looper.getMainLooper()).idle();
       Thread.onSpinWait();
     }
     shadowOf(Looper.getMainLooper()).idle();
 
-    assertEquals(77, adapter.mData[0].mParentId);
+    assertEquals(Map.of(2L, 77L), adapter.mAlbumIds);
     verify(fetcher).loadAlbumImage(eq("Ann"), eq("Fine"), eq(-1L), any(ImageView.class));
     long until = System.nanoTime() + 10_000_000_000L;
     while (System.nanoTime() < until) {
@@ -160,6 +163,51 @@ public class ApolloListAdaptersTest {
   }
 
   @Test
+  public void aRowReusedForAnotherSongDoesNotGetTheCoverLookedUpForTheOneBefore() throws Exception {
+    SongAdapter adapter =
+        songs(new Song(2, "Fine", "Ann", "LP", 65), new Song(3, "Next", "Bob", "EP", 65));
+    adapter.mAlbumIds.put(3L, 9L);
+    CountDownLatch scrolled = new CountDownLatch(1);
+    FakeMediaStore.onQuery =
+        (u, p, s, a, o) -> {
+          try {
+            scrolled.await(10, TimeUnit.SECONDS);
+          } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+          }
+          return cursor(p, row("album_id", 77L));
+        };
+
+    View row = adapter.getView(0, null, parent);
+    adapter.getView(1, row, parent);
+    scrolled.countDown();
+    long deadline = System.nanoTime() + 10_000_000_000L;
+    while (!adapter.mAlbumIds.containsKey(2L) && System.nanoTime() < deadline) {
+      shadowOf(Looper.getMainLooper()).idle();
+      Thread.onSpinWait();
+    }
+
+    assertEquals("still remembered", Long.valueOf(77), adapter.mAlbumIds.get(2L));
+    verify(fetcher).loadAlbumImage(eq("Bob"), eq("Next"), eq(9L), any(ImageView.class));
+    verify(fetcher, never()).loadAlbumImage(any(), any(), eq(77L), any(ImageView.class));
+  }
+
+  @Test
+  public void aSongMediaStoreDoesNotHaveIsNotLookedUpThere() throws Exception {
+    Song file = new Song(-1, "a.mp3", null, null, 65);
+    file.mInMediaStore = false;
+    FakeMediaStore.queries.clear();
+
+    songs(file).getView(0, null, parent);
+    CountDownLatch lookedUp = new CountDownLatch(1);
+    SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, lookedUp::countDown);
+
+    assertTrue(lookedUp.await(10, TimeUnit.SECONDS));
+    assertEquals(List.of(), FakeMediaStore.queries);
+    verify(fetcher).loadAlbumImage(eq(null), eq("a.mp3"), eq(-1L), any(ImageView.class));
+  }
+
+  @Test
   public void theSongThatIsPlayingHasItsRowHighlighted() throws Exception {
     ApolloServiceFixture fixture = ApolloServiceFixture.start();
     ApolloServiceFixture.installPlatform(false);
@@ -168,8 +216,7 @@ public class ApolloListAdaptersTest {
       shadowOf(Looper.getMainLooper()).idle();
       SongAdapter adapter =
           songs(new Song(2, "Playing", "Ann", "LP", 65), new Song(3, "Next", "Ann", "LP", 65));
-      adapter.mData[0].mParentId = 1;
-      adapter.mData[1].mParentId = 1;
+      adapter.mAlbumIds.putAll(Map.of(2L, 1L, 3L, 1L));
 
       View playing = adapter.getView(0, null, parent);
       View other = adapter.getView(1, null, parent);
@@ -184,11 +231,27 @@ public class ApolloListAdaptersTest {
   }
 
   @Test
-  public void aSongRowWithoutADataHolderIsStillBuilt() {
+  public void aRowPastTheLastSongIsStillBuilt() {
     SongAdapter adapter = songs(new Song(2, "Fine", "Ann", "LP", 65));
-    adapter.mData[0] = null;
 
-    assertNotNull(adapter.getView(0, null, parent));
+    assertNotNull(adapter.getView(1, null, parent));
+  }
+
+  /** The rows below a removed one move up; each keeps its own text and album art. */
+  @Test
+  public void theRowsAfterARemovedSongShowTheirOwnSong() {
+    Song first = new Song(1, "A", "x", "y", 10);
+    SongAdapter adapter = songs(first, new Song(2, "Fine", "Ann", "LP", 65));
+    adapter.mAlbumIds.putAll(Map.of(1L, 8L, 2L, 9L));
+    View row = adapter.getView(0, null, parent);
+
+    adapter.remove(first);
+    adapter.getView(0, row, parent);
+
+    assertEquals("Fine", text(row, R.id.line_one).getText().toString());
+    assertEquals("1:05", text(row, R.id.line_one_right).getText().toString().trim());
+    assertEquals(2, adapter.getItemId(0));
+    verify(fetcher).loadAlbumImage(eq("Ann"), eq("Fine"), eq(9L), any(ImageView.class));
   }
 
   @Test
@@ -207,8 +270,6 @@ public class ApolloListAdaptersTest {
     SongAdapter adapter =
         new SongAdapter(activity.getApplicationContext(), R.layout.list_item_simple_image, 3);
     adapter.setDataList(List.of(new Song(1, "A", "x", "y", 10)));
-    adapter.buildCache();
-    adapter.mData[0].mParentId = 1;
 
     assertNull(adapter.mImageFetcher);
     assertEquals(3, adapter.getOffset());
@@ -250,13 +311,14 @@ public class ApolloListAdaptersTest {
   }
 
   @Test
-  public void unloadingEmptiesTheAdapterAndItsCache() {
+  public void unloadingEmptiesTheAdapterAndTheAlbumsItFound() {
     SongAdapter adapter = songs(new Song(1, "A", "x", "y", 10));
+    adapter.mAlbumIds.put(1L, 9L);
 
     adapter.unload();
 
     assertEquals(0, adapter.getCount());
-    assertNull(adapter.mData);
+    assertTrue(adapter.mAlbumIds.isEmpty());
   }
 
   @Test
@@ -494,7 +556,7 @@ public class ApolloListAdaptersTest {
   @Test
   public void aViewHolderIsTheTagOfEveryBuiltRow() {
     SongAdapter adapter = songs(new Song(2, "Fine", "Ann", "LP", 65));
-    adapter.mData[0].mParentId = 1;
+    adapter.mAlbumIds.put(2L, 1L);
 
     View row = adapter.getView(0, null, parent);
 
