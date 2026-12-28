@@ -190,55 +190,52 @@ public class UIHttpDownloadTest {
 
   @Test
   public void aThumbnailIsSavedNextToTheFileAsAHiddenSidecar() throws Exception {
-    byte[] art = "art-bytes".getBytes(StandardCharsets.UTF_8);
-    ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
-    Thread serverThread =
-        new Thread(
-            () -> {
-              try {
-                while (!server.isClosed()) {
-                  try (Socket socket = server.accept()) {
-                    java.io.InputStream in = socket.getInputStream();
-                    byte[] buf = new byte[4096];
-                    int n = in.read(buf);
-                    String head = n > 0 ? new String(buf, 0, n, StandardCharsets.US_ASCII) : "";
-                    if (!head.contains("\r\n\r\n")) {
-                      continue;
-                    }
-                    java.io.OutputStream out = socket.getOutputStream();
-                    out.write(
-                        ("HTTP/1.1 200 OK\r\nContent-Length: "
-                                + art.length
-                                + "\r\nConnection: close\r\n\r\n")
-                            .getBytes(StandardCharsets.US_ASCII));
-                    out.write(art);
-                    out.flush();
-                  }
-                }
-              } catch (IOException closed) {
-                // server closed by the test
-              }
-            });
-    serverThread.setDaemon(true);
-    serverThread.start();
-    try {
-      String thumb = "http://127.0.0.1:" + server.getLocalPort() + "/art.jpg";
-      File saveDir = new File(dir, "data");
-      saveDir.mkdirs();
-      UIHttpDownload d = new UIHttpDownload(manager, plainResult("g.mp3", thumb));
-      d.moveAndComplete(new File(dir, "temp/g.mp3"), d.getSavePath());
-      assertEquals(1, posted.size());
-      posted.get(0).run();
-      File sidecar = new File(d.getSavePath().getParent(), ".g.mp3.art");
-      assertTrue(sidecar.exists());
-      assertEquals(
-          "art-bytes", new String(Files.readAllBytes(sidecar.toPath()), StandardCharsets.UTF_8));
-      // a second run finds the sidecar and leaves it alone
-      Files.write(sidecar.toPath(), new byte[] {1});
-      posted.get(0).run();
-      assertEquals(1, sidecar.length());
-    } finally {
-      server.close();
+    try (ServerSocket server = serve(ok("art-bytes".length()), "art-bytes")) {
+      UIHttpDownload d = finished("g.mp3", server);
+      assertEquals("art-bytes", Files.readString(sidecar(d).toPath()));
+      assertEquals("it does not wait in a queue shared with others", 0, posted.size());
+    }
+  }
+
+  @Test
+  public void aThumbnailThatBreaksOffLeavesNoFile() throws Exception {
+    try (ServerSocket server = serve(ok(1000), "only the start")) {
+      assertFalse(sidecar(finished("j.mp3", server)).exists());
+    }
+  }
+
+  @Test
+  public void anEmptyThumbnailOrAnErrorPageLeavesNoFile() throws Exception {
+    try (ServerSocket server = serve(ok(0), "")) {
+      assertFalse(sidecar(finished("k.mp3", server)).exists());
+    }
+    String notFound = "HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\nConnection: close\r\n\r\n";
+    try (ServerSocket server = serve(notFound, "oops")) {
+      assertFalse(sidecar(finished("l.mp3", server)).exists());
+    }
+  }
+
+  @Test
+  public void theThumbnailOfADeletedFileWithTheSameNameIsReplaced() throws Exception {
+    File old = new File(dir, "data/.m.mp3.art");
+    old.getParentFile().mkdirs();
+    Files.write(old.toPath(), new byte[] {1});
+    try (ServerSocket server = serve(ok("new".length()), "new")) {
+      UIHttpDownload d = finished("m.mp3", server);
+      assertEquals(old, sidecar(d));
+      assertEquals("new", Files.readString(old.toPath()));
+    }
+
+    UIHttpDownload without = new UIHttpDownload(manager, plainResult("m.mp3", null));
+    finish(without);
+    assertFalse("no picture is better than the deleted file's", old.exists());
+  }
+
+  @Test
+  public void aFileThatCouldNotBeSavedGetsNoThumbnail() throws Exception {
+    when(fs.copy(any(), any())).thenReturn(false);
+    try (ServerSocket server = serve(ok(3), "art")) {
+      assertFalse(sidecar(finished("n.mp3", server)).exists());
     }
   }
 
@@ -246,14 +243,52 @@ public class UIHttpDownloadTest {
   public void anUnreachableThumbnailIsIgnored() {
     UIHttpDownload d =
         new UIHttpDownload(manager, plainResult("h.mp3", "http://127.0.0.1:1/missing.jpg"));
-    d.moveAndComplete(new File(dir, "temp/h.mp3"), d.getSavePath());
-    posted.get(0).run();
-    assertFalse(new File(d.getSavePath().getParent(), ".h.mp3.art").exists());
-    // and an empty url does not even queue the work
-    posted.clear();
-    UIHttpDownload empty = new UIHttpDownload(manager, plainResult("i.mp3", ""));
-    empty.moveAndComplete(new File(dir, "temp/i.mp3"), empty.getSavePath());
-    assertEquals(0, posted.size());
+    finish(d);
+    assertEquals(TransferState.COMPLETE, d.getState());
+    assertFalse(sidecar(d).exists());
+  }
+
+  private UIHttpDownload finished(String filename, ServerSocket thumbnails) {
+    new File(dir, "data").mkdirs();
+    String url = "http://127.0.0.1:" + thumbnails.getLocalPort() + "/art.jpg";
+    UIHttpDownload d = new UIHttpDownload(manager, plainResult(filename, url));
+    finish(d);
+    return d;
+  }
+
+  /** Completes the download, and whatever it left for another thread. */
+  private void finish(UIHttpDownload d) {
+    d.moveAndComplete(new File(dir, "temp/" + d.getSavePath().getName()), d.getSavePath());
+    posted.forEach(Runnable::run);
+  }
+
+  private static File sidecar(UIHttpDownload d) {
+    return new File(d.getSavePath().getParent(), "." + d.getSavePath().getName() + ".art");
+  }
+
+  private static String ok(int length) {
+    return "HTTP/1.1 200 OK\r\nContent-Length: " + length + "\r\nConnection: close\r\n\r\n";
+  }
+
+  /** A server that gives this answer to every request, then closes the connection. */
+  private static ServerSocket serve(String head, String body) throws IOException {
+    ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
+    Thread thread =
+        new Thread(
+            () -> {
+              while (!server.isClosed()) {
+                try (Socket socket = server.accept()) {
+                  if (socket.getInputStream().read(new byte[4096]) > 0) {
+                    socket.getOutputStream().write((head + body).getBytes(StandardCharsets.UTF_8));
+                  }
+                } catch (IOException closed) {
+                  // by the test, or by the client
+                }
+              }
+            });
+    thread.setDaemon(true);
+    thread.start();
+    return server;
   }
 
   @Test

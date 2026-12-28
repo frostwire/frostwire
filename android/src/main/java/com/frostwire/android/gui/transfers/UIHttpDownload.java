@@ -29,9 +29,12 @@ import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.HttpSearchResult;
 import com.frostwire.search.telluride.TellurideSearchResult;
 import com.frostwire.transfers.HttpDownload;
+import com.frostwire.transfers.TransferState;
+import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.MimeDetector;
 import java.io.File;
+import java.nio.file.Files;
 import java.util.Map;
 import org.apache.commons.io.FilenameUtils;
 
@@ -40,13 +43,15 @@ import org.apache.commons.io.FilenameUtils;
  * counter, notifies the user, muxes a separate DASH audio track into video-only Telluride results
  * (up to 3 attempts; the silent video is kept on failure), seeds the file if seeding is enabled,
  * and asks the media scanner to index the final file on Android 11 and newer. Removing it also
- * removes it from the {@code TransferManager}. Audio downloads also fetch their thumbnail as a
- * hidden {@code .art} sidecar file.
+ * removes it from the {@code TransferManager}. The thumbnail of the result, if it has one, is saved
+ * next to the file as a hidden {@code .art} sidecar.
  *
  * @author aldenml
  * @author gubatron
  */
 public class UIHttpDownload extends HttpDownload {
+
+  private static final int THUMBNAIL_TIMEOUT_MILLIS = 10000;
 
   private final TransferManager manager;
   private final Logger LOG = Logger.getLogger(UIHttpDownload.class);
@@ -224,56 +229,36 @@ public class UIHttpDownload extends HttpDownload {
     downloadThumbnailSidecar(dst);
   }
 
+  /**
+   * Saves the picture of the result next to the finished file, for players that find no cover
+   * inside it. Runs on this download's own thread, after the download was announced: a slow server
+   * keeps that thread, not a queue shared with the rest of the app.
+   */
   private void downloadThumbnailSidecar(File audioFile) {
+    if (getState() != TransferState.COMPLETE) {
+      return;
+    }
+    File artFile = new File(audioFile.getParent(), "." + audioFile.getName() + ".art");
+    // The name was free, so this is the picture of a deleted file that had it before.
+    deleteQuietly(artFile);
     String thumbUrl = info.thumbnailUrl();
     if (thumbUrl == null || thumbUrl.isEmpty()) {
       return;
     }
-    SystemUtils.postToHandler(
-        SystemUtils.HandlerThreadName.MISC,
-        () -> {
-          try {
-            File artFile = new File(audioFile.getParent(), "." + audioFile.getName() + ".art");
-            if (artFile.exists()) {
-              return;
-            }
-            java.io.InputStream in = null;
-            java.io.FileOutputStream out = null;
-            try {
-              java.net.HttpURLConnection conn =
-                  (java.net.HttpURLConnection) new java.net.URL(thumbUrl).openConnection();
-              conn.setConnectTimeout(10000);
-              conn.setReadTimeout(10000);
-              conn.setRequestProperty("User-Agent", "FrostWire");
-              in = conn.getInputStream();
-              out = new java.io.FileOutputStream(artFile);
-              byte[] buf = new byte[4096];
-              int n;
-              while ((n = in.read(buf)) != -1) {
-                out.write(buf, 0, n);
-              }
-              out.flush();
-              LOG.info("downloadThumbnailSidecar: saved " + artFile.getAbsolutePath());
-            } finally {
-              if (in != null)
-                try {
-                  in.close();
-                } catch (Exception ignored) {
-                }
-              if (out != null)
-                try {
-                  out.close();
-                } catch (Exception ignored) {
-                }
-            }
-          } catch (Throwable t) {
-            LOG.warn(
-                "downloadThumbnailSidecar failed for "
-                    + audioFile.getName()
-                    + ": "
-                    + t.getMessage());
-          }
-        });
+    try {
+      // All of it or nothing, up to a size limit.
+      byte[] art =
+          HttpClientFactory.getInstance(HttpClientFactory.HttpContext.MISC)
+              .getBytes(thumbUrl, THUMBNAIL_TIMEOUT_MILLIS);
+      if (art != null && art.length > 0) {
+        Files.write(artFile.toPath(), art);
+        LOG.info("downloadThumbnailSidecar: saved " + artFile.getAbsolutePath());
+      }
+    } catch (Throwable t) {
+      deleteQuietly(artFile);
+      LOG.warn(
+          "downloadThumbnailSidecar failed for " + audioFile.getName() + ": " + t.getMessage());
+    }
   }
 
   private static Info convert(HttpSearchResult sr) {

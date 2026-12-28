@@ -27,8 +27,6 @@ import com.frostwire.util.UrlUtils;
 import com.frostwire.util.http.HttpClient;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.*;
 import java.util.Collections;
 import java.util.Date;
@@ -115,32 +113,6 @@ public abstract class BaseHttpDownload implements Transfer {
     this.stat = new SpeedStat();
     this.state = TransferState.WAITING;
     this.complete = false;
-  }
-
-  static void simpleHTTP(String url, OutputStream out, int timeout) throws Throwable {
-    URL u = new URI(url).toURL();
-    URLConnection con = u.openConnection();
-    con.setConnectTimeout(timeout);
-    con.setReadTimeout(timeout);
-    InputStream in = con.getInputStream();
-    try {
-      byte[] b = new byte[1024];
-      int n = 0;
-      while ((n = in.read(b, 0, b.length)) != -1) {
-        out.write(b, 0, n);
-      }
-    } finally {
-      try {
-        out.close();
-      } catch (Throwable e) {
-        // ignore
-      }
-      try {
-        in.close();
-      } catch (Throwable e) {
-        // ignore
-      }
-    }
   }
 
   static File buildFile(FileSystem fs, File saveDir, String name) {

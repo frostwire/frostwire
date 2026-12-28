@@ -19,9 +19,9 @@
 package com.frostwire.transfers;
 
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
+import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.http.HttpClient;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.util.Map;
@@ -70,11 +70,10 @@ public class SoundcloudDownload extends HttpDownload {
     }
   }
 
-  private static byte[] downloadCoverArt(String url) {
+  /** Returns the whole picture, or null when it failed, broke off or is too large. */
+  static byte[] downloadCoverArt(String url) {
     try {
-      ByteArrayOutputStream baos = new ByteArrayOutputStream();
-      simpleHTTP(url, baos, 3000);
-      return baos.toByteArray();
+      return HttpClientFactory.getInstance(HttpClientFactory.HttpContext.MISC).getBytes(url, 3000);
     } catch (Throwable e) {
       LOG.error("Error downloading SoundCloud cover art (url=" + url + ")", e);
     }
