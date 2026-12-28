@@ -40,7 +40,7 @@ OpenSSL 3 (linked into jlibtorrent): Apache License 2.0.
 Boost (headers used to build libtorrent): Boost Software License 1.0.
 Bouncy Castle (bcprov-jdk18on): MIT.
 OkHttp and Okio (Square), Gson (Google), Coil, Netty, Kotlin standard library, AndroidX,
-Material Components, Flexbox, Media3 (ExoPlayer), Firebase and Google Play services client libraries:
+Material Components, Media3 (ExoPlayer), Firebase and Google Play services client libraries:
 Apache License 2.0, except where Google's own terms apply to Firebase and Google Play services.
 RE2/J (Google): BSD 3-clause (The Go Authors).
 Telluride (FrostWire's media extractor, Rust) is part of FrostWire and is under the GPL v3.
