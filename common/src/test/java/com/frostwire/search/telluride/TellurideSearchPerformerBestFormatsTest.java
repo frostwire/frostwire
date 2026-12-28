@@ -9,11 +9,20 @@ package com.frostwire.search.telluride;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.util.Ssl;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import java.io.InputStream;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.util.List;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
+import javax.net.ssl.X509ExtendedTrustManager;
 import org.junit.jupiter.api.Test;
 
 class TellurideSearchPerformerBestFormatsTest {
@@ -497,5 +506,45 @@ class TellurideSearchPerformerBestFormatsTest {
         0,
         TellurideSearchPerformer.getValidResults(json, gson, null, -1, "https://soundcloud.com/a/b")
             .size());
+  }
+
+  /**
+   * Looking a video up must not turn off the certificate checks of the server it comes from, nor of
+   * others under the same parent domain.
+   */
+  @Test
+  void theServersOfAVideoStillNeedAValidCertificate() throws Exception {
+    String json =
+        "{\"id\":\"abc\",\"title\":\"Talk\",\"extractor\":\"generic\","
+            + "\"webpage_url\":\"https://www.videohost.example/abc\",\"upload_date\":\"20240101\","
+            + "\"formats\":[{\"url\":\"https://media.videohost.co.example/abc.mp4\",\"ext\":\"mp4\","
+            + "\"acodec\":\"mp4a.40.2\",\"vcodec\":\"avc1\",\"filesize\":1000,"
+            + "\"height\":360,\"width\":640}]}";
+
+    List<TellurideSearchResult> results =
+        TellurideSearchPerformer.getValidResults(
+            json, new GsonBuilder().create(), null, -1, "https://www.videohost.example/abc");
+
+    assertEquals(2, results.size(), "a video and its audio");
+    X509ExtendedTrustManager trust = (X509ExtendedTrustManager) Ssl.nullTrustManager();
+    X509Certificate[] selfSigned = {selfSignedCertificate()};
+    for (String host : new String[] {"media.videohost.co.example", "other.videohost.co.example"}) {
+      assertFalse(Ssl.fwHostnameVerifier().verify(host, null), host);
+      SSLContext context = SSLContext.getInstance("TLS");
+      context.init(null, null, null);
+      SSLEngine engine = context.createSSLEngine(host, 443);
+      assertThrows(
+          CertificateException.class,
+          () -> trust.checkServerTrusted(selfSigned, "RSA", engine),
+          host);
+    }
+  }
+
+  private static X509Certificate selfSignedCertificate() throws Exception {
+    try (InputStream in =
+        TellurideSearchPerformerBestFormatsTest.class.getResourceAsStream(
+            "/self-signed-test.crt")) {
+      return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(in);
+    }
   }
 }

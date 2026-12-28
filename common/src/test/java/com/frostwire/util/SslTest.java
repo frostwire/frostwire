@@ -43,9 +43,6 @@ public class SslTest {
   public void testHostnameVerifierNoConcurrentModificationException() throws InterruptedException {
     HostnameVerifier verifier = Ssl.fwHostnameVerifier();
 
-    // Add a test domain that will trigger subdomain checking
-    Ssl.addValidDomain("testdomain.com");
-
     int numThreads = 10;
     int operationsPerThread = 100;
     ExecutorService executor = Executors.newFixedThreadPool(numThreads);
@@ -59,8 +56,8 @@ public class SslTest {
           () -> {
             for (int j = 0; j < operationsPerThread; j++) {
               try {
-                // Test with subdomains that will trigger the iteration and modification
-                String hostname = "subdomain" + threadId + "_" + j + ".testdomain.com";
+                // Test with subdomains of a site on the list
+                String hostname = "subdomain" + threadId + "_" + j + ".apibay.org";
                 verifier.verify(hostname, null);
               } catch (Exception e) {
                 if (e.getMessage() != null && e.getMessage().contains("ConcurrentModification")) {
@@ -88,9 +85,6 @@ public class SslTest {
 
   @Test
   public void testHostnameIsValidNoConcurrentModificationException() throws InterruptedException {
-    // Add a test domain that will trigger subdomain checking
-    Ssl.addValidDomain("testdomain2.com");
-
     int numThreads = 10;
     int operationsPerThread = 100;
     ExecutorService executor = Executors.newFixedThreadPool(numThreads);
@@ -104,8 +98,8 @@ public class SslTest {
           () -> {
             for (int j = 0; j < operationsPerThread; j++) {
               try {
-                // Test with subdomains that will trigger the iteration and modification
-                String hostname = "subdomain" + threadId + "_" + j + ".testdomain2.com";
+                // Test with subdomains of a site on the list
+                String hostname = "subdomain" + threadId + "_" + j + ".apibay.org";
                 // Access through reflection or direct call if available
                 Ssl.fwHostnameVerifier().verify(hostname, null);
               } catch (Exception e) {
@@ -157,17 +151,10 @@ public class SslTest {
   public void testSubdomainRecognition() {
     HostnameVerifier verifier = Ssl.fwHostnameVerifier();
 
-    // Add a custom domain
-    Ssl.addValidDomain("customdomain.com");
-
-    // Verify the custom domain works
-    assertTrue(verifier.verify("customdomain.com", null));
-
-    // Verify subdomain works (should be added during verification)
-    assertTrue(verifier.verify("sub.customdomain.com", null));
-
-    // Verify it was cached and works again
-    assertTrue(verifier.verify("sub.customdomain.com", null));
+    assertTrue(verifier.verify("apibay.org", null));
+    assertTrue(verifier.verify("sub.apibay.org", null));
+    assertTrue(verifier.verify("sub.apibay.org", null));
+    assertFalse(verifier.verify("notapibay.org", null));
   }
 
   @Test
@@ -218,6 +205,31 @@ public class SslTest {
     // an IP address entry (type 7) is not a DNS name
     assertFalse(Ssl.dnsNamesMatch("1.2.3.4", List.of(List.of(7, "1.2.3.4"))));
     assertFalse(Ssl.dnsNamesMatch("a.example.com", null));
+  }
+
+  @Test
+  public void anIpAddressMatchesOnlyTheAddressesOfTheCertificate() {
+    List<List<?>> names =
+        List.of(List.of(2, "203.0.113.9"), List.of(7, "203.0.113.5"), List.of(7, "2001:db8::1"));
+    assertTrue(Ssl.ipAddressesMatch("203.0.113.5", names));
+    assertTrue(Ssl.ipAddressesMatch("2001:db8:0:0:0:0:0:1", names));
+    assertTrue(Ssl.ipAddressesMatch("[2001:db8::1]", names));
+    assertFalse(Ssl.ipAddressesMatch("203.0.113.9", names), "named as a DNS name only");
+    assertFalse(Ssl.ipAddressesMatch("203.0.113.6", names));
+    assertFalse(Ssl.ipAddressesMatch("localhost", List.of(List.of(7, "127.0.0.1"))));
+    assertFalse(Ssl.ipAddressesMatch("999.0.113.5", names));
+    assertFalse(Ssl.ipAddressesMatch("203.0.113.5", null));
+    assertFalse(Ssl.ipAddressesMatch(null, names));
+  }
+
+  /** A video served from an address, whose certificate has it as an IP address. */
+  @Test
+  public void theVerifierAcceptsACertificateForAnIpAddress() throws Exception {
+    X509Certificate cert = certificate("/ip-address-test.crt");
+    HostnameVerifier verifier = Ssl.fwHostnameVerifier();
+    assertTrue(verifier.verify("203.0.113.5", sessionWith(cert)));
+    assertTrue(verifier.verify("2001:db8::1", sessionWith(cert)));
+    assertFalse(verifier.verify("203.0.113.6", sessionWith(cert)));
   }
 
   @Test
@@ -313,17 +325,5 @@ public class SslTest {
     javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
     ctx.init(null, null, null);
     return ctx.createSSLEngine(host, 443);
-  }
-
-  /** Trusting "example.com" must not trust the whole ".com" top level domain. */
-  @Test
-  public void addingATwoLabelDomainDoesNotTrustItsTopLevelDomain() {
-    Ssl.addValidDomain("onlyonelabelparent.example");
-    assertTrue(Ssl.FWHostnameVerifier.hostnameIsValid("onlyonelabelparent.example"));
-    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("unrelated.example"));
-    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("example"));
-    Ssl.addValidDomain("www.keepsparent.test");
-    assertTrue(Ssl.FWHostnameVerifier.hostnameIsValid("other.keepsparent.test"));
-    assertFalse(Ssl.FWHostnameVerifier.hostnameIsValid("other.test"));
   }
 }

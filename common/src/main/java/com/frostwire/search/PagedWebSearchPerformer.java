@@ -84,9 +84,9 @@ public abstract class PagedWebSearchPerformer extends WebSearchPerformer {
       }
       if (e instanceof SSLPeerUnverifiedException) {
         LOG.error(
-            "Make sure to add "
+            "The certificate of "
                 + getDomainName()
-                + " to Ssl.FWHostnameVerifier valid host name list");
+                + " is not valid for it, see Ssl.fwHostnameVerifier");
       }
       LOG.error("Error searching page [" + url + "]: " + e.getMessage(), e);
     }

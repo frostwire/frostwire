@@ -25,12 +25,15 @@ import java.security.KeyStore;
 import java.security.SecureRandom;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Pattern;
 import javax.net.ssl.*;
 
 /**
@@ -41,22 +44,12 @@ import javax.net.ssl.*;
  */
 public final class Ssl {
   private static final Logger LOG = Logger.getLogger(Ssl.class);
+  private static final Pattern IPV4 = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}");
   private static final HostnameVerifier FW_HOSTNAME_VERIFIER = new FWHostnameVerifier();
   private static final X509TrustManager NULL_TRUST_MANAGER = new NullTrustManager();
   private static final SSLSocketFactory NULL_SOCKET_FACTORY = buildNullSSLSocketFactory();
 
   private Ssl() {}
-
-  /**
-   * Adds a host name to the domains {@link #fwHostnameVerifier()} accepts, together with the name
-   * that results from dropping its first label (for {@code a.b.com} also {@code b.com}). Thread
-   * safe.
-   *
-   * @param domain the host name to trust
-   */
-  public static void addValidDomain(String domain) {
-    FWHostnameVerifier.addValidDomain(domain);
-  }
 
   /**
    * Returns the hostname verifier of FrostWire's HTTP clients: the scraped search sites on its list
@@ -167,27 +160,10 @@ public final class Ssl {
       "zoink.ch",
       "zooqle.com",
     };
-    private static final HashSet<String> validDomainsSet = new HashSet<>();
 
-    static {
-      Collections.addAll(validDomainsSet, validDomains);
-    }
-
-    public static void addValidDomain(String domain) {
-      synchronized (validDomainsSet) {
-        LOG.info("addValidDomain: " + domain);
-        validDomainsSet.add(domain);
-        int firstDotIndex = domain.indexOf(".");
-        // the parent is only trusted when it still has two labels: dropping the first label of
-        // "example.com" must not whitelist every ".com" host
-        int secondDotIndex = firstDotIndex < 0 ? -1 : domain.indexOf(".", firstDotIndex + 1);
-        if (secondDotIndex != -1) {
-          String baseDomain = domain.substring(firstDotIndex + 1);
-          LOG.info("addValidDomain: " + baseDomain);
-          validDomainsSet.add(baseDomain);
-        }
-      }
-    }
+    /** Fixed: a host added while running would lose its certificate checks. */
+    private static final Set<String> validDomainsSet =
+        Collections.unmodifiableSet(new HashSet<>(Arrays.asList(validDomains)));
 
     /**
      * The scraped search sites on the list are accepted as they are. Every other host, FrostWire's
@@ -211,33 +187,27 @@ public final class Ssl {
       if (hostname == null || hostname.isEmpty()) {
         return false;
       }
-      // Check exact match first.
-      synchronized (validDomainsSet) {
-        if (validDomainsSet.contains(hostname)) {
+      if (validDomainsSet.contains(hostname)) {
+        return true;
+      }
+      // A subdomain ends with "." and the domain, so that "evil.com" does not match "com".
+      for (String baseDomain : validDomainsSet) {
+        if (hostname.endsWith("." + baseDomain)) {
           return true;
-        }
-        // Check if hostname is a subdomain of a known base domain.
-        // Use proper suffix matching (hostname ends with "." + baseDomain)
-        // to prevent "evil.com" matching "com".
-        for (String baseDomain : validDomainsSet) {
-          if (hostname.endsWith("." + baseDomain) || hostname.equals(baseDomain)) {
-            validDomainsSet.add(hostname);
-            return true;
-          }
         }
       }
       return false;
     }
   }
 
-  // SECURITY NOTE (C17): the lenient check below applies to the scraped torrent search sites on
-  // FWHostnameVerifier's list only (TPB mirrors, Nyaa, etc.), which use self-signed or expired
-  // certificates. Every other host (see needsPlatformCheck): FrostWire's own hosts and the GitHub
-  // release hosts, so the update message and the installer download cannot be tampered with in
-  // transit, and any CDN a downloaded video comes from, is checked against the platform trust
-  // store and the host name in the certificate, like a browser does. Per-domain pinning for the
-  // scraped sites was considered
-  // and rejected because the mirrors change too often.
+  // SECURITY NOTE (C17): the lenient check below applies to the hosts on FWHostnameVerifier's fixed
+  // list only: the scraped torrent search sites (TPB mirrors, Nyaa, etc.), which use self-signed or
+  // expired certificates, and some media hosts. Every other host (see needsPlatformCheck) is
+  // checked against the platform trust store and the host name in the certificate, like a browser
+  // does: FrostWire's own hosts and the GitHub release hosts, so the update message and the
+  // installer download cannot be tampered with in transit, and any CDN off the list that a video
+  // comes from. Per-domain pinning for the scraped sites was considered and rejected because the
+  // mirrors change too often.
   private static final class NullTrustManager extends X509ExtendedTrustManager {
     private final List<X509Certificate> acceptedCertificates = new CopyOnWriteArrayList<>();
     private final X509TrustManager platform = platformTrustManager();
@@ -390,7 +360,8 @@ public final class Ssl {
     try {
       java.security.cert.Certificate[] chain = session.getPeerCertificates();
       if (chain.length > 0 && chain[0] instanceof X509Certificate cert) {
-        return dnsNamesMatch(host, cert.getSubjectAlternativeNames());
+        Collection<List<?>> names = cert.getSubjectAlternativeNames();
+        return dnsNamesMatch(host, names) || ipAddressesMatch(host, names);
       }
     } catch (Exception e) {
       LOG.warn("certificateNamesHost: " + e.getMessage());
@@ -428,6 +399,39 @@ public final class Ssl {
           return true;
         }
       }
+    }
+    return false;
+  }
+
+  /**
+   * Whether the host is an IP address and one of the certificate's IP addresses. Never asks the
+   * DNS: a host name is not looked up.
+   *
+   * @param host the host asked for, an IPv6 address with or without brackets
+   * @param alternativeNames the result of {@code X509Certificate.getSubjectAlternativeNames()}, may
+   *     be null
+   * @return true if an IP address matches
+   */
+  static boolean ipAddressesMatch(String host, Collection<List<?>> alternativeNames) {
+    if (host == null || alternativeNames == null) {
+      return false;
+    }
+    boolean ipv6 = host.indexOf(':') >= 0;
+    if (!ipv6 && !IPV4.matcher(host).matches()) {
+      return false;
+    }
+    try {
+      InetAddress address = InetAddress.getByName(host);
+      for (List<?> entry : alternativeNames) {
+        // type 7 is an iPAddress, always a literal
+        if (entry.size() > 1
+            && Integer.valueOf(7).equals(entry.get(0))
+            && address.equals(InetAddress.getByName(String.valueOf(entry.get(1))))) {
+          return true;
+        }
+      }
+    } catch (IOException e) {
+      LOG.warn("ipAddressesMatch: " + e.getMessage());
     }
     return false;
   }

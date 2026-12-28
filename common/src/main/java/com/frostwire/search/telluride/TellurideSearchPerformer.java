@@ -22,8 +22,6 @@ import com.frostwire.search.CrawlableSearchResult;
 import com.frostwire.search.ISearchPerformer;
 import com.frostwire.search.SearchListener;
 import com.frostwire.util.Logger;
-import com.frostwire.util.Ssl;
-import com.frostwire.util.UrlUtils;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.File;
@@ -353,10 +351,6 @@ public class TellurideSearchPerformer implements ISearchPerformer {
             + format.ext
             + ", url="
             + format.url);
-    String domainName = UrlUtils.extractDomainName(format.url);
-    if (domainName != null) {
-      Ssl.addValidDomain(domainName);
-    }
     return new TellurideSearchResult(
         result.id,
         videoFormatParenthesis + " " + result.title,
@@ -477,10 +471,6 @@ public class TellurideSearchPerformer implements ISearchPerformer {
             + muxed.ext
             + ", url="
             + muxed.url);
-    String domainName = UrlUtils.extractDomainName(muxed.url);
-    if (domainName != null) {
-      Ssl.addValidDomain(domainName);
-    }
     return new TellurideSearchResult(
         result.id,
         "(audio) " + result.title,
