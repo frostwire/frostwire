@@ -65,6 +65,7 @@ import com.frostwire.search.relay.icebridge.client.IncomingSearchRequestHandler;
 import com.frostwire.search.relay.icebridge.client.PeerRegistrySync;
 import com.frostwire.service.ErrorService;
 import com.frostwire.util.JdkWarmUp;
+import com.frostwire.util.MacNativeLibraries;
 import com.frostwire.util.OSUtils;
 import com.frostwire.util.UserAgentGenerator;
 import com.limegroup.gnutella.ExternalControl;
@@ -119,6 +120,8 @@ final class Initializer {
     // Full or Lite for this session, decided here off the EDT (it may read the machine's memory)
     // and before the look and feel and the warm-up, which both depend on it.
     PerformanceMode.resolveAtStartup();
+    // On this thread, before the splash window loads the look and feel's library on the EDT.
+    MacNativeLibraries.loadFrom(CommonUtils.getUserSettingsDir());
     // Apply the theme the user chose last time (falls back to DEFAULT)
     // IMPORTANT: Due to the introduction of the new light theme and
     // internal changes in ThemeMediator.ThemeEnum, we need to perform some

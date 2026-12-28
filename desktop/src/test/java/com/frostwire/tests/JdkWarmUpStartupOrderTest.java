@@ -43,6 +43,19 @@ class JdkWarmUpStartupOrderTest {
     assertEquals(warmUp, source.lastIndexOf(START_WARM_UP), "warm-up started twice");
   }
 
+  /** The splash window's native look loaded a library on the EDT (Icebase #7551a70ebb82). */
+  @Test
+  void theMacLibrariesLoadBeforeTheLookAndFeelAndTheSplash() throws Exception {
+    String source = Files.readString(INITIALIZER).replaceAll("\\s+", "");
+    int libraries =
+        source.indexOf("MacNativeLibraries.loadFrom(CommonUtils.getUserSettingsDir());");
+
+    assertTrue(source.indexOf("preinit();") < libraries, "the settings folder is not known yet");
+    assertTrue(
+        libraries < source.indexOf("ThemeMediator.loadThemeAtStartup(saved);"),
+        "the look and feel may load its library first");
+  }
+
   /**
    * The warm-up loads every fallback font file, under the JDK's global font lock, only once the
    * main window is showing: loading them while the EDT built the setup wizard and the main window
