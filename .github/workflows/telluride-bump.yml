@@ -21,17 +21,12 @@ on:
       summary:
         description: 'What changes for users, in plain words (no site names, no final period)'
         required: true
-  push:
-    branches: [master]
-    paths: ['tools/telluride_bump.py', 'tools/tests/test_telluride_bump.py', '.github/workflows/telluride-bump.yml']
-  pull_request:
-    paths: ['tools/telluride_bump.py', 'tools/tests/test_telluride_bump.py', '.github/workflows/telluride-bump.yml']
 
 permissions:
   contents: read
 
 concurrency:
-  group: telluride-bump-${{ github.event_name }}
+  group: telluride-bump
   cancel-in-progress: false
 
 jobs:
@@ -42,7 +37,6 @@ jobs:
       - run: python3 -m unittest discover -s tools/tests -p 'test_telluride_bump.py' -v
 
   bump:
-    if: github.event_name == 'workflow_dispatch'
     needs: tooling-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 120

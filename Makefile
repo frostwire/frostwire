@@ -97,8 +97,8 @@ android-release: ## Release FrostWire for Android: signed CI build, verify, tag,
 # Tools and Telluride
 # ----------------------------------------------------------------------------------------------
 
-tools-test: ## Tests of tools/ (the Android release script)
-	python3 -m unittest discover -s tools/tests
+tools-test: ## Tests of the Android release, Telluride bump and CI check scripts (CI: tools tests)
+	python3 -m unittest discover -s tools/tests -v
 
 telluride-gates: ## Telluride's own gates: fmt, clippy, tests and coverage (in its repo)
 	$(MAKE) -C $(TELLURIDE_DIR) gates

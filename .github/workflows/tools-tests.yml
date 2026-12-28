@@ -1,0 +1,30 @@
+name: tools tests
+
+# The scripts that release FrostWire for Android, bump Telluride and decide the coverage and lint
+# checks (make tools-test). The tests also read the release texts and the Android manifest.
+
+on:
+  push:
+    branches: [master]
+    paths: &paths
+      - 'tools/**'
+      - '.github/scripts/**'
+      - 'android/release/**'
+      - 'android/AndroidManifest.xml'
+      - 'Makefile'
+      - '.github/workflows/tools-tests.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # The update page tests need the private website checkout: they are listed as skipped here.
+      - run: make tools-test
