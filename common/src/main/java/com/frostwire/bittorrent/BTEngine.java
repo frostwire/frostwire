@@ -2343,21 +2343,11 @@ public final class BTEngine extends SessionManager {
     if (ti == null) {
       return null;
     }
-    String v1 = null;
-    String v2 = null;
     try {
-      Sha1Hash h = ti.infoHashV1();
-      v1 = h == null ? null : h.toString();
-    } catch (Throwable ignored) {
-      // fall through to v2
+      return canonicalInfoHash(new InfoHash(ti.infoHashType()));
+    } catch (Throwable unavailable) {
+      return null;
     }
-    try {
-      Sha256Hash h = ti.infoHashV2();
-      v2 = h == null ? null : h.toString();
-    } catch (Throwable ignored) {
-      // no usable hash
-    }
-    return TorrentNetworkPolicyStore.canonicalKey(v1, v2);
   }
 
   String canonicalInfoHash(TorrentHandle th) {
@@ -2387,6 +2377,11 @@ public final class BTEngine extends SessionManager {
     }
   }
 
+  /**
+   * Asks which hashes there are before reading them: TorrentInfo's infoHashV2() writes an error to
+   * the log for a torrent that has none, and this runs many times for each torrent at the start
+   * (frostwire/frostwire#1760).
+   */
   private String canonicalInfoHash(InfoHash hashes) {
     if (hashes == null) {
       return null;
@@ -2511,7 +2506,7 @@ public final class BTEngine extends SessionManager {
       } catch (Throwable ignored) {
       }
       try {
-        Sha256Hash v2 = ti.infoHashV2();
+        Sha256Hash v2 = ti.infoHashType().has_v2() ? ti.infoHashV2() : null;
         if (v2 != null && !v2.isAllZeros()) {
           String v2hex = v2.toString().toLowerCase();
           candidates.add(v2hex);

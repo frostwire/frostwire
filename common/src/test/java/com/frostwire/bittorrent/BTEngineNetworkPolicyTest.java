@@ -27,10 +27,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -124,6 +128,49 @@ class BTEngineNetworkPolicyTest {
             hybrid.infoHashV1().toString(), hybrid.infoHashV2().toString()),
         local.engine.canonicalInfoHash(hybrid));
     assertEquals(hybrid.infoHashV1().toHex(), local.engine.canonicalInfoHash(hybrid));
+  }
+
+  /** Each line was a write to the log file, many for each torrent (frostwire/frostwire#1760). */
+  @Test
+  void readingTheHashOfATorrentWithoutAVersion2HashLogsNoError() throws Exception {
+    local = LocalEngine.start(dir);
+    Path file = dir.resolve("old.mp3");
+    LocalEngine.content(file, 64 * 1024, 5);
+    TorrentInfo v1Only =
+        new TorrentInfo(
+            new TorrentBuilder()
+                .path(file.toFile())
+                .flags(TorrentBuilder.V1_ONLY)
+                .generate()
+                .entry()
+                .bencode());
+    assertFalse(v1Only.infoHashType().has_v2());
+    List<String> lines = new CopyOnWriteArrayList<>();
+    Handler recorder =
+        new Handler() {
+          @Override
+          public void publish(LogRecord line) {
+            lines.add(line.getMessage());
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+    Logger root = Logger.getLogger("");
+    root.addHandler(recorder);
+    try {
+      v1Only.infoHashV2();
+      assertTrue(lines.stream().anyMatch(l -> l.contains("infoHashV2")), "the recorder works");
+      lines.clear();
+
+      assertEquals(v1Only.infoHashV1().toHex(), local.engine.canonicalInfoHash(v1Only));
+    } finally {
+      root.removeHandler(recorder);
+    }
+    assertEquals(List.of(), lines.stream().filter(l -> l.contains("infoHash")).toList());
   }
 
   private static final String SEED = "http://127.0.0.1:9/seed/";
