@@ -322,16 +322,16 @@ public final class AndroidKarmaChainStore implements KarmaChainStore {
             long timestamp = c.getLong(idx++);
             long blockHeight = c.getLong(idx++);
             byte[] blockHash = Hex.decode(c.getString(idx++));
+            boolean epochWasNull = c.isNull(idx);
             long epoch = c.getLong(idx++);
-            boolean epochWasNull = c.isNull(idx - 1);
+            boolean energyWasNull = c.isNull(idx);
             double energy = c.getDouble(idx++);
-            boolean energyWasNull = c.isNull(idx - 1);
             String peerPubStr = c.getString(idx++);
             byte[] peerPub = peerPubStr != null ? Base64.getDecoder().decode(peerPubStr) : null;
             String infoHashStr = c.getString(idx++);
             byte[] infoHash = infoHashStr != null ? Hex.decode(infoHashStr) : null;
+            boolean scoreDeltaWasNull = c.isNull(idx);
             int scoreDelta = c.getInt(idx++);
-            boolean scoreDeltaWasNull = c.isNull(idx - 1);
             byte[] signature = Base64.getDecoder().decode(c.getString(idx++));
             int formatVersion = c.getInt(idx++);
 

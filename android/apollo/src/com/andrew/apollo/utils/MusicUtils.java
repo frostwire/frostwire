@@ -430,7 +430,8 @@ public final class MusicUtils {
 
         do {
           long audioId =
-              cursor.getLong(cursor.getColumnIndex(MediaStore.Audio.Playlists.Members.AUDIO_ID));
+              cursor.getLong(
+                  cursor.getColumnIndexOrThrow(MediaStore.Audio.Playlists.Members.AUDIO_ID));
           ContentValues values = new ContentValues();
           values.put(MediaStore.Audio.Playlists.Members.AUDIO_ID, audioId);
           values.put(MediaStore.Audio.Playlists.Members.PLAY_ORDER, valuesList.size());
@@ -2016,7 +2017,8 @@ public final class MusicUtils {
         do {
           if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             try {
-              ownerPackageName = cursor.getString(cursor.getColumnIndex("owner_package_name"));
+              ownerPackageName =
+                  cursor.getString(cursor.getColumnIndexOrThrow("owner_package_name"));
             } catch (Throwable t) {
               LOG.error("createPlaylist() cursor.getString() failed: " + t.getMessage(), t, true);
             }

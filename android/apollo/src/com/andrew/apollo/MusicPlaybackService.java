@@ -1225,11 +1225,8 @@ public class MusicPlaybackService extends MediaSessionService {
     filter.addAction(SHUFFLE_ACTION);
 
     try {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        registerReceiver(mIntentReceiver, filter, Context.RECEIVER_EXPORTED);
-      } else {
-        registerReceiver(mIntentReceiver, filter);
-      }
+      ContextCompat.registerReceiver(
+          this, mIntentReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
     } catch (Throwable t) {
       // this can happen if the service got destroyed and didn't have a chance to
       // register the receiver, current workarounds are extending receiver classes

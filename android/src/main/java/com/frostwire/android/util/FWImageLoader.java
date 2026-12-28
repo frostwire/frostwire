@@ -196,7 +196,7 @@ public final class FWImageLoader {
 
   private FWImageLoader(Context context) {
     // Coil doesn't have the NetworkBroadcastReceiver issues that Picasso had,
-    // so we can use the context directly without SafeContextWrapper
+    // so we can use the context directly
     Context appContext = context.getApplicationContext();
 
     // Build Coil ImageLoader with simplified configuration
