@@ -126,9 +126,42 @@ public class UIUtilsBehaviorTest {
     assertEquals(Uri.fromFile(file), UIUtils.getFileUri(app, file.getPath()));
     assertEquals(Uri.fromFile(file), UIUtils.getFileUri(app, file));
     system.when(SystemUtils::hasNougatOrNewer).thenReturn(true);
-    Uri provided = UIUtils.getFileUri(app, new File(app.getFilesDir(), "a.txt"), true);
+    Uri provided = UIUtils.getFileUri(app, file, true);
     assertEquals("content", provided.getScheme());
     assertTrue(provided.getAuthority().endsWith(".fileprovider"));
+  }
+
+  @Test
+  public void filesOnAMemoryCardCanBeShared() {
+    File video = new File("/storage/1A2B-3C4D/Videos/a.mp4");
+    assertEquals("content", UIUtils.getFileUri(app, video, true).getScheme());
+  }
+
+  /**
+   * Read from the list itself: FileProvider remembers the folders of the first test that asks it.
+   */
+  @Test
+  public void noPrivateFolderIsSharedAndNoEntryHidesAnother() throws Exception {
+    java.util.Set<String> names = new java.util.HashSet<>();
+    java.util.Set<String> folders = new java.util.HashSet<>();
+    try (android.content.res.XmlResourceParser list = app.getResources().getXml(R.xml.file_paths)) {
+      int event;
+      while ((event = list.next()) != android.content.res.XmlResourceParser.END_DOCUMENT) {
+        if (event != android.content.res.XmlResourceParser.START_TAG
+            || list.getName().equals("paths")) {
+          continue;
+        }
+        String name = list.getAttributeValue(null, "name");
+        String path = list.getAttributeValue(null, "path");
+        assertTrue(
+            list.getName() + " " + path,
+            list.getName().startsWith("external-")
+                || (list.getName().equals("root-path") && path.equals("/storage/")));
+        assertTrue("two entries are named " + name, names.add(name));
+        assertTrue("two entries for " + path, folders.add(list.getName() + path));
+      }
+    }
+    assertTrue("the name the music player knows", names.contains("external"));
   }
 
   @Test

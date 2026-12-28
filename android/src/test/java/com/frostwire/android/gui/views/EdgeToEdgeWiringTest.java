@@ -77,7 +77,7 @@ public class EdgeToEdgeWiringTest {
     // Activities that extend AppCompatActivity/Activity directly do not get the insets.
     assertEquals(
         "only the transparent/no-display trampolines may skip the base activity",
-        2,
+        3,
         countDirectActivitySubclasses());
   }
 
@@ -86,7 +86,8 @@ public class EdgeToEdgeWiringTest {
     for (String file :
         new String[] {
           "apollo/src/com/andrew/apollo/ui/activities/ShortcutActivity.java",
-          "apollo/src/com/andrew/apollo/ui/activities/AudioPlayerNotificationActivity.java"
+          "apollo/src/com/andrew/apollo/ui/activities/AudioPlayerNotificationActivity.java",
+          "src/main/java/com/frostwire/android/gui/activities/DownloadFinishedActivity.java"
         }) {
       String source = read(file);
       if (source.contains("extends AppCompatActivity") || source.contains("extends Activity")) {

@@ -337,7 +337,12 @@ public class EngineForegroundServiceLifecycleTest {
         Shadows.shadowOf(
             (android.app.NotificationManager)
                 service.getSystemService(android.content.Context.NOTIFICATION_SERVICE));
-    assertNotNull(manager.getNotification(Constants.NOTIFICATION_DOWNLOAD_TRANSFER_FINISHED));
+    android.app.Notification posted =
+        manager.getNotification(Constants.NOTIFICATION_DOWNLOAD_TRANSFER_FINISHED);
+    assertNotNull(posted);
+    assertEquals(
+        com.frostwire.android.gui.activities.DownloadFinishedActivity.class.getName(),
+        Shadows.shadowOf(posted.contentIntent).getSavedIntent().getComponent().getClassName());
     // vibration setting is read for the channel
     verify(config).vibrateOnFinishedDownload();
   }

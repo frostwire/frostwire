@@ -356,7 +356,7 @@ public class MainActivity extends AbstractActivity
     }
     if (intent.hasExtra(Constants.EXTRA_DOWNLOAD_COMPLETE_NOTIFICATION)) {
       SystemUtils.postToHandler(
-          SystemUtils.HandlerThreadName.MISC, () -> onDownloadCompleteNotification(intent));
+          SystemUtils.HandlerThreadName.MISC, this::onDownloadCompleteNotification);
     }
     if (intent.hasExtra(Constants.EXTRA_FINISH_MAIN_ACTIVITY)) {
       finish();
@@ -885,7 +885,7 @@ public class MainActivity extends AbstractActivity
     }
   }
 
-  private void onDownloadCompleteNotification(Intent intent) {
+  private void onDownloadCompleteNotification() {
     controller.showTransfers(TransferStatus.COMPLETED);
     TransferManager.instance().clearDownloadsToReview();
     try {
@@ -894,15 +894,10 @@ public class MainActivity extends AbstractActivity
       if (notificationManager != null) {
         notificationManager.cancel(Constants.NOTIFICATION_DOWNLOAD_TRANSFER_FINISHED);
       }
-      Bundle extras = intent.getExtras();
-      if (extras != null) {
-        String downloadCompletePath = extras.getString(Constants.EXTRA_DOWNLOAD_COMPLETE_PATH);
-        if (downloadCompletePath != null) {
-          File file = new File(downloadCompletePath);
-          if (file.isFile()) {
-            UIUtils.openFile(this, file.getAbsoluteFile());
-          }
-        }
+      // Never a path from the intent: any app can start this activity.
+      File file = DownloadFinishedActivity.takeTappedFile();
+      if (file != null && file.isFile()) {
+        UIUtils.openFile(this, file.getAbsoluteFile());
       }
     } catch (Throwable e) {
       LOG.warn("Error handling download complete notification", e);

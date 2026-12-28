@@ -38,6 +38,7 @@ import com.frostwire.android.core.ConfigurationRepository;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.player.CoreMediaPlayer;
 import com.frostwire.android.gui.NotificationUpdateDaemon;
+import com.frostwire.android.gui.activities.DownloadFinishedActivity;
 import com.frostwire.android.gui.activities.MainActivity;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.search.AndroidRelayStack;
@@ -788,11 +789,11 @@ public class EngineForegroundService extends Service implements IEngineService {
 
   /**
    * Posts the "download finished" notification, whose tap opens {@code MainActivity} on the
-   * Completed tab. A non-null info-hash already notified before is skipped, otherwise it is
-   * recorded; the channel's vibration follows the user's preference.
+   * Completed tab and the finished file. A non-null info-hash already notified before is skipped,
+   * otherwise it is recorded; the channel's vibration follows the user's preference.
    *
    * @param displayName the name of the download
-   * @param file the finished file, whose path travels in the intent
+   * @param file the finished file, opened by the tap
    * @param infoHash 40-character hex info-hash used to avoid duplicates, or null to always notify
    */
   public void notifyDownloadFinished(String displayName, File file, String infoHash) {
@@ -806,13 +807,7 @@ public class EngineForegroundService extends Service implements IEngineService {
       }
 
       Context context = getApplicationContext();
-      Intent i = new Intent(context, MainActivity.class);
-      i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-      i.putExtra(Constants.EXTRA_DOWNLOAD_COMPLETE_NOTIFICATION, true);
-      i.putExtra(Constants.EXTRA_DOWNLOAD_COMPLETE_PATH, file.getAbsolutePath());
-      PendingIntent pi =
-          PendingIntent.getActivity(
-              context, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+      PendingIntent pi = DownloadFinishedActivity.createPendingIntent(context, file);
       NotificationManager manager =
           (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
       Notification notification =

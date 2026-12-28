@@ -17,49 +17,29 @@
 -->
 
 <paths>
-    <!-- FOR SD CARD -->
+    <!-- FOR SD CARD. Names must be unique: of two entries with one name, only the last counts. -->
     <root-path
-        name="external_files"
+        name="storage"
         path="/storage/" />
 
-    <!-- APP's INTERNAL FOLDERS -->
-    <!-- This subdirectory is the same as the value
-         returned by Context.getFilesDir() -->
-    <!-- new File(Context.getFilesDir(), "libtorrent") -->
-    <files-path
-        name="files"
-        path="." />
-    <files-path
-        name="libtorrent"
-        path="libtorrent/" />
-    <files-path
-        name="torrent_data"
-        path="TorrentsData/" />
-    <files-path
-        name="torrents"
-        path="Torrents/" />
+    <!-- Never the app's internal folders (files-path): they hold private files, like the relay
+         identity, and nothing in them is shared. -->
 
     <!-- APP's EXTERNAL FOLDERS -->
 
     <!-- Represents files in the root of the external storage area.
     The root path of this subdirectory is the same as the value returned
-    by Environment.getExternalStorageDirectory() -->
+    by Environment.getExternalStorageDirectory(). MusicPlaybackService turns addresses with this
+    name back into paths, so it is the only entry for this folder. -->
     <external-path
         name="external"
         path="." />
-    <external-path
-        name="external_primary"
-        path="." />
-    <external-path
-        name="external_files"
-        path="."/>
-
 
     <!-- Represents files in the root of your app's external storage area.
     The root path of this subdirectory is the same as the value returned
     by Context#getExternalFilesDir(String) Context.getExternalFilesDir(null) -->
     <external-files-path
-        name="external_files"
+        name="app_external_files"
         path="." />
     <external-files-path
         name="torrents_data"

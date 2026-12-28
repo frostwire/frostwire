@@ -751,16 +751,33 @@ public class MainActivityBootTest {
   }
 
   @Test
+  public void aPathSentByAnotherAppIsNeverOpened() throws Exception {
+    MainActivity activity = boot();
+    java.io.File secret = java.io.File.createTempFile("secret", ".mp3");
+    secret.deleteOnExit();
+    background.clear();
+    activity.onNewIntent(
+        new Intent()
+            .putExtra(Constants.EXTRA_DOWNLOAD_COMPLETE_NOTIFICATION, true)
+            .putExtra("com.frostwire.android.EXTRA_DOWNLOAD_COMPLETE_PATH", secret.getPath())
+            .putExtra("path", secret.getPath()));
+    background.get(0).run();
+    shadowOf(Looper.getMainLooper()).idle();
+    ui.verify(() -> UIUtils.openFile(any(), any(java.io.File.class)), never());
+    assertTrue(activity.getCurrentFragment() instanceof TransfersFragment);
+  }
+
+  @Test
   public void aCompletedDownloadNotificationOpensTheFinishedFileAndClearsTheReviewList()
       throws Exception {
     MainActivity activity = boot();
     java.io.File done = java.io.File.createTempFile("done", ".mp3");
     done.deleteOnExit();
+    DownloadFinishedActivity tap = DownloadFinishedActivityTest.tap(done);
+    Intent toMain = shadowOf(tap).getNextStartedActivity();
+    assertEquals(MainActivity.class.getName(), toMain.getComponent().getClassName());
     background.clear();
-    activity.onNewIntent(
-        new Intent()
-            .putExtra(Constants.EXTRA_DOWNLOAD_COMPLETE_NOTIFICATION, true)
-            .putExtra(Constants.EXTRA_DOWNLOAD_COMPLETE_PATH, done.getAbsolutePath()));
+    activity.onNewIntent(toMain);
     background.get(0).run();
     shadowOf(Looper.getMainLooper()).idle();
     ui.verify(() -> UIUtils.openFile(activity, done.getAbsoluteFile()));

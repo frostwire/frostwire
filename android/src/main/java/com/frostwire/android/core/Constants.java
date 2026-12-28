@@ -791,17 +791,10 @@ public final class Constants {
 
   /**
    * Intent extra marking that the intent was launched from the download-complete notification; set
-   * by {@code EngineForegroundService} and read by {@code MainActivity}.
+   * by {@code DownloadFinishedActivity} and read by {@code MainActivity}.
    */
   public static final String EXTRA_DOWNLOAD_COMPLETE_NOTIFICATION =
       "com.frostwire.android.EXTRA_DOWNLOAD_COMPLETE_NOTIFICATION";
-
-  /**
-   * Intent extra with the absolute path of the finished download; set by {@code
-   * EngineForegroundService} and read by {@code MainActivity}.
-   */
-  public static final String EXTRA_DOWNLOAD_COMPLETE_PATH =
-      "com.frostwire.android.EXTRA_DOWNLOAD_COMPLETE_PATH";
 
   /**
    * Intent extra naming the file type to refresh, one of the {@code FILE_TYPE_*} bytes; not
