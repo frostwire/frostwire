@@ -8,6 +8,7 @@
 package com.frostwire.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,12 +16,14 @@ import com.limegroup.gnutella.util.Launcher;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Opening a file runs Desktop.open() on a pool thread, where nothing can catch an exception that
@@ -50,5 +53,14 @@ class LauncherFailureHandlingTest {
     }
 
     assertEquals(List.of(), escaped, "the background open must report a missing file, not throw");
+  }
+
+  @Test
+  void programsAreRecognizedInUpperAndLowerCase(@TempDir Path dir) throws Exception {
+    for (String name : List.of("setup.exe", "movie.EXE", "a.Bat")) {
+      assertTrue(Launcher.isForbidden(Files.createFile(dir.resolve(name)).toFile()), name);
+    }
+    assertFalse(Launcher.isForbidden(Files.createFile(dir.resolve("song.mp3")).toFile()));
+    assertFalse(Launcher.isForbidden(Files.createDirectory(dir.resolve("folder.com")).toFile()));
   }
 }

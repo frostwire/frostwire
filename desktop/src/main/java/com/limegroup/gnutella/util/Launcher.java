@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.apache.commons.io.FilenameUtils;
@@ -62,6 +63,18 @@ import org.apache.commons.io.FilenameUtils;
 public final class Launcher {
   private static final List<String> FORBIDDEN_EXTENSIONS =
       Arrays.asList("exe", "vbs", "lnk", "bat", "sys", "com", "js", "scpt");
+
+  /**
+   * Tells whether a file is a program or script that FrostWire never launches, by its extension in
+   * upper or lower case. Reads the file system.
+   *
+   * @param file the file to check
+   */
+  public static boolean isForbidden(File file) {
+    return file.isFile()
+        && FORBIDDEN_EXTENSIONS.contains(
+            FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT));
+  }
 
   /** This class should be never be instantiated; this just ensures so. */
   private Launcher() {}
@@ -100,8 +113,7 @@ public final class Launcher {
   public static void launchFile(File file, Consumer<Exception> onFailure) {
     runOffEdt(
         () -> {
-          if (file.isFile()
-              && FORBIDDEN_EXTENSIONS.contains(FilenameUtils.getExtension(file.getName()))) {
+          if (isForbidden(file)) {
             throw new SecurityException();
           }
           Desktop.getDesktop().open(file);
