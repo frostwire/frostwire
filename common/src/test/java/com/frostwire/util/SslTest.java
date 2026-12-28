@@ -126,12 +126,31 @@ public class SslTest {
         "ConcurrentModificationException occurred " + errorCount.get() + " times");
   }
 
+  /** Only scraped search sites get the lenient check: these all have valid certificates. */
   @Test
-  void soundcloudPlaybackHostIsKnownWithoutTrustingLookalikeDomains() {
-    HostnameVerifier verifier = Ssl.fwHostnameVerifier();
-    assertTrue(verifier.verify("playback.media-streaming.soundcloud.cloud", null));
-    assertFalse(verifier.verify("playback.media-streaming.soundcloud.cloud.evil.example", null));
-    assertFalse(verifier.verify("untrusted.soundcloud.cloud", null));
+  void mediaAndServiceHostsNeedAValidCertificate() {
+    for (String host :
+        new String[] {
+          "playback.media-streaming.soundcloud.cloud",
+          "api-v2.soundcloud.com",
+          "cf-media.sndcdn.com",
+          "ia800100.us.archive.org",
+          "scontent.cdninstagram.com",
+          "www.instagram.com",
+          "video.xx.fbcdn.net",
+          "i.ytimg.com",
+          "www.youtube.com",
+          "youtu.be",
+          "storage.googleapis.com",
+          "www.gstatic.com",
+          "sni.cloudflaressl.com",
+          "blockstream.info",
+          "mempool.space"
+        }) {
+      assertTrue(Ssl.needsPlatformCheck(host), host);
+      assertFalse(Ssl.fwHostnameVerifier().verify(host, null), host);
+    }
+    assertFalse(Ssl.needsPlatformCheck("apibay.org"));
   }
 
   @Test

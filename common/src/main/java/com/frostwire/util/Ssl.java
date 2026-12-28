@@ -98,44 +98,21 @@ public final class Ssl {
 
   static final class FWHostnameVerifier implements HostnameVerifier {
     private static final String[] validDomains = {
-      "api-v2.sndcdn.com",
-      "api-v2.soundcloud.com",
       "api.frostclick.com",
       "apibay.org",
-      "archive.org",
       "btdig.com",
       "bitsearch.eu",
-      "blockstream.info",
-      "cdninstagram.com",
-      "clients1.google.com",
-      "cloudflaressl.com",
       "dl.frostwire.com",
-      "edgestatic.com",
-      "fbcdn.net",
       "frostclick.com",
       "frostwire.com",
       "github.com",
       "objects.githubusercontent.com",
       "release-assets.githubusercontent.com",
-      "google.com",
-      "googleapis.com",
-      "gstatic.com",
-      "igcdn.com",
-      "igsonar.com",
-      "instagram.com",
-      "i.ytimg.com",
       "knaben.org",
-      "mempool.space",
       "nyaa.si",
       "pirate-bay.info",
       "piratebay.live",
       "pirateproxylive.org",
-      "playback.media-streaming.soundcloud.cloud",
-      "scontent.cdninstagram.com",
-      "sndcdn.com",
-      "sndcdn.com",
-      "sni.cloudflaressl.com",
-      "soundcloud.com",
       "static.frostclick.com",
       "static.frostwire.com",
       "thehiddenbay.com",
@@ -153,15 +130,16 @@ public final class Ssl {
       "www.1377x.to",
       "www.frostwire.com",
       "www.pirate-bay.net",
-      "youtu.be",
-      "youtube.com",
       "yts-movie.cc",
       "yts.mx",
       "zoink.ch",
       "zooqle.com",
     };
 
-    /** Fixed: a host added while running would lose its certificate checks. */
+    /**
+     * Search sites and FrostWire's own hosts only. Fixed: a host added while running would lose its
+     * certificate checks.
+     */
     private static final Set<String> validDomainsSet =
         Collections.unmodifiableSet(new HashSet<>(Arrays.asList(validDomains)));
 
@@ -202,11 +180,11 @@ public final class Ssl {
 
   // SECURITY NOTE (C17): the lenient check below applies to the hosts on FWHostnameVerifier's fixed
   // list only: the scraped torrent search sites (TPB mirrors, Nyaa, etc.), which use self-signed or
-  // expired certificates, and some media hosts. Every other host (see needsPlatformCheck) is
+  // expired certificates. Every other host (see needsPlatformCheck) is
   // checked against the platform trust store and the host name in the certificate, like a browser
   // does: FrostWire's own hosts and the GitHub release hosts, so the update message and the
-  // installer download cannot be tampered with in transit, and any CDN off the list that a video
-  // comes from. Per-domain pinning for the scraped sites was considered and rejected because the
+  // installer download cannot be tampered with in transit, and any CDN a video or a song comes
+  // from. Per-domain pinning for the scraped sites was considered and rejected because the
   // mirrors change too often.
   private static final class NullTrustManager extends X509ExtendedTrustManager {
     private final List<X509Certificate> acceptedCertificates = new CopyOnWriteArrayList<>();
