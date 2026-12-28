@@ -13,6 +13,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Options shows the DHT state and transfer limits you just chose, also when you change them while FrostWire is still starting. They could show the old values until the next restart
    - fix:The first-run setup and the window for choosing a torrent's files load more of their letters in the background, so slow font files are less likely to freeze them (#1733)
    - fix:Switching tabs on macOS is less likely to pause while measuring text. FrostWire prepares fallback fonts for regular and bold labels in the background (#1758)
+   - fix:AI agents connected to FrostWire are no longer offered three settings that did nothing (sharing of partial files, looking up video links, and a search engine FrostWire no longer uses). Changing one of them was answered as if it had worked
    - update:The built-in I2P router: the part that connects torrents to it is now I2P 2.14.1, like the router itself. It was still 2.7.0. The addresses of other people on I2P are now looked up through your torrents' own private tunnels
    - update:SQLite 3.55, the database behind the search cache and the index of your shared torrents, with its latest fixes
 
