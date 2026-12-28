@@ -60,22 +60,27 @@ class CoverageSummaryTest(unittest.TestCase):
         self.assertEqual(1, run.returncode, run.stdout + run.stderr)
 
 
-class CheckAndroidNewApiTest(unittest.TestCase):
+class CheckAndroidLintTest(unittest.TestCase):
     def check(self, *issues):
-        return run_script("check_android_newapi.py", f"<issues>{''.join(issues)}</issues>")
+        return run_script("check_android_lint.py", f"<issues>{''.join(issues)}</issues>")
 
-    def test_a_new_api_issue_with_a_location_fails(self):
-        run = self.check('<issue id="NewApi" message="needs 33"><location file="src/A.java" line="7"/></issue>')
+    def test_every_kind_of_issue_fails_with_its_file_and_line(self):
+        run = self.check(
+            '<issue id="NewApi" message="needs 33"><location file="src/A.java" line="7"/></issue>',
+            '<issue id="MissingSuperCall" message="call super"><location file="src/B.java" line="9"/></issue>')
         self.assertEqual(1, run.returncode, run.stderr)
-        self.assertIn("src/A.java,line=7::needs 33", run.stdout)
+        self.assertIn("src/A.java,line=7::needs 33 [NewApi]", run.stdout)
+        self.assertIn("src/B.java,line=9::call super [MissingSuperCall]", run.stdout)
 
-    def test_a_new_api_issue_without_a_location_fails(self):
-        run = self.check('<issue id="NewApi" message="needs 33"/>')
+    def test_an_issue_without_a_line_or_a_location_fails(self):
+        run = self.check('<issue id="UnknownIssueId" message="no such&#10;check"><location file="build.gradle"/></issue>',
+                         '<issue id="NewApi" message="needs 33"/>')
         self.assertEqual(1, run.returncode, run.stderr)
+        self.assertIn("build.gradle::no such check", run.stdout)
         self.assertIn("::error::needs 33", run.stdout)
 
-    def test_other_issues_pass(self):
-        run = self.check('<issue id="MissingTranslation" message="m"/>')
+    def test_an_empty_report_passes(self):
+        run = self.check()
         self.assertEqual(0, run.returncode, run.stdout + run.stderr)
 
 

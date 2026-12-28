@@ -254,9 +254,24 @@ android {
     }
     lint {
         abortOnError = false
-        // CI checks only NewApi (frostwire/frostwire#1400); local lint runs everything.
-        if (project.hasProperty('lintNewApiOnly')) {
-            checkOnly.add('NewApi')
+        // With -PlintCrashChecks (make android-lint, CI) lint runs only the checks that predict a
+        // crash or a call Android refuses, and any finding fails: .github/scripts/check_android_lint.py.
+        // Local lint runs everything. Left out because they are about style or leaks, not crashes:
+        // InlinedApi, InflateParams, AppCompatMethod, StringFormatCount and Recycle.
+        if (project.hasProperty('lintCrashChecks')) {
+            checkOnly.addAll([
+                    'NewApi', // newer than minSdk 26 (frostwire/frostwire#1400)
+                    'MissingClass', 'Instantiatable', 'MissingSuperCall', 'WrongCall',
+                    'MissingInflatedId', 'WrongViewCast', 'ResourceType', 'MissingDefaultResource', 'NotSibling',
+                    'ExtraTranslation', // a text only in a translation: other languages crash
+                    'ValidFragment', 'ScrollViewCount',
+                    'StringFormatInvalid', 'StringFormatMatches',
+                    'Range', 'WrongConstant', 'WrongThread',
+                    'MissingPermission', 'NotificationPermission', 'ScheduleExactAlarm',
+                    'ForegroundServiceType', 'ForegroundServicePermission',
+                    'UnspecifiedRegisterReceiverFlag', 'UnspecifiedImmutableFlag',
+                    'MutableImplicitPendingIntent', 'UnsafeImplicitIntentLaunch', 'LaunchActivityFromNotification',
+            ])
         }
     }
 

@@ -66,7 +66,7 @@ jobs:
           path: android/build/reports/tests/testPlus1DebugUnitTest/
           retention-days: 14
 
-  lint-newapi:
+  lint-crash-checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -75,13 +75,14 @@ jobs:
 
       - uses: ./.github/actions/android-setup
 
-      # An API newer than minSdk 26 passes every desktop test and then crashes older phones
-      # (frostwire/frostwire#1400): fail on any lint NewApi issue, in android/ and common/.
-      - name: Check for APIs newer than minSdk (lint NewApi)
+      # What compiles and then crashes on some phones: APIs newer than minSdk 26 (frostwire/frostwire#1400),
+      # wrong format arguments in a translation, a missing permission... In android/ and common/. The
+      # list of checks is in android/build.gradle.
+      - name: Check for what lint knows to crash
         working-directory: android
         run: |
-          ./gradlew lintPlus1Debug -PlintNewApiOnly --no-daemon
-          python3 ../.github/scripts/check_android_newapi.py build/reports/lint-results-plus1Debug.xml
+          ./gradlew lintPlus1Debug -PlintCrashChecks --no-daemon
+          python3 ../.github/scripts/check_android_lint.py build/reports/lint-results-plus1Debug.xml
 
   r8-release:
     runs-on: ubuntu-24.04

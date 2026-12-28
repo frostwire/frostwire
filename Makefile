@@ -8,7 +8,7 @@
 # the desktop, the script's own publish and deploy questions): that is the unattended form.
 .PHONY: help tasks default format check test run \
 	desktop-format desktop-check desktop-test desktop-jar desktop-run desktop-release desktop-release-status desktop-release-preflight \
-	android-format android-check android-test android-apk android-release android-release-status \
+	android-format android-check android-lint android-test android-apk android-release android-release-status \
 	tools-test telluride-gates telluride-release
 
 default: help
@@ -78,6 +78,10 @@ android-format: ## Format the Android code
 
 android-check: ## Android: spotlessCheck, main and test compile
 	cd android && ./gradlew spotlessCheck compilePlus1DebugJavaWithJavac compilePlus1DebugUnitTestJavaWithJavac
+
+android-lint: ## Android: what lint knows to crash on some phones (its list is in android/build.gradle)
+	cd android && ./gradlew lintPlus1Debug -PlintCrashChecks
+	python3 .github/scripts/check_android_lint.py android/build/reports/lint-results-plus1Debug.xml
 
 android-test: ## Android unit tests (a few minutes)
 	cd android && ./gradlew testPlus1DebugUnitTest
