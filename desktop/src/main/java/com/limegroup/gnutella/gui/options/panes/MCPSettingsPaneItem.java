@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.border.Border;
@@ -302,20 +303,33 @@ public final class MCPSettingsPaneItem extends AbstractPaneItem {
             agents -> GUIMediator.safeInvokeLater(() -> agentsTableModel.setAgents(agents)));
   }
 
-  private void configureAgent(AgentInfo agent) {
+  /**
+   * Adds FrostWire to the agent's file in the background, and says so if the file was not changed.
+   */
+  CompletableFuture<Void> configureAgent(AgentInfo agent) {
     String mcpUrl = getMcpUrl();
-    CompletableFuture.runAsync(
-        () -> {
-          AgentConfigWriter.configure(agent, mcpUrl);
-          GUIMediator.safeInvokeLater(this::refreshAgents);
-        });
+    return changeConfigFile(agent, () -> AgentConfigWriter.configure(agent, mcpUrl));
   }
 
-  private void removeAgent(AgentInfo agent) {
-    CompletableFuture.runAsync(
+  /** Takes FrostWire out of the agent's file, like {@link #configureAgent}. */
+  CompletableFuture<Void> removeAgent(AgentInfo agent) {
+    return changeConfigFile(agent, () -> AgentConfigWriter.deconfigure(agent));
+  }
+
+  private CompletableFuture<Void> changeConfigFile(AgentInfo agent, BooleanSupplier change) {
+    return CompletableFuture.runAsync(
         () -> {
-          AgentConfigWriter.deconfigure(agent);
-          GUIMediator.safeInvokeLater(this::refreshAgents);
+          boolean changed = change.getAsBoolean();
+          GUIMediator.safeInvokeLater(
+              () -> {
+                refreshAgents();
+                if (!changed) {
+                  errorReporter.accept(
+                      I18n.tr(
+                          "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it.",
+                          agent.getConfigFilePath()));
+                }
+              });
         });
   }
 

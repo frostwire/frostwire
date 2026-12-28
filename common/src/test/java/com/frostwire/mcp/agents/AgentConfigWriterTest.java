@@ -7,19 +7,22 @@
 
 package com.frostwire.mcp.agents;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -76,25 +79,125 @@ class AgentConfigWriterTest {
   }
 
   @Test
-  void configureBacksUpACorruptConfigBeforeReplacingIt() throws IOException {
+  void aFileThatIsNotStrictJsonIsLeftAsItIs() throws IOException {
     Path config = tempDir.resolve("mcp.json");
-    Files.writeString(config, "{not json");
+    for (String text :
+        List.of(
+            "{\"mcpServers\":{\"a\":{\"url\":\"1\"},\"b\":{\"url\":\"2\"},}}",
+            "{\"mcpServers\":{\"frostwire\":{},\"a\":{\"args\":[\"-y\",]}}}",
+            "{\n  // my servers\n  \"mcpServers\":{\"a\":{\"url\":\"1\"}}}",
+            "{\"mcpServers\":{}} {\"more\":1}",
+            "{\"mcpServers\":{\"x\":{\"u\":1},\"x\":{\"u\":2}}}",
+            "{not json",
+            "[1]",
+            "][")) {
+      Files.writeString(config, text);
 
-    assertTrue(AgentConfigWriter.configure(agent("qwen", config, "mcpServers"), URL));
-
-    assertEquals(
-        URL,
-        readJson(config)
-            .getAsJsonObject("mcpServers")
-            .getAsJsonObject("frostwire")
-            .get("url")
-            .getAsString());
-    try (Stream<Path> files = Files.list(tempDir)) {
-      List<Path> backups =
-          files.filter(p -> p.getFileName().toString().startsWith("mcp.json.bak.")).toList();
-      assertEquals(1, backups.size(), "the corrupt file is kept as a backup");
-      assertEquals("{not json", Files.readString(backups.get(0)));
+      assertFalse(AgentConfigWriter.configure(agent("qwen", config, "mcpServers"), URL), text);
+      assertEquals(text, Files.readString(config));
+      assertFalse(AgentConfigWriter.deconfigure(agent("qwen", config, "mcpServers")), text);
+      assertEquals(text, Files.readString(config));
     }
+    assertOnlyFile(config);
+  }
+
+  @Test
+  void aFileThatIsNotTextIsLeftAsItIs() throws IOException {
+    byte[] bytes =
+        "model = \"\u00e9\"\n[mcp_servers.frostwire]\nurl = \"x\""
+            .getBytes(StandardCharsets.ISO_8859_1);
+    Path config = tempDir.resolve("config.toml");
+    Files.write(config, bytes);
+
+    assertFalse(AgentConfigWriter.configure(toml("codex", config), URL));
+    assertFalse(AgentConfigWriter.deconfigure(toml("codex", config)));
+
+    assertArrayEquals(bytes, Files.readAllBytes(config));
+  }
+
+  @Test
+  void aBlankFileGetsTheEntry() throws IOException {
+    Path config = tempDir.resolve("mcp.json");
+    Files.writeString(config, " \n");
+
+    assertTrue(AgentConfigWriter.configure(agent("cursor", config, "mcpServers"), URL));
+
+    assertTrue(AgentDetector.isFrostwireConfigured(config.toString(), "mcpServers"));
+    Files.writeString(config, " \n");
+    assertTrue(AgentConfigWriter.deconfigure(agent("cursor", config, "mcpServers")));
+    assertEquals(" \n", Files.readString(config), "nothing to remove, nothing written");
+  }
+
+  @Test
+  void theUsersValuesAreWrittenBackAsTheyWere() throws IOException {
+    Path config = tempDir.resolve("mcp.json");
+    Files.writeString(
+        config,
+        "{\"model\":null,\"id\":12345678901234567890,\"cost\":1.10,\"q\":\"a<b>&'=\",\"mcpServers\":{}}");
+
+    assertTrue(AgentConfigWriter.configure(agent("cursor", config, "mcpServers"), URL));
+
+    String text = Files.readString(config);
+    assertTrue(text.contains("\"model\": null"), text);
+    assertTrue(text.contains("12345678901234567890"), text);
+    assertTrue(text.contains("1.10"), text);
+    assertTrue(text.contains("\"a<b>&'=\""), text);
+  }
+
+  @Test
+  void aPathThatExistsButCannotBeReadIsAFailure() throws IOException {
+    Path json = Files.createDirectory(tempDir.resolve("mcp.json"));
+    Path toml = Files.createDirectory(tempDir.resolve("config.toml"));
+
+    assertFalse(AgentConfigWriter.configure(agent("cursor", json, "mcpServers"), URL));
+    assertFalse(AgentConfigWriter.configure(toml("codex", toml), URL));
+    assertFalse(AgentConfigWriter.deconfigure(agent("cursor", json, "mcpServers")));
+    assertFalse(AgentConfigWriter.deconfigure(toml("codex", toml)));
+
+    assertTrue(Files.isDirectory(json));
+    assertTrue(Files.isDirectory(toml));
+    assertNoTempFilesLeft(tempDir);
+  }
+
+  @Test
+  void aFileTheUserMayNotReadOrWriteIsLeftAsItIs() throws IOException {
+    assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+    assumeFalse("root".equals(System.getProperty("user.name")), "root may read everything");
+    Path config = tempDir.resolve("config.toml");
+    for (String permissions : List.of("-w-------", "r--r--r--")) {
+      Files.writeString(config, "model = \"o3\"");
+      Files.setPosixFilePermissions(config, PosixFilePermissions.fromString(permissions));
+
+      assertFalse(AgentConfigWriter.configure(toml("codex", config), URL), permissions);
+
+      assertEquals(
+          permissions, PosixFilePermissions.toString(Files.getPosixFilePermissions(config)));
+      Files.setPosixFilePermissions(config, PosixFilePermissions.fromString("rw-------"));
+      assertEquals("model = \"o3\"", Files.readString(config));
+    }
+    assertOnlyFile(config);
+  }
+
+  @Test
+  void theFileKeepsItsPermissionsAndALinkStaysALink() throws IOException {
+    assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+    Path real = Files.createDirectory(tempDir.resolve("dotfiles")).resolve("claude.json");
+    Files.writeString(real, "{\"projects\":{}}");
+    Path link = Files.createSymbolicLink(tempDir.resolve(".claude.json"), real);
+    for (String permissions : List.of("rw-------", "rw-r-----")) {
+      Files.setPosixFilePermissions(real, PosixFilePermissions.fromString(permissions));
+
+      assertTrue(AgentConfigWriter.configure(agent("claude-code", link, "mcpServers"), URL));
+
+      assertTrue(Files.isSymbolicLink(link));
+      assertTrue(readJson(real).getAsJsonObject("mcpServers").has("frostwire"));
+      assertEquals(permissions, PosixFilePermissions.toString(Files.getPosixFilePermissions(real)));
+    }
+    Files.delete(real);
+    assertFalse(
+        AgentConfigWriter.configure(agent("claude-code", link, "mcpServers"), URL),
+        "a link to a file that is away, such as on another disk, is not replaced");
+    assertTrue(Files.isSymbolicLink(link));
   }
 
   @Test
@@ -173,10 +276,11 @@ class AgentConfigWriterTest {
         AgentConfigWriter.deconfigure(agent("cursor", tempDir.resolve("none.json"), "mcpServers")));
     assertFalse(Files.exists(tempDir.resolve("none.json")), "deconfigure creates no file");
 
-    Path corrupt = tempDir.resolve("corrupt.json");
-    Files.writeString(corrupt, "][");
-    assertTrue(AgentConfigWriter.deconfigure(agent("cursor", corrupt, "mcpServers")));
-    assertEquals("][", Files.readString(corrupt), "an unreadable config is not rewritten");
+    Path other = tempDir.resolve("other.json");
+    Files.writeString(other, "{\"a\":  1}");
+    assertTrue(AgentConfigWriter.deconfigure(agent("cursor", other, "mcpServers")));
+    assertEquals(
+        "{\"a\":  1}", Files.readString(other), "a file without the entry is not rewritten");
   }
 
   @Test
@@ -300,6 +404,195 @@ class AgentConfigWriterTest {
   }
 
   @Test
+  void deconfigureTomlRemovesTheTablesBelowOursAndNoCommentOfTheNextOne() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    Files.writeString(
+        config,
+        String.join(
+            "\n",
+            "model = \"o3\"",
+            "[ mcp_servers . \"frostwire\" ] # added by hand",
+            "url = \"" + URL + "\"",
+            "[mcp_servers.frostwire.tools.search]",
+            "approval_mode = \"approve\"",
+            "",
+            "# my own server",
+            "[mcp_servers.other]",
+            "url = \"http://other\"",
+            "[mcp_servers.frostwire-dev]",
+            "url = \"http://dev\"",
+            "[mcp_servers.frostwire.env]",
+            "A = \"1\"",
+            ""));
+    assertTrue(AgentDetector.isFrostwireConfiguredToml(config.toString(), "mcp_servers"));
+
+    assertTrue(AgentConfigWriter.deconfigure(toml("codex", config)));
+
+    assertEquals(
+        String.join(
+            "\n",
+            "model = \"o3\"",
+            "",
+            "# my own server",
+            "[mcp_servers.other]",
+            "url = \"http://other\"",
+            "[mcp_servers.frostwire-dev]",
+            "url = \"http://dev\"",
+            ""),
+        Files.readString(config));
+  }
+
+  @Test
+  void configureTomlFindsOurTableHoweverItIsWritten() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    for (String header :
+        List.of(
+            "[mcp_servers.frostwire] # note",
+            "[mcp_servers.\"frostwire\"]",
+            "['mcp_servers' . frostwire]")) {
+      Files.writeString(config, header + "\nurl_note = \"x\"\nurl = \"http://old\"\n");
+
+      assertTrue(AgentConfigWriter.configure(toml("codex", config), URL));
+
+      assertEquals(
+          header + "\nurl_note = \"x\"\nurl = \"" + URL + "\"\nenabled = true\n",
+          Files.readString(config));
+    }
+  }
+
+  @Test
+  void aTomlFileWithOurServerInAFormWeDoNotEditIsLeftAsItIs() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    for (String text :
+        List.of(
+            "mcp_servers = { other = { url = \"x\" } }",
+            "mcp_servers.frostwire.url = \"x\"",
+            "[mcp_servers]\nfrostwire = { url = \"x\" }",
+            "[mcp_servers]\n\"frostwire\".url = \"x\"",
+            "[[mcp_servers.frostwire]]\nurl = \"x\"")) {
+      Files.writeString(config, text);
+
+      assertFalse(AgentConfigWriter.configure(toml("codex", config), URL), text);
+      assertFalse(AgentConfigWriter.deconfigure(toml("codex", config)), text);
+
+      assertEquals(text, Files.readString(config));
+    }
+  }
+
+  @Test
+  void deconfigureTomlLeavesNoLoneCarriageReturn() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    Files.writeString(
+        config, "model = \"o3\"\r\n\r\n[mcp_servers.frostwire]\r\nurl = \"x\"\r\nenabled = true");
+
+    assertTrue(AgentConfigWriter.deconfigure(toml("codex", config)));
+
+    assertEquals("model = \"o3\"\r\n", Files.readString(config), "TOML allows no lone \\r");
+  }
+
+  @Test
+  void linesInsideStringsAndArraysAreNotTakenForTables() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    for (String quotes : List.of("\"\"\"", "'''")) {
+      String prompt =
+          String.join(
+              "\n",
+              "dir = \"C:\\\\a\" # it's [ fine",
+              "text = " + quotes + "Use:",
+              "[mcp_servers.frostwire]",
+              "mcp_servers.frostwire.url = 1",
+              "\"\"" + quotes,
+              "");
+      if (quotes.startsWith("'")) {
+        prompt = prompt.replace("\"\"" + quotes, quotes);
+      }
+      Files.writeString(config, prompt);
+      assertFalse(AgentDetector.isFrostwireConfiguredToml(config.toString(), "mcp_servers"));
+      assertTrue(AgentConfigWriter.deconfigure(toml("codex", config)));
+      assertEquals(prompt, Files.readString(config));
+
+      assertTrue(AgentConfigWriter.configure(toml("codex", config), URL));
+      assertTrue(Files.readString(config).startsWith(prompt + "\n[mcp_servers.frostwire]\nurl"));
+      assertTrue(AgentConfigWriter.deconfigure(toml("codex", config)));
+      assertEquals(prompt, Files.readString(config));
+    }
+
+    Files.writeString(
+        config,
+        "[mcp_servers.frostwire]\n"
+            + "url = \"x\"\n"
+            + "list = [\n"
+            + "  [\"a\"],\n"
+            + "[\"b\"]\n"
+            + "# no\n"
+            + "]\n"
+            + "[other]\n"
+            + "key = 1\n");
+    assertTrue(AgentConfigWriter.deconfigure(toml("codex", config)));
+    assertEquals("[other]\nkey = 1\n", Files.readString(config));
+
+    String unfinished = "text = \"\"\"\n[mcp_servers.frostwire]\n";
+    Files.writeString(config, unfinished);
+    assertFalse(AgentConfigWriter.configure(toml("codex", config), URL));
+    assertEquals(unfinished, Files.readString(config));
+  }
+
+  @Test
+  void quotedNamesWithEscapesAreReadWhole() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    String projects =
+        "[projects.\"/x/it's \\\"a\\\"\"]\nt = 1\n[projects.\"C:\\\\Users\\\\me\"]\nt = 2\n";
+    Files.writeString(config, "[mcp_servers.frostwire]\nurl = \"x\"\n" + projects);
+
+    assertTrue(AgentConfigWriter.deconfigure(toml("codex", config)));
+    assertEquals(projects, Files.readString(config));
+
+    String escaped = "[mcp_servers.\"\\u0066rostwire\"]\nurl = \"x\"\n";
+    Files.writeString(config, escaped);
+    assertFalse(AgentConfigWriter.configure(toml("codex", config), URL));
+    assertEquals(escaped, Files.readString(config));
+  }
+
+  @Test
+  void aUrlOfSeveralLinesIsNotReplacedInPart() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    String text = "[mcp_servers.frostwire]\nurl = \"\"\"\nhttp://old\"\"\"\n";
+    Files.writeString(config, text);
+
+    assertFalse(AgentConfigWriter.configure(toml("codex", config), URL));
+
+    assertEquals(text, Files.readString(config));
+  }
+
+  @Test
+  void aTomlServerThatRunsACommandGetsNoUrl() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    String text = "[mcp_servers.frostwire]\ncommand = \"npx\"\n";
+    Files.writeString(config, text);
+
+    assertFalse(AgentConfigWriter.configure(toml("codex", config), URL), "Codex refuses both");
+
+    assertEquals(text, Files.readString(config));
+  }
+
+  @Test
+  void aTomlFileKeepsItsLineEndings() throws IOException {
+    Path config = tempDir.resolve("config.toml");
+    for (String end : List.of("\n", "\r\n")) {
+      String before = "model = \"o3\"" + end;
+      Files.writeString(config, before);
+
+      assertTrue(AgentConfigWriter.configure(toml("codex", config), URL));
+
+      String section =
+          "[mcp_servers.frostwire]" + end + "url = \"" + URL + "\"" + end + "enabled = true" + end;
+      assertEquals(before + end + section, Files.readString(config));
+      assertTrue(AgentConfigWriter.deconfigure(toml("codex", config)));
+      assertEquals(before, Files.readString(config), "Remove undoes Configure");
+    }
+  }
+
+  @Test
   void configureAllConfiguresEveryInstalledAgentThatIsNotYetConfigured() throws IOException {
     String home = System.getProperty("user.home");
     String os = System.getProperty("os.name");
@@ -339,11 +632,6 @@ class AgentConfigWriterTest {
     }
   }
 
-  @Test
-  void readConfigFileReturnsNullForMissingFiles() {
-    assertNull(AgentConfigWriter.readConfigFile(new File(tempDir.toFile(), "none.json")));
-  }
-
   private static AgentInfo agent(String id, Path config, String key) {
     return new AgentInfo(id, id, config.toString(), key, true, false);
   }
@@ -360,6 +648,12 @@ class AgentConfigWriterTest {
 
   private static JsonObject readJson(Path file) throws IOException {
     return JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+  }
+
+  private static void assertOnlyFile(Path file) throws IOException {
+    try (Stream<Path> files = Files.list(file.getParent())) {
+      assertEquals(List.of(file), files.toList(), "no copy or temporary file is left");
+    }
   }
 
   private static void assertNoTempFilesLeft(Path dir) throws IOException {

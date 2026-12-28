@@ -11,16 +11,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.mcp.agents.AgentInfo;
 import com.limegroup.gnutella.gui.WholeNumberField;
 import com.limegroup.gnutella.settings.MCPSettings;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.limewire.setting.Setting;
 
 /**
@@ -194,5 +199,31 @@ class MCPSettingsPaneItemTest {
     assertEquals("Actions", table.getColumnName(2));
     assertFalse(table.getModel().isCellEditable(0, 0));
     assertTrue(table.getModel().isCellEditable(0, 2));
+  }
+
+  @Test
+  void anAgentsFileThatIsNotChangedIsReported(@TempDir Path folder) throws Exception {
+    MCPSettingsPaneItem pane = open();
+    Path config = folder.resolve("mcp.json");
+    String withAnExtraComma = "{\"mcpServers\":{\"other\":{\"url\":\"x\"},}}";
+    Files.writeString(config, withAnExtraComma);
+    AgentInfo agent =
+        new AgentInfo("cursor", "Cursor", config.toString(), "mcpServers", true, false);
+    try (PaneSupport.Errors errors = new PaneSupport.Errors()) {
+      pane.configureAgent(agent).join();
+      SwingUtilities.invokeAndWait(() -> {});
+      assertEquals(1, errors.shown.size());
+      assertTrue(errors.shown.get(0).contains(config.toString()), errors.shown.get(0));
+      pane.removeAgent(agent).join();
+      SwingUtilities.invokeAndWait(() -> {});
+      assertEquals(2, errors.shown.size());
+      assertEquals(withAnExtraComma, Files.readString(config));
+
+      Files.writeString(config, "{}");
+      pane.configureAgent(agent).join();
+      SwingUtilities.invokeAndWait(() -> {});
+      assertEquals(2, errors.shown.size(), "nothing to report when it worked");
+      assertTrue(Files.readString(config).contains("frostwire"));
+    }
   }
 }

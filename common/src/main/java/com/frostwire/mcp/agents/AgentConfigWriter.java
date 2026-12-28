@@ -7,33 +7,43 @@
 
 package com.frostwire.mcp.agents;
 
+import com.frostwire.util.Logger;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.io.BufferedReader;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
+import java.io.IOException;
+import java.io.StringReader;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.List;
 
 /**
  * Adds and removes FrostWire's MCP server entry in the configuration files of the agents found by
  * {@link AgentDetector}. JSON files get a {@code frostwire} object under the agent's config key;
- * TOML files get a {@code [<configKey>.frostwire]} table. Other entries of the file are preserved,
- * JSON files are rewritten atomically, and failures are reported as {@code false} rather than
- * thrown.
+ * TOML files get a {@code [<configKey>.frostwire]} table. These files belong to the user: other
+ * entries are preserved, a file is replaced whole or not at all, and one that can't be read, isn't
+ * strict JSON (a comment or an extra comma would be lost) or can't be written is left as it is.
+ * Failures are logged and reported as {@code false} rather than thrown.
  */
 public class AgentConfigWriter {
 
-  private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+  private static final Logger LOG = Logger.getLogger(AgentConfigWriter.class);
+  private static final Gson GSON =
+      new GsonBuilder().setPrettyPrinting().serializeNulls().disableHtmlEscaping().create();
 
   /**
    * Registers FrostWire in the agent's configuration file, creating the file and its parent
@@ -42,7 +52,7 @@ public class AgentConfigWriter {
    * @param agent the agent to configure; {@code null} gives {@code false}
    * @param mcpUrl the URL of FrostWire's MCP endpoint that the agent should connect to
    * @return {@code true} if the entry was written, {@code false} if the agent is {@code null} or
-   *     not installed or the write failed
+   *     not installed or its file was left as it was, see the class description
    */
   public static boolean configure(AgentInfo agent, String mcpUrl) {
     if (agent == null || !agent.isInstalled()) {
@@ -53,15 +63,7 @@ public class AgentConfigWriter {
     }
     File configFile = new File(agent.getConfigFilePath());
     try {
-      File parentDir = configFile.getParentFile();
-      if (parentDir != null && !parentDir.exists()) {
-        parentDir.mkdirs();
-      }
-
       JsonObject root = readConfigFile(configFile);
-      if (root == null) {
-        root = new JsonObject();
-      }
 
       String configKey = agent.getConfigKey();
       JsonObject container = root.getAsJsonObject(configKey);
@@ -73,8 +75,10 @@ public class AgentConfigWriter {
       JsonObject entry = buildConfigEntry(agent, mcpUrl);
       container.add("frostwire", entry);
 
-      return writeConfigFileAtomic(configFile, root);
+      replaceFile(configFile, GSON.toJson(root));
+      return true;
     } catch (Exception e) {
+      LOG.warn("configure() left " + configFile + " as it was", e);
       return false;
     }
   }
@@ -85,7 +89,7 @@ public class AgentConfigWriter {
    *
    * @param agent the agent to clean up; {@code null} gives {@code false}
    * @return {@code true} if the entry is gone (including when the file or entry did not exist),
-   *     {@code false} on failure
+   *     {@code false} if the file was left as it was, see the class description
    */
   public static boolean deconfigure(AgentInfo agent) {
     if (agent == null) {
@@ -95,27 +99,23 @@ public class AgentConfigWriter {
       return deconfigureToml(agent);
     }
     File configFile = new File(agent.getConfigFilePath());
-    if (!configFile.exists()) {
-      return true;
-    }
-
     try {
       JsonObject root = readConfigFile(configFile);
-      if (root == null) {
-        return true;
-      }
 
       String configKey = agent.getConfigKey();
       JsonObject container = root.getAsJsonObject(configKey);
-      if (container != null && container.has("frostwire")) {
-        container.remove("frostwire");
-        if (container.size() == 0) {
-          root.remove(configKey);
-        }
+      if (container == null || !container.has("frostwire")) {
+        return true;
+      }
+      container.remove("frostwire");
+      if (container.size() == 0) {
+        root.remove(configKey);
       }
 
-      return writeConfigFileAtomic(configFile, root);
+      replaceFile(configFile, GSON.toJson(root));
+      return true;
     } catch (Exception e) {
+      LOG.warn("deconfigure() left " + configFile + " as it was", e);
       return false;
     }
   }
@@ -139,188 +139,28 @@ public class AgentConfigWriter {
     return count;
   }
 
-  static boolean configureToml(AgentInfo agent, String mcpUrl) {
+  private static boolean configureToml(AgentInfo agent, String mcpUrl) {
     File configFile = new File(agent.getConfigFilePath());
     try {
-      File parentDir = configFile.getParentFile();
-      if (parentDir != null && !parentDir.exists()) {
-        parentDir.mkdirs();
-      }
-
-      List<String> lines = new ArrayList<>();
-      if (configFile.exists() && configFile.canRead()) {
-        try (BufferedReader br =
-            new BufferedReader(
-                new InputStreamReader(new FileInputStream(configFile), StandardCharsets.UTF_8))) {
-          String line;
-          while ((line = br.readLine()) != null) {
-            lines.add(line);
-          }
-        }
-      }
-
-      String sectionHeader = "[" + agent.getConfigKey() + ".frostwire]";
-      String urlLine = "url = \"" + mcpUrl + "\"";
-
-      int sectionIndex = -1;
-      for (int i = 0; i < lines.size(); i++) {
-        if (lines.get(i).trim().equals(sectionHeader)) {
-          sectionIndex = i;
-          break;
-        }
-      }
-
-      if (sectionIndex >= 0) {
-        int urlIndex = -1;
-        int enabledIndex = -1;
-        int firstPropAfter = sectionIndex + 1;
-        for (int i = sectionIndex + 1; i < lines.size(); i++) {
-          String trimmed = lines.get(i).trim();
-          if (trimmed.startsWith("[")) {
-            break;
-          }
-          if (urlIndex < 0 && trimmed.startsWith("url")) {
-            urlIndex = i;
-          }
-          if (enabledIndex < 0 && trimmed.startsWith("enabled")) {
-            enabledIndex = i;
-          }
-        }
-        if (urlIndex >= 0) {
-          lines.set(urlIndex, urlLine);
-        } else {
-          lines.add(sectionIndex + 1, urlLine);
-        }
-        if (enabledIndex < 0) {
-          // find position after url (or first prop)
-          int insertPos = sectionIndex + 1;
-          for (int i = sectionIndex + 1; i < lines.size(); i++) {
-            String t = lines.get(i).trim();
-            if (t.startsWith("url")) {
-              insertPos = i + 1;
-              break;
-            }
-            if (t.startsWith("[")) break;
-            insertPos = i + 1;
-          }
-          if (insertPos > lines.size()) insertPos = lines.size();
-          // avoid adding dup
-          boolean hasEn = false;
-          for (int i = sectionIndex + 1; i < lines.size(); i++) {
-            if (lines.get(i).trim().startsWith("enabled")) {
-              hasEn = true;
-              break;
-            }
-            if (lines.get(i).trim().startsWith("[")) break;
-          }
-          if (!hasEn) {
-            lines.add(insertPos, "enabled = true");
-          }
-        }
-      } else {
-        if (!lines.isEmpty() && !lines.get(lines.size() - 1).trim().isEmpty()) {
-          lines.add("");
-        }
-        lines.add(sectionHeader);
-        lines.add(urlLine);
-        lines.add("enabled = true");
-      }
-
-      return writeTomlFileAtomic(configFile, lines);
+      String text = readText(configFile);
+      replaceFile(configFile, new TomlServerTable(text, agent.getConfigKey()).withUrl(mcpUrl));
+      return true;
     } catch (Exception e) {
+      LOG.warn("configureToml() left " + configFile + " as it was", e);
       return false;
     }
   }
 
-  static boolean deconfigureToml(AgentInfo agent) {
+  private static boolean deconfigureToml(AgentInfo agent) {
     File configFile = new File(agent.getConfigFilePath());
-    if (!configFile.exists()) {
-      return true;
-    }
-
     try {
-      List<String> lines = new ArrayList<>();
-      try (BufferedReader br =
-          new BufferedReader(
-              new InputStreamReader(new FileInputStream(configFile), StandardCharsets.UTF_8))) {
-        String line;
-        while ((line = br.readLine()) != null) {
-          lines.add(line);
-        }
+      TomlServerTable table = new TomlServerTable(readText(configFile), agent.getConfigKey());
+      if (table.exists()) {
+        replaceFile(configFile, table.without());
       }
-
-      String sectionHeader = "[" + agent.getConfigKey() + ".frostwire]";
-      int sectionIndex = -1;
-      for (int i = 0; i < lines.size(); i++) {
-        if (lines.get(i).trim().equals(sectionHeader)) {
-          sectionIndex = i;
-          break;
-        }
-      }
-
-      if (sectionIndex < 0) {
-        return true;
-      }
-
-      int removeEnd = sectionIndex + 1;
-      while (removeEnd < lines.size()) {
-        String trimmed = lines.get(removeEnd).trim();
-        if (trimmed.startsWith("[")) {
-          break;
-        }
-        removeEnd++;
-      }
-
-      lines.subList(sectionIndex, removeEnd).clear();
-
-      if (sectionIndex > 0
-          && sectionIndex <= lines.size()
-          && lines.get(sectionIndex - 1).trim().isEmpty()) {
-        lines.remove(sectionIndex - 1);
-      }
-
-      return writeTomlFileAtomic(configFile, lines);
+      return true;
     } catch (Exception e) {
-      return false;
-    }
-  }
-
-  static boolean writeTomlFileAtomic(File file, List<String> lines) {
-    File parentDir = file.getParentFile();
-    if (parentDir != null && !parentDir.exists()) {
-      parentDir.mkdirs();
-    }
-
-    File tempFile = null;
-    try {
-      tempFile = File.createTempFile("fwmcp", ".tmp", parentDir);
-      try (OutputStreamWriter writer =
-          new OutputStreamWriter(new FileOutputStream(tempFile), StandardCharsets.UTF_8)) {
-        for (int i = 0; i < lines.size(); i++) {
-          writer.write(lines.get(i));
-          if (i < lines.size() - 1) {
-            writer.write(System.lineSeparator());
-          }
-        }
-        writer.flush();
-      }
-      Files.move(
-          tempFile.toPath(),
-          file.toPath(),
-          StandardCopyOption.ATOMIC_MOVE,
-          StandardCopyOption.REPLACE_EXISTING);
-      return true;
-    } catch (Exception atomicEx) {
-      if (tempFile != null && tempFile.exists()) {
-        try {
-          Files.copy(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-          return true;
-        } catch (Exception copyEx) {
-          return false;
-        } finally {
-          tempFile.delete();
-        }
-      }
+      LOG.warn("deconfigureToml() left " + configFile + " as it was", e);
       return false;
     }
   }
@@ -395,65 +235,95 @@ public class AgentConfigWriter {
     return entry;
   }
 
-  static JsonObject readConfigFile(File file) {
-    if (!file.exists() || !file.canRead()) {
-      return null;
+  /** Returns the file's object, an empty one for a missing or blank file. Anything else throws. */
+  private static JsonObject readConfigFile(File file) throws IOException {
+    String text = readText(file);
+    if (text.trim().isEmpty()) {
+      return new JsonObject();
     }
-    try (InputStreamReader reader =
-        new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
-      return JsonParser.parseReader(reader).getAsJsonObject();
-    } catch (Exception e) {
-      backupCorruptedFile(file);
-      return null;
+    JsonReader reader = new JsonReader(new StringReader(text));
+    // Lenient reading accepts comments and extra commas, which writing the file again would drop.
+    reader.setStrictness(Strictness.STRICT);
+    JsonObject root = readValue(reader).getAsJsonObject();
+    if (reader.peek() != JsonToken.END_DOCUMENT) {
+      throw new IOException("there is more text after the JSON object");
     }
+    return root;
   }
 
-  static boolean writeConfigFileAtomic(File file, JsonObject root) {
-    File parentDir = file.getParentFile();
-    if (parentDir != null && !parentDir.exists()) {
-      parentDir.mkdirs();
-    }
-
-    File tempFile = null;
-    try {
-      tempFile = File.createTempFile("fwmcp", ".tmp", parentDir);
-
-      try (OutputStreamWriter writer =
-          new OutputStreamWriter(new FileOutputStream(tempFile), StandardCharsets.UTF_8)) {
-        GSON.toJson(root, writer);
-        writer.flush();
-      }
-
-      Files.move(
-          tempFile.toPath(),
-          file.toPath(),
-          StandardCopyOption.ATOMIC_MOVE,
-          StandardCopyOption.REPLACE_EXISTING);
-      return true;
-    } catch (Exception atomicEx) {
-      if (tempFile != null && tempFile.exists()) {
-        try {
-          Files.copy(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-          return true;
-        } catch (Exception copyEx) {
-          return false;
-        } finally {
-          tempFile.delete();
+  /** Reads one value. A key that is there twice throws, since only one of them could be kept. */
+  private static JsonElement readValue(JsonReader reader) throws IOException {
+    if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+      JsonObject object = new JsonObject();
+      reader.beginObject();
+      while (reader.hasNext()) {
+        String name = reader.nextName();
+        if (object.has(name)) {
+          throw new IOException("a key is there twice at " + reader.getPath());
         }
+        object.add(name, readValue(reader));
       }
-      return false;
+      reader.endObject();
+      return object;
     }
+    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+      JsonArray array = new JsonArray();
+      reader.beginArray();
+      while (reader.hasNext()) {
+        array.add(readValue(reader));
+      }
+      reader.endArray();
+      return array;
+    }
+    return JsonParser.parseReader(reader);
   }
 
-  static void backupCorruptedFile(File file) {
-    if (!file.exists()) {
-      return;
+  /**
+   * Returns the file's text, empty when there is no file. Throws when there is one that can't be
+   * read or isn't UTF-8, and for a link to a file that isn't there.
+   */
+  static String readText(File file) throws IOException {
+    Path path = file.toPath();
+    if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+      return "";
     }
+    return StandardCharsets.UTF_8
+        .newDecoder()
+        .decode(ByteBuffer.wrap(Files.readAllBytes(path)))
+        .toString();
+  }
+
+  /**
+   * Replaces the file's text, or creates the file and its folder. The text is written to a new file
+   * that then takes the place of the old one, so a full disk can't leave half of it. The
+   * permissions of the old file are kept, and a link goes on pointing to the file that is replaced.
+   */
+  private static void replaceFile(File file, String text) throws IOException {
+    Path target = file.getAbsoluteFile().toPath();
+    boolean exists = Files.exists(target, LinkOption.NOFOLLOW_LINKS);
+    if (exists) {
+      target = target.toRealPath();
+      if (!Files.isWritable(target)) {
+        throw new AccessDeniedException(target.toString());
+      }
+    } else {
+      Files.createDirectories(target.getParent());
+    }
+    // Only the user can read it: these files can hold access tokens.
+    Path temp = Files.createTempFile(target.getParent(), "fwmcp", ".tmp");
     try {
-      String baseName = file.getName();
-      File backup = new File(file.getParentFile(), baseName + ".bak." + System.currentTimeMillis());
-      Files.copy(file.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
-    } catch (Exception ignored) {
+      Files.write(temp, text.getBytes(StandardCharsets.UTF_8));
+      PosixFileAttributeView view = Files.getFileAttributeView(temp, PosixFileAttributeView.class);
+      if (exists && view != null) {
+        view.setPermissions(Files.getPosixFilePermissions(target));
+      }
+      try {
+        Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+      } catch (AtomicMoveNotSupportedException e) {
+        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+      }
+    } finally {
+      Files.deleteIfExists(temp);
     }
   }
 }

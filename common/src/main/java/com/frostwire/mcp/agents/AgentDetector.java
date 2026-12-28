@@ -312,24 +312,13 @@ public class AgentDetector {
     return false;
   }
 
-  static boolean isFrostwireConfiguredToml(String configFilePath, String sectionPrefix) {
-    File file = new File(configFilePath);
-    if (!file.exists() || !file.canRead()) {
+  static boolean isFrostwireConfiguredToml(String configFilePath, String configKey) {
+    try {
+      String text = AgentConfigWriter.readText(new File(configFilePath));
+      return new TomlServerTable(text, configKey).exists();
+    } catch (Exception ignored) {
       return false;
     }
-    try (InputStreamReader reader =
-        new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
-      java.io.BufferedReader br = new java.io.BufferedReader(reader);
-      String line;
-      String targetSection = "[" + sectionPrefix + ".frostwire]";
-      while ((line = br.readLine()) != null) {
-        if (line.trim().equals(targetSection)) {
-          return true;
-        }
-      }
-    } catch (Exception ignored) {
-    }
-    return false;
   }
 
   static String getHomeDir() {
