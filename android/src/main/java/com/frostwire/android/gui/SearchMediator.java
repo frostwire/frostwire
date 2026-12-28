@@ -57,9 +57,13 @@ public final class SearchMediator {
   private SearchListener searchListener;
 
   private final HashSet<Integer> opened = new HashSet<>();
-  private long currentSearchToken;
-  private List<String> currentSearchTokens;
-  private boolean searchFinished;
+
+  /** Held to change {@link #currentSearchToken} and {@link #searchFinished} together. */
+  private final Object searchStateLock = new Object();
+
+  private volatile long currentSearchToken;
+  private volatile List<String> currentSearchTokens;
+  private volatile boolean searchFinished;
   private ISearchPerformer lastTellurideCourier;
   private volatile DistributedSearchPerformer distributedPerformer;
 
@@ -92,12 +96,7 @@ public final class SearchMediator {
 
           @Override
           public void onStopped(long token) {
-            if (token == currentSearchToken) {
-              searchFinished = true;
-              if (searchListener != null) {
-                searchListener.onStopped(token);
-              }
-            }
+            finishSearch(token);
           }
 
           @Override
@@ -123,34 +122,55 @@ public final class SearchMediator {
   }
 
   /**
-   * Starts a keyword search: stops any running search, takes a new token, makes sure the
-   * distributed search stack is ready (waits up to 15 s) and starts one performer for every enabled
-   * engine, in random order. If no engine produces a performer, the listener gets {@code onStopped}
-   * immediately. Must be called from a background thread (it crashes on the main thread); a blank
-   * query is ignored.
+   * Makes a new search the current one, so results of the one before are dropped from now on. Call
+   * it before clearing the list the results go to, then pass the token to {@link #performSearch} or
+   * {@link #performTellurideSearch}, which can take seconds to stop the search before.
+   *
+   * @return the token of the new search
+   */
+  public long beginSearch() {
+    long token = nextSearchToken();
+    synchronized (searchStateLock) {
+      currentSearchToken = token;
+      searchFinished = false;
+    }
+    return token;
+  }
+
+  /**
+   * Starts a keyword search: stops any running search, makes sure the distributed search stack is
+   * ready (waits up to 15 s) and starts one performer for every enabled engine, in random order. If
+   * no engine produces a performer, the listener gets {@code onStopped} immediately. Must be called
+   * from a background thread (it crashes on the main thread); a blank query is ignored, and so is a
+   * search that was cancelled or replaced by another one meanwhile.
    *
    * @param query the user's keywords
+   * @param token the search, from {@link #beginSearch()}
    */
-  public void performSearch(String query) {
+  public void performSearch(String query, long token) {
     SystemUtils.ensureBackgroundThreadOrCrash(
         "LocalSearchEngine::performSearch(query=" + query + ")");
     if (StringUtils.isNullOrEmpty(query, true)) {
       return;
     }
+    if (token != currentSearchToken) {
+      return; // what replaced it stops the engines
+    }
+    manager.stop(); // before the wait: nobody wants the results of the search before
     // Core feature: never skip distributed search because IceBridge died
     // overnight. Restart the stack before starting engines.
     Engine.instance().ensureDistributedSearchReady(15_000);
-    manager.stop();
-    currentSearchToken = nextSearchToken();
+    if (token != currentSearchToken) {
+      return;
+    }
     currentSearchTokens = PerformersHelper.tokenizeSearchKeywords(query);
-    searchFinished = false;
     distributedPerformer = null;
     ArrayList<SearchEngine> shuffledEngines =
         new ArrayList<>(AndroidSearchEngines.registry().enabled());
     Collections.shuffle(shuffledEngines);
     int started = 0;
     for (SearchEngine se : shuffledEngines) {
-      ISearchPerformer p = se.getPerformer(currentSearchToken, query);
+      ISearchPerformer p = se.getPerformer(token, query);
       if (p == null) {
         continue;
       }
@@ -162,48 +182,66 @@ public final class SearchMediator {
     }
     if (started == 0) {
       // No engines ran — finish immediately so UI can leave the spinner.
-      searchFinished = true;
-      if (searchListener != null) {
-        searchListener.onStopped(currentSearchToken);
+      finishSearch(token);
+    }
+  }
+
+  /** Marks a search finished and tells the listener, unless it is no longer the current one. */
+  private void finishSearch(long token) {
+    synchronized (searchStateLock) {
+      if (token != currentSearchToken) {
+        return;
       }
+      searchFinished = true;
+    }
+    if (searchListener != null) {
+      searchListener.onStopped(token);
     }
   }
 
   /**
    * Starts a search for downloadable media on a page URL: stops any running search and runs the
    * Telluride courier performer plus the FrostClick performer for that URL. Must be called from a
-   * background thread (it crashes on the main thread); a blank URL is ignored.
+   * background thread (it crashes on the main thread); a blank URL is ignored, and so is a search
+   * that was cancelled or replaced by another one meanwhile.
    *
    * @param pageUrl the web page link the user pasted
+   * @param token the search, from {@link #beginSearch()}
    */
-  public void performTellurideSearch(String pageUrl) {
+  public void performTellurideSearch(String pageUrl, long token) {
     SystemUtils.ensureBackgroundThreadOrCrash(
         "LocalSearchEngine::performTellurideSearch(pageUrl=" + pageUrl + ")");
-    if (StringUtils.isNullOrEmpty(pageUrl, true)) {
+    if (StringUtils.isNullOrEmpty(pageUrl, true) || token != currentSearchToken) {
       return;
     }
     manager.stop();
-    currentSearchToken = nextSearchToken();
-    currentSearchTokens = new ArrayList<>();
-    currentSearchTokens.add(pageUrl);
-    searchFinished = false;
+    currentSearchTokens = Collections.singletonList(pageUrl);
     lastTellurideCourier =
-        AndroidSearchEngines.registry()
-            .telluride()
-            .getPerformer(currentSearchToken, pageUrl, false);
+        AndroidSearchEngines.registry().telluride().getPerformer(token, pageUrl, false);
     manager.perform(lastTellurideCourier);
     manager.perform(
         AndroidSearchEngines.byId(SearchEngineID.FROSTCLICK_ID).getPerformer(1, pageUrl));
   }
 
-  /**
-   * Cancels the current search: resets the token to 0, marks the search finished, forgets the
-   * distributed performer and stops the manager and the Telluride courier.
-   */
+  /** Cancels the current search: {@link #discardSearch()}, then {@link #stopEngines()}. */
   public void cancelSearch() {
-    currentSearchToken = 0;
-    currentSearchTokens = null;
-    searchFinished = true;
+    discardSearch();
+    stopEngines();
+  }
+
+  /**
+   * Leaves no current search, so results are dropped from now on: resets the token to 0 and marks
+   * the search finished. The engines go on until {@link #stopEngines()}.
+   */
+  public void discardSearch() {
+    synchronized (searchStateLock) {
+      currentSearchToken = 0;
+      searchFinished = true;
+    }
+  }
+
+  /** Stops the running engines, without touching the current search, which may not run yet. */
+  public void stopEngines() {
     distributedPerformer = null;
     manager.stop();
     if (lastTellurideCourier != null) {
@@ -288,7 +326,8 @@ public final class SearchMediator {
   private List<SearchResult> filter(List<? extends SearchResult> results) {
     List<SearchResult> list;
 
-    if (currentSearchTokens == null || currentSearchTokens.isEmpty()) {
+    final List<String> keywords = currentSearchTokens;
+    if (keywords == null || keywords.isEmpty()) {
       return Collections.emptyList();
     }
 
@@ -300,7 +339,7 @@ public final class SearchMediator {
                   sr -> {
                     if (sr instanceof CrawledSearchResult
                         && PerformersHelper.oneKeywordMatchedOrFuzzyMatchedFilter(
-                            new LinkedList<>(currentSearchTokens), sr)) {
+                            new LinkedList<>(keywords), sr)) {
                       return true;
                     }
                     return !(sr instanceof CrawledSearchResult);

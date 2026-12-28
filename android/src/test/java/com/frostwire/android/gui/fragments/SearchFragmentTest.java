@@ -13,6 +13,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
@@ -47,6 +48,7 @@ import com.frostwire.android.util.SystemUtils;
 import com.frostwire.frostclick.Slide;
 import com.frostwire.search.FileSearchResult;
 import com.frostwire.search.SearchListener;
+import com.frostwire.search.SearchResult;
 import com.frostwire.search.engines.SearchEngine;
 import com.frostwire.search.engines.SearchEngineID;
 import java.util.ArrayList;
@@ -199,7 +201,7 @@ public class SearchFragmentTest {
     search(fragment, "creative commons");
 
     assertEquals("creative commons", fragment.getCurrentQuery());
-    verify(mediator).performSearch("creative commons");
+    verify(mediator).performSearch(eq("creative commons"), anyLong());
     assertEquals(R.id.fragment_search_search_progress, visibleChildId(fragment));
     assertEquals(View.VISIBLE, deepProgress(fragment).getVisibility());
   }
@@ -216,7 +218,8 @@ public class SearchFragmentTest {
     shadowOf(Looper.getMainLooper()).idle();
 
     assertNull(fragment.getCurrentQuery());
-    verify(mediator).cancelSearch();
+    verify(mediator).discardSearch();
+    verify(mediator).stopEngines();
     assertEquals(R.id.fragment_search_promos, visibleChildId(fragment));
   }
 
@@ -238,7 +241,7 @@ public class SearchFragmentTest {
     TestSearchFragment fragment = launch(Collections.emptyList());
     search(fragment, "https://example.com/some/video");
 
-    verify(mediator).performTellurideSearch("https://example.com/some/video");
+    verify(mediator).performTellurideSearch(eq("https://example.com/some/video"), anyLong());
     assertEquals(R.id.fragment_search_list, visibleChildId(fragment));
     assertEquals(View.VISIBLE, deepProgress(fragment).getVisibility());
     // an empty space so the clear button shows
@@ -251,6 +254,7 @@ public class SearchFragmentTest {
     ArgumentCaptor<SearchListener> listener = ArgumentCaptor.forClass(SearchListener.class);
     verify(mediator, atLeastOnce()).setSearchListener(listener.capture());
     when(mediator.isSearchFinished()).thenReturn(false);
+    when(mediator.getCurrentSearchToken()).thenReturn(1L);
     search(fragment, "creative commons");
 
     List<FileSearchResult> results = new ArrayList<>();
@@ -321,17 +325,38 @@ public class SearchFragmentTest {
     verify(transferManager, never()).downloadTorrent(anyString(), any());
   }
 
+  /** The engines of the search before may answer until the new one has stopped them. */
+  @Test
+  public void resultsOfTheSearchBeforeStayOutOfANewOne() throws Exception {
+    TestSearchFragment fragment = launch(Collections.emptyList());
+    ArgumentCaptor<SearchListener> listener = ArgumentCaptor.forClass(SearchListener.class);
+    verify(mediator, atLeastOnce()).setSearchListener(listener.capture());
+    when(mediator.beginSearch()).thenReturn(2L);
+    when(mediator.getCurrentSearchToken()).thenReturn(2L);
+    search(fragment, "creative commons");
+    verify(mediator).performSearch("creative commons", 2L);
+
+    listener.getValue().onResults(1, Collections.singletonList(fileResult("old.mp3")));
+    listener.getValue().onResults(2, Collections.singletonList(fileResult("new.mp3")));
+    FragmentTestHost.settleUntil(() -> list(fragment).getAdapter().getCount() > 0);
+
+    assertEquals(1, list(fragment).getAdapter().getCount());
+    assertEquals(
+        "new.mp3", ((SearchResult) list(fragment).getAdapter().getItem(0)).getDisplayName());
+  }
+
   @Test
   public void theCancelButtonCancelsASearchInProgressAndRetriesAFinishedOne() {
     TestSearchFragment fragment = launch(Collections.emptyList());
     when(mediator.isSearchFinished()).thenReturn(false);
     search(fragment, "creative commons");
-    verify(mediator).performSearch("creative commons");
+    verify(mediator).performSearch(eq("creative commons"), anyLong());
 
     // searching: the button cancels
     fragment.requireView().findViewById(R.id.view_search_progress_button_cancel).performClick();
     shadowOf(Looper.getMainLooper()).idle();
-    verify(mediator).cancelSearch();
+    verify(mediator).discardSearch();
+    verify(mediator).stopEngines();
     assertNull(fragment.getCurrentQuery());
 
     // finished with no results: the button retries the query still in the box
@@ -339,13 +364,13 @@ public class SearchFragmentTest {
     input(fragment).setText("creative commons");
     fragment.requireView().findViewById(R.id.view_search_progress_button_cancel).performClick();
     shadowOf(Looper.getMainLooper()).idle();
-    verify(mediator, org.mockito.Mockito.times(2)).performSearch("creative commons");
+    verify(mediator, org.mockito.Mockito.times(2)).performSearch(eq("creative commons"), anyLong());
     assertEquals("creative commons", fragment.getCurrentQuery());
 
     // and with nothing in the box there is nothing to retry
     input(fragment).setText("   ");
     fragment.requireView().findViewById(R.id.view_search_progress_button_cancel).performClick();
-    verify(mediator, org.mockito.Mockito.times(2)).performSearch(anyString());
+    verify(mediator, org.mockito.Mockito.times(2)).performSearch(anyString(), anyLong());
   }
 
   @Test
@@ -354,6 +379,7 @@ public class SearchFragmentTest {
     TestSearchFragment fragment = launch(Collections.emptyList());
     ArgumentCaptor<SearchListener> listener = ArgumentCaptor.forClass(SearchListener.class);
     verify(mediator, atLeastOnce()).setSearchListener(listener.capture());
+    when(mediator.getCurrentSearchToken()).thenReturn(1L);
     search(fragment, "creative commons");
     List<FileSearchResult> results = new ArrayList<>();
     results.add(fileResult("creative commons song.mp3"));

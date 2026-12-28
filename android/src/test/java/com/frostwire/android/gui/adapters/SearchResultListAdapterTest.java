@@ -19,6 +19,7 @@ import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
@@ -49,13 +50,18 @@ import com.frostwire.search.SearchResult;
 import com.frostwire.search.StreamableSearchResult;
 import com.frostwire.search.torrent.TorrentSearchResult;
 import java.lang.reflect.Proxy;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -71,6 +77,7 @@ import org.robolectric.annotation.Config;
 public class SearchResultListAdapterTest {
 
   private static final String HASH = "0123456789abcdef0123456789abcdef01234567";
+  private static final Object UI = "main thread";
   private static final long MINUTE = 60_000L;
   private static final long HOUR = 60 * MINUTE;
   private static final long DAY = 24 * HOUR;
@@ -81,6 +88,7 @@ public class SearchResultListAdapterTest {
   private MockedStatic<FWImageLoader> loaders;
   private MockedStatic<UIUtils> ui;
   private FWImageLoader imageLoader;
+  private boolean inBackground;
 
   @Before
   public void setUp() {
@@ -451,34 +459,195 @@ public class SearchResultListAdapterTest {
     }
   }
 
-  @Test
-  public void keywordSortPutsTheBestMatchFirst() throws Exception {
-    List<Runnable> uiQueue = new ArrayList<>();
+  /** Runs {@code body} with every handler thread and the main thread as queues run by hand. */
+  private void withQueues(Consumer<Map<Object, Deque<Runnable>>> body) {
+    Map<Object, Deque<Runnable>> queues = new HashMap<>();
+    for (SystemUtils.HandlerThreadName name : SystemUtils.HandlerThreadName.values()) {
+      queues.put(name, new ArrayDeque<>());
+    }
+    queues.put(UI, new ArrayDeque<>());
     try (MockedStatic<SystemUtils> sys = mockStatic(SystemUtils.class, CALLS_REAL_METHODS)) {
       sys.when(() -> SystemUtils.postToHandler(any(SystemUtils.HandlerThreadName.class), any()))
           .thenAnswer(
               i -> {
-                ((Runnable) i.getArgument(1)).run();
+                queues.get(i.getArgument(0)).add(i.getArgument(1));
                 return null;
               });
       sys.when(() -> SystemUtils.postToUIThread(any()))
           .thenAnswer(
               i -> {
-                uiQueue.add(i.getArgument(0));
+                queues.get(UI).add(i.getArgument(0));
                 return null;
               });
-      FileSearchResult unrelated = file("completely different thing", "z.mp3");
-      FileSearchResult match = file("ubuntu linux iso", "u.iso");
-      adapter.addResults(Arrays.asList(unrelated, match));
-      adapter.sortByKeywordsRelevance("");
-      adapter.sortByKeywordsRelevance(null);
-      assertTrue(uiQueue.isEmpty());
-      adapter.sortByKeywordsRelevance("ubuntu linux");
-      assertEquals(1, uiQueue.size());
-      uiQueue.get(0).run();
-      assertSame(match, adapter.getFullList().get(0));
-      assertSame(unrelated, adapter.getFullList().get(1));
+      sys.when(SystemUtils::isUIThread).thenAnswer(i -> !inBackground);
+      body.accept(queues);
     }
+  }
+
+  private static void run(Deque<Runnable> queue) {
+    while (!queue.isEmpty()) {
+      queue.poll().run();
+    }
+  }
+
+  /** Runs the work of every handler thread, but nothing on the main thread. */
+  private void runBackground(Map<Object, Deque<Runnable>> queues) {
+    for (SystemUtils.HandlerThreadName name : SystemUtils.HandlerThreadName.values()) {
+      runInBackground(queues.get(name));
+    }
+  }
+
+  private void runInBackground(Deque<Runnable> queue) {
+    inBackground = true;
+    try {
+      run(queue);
+    } finally {
+      inBackground = false;
+    }
+  }
+
+  @Test
+  public void keywordSortPutsTheBestMatchFirst() {
+    withQueues(
+        queues -> {
+          FileSearchResult unrelated = file("completely different thing", "z.mp3");
+          FileSearchResult far = file("ubuntu linux iso with a much longer name", "u.iso");
+          FileSearchResult near = file("ubuntu linux iso", "u.iso");
+          adapter.addResults(Arrays.asList(unrelated, far, near));
+          adapter.sortByKeywordsRelevance("");
+          adapter.sortByKeywordsRelevance(null);
+          assertTrue(queues.values().stream().allMatch(Deque::isEmpty));
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          runBackground(queues);
+          run(queues.get(UI));
+          assertEquals(Arrays.asList(near, far, unrelated), adapter.getFullList());
+        });
+  }
+
+  @Test
+  public void resultsThatArriveDuringASortAreKept() {
+    withQueues(
+        queues -> {
+          FileSearchResult first = file("ubuntu linux", "a.iso");
+          FileSearchResult second = file("ubuntu linux two", "b.iso");
+          adapter.addResults(Collections.singletonList(first));
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          runBackground(queues);
+          adapter.addResults(Collections.singletonList(second));
+          run(queues.get(UI));
+          assertEquals(Arrays.asList(first, second), adapter.getFullList());
+        });
+  }
+
+  @Test
+  public void resultsThatArriveWhileASortScoresAreKeptAndGoLast() {
+    withQueues(
+        queues -> {
+          FileSearchResult late = file("ubuntu linux", "late.iso");
+          FileSearchResult worse = file("something else", "w.iso");
+          FileSearchResult better = file("ubuntu", "b.iso");
+          when(worse.getDisplayName())
+              .thenAnswer(
+                  i -> {
+                    if (!adapter.getFullList().contains(late)) {
+                      adapter.addResults(Collections.singletonList(late));
+                    }
+                    return "something else";
+                  });
+          adapter.addResults(Arrays.asList(worse, better));
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          runBackground(queues);
+          run(queues.get(UI));
+          assertEquals(Arrays.asList(better, worse, late), adapter.getFullList());
+          // the sort of its own batch puts it in its place
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          runBackground(queues);
+          run(queues.get(UI));
+          assertEquals(Arrays.asList(late, better, worse), adapter.getFullList());
+        });
+  }
+
+  @Test
+  public void aSortDoesNotBringBackResultsClearedMeanwhile() {
+    withQueues(
+        queues -> {
+          adapter.addResults(Collections.singletonList(file("ubuntu linux", "a.iso")));
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          runBackground(queues);
+          adapter.clear();
+          run(queues.get(UI));
+          assertTrue(adapter.getFullList().isEmpty());
+        });
+  }
+
+  @Test
+  public void aSortThatScoredResultsClearedMeanwhileLeavesTheNewOnesAlone() {
+    withQueues(
+        queues -> {
+          FileSearchResult old = file("ubuntu", "a.iso");
+          FileSearchResult fresh = file("ubuntu linux", "b.iso");
+          when(old.getDisplayName())
+              .thenAnswer(
+                  i -> {
+                    adapter.clear();
+                    adapter.addResults(Collections.singletonList(fresh));
+                    return "ubuntu";
+                  });
+          adapter.addResults(Collections.singletonList(old));
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          runBackground(queues);
+          run(queues.get(UI));
+          assertEquals(Collections.singletonList(fresh), adapter.getFullList());
+        });
+  }
+
+  @Test
+  public void resultsNoLongerWantedAreNotAdded() {
+    List<FileSearchResult> results = Collections.singletonList(file("a", "a.mp3"));
+    assertFalse(adapter.addResultsIf(() -> false, results));
+    assertTrue(adapter.getFullList().isEmpty());
+    assertTrue(adapter.addResultsIf(() -> true, results));
+    assertEquals(results, adapter.getFullList());
+  }
+
+  @Test
+  public void aResultIsScoredOncePerQuery() {
+    withQueues(
+        queues -> {
+          FileSearchResult first = file("ubuntu linux", "a.iso");
+          FileSearchResult second = file("debian", "b.iso");
+          adapter.addResults(Collections.singletonList(first));
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          runBackground(queues);
+          run(queues.get(UI));
+          adapter.addResults(Collections.singletonList(second));
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          runBackground(queues);
+          run(queues.get(UI));
+          verify(first, times(1)).getDisplayName();
+          // another query needs new scores
+          adapter.sortByKeywordsRelevance("debian");
+          runBackground(queues);
+          run(queues.get(UI));
+          assertEquals(Arrays.asList(second, first), adapter.getFullList());
+        });
+  }
+
+  /** The filter queued right after a sort must see its result, whatever other threads do. */
+  @Test
+  public void theListShownAfterABatchIsAlreadySorted() {
+    withQueues(
+        queues -> {
+          FileSearchResult unrelated = file("different thing", "z.mp3");
+          FileSearchResult match = file("ubuntu linux", "u.mp3");
+          adapter.addResults(Arrays.asList(unrelated, match));
+          adapter.sortByKeywordsRelevance("ubuntu linux");
+          adapter.setFileType(Constants.FILE_TYPE_AUDIO, null);
+          runInBackground(queues.get(SystemUtils.HandlerThreadName.SEARCH_PERFORMER));
+          run(queues.get(UI));
+          assertEquals(2, adapter.getCount());
+          assertSame(match, adapter.getItem(0));
+        });
   }
 
   @Test

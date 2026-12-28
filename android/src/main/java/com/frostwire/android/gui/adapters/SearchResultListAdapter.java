@@ -64,10 +64,12 @@ import com.frostwire.util.Logger;
 import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.apache.commons.io.FilenameUtils;
@@ -91,6 +93,14 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
   private volatile int fileType;
   private final AtomicInteger fileTypeGeneration = new AtomicInteger();
   private volatile FilteredSearchResults filteredSearchResults;
+
+  /**
+   * Scores of the results for {@link #sortKeysQuery}, by identity. Guarded by {@code listLock};
+   * replaced, never emptied, so a sort can tell that the list was cleared while it scored.
+   */
+  private Map<SearchResult, SortKey> sortKeys = new IdentityHashMap<>();
+
+  private String sortKeysQuery;
 
   /**
    * Creates the adapter with no file type selected.
@@ -173,10 +183,17 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     setFileType(fileType, false, callback);
   }
 
-  /** Also drops the filter updates still queued for the main thread, so they can't refill it. */
+  /**
+   * Also drops the filter updates still queued for the main thread, so they can't refill it, and
+   * the scores of the results.
+   */
   @Override
   public void clear() {
     fileTypeGeneration.incrementAndGet();
+    synchronized (listLock) {
+      sortKeys = new IdentityHashMap<>();
+      fullList.clear(); // in the same step, so a sort never scores the old results again
+    }
     super.clear();
   }
 
@@ -198,6 +215,25 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
   public void addResults(List<? extends SearchResult> allNewResults) {
     synchronized (listLock) {
       SearchResultMerger.merge(fullList, allNewResults);
+    }
+  }
+
+  /**
+   * Same as {@link #addResults}, unless {@code wanted} is false. It is asked while no {@code clear}
+   * can run, so results of a search that stops being wanted before a {@code clear} never end up in
+   * the cleared list.
+   *
+   * @param wanted whether the search the results are from is still the current one
+   * @param allNewResults results to add
+   * @return whether they were added
+   */
+  public boolean addResultsIf(BooleanSupplier wanted, List<? extends SearchResult> allNewResults) {
+    synchronized (listLock) {
+      if (!wanted.getAsBoolean()) {
+        return false;
+      }
+      addResults(allNewResults);
+      return true;
     }
   }
 
@@ -500,9 +536,9 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
 
   /**
    * Reorders the full result list so the results that best match the query come first: more matched
-   * keyword tokens first, ties broken by a smaller Levenshtein distance to the query. The sort runs
-   * on the MISC handler thread and the list is swapped on the main thread. It does nothing for a
-   * null or empty query.
+   * keyword tokens first, ties broken by a smaller Levenshtein distance to the query. Runs on the
+   * search performer handler thread, so a {@code setFileType} called right after it filters the
+   * sorted list. Each result is scored once per query. It does nothing for a null or empty query.
    *
    * @param currentQuery the user's search query
    */
@@ -510,68 +546,69 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
     if (currentQuery == null || currentQuery.isEmpty()) {
       return;
     }
-    SystemUtils.postToHandler(
-        SystemUtils.HandlerThreadName.MISC,
-        () -> {
-          // atomically snapshot to get size for pre-allocation
-          List<SearchResult> snapshot;
-          synchronized (listLock) {
-            snapshot = new ArrayList<>(fullList);
-          }
-
-          // Pre-size maps to avoid rehashing (account for load factor 0.75)
-          // This eliminates 3-5 array copies during growth
-          final int capacity = (int) (snapshot.size() / 0.75f) + 1;
-
-          List<String> tokens = PerformersHelper.tokenizeSearchKeywords(currentQuery.toLowerCase());
-          tokens.removeIf(PerformersHelper.stopwords::contains);
-
-          // PRE-COMPUTE sorting keys once: O(n × k × m)
-          // This is the key optimization - previously we recomputed these in every comparison!
-          Map<SearchResult, SortKey> sortKeys = new HashMap<>(capacity);
-
-          for (SearchResult r : snapshot) {
-            String normalized = PerformersHelper.searchResultAsNormalizedString(r).toLowerCase();
-            int matchedTokens = PerformersHelper.countMatchedTokens(normalized, tokens);
-            int levenshteinDist = PerformersHelper.levenshteinDistance(normalized, currentQuery);
-            sortKeys.put(r, new SortKey(matchedTokens, levenshteinDist));
-          }
-
-          // Sort using pre-computed keys: O(n log n) with O(1) key lookups
-          // Previously this was O(n² log n) due to recomputing countMatchedTokens in comparator
-          snapshot.sort(
-              (a, b) -> {
-                SortKey ka = sortKeys.get(a);
-                SortKey kb = sortKeys.get(b);
-                // Sort by matched tokens (descending), then by Levenshtein distance (ascending)
-                if (ka.matchedTokens != kb.matchedTokens) {
-                  return Integer.compare(kb.matchedTokens, ka.matchedTokens); // best → first
-                }
-                return Integer.compare(ka.levenshteinDistance, kb.levenshteinDistance);
-              });
-
-          SystemUtils.postToUIThread(
-              () -> {
-                synchronized (listLock) {
-                  fullList.clear(); // replace the list atomically
-                  fullList.addAll(snapshot);
-                }
-              });
-        });
+    postToHandler(
+        SystemUtils.HandlerThreadName.SEARCH_PERFORMER, () -> scoreAndSortFullList(currentQuery));
   }
 
-  /**
-   * Pre-computed sorting key for O(n log n) sort instead of O(n² log n). Stores the
-   * expensive-to-compute values that were previously recalculated on every comparison during the
-   * sort.
-   */
-  private static final class SortKey {
-    final int matchedTokens;
-    final int levenshteinDistance;
+  private void scoreAndSortFullList(String query) {
+    final Map<SearchResult, SortKey> keys;
+    final List<SearchResult> unscored = new ArrayList<>();
+    synchronized (listLock) {
+      if (!query.equals(sortKeysQuery)) {
+        sortKeysQuery = query;
+        sortKeys = new IdentityHashMap<>();
+      }
+      keys = sortKeys;
+      for (SearchResult r : fullList) {
+        if (!keys.containsKey(r)) {
+          unscored.add(r);
+        }
+      }
+    }
+
+    // Scoring is slow, so it stays outside the lock: the main thread takes it too.
+    List<String> tokens = PerformersHelper.tokenizeSearchKeywords(query.toLowerCase());
+    tokens.removeIf(PerformersHelper.stopwords::contains);
+    List<SortKey> newKeys = new ArrayList<>(unscored.size());
+    for (SearchResult r : unscored) {
+      String normalized = PerformersHelper.searchResultAsNormalizedString(r).toLowerCase();
+      newKeys.add(
+          new SortKey(
+              PerformersHelper.countMatchedTokens(normalized, tokens),
+              PerformersHelper.levenshteinDistance(normalized, query)));
+    }
+
+    synchronized (listLock) {
+      if (keys != sortKeys) {
+        return; // cleared meanwhile: these results are gone
+      }
+      for (int i = 0; i < newKeys.size(); i++) {
+        keys.put(unscored.get(i), newKeys.get(i));
+      }
+      // Sorts the list itself, not a copy: results may have been added or removed meanwhile. The
+      // added ones go last until the sort of their own batch.
+      fullList.sort(Comparator.comparing(r -> keys.getOrDefault(r, SortKey.UNSCORED)));
+    }
+  }
+
+  /** How well a result matches the query. The best match sorts first. */
+  private static final class SortKey implements Comparable<SortKey> {
+    static final SortKey UNSCORED = new SortKey(-1, Integer.MAX_VALUE);
+
+    private final int matchedTokens;
+    private final int levenshteinDistance;
 
     SortKey(int matchedTokens, int levenshteinDistance) {
       this.matchedTokens = matchedTokens;
       this.levenshteinDistance = levenshteinDistance;
+    }
+
+    @Override
+    public int compareTo(SortKey other) {
+      if (matchedTokens != other.matchedTokens) {
+        return Integer.compare(other.matchedTokens, matchedTokens);
+      }
+      return Integer.compare(levenshteinDistance, other.levenshteinDistance);
     }
   }
 

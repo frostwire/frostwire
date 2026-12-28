@@ -394,6 +394,7 @@ public class SearchFragment extends AbstractFragment
     setupAdapter();
 
     // manually prepare UI for telluride results
+    final long token = SearchMediator.instance().beginSearch(); // before the list is cleared
     View view = getView();
     switchView(view, R.id.fragment_search_search_progress);
     adapter.clear();
@@ -406,7 +407,7 @@ public class SearchFragment extends AbstractFragment
     showSupportBanner();
 
     postInBackground(
-        SEARCH_PERFORMER, () -> SearchMediator.instance().performTellurideSearch(pageUrl));
+        SEARCH_PERFORMER, () -> SearchMediator.instance().performTellurideSearch(pageUrl, token));
     searchInput.setText(" "); // an empty space so the 'x' button is shown.
     switchView(view, R.id.fragment_search_list);
   }
@@ -414,12 +415,15 @@ public class SearchFragment extends AbstractFragment
   /**
    * Call on the UI thread as soon as the user submits a query — before background performSearch —
    * so promotions are replaced by a searching spinner immediately.
+   *
+   * @return the token of the new search
    */
-  private void prepareUIForSearch(int fileType) {
+  private long prepareUIForSearch(int fileType) {
     SystemUtils.ensureUIThreadOrCrash("SearchFragment::prepareForSearch");
     // Ensure the box is visible for clear / edit after a prior distraction-free hide.
     showSearchBox();
     currentQuery = searchInput.getText();
+    final long token = SearchMediator.instance().beginSearch(); // before the list is cleared
     if (adapter != null) {
       adapter.clear();
     }
@@ -439,6 +443,7 @@ public class SearchFragment extends AbstractFragment
       // The adapter shows the filtered list when it's ready; the counters were reset above.
       adapter.setFileType(fileType, false, null);
     }
+    return token;
   }
 
   private void startMagnetDownload(String magnet) {
@@ -572,9 +577,10 @@ public class SearchFragment extends AbstractFragment
     }
     cancelling.set(true);
     SystemUtils.ensureUIThreadOrCrash("SearchFragment::cancelSearch");
+    SearchMediator.instance().discardSearch(); // before the list is cleared
     adapter.clear();
     fileTypeCounter.clear();
-    postInBackground(SEARCH_PERFORMER, () -> SearchMediator.instance().cancelSearch());
+    postInBackground(SEARCH_PERFORMER, () -> SearchMediator.instance().stopEngines());
     searchInput.setFileTypeCountersVisible(false);
     hideSupportBanner();
     currentQuery = null;
@@ -935,7 +941,10 @@ public class SearchFragment extends AbstractFragment
       final int fileType = searchFragment.searchInput.getSelectedFileType();
       // Add new newResults to the adapter
 
-      searchFragment.adapter.addResults(newResults);
+      if (!searchFragment.adapter.addResultsIf(
+          () -> token == SearchMediator.instance().getCurrentSearchToken(), newResults)) {
+        return;
+      }
       searchFragment.adapter.sortByKeywordsRelevance(searchFragment.currentQuery);
 
       // Sets the file type in the adapter and filters search results by file type
@@ -1032,9 +1041,9 @@ public class SearchFragment extends AbstractFragment
       } else {
         // UI first so promotions disappear and the spinner shows immediately;
         // Distributed / mesh results can take many seconds.
-        fragment.prepareUIForSearch(mediaTypeId);
+        final long token = fragment.prepareUIForSearch(mediaTypeId);
         fragment.postInBackground(
-            SEARCH_PERFORMER, () -> SearchMediator.instance().performSearch(query));
+            SEARCH_PERFORMER, () -> SearchMediator.instance().performSearch(query, token));
       }
     }
 
@@ -1138,9 +1147,9 @@ public class SearchFragment extends AbstractFragment
         if (query == null || query.trim().isEmpty()) {
           return;
         }
-        searchFragment.prepareUIForSearch(adapter.getFileType());
+        final long token = searchFragment.prepareUIForSearch(adapter.getFileType());
         searchFragment.postInBackground(
-            SEARCH_PERFORMER, () -> SearchMediator.instance().performSearch(query));
+            SEARCH_PERFORMER, () -> SearchMediator.instance().performSearch(query, token));
       }
       // cancel
       else {

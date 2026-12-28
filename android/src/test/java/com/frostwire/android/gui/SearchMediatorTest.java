@@ -89,8 +89,8 @@ public class SearchMediatorTest {
       assertEquals(0, mediator.distributedPeersContacted());
 
       // blank queries are ignored
-      mediator.performSearch("   ");
-      mediator.performSearch(null);
+      mediator.performSearch("   ", mediator.getCurrentSearchToken());
+      mediator.performSearch(null, mediator.getCurrentSearchToken());
       verify(manager, never()).perform(any());
 
       // a real search: one engine without a performer is skipped
@@ -105,7 +105,7 @@ public class SearchMediatorTest {
       when(brokenEngine.getPerformer(anyLong(), anyString())).thenReturn(null);
       when(registry.enabled())
           .thenReturn(Arrays.asList(plainEngine, distributedEngine, brokenEngine));
-      mediator.performSearch("hello world");
+      mediator.performSearch("hello world", mediator.beginSearch());
       verify(engine).ensureDistributedSearchReady(15_000);
       verify(manager).perform(plain);
       verify(manager).perform(distributed);
@@ -150,9 +150,50 @@ public class SearchMediatorTest {
       assertTrue(mediator.isSearchFinished());
       verify(ui).onStopped(token);
 
+      // a new search drops the results of the one before right away, also while it can't start yet
+      long next = mediator.beginSearch();
+      assertFalse(mediator.isSearchFinished());
+      delivered.clear();
+      fromManager.onResults(token, Collections.singletonList(plainResult));
+      fromManager.onStopped(token);
+      assertTrue(delivered.isEmpty());
+      assertFalse(mediator.isSearchFinished());
+      verify(ui, times(1)).onStopped(anyLong());
+
+      // a search that another one replaced, or that was cancelled, never starts
+      long latest = mediator.beginSearch();
+      mediator.performSearch("hello world", next);
+      mediator.performTellurideSearch("https://video.invalid/watch", next);
+      mediator.discardSearch();
+      mediator.performSearch("hello world", latest);
+      verify(manager, times(1)).perform(plain);
+      assertTrue(mediator.isSearchStopped());
+
+      // the engines before stop first, and a search cancelled during the wait starts none
+      long waiting = mediator.beginSearch();
+      org.mockito.Mockito.clearInvocations(manager);
+      org.mockito.Mockito.doAnswer(
+              call -> {
+                verify(manager).stop();
+                mediator.discardSearch();
+                return null;
+              })
+          .doNothing()
+          .when(engine)
+          .ensureDistributedSearchReady(15_000);
+      mediator.performSearch("hello world", waiting);
+      verify(manager, never()).perform(any());
+      assertTrue(mediator.isSearchStopped());
+
+      // stopping the engines of a cancelled search leaves the next one alone
+      long afterCancel = mediator.beginSearch();
+      mediator.stopEngines();
+      assertEquals(afterCancel, mediator.getCurrentSearchToken());
+      assertFalse(mediator.isSearchFinished());
+
       // no engines at all finishes the search immediately
       when(registry.enabled()).thenReturn(new ArrayList<>());
-      mediator.performSearch("again");
+      mediator.performSearch("again", mediator.beginSearch());
       assertTrue(mediator.isSearchFinished());
       verify(ui, times(2)).onStopped(anyLong());
       assertEquals(
@@ -162,7 +203,7 @@ public class SearchMediatorTest {
 
       // without a listener nothing breaks
       mediator.setSearchListener(null);
-      mediator.performSearch("silent");
+      mediator.performSearch("silent", mediator.beginSearch());
       fromManager.onStopped(mediator.getCurrentSearchToken());
       mediator.setSearchListener(ui);
 
@@ -178,9 +219,9 @@ public class SearchMediatorTest {
           .when(() -> AndroidSearchEngines.byId(SearchEngineID.FROSTCLICK_ID))
           .thenReturn(frostclickEngine);
       when(frostclickEngine.getPerformer(1, "https://video.invalid/watch")).thenReturn(frostclick);
-      mediator.performTellurideSearch("");
+      mediator.performTellurideSearch("", mediator.beginSearch());
       verify(manager, never()).perform(courier);
-      mediator.performTellurideSearch("https://video.invalid/watch");
+      mediator.performTellurideSearch("https://video.invalid/watch", mediator.beginSearch());
       verify(manager).perform(courier);
       verify(manager).perform(frostclick);
       assertFalse(mediator.isSearchFinished());
