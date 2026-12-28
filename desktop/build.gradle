@@ -614,12 +614,17 @@ tasks.withType(Jar).configureEach {
     }
 }
 
+// 12 MB: Netty's QUIC for five systems, and nothing here speaks QUIC. Only the libraries: the same
+// package brings the license texts of code that the rest of Netty uses.
+def unusedQuicLibraries = 'META-INF/native/*netty_quiche*'
+
 jar {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
     archiveFileName = 'frostwire.jar'
 
     exclude('META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/*.MF', 'META-INF/*.md')
+    exclude(unusedQuicLibraries)
 
     // The headless relay daemon lives in icebridge.jar (see icebridgeJar below),
     // which the macOS/Windows installers ship beside frostwire.jar and launch via
@@ -648,6 +653,14 @@ jar {
     from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
     // JNA (Windows builds only) carries jnidispatch for ~25 platforms; frostwire.jar keeps Windows'.
     exclude { it.path ==~ /com\/sun\/jna\/(?!win32-)[^\/]+-[^\/]+(\/.*)?/ }
+    // sqlite-jdbc carries its library for 20 systems. Keep the one for the system of the torrent
+    // library, which on Windows is always x86_64.
+    def sqliteSystem = OperatingSystem.current().isWindows() ? 'Windows' : OperatingSystem.current().isMacOsX() ? 'Mac' : 'Linux'
+    def sqliteArm64 = !OperatingSystem.current().isWindows() && System.getProperty('os.arch').toLowerCase() in ['aarch64', 'arm64']
+    def sqliteArch = sqliteArm64 ? 'aarch64' : 'x86_64'
+    def sqliteLibrary = "org/sqlite/native/${sqliteSystem}/${sqliteArch}/".toString()
+    exclude { !it.directory && it.path.startsWith('org/sqlite/native/') && !it.path.startsWith(sqliteLibrary) }
+    inputs.property('sqliteLibrary', sqliteLibrary)
 
     manifest {
         // The bundled SWIG jlibtorrent binding actually calls JNI. Grant the JVM's required
@@ -693,12 +706,25 @@ tasks.register('icebridgeJar', Jar) {
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     exclude('META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/*.MF', 'META-INF/*.md')
+    exclude(unusedQuicLibraries)
     exclude('META-INF/INDEX.LIST', 'META-INF/io.netty.versions.properties')
     exclude('com/limegroup/gnutella/gui/**')
     exclude('com/frostwire/gui/**')
     exclude('com/frostwire/desktop/**')
     // JNA only serves the desktop GUI's Windows folder picker.
     exclude('com/sun/jna/**')
+    // The application's libraries that the relay never reaches, half of what this JAR was.
+    // DesktopPackagedRuntimeTest follows the relay's classes and fails when it needs one of them.
+    // Bouncy Castle stays: the relay signs with it, and finds it by its name.
+    def unusedByTheRelay = [
+        'org/sqlite/**', 'META-INF/versions/*/org/sqlite/**', 'META-INF/services/java.sql.Driver',
+        'META-INF/maven/org.xerial/**', 'META-INF/native-image/org.xerial/**', 'sqlite-jdbc.properties',
+        'net/i2p/**', 'org/limewire/**', 'com/limegroup/**', 'com/formdev/**', 'com/apple/**',
+        'org/jaudiotagger/**', 'org/cybergarage/**', 'net/miginfocom/**', 'com/frostwire/mcp/**',
+    ]
+    exclude(unusedByTheRelay)
+    // Gradle doesn't rebuild a JAR when only its excludes change.
+    inputs.property('unusedByTheRelay', unusedByTheRelay)
 
     from sourceSets.main.output
     from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
@@ -722,6 +748,7 @@ tasks.register('crawlerJar', Jar) {
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     exclude('META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/*.MF', 'META-INF/*.md')
+    exclude(unusedQuicLibraries)
     exclude('META-INF/INDEX.LIST', 'META-INF/io.netty.versions.properties')
     exclude('com/limegroup/gnutella/gui/**')
     exclude('com/frostwire/gui/**')

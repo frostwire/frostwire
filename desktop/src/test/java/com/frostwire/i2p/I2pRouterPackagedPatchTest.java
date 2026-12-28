@@ -27,9 +27,9 @@ import java.util.zip.ZipFile;
 import org.junit.jupiter.api.Test;
 
 /**
- * Verifies that the packaged desktop JARs ({@code frostwire.jar}, {@code icebridge.jar}, and {@code
+ * Verifies that the packaged desktop JARs ({@code frostwire.jar} and {@code
  * i2p-router-relocated.jar}) contain the five patched I2P 2.14.1 shutdown classes with no duplicate
- * entries.
+ * entries. The relay's {@code icebridge.jar} has no I2P router.
  */
 class I2pRouterPackagedPatchTest {
 
@@ -49,10 +49,6 @@ class I2pRouterPackagedPatchTest {
     File frostwireJar = new File(path);
     assertTrue(frostwireJar.isFile(), "packaged frostwire.jar missing: " + frostwireJar);
     assertJarHasPatchedClasses(frostwireJar);
-
-    File icebridgeJar = new File(frostwireJar.getParentFile(), "icebridge.jar");
-    assertTrue(icebridgeJar.isFile(), "packaged icebridge.jar missing: " + icebridgeJar);
-    assertJarHasPatchedClasses(icebridgeJar);
 
     File relocatedJar =
         new File(

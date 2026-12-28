@@ -24,7 +24,9 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -147,6 +149,48 @@ class DesktopPackagedRuntimeTest {
     }
     assertTrue(read > 1000, "read only " + read + " classes");
     assertEquals(Set.of(), missing, "left out of frostwire.jar in build.gradle, but used in it");
+  }
+
+  /**
+   * build.gradle leaves the libraries the relay doesn't use out of icebridge.jar. This follows the
+   * relay from its entry point, through the libraries too, so that one it starts to use is noticed
+   * here and not by people whose distributed search stops. Not seen here: classes loaded by their
+   * name, unless they are listed as a start.
+   */
+  @Test
+  void theRelaysJarHasEveryClassTheRelayReaches() throws Exception {
+    ClassLoader everything = getClass().getClassLoader();
+    Set<String> missing = new TreeSet<>();
+    Set<String> reached = new HashSet<>();
+    ArrayDeque<String> toRead = new ArrayDeque<>();
+    try (ZipFile jar = new ZipFile(packagedJar().resolveSibling("icebridge.jar").toFile())) {
+      toRead.add("com/frostwire/search/relay/icebridge/IceBridgeServer");
+      // IdentityKeys looks it up by name, and signs and checks every packet with it.
+      toRead.add("org/bouncycastle/jce/provider/BouncyCastleProvider");
+      while (!toRead.isEmpty()) {
+        String name = toRead.remove();
+        if (!reached.add(name)) {
+          continue;
+        }
+        ZipEntry entry = jar.getEntry(name + ".class");
+        assertNotNull(entry, "not in icebridge.jar: " + name);
+        try (InputStream in = jar.getInputStream(entry)) {
+          for (String used : classesUsedIn(in.readAllBytes())) {
+            if (jar.getEntry(used + ".class") != null) {
+              toRead.add(used);
+              continue;
+            }
+            // A library may name classes of another one that FrostWire never had.
+            URL elsewhere = everything.getResource(used + ".class");
+            if (elsewhere != null && !elsewhere.getProtocol().equals("jrt")) {
+              missing.add(name + " uses " + used);
+            }
+          }
+        }
+      }
+    }
+    assertTrue(reached.size() > 2000, "reached only " + reached.size() + " classes");
+    assertEquals(Set.of(), missing, "left out of icebridge.jar in build.gradle, but used in it");
   }
 
   /**

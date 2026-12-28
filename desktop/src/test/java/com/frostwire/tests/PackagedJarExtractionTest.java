@@ -18,6 +18,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.sqlite.util.OSInfo;
 
 class PackagedJarExtractionTest {
   @TempDir Path extracted;
@@ -44,11 +45,37 @@ class PackagedJarExtractionTest {
     assertEquals(application, torrentLibraries("icebridge.jar"));
   }
 
+  /** sqlite-jdbc brings its library for 20 systems. The relay has no database. */
+  @Test
+  void onlyTheApplicationCarriesSqliteAndOnlyForTheBuildPlatform() throws Exception {
+    List<String> application = entries("frostwire.jar", ".*sqlitejdbc\\.(so|dylib|dll)");
+
+    // The one that sqlite-jdbc looks for on this system.
+    String expected =
+        "org/sqlite/native/"
+            + OSInfo.getNativeLibFolderPathForCurrentOS()
+            + "/"
+            + System.mapLibraryName("sqlitejdbc");
+    assertEquals(List.of(expected), application);
+    assertEquals(List.of(), entries("icebridge.jar", ".*org/sqlite/.*"));
+  }
+
+  /** Netty's QUIC brings a library of its own for five systems, and nothing here speaks QUIC. */
+  @Test
+  void neitherJarCarriesNettysQuicLibraries() throws Exception {
+    assertEquals(List.of(), entries("frostwire.jar", ".*/native/.*quiche.*"));
+    assertEquals(List.of(), entries("icebridge.jar", ".*/native/.*quiche.*"));
+  }
+
   private static List<String> torrentLibraries(String filename) throws Exception {
+    return entries(filename, ".*jlibtorrent[^/]*\\.(so|dylib|dll)");
+  }
+
+  private static List<String> entries(String filename, String pattern) throws Exception {
     try (ZipFile archive = new ZipFile(builtJar(filename).toFile())) {
       return archive.stream()
           .map(ZipEntry::getName)
-          .filter(name -> name.matches(".*jlibtorrent[^/]*\\.(so|dylib|dll)"))
+          .filter(name -> name.matches(pattern))
           .sorted()
           .toList();
     }
