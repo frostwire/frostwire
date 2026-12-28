@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,9 @@ import org.junit.jupiter.api.Test;
  * {@code @Tag("live")} and run only with {@code ./gradlew test -Plive}.
  */
 class LiveSiteTestsAreTaggedTest {
+  private static final Pattern REAL_ADDRESS_REQUEST =
+      Pattern.compile(
+          "\\.(get|getBytes|post|head|save)\\(\\s*\"https?://(?!127\\.0\\.0\\.1|localhost|\\[::1])");
 
   @Test
   void everyTestThatReachesARealSiteIsTaggedLiveOrDisabled() throws IOException {
@@ -56,5 +60,26 @@ class LiveSiteTestsAreTaggedTest {
       }
     }
     assertTrue(untagged.isEmpty(), untagged + " reach a real site: tag them @Tag(\"live\")");
+  }
+
+  /** A request sent with FrostWire's own HTTP client to an address written in the test. */
+  @Test
+  void everyTestThatRequestsARealAddressIsTaggedLiveOrDisabled() throws IOException {
+    List<String> untagged = new ArrayList<>();
+    for (String root : List.of("src/test/java", "../common/src/test/java")) {
+      try (Stream<Path> files = Files.walk(Path.of(root))) {
+        for (Path file :
+            (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
+          String src = Files.readString(file);
+          boolean excluded = src.contains("@Tag(\"live\")") || src.contains("@Disabled");
+          if (src.contains("HttpClientFactory")
+              && REAL_ADDRESS_REQUEST.matcher(src).find()
+              && !excluded) {
+            untagged.add(file.getFileName().toString());
+          }
+        }
+      }
+    }
+    assertTrue(untagged.isEmpty(), untagged + " request a real address: tag them @Tag(\"live\")");
   }
 }

@@ -109,6 +109,11 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
     this.sharedClient = builder.build();
   }
 
+  /** The protocols this client offers to a server. */
+  List<Protocol> protocols() {
+    return sharedClient.protocols();
+  }
+
   /**
    * Evicts every connection of the shared {@link #CONNECTION_POOL} from a new background thread,
    * which closes the idle ones. Used when searches are canceled and when the app shuts down.

@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.util.HttpClientFactory;
+import com.frostwire.util.HttpClientFactory.HttpContext;
 import com.frostwire.util.ThreadPool;
 import java.io.BufferedReader;
 import java.io.File;
@@ -36,10 +37,13 @@ import java.lang.reflect.Modifier;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -53,7 +57,24 @@ public class OkHttpClientWrapperTest {
     pool.shutdownNow();
   }
 
+  /** Over HTTP/2 the update and slideshow requests to our server timed out. */
   @Test
+  public void onlyTheMiscClientsAreRestrictedToHttp1() {
+    for (HttpContext context : HttpContext.values()) {
+      for (HttpClient client :
+          List.of(HttpClientFactory.getInstance(context), HttpClientFactory.newInstance(context))) {
+        List<Protocol> protocols = ((OkHttpClientWrapper) client).protocols();
+        if (context == HttpContext.MISC) {
+          assertEquals(List.of(Protocol.HTTP_1_1), protocols);
+        } else {
+          assertTrue(protocols.contains(Protocol.HTTP_2), context + " offers " + protocols);
+        }
+      }
+    }
+  }
+
+  @Test
+  @Tag("live")
   public void miscClientFetchesSlideshowJson() {
     try {
       String json =
