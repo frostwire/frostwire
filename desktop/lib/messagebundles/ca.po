@@ -7159,3 +7159,7 @@ msgstr "Afegit al vostre node IPFS:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "No s'ha pogut afegir al vostre node IPFS. Comproveu que estigui en marxa i la seva adreça a Opcions, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "El proxy només s'utilitza per als torrents. Les cerques, els enllaços de vídeo i les altres baixades del web es connecten sense ell."

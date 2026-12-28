@@ -7690,3 +7690,7 @@ msgstr "已添加到您的 IPFS 节点："
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "无法添加到您的 IPFS 节点。请检查它是否正在运行，以及“选项”中 IPFS 的地址："
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "代理仅用于 torrent。搜索、视频链接和其他网页下载均不经代理直接连接。"

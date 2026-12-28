@@ -7481,3 +7481,7 @@ msgstr "Curtha le do nód IPFS:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "Níorbh fhéidir cur le do nód IPFS. Deimhnigh go bhfuil sé ar siúl agus a sheoladh in Roghanna, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Ní úsáidtear an seachfhreastalaí ach le haghaidh torrent. Ceanglaíonn cuardaigh, naisc físe agus íoslódálacha eile ón ngréasán gan é."

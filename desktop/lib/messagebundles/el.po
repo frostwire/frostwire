@@ -7751,3 +7751,7 @@ msgstr "Προστέθηκε στον κόμβο IPFS σας:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "Δεν ήταν δυνατή η προσθήκη στον κόμβο IPFS σας. Ελέγξτε ότι εκτελείται και τη διεύθυνσή του στις Επιλογές, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Ο διακομιστής μεσολάβησης χρησιμοποιείται μόνο για torrent. Οι αναζητήσεις, οι σύνδεσμοι βίντεο και οι άλλες λήψεις από τον ιστό συνδέονται χωρίς αυτόν."

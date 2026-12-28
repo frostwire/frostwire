@@ -13,12 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.jlibtorrent.SettingsPack;
 import com.frostwire.jlibtorrent.swig.settings_pack;
+import com.limegroup.gnutella.gui.I18n;
+import com.limegroup.gnutella.gui.MultiLineLabel;
 import com.limegroup.gnutella.gui.WholeNumberField;
 import com.limegroup.gnutella.gui.options.panes.PaneSupport.FakeEngine;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import com.limegroup.gnutella.settings.IpfsSettings;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import javax.swing.JCheckBox;
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
@@ -236,5 +239,21 @@ class ProxyPanesTest {
     assertEquals(
         "other",
         engine.applied.get(0).getString(settings_pack.string_types.proxy_username.swigValue()));
+  }
+
+  /** Somebody who sets a proxy for privacy must know what does not use it (#1759). */
+  @Test
+  void thePageSaysWhatDoesNotUseTheProxy() throws Exception {
+    ProxyPaneItem pane = PaneSupport.onEdt(ProxyPaneItem::new);
+    String text =
+        PaneSupport.all(pane.getContainer(), MultiLineLabel.class).stream()
+            .map(label -> label.getText().replaceAll("\\s+", " "))
+            .collect(Collectors.joining(" "));
+    assertTrue(
+        text.contains(
+            I18n.tr(
+                "The proxy is used for torrents only. Searches, video links and other downloads"
+                    + " from the web connect without it.")),
+        text);
   }
 }

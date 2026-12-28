@@ -7441,3 +7441,7 @@ msgstr "Lisätty IPFS-solmuusi:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "IPFS-solmuusi lisääminen epäonnistui. Tarkista, että se on käynnissä, ja sen osoite kohdassa Asetukset, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Välityspalvelinta käytetään vain torrenteille. Haut, videolinkit ja muut lataukset verkosta muodostavat yhteyden ilman sitä."

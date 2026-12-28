@@ -7339,3 +7339,7 @@ msgstr "Bætt við IPFS-hnútinn þinn:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "Ekki tókst að bæta við IPFS-hnútinn þinn. Athugaðu hvort hann er í gangi og vistfang hans í Stillingar, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Milliþjónninn er aðeins notaður fyrir torrent-skrár. Leitir, myndbandstenglar og annað niðurhal af vefnum tengjast án hans."

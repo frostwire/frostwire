@@ -7719,3 +7719,7 @@ msgstr "U shtua te nyja juaj IPFS:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "Nuk u shtua dot te nyja juaj IPFS. Shihni nëse është në punë dhe adresën e saj te Mundësi, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Proxy përdoret vetëm për torrentët. Kërkimet, lidhjet e videove dhe shkarkimet e tjera nga uebi lidhen pa të."

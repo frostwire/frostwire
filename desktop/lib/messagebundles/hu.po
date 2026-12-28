@@ -7471,3 +7471,7 @@ msgstr "Hozzáadva az IPFS-csomópontjához:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "Nem sikerült hozzáadni az IPFS-csomópontjához. Ellenőrizze, hogy fut-e, és a címét itt: Beállítások, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "A proxyt csak a torrentek használják. A keresések, a videóhivatkozások és az egyéb webes letöltések nélküle csatlakoznak."

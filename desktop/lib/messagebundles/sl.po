@@ -7724,3 +7724,7 @@ msgstr "Dodano v vaše vozlišče IPFS:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "Dodajanje v vaše vozlišče IPFS ni uspelo. Preverite, ali deluje, in njegov naslov v Možnosti, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Posredniški strežnik se uporablja samo za torrente. Iskanja, povezave do videoposnetkov in drugi prenosi s spleta se povezujejo brez njega."

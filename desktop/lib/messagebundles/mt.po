@@ -7146,3 +7146,7 @@ msgstr "Miżjud man-nodu IPFS tiegħek:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "Ma setax jiżdied man-nodu IPFS tiegħek. Iċċekkja li qed jaħdem u l-indirizz tiegħu f'Għażliet, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Il-proxy jintuża biss għat-torrents. It-tiftix, il-links tal-vidjows u d-downloads l-oħra mill-web jaqbdu mingħajru."

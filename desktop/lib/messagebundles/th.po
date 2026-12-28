@@ -7665,3 +7665,7 @@ msgstr "เพิ่มไปยังโหนด IPFS ของคุณแล
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "เพิ่มไปยังโหนด IPFS ของคุณไม่ได้ ตรวจสอบว่าโหนดทำงานอยู่และดูที่อยู่ในตัวเลือก, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "พร็อกซีใช้สำหรับทอร์เรนต์เท่านั้น การค้นหา ลิงก์วิดีโอ และการดาวน์โหลดอื่นจากเว็บจะเชื่อมต่อโดยไม่ผ่านพร็อกซี"

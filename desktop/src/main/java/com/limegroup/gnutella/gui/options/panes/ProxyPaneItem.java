@@ -33,7 +33,9 @@ import javax.swing.*;
  */
 public final class ProxyPaneItem extends AbstractPaneItem {
   private static final String TITLE = I18n.tr("Proxy Options");
-  private static final String LABEL = I18n.tr("Configure Proxy Options for FrostWire.");
+  private static final String LABEL =
+      I18n.tr(
+          "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it.");
   private final JRadioButton NO_PROXY_BUTTON = new JRadioButton(I18n.tr("No Proxy"));
   private final JRadioButton SOCKS4_PROXY_BUTTON = new JRadioButton("Socks v4");
   private final JRadioButton SOCKS5_PROXY_BUTTON = new JRadioButton("Socks v5");

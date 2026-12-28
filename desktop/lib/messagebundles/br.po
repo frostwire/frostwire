@@ -7102,3 +7102,7 @@ msgstr "Ouzhpennet d'ho skoulm IPFS:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "N'eus ket bet gallet ouzhpennañ d'ho skoulm IPFS. Gwiriit emañ o treiñ hag e chomlec'h e Dibarzhioù, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Implijet e vez ar proksi evit an torrentoù hepken. Heptañ e kevre ar c'hlaskoù, al liammoù video hag ar pellgargadurioù all eus ar web."

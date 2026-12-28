@@ -7822,3 +7822,7 @@ msgstr "Adăugat la nodul dvs. IPFS:"
 #: src/main/java/com/frostwire/gui/bittorrent/DesktopIpfs.java
 msgid "Could not add to your IPFS node. Check that it is running and its address in Options, IPFS:"
 msgstr "Nu s-a putut adăuga la nodul dvs. IPFS. Verificați dacă rulează și adresa lui în Opțiuni, IPFS:"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
+msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
+msgstr "Proxy-ul este folosit numai pentru torrente. Căutările, linkurile video și celelalte descărcări de pe web se conectează fără el."
