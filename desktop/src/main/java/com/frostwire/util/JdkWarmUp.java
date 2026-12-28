@@ -693,7 +693,6 @@ public final class JdkWarmUp {
           "com.frostwire.search.linuxtracker",
           "com.frostwire.search.nyaa",
           "com.frostwire.search.frostclick",
-          "com.frostwire.search.filter",
           // DisplayKarma, the Karma column's value class: SearchTableColumns names it as a class
           // literal when the first Search tab is built (Icebase #e7c5d0da4e70).
           "com.frostwire.search.relay",

@@ -18,11 +18,8 @@
 
 package com.frostwire.search;
 
-import com.frostwire.search.filter.SearchTable;
 import com.frostwire.util.Logger;
-import com.frostwire.util.Ref;
 import com.frostwire.util.ThreadPool;
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -34,9 +31,9 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 /**
  * Singleton that runs search performers on thread pools and fans their results out to the
- * registered {@link SearchListener}s and {@link SearchTable}s. Performers that are crawlers run on
- * a 6-thread pool, the others on a 3-thread pool. Incomplete {@link CrawlableSearchResult}s are not
- * delivered; they are crawled first and delivered once the crawl yields results.
+ * registered {@link SearchListener}s. Performers that are crawlers run on a 6-thread pool, the
+ * others on a 3-thread pool. Incomplete {@link CrawlableSearchResult}s are not delivered; they are
+ * crawled first and delivered once the crawl yields results.
  *
  * @author gubatron
  * @author aldenml
@@ -51,7 +48,6 @@ public final class SearchManager {
   private final ExecutorService crawlingExecutor;
 
   private final List<SearchTask> tasks;
-  private final List<WeakReference<SearchTable>> tables;
   // Each listener hears every search: the search UI and, on desktop, the MCP server at once.
   private final CopyOnWriteArrayList<SearchListener> listeners = new CopyOnWriteArrayList<>();
 
@@ -77,9 +73,8 @@ public final class SearchManager {
             2L,
             new LinkedBlockingQueue<>(),
             true);
-    // Pre-size: typical workload has ~100 concurrent tasks and ~10 tables
+    // Pre-size: typical workload has ~100 concurrent tasks
     this.tasks = Collections.synchronizedList(new ArrayList<>(128));
-    this.tables = Collections.synchronizedList(new ArrayList<>(16));
   }
 
   /** Returns the single instance, created on first use. */
@@ -206,21 +201,6 @@ public final class SearchManager {
           LOG.warn("Error sending results to listener: " + e.getMessage(), e);
         }
       }
-    }
-    try {
-      synchronized (tables) {
-        Iterator<WeakReference<SearchTable>> it = tables.iterator();
-        while (it.hasNext()) {
-          WeakReference<SearchTable> t = it.next();
-          if (Ref.alive(t)) {
-            t.get().add(results);
-          } else {
-            it.remove();
-          }
-        }
-      }
-    } catch (Throwable e) {
-      LOG.warn("Error sending results to search tables: " + e.getMessage(), e);
     }
   }
 

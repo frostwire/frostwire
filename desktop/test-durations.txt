@@ -452,7 +452,6 @@
 0.01 com.frostwire.gui.bittorrent.CreateTorrentDialogTrackersTest
 0.01 com.frostwire.i2p.EmbeddedI2pRunnerLiveTest
 0.01 com.frostwire.search.SizeParserCompatibilityTest
-0.01 com.frostwire.search.filter.SearchTableTest
 0.01 com.frostwire.search.relay.TorrentMetadataRequestTest
 0.01 com.frostwire.search.relay.icebridge.IceBridgeServerParseArgsTest
 0.01 com.frostwire.search.relay.icebridge.udp.RudpAuthTest
@@ -477,7 +476,6 @@
 0.01 com.frostwire.gui.theme.IconRepainterCacheTest
 0.01 com.frostwire.mcp.desktop.adapters.TransferFilesBoundTest
 0.01 com.frostwire.mp3.ID3v2FrameLengthTest
-0.01 com.frostwire.search.filter.SourceFilterTest
 0.01 com.frostwire.search.relay.SharedTorrentIndexerTest
 0.01 com.frostwire.tests.BasicDataLineModelSortLockTest
 0.01 com.frostwire.tests.TipOfTheDayTest
