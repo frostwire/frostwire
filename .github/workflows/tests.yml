@@ -20,6 +20,9 @@ on:
           - search
           - mp4
 
+permissions:
+  contents: read
+
 jobs:
   # The test classes run in five slices on five runners (-PtestShard=i/n in desktop/build.gradle,
   # balanced by desktop/test-durations.txt); each slice uploads its JaCoCo execution data and the

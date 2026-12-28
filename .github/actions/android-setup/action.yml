@@ -23,7 +23,7 @@ runs:
       uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
     - name: Setup Android SDK
-      uses: android-actions/setup-android@v4
+      uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
       with:
         # The action's default 'packages' still requests the removed 'tools'
         # package, which makes `sdkmanager tools` fail with exit code 1.

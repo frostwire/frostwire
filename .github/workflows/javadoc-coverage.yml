@@ -13,6 +13,9 @@ on:
             '*/doc-coverage-baseline.txt', 'tools/doc-coverage/**', '.github/workflows/javadoc-coverage.yml']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   javadoc-coverage:
     runs-on: ubuntu-24.04

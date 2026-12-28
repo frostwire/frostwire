@@ -9,6 +9,9 @@ on:
       - master
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   # Three jobs side by side instead of one after the other (compile, lint, tests, R8 took 10 minutes in a row).
   test:
