@@ -5,6 +5,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites
   - fix:Another app installed on the phone can no longer make FrostWire hand one of its private files, or another file of its choice, to a different app
   - fix:Videos, pictures and documents on a memory card open from the app's library, instead of saying that the file can't be opened
+  - fix:A download started just as the app opens can no longer be missing from the list
   - fix:Music player: when the phone's storage is full, the app no longer crashes because the play queue can't be saved, while playing or when you close the player. The music plays on, and the queue is saved with the next change once there is room (#1754)
   - fix:Updating from a version from before April 2026 while the phone's storage is full no longer loses your settings or crashes the app at startup. FrostWire uses them right away and saves them at a later start, when there is room (#1757)
   - fix:A broken or hostile website can no longer fill the memory of the app with an endless or highly compressed reply to a search
