@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.frostwire.bittorrent.LocalEngine.Events;
 import com.frostwire.jlibtorrent.TorrentInfo;
@@ -137,9 +137,9 @@ class BTEngineFailureTest {
   void aSaveFolderWithoutWriteAccessAddsNothing() throws Exception {
     local = LocalEngine.start(dir);
     File readOnly = Files.createDirectories(dir.resolve("read-only")).toFile();
-    assertTrue(readOnly.setWritable(false));
+    boolean refused = readOnly.setWritable(false); // Windows can't do this to a folder.
     try {
-      assumeFalse(readOnly.canWrite(), "running with rights to write anywhere");
+      assumeTrue(refused && !readOnly.canWrite(), "this system or user can write anywhere");
       TorrentInfo lost = album("lost");
       TorrentInfo kept = album("kept");
 

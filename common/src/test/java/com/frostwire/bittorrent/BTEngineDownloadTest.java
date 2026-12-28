@@ -27,6 +27,7 @@ import com.frostwire.jlibtorrent.swig.torrent_flags_t;
 import com.frostwire.search.torrent.TorrentCrawledSearchResult;
 import com.frostwire.transfers.TransferItem;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -116,12 +117,17 @@ class BTEngineDownloadTest {
 
   @Test
   void aSearchResultsTorrentIsSavedUnderAFileNameEveryFileSystemAccepts() throws Exception {
-    TorrentInfo ti = album("live [2024] a|b");
+    // Windows can't have a folder with a | on the disk, but a torrent can name one.
+    byte[] legal = album("live [2024] a-b").bencode();
+    String renamed =
+        new String(legal, StandardCharsets.ISO_8859_1)
+            .replace("live [2024] a-b", "live [2024] a|b");
+    TorrentInfo ti = TorrentInfo.bdecode(renamed.getBytes(StandardCharsets.ISO_8859_1));
     Files.delete(local.ctx.torrentsDir.toPath()); // made again when needed
 
     local.engine.download(ti, dir.resolve("save").toFile(), null, null, true);
 
-    Events.next(local.events.added, "live [2024] a|b");
+    Events.next(local.events.added, ti.name()); // libtorrent itself replaces the | on Windows
     File saved = new File(local.ctx.torrentsDir, "live _2024_ a_b.torrent");
     assertTrue(saved.isFile(), "the torrent was saved to the torrents folder");
     assertEquals(ti.infoHashV1(), new TorrentInfo(saved).infoHashV1());

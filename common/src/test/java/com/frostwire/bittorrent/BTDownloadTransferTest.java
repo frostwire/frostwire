@@ -28,7 +28,10 @@ import com.frostwire.jlibtorrent.swig.create_flags_t;
 import com.frostwire.jlibtorrent.swig.entry;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.transfers.TransferState;
+import com.frostwire.util.OSUtils;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -112,9 +115,13 @@ class BTDownloadTransferTest {
       assertEquals(100, item.getProgress());
       assertEquals(item.getSize(), item.getDownloaded());
       assertEquals(item.getSize(), item.getSequentialDownloaded());
-      assertArrayEquals(
-          Files.readAllBytes(dir.resolve("seed/song").resolve(item.getName())),
-          Files.readAllBytes(item.getFile().toPath()));
+      Path original = dir.resolve("seed/song").resolve(item.getName());
+      Path copy = item.getFile().toPath();
+      if (OSUtils.isWindows()) {
+        // libtorrent says "finished" before its last write, which can be seen there.
+        await(() -> sameContent(original, copy), item.getName() + " is on the disk");
+      }
+      assertArrayEquals(Files.readAllBytes(original), Files.readAllBytes(copy));
     }
     String hash = ti.infoHashV1().toHex();
     await(() -> saveDir.equals(local.engine.readSavePath(hash)), "the resume data has the folder");
@@ -350,6 +357,14 @@ class BTDownloadTransferTest {
   private void awaitResume(TorrentInfo ti) {
     String hash = ti.infoHashV1().toHex();
     await(() -> local.engine.resumeDataFile(hash).isFile(), "the resume data of " + ti.name());
+  }
+
+  private static boolean sameContent(Path a, Path b) {
+    try {
+      return Files.exists(b) && Files.mismatch(a, b) == -1;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private TorrentInfo album(String name) throws Exception {
