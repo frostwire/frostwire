@@ -15,7 +15,6 @@ import com.frostwire.search.relay.icebridge.IceBridgeServer;
 import com.frostwire.search.relay.icebridge.MeshProtocolId;
 import java.io.File;
 import java.net.DatagramSocket;
-import java.net.ServerSocket;
 import java.net.SocketException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -124,17 +123,13 @@ class AutomaticRudpBindingTest {
   }
 
   private IceBridgeServer server(String name) throws Exception {
-    int controlPort;
-    try (ServerSocket socket = new ServerSocket(0)) {
-      controlPort = socket.getLocalPort();
-    }
     IceBridgeServer server =
         new IceBridgeServer(
             IceBridgeConfig.newBuilder()
                 .host("127.0.0.1")
                 .rudpPort(0)
                 .relayPort(0)
-                .controlHttpPort(controlPort)
+                .controlHttpPort(0)
                 .dhtEnabled(false)
                 .identityFile(identity(name))
                 .build());
