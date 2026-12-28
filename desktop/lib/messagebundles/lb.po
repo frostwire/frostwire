@@ -7185,3 +7185,8 @@ msgstr "Konnt net bei Ären IPFS-Knuet derbäigesat ginn. Kuckt, ob e leeft, a s
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "De Proxy gëtt nëmme fir Torrente benotzt. Sichen, Videolinken an aner Downloads aus dem Web verbanne sech ouni en."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "FrostWire huet {0} gelooss, wéi et ass. Kuckt, ob Feeler oder Kommentaren am Fichier sinn an ob FrostWire e liesen an ännere däerf."

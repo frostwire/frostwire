@@ -7377,3 +7377,8 @@ msgstr "Dodavanje u vaš IPFS čvor nije uspelo. Proverite da li radi i njegovu 
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "Proksi se koristi samo za torente. Pretrage, video veze i druga preuzimanja sa veba povezuju se bez njega."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "FrostWire je ostavio {0} kakav jeste. Proverite da li u datoteci ima grešaka ili komentara i da li FrostWire sme da je čita i menja."

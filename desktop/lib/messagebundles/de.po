@@ -7793,3 +7793,8 @@ msgstr "Hinzufügen zu Ihrem IPFS-Knoten fehlgeschlagen. Prüfen Sie, ob er läu
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "Der Proxy wird nur für Torrents verwendet. Suchen, Video-Links und andere Downloads aus dem Web verbinden sich ohne ihn."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "FrostWire hat {0} unverändert gelassen. Prüfen Sie, ob die Datei Fehler oder Kommentare enthält und ob FrostWire sie lesen und ändern darf."

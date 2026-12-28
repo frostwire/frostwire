@@ -7237,3 +7237,8 @@ msgstr "Kon nie by jou IPFS-node voeg nie. Kyk of dit loop en gaan sy adres na i
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "Die proxy word slegs vir torrents gebruik. Soektogte, videoskakels en ander aflaaie vanaf die web verbind daarsonder."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "FrostWire het {0} gelaat soos dit is. Kyk of daar foute of opmerkings in die lêer is, en of FrostWire dit mag lees en verander."

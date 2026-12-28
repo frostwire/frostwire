@@ -7584,3 +7584,8 @@ msgstr "تعذّرت الإضافة إلى عقدة IPFS الخاصة بك. تأ
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "يُستخدم الوكيل للتورنت فقط. أما عمليات البحث وروابط الفيديو والتنزيلات الأخرى من الويب فتتصل من دونه."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "ترك FrostWire الملف {0} كما هو. تحقق من عدم وجود أخطاء أو تعليقات في الملف، ومن أن FrostWire مسموح له بقراءته وتغييره."

@@ -7475,3 +7475,8 @@ msgstr "Nem sikerült hozzáadni az IPFS-csomópontjához. Ellenőrizze, hogy fu
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "A proxyt csak a torrentek használják. A keresések, a videóhivatkozások és az egyéb webes letöltések nélküle csatlakoznak."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "A FrostWire változatlanul hagyta ezt: {0}. Ellenőrizze, hogy nincs-e hiba vagy megjegyzés a fájlban, és hogy a FrostWire olvashatja és módosíthatja-e."

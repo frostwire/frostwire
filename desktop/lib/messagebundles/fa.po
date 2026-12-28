@@ -7068,3 +7068,8 @@ msgstr "افزودن به گره IPFS شما ممکن نشد. بررسی کنی�
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "پراکسی فقط برای تورنت‌ها استفاده می‌شود. جستجوها، پیوندهای ویدیو و دیگر دانلودها از وب بدون آن متصل می‌شوند."
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "FrostWire فایل {0} را همان‌طور که بود نگه داشت. بررسی کنید که فایل خطا یا توضیح نداشته باشد و FrostWire اجازهٔ خواندن و تغییر آن را داشته باشد."

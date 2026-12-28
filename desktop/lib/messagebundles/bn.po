@@ -7601,3 +7601,8 @@ msgstr "আপনার IPFS নোডে যোগ করা যায়নি
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "প্রক্সি শুধু টরেন্টের জন্য ব্যবহৃত হয়। অনুসন্ধান, ভিডিও লিঙ্ক এবং ওয়েব থেকে অন্যান্য ডাউনলোড প্রক্সি ছাড়াই সংযোগ করে।"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "FrostWire {0} যেমন ছিল তেমনই রেখেছে। ফাইলে কোনো ভুল বা মন্তব্য আছে কি না এবং FrostWire-এর এটি পড়ার ও পরিবর্তন করার অনুমতি আছে কি না দেখুন।"

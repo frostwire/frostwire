@@ -7485,3 +7485,8 @@ msgstr "無法加入您的 IPFS 節點。請檢查它是否正在執行，以及
 #: src/main/java/com/limegroup/gnutella/gui/options/panes/ProxyPaneItem.java
 msgid "The proxy is used for torrents only. Searches, video links and other downloads from the web connect without it."
 msgstr "代理伺服器僅用於 torrent。搜尋、影片連結和其他網頁下載均不經代理伺服器直接連線。"
+
+#: src/main/java/com/limegroup/gnutella/gui/options/panes/MCPSettingsPaneItem.java
+#, java-format
+msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
+msgstr "FrostWire 沒有更改 {0}。請檢查檔案中是否有錯誤或註解，以及 FrostWire 是否獲准讀取和更改該檔案。"
