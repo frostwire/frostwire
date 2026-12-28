@@ -456,7 +456,6 @@ object ConfigurationRepository {
         m[Constants.PREF_KEY_SEARCH_MAX_TORRENT_FILES_TO_INDEX] = 100
         m[Constants.PREF_KEY_SEARCH_FULLTEXT_SEARCH_RESULTS_LIMIT] = 256
 
-        m[Constants.PREF_KEY_SEARCH_USE_ZOOQLE] = true
         m[Constants.PREF_KEY_SEARCH_USE_SOUNDCLOUD] = true
         m[Constants.PREF_KEY_SEARCH_USE_ARCHIVEORG] = true
         m[Constants.PREF_KEY_SEARCH_USE_FROSTCLICK] = true
@@ -470,8 +469,6 @@ object ConfigurationRepository {
         m[Constants.PREF_KEY_SEARCH_USE_TORRENTDOWNLOAD] = true
         m[Constants.PREF_KEY_SEARCH_USE_YTS] = true
         m[Constants.PREF_KEY_SEARCH_USE_LINUXTRACKER] = true
-        m[Constants.PREF_KEY_SEARCH_USE_BTDIGG] = true
-        m[Constants.PREF_KEY_SEARCH_USE_TORRENTDOWNLOADS] = true
         // Local is a diagnostic: same LocalIndex path as inbound IceBridge answers.
         // Off by default so normal search is web + Distributed only.
         m[Constants.PREF_KEY_SEARCH_USE_LOCAL] = false

@@ -77,7 +77,6 @@
     <string name="torrent_fetcher_download_status_canceled">キャンセルしました</string>
     <string name="media_player_failed">メディアプレイヤーに失敗しました</string>
     <string name="use_tpb">ThePirateBay.orgを使用する</string>
-    <string name="use_zooqle">Zooqle.comを使用する</string>
     <string name="use_yify">Yifyを使用する</string>
     <string name="ringtone_not_set">呼び出し音は設定されていません</string>
     <string name="search">検索</string>
@@ -250,7 +249,6 @@
     <string name="free_trial_uppercase">無料トライアル</string>
     <string name="selected">選択された</string>
     <string name="bittorrent_off">BitTorrentをオフにする</string>
-    <string name="use_torrentdownloads">TorrentDownloadsを使用する</string>
     <string name="the_file_could_not_be_seeded_bittorrent_will_remain_disconnected">ファイルをシードできませんでした。 BitTorrentは切断されたままです。</string>
     <string name="cheaper_than_parking">駐車場よりも安い</string>
     <string name="dummy_price">$ 99.99</string>
@@ -608,7 +606,6 @@
     <string name="information">情報</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">YouTube ダウンロードはサポートされていませんGoogle Play ルールによる FrostWire Basic 作成。\n\nFrostWire Plus の無料コピーについては、公式 Web サイト frostwire.com にアクセスしてください。</string>
-    <string name="use_btdigg">BTDigg</string>
     <string name="use_yt">を使用 YT</string>
     <string name="error_cannot_open_downloads_folder">を使用 ダウンロードを表示するアプリが見つかりません。 FrostWire に権限があり、ファイル エクスプローラーがインストールされていることを確認してください。</string>
     <string name="_30_minutes">30 分</string>

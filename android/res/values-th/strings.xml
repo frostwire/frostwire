@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">แม็กซ์ความเร็วในการดาวน์โหลด</string>
     <string name="torrent_max_peers">ทำเนียบแม็กซ์</string>
     <string name="request_again">ขออีกครั้ง</string>
-    <string name="use_zooqle">ใช้ Zooqle.comg</string>
     <string name="clear_search_cache">แคชล้างการค้นหา</string>
     <string name="drawer_close">ปิดลิ้นชักการนำทาง</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire เป็นเบราว์เซอร์ของไฟล์และดาวน์โหลดแอพพลิเคจึงต้องการที่จะสามารถเข้าถึงดิสก์ของคุณ\n\nโดยไม่ต้องสิทธิ์ของคุณ FrostWire ไม่สามารถทำงานได้\n\nต้องการที่จะลองอีกครั้งหรือไม่</string>
@@ -63,7 +62,6 @@
     <string name="send_feedback">ส่งความคิดเห็น</string>
     <string name="torrent_max_total_connections">การเชื่อมต่อสูงสุดรวม</string>
     <string name="activity_preferences_name">การตั้งค่า</string>
-    <string name="use_torrentdownloads">ใช้ TorrentDownloads</string>
     <string name="downloads">ดาวน์โหลด</string>
     <string name="saving_to_internal_memory">บันทึกลงหน่วยความจำภายใน</string>
     <string name="choose_email_app">เลือกโปรแกรมอีเมล…</string>
@@ -607,7 +605,6 @@
     <string name="information">ข้อมูล</string>
     <string name="ok">ตกลง ไม่รองรับการดาวน์โหลด</string>
     <string name="yt_not_supported_on_basic">YouTube FrostWire พื้นฐานตามกฎของ Google Play\n\nหากต้องการสำเนา FrostWire Plus ฟรี โปรดไปที่เว็บไซต์อย่างเป็นทางการของเรา frostwire.com</string>
-    <string name="use_btdigg">ใช้ BTDigg</string>
     <string name="use_yt">ใช้ YT</string>
     <string name="error_cannot_open_downloads_folder">ไม่พบแอปเพื่อดูการดาวน์โหลด ตรวจสอบให้แน่ใจว่า FrostWire มีสิทธิ์และติดตั้ง File Explorer แล้ว</string>
     <string name="_30_minutes">30 นาที</string>

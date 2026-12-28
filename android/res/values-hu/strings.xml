@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">Max letöltési sebesség</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Kérése újra</string>
-    <string name="use_zooqle">Használja Zooqle.com</string>
     <string name="clear_search_cache">Tiszta keresési gyorsítótár</string>
     <string name="drawer_close">Navigációs fiók bezárása</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire egy fájl böngésző és letöltő alkalmazás, ezért képesnek kell lennie, hogy hozzáférjen a lemezre.\n\nAnélkül, hogy a jogosultságok FrostWire nem tud dolgozni.\n\nMegpróbálod újra?</string>
@@ -63,7 +62,6 @@
     <string name="send_feedback">Visszajelzés küldése</string>
     <string name="torrent_max_total_connections">Maximális teljes kapcsolatok</string>
     <string name="activity_preferences_name">Beállítások</string>
-    <string name="use_torrentdownloads">Használja TorrentDownloads</string>
     <string name="downloads">Letöltések</string>
     <string name="saving_to_internal_memory">Mentése a belső memóriába</string>
     <string name="choose_email_app">Válasszon egy e-mail alkalmazás…</string>
@@ -607,7 +605,6 @@
     <string name="information">Információ</string>
     <string name="ok">RENDBEN</string>
     <string name="yt_not_supported_on_basic">A YouTube letöltését a FrostWire Basic nem támogatja a Google Play szabályai miatt.\n\nA FrostWire Plus ingyenes példányáért látogasson el hivatalos weboldalunkra, a frostwire.com oldalra.</string>
-    <string name="use_btdigg">BTDigg</string>
     <string name="use_yt">használata YT</string>
     <string name="error_cannot_open_downloads_folder">használata Nem található alkalmazás a letöltések megtekintéséhez. Győződjön meg arról, hogy a FrostWire rendelkezik engedélyekkel, és telepítve van a File Explorer.</string>
     <string name="_30_minutes">30 perc</string>

@@ -39,11 +39,6 @@
         android:title="@string/use_archiveorg"
         android:defaultValue="true" />
     <CheckBoxPreference
-            android:key="frostwire.prefs.search.use_bt_digg"
-            android:layout="@layout/view_preference_search_engine"
-            android:title="@string/use_btdigg"
-            android:defaultValue="true" />
-    <CheckBoxPreference
         android:key="frostwire.prefs.search.use_torrentscsv"
         android:layout="@layout/view_preference_search_engine"
         android:title="@string/use_torrentscsv"
@@ -62,11 +57,6 @@
         android:key="frostwire.prefs.search.use_tpb"
         android:layout="@layout/view_preference_search_engine"
         android:title="@string/use_tpb"
-        android:defaultValue="true" />
-    <CheckBoxPreference
-        android:key="frostwire.prefs.search.use_torrentdownloads"
-        android:layout="@layout/view_preference_search_engine"
-        android:title="@string/use_torrentdownloads"
         android:defaultValue="true" />
     <CheckBoxPreference
         android:key="frostwire.prefs.search.use_torrentz2"

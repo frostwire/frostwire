@@ -77,7 +77,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Pobieranie Torrenta</string>
     <string name="torrent_fetcher_download_status_canceled">Anulowano</string>
     <string name="media_player_failed">Odtwarzacz multimedialny nie działa</string>
-    <string name="use_zooqle">Używaj Zooqle.com</string>
     <string name="use_tpb">Używaj ThePirateBay.org</string>
     <string name="search">Szukaj</string>
     <string name="transfers">Transfery</string>
@@ -154,7 +153,6 @@
     <string name="drawer_close">Zamknij menu nawigacji</string>
     <string name="add_transfer_label">Wklej magnet lub URL torrentu</string>
     <string name="drawer_open">Otwórz menu nawigacji</string>
-    <string name="use_torrentdownloads">Używaj TorrentDownloads</string>
     <string name="use_torrentz2">Używaj Torrentz2</string>
     <string name="transfer_status_demuxing">Demuxing</string>
     <string name="please_check_connection_status_before_resuming_download">Proszę sprawdź status swojego połączenia internetowego zanim wznowisz pobieranie.</string>
@@ -610,7 +608,6 @@
     <string name="information">Informacje</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">Pobieranie YouTube nie jest obsługiwane przez FrostWire Basic ze względu na zasady Google Play.\n\nAby uzyskać bezpłatną kopię FrostWire Plus, przejdź na naszą oficjalną stronę internetową icewire.com</string>
-    <string name="use_btdigg">Użyj BTDigg</string>
     <string name="use_yt">Użyj YT</string>
     <string name="error_cannot_open_downloads_folder">Nie znaleziono aplikacji do przeglądania pobranych plików. Upewnij się, że FrostWire ma uprawnienia i jest zainstalowany Eksplorator plików.</string>
     <string name="_30_minutes">30 minut</string>

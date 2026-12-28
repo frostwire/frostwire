@@ -76,7 +76,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">下载种子</string>
     <string name="torrent_fetcher_download_status_canceled">取消</string>
     <string name="media_player_failed">播放器失败</string>
-    <string name="use_zooqle">使用 Zooqle.com</string>
     <string name="use_tpb">使用 ThePirateBay.org</string>
     <string name="search">搜索</string>
     <string name="transfers">传输</string>
@@ -141,7 +140,6 @@
     <string name="saving_to_internal_memory_description">您也有一张 SD 卡（%1$s 可用）</string>
     <string name="add_transfer_label">贴上 Magnet（磁力）鏈接或 Torrent 鏈接</string>
     <string name="drawer_open">打开导航栏</string>
-    <string name="use_torrentdownloads">使用 TorrentDownloads</string>
     <string name="transfer_status_demuxing">多路分配中</string>
     <string name="app_shutdown_dlg_message">您确定要关闭所有传输和后台服务吗？</string>
     <string name="saving_to_internal_memory">储存到内存中</string>
@@ -607,7 +605,6 @@
     <string name="open_file_explorer">打开文件资源管理器</string>
     <string name="comma">、</string>
     <string name="permission_denied">权限被拒绝</string>
-    <string name="use_btdigg">使用 BTDigg</string>
     <string name="use_yt">使用 YT</string>
     <string name="error_cannot_open_downloads_folder">否找到应用程序以查看下载。确保 FrostWire 具有权限并且安装了文件资源管理器</string>
     <string name="_30_minutes">30 分钟</string>

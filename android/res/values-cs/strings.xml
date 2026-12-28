@@ -76,7 +76,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Stahování Torrent</string>
     <string name="torrent_fetcher_download_status_canceled">Zrušený</string>
     <string name="media_player_failed">Multimediální přehrávač selhal</string>
-    <string name="use_zooqle">Použít Zooqle.com</string>
     <string name="use_tpb">Použít ThePirateBay.se</string>
     <string name="search">Vyhledávání</string>
     <string name="transfers">Transfery</string>
@@ -158,7 +157,6 @@
     <string name="wifi_seeding_has_been_turned_off">Ne Wifi k dispozici, Setí byla vypnuta</string>
     <string name="app_shutdown_dlg_message">To bude vypnut všechny převody a služby na pozadí. Jsi si jistá?</string>
     <string name="send_feedback">Poslat zpětnou vazbu</string>
-    <string name="use_torrentdownloads">Použít TorrentDownloads</string>
     <string name="saving_to_internal_memory">Ukládání do interní paměti</string>
     <string name="choose_email_app">Vyberte e-mailovou aplikaci…</string>
     <string name="my_filetype">Můj %s</string>
@@ -607,7 +605,6 @@
     <string name="information">Informace</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">Stahování YouTube není podporováno FrostWire Basic kvůli pravidlům Google Play.\n\nBezplatnou kopii FrostWire Plus najdete na naší oficiální webové stránce frostwire.com</string>
-    <string name="use_btdigg">Použít BTDigg</string>
     <string name="use_yt">Použít YT</string>
     <string name="error_cannot_open_downloads_folder">Nebyla nalezena žádná aplikace pro zobrazení stažených souborů. Ujistěte se, že FrostWire má oprávnění a že je nainstalován Průzkumník souborů</string>
     <string name="_30_minutes">30 minut</string>

@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">Максімальная хуткасць запампоўкі</string>
     <string name="torrent_max_peers">Максімум аднагодкі</string>
     <string name="request_again">Перапытваць.</string>
-    <string name="use_zooqle">Выкарыстоўвайце Zooqle.com</string>
     <string name="clear_search_cache">Ачысціць кэш пошуку</string>
     <string name="drawer_close">Зачыніць панэль навігацыі</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire з\'яўляецца файлавы браўзэр і дадатак-загрузнік, таму ён павінен быць у стане атрымаць доступ да дыска.\n\nБез вашых дазволаў FrostWire не можа працаваць.\n\nХочаце паспрабаваць яшчэ раз?</string>
@@ -63,7 +62,6 @@
     <string name="send_feedback">Адправіць водгук</string>
     <string name="torrent_max_total_connections">Максімальныя агульныя злучэння</string>
     <string name="activity_preferences_name">Налады</string>
-    <string name="use_torrentdownloads">Выкарыстоўвайце TorrentDownloads</string>
     <string name="downloads">Спампоўкі</string>
     <string name="saving_to_internal_memory">Захаванне ва ўнутраную памяць</string>
     <string name="choose_email_app">Выберыце Email App…</string>
@@ -607,7 +605,6 @@
     <string name="information">Інфармацыя</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">Спампоўкі YouTube не падтрымліваюцца FrostWire Basic з-за правілаў Google Play.\n\nКаб атрымаць бясплатную копію FrostWire Plus, перайдзіце на наш афіцыйны сайт frostwire.com</string>
-    <string name="use_btdigg">Выкарыстоўвайце BTDigg</string>
     <string name="use_yt">Выкарыстоўвайце YT</string>
     <string name="error_cannot_open_downloads_folder">Не знойдзена праграма для прагляду загрузак. Пераканайцеся, што FrostWire мае дазволы і ўсталяваны Правадыр файлаў</string>
     <string name="_30_minutes">30 хвілін</string>

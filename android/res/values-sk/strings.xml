@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">Maximálna rýchlosť sťahovania</string>
     <string name="torrent_max_peers">Maximálna rovesníkmi</string>
     <string name="request_again">Požiadať znovu</string>
-    <string name="use_zooqle">Použiť Zooqle.com</string>
     <string name="clear_search_cache">Vymazať cache vyhľadávania</string>
     <string name="drawer_close">Zavrieť navigačný panel</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire je prehliadač súborov a downloader app, a preto musí byť schopný získať prístup k disku.\n\nBez toho aby svoje oprávnenia FrostWire nemôže fungovať.\n\nChcete to skúsiť znova?</string>
@@ -63,7 +62,6 @@
     <string name="send_feedback">Poslať spätnú väzbu</string>
     <string name="torrent_max_total_connections">Maximálna celková Pripojenie</string>
     <string name="activity_preferences_name">Nastavenie</string>
-    <string name="use_torrentdownloads">Použiť TorrentDownloads</string>
     <string name="downloads">K stiahnutiu</string>
     <string name="saving_to_internal_memory">Ukladanie do internej pamäte</string>
     <string name="choose_email_app">Vyberte e-mailovú aplikáciu…</string>
@@ -607,7 +605,6 @@
     <string name="information">Informácie</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">Sťahovanie YouTube nie je podporované FrostWire Basic kvôli pravidlám Google Play.\n\nBezplatnú kópiu FrostWire Plus nájdete na našej oficiálnej webovej stránke frostwire.com</string>
-    <string name="use_btdigg">Použiť BTDigg</string>
     <string name="use_yt">Použiť YT</string>
     <string name="error_cannot_open_downloads_folder">Nebola nájdená žiadna aplikácia na zobrazenie stiahnutých súborov. Uistite sa, že FrostWire má povolenia a že je nainštalovaný Prieskumník súborov</string>
     <string name="_30_minutes">30 minút</string>

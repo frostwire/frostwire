@@ -77,7 +77,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">टॉरेंट डाउनलोड हो रहा है</string>
     <string name="torrent_fetcher_download_status_canceled">रद्द</string>
     <string name="media_player_failed">मीडिया प्लेयर विफल</string>
-    <string name="use_zooqle">Zooqle.com का प्रयोग करें</string>
     <string name="use_tpb">ThePirateBay.org का प्रयोग करें</string>
     <string name="search">खोज</string>
     <string name="transfers">स्थानांतरण</string>
@@ -154,7 +153,6 @@
     <string name="storage_preference_title">चयन संग्रहण स्थान</string>
     <string name="app_shutdown_dlg_message">यह सभी स्थानान्तरण और पृष्ठभूमि सेवाओं को बंद कर दिया जाएगा। क्या आपको यकीन है?</string>
     <string name="send_feedback">प्रतिक्रिया भेजें</string>
-    <string name="use_torrentdownloads">उपयोग TorrentDownloads</string>
     <string name="saving_to_internal_memory">आंतरिक स्मृति के लिए सेविंग</string>
     <string name="choose_email_app">एक ईमेल अनुप्रयोग चुनें…</string>
     <string name="my_filetype">मेरे %s</string>
@@ -607,7 +605,6 @@
     <string name="open_file_explorer">फ़ाइल एक्सप्लोरर खोलें</string>
     <string name="comma">,</string>
     <string name="permission_denied">अनुमति अस्वीकृत</string>
-    <string name="use_btdigg">BTDigg का उपयोग करें</string>
     <string name="use_yt">YT का उपयोग करें</string>
     <string name="error_cannot_open_downloads_folder">डाउनलोड देखने के लिए कोई ऐप नहीं मिला। सुनिश्चित करें कि FrostWire के पास अनुमतियाँ हैं और एक फ़ाइल एक्सप्लोरर स्थापित है</string>
     <string name="_30_minutes">30 मिनट</string>

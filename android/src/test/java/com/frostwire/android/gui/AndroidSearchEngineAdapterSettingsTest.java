@@ -20,7 +20,6 @@ import static org.mockito.Mockito.when;
 import android.app.Application;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.ConfigurationRepository;
-import com.frostwire.android.core.Constants;
 import com.frostwire.search.engines.SearchEngineID;
 import com.frostwire.search.engines.TellurideSearchFactory;
 import java.io.File;
@@ -28,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.Test;
@@ -113,8 +114,25 @@ public class AndroidSearchEngineAdapterSettingsTest {
       assertTrue(key + " is not in the settings screen", checkBox.find());
       assertTrue(key, checkBox.group(1).contains("android:defaultValue=\"true\""));
     }
-    // TorrentDownload is not the old, removed TorrentDownloads site: it gets its own switch.
-    assertFalse(keys.containsValue(Constants.PREF_KEY_SEARCH_USE_TORRENTDOWNLOADS));
+  }
+
+  @Test
+  public void theSettingsScreenHasOneSwitchForEachEngine() throws Exception {
+    Set<String> expected = new TreeSet<>();
+    for (SearchEngineID id : SearchEngineID.values()) {
+      if (id != SearchEngineID.TELLURIDE_ID) {
+        expected.add(AndroidSearchEngineAdapter.preferenceKey(id));
+      }
+    }
+    Set<String> switches = new TreeSet<>();
+    Matcher key =
+        Pattern.compile("android:key=\"([^\"]+)\"")
+            .matcher(readProjectFile("res/xml/settings_search_engines.xml"));
+    while (key.find()) {
+      switches.add(key.group(1));
+    }
+    assertTrue(switches.remove("frostwire.prefs.search.preference_category.select_all"));
+    assertEquals(expected, switches);
   }
 
   private static String readProjectFile(String relativePath) throws Exception {

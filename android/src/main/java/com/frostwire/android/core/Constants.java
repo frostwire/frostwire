@@ -315,12 +315,6 @@ public final class Constants {
       "frostwire.prefs.search.fulltext_search_results_limit";
 
   /**
-   * Boolean preference, default true, for the Zooqle search engine. Only the default is defined; no
-   * other reader exists in the Android sources.
-   */
-  public static final String PREF_KEY_SEARCH_USE_ZOOQLE = "frostwire.prefs.search.use_zooqle";
-
-  /**
    * Boolean preference, default true: whether the SoundCloud search engine is enabled. Read by
    * {@code AndroidSearchEngineAdapter}.
    */
@@ -415,8 +409,8 @@ public final class Constants {
 
   /**
    * Boolean preference, default true: whether the TorrentDownload search engine is enabled. Read by
-   * {@code AndroidSearchEngineAdapter}. Not the same site as the removed TorrentDownloads engine of
-   * {@link #PREF_KEY_SEARCH_USE_TORRENTDOWNLOADS}.
+   * {@code AndroidSearchEngineAdapter}. Phones may still hold {@code
+   * frostwire.prefs.search.use_torrentdownloads}, of another engine that no longer exists.
    */
   public static final String PREF_KEY_SEARCH_USE_TORRENTDOWNLOAD =
       "frostwire.prefs.search.use_torrentdownload";
@@ -433,16 +427,6 @@ public final class Constants {
    */
   public static final String PREF_KEY_SEARCH_USE_LINUXTRACKER =
       "frostwire.prefs.search.use_linuxtracker";
-
-  /** Preference key must match settings_search_engines.xml (use_bt_digg). */
-  public static final String PREF_KEY_SEARCH_USE_BTDIGG = "frostwire.prefs.search.use_bt_digg";
-
-  /**
-   * Boolean preference, default true, for the TorrentDownloads search engine. Only the default is
-   * defined; no other reader exists in the Android sources.
-   */
-  public static final String PREF_KEY_SEARCH_USE_TORRENTDOWNLOADS =
-      "frostwire.prefs.search.use_torrentdownloads";
 
   /**
    * Boolean preference, default false: whether the local-network search engine is enabled. Read by

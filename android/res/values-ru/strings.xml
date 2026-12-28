@@ -118,7 +118,6 @@
     <string name="information">Информация</string>
     <string name="ok">ОК</string>
     <string name="yt_not_supported_on_basic">Загрузки с YouTube не поддерживаются в FrostWire Basic из-за правил Google Play.\n\nЧтобы получить бесплатную копию FrostWire Plus, перейдите на наш официальный сайт frostwire.com</string>
-    <string name="use_btdigg">Использовать BTDigg</string>
     <string name="use_yt">Использовать YT</string>
     <string name="error_cannot_open_downloads_folder">Приложение для просмотра загрузок не найдено. Убедитесь, что у FrostWire есть разрешения и установлен Проводник</string>
     <string name="_30_minutes">30 минут</string>
@@ -180,7 +179,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Скачиваемый торрент</string>
     <string name="torrent_fetcher_download_status_canceled">Отменено</string>
     <string name="media_player_failed">Не удалось запустить медиаплеер</string>
-    <string name="use_zooqle">Использовать Zooqle.com</string>
     <string name="use_tpb">Использовать ThePirateBay.org</string>
     <string name="search">Поиск</string>
     <string name="transfers">Загрузки</string>
@@ -254,7 +252,6 @@
     <string name="clear_search_cache_summary">Очистить кэш поиска</string>
     <string name="no_results_feedback">Ничего не найдено.\n\nПроверьте интернет соединение или\nпопробуйте другие ключевые слова.</string>
     <string name="use_frostclick">Использовать FrostClick</string>
-    <string name="use_torrentdownloads">Использовать TorrentDownloads</string>
     <string name="transfer_status_demuxing">Демультиплексирование</string>
     <string name="you_need_a_bitcoin_wallet_app">На вашем устройстве должен быть Bitcoin кошелёк, чтобы отправить BTC для пожертвования.</string>
     <string name="transfers_select_all">все</string>

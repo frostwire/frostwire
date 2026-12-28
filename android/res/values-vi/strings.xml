@@ -77,7 +77,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Đang tải về Torrent</string>
     <string name="torrent_fetcher_download_status_canceled">Hủy</string>
     <string name="media_player_failed">Nghe nhạc thất bại</string>
-    <string name="use_zooqle">Chọn Zooqle.com</string>
     <string name="use_tpb">Chọn ThePirateBay.org</string>
     <string name="search">Tìm kiếm</string>
     <string name="transfers">Truyền tải</string>
@@ -159,7 +158,6 @@
     <string name="wifi_seeding_has_been_turned_off">Không có Wifi có sẵn, Gieo hạt đã được tắt</string>
     <string name="app_shutdown_dlg_message">Điều này sẽ tắt máy tất cả các chuyển và các dịch vụ nền. Bạn có chắc không?</string>
     <string name="send_feedback">Gửi phản hồi</string>
-    <string name="use_torrentdownloads">Chọn TorrentDownloads</string>
     <string name="saving_to_internal_memory">Tiết kiệm để Bộ nhớ trong</string>
     <string name="choose_email_app">Chọn Email App…</string>
     <string name="my_filetype">%s của tôi</string>
@@ -607,7 +605,6 @@
     <string name="information">Thông tin</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">Tải xuống YouTube không được FrostWire Basic hỗ trợ do các quy tắc của Google Play.\n\nĐể có bản sao FrostWire Plus miễn phí, hãy truy cập trang web chính thức của chúng tôi Frostwire.com</string>
-    <string name="use_btdigg">Sử dụng BTDigg</string>
     <string name="use_yt">Sử dụng YT</string>
     <string name="error_cannot_open_downloads_folder">Không tìm thấy ứng dụng nào để xem các bản tải xuống. Đảm bảo FrostWire có quyền và cài đặt File Explorer</string>
     <string name="_30_minutes">30 phút</string>

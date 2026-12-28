@@ -76,7 +76,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">토렌트 다운로드</string>
     <string name="torrent_fetcher_download_status_canceled">취소됨</string>
     <string name="media_player_failed">미디어플레이어 실패</string>
-    <string name="use_zooqle">Zooqle.com사용</string>
     <string name="use_tpb">ThePirateBay.org사용</string>
     <string name="search">검색</string>
     <string name="transfers">트랜스퍼</string>
@@ -156,7 +155,6 @@
     <string name="wifi_seeding_has_been_turned_off">와이파이 없음, 시드는 꺼짐</string>
     <string name="app_shutdown_dlg_message">그러면 모든 전송 및 백그라운드 서비스가 종료됩니다. 확실합니까?</string>
     <string name="send_feedback">의견 보내기</string>
-    <string name="use_torrentdownloads">TorrentDownloads사용</string>
     <string name="saving_to_internal_memory">내부 메모리 저장</string>
     <string name="choose_email_app">이메일 앱 선택…</string>
     <string name="my_filetype">나의 %s</string>
@@ -607,7 +605,6 @@
     <string name="information">정보</string>
     <string name="ok">확인</string>
     <string name="yt_not_supported_on_basic">YouTube 다운로드는 Google Play 규칙으로 인해 FrostWire Basic에서 지원되지 않습니다.\n\nFrostWire Plus의 무료 사본을 받으려면 공식 웹사이트 Frostwire.com을 방문하세요.</string>
-    <string name="use_btdigg">BTDigg</string>
     <string name="use_yt">사용 YT</string>
     <string name="error_cannot_open_downloads_folder">사용 다운로드를 볼 수 있는 앱이 없습니다. FrostWire에 권한이 있고 파일 탐색기가 설치되어 있는지 확인하세요.</string>
     <string name="_30_minutes">30분</string>

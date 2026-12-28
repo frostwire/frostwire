@@ -92,7 +92,6 @@
     <string name="send_feedback">అభిప్రాయాన్ని పంపండి</string>
     <string name="torrent_max_total_connections">గరిష్ట మొత్తం కనెక్షన్లు</string>
     <string name="activity_preferences_name">సెట్టింగులు</string>
-    <string name="use_torrentdownloads">TorrentDownloads ఉపయోగించండి</string>
     <string name="downloads">డౌన్‌లోడ్‌లు</string>
     <string name="pieces">పీసెస్</string>
     <string name="saving_to_internal_memory">అంతర్గత మెమరీకు సేవ్ చేస్తోంది</string>
@@ -110,7 +109,6 @@
     <string name="android_will_erase_files_if_frostwire_is_uninstalled">ఫ్రోస్ట్వైర్ అన్ఇన్స్టాల్ చేయబడి ఉంటే Android డౌన్లోడ్ చేయబడిన ఫైళ్లను తుడిచివేస్తుంది.</string>
     <string name="search_preferences_one_engine_checked_always">అప్రమేయంగా, ఒక శోధన ఇంజిన్ ఎప్పుడైనా తనిఖీ చేయాలి</string>
     <string name="protected_connection">VPN రక్షిత</string>
-    <string name="use_zooqle">Zooqle.com ఉపయోగించండి</string>
     <string name="media_type_torrents">Torrents</string>
     <string name="use_tpb">TPB ఉపయోగించండి</string>
     <string name="cheaper_than_parking">పార్కింగ్ కంటే చీమ</string>
@@ -607,7 +605,6 @@
     <string name="information">సమాచారం</string>
     <string name="ok">సరే</string>
     <string name="yt_not_supported_on_basic">Google Play నియమాల కారణంగా YouTube డౌన్‌లోడ్‌లకు FrostWire బేసిక్ మద్దతు లేదు.\n\nFrostWire ప్లస్ యొక్క ఉచిత కాపీ కోసం మా అధికారిక వెబ్‌సైట్ frostwire.comకి వెళ్లండి</string>
-    <string name="use_btdigg">BTDiggని ఉపయోగించండి</string>
     <string name="use_yt">YTని ఉపయోగించండి</string>
     <string name="error_cannot_open_downloads_folder">డౌన్‌లోడ్‌లను వీక్షించడానికి యాప్ ఏదీ కనుగొనబడలేదు. FrostWireకి అనుమతులు ఉన్నాయని మరియు ఫైల్ ఎక్స్‌ప్లోరర్ ఇన్‌స్టాల్ చేయబడిందని నిర్ధారించుకోండి</string>
     <string name="_30_minutes">30 నిమిషాలు</string>

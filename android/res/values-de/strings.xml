@@ -77,9 +77,7 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Torrent herunterladen</string>
     <string name="torrent_fetcher_download_status_canceled">Abgebrochen</string>
     <string name="media_player_failed">Media Player ist fehlgeschlagen</string>
-    <string name="use_zooqle">Benutze Zooqle.com</string>
     <string name="use_tpb">Benutze ThePirateBay.org</string>
-    <string name="use_torrentdownloads">Benutze TorrentDownloads</string>
     <string name="use_torrentz2">Benutze Torrentz2</string>
     <string name="use_yify">Benutze Yify</string>
     <string name="use_one337x">Benutze 1337x</string>
@@ -608,7 +606,6 @@
     <string name="open_file_explorer">Datei-Explorer öffnen</string>
     <string name="comma">,</string>
     <string name="permission_denied">Berechtigung verweigert</string>
-    <string name="use_btdigg">BTDigg verwenden</string>
     <string name="use_yt">YT verwenden</string>
     <string name="_30_minutes">30 Minuten</string>
     <string name="ad_free_30_minutes">Werbefrei 30 Minuten</string>

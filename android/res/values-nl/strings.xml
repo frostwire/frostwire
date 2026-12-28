@@ -76,7 +76,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Downloaden van Torrent</string>
     <string name="torrent_fetcher_download_status_canceled">Geannuleerd</string>
     <string name="media_player_failed">Media player mislukt</string>
-    <string name="use_zooqle">Gebruik Zooqle</string>
     <string name="use_tpb">Gebruik ThePirateBay.org</string>
     <string name="search">Zoek</string>
     <string name="transfers">Transfers</string>
@@ -158,7 +157,6 @@
     <string name="wifi_seeding_has_been_turned_off">Geen Wifi beschikbaar, Zaaien is uitgeschakeld</string>
     <string name="app_shutdown_dlg_message">Dit zal stilgelegd alle transfers en de achtergrond diensten. Weet je het zeker?</string>
     <string name="send_feedback">feedback verzenden</string>
-    <string name="use_torrentdownloads">Gebruik TorrentDownloads</string>
     <string name="use_torrentz2">Gebruik Torrentz2</string>
     <string name="saving_to_internal_memory">Opslaan in het interne geheugen</string>
     <string name="choose_email_app">Kies een e-mail App…</string>
@@ -607,7 +605,6 @@
     <string name="information">Informatie</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">YouTube-downloads worden niet ondersteund door FrostWire Basic vanwege de Google Play-regels.\n\nGa voor een gratis exemplaar van FrostWire Plus naar onze officiële website frostwire.com</string>
-    <string name="use_btdigg">Gebruik BTDigg</string>
     <string name="use_yt">Gebruik YT</string>
     <string name="error_cannot_open_downloads_folder">Geen app gevonden om downloads te bekijken. Zorg ervoor dat FrostWire machtigingen heeft en dat er een bestandsverkenner is geïnstalleerd</string>
     <string name="_30_minutes">30 minuten</string>

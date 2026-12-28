@@ -30,7 +30,6 @@
     <string name="torrent_max_download_speed">Suurin Latausnopeus</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Pyydä Jälleen</string>
-    <string name="use_zooqle">Käytä Zooqle.com</string>
     <string name="clear_search_cache">Tyhjennä haku välimuisti</string>
     <string name="sharing_privacy_settings">Jakaminen ja yksityisyys</string>
     <string name="drawer_close">Sulje navigointipaneeli</string>
@@ -80,7 +79,6 @@
     <string name="send_feedback">Lähetä palautetta</string>
     <string name="torrent_max_total_connections">Suurin Yhteensä Liitännät</string>
     <string name="activity_preferences_name">Asetukset</string>
-    <string name="use_torrentdownloads">Käytä TorrentDownloads</string>
     <string name="downloads">Lataukset</string>
     <string name="saving_to_internal_memory">Tallennus Sisäinen muisti</string>
     <string name="choose_email_app">Valitse sähköpostisovellus…</string>
@@ -607,7 +605,6 @@
     <string name="information">Tiedot</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">FrostWire Basic ei tue YouTube-latauksia Google Play-sääntöjen vuoksi.\n\nSaat ilmaisen kopion FrostWire Plus:sta viralliselta verkkosivustoltamme frostwire.com.</string>
-    <string name="use_btdigg">Käytä BTDigg</string>
     <string name="use_yt">Käytä YT</string>
     <string name="error_cannot_open_downloads_folder">Sovellusta ei löytynyt latausten katseluun. Varmista, että FrostWire:llä on käyttöoikeudet ja että File Explorer on asennettu.</string>
     <string name="_30_minutes">30 minuuttia</string>

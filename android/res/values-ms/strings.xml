@@ -33,7 +33,6 @@
     <string name="torrent_max_download_speed">Maksimum Muat turun Speed</string>
     <string name="torrent_max_peers">Negara setara maksimum</string>
     <string name="request_again">Meminta lagi</string>
-    <string name="use_zooqle">Gunakan Zooqle.com</string>
     <string name="clear_search_cache">Kosongkan cache</string>
     <string name="drawer_close">Tutup laci navigasi</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire adalah aplikasi pelayar fail dan Downloader, oleh itu ia perlu boleh mengakses cakera anda.\n\nTanpa keizinan anda FrostWire tidak boleh bekerja.\n\nIngin mencuba lagi?</string>
@@ -64,7 +63,6 @@
     <string name="send_feedback">Hantar maklumbalas</string>
     <string name="torrent_max_total_connections">Maksimum Jumlah Sambungan</string>
     <string name="activity_preferences_name">Tetapan</string>
-    <string name="use_torrentdownloads">Gunakan TorrentDownloads</string>
     <string name="downloads">Muat turun</string>
     <string name="saving_to_internal_memory">Menyimpan ke Memori Dalaman</string>
     <string name="choose_email_app">Pilih Email Aplikasi…</string>
@@ -607,7 +605,6 @@
     <string name="information">Maklumat</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">Muat turun YouTube tidak disokong oleh FrostWire Basic kerana peraturan Google Play.\n\nUntuk salinan percuma FrostWire Plus pergi ke tapak web rasmi kami frostwire.com</string>
-    <string name="use_btdigg">Gunakan BTDigg</string>
     <string name="use_yt">Gunakan YT</string>
     <string name="error_cannot_open_downloads_folder">Tiada apl ditemui untuk melihat muat turun. Pastikan FrostWire mempunyai kebenaran dan Penjelajah Fail dipasang</string>
     <string name="_30_minutes">30 minit</string>

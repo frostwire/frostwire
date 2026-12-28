@@ -30,7 +30,6 @@
     <string name="torrent_max_download_speed">Maksimal nedlastingshastighet</string>
     <string name="torrent_max_peers">Maks Peers</string>
     <string name="request_again">Forespørselen på nytt</string>
-    <string name="use_zooqle">Bruk Zooqle.com</string>
     <string name="clear_search_cache">Tøm søke cache</string>
     <string name="sharing_privacy_settings">Deling og personvern</string>
     <string name="drawer_close">Lukk navigasjonsmenyen</string>
@@ -80,7 +79,6 @@
     <string name="send_feedback">Gi tilbakemelding</string>
     <string name="torrent_max_total_connections">Maksimale totale Tilkoblinger</string>
     <string name="activity_preferences_name">Innstillinger</string>
-    <string name="use_torrentdownloads">Bruk TorrentDownloads</string>
     <string name="use_torrentz2">Bruk Torrentz2</string>
     <string name="downloads">Nedlastinger</string>
     <string name="saving_to_internal_memory">Lagrer til internminne</string>
@@ -607,7 +605,6 @@
     <string name="information">Informasjon</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">YouTube-nedlastinger støttes ikke av FrostWire Basic på grunn av Google Play-regler.\n\nFor en gratis kopi av FrostWire Plus, gå til vår offisielle nettside frostwire.com</string>
-    <string name="use_btdigg">Bruk BTDigg</string>
     <string name="use_yt">Bruk YT</string>
     <string name="error_cannot_open_downloads_folder">Ingen app funnet for å se nedlastinger. Sørg for at FrostWire har tillatelser og at en filutforsker er installert</string>
     <string name="_30_minutes">30 minutter</string>

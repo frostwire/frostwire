@@ -74,7 +74,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">جاري تنزيل التورينت</string>
     <string name="torrent_fetcher_download_status_canceled">تم إلغاءه</string>
     <string name="media_player_failed">فشل الميديا بلاير</string>
-    <string name="use_zooqle">Zooqle.com استخدم</string>
     <string name="use_tpb">ThePirateBay.se استخدم </string>
     <string name="search">بحث</string>
     <string name="transfers">ملفات منقولة</string>
@@ -168,7 +167,6 @@
     <string name="wifi_seeding_has_been_turned_off">وقد تحولت لا واي فاي المتاحة، والبذر من</string>
     <string name="app_shutdown_dlg_message">هذا وسوف تغلق جميع عمليات نقل والخدمات الأساسية. هل أنت واثق؟</string>
     <string name="send_feedback">إرسال تعليقات</string>
-    <string name="use_torrentdownloads">استخدام TorrentDownloads</string>
     <string name="saving_to_internal_memory">إنقاذ إلى الذاكرة الداخلية</string>
     <string name="choose_email_app">اختر البريد الإلكتروني التطبيق…</string>
     <string name="the_file_could_not_be_seeded_bittorrent_will_remain_disconnected">لا يمكن المصنف الملف. ستبقى تورنت قطع.</string>
@@ -607,7 +605,6 @@
     <string name="information">معلومات</string>
     <string name="ok">نعم</string>
     <string name="yt_not_supported_on_basic">تنزيلات YouTube غير مدعومة من قبل FrostWire Basic بسبب قواعد Google Play.\n\nللحصول على نسخة مجانية من FrostWire Plus، انتقل إلى موقعنا الرسمي على الويب frostwire.com</string>
-    <string name="use_btdigg">استخدم بي تي ديج</string>
     <string name="use_yt">استخدم يوتيوب</string>
     <string name="error_cannot_open_downloads_folder">لم يتم العثور على تطبيق لعرض التنزيلات. تأكد من أن FrostWire لديه الأذونات ومن تثبيت File Explorer</string>
     <string name="_30_minutes">30 دقيقة</string>

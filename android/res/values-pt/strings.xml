@@ -77,7 +77,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Baixando Torrent</string>
     <string name="torrent_fetcher_download_status_canceled">Cancelado</string>
     <string name="media_player_failed">Media player falhou</string>
-    <string name="use_zooqle">Utilize Zooqle.com</string>
     <string name="use_tpb">Utilize ThePirateBay.org</string>
     <string name="search">Pesquisar</string>
     <string name="transfers">Transferências</string>
@@ -155,7 +154,6 @@
     <string name="saving_to_internal_memory_description">Você também tem um cartão SD (%1$s disponível)</string>
     <string name="add_transfer_label">Cole um magnet ou URL do torrent</string>
     <string name="drawer_open">Abrir Gaveta de navegação</string>
-    <string name="use_torrentdownloads">Usar TorrentDownloads</string>
     <string name="use_apibay">Use ApiBay</string>
     <string name="transfer_status_demuxing">Demuxeando</string>
     <string name="android_will_erase_files_if_frostwire_is_uninstalled">Android vai deletar arquivos baixados se FrostWire é desinstalado.</string>
@@ -607,7 +605,6 @@
     <string name="open_file_explorer">Abrir o Explorador de Arquivos</string>
     <string name="comma">,</string>
     <string name="permission_denied">Permissão negada</string>
-    <string name="use_btdigg">Usar BTDigg</string>
     <string name="use_yt">Usar YT</string>
     <string name="error_cannot_open_downloads_folder">Não aplicativo encontrado para visualizar downloads. Certifique-se de que FrostWire tenha permissões e que um File Explorer esteja instalado</string>
     <string name="_30_minutes">30 minutos</string>

@@ -90,7 +90,6 @@
     <string name="send_feedback">Stuur terugvoering</string>
     <string name="torrent_max_total_connections">Maks Totale verbindings</string>
     <string name="activity_preferences_name">Instellings</string>
-    <string name="use_torrentdownloads">Gebruik TorrentDownloads</string>
     <string name="use_torrentz2">Gebruik Torrentz2</string>
     <string name="downloads">Downloads</string>
     <string name="saving_to_internal_memory">Stoor na interne geheue</string>
@@ -107,7 +106,6 @@
     <string name="android_will_erase_files_if_frostwire_is_uninstalled">Android sal afgelaaide lêers uitvee as FrostWire verwyder word.</string>
     <string name="search_preferences_one_engine_checked_always">By verstek moet een soekenjin te alle tye nagegaan word</string>
     <string name="protected_connection">VPN-beskerm</string>
-    <string name="use_zooqle">Gebruik Zooqle.com</string>
     <string name="media_type_torrents">Torrents</string>
     <string name="use_tpb">Gebruik TPB</string>
     <string name="cheaper_than_parking">Goedkoper as parkering</string>
@@ -607,7 +605,6 @@
     <string name="information">Inligting</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">YouTube-aflaaie word nie deur FrostWire Basic ondersteun nie weens Google Play-reëls.\n\nVir \'n gratis kopie van FrostWire Plus gaan na ons amptelike webwerf frostwire.com</string>
-    <string name="use_btdigg">Gebruik BTDigg</string>
     <string name="use_yt">Gebruik YT</string>
     <string name="error_cannot_open_downloads_folder">Geen toepassing gevind om aflaaie te sien nie. Maak seker dat FrostWire toestemmings het en dat \'n lêerverkenner geïnstalleer is</string>
     <string name="_30_minutes">30 minute</string>

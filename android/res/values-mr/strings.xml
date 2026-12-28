@@ -94,7 +94,6 @@
     <string name="send_feedback">अभिप्राय पाठवा</string>
     <string name="torrent_max_total_connections">मॅक्स कमाल कनेक्शन</string>
     <string name="activity_preferences_name">सेटिंग्ज</string>
-    <string name="use_torrentdownloads">TorrentDownloads वापरा</string>
     <string name="downloads">डाउनलोडी</string>
     <string name="pieces">तुकडे</string>
     <string name="saving_to_internal_memory">अंतर्गत मेमरी जतन करणे</string>
@@ -112,7 +111,6 @@
     <string name="android_will_erase_files_if_frostwire_is_uninstalled">FrostWire विस्थापित असल्यास Android डाउनलोड केलेल्या फायली पुसून टाकेल.</string>
     <string name="search_preferences_one_engine_checked_always">डीफॉल्टनुसार, प्रत्येक वेळी एक शोध इंजिन तपासण्याची आवश्यकता असते</string>
     <string name="protected_connection">व्हीपीएन-संरक्षित</string>
-    <string name="use_zooqle">Zooqle.com वापरा</string>
     <string name="media_type_torrents">टॉरेंट</string>
     <string name="use_tpb">TPB वापरा</string>
     <string name="cheaper_than_parking">पार्किंग पेक्षा स्वस्त</string>
@@ -607,7 +605,6 @@
     <string name="information"></string>
     <string name="ok">ठीक आहे</string>
     <string name="yt_not_supported_on_basic">YouTube डाउनलोड्स FrostWire बेसिक द्वारे समर्थित नाहीत.\n\nFrostWire Plus च्या विनामूल्य प्रतीसाठी आमच्या अधिकृत वेबसाइट frostwire.com वर जा</string>
-    <string name="use_btdigg">BTDigg वापरा</string>
     <string name="use_yt">YT</string>
     <string name="error_cannot_open_downloads_folder">वापरा डाउनलोड पाहण्यासाठी कोणतेही ॲप आढळले नाही. FrostWire ला परवानग्या असल्याची खात्री करा आणि फाइल एक्सप्लोरर</string>
     <string name="_30_minutes">30 मिनिटे</string>

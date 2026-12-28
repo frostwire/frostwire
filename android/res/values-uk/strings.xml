@@ -33,7 +33,6 @@
     <string name="torrent_max_download_speed">Максимальна швидкість скачування</string>
     <string name="torrent_max_peers">максимум Однолітки</string>
     <string name="request_again">запит Знову</string>
-    <string name="use_zooqle">користування Zooqle.com</string>
     <string name="clear_search_cache">Очистити кеш пошуку</string>
     <string name="drawer_close">Закрити панель навігації</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire є файловий браузер і додаток-завантажувач, тому він повинен бути в змозі отримати доступ до диска.\n\nБез ваших дозволів FrostWire не може працювати.\n\nХочете спробувати ще раз?</string>
@@ -64,7 +63,6 @@
     <string name="send_feedback">Надіслати відгук</string>
     <string name="torrent_max_total_connections">Макс Всього підключень</string>
     <string name="activity_preferences_name">Налаштування</string>
-    <string name="use_torrentdownloads">користування TorrentDownloads</string>
     <string name="downloads">Завантаження</string>
     <string name="saving_to_internal_memory">Збереження у внутрішню пам\'ять</string>
     <string name="choose_email_app">Виберіть Email App…</string>
@@ -607,7 +605,6 @@
     <string name="information">Інформація</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">Завантаження YouTube не підтримуються FrostWire Basic через правила Google Play.\n\nЩоб отримати безкоштовну копію FrostWire Plus, відвідайте наш офіційний веб-сайт frostwire.com</string>
-    <string name="use_btdigg">Використовуйте BTDigg</string>
     <string name="use_yt">Використовуйте YT</string>
     <string name="error_cannot_open_downloads_folder">Не знайдено жодної програми для перегляду завантажень. Переконайтеся, що FrostWire має дозволи та встановлено Провідник файлів</string>
     <string name="_30_minutes">30 хвилин</string>

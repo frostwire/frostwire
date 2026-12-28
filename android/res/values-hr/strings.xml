@@ -67,7 +67,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Preuzimam torrent</string>
     <string name="torrent_fetcher_download_status_canceled">Prekinuto</string>
     <string name="use_tpb">Koristi TPB</string>
-    <string name="use_zooqle">Koristi Zooqle.com</string>
     <string name="use_yify">Koristi Yify</string>
     <string name="search">Traži</string>
     <string name="transfers">Prijenosi</string>
@@ -238,7 +237,6 @@
     <string name="selected">odabran</string>
     <string name="bittorrent_off">BitTorrent isključen</string>
     <string name="storage_picker_treeuri_error">Neočekivana pogreška put branje pohranu</string>
-    <string name="use_torrentdownloads">Koristi TorrentDownloads</string>
     <string name="the_file_could_not_be_seeded_bittorrent_will_remain_disconnected">Datoteka nije mogla biti zasijana. BitTorrent će ostati isključen.</string>
     <string name="protected_connection">VPN zaštićen</string>
     <string name="cheaper_than_parking">Jeftinije nego put</string>
@@ -607,7 +605,6 @@
     <string name="information">Informacije</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">FrostWire Basic ne podržava preuzimanja YouTube zbog Google Play pravila.\n\nZa besplatnu kopiju FrostWire Plus idite na našu službenu web stranicu frostwire.com</string>
-    <string name="use_btdigg">Koristite BTDigg</string>
     <string name="use_yt">Koristite YT</string>
     <string name="error_cannot_open_downloads_folder">Nije pronađena nijedna aplikacija za pregled preuzimanja. Osigurajte da FrostWire ima dopuštenja i da je File Explorer instaliran</string>
     <string name="_30_minutes">30 minuta</string>

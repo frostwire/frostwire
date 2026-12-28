@@ -78,7 +78,6 @@
     <string name="torrent_fetcher_download_status_canceled">Ακυρώθηκε</string>
     <string name="media_player_failed">Το media player απέτυχε</string>
     <string name="use_tpb">Χρήση TPB</string>
-    <string name="use_zooqle">Χρήση Zooqle.com</string>
     <string name="use_yify">Χρήση Yify</string>
     <string name="search">Αναζήτηση</string>
     <string name="transfers">Μεταφορές</string>
@@ -207,7 +206,6 @@
     <string name="wifi_seeding_has_been_turned_off">Δεν WiFi διαθέσιμο, σπορά έχει απενεργοποιηθεί</string>
     <string name="app_shutdown_dlg_message">Αυτό θα σβήσει όλες τις μεταφορές και τις υπηρεσίες παρασκήνιο. Είσαι σίγουρος?</string>
     <string name="send_feedback">Στείλετε τα σχόλιά σας</string>
-    <string name="use_torrentdownloads">Χρήση TorrentDownloads</string>
     <string name="choose_email_app">Επιλέξτε ένα e-mail App…</string>
     <string name="the_file_could_not_be_seeded_bittorrent_will_remain_disconnected">Το αρχείο δεν θα μπορούσε να σπαρθεί. BitTorrent θα παραμείνει αποσυνδεδεμένη.</string>
     <string name="protected_connection">VPN-προστατευμένη</string>
@@ -607,7 +605,6 @@
     <string name="information">Πληροφορίες</string>
     <string name="ok">ΕΝΤΑΞΕΙ</string>
     <string name="yt_not_supported_on_basic">Οι λήψεις YouTube δεν υποστηρίζονται από το FrostWire Basic λόγω των κανόνων Google Play.\n\nΓια ένα δωρεάν αντίγραφο του FrostWire Plus μεταβείτε στον επίσημο ιστότοπο μας frostwire.com</string>
-    <string name="use_btdigg">Χρησιμοποιήστε το BTDigg</string>
     <string name="use_yt">Χρησιμοποιήστε το YT</string>
     <string name="error_cannot_open_downloads_folder">Δεν βρέθηκε εφαρμογή για προβολή λήψεων. Βεβαιωθείτε ότι το FrostWire έχει δικαιώματα και έχει εγκατασταθεί μια Εξερεύνηση αρχείων</string>
     <string name="_30_minutes">30 λεπτά</string>

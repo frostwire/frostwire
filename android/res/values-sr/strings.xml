@@ -86,7 +86,6 @@
     <string name="torrent_fetcher_download_status_canceled">Отказан</string>
     <string name="media_player_failed">Медиа плаиер фаилед</string>
     <string name="use_tpb">Користе TPB</string>
-    <string name="use_zooqle">Користе Zooqle.com</string>
     <string name="use_yify">Користе Yify</string>
     <string name="ringtone_not_set">Рингтоне Није могуће поставити</string>
     <string name="search">Претраживање</string>
@@ -166,7 +165,6 @@
     <string name="clear_search_cache_summary">Цлеар Сеарцх кеш уноса</string>
     <string name="no_results_feedback">Но ресултс вере фоунд.</string>
     <string name="use_frostclick">Користе FrostClick</string>
-    <string name="use_torrentdownloads">Користе TorrentDownloads</string>
     <string name="transfer_status_demuxing">Demuxing</string>
     <string name="you_need_a_bitcoin_wallet_app">Треба ти Битцоин новчаник инсталиран на уређају да поднесе БТЦ донацију.</string>
     <string name="transfers_select_all">све</string>
@@ -609,7 +607,6 @@
     <string name="information">Информације</string>
     <string name="ok">ОК</string>
     <string name="yt_not_supported_on_basic">YouTube преузимања нису подржана у FrostWire Basic због правила Google Play-а.\n\nЗа бесплатну копију FrostWire Plus посетите наш званични веб сајт frostwire.com</string>
-    <string name="use_btdigg">Користите БТДигг</string>
     <string name="use_yt">Користите ИТ</string>
     <string name="error_cannot_open_downloads_folder">Није пронађена апликација за приказ преузимања. Уверите се да FrostWire има дозволе и да је инсталиран File Explorer</string>
     <string name="_30_minutes">30 минута</string>

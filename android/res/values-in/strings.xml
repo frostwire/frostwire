@@ -76,7 +76,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Sedang Mengunduh Torrent</string>
     <string name="torrent_fetcher_download_status_canceled">Dibatalkan</string>
     <string name="media_player_failed">Media Player gagal</string>
-    <string name="use_zooqle">Gunakan Zooqle.com</string>
     <string name="use_tpb">Gunakan ThePirateBay.org</string>
     <string name="search">Pencarian</string>
     <string name="yes_no_cancel_transfer_question">Apakah Anda yakin ingin menghentikan dan menghapus unduhan ini dari daftar (Tidak ada data yang akan dihapus)?</string>
@@ -155,7 +154,6 @@
     <string name="wifi_seeding_has_been_turned_off">Tidak ada Wifi tersedia, Pembibitan telah dimatikan</string>
     <string name="app_shutdown_dlg_message">Ini akan menutup semua transfer dan layanan latar belakang. Apakah Anda yakin?</string>
     <string name="send_feedback">Beri Tanggapan</string>
-    <string name="use_torrentdownloads">Gunakan TorrentDownloads</string>
     <string name="saving_to_internal_memory">Menyimpan ke memori internal</string>
     <string name="choose_email_app">Pilih Email App…</string>
     <string name="my_filetype">Saya %s</string>
@@ -607,7 +605,6 @@
     <string name="information">Informasi</string>
     <string name="ok">OK</string>
     <string name="yt_not_supported_on_basic">Unduhan YouTube tidak didukung oleh FrostWire Basic karena aturan Google Play.\n\nUntuk salinan gratis FrostWire Plus, kunjungi situs web resmi kami frostwire.com</string>
-    <string name="use_btdigg">Gunakan BTDigg</string>
     <string name="use_yt">Gunakan YT</string>
     <string name="error_cannot_open_downloads_folder">Tidak ada aplikasi yang ditemukan untuk melihat unduhan. Pastikan FrostWire memiliki izin dan File Explorer diinstal</string>
     <string name="_30_minutes">30 menit</string>

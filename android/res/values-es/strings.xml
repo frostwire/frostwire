@@ -79,7 +79,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Descargando el Torrent</string>
     <string name="torrent_fetcher_download_status_canceled">Cancelado</string>
     <string name="media_player_failed">El Reproductor Multimedia ha fallado</string>
-    <string name="use_zooqle">Usar Zooqle.com</string>
     <string name="use_tpb">Usar TPB</string>
     <string name="search">Buscar</string>
     <string name="transfers">Transferencias</string>
@@ -155,7 +154,6 @@
     <string name="clear_search_cache_summary">Limpiar entradas en cache de búsquedas</string>
     <string name="no_results_feedback">No se encontraron resultados.\n\nRevisa tu conexión a Internet o\nprueba otra búsqueda.</string>
     <string name="use_frostclick">Usa FrostClick.com</string>
-    <string name="use_torrentdownloads">Usar TorrentDownloads</string>
     <string name="use_torrentz2">Usar Torrentz2</string>
     <string name="use_apibay">Usar ApiBay</string>
     <string name="use_nyaa">Usar Nyaa</string>
@@ -611,7 +609,6 @@
     <string name="open_file_explorer">Abrir Explorador de archivos</string>
     <string name="comma">,</string>
     <string name="permission_denied">Permiso denegado</string>
-    <string name="use_btdigg">Usar BTDigg</string>
     <string name="use_yt">Usar YT</string>
     <string name="_30_minutes">30 minutos</string>
     <string name="ad_free_30_minutes">30 minutos sin publicidad</string>

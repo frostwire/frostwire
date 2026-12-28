@@ -76,7 +76,6 @@
     <string name="torrent_fetcher_download_status_downloading_torrent">Torrent in scaricamento</string>
     <string name="torrent_fetcher_download_status_canceled">Cancellato</string>
     <string name="media_player_failed">Impossibile avviare il riproduttore suoni</string>
-    <string name="use_zooqle">Usa Zooqle.com</string>
     <string name="use_tpb">Usa ThePirateBay.org</string>
     <string name="search">Cerca</string>
     <string name="transfers">Transferimenti</string>
@@ -158,7 +157,6 @@
     <string name="wifi_seeding_has_been_turned_off">No Wifi disponibile, semina è stato spento</string>
     <string name="app_shutdown_dlg_message">Questo si spegnerà tutti i trasferimenti e servizi in background. Sei sicuro?</string>
     <string name="send_feedback">Invia feedback</string>
-    <string name="use_torrentdownloads">Utilizzare TorrentDownloads</string>
     <string name="use_torrentz2">Utilizzare Torrentz2</string>
     <string name="saving_to_internal_memory">Salvataggio di memoria interna</string>
     <string name="choose_email_app">Scegliere un Email app…</string>
@@ -608,7 +606,6 @@
     <string name="open_file_explorer">Apri Esplora file</string>
     <string name="comma">,</string>
     <string name="permission_denied">Autorizzazione negata</string>
-    <string name="use_btdigg">Utilizza BTDigg</string>
     <string name="use_yt">Utilizza YT</string>
     <string name="_30_minutes">30 minuti</string>
     <string name="ad_free_30_minutes">30 minuti senza pubblicità</string>
