@@ -19,7 +19,6 @@
 package com.limegroup.gnutella.gui.search;
 
 import com.frostwire.gui.bittorrent.BTDownloadMediator;
-import com.frostwire.search.PerformersHelper;
 import com.frostwire.search.engines.SearchEngine;
 import com.frostwire.search.relay.DisplayKarma;
 import com.limegroup.gnutella.gui.GUIMediator;
@@ -29,10 +28,7 @@ import com.limegroup.gnutella.gui.tables.AbstractDataLine;
 import com.limegroup.gnutella.gui.tables.LimeTableColumn;
 import com.limegroup.gnutella.gui.tables.SizeHolder;
 import java.awt.GraphicsEnvironment;
-import java.util.ArrayList;
 import java.util.Date;
-import java.util.List;
-import java.util.Locale;
 import javax.swing.*;
 import org.apache.commons.io.FilenameUtils;
 
@@ -56,13 +52,6 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
   private SizeHolder size;
   private SourceHolder source;
   private String karmaPeerHex;
-  private double relevanceScore;
-
-  private static final double KEYWORD_WEIGHT = 0.8;
-  private static final double SEEDS_WEIGHT = 0.2;
-  private static final double DISTANCE_COMPONENT_WEIGHT = 0.7;
-  private static final double TOKEN_COMPONENT_WEIGHT = 0.3;
-  private static final double SEED_DECAY = 50.0;
 
   /**
    * Creates an empty line; call {@link #initialize(UISearchResult)} before using it.
@@ -87,12 +76,6 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
     size = new SizeHolder(getSize());
     source = new SourceHolder(RESULT);
     karmaPeerHex = sr.getDistributedSourcePeerHex();
-    computeRankingMetrics();
-  }
-
-  /** Updates cached data about this line. */
-  public void update() {
-    computeRankingMetrics();
   }
 
   /** Returns the file name followed by the seeds in parentheses, for logs and debugging. */
@@ -291,16 +274,6 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
     return shouldShowSeeds ? seedValue : null;
   }
 
-  /**
-   * Returns how well the result matches the search, from 0.0 to 1.0. It combines 80% keyword match
-   * (70% edit distance between the normalized result text and the query, 30% fraction of query
-   * words found) and 20% of a seed score that saturates as seeds grow (about 63% at 50 seeds).
-   * Recomputed by {@link #update()}.
-   */
-  public double getRelevanceScore() {
-    return relevanceScore;
-  }
-
   /** Returns the info hash of the result, {@code null} when it is not a torrent. */
   public String getHash() {
     return RESULT.getHash();
@@ -309,57 +282,6 @@ public final class SearchResultDataLine extends AbstractDataLine<UISearchResult>
   /** Returns the engine that produced the result. */
   public SearchEngine getSearchEngine() {
     return RESULT.getSearchEngine();
-  }
-
-  private void computeRankingMetrics() {
-    String query = RESULT.getQuery();
-    List<String> tokens = new ArrayList<>(PerformersHelper.tokenizeSearchKeywords(query));
-    tokens.removeIf(
-        token -> token == null || token.isEmpty() || PerformersHelper.stopwords.contains(token));
-    String normalizedResult =
-        PerformersHelper.searchResultAsNormalizedString(RESULT.getSearchResult())
-            .toLowerCase(Locale.US);
-    int matchedTokens = PerformersHelper.countMatchedTokens(normalizedResult, tokens);
-    int totalTokens = tokens.size();
-    double tokenCoverage =
-        totalTokens > 0 ? (double) matchedTokens / totalTokens : (matchedTokens > 0 ? 1.0 : 0.0);
-
-    String baseQuery = query == null ? "" : query.toLowerCase(Locale.US);
-    int maxLen = Math.max(normalizedResult.length(), baseQuery.length());
-    double distanceScore;
-    if (maxLen == 0) {
-      distanceScore = 1.0;
-    } else if (baseQuery.isEmpty()) {
-      distanceScore = tokenCoverage;
-    } else {
-      int distance = PerformersHelper.levenshteinDistance(normalizedResult, baseQuery);
-      distanceScore = 1.0 - Math.min(distance, maxLen) / (double) maxLen;
-    }
-    distanceScore = clamp(distanceScore);
-
-    double keywordScore =
-        clamp(
-            (DISTANCE_COMPONENT_WEIGHT * distanceScore) + (TOKEN_COMPONENT_WEIGHT * tokenCoverage));
-    double seedsScore = normalizeSeeds(RESULT.getSeeds());
-    relevanceScore = clamp((KEYWORD_WEIGHT * keywordScore) + (SEEDS_WEIGHT * seedsScore));
-  }
-
-  private static double normalizeSeeds(int seeds) {
-    if (seeds <= 0) {
-      return 0.0;
-    }
-    double normalized = 1.0 - Math.exp(-seeds / SEED_DECAY);
-    return clamp(normalized);
-  }
-
-  private static double clamp(double value) {
-    if (value < 0.0) {
-      return 0.0;
-    }
-    if (value > 1.0) {
-      return 1.0;
-    }
-    return value;
   }
 
   private boolean isPreliminaryUI(UISearchResult uiResult) {

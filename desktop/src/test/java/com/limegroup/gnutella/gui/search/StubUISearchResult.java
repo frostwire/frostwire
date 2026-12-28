@@ -33,6 +33,7 @@ final class StubUISearchResult implements UISearchResult {
   final String source;
   final String query;
   final long creationTime;
+  int queryReads;
   boolean preliminary;
   SearchEngine engine;
   int downloads;
@@ -185,6 +186,7 @@ final class StubUISearchResult implements UISearchResult {
 
   @Override
   public String getQuery() {
+    queryReads++;
     return query;
   }
 

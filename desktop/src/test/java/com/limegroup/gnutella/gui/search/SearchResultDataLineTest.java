@@ -30,7 +30,7 @@ import java.util.Date;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** What a search result row shows in each column, and how it ranks. */
+/** What a search result row shows in each column. */
 class SearchResultDataLineTest {
 
   @BeforeAll
@@ -119,33 +119,16 @@ class SearchResultDataLineTest {
     assertTrue(mp3("a.mp3", 1).line().isSameKindAs(mp3("b.mp3", 2).line()));
   }
 
+  /**
+   * Rows are created on the EDT as results arrive. Each one compared its name with the query to
+   * work out a score that nothing used.
+   */
   @Test
-  void relevanceRewardsMatchingTheQueryAndSeeds() {
-    SearchResultDataLine exact =
-        new StubUISearchResult("free song", "mp3", 1, 100, "s", "free song", 0L).line();
-    SearchResultDataLine unrelated =
-        new StubUISearchResult("zzzz qqqq", "mp3", 1, 100, "s", "free song", 0L).line();
-    SearchResultDataLine exactNoSeeds =
-        new StubUISearchResult("free song", "mp3", 1, 0, "s", "free song", 0L).line();
-    assertTrue(exact.getRelevanceScore() > unrelated.getRelevanceScore());
-    assertTrue(exact.getRelevanceScore() > exactNoSeeds.getRelevanceScore());
-    for (SearchResultDataLine l : new SearchResultDataLine[] {exact, unrelated, exactNoSeeds}) {
-      assertTrue(l.getRelevanceScore() >= 0.0 && l.getRelevanceScore() <= 1.0);
-    }
-  }
-
-  @Test
-  void updateRecomputesRelevanceWithoutChangingIt() {
-    SearchResultDataLine line = mp3("free song", 20).line();
-    double before = line.getRelevanceScore();
+  void aRowReadsTheQueryOnlyForItsName() {
+    StubUISearchResult result = mp3("free song.mp3", 20);
+    SearchResultDataLine line = result.line();
+    assertEquals(1, result.queryReads);
     line.update();
-    assertEquals(before, line.getRelevanceScore(), 0.0);
-  }
-
-  @Test
-  void anEmptyQueryStillScoresWithinRange() {
-    SearchResultDataLine line =
-        new StubUISearchResult("something", "mp3", 1, 5, "s", "", 0L).line();
-    assertTrue(line.getRelevanceScore() >= 0.0 && line.getRelevanceScore() <= 1.0);
+    assertEquals(1, result.queryReads);
   }
 }

@@ -117,7 +117,7 @@ public interface UISearchResult {
    */
   String getDisplayName();
 
-  /** Returns the text of the search that produced this result, used for relevance ranking. */
+  /** Returns the text of the search that produced this result. */
   String getQuery();
 
   /**
