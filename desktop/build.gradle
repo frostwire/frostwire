@@ -1174,8 +1174,16 @@ def assignTestShards = { int shards ->
 
 test {
     // Read by tests as text: without them here, a change to one leaves the tests "up to date".
-    inputs.files('../README.md', '../ICEBRIDGE.md', '.env.example', 'changelog.txt')
+    inputs.files('../README.md', '../ICEBRIDGE.md', '.env.example', 'changelog.txt',
+            // What ReadmeBuildInstructionsTest compares.
+            'README.md', '../android/README.md', '../android/build.gradle', '../android/telluride-native.gradle',
+            '../.github/workflows/tests.yml', '../.github/actions/android-setup/action.yml')
             .withPropertyName('documentsUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
+    // It also looks for the Android tests that README names: their names, not what is in them.
+    inputs.property('androidTestNames', provider {
+        fileTree('../android/src/test/java').matching { include '**/*.java' }.files*.path.sort()
+                .collect { it.substring(it.indexOf('android/src/test'.replace('/', File.separator))) }
+    })
     inputs.files(fileTree('scripts'), fileTree('src/test/scripts'))
             .withPropertyName('scriptsUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
     if (testShardSpec) {

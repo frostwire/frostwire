@@ -6,7 +6,7 @@ FrostWire is a file sharing client and media management tool that was made using
 lots of cool open source projects. It was born from the legendary *LimeWire
 Gnutella* client, but it's evolved a hell of a lot since then.
 
-**FrostWire is a BitTorrent client, Web Video Downloader and Media Player**, it no longer connects to the Gnutella network.
+**FrostWire is a BitTorrent client and Web Video Downloader**, it no longer connects to the Gnutella network.
 
 Unlike most BitTorrent clients out there, FrostWire focuses on searching files
 and tries hard to make it as easy and convenient as possible to users.
@@ -32,10 +32,10 @@ layout has been simplified enourmously for FrostWire 6.
 - The BitTorrent power comes from the [frostwire-jlibtorrent](https://github.com/frostwire/frostwire-jlibtorrent) library.
 - Video downloading from hundreds of websites comes from [Telluride](/telluride), a small native (Rust) downloader with its own extractors for the most popular video and audio sites, ported from [yt-dlp](https://github.com/yt-dlp/yt-dlp/) and built into one executable with no Python runtime.
 - Media files open in the operating system's default player: FrostWire does not bundle a media player on the desktop
-- The good looks and skinning system comes from the Substance skinning project (which we've had to maintain on our repo to make it fit FrostWire needs)
-- HTTP interaction comes from the [Apache Commons](http://commons.apache.org/) project
-- The search is built using the awesome [H2 database](http://www.h2database.com/html/main.html) and [Lucene indexes](http://lucene.apache.org/core/).
-- JSON parsing comes from [google-gson](https://code.google.com/p/google-gson/), and so on and so on.
+- The good looks and the dark theme come from [FlatLaf](https://www.formdev.com/flatlaf/)
+- HTTP interaction comes from [OkHttp](https://square.github.io/okhttp/)
+- The search cache and the index of your shared torrents are [SQLite](https://www.sqlite.org/) databases
+- JSON parsing comes from [Gson](https://github.com/google/gson), and so on and so on.
 
 # IceBridge client ports
 
@@ -64,19 +64,17 @@ Introductions aside, here's how you build this.
 
 Pre-requisites:
 
-* JDK 19 or later ([OpenJDK](http://openjdk.java.net/) or [Oracle JDK](http://www.oracle.com/technetwork/java/index.html))
+* [JDK 27](https://jdk.java.net/27/), the version our CI uses (Android needs another one, see [How to build](../README.md#how-to-build))
 * [Gradle](http://www.gradle.org/) (included with the `gradlew` Gradle Wrapper script)
-* [Apache Ant](http://ant.apache.org/)
 * [Git](http://www.git-scm.com/) to clone, check out the project to your machine.
 
-Make sure your `CLASSPATH`, `JAVA_HOME` and your `PATH` environment variables are set correctly.
+Make sure your `JAVA_HOME` and your `PATH` environment variables are set correctly.
 
 Example on a Ubuntu system's .bashrc file:
 
-    JAVA_HOME=/usr/src/jdk-19
-    CLASSPATH=${CLASSPATH}:${JAVA_HOME}/lib
-    PATH=${PATH}:${JAVA_HOME}/bin
-    export JAVA_HOME CLASSPATH PATH
+    JAVA_HOME=/usr/src/jdk-27
+    PATH=${JAVA_HOME}/bin:${PATH}
+    export JAVA_HOME PATH
 
 Most build problems are usually solved by having those environment variables set
 correctly. If you are a Windows or Mac user the process is fairly similar.
@@ -118,6 +116,9 @@ Then run the project with:
 
 `./gradlew run`
 
+And its tests with `./gradlew test`. From the root of the repository, `make desktop-run` and
+`make desktop-test` do the same.
+
 Developer debugging (JMX on localhost:9595 and JDWP on localhost:9696) is opt-in:
 
 `./gradlew run -Pdebug`
@@ -144,8 +145,9 @@ If the build is not broken, hit us up at the [Developer Forum](http://forum.fros
 
 | Location        | Contains    |
 | ------------- |:-------------:|
-| **src/main/java/com/frostwire/**     | Search, mp3 parsing, Json Engine, bittorrent, . |
-| **src/main/java/com/limegroup/gnutella/gui/**      | Everything the user sees on screen is here.Like Java Swing? this is  probably a great place to learn more about it. If you're going to be adding new UI elements make sure you put them inside **com.frostwire.gui.\*** (Most of the stuff on **com.limewire.gui** are legacy code from LimeWire) Good starting points to see how it all works are the **\*Mediator.java** files. Being the McDaddy **GUIMediator.java** |
+| **src/main/java/com/frostwire/**     | The desktop side of transfers, search, the media library and the MCP server for AI agents. |
+| **../common/src/main/java/com/frostwire/**     | What desktop and Android share: search, the BitTorrent engine, downloads, mp3 and mp4 parsing. |
+| **src/main/java/com/limegroup/gnutella/gui/**      | Everything the user sees on screen is here.Like Java Swing? this is  probably a great place to learn more about it. If you're going to be adding new UI elements make sure you put them inside **com.frostwire.gui.\*** (Most of the stuff on **com.limegroup.gnutella.gui** are legacy code from LimeWire) Good starting points to see how it all works are the **\*Mediator.java** files. Being the McDaddy **GUIMediator.java** |
 | **resources/** | This is where most graphical assets are stored.      |
 | **lib/jars** | This is where we keep pre-compiled jars from projects we don't maintain.     |
 | **lib/native** | This is where we keep native libraries for different operating systems.     |

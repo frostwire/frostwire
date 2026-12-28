@@ -35,9 +35,9 @@ Becoming a core collaborator with direct commit access to the upstream repositor
 
 Pre-requisites:
 
-* **JDK 17 or later** ([OpenJDK](http://openjdk.java.net/) or [Oracle JDK](http://www.oracle.com/technetwork/java/index.html))
+* **[JDK 21](https://jdk.java.net/21/)** to run Gradle, the version our CI uses, and a JDK 17, which Gradle finds by itself and compiles with
 * **Python 3.7+** with `rich` (`pip install rich`) — for the launcher tool
-* **Android SDK** - Minimum API 26 (Android 8.0 Oreo), Target API 34 (Android 14)
+* **Android SDK** - Minimum API 26 (Android 8.0 Oreo), Target API 36 (Android 16), compiled with the SDK of API 37.1
 * **Android NDK 27.2.12479018** (set `ANDROID_NDK_HOME`, or install it under your SDK's `ndk/` folder)
 * **Rust** (`rustup target add aarch64-linux-android x86_64-linux-android`) and **cargo-ndk** (`cargo install cargo-ndk`): the `telluride` git submodule (`git submodule update --init telluride`) is built into `libtelluride_jni.so` by the `buildTellurideNative` Gradle task. Without Rust, pass `-PtellurideLibsDir=/path` with a prebuilt `<abi>/libtelluride_jni.so` tree (the `libtelluride-android` artifact of the telluride release workflow)
 * **Gradle** (included with the `gradlew` Gradle Wrapper script)
@@ -48,8 +48,8 @@ Make sure your `JAVA_HOME` and `PATH` environment variables are set correctly.
 Example on a Linux/Mac system's `.bashrc` or `.zshrc` file:
 
 ```bash
-export JAVA_HOME=/path/to/jdk17
-export PATH=${PATH}:${JAVA_HOME}/bin
+export JAVA_HOME=/path/to/jdk21
+export PATH=${JAVA_HOME}/bin:${PATH}
 ```
 
 For Android SDK, you can download it via [Android Studio](https://developer.android.com/studio/) or as standalone tools.
@@ -111,8 +111,10 @@ The built APK will be located at `build/outputs/apk/plus1/debug/`.
 To run tests:
 
 ```bash
-./gradlew test
+./gradlew testPlus1DebugUnitTest
 ```
+
+From the root of the repository, `make android-test` does the same.
 
 See the [Running Tests](#running-tests) section below for details on how to run specific test suites.
 
@@ -193,7 +195,6 @@ org.gradle.jvmargs=-Xmx2560m -XX:+UseParallelGC --enable-native-access=ALL-UNNAM
 |---|---|
 | `./gradlew testPlus1DebugUnitTest` | All JVM unit tests (pure JVM + Robolectric) |
 | `./gradlew test` | Unit tests for all variants |
-| `./gradlew connectedPlus1DebugAndroidTest` | Instrumentation tests on a connected device/emulator |
 
 ## Run all unit tests
 
@@ -201,21 +202,18 @@ org.gradle.jvmargs=-Xmx2560m -XX:+UseParallelGC --enable-native-access=ALL-UNNAM
 ./gradlew testPlus1DebugUnitTest
 ```
 
-## Run only the fast pure-JVM tests (~1 second, no device needed)
+## Run only the tests that check the source code
 
-These tests cover structural regressions from the deprecation migration sprint and require no Android SDK or Robolectric downloads:
+These are quick: most of them read the source files and start no part of Android.
 
 ```bash
-./gradlew testPlus1DebugUnitTest \
-  --tests "com.frostwire.android.gui.services.EngineIntentServiceMigrationTest" \
-  --tests "com.frostwire.android.gui.DeprecationMigrationStructureTest" \
-  --tests "com.frostwire.android.core.ConfigurationManagerGetStringTest"
+./gradlew testPlus1DebugUnitTest --tests "*StructureTest"
 ```
 
 ## Run a single test class
 
 ```bash
-./gradlew testPlus1DebugUnitTest --tests "com.frostwire.android.core.ConfigurationManagerGetStringTest"
+./gradlew testPlus1DebugUnitTest --tests "com.frostwire.android.core.ConfigurationManagerTest"
 ```
 
 ## Run tests matching a package
@@ -234,26 +232,22 @@ After a run, results are available at:
 
 ## Notes on Robolectric tests
 
-Tests annotated with `@RunWith(RobolectricTestRunner.class)` (e.g. `ShuffleHistoryTest`,
-`MusicPlaybackServiceStateTest`, `MediaButtonIntentReceiverTest`) will download the Android SDK
-JAR (~100 MB) on the first run. After that initial download the JAR is cached in `~/.m2` and
-subsequent runs take only a few seconds.
+Tests annotated with `@RunWith(RobolectricTestRunner.class)` (e.g. `ConfigurationManagerTest`,
+`DownloadFinishedActivityTest`) will download the Android SDK JAR (~100 MB) on the first run. After
+that initial download the JAR is cached in `~/.m2`.
 
 ---
 
 # Code Organization
 
-The Android app consists of multiple Gradle modules:
+The Android app is one Gradle project with several source folders:
 
 | Location        | Contains    |
 | ------------- |:-------------:|
 | **src/main/java/com/frostwire/android/** | Android FrostWire (core, gui, transfers, services) |
 | **src/main/java/com/frostwire/android/gui/** | UI layer (activities, fragments, adapters, dialogs) |
-| **src/main/java/com/andrew/apollo/** | Apollo music player integration |
-| **src/main/java/com/limegroup/** | Legacy LimeWire code |
-| **apollo/** | Apollo Android resources |
-| **common/** | Cross-platform code shared with desktop (search, bittorrent, transfers) |
-| **desktop/** | Desktop-specific code (MCP, platform integrations) |
+| **apollo/** | The music player, from Apollo (code and resources) |
+| **../common/** | Cross-platform code shared with desktop (search, bittorrent, transfers) |
 | **res/** | Android resources (layouts, strings, drawables) |
 | **build.gradle** | Project dependencies and build configuration | |
 
