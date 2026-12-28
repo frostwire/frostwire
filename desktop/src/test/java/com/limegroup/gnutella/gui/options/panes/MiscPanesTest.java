@@ -34,13 +34,13 @@ import org.limewire.setting.BooleanSetting;
 /** The Performance, Popups and Search Engines Options panes, built for real, headless. */
 class MiscPanesTest {
   private String performance;
-  private int licenseWarning;
+  private int grabAssociations;
   private final Map<BooleanSetting, Boolean> engineSettings = new LinkedHashMap<>();
 
   @BeforeEach
   void save() {
     performance = ApplicationSettings.PERFORMANCE_MODE.getValue();
-    licenseWarning = QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.getValue();
+    grabAssociations = QuestionsHandler.GRAB_ASSOCIATIONS.getValue();
     for (SearchEngine engine : DesktopSearchEngines.all()) {
       BooleanSetting setting = DesktopSearchEngineAdapter.settingFor(engine.getId());
       engineSettings.put(setting, setting.getValue());
@@ -51,7 +51,7 @@ class MiscPanesTest {
   void restore() {
     ApplicationSettings.PERFORMANCE_MODE.setValue(performance);
     PerformanceMode.resolve(Choice.FULL, null);
-    QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.setValue(licenseWarning);
+    QuestionsHandler.GRAB_ASSOCIATIONS.setValue(grabAssociations);
     engineSettings.forEach(BooleanSetting::setValue);
   }
 
@@ -114,7 +114,7 @@ class MiscPanesTest {
 
   @Test
   void thePopupsBoxResetsEveryAnsweredQuestionWhenApplied() throws Exception {
-    QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.setValue(DialogOption.YES.toInt());
+    QuestionsHandler.GRAB_ASSOCIATIONS.setValue(DialogOption.YES.toInt());
     PopupsPaneItem pane = PaneSupport.onEdt(PopupsPaneItem::new);
     pane.initOptions();
     JCheckBox box = PaneSupport.only(pane.getContainer(), JCheckBox.class);
@@ -124,15 +124,15 @@ class MiscPanesTest {
     pane.applyOptions();
     assertEquals(
         DialogOption.YES.toInt(),
-        QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.getValue(),
+        QuestionsHandler.GRAB_ASSOCIATIONS.getValue(),
         "unchecked: nothing is reset");
 
     box.setSelected(true);
     assertTrue(pane.isDirty());
     assertFalse(pane.applyOptions());
     assertEquals(
-        QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.getDefaultValue(),
-        QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.getValue());
+        QuestionsHandler.GRAB_ASSOCIATIONS.getDefaultValue(),
+        QuestionsHandler.GRAB_ASSOCIATIONS.getValue());
     assertFalse(box.isSelected(), "the box clears itself");
     assertFalse(pane.isDirty());
   }

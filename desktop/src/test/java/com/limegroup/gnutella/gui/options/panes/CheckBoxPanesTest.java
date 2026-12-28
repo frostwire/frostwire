@@ -11,11 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.limegroup.gnutella.gui.DialogOption;
 import com.limegroup.gnutella.gui.options.panes.PaneSupport.Body;
-import com.limegroup.gnutella.settings.QuestionsHandler;
 import com.limegroup.gnutella.settings.SearchSettings;
-import com.limegroup.gnutella.settings.SharingSettings;
 import com.limegroup.gnutella.settings.StartupSettings;
 import com.limegroup.gnutella.settings.StatusBarSettings;
 import com.limegroup.gnutella.settings.UISettings;
@@ -35,13 +32,10 @@ class CheckBoxPanesTest {
   private boolean firewall;
   private boolean quality;
   private boolean bandwidth;
-  private boolean partial;
   private boolean details;
   private boolean promos;
   private boolean recommendations;
   private boolean autocomplete;
-  private boolean notifications;
-  private int licenseWarning;
 
   @BeforeEach
   void save() {
@@ -49,13 +43,10 @@ class CheckBoxPanesTest {
     firewall = StatusBarSettings.FIREWALL_DISPLAY_ENABLED.getValue();
     quality = StatusBarSettings.CONNECTION_QUALITY_DISPLAY_ENABLED.getValue();
     bandwidth = StatusBarSettings.BANDWIDTH_DISPLAY_ENABLED.getValue();
-    partial = SharingSettings.ALLOW_PARTIAL_SHARING.getValue();
     details = SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START.getValue();
     promos = UpdateManagerSettings.SHOW_PROMOTION_OVERLAYS.getValue();
     recommendations = UpdateManagerSettings.SHOW_FROSTWIRE_RECOMMENDATIONS.getValue();
     autocomplete = UISettings.AUTOCOMPLETE_ENABLED.getValue();
-    notifications = UISettings.SHOW_NOTIFICATIONS.getValue();
-    licenseWarning = QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.getValue();
   }
 
   @AfterEach
@@ -64,13 +55,10 @@ class CheckBoxPanesTest {
     StatusBarSettings.FIREWALL_DISPLAY_ENABLED.setValue(firewall);
     StatusBarSettings.CONNECTION_QUALITY_DISPLAY_ENABLED.setValue(quality);
     StatusBarSettings.BANDWIDTH_DISPLAY_ENABLED.setValue(bandwidth);
-    SharingSettings.ALLOW_PARTIAL_SHARING.setValue(partial);
     SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START.setValue(details);
     UpdateManagerSettings.SHOW_PROMOTION_OVERLAYS.setValue(promos);
     UpdateManagerSettings.SHOW_FROSTWIRE_RECOMMENDATIONS.setValue(recommendations);
     UISettings.AUTOCOMPLETE_ENABLED.setValue(autocomplete);
-    UISettings.SHOW_NOTIFICATIONS.setValue(notifications);
-    QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.setValue(licenseWarning);
   }
 
   /** Opening shows the setting, flipping dirties the pane, and flipping back cleans it. */
@@ -123,12 +111,6 @@ class CheckBoxPanesTest {
   }
 
   @Test
-  void partialSharingReadsAndWrites() throws Exception {
-    assertFollowsSetting(PartialFileSharingPaneItem::new, SharingSettings.ALLOW_PARTIAL_SHARING);
-    assertApplyWrites(PartialFileSharingPaneItem::new, SharingSettings.ALLOW_PARTIAL_SHARING);
-  }
-
-  @Test
   void detailsPageReadsAndWrites() throws Exception {
     assertFollowsSetting(
         DetailsPaneItem::new, SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START);
@@ -157,35 +139,5 @@ class CheckBoxPanesTest {
   void autocompletionReadsAndWrites() throws Exception {
     assertFollowsSetting(AutoCompletePaneItem::new, UISettings.AUTOCOMPLETE_ENABLED);
     assertApplyWrites(AutoCompletePaneItem::new, UISettings.AUTOCOMPLETE_ENABLED);
-  }
-
-  @Test
-  void notificationsReadAndWrite() throws Exception {
-    assertFollowsSetting(NotificationsPaneItem::new, UISettings.SHOW_NOTIFICATIONS);
-    assertApplyWrites(NotificationsPaneItem::new, UISettings.SHOW_NOTIFICATIONS);
-  }
-
-  /** The license warning box is the inverse of the "skip the first download warning" answer. */
-  @Test
-  void licenseWarningIsTheInverseOfSkippingIt() throws Exception {
-    QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.setValue(0);
-    DownloadLicenseWarningPaneItem pane = PaneSupport.onEdt(DownloadLicenseWarningPaneItem::new);
-    pane.initOptions();
-    JCheckBox box = PaneSupport.only(pane.getContainer(), JCheckBox.class);
-    assertTrue(box.isSelected(), "warn by default");
-    assertFalse(pane.isDirty());
-
-    box.setSelected(false);
-    assertTrue(pane.isDirty());
-    pane.applyOptions();
-    assertEquals(DialogOption.YES.toInt(), QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.getValue());
-
-    pane.initOptions();
-    assertFalse(box.isSelected(), "skipping is shown as an unchecked box");
-    assertFalse(pane.isDirty());
-    box.setSelected(true);
-    assertTrue(pane.isDirty());
-    pane.applyOptions();
-    assertEquals(0, QuestionsHandler.SKIP_FIRST_DOWNLOAD_WARNING.getValue());
   }
 }

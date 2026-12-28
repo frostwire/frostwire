@@ -41,10 +41,6 @@ public class SharingSettings extends LimeProps {
   public static final File IMAGE_CACHE_DIR =
       new File(CommonUtils.getUserSettingsDir(), "image_cache");
 
-  /** Setting for whether or not to allow partial files to be shared. */
-  public static final BooleanSetting ALLOW_PARTIAL_SHARING =
-      FACTORY.createBooleanSetting("ALLOW_PARTIAL_SHARING", false);
-
   private static final File PORTABLE_ROOT_FOLDER = CommonUtils.getPortableRootFolder();
 
   /**

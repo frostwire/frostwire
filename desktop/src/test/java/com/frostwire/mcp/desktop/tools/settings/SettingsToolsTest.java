@@ -15,15 +15,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.BuildConfig;
 import com.frostwire.mcp.desktop.EngineContext;
 import com.frostwire.mcp.desktop.adapters.SettingsAdapter;
+import com.frostwire.search.engines.SearchEngine;
+import com.frostwire.search.engines.SearchEngineID;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.gui.search.DesktopSearchEngineAdapter;
+import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import com.limegroup.gnutella.settings.SearchEnginesSettings;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.limewire.setting.BooleanSetting;
 
 /**
  * Reading settings by category and changing whitelisted settings through MCP. Every setting a test
@@ -78,9 +85,7 @@ class SettingsToolsTest {
     assertEquals(
         SharingSettings.SEED_FINISHED_TORRENTS.getValue(),
         sharing.get("seedFinishedTorrents").getAsBoolean());
-    assertEquals(
-        SharingSettings.ALLOW_PARTIAL_SHARING.getValue(),
-        sharing.get("allowPartialSharing").getAsBoolean());
+    assertEquals(1, sharing.size(), "nothing else about sharing can be set");
 
     assertEquals(
         ConnectionSettings.VPN_DROP_PROTECTION.getValue(),
@@ -95,9 +100,6 @@ class SettingsToolsTest {
         SearchEnginesSettings.TPB_SEARCH_ENABLED.getValue(), engines.get("tpb").getAsBoolean());
     assertEquals(
         SearchEnginesSettings.YT_SEARCH_ENABLED.getValue(), engines.get("yt").getAsBoolean());
-    assertEquals(
-        SearchEnginesSettings.TELLURIDE_ENABLED.getValue(),
-        engines.get("telluride").getAsBoolean());
     for (String key :
         List.of(
             "soundcloud",
@@ -113,11 +115,45 @@ class SettingsToolsTest {
             "therarbg",
             "torrentdownload",
             "yts",
-            "linuxtracker",
-            "torrentdownloads")) {
+            "linuxtracker")) {
       assertTrue(engines.has(key), key);
     }
     assertEquals(BuildConfig.DEBUG, engines.has("local"), "the local engine is a debug build tool");
+  }
+
+  /**
+   * An engine that is removed must go from here too: its switch would be accepted and do nothing.
+   */
+  @Test
+  void theEngineSwitchesAreThoseOfTheEnginesThatExist() throws Exception {
+    Set<BooleanSetting> existing = new HashSet<>();
+    for (SearchEngine engine : DesktopSearchEngines.all()) {
+      // Only frostwire_search_engine_toggle switches distributed search.
+      if (engine.getId() != SearchEngineID.DISTRIBUTED_ID) {
+        existing.add(DesktopSearchEngineAdapter.settingFor(engine.getId()));
+      }
+    }
+    Set<BooleanSetting> offered = new HashSet<>();
+    for (var key : rejected("NOPE").getAsJsonArray("allowedKeys")) {
+      String name = key.getAsString();
+      if (name.endsWith("_SEARCH_ENABLED") || name.equals("APIBAY_ENABLED")) {
+        offered.add((BooleanSetting) SearchEnginesSettings.class.getField(name).get(null));
+      }
+    }
+
+    assertEquals(existing, offered);
+    assertEquals(existing.size(), get("search").getAsJsonObject("engines").size());
+  }
+
+  @Test
+  void settingsThatChangeNothingAreRefused() {
+    for (String key :
+        List.of("ALLOW_PARTIAL_SHARING", "TELLURIDE_ENABLED", "TORRENTDOWNLOADS_SEARCH_ENABLED")) {
+      JsonObject out = rejected(key);
+      assertTrue(out.has("error"), key + " is accepted");
+      assertEquals("Unknown or restricted setting key: " + key, out.get("error").getAsString());
+      assertFalse(out.has("updated"), key);
+    }
   }
 
   @Test
@@ -197,11 +233,7 @@ class SettingsToolsTest {
 
   @Test
   void setRejectsUnknownKeysAndListsTheKeysItAccepts() {
-    JsonObject args = new JsonObject();
-    args.addProperty("key", "MAX_UPLOADS");
-    args.addProperty("value", "1");
-
-    JsonObject out = new SettingsSetTool().execute(args);
+    JsonObject out = rejected("MAX_UPLOADS");
 
     assertEquals("Unknown or restricted setting key: MAX_UPLOADS", out.get("error").getAsString());
     JsonArray allowed = out.getAsJsonArray("allowedKeys");
@@ -231,6 +263,10 @@ class SettingsToolsTest {
     for (var name : required) {
       assertTrue(setSchema.getAsJsonObject("properties").has(name.getAsString()));
     }
+  }
+
+  private static JsonObject rejected(String key) {
+    return set(key, true);
   }
 
   private static JsonObject get(String category) {

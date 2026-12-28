@@ -14,10 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.util.FontWarmUps;
 import com.limegroup.gnutella.gui.options.panes.AbstractPaneItem;
+import com.limegroup.gnutella.gui.options.panes.AutoCompletePaneItem;
 import com.limegroup.gnutella.gui.options.panes.DetailsPaneItem;
-import com.limegroup.gnutella.gui.options.panes.PartialFileSharingPaneItem;
 import com.limegroup.gnutella.settings.SearchSettings;
-import com.limegroup.gnutella.settings.SharingSettings;
+import com.limegroup.gnutella.settings.UISettings;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Font;
@@ -38,18 +38,18 @@ import org.junit.jupiter.api.Test;
  */
 class OptionsPaneManagerTest {
   private boolean details;
-  private boolean partial;
+  private boolean autocomplete;
 
   @BeforeEach
   void save() {
     details = SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START.getValue();
-    partial = SharingSettings.ALLOW_PARTIAL_SHARING.getValue();
+    autocomplete = UISettings.AUTOCOMPLETE_ENABLED.getValue();
   }
 
   @AfterEach
   void restore() {
     SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START.setValue(details);
-    SharingSettings.ALLOW_PARTIAL_SHARING.setValue(partial);
+    UISettings.AUTOCOMPLETE_ENABLED.setValue(autocomplete);
   }
 
   private static OptionsTreeNode node(String key, List<Class<? extends AbstractPaneItem>> classes) {
@@ -109,10 +109,9 @@ class OptionsPaneManagerTest {
   @Test
   void showingANodeBuildsItsPanesOnceAndOpensThemOnTheStoredSettings() throws Exception {
     SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START.setValue(true);
-    SharingSettings.ALLOW_PARTIAL_SHARING.setValue(false);
+    UISettings.AUTOCOMPLETE_ENABLED.setValue(false);
     OptionsPaneManager manager = manager();
-    OptionsTreeNode node =
-        node("ONE", List.of(DetailsPaneItem.class, PartialFileSharingPaneItem.class));
+    OptionsTreeNode node = node("ONE", List.of(DetailsPaneItem.class, AutoCompletePaneItem.class));
     SwingUtilities.invokeAndWait(
         () -> {
           manager.show(node);
@@ -121,7 +120,7 @@ class OptionsPaneManagerTest {
           List<JCheckBox> boxes = boxes(stack);
           assertEquals(2, boxes.size(), "one check box per pane in the card");
           assertTrue(boxes.get(0).isSelected(), "details shows the stored yes");
-          assertFalse(boxes.get(1).isSelected(), "partial sharing shows the stored no");
+          assertFalse(boxes.get(1).isSelected(), "autocompletion shows the stored no");
 
           manager.show(node);
           assertEquals(1, stack.getComponentCount(), "showing it again builds nothing new");
@@ -131,12 +130,12 @@ class OptionsPaneManagerTest {
   @Test
   void applyingWritesEveryOpenedPaneAndDirtyTracksThem() throws Exception {
     SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START.setValue(false);
-    SharingSettings.ALLOW_PARTIAL_SHARING.setValue(false);
+    UISettings.AUTOCOMPLETE_ENABLED.setValue(false);
     OptionsPaneManager manager = manager();
     SwingUtilities.invokeAndWait(
         () -> {
           manager.show(node("A", List.of(DetailsPaneItem.class)));
-          manager.show(node("B", List.of(PartialFileSharingPaneItem.class)));
+          manager.show(node("B", List.of(AutoCompletePaneItem.class)));
           assertFalse(manager.isDirty());
 
           List<JCheckBox> boxes = boxes(manager.getComponent());
@@ -150,7 +149,7 @@ class OptionsPaneManagerTest {
             throw new AssertionError(e);
           }
           assertTrue(SearchSettings.SHOW_DETAIL_PAGE_AFTER_DOWNLOAD_START.getValue());
-          assertTrue(SharingSettings.ALLOW_PARTIAL_SHARING.getValue());
+          assertTrue(UISettings.AUTOCOMPLETE_ENABLED.getValue());
           assertFalse(manager.isDirty());
         });
   }

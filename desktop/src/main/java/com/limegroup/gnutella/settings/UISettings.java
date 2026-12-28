@@ -63,10 +63,6 @@ public final class UISettings extends LimeProps {
   public static final IntSetting UI_OPTIONS_DIALOG_HEIGHT =
       FACTORY.createIntSetting("UI_OPTIONS_DIALOG_HEIGHT", 793);
 
-  /** Setting that globally enables or disables notifications. */
-  public static final BooleanSetting SHOW_NOTIFICATIONS =
-      FACTORY.createBooleanSetting("SHOW_NOTIFICATIONS", true);
-
   /** Use Classic Search/Transfer tab, or new Search, Transfer tabs */
   public static final BooleanSetting UI_SEARCH_TRANSFERS_SPLIT_VIEW =
       FACTORY.createBooleanSetting("UI_SEARCH_TRANSFERS_SPLIT_VIEW", false);

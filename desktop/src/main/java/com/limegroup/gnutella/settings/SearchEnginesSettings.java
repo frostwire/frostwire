@@ -48,10 +48,6 @@ public class SearchEnginesSettings extends LimeProps {
   public static final BooleanSetting FROSTCLICK_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("FROSTCLICK_SEARCH_ENABLED", true);
 
-  /** Whether TorrentDownloads is queried by search. */
-  public static final BooleanSetting TORRENTDOWNLOADS_SEARCH_ENABLED =
-      FACTORY.createBooleanSetting("TORRENTDOWNLOADS_SEARCH_ENABLED", true);
-
   /** Whether 1337x is queried by search. */
   public static final BooleanSetting ONE337X_SEARCH_ENABLED =
       FACTORY.createBooleanSetting("ONE337X_SEARCH_ENABLED", true);
@@ -79,7 +75,8 @@ public class SearchEnginesSettings extends LimeProps {
       FACTORY.createBooleanSetting("APIBAY_ENABLED", LEGACY_MAGNETDL_ENABLED.getValue());
 
   /**
-   * Whether pasted links to video and audio sites are resolved with Telluride, the yt-dlp wrapper.
+   * The switch every engine has, for Telluride. Nothing offers it: pasted links to video and audio
+   * sites are always looked up with Telluride.
    */
   public static final BooleanSetting TELLURIDE_ENABLED =
       (BooleanSetting) FACTORY.createBooleanSetting("TELLURIDE_ENABLED", true).setAlwaysSave(true);

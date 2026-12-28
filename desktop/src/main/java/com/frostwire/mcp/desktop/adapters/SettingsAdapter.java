@@ -15,6 +15,7 @@ import com.limegroup.gnutella.settings.SearchEnginesSettings;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import org.limewire.setting.BooleanSetting;
 import org.limewire.setting.IntSetting;
 import org.limewire.setting.Setting;
@@ -68,8 +69,6 @@ public class SettingsAdapter {
       case "sharing":
         settings.addProperty(
             "seedFinishedTorrents", SharingSettings.SEED_FINISHED_TORRENTS.getValue());
-        settings.addProperty(
-            "allowPartialSharing", SharingSettings.ALLOW_PARTIAL_SHARING.getValue());
         break;
       case "search":
         JsonObject engines = new JsonObject();
@@ -98,9 +97,6 @@ public class SettingsAdapter {
         if (BuildConfig.DEBUG) {
           engines.addProperty("local", SearchEnginesSettings.LOCAL_SEARCH_ENABLED.getValue());
         }
-        engines.addProperty("telluride", SearchEnginesSettings.TELLURIDE_ENABLED.getValue());
-        engines.addProperty(
-            "torrentdownloads", SearchEnginesSettings.TORRENTDOWNLOADS_SEARCH_ENABLED.getValue());
         settings.add("engines", engines);
         break;
       case "vpn":
@@ -195,6 +191,11 @@ public class SettingsAdapter {
     return getSettingMap().containsKey(key);
   }
 
+  /** Returns the keys of the whitelist, in listing order. */
+  public static Set<String> knownSettings() {
+    return getSettingMap().keySet();
+  }
+
   private static Map<String, Setting> getSettingMap() {
     Map<String, Setting> map = new LinkedHashMap<>();
     map.put("VPN_DROP_PROTECTION", ConnectionSettings.VPN_DROP_PROTECTION);
@@ -204,7 +205,6 @@ public class SettingsAdapter {
     map.put("I2P_PORT", ConnectionSettings.I2P_PORT);
     map.put("I2P_ALLOW_MIXED", ConnectionSettings.I2P_ALLOW_MIXED);
     map.put("SEED_FINISHED_TORRENTS", SharingSettings.SEED_FINISHED_TORRENTS);
-    map.put("ALLOW_PARTIAL_SHARING", SharingSettings.ALLOW_PARTIAL_SHARING);
     map.put("TPB_SEARCH_ENABLED", SearchEnginesSettings.TPB_SEARCH_ENABLED);
     map.put("SOUNDCLOUD_SEARCH_ENABLED", SearchEnginesSettings.SOUNDCLOUD_SEARCH_ENABLED);
     map.put(
@@ -225,9 +225,6 @@ public class SettingsAdapter {
     if (BuildConfig.DEBUG) {
       map.put("LOCAL_SEARCH_ENABLED", SearchEnginesSettings.LOCAL_SEARCH_ENABLED);
     }
-    map.put("TELLURIDE_ENABLED", SearchEnginesSettings.TELLURIDE_ENABLED);
-    map.put(
-        "TORRENTDOWNLOADS_SEARCH_ENABLED", SearchEnginesSettings.TORRENTDOWNLOADS_SEARCH_ENABLED);
     map.put("ICEBRIDGE_ENABLED", SearchEnginesSettings.ICEBRIDGE_ENABLED);
     map.put("ICEBRIDGE_USE_REMOTE", SearchEnginesSettings.ICEBRIDGE_USE_REMOTE);
     map.put("ICEBRIDGE_REMOTE_URL", SearchEnginesSettings.ICEBRIDGE_REMOTE_URL);

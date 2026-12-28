@@ -21,17 +21,9 @@ public class QuestionsHandler extends LimeWireSettings {
       FACTORY.createBooleanSetting("NO_INTERNET_RETRYING ", false);
 
   // The actual questions ///////////////
-  /** Initial warning for first download. */
-  public static final IntSetting SKIP_FIRST_DOWNLOAD_WARNING =
-      FACTORY.createIntSetting("SHOW_FIRST_DOWNLOAD_WARNING", 0);
-
   /** Setting for whether or not to display a message that a .torrent file could not be opened */
   public static final BooleanSetting TORRENT_OPEN_FAILURE =
       FACTORY.createBooleanSetting("TORRENT_OPEN_FAILURE ", false);
-
-  /** Stores whether the user wants to overwrite or append to songs in the playlist */
-  public static final IntSetting PLAYLIST_OVERWRITE_OK =
-      FACTORY.createIntSetting("PLAYLIST_OVERWRITE_OK", 0);
 
   /** Whether we should always grab associations */
   public static final IntSetting GRAB_ASSOCIATIONS =
