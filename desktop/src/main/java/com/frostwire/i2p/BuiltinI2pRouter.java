@@ -180,6 +180,25 @@ public final class BuiltinI2pRouter {
     }
   }
 
+  /**
+   * True from the moment the router is asked to start until the engine points at it. Does not
+   * create the router. Choosing an external router in that time has to stop this one too.
+   */
+  public static boolean isStarting() {
+    BuiltinI2pRouter r;
+    synchronized (BuiltinI2pRouter.class) {
+      r = instance;
+    }
+    return r != null && r.startingOrNotOnEngine();
+  }
+
+  boolean startingOrNotOnEngine() {
+    State state = lifecycle.getState();
+    synchronized (this) {
+      return !engineUsesBuiltin && (state == State.STARTING || state == State.STARTED);
+    }
+  }
+
   /** Turns the router on if it is off. */
   public boolean turnOn() {
     if (ConnectionSettings.I2P_ENABLED.getValue()) {

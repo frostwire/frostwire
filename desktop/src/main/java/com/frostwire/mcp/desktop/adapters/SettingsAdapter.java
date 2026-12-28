@@ -9,7 +9,9 @@ package com.frostwire.mcp.desktop.adapters;
 
 import com.frostwire.BuildConfig;
 import com.frostwire.bittorrent.BTEngine;
+import com.frostwire.mcp.desktop.tools.vpn.VPNDropProtectionTool;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.gui.options.panes.LiveSettings;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import com.limegroup.gnutella.settings.SearchEnginesSettings;
 import com.limegroup.gnutella.settings.SharingSettings;
@@ -131,14 +133,16 @@ public class SettingsAdapter {
 
   /**
    * Sets a whitelisted setting, converting {@code value} through its string form to the type of the
-   * setting: boolean (anything but "true" becomes false), int or string.
+   * setting: boolean ("true" or "false"), int or string. DHT, I2P, seeding and VPN-Drop changes
+   * also reach the running engine, as they do from Options; never call it on the EDT. One change at
+   * a time: the I2P router's host, port and switch are saved together.
    *
    * @param key the whitelist key, for example {@code VPN_DROP_PROTECTION}
    * @param value the new value; must not be null
    * @return true if the setting was changed; false for an unknown key, a setting of another type or
-   *     a value that cannot be parsed
+   *     a value that cannot be parsed or used
    */
-  public static boolean setSetting(String key, Object value) {
+  public static synchronized boolean setSetting(String key, Object value) {
     Map<String, Setting> settingMap = getSettingMap();
     Setting setting = settingMap.get(key);
     if (setting == null) {
@@ -146,18 +150,79 @@ public class SettingsAdapter {
     }
     try {
       if (setting instanceof BooleanSetting) {
-        ((BooleanSetting) setting).setValue(Boolean.parseBoolean(value.toString()));
+        return setBoolean(key, (BooleanSetting) setting, value.toString());
       } else if (setting instanceof IntSetting) {
-        ((IntSetting) setting).setValue(Integer.parseInt(value.toString()));
+        return setInt(key, (IntSetting) setting, Integer.parseInt(value.toString()));
       } else if (setting instanceof StringSetting) {
-        ((StringSetting) setting).setValue(value.toString());
+        return setText(key, (StringSetting) setting, value.toString());
       } else {
         return false;
       }
-      return true;
     } catch (Exception e) {
       return false;
     }
+  }
+
+  private static boolean setBoolean(String key, BooleanSetting setting, String text) {
+    // A "yes" taken for false would turn a protection off while the answer says it was set.
+    if (!text.equalsIgnoreCase("true") && !text.equalsIgnoreCase("false")) {
+      return false;
+    }
+    boolean value = Boolean.parseBoolean(text);
+    switch (key) {
+      case "VPN_DROP_PROTECTION" -> VPNDropProtectionTool.apply(value);
+      case "ENABLE_DHT" -> LiveSettings.setDht(value);
+      case "SEED_FINISHED_TORRENTS" -> LiveSettings.setSeedFinishedTorrents(value);
+      case "I2P_ENABLED" ->
+          LiveSettings.setI2pRouter(
+              value,
+              ConnectionSettings.I2P_HOSTNAME.getValue(),
+              ConnectionSettings.I2P_PORT.getValue());
+      case "I2P_ALLOW_MIXED" -> LiveSettings.setI2pMixedMode(value);
+      default -> setting.setValue(value);
+    }
+    return true;
+  }
+
+  private static boolean setInt(String key, IntSetting setting, int value) {
+    if (!key.equals("I2P_PORT")) {
+      setting.setValue(value);
+      return true;
+    }
+    if (value < 1 || value > 65535) {
+      return false;
+    }
+    LiveSettings.setI2pRouter(
+        ConnectionSettings.I2P_ENABLED.getValue(),
+        ConnectionSettings.I2P_HOSTNAME.getValue(),
+        value);
+    return true;
+  }
+
+  private static boolean setText(String key, StringSetting setting, String value) {
+    if (!key.equals("I2P_HOSTNAME")) {
+      setting.setValue(value);
+      return true;
+    }
+    if (value.isBlank()) {
+      // libtorrent takes an empty host as "no I2P" while the setting still says it is on.
+      return false;
+    }
+    LiveSettings.setI2pRouter(
+        ConnectionSettings.I2P_ENABLED.getValue(),
+        value.trim(),
+        ConnectionSettings.I2P_PORT.getValue());
+    return true;
+  }
+
+  /**
+   * Returns whether a change of {@code key} waits for the next start of FrostWire, as it does from
+   * Options &gt; IceBridge. The other settings are used from the moment they change.
+   *
+   * @param key the setting key
+   */
+  public static boolean needsRestart(String key) {
+    return key.startsWith("ICEBRIDGE_");
   }
 
   /**

@@ -21,6 +21,7 @@ package com.limegroup.gnutella.gui.options.panes;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.i2p.I2pEngineSettings;
 import com.frostwire.jlibtorrent.SettingsPack;
+import com.limegroup.gnutella.gui.VPNs;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import java.util.function.Consumer;
@@ -39,6 +40,10 @@ public final class EngineSettings {
     void applySettings(SettingsPack settings);
 
     void listenInterfaces(String listenInterfaces);
+
+    void dht(boolean enabled);
+
+    void vpnDropProtection(boolean enabled);
   }
 
   /** Where the engine's work runs; serial, so work queued by one OK runs in order. */
@@ -57,10 +62,53 @@ public final class EngineSettings {
           public void listenInterfaces(String listenInterfaces) {
             btEngine.listenInterfaces(listenInterfaces);
           }
+
+          @Override
+          public void dht(boolean enabled) {
+            applyDht(btEngine, enabled);
+          }
+
+          @Override
+          public void vpnDropProtection(boolean enabled) {
+            applyVpnDropProtection(btEngine, enabled);
+          }
         };
       };
 
   private EngineSettings() {}
+
+  /**
+   * Turns the engine's DHT on or off. The choice always goes to libtorrent, also when the DHT
+   * already seems to be as asked: right after a start it is still looking for its first computers
+   * and says it is not running, so turning it off then did nothing and it started later.
+   */
+  static void applyDht(BTEngine btEngine, boolean enabled) {
+    applyDht(enabled, btEngine::applySettings, btEngine::startDht, btEngine::stopDht);
+  }
+
+  static void applyDht(
+      boolean enabled, Consumer<SettingsPack> settings, Runnable start, Runnable stop) {
+    SettingsPack pack = new SettingsPack();
+    pack.setEnableDht(enabled);
+    settings.accept(pack);
+    // These also keep the DHT state that Options shows.
+    (enabled ? start : stop).run();
+  }
+
+  /**
+   * Pauses the engine if the protection is on and there is no VPN; resumes it if it is off. Does
+   * nothing before the engine has a session: it would be noted as paused and then start running.
+   */
+  static void applyVpnDropProtection(BTEngine btEngine, boolean enabled) {
+    if (btEngine.swig() == null) {
+      return;
+    }
+    if (enabled && !VPNs.isVPNActive()) {
+      btEngine.pause();
+    } else if (!enabled && btEngine.isPausedCached()) {
+      btEngine.resume();
+    }
+  }
 
   /**
    * Fills a new settings pack with {@code fill} and applies it to the engine, in the background.

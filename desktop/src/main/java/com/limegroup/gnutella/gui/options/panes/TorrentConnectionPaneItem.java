@@ -196,17 +196,8 @@ public final class TorrentConnectionPaneItem extends AbstractPaneItem {
       int peers,
       int activeDownloads,
       int activeSeeds) {
-    boolean dhtRunning = btEngine.isDhtRunning();
-    if (dhtRunning && !dht) {
-      btEngine.stopDht();
-    } else if (!dhtRunning && dht) {
-      btEngine.startDht();
-    }
-    if (vpnDropProtection && !VPNs.isVPNActive()) {
-      btEngine.pause();
-    } else if (!vpnDropProtection && btEngine.isPausedCached()) {
-      btEngine.resume();
-    }
+    EngineSettings.applyDht(btEngine, dht);
+    EngineSettings.applyVpnDropProtection(btEngine, vpnDropProtection);
     SettingsPack settings = new SettingsPack();
     settings.allowMultipleConnectionsPerPid(allowMultipleConnections);
     btEngine.applySettings(settings);

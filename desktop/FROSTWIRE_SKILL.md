@@ -96,7 +96,7 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_search_results(filter?: object, limit?: integer, offset?: integer, sortBy?: string, token: string)` — Retrieve search results for a given search token with optional filtering, sorting, and pagination.
 - `frostwire_search_status(token: string)` — Check the status of a running search session.
 - `frostwire_settings_get(category: string)` — Read FrostWire settings by category. Returns all settings in the requested category.
-- `frostwire_settings_set(key: string, value: any)` — Set a FrostWire setting to a new value. Only whitelisted settings can be modified.
+- `frostwire_settings_set(key: string, value: any)` — Set a FrostWire setting to a new value. Only whitelisted settings can be modified. The change applies at once, unless the answer has restartRequired=true: then it applies the next time FrostWire starts.
 - `frostwire_transfer_announce(downloadId: string)` — Force a tracker announce (re-announce) for a torrent transfer
 - `frostwire_transfer_detail(downloadId: string)` — Get detailed information about a specific torrent transfer including file items
 - `frostwire_transfer_file_priority(downloadId: string, fileIndices: array, priority: string)` — Set file priority for specific files in a torrent transfer (download, skip, normal, high)

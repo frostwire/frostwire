@@ -109,6 +109,8 @@ final class PaneSupport {
   static final class FakeEngine implements EngineSettings.Engine, AutoCloseable {
     final List<SettingsPack> applied = new ArrayList<>();
     final List<String> listenInterfaces = new ArrayList<>();
+    final List<Boolean> dht = new ArrayList<>();
+    final List<Boolean> vpnDropProtection = new ArrayList<>();
     private final Consumer<Runnable> savedBackground = EngineSettings.background;
     private final Supplier<EngineSettings.Engine> savedEngine = EngineSettings.engine;
 
@@ -125,6 +127,16 @@ final class PaneSupport {
     @Override
     public void listenInterfaces(String value) {
       listenInterfaces.add(value);
+    }
+
+    @Override
+    public void dht(boolean enabled) {
+      dht.add(enabled);
+    }
+
+    @Override
+    public void vpnDropProtection(boolean enabled) {
+      vpnDropProtection.add(enabled);
     }
 
     @Override

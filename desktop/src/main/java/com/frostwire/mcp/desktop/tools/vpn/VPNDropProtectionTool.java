@@ -7,12 +7,11 @@
 
 package com.frostwire.mcp.desktop.tools.vpn;
 
-import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.mcp.MCPTool;
 import com.frostwire.util.Logger;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.GUIMediator;
-import com.limegroup.gnutella.gui.VPNs;
+import com.limegroup.gnutella.gui.options.panes.LiveSettings;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 
 /**
@@ -58,22 +57,17 @@ public class VPNDropProtectionTool implements MCPTool {
   public JsonObject execute(JsonObject arguments) {
     boolean enabled = arguments.get("enabled").getAsBoolean();
 
-    ConnectionSettings.VPN_DROP_PROTECTION.setValue(enabled);
-
-    BTEngine engine = BTEngine.getInstance();
-    if (engine != null && engine.swig() != null) {
-      if (enabled && !VPNs.isVPNActive()) {
-        engine.pause();
-      } else if (!enabled && engine.isPausedCached()) {
-        engine.resume();
-      }
-    }
-
-    postStatusRefresh(VPNDropProtectionTool::refreshStatusLine);
+    apply(enabled);
 
     JsonObject result = new JsonObject();
     result.addProperty("enabled", ConnectionSettings.VPN_DROP_PROTECTION.getValue());
     return result;
+  }
+
+  /** Saves the protection, applies it to the engine and updates the status bar. */
+  public static void apply(boolean enabled) {
+    LiveSettings.setVpnDropProtection(enabled);
+    postStatusRefresh(VPNDropProtectionTool::refreshStatusLine);
   }
 
   static void postStatusRefresh(Runnable action) {
@@ -81,6 +75,9 @@ public class VPNDropProtectionTool implements MCPTool {
   }
 
   private static void refreshStatusLine() {
+    if (!GUIMediator.isConstructed()) {
+      return;
+    }
     try {
       GUIMediator mediator = GUIMediator.instance();
       if (mediator == null || mediator.getStatusLine() == null) {

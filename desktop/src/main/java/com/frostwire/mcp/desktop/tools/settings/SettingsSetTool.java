@@ -26,7 +26,7 @@ public class SettingsSetTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Set a FrostWire setting to a new value. Only whitelisted settings can be modified.";
+    return "Set a FrostWire setting to a new value. Only whitelisted settings can be modified. The change applies at once, unless the answer has restartRequired=true: then it applies the next time FrostWire starts.";
   }
 
   @Override
@@ -87,6 +87,7 @@ public class SettingsSetTool implements MCPTool {
         result.addProperty("value", currentValue.toString());
       }
       result.addProperty("updated", true);
+      result.addProperty("restartRequired", SettingsAdapter.needsRestart(key));
     } else {
       result.addProperty("updated", false);
       result.addProperty("error", "Failed to set value for key: " + key);

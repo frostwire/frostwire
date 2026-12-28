@@ -19,6 +19,7 @@ import com.frostwire.search.engines.SearchEngine;
 import com.frostwire.search.engines.SearchEngineID;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.gui.options.panes.RecordingEngine;
 import com.limegroup.gnutella.gui.search.DesktopSearchEngineAdapter;
 import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
 import com.limegroup.gnutella.settings.ConnectionSettings;
@@ -28,9 +29,12 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.limewire.setting.BooleanSetting;
+import org.limewire.setting.Setting;
 
 /**
  * Reading settings by category and changing whitelisted settings through MCP. Every setting a test
@@ -38,12 +42,43 @@ import org.limewire.setting.BooleanSetting;
  */
 class SettingsToolsTest {
 
+  private static final Setting[] TOUCHED = {
+    ConnectionSettings.I2P_ENABLED,
+    ConnectionSettings.I2P_HOSTNAME,
+    ConnectionSettings.I2P_PORT,
+    ConnectionSettings.I2P_ALLOW_MIXED,
+    ConnectionSettings.VPN_DROP_PROTECTION,
+    SharingSettings.ENABLE_DISTRIBUTED_HASH_TABLE,
+    SharingSettings.SEED_FINISHED_TORRENTS,
+    SearchEnginesSettings.ICEBRIDGE_ROLE,
+  };
+
   @TempDir Path engineHome;
+
+  private RecordingEngine engine;
+
+  @BeforeEach
+  void recordTheEngine() {
+    revert();
+    engine = new RecordingEngine();
+  }
+
+  @AfterEach
+  void restore() {
+    engine.close();
+    revert();
+  }
+
+  private static void revert() {
+    for (Setting setting : TOUCHED) {
+      setting.revertToDefault();
+    }
+  }
 
   @Test
   void connectionCategoryReportsI2pAndPortSettings() {
     // Reading the connection category asks the engine for its limits; with no session it has none.
-    EngineContext engine = EngineContext.install(engineHome.toFile());
+    EngineContext context = EngineContext.install(engineHome.toFile());
     try {
       JsonObject connection = get("connection");
 
@@ -67,7 +102,7 @@ class SettingsToolsTest {
           ConnectionSettings.PORT_RANGE_1.getValue(), connection.get("portRangeEnd").getAsInt());
       assertFalse(connection.has("maxActiveDownloads"), "no session, no engine limits");
     } finally {
-      engine.close();
+      context.close();
     }
   }
 
@@ -229,6 +264,93 @@ class SettingsToolsTest {
     assertEquals("Failed to set value for key: I2P_PORT", out.get("error").getAsString());
     assertFalse(out.has("value"));
     assertEquals(port, ConnectionSettings.I2P_PORT.getValue(), "the setting is unchanged");
+  }
+
+  @Test
+  void i2pChangesReachTheRunningEngineOnce() {
+    assertTrue(set("I2P_ENABLED", true).get("updated").getAsBoolean());
+    assertEquals(1, engine.packs());
+    assertEquals(ConnectionSettings.I2P_HOSTNAME.getValue(), engine.lastI2pHost());
+
+    set("I2P_HOSTNAME", " 10.0.0.7 ");
+    assertEquals("10.0.0.7", engine.lastI2pHost());
+    set("I2P_PORT", 7777);
+    assertEquals(7777, engine.lastI2pPort());
+    boolean mixed = !ConnectionSettings.I2P_ALLOW_MIXED.getValue();
+    set("I2P_ALLOW_MIXED", mixed);
+    assertEquals(mixed, engine.lastI2pMixed());
+    assertEquals(4, engine.packs());
+
+    assertFalse(set("I2P_ALLOW_MIXED", mixed).get("restartRequired").getAsBoolean());
+    assertEquals(4, engine.packs(), "the same value again changes nothing");
+    set("I2P_ENABLED", false);
+    assertEquals("", engine.lastI2pHost(), "no router turns I2P off");
+  }
+
+  @Test
+  void choosingAnExternalRouterStopsTheBuiltInOne() {
+    engine.builtinRouterRunning = true;
+    set("I2P_ENABLED", true);
+
+    assertEquals(1, engine.builtinStops());
+    assertTrue(ConnectionSettings.I2P_ENABLED.getValue());
+    assertEquals(0, engine.packs(), "stopping it gives the engine the saved router");
+  }
+
+  @Test
+  void choosingAnExternalRouterStopsABuiltInOneThatIsStillStarting() {
+    engine.builtinRouterStarting = true;
+    set("I2P_ENABLED", true);
+
+    assertEquals(1, engine.builtinStops());
+    assertEquals(ConnectionSettings.I2P_HOSTNAME.getValue(), engine.lastI2pHost());
+  }
+
+  @Test
+  void turningSeedingOffStopsWhatIsSeedingNow() {
+    set("SEED_FINISHED_TORRENTS", true);
+    assertEquals(0, engine.finishedStops());
+
+    assertFalse(set("SEED_FINISHED_TORRENTS", false).get("restartRequired").getAsBoolean());
+    assertFalse(SharingSettings.SEED_FINISHED_TORRENTS.getValue());
+    assertEquals(1, engine.finishedStops());
+  }
+
+  @Test
+  void dhtAndVpnDropChangesReachTheRunningEngine() {
+    assertFalse(set("ENABLE_DHT", false).get("restartRequired").getAsBoolean());
+    assertFalse(SharingSettings.ENABLE_DISTRIBUTED_HASH_TABLE.getValue());
+    set("ENABLE_DHT", true);
+    assertEquals(List.of(false, true), engine.dht());
+
+    set("VPN_DROP_PROTECTION", true);
+    assertTrue(ConnectionSettings.VPN_DROP_PROTECTION.getValue());
+    set("VPN_DROP_PROTECTION", "FALSE");
+    assertEquals(List.of(true, false), engine.vpnDropProtection());
+  }
+
+  @Test
+  void aValueThatWouldBeMisreadIsRefusedAndNothingChanges() {
+    set("VPN_DROP_PROTECTION", true);
+    int port = ConnectionSettings.I2P_PORT.getValue();
+
+    assertFalse(set("VPN_DROP_PROTECTION", "yes").get("updated").getAsBoolean());
+    assertFalse(set("I2P_PORT", 0).get("updated").getAsBoolean());
+    assertFalse(set("I2P_PORT", 65536).get("updated").getAsBoolean());
+    assertFalse(set("I2P_HOSTNAME", " ").get("updated").getAsBoolean());
+
+    assertTrue(ConnectionSettings.VPN_DROP_PROTECTION.getValue(), "yes is not read as false");
+    assertEquals(List.of(true), engine.vpnDropProtection());
+    assertEquals(port, ConnectionSettings.I2P_PORT.getValue());
+    assertEquals(0, engine.packs());
+  }
+
+  @Test
+  void iceBridgeChangesSayTheyNeedARestart() {
+    JsonObject out = set("ICEBRIDGE_ROLE", SearchEnginesSettings.ICEBRIDGE_ROLE.getValue());
+
+    assertTrue(out.get("updated").getAsBoolean());
+    assertTrue(out.get("restartRequired").getAsBoolean());
   }
 
   @Test

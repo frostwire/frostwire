@@ -35,6 +35,9 @@ final class I2PSettings {
    */
   static BooleanSupplier builtinRunning = BuiltinI2pRouter::isEngineOnBuiltin;
 
+  /** Whether the built-in router is on its way to the engine; tests replace it. */
+  static BooleanSupplier builtinStarting = BuiltinI2pRouter::isStarting;
+
   /** Stops FrostWire's router (the user chose an external one); tests replace it. */
   static Runnable stopBuiltin = () -> BuiltinI2pRouter.instance().turnOff();
 
@@ -79,11 +82,17 @@ final class I2PSettings {
     ConnectionSettings.I2P_OUTBOUND_QUANTITY.setValue(outboundQty);
     ConnectionSettings.I2P_INBOUND_LENGTH.setValue(inboundLen);
     ConnectionSettings.I2P_OUTBOUND_LENGTH.setValue(outboundLen);
-    if (builtinRunning.getAsBoolean() && i2pEnabled) {
-      // The user chose their own router: it excludes FrostWire's. Stopping the built-in router
-      // points the engine back at the settings just saved, the external router.
+    boolean starting = builtinStarting.getAsBoolean();
+    boolean onBuiltin = builtinRunning.getAsBoolean();
+    if (i2pEnabled && (starting || onBuiltin)) {
+      // The user chose their own router: it excludes FrostWire's.
       stopBuiltin.run();
-      return;
+      if (onBuiltin) {
+        // Stopping it pointed the engine back at the settings just saved, the external router.
+        return;
+      }
+      // One that is still starting stops when it has started and never gets the engine, so the
+      // engine is given the external router here.
     }
     EngineSettings.apply(
         settings -> {

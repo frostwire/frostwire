@@ -8,6 +8,7 @@
 package com.frostwire.i2p;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.i2p.I2pRouterLifecycle.State;
@@ -180,5 +181,41 @@ class BuiltinI2pRouterTest {
     assertTrue(all.contains("is running"), all);
     assertTrue(all.contains("Stopping the built-in I2P router"), all);
     assertTrue(all.contains("is off"), all);
+  }
+
+  /** Choosing an external router in this time has to stop this one too. */
+  @Test
+  void itIsStartingFromTheRequestUntilTheEngineUsesIt() throws Exception {
+    java.util.concurrent.CountDownLatch up = new java.util.concurrent.CountDownLatch(1);
+    BuiltinI2pRouter slow =
+        new BuiltinI2pRouter(
+            new I2pRouterLifecycle.Runner() {
+              @Override
+              public void start() throws Exception {
+                up.await();
+              }
+
+              @Override
+              public void stop() {}
+            },
+            change -> {},
+            () -> 7656);
+    java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+    slow.lifecycle()
+        .addListener(
+            (state, error) -> {
+              if (state == State.STARTED) {
+                started.countDown();
+              }
+            });
+    assertFalse(slow.startingOrNotOnEngine());
+
+    slow.turnOn();
+    assertTrue(slow.startingOrNotOnEngine());
+
+    up.countDown();
+    assertTrue(started.await(10, java.util.concurrent.TimeUnit.SECONDS));
+    assertFalse(slow.startingOrNotOnEngine(), "the engine is on it now");
+    slow.turnOff();
   }
 }
