@@ -24,6 +24,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - update:The built-in I2P router: the part that connects torrents to it is now I2P 2.14.1, like the router itself. It was still 2.7.0. The addresses of other people on I2P are now looked up through your torrents' own private tunnels
   - fix:Settings > Search no longer shows switches for BTDigg and TorrentDownloads, two search engines it no longer uses. They did nothing
   - update:FrostWire no longer asks Android for nine permissions it doesn't use, among them in-app purchases, physical activity, changing the wallpaper and changing the Wi-Fi settings
+  - update:Coil 3.7.0, which loads the pictures in the app, keeps smaller pictures in memory that it used to drop, so fewer are loaded again. Also androidx.core 1.20.0, Gradle 9.9.4 and Groovy 6.0.2 (#1732)
 
 FrostWire 3.3.2 build 784 DEC/26/2026
   - new:Optional daily data limit, off by default: turn on Daily data limit in Settings and choose how many MB downloads and uploads may use together each day (500 MB unless you change it). Once they reach it, torrents pause until midnight, cloud downloads in progress are cancelled and new ones do not start, and a notification says why; the paused torrents resume by themselves at midnight or as soon as you raise or turn off the limit, and torrents you paused yourself stay paused. With Only on mobile data, on by default, only traffic over the phone's cellular connection counts: Wi-Fi, a Wi-Fi hotspot included, is never counted or stopped, and held torrents run again while you are on Wi-Fi (#28)
