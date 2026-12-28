@@ -153,6 +153,9 @@ public class TransferDetailTabsRealTest {
     TransferDetailDetailsFragment tab = open(new TransferDetailDetailsFragment(), null, false);
 
     tickUntil(tab, () -> !text(tab, R.id.fragment_transfer_detail_details_magnet).isEmpty());
+    // the limits are read in the background, a moment after the tab opens
+    tickUntil(
+        tab, () -> !text(tab, R.id.fragment_transfer_detail_details_speed_limit_upload).isEmpty());
 
     assertEquals(
         transfer.ui.getSavePath().getAbsolutePath(),
@@ -219,7 +222,6 @@ public class TransferDetailTabsRealTest {
     shadowOf(Looper.getMainLooper()).idle();
 
     assertEquals(200_000, transfer.dl.getDownloadRateLimit());
-    transfer.ui.updateCachedState();
     tickUntil(
         tab,
         () ->
@@ -238,6 +240,19 @@ public class TransferDetailTabsRealTest {
     again.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
     shadowOf(Looper.getMainLooper()).idle();
     assertEquals(0, transfer.dl.getDownloadRateLimit());
+  }
+
+  @Test
+  public void aSpeedLimitSetElsewhereReachesTheOpenTab() throws Exception {
+    TransferDetailDetailsFragment tab = open(new TransferDetailDetailsFragment(), null, false);
+
+    transfer.dl.setUploadRateLimit(50_000);
+
+    tickUntil(
+        tab,
+        () ->
+            text(tab, R.id.fragment_transfer_detail_details_speed_limit_upload)
+                .equals(UIUtils.getBytesInHuman(50_000) + "/s"));
   }
 
   @Test

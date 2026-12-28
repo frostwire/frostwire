@@ -44,9 +44,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * Android UI wrapper around a {@code BTDownload}. Because reading libtorrent state from the main
  * thread can stall, it exposes a cache of the state (progress, speeds, peers, ETA, flags, magnet
- * URI, rate limits) that {@link #updateCachedState()} refreshes from a background thread; getters
- * and listeners read the volatile cached values. It also tracks whether the torrent is paused by
- * the user or by network policy (VPN-only or mobile data savings), and notifies {@code
+ * URI) that {@link #updateCachedState()} refreshes from a background thread, and of the rate
+ * limits, which only the details screen shows and refreshes with {@link #updateCachedRateLimits()};
+ * getters and listeners read the volatile cached values. It also tracks whether the torrent is
+ * paused by the user or by network policy (VPN-only or mobile data savings), and notifies {@code
  * TransferStateListener}s on state or progress changes.
  *
  * @author gubatron
@@ -55,6 +56,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class UIBittorrentDownload implements BittorrentDownload {
 
   private static final Logger LOG = Logger.getLogger(UIBittorrentDownload.class);
+
+  /** What the cached rate limits say until {@link #updateCachedRateLimits()} read them. */
+  public static final int RATE_LIMIT_NOT_READ = Integer.MIN_VALUE;
 
   /**
    * Global setting mirroring the "sequential download" preference, applied to a torrent by {@link
@@ -99,8 +103,12 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   private volatile String cachedTorrentComment;
   private volatile int cachedFileCount = -1;
   private volatile boolean cachedSequentialDownload;
-  private volatile int cachedDownloadRateLimit;
-  private volatile int cachedUploadRateLimit;
+  private volatile int cachedDownloadRateLimit = RATE_LIMIT_NOT_READ;
+  private volatile int cachedUploadRateLimit = RATE_LIMIT_NOT_READ;
+  // guards the two cached rate limits' writes: a read that began before a limit was set must not
+  // put the old limit back
+  private final Object rateLimitLock = new Object();
+  private int rateLimitChanges;
   private volatile TorrentNetworkMode cachedNetworkMode = TorrentNetworkMode.DEFAULT;
   private volatile BTEngine.NetworkHold cachedNetworkHold;
 
@@ -179,8 +187,6 @@ public final class UIBittorrentDownload implements BittorrentDownload {
       cachedFinished = dl.isFinished();
       cachedComplete = dl.isComplete();
       cachedSequentialDownload = dl.isSequentialDownload();
-      cachedDownloadRateLimit = dl.getDownloadRateLimit();
-      cachedUploadRateLimit = dl.getUploadRateLimit();
       updateCachedNetworkPolicy();
       updateCachedStaticMetadata();
       if (oldState != cachedState) {
@@ -194,6 +200,56 @@ public final class UIBittorrentDownload implements BittorrentDownload {
       }
     } catch (Throwable e) {
       LOG.error("Error updating cached state", e);
+    }
+  }
+
+  /**
+   * Reads the two rate limits. Each waits for libtorrent's network thread, so this is only for the
+   * one torrent whose details are open, not for every torrent in the list, and never for the UI
+   * thread.
+   */
+  public void updateCachedRateLimits() {
+    try {
+      int changesBefore;
+      synchronized (rateLimitLock) {
+        changesBefore = rateLimitChanges;
+      }
+      int download = dl.getDownloadRateLimit();
+      int upload = dl.getUploadRateLimit();
+      synchronized (rateLimitLock) {
+        if (changesBefore == rateLimitChanges) {
+          cachedDownloadRateLimit = download;
+          cachedUploadRateLimit = upload;
+        }
+      }
+    } catch (Throwable e) {
+      LOG.error("Error reading the rate limits", e);
+    }
+  }
+
+  /**
+   * Limits the download speed of this torrent. The cached limit follows at once.
+   *
+   * @param limit bytes per second; 0 for no limit
+   */
+  public void setDownloadRateLimit(int limit) {
+    synchronized (rateLimitLock) {
+      dl.setDownloadRateLimit(limit);
+      cachedDownloadRateLimit = limit;
+      rateLimitChanges++;
+    }
+  }
+
+  /**
+   * Limits the upload speed of this torrent. The cached limit follows at once.
+   *
+   * @param limit bytes per second; 0 for no limit
+   */
+  public void setUploadRateLimit(int limit) {
+    synchronized (rateLimitLock) {
+      dl.setUploadRateLimit(limit);
+      cachedUploadRateLimit = limit;
+      rateLimitChanges++;
     }
   }
 
@@ -280,16 +336,16 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   }
 
   /**
-   * Returns the download rate limit cached at the last refresh, as reported by libtorrent (bytes
-   * per second; 0 or less means no limit).
+   * Returns the download rate limit as last read by {@link #updateCachedRateLimits()} or set, in
+   * bytes per second: 0 or -1 means no limit, {@link #RATE_LIMIT_NOT_READ} that it isn't known yet.
    */
   public int getCachedDownloadRateLimit() {
     return cachedDownloadRateLimit;
   }
 
   /**
-   * Returns the upload rate limit cached at the last refresh, as reported by libtorrent (bytes per
-   * second; 0 or less means no limit).
+   * Returns the upload rate limit as last read by {@link #updateCachedRateLimits()} or set, in
+   * bytes per second: 0 or -1 means no limit, {@link #RATE_LIMIT_NOT_READ} that it isn't known yet.
    */
   public int getCachedUploadRateLimit() {
     return cachedUploadRateLimit;

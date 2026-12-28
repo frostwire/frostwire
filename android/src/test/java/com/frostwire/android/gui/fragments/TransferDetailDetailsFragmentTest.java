@@ -9,18 +9,24 @@ package com.frostwire.android.gui.fragments;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
+import android.os.Looper;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import androidx.appcompat.app.AlertDialog;
 import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
@@ -36,6 +42,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
@@ -144,6 +151,50 @@ public class TransferDetailDetailsFragmentTest {
     assertEquals(
         fragment.getString(R.string.unlimited),
         text(fragment, R.id.fragment_transfer_detail_details_speed_limit_download));
+  }
+
+  @Test
+  public void aSpeedLimitThatIsNotKnownYetIsNotCalledUnlimited() {
+    UIBittorrentDownload d = download();
+    when(d.getCachedDownloadRateLimit()).thenReturn(UIBittorrentDownload.RATE_LIMIT_NOT_READ);
+    when(d.getCachedUploadRateLimit()).thenReturn(UIBittorrentDownload.RATE_LIMIT_NOT_READ);
+    TransferDetailDetailsFragment fragment = launch(d);
+
+    assertEquals("", text(fragment, R.id.fragment_transfer_detail_details_speed_limit_download));
+    assertEquals("", text(fragment, R.id.fragment_transfer_detail_details_speed_limit_upload));
+
+    // the dialog would show it as unlimited, and accepting that erases the real limit
+    for (int id :
+        new int[] {
+          R.id.fragment_transfer_detail_details_speed_limit_download,
+          R.id.fragment_transfer_detail_details_speed_limit_upload_arrow
+        }) {
+      fragment.requireView().findViewById(id).performClick();
+      shadowOf(Looper.getMainLooper()).idle();
+      assertNull(ShadowDialog.getLatestDialog());
+    }
+  }
+
+  @Test
+  public void theSpeedLimitDialogStartsFromTheLimitOfTheTorrentThatIsShown() {
+    TransferDetailDetailsFragment fragment = launch(download());
+    UIBittorrentDownload other = download();
+    when(other.getCachedDownloadRateLimit()).thenReturn(200_000);
+    fragment.bindToTransfer(other);
+    fragment.onTime();
+
+    fragment
+        .requireView()
+        .findViewById(R.id.fragment_transfer_detail_details_speed_limit_download)
+        .performClick();
+    shadowOf(Looper.getMainLooper()).idle();
+
+    AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+    SeekBar seekBar = dialog.findViewById(R.id.dialog_preference_seekbar_with_checkbox_seekbar);
+    assertEquals(200_000, seekBar.getProgress());
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    shadowOf(Looper.getMainLooper()).idle();
+    verify(other).setDownloadRateLimit(200_000);
   }
 
   @Test

@@ -363,16 +363,59 @@ public class UIBittorrentDownloadTest {
   }
 
   @Test
-  public void theRateLimitsAreCachedFromLibtorrent() throws Exception {
+  public void refreshingTheListDoesNotAskLibtorrentForTheRateLimits() throws Exception {
     BTDownload dl = add(null, false);
     UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
     dl.setDownloadRateLimit(12_345);
     dl.setUploadRateLimit(6_789);
 
     ui.updateCachedState();
+    assertEquals(UIBittorrentDownload.RATE_LIMIT_NOT_READ, ui.getCachedDownloadRateLimit());
+    assertEquals(UIBittorrentDownload.RATE_LIMIT_NOT_READ, ui.getCachedUploadRateLimit());
+
+    ui.updateCachedRateLimits();
+    assertEquals(12_345, ui.getCachedDownloadRateLimit());
+    assertEquals(6_789, ui.getCachedUploadRateLimit());
+  }
+
+  @Test
+  public void aRateLimitThatIsSetIsKnownAtOnce() throws Exception {
+    BTDownload dl = add(null, false);
+    UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
+
+    ui.setDownloadRateLimit(12_345);
+    ui.setUploadRateLimit(6_789);
 
     assertEquals(12_345, ui.getCachedDownloadRateLimit());
     assertEquals(6_789, ui.getCachedUploadRateLimit());
+    assertEquals(12_345, dl.getDownloadRateLimit());
+    assertEquals(6_789, dl.getUploadRateLimit());
+  }
+
+  @Test
+  public void aLimitSetWhileTheOldOneIsBeingReadStays() throws Exception {
+    BTDownload dl = org.mockito.Mockito.spy(add(null, false));
+    UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
+    org.mockito.Mockito.doAnswer(
+            read -> {
+              ui.setUploadRateLimit(6_789);
+              return -1; // what libtorrent answered just before
+            })
+        .when(dl)
+        .getUploadRateLimit();
+
+    ui.updateCachedRateLimits();
+
+    assertEquals(6_789, ui.getCachedUploadRateLimit());
+  }
+
+  @Test
+  public void aTransferWithoutPeersHasNoTraffic() throws Exception {
+    BTDownload dl = add(null, false);
+    UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
+
+    ui.updateCachedState();
+
     assertEquals(0, ui.getConnectedPeers());
     assertEquals(0, ui.getTotalPeers());
     assertEquals(0, ui.getConnectedSeeds());

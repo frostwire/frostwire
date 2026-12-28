@@ -41,7 +41,6 @@ import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.util.TorrentNetworkChoice;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
-import com.frostwire.bittorrent.BTDownload;
 import com.frostwire.util.Ref;
 import java.lang.ref.WeakReference;
 
@@ -159,8 +158,7 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
         }
       }
       if (onRateLimitClickListener == null) {
-        onRateLimitClickListener =
-            new OnSpeedLimitClickListener(uiBittorrentDownload, this, getParentFragmentManager());
+        onRateLimitClickListener = new OnSpeedLimitClickListener(this, getParentFragmentManager());
         downloadSpeedLimit.setOnClickListener(onRateLimitClickListener);
         downloadSpeedLimitArrow.setOnClickListener(onRateLimitClickListener);
         uploadSpeedLimit.setOnClickListener(onRateLimitClickListener);
@@ -173,11 +171,15 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
         downloadSpeedLimit.setText(UIUtils.getBytesInHuman(downloadRateLimit) + "/s");
       } else if (downloadRateLimit == DOWNLOAD_UNLIMITED_VALUE || downloadRateLimit == -1) {
         downloadSpeedLimit.setText(R.string.unlimited);
+      } else {
+        downloadSpeedLimit.setText("");
       }
       if (uploadRateLimit > 0) {
         uploadSpeedLimit.setText(UIUtils.getBytesInHuman(uploadRateLimit) + "/s");
       } else if (uploadRateLimit == UPLOAD_UNLIMITED_VALUE || uploadRateLimit == -1) {
         uploadSpeedLimit.setText(R.string.unlimited);
+      } else {
+        uploadSpeedLimit.setText("");
       }
     }
   }
@@ -311,8 +313,8 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
      * Creates the dialog with the seek bar range and the torrent's current limit passed as fragment
      * arguments.
      *
-     * @param uiBittorrentDownload the torrent whose limit is edited; its current limit is read from
-     *     the engine
+     * @param uiBittorrentDownload the torrent whose limit is edited; its cached limit, where the
+     *     dialog starts, must have been read
      * @param direction which limit is edited
      * @param fragmentRef the details fragment to refresh when the dialog closes, held weakly
      * @return the new dialog, not yet shown
@@ -333,9 +335,10 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
       bundle.putInt(
           UNLIMITED_VALUE,
           direction == Direction.Download ? DOWNLOAD_UNLIMITED_VALUE : UPLOAD_UNLIMITED_VALUE);
-      BTDownload dl = uiBittorrentDownload.getDl();
       int rateLimit =
-          direction == Direction.Download ? dl.getDownloadRateLimit() : dl.getUploadRateLimit();
+          direction == Direction.Download
+              ? uiBittorrentDownload.getCachedDownloadRateLimit()
+              : uiBittorrentDownload.getCachedUploadRateLimit();
       bundle.putInt(CURRENT_VALUE, rateLimit);
       dialog.setArguments(bundle);
       return dialog;
@@ -522,11 +525,10 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
                 ? mUnlimitedValue
                 : mSeekbar.getProgress();
         if (uiBittorrentDownload != null) {
-          BTDownload dl = uiBittorrentDownload.getDl();
           if (direction == Direction.Download) {
-            dl.setDownloadRateLimit(value);
+            uiBittorrentDownload.setDownloadRateLimit(value);
           } else if (direction == Direction.Upload) {
-            dl.setUploadRateLimit(value);
+            uiBittorrentDownload.setUploadRateLimit(value);
           }
         }
       }
@@ -538,18 +540,15 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
 
   /**
    * Click listener for the speed limit labels and arrows: it opens the {@link SpeedLimitDialog} for
-   * download when a download view was clicked, otherwise for upload.
+   * download when a download view was clicked, otherwise for upload. A click does nothing until the
+   * torrent's limit is known: the dialog would call it unlimited, and accepting that erases it.
    */
   public static final class OnSpeedLimitClickListener implements View.OnClickListener {
-    private final UIBittorrentDownload uiBittorrentDownload;
     private final WeakReference<FragmentManager> fragmentManagerRef;
     private final WeakReference<TransferDetailDetailsFragment> fragmentRef;
 
     OnSpeedLimitClickListener(
-        UIBittorrentDownload uiBittorrentDownload,
-        TransferDetailDetailsFragment fragment,
-        FragmentManager fragmentManager) {
-      this.uiBittorrentDownload = uiBittorrentDownload;
+        TransferDetailDetailsFragment fragment, FragmentManager fragmentManager) {
       fragmentManagerRef = Ref.weak(fragmentManager);
       fragmentRef = Ref.weak(fragment);
     }
@@ -566,8 +565,19 @@ public class TransferDetailDetailsFragment extends AbstractTransferDetailFragmen
         direction = SpeedLimitDialog.Direction.Upload;
       }
 
-      SpeedLimitDialog dialog =
-          SpeedLimitDialog.newInstance(uiBittorrentDownload, direction, fragmentRef);
+      if (!Ref.alive(fragmentRef)) {
+        return;
+      }
+      // the torrent the tab shows now
+      UIBittorrentDownload download = fragmentRef.get().uiBittorrentDownload;
+      int limit =
+          direction == SpeedLimitDialog.Direction.Download
+              ? download.getCachedDownloadRateLimit()
+              : download.getCachedUploadRateLimit();
+      if (limit == UIBittorrentDownload.RATE_LIMIT_NOT_READ) {
+        return;
+      }
+      SpeedLimitDialog dialog = SpeedLimitDialog.newInstance(download, direction, fragmentRef);
       dialog.show(fragmentManagerRef.get(), "SpeedLimitDialog");
     }
   }
