@@ -57,12 +57,11 @@ public class TorrentUISearchResult extends AbstractUISearchResult {
   @Override
   public void download(boolean partial) {
     // Check VPN-Drop protection before initiating torrent download
-    if (!VPNDropGuard.canUseBitTorrent()) {
-      return;
-    }
-    GUIMediator gm = GUIMediator.instance();
-    gm.openTorrentSearchResult(sr, partial);
-    showSearchResultWebPage(false);
+    VPNDropGuard.runIfAllowed(
+        () -> {
+          GUIMediator.instance().openTorrentSearchResult(sr, partial);
+          showSearchResultWebPage(false);
+        });
   }
 
   @Override

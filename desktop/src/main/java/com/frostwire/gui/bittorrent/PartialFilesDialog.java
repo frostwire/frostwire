@@ -22,6 +22,7 @@ import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.jlibtorrent.FileStorage;
 import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.gui.*;
@@ -111,7 +112,9 @@ class PartialFilesDialog extends JDialog {
     for (int i = 0; i < files.length; i++) {
       files[i] = new TorrentFileInfo(fs.filePath(i), fs.fileSize(i), true);
     }
-    return new Contents(torrent.name(), files);
+    Contents contents = new Contents(torrent.name(), files);
+    FontWarmUps.warmUpFileNames(TITLE_FONT, contents.title(), contents.fileWidthCandidates());
+    return contents;
   }
 
   static String[] fileWidthCandidates(TorrentFileInfo[] files) {
@@ -540,10 +543,7 @@ class PartialFilesDialog extends JDialog {
     if (title == null) {
       title = name.replace("_", " ").replace(".torrent", "").replace("&quot;", "\"");
     }
-    JLabel labelTitle = new JLabel(title);
-    // Defer font loading to avoid EDT violation
-    SwingUtilities.invokeLater(() -> labelTitle.setFont(PlatformFonts.dialog(Font.BOLD, 18)));
-    labelTitle.setHorizontalAlignment(SwingConstants.LEFT);
+    JLabel labelTitle = titleLabel(title);
     c = new GridBagConstraints();
     c.gridx = 0;
     c.gridy = 0;
@@ -554,6 +554,15 @@ class PartialFilesDialog extends JDialog {
     c.weightx = 1.0;
     c.insets = new Insets(5, 5, 5, 5);
     panel.add(labelTitle, c);
+  }
+
+  private static final Font TITLE_FONT = PlatformFonts.dialog(Font.BOLD, 18);
+
+  static JLabel titleLabel(String title) {
+    JLabel label = new JLabel(title);
+    SwingUtilities.invokeLater(() -> label.setFont(TITLE_FONT));
+    label.setHorizontalAlignment(SwingConstants.LEFT);
+    return label;
   }
 
   private void onCheckBoxToggleAll() {

@@ -12,13 +12,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.search.relay.LocalIndex;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import com.limegroup.gnutella.settings.SearchEnginesSettings;
+import java.lang.reflect.Proxy;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.JCheckBox;
+import javax.swing.JLabel;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -160,9 +167,56 @@ class SharedTorrentsDatabasePaneItemTest {
   }
 
   @Test
+  void indexReadsRunOffTheEdtAndALateRefreshCannotReplaceASearch() throws Exception {
+    ArrayDeque<Runnable> tasks = new ArrayDeque<>();
+    LocalIndex index =
+        (LocalIndex)
+            Proxy.newProxyInstance(
+                LocalIndex.class.getClassLoader(),
+                new Class<?>[] {LocalIndex.class},
+                (proxy, method, args) -> {
+                  assertFalse(SwingUtilities.isEventDispatchThread(), method.getName());
+                  return switch (method.getName()) {
+                    case "size" -> 2;
+                    case "listAll" -> List.of();
+                    case "search" -> List.of(torrent((String) args[0], 1, 1, null));
+                    default -> throw new AssertionError(method);
+                  };
+                });
+    SharedTorrentsDatabasePaneItem pane =
+        PaneSupport.onEdt(
+            () -> {
+              var item =
+                  new SharedTorrentsDatabasePaneItem(
+                      () -> {
+                        assertFalse(SwingUtilities.isEventDispatchThread(), "index lookup on EDT");
+                        return index;
+                      },
+                      tasks::add);
+              item.initOptions();
+              JTextField field = PaneSupport.only(item.getContainer(), JTextField.class);
+              field.setText("latest");
+              field.postActionEvent();
+              return item;
+            });
+    tasks.removeLast().run();
+    tasks.removeFirst().run();
+    PaneSupport.onEdt(
+        () -> {
+          JTable table = PaneSupport.only(pane.getContainer(), JTable.class);
+          assertEquals(1, table.getRowCount());
+          assertEquals("latest", table.getValueAt(0, 0));
+          assertTrue(
+              PaneSupport.all(pane.getContainer(), JLabel.class).stream()
+                  .anyMatch(label -> label.getText().startsWith("2 ")));
+        });
+  }
+
+  @Test
   void theInactiveSharesBoxFollowsItsSetting() throws Exception {
     SearchEnginesSettings.LOCAL_SEARCH_INCLUDE_INACTIVE.setValue(false);
-    SharedTorrentsDatabasePaneItem pane = PaneSupport.onEdt(SharedTorrentsDatabasePaneItem::new);
+    SharedTorrentsDatabasePaneItem pane =
+        PaneSupport.onEdt(() -> new SharedTorrentsDatabasePaneItem());
     JCheckBox box = PaneSupport.only(pane.getContainer(), JCheckBox.class);
     assertFalse(pane.isDirty());
     box.setSelected(true);

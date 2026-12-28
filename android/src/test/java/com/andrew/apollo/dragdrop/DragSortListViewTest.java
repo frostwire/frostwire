@@ -252,16 +252,31 @@ public class DragSortListViewTest {
 
   @Test
   public void aChangeOfTheDataCancelsTheDragInProgress() {
-    touch(MotionEvent.ACTION_DOWN, 10, 250);
+    touch(MotionEvent.ACTION_DOWN, 10, 50);
+    layoutAgain();
+    touch(MotionEvent.ACTION_MOVE, 10, 150);
+    layoutAgain();
+    touch(MotionEvent.ACTION_MOVE, 10, 260);
     layoutAgain();
 
     adapter.count = 5;
-    adapter.notifyDataSetChanged();
+    adapter.notifyDataSetChanged(); // as when the next song starts and its row is highlighted
+    layoutAgain();
 
     assertFalse("the drag was already stopped", list.stopDrag(false));
-    assertEquals("the item lands where it was", 1, drops.size());
-    assertEquals(2, drops.get(0)[0]);
-    assertEquals(2, drops.get(0)[1]);
+    for (int row = 0; row < list.getChildCount(); row++) {
+      assertEquals("row " + row, View.VISIBLE, list.getChildAt(row).getVisibility());
+      assertEquals("row " + row, ITEM_HEIGHT, list.getChildAt(row).getHeight());
+    }
+    touch(MotionEvent.ACTION_MOVE, 10, 350);
+    touch(MotionEvent.ACTION_UP, 10, 350);
+    assertTrue("nothing moves", drops.isEmpty());
+    assertTrue(removes.isEmpty());
+
+    touch(MotionEvent.ACTION_DOWN, 10, 150);
+    layoutAgain();
+    touch(MotionEvent.ACTION_UP, 10, 150);
+    assertEquals("the next drag works", 1, drops.size());
   }
 
   @Test
@@ -272,6 +287,8 @@ public class DragSortListViewTest {
     adapter.notifyDataSetInvalidated();
 
     assertFalse(list.stopDrag(false));
+    assertTrue(drops.isEmpty());
+    assertTrue(removes.isEmpty());
   }
 
   /** Accepts any float view, unlike the default manager, which expects its own ImageView. */

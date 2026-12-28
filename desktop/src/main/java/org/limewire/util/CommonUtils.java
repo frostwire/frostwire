@@ -22,10 +22,11 @@ import com.frostwire.util.OSUtils;
 import java.io.*;
 import java.lang.management.ManagementFactory;
 import java.net.URL;
-import java.net.URLDecoder;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
 
 /**
@@ -309,29 +310,17 @@ public class CommonUtils {
   }
 
   /**
-   * Returns the folder containing {@code FrostWire.jar}, found from where the main GUI class was
-   * loaded and URL-decoded, as a path ending with a separator. Falls back to {@code
-   * /Applications/FrostWire.app/} when it cannot be determined, whatever the platform.
+   * Returns the folder containing {@code FrostWire.jar} (the class directory when run from
+   * sources), as a path ending with a separator. Falls back to {@code /Applications/FrostWire.app/}
+   * when it cannot be determined, whatever the platform.
    */
   public static String getExecutableDirectory() {
-    Class<?> clazz;
-    String path;
-    String defaultPath = "/Applications/FrostWire.app/";
-    String decodedPath = defaultPath;
-    try {
-      clazz = Class.forName("com.limegroup.gnutella.gui.Main");
-      if (clazz != null) {
-        path = clazz.getProtectionDomain().getCodeSource().getLocation().getPath();
-        decodedPath = URLDecoder.decode(path, StandardCharsets.UTF_8);
-        if (decodedPath != null && decodedPath.toLowerCase().lastIndexOf("frostwire.jar") != -1) {
-          decodedPath =
-              decodedPath.substring(0, decodedPath.toLowerCase().lastIndexOf("frostwire.jar"));
-        }
-      }
-    } catch (Throwable t) {
-      decodedPath = defaultPath;
+    Path location = CodeLocation.of(CommonUtils.class);
+    if (location == null) {
+      return "/Applications/FrostWire.app/";
     }
-    return decodedPath;
+    Path folder = Files.isDirectory(location) ? location : location.getParent();
+    return folder + File.separator;
   }
 
   /**

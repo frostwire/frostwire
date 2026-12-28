@@ -973,15 +973,15 @@ public final class IncomingSearchRequestHandler
     // for digest holders, including leaves, so a match is queried directly and
     // a miss still propagates across the backbone instead of dying on NAT'd clients.
     int holderBudget = Math.max(1, m / 4);
+    long[] tokenHashes = IndexDigest.hashTokens(IndexDigest.tokenize(request.keywords()));
     List<PeerDirectory.PeerInfo> holders =
-        peerDirectory.matchingHolders(request.keywords(), Math.min(holderBudget, m), excludeHex);
+        peerDirectory.matchingHoldersHashed(tokenHashes, Math.min(holderBudget, m), excludeHex);
     for (PeerDirectory.PeerInfo holder : holders) {
       excludeHex.add(Hex.encode(holder.peerPub()));
     }
     List<PeerDirectory.PeerInfo> sampled = new ArrayList<>(m);
     sampled.addAll(holders);
     if (sampled.size() < m) {
-      List<String> tokens = IndexDigest.tokenize(request.keywords());
       List<PeerDirectory.PeerInfo> relays =
           peerDirectory.sampleVerified(
               Math.max(m - sampled.size(), (m - sampled.size()) * 4),
@@ -992,7 +992,7 @@ public final class IncomingSearchRequestHandler
         if (sampled.size() >= m) {
           break;
         }
-        if (!peerDirectory.clusterAllows(relay.peerPub(), tokens)) {
+        if (!peerDirectory.clusterAllowsHashed(relay.peerPub(), tokenHashes)) {
           continue;
         }
         excludeHex.add(Hex.encode(relay.peerPub()));

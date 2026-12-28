@@ -12,22 +12,29 @@ import static com.andrew.apollo.FakeMediaStore.row;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.CursorWrapper;
 import android.os.Looper;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
 import androidx.test.core.app.ApplicationProvider;
 import com.andrew.apollo.ApolloServiceFixture;
 import com.andrew.apollo.FakeConfig;
 import com.andrew.apollo.FakeMediaStore;
 import com.andrew.apollo.model.Song;
 import com.andrew.apollo.utils.MusicUtils;
+import com.frostwire.android.R;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -127,17 +134,16 @@ public class SearchAndQueueLoadersTest {
   }
 
   @Test
-  public void theQueueCursorWalksTheQueueInOrderAndDropsSongsMediaStoreForgot() throws Exception {
+  public void theQueueCursorWalksTheQueueInOrder() throws Exception {
     fixture = ApolloServiceFixture.start();
     ApolloServiceFixture.installPlatform(false);
-    fixture.service.open(new long[] {3, 1, 2}, 0);
+    fixture.service.open(new long[] {3, 1}, 0);
     shadowOf(Looper.getMainLooper()).idle();
     FakeMediaStore.onQuery = (u, p, s, a, o) -> songsInSelection(p, s, 1, 3);
 
     Cursor queue = QueueLoader.makeQueueCursor(context);
 
-    assertEquals("song 2 is gone from MediaStore", 2, queue.getCount());
-    assertArrayEquals("and from the queue", new long[] {3, 1}, MusicUtils.getQueue());
+    assertEquals(2, queue.getCount());
     assertTrue(queue.moveToFirst());
     assertEquals("t3", queue.getString(1));
     assertEquals(3, queue.getLong(0));
@@ -159,6 +165,145 @@ public class SearchAndQueueLoadersTest {
     assertEquals("a closed cursor reads as blank, not as a crash", "", queue.getString(1));
     assertEquals(0, queue.getInt(4));
     assertEquals(0, queue.getLong(0));
+  }
+
+  private static MediaItem file(String mediaId, String uri, String title) {
+    return new MediaItem.Builder()
+        .setMediaId(mediaId)
+        .setUri(uri)
+        .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build())
+        .build();
+  }
+
+  /** Opening the screen removed them, and stopped the one that played (GitHub #1705). */
+  @Test
+  public void songsMediaStoreDoesNotHaveStayInTheQueueWithARowAtTheirPosition() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    fixture.service.open(new long[] {3, 2, 1}, 0);
+    fixture.player.addMediaItem(1, file("a", "file:///music/My%20tape.mp3", null));
+    fixture.player.addMediaItem(4, file("b", "file:///music/b.mp3", "Live, 1999"));
+    fixture.player.seekTo(1, 0);
+    shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> songsInSelection(p, s, 1, 3);
+
+    List<Song> rows = new QueueLoader(context).loadInBackground();
+
+    assertArrayEquals(new long[] {3, -1, 2, 1, -1}, MusicUtils.getQueue());
+    assertEquals("a", fixture.player.getCurrentMediaItem().mediaId);
+    assertEquals(
+        List.of("t3", "My tape.mp3", context.getString(R.string.unknown), "t1", "Live, 1999"),
+        rows.stream().map(song -> song.mSongName).collect(Collectors.toList()));
+    assertEquals(
+        List.of(3L, -1L, 2L, 1L, -1L),
+        rows.stream().map(song -> song.mSongId).collect(Collectors.toList()));
+    assertEquals(
+        List.of(true, false, false, true, false),
+        rows.stream().map(song -> song.mInMediaStore).collect(Collectors.toList()));
+    assertArrayEquals(
+        "what a playlist gets",
+        new long[] {3, 1},
+        ((NowPlayingCursor) QueueLoader.makeQueueCursor(context)).idsInMediaStore());
+  }
+
+  /** GitHub #1753: the ids were read first and the titles after MediaStore's answer. */
+  @Test
+  public void everyRowHasItsOwnTitleWhenTheQueueChangesWhileItLoads() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    fixture.service.open(new long[] {3}, 0);
+    fixture.player.addMediaItem(file("a", "file:///music/a.mp3", "Tape A"));
+    fixture.player.addMediaItem(file("b", "file:///music/b.mp3", "Tape B"));
+    shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery =
+        (u, p, s, a, o) -> {
+          if (fixture.player.getMediaItemCount() == 3) {
+            fixture.player.moveMediaItem(1, 2); // a watch or a car, meanwhile
+          }
+          return songsInSelection(p, s, 3);
+        };
+
+    assertEquals(List.of("t3", "Tape A", "Tape B"), titles());
+    assertEquals("the next load", List.of("t3", "Tape B", "Tape A"), titles());
+  }
+
+  private List<String> titles() {
+    return new QueueLoader(context)
+        .loadInBackground().stream().map(song -> song.mSongName).collect(Collectors.toList());
+  }
+
+  /**
+   * GitHub #1754: MediaStore gives a part of a long answer at a time and runs the query again for
+   * each jump out of it, so reading it in the order of the queue took minutes.
+   */
+  @Test
+  public void mediaStoresAnswerIsReadFromStartToEndWhateverTheOrderOfTheQueue() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    fixture.service.open(new long[] {3, 1, 4, 2, 3}, 0);
+    shadowOf(Looper.getMainLooper()).idle();
+    List<Integer> read = new ArrayList<>();
+    FakeMediaStore.onQuery =
+        (u, p, s, a, o) ->
+            new CursorWrapper(songsInSelection(p, s, 1, 2, 3, 4)) {
+              @Override
+              public String getString(int column) {
+                read.add(getPosition());
+                return super.getString(column);
+              }
+            };
+
+    assertEquals(List.of("t3", "t1", "t4", "t2", "t3"), titles());
+
+    assertEquals(List.of(0, 1, 2, 3), read.stream().distinct().collect(Collectors.toList()));
+    assertEquals("never back", read.stream().sorted().collect(Collectors.toList()), read);
+  }
+
+  @Test
+  public void aMediaStoreThatDoesNotAnswerShowsNothingAndLeavesTheQueueAlone() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    fixture.service.open(new long[] {3, 2, 1}, 1);
+    shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> null;
+
+    assertTrue(new QueueLoader(context).loadInBackground().isEmpty());
+    assertNull(((NowPlayingCursor) QueueLoader.makeQueueCursor(context)).idsInMediaStore());
+
+    assertArrayEquals(new long[] {3, 2, 1}, MusicUtils.getQueue());
+    assertEquals(1, fixture.service.getQueuePosition());
+  }
+
+  @Test
+  public void aFileWithTheNumberOfASongIsShownAsTheFile() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    fixture.player.setMediaItem(file("1", "file:///music/a.mp3", null));
+    shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> songsInSelection(p, s, 1);
+
+    List<Song> rows = new QueueLoader(context).loadInBackground();
+
+    assertEquals("a.mp3", rows.get(0).mSongName);
+    assertFalse(rows.get(0).mInMediaStore);
+  }
+
+  /** As while the storage card with all the songs is not there. */
+  @Test
+  public void aMediaStoreWithoutTheSongsDoesNotEmptyALongQueue() throws Exception {
+    fixture = ApolloServiceFixture.start();
+    ApolloServiceFixture.installPlatform(false);
+    long[] songs = LongStream.range(0, 2_500).toArray();
+    fixture.service.open(songs, 1_000);
+    shadowOf(Looper.getMainLooper()).idle();
+    FakeMediaStore.onQuery = (u, p, s, a, o) -> cursor(p, List.of());
+
+    List<Song> rows = new QueueLoader(context).loadInBackground();
+
+    assertArrayEquals(songs, MusicUtils.getQueue());
+    assertEquals(2_500, rows.size());
+    assertEquals(2_499, rows.get(2_499).mSongId);
+    assertFalse(rows.get(2_499).mInMediaStore);
   }
 
   @Test

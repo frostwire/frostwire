@@ -79,6 +79,11 @@
           "minimum": 0,
           "maximum": 255
         },
+        "fallback": {
+          "description": "Whether fw added it by itself, to an I2P only transfer that has no I2P tracker of its\nown.",
+          "type": "boolean",
+          "default": false
+        },
         "working": {
           "description": "Whether its last announce worked.",
           "type": "boolean"

@@ -113,8 +113,8 @@ public final class VPNStatusButton extends JPanel implements VPNStatusRefresher.
   }
 
   private void onVPNBitTorrentDisabledWarningLabelClicked() {
-    VPNDropGuard.canUseBitTorrent(
-        true,
+    VPNDropGuard.runIfAllowed(
+        () -> {},
         () -> {
           updateVPNIcon(false);
           GUIMediator.instance().getStatusLine().refresh();

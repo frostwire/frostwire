@@ -51,6 +51,11 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class I2pRouterShutdownPatchTest {
 
+  static {
+    // As EmbeddedI2pRunner does: the Router class would switch every later test to GMT.
+    System.setProperty("I2P_DISABLE_TIMEZONE_OVERRIDE", "true");
+  }
+
   private static final String[] I2P_DIR_KEYS = {
     "i2p.dir.base", "i2p.dir.config", "i2p.dir.router", "i2p.dir.pid", "i2p.dir.log", "i2p.dir.app"
   };

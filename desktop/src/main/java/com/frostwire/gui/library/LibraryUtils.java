@@ -53,9 +53,6 @@ public class LibraryUtils {
   private static final ExecutorService executor =
       WarmExecutors.serialQueue("LibraryUtils-Executor");
 
-  // Zero behavior change unless you start with -Dfw.debug.assertNoEdtIO=true
-  private static final boolean ASSERT_NO_EDT_IO = Boolean.getBoolean("fw.debug.assertNoEdtIO");
-
   /**
    * Returns the single-thread queue that runs the Library's file and tag reads in order, off the
    * EDT.
@@ -136,25 +133,6 @@ public class LibraryUtils {
     }
     Set<File> ignore = TorrentUtil.getIgnorableFiles();
     return directoryContainsExtension(directory, 4, ignore, PlaybackUtil.getPlayableExtensions());
-  }
-
-  /**
-   * Tells whether a folder holds a file with the given extension, looking up to 4 levels deep and
-   * skipping files of running torrents that are incomplete. It reads the disk, so call it off the
-   * EDT; it throws {@link IllegalStateException} on the EDT when started with {@code
-   * -Dfw.debug.assertNoEdtIO=true}.
-   *
-   * @param directory the folder to search; null or a non-folder gives false
-   * @param extensionWithoutDot the extension to match, such as {@code "mp3"}
-   */
-  @SuppressWarnings("SameParameterValue")
-  public static boolean directoryContainsExtension(File directory, String extensionWithoutDot) {
-    // Optional safety net to prevent future EDT misuse (off by default)
-    if (ASSERT_NO_EDT_IO && EventQueue.isDispatchThread()) {
-      throw new IllegalStateException("directoryContainsExtension called on EDT");
-    }
-    Set<File> ignore = TorrentUtil.getIgnorableFiles();
-    return directoryContainsExtension(directory, 4, ignore, extensionWithoutDot);
   }
 
   private static boolean directoryContainsExtension(

@@ -169,15 +169,17 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
       GUIMediator.showError(I18n.tr("Cannot share this file because it no longer exists on disk."));
       return;
     }
-    if (TorrentUtil.askForPermissionToSeedAndSeedDownloads(null)) {
-      // Hashing the file can take long, so it waits on the background queue, as the transfer's own
-      // seed action does, instead of a thread started on the EDT.
-      BackgroundQueuedExecutorService.schedule(
-          () -> {
-            TorrentUtil.makeTorrentAndDownload(file, null, true);
-            GUIMediator.safeInvokeLater(() -> BTDownloadMediator.instance().updateTableFilters());
-          });
-    }
+    // Hashing the file can take long, so it waits on the background queue, as the transfer's own
+    // seed action does, instead of a thread started on the EDT.
+    TorrentUtil.askForPermissionToSeedAndSeedDownloads(
+        null,
+        () ->
+            BackgroundQueuedExecutorService.schedule(
+                () -> {
+                  TorrentUtil.makeTorrentAndDownload(file, null, true);
+                  GUIMediator.safeInvokeLater(
+                      () -> BTDownloadMediator.instance().updateTableFilters());
+                }));
   }
 
   private void onDownload() {

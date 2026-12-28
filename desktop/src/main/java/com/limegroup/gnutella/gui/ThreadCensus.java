@@ -26,8 +26,9 @@ import java.util.Map;
  * names carry a search term or a URL after a space or a colon.
  *
  * <p>The Java heap isn't owned by threads, so "memory per thread" is reported as what each group
- * has allocated on the heap since its threads started, plus the stack space all threads reserve.
- * Both need the {@code jdk.management} module; without it those two numbers are left out.
+ * has allocated on the heap since its threads started (during the measured window for stalls), plus
+ * the stack space all threads reserve. Both need the {@code jdk.management} module; without it
+ * those two numbers are left out.
  */
 final class ThreadCensus {
   static final int MAX_GROUPS = 8;
@@ -83,13 +84,33 @@ final class ThreadCensus {
     try {
       ThreadMXBean threads = ManagementFactory.getThreadMXBean();
       long[] ids = threads.getAllThreadIds();
-      ThreadInfo[] infos = threads.getThreadInfo(ids, 0);
-      long[] allocated = HotSpot.AVAILABLE ? HotSpot.allocatedBytes(threads, ids) : null;
-      String[] names = new String[infos.length];
-      for (int i = 0; i < infos.length; i++) {
-        // Null for a thread that ended after getAllThreadIds.
-        names[i] = infos[i] == null ? null : infos[i].getThreadName();
-      }
+      return from(names(threads, ids), allocatedBytes(threads, ids));
+    } catch (RuntimeException | LinkageError | OutOfMemoryError e) {
+      return null;
+    }
+  }
+
+  static long[] allocatedBytes(ThreadMXBean threads, long[] ids) {
+    try {
+      return HotSpot.AVAILABLE ? HotSpot.allocatedBytes(threads, ids) : null;
+    } catch (RuntimeException | LinkageError e) {
+      return null;
+    }
+  }
+
+  static String[] names(ThreadMXBean threads, long[] ids) {
+    ThreadInfo[] infos = threads.getThreadInfo(ids, 0);
+    String[] names = new String[infos.length];
+    for (int i = 0; i < infos.length; i++) {
+      // Null for a thread that ended after getAllThreadIds.
+      names[i] = infos[i] == null ? null : infos[i].getThreadName();
+    }
+    return names;
+  }
+
+  static ThreadCensus from(String[] names, long[] allocated) {
+    try {
+      ThreadMXBean threads = ManagementFactory.getThreadMXBean();
       int count = threads.getThreadCount();
       Integer stackMb = null;
       if (HotSpot.AVAILABLE) {
@@ -120,8 +141,8 @@ final class ThreadCensus {
       }
       long[] total = totals.computeIfAbsent(groupName(names[i]), k -> new long[2]);
       total[0]++;
-      if (allocatedBytes != null && allocatedBytes[i] > 0) {
-        total[1] += allocatedBytes[i];
+      if (allocatedBytes != null && total[1] >= 0) {
+        total[1] = allocatedBytes[i] < 0 ? -1 : total[1] + allocatedBytes[i];
       }
     }
     List<Group> groups = new ArrayList<>();
@@ -131,13 +152,13 @@ final class ThreadCensus {
                 new Group(
                     name,
                     (int) total[0],
-                    allocatedBytes == null ? null : total[1] / (1024 * 1024))));
+                    allocatedBytes == null || total[1] < 0 ? null : total[1] / (1024 * 1024))));
     Comparator<Group> byThreads =
         Comparator.comparingInt(Group::count).reversed().thenComparing(Group::name);
     groups.sort(
         allocatedBytes == null
             ? byThreads
-            : Comparator.comparingLong((Group g) -> g.allocMb())
+            : Comparator.comparingLong((Group g) -> g.allocMb() == null ? -1 : g.allocMb())
                 .reversed()
                 .thenComparing(byThreads));
     return groups.size() > MAX_GROUPS ? List.copyOf(groups.subList(0, MAX_GROUPS)) : groups;

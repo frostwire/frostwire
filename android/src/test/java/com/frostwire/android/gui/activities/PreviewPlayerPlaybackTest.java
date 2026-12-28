@@ -44,7 +44,9 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -75,6 +77,9 @@ public class PreviewPlayerPlaybackTest {
   private final java.util.List<ActivityController<PreviewPlayerActivity>> created =
       new java.util.ArrayList<>();
   private String redirectBase;
+  private ExecutorService pool;
+  private final CountDownLatch slowRequestArrived = new CountDownLatch(1);
+  private final CountDownLatch releaseSlowAnswer = new CountDownLatch(1);
 
   @Before
   public void setUp() throws Exception {
@@ -82,7 +87,7 @@ public class PreviewPlayerPlaybackTest {
     offers.when(Offers::disabledAds).thenReturn(true);
     loaders = mockStatic(FWImageLoader.class);
     loaders.when(() -> FWImageLoader.getInstance(any())).thenReturn(mock(FWImageLoader.class));
-    ExecutorService pool = mock(ExecutorService.class);
+    pool = mock(ExecutorService.class);
     doAnswer(
             i -> {
               ((Runnable) i.getArgument(0)).run();
@@ -114,6 +119,10 @@ public class PreviewPlayerPlaybackTest {
                   while ((line = in.readLine()) != null && !line.isEmpty()) {
                     // skip the request headers
                   }
+                  if (requestLine != null && requestLine.contains("/slow")) {
+                    slowRequestArrived.countDown();
+                    releaseSlowAnswer.await();
+                  }
                   String response =
                       requestLine != null && requestLine.contains("/redirect")
                           ? "HTTP/1.1 302 Found\r\nLocation: "
@@ -134,7 +143,7 @@ public class PreviewPlayerPlaybackTest {
 
   @After
   public void tearDown() throws Exception {
-    // the resolved stream url is cached statically until an activity is destroyed
+    releaseSlowAnswer.countDown();
     for (ActivityController<PreviewPlayerActivity> c : created) {
       try {
         c.destroy();
@@ -334,5 +343,87 @@ public class PreviewPlayerPlaybackTest {
     activity.onVideoSizeChanged(new VideoSize(0, 0));
     activity.onVideoSizeChanged(new VideoSize(640, 360));
     assertEquals("no player yet, so nothing is resized", before, texture.getLayoutParams().width);
+  }
+
+  /** Runs what the activity hands to the engine's pool on a thread of its own, as the app does. */
+  private Thread[] lookupsOnTheirOwnThread() {
+    Thread[] last = new Thread[1];
+    doAnswer(
+            i -> {
+              last[0] = new Thread((Runnable) i.getArgument(0));
+              last[0].setDaemon(true);
+              last[0].start();
+              return null;
+            })
+        .when(pool)
+        .execute(any());
+    return last;
+  }
+
+  @Test
+  public void aPreviewClosedWhileItsHostWasSlowDoesNotGiveItsStreamToTheNextOne() throws Exception {
+    Thread[] lookup = lookupsOnTheirOwnThread();
+    ExoPlayer player = fakePlayer();
+    try (MockedConstruction<ExoPlayer.Builder> builders = fakeBuilder(player)) {
+      ActivityController<PreviewPlayerActivity> closed =
+          controller(true, redirectBase + "/slow.mp3").create().start().resume();
+      closed.get().onSurfaceTextureAvailable(new SurfaceTexture(0), 1, 1);
+      assertTrue(slowRequestArrived.await(10, TimeUnit.SECONDS));
+      closed.pause().stop().destroy();
+      releaseSlowAnswer.countDown();
+      lookup[0].join(10_000);
+      shadowOf(Looper.getMainLooper()).idle();
+      assertTrue("a closed preview starts no player", builders.constructed().isEmpty());
+
+      PreviewPlayerActivity next =
+          controller(true, redirectBase + "/direct").create().start().resume().get();
+      next.onSurfaceTextureAvailable(new SurfaceTexture(0), 1, 1);
+      lookup[0].join(10_000);
+      shadowOf(Looper.getMainLooper()).idle();
+      ArgumentCaptor<MediaItem> item = ArgumentCaptor.forClass(MediaItem.class);
+      verify(player).setMediaItem(item.capture());
+      assertEquals(redirectBase + "/direct", item.getValue().localConfiguration.uri.toString());
+    }
+  }
+
+  @Test
+  public void aHostThatNeverAnswersClosesThePreviewWithAMessage() throws Exception {
+    Thread[] lookup = lookupsOnTheirOwnThread();
+    ExoPlayer player = fakePlayer();
+    int timeout = PreviewPlayerActivity.streamHostTimeoutMillis;
+    PreviewPlayerActivity.streamHostTimeoutMillis = 300;
+    try (MockedConstruction<ExoPlayer.Builder> builders = fakeBuilder(player)) {
+      PreviewPlayerActivity activity =
+          controller(true, redirectBase + "/slow.mp3").create().start().resume().get();
+      activity.onSurfaceTextureAvailable(new SurfaceTexture(0), 1, 1);
+      assertTrue(slowRequestArrived.await(10, TimeUnit.SECONDS));
+      lookup[0].join(20_000);
+      assertFalse("the lookup gives up by itself", lookup[0].isAlive());
+      shadowOf(Looper.getMainLooper()).idle();
+      assertTrue(activity.isFinishing());
+      ui.verify(() -> UIUtils.showLongMessage(activity, R.string.check_internet_connection));
+      assertTrue(builders.constructed().isEmpty());
+    } finally {
+      PreviewPlayerActivity.streamHostTimeoutMillis = timeout;
+    }
+  }
+
+  @Test
+  public void aClosedPreviewWhoseHostNeverAnsweredShowsNoMessage() throws Exception {
+    Thread[] lookup = lookupsOnTheirOwnThread();
+    int timeout = PreviewPlayerActivity.streamHostTimeoutMillis;
+    PreviewPlayerActivity.streamHostTimeoutMillis = 300;
+    try {
+      ActivityController<PreviewPlayerActivity> closed =
+          controller(true, redirectBase + "/slow.mp3").create().start().resume();
+      closed.get().onSurfaceTextureAvailable(new SurfaceTexture(0), 1, 1);
+      closed.pause().stop().destroy();
+      lookup[0].join(20_000);
+      assertFalse(lookup[0].isAlive());
+      shadowOf(Looper.getMainLooper()).idle();
+      ui.verifyNoInteractions();
+    } finally {
+      PreviewPlayerActivity.streamHostTimeoutMillis = timeout;
+    }
   }
 }

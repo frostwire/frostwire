@@ -267,11 +267,11 @@ public final class ResourceManager {
    * Loads {@link #TRAY_THEME_IMAGES}, {@link #ANIMATED_THEME_IMAGES}, {@link
    * #STATUS_BAR_THEME_IMAGES}, {@link #SEARCH_SOURCE_THEME_IMAGES}, {@link
    * #SEARCH_RESULT_ROW_THEME_IMAGES}, {@link #SEARCH_TAB_THEME_IMAGES}, {@link
-   * #LIBRARY_TABLE_THEME_IMAGES}, {@link #LIBRARY_TREE_THEME_IMAGES} and the theme images behind
-   * the status bar buttons, {@link #SEARCH_BUTTON_ICONS}, {@link #LIBRARY_BUTTON_ICONS} and {@link
-   * #TRANSFER_BUTTON_ICONS} into the theme-image cache. Call it off the EDT, at startup before the
-   * main window is built, so the EDT finds them cached. Only this synchronized cache is filled; the
-   * button icon cache stays EDT-only.
+   * #LIBRARY_TABLE_THEME_IMAGES}, {@link #LIBRARY_TREE_THEME_IMAGES}, the Transfers seeding icon
+   * and the theme images behind the status bar buttons, {@link #SEARCH_BUTTON_ICONS}, {@link
+   * #LIBRARY_BUTTON_ICONS} and {@link #TRANSFER_BUTTON_ICONS} into the theme-image cache. Call it
+   * off the EDT, at startup before the main window is built, so the EDT finds them cached. Only
+   * this synchronized cache is filled; the button icon cache stays EDT-only.
    */
   static void preloadStartupThemeImages() {
     for (List<String> names :
@@ -283,7 +283,8 @@ public final class ResourceManager {
             SEARCH_RESULT_ROW_THEME_IMAGES,
             SEARCH_TAB_THEME_IMAGES,
             LIBRARY_TABLE_THEME_IMAGES,
-            LIBRARY_TREE_THEME_IMAGES)) {
+            LIBRARY_TREE_THEME_IMAGES,
+            List.of("transfers_seeding_over"))) {
       for (String name : names) {
         try {
           getThemeImage(name);
@@ -409,16 +410,20 @@ public final class ResourceManager {
    * Eagerly decodes a static image into a BufferedImage-backed icon, so icon paints never pay the
    * per-paint Toolkit conversion plus software blit that freezes the EDT on large paints. Animated
    * GIFs and unreadable images fall back to deferred Toolkit loading; image loading never fails
-   * here.
+   * here. When the decoder itself cannot run, the icon has no picture: the Toolkit would need the
+   * same blocked library, and waiting for its image would never end.
    */
-  private static ImageIcon createImageIcon(URL url) {
+  static ImageIcon createImageIcon(URL url) {
     if (!url.getPath().toLowerCase(Locale.ENGLISH).endsWith(".gif")) {
       try {
         BufferedImage image = InMemoryImageIO.read(url);
         if (image != null) {
           return new ImageIcon(image);
         }
-      } catch (IOException | RuntimeException ignored) {
+      } catch (IOException | RuntimeException e) {
+        if (InMemoryImageIO.isDecoderUnavailable(e)) {
+          return new ImageIcon();
+        }
         // fall through to deferred loading
       }
     }

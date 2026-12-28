@@ -324,7 +324,7 @@ public class DragSortListView extends ListView {
         new DataSetObserver() {
           private void cancel() {
             if (mDragState == DRAGGING) {
-              stopDrag(false);
+              cancelDrag();
             }
           }
 
@@ -1103,22 +1103,43 @@ public class DragSortListView extends ListView {
         mDropListener.drop(mSrcPos - numHeaders, mFloatPos - numHeaders);
       }
 
-      // adjustAllItems();
-
-      final int firstPos = getFirstVisiblePosition();
-      if (mSrcPos < firstPos) {
-        // collapsed src item is off screen;
-        // adjust the scroll after item heights have been fixed
-        final View v = getChildAt(0);
-        int top = 0;
-        if (v != null) {
-          top = v.getTop();
-        }
-        // Log.d("mobeta", "top="+top+" fvh="+mFloatViewHeight);
-        setSelectionFromTop(firstPos - 1, top - getPaddingTop());
-      }
+      keepScrollPosition();
     }
+    endDrag();
+  }
 
+  /**
+   * Ends a drag as if it never started, telling no listener: the rows changed under it, so the
+   * positions it has may be other rows now.
+   */
+  private void cancelDrag() {
+    if (mFloatView == null) {
+      return;
+    }
+    mDragState = STOPPED;
+    mDragScroller.stopScrolling(true);
+    keepScrollPosition();
+    endDrag();
+  }
+
+  private void keepScrollPosition() {
+    // adjustAllItems();
+
+    final int firstPos = getFirstVisiblePosition();
+    if (mSrcPos < firstPos) {
+      // collapsed src item is off screen;
+      // adjust the scroll after item heights have been fixed
+      final View v = getChildAt(0);
+      int top = 0;
+      if (v != null) {
+        top = v.getTop();
+      }
+      // Log.d("mobeta", "top="+top+" fvh="+mFloatViewHeight);
+      setSelectionFromTop(firstPos - 1, top - getPaddingTop());
+    }
+  }
+
+  private void endDrag() {
     mSrcPos = -1;
     mFirstExpPos = -1;
     mSecondExpPos = -1;

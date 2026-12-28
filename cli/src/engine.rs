@@ -19,10 +19,12 @@
 
 use crate::error::{ErrorCode, FwError, Result};
 use crate::files::{FilesReport, Priority, Selection, TransferFile};
+use crate::i2p_tracker::{FALLBACK, is_i2p, magnet_without, saved_without};
 use crate::magnet::Magnet;
 use crate::paths::{Home, write_atomic};
 use crate::protocol::AddSource;
 use crate::router::{Builtin, RouterKind, RouterStatus, Want};
+use crate::seeding::{Overrides, SeedOptions, StopReason};
 use crate::settings::Settings;
 use crate::transfer::{IdMatch, Transfer, derive_state, eta, resolve_id};
 use rlibtorrent::ResumeDataFlags;
@@ -39,6 +41,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
+
+mod sharing;
 
 /// The user agent the engine announces.
 ///
@@ -235,6 +239,32 @@ fn source_file(source: &AddSource) -> Option<PathBuf> {
     }
 }
 
+/// The torrent behind `source`: its parameters, magnet link and, for a file, its bytes.
+fn read_source(source: &AddSource) -> Result<(AddTorrentParams, String, Option<Vec<u8>>)> {
+    Ok(match source {
+        AddSource::Magnet(uri) => {
+            let m = Magnet::parse(uri)?;
+            // libtorrent wants the lower-case scheme; the parsed form is normalized.
+            let p = AddTorrentParams::from_magnet(&m.to_uri()).map_err(|e| {
+                FwError::invalid(format!("libtorrent cannot read the magnet link: {e}"))
+            })?;
+            (p, m.to_uri(), None)
+        }
+        AddSource::TorrentFile(path) => {
+            let bytes = std::fs::read(path)
+                .map_err(|e| FwError::io(&format!("reading {}", path.display()), &e))?;
+            let p = AddTorrentParams::from_bytes(&bytes).map_err(|e| {
+                FwError::invalid(format!(
+                    "{} is not a valid .torrent file: {e}",
+                    path.display()
+                ))
+            })?;
+            let magnet = p.torrent_info().map_or_default(|i| i.make_magnet_uri());
+            (p, magnet, Some(bytes))
+        }
+    })
+}
+
 /// A new transfer's folder, pause, order and networks.
 fn configure_new(
     params: &mut AddTorrentParams,
@@ -264,6 +294,10 @@ fn configure_new(
 /// assert!(!r.paused && r.only.is_empty() && r.file_priorities.is_none() && !r.sequential);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts persisted as JSON"
+)]
 pub struct Record {
     /// The transfer's magnet link (used when no `.torrent` was saved yet).
     pub magnet: String,
@@ -298,6 +332,28 @@ pub struct Record {
     /// Its own upload limit, bytes per second (0: only the global limit).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub upload_limit: u64,
+    /// Its own seeding choices, over the global settings.
+    #[serde(default, skip_serializing_if = "is_no_override")]
+    pub seeding: Overrides,
+    /// Published by the person (`fw create-torrent --seed`): global limits leave it alone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub published: bool,
+    /// Resumed by hand after reaching a limit: no limit until one is set again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub seed_waived: bool,
+    /// Why it was stopped from seeding (and is paused), when `fw` did it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_reason: Option<StopReason>,
+    /// Bytes uploaded, ever (libtorrent's own count is lost after a crash).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub uploaded: u64,
+    /// Milliseconds spent seeding, ever.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub seeded_ms: u64,
+}
+
+fn is_no_override(o: &Overrides) -> bool {
+    *o == Overrides::default()
 }
 
 #[expect(
@@ -384,6 +440,7 @@ const METADATA_RECEIVED_ALERT: i32 = 45;
 /// patterns before more than a few pieces of unwanted files are requested.
 struct MetadataWatch {
     records: Arc<Records>,
+    snapshots: Arc<ResumeWatch>,
 }
 
 // Keep a user copy independent of the private restart cache. Never trust a
@@ -429,9 +486,9 @@ impl AlertListener for MetadataWatch {
         let torrent = self.records.dir.join(format!("{id}.torrent"));
         if !torrent.exists()
             && self.records.path(&id).exists()
-            && let Ok(Some(info)) = h.torrent_file_with_hashes()
+            && let Some(bytes) = self.snapshots.torrent_file(h)
         {
-            save_metadata(&torrent, &id, &info.to_torrent_bytes());
+            save_metadata(&torrent, &id, &bytes);
         }
         self.records.update(&id, |r| {
             if r.only.is_empty() || r.file_priorities.is_some() {
@@ -631,6 +688,8 @@ pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
             .ok()
             .and_then(|l| u64::try_from(l).ok())
             .unwrap_or(0),
+        stop_reason: None,
+        sharing: crate::seeding::Sharing::default(),
     })
 }
 
@@ -793,6 +852,16 @@ struct SaveState {
     pending: usize,
     // Ignore replies to requests made before the last resume, including late replies.
     discard: usize,
+    /// Whether it has [`FALLBACK`] because we added it, not its owner.
+    fallback: bool,
+}
+
+/// The tier after every tracker of `list`.
+fn next_tier(list: &[rlibtorrent::Tracker]) -> u8 {
+    list.iter()
+        .map(|t| t.tier)
+        .max()
+        .map_or(0, |m| m.saturating_add(1))
 }
 
 // A native handle's hash becomes zero on expiration. Unindex it before native
@@ -856,8 +925,72 @@ impl ResumeWatch {
             flushing: false,
             pending: 0,
             discard: 0,
+            fallback: false,
         });
+        drop(live);
+        self.sync_fallback(&h);
         Ok(h)
+    }
+
+    /// Gives an I2P only transfer the fallback tracker while it has no I2P tracker of its own
+    /// and is not known to be private, and takes it back otherwise.
+    fn sync_fallback(&self, h: &TorrentHandle) {
+        if let Err(e) = self.edit_trackers(h, |_| ()) {
+            crate::daemon_log!("the I2P fallback tracker: {e}");
+        }
+    }
+
+    /// Changes a transfer's own trackers, which never include the fallback, then does as
+    /// [`Self::sync_fallback`]. Returns whether it has trackers.
+    fn edit_trackers(
+        &self,
+        h: &TorrentHandle,
+        edit: impl FnOnce(&mut Vec<rlibtorrent::Tracker>),
+    ) -> Result<bool> {
+        let mut live = self.lock();
+        let mut list = h.trackers()?;
+        let before = list.clone();
+        let Some(state) = live.get_mut(h) else {
+            return Ok(!list.is_empty());
+        };
+        if state.fallback {
+            list.retain(|t| t.url != FALLBACK);
+        }
+        edit(&mut list);
+        let needed = rlibtorrent::PeerNetworks::from_flags(h.flags()?)
+            == rlibtorrent::PeerNetworks::I2pOnly
+            && !list.iter().any(|t| is_i2p(&t.url))
+            && h.torrent_info()?.is_none_or(|i| !i.is_private());
+        if needed {
+            list.push(rlibtorrent::Tracker {
+                url: FALLBACK.into(),
+                tier: next_tier(&list),
+            });
+        }
+        if list != before {
+            h.replace_trackers(&list)?;
+        }
+        if state.fallback && !needed {
+            // Saves on their way still list it, and would no longer be cleaned.
+            state.discard = state.pending;
+        }
+        state.fallback = needed;
+        Ok(!list.is_empty())
+    }
+
+    /// The transfer's `.torrent`, which libtorrent makes with the trackers it has now.
+    fn torrent_file(&self, h: &TorrentHandle) -> Option<Vec<u8>> {
+        let bytes = h.torrent_file_with_hashes().ok()??.to_torrent_bytes();
+        if self.has_fallback(h) {
+            saved_without(&bytes)
+        } else {
+            Some(bytes)
+        }
+    }
+
+    /// Whether the fallback tracker of this transfer is ours.
+    fn has_fallback(&self, h: &TorrentHandle) -> bool {
+        self.lock().get(h).is_some_and(|s| s.fallback)
     }
 
     fn request(&self, h: &TorrentHandle) {
@@ -950,6 +1083,7 @@ impl AlertListener for ResumeWatch {
             TORRENT_FINISHED_ALERT,
             SAVE_RESUME_DATA_ALERT,
             SAVE_RESUME_DATA_FAILED_ALERT,
+            METADATA_RECEIVED_ALERT,
         ])
     }
 
@@ -963,8 +1097,13 @@ impl AlertListener for ResumeWatch {
             self.request(h);
             return;
         }
+        if alert.type_id == METADATA_RECEIVED_ALERT {
+            // Only now it says whether it is private.
+            self.sync_fallback(h);
+            return;
+        }
         let _files = self.files();
-        let id = {
+        let (id, fallback) = {
             let mut live = self.lock();
             let Some(state) = live.get_mut(h) else { return };
             if state.discard > 0 {
@@ -973,12 +1112,20 @@ impl AlertListener for ResumeWatch {
                 self.changed.notify_all();
                 return;
             }
-            state.id.clone()
+            (state.id.clone(), state.fallback)
         };
         if let AlertKind::SaveResumeData { params } = &alert.kind {
             let result = params
                 .write_resume_data()
                 .map_err(FwError::from)
+                .and_then(|data| {
+                    if fallback {
+                        saved_without(&data)
+                            .ok_or_else(|| FwError::internal("unreadable resume data"))
+                    } else {
+                        Ok(data)
+                    }
+                })
                 .and_then(|data| write_atomic(&self.path(&id), &data, true));
             if let Err(e) = result {
                 crate::daemon_log!("saving resume data for {id}: {e}");
@@ -1033,10 +1180,11 @@ impl ListenRetry {
 /// The running engine.
 pub struct Engine {
     home: Home,
-    settings: Mutex<Settings>,
+    settings: Arc<Mutex<Settings>>,
     manager: RwLock<Option<SessionManager>>,
     started: Instant,
-    vpn_blocked: AtomicBool,
+    vpn_blocked: Arc<AtomicBool>,
+    seeds: Arc<sharing::Seeds>,
     /// Whether the session was really paused for `vpn_blocked`.
     vpn_held: Mutex<bool>,
     flushes: Arc<FlushWatch>,
@@ -1075,6 +1223,7 @@ impl Engine {
         });
         manager.add_listener(Arc::new(MetadataWatch {
             records: Arc::clone(&records),
+            snapshots: Arc::clone(&snapshots),
         }));
         let moves = Arc::new(MoveWatch {
             records: Arc::clone(&records),
@@ -1085,7 +1234,17 @@ impl Engine {
         manager.add_listener(Arc::new(ListenWatch));
         let peer_answers = Arc::new(PeerWatch::default());
         manager.add_listener(peer_answers.clone());
+        let settings = Arc::new(Mutex::new(s));
+        let vpn_blocked = Arc::new(AtomicBool::new(false));
+        let seeds = Arc::new(sharing::Seeds::new(
+            Arc::clone(&records),
+            Arc::clone(&snapshots),
+            Arc::clone(&settings),
+            Arc::clone(&vpn_blocked),
+        ));
+        manager.add_listener(Arc::new(sharing::FinishWatch(Arc::clone(&seeds))));
         let engine = Engine {
+            seeds,
             peer_answers,
             snapshots,
             records,
@@ -1094,10 +1253,10 @@ impl Engine {
             router_sam: Mutex::new(None),
             listen_retry: Mutex::new(ListenRetry::new()),
             home,
-            settings: Mutex::new(s),
+            settings,
             manager: RwLock::new(Some(manager)),
             started: Instant::now(),
-            vpn_blocked: AtomicBool::new(false),
+            vpn_blocked,
             vpn_held: Mutex::new(false),
             flushes,
         };
@@ -1290,34 +1449,51 @@ impl Engine {
         paused: bool,
         selection: &Selection,
     ) -> Result<AddResult> {
+        self.add_seeding(
+            source,
+            save_dir,
+            peers,
+            paused,
+            selection,
+            &SeedOptions::default(),
+            false,
+        )
+    }
+
+    /// As [`Engine::add`], with the transfer's own seeding limits, and `published` for what the
+    /// person shares themselves (`fw create-torrent --seed`), which the global limits do not
+    /// stop. Both also apply to a transfer that already exists.
+    ///
+    /// # Errors
+    /// As [`Engine::add`].
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one request's fields, as the protocol carries them"
+    )]
+    pub fn add_seeding(
+        &self,
+        source: &AddSource,
+        save_dir: Option<&Path>,
+        peers: &[String],
+        paused: bool,
+        selection: &Selection,
+        seeding: &SeedOptions,
+        published: bool,
+    ) -> Result<AddResult> {
         self.vpn_guard()?;
         crate::files::check_patterns(&selection.only)?;
-        let (mut params, magnet, bytes) = match source {
-            AddSource::Magnet(uri) => {
-                let m = Magnet::parse(uri)?;
-                // libtorrent wants the lower-case scheme; the parsed form is normalized.
-                let p = AddTorrentParams::from_magnet(&m.to_uri()).map_err(|e| {
-                    FwError::invalid(format!("libtorrent cannot read the magnet link: {e}"))
-                })?;
-                (p, m.to_uri(), None)
-            }
-            AddSource::TorrentFile(path) => {
-                let bytes = std::fs::read(path)
-                    .map_err(|e| FwError::io(&format!("reading {}", path.display()), &e))?;
-                let p = AddTorrentParams::from_bytes(&bytes).map_err(|e| {
-                    FwError::invalid(format!(
-                        "{} is not a valid .torrent file: {e}",
-                        path.display()
-                    ))
-                })?;
-                let magnet = p.torrent_info().map_or_default(|i| i.make_magnet_uri());
-                (p, magnet, Some(bytes))
-            }
-        };
+        let (mut params, magnet, bytes) = read_source(source)?;
         let id = params.info_hash().to_hex();
         if let Some(existing) = self.with(|m| Ok(m.session().find_torrent(params.info_hash())))? {
-            return existing_download(&existing, peers, selection.network);
+            let mut result = existing_download(&existing, peers, selection.network)?;
+            if !seeding.is_empty() || published {
+                self.change_seeding(&existing, &id, seeding, published);
+            }
+            result.transfer = self.view(&existing)?;
+            return Ok(result);
         }
+        let mut own = Overrides::default();
+        own.apply(seeding);
         let dir = save_dir.map_or_else(|| self.settings().save_dir, Path::to_path_buf);
         std::fs::create_dir_all(&dir)
             .map_err(|e| FwError::io(&format!("creating {}", dir.display()), &e))?;
@@ -1367,6 +1543,12 @@ impl Engine {
                 i2p_hold: false,
                 download_limit: 0,
                 upload_limit: 0,
+                seeding: own,
+                published,
+                seed_waived: false,
+                stop_reason: None,
+                uploaded: 0,
+                seeded_ms: 0,
             },
         )?;
         let handle = match self.with(|m| self.snapshots.add(m, &params)) {
@@ -1386,8 +1568,74 @@ impl Engine {
         connect_peers(&handle, peers);
         Ok(AddResult {
             added: true,
-            transfer: transfer_of(&handle)?,
+            transfer: self.view(&handle)?,
         })
+    }
+
+    /// [`transfer_of`] with what only the record knows: seeding counts, limits, stop reason.
+    fn view(&self, h: &TorrentHandle) -> Result<Transfer> {
+        let mut t = transfer_of(h)?;
+        if self.snapshots.has_fallback(h) {
+            t.magnet = magnet_without(&t.magnet);
+        }
+        self.seeds.describe(h, &mut t);
+        Ok(t)
+    }
+
+    /// Applies seeding changes to a transfer that exists, starting it again when the new limits
+    /// no longer stop it, or stopping it when they do.
+    fn change_seeding(&self, h: &TorrentHandle, id: &str, change: &SeedOptions, published: bool) {
+        {
+            let _gate = self.seeds.gate();
+            self.records.update(id, |r| {
+                if r.seeding.apply(change) {
+                    r.seed_waived = false;
+                }
+                r.published |= published;
+            });
+        }
+        let stopped = self
+            .read_record(id)
+            .is_some_and(|r| r.stop_reason.is_some() && !r.i2p_hold);
+        if stopped
+            && self.seeds.reached(h).is_none()
+            && let Err(e) = self.restart(h, id)
+        {
+            crate::daemon_log!("could not restart {id}: {}", e.message);
+        }
+        self.seeds.check(h, None);
+    }
+
+    /// Starts again a transfer that a limit had stopped.
+    fn restart(&self, h: &TorrentHandle, id: &str) -> Result<()> {
+        let _gate = self.seeds.gate();
+        self.snapshots.invalidate(h)?;
+        self.records.update(id, |r| {
+            r.paused = false;
+            r.stop_reason = None;
+        });
+        h.set_flags(TorrentFlags::AUTO_MANAGED)?;
+        h.resume()?;
+        Ok(())
+    }
+
+    /// Sets a transfer's own seeding limits; see [`SeedOptions`]. Kept across restarts.
+    ///
+    /// # Errors
+    /// As [`Engine::get`].
+    pub fn set_seeding(&self, id: &str, change: &SeedOptions) -> Result<Transfer> {
+        let h = self.find(id)?;
+        let t = transfer_of(&h)?;
+        self.change_seeding(&h, &t.id, change, false);
+        self.view(&h)
+    }
+
+    /// Counts what every transfer uploaded and seeded up to `now`, and stops those that reached
+    /// a limit. The engine calls it once a second; a test may give it its own clock.
+    pub fn seed_tick(&self, now: Instant) {
+        for h in self.handles().unwrap_or_default() {
+            self.seeds.check(&h, Some(now));
+        }
     }
 
     fn handles(&self) -> Result<Vec<TorrentHandle>> {
@@ -1431,8 +1679,8 @@ impl Engine {
         if path.exists() || !self.record_path(id).exists() {
             return;
         }
-        if let Ok(Some(info)) = handle.torrent_file_with_hashes() {
-            save_metadata(&path, id, &info.to_torrent_bytes());
+        if let Some(bytes) = self.snapshots.torrent_file(handle) {
+            save_metadata(&path, id, &bytes);
         }
     }
 
@@ -1443,7 +1691,7 @@ impl Engine {
     pub fn list(&self) -> Result<Vec<Transfer>> {
         let mut out = Vec::new();
         for h in self.handles()? {
-            let t = transfer_of(&h);
+            let t = self.view(&h);
             // Asked after the status: libtorrent begins a removal by clearing the paused flag, so
             // what a torrent on its way out says of itself is not to be trusted. The session has
             // forgotten it by then; `in_session` only knows whether the handle is still alive.
@@ -1469,7 +1717,7 @@ impl Engine {
     /// [`ErrorCode::NotFound`], [`ErrorCode::Conflict`] for an ambiguous prefix.
     pub fn get(&self, id: &str) -> Result<Transfer> {
         let h = self.find(id)?;
-        let t = transfer_of(&h)?;
+        let t = self.view(&h)?;
         if t.total_bytes > 0 {
             self.remember_metadata(&h, &t.id);
         }
@@ -1670,6 +1918,19 @@ impl Engine {
         let t = transfer_of(&h)?;
         self.records
             .update(&t.id, |r| r.file_priorities = Some(priorities.clone()));
+        // A transfer stopped only because it was complete downloads again when more is chosen.
+        let progress = h.file_progress(false)?;
+        let missing = files.iter().enumerate().any(|(i, f)| {
+            priorities.get(i).copied().unwrap_or(0) > 0
+                && progress.get(i).copied().unwrap_or(0) < f.size
+        });
+        if missing
+            && self
+                .read_record(&t.id)
+                .is_some_and(|r| r.stop_reason.is_some())
+        {
+            self.restart(&h, &t.id)?;
+        }
         self.files_of(&h)
     }
 
@@ -1698,14 +1959,17 @@ impl Engine {
         let h = self.find(id)?;
         h.unset_flags(TorrentFlags::AUTO_MANAGED)?;
         h.pause()?;
-        let t = transfer_of(&h)?;
+        self.seeds.count(&h, Instant::now(), true);
+        let t = self.view(&h)?;
         self.set_paused_record(&t.id, true);
         self.snapshots.request(&h);
         self.snapshots.wait(Some(&h));
         Ok(t)
     }
 
-    /// Invalidates the paused snapshot before re-enabling auto-management and resuming.
+    /// Invalidates the paused snapshot before re-enabling auto-management and resuming. A
+    /// transfer resumed here after reaching a seeding limit is not stopped by it again: it
+    /// seeds until paused or removed, or until a limit of its own is set.
     ///
     /// # Errors
     /// As [`Engine::get`], plus [`ErrorCode::Io`] if a stale snapshot cannot be removed.
@@ -1716,11 +1980,23 @@ impl Engine {
             self.i2p_guard()?;
         }
         self.snapshots.invalidate(&h)?;
-        h.set_flags(TorrentFlags::AUTO_MANAGED)?;
-        h.resume()?;
-        let t = transfer_of(&h)?;
-        self.set_paused_record(&t.id, false);
-        Ok(t)
+        let id = transfer_of(&h)?.id;
+        {
+            let stopped = self
+                .read_record(&id)
+                .is_some_and(|r| r.stop_reason.is_some());
+            let complete = h.status().is_ok_and(|s| sharing::is_complete(&s));
+            let waive = stopped || (complete && self.seeds.reached(&h).is_some());
+            let _gate = self.seeds.gate();
+            self.records.update(&id, |r| {
+                r.paused = false;
+                r.stop_reason = None;
+                r.seed_waived |= waive;
+            });
+            h.set_flags(TorrentFlags::AUTO_MANAGED)?;
+            h.resume()?;
+        }
+        self.view(&h)
     }
 
     /// Removes a transfer and its resume snapshot, optionally deleting payload files.
@@ -1743,6 +2019,7 @@ impl Engine {
         let source = self.read_record(&t.id).and_then(|r| r.source);
         self.with(|m| self.snapshots.remove(m, &h, &t.id, flags))?;
         let _ = std::fs::remove_file(self.record_path(&t.id));
+        self.seeds.forget(&t.id);
         let _ = std::fs::remove_file(self.torrent_path(&t.id));
         let torrent_deleted = if delete_torrent {
             source.filter(|p| delete_source_torrent(p, &t.id))
@@ -1778,6 +2055,7 @@ impl Engine {
         }
         self.vpn_tick(None);
         self.enforce_i2p(i2p);
+        self.seed_tick(Instant::now());
         Ok(())
     }
 
@@ -1819,6 +2097,20 @@ impl Engine {
             Ok(()) => *held = blocked,
             Err(e) => crate::daemon_log!("VPN-Drop protection tries again soon: {}", e.message),
         }
+    }
+
+    /// Whether VPN-Drop protection holds traffic back right now.
+    ///
+    /// ```no_run
+    /// # fn f(engine: &frostwire::engine::Engine) {
+    /// if engine.vpn_blocked() {
+    ///     println!("waiting for the VPN");
+    /// }
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn vpn_blocked(&self) -> bool {
+        self.vpn_blocked.load(Ordering::SeqCst)
     }
 
     fn router_sam(&self) -> std::sync::MutexGuard<'_, Option<SocketAddr>> {
@@ -1887,7 +2179,7 @@ impl Engine {
     /// Asks I2P trackers again: they could not be reached before the router was ready.
     fn announce_on_i2p(&self) {
         for h in self.handles().unwrap_or_default() {
-            if transfer_of(&h).is_ok_and(|t| t.magnet.contains(".i2p")) {
+            if h.trackers().is_ok_and(|l| l.iter().any(|t| is_i2p(&t.url))) {
                 let _ = h.force_reannounce(0, -1);
             }
         }
@@ -1926,6 +2218,7 @@ impl Engine {
             }
             h.unset_flags(TorrentFlags::AUTO_MANAGED)?;
             h.pause()?;
+            self.seeds.count(&h, Instant::now(), true);
             self.set_paused_record(&t.id, true);
             self.snapshots.request(&h);
         }
@@ -1933,7 +2226,8 @@ impl Engine {
         self.list()
     }
 
-    /// Resumes every paused transfer that may run: I2P only ones wait while I2P is off.
+    /// Resumes every paused transfer that may run: I2P only ones wait while I2P is off, and
+    /// those a seeding limit stopped stay stopped (resume one by id to seed it anyway).
     ///
     /// # Errors
     /// [`ErrorCode::VpnRequired`] while VPN-Drop protection holds BitTorrent back, and
@@ -1942,7 +2236,11 @@ impl Engine {
         self.vpn_guard()?;
         for h in self.handles()? {
             let Ok(t) = transfer_of(&h) else { continue };
-            if t.state != crate::transfer::TransferState::Paused {
+            if t.state != crate::transfer::TransferState::Paused
+                || self
+                    .read_record(&t.id)
+                    .is_some_and(|r| r.stop_reason.is_some())
+            {
                 continue;
             }
             match self.resume(&t.id) {
@@ -1968,7 +2266,7 @@ impl Engine {
         // The saved piece map is stale once a recheck starts.
         self.snapshots.invalidate(&h)?;
         h.force_recheck()?;
-        transfer_of(&h)
+        self.view(&h)
     }
 
     /// Announces a transfer to its trackers (and the DHT) now, to find peers sooner.
@@ -1981,7 +2279,7 @@ impl Engine {
         if self.settings().dht {
             let _ = h.force_dht_announce();
         }
-        transfer_of(&h)
+        self.view(&h)
     }
 
     /// The peers a transfer is connected to, fastest first.
@@ -2031,7 +2329,13 @@ impl Engine {
             return Err(FwError::invalid(format!("`{bad}` is not a tracker URL"))
                 .with_hint("trackers are http://, https:// or udp:// URLs"));
         }
-        let mut list = h.trackers()?;
+        if self.snapshots.has_fallback(&h) && remove.iter().any(|u| u == FALLBACK) {
+            return Err(FwError::invalid(
+                "fw adds this tracker itself: an I2P only transfer without an I2P tracker finds no peers",
+            )
+            .with_hint("add an I2P tracker with --add, and fw takes this one out"));
+        }
+        let list = h.trackers()?;
         if let Some(missing) = remove.iter().find(|u| !list.iter().any(|t| &t.url == *u)) {
             return Err(
                 FwError::new(ErrorCode::NotFound, format!("it has no tracker {missing}"))
@@ -2039,22 +2343,19 @@ impl Engine {
             );
         }
         if !add.is_empty() || !remove.is_empty() {
-            list.retain(|t| !remove.contains(&t.url));
-            let tier = list
-                .iter()
-                .map(|t| t.tier)
-                .max()
-                .map_or(0, |m| m.saturating_add(1));
-            for url in add {
-                if !list.iter().any(|t| &t.url == url) {
-                    list.push(rlibtorrent::Tracker {
-                        url: url.clone(),
-                        tier,
-                    });
+            let any = self.snapshots.edit_trackers(&h, |list| {
+                list.retain(|t| !remove.contains(&t.url));
+                let tier = next_tier(list);
+                for url in add {
+                    if !list.iter().any(|t| &t.url == url) {
+                        list.push(rlibtorrent::Tracker {
+                            url: url.clone(),
+                            tier,
+                        });
+                    }
                 }
-            }
-            h.replace_trackers(&list)?;
-            if !list.is_empty() {
+            })?;
+            if any {
                 let _ = h.force_reannounce(0, -1);
             }
             self.snapshots.request(&h);
@@ -2065,6 +2366,10 @@ impl Engine {
             .iter()
             .map(crate::peers::TrackerState::from_entry)
             .collect();
+        let fallback = self.snapshots.has_fallback(&h);
+        for t in &mut trackers {
+            t.fallback = fallback && t.url == FALLBACK;
+        }
         trackers.sort_by_key(|t| t.tier);
         Ok(crate::peers::TrackersReport {
             id: t.id,
@@ -2101,7 +2406,7 @@ impl Engine {
                 r.upload_limit = u;
             }
         });
-        transfer_of(&h)
+        self.view(&h)
     }
 
     /// Refuses to start an I2P only transfer while I2P is off: it would have no peers, and
@@ -2160,7 +2465,7 @@ impl Engine {
         let h = self.find(id)?;
         let t = transfer_of(&h)?;
         if t.network == mode {
-            return Ok(t);
+            return self.view(&h);
         }
         let was_paused = self.read_record(&t.id).is_none_or(|r| r.paused);
         self.pause(&t.id)?;
@@ -2183,7 +2488,7 @@ impl Engine {
                 .or_else(|_| AddTorrentParams::from_magnet(&record.magnet))?,
         };
         let handle = self.add_saved(&t.id, &record, params, was_paused || held)?;
-        transfer_of(&handle)
+        self.view(&handle)
     }
 
     /// Refuses to start BitTorrent traffic while VPN-Drop protection holds it back.
@@ -2203,6 +2508,9 @@ impl Engine {
     /// Requests snapshots and waits up to five seconds for the batch before stopping.
     /// Safe to call more than once.
     pub fn shutdown(&self) {
+        for h in self.handles().unwrap_or_default() {
+            self.seeds.count(&h, Instant::now(), true);
+        }
         let manager = self
             .manager
             .write()

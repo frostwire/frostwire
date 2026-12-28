@@ -404,6 +404,32 @@ class ResourceManagerAnimatedImagePreloadTest {
     }
   }
 
+  @Test
+  void transferRendererIconsArePreloadedOffTheEdt() throws IOException {
+    Path directory = Path.of("src/main/java/com/frostwire/gui/bittorrent");
+    Set<String> icons = new TreeSet<>();
+    for (String renderer :
+        List.of(
+            "TransferSeedingRenderer",
+            "TransferActionsRenderer",
+            "TransferDetailFilesActionsRenderer")) {
+      Matcher literal =
+          THEME_IMAGE_LITERAL.matcher(Files.readString(directory.resolve(renderer + ".java")));
+      while (literal.find()) {
+        icons.add(literal.group(1));
+      }
+    }
+    assertTrue(icons.contains("transfers_seeding_over"));
+    icons.forEach(ResourceManager::forgetThemeImage);
+
+    assertFalse(javax.swing.SwingUtilities.isEventDispatchThread());
+    ResourceManager.preloadStartupThemeImages();
+
+    for (String icon : icons) {
+      assertTrue(ResourceManager.isThemeImageCached(icon), icon + " was not preloaded");
+    }
+  }
+
   private static String sourceWithoutWhitespace(String guiRelativePath) throws IOException {
     return Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/", guiRelativePath))
         .replaceAll("\\s+", "");

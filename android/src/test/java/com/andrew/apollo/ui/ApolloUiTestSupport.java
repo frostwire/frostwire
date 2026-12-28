@@ -100,6 +100,7 @@ public final class ApolloUiTestSupport {
           "cycleShuffle",
           "setQueuePosition",
           "removeTrack",
+          "removeQueueItem",
           "moveQueueItem",
           "clearQueue");
 

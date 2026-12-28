@@ -21,6 +21,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +36,33 @@ import org.junit.jupiter.api.Test;
 class TransferDetailRevalidationTest {
 
   @Test
+  void commentHeightIsMeasuredAtThePreferredWidthEvenBeforeFirstLayout() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var panel = new TransferDetailGeneral();
+          var layout = (BorderLayout) panel.getLayout();
+          var scroll = (JScrollPane) layout.getLayoutComponent(BorderLayout.CENTER);
+          var comment = findChild(scroll, JTextArea.class);
+          comment.setText("comment ".repeat(256));
+          int height = scroll.getPreferredSize().height;
+
+          // Measure the extra height at the intended wrap width with this platform's font.
+          var reference = new JTextArea(comment.getText());
+          reference.setFont(comment.getFont());
+          reference.setLineWrap(true);
+          reference.setWrapStyleWord(true);
+          reference.setBorder(comment.getBorder());
+          reference.setSize(300, 1);
+          var empty = new TransferDetailGeneral();
+          var emptyLayout = (BorderLayout) empty.getLayout();
+          int limit =
+              emptyLayout.getLayoutComponent(BorderLayout.CENTER).getPreferredSize().height
+                  + reference.getPreferredSize().height;
+          assertTrue(height <= limit, "Requested " + height + " pixels, expected at most " + limit);
+        });
+  }
+
+  @Test
   void generalGraphFitsInsideNarrowViewport() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {
@@ -45,7 +73,7 @@ class TransferDetailRevalidationTest {
           var viewport =
               ((JScrollPane) layout.getLayoutComponent(BorderLayout.CENTER)).getViewport();
           assertTrue(viewport.getViewSize().width <= viewport.getExtentSize().width);
-          Component graph = findGraph(panel);
+          Component graph = findChild(panel, SpeedGraph.class);
           var bounds =
               SwingUtilities.convertRectangle(graph.getParent(), graph.getBounds(), viewport);
           assertTrue(
@@ -61,12 +89,12 @@ class TransferDetailRevalidationTest {
     }
   }
 
-  private static Component findGraph(Container parent) {
+  private static <T extends Component> T findChild(Container parent, Class<T> type) {
     for (Component child : parent.getComponents()) {
-      if (child instanceof SpeedGraph) return child;
+      if (type.isInstance(child)) return type.cast(child);
       if (child instanceof Container container) {
-        Component graph = findGraph(container);
-        if (graph != null) return graph;
+        T match = findChild(container, type);
+        if (match != null) return match;
       }
     }
     return null;

@@ -23,6 +23,7 @@ import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.GUIUtils.SizePolicy;
 import com.limegroup.gnutella.settings.ConnectionSettings;
+import com.limegroup.gnutella.settings.IpfsSettings;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
 import javax.swing.*;
@@ -131,6 +132,10 @@ public final class ProxyPaneItem extends AbstractPaneItem {
   /**
    * Saves the page's choices and, only when one of them changed, applies the proxy to the engine in
    * the background, never on the EDT (frostwire/frostwire#1568).
+   *
+   * <p>libtorrent would ask a proxy for the user's IPFS gateway, so that one is taken out of the
+   * transfers before a proxy is used, and looked at again afterwards, which puts it back when the
+   * proxy was turned off.
    */
   static void apply(int connectionMethod, String proxyHost, int proxyPort) {
     boolean changed =
@@ -143,7 +148,15 @@ public final class ProxyPaneItem extends AbstractPaneItem {
     ConnectionSettings.PROXY_PORT.setValue(proxyPort);
     ConnectionSettings.CONNECTION_METHOD.setValue(connectionMethod);
     ConnectionSettings.PROXY_HOST.setValue(proxyHost);
+    boolean ipfsGateway = IpfsSettings.USE_GATEWAY.getValue();
+    if (ipfsGateway && connectionMethod != ConnectionSettings.C_NO_PROXY) {
+      IpfsPaneItem.gatewayChanged.run();
+    }
     EngineSettings.apply(ProxyPaneItem::fillProxySettings);
+    if (ipfsGateway) {
+      EngineSettings.background.accept(
+          () -> SwingUtilities.invokeLater(() -> IpfsPaneItem.gatewayChanged.run()));
+    }
   }
 
   /**

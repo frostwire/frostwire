@@ -64,6 +64,20 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
   private static final String MAGIC = "FWIB1";
   private static final int MAX_DATAGRAM = 64;
 
+  /** Pause after a failed receive: a socket the system broke fails again at once, every time. */
+  private static final long FAILURE_PAUSE_MS = 1_000;
+
+  /** Failed receives in a row after which the socket is taken for broken and opened again. */
+  private static final int FAILURES_BEFORE_REOPEN = 3;
+
+  /** Pause between attempts to open the socket again, for as long as the network is away. */
+  private static final long REOPEN_PAUSE_MS = 10_000;
+
+  /** Makes the unbound socket; tests hand out broken ones. */
+  interface SocketFactory {
+    MulticastSocket create() throws IOException;
+  }
+
   private final int rudpPort;
   private final int udpPort;
   private final List<InetSocketAddress> directTargets;
@@ -71,9 +85,10 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
   private final long announceIntervalMs;
   private final long entryTtlMs;
   private final boolean multicast;
+  private final SocketFactory sockets;
   private final Map<String, Long> seen = new LinkedHashMap<>();
   private volatile boolean closed;
-  private MulticastSocket socket;
+  private volatile MulticastSocket socket;
   private Thread sender;
   private Thread receiver;
 
@@ -106,6 +121,26 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
       long announceIntervalMs,
       long entryTtlMs,
       boolean multicast) {
+    this(
+        rudpPort,
+        udpPort,
+        unicastTargets,
+        acceptSender,
+        announceIntervalMs,
+        entryTtlMs,
+        multicast,
+        () -> new MulticastSocket(null));
+  }
+
+  LanPeerBeacon(
+      int rudpPort,
+      int udpPort,
+      List<InetSocketAddress> unicastTargets,
+      Predicate<InetAddress> acceptSender,
+      long announceIntervalMs,
+      long entryTtlMs,
+      boolean multicast,
+      SocketFactory sockets) {
     if (rudpPort <= 0 || rudpPort > 65535) {
       throw new IllegalArgumentException("rudpPort out of range: " + rudpPort);
     }
@@ -116,6 +151,7 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
     this.announceIntervalMs = announceIntervalMs;
     this.entryTtlMs = entryTtlMs;
     this.multicast = multicast;
+    this.sockets = sockets;
   }
 
   /**
@@ -125,26 +161,10 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
   public synchronized void start() {
     if (socket != null || closed) return;
     try {
-      MulticastSocket s = new MulticastSocket(null);
-      s.setReuseAddress(true);
-      s.bind(new InetSocketAddress(udpPort));
-      s.setSoTimeout(1000);
-      if (multicast) {
-        InetAddress group = InetAddress.getByName(GROUP);
-        int joined = 0;
-        for (NetworkInterface iface : lanInterfaces()) {
-          try {
-            s.joinGroup(new InetSocketAddress(group, 0), iface);
-            joined++;
-          } catch (IOException ignored) {
-            // interface without multicast support
-          }
-        }
-        if (joined == 0 && directTargets.isEmpty()) {
-          LOG.info("LanPeerBeacon: no multicast-capable network interface, LAN discovery is off");
-          s.close();
-          return;
-        }
+      MulticastSocket s = openSocket();
+      if (s == null) {
+        LOG.info("LanPeerBeacon: no multicast-capable network interface, LAN discovery is off");
+        return;
       }
       socket = s;
       receiver = daemon("lan-beacon-receive", this::receiveLoop);
@@ -154,6 +174,52 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
       LOG.info("LanPeerBeacon started, rUDP port " + rudpPort);
     } catch (IOException | RuntimeException e) {
       LOG.info("LanPeerBeacon unavailable, LAN discovery is off: " + e);
+    }
+  }
+
+  /** The bound socket, in the group on every LAN interface, or null when there is none to join. */
+  private MulticastSocket openSocket() throws IOException {
+    MulticastSocket s = sockets.create();
+    boolean ready = false;
+    try {
+      s.setReuseAddress(true);
+      s.bind(new InetSocketAddress(udpPort));
+      s.setSoTimeout(1000);
+      ready = !multicast || joinGroup(s) > 0 || !directTargets.isEmpty();
+    } finally {
+      if (!ready) {
+        s.close();
+      }
+    }
+    return ready ? s : null;
+  }
+
+  private static int joinGroup(MulticastSocket s) throws IOException {
+    InetAddress group = InetAddress.getByName(GROUP);
+    int joined = 0;
+    for (NetworkInterface iface : lanInterfaces()) {
+      try {
+        s.joinGroup(new InetSocketAddress(group, 0), iface);
+        joined++;
+      } catch (IOException ignored) {
+        // interface without multicast support
+      }
+    }
+    return joined;
+  }
+
+  /** Replaces a broken socket. While that fails the old one stays, closed, to be tried again. */
+  private synchronized void reopenSocket() {
+    if (closed) return;
+    socket.close(); // first, so the new one can have its port
+    try {
+      MulticastSocket s = openSocket();
+      if (s != null) {
+        socket = s;
+        LOG.info("LanPeerBeacon: listening again on a new socket");
+      }
+    } catch (IOException | RuntimeException e) {
+      LOG.debug("LanPeerBeacon: cannot open the socket again yet: " + e);
     }
   }
 
@@ -259,22 +325,47 @@ public final class LanPeerBeacon implements PeerDiscoverySource, AutoCloseable {
 
   private void receiveLoop() {
     byte[] buffer = new byte[MAX_DATAGRAM + 1];
+    int failures = 0;
     while (!closed) {
       MulticastSocket s = socket;
       if (s == null) return;
       DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
       try {
         s.receive(packet);
+        failures = 0;
       } catch (SocketTimeoutException timeout) {
+        failures = 0;
         continue;
       } catch (IOException e) {
         if (closed) return;
+        failures++;
+        if (failures == 1) {
+          LOG.info("LanPeerBeacon cannot receive: " + e);
+        }
+        if (failures == FAILURES_BEFORE_REOPEN) {
+          reopenSocket();
+        } else if (failures > FAILURES_BEFORE_REOPEN) {
+          if (!pause(REOPEN_PAUSE_MS)) return;
+          reopenSocket();
+        } else if (!pause(FAILURE_PAUSE_MS)) {
+          return;
+        }
         continue;
       }
       int port = decode(packet.getData(), packet.getLength());
       InetAddress sender = packet.getAddress();
       if (port < 0 || sender == null || !acceptSender.test(sender)) continue;
       remember(sender.getHostAddress(), port);
+    }
+  }
+
+  /** False when {@link #close()} interrupted the wait. */
+  private static boolean pause(long millis) {
+    try {
+      Thread.sleep(millis);
+      return true;
+    } catch (InterruptedException e) {
+      return false;
     }
   }
 

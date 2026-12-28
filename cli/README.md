@@ -63,6 +63,8 @@ dd8255ec  Big Buck Bunny    seeding      100.0%   263.6 MiB            -        
 $ fw pause dd82 && fw resume dd82     # any unique prefix of 4+ characters
 $ fw pause-all && fw resume-all
 $ fw limit dd82 --down 2M --up 200K   # this transfer's own limits (kept across restarts)
+$ fw limit dd82 --seed-ratio 2 --seed-time 7d   # stop seeding at whichever comes first
+$ fw download <magnet> --no-seed      # stop as soon as it is complete
 $ fw recheck dd82 && fw announce dd82 # check its files again; ask trackers for peers now
 $ fw download dd8255ec --dir ~/Movies   # or --save-dir: this transfer only (default: save_dir)
 $ fw i2p start                        # fw's own I2P router (--external: one you already run)
@@ -86,10 +88,35 @@ $ fw create-torrent ~/Music/album --seed
 $ fw video --audio https://example.com/some-video-page
 $ fw vpn
 $ fw settings set download_limit 2M
+$ fw settings set seed_ratio_limit 2  # also seed_time_limit 12h, seeding off
 $ fw settings set search.engines apibay,nyaa  # web engines fw search asks (all by default)
 $ fw settings set search.web off      # no web search engines (IceBridge search is separate)
 $ fw stop
 ```
+
+## Seeding limits
+
+A finished download seeds until you pause or remove it, unless a limit says otherwise. All are
+off by default.
+
+| Setting | Per transfer (`fw download`, `fw limit`) | Stops the transfer |
+|---|---|---|
+| `seed_ratio_limit` | `--seed-ratio R` | once it uploaded R times the size of the wanted files |
+| `seed_time_limit` | `--seed-time 30m`, `12h`, `7d` | after it seeded that long |
+| `seeding off` | `--no-seed` | as soon as it is complete |
+
+- A transfer's own value replaces the global one, also with `unlimited`; `fw limit <id>
+  --seed-ratio default` or `--seed-defaults` goes back to the settings. `--seed` seeds one
+  transfer while `seeding` is off.
+- Pieces are still uploaded to peers while a download runs, as BitTorrent does; that upload
+  counts towards the ratio. Seeding time counts only while it seeds, not while paused or while
+  the engine is off.
+- A stopped transfer is `paused` with `stop_reason` (`ratio`, `time` or `no_seed`) and stays so
+  across restarts. `fw resume <id>` seeds it without limits from then on, until you set one
+  again; `fw resume-all` leaves it stopped. Raising the limit that stopped it with `fw limit`, or
+  choosing more of its files, starts it again. Changing a setting does not.
+- The global limits never stop what you publish with `fw create-torrent --seed`; a limit you set
+  on that transfer does.
 
 ## For scripts and AI agents
 
@@ -118,18 +145,34 @@ $ echo $?
 
 ## Find a torrent through peers
 
-IceBridge is opt-in. Start the engine and enable the public UDP node on each machine.
+IceBridge, FrostWire's peer-to-peer search, is on by default: `fw start` runs a node, after
+saying so once. To turn it off, for good:
+
+```sh
+fw icebridge stop                       # works without the engine; also: settings set icebridge.enabled off
+```
+
+and to turn it on again, `fw icebridge start`. Someone who turned it off in an earlier fw stays
+off.
 
 ```sh
 fw start
-fw icebridge start
 fw --json icebridge status
 ```
 
-The first start creates an identity if needed. Allow time to find peers via the Mainline DHT.
-Public mode advertises your IP and UDP port and forwards queries. Queries and shared names
-are visible to peers. IceBridge uses its own sockets, separate from BitTorrent's I2P and
-VPN-Drop settings. Use `--local` for a loopback-only node.
+The node announces your IP address and UDP port, forwards other peers' searches, and your
+`fw search` goes to the peers too; they can see queries and shared names. Nothing is shared
+unless you run `fw icebridge share`. IceBridge uses its own sockets, separate from BitTorrent's,
+so I2P does not cover it:
+
+- with VPN-Drop protection on (`vpn_required`) a public node waits for the VPN and stops when it
+  drops;
+- if new transfers are I2P only (`i2p.default_network i2p`) it does not start by default;
+- `fw icebridge start --local` keeps a node on loopback.
+
+A build from a source checkout starts no public node by itself. `fw icebridge status` says why
+a node is not running (`waiting`). The first start makes an identity, which takes a few
+seconds; allow time to find peers through the Mainline DHT.
 
 Run `fw icebridge status` to follow discovery. The DHT port and routing nodes belong
 to IceBridge, separate from the torrent engine shown by `fw status`. A bootstrap
@@ -163,9 +206,12 @@ not ownership or safety of the files.
 ### Use an IceBridge result for an I2P-only transfer
 
 IceBridge search is public. The result magnet carries only the info hash. An I2P-only
-transfer cannot use the clearnet DHT to find peers. Ask the publisher for the I2P tracker
-used by the seed, or get the original local torrent file with that tracker. Set `HASH` to
-the verified result's `info_hash` and `TRACKER` to the publisher's I2P announce URL.
+transfer cannot use the clearnet DHT to find peers. Without an I2P tracker of its own it is
+announced to `opentracker.dg2.i2p`, an open I2P tracker, unless it is private; `fw trackers`
+shows it. That finds peers only if the seed announces there too, so ask the publisher for
+the I2P tracker used by the seed, or get the original local torrent file with that tracker.
+Set `HASH` to the verified result's `info_hash` and `TRACKER` to the publisher's I2P
+announce URL.
 
 ```sh
 fw i2p start
@@ -179,7 +225,8 @@ An I2P-only download refuses HTTP(S) torrent URLs because the HTTP client connec
 outside I2P. If an existing transfer uses another network, change it explicitly with
 `fw network <id> i2p`. Changing modes cannot undo prior public activity.
 
-By default, an enabled node adds IceBridge to configured web engines. Use
+By default a running node adds IceBridge to the configured web engines; while it has no
+peers yet, a search looks as without it. Use
 `fw settings set search.web off` to keep default searches on the mesh. An explicit
 `--engine` overrides defaults. The IceBridge search window is up to three seconds.
 `fw icebridge unshare <full-v1-hash>` withdraws one listing. It cannot recall existing
@@ -200,7 +247,8 @@ settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](d
 | `daemon.log` | the engine's log |
 | `reports/` | crash and freeze reports not sent yet |
 | `transfers/<id>.json`, `<id>.torrent` | transfers, restored at `fw start` |
-| `icebridge.json` | enabled node settings and explicit public listings |
+| `icebridge.json` | options of a node started by hand, and explicit public listings |
+| `icebridge.told`, `icebridge.recorded` | that you were told about the node; that the choice is in the settings |
 | `identity.dat` | the IceBridge identity, same format as FrostWire desktop |
 
 The home is `--home`, else `$FW_HOME`, else `$XDG_CONFIG_HOME/frostwire` (default

@@ -235,14 +235,18 @@ public final class IndexDigest {
     if (queryTokens == null || queryTokens.isEmpty()) {
       return false;
     }
+    return exactMatchCount(queryTokens) >= requiredHits(queryTokens.size());
+  }
+
+  // PeerDirectory already tokenized the query. The routing count also ranks matching holders.
+  int exactMatchCount(Collection<String> queryTokens) {
     int hits = 0;
-    int need = requiredHits(queryTokens.size());
     for (String token : queryTokens) {
       if (token != null && mightContainExact(token)) {
         hits++;
       }
     }
-    return hits >= need;
+    return hits;
   }
 
   /**
@@ -312,6 +316,40 @@ public final class IndexDigest {
       count += Integer.bitCount(b & MASK);
     }
     return count;
+  }
+
+  /**
+   * Hashes the tokens of one query, so that many digests can be tested against it without hashing
+   * the same tokens again for each. The hashes do not depend on a digest's size.
+   *
+   * @param queryTokens tokens from {@link #tokenize}
+   * @return {@link #HASHES} values per token, in token order
+   */
+  public static long[] hashTokens(List<String> queryTokens) {
+    long[] hashes = new long[queryTokens.size() * HASHES];
+    int n = 0;
+    for (String token : queryTokens) {
+      for (int i = 0; i < HASHES; i++) {
+        hashes[n++] = hash(token, i);
+      }
+    }
+    return hashes;
+  }
+
+  /** Same count as {@link #exactMatchCount(Collection)}, from {@link #hashTokens} values. */
+  int exactMatchCountHashed(long[] tokenHashes) {
+    int shift = 64 - Long.numberOfTrailingZeros((long) bits.length * 8L);
+    int hits = 0;
+    for (int token = 0; token < tokenHashes.length; token += HASHES) {
+      int i = 0;
+      while (i < HASHES && bitSet(bits, tokenHashes[token + i] >>> shift)) {
+        i++;
+      }
+      if (i == HASHES) {
+        hits++;
+      }
+    }
+    return hits;
   }
 
   private boolean mightContainExact(String token) {

@@ -127,8 +127,20 @@ class TableMediatorBehaviourTest {
   }
 
   static final class FruitModel extends HashBasedDataLineModel<FruitLine, String> {
+    boolean removeFirstOnResort;
+
     FruitModel() {
       super(FruitLine.class);
+    }
+
+    @Override
+    public void resort() {
+      if (removeFirstOnResort) {
+        remove(0);
+        fireTableDataChanged();
+      } else {
+        super.resort();
+      }
     }
   }
 
@@ -300,6 +312,21 @@ class TableMediatorBehaviourTest {
           assertEquals(1, m.getSize());
           assertEquals("ccc", m.model().get(0).getInitializeObject());
           assertEquals(-1, m.table().getSelectedRow());
+        });
+  }
+
+  @Test
+  void resortSkipsDisappearedSelectionsAndRestoresSurvivors() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_DISAPPEARED", "a", "bb", "ccc");
+    onEdt(
+        () -> {
+          FruitLine survivor = m.model().get(2);
+          m.table().setSelectedRow(0);
+          m.table().addRowSelectionInterval(2, 2);
+          m.model().removeFirstOnResort = true;
+          m.sortAndMaintainSelection(-1);
+          assertEquals(1, m.table().getSelectedRowCount());
+          assertSame(survivor, m.model().get(m.table().getSelectedRow()));
         });
   }
 

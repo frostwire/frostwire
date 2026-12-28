@@ -2,13 +2,16 @@
 // Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! `fw icebridge`: the IceBridge identity (through `icebridge-rs`).
+//! `fw icebridge`: the IceBridge identity (through `icebridge-rs`), and when the node runs.
 //!
 //! An IceBridge node is known by an Ed25519 key whose node id (`SHA-1` of the public key) has
 //! at least [`POW_BITS`] leading zero bits: a proof of work that makes identities costly to
 //! mass-produce. The identity lives in `identity.dat`, in the same format as FrostWire for
-//! Desktop and Android, so an identity can move between them. The background node uses this
-//! identity after explicit activation with `fw icebridge start`.
+//! Desktop and Android, so an identity can move between them. The background node uses it.
+//!
+//! The node is on by default. [`Situation`] says when the engine may run it: not after
+//! `fw icebridge stop`, not before the person was told ([`NOTICE`]), not without a VPN while
+//! VPN-Drop protection is on, and not by default for someone whose transfers are I2P only.
 //!
 //! ```
 //! use icebridge::identity_file::IdentityFile;
@@ -19,6 +22,9 @@
 
 use crate::error::{ErrorCode, FwError, Result};
 use crate::magnet::hex;
+use crate::network::NetworkMode;
+use crate::paths::{Home, write_atomic};
+use crate::settings::Settings;
 use icebridge::identity::{leading_zero_bits, node_id_of};
 use icebridge::identity_file::IdentityFile;
 use schemars::JsonSchema;
@@ -122,4 +128,210 @@ pub fn create(path: &Path, bits: u32) -> Result<IdentitySummary> {
     let mut summary = summarize(&file, path.to_path_buf());
     summary.created = true;
     Ok(summary)
+}
+
+/// What a person is told once, before the default node sends its first packet.
+pub const NOTICE: &str = "fw now runs an IceBridge node, FrostWire's peer-to-peer search: other peers see this computer's IP address and UDP port, it forwards their searches, and your fw searches go to them too. Nothing is shared unless you run fw icebridge share. I2P does not cover it; with VPN-Drop protection on it waits for the VPN. To turn this off: fw icebridge stop";
+
+/// The private loopback DHT (`127.0.0.1:port`) the default node joins instead of the public
+/// one. A build from source starts no default node without it, so that tests and development
+/// stay off public networks.
+pub const BOOTSTRAP_ENV: &str = "FW_ICEBRIDGE_BOOTSTRAP";
+
+/// Why the node does not run.
+///
+/// ```
+/// use frostwire::icebridge::Waiting;
+/// assert_eq!(serde_json::to_string(&Waiting::I2pOnly).unwrap(), "\"i2p_only\"");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Waiting {
+    /// Turned off (`fw icebridge stop`, or `icebridge.enabled` off).
+    Off,
+    /// The person was not told yet; the next `fw start` does.
+    Notice,
+    /// New transfers are I2P only, so the node does not start by default.
+    I2pOnly,
+    /// VPN-Drop protection is on and no VPN is connected.
+    Vpn,
+    /// A build from source starts no public node by itself.
+    SourceBuild,
+    /// It is starting (the first time it mines an identity).
+    Starting,
+    /// It could not start; `fw logs` says why. It is tried again.
+    Failed,
+}
+
+impl Waiting {
+    /// The words shown to people.
+    ///
+    /// ```
+    /// assert_eq!(frostwire::icebridge::Waiting::Off.label(), "turned off");
+    /// ```
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Waiting::Off => "turned off",
+            Waiting::Notice => "it starts after the next `fw start` tells you about it",
+            Waiting::I2pOnly => "not started by default, as your transfers are I2P only",
+            Waiting::Vpn => "waiting for the VPN (VPN-Drop protection)",
+            Waiting::SourceBuild => "builds from source start no public node by themselves",
+            Waiting::Starting => "starting",
+            Waiting::Failed => "it could not start (see `fw logs`)",
+        }
+    }
+}
+
+/// What decides whether the node may run.
+///
+/// ```
+/// use frostwire::{icebridge::{Situation, Waiting}, network::NetworkMode};
+/// let fresh = Situation {
+///     setting: None, configured: false, may_default: true,
+///     default_network: NetworkMode::Mixed, told: false, vpn_blocked: false, local: false,
+/// };
+/// assert_eq!(fresh.waiting(), Some(Waiting::Notice));
+/// assert_eq!(Situation { told: true, ..fresh }.waiting(), None);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts the decision is made from"
+)]
+pub struct Situation {
+    /// The `icebridge.enabled` setting, `None` when the person never chose.
+    pub setting: Option<bool>,
+    /// Whether a node was started by hand and its options are kept (`icebridge.json`).
+    pub configured: bool,
+    /// Whether this build may start a node nobody asked for.
+    pub may_default: bool,
+    /// The network of new transfers.
+    pub default_network: NetworkMode,
+    /// Whether the person was told ([`NOTICE`]).
+    pub told: bool,
+    /// Whether VPN-Drop protection holds traffic back.
+    pub vpn_blocked: bool,
+    /// Whether the node would stay on loopback.
+    pub local: bool,
+}
+
+impl Situation {
+    /// Why the node must not run, `None` when it may.
+    #[must_use]
+    pub fn waiting(self) -> Option<Waiting> {
+        let chosen = self.setting == Some(true) || self.configured;
+        if self.setting == Some(false) {
+            Some(Waiting::Off)
+        } else if !chosen && !self.may_default {
+            Some(Waiting::SourceBuild)
+        } else if !chosen && self.default_network == NetworkMode::I2pOnly {
+            Some(Waiting::I2pOnly)
+        } else if !chosen && !self.told {
+            Some(Waiting::Notice)
+        } else if self.vpn_blocked && !self.local {
+            Some(Waiting::Vpn)
+        } else {
+            None
+        }
+    }
+}
+
+/// The private bootstrap [`BOOTSTRAP_ENV`] names, when it is a loopback IPv4 address.
+pub(crate) fn test_bootstrap() -> Option<std::net::SocketAddr> {
+    std::env::var(BOOTSTRAP_ENV)
+        .ok()?
+        .parse::<std::net::SocketAddr>()
+        .ok()
+        .filter(|a| a.is_ipv4() && a.ip().is_loopback() && a.port() != 0)
+}
+
+/// Whether this build may start a node nobody asked for. A set but unusable
+/// [`BOOTSTRAP_ENV`] means no, never the public network.
+pub(crate) fn may_default() -> bool {
+    if std::env::var_os(BOOTSTRAP_ENV).is_some() {
+        test_bootstrap().is_some()
+    } else {
+        crate::reports::is_release_build()
+    }
+}
+
+/// `icebridge.json`: the options of a node started by hand, and what it shares.
+pub(crate) fn config_file(home: &Home) -> PathBuf {
+    home.root().join("icebridge.json")
+}
+
+fn told_file(home: &Home) -> PathBuf {
+    home.root().join("icebridge.told")
+}
+
+/// Says that the identity alone does not mean the node was stopped: it was made, or the node
+/// turned off, by a version that records the choice in the settings.
+pub(crate) fn recorded_file(home: &Home) -> PathBuf {
+    home.root().join("icebridge.recorded")
+}
+
+/// Whether the home shows that `fw` 0.1 ran a node and the person stopped it: those versions
+/// left only the identity. (An identity copied in from elsewhere reads the same.)
+pub(crate) fn stopped_before(home: &Home) -> bool {
+    home.identity_file().exists() && !config_file(home).exists() && !recorded_file(home).exists()
+}
+
+/// [`NOTICE`] when the default node is going to run and the person was not told; from then on
+/// it may start.
+#[must_use]
+pub fn tell(home: &Home) -> Option<&'static str> {
+    let s = Settings::load(home).ok()?;
+    let by_default = s.icebridge.enabled.is_none() && !config_file(home).exists();
+    if !by_default || !may_default() || s.i2p.default_network == NetworkMode::I2pOnly || told(home)
+    {
+        return None;
+    }
+    write_atomic(&told_file(home), b"", true)
+        .ok()
+        .map(|()| NOTICE)
+}
+
+/// Whether the person was told.
+pub(crate) fn told(home: &Home) -> bool {
+    told_file(home).exists()
+}
+
+/// Deletes what a node kept: its options and shared list, and that the person was told.
+pub(crate) fn forget(home: &Home) -> Result<()> {
+    for file in [config_file(home), told_file(home)] {
+        match std::fs::remove_file(file) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(FwError::io("disabling IceBridge", &e));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Saves the person's choice as the `icebridge.enabled` setting.
+pub(crate) fn choose(home: &Home, on: bool) -> Result<()> {
+    home.ensure()?;
+    write_atomic(&recorded_file(home), b"", true)?;
+    let mut s = Settings::load(home)?;
+    s.icebridge.enabled = Some(on);
+    s.save(home)
+}
+
+/// Turns the node off without an engine: the setting, and what it kept.
+///
+/// # Errors
+/// [`ErrorCode::Io`] or [`ErrorCode::InvalidInput`] when the settings cannot be written.
+///
+/// ```
+/// # let dir = tempfile::tempdir().unwrap();
+/// let home = frostwire::paths::Home::at(dir.path());
+/// frostwire::icebridge::turn_off(&home).unwrap();
+/// let s = frostwire::settings::Settings::load(&home).unwrap();
+/// assert_eq!(s.icebridge.enabled, Some(false));
+/// ```
+pub fn turn_off(home: &Home) -> Result<()> {
+    choose(home, false)?;
+    forget(home)
 }

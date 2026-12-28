@@ -10,6 +10,7 @@ package com.limegroup.gnutella.gui;
 import com.frostwire.gui.PerformanceMode;
 import com.frostwire.gui.PerformanceSuggestion;
 import com.frostwire.jlibtorrent.LibTorrent;
+import com.frostwire.search.relay.LocalIndexTable;
 import com.frostwire.search.telluride.TellurideBuild;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.JdkWarmUp;
@@ -534,6 +535,15 @@ public final class CrashReportSpooler {
       StackTraceElement[] capturedStack,
       GcWindow gcWindow,
       StallCpu.Window cpuWindow) {
+    // An unusually long suspension can exceed Icebase's one-hour limit. Keep the
+    // stack, but never shorten the window or substitute lifetime allocations.
+    ThreadCensus census =
+        gcWindow == null ? ThreadCensus.take() : cpuWindow == null ? null : cpuWindow.census();
+    if (gcWindow != null && (gcWindow.windowMs() > 3_600_000 || gcWindow.count() > 1_000_000)) {
+      gcWindow = null;
+      cpuWindow = null;
+      census = null;
+    }
     return new StrictModeReport(
         appVersion,
         appBuild,
@@ -549,8 +559,8 @@ public final class CrashReportSpooler {
         Runtime.getRuntime().maxMemory() / (1024 * 1024),
         memoryBucket(),
         heapUsedMb(),
-        ThreadCensus.take(),
-        runTag + sanitizeViolationClass(violationClass),
+        census,
+        runTag + sanitizeViolationClass(violationClass, 200 - runTag.length()),
         clamp(violationCount, 1, 1000),
         capturedStack == null ? null : framesFor(capturedStack),
         gcWindow,
@@ -580,11 +590,15 @@ public final class CrashReportSpooler {
   }
 
   private static String sanitizeViolationClass(String violationClass) {
+    return sanitizeViolationClass(violationClass, 200);
+  }
+
+  private static String sanitizeViolationClass(String violationClass, int limit) {
     if (violationClass == null) {
       return "unknown";
     }
-    StringBuilder ascii = new StringBuilder(Math.min(violationClass.length(), 200));
-    for (int i = 0; i < violationClass.length() && ascii.length() < 200; i++) {
+    StringBuilder ascii = new StringBuilder(Math.min(violationClass.length(), limit));
+    for (int i = 0; i < violationClass.length() && ascii.length() < limit; i++) {
       char c = violationClass.charAt(i);
       ascii.append(c >= 0x20 && c <= 0x7E ? c : '?');
     }
@@ -900,6 +914,9 @@ public final class CrashReportSpooler {
     /** Null, and then left out of the JSON, for anything but an OutOfMemoryError. */
     private final String oom_kind;
 
+    private final Long local_index_torrents;
+    private final Long local_index_files_json_bytes;
+
     /** Null, and then left out of the JSON, for anything but a class loading error. */
     private final String missing_class;
 
@@ -964,6 +981,13 @@ public final class CrashReportSpooler {
       this.text_warmup_failure = JdkWarmUp.firstTextWarmUpFailure();
       this.exception_class = exceptionClass;
       this.oom_kind = oomKind;
+      LocalIndexTable.IndexTotals index = oomKind == null ? null : LocalIndexTable.cachedTotals();
+      this.local_index_torrents =
+          index == null || index.torrents() > 100_000_000L ? null : index.torrents();
+      this.local_index_files_json_bytes =
+          index == null || index.filesJsonBytes() > 1_099_511_627_776L
+              ? null
+              : index.filesJsonBytes();
       this.missing_class = missingClass;
       this.stack_frames = stackFrames;
       this.cause_class = causeClass;

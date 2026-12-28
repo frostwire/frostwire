@@ -534,10 +534,14 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
    * @param i the 0-based model row index
    */
   public void selectRow(int i) {
-    if (i >= 0 && i < DATA_MODEL.getRowCount()) {
-      TABLE.addRowSelectionInterval(i, i);
-      TABLE.ensureRowVisible(i);
-    }
+    if (selectRowIfPresent(i)) TABLE.ensureRowVisible(i);
+  }
+
+  /** A row saved before sorting or filtering may no longer be in the table. */
+  protected final boolean selectRowIfPresent(int row) {
+    if (row < 0 || row >= TABLE.getRowCount()) return false;
+    TABLE.addRowSelectionInterval(row, row);
+    return true;
   }
 
   /**
@@ -789,7 +793,7 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     // reselect the rows.
     for (int i = 0; i < rows.length; i++) {
       int sel = DATA_MODEL.getRow((E) dls[i]);
-      TABLE.addRowSelectionInterval(sel, sel);
+      if (!selectRowIfPresent(sel)) continue;
       if (inView == dls[i]) {
         TABLE.ensureRowVisible(sel);
         inView = null;

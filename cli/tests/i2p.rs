@@ -9,6 +9,7 @@ mod common;
 
 use common::{TestHome, fake_sam};
 use frostwire::i2p::{Outcome, probe, probe_with_console};
+use frostwire::i2p_tracker::{FALLBACK, is_i2p, saved_without};
 use frostwire::router::{Builtin, Phase, RETRY_AFTER, Want};
 use std::time::{Duration, Instant};
 
@@ -360,4 +361,166 @@ fn a_router_starts_again_when_its_settings_change() {
     );
     router.sync(Want::Off);
     assert_eq!(router.status().phase, Phase::Off);
+}
+
+const HASH: &str = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+const OWN: &str = "http://tracker.example.i2p/announce";
+
+/// The trackers `fw trackers` lists: URL and whether fw added it.
+fn trackers(report: &serde_json::Value) -> Vec<(&str, bool)> {
+    let list = report["trackers"].as_array().unwrap();
+    list.iter()
+        .map(|t| {
+            (
+                t["url"].as_str().unwrap(),
+                t["fallback"].as_bool().unwrap_or(false),
+            )
+        })
+        .collect()
+}
+
+/// An I2P only transfer without an I2P tracker gets the fallback one, and no other transfer.
+#[test]
+fn only_an_i2p_only_transfer_without_an_i2p_tracker_gets_the_fallback() {
+    let home = TestHome::new();
+    home.start();
+    let clearnet = "udp://tracker.example:1337/announce";
+    let magnet = |n: u8, tracker: &str| {
+        let hash = format!("{n:02x}{}", &HASH[2..]);
+        let tr = if tracker.is_empty() {
+            String::new()
+        } else {
+            format!("&tr={tracker}")
+        };
+        (hash.clone(), format!("magnet:?xt=urn:btih:{hash}{tr}"))
+    };
+    for (n, network, tracker, expected) in [
+        (1, "i2p", "", vec![(FALLBACK, true)]),
+        (
+            2,
+            "i2p",
+            clearnet,
+            vec![(clearnet, false), (FALLBACK, true)],
+        ),
+        (3, "i2p", OWN, vec![(OWN, false)]),
+        (4, "mixed", "", vec![]),
+        (5, "clearnet", clearnet, vec![(clearnet, false)]),
+        (6, "i2p", FALLBACK, vec![(FALLBACK, false)]),
+    ] {
+        let (hash, uri) = magnet(n, tracker);
+        let added = home.ok(&["download", &uri, "--network", network, "--paused"]);
+        let report = home.ok(&["trackers", &hash]);
+        assert_eq!(trackers(&report), expected, "{network} {tracker}");
+        let shown = added["transfer"]["magnet"].as_str().unwrap();
+        assert_eq!(shown.contains("w7tpbz"), n == 6, "{shown}");
+    }
+}
+
+/// The fallback leaves when the transfer gets an I2P tracker, comes back with its removal, and
+/// cannot be removed by hand.
+#[test]
+fn the_fallback_gives_way_to_the_transfers_own_i2p_tracker() {
+    let home = TestHome::new();
+    home.start();
+    home.ok(&["download", HASH, "--network", "i2p", "--paused"]);
+    home.fw(&["trackers", HASH])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("added by fw"));
+    let (e, _) = home.err(&["trackers", HASH, "--remove", FALLBACK]);
+    assert!(e["hint"].as_str().unwrap().contains("--add"), "{e}");
+    let own = home.ok(&["trackers", HASH, "--add", OWN]);
+    assert_eq!(trackers(&own), [(OWN, false)]);
+    let back = home.ok(&["trackers", HASH, "--remove", OWN]);
+    assert_eq!(trackers(&back), [(FALLBACK, true)]);
+    // Added by a person it is theirs.
+    let theirs = home.ok(&["trackers", HASH, "--add", FALLBACK]);
+    assert_eq!(trackers(&theirs), [(FALLBACK, false)]);
+}
+
+/// Makes a torrent of one small file without trackers and adds it paused.
+fn add_torrent(home: &TestHome, more: &[&str]) -> String {
+    let dir = home.path().join("content");
+    common::write_payload(&dir.join("one.bin"), 40_000, 7);
+    let mut args = vec![
+        "create-torrent",
+        dir.to_str().unwrap(),
+        "--no-default-trackers",
+    ];
+    args.extend_from_slice(more);
+    let made = home.ok(&args);
+    let file = made["created"]["torrent_file"].as_str().unwrap();
+    home.ok(&["download", file, "--network", "i2p", "--paused"]);
+    made["created"]["info"]["id"].as_str().unwrap().to_string()
+}
+
+/// A private torrent is only ever announced to its own trackers.
+#[test]
+fn a_private_torrent_gets_no_fallback() {
+    let home = TestHome::new();
+    home.start();
+    let id = add_torrent(&home, &["--private"]);
+    assert_eq!(trackers(&home.ok(&["trackers", &id])), []);
+}
+
+/// The fallback is never saved, so a transfer that leaves I2P leaves it behind too.
+#[test]
+fn the_fallback_is_not_saved_with_the_transfer() {
+    let home = TestHome::new();
+    home.start();
+    let id = add_torrent(&home, &[]);
+    assert_eq!(trackers(&home.ok(&["trackers", &id])), [(FALLBACK, true)]);
+    home.ok(&["stop"]);
+    let saved = home
+        .path()
+        .join("transfers")
+        .join(format!("{id}.fastresume"));
+    let data = std::fs::read(&saved).unwrap();
+    assert!(!data.windows(6).any(|w| w == b"w7tpbz"), "saved with it");
+    assert!(rlibtorrent::AddTorrentParams::from_resume_data(&data).is_ok());
+
+    home.start();
+    assert_eq!(trackers(&home.ok(&["trackers", &id])), [(FALLBACK, true)]);
+    // As when a magnet's metadata arrives, the engine writes the .torrent itself.
+    let torrent = saved.with_extension("torrent");
+    std::fs::remove_file(&torrent).unwrap();
+    home.ok(&["show", &id]);
+    let data = std::fs::read(&torrent).unwrap();
+    assert!(!data.windows(6).any(|w| w == b"w7tpbz"), "in its .torrent");
+    assert!(rlibtorrent::AddTorrentParams::from_bytes(&data).is_ok());
+    home.ok(&["network", &id, "mixed"]);
+    assert_eq!(trackers(&home.ok(&["trackers", &id])), []);
+    home.ok(&["network", &id, "i2p"]);
+    assert_eq!(trackers(&home.ok(&["trackers", &id])), [(FALLBACK, true)]);
+}
+
+/// Only the tracker list of resume data changes; an info dictionary that is not in canonical
+/// order keeps its bytes, and with them its hash.
+#[test]
+fn cleaning_resume_data_touches_nothing_else() {
+    let n = FALLBACK.len();
+    let info = "4:infod1:zi1e1:ai2ee";
+    let own = format!("l{}:{OWN}e", OWN.len());
+    let data = format!("d{info}8:trackersl{own}l{n}:{FALLBACK}e4:ruleee");
+    let clean = saved_without(data.as_bytes());
+    let expected = format!("d{info}8:trackersl{own}4:ruleee");
+    assert_eq!(clean.map(|c| String::from_utf8(c).unwrap()), Some(expected));
+    let torrent = format!("d8:announce{n}:{FALLBACK}{info}e");
+    assert_eq!(
+        saved_without(torrent.as_bytes()),
+        Some(format!("d{info}e").into_bytes())
+    );
+    for bad in ["", "d", "le", "d1:a", "d8:trackersl"] {
+        assert_eq!(saved_without(bad.as_bytes()), None, "{bad}");
+    }
+}
+
+#[test]
+fn i2p_tracker_hosts() {
+    for yes in [OWN, FALLBACK, "udp://X.I2P:6969/a", "http://u:p@x.i2p"] {
+        assert!(is_i2p(yes), "{yes}");
+    }
+    for no in ["", "x.i2p", "http://x.i2p.example/", "http://x/?y=.i2p"] {
+        assert!(!is_i2p(no), "{no}");
+    }
 }

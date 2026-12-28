@@ -76,6 +76,12 @@ public class MusicViewHolder {
    */
   public WeakReference<TextView> mLineThree;
 
+  /**
+   * The item the row shows now. The list reuses rows, so what was looked up for an item is only for
+   * this row while it is still the same object.
+   */
+  public Object mShownItem;
+
   /** Constructor of <code>ViewHolder</code> */
   public MusicViewHolder(final View view) {
     super();

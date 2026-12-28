@@ -12,10 +12,23 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.frostwire.util.Hex;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.Driver;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -108,6 +121,29 @@ class LocalIndexTableTest {
   }
 
   @Test
+  void cachedTotalsTrackStoredBytesAcrossChangesAndReopen() {
+    assertEquals(new LocalIndexTable.IndexTotals(0, 0), LocalIndexTable.cachedTotals());
+    LocalSharedTorrent first = torrentWithFiles("first", "[]", 1);
+    LocalSharedTorrent second = torrentWithFiles("second", "[]", 1);
+    table.upsert(first);
+    assertEquals(new LocalIndexTable.IndexTotals(1, 2), LocalIndexTable.cachedTotals());
+    table.upsert(second);
+    String json = "[{\"path\":\"café.mp3\",\"size\":1}]";
+    long bytes = json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+    table.upsert(first.toBuilder().filesJson(json).build());
+    assertEquals(new LocalIndexTable.IndexTotals(2, bytes + 2), LocalIndexTable.cachedTotals());
+    table.delete(second.infoHashHex());
+    table.delete(second.infoHashHex());
+    assertEquals(new LocalIndexTable.IndexTotals(1, bytes), LocalIndexTable.cachedTotals());
+    table.close();
+    assertNull(LocalIndexTable.cachedTotals());
+    table = LocalIndexTable.open(dbFile);
+    assertEquals(new LocalIndexTable.IndexTotals(1, bytes), LocalIndexTable.cachedTotals());
+    table.delete(first.infoHashHex());
+    assertEquals(new LocalIndexTable.IndexTotals(0, 0), LocalIndexTable.cachedTotals());
+  }
+
+  @Test
   void summariesOmitFilesButGetPreservesThem() {
     String files = "[{\"path\":\"manual.pdf\",\"size\":500},{\"path\":\"notes.txt\",\"size\":500}]";
     LocalSharedTorrent torrent = torrentWithFiles("Collection", files, 1000);
@@ -120,6 +156,463 @@ class LocalIndexTableTest {
     assertEquals(files, table.get(torrent.infoHashHex()).orElseThrow().filesJson());
     assertEquals(
         List.of("[]", "[]", "[]"), List.of(name.filesJson(), path.filesJson(), listed.filesJson()));
+  }
+
+  private static String fileList(int files) {
+    StringBuilder json = new StringBuilder("[");
+    for (int i = 0; i < files; i++) {
+      json.append(i == 0 ? "" : ",")
+          .append("{\"path\":\"Collection/folder/document number ")
+          .append(i)
+          .append(".pdf\",\"size\":1000}");
+    }
+    return json.append(']').toString();
+  }
+
+  @Test
+  void announcingTheCatalogDoesNotLoadFileLists() throws Exception {
+    for (int i = 0; i < 20; i++) {
+      table.upsert(torrentWithFiles("Collection " + i, fileList(3000), 1000 + i));
+    }
+    IndexAnnouncementPublisher publisher =
+        new IndexAnnouncementPublisher(
+            table, IdentityKeys.generate(0), ShareVisibilityPolicy.INCLUDE_ALL);
+    com.frostwire.jlibtorrent.SessionManager session =
+        new com.frostwire.jlibtorrent.SessionManager() {
+          @Override
+          public void dhtPutItem(
+              byte[] publicKey,
+              byte[] privateKey,
+              com.frostwire.jlibtorrent.Entry entry,
+              byte[] salt) {}
+        };
+    assertTrue(publisher.publishIfNeeded(session) > 0);
+    // The manifest has room for a few rows, so the others are due again on the next tick.
+    assertFalse(table.needsRepublish(System.currentTimeMillis() / 1000L, 100_000).isEmpty());
+    long before = ThreadAllocation.bytes();
+    assertTrue(publisher.publishIfNeeded(session) > 0);
+    long allocated = ThreadAllocation.bytes() - before;
+    assertTrue(allocated < 1024 * 1024, "bytes per announcement of 20 torrents: " + allocated);
+  }
+
+  @Test
+  void summaryAndContainsAgreeWithGet() {
+    LocalSharedTorrent torrent = fullTorrent();
+    String hash = torrent.infoHashHex();
+    assertFalse(table.contains(hash));
+    assertTrue(table.getSummary(hash).isEmpty());
+    table.upsert(torrent);
+    assertTrue(table.contains(hash.toUpperCase(java.util.Locale.ROOT)));
+    LocalSharedTorrent summary = table.getSummary(hash).orElseThrow();
+    assertEquals("[]", summary.filesJson());
+    assertEquals(fieldsButFiles(torrent), fieldsButFiles(summary));
+    assertEquals(fieldsButFiles(torrent), fieldsButFiles(table.get(hash).orElseThrow()));
+  }
+
+  @Test
+  void summaryAndContainsDoNotReadTheFileList() throws Exception {
+    LocalSharedTorrent torrent = fullTorrent();
+    String hash = torrent.infoHashHex();
+    table.upsert(torrent);
+    // Any query that still names the column now fails.
+    try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+        Statement rename = other.createStatement()) {
+      rename.execute("ALTER TABLE shared_torrents RENAME COLUMN files_json TO hidden_files_json");
+    }
+    assertThrows(IllegalStateException.class, () -> table.get(hash));
+    assertTrue(table.contains(hash));
+    assertEquals(fieldsButFiles(torrent), fieldsButFiles(table.getSummary(hash).orElseThrow()));
+  }
+
+  private LocalSharedTorrent fullTorrent() {
+    return torrentWithFiles("Collection", fileList(3), 1000).toBuilder()
+        .tags("music;live")
+        .lastSeenAt(2000)
+        .lastPublishedAt(3000L)
+        .build();
+  }
+
+  private static List<Object> fieldsButFiles(LocalSharedTorrent t) {
+    return java.util.Arrays.asList(
+        t.infoHashHex(),
+        t.name(),
+        t.sizeBytes(),
+        t.fileCount(),
+        t.tags(),
+        Hex.encode(t.publisherNodeId()),
+        Hex.encode(t.publisherEd25519Pub()),
+        t.publisherUtpPort(),
+        t.addedAt(),
+        t.lastSeenAt(),
+        t.lastPublishedAt(),
+        t.matchedFile());
+  }
+
+  @Test
+  void unusualFileListsAreIndexedAsAlways() throws Exception {
+    // A list with a syntax error has no files, not even those before the error.
+    assertEquals(
+        List.of(), indexedFiles("[{\"path\":\"first.pdf\",\"size\":1},{\"path\":"), "truncated");
+    assertEquals(List.of(), indexedFiles("[{\"path\":\"a\",\"size\":1}"), "no closing bracket");
+    assertEquals(List.of(), indexedFiles("[{\"path\":\"a\",\"size\":1}] garbage"));
+    assertEquals(List.of(), indexedFiles("[{\"path\":\"a\",\"size\":1}][]"));
+    assertEquals(List.of(), indexedFiles("{\"path\":\"a\",\"size\":1}"), "not a list");
+    assertEquals(List.of(), indexedFiles("null"));
+    assertEquals(List.of("a=1"), indexedFiles("[{\"path\":\"a\",\"size\":1}] \n"));
+
+    // The last of two fields with one name counts, and a file without a path is skipped.
+    String next = ",{\"path\":\"next\",\"size\":2}]";
+    assertEquals(List.of("next=2"), indexedFiles("[{\"size\":\"bad\",\"path\":null}" + next));
+    assertEquals(List.of("next=2"), indexedFiles("[{\"path\":\"a\",\"path\":null}" + next));
+    assertEquals(List.of("next=2"), indexedFiles("[{\"path\":\"\",\"size\":\"bad\"}" + next));
+    assertEquals(List.of("next=2"), indexedFiles("[{\"size\":5}" + next));
+    assertEquals(
+        List.of("a=0", "next=2"),
+        indexedFiles("[{\"path\":\"a\",\"size\":8,\"size\":null}" + next));
+
+    // Values of another kind are converted.
+    assertEquals(List.of("a=1", "next=2"), indexedFiles("[{\"path\":\"a\",\"size\":1.5}" + next));
+    assertEquals(List.of("a=7", "next=2"), indexedFiles("[{\"path\":\"a\",\"size\":\"7\"}" + next));
+    assertEquals(List.of("true=0", "next=2"), indexedFiles("[{\"path\":true}" + next));
+    assertEquals(List.of("a=0", "next=2"), indexedFiles("[{\"path\":[\"a\"]}" + next));
+    assertEquals(
+        List.of("a=1", "next=2"),
+        indexedFiles("[{\"x\":{\"path\":[1]},\"size\":1,\"path\":\"a\"}" + next));
+
+    // One that can't be converted ends the list, and the files before it stay.
+    String first = "[{\"path\":\"first\",\"size\":3},";
+    assertEquals(
+        List.of("first=3"), indexedFiles(first + "{\"path\":\"a\",\"size\":\"bad\"}" + next));
+    assertEquals(List.of("first=3"), indexedFiles(first + "{\"path\":{}}" + next));
+    assertEquals(List.of("first=3"), indexedFiles(first + "7" + next));
+    assertEquals(List.of("first=3"), indexedFiles(first + "null" + next));
+  }
+
+  private List<String> indexedFiles(String filesJson) throws Exception {
+    LocalSharedTorrent torrent = torrentWithFiles("Collection", filesJson, 1000);
+    table.upsert(torrent);
+    List<String> files = new java.util.ArrayList<>();
+    try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+        Statement query = other.createStatement();
+        ResultSet rows =
+            query.executeQuery("SELECT file_path, file_size FROM shared_files ORDER BY rowid")) {
+      while (rows.next()) {
+        files.add(rows.getString(1) + "=" + rows.getLong(2));
+      }
+    }
+    table.delete(torrent.infoHashHex());
+    return files;
+  }
+
+  private static final String INSERT_FILE = "INSERT INTO shared_files ";
+  private static final String FIRST = "[{\"path\":\"first.pdf\",\"size\":1}]";
+  private static final String SECOND = "[{\"path\":\"second.pdf\",\"size\":1}]";
+
+  /** What a connection call throws, by the start of its SQL, or by its name for the others. */
+  private final Map<String, Throwable> failures = new ConcurrentHashMap<>();
+
+  /** How often a full-text query ran on the connection of {@link #reopenWithFailures}. */
+  private final AtomicInteger fullTextSearches = new AtomicInteger();
+
+  private Connection real;
+
+  /** Reopens the table on a connection that throws {@link #failures}. */
+  private void reopenWithFailures() throws Exception {
+    table.close();
+    Driver sqlite = DriverManager.getDriver("jdbc:sqlite:" + dbFile);
+    real = sqlite.connect("jdbc:sqlite:" + dbFile, new java.util.Properties());
+    Connection failing =
+        (Connection)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {Connection.class},
+                (proxy, method, args) -> {
+                  String call =
+                      method.getName().equals("prepareStatement")
+                          ? args[0].toString()
+                          : method.getName();
+                  for (Map.Entry<String, Throwable> failure : failures.entrySet()) {
+                    if (call.startsWith(failure.getKey())) {
+                      throw failure.getValue();
+                    }
+                  }
+                  try {
+                    Object result = method.invoke(real, args);
+                    return method.getName().equals("prepareStatement") && call.contains(" MATCH ")
+                        ? countingExecutions((PreparedStatement) result)
+                        : result;
+                  } catch (InvocationTargetException e) {
+                    throw e.getCause();
+                  }
+                });
+    table = openWith(sqlite, failing);
+  }
+
+  private PreparedStatement countingExecutions(PreparedStatement statement) {
+    return (PreparedStatement)
+        Proxy.newProxyInstance(
+            getClass().getClassLoader(),
+            new Class<?>[] {PreparedStatement.class},
+            (proxy, method, args) -> {
+              if (method.getName().equals("executeQuery")) {
+                fullTextSearches.incrementAndGet();
+              }
+              try {
+                return method.invoke(statement, args);
+              } catch (InvocationTargetException e) {
+                throw e.getCause();
+              }
+            });
+  }
+
+  @Test
+  void anErrorWhileStoringFilesLeavesTheIndexAsItWas() throws Exception {
+    reopenWithFailures();
+    LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
+    LocalSharedTorrent added = torrentWithFiles("Added", SECOND, 1000);
+    table.upsert(kept);
+    LocalIndexTable.IndexTotals totals = LocalIndexTable.cachedTotals();
+
+    failures.put(INSERT_FILE, new OutOfMemoryError("injected"));
+    assertThrows(OutOfMemoryError.class, () -> table.upsert(added));
+    assertThrows(
+        OutOfMemoryError.class, () -> table.upsert(kept.toBuilder().name("After").build()));
+    failures.clear();
+
+    assertFalse(table.contains(added.infoHashHex()), "stored without its files");
+    assertEquals("Before", table.get(kept.infoHashHex()).orElseThrow().name());
+    assertEquals(1, table.search("first", 10).size());
+    assertEquals(totals, LocalIndexTable.cachedTotals());
+    table.upsert(added);
+    assertEquals(1, table.search("second", 10).size());
+  }
+
+  @Test
+  void aFailedRollbackNeverStoresHalfATorrent() throws Exception {
+    LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
+    LocalSharedTorrent added = torrentWithFiles("Added", SECOND, 1000);
+    table.upsert(kept);
+    for (Throwable cleanup :
+        List.of(
+            new SQLException("rollback injected"),
+            new IllegalStateException("rollback injected"),
+            new OutOfMemoryError("rollback injected"))) {
+      reopenWithFailures();
+      OutOfMemoryError original = new OutOfMemoryError("write injected");
+      failures.put(INSERT_FILE, original);
+      failures.put("rollback", cleanup);
+      assertSame(original, assertThrows(OutOfMemoryError.class, () -> table.upsert(added)));
+      failures.clear();
+      boolean open = table.isOpen();
+      LocalIndexTable.IndexTotals totals = LocalIndexTable.cachedTotals();
+
+      table.close();
+      table = LocalIndexTable.open(dbFile);
+      assertFalse(table.contains(added.infoHashHex()), "stored without its files");
+      assertEquals(1, table.search("first", 10).size());
+      assertFalse(open, "a later write could commit what was pending");
+      assertNull(totals);
+      assertEquals(List.of(cleanup), List.of(original.getSuppressed()));
+    }
+  }
+
+  @Test
+  void anErrorThatSqliteRollsBackItselfDoesNotCloseTheTable() throws Exception {
+    // As a full disk can: the rollback of the connection then fails, with nothing left to undo.
+    reopenWithFailures();
+    LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
+    LocalSharedTorrent added = torrentWithFiles("Added", SECOND, 1000);
+    table.upsert(kept);
+    try (Statement trigger = real.createStatement()) {
+      trigger.execute(
+          "CREATE TRIGGER injected BEFORE INSERT ON shared_files"
+              + " BEGIN SELECT RAISE(ROLLBACK, 'injected'); END");
+      assertThrows(IllegalStateException.class, () -> table.upsert(added));
+      assertTrue(table.isOpen());
+      trigger.execute("DROP TRIGGER injected");
+    }
+    assertFalse(table.contains(added.infoHashHex()));
+    assertEquals(1, table.search("first", 10).size());
+    table.upsert(added);
+    assertEquals(1, table.search("second", 10).size());
+  }
+
+  @Test
+  void anErrorWhileDeletingKeepsTheTorrentWithItsFiles() throws Exception {
+    reopenWithFailures();
+    LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
+    table.upsert(kept);
+    LocalIndexTable.IndexTotals totals = LocalIndexTable.cachedTotals();
+    for (Throwable failure : List.of(new SQLException("injected"), new OutOfMemoryError("inj"))) {
+      failures.put("DELETE FROM shared_torrents ", failure);
+      Throwable thrown = assertThrows(Throwable.class, () -> table.delete(kept.infoHashHex()));
+      assertSame(failure, failure instanceof SQLException ? thrown.getCause() : thrown);
+      failures.clear();
+      assertTrue(table.contains(kept.infoHashHex()));
+      assertEquals(1, table.search("first", 10).size(), "its files are still found");
+      assertEquals(totals, LocalIndexTable.cachedTotals());
+    }
+    table.delete(kept.infoHashHex());
+    assertFalse(table.contains(kept.infoHashHex()));
+    assertEquals(new LocalIndexTable.IndexTotals(0, 0), LocalIndexTable.cachedTotals());
+  }
+
+  /**
+   * Opens the table on the given connection, by putting a driver that returns it before SQLite's.
+   */
+  private LocalIndexTable openWith(Driver sqlite, Connection connection) throws Exception {
+    Driver first =
+        (Driver)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {Driver.class},
+                (proxy, method, args) ->
+                    switch (method.getName()) {
+                      case "connect" ->
+                          args[0].toString().endsWith(dbFile.getPath()) ? connection : null;
+                      case "equals" -> proxy == args[0];
+                      case "hashCode" -> System.identityHashCode(proxy);
+                      default -> null;
+                    });
+    DriverManager.deregisterDriver(sqlite);
+    DriverManager.registerDriver(first);
+    DriverManager.registerDriver(sqlite);
+    try {
+      return LocalIndexTable.open(dbFile);
+    } finally {
+      DriverManager.deregisterDriver(first);
+    }
+  }
+
+  @Test
+  void theFullTextSearchDoesNotRunOncePerResult() throws Exception {
+    reopenWithFailures();
+    for (int i = 0; i < 20; i++) {
+      table.upsert(
+          torrentWithFiles("Other " + i, "[{\"path\":\"song " + i + ".mp3\",\"size\":1}]", 1000));
+    }
+    fullTextSearches.set(0);
+    assertEquals(20, table.search("song", 20).size());
+    assertEquals(2, fullTextSearches.get(), "one over the names and one over the files");
+  }
+
+  @Test
+  void aTorrentWithThousandsOfMatchingFilesDoesNotHideTheOthers() {
+    LocalSharedTorrent large = torrentWithFiles("Large", fileList(10_000), 1000);
+    table.upsert(large);
+    for (int i = 0; i < 5; i++) {
+      table.upsert(
+          torrentWithFiles("Other " + i, "[{\"path\":\"document " + i + "\",\"size\":1}]", 1000));
+    }
+    table.search("document", 10);
+    long before = ThreadAllocation.bytes();
+    List<LocalSharedTorrent> found = table.search("document", 10);
+    long allocated = ThreadAllocation.bytes() - before;
+    assertEquals(6, found.size());
+    assertEquals(1, found.stream().filter(t -> t.name().equals("Large")).count());
+    // Reading the paths of all the matching files would take over 1 MB.
+    assertTrue(allocated < 700 * 1024, "bytes to search 10,005 matching files: " + allocated);
+  }
+
+  @Test
+  void aTorrentIsRankedByItsBestFileNotItsFirst() {
+    // The fewer other words in a path, the better it matches.
+    table.upsert(
+        torrentWithFiles(
+            "Best",
+            "[{\"path\":\"song with many other words in its path\",\"size\":1},"
+                + "{\"path\":\"song\",\"size\":1}]",
+            1000));
+    table.upsert(torrentWithFiles("Other", "[{\"path\":\"song two three\",\"size\":1}]", 1000));
+
+    List<LocalSharedTorrent> found = table.search("song", 10);
+    assertEquals(List.of("Best", "Other"), found.stream().map(t -> t.name()).toList());
+    assertEquals("song", found.get(0).matchedFile());
+    assertEquals("Best", table.search("song", 1).get(0).name());
+  }
+
+  @Test
+  void fileMatchesAreTheBestFileOfEachTorrentInOrder() throws Exception {
+    String[] words = {"alpha", "beta", "gamma", "live", "café"};
+    int results = 0;
+    for (int seed = 0; seed < 20; seed++) {
+      java.util.Random random = new java.util.Random(seed);
+      List<String> stored = new java.util.ArrayList<>();
+      for (int i = 0; i < 15; i++) {
+        StringBuilder files = new StringBuilder("[");
+        for (int f = random.nextInt(random.nextInt(4) == 0 ? 60 : 6); f >= 0; f--) {
+          files.append(files.length() > 1 ? "," : "").append("{\"path\":\"");
+          for (int w = random.nextInt(5); w >= 0; w--) {
+            files.append(words[random.nextInt(words.length)]).append(' ');
+          }
+          files.append(random.nextBoolean() ? "" : f).append(".bin\",\"size\":1}");
+        }
+        String name = random.nextInt(3) == 0 ? words[random.nextInt(words.length)] : "other";
+        LocalSharedTorrent torrent = torrentWithFiles(name + " " + i, files + "]", 1000);
+        table.upsert(torrent);
+        stored.add(torrent.infoHashHex());
+      }
+      for (int q = 0; q < 10; q++) {
+        String query = words[random.nextInt(words.length)];
+        if (random.nextBoolean()) {
+          query += " " + words[random.nextInt(words.length)];
+        }
+        int limit = 1 + random.nextInt(18);
+        List<LocalSharedTorrent> found = table.search(query, limit);
+        List<String> byFile = new java.util.ArrayList<>();
+        Set<String> byName = new java.util.HashSet<>();
+        for (LocalSharedTorrent t : found) {
+          if (t.matchedFile() == null) {
+            byName.add(t.infoHashHex());
+          } else {
+            byFile.add(t.infoHashHex() + "=" + t.matchedFile());
+          }
+        }
+        assertEquals(
+            bestFilePerTorrent(query, byName, limit), byFile, "seed " + seed + ": " + query);
+        results += byFile.size();
+      }
+      for (String hash : stored) {
+        table.delete(hash);
+      }
+    }
+    assertTrue(results > 500, "results compared: " + results);
+  }
+
+  /** All the matching files, best first, reduced to the first one of each torrent. */
+  private List<String> bestFilePerTorrent(String query, Set<String> byName, int limit)
+      throws SQLException {
+    List<String> found = new java.util.ArrayList<>();
+    Set<String> seen = new java.util.HashSet<>(byName);
+    try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+        PreparedStatement files =
+            other.prepareStatement(
+                "SELECT s.info_hash, f.file_path"
+                    + " FROM shared_torrents s JOIN shared_files_fts f ON f.torrent_rowid = s.rowid"
+                    + " WHERE shared_files_fts MATCH ? ORDER BY bm25(shared_files_fts), f.rowid")) {
+      files.setString(1, "\"" + query.replace(" ", "\" \"") + "\"");
+      try (ResultSet rows = files.executeQuery()) {
+        while (rows.next() && seen.size() < limit) {
+          if (seen.add(rows.getString(1))) {
+            found.add(rows.getString(1) + "=" + rows.getString(2));
+          }
+        }
+      }
+    }
+    return found;
+  }
+
+  @Test
+  void indexingAHugeTorrentReadsOnlyTheFilesItKeeps() {
+    LocalSharedTorrent torrent = torrentWithFiles("Collection", fileList(200_000), 1000);
+    long before = ThreadAllocation.bytes();
+    table.upsert(torrent);
+    long allocated = ThreadAllocation.bytes() - before;
+    // Storing the list itself takes about one copy of it.
+    long limit = torrent.filesJson().length() + 40L * 1024 * 1024;
+    assertTrue(allocated < limit, "bytes to index 200,000 files: " + allocated);
+    assertEquals(1, table.search("document 9999", 10).size());
+    assertEquals(0, table.search("document 10000", 10).size(), "files past the cap aren't indexed");
   }
 
   @Test

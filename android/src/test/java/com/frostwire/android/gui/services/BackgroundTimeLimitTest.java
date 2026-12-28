@@ -16,10 +16,14 @@ import static org.mockito.Mockito.verify;
 
 import android.app.Application;
 import android.os.Looper;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.frostwire.android.util.SystemUtils;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -127,6 +131,50 @@ public class BackgroundTimeLimitTest {
     verify(engine, never()).stopServices(anyBoolean());
     pass(Duration.ofMinutes(45));
     verify(engine).stopServices(true);
+  }
+
+  private String recordedOnTimeout() {
+    Map<String, String> keys = new HashMap<>();
+    BiConsumer<String, String> before = ForegroundNotificationRecorder.sink;
+    ForegroundNotificationRecorder.sink = keys::put;
+    try {
+      BackgroundTimeLimit.onSystemTimeout();
+    } finally {
+      ForegroundNotificationRecorder.sink = before;
+    }
+    return keys.get(ForegroundNotificationRecorder.TIME_LIMIT);
+  }
+
+  @Test
+  public void aTimeoutAfterOurOwnStopSaysWhenItRan() {
+    BackgroundTimeLimit.onAppForegrounded();
+    BackgroundTimeLimit.onAppBackgrounded();
+    pass(ANDROID_LIMIT);
+    String value = recordedOnTimeout();
+    assertTrue(value, value.contains("visible=false"));
+    assertTrue(value, value.contains(" countedMs=" + ANDROID_LIMIT.toMillis()));
+    assertTrue(value, value.contains(" stopRanMsAgo=" + Duration.ofMinutes(30).toMillis()));
+  }
+
+  @Test
+  public void aTimeoutWhileTheAppCountsAsVisibleSaysSo() {
+    BackgroundTimeLimit.onAppForegrounded();
+    String value = recordedOnTimeout();
+    assertTrue(value, value.contains("visible=true"));
+    assertTrue(value, value.contains(" countedMs=none"));
+    assertTrue(value, value.contains(" stopRanMsAgo=never"));
+  }
+
+  @Test
+  public void aCountThatStartedAgainForgetsTheEarlierStop() {
+    BackgroundTimeLimit.onAppForegrounded();
+    BackgroundTimeLimit.onAppBackgrounded();
+    pass(ANDROID_LIMIT);
+    BackgroundTimeLimit.onServiceCreated();
+    pass(FIVE_HOURS);
+    String value = recordedOnTimeout();
+    assertTrue(value, value.contains(" countedMs=" + FIVE_HOURS.toMillis()));
+    assertTrue(value, value.contains(" stopRanMsAgo=never"));
   }
 
   @Test

@@ -99,6 +99,8 @@ class TableRowFilteredModelDistributedSourceTest {
     UISearchResult peers = result(HASH, PEER);
     assertTrue(model.preferDistributedSource(HASH, peers));
     assertSame(peers, line.getInitializeObject());
+    // Sorting looks the selected rows up again: -1 threw when a Lite search ended
+    assertEquals(0, model.getRow(line), "the row is still found");
   }
 
   private static SearchResultDataLine add(TableRowFilteredModel model, UISearchResult result) {

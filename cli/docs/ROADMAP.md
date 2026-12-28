@@ -3,7 +3,7 @@
 Milestone 1 (this crate, 0.1.1) ships the following: the engine and its lifecycle; downloads from
 magnets, info hashes, .torrent files and URLs; transfers, pause, resume and rmtransfer; torrent
 creation and seeding; magnet tools; video and audio downloads; settings; VPN detection and
-VPN-Drop protection; I2P through fw's own router or an external one; an opt-in IceBridge node with distributed search and forwarding; web search; and the JSON interface with schemas.
+VPN-Drop protection; I2P through fw's own router or an external one; an IceBridge node, on by default, with distributed search and forwarding; web search; and the JSON interface with schemas.
 
 **Fast resume — implemented.** Pause, stop and completion save libtorrent snapshots in
 `transfers/<id>.fastresume`. Valid snapshots skip the full restart recheck.

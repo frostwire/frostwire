@@ -115,6 +115,7 @@ public abstract class ImageWorker {
       return;
     }
     if (key == null) {
+      FWImageLoader.cancel(imageView);
       imageView.setImageResource(R.drawable.default_artwork);
       return;
     }

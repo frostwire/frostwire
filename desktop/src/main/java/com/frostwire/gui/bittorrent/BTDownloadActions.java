@@ -131,12 +131,9 @@ final class BTDownloadActions {
 
     public void performAction() {
       BTDownload[] downloaders = BTDownloadMediator.instance().getSelectedDownloaders();
-      BTDownload lastSelectedDownload = null;
-      if (downloaders.length == 1) {
-        lastSelectedDownload = downloaders[0];
-      }
-      TorrentUtil.askForPermissionToSeedAndSeedDownloads(downloaders);
-      updateFiltersAndSelectionAfterQueuedControls(lastSelectedDownload);
+      BTDownload lastSelectedDownload = downloaders.length == 1 ? downloaders[0] : null;
+      TorrentUtil.askForPermissionToSeedAndSeedDownloads(
+          downloaders, () -> updateFiltersAndSelectionAfterQueuedControls(lastSelectedDownload));
     }
   }
 

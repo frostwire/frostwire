@@ -96,6 +96,12 @@ pub enum Request {
         /// The networks it may use (the `i2p.default_network` setting when absent).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         network: Option<crate::network::NetworkMode>,
+        /// The transfer's own seeding limits.
+        #[serde(default, skip_serializing_if = "crate::seeding::SeedOptions::is_empty")]
+        seeding: crate::seeding::SeedOptions,
+        /// The person publishes this (`create-torrent --seed`).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        published: bool,
     },
     /// Applies `ip_filter.txt` again (the number of ranges applied).
     ReloadIpFilter,
@@ -140,6 +146,9 @@ pub enum Request {
         /// Upload limit, bytes per second (0: none); absent keeps it.
         #[serde(default)]
         upload: Option<u64>,
+        /// Changes to its seeding limits.
+        #[serde(default, skip_serializing_if = "crate::seeding::SeedOptions::is_empty")]
+        seeding: crate::seeding::SeedOptions,
     },
     /// Changes the networks a transfer may use ([`crate::transfer::Transfer`]).
     Network {

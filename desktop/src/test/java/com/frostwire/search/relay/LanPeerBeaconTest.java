@@ -9,13 +9,19 @@ package com.frostwire.search.relay;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.MulticastSocket;
+import java.net.SocketAddress;
+import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 
@@ -191,5 +197,72 @@ class LanPeerBeaconTest {
     assertThrows(
         IllegalArgumentException.class,
         () -> new LanPeerBeacon(0, 0, Collections.emptyList(), address -> true, 100, 1000, false));
+  }
+
+  /** A socket the system broke, as when the phone leaves its Wi-Fi: every receive fails at once. */
+  private static final class BrokenSocket extends MulticastSocket {
+    private final AtomicInteger receives;
+    private final AtomicReference<Thread> receiver;
+
+    BrokenSocket(AtomicInteger receives, AtomicReference<Thread> receiver) throws IOException {
+      super((SocketAddress) null);
+      this.receives = receives;
+      this.receiver = receiver;
+    }
+
+    @Override
+    public void receive(DatagramPacket packet) throws IOException {
+      receives.incrementAndGet();
+      receiver.set(Thread.currentThread());
+      throw new SocketException("Software caused connection abort");
+    }
+  }
+
+  private static LanPeerBeacon beaconOn(LanPeerBeacon.SocketFactory sockets) {
+    return new LanPeerBeacon(
+        7000,
+        0,
+        Collections.emptyList(),
+        address -> true,
+        100,
+        LanPeerBeacon.ENTRY_TTL_MS,
+        false,
+        sockets);
+  }
+
+  @Test
+  void aSocketThatKeepsFailingDoesNotKeepTheProcessorBusyAndStillClosesAtOnce() throws Exception {
+    AtomicInteger receives = new AtomicInteger();
+    AtomicReference<Thread> receiver = new AtomicReference<>();
+    LanPeerBeacon beacon = beaconOn(() -> new BrokenSocket(receives, receiver));
+    try {
+      started(beacon);
+      assertTrue(await(() -> receiver.get() != null), "the beacon must listen");
+      Thread.sleep(500);
+      assertTrue(receives.get() <= 2, "failed receives in half a second: " + receives.get());
+    } finally {
+      beacon.close();
+    }
+    receiver.get().join(5_000);
+    assertFalse(receiver.get().isAlive(), "close() must end the pause between failures");
+  }
+
+  @Test
+  void aBrokenSocketIsReplacedAndTheBeaconHearsItsNeighboursAgain() throws Exception {
+    AtomicInteger opened = new AtomicInteger();
+    AtomicInteger receives = new AtomicInteger();
+    AtomicReference<Thread> receiver = new AtomicReference<>();
+    try (LanPeerBeacon beacon =
+        beaconOn(
+            () ->
+                opened.incrementAndGet() == 1
+                    ? new BrokenSocket(receives, receiver)
+                    : new MulticastSocket((SocketAddress) null))) {
+      started(beacon);
+      assertTrue(await(() -> opened.get() == 2), "a broken socket must be opened again");
+      assertTrue(await(() -> beacon.localPort() > 0), "the new socket must listen");
+      send(beacon.localPort(), "FWIB1 6888");
+      assertTrue(await(() -> !beacon.fetchEndpoints().isEmpty()), "the new socket must be read");
+    }
   }
 }

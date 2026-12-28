@@ -85,4 +85,39 @@ class ToolTipTextTest {
     assertTrue(ToolTipText.needsMultiline("a\nb"));
     assertTrue(ToolTipText.needsMultiline("<html>a</html>"));
   }
+
+  /** Every '&' used to look for its ';' through the whole rest of the text. */
+  @Test
+  void entitiesAreDecodedInLinearTime() {
+    int length = 2_000;
+    long[] reads = {0};
+    CharSequence text =
+        new CharSequence() {
+          @Override
+          public int length() {
+            return length;
+          }
+
+          @Override
+          public char charAt(int index) {
+            reads[0]++;
+            return '&';
+          }
+
+          @Override
+          public CharSequence subSequence(int start, int end) {
+            return "&".repeat(end - start);
+          }
+
+          @Override
+          public String toString() {
+            reads[0] += length;
+            return "&".repeat(length);
+          }
+        };
+    assertEquals("&".repeat(length), ToolTipText.decodeEntities(text));
+    assertTrue(reads[0] <= 20L * length, reads[0] + " characters read");
+    assertEquals("a & b \" &bogus; &", ToolTipText.decodeEntities("a &amp; b &quot; &bogus; &"));
+    assertEquals("&;", ToolTipText.decodeEntities("&;"));
+  }
 }

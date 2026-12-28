@@ -19,6 +19,7 @@
 package com.limegroup.gnutella.gui;
 
 import com.frostwire.gui.theme.IconRepainter;
+import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.settings.ApplicationSettings;
 import java.awt.*;
 import java.awt.event.ActionListener;
@@ -29,15 +30,17 @@ import javax.swing.*;
 
 /**
  * Status bar button that shows the flag of the current language and, when clicked, opens a {@link
- * LanguageWindow} to change it. The flag is set from a task queued on the EDT at construction, so
- * create it on the EDT.
+ * LanguageWindow} to change it. Create and update it on the EDT.
  */
 public class LanguageButton extends JPanel {
   private final JButton bHeader;
+  private int flagRequest;
 
   LanguageButton() {
     bHeader = new JButton();
-    SwingUtilities.invokeLater(this::updateLanguageFlag);
+    bHeader.setContentAreaFilled(false);
+    bHeader.setBorderPainted(false);
+    bHeader.setOpaque(false);
     // when pressed displays a dialog that allows you to change the language.
     ActionListener languageButtonListener =
         e -> {
@@ -81,14 +84,21 @@ public class LanguageButton extends JPanel {
   }
 
   void updateLanguageFlag() {
-    bHeader.setContentAreaFilled(false);
-    bHeader.setBorderPainted(false);
-    bHeader.setOpaque(false);
-    ImageIcon flag =
-        LanguageFlagFactory.getFlag(
-            ApplicationSettings.COUNTRY.getValue(), ApplicationSettings.LANGUAGE.getValue(), true);
-    flag = (ImageIcon) IconRepainter.brightenIfDarkTheme(flag);
-    bHeader.setIcon(flag);
+    // The saved country need not be among the translations preloaded for the picker.
+    // Even a tiny GIF can wait for the image fetcher in the ImageIcon constructor.
+    String country = ApplicationSettings.COUNTRY.getValue();
+    String language = ApplicationSettings.LANGUAGE.getValue();
+    int request = ++flagRequest;
+    DesktopParallelExecutor.execute(
+        () -> {
+          ImageIcon flag = LanguageFlagFactory.getFlag(country, language, true);
+          GUIMediator.safeInvokeLater(
+              () -> {
+                if (request == flagRequest) {
+                  bHeader.setIcon(IconRepainter.brightenIfDarkTheme(flag));
+                }
+              });
+        });
     String tip = GUIMediator.getLocale().getDisplayName();
     bHeader.setToolTipText(tip);
     setToolTipText(tip);

@@ -140,11 +140,19 @@ pub struct PeersReport {
 
 /// A tracker and how its announces go.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts reported as JSON"
+)]
 pub struct TrackerState {
     /// The announce URL.
     pub url: String,
     /// Its tier: lower tiers are tried first.
     pub tier: u8,
+    /// Whether fw added it by itself, to an I2P only transfer that has no I2P tracker of its
+    /// own.
+    #[serde(default)]
+    pub fallback: bool,
     /// Whether its last announce worked.
     pub working: bool,
     /// Whether it ever answered.
@@ -187,6 +195,7 @@ impl TrackerState {
         TrackerState {
             url: e.url.clone(),
             tier: e.tier,
+            fallback: false,
             working: any(|h| h.is_working),
             verified: e.verified,
             updating: any(|h| h.updating),

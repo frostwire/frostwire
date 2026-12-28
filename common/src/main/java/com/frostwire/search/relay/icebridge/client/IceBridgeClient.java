@@ -706,7 +706,9 @@ public final class IceBridgeClient implements AutoCloseable {
     }
     ByteArrayOutputStream body = new ByteArrayOutputStream();
     try (InputStream input = rb.byteStream()) {
-      byte[] buffer = new byte[8192];
+      // Most /send acknowledgments are only a few dozen bytes. Still enforce the actual
+      // byte count below even when the declared length is missing or wrong.
+      byte[] buffer = new byte[len >= 0 && len < 8192 ? Math.max(128, (int) len) : 8192];
       int read;
       while ((read =
               input.read(buffer, 0, Math.min(buffer.length, MAX_RESPONSE_BYTES - body.size() + 1)))

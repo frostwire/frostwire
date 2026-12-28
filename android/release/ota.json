@@ -1,25 +1,27 @@
 {
-  "version": "3.3.1",
-  "build": "783",
+  "version": "3.3.2",
+  "build": "784",
   "highlights": [
-    "FrostWire {version} BUILD {build} {date} is out. Highlights since 3.3.0:",
-    "New: FrostWire can run its own I2P router, so you can use I2P torrents without installing another app. It is off until you turn it on in Settings, I2P Settings.",
-    "New: choose the networks of each torrent: Mixed, I2P only or Clearnet only. An I2P only torrent waits when I2P is not available, and resumes by itself when it is back.",
-    "Fixed: videos found from links no longer fail to download with a certificate error when they are stored on another server.",
-    "Fixed: Android 15 and later no longer kill FrostWire after six hours in the background.",
-    "Fixed: crashes and freezes in the music screens, at startup and when playing a file from the transfer details.",
-    "Safer: update checks are verified with your phone's trusted certificates, and jlibtorrent 2.1.3.4 brings OpenSSL 4.1.1."
+    "FrostWire {version} BUILD {build} {date} is out. Highlights since 3.3.1:",
+    "New: four new search engines, TheRARBG, TorrentDownload, YTS and LinuxTracker. Turn each one on or off in Settings, Search.",
+    "New: a daily data limit for downloads and uploads. It is off until you turn it on in Settings, and it can count mobile data only.",
+    "Fixed: video links copied with a social media website's Share button work again.",
+    "Faster: videos and music from the largest video website download as fast as your connection allows.",
+    "Fixed: a more reliable music play queue, and thousands of songs no longer fill the phone's memory.",
+    "Fixed: transfers no longer disappear after turning BitTorrent off and on, and FrostWire no longer keeps the processor busy when a network search fails.",
+    "Fixed: crashes when tapping a link, when stopping the I2P router while it starts, and with screen readers on Android 12.",
+    "Safer: jlibtorrent 2.1.3.5 and Netty 4.2.22 bring the latest security fixes."
   ],
   "updateMessages": {
-    "en": "FrostWire {version} is ready: it can run its own I2P router, with no other app needed, and you choose the networks each torrent uses. Video downloads no longer fail with a certificate error, Android 15 and later no longer kill FrostWire after six hours in the background, and the music screens no longer crash.",
-    "es": "FrostWire {version} está listo: puede usar su propio router I2P, sin instalar otra app, y tú eliges las redes que usa cada torrent. Las descargas de videos ya no fallan por un error de certificado, Android 15 y posteriores ya no cierran FrostWire tras seis horas en segundo plano y las pantallas de música ya no se cierran por un error.",
-    "pt": "O FrostWire {version} está pronto: ele pode usar seu próprio roteador I2P, sem instalar outro app, e você escolhe as redes que cada torrent usa. Os downloads de vídeos não falham mais com erro de certificado, o Android 15 e posteriores não encerram mais o FrostWire após seis horas em segundo plano e as telas de música não travam mais.",
-    "fr": "FrostWire {version} est prêt : il peut utiliser son propre routeur I2P, sans installer d'autre appli, et vous choisissez les réseaux de chaque torrent. Les téléchargements de vidéos n'échouent plus à cause d'une erreur de certificat, Android 15 et les versions suivantes ne ferment plus FrostWire après six heures en arrière-plan et les écrans de musique ne plantent plus."
+    "en": "FrostWire {version} is ready: four new search engines, and a daily data limit you can turn on so torrents don't use up your mobile plan. Videos download much faster, links copied with a Share button work again, the music queue is more reliable, and several crashes are fixed.",
+    "es": "FrostWire {version} está listo: cuatro buscadores nuevos y un límite diario de datos que puedes activar para que los torrents no se gasten tu plan móvil. Los videos se descargan mucho más rápido, los enlaces copiados con el botón Compartir vuelven a funcionar, la cola de música es más confiable y se corrigieron varios cierres inesperados.",
+    "pt": "O FrostWire {version} está pronto: quatro novos buscadores e um limite diário de dados que você pode ativar para que os torrents não gastem seu plano móvel. Os vídeos são baixados muito mais rápido, os links copiados com o botão Compartilhar voltaram a funcionar, a fila de música está mais confiável e vários travamentos foram corrigidos.",
+    "fr": "FrostWire {version} est prêt : quatre nouveaux moteurs de recherche et une limite de données quotidienne que vous pouvez activer pour que les torrents n'épuisent pas votre forfait mobile. Les vidéos se téléchargent beaucoup plus vite, les liens copiés avec le bouton Partager fonctionnent à nouveau, la file de musique est plus fiable et plusieurs plantages sont corrigés."
   },
   "marketMessages": {
-    "en": "FrostWire {version} is available, with its own I2P router (off until you turn it on), a choice of networks for each torrent, and fixes for video downloads, long background sessions and the music screens.",
-    "es": "FrostWire {version} está disponible, con su propio router I2P (apagado hasta que lo actives), la elección de redes para cada torrent y correcciones en las descargas de videos, las sesiones largas en segundo plano y las pantallas de música.",
-    "pt": "O FrostWire {version} está disponível, com seu próprio roteador I2P (desligado até você ativar), a escolha de redes para cada torrent e correções nos downloads de vídeos, nas sessões longas em segundo plano e nas telas de música.",
-    "fr": "FrostWire {version} est disponible, avec son propre routeur I2P (désactivé tant que vous ne l'activez pas), le choix des réseaux pour chaque torrent et des correctifs pour les téléchargements de vidéos, les longues sessions en arrière-plan et les écrans de musique."
+    "en": "FrostWire {version} is available, with four new search engines, an optional daily data limit, and fixes for video links, long music queues and several crashes.",
+    "es": "FrostWire {version} está disponible, con cuatro buscadores nuevos, un límite diario de datos opcional y correcciones en los enlaces de videos, las colas de música largas y varios cierres inesperados.",
+    "pt": "O FrostWire {version} está disponível, com quatro novos buscadores, um limite diário de dados opcional e correções nos links de vídeos, nas filas de música longas e em vários travamentos.",
+    "fr": "FrostWire {version} est disponible, avec quatre nouveaux moteurs de recherche, une limite de données quotidienne facultative et des correctifs pour les liens de vidéos, les longues files de musique et plusieurs plantages."
   }
 }

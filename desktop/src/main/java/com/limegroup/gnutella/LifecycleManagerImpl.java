@@ -4,7 +4,6 @@ import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.concurrent.concurrent.ThreadExecutor;
 import com.frostwire.service.ErrorService;
 import com.frostwire.util.Logger;
-import com.limegroup.gnutella.settings.ApplicationSettings;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -125,9 +124,8 @@ public class LifecycleManagerImpl implements LifecycleManager {
    * @see com.limegroup.gnutella.LifecycleManager#start()
    */
   /**
-   * Starts the core: loads the background tasks synchronously and, when the automatic GC setting is
-   * on, starts a daemon thread that calls {@code System.gc()} every five minutes. Does nothing if
-   * called twice or after shutdown began.
+   * Starts the core by loading the background tasks synchronously. Does nothing if called twice or
+   * after shutdown began.
    */
   public void start() {
     synchronized (SHUTDOWN_ITEMS) {
@@ -144,7 +142,6 @@ public class LifecycleManagerImpl implements LifecycleManager {
 
   private void doStart() {
     loadBackgroundTasksBlocking();
-    if (ApplicationSettings.AUTOMATIC_MANUAL_GC.getValue()) startManualGCThread();
     startDone.set(true);
   }
 
@@ -311,27 +308,6 @@ public class LifecycleManagerImpl implements LifecycleManager {
     else if (startDone.get()) return State.STARTED;
     else if (startBegin.get()) return State.STARTING;
     else return State.NONE;
-  }
-
-  /** Starts a manual GC thread. */
-  private void startManualGCThread() {
-    Thread t =
-        ThreadExecutor.newManagedThread(
-            () -> {
-              //noinspection InfiniteLoopStatement
-              while (true) {
-                try {
-                  Thread.sleep(5 * 60 * 1000);
-                } catch (InterruptedException ignored) {
-                }
-                // LOG.info("Running GC");
-                System.gc();
-              }
-            },
-            "ManualGC");
-    t.setDaemon(true);
-    t.start();
-    // LOG.info("Started manual GC thread.");
   }
 
   private enum State {

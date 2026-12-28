@@ -1269,9 +1269,10 @@ public final class GUIMediator {
    */
   public void openTorrentFile(File torrentFile, boolean partialSelection) {
     // Check VPN-Drop protection before opening torrent file
-    if (!VPNDropGuard.canUseBitTorrent()) {
-      return;
-    }
+    VPNDropGuard.runIfAllowed(() -> openAllowedTorrentFile(torrentFile, partialSelection));
+  }
+
+  private void openAllowedTorrentFile(File torrentFile, boolean partialSelection) {
     BTDownloadMediator btDownloadMediator = getBTDownloadMediator();
     List<BTDownload> downloads = getBTDownloadMediator().getDownloads();
     // The mediator parses the file off the EDT and hands over its info-hash (#1468).
@@ -1307,11 +1308,11 @@ public final class GUIMediator {
    */
   public void openTorrentURI(String uri, boolean partialDownload) {
     // Check VPN-Drop protection before opening torrent URI (magnet link or .torrent URL)
-    if (!VPNDropGuard.canUseBitTorrent()) {
-      return;
-    }
-    showTransfers(TransfersTab.FilterMode.ALL);
-    getBTDownloadMediator().openTorrentURI(uri, partialDownload);
+    VPNDropGuard.runIfAllowed(
+        () -> {
+          showTransfers(TransfersTab.FilterMode.ALL);
+          getBTDownloadMediator().openTorrentURI(uri, partialDownload);
+        });
   }
 
   /**

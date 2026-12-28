@@ -140,7 +140,8 @@ class DesktopReleasePackagingStructureTest {
 
     assertTrue(build.contains("from(icebridgeJar)"));
     assertTrue(build.contains("into 'lib'"));
-    assertTrue(initializer.contains("new File(applicationJar.getParentFile(), \"icebridge.jar\")"));
+    assertTrue(initializer.contains("CodeLocation.of(Initializer.class)"));
+    assertTrue(initializer.contains("resolveSibling(\"icebridge.jar\")"));
   }
 
   @Test

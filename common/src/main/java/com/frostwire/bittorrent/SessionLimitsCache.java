@@ -21,6 +21,7 @@ import java.util.function.UnaryOperator;
 final class SessionLimitsCache {
   private final Supplier<SessionLimits> reader;
   private volatile SessionLimits limits;
+  private int changes;
 
   SessionLimitsCache(Supplier<SessionLimits> reader) {
     this.reader = reader;
@@ -29,23 +30,40 @@ final class SessionLimitsCache {
   /** The limits. Does not call the session once {@link #refresh()} has run. */
   SessionLimits get() {
     SessionLimits current = limits;
-    if (current == null) {
-      current = reader.get();
-      limits = current;
-    }
-    return current;
+    return current != null ? current : read();
   }
 
   /** Reads the session again. Blocks on libtorrent's session thread: never call it on the EDT. */
   void refresh() {
-    limits = reader.get();
+    read();
+  }
+
+  /**
+   * Reads and stores the limits without holding the lock during the read, which can take seconds. A
+   * change made meanwhile may be missing from what was read, so it is read again.
+   */
+  private SessionLimits read() {
+    while (true) {
+      int before;
+      synchronized (this) {
+        before = changes;
+      }
+      SessionLimits current = reader.get();
+      synchronized (this) {
+        if (before == changes) {
+          limits = current;
+          return current;
+        }
+      }
+    }
   }
 
   /**
    * Applies a change that was just made to the session. Nothing to update before the first read:
-   * that read will see the change.
+   * that read will see the change, or is repeated if it had already begun.
    */
   synchronized void update(UnaryOperator<SessionLimits> change) {
+    changes++;
     SessionLimits current = limits;
     if (current != null) {
       limits = change.apply(current);

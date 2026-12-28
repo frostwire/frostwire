@@ -42,6 +42,9 @@ public final class FakeMediaStore extends ContentProvider {
   /** What openFile hands out (album art), or null for "no such file". */
   public static volatile java.io.File openableFile;
 
+  /** The ids of songs openFile doesn't find even so. */
+  public static volatile java.util.Set<Long> missingFiles = java.util.Set.of();
+
   public static final List<String> queries = new ArrayList<>();
   public static final List<String> inserts = new ArrayList<>();
   public static final List<ContentValues> insertedValues = new ArrayList<>();
@@ -58,6 +61,7 @@ public final class FakeMediaStore extends ContentProvider {
     bulkInsertResult = -1;
     failure = null;
     openableFile = null;
+    missingFiles = java.util.Set.of();
     queries.clear();
     inserts.clear();
     insertedValues.clear();
@@ -165,7 +169,8 @@ public final class FakeMediaStore extends ContentProvider {
   @Override
   public android.os.ParcelFileDescriptor openFile(Uri uri, String mode)
       throws java.io.FileNotFoundException {
-    if (openableFile == null) {
+    if (openableFile == null
+        || missingFiles.stream().anyMatch(id -> uri.getPath().endsWith("/audio/media/" + id))) {
       throw new java.io.FileNotFoundException(uri.toString());
     }
     return android.os.ParcelFileDescriptor.open(

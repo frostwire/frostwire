@@ -12,18 +12,24 @@ import static com.andrew.apollo.FakeMediaStore.row;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.Intent;
 import android.os.Looper;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.test.core.app.ApplicationProvider;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 /**
  * Files other apps and the downloads screen hand to the player by path or content URI: whichever
@@ -63,6 +69,31 @@ public class MusicPlaybackServiceTransientFileTest {
   @Test
   public void withoutAPathThereIsNothingToPlay() {
     assertFalse(service.playTransientFile(null));
+  }
+
+  /** Neither has an audio id, so only their URIs tell them apart. */
+  @Test
+  public void anotherAppsFileAfterThisOneIsAnotherSong() {
+    playTransient("/storage/emulated/0/Music/a.mp3");
+    assertEquals("/storage/emulated/0/Music/a.mp3", service.getPath());
+    Player player = service.getSessions().get(0).getPlayer();
+    int changes = metaChanges();
+
+    player.setMediaItem(new MediaItem.Builder().setMediaId("7").setUri("file:///b.mp3").build());
+    idle();
+
+    assertEquals(-1, service.getAudioId());
+    assertNull("not the file before", service.getPath());
+    assertTrue("the screens hear of it", metaChanges() > changes);
+  }
+
+  private static int metaChanges() {
+    ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS); // notifyChange() joins those close together
+    Application app = ApplicationProvider.getApplicationContext();
+    return (int)
+        shadowOf(app).getBroadcastIntents().stream()
+            .filter(intent -> MusicPlaybackService.META_CHANGED.equals(intent.getAction()))
+            .count();
   }
 
   @Test

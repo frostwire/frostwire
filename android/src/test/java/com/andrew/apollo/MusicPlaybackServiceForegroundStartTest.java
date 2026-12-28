@@ -29,10 +29,14 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Looper;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.frostwire.platform.Platform;
 import com.frostwire.platform.Platforms;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.BiConsumer;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -89,6 +93,23 @@ public class MusicPlaybackServiceForegroundStartTest {
 
     assertFalse(
         "the second start did not call startForeground()", shadowOf(service).isForegroundStopped());
+  }
+
+  /** A rejected notification crashes the app without naming it (frostwire/frostwire#1392). */
+  @Test
+  public void aStartIsRecordedForCrashReports() {
+    MusicPlaybackService service =
+        Robolectric.buildService(MusicPlaybackService.class).create().get();
+    Map<String, String> keys = new HashMap<>();
+    BiConsumer<String, String> realSink = ForegroundNotificationRecorder.sink;
+    ForegroundNotificationRecorder.sink = keys::put;
+    try {
+      service.onStartCommand(new Intent(service, MusicPlaybackService.class), 0, 1);
+    } finally {
+      ForegroundNotificationRecorder.sink = realSink;
+    }
+    String value = keys.get(ForegroundNotificationRecorder.MUSIC_START);
+    assertTrue(value, value != null && value.startsWith("channel=frostwire importance="));
   }
 
   private static void reportAppProcessImportance(Context context, int importance) {

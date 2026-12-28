@@ -24,6 +24,7 @@ import com.limegroup.gnutella.gui.tables.LimeTableColumn;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -110,7 +111,7 @@ class ResultPanelModel extends BasicDataLineModel<SearchResultDataLine, UISearch
     String sha1 = getHash(row);
     if (sha1 != null) {
       synchronized (getListLock()) {
-        _indexes.remove(sha1);
+        _indexes.remove(key(sha1));
       }
     }
     super.remove(row);
@@ -172,7 +173,7 @@ class ResultPanelModel extends BasicDataLineModel<SearchResultDataLine, UISearch
     String sha1 = tl.getHash();
     if (sha1 != null) {
       synchronized (getListLock()) {
-        _indexes.put(sha1, row);
+        _indexes.put(key(sha1), row);
       }
     }
     int addedAt = super.add(tl, row);
@@ -239,7 +240,7 @@ class ResultPanelModel extends BasicDataLineModel<SearchResultDataLine, UISearch
   private void remapIndexes(int start, int end) {
     for (int i = start; i < end; i++) {
       String sha1 = getHash(i);
-      if (sha1 != null) _indexes.put(sha1, i);
+      if (sha1 != null) _indexes.put(key(sha1), i);
     }
   }
 
@@ -249,10 +250,19 @@ class ResultPanelModel extends BasicDataLineModel<SearchResultDataLine, UISearch
     return get(idx).getHash();
   }
 
+  /**
+   * The index key of an info hash. A row can take over a peer's copy of the same torrent whose hash
+   * is written in the other case ({@link TableRowFilteredModel#preferDistributedSource}), and must
+   * still be found.
+   */
+  private static String key(String hash) {
+    return hash.toLowerCase(Locale.ROOT);
+  }
+
   /** Fast match -- lookup in the table. */
   private int fastMatch(String sha1) {
     synchronized (getListLock()) {
-      Integer idx = _indexes.get(sha1);
+      Integer idx = _indexes.get(key(sha1));
       //noinspection ReplaceNullCheck
       if (idx == null) return -1;
       else return idx;

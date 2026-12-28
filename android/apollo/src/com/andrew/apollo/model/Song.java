@@ -50,6 +50,12 @@ public class Song {
   public long mPlaylistMemberId = -1;
 
   /**
+   * False for a song of the play queue that MediaStore doesn't have: another app's file, a deleted
+   * song or one on a storage card that isn't there. Nothing that needs its MediaStore id works.
+   */
+  public boolean mInMediaStore = true;
+
+  /**
    * Constructor of <code>Song</code>
    *
    * @param songId The Id of the song

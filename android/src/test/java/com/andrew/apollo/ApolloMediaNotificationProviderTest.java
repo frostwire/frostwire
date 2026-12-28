@@ -26,7 +26,11 @@ import androidx.media3.session.MediaNotification;
 import androidx.media3.session.MediaSession;
 import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.core.Constants;
+import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.google.common.collect.ImmutableList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.BiConsumer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -132,6 +136,25 @@ public class ApolloMediaNotificationProviderTest {
     assertNull(notification.notification.extras.getCharSequence(Notification.EXTRA_TITLE));
     assertTrue(
         notification.notification.actions == null || notification.notification.actions.length < 3);
+  }
+
+  /** A rejected notification crashes the app without naming it (frostwire/frostwire#1392). */
+  @Test
+  public void theCardIsRecordedForCrashReportsWithoutTheSong() {
+    queue("Hey");
+    Map<String, String> keys = new HashMap<>();
+    BiConsumer<String, String> realSink = ForegroundNotificationRecorder.sink;
+    ForegroundNotificationRecorder.sink = keys::put;
+    try {
+      create();
+    } finally {
+      ForegroundNotificationRecorder.sink = realSink;
+    }
+
+    String value = keys.get(ForegroundNotificationRecorder.MUSIC_PLAYER);
+    assertTrue(value, value != null && value.startsWith("channel=frostwire importance="));
+    assertTrue(value, value.contains(" smallIcon=true "));
+    assertFalse(value, value.contains("Hey") || value.contains("Ann"));
   }
 
   @Test
