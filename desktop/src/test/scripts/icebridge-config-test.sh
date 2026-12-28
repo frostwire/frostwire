@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pure installer parser/rendering fixtures. Never invokes installer main or a JVM.
+# Installer parser/rendering and run-script settings fixtures. Never invokes installer main or a JVM.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
@@ -31,6 +31,16 @@ layout
 default_env > "${work}/defaults"
 normalize_env "${work}/defaults" > "${work}/normalized"
 assert cmp -s "${work}/defaults" "${work}/normalized"
+
+# The limits of the role are the server's, unless the operator exported one.
+if grep -E 'FANOUT|SEARCH_TTL|HOP_TTL|SOFT_MAX|LEAF_UP' "${work}/defaults"; then
+  printf 'FAILED: the installer sets limits of the role\n' >&2
+  exit 1
+fi
+checks=$((checks + 1))
+(export ICEBRIDGE_SEARCH_PEER_FANOUT=12; default_env) > "${work}/exported"
+assert grep -Fxq 'ICEBRIDGE_SEARCH_PEER_FANOUT=12' "${work}/exported"
+assert test "$(grep -cE 'FANOUT|SEARCH_TTL|HOP_TTL|SOFT_MAX|LEAF_UP' "${work}/exported")" = 1
 
 printf '%s\n' '# legacy fixture' 'ICEBRIDGE_ROLE="BOTH"' \
   'ICEBRIDGE_IDENTITY_FILE=/opt/icebridge/identity.dat' \
@@ -106,4 +116,21 @@ if (INSTALL_DIR=/opt/../icebridge; layout) >/dev/null 2>&1; then exit 1; fi
 checks=$((checks + 1))
 if (SERVICE_USER=root; layout) >/dev/null 2>&1; then exit 1; fi
 checks=$((checks + 1))
+# The run script next to a copy of the example settings. With --generate-token it
+# stops before starting a server, and "true" stands in for Java. It refuses root.
+if [[ "${EUID}" -ne 0 ]]; then
+  mkdir -p "${work}/desktop/scripts" "${work}/desktop/build/libs"
+  cp "${REPO}/desktop/scripts/icebridge-run-local.sh" "${work}/desktop/scripts/"
+  cp "${REPO}/desktop/.env.example" "${work}/desktop/.env"
+  touch "${work}/desktop/build/libs/icebridge.jar"
+  run_local() {
+    JAVA_BIN=true bash "${work}/desktop/scripts/icebridge-run-local.sh" --generate-token "$@" > "${work}/run"
+  }
+  run_local
+  assert grep -Fq 'rudp(UDP)=6889 control=8081' "${work}/run"
+  run_local --colo
+  assert grep -Fq 'rudp(UDP)=7001 control=18081' "${work}/run"
+  (export ICEBRIDGE_RUDP_PORT=7100; run_local --colo)
+  assert grep -Fq 'rudp(UDP)=7100 control=18081' "${work}/run"
+fi
 printf 'PASS: %s isolated parser/layout/unit checks; no installation or JVM executed\n' "${checks}"

@@ -56,7 +56,7 @@ rUDP identity-discovery handshake (`POST /probe`, an identity-free HELLO that pr
 | LAN multicast beacon (`LanPeerBeacon`, UDP 6890, group 239.255.70.88; on Android `AndroidLanBeacon` holds a wifi `MulticastLock` and only runs with the embedded node) | private IPv4 senders and their rUDP port | **preferred**; needed because the DHT only knows our public address and routers refuse to connect a machine to its own public address |
 | DHT (`DhtPeerDiscoverySource`) | `frostwire-bootstrap-v1` (preferred), then `frostwire-relays-v1`, then `frostwire-peers-v1` | the relay/peer topics hold every desktop and phone, mostly unreachable |
 
-A pass probes preferred candidates first, the rest shuffled, up to 64, **in parallel** (8 at a time, 3s
+A pass probes preferred candidates first, the rest shuffled, up to 64, **in parallel** (16 at a time, 3s
 connect cap, 15s pass budget). Endpoints that fail back off (30s doubling to 10 min; preferred ones 5s
 doubling to 1 min) so successive passes cover the whole list instead of re-probing the same dead ones.
 Only the parent process announces on the DHT; the desktop `icebridge.jar` child runs with `--no-dht`.
@@ -107,7 +107,7 @@ Identity file (shared with desktop relay stack):
 cd desktop
 cp .env.example .env   # optional
 ./scripts/icebridge-run-local.sh              # FORWARDER + DHT, java -jar
-./scripts/icebridge-run-local.sh --colo       # ports 7000/7001 next to desktop
+./scripts/icebridge-run-local.sh --colo       # UDP port 7001, next to desktop
 ./scripts/icebridge-run-local.sh --background
 # or: ./gradlew icebridge
 ```
@@ -126,6 +126,13 @@ Useful env vars:
 | `ICEBRIDGE_BOOTSTRAP` | Also announce `frostwire-bootstrap-v1` (default true with env) |
 | `ICEBRIDGE_DHT` | Embed DHT SessionManager + announcer (default true for FORWARDER/BOTH via env) |
 
+How far searches travel is set by the role: a `FORWARDER` passes each search on to 32 peers, for up
+to 7 hops. Leave `ICEBRIDGE_MESH_FANOUT`, `ICEBRIDGE_SEARCH_PEER_FANOUT`, `ICEBRIDGE_MESH_HOP_TTL`,
+`ICEBRIDGE_SEARCH_TTL`, `ICEBRIDGE_SOFT_MAX` and `ICEBRIDGE_LEAF_UP_CONNECTIONS` unset to keep it that
+way: a value you set always wins. Relays set up with our scripts or `.env.example` up to FrostWire 7.2.3
+have older, lower values (8 peers, 2 hops) in their `icebridge.env` or `.env`. Remove those lines and
+restart the relay so that searches through it find more.
+
 Generate a control token (prints **once** to stdout):
 
 ```bash
@@ -136,8 +143,8 @@ Firewall: open **UDP rUDP**. No TCP port is needed by peers. Control HTTP should
 
 ### Co-located desktop + standalone
 
-- Point desktop at remote IceBridge **or** change standalone `ICEBRIDGE_RUDP_PORT` / `ICEBRIDGE_RELAY_PORT`.
-- Recommended dual-run pattern (desktop keeps defaults 6888/6889):
+- Point desktop at remote IceBridge **or** change standalone `ICEBRIDGE_RUDP_PORT`.
+- Recommended dual-run pattern (desktop keeps UDP 6889):
   ```bash
   ICEBRIDGE_ROLE=FORWARDER ICEBRIDGE_RELAY_PORT=7000 ICEBRIDGE_RUDP_PORT=7001 \
     ICEBRIDGE_CONTROL_HTTP_PORT=18081 ICEBRIDGE_DHT=true ./gradlew icebridge
@@ -174,8 +181,8 @@ cd ~/frostwire/desktop
 #### Manual steps (same outcome)
 
 1. **Build** on laptop or EC2: `cd desktop && ./gradlew icebridgeJar`
-2. **Upload** `build/libs/icebridge.jar` to e.g. `/opt/icebridge/` on the instance (Amazon Linux 2/2023 or Ubuntu; JDK 17+).
-3. **Install unit** with `scripts/icebridge-systemd-install.sh` (writes `icebridge.env` once, generates token once, systemd `icebridge.service`, `ICEBRIDGE_DHT=true`). Re-run preserves env unless `FORCE_ENV=1`.
+2. **Upload** `build/libs/icebridge.jar` to the instance (Amazon Linux 2023 or Ubuntu; Java 19 or later) and put it in a root-owned folder: `sudo install -D -o root -g root -m 0644 icebridge.jar /root/icebridge-build/icebridge.jar`. The installer refuses a jar from `/opt/icebridge/`.
+3. **Install unit** with `sudo bash scripts/icebridge-systemd-install.sh --jar=/root/icebridge-build/icebridge.jar` (writes `/etc/icebridge/icebridge.env`, generates a token once, systemd `icebridge.service`, `ICEBRIDGE_DHT=true`). Running it again keeps your settings and token: to change a setting, edit `icebridge.env` and restart the service.
 4. **Security group** (inbound):
    | Proto | Port | Source | Why |
    |-------|------|--------|-----|
@@ -184,7 +191,7 @@ cd ~/frostwire/desktop
    | ~~Control HTTP~~ | — | **do not open** | Control binds **127.0.0.1 only**; use SSH `-L` |
    Outbound: allow UDP to public DHT bootstrap (or all outbound UDP).
 5. **Health**: `ssh -L 18081:127.0.0.1:8081 host` then `curl http://127.0.0.1:18081/health` → `{"ok":true,...}`
-6. **Token**: read once from host `icebridge-token.once` (or regenerate with `java -jar icebridge.jar --generate-token`).
+6. **Token**: the installer does not print it. Read it with `sudo cat /etc/icebridge/icebridge-tokens.txt`.
 7. **Desktop smoke paths**:
    - **A. Remote control plane:** control is **loopback-only**. Tunnel first (`ssh -L 18081:127.0.0.1:8081 host`), then Settings → IceBridge enable + USE_REMOTE + `http://127.0.0.1:18081` + bearer token. **Never** `http://PUBLIC_IP:8081`.
    - **B. Pure DHT (the real M-DHT test):** desktop local child OK; do **not** seed host-cache with the EC2 IP. Wait ≥60s. PeerDiscovery should find EC2 via `frostwire-relays-v1`, the rUDP identity handshake succeeds → **verified** peer (not placeholder). Logs: DHT tick / identity auth success for public IP.
@@ -210,7 +217,7 @@ cd ~/frostwire/desktop
 ## Security model
 
 - **Search**: Ed25519 signed request/response; timestamp skew; rate limits on **requesterPub** after verify.
-- **v1 multi-hop**: **disabled** (`ttl=0`). Forwarder re-sign is incompatible with requesterPub verification.
+- **Multi-hop search**: enabled. Forwarders keep the requester's signature and add themselves to the unsigned path, which stops loops; each hop lowers the TTL.
 - **Control API**: `X-IceBridge-Token` on all routes except `/health`.
 - **rUDP**: HELLO auth, app-level fragmentation, session caps, hole-punch requires auth.
 

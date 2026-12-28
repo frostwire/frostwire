@@ -26,7 +26,7 @@
 #
 # Provisional containment, NOT a measured capacity claim: heap 256 MiB, direct
 # buffers 128 MiB, total MemoryMax 768 MiB leaves ~384 MiB for JVM/native libtorrent,
-# stacks and code. TasksMax 256, NOFILE 8192, sessions 1024, lean fanout by default.
+# stacks and code. TasksMax 256, NOFILE 8192, sessions 1024.
 # Tune in a root-owned systemd drop-in only after RSS/native/delivery measurements.
 # No MemoryDenyWriteExecute (JIT/JNI need executable mappings); /tmp is private but
 # executable for native extraction. State and private temp are the only write areas.
@@ -107,11 +107,15 @@ default_env() {
   local entry key value
   for entry in HOST=0.0.0.0 RUDP_PORT=6889 RELAY_PORT=6888 CONTROL_HTTP_PORT=8081 \
       ROLE=FORWARDER MAX_PEERS=10000 MAX_SESSIONS=1024 PEER_TTL_SEC=300 \
-      MAX_QPS_PER_KEY=30.0 BOOTSTRAP=true DHT=true SEARCH_APP=true \
-      MESH_FANOUT=6 SEARCH_PEER_FANOUT=8 MESH_HOP_TTL=3 SEARCH_TTL=2 \
-      SOFT_MAX=3 LEAF_UP_CONNECTIONS=3; do
+      MAX_QPS_PER_KEY=30.0 BOOTSTRAP=true DHT=true SEARCH_APP=true; do
     key="ICEBRIDGE_${entry%%=*}"; value="${entry#*=}"
     printf '%s=%s\n' "${key}" "${!key:-${value}}"
+  done
+  # The server knows the limits of its role: write only those the operator exported.
+  for entry in MESH_FANOUT SEARCH_PEER_FANOUT MESH_HOP_TTL SEARCH_TTL SOFT_MAX \
+      LEAF_UP_CONNECTIONS; do
+    key="ICEBRIDGE_${entry}"
+    if [[ -n "${!key:-}" ]]; then printf '%s=%s\n' "${key}" "${!key}"; fi
   done
   printf 'ICEBRIDGE_IDENTITY_FILE=%s/identity.dat\n' "${STATE_DIR}"
   printf 'ICEBRIDGE_AUTH_TOKENS_FILE=%s/icebridge-tokens.txt\n' "${CONFIG_DIR}"

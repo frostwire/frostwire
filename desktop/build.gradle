@@ -1172,6 +1172,11 @@ def assignTestShards = { int shards ->
 }
 
 test {
+    // Read by tests as text: without them here, a change to one leaves the tests "up to date".
+    inputs.files('../README.md', '../ICEBRIDGE.md', '.env.example', 'changelog.txt')
+            .withPropertyName('documentsUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree('scripts'), fileTree('src/test/scripts'))
+            .withPropertyName('scriptsUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
     if (testShardSpec) {
         def parts = testShardSpec.toString().split('/')
         int shardIndex = parts[0] as int

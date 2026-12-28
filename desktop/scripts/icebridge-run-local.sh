@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run a standalone IceBridge FORWARDER from the desktop/ tree (laptop or EC2).
 #
-# Defaults: bind 0.0.0.0, role FORWARDER, DHT on, TCP identity 6888, UDP mesh 6889,
-# control HTTP 8081 (loopback only inside the JVM). Builds icebridge.jar if missing,
+# Defaults: bind 0.0.0.0, role FORWARDER, DHT on, UDP mesh 6889, control
+# HTTP 8081 (loopback only inside the JVM). Builds icebridge.jar if missing,
 # never kills existing processes (including old PID-file targets), then runs via
 # java -jar. Stop an old instance through its owner, or choose different ports.
 # Default (no flags) starts the server detached and tails the log — Ctrl+C
@@ -10,14 +10,15 @@
 #
 # Usage (from anywhere):
 #   ./scripts/icebridge-run-local.sh
-#   ./scripts/icebridge-run-local.sh --colo          # ports 7000/7001 for dual-run with desktop
+#   ./scripts/icebridge-run-local.sh --colo          # UDP mesh port 7001 for dual-run with desktop
 #   ./scripts/icebridge-run-local.sh --gradle        # force ./gradlew icebridge (foreground only)
 #   ./scripts/icebridge-run-local.sh --generate-token
 #   ./scripts/icebridge-run-local.sh --background    # java -jar only (not --gradle)
-#   ICEBRIDGE_RELAY_PORT=7000 ./scripts/icebridge-run-local.sh
+#   ICEBRIDGE_RUDP_PORT=7001 ./scripts/icebridge-run-local.sh
 #
-# Optional desktop/.env is loaded for unset ICEBRIDGE_* keys only (exported env wins).
-# EC2: open TCP 6888 + UDP 6889 (or colo ports) in the security group; keep control private
+# Optional desktop/.env is loaded for unset ICEBRIDGE_* keys only (exported env wins,
+# and so do the ports of --colo).
+# EC2: open UDP 6889 (7001 with --colo) in the security group; keep control private
 # (already loopback-only). Use SSH -L for /health from elsewhere.
 #
 # Logs (stdout): successful mesh events at INFO — HELLO / HELLO_ACK, RELAY hops,
@@ -62,6 +63,14 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+if [[ "${COLO}" -eq 1 ]]; then
+  # Avoid clashing with desktop defaults (child rUDP 6889). Before .env is read: a copy
+  # of .env.example has the default ports.
+  export ICEBRIDGE_RELAY_PORT="${ICEBRIDGE_RELAY_PORT:-7000}"
+  export ICEBRIDGE_RUDP_PORT="${ICEBRIDGE_RUDP_PORT:-7001}"
+  export ICEBRIDGE_CONTROL_HTTP_PORT="${ICEBRIDGE_CONTROL_HTTP_PORT:-18081}"
+fi
+
 # Load .env for keys not already in the environment (do not override exports).
 if [[ -f "${ROOT}/.env" ]]; then
   while IFS= read -r line || [[ -n "${line}" ]]; do
@@ -80,13 +89,6 @@ if [[ -f "${ROOT}/.env" ]]; then
   done < "${ROOT}/.env"
 fi
 
-if [[ "${COLO}" -eq 1 ]]; then
-  # Avoid clashing with desktop defaults (identity 6888, child rUDP 6889).
-  export ICEBRIDGE_RELAY_PORT="${ICEBRIDGE_RELAY_PORT:-7000}"
-  export ICEBRIDGE_RUDP_PORT="${ICEBRIDGE_RUDP_PORT:-7001}"
-  export ICEBRIDGE_CONTROL_HTTP_PORT="${ICEBRIDGE_CONTROL_HTTP_PORT:-18081}"
-fi
-
 export ICEBRIDGE_HOST="${ICEBRIDGE_HOST:-0.0.0.0}"
 export ICEBRIDGE_ROLE="${ICEBRIDGE_ROLE:-FORWARDER}"
 export ICEBRIDGE_RELAY_PORT="${ICEBRIDGE_RELAY_PORT:-6888}"
@@ -98,9 +100,6 @@ export ICEBRIDGE_IDENTITY_FILE="${ICEBRIDGE_IDENTITY_FILE:-${ROOT}/identity.dat}
 export ICEBRIDGE_AUTH_TOKENS_FILE="${ICEBRIDGE_AUTH_TOKENS_FILE:-${ROOT}/icebridge-tokens.txt}"
 export ICEBRIDGE_MAX_PEERS="${ICEBRIDGE_MAX_PEERS:-10000}"
 export ICEBRIDGE_MAX_SESSIONS="${ICEBRIDGE_MAX_SESSIONS:-1024}"
-export ICEBRIDGE_MESH_FANOUT="${ICEBRIDGE_MESH_FANOUT:-6}"
-export ICEBRIDGE_SEARCH_PEER_FANOUT="${ICEBRIDGE_SEARCH_PEER_FANOUT:-8}"
-export ICEBRIDGE_SEARCH_TTL="${ICEBRIDGE_SEARCH_TTL:-2}"
 export ICEBRIDGE_PEER_TTL_SEC="${ICEBRIDGE_PEER_TTL_SEC:-300}"
 export ICEBRIDGE_MAX_QPS_PER_KEY="${ICEBRIDGE_MAX_QPS_PER_KEY:-30.0}"
 
@@ -118,11 +117,11 @@ fi
 
 echo "==> IceBridge run-local"
 echo "    host=${ICEBRIDGE_HOST} role=${ICEBRIDGE_ROLE}"
-echo "    relay(TCP)=${ICEBRIDGE_RELAY_PORT} rudp(UDP)=${ICEBRIDGE_RUDP_PORT} control=${ICEBRIDGE_CONTROL_HTTP_PORT} (loopback)"
+echo "    rudp(UDP)=${ICEBRIDGE_RUDP_PORT} control=${ICEBRIDGE_CONTROL_HTTP_PORT} (loopback)"
 echo "    dht=${ICEBRIDGE_DHT} bootstrap=${ICEBRIDGE_BOOTSTRAP}"
 echo "    identity=${ICEBRIDGE_IDENTITY_FILE}"
 echo "    tokens=${ICEBRIDGE_AUTH_TOKENS_FILE}"
-echo "    SG / firewall: TCP ${ICEBRIDGE_RELAY_PORT}, UDP ${ICEBRIDGE_RUDP_PORT}; control is 127.0.0.1:${ICEBRIDGE_CONTROL_HTTP_PORT}"
+echo "    SG / firewall: UDP ${ICEBRIDGE_RUDP_PORT}; control is 127.0.0.1:${ICEBRIDGE_CONTROL_HTTP_PORT}"
 
 if [[ ! -f "${JAR}" ]]; then
   echo "==> Building icebridge.jar"
