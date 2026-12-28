@@ -1199,7 +1199,9 @@ public final class BTDownload implements BittorrentDownload {
           try {
             TorrentStatus status = th.status(TorrentHandle.QUERY_PIECES);
             PieceIndexBitfield pieces = status.pieces();
-            for (int i = 0; i < numPieces; i++) {
+            // getBit() doesn't check its index: past the end it reads any memory, or crashes.
+            int known = Math.min(numPieces, pieces.size());
+            for (int i = 0; i < known; i++) {
               if (pieces.getBit(i)) {
                 piecesTracker.setComplete(i, true);
               }
@@ -1212,6 +1214,35 @@ public final class BTDownload implements BittorrentDownload {
       }
     }
     return items;
+  }
+
+  /**
+   * Returns the files of {@link #getItems()} that the user did not exclude from the download, in
+   * the same order and without padding files; empty when libtorrent can't say. It asks libtorrent
+   * once for all of them, where {@link BTDownloadItem#isSkipped()} waits for its answer for each
+   * file. Call it off the UI thread.
+   */
+  public List<TransferItem> getWantedItems() {
+    List<TransferItem> wanted = new ArrayList<>();
+    try {
+      List<TransferItem> items = getItems();
+      if (items.isEmpty()) {
+        return wanted;
+      }
+      Priority[] priorities = th.filePriorities();
+      FileStorage files = th.torrentFile().files();
+      for (int i = 0; i < items.size(); i++) {
+        // filePriorities() can call padding files wanted; filePriority(i) never does.
+        boolean ignored = i < priorities.length && priorities[i] == Priority.IGNORE;
+        if (!ignored && !files.padFileAt(i)) {
+          wanted.add(items.get(i));
+        }
+      }
+    } catch (Throwable e) {
+      LOG.warn("Could not read which files are wanted", e);
+      wanted.clear();
+    }
+    return wanted;
   }
 
   /**

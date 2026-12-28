@@ -148,18 +148,17 @@ public class UIBittorrentDownloadFailuresTest {
     assertTrue(ui.getItems().isEmpty());
   }
 
+  /** The files are read all at once, so one of them can't fail alone: see the test above. */
   @Test
-  public void anItemThatCannotSayWhetherItIsSkippedIsLeftOutOfTheSizeAndTheItems()
-      throws Exception {
+  public void onlyTheWantedFilesCountInTheSizeAndTheItems() throws Exception {
     BTDownload dl = realDownload();
     List<TransferItem> real = dl.getItems();
-    TransferItem broken = mock(TransferItem.class);
-    doThrow(new IllegalStateException("item gone")).when(broken).isSkipped();
     org.mockito.Mockito.doReturn(true).when(dl).isPartial();
-    org.mockito.Mockito.doReturn(List.of(real.get(0), broken)).when(dl).getItems();
+    org.mockito.Mockito.doReturn(List.of(real.get(0))).when(dl).getWantedItems();
 
     UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
 
+    assertTrue("there is a file that is not wanted", real.size() > 1);
     assertEquals(real.get(0).getSize(), ui.getSize());
     assertEquals(List.of(real.get(0)), ui.getItems());
   }

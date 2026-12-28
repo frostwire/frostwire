@@ -25,6 +25,7 @@ import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.swig.torrent_flags_t;
 import com.frostwire.jlibtorrent.swig.torrent_status.state_t;
+import com.frostwire.transfers.TransferItem;
 import com.frostwire.transfers.TransferState;
 import java.io.File;
 import java.nio.file.Files;
@@ -323,6 +324,42 @@ class BTDownloadStatusTest {
     assertEquals("picked", dl.getDisplayName());
     assertEquals("picked", dl.getName());
     assertFalse(dl.isPartial());
+  }
+
+  /** One question for each file kept libtorrent busy at the start (frostwire/frostwire#1760). */
+  @Test
+  void theWantedFilesAreFoundWithoutAskingForEachFile() throws Exception {
+    FakeTorrentHandle handle = handle("wanted", s -> s.setName("wanted"));
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    handle.priorityFailure = new IllegalStateException("asked for one file");
+
+    assertEquals(List.of("one.mp3", "two.flac"), names(dl.getWantedItems()));
+
+    handle.priorities = new int[] {Priority.IGNORE.swig(), Priority.NORMAL.swig()};
+    assertEquals(List.of("two.flac"), names(dl.getWantedItems()));
+
+    handle.valid = false;
+    assertEquals(List.of(), dl.getWantedItems());
+  }
+
+  /**
+   * libtorrent keeps no priorities for a torrent it restores as a seed. Asked about all files it
+   * then calls the padding wanted too, which it never does when asked about one file.
+   */
+  @Test
+  void paddingFilesAreNeverWanted() throws Exception {
+    Path folder = dir.resolve("padded");
+    content(folder.resolve("a.mp3"), 70_000, 1);
+    content(folder.resolve("b.mp3"), 50_000, 2);
+    FakeTorrentHandle handle = new FakeTorrentHandle(torrent(folder.toFile(), null));
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+
+    assertTrue(dl.getItems().size() > 2, "the torrent has padding files");
+    assertEquals(List.of("a.mp3", "b.mp3"), names(dl.getWantedItems()));
+  }
+
+  private static List<String> names(List<TransferItem> items) {
+    return items.stream().map(TransferItem::getName).toList();
   }
 
   @Test

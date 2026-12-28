@@ -37,7 +37,6 @@ import com.frostwire.util.Ref;
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.Date;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -707,7 +706,7 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   public List<TransferItem> getItems() {
     // Lazy-load items to prevent excessive memory retention and Bundle serialization
     if (items == null) {
-      items = calculateItems(dl);
+      items = dl.getWantedItems();
     }
     return items;
   }
@@ -728,7 +727,7 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     updateCachedState();
     // Recalculate items only if they're already loaded (avoid forcing large list into memory)
     if (items != null) {
-      items = calculateItems(dl);
+      items = dl.getWantedItems();
     }
     checkSequentialDownload();
   }
@@ -769,23 +768,9 @@ public final class UIBittorrentDownload implements BittorrentDownload {
       return size;
     }
     if (partial) {
-      List<com.frostwire.transfers.TransferItem> items;
-      try {
-        items = dl.getItems();
-      } catch (Throwable t) {
-        LOG.warn("Could not calculate partial torrent size", t);
-        return size;
-      }
-
       long totalSize = 0;
-      for (com.frostwire.transfers.TransferItem item : items) {
-        try {
-          if (!item.isSkipped()) {
-            totalSize += item.getSize();
-          }
-        } catch (Throwable t) {
-          LOG.warn("Skipping torrent item while calculating size", t);
-        }
+      for (TransferItem item : dl.getWantedItems()) {
+        totalSize += item.getSize();
       }
 
       if (totalSize > 0) {
@@ -794,26 +779,6 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     }
 
     return size;
-  }
-
-  private List<TransferItem> calculateItems(BTDownload dl) {
-    List<TransferItem> l = new LinkedList<>();
-
-    try {
-      for (TransferItem item : dl.getItems()) {
-        try {
-          if (!item.isSkipped()) {
-            l.add(item);
-          }
-        } catch (Throwable t) {
-          LOG.warn("Skipping torrent item with unavailable native handle", t);
-        }
-      }
-    } catch (Throwable t) {
-      LOG.warn("Could not calculate torrent items", t);
-    }
-
-    return l;
   }
 
   /** Makes sure download follows the value of the global sequential downloads setting */

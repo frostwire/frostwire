@@ -94,7 +94,7 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
     BackgroundQueuedExecutorService.schedule(
         () -> {
           this.size = calculateSize(dl);
-          this.items = calculateItems(dl);
+          this.items = dl.getWantedItems();
         });
     if (dl.isFinished(true) && !SharingSettings.SEED_FINISHED_TORRENTS.getValue()) {
       dl.pause();
@@ -365,7 +365,7 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
     BackgroundQueuedExecutorService.schedule(
         () -> {
           size = calculateSize(dl);
-          items = calculateItems(dl);
+          items = dl.getWantedItems();
         });
   }
 
@@ -505,28 +505,15 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
     long size = dl.getSize();
     boolean partial = dl.isPartial();
     if (partial) {
-      List<TransferItem> items = dl.getItems();
       long totalSize = 0;
-      for (TransferItem item : items) {
-        if (!item.isSkipped()) {
-          totalSize += item.getSize();
-        }
+      for (TransferItem item : dl.getWantedItems()) {
+        totalSize += item.getSize();
       }
       if (totalSize > 0) {
         size = totalSize;
       }
     }
     return size;
-  }
-
-  private List<TransferItem> calculateItems(BTDownload dl) {
-    List<TransferItem> l = new LinkedList<>();
-    for (TransferItem item : dl.getItems()) {
-      if (!item.isSkipped()) {
-        l.add(item);
-      }
-    }
-    return l;
   }
 
   static class RendererHelper {
