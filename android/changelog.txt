@@ -1,6 +1,7 @@
 FrostWire 3.3.3 build 785 UNRELEASED
   - fix:The app no longer closes by itself on devices without Google's services, such as Amazon Fire tablets (#1756)
   - fix:Nyaa shows all of its search results. Most were missing: only those with comments appeared. Downloads use the trackers the site lists
+  - fix:Looking up a video link no longer turns off the certificate checks for the server the video comes from
   - fix:Music player: when the phone's storage is full, the app no longer crashes because the play queue can't be saved, while playing or when you close the player. The music plays on, and the queue is saved with the next change once there is room (#1754)
   - fix:Updating from a version from before April 2026 while the phone's storage is full no longer loses your settings or crashes the app at startup. FrostWire uses them right away and saves them at a later start, when there is room (#1757)
   - fix:A broken or hostile website can no longer fill the memory of the app with an endless or highly compressed reply to a search
