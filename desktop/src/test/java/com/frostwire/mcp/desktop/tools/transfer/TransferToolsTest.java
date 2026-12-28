@@ -145,10 +145,12 @@ class TransferToolsTest {
     JsonObject enabled = new TransferSequentialTool().execute(on);
     assertTrue(enabled.get("sequential").getAsBoolean());
     assertEquals(List.of("set_flags"), ubuntu.handle().calls);
+    assertEquals("true", ubuntu.download().getExtra().get("sequential_choice"), "kept as chosen");
 
     on.addProperty("sequential", false);
     assertFalse(new TransferSequentialTool().execute(on).get("sequential").getAsBoolean());
     assertEquals(List.of("set_flags", "unset_flags"), ubuntu.handle().calls);
+    assertEquals("false", ubuntu.download().getExtra().get("sequential_choice"));
   }
 
   @Test

@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.bittorrent.LocalEngine.Events;
+import com.frostwire.jlibtorrent.TorrentFlags;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import java.io.File;
 import java.io.IOException;
@@ -74,6 +75,29 @@ class BTDownloadResumeDataTest {
     assertEquals("true", LocalEngine.resumeExtra(sameResume.toFile()).get("was_paused"));
     assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(sameTorrent));
     assertTrue(Files.size(torrentFile) > 3);
+  }
+
+  @Test
+  void aChosenDownloadOrderOutlivesTheAppsDefaultAndARestart() throws Exception {
+    TorrentInfo ti = album("ordered");
+    local.engine.download(ti, dir.resolve("save").toFile(), null, null);
+    BTDownload dl = Events.next(local.events.added, "ordered");
+    BTDownload update = Events.next(local.events.updated, "ordered");
+    await(() -> isSequentialAfterDefault(dl), "nobody chose: the default is applied");
+
+    dl.chooseSequentialDownload(false);
+
+    update.setSequentialDownload(true);
+    await(() -> !isSequentialAfterDefault(update), "every download of the torrent knows it");
+    String hash = ti.infoHashV1().toHex();
+    await(() -> "false".equals(extraOf(hash).get("sequential_choice")), "the choice was saved");
+
+    local.restart();
+    local.engine.restoreDownloads();
+
+    BTDownload restored = Events.next(local.events.added, "ordered");
+    restored.setSequentialDownload(true);
+    await(() -> !isSequentialAfterDefault(restored), "the choice is applied after a restart");
   }
 
   @Test
@@ -174,6 +198,13 @@ class BTDownloadResumeDataTest {
         },
         "linked " + name);
     return link;
+  }
+
+  /** One refresh with "on" as the default, then what libtorrent itself says. */
+  private static boolean isSequentialAfterDefault(BTDownload dl) {
+    dl.applySequentialDefault(true);
+    return TorrentFlags.has(
+        dl.getTorrentHandle().status(true).flags(), TorrentFlags.SEQUENTIAL_DOWNLOAD);
   }
 
   private Map<String, String> extraOf(String hash) {

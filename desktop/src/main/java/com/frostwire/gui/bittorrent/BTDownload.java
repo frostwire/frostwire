@@ -201,8 +201,7 @@ public interface BTDownload {
 
   /**
    * Returns true when enough of the transfer has been downloaded to start playing it while it
-   * downloads. For a torrent this may also switch libtorrent between sequential and normal
-   * download.
+   * downloads. It checks the file on disk: not on the EDT.
    */
   boolean canPreview();
 

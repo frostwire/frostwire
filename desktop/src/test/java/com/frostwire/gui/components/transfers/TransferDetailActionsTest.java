@@ -28,7 +28,7 @@ class TransferDetailActionsTest {
     assertTrue(
         general.contains("isSequentialDownload"), "General tab must reflect sequential state");
     assertTrue(
-        general.contains("setSequentialDownload"), "General tab must toggle sequential download");
+        general.contains("chooseSequentialDownload"), "General tab must keep the user's choice");
   }
 
   @Test

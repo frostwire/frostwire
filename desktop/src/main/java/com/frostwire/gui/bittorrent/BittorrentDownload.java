@@ -312,29 +312,50 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
 
   @Override
   public boolean canPreview() {
-    checkSequentialDownload();
     return getPreviewFile() != null;
   }
 
   @Override
   public File getPreviewFile() {
-    BTDownloadItem item = getFirstBiggestItem();
-    if (item != null && PlaybackUtil.isPlayableFile(item.getFile())) {
-      long downloaded = item.getSequentialDownloaded();
-      long size = item.getSize();
-      // LOG.debug("Downloaded: " + downloaded + ", seq: " + dl.isSequentialDownload());
-      if (size > 0) {
-        long percent = (100 * downloaded) / size;
-        String shareRatio = getShareRatio();
-        return (percent > 30
-                || downloaded > 10 * 1024 * 1024
-                || shareRatio.equalsIgnoreCase("Infinity")
-                || shareRatio.equalsIgnoreCase("NaN"))
-            ? item.getFile()
-            : null;
-      }
+    return previewFile(PreviewItem.of(getFirstBiggestItem()));
+  }
+
+  /**
+   * The step of the table's background refresh: downloads the start of a video or song in order
+   * until there is enough to play it, unless the user chose for this torrent, and returns what
+   * {@link #canPreview()} would.
+   */
+  boolean refreshPreview() {
+    PreviewItem item = PreviewItem.of(getFirstBiggestItem());
+    dl.applySequentialDefault(
+        !dl.isFinished() && item != null && item.size() > 0 && !item.hasEnoughToPlay());
+    return previewFile(item) != null;
+  }
+
+  private File previewFile(PreviewItem item) {
+    if (item == null || item.size() <= 0) {
+      return null;
     }
-    return null;
+    String shareRatio = getShareRatio();
+    return item.hasEnoughToPlay()
+            || shareRatio.equalsIgnoreCase("Infinity")
+            || shareRatio.equalsIgnoreCase("NaN")
+        ? item.file()
+        : null;
+  }
+
+  /** The playable file a preview is about, as read once from disk and from libtorrent. */
+  record PreviewItem(File file, long size, long downloadedInOrder) {
+    /** Returns null when there is no item, or its file can't be played or isn't there yet. */
+    static PreviewItem of(BTDownloadItem item) {
+      return item != null && PlaybackUtil.isPlayableFile(item.getFile())
+          ? new PreviewItem(item.getFile(), item.getSize(), item.getSequentialDownloaded())
+          : null;
+    }
+
+    boolean hasEnoughToPlay() {
+      return (100 * downloadedInOrder) / size > 30 || downloadedInOrder > 10 * 1024 * 1024;
+    }
   }
 
   void updateUI(BTDownload dl) {
@@ -346,30 +367,6 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
           size = calculateSize(dl);
           items = calculateItems(dl);
         });
-  }
-
-  private void checkSequentialDownload() {
-    BTDownloadItem item = getFirstBiggestItem();
-    if (item != null && PlaybackUtil.isPlayableFile(item.getFile())) {
-      long downloaded = item.getSequentialDownloaded();
-      long size = item.getSize();
-      if (size > 0) {
-        long percent = (100 * downloaded) / size;
-        if (percent > 30 || downloaded > 10 * 1024 * 1024) {
-          if (dl.isSequentialDownload()) {
-            dl.setSequentialDownload(false);
-          }
-        } else {
-          if (!dl.isSequentialDownload()) {
-            dl.setSequentialDownload(true);
-          }
-        }
-      }
-    } else {
-      if (dl.isSequentialDownload()) {
-        dl.setSequentialDownload(false);
-      }
-    }
   }
 
   private BTDownloadItem getFirstBiggestItem() {

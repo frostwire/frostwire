@@ -551,7 +551,11 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
       // renderer never performs these checks while painting.
       boolean canShare = BittorrentDownload.RendererHelper.canShareNow(initializer);
       if (transferHolder != null) {
-        transferHolder.setActionsState(canShare, initializer.canPreview());
+        boolean canPreview =
+            initializer instanceof BittorrentDownload torrent
+                ? torrent.refreshPreview()
+                : initializer.canPreview();
+        transferHolder.setActionsState(canShare, canPreview);
       }
       if (seedingHolder != null) {
         seedingHolder.setSeedingState(

@@ -74,7 +74,7 @@ public class TransferSequentialTool implements MCPTool {
                   if (dl == null) {
                     return TransferAdapter.errorJson("Download not found: " + downloadId);
                   }
-                  dl.setSequentialDownload(sequential);
+                  dl.chooseSequentialDownload(sequential);
                   JsonObject result = new JsonObject();
                   result.addProperty("downloadId", downloadId);
                   result.addProperty("sequential", sequential);

@@ -76,6 +76,7 @@ public final class BTDownload implements BittorrentDownload {
 
   private static final String EXTRA_DATA_KEY = "extra_data";
   static final String WAS_PAUSED_EXTRA_KEY = "was_paused";
+  static final String SEQUENTIAL_CHOICE_EXTRA_KEY = "sequential_choice";
   private final BTEngine engine;
 
   /**
@@ -1295,6 +1296,47 @@ public final class BTDownload implements BittorrentDownload {
       th.unsetFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD);
     }
     invalidateStatusCache();
+  }
+
+  /**
+   * Turns sequential download on or off because the user, or an agent acting for them, asked for
+   * it. The choice is saved with the torrent and {@link #applySequentialDefault} keeps to it from
+   * then on, also after a restart. Does nothing when the handle is invalid. Calls libtorrent: not
+   * on the UI thread.
+   *
+   * @param sequential {@code true} to download pieces in order
+   */
+  public void chooseSequentialDownload(boolean sequential) {
+    if (!th.isValid()) {
+      return;
+    }
+    synchronized (extra) {
+      extra.put(SEQUENTIAL_CHOICE_EXTRA_KEY, Boolean.toString(sequential));
+      setSequentialDownload(sequential);
+    }
+    doResumeData(true);
+  }
+
+  /**
+   * Turns sequential download on or off as the app sees fit, unless {@link
+   * #chooseSequentialDownload} was used on this torrent: then that choice is applied instead. Calls
+   * libtorrent only when something changes: not on the UI thread. Does nothing while the torrent's
+   * status isn't known, as just after a change, so call it again with each refresh.
+   *
+   * @param sequential what the app would do when nobody chose
+   */
+  public void applySequentialDefault(boolean sequential) {
+    // Together with the choice, or a default decided just before it could undo it.
+    synchronized (extra) {
+      if (getCachedStatus() == null) {
+        return;
+      }
+      String choice = extra.get(SEQUENTIAL_CHOICE_EXTRA_KEY);
+      boolean wanted = choice != null ? Boolean.parseBoolean(choice) : sequential;
+      if (isSequentialDownload() != wanted) {
+        setSequentialDownload(wanted);
+      }
+    }
   }
 
   /**

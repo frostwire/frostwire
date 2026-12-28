@@ -72,11 +72,19 @@ public final class TestTransfers {
 
   /** A torrent of {@code sizes.length} files, file{i}.bin, created in {@code dir}. */
   public static TorrentInfo torrent(Path dir, String name, int... sizes) throws IOException {
+    return torrentOf(dir, name, "bin", sizes);
+  }
+
+  /** The same with files named file{i}.{extension}. */
+  public static TorrentInfo torrentOf(Path dir, String name, String extension, int... sizes)
+      throws IOException {
     Path root = Files.createDirectories(dir.resolve(name));
     create_file_entry_vector files = new create_file_entry_vector();
     for (int i = 0; i < sizes.length; i++) {
-      Files.write(root.resolve("file" + i + ".bin"), new byte[sizes[i]]);
-      files.add(new create_file_entry(name + "/file" + i + ".bin", sizes[i], new file_flags_t()));
+      Files.write(root.resolve("file" + i + "." + extension), new byte[sizes[i]]);
+      files.add(
+          new create_file_entry(
+              name + "/file" + i + "." + extension, sizes[i], new file_flags_t()));
     }
     // v1 only, so no pad files: sizes and file counts are the ones given.
     create_torrent creator = new create_torrent(files, 16384, create_torrent.v1_only);

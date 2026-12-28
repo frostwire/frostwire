@@ -149,8 +149,7 @@ public final class TransferActionsRenderer extends FWAbstractJPanelTableCellRend
 
   /**
    * Decides off the EDT whether {@code download} can be previewed: canPreview() checks the file on
-   * disk and may toggle sequential download through libtorrent. {@code dl} is captured first
-   * because this renderer instance is shared by every row.
+   * disk. {@code download} is captured first because this renderer instance is shared by every row.
    */
   static void play(BTDownload download, Executor background, Consumer<File> launcher) {
     if (download == null) {

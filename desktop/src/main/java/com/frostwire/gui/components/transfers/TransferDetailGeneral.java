@@ -557,7 +557,7 @@ public final class TransferDetailGeneral extends JPanel
       return;
     }
     boolean sequential = sequentialDownloadCheckbox.isSelected();
-    BackgroundQueuedExecutorService.schedule(() -> target.setSequentialDownload(sequential));
+    BackgroundQueuedExecutorService.schedule(() -> target.chooseSequentialDownload(sequential));
   }
 
   /**
