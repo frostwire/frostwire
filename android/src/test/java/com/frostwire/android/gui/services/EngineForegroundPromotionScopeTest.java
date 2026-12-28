@@ -65,10 +65,9 @@ public class EngineForegroundPromotionScopeTest {
   }
 
   @Test
-  public void dataSyncTimeoutAlwaysStopsTheService() throws Exception {
-    // Android 15+: after 6 hours a dataSync foreground service gets onTimeout() and must stop
-    // within seconds, or the process dies with "A foreground service of type dataSync did not
-    // stop within its timeout".
+  public void aTimeoutAlwaysStopsTheService() throws Exception {
+    // Not expected for the type this service uses since Android 14 (specialUse). If a system calls
+    // it anyway, the service must stop within seconds or the process dies.
     String source =
         readProjectFile(
             "src/main/java/com/frostwire/android/gui/services/EngineForegroundService.java");

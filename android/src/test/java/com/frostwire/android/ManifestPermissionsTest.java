@@ -39,7 +39,8 @@ public final class ManifestPermissionsTest {
     USED_FOR.put(android + "READ_EXTERNAL_STORAGE", "library, up to Android 12");
     USED_FOR.put(android + "WRITE_EXTERNAL_STORAGE", "saving downloads, up to Android 10");
     USED_FOR.put(android + "FOREGROUND_SERVICE", "both services below");
-    USED_FOR.put(android + "FOREGROUND_SERVICE_DATA_SYNC", "EngineForegroundService");
+    USED_FOR.put(android + "FOREGROUND_SERVICE_DATA_SYNC", "EngineForegroundService, declared");
+    USED_FOR.put(android + "FOREGROUND_SERVICE_SPECIAL_USE", "EngineForegroundService, Android 14");
     USED_FOR.put(android + "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "MusicPlaybackService");
     USED_FOR.put(android + "WAKE_LOCK", "MusicPlaybackService: ExoPlayer's wake mode");
     USED_FOR.put(android + "RECEIVE_BOOT_COMPLETED", "the receiver of BOOT_COMPLETED");
@@ -65,6 +66,27 @@ public final class ManifestPermissionsTest {
         "say above what a new permission is for, and drop one nothing uses",
         USED_FOR.keySet(),
         requested);
+  }
+
+  /**
+   * Android refuses to run the service as a type the manifest doesn't declare, and then no transfer
+   * runs (frostwire/frostwire#1702). Robolectric doesn't check it.
+   */
+  @Test
+  public void theEngineServiceDeclaresTheTypesItRunsAs() throws Exception {
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setNamespaceAware(true);
+    String android = "http://schemas.android.com/apk/res/android";
+    NodeList services =
+        factory.newDocumentBuilder().parse(manifest()).getElementsByTagName("service");
+    String types = null;
+    for (int i = 0; i < services.getLength(); i++) {
+      Element service = (Element) services.item(i);
+      if (service.getAttributeNS(android, "name").endsWith(".EngineForegroundService")) {
+        types = service.getAttributeNS(android, "foregroundServiceType");
+      }
+    }
+    assertEquals("dataSync before Android 14, specialUse since", "dataSync|specialUse", types);
   }
 
   private static File manifest() {

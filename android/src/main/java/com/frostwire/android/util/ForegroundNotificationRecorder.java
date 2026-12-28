@@ -38,9 +38,6 @@ public final class ForegroundNotificationRecorder {
   /** The player's notification, which Media3 gives to {@code startForeground()}. */
   public static final String MUSIC_PLAYER = "foreground_music_player";
 
-  /** What the engine service's own time limit had done when Android's limit was reached (#1702). */
-  public static final String TIME_LIMIT = "foreground_time_limit";
-
   /** Where the keys go: Crashlytics in the app, a recorder in tests. */
   @VisibleForTesting
   public static BiConsumer<String, String> sink =
@@ -59,20 +56,6 @@ public final class ForegroundNotificationRecorder {
       sink.accept(key, describe(service, notification));
     } catch (Throwable t) {
       LOG.warn("record: could not record the notification of " + key, t);
-    }
-  }
-
-  /**
-   * Records {@code value}, which must say nothing about what the user plays or downloads. Never
-   * throws.
-   *
-   * @param key {@link #TIME_LIMIT}
-   */
-  public static void record(String key, String value) {
-    try {
-      sink.accept(key, value);
-    } catch (Throwable t) {
-      LOG.warn("record: could not record " + key, t);
     }
   }
 

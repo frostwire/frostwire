@@ -31,6 +31,7 @@ import android.os.Build;
 import android.os.IBinder;
 import android.widget.RemoteViews;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
@@ -189,7 +190,6 @@ public class EngineForegroundService extends Service implements IEngineService {
 
     // Initialize state
     updateState(STATE_UNSTARTED);
-    BackgroundTimeLimit.onServiceCreated();
 
     // Initialize helpers
 
@@ -275,20 +275,16 @@ public class EngineForegroundService extends Service implements IEngineService {
   }
 
   /**
-   * Android 15+ lets a dataSync foreground service run 6 hours in a 24 hour window (the user
-   * bringing the app to the foreground resets it). When the time is up the system calls this on the
-   * main thread and the service must stop within a few seconds, or the process is killed with a
-   * RemoteServiceException ("A foreground service of type dataSync did not stop within its
-   * timeout", frostwire/frostwire#1676).
+   * Android calls this on the main thread when a foreground service reaches the time limit of its
+   * type, and kills the app if the service isn't gone a few seconds later. The type this service
+   * uses on Android 14+ has no limit (see {@link #foregroundType()}), so it isn't expected; it
+   * stays in case a system or a phone maker adds one (frostwire/frostwire#1676).
    *
    * <p>So nothing here may wait: the service leaves the foreground and stops first. The engine
    * pause (transfers are paused as for a lost connection, so they resume when the user returns to
    * the app) is queued on the downloader thread by {@link #stopServices(boolean)}, and the engine's
    * own flags, which keep the service from being started again, are set from a background thread,
    * because {@link Engine#stopServices(boolean)} waits for the engine's lock.
-   *
-   * <p>This is the last resort: some phones call it too late to matter (#1702), so {@link
-   * BackgroundTimeLimit} normally stops the service before the limit.
    */
   @Override
   public void onTimeout(int startId, int fgsType) {
@@ -309,7 +305,6 @@ public class EngineForegroundService extends Service implements IEngineService {
     }
     // Whatever happened above: stopping is what the system waits for.
     stopSelf();
-    BackgroundTimeLimit.onSystemTimeout();
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.MISC,
         () -> {
@@ -351,14 +346,22 @@ public class EngineForegroundService extends Service implements IEngineService {
     }
   }
 
+  /**
+   * specialUse where it exists: Android 15+ stops a dataSync service after 6 hours in the
+   * background and kills the app if it isn't gone seconds later (frostwire/frostwire#1702).
+   */
+  @RequiresApi(Build.VERSION_CODES.Q)
+  private static int foregroundType() {
+    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        : ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
+  }
+
   private void showPersistentNotification(Notification notification) {
     ForegroundNotificationRecorder.record(
         ForegroundNotificationRecorder.ENGINE, this, notification);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      startForeground(
-          Constants.NOTIFICATION_FROSTWIRE_STATUS,
-          notification,
-          ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+      startForeground(Constants.NOTIFICATION_FROSTWIRE_STATUS, notification, foregroundType());
     } else {
       startForeground(Constants.NOTIFICATION_FROSTWIRE_STATUS, notification);
     }

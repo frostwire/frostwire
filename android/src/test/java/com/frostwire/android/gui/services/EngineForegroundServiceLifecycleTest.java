@@ -29,12 +29,10 @@ import com.frostwire.android.core.ConfigurationRepository;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.search.AndroidRelayStack;
-import com.frostwire.android.util.ForegroundNotificationRecorder;
 import com.frostwire.android.util.SystemUtils;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiConsumer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -225,23 +223,6 @@ public class EngineForegroundServiceLifecycleTest {
     assertEquals("the engine pause and the engine flags", 2, engineWork.size() - queuedBefore);
     engineWork.get(engineWork.size() - 1).run();
     verify(engine).stopServices(true);
-  }
-
-  @Test
-  public void aTimeoutTellsTheCrashReportWhatOurOwnLimitHadDone() {
-    List<String> keys = new ArrayList<>();
-    BiConsumer<String, String> before = ForegroundNotificationRecorder.sink;
-    ForegroundNotificationRecorder.sink =
-        (key, value) -> {
-          assertTrue("stopping comes first", Shadows.shadowOf(service).isStoppedBySelf());
-          keys.add(key);
-        };
-    try {
-      service.onTimeout(1, 1);
-    } finally {
-      ForegroundNotificationRecorder.sink = before;
-    }
-    assertEquals(List.of(ForegroundNotificationRecorder.TIME_LIMIT), keys);
   }
 
   @Test

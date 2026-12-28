@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 import android.app.Application;
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.transfers.TransferManager;
@@ -99,6 +100,29 @@ public class EngineForegroundServiceModernAndroidTest {
         Service.START_STICKY,
         service.onStartCommand(new Intent(service, EngineForegroundService.class), 0, 2));
     assertFalse(Shadows.shadowOf(service).isForegroundStopped());
+  }
+
+  /**
+   * Android 15+ kills an app whose dataSync service stays 6 hours in the background; phones that
+   * announce it too late leave no time to stop (frostwire/frostwire#1702). specialUse has no limit.
+   */
+  @Test
+  @Config(sdk = {34, 35})
+  public void theServiceRunsAsATypeWithoutATimeLimit() {
+    assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, promotedType());
+  }
+
+  /** The type is new in Android 14; there was no time limit before 15. */
+  @Test
+  @Config(sdk = 33)
+  public void beforeAndroid14TheServiceKeepsTheTypeThatExists() {
+    assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, promotedType());
+  }
+
+  private int promotedType() {
+    system.when(() -> SystemUtils.isAppInForeground(any())).thenReturn(true);
+    service.onStartCommand(new Intent(service, EngineForegroundService.class), 0, 1);
+    return service.getForegroundServiceType();
   }
 
   /** A rejected notification crashes the app without naming it (frostwire/frostwire#1392). */
