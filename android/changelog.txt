@@ -17,6 +17,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Music player: the page of an album without a cover no longer keeps looking for one over and over while it is open, which used battery (#1754)
   - fix:A screen that is closed while one of its pictures is still loading no longer stays in memory until the app restarts (#1754)
   - fix:Search results without a picture no longer show the one of another result now and then while scrolling (#1754)
+  - update:The built-in I2P router: the part that connects torrents to it is now I2P 2.14.1, like the router itself. It was still 2.7.0. The addresses of other people on I2P are now looked up through your torrents' own private tunnels
   - fix:Settings > Search no longer shows switches for BTDigg and TorrentDownloads, two search engines it no longer uses. They did nothing
 
 FrostWire 3.3.2 build 784 DEC/26/2026
