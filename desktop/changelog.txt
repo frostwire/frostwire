@@ -4,6 +4,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:If FrostWire crashes or the disk is full while it saves a transfer's progress, the last saved progress and folder are kept instead of being lost
    - fix:Finishing a search in Lite mode no longer causes an error if a selected result disappears during sorting (#1755)
    - fix:Videos and music from video links download many times faster from the largest video website, which slowed FrostWire down to about the speed the video plays at
+   - fix:search: Nyaa shows all of its results. Most were missing: only those with comments appeared. Copy Hash gives their complete hash, and downloads use the trackers the site lists
    - fix:FrostWire no longer keeps the processor busy when the search for other FrostWire computers on your local network loses its connection, and finds them again afterwards
    - fix:Searching your shared torrents by file name is much faster when many files match, also when it answers other people's searches, and puts the torrents with the best matching file first (#1751)
    - fix:Options shows the DHT state and transfer limits you just chose, also when you change them while FrostWire is still starting. They could show the old values until the next restart
