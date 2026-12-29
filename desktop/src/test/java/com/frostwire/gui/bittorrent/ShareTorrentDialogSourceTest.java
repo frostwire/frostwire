@@ -11,10 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
-/** The Share dialog must target X (x.com), not the retired Twitter branding, and use an X icon. */
-class ShareTorrentDialogXBrandingTest {
+/**
+ * Rules for the Share dialog, checked in its source because headless tests can't build the window:
+ * it targets X (x.com), not the retired Twitter branding, and it makes no request of its own.
+ */
+class ShareTorrentDialogSourceTest {
 
   @Test
   void shareDialogTargetsXNotTwitter() throws Exception {
@@ -23,6 +27,15 @@ class ShareTorrentDialogXBrandingTest {
     assertFalse(source.contains("Twitter it"), "the Share dialog must not say 'Twitter it'");
     assertFalse(source.contains("twitter.com"), "the Share dialog must not link to twitter.com");
     assertTrue(source.contains("x.com/intent/post"), "sharing must open the X intent endpoint");
+  }
+
+  /** Link shorteners were told the name of each shared torrent and the address of its owner. */
+  @Test
+  void openingTheDialogSendsNothing() throws Exception {
+    String source =
+        readSource("desktop/src/main/java/com/frostwire/gui/bittorrent/ShareTorrentDialog.java");
+    assertFalse(source.contains("HttpClient"), "the Share dialog must not make requests");
+    assertFalse(source.toLowerCase(Locale.ROOT).contains("shorten"), "no link shorteners");
   }
 
   @Test

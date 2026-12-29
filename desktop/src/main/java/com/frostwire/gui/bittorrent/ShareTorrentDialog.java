@@ -21,12 +21,7 @@ package com.frostwire.gui.bittorrent;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.gui.theme.PlatformFonts;
 import com.frostwire.jlibtorrent.TorrentInfo;
-import com.frostwire.util.HttpClientFactory;
-import com.frostwire.util.JsonUtils;
 import com.frostwire.util.UrlUtils;
-import com.frostwire.util.UserAgentGenerator;
-import com.frostwire.util.http.HttpClient;
-import com.frostwire.util.http.HttpClient.HttpClientListenerAdapter;
 import com.limegroup.gnutella.gui.ButtonRow;
 import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
@@ -36,10 +31,7 @@ import com.limegroup.gnutella.gui.ResourceManager;
 import com.limegroup.gnutella.gui.actions.LimeAction;
 import java.awt.*;
 import java.awt.event.*;
-import java.util.Arrays;
-import java.util.LinkedList;
 import java.util.List;
-import java.util.Random;
 import javax.swing.*;
 import javax.swing.border.BevelBorder;
 import javax.swing.border.Border;
@@ -65,8 +57,7 @@ public class ShareTorrentDialog extends JDialog {
   private JEditorPane textArea;
   private Action[] actions;
   private JLabel feedbackLabel;
-  private List<URLShortenerHttpClientListener> shortenerListeners;
-  private String link;
+  private final String link;
   private String torrent_name;
 
   /**
@@ -87,37 +78,9 @@ public class ShareTorrentDialog extends JDialog {
   public ShareTorrentDialog(JFrame frame, TorrentInfo torrent) {
     super(frame);
     this.torrent = torrent;
+    this.link = TorrentUtil.getShareLink(torrent, BTEngine.getInstance().magnetPeers());
     setupUI();
     setLocationRelativeTo(frame);
-  }
-
-  private void initURLShortenerListeners() {
-    final URLShortenerHttpClientListener tinyurlShortenerListener =
-        new URLShortenerHttpClientListener("http://tinyurl.com/api-create.php?url=" + getLink());
-    // this one is different because google got fancy with POST and Json.
-    final URLShortenerHttpClientListener googShortenerListener =
-        new GoogleURLShortenerListener(
-            "https://www.googleapis.com/urlshortener/v1/url?key=AIzaSyDw6xPSKYZyOIv7rq2A0R9fDvzsrpI25I0");
-    // we'll use one at random to not exhaust the monthly quotas.
-    shortenerListeners =
-        new LinkedList<>(Arrays.asList(googShortenerListener, tinyurlShortenerListener));
-  }
-
-  private void updateTextArea() {
-    GUIMediator.safeInvokeLater(
-        () -> {
-          textArea.setText(
-              I18n.tr("Download")
-                  + " \""
-                  + torrent_name.replace("_", " ")
-                  + "\" "
-                  + I18n.tr("at")
-                  + " "
-                  + getLink().trim()
-                  + " "
-                  + I18n.tr("via FrostWire"));
-          textArea.selectAll();
-        });
   }
 
   private void setupUI() {
@@ -151,7 +114,17 @@ public class ShareTorrentDialog extends JDialog {
     c.insets = new Insets(1, 10, 1, 10);
     textArea = new JEditorPane();
     textArea.setEditable(false);
-    updateTextArea();
+    textArea.setText(
+        I18n.tr("Download")
+            + " \""
+            + torrent_name.replace("_", " ")
+            + "\" "
+            + I18n.tr("at")
+            + " "
+            + link
+            + " "
+            + I18n.tr("via FrostWire"));
+    textArea.selectAll();
     // Defer font loading to avoid EDT violation
     SwingUtilities.invokeLater(() -> textArea.setFont(PlatformFonts.dialog(Font.PLAIN, 14)));
     textArea.setMargin(new Insets(10, 10, 10, 10));
@@ -178,11 +151,6 @@ public class ShareTorrentDialog extends JDialog {
           }
         });
     container.add(textArea, c);
-    if (getLink().startsWith("http")) { // link shorteners take web links, not magnets
-      initURLShortenerListeners();
-      performAsyncURLShortening(
-          shortenerListeners.get(new Random().nextInt(shortenerListeners.size() - 1)));
-    }
     // BUTTON ROW
     initActions();
     c = new GridBagConstraints();
@@ -276,19 +244,6 @@ public class ShareTorrentDialog extends JDialog {
     torrent_name = torrent.name();
   }
 
-  private String getLink() {
-    if (link == null) {
-      link = TorrentUtil.getShareLink(torrent, BTEngine.getInstance().magnetPeers());
-    }
-    return link;
-  }
-
-  private void performAsyncURLShortening(final URLShortenerHttpClientListener listener) {
-    final HttpClient browser = HttpClientFactory.getInstance(HttpClientFactory.HttpContext.MISC);
-    browser.setListener(listener);
-    GUIMediator.instance().uiThreadPool().execute(listener.getHttpRequestRunnable(browser));
-  }
-
   private void initActions() {
     actions = new Action[4];
     actions[0] = new PostToXAction();
@@ -335,74 +290,6 @@ public class ShareTorrentDialog extends JDialog {
     feedbackLabel.setLocation((int) (x - getLocationOnScreen().getX()), startY);
     feedbackLabel.setVisible(true);
     feedbackLabel.setText(title);
-  }
-
-  private class URLShortenerHttpClientListener extends HttpClientListenerAdapter {
-    private final String shortenerUri;
-
-    URLShortenerHttpClientListener(String uri) {
-      shortenerUri = uri;
-    }
-
-    @Override
-    public void onError(HttpClient client, Throwable e) {
-      if (shortenerListeners.size() > 1) {
-        shortenerListeners.remove(0);
-        performAsyncURLShortening(shortenerListeners.get(0));
-        System.out.println(">>> URLShortenerHttpClientListener ERROR >>>");
-        e.printStackTrace();
-        System.out.println();
-        System.out.println("Try shortening with URL: [" + shortenerUri + "]");
-        System.out.println(">>> URLShortenerHttpClientListener ERROR >>>");
-      }
-    }
-
-    String getShortenerURL() {
-      return shortenerUri;
-    }
-
-    Runnable getHttpRequestRunnable(final HttpClient browser) {
-      return () -> {
-        try {
-          System.out.println("Shortening with " + getShortenerURL());
-          link = browser.get(getShortenerURL(), 2000);
-          updateTextArea(); // happens safely on UI thread.
-        } catch (Throwable ignored) {
-        }
-      };
-    }
-  }
-
-  private class GoogleURLShortenerResponse {
-    String id;
-  }
-
-  private class GoogleURLShortenerListener extends URLShortenerHttpClientListener {
-    GoogleURLShortenerListener(String uri) {
-      super(uri);
-    }
-
-    @Override
-    protected Runnable getHttpRequestRunnable(final HttpClient browser) {
-      return () -> {
-        try {
-          final String jsonRequest = "{\"longUrl\": \"" + getLink() + "\"}";
-          final String jsonResponse =
-              browser.post(
-                  getShortenerURL(),
-                  2000,
-                  UserAgentGenerator.getUserAgent(),
-                  jsonRequest,
-                  "application/json",
-                  false);
-          GoogleURLShortenerResponse response =
-              JsonUtils.toObject(jsonResponse, GoogleURLShortenerResponse.class);
-          link = response.id;
-          updateTextArea(); // happens safely on UI thread.
-        } catch (Throwable ignored) {
-        }
-      };
-    }
   }
 
   private class PostToXAction extends AbstractAction {

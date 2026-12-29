@@ -564,7 +564,7 @@
 0.00 org.limewire.util.CommonUtilsTest
 0.00 com.frostwire.gui.bittorrent.MetadataLoaderTest
 0.00 com.frostwire.gui.bittorrent.OpenTorrentFileOffEdtTest
-0.00 com.frostwire.gui.bittorrent.ShareTorrentDialogXBrandingTest
+0.00 com.frostwire.gui.bittorrent.ShareTorrentDialogSourceTest
 0.00 com.frostwire.gui.components.transfers.RefreshCadenceTest
 0.00 com.frostwire.gui.library.LibraryActionsHolderTest
 0.00 com.frostwire.gui.library.OnDemandViewTest

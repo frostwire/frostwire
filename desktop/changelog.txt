@@ -13,6 +13,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:A torrent that could not be saved because the disk is full says so. It was shown as downloading or paused, without a reason. Free some space, then resume it, or pause and resume it. When the disk filled up at the very end, the torrent was even shown as finished; now what is missing is downloaded
    - fix:"Send to friend" works for torrents of the "v2 Only" type: the window with the link never opened. Copy Magnet in that window now includes the name and the trackers, as it does in the list of transfers
    - fix:A web or video download whose last bytes don't fit on the disk is reported as failed. The damaged file was shown as finished
+   - fix:Opening the window to share a torrent no longer sends its link to Google's link shortener. That link has the torrent's name, and your IP address when FrostWire knows it. The link is not shortened any more
    - fix:Selecting a song whose cover picture is cut short no longer keeps a processor busy until you close FrostWire. After it, the Library showed no covers of other songs either
    - fix:"Extract audio" no longer replaces an audio file with the same name that you already had
    - fix:The files of a promoted album or video no longer replace files with the same names in your save folder when they are unpacked
