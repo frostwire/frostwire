@@ -42,7 +42,7 @@ fw --json files "$ID"
 fw --json watch "$ID" --until-complete --timeout 120
 ```
 
-Choose a torrent from `data.results` and use its `magnet`. Keep the returned `data.transfer.id`. `watch --until-complete` also ends, with exit status 0, when the transfer's state is `error` or it is removed: check `data.reason` for `complete`. A full disk is not reported as an error, so always give a timeout. After a timeout check transfers before retrying. For a video result use its URL with `fw video`. Use `fw get` for a direct HTTP(S) file. These web operations are separate from BitTorrent network selection.
+Choose a torrent from `data.results` and use its `magnet`. Keep the returned `data.transfer.id`. `watch --until-complete` also ends, with exit status 0, when the transfer's state is `error` or it is removed: check `data.reason` for `complete`. When the state is `error`, read `transfer.error`: if the disk is full, free some space and use `fw resume`. After a timeout check transfers before retrying. For a video result use its URL with `fw video`. Use `fw get` for a direct HTTP(S) file. These web operations are separate from BitTorrent network selection.
 
 By default payloads go to `~/Downloads/FrostWire` and torrent metadata to `~/Downloads/Torrents`. Use `--dir` to override the payload destination. Inspect file paths before changing priorities. Get explicit authorization before deleting data, changing global settings or sharing files publicly.
 
@@ -187,7 +187,7 @@ fw pause-all
 
 ### `fw resume-all`
 
-Resume every paused transfer (I2P only ones wait while I2P is off)
+Resume every paused or failed transfer (I2P only ones wait while I2P is off)
 
 ```text
 fw resume-all

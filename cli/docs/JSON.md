@@ -122,10 +122,13 @@ and `progress` is 1. `download --wait` succeeds in all three cases, and so does
 When the state becomes `error`, `download --wait` ends with the error `engine`, and
 `watch --until-complete` prints the event, whose `transfer.error` says why, and ends with `ok: true`
 and the `reason` `error`. The other reasons are `complete`, `removed` and `timeout`, all with exit
-status 0: check `data.reason`. Without `--until-complete`, `watch` goes on after an error. A full or
-read-only disk is not an `error`: the transfer stays `downloading` and writing is tried again later,
-so give both commands a `--timeout`. A `watch` event of a stop is a `state` event to `paused` whose
-`transfer.stop_reason` says why.
+status 0: check `data.reason`. Without `--until-complete`, `watch` goes on after an error.
+
+A transfer whose files can't be written, for example because the disk is full, is an `error` too.
+`resume`, `resume-all` and a restart of the engine try again at once. For a full or read-only disk
+the engine also does by itself about every ten minutes: the state is then `downloading` until
+writing fails again. A `watch` event
+of a stop is a `state` event to `paused` whose `transfer.stop_reason` says why.
 
 The settings `seed_ratio_limit` (a number, 0 for none), `seed_time_limit` (seconds, 0 for none)
 and `seeding` (boolean) give the defaults.

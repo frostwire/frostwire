@@ -633,6 +633,17 @@ fn clamp_u32(v: i32) -> u32 {
     u32::try_from(v).unwrap_or(0)
 }
 
+/// The error of a transfer that [`stopped_writing`], until libtorrent's alert says more.
+const NOT_WRITTEN: &str = "its files can't be written";
+
+/// Whether libtorrent gave up writing a download, for example because the disk is full. It sets
+/// no error then: it only turns on upload mode, and tries again after about ten minutes. Nothing
+/// here turns that mode on.
+fn stopped_writing(state: crate::transfer::TransferState, flags: TorrentFlags) -> bool {
+    state == crate::transfer::TransferState::Downloading
+        && flags.contains(TorrentFlags::UPLOAD_MODE)
+}
+
 /// Builds a [`Transfer`] from a torrent handle.
 ///
 /// # Errors
@@ -652,12 +663,17 @@ pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
     let total = clamp_u64(s.total_wanted);
     let done = clamp_u64(s.total_wanted_done);
     let rate = u64::from(clamp_u32(s.download_payload_rate));
-    let state = derive_state(
+    let mut state = derive_state(
         s.state,
         s.flags.contains(TorrentFlags::PAUSED),
         s.flags.contains(TorrentFlags::AUTO_MANAGED),
         &s.error,
     );
+    let mut error = (!s.error.is_empty()).then(|| s.error.clone());
+    if stopped_writing(state, s.flags) {
+        state = crate::transfer::TransferState::Error;
+        error = Some(NOT_WRITTEN.into());
+    }
     Ok(Transfer {
         id,
         name,
@@ -676,7 +692,7 @@ pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
         },
         save_path: s.save_path.clone(),
         magnet,
-        error: (!s.error.is_empty()).then(|| s.error.clone()),
+        error,
         network: crate::network::NetworkMode::of(rlibtorrent::PeerNetworks::from_flags(s.flags)),
         download_limit: handle
             .download_limit()
@@ -729,6 +745,69 @@ impl AlertListener for FlushWatch {
 
     fn types(&self) -> Option<Vec<i32>> {
         Some(vec![CACHE_FLUSHED_ALERT])
+    }
+}
+
+/// libtorrent's `file_error_alert` type id.
+const FILE_ERROR_ALERT: i32 = 43;
+
+/// How long [`FileErrors::wait`] waits for the alert that says why a write failed.
+const FILE_ERROR_WAIT: Duration = Duration::from_millis(300);
+
+/// Why a file of each transfer could not be read or written, by id. The first reason stays until
+/// the transfer runs again: later ones, like failing to read a piece that was not written, are
+/// its consequence.
+#[derive(Default)]
+struct FileErrors {
+    first: Mutex<std::collections::HashMap<String, String>>,
+    changed: Condvar,
+}
+
+impl FileErrors {
+    fn lock(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, String>> {
+        self.first
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn add(&self, id: String, error: String) {
+        self.lock().entry(id).or_insert(error);
+        self.changed.notify_all();
+    }
+
+    /// The first reason, waiting for it up to `limit`: libtorrent's status can show a failed
+    /// write a moment before its alert arrives here.
+    fn wait(&self, id: &str, limit: Duration) -> Option<String> {
+        self.changed
+            .wait_timeout_while(self.lock(), limit, |m| !m.contains_key(id))
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .0
+            .get(id)
+            .cloned()
+    }
+
+    /// Forgets the reasons of transfers that are not `stopped` (any more), as after libtorrent
+    /// tried again by itself. New alerts wait meanwhile, so none is lost.
+    fn keep(&self, stopped: impl Fn(&str) -> bool) {
+        self.lock().retain(|id, _| stopped(id));
+    }
+
+    fn forget(&self, id: &str) {
+        self.lock().remove(id);
+    }
+}
+
+impl AlertListener for FileErrors {
+    fn alert(&self, alert: &Alert) {
+        if let AlertKind::FileError { filename, error } = &alert.kind
+            && let Some(id) = alert.torrent.as_ref().and_then(|h| h.info_hash().ok())
+        {
+            self.add(id.to_hex(), format!("{error}: {filename}"));
+        }
+    }
+
+    fn types(&self) -> Option<Vec<i32>> {
+        Some(vec![FILE_ERROR_ALERT])
     }
 }
 
@@ -1192,6 +1271,7 @@ pub struct Engine {
     records: Arc<Records>,
     moves: Arc<MoveWatch>,
     peer_answers: Arc<PeerWatch>,
+    file_errors: Arc<FileErrors>,
     router: Builtin,
     /// The built-in router's SAM address as libtorrent knows it. Held while that changes.
     router_sam: Mutex<Option<SocketAddr>>,
@@ -1234,6 +1314,8 @@ impl Engine {
         manager.add_listener(Arc::new(ListenWatch));
         let peer_answers = Arc::new(PeerWatch::default());
         manager.add_listener(peer_answers.clone());
+        let file_errors = Arc::new(FileErrors::default());
+        manager.add_listener(file_errors.clone());
         let settings = Arc::new(Mutex::new(s));
         let vpn_blocked = Arc::new(AtomicBool::new(false));
         let seeds = Arc::new(sharing::Seeds::new(
@@ -1246,6 +1328,7 @@ impl Engine {
         let engine = Engine {
             seeds,
             peer_answers,
+            file_errors,
             snapshots,
             records,
             moves,
@@ -1319,6 +1402,9 @@ impl Engine {
         } else {
             (p.flags() | TorrentFlags::AUTO_MANAGED) & !TorrentFlags::PAUSED
         };
+        // Saved after a failed write: try again now.
+        let flags = flags & !TorrentFlags::UPLOAD_MODE;
+        self.file_errors.forget(id);
         p.set_flags(if record.sequential {
             flags | TorrentFlags::SEQUENTIAL_DOWNLOAD
         } else {
@@ -1579,7 +1665,24 @@ impl Engine {
             t.magnet = magnet_without(&t.magnet);
         }
         self.seeds.describe(h, &mut t);
+        if t.state == crate::transfer::TransferState::Error {
+            let limit = if t.error.as_deref() == Some(NOT_WRITTEN) {
+                FILE_ERROR_WAIT
+            } else {
+                Duration::ZERO
+            };
+            t.error = self.file_errors.wait(&t.id, limit).or(t.error);
+        }
         Ok(t)
+    }
+
+    /// Lets libtorrent run a transfer, writing again if a failed write had stopped that.
+    fn run(&self, h: &TorrentHandle, id: &str) -> Result<()> {
+        self.file_errors.forget(id);
+        h.unset_flags(TorrentFlags::UPLOAD_MODE)?;
+        h.set_flags(TorrentFlags::AUTO_MANAGED)?;
+        h.resume()?;
+        Ok(())
     }
 
     /// Applies seeding changes to a transfer that exists, starting it again when the new limits
@@ -1614,9 +1717,7 @@ impl Engine {
             r.paused = false;
             r.stop_reason = None;
         });
-        h.set_flags(TorrentFlags::AUTO_MANAGED)?;
-        h.resume()?;
-        Ok(())
+        self.run(h, id)
     }
 
     /// Sets a transfer's own seeding limits; see [`SeedOptions`]. Kept across restarts.
@@ -1633,9 +1734,17 @@ impl Engine {
     /// Counts what every transfer uploaded and seeded up to `now`, and stops those that reached
     /// a limit. The engine calls it once a second; a test may give it its own clock.
     pub fn seed_tick(&self, now: Instant) {
-        for h in self.handles().unwrap_or_default() {
-            self.seeds.check(&h, Some(now));
+        let handles = self.handles().unwrap_or_default();
+        for h in &handles {
+            self.seeds.check(h, Some(now));
         }
+        self.file_errors.keep(|id| {
+            handles
+                .iter()
+                .find(|h| h.info_hash().is_ok_and(|i| i.to_hex() == id))
+                .and_then(|h| h.status().ok())
+                .is_some_and(|s| !s.error.is_empty() || s.flags.contains(TorrentFlags::UPLOAD_MODE))
+        });
     }
 
     fn handles(&self) -> Result<Vec<TorrentHandle>> {
@@ -1993,8 +2102,7 @@ impl Engine {
                 r.stop_reason = None;
                 r.seed_waived |= waive;
             });
-            h.set_flags(TorrentFlags::AUTO_MANAGED)?;
-            h.resume()?;
+            self.run(&h, &id)?;
         }
         self.view(&h)
     }
@@ -2020,6 +2128,7 @@ impl Engine {
         self.with(|m| self.snapshots.remove(m, &h, &t.id, flags))?;
         let _ = std::fs::remove_file(self.record_path(&t.id));
         self.seeds.forget(&t.id);
+        self.file_errors.forget(&t.id);
         let _ = std::fs::remove_file(self.torrent_path(&t.id));
         let torrent_deleted = if delete_torrent {
             source.filter(|p| delete_source_torrent(p, &t.id))
@@ -2226,8 +2335,8 @@ impl Engine {
         self.list()
     }
 
-    /// Resumes every paused transfer that may run: I2P only ones wait while I2P is off, and
-    /// those a seeding limit stopped stay stopped (resume one by id to seed it anyway).
+    /// Resumes every paused or failed transfer that may run: I2P only ones wait while I2P is
+    /// off, and those a seeding limit stopped stay stopped (resume one by id to seed it anyway).
     ///
     /// # Errors
     /// [`ErrorCode::VpnRequired`] while VPN-Drop protection holds BitTorrent back, and
@@ -2236,10 +2345,12 @@ impl Engine {
         self.vpn_guard()?;
         for h in self.handles()? {
             let Ok(t) = transfer_of(&h) else { continue };
-            if t.state != crate::transfer::TransferState::Paused
-                || self
-                    .read_record(&t.id)
-                    .is_some_and(|r| r.stop_reason.is_some())
+            if !matches!(
+                t.state,
+                crate::transfer::TransferState::Paused | crate::transfer::TransferState::Error
+            ) || self
+                .read_record(&t.id)
+                .is_some_and(|r| r.stop_reason.is_some())
             {
                 continue;
             }
@@ -2447,8 +2558,7 @@ impl Engine {
             } else if enabled && record.i2p_hold {
                 self.records.update(&t.id, |r| r.i2p_hold = false);
                 if !record.paused && self.snapshots.invalidate(&h).is_ok() {
-                    let _ = h.set_flags(TorrentFlags::AUTO_MANAGED);
-                    let _ = h.resume();
+                    let _ = self.run(&h, &t.id);
                 }
             }
         }
@@ -2526,5 +2636,30 @@ impl Engine {
             m.stop();
         }
         self.router.sync(Want::Off);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Duration, FileErrors};
+
+    #[test]
+    fn the_first_file_error_stays_until_its_transfer_runs_again() {
+        let errors = FileErrors::default();
+        errors.add("a".into(), "disk full: one.bin".into());
+        errors.add("a".into(), "no such file: one.bin".into());
+        errors.keep(|_| true);
+        assert_eq!(
+            errors.wait("a", Duration::ZERO).as_deref(),
+            Some("disk full: one.bin")
+        );
+        // libtorrent wrote again by itself, and something else failed later.
+        errors.keep(|_| false);
+        errors.add("a".into(), "permission denied: two.bin".into());
+        assert_eq!(
+            errors.wait("a", Duration::ZERO).as_deref(),
+            Some("permission denied: two.bin")
+        );
+        assert_eq!(errors.wait("b", Duration::ZERO), None);
     }
 }

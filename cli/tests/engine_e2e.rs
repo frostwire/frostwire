@@ -298,6 +298,93 @@ fn corrupt_and_foreign_snapshots_fall_back_to_the_original_torrent() {
     }
 }
 
+/// Allows or forbids writing to a file.
+fn set_writable(file: &std::path::Path, writable: bool) {
+    let mut p = std::fs::metadata(file).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    p.set_readonly(!writable);
+    std::fs::set_permissions(file, p).unwrap();
+}
+
+/// A download that stopped because a file can be read but not written, and that file; `None`
+/// for root, who writes anyway. libtorrent treats it like a full disk: it sets no error.
+fn unwritable_download(seed: &Seeder) -> Option<(TestHome, PathBuf)> {
+    let me = TestHome::new();
+    me.start();
+    let file = me.path().join("downloads/album/one.bin");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, vec![0; 600_000]).unwrap();
+    set_writable(&file, false);
+    if std::fs::OpenOptions::new().write(true).open(&file).is_ok() {
+        return None;
+    }
+    let (e, _) = me.err(&download_from(seed));
+    assert_eq!(e["code"], "engine", "{e}");
+    assert!(e["message"].as_str().unwrap().contains("one.bin"), "{e}");
+    let shown = me.ok(&["show", &seed.id]);
+    assert_eq!(shown["state"], "error", "{shown}");
+    assert!(
+        shown["error"].as_str().unwrap().contains("one.bin"),
+        "{shown}"
+    );
+    Some((me, file))
+}
+
+/// `fw download --wait` of the seed's torrent, well under libtorrent's own ten minute retry.
+fn download_from(seed: &Seeder) -> [&str; 7] {
+    let peer: &str = Box::leak(format!("127.0.0.1:{}", seed.port).into_boxed_str());
+    let torrent = seed.torrent.to_str().unwrap();
+    [
+        "download",
+        torrent,
+        "--peer",
+        peer,
+        "--wait",
+        "--timeout",
+        "60",
+    ]
+}
+
+#[test]
+fn a_transfer_that_cannot_be_written_is_an_error_until_it_is_resumed() {
+    let seed = seeder(600_000);
+    let Some((me, file)) = unwritable_download(&seed) else {
+        return;
+    };
+    assert_eq!(me.ok(&["pause", &seed.id])["state"], "paused");
+
+    set_writable(&file, true);
+    let resumed = me.ok(&["resume", &seed.id]);
+    assert_ne!(resumed["state"], "error", "{resumed}");
+    me.ok(&download_from(&seed));
+    same_files(seed.content.path(), &me.path().join("downloads"));
+}
+
+#[test]
+fn resuming_everything_tries_a_transfer_that_could_not_be_written_again() {
+    let seed = seeder(600_000);
+    let Some((me, file)) = unwritable_download(&seed) else {
+        return;
+    };
+    set_writable(&file, true);
+    me.ok(&["resume-all"]);
+    me.ok(&download_from(&seed));
+    same_files(seed.content.path(), &me.path().join("downloads"));
+}
+
+#[test]
+fn a_restart_tries_a_transfer_that_could_not_be_written_again() {
+    let seed = seeder(600_000);
+    let Some((me, file)) = unwritable_download(&seed) else {
+        return;
+    };
+    me.ok(&["stop"]);
+    set_writable(&file, true);
+    me.start();
+    me.ok(&download_from(&seed));
+    same_files(seed.content.path(), &me.path().join("downloads"));
+}
+
 #[test]
 fn a_torrent_file_downloads_from_a_local_seed_and_survives_a_restart() {
     let seed = seeder(600_000);

@@ -107,7 +107,7 @@ pub enum Request {
     ReloadIpFilter,
     /// Pauses every transfer (a list of [`crate::transfer::Transfer`]).
     PauseAll,
-    /// Resumes every paused transfer that may run (a list of [`crate::transfer::Transfer`]).
+    /// Resumes every paused or failed transfer that may run (a list of [`crate::transfer::Transfer`]).
     ResumeAll,
     /// Checks a transfer's files again ([`crate::transfer::Transfer`]).
     Recheck {

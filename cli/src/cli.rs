@@ -129,7 +129,7 @@ pub enum Command {
     /// Pause every transfer.
     #[command(name = "pause-all", after_help = "Example:\n  fw pause-all")]
     PauseAll,
-    /// Resume every paused transfer (I2P only ones wait while I2P is off).
+    /// Resume every paused or failed transfer (I2P only ones wait while I2P is off).
     #[command(name = "resume-all", after_help = "Example:\n  fw resume-all")]
     ResumeAll,
     /// Check a transfer's files against its pieces again (after they changed on disk).
