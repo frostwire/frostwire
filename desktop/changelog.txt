@@ -19,6 +19,7 @@ FrostWire 7.2.4 UNRELEASED
    - update:The installer is more than 70 MB smaller. FrostWire and the relay program inside it no longer carry the large libraries of other systems, or several they never use
    - fix:search: Nyaa shows all of its results. Most were missing: only those with comments appeared. Copy Hash gives their complete hash, and downloads use the trackers the site lists
    - fix:FrostWire no longer keeps the processor busy when the search for other FrostWire computers on your local network loses its connection, and finds them again afterwards
+   - fix:A shared torrent whose name changed is found by its new name, in your own searches and in other people's, and no longer by the old one. After you removed a torrent, its name could also bring up a different one
    - fix:Searching your shared torrents by file name is much faster when many files match, also when it answers other people's searches, and puts the torrents with the best matching file first (#1751)
    - fix:A new IceBridge relay set up with our scripts or example settings passes searches on as far as the server is made for: to 32 other computers instead of 8, so searches through it find more. ICEBRIDGE.md says how to update a relay you already run
    - fix:A broken or hostile website can no longer fill the memory of FrostWire with an endless or highly compressed reply to a search

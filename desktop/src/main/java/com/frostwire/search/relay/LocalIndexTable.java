@@ -155,9 +155,9 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
 
   /**
    * Triggers to keep shared_torrents_fts in sync with shared_torrents (external-content FTS5
-   * pattern).
+   * pattern). Each needs a call of its own: the driver runs only the first statement of a string.
    */
-  private static final String CREATE_TRIGGERS_SQL =
+  private static final String CREATE_INSERT_TRIGGER_SQL =
       "CREATE TRIGGER IF NOT EXISTS "
           + TABLE
           + "_ai AFTER INSERT ON "
@@ -166,8 +166,10 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
           + "INSERT INTO "
           + FTS
           + "(rowid, name, tags) VALUES (new.rowid, new.name, new.tags); "
-          + "END;"
-          + "CREATE TRIGGER IF NOT EXISTS "
+          + "END";
+
+  private static final String CREATE_DELETE_TRIGGER_SQL =
+      "CREATE TRIGGER IF NOT EXISTS "
           + TABLE
           + "_ad AFTER DELETE ON "
           + TABLE
@@ -177,12 +179,14 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
           + "("
           + FTS
           + ", rowid, name, tags) VALUES('delete', old.rowid, old.name, old.tags); "
-          + "END;"
-          + "CREATE TRIGGER IF NOT EXISTS "
+          + "END";
+
+  private static final String CREATE_UPDATE_TRIGGER_SQL =
+      "CREATE TRIGGER IF NOT EXISTS "
           + TABLE
           + "_au AFTER UPDATE ON "
           + TABLE
-          + " BEGIN "
+          + " WHEN old.name IS NOT new.name OR old.tags IS NOT new.tags BEGIN "
           + "INSERT INTO "
           + FTS
           + "("
@@ -191,7 +195,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
           + "INSERT INTO "
           + FTS
           + "(rowid, name, tags) VALUES (new.rowid, new.name, new.tags); "
-          + "END;";
+          + "END";
 
   /**
    * No triggers for shared_files_fts — the FTS5 index is managed manually in {@link
@@ -999,7 +1003,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
       s.execute(CREATE_META_SQL);
       s.execute(CREATE_TABLE_SQL);
       s.execute(CREATE_FTS_SQL);
-      s.execute(CREATE_TRIGGERS_SQL);
+      createTriggers(s);
       s.execute(CREATE_FILES_TABLE_SQL);
       s.execute(CREATE_FILES_FTS_SQL);
       s.execute(CREATE_INDEX_FILES_TORRENT_SQL);
@@ -1014,6 +1018,25 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
         ps.executeUpdate();
       }
     }
+  }
+
+  /**
+   * Creates the missing triggers. Before 7.2.4 only the one for inserts existed, so the name index
+   * kept the old names of changed and deleted torrents. It is rebuilt first, since the other
+   * triggers damage an index that does not match the table.
+   */
+  private void createTriggers(Statement s) throws SQLException {
+    s.execute(CREATE_INSERT_TRIGGER_SQL);
+    try (ResultSet rs =
+        s.executeQuery(
+            "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = '" + TABLE + "_au'")) {
+      if (rs.next()) {
+        return;
+      }
+    }
+    s.execute("INSERT INTO " + FTS + "(" + FTS + ") VALUES('rebuild')");
+    s.execute(CREATE_DELETE_TRIGGER_SQL);
+    s.execute(CREATE_UPDATE_TRIGGER_SQL);
   }
 
   /**

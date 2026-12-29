@@ -388,6 +388,58 @@ class LocalIndexTableTest {
   }
 
   @Test
+  void aTorrentIsFoundByItsPresentNameOnly() throws Exception {
+    assertRenamedAndDeletedNamesAreForgotten();
+  }
+
+  @Test
+  void aDatabaseWithOldNamesInItsIndexIsRepaired() throws Exception {
+    // As every version before 7.2.4 left it: only the insert trigger was ever created.
+    try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+        Statement change = other.createStatement()) {
+      change.execute("DROP TRIGGER IF EXISTS shared_torrents_ad");
+      change.execute("DROP TRIGGER IF EXISTS shared_torrents_au");
+    }
+    LocalSharedTorrent renamed = torrentWithFiles("Former", FIRST, 1000);
+    LocalSharedTorrent removed = torrentWithFiles("Removed", SECOND, 1000);
+    table.upsert(renamed);
+    table.upsert(renamed.toBuilder().name("Present").build());
+    table.upsert(removed);
+    table.delete(removed.infoHashHex());
+    assertEquals(1, table.search("former", 10).size(), "precondition: an old name");
+
+    table.close();
+    table = LocalIndexTable.open(dbFile);
+    assertEquals(0, table.search("former", 10).size());
+    assertEquals("Present", table.search("present", 10).get(0).name());
+    table.upsert(torrentWithFiles("Next", SECOND, 1000));
+    assertEquals(0, table.search("removed", 10).size());
+    table.delete(renamed.infoHashHex());
+    assertRenamedAndDeletedNamesAreForgotten();
+  }
+
+  private void assertRenamedAndDeletedNamesAreForgotten() throws Exception {
+    LocalSharedTorrent torrent = torrentWithFiles("Before", FIRST, 1000);
+    table.upsert(torrent);
+    table.upsert(torrent.toBuilder().name("Later").tags("label").build());
+    assertEquals(0, table.search("before", 10).size());
+    assertEquals(1, table.search("later", 10).size());
+    assertEquals(1, table.search("label", 10).size());
+    table.updateLastSeen(torrent.infoHashHex(), 2000);
+
+    table.delete(torrent.infoHashHex());
+    table.upsert(torrentWithFiles("Next", SECOND, 1000));
+    assertEquals(0, table.search("later", 10).size(), "the name of a removed torrent");
+    try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+        Statement check = other.createStatement()) {
+      // Throws when the index does not match the table.
+      check.execute(
+          "INSERT INTO shared_torrents_fts(shared_torrents_fts, rank)"
+              + " VALUES('integrity-check', 1)");
+    }
+  }
+
+  @Test
   void aFailedRollbackNeverStoresHalfATorrent() throws Exception {
     LocalSharedTorrent kept = torrentWithFiles("Before", FIRST, 1000);
     LocalSharedTorrent added = torrentWithFiles("Added", SECOND, 1000);
