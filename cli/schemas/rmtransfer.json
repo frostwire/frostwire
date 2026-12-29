@@ -47,7 +47,7 @@
           "type": "boolean"
         },
         "torrent_deleted": {
-          "description": "The `.torrent` file it was added from, when `--delete-torrent` deleted it.",
+          "description": "The `.torrent` file it was added from, or the copy fw saved in `Downloads/Torrents`, when\n`--delete-torrent` deleted it.",
           "type": [
             "string",
             "null"

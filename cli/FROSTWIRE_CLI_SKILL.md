@@ -318,7 +318,7 @@ Stop a transfer and take it off the list (keeps its files unless asked)
 fw rmtransfer [OPTIONS] <ID>
   <ID>  The transfer id, or a unique prefix of 4+ characters
       --delete-files    Also delete the downloaded files
-      --delete-torrent  Also delete the .torrent file it was added from (only while that file is still this transfer's torrent). fw's own copy is always deleted
+      --delete-torrent  Also delete the .torrent file it was added from or, for a magnet link or URL, the copy saved in Downloads/Torrents (only while that file is still this transfer's torrent)
 ```
 
 ### `fw search`

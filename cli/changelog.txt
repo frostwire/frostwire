@@ -10,6 +10,7 @@ UNRELEASED
  - fix: the report of an engine's first crash is sent at once; it could wait for a minute.
  - fix: a download that can't be saved, for example because the disk is full, is shown as an error that names the file, and fw download --wait and fw watch --until-complete end. It was shown as downloading and they waited for ever. Free some space and use fw resume, which tries again at once; fw resume-all resumes failed transfers too.
  - fix: fw watch --until-complete ends when the transfer stops with an error, with the reason error; it waited for ever. Without --json, fw watch also shows the error. When the download is complete, it first asks the engine to write the files to disk, as fw download --wait does.
+ - fix: fw rmtransfer --delete-torrent also deletes the .torrent copy that fw saves in Downloads/Torrents for a magnet link, a hash or a URL. It said it left nothing behind, but the copy stayed.
  - fix: fw watch no longer reports a paused transfer as running just before it is removed, and listing transfers no longer fails while one is being removed.
  - update: the built-in I2P router uses frostwire-i2p 0.1.8: far less processor time with many links, and on Windows an I2P program that went away no longer stops datagrams for the others.
  - feature: fw licenses prints the licenses of the software inside fw, such as libtorrent, OpenSSL and the Rust libraries. It works offline.

@@ -1158,9 +1158,7 @@ fn remove(
     if let Some(path) = &r.torrent_deleted {
         let _ = write!(human, "\ndeleted {}", path.display());
     } else if delete_torrent {
-        human.push_str(
-            "\nno .torrent file deleted: it was added from a magnet link or URL, or its file moved or changed",
-        );
+        human.push_str("\nno .torrent file deleted: there was none, or it moved or changed");
     }
     done("rmtransfer", &r, human)
 }

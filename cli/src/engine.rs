@@ -178,9 +178,9 @@ fn uses_builtin(s: &Settings) -> bool {
 /// The largest `.torrent` file `--delete-torrent` reads to check it.
 const MAX_SOURCE_TORRENT: u64 = 64 * 1024 * 1024;
 
-/// Deletes the `.torrent` file a transfer was added from, only while it is still that
-/// transfer's torrent: a regular file (not a link) whose info hash is `id`. The path comes from
-/// a record on disk, so a file since replaced by something else is left alone.
+/// Deletes the `.torrent` file a transfer was added from, or the copy fw saved, only while it is
+/// still that transfer's torrent: a regular file (not a link) whose info hash is `id`. A file
+/// since replaced by something else is left alone.
 fn delete_source_torrent(path: &Path, id: &str) -> bool {
     let Ok(meta) = std::fs::symlink_metadata(path) else {
         return false;
@@ -443,15 +443,19 @@ struct MetadataWatch {
     snapshots: Arc<ResumeWatch>,
 }
 
+/// Where fw saves its copy of a torrent that was added from a magnet link, a hash or a URL.
+fn exported_torrent(id: &str) -> PathBuf {
+    crate::paths::torrents_dir().join(format!("{id}.torrent"))
+}
+
 // Keep a user copy independent of the private restart cache. Never trust a
 // peer-supplied path or replace a file already in the user's Downloads folder.
 fn export_torrent(id: &str, bytes: &[u8]) {
     use std::io::Write;
-    let dir = crate::paths::torrents_dir();
-    if std::fs::create_dir_all(&dir).is_err() {
+    if std::fs::create_dir_all(crate::paths::torrents_dir()).is_err() {
         return;
     }
-    let path = dir.join(format!("{id}.torrent"));
+    let path = exported_torrent(id);
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -614,7 +618,8 @@ pub struct RemoveResult {
     pub name: String,
     /// Whether its files were deleted too.
     pub files_deleted: bool,
-    /// The `.torrent` file it was added from, when `--delete-torrent` deleted it.
+    /// The `.torrent` file it was added from, or the copy fw saved in `Downloads/Torrents`, when
+    /// `--delete-torrent` deleted it.
     #[serde(default)]
     pub torrent_deleted: Option<PathBuf>,
 }
@@ -2187,17 +2192,18 @@ impl Engine {
         } else {
             RemoveFlags::NONE
         };
-        let source = self.read_record(&t.id).and_then(|r| r.source);
+        // a fetched .torrent is gone from incoming/ after the add: the saved copy stands for it
+        let torrent = self.read_record(&t.id).map(|r| {
+            r.source
+                .filter(|p| !p.starts_with(self.home.incoming_dir()))
+                .unwrap_or_else(|| exported_torrent(&t.id))
+        });
         self.with(|m| self.snapshots.remove(m, &h, &t.id, flags))?;
         let _ = std::fs::remove_file(self.record_path(&t.id));
         self.seeds.forget(&t.id);
         self.file_errors.forget(&t.id);
         let _ = std::fs::remove_file(self.torrent_path(&t.id));
-        let torrent_deleted = if delete_torrent {
-            source.filter(|p| delete_source_torrent(p, &t.id))
-        } else {
-            None
-        };
+        let torrent_deleted = torrent.filter(|p| delete_torrent && delete_source_torrent(p, &t.id));
         Ok(RemoveResult {
             id: t.id,
             name: t.name,

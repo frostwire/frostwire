@@ -95,6 +95,17 @@ fn remove_everything(
     assert_eq!((e["code"].as_str().unwrap(), code), ("not_found", 4));
 }
 
+/// `--delete-torrent` deletes the copy that fw saved in `Downloads/Torrents`.
+fn remove_with_saved_copy(me: &TestHome, id: &str, copy: &std::path::Path) {
+    let removed = me.ok(&["rmtransfer", id, "--delete-files", "--delete-torrent"]);
+    assert_eq!(
+        removed["torrent_deleted"],
+        copy.to_str().unwrap(),
+        "{removed}"
+    );
+    assert!(!copy.exists());
+}
+
 fn pause_and_restart(me: &TestHome, seed: &Seeder, snapshot: &std::path::Path, saved: impl Fn()) {
     let short = &seed.id[..6];
     let paused = me.ok(&["pause", short]);
@@ -554,6 +565,7 @@ fn a_magnet_link_fetches_its_metadata_from_the_seed() {
             .exists()
     }));
     let _ = seed.home.ok(&["status"]);
+    remove_with_saved_copy(&me, &seed.id, &exported);
 }
 
 fn priority_of(files: &serde_json::Value, name: &str) -> String {
@@ -819,7 +831,7 @@ fn a_torrent_url_is_fetched_and_added() {
         .path()
         .join(format!("Downloads/Torrents/{}.torrent", seed.id));
     assert_eq!(
-        std::fs::read(exported).unwrap(),
+        std::fs::read(&exported).unwrap(),
         std::fs::read(&seed.torrent).unwrap()
     );
     let leftovers = std::fs::read_dir(me.path().join("incoming"))
@@ -833,6 +845,17 @@ fn a_torrent_url_is_fetched_and_added() {
     assert_eq!((e["code"].as_str().unwrap(), code), ("invalid_input", 5));
     let (e, code) = me.err(&["download", &server.url("/missing.torrent")]);
     assert_eq!((e["code"].as_str().unwrap(), code), ("network", 6));
+
+    let url = server.url("/album.torrent");
+    me.ok(&["rmtransfer", &seed.id]);
+    assert!(exported.is_file(), "the copy stays unless asked");
+    me.ok(&["download", &url, "--paused"]);
+    std::fs::write(&exported, "something else under that name").unwrap();
+    let removed = me.ok(&["rmtransfer", &seed.id, "--delete-torrent"]);
+    assert_eq!(removed["torrent_deleted"], serde_json::Value::Null);
+    std::fs::remove_file(&exported).unwrap();
+    me.ok(&["download", &url, "--paused"]);
+    remove_with_saved_copy(&me, &seed.id, &exported);
 }
 
 #[test]

@@ -270,8 +270,8 @@ pub enum Command {
         /// Also delete the downloaded files.
         #[arg(long)]
         delete_files: bool,
-        /// Also delete the .torrent file it was added from (only while that file is still
-        /// this transfer's torrent). fw's own copy is always deleted.
+        /// Also delete the .torrent file it was added from or, for a magnet link or URL, the copy
+        /// saved in Downloads/Torrents (only while that file is still this transfer's torrent).
         #[arg(long)]
         delete_torrent: bool,
     },
