@@ -21,9 +21,15 @@ import com.frostwire.util.Logger;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -378,11 +384,12 @@ public final class IceBridgeServer implements AutoCloseable {
             + (dhtAdvertiser != null));
   }
 
-  private IdentityKeys loadIdentity(File file) throws IOException, GeneralSecurityException {
+  static IdentityKeys loadIdentity(File file) throws IOException, GeneralSecurityException {
+    File defaultFolder = new File(System.getProperty("user.home"), ".frostwire");
     if (file == null) {
-      File defaultDir = new File(System.getProperty("user.home"), ".frostwire");
-      file = new File(defaultDir, "icebridge-identity.dat");
+      file = new File(defaultFolder, "icebridge-identity.dat");
     }
+    keepPrivate(file.getAbsoluteFile().toPath(), defaultFolder.getAbsoluteFile().toPath());
     // CLI-visible progress: first-run PoW can take seconds; never leave operators guessing.
     boolean exists = file.exists() && file.length() > 0;
     if (exists) {
@@ -406,6 +413,65 @@ public final class IceBridgeServer implements AutoCloseable {
     }
     System.out.flush();
     return keys;
+  }
+
+  /**
+   * Keeps the private keys in {@code link} from the other accounts on this computer. An empty file
+   * is made for new keys, because the keys take over the permissions of the file they replace. One
+   * that exists outside the default folder may be shared on purpose: that only gets a warning.
+   */
+  static void keepPrivate(Path link, Path defaultFolder) {
+    try {
+      Path file = whereItReallyIs(link);
+      Path folder = file.getParent();
+      if (Files.getFileAttributeView(folder, PosixFileAttributeView.class) == null) {
+        return; // Windows, where the folder's permissions apply
+      }
+      Set<PosixFilePermission> onlyTheOwner = PosixFilePermissions.fromString("rw-------");
+      if (Files.notExists(file)) {
+        Files.createFile(file, PosixFilePermissions.asFileAttribute(onlyTheOwner));
+        return;
+      }
+      if (!Files.isRegularFile(file) || isPrivate(file)) {
+        return;
+      }
+      boolean ours =
+          Files.isDirectory(defaultFolder) && folder.startsWith(defaultFolder.toRealPath());
+      if (ours || Files.size(file) == 0) {
+        Files.setPosixFilePermissions(file, onlyTheOwner);
+      } else if (!isPrivate(folder)) {
+        System.out.println(
+            "WARNING: other accounts on this computer may be able to read the private keys in "
+                + file
+                + ". To prevent it: chmod 600 '"
+                + file
+                + "'");
+      }
+    } catch (IOException | UnsupportedOperationException e) {
+      LOG.warn("Could not make " + link + " private", e);
+    }
+  }
+
+  /** Follows links, also one to a file that doesn't exist yet. Makes the folder if needed. */
+  private static Path whereItReallyIs(Path file) throws IOException {
+    for (int links = 0; Files.notExists(file) && Files.isSymbolicLink(file); links++) {
+      if (links == 40) {
+        throw new IOException("Too many links: " + file);
+      }
+      file = file.resolveSibling(Files.readSymbolicLink(file));
+    }
+    if (Files.exists(file)) {
+      return file.toRealPath();
+    }
+    Path folder = file.getParent();
+    if (!Files.isDirectory(folder)) { // Java 19 fails to create one that is a link
+      Files.createDirectories(folder);
+    }
+    return folder.toRealPath().resolve(file.getFileName());
+  }
+
+  private static boolean isPrivate(Path path) throws IOException {
+    return PosixFilePermissions.toString(Files.getPosixFilePermissions(path)).endsWith("------");
   }
 
   private void startJanitor() {
