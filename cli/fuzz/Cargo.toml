@@ -10,7 +10,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.2.1" }
+rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.3.0" }
 frostwire = { path = ".." }
 clap = "4.5"
 serde_json = "1"

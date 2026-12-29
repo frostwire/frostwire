@@ -30,7 +30,7 @@ getrandom = "0.4.4"
 i2p = { package = "frostwire-i2p", version = "0.1.8" }
 icebridge-rs = { version = "0.0.4", features = ["dht"] }
 if-addrs = "0.16.0"
-rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.2.1" }
+rlibtorrent = { package = "frostwire-rlibtorrent", version = "0.3.0" }
 tempfile = "3"
 semver = "1"
 sha2 = "0.11"
