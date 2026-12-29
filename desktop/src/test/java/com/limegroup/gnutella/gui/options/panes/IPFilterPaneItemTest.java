@@ -48,6 +48,7 @@ class IPFilterPaneItemTest {
   private IPFilterPaneItem pane;
 
   @BeforeEach
+  @Timeout(60) // the one of the class is for the tests only
   void openThePageWithOneSavedRange() throws Exception {
     originalHome = System.getProperty("user.home");
     System.setProperty("user.home", home.toString());

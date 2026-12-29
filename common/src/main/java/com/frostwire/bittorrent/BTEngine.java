@@ -676,6 +676,20 @@ public final class BTEngine extends SessionManager {
     stateSaver.requestSave();
   }
 
+  /**
+   * Replaces the addresses that the session blocks, and saves them with its state, so that they are
+   * still blocked after a crash. Does nothing when the session is not running.
+   *
+   * @param filter every blocked address; those of the filter before that are not in it are allowed
+   */
+  public void setIpFilter(ip_filter filter) {
+    if (swig() == null) {
+      return;
+    }
+    swig().set_ip_filter(filter);
+    stateSaver.requestSave();
+  }
+
   @Override
   public byte[] saveState() {
     if (swig() == null) {

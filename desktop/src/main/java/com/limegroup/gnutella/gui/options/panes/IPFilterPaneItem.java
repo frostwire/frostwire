@@ -116,7 +116,7 @@ public class IPFilterPaneItem extends AbstractPaneItem {
       return;
     }
     ipFilterTable.setPaneItem(this);
-    save(SavedIPFilter::blockAll);
+    saveExecutor.execute(IPFilterTableMediator::showSavedRanges);
     panel.add(ipFilterTable.getComponent(), "span, pad 0 0 0 0, grow, wrap");
     panel.add(
         new JLabel(

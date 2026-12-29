@@ -75,7 +75,6 @@ class SavedIPFilterTest {
     assertEquals(2, SavedIPFilter.add(List.of(B, C)).size());
 
     assertEquals(List.of("list A", "list B", "list C"), descriptions(SavedIPFilter.load()));
-    SavedIPFilter.blockAll(); // without a session there is nothing to tell
   }
 
   @Test

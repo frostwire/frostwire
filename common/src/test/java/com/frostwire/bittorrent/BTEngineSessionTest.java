@@ -18,10 +18,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.jlibtorrent.SettingsPack;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.Vectors;
+import com.frostwire.jlibtorrent.swig.address;
+import com.frostwire.jlibtorrent.swig.bdecode_node;
+import com.frostwire.jlibtorrent.swig.byte_vector;
 import com.frostwire.jlibtorrent.swig.entry;
+import com.frostwire.jlibtorrent.swig.error_code;
+import com.frostwire.jlibtorrent.swig.ip_filter;
+import com.frostwire.jlibtorrent.swig.session_params;
 import com.frostwire.jlibtorrent.swig.settings_pack;
 import com.frostwire.search.torrent.TorrentCrawledSearchResult;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.AfterEach;
@@ -191,6 +199,45 @@ class BTEngineSessionTest {
     assertEquals("1.2.0.6", stateVersion(settings));
     local.restart();
     assertEquals(123_000, local.engine.downloadRateLimit());
+  }
+
+  @Test
+  void aChangedIpFilterIsSavedWithoutStopping() throws Exception {
+    local = LocalEngine.start(dir);
+    ip_filter filter = new ip_filter();
+    filter.add_rule(ip("10.0.0.1"), ip("10.0.0.9"), ip_filter.access_flags.blocked.swigValue());
+
+    local.engine.setIpFilter(filter);
+    await(() -> savedStateBlocks("10.0.0.5"), "the blocked range was saved");
+
+    local.engine.setIpFilter(new ip_filter());
+    await(() -> !savedStateBlocks("10.0.0.5"), "the removed range was saved");
+  }
+
+  @Test
+  void withoutASessionThereIsNoIpFilterToSet() throws Exception {
+    local = LocalEngine.create(dir);
+
+    local.engine.setIpFilter(new ip_filter());
+
+    assertFalse(local.engine.isRunning());
+  }
+
+  /** Whether an engine that starts after a crash right now would block {@code ip}. */
+  private boolean savedStateBlocks(String ip) {
+    try {
+      byte[] data = Files.readAllBytes(local.engine.settingsFile().toPath());
+      bdecode_node state = new bdecode_node();
+      byte_vector buffer = Vectors.bytes2byte_vector(data);
+      assertEquals(0, bdecode_node.bdecode(buffer, state, new error_code()));
+      return session_params.read_session_params(state).getIp_filter().access(ip(ip)) != 0;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static address ip(String text) {
+    return address.from_string(text, new error_code());
   }
 
   @Test

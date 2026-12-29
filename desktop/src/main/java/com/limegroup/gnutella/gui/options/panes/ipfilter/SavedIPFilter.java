@@ -52,21 +52,28 @@ public final class SavedIPFilter {
   }
 
   /**
-   * Makes sure that the engine blocks the saved ranges.
+   * Starts an engine that blocks the saved ranges. It keeps its filter in its own state too, but
+   * that can be missing or out of date after a crash. If the ranges can't be read, it starts with
+   * what it has.
    *
-   * @throws IOException if the file could not be read
+   * @param engine the engine, before it has any torrent
    */
-  public static synchronized void blockAll() throws IOException {
-    block(load());
+  public static synchronized void startEngine(BTEngine engine) {
+    engine.start();
+    try {
+      block(engine, load());
+    } catch (IOException e) {
+      LOG.error("The saved IP filter can't be read", e);
+    }
   }
 
   /**
-   * Blocks ranges and adds them to the saved ones.
+   * Adds ranges to the saved ones and blocks them.
    *
    * @param ranges the new ranges; those that are none, such as a host name, are left out
    * @return the ranges that were not saved yet, as they were saved
    * @throws IllegalArgumentException if none of them is a range
-   * @throws IOException if they could not be saved; they are blocked until FrostWire is closed
+   * @throws IOException if they could not be saved; they are not blocked then
    */
   public static synchronized List<IPRange> add(Collection<IPRange> ranges) throws IOException {
     List<IPRange> valid = new ArrayList<>(ranges.size());
@@ -80,7 +87,6 @@ public final class SavedIPFilter {
     if (valid.isEmpty()) {
       throw new IllegalArgumentException("No IP address range");
     }
-    block(valid);
     Content saved = read();
     Set<IPRange> all = new LinkedHashSet<>(saved.ranges());
     List<IPRange> added = new ArrayList<>();
@@ -92,6 +98,7 @@ public final class SavedIPFilter {
     if (!added.isEmpty()) {
       write(saved, all);
     }
+    block(BTEngine.getInstance(), valid);
     return added;
   }
 
@@ -228,17 +235,16 @@ public final class SavedIPFilter {
     WholeFiles.writeAndSync(file, bytes.toByteArray());
   }
 
-  private static void block(Collection<IPRange> ranges) {
-    BTEngine engine = BTEngine.getInstance();
+  private static void block(BTEngine engine, Collection<IPRange> ranges) {
     if (engine != null && engine.swig() != null && !ranges.isEmpty()) {
-      engine.swig().set_ip_filter(withRules(engine.swig().get_ip_filter(), ranges));
+      engine.setIpFilter(withRules(engine.swig().get_ip_filter(), ranges));
     }
   }
 
   private static void blockOnly(Collection<IPRange> ranges) {
     BTEngine engine = BTEngine.getInstance();
-    if (engine != null && engine.swig() != null) {
-      engine.swig().set_ip_filter(withRules(new ip_filter(), ranges));
+    if (engine != null) {
+      engine.setIpFilter(withRules(new ip_filter(), ranges));
     }
   }
 

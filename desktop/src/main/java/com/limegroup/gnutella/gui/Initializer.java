@@ -76,6 +76,7 @@ import com.limegroup.gnutella.LimeWireCore;
 import com.limegroup.gnutella.gui.bugs.BugManager;
 import com.limegroup.gnutella.gui.init.SetupManager;
 import com.limegroup.gnutella.gui.notify.NotifyUserProxy;
+import com.limegroup.gnutella.gui.options.panes.ipfilter.SavedIPFilter;
 import com.limegroup.gnutella.gui.search.DistributedSearchEngineWire;
 import com.limegroup.gnutella.gui.search.IceBridgeUrlHandler;
 import com.limegroup.gnutella.gui.search.LocalSearchEngineWire;
@@ -1296,8 +1297,7 @@ final class Initializer {
     BTEngine.ctx = ctx;
     BTEngine.onCtxSetupComplete();
     EngineReadiness.markReady();
-    BTEngine btEngine = BTEngine.getInstance();
-    btEngine.start();
+    SavedIPFilter.startEngine(BTEngine.getInstance());
     VPNStatusRefresher.getInstance().addRefreshListener(new VPNDropGuard());
   }
 
