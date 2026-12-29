@@ -21,10 +21,7 @@ package com.frostwire.search;
 import java.util.Arrays;
 import org.apache.commons.io.FilenameUtils;
 
-/**
- * Utility class for determining if files are streamable media. Extracted from WebSearchPerformer to
- * reduce coupling.
- */
+/** Utility class for determining if files are streamable media. */
 public final class StreamableUtils {
   private static final String[] STREAMABLE_EXTENSIONS =
       new String[] {

@@ -36,9 +36,8 @@ import java.util.Set;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Static helpers shared by the search performers: regex page matching, torrent crawling into file
- * results, magnet info hash extraction, HTML trimming, keyword tokenizing and relevance text
- * normalization.
+ * Static helpers shared by the search performers: torrent crawling into file results, magnet info
+ * hash extraction, HTML trimming, keyword tokenizing and relevance text normalization.
  *
  * @author gubatron
  * @author aldenml
@@ -169,73 +168,6 @@ public final class PerformersHelper {
           "solche");
 
   private PerformersHelper() {}
-
-  /**
-   * Runs the performer's primary pattern over a page and, if that finds nothing, its alternative
-   * pattern.
-   *
-   * @param performer supplies the patterns and turns matches into results
-   * @param page the (reduced) HTML; if null a warning is logged and an empty list returned
-   * @param regexMaxResults stop after this many results per pattern
-   * @return the results found, never null
-   */
-  public static List<? extends SearchResult> searchPageHelper(
-      RegexSearchPerformer<?> performer, String page, int regexMaxResults) {
-    List<SearchResult> result = new LinkedList<>();
-    if (page == null) {
-      LOG.warn(
-          performer.getClass().getSimpleName()
-              + " returning null page. Issue fetching page or issue getting page prefix/suffix"
-              + " offsets. Notify developers at contact@frostwire.com");
-      return result;
-    }
-
-    Pattern primaryPattern = performer.getPattern();
-    Pattern altPattern = performer.getAltPattern();
-
-    result.addAll(performSearch(performer, primaryPattern, page, regexMaxResults));
-
-    if (result.isEmpty() && altPattern != null) {
-      result.addAll(performSearch(performer, altPattern, page, regexMaxResults));
-    }
-
-    return result;
-  }
-
-  private static List<? extends SearchResult> performSearch(
-      RegexSearchPerformer<?> performer, Pattern pattern, String page, int regexMaxResults) {
-    List<SearchResult> result = new LinkedList<>();
-    SearchMatcher matcher = SearchMatcher.from(pattern.matcher(page));
-    int i = 0;
-    boolean matcherFound;
-
-    do {
-      try {
-        matcherFound = matcher.find();
-      } catch (Throwable t) {
-        matcherFound = false;
-        LOG.error("performSearch(...): " + pattern + " has failed.\n" + t.getMessage(), t);
-      }
-
-      if (matcherFound) {
-        SearchResult sr = performer.fromMatcher(matcher);
-        if (sr != null) {
-          if (sr instanceof WebSearchPerformer) {
-            List<String> keywords = ((WebSearchPerformer) sr).getKeywords();
-            if (oneKeywordMatchedOrFuzzyMatchedFilter(keywords, sr)) {
-              result.add(sr);
-              i++;
-            }
-          } else {
-            result.add(sr);
-            i++;
-          }
-        }
-      }
-    } while (matcherFound && i < regexMaxResults && !performer.isStopped());
-
-    return result;
-  }
 
   /** This method is only public allow reuse inside the package search, consider it a private API */
   public static List<? extends SearchResult> crawlTorrentInfo(

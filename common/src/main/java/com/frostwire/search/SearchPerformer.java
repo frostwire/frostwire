@@ -33,9 +33,8 @@ import java.util.Map;
  * Combines all search performer functionality via composition of SearchPattern and
  * CrawlingStrategy.
  *
- * <p>Replaces: - AbstractSearchPerformer - WebSearchPerformer - PagedWebSearchPerformer -
- * CrawlPagedWebSearchPerformer - CrawlRegexSearchPerformer - SimpleTorrentSearchPerformer And all
- * their subclasses.
+ * <p>It replaced a chain of abstract base classes, one per way of searching; see
+ * ARCHITECTURE_POSTMORTEM.md in this folder.
  *
  * @author gubatron
  */
