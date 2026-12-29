@@ -73,6 +73,7 @@ class ExternalControlOtherInstanceTest {
     assertTrue(ExternalControl.isDownloadRequest("magnet:?xt=urn:btih:abc"));
     assertTrue(ExternalControl.isDownloadRequest("https://example.com/a.torrent"));
     assertTrue(ExternalControl.isDownloadRequest("/tmp/file.torrent"));
+    assertTrue(ExternalControl.isDownloadRequest("/tmp/FILE.TORRENT"));
     assertFalse(ExternalControl.isDownloadRequest(null));
     assertFalse(ExternalControl.isDownloadRequest("-startup"));
   }

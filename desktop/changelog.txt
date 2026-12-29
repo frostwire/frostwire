@@ -19,6 +19,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:When FrostWire can't seed or share a file, for example because the disk is full or its drive is gone, it now says why, and a finished download stays in the Transfers list. It used to disappear from the list without a word
    - fix:Opening the window to share a torrent no longer sends its link to Google's link shortener. That link has the torrent's name, and your IP address when FrostWire knows it. The link is not shortened any more
    - fix:Selecting a song whose cover picture is cut short no longer keeps a processor busy until you close FrostWire. After it, the Library showed no covers of other songs either
+   - fix:On Windows and Linux, a torrent file whose name ends in capital letters, such as ALBUM.TORRENT, opens while FrostWire is running. You were only told that FrostWire is already running. A web link to a torrent given on the command line is downloaded; it was looked for on your disk
    - fix:The Library shows the cover of songs whose file name ends in capital letters, such as SONG.MP3
    - fix:"Extract audio" no longer replaces an audio file with the same name that you already had
    - fix:The files of a promoted album or video no longer replace files with the same names in your save folder when they are unpacked

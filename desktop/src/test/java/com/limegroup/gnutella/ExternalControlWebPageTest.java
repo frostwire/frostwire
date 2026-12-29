@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Any web page can send a GET to 127.0.0.1:45099. It may offer a magnet, which asks the user, but
@@ -45,6 +47,9 @@ class ExternalControlWebPageTest {
             "\\\\host\\share\\x.torrent",
             "//host/share/x.torrent",
             "/tmp/x.torrent",
+            "/tmp/X.TORRENT",
+            "https://example.com/a.torrent",
+            "https://example.com/A.TORRENT?key=1",
             "file:///x")) {
       assertTrue(send(file, HOST + "Origin: https://example.com\r\n").startsWith("HTTP/1.1 403"));
       assertTrue(send(file, "").startsWith("HTTP/1.1 403"));
@@ -60,6 +65,26 @@ class ExternalControlWebPageTest {
     assertEquals(
         List.of("restoreApplication", "showDownloads", "handleTorrent \\\\nas\\files\\x.torrent"),
         calls);
+  }
+
+  @Test
+  void aFileNamedInCapitalsIsHandedOverToo() throws IOException {
+    assertTrue(send("/tmp/X.TORRENT", HOST + OURS).startsWith("HTTP/1.1 200"));
+    assertEquals(
+        List.of(
+            "restoreApplication", "showDownloads", "handleTorrent " + new File("/tmp/X.TORRENT")),
+        calls);
+  }
+
+  @Test
+  void aWebLinkToATorrentIsDownloadedNotReadFromTheDisk() throws IOException {
+    for (String link :
+        List.of("https://example.com/a.torrent", "https://example.com/A.TORRENT?key=1")) {
+      calls.clear();
+      assertTrue(send(link, HOST + OURS).startsWith("HTTP/1.1 200"));
+      assertEquals(
+          List.of("restoreApplication", "showDownloads", "handleTorrentMagnet " + link), calls);
+    }
   }
 
   @Test
@@ -82,9 +107,10 @@ class ExternalControlWebPageTest {
   }
 
   /** What a second FrostWire sends when a .torrent is opened on Windows or Linux. */
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"/tmp/50% off & más+.torrent", "/tmp/ALBUM.TORRENT"})
   @Timeout(20)
-  void aFileOpenedWhileFrostWireRunsReachesIt() throws Exception {
+  void aFileOpenedWhileFrostWireRunsReachesIt(String file) throws Exception {
     try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
       running.serverPort = server.getLocalPort();
       Thread answer =
@@ -100,7 +126,6 @@ class ExternalControlWebPageTest {
       ExternalControl second = new ExternalControl(null);
       second.serverPort = server.getLocalPort();
 
-      String file = "/tmp/50% off & más+.torrent";
       assertTrue(second.otherInstanceProbe.test(file));
 
       answer.join();

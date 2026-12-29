@@ -77,6 +77,15 @@ class ExternalControlForwardedUrlTest {
     assertEquals(List.of("magnet:?xt=urn:btih:" + hash), handled);
   }
 
+  @Test
+  void startupWebLinkToATorrentIsDownloaded() {
+    List<String> handled = new ArrayList<>();
+    ExternalControl control = new ExternalControl(recordingCallback(handled));
+    control.enqueueControlRequest("https://example.com/a.torrent");
+    control.runQueuedControlRequest();
+    assertEquals(List.of("https://example.com/a.torrent"), handled);
+  }
+
   private static ActivityCallback recordingCallback(List<String> handled) {
     return (ActivityCallback)
         Proxy.newProxyInstance(

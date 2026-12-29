@@ -233,17 +233,22 @@ public class ExternalControl {
         // (%25, +) into literal characters.
         String url = lc_params.get("url");
         if (!StringUtils.isNullOrEmpty(url) && activityCallback.isRemoteDownloadsAllowed()) {
-          if (url.startsWith("magnet:?")) {
+          boolean link = UrlUtils.isTorrentLink(url);
+          if (url.startsWith("magnet:?") || UrlUtils.isMagnetLink(url)) {
             handleTorrentMagnetRequest(url);
-          } else if (url.startsWith("file://") || url.endsWith(".torrent")) {
+          } else if (link || url.startsWith("file://") || isTorrentFile(url)) {
             // Opening a file asks the user nothing, and a network path makes Windows log in to the
-            // server it names.
+            // server it names. A web page may not make FrostWire fetch an address either.
             if (!fromFrostWire) {
-              LOG.warn("Refused a request to open a file that didn't come from FrostWire");
+              LOG.warn("Refused a request to open a torrent that didn't come from FrostWire");
               writeForbidden(os);
               return true;
             }
-            handleTorrentRequest(url);
+            if (link) {
+              handleTorrentMagnetRequest(url);
+            } else {
+              handleTorrentRequest(url);
+            }
           }
         }
         writeHTTPReply(os);
@@ -345,14 +350,15 @@ public class ExternalControl {
    * link or a .torrent file) rather than a plain start.
    *
    * @param arg the argument, may be null
-   * @return true for a magnet URI, an http(s) link or a path ending in {@code .torrent}
+   * @return true for a magnet URI, an http(s) link or a path ending in {@code .torrent} in any case
    */
   static boolean isDownloadRequest(String arg) {
     return arg != null
         && (arg.startsWith("http://")
             || arg.startsWith("https://")
             || arg.startsWith("magnet:?")
-            || arg.endsWith(".torrent"));
+            || UrlUtils.isTorrentLink(arg)
+            || isTorrentFile(arg));
   }
 
   /**
@@ -366,19 +372,19 @@ public class ExternalControl {
   }
 
   /**
-   * Runs and clears the request stored by {@link #enqueueControlRequest(String)}, if any: magnets
-   * and .torrent paths are handed to the {@link ActivityCallback}. Does nothing when nothing is
-   * queued.
+   * Runs and clears the request stored by {@link #enqueueControlRequest(String)}, if any: magnets,
+   * web links to torrents and .torrent paths are handed to the {@link ActivityCallback}. Does
+   * nothing when nothing is queued.
    */
   public void runQueuedControlRequest() {
     if (enqueuedRequest != null) {
       String request = enqueuedRequest;
       enqueuedRequest = null;
-      if (isTorrentMagnetRequest(request)) {
+      if (UrlUtils.isTorrentLink(request)) {
         LOG.info(
             "ExternalControl.runQueuedControlRequest() handleTorrentMagnetRequest() - " + request);
         handleTorrentMagnetRequest(request);
-      } else if (isTorrentRequest(request)) {
+      } else if (isTorrentFile(request)) {
         LOG.info("ExternalControl.runQueuedControlRequest() handleTorrentRequest() - " + request);
         handleTorrentRequest(request);
       } else {
@@ -400,14 +406,11 @@ public class ExternalControl {
     callback.handleTorrentMagnet(UrlUtils.normalizeTorrentLink(request), true);
   }
 
-  /**
-   * @return true if this is a torrent request.
-   */
-  private boolean isTorrentRequest(String arg) {
-    if (arg == null) return false;
-    arg = arg.trim().toLowerCase();
+  /** A path ending in {@code .torrent} in any case. Ask about links first: they may end so too. */
+  private static boolean isTorrentFile(String arg) {
+    String path = arg.trim().toLowerCase(Locale.ROOT);
     // magnets pointing to .torrent files are just magnets for now
-    return arg.endsWith(".torrent") && !arg.startsWith("magnet:");
+    return path.endsWith(".torrent") && !path.startsWith("magnet:");
   }
 
   // refactored the download logic into a separate method
