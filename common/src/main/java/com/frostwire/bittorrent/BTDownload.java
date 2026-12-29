@@ -125,6 +125,12 @@ public final class BTDownload implements BittorrentDownload {
   /** The system's code of the file error libtorrent reported since the last resume, or 0. */
   private volatile int fileErrorCode;
 
+  /** The thread that is telling the listeners that this download finished, otherwise null. */
+  private volatile Thread finishingThread;
+
+  /** Whether it is paused only because it finished, and finished torrents are not seeded. */
+  private volatile boolean pausedByFinishing;
+
   private volatile long lastStatusUpdateTime;
   private final AtomicBoolean statusRefreshScheduled = new AtomicBoolean(false);
   private final Object statusRefreshLock = new Object();
@@ -346,25 +352,23 @@ public final class BTDownload implements BittorrentDownload {
    *
    * @param force {@code true} reads a fresh status from libtorrent (a native call, so keep it off
    *     the UI thread); {@code false} uses the cached snapshot
-   * @return {@code false} when the handle is no longer valid
+   * @return {@code false} when the handle is no longer valid, or when {@linkplain
+   *     #isStoppedByError() the last pieces could not be written}
    */
   public boolean isFinished(boolean force) {
     if (!th.isValid()) {
       return false;
     }
-    if (force) {
-      return th.status(force).isFinished();
-    }
-    TorrentStatus status = getCachedStatus();
-    return status != null && status.isFinished();
+    TorrentStatus status = force ? th.status(true) : getCachedStatus();
+    return status != null && status.isFinished() && !isStoppedByError(status);
   }
 
   /**
    * Maps libtorrent's status to the app's {@link TransferState}. A stopped engine gives {@code
    * STOPPED} and a paused engine or torrent gives {@code PAUSED}; a torrent whose handle is invalid
-   * gives {@code ERROR}; a completed torrent is reported as {@code SEEDING}. An unfinished torrent
-   * that {@linkplain #isStoppedByError() an error stopped} gives {@code ERROR_DISK_FULL} when the
-   * disk is full, otherwise {@code ERROR}. Uses the cached status.
+   * gives {@code ERROR}; a completed torrent is reported as {@code SEEDING}. A torrent that
+   * {@linkplain #isStoppedByError() an error stopped} gives {@code ERROR_DISK_FULL} when the disk
+   * is full, otherwise {@code ERROR}. Uses the cached status.
    */
   public TransferState getState() {
     if (!engine.isRunning()) {
@@ -429,7 +433,8 @@ public final class BTDownload implements BittorrentDownload {
    * user did not pause it. After a failed write libtorrent sets no error: it only turns on upload
    * mode, and tries again within about ten minutes. After other file errors, which can follow a
    * failed write, it pauses the torrent for good. {@link #resume()} tries at once in both cases.
-   * Uses the cached status.
+   * That includes a torrent that libtorrent takes for finished although its last pieces were not
+   * written. Uses the cached status.
    */
   public boolean isStoppedByError() {
     TorrentStatus status = getCachedStatus();
@@ -437,12 +442,55 @@ public final class BTDownload implements BittorrentDownload {
   }
 
   private boolean isStoppedByError(TorrentStatus status) {
-    if (isDone(status)) {
+    if (!isPaused(status)) {
+      return fileErrorCode != 0 && isUploadOnly(status);
+    }
+    return !isDone(status) && !wasPaused() && status.errorCode().isError();
+  }
+
+  private static boolean isUploadOnly(TorrentStatus status) {
+    return status.flags().and_(TorrentFlags.UPLOAD_MODE).nonZero();
+  }
+
+  /**
+   * Has libtorrent look again at what is on disk when it takes the torrent for finished although
+   * its last pieces were not written: it counts a piece once its hash is right, and a write that
+   * fails after the last one only turns on upload mode. Without this the torrent stays at 100%, and
+   * nothing downloads what is missing.
+   *
+   * @return whether that was the case
+   */
+  private boolean recheckIfUnwritten(TorrentStatus status) {
+    if (status == null || !isDone(status) || !isUploadOnly(status)) {
       return false;
     }
-    return isPaused(status)
-        ? !wasPaused() && status.errorCode().isError()
-        : fileErrorCode != 0 && status.flags().and_(TorrentFlags.UPLOAD_MODE).nonZero();
+    LOG.warn("BTDownload::the last pieces were not written, checking torrent " + canonicalHash);
+    th.forceRecheck();
+    invalidateStatusCache();
+    return true;
+  }
+
+  /** Not on the UI thread. Called when a file of this torrent could not be written or read. */
+  void fileFailed(int code) {
+    noteFileError(code);
+    if (!th.isValid() || !recheckIfUnwritten(th.status(true))) {
+      return;
+    }
+    // A paused torrent is not checked, and this one is not finished: a pause made only because
+    // finished torrents are not seeded ends. Any other pause stays.
+    if (pausedByFinishing) {
+      pausedByFinishing = false;
+      extra.put(WAS_PAUSED_EXTRA_KEY, Boolean.FALSE.toString());
+      if (engine.isNetworkBlocked(th)) {
+        engine.holdForI2p(canonicalHash);
+      } else {
+        th.setFlags(TorrentFlags.AUTO_MANAGED);
+        th.resume();
+      }
+      invalidateStatusCache();
+    }
+    // What was saved when it finished says that it has everything.
+    doResumeData(true);
   }
 
   /**
@@ -857,6 +905,8 @@ public final class BTDownload implements BittorrentDownload {
     if (!th.isValid()) {
       return;
     }
+    // The user or a network rule may pause it again: then that is why it is paused.
+    pausedByFinishing = Thread.currentThread() == finishingThread;
     if (explicitlyPaused) {
       extra.put(WAS_PAUSED_EXTRA_KEY, Boolean.TRUE.toString());
     }
@@ -881,6 +931,8 @@ public final class BTDownload implements BittorrentDownload {
       return;
     }
     // After a failed write libtorrent only uploads; a resume alone does not end that.
+    pausedByFinishing = false;
+    recheckIfUnwritten(getCachedStatus()); // the UI thread may ask
     fileErrorCode = 0;
     th.unsetFlags(TorrentFlags.UPLOAD_MODE);
     if (engine.isNetworkBlocked(th)) {
@@ -1040,13 +1092,16 @@ public final class BTDownload implements BittorrentDownload {
     this.listener = listener;
   }
 
-  private void torrentFinished() {
+  void torrentFinished() {
     if (listener != null) {
       try {
         LOG.info("BTDownload::torrentFinished", true);
+        finishingThread = Thread.currentThread();
         listener.finished(this);
       } catch (Throwable e) {
         LOG.error("Error calling listener (finished)", e);
+      } finally {
+        finishingThread = null;
       }
     }
     // The UI owns the single per-download listener; engine listeners (karma endorsement) hear
@@ -1088,15 +1143,43 @@ public final class BTDownload implements BittorrentDownload {
     }
   }
 
-  private void torrentChecked() {
+  void torrentChecked() {
     try {
       if (th.isValid()) {
         // trigger items calculation
         getItems();
+        // A check can also find that a piece is missing.
+        syncPieces(true);
       }
     } catch (Throwable e) {
       LOG.warn("Error handling torrent checked logic", e);
     }
+  }
+
+  /**
+   * Notes which pieces libtorrent has, all with one native call.
+   *
+   * @param alsoMissing also notes those it doesn't have; only on the alert thread, where no
+   *     finished piece can be missed meanwhile
+   */
+  private void syncPieces(boolean alsoMissing) {
+    if (piecesTracker == null) {
+      return;
+    }
+    try {
+      PieceIndexBitfield pieces = th.status(TorrentHandle.QUERY_PIECES).pieces();
+      // getBit() doesn't check its index: past the end it reads any memory, or crashes.
+      int known = Math.min(th.torrentFile().numPieces(), pieces.size());
+      for (int i = 0; i < known; i++) {
+        boolean has = pieces.getBit(i);
+        if (has || alsoMissing) {
+          piecesTracker.setComplete(i, has);
+        }
+      }
+    } catch (Throwable e) {
+      LOG.warn("Error fetching which pieces are complete", e);
+    }
+    piecesTrackerInitialized = true;
   }
 
   private void pieceFinished(PieceFinishedAlert alert) {
@@ -1249,26 +1332,9 @@ public final class BTDownload implements BittorrentDownload {
               new BTDownloadItem(th, i, fs.filePath(i), fs.fileSize(i), piecesTracker, savePath);
           items.add(item);
         }
-        if (piecesTracker != null && !piecesTrackerInitialized) {
-          int numPieces = ti.numPieces();
-          // One-time initialization: sync piecesTracker with already-completed
-          // pieces. After this, pieceFinished() alerts keep it up-to-date.
-          // Fetch the full piece bitfield in one JNI call instead of
-          // calling havePiece(i) once per piece.
-          try {
-            TorrentStatus status = th.status(TorrentHandle.QUERY_PIECES);
-            PieceIndexBitfield pieces = status.pieces();
-            // getBit() doesn't check its index: past the end it reads any memory, or crashes.
-            int known = Math.min(numPieces, pieces.size());
-            for (int i = 0; i < known; i++) {
-              if (pieces.getBit(i)) {
-                piecesTracker.setComplete(i, true);
-              }
-            }
-          } catch (Throwable e) {
-            LOG.warn("Error fetching piece status in getItems()", e);
-          }
-          piecesTrackerInitialized = true;
+        if (!piecesTrackerInitialized) {
+          // Once: after this, pieceFinished() alerts keep it up-to-date.
+          syncPieces(false);
         }
       }
     }
@@ -1632,7 +1698,7 @@ public final class BTDownload implements BittorrentDownload {
           doResumeData(true);
           break;
         case FILE_ERROR:
-          noteFileError(((FileErrorAlert) alert).error().value());
+          fileFailed(((FileErrorAlert) alert).error().value());
           break;
       }
     }

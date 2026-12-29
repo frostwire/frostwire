@@ -133,20 +133,157 @@ class BTDownloadStatusTest {
   }
 
   @Test
-  void aPausedOrFinishedTorrentIsNotBlamedForAFullDisk() throws Exception {
-    BTDownload paused =
-        download(s -> s.setFlags(TorrentFlags.UPLOAD_MODE.or_(TorrentFlags.PAUSED)));
-    BTDownload finished =
-        download(
+  void aFinishedTorrentWhoseLastPiecesWereNotWrittenIsAnErrorAndIsCheckedAgain() throws Exception {
+    FakeTorrentHandle handle =
+        handle(
+            "late",
             s -> {
               s.setFlags(TorrentFlags.UPLOAD_MODE);
               s.setIs_finished(true);
             });
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+
+    int saves = handle.resumeDataRequests.get();
+    dl.fileFailed(28);
+    dl.refreshStatusCache();
+
+    assertEquals(TransferState.ERROR_DISK_FULL, dl.getState());
+    assertTrue(dl.isStoppedByError());
+    assertFalse(dl.isFinished(), "clearing finished transfers would remove it");
+    assertFalse(dl.isFinished(true));
+    assertEquals(List.of("recheck"), handle.calls());
+    assertEquals(
+        saves + 1, handle.resumeDataRequests.get(), "the saved progress says it has everything");
+  }
+
+  @Test
+  void aTorrentPausedBecauseItFinishedRunsAgainWhenItsLastPiecesWereNotWritten() throws Exception {
+    FakeTorrentHandle handle = unwritten("lateandpaused");
+    BTDownload dl = finishedWithoutSeeding(handle);
+
+    dl.fileFailed(28);
+
+    assertTrue(handle.calls().contains("recheck"));
+    assertTrue(handle.calls().contains("resume"), "a paused torrent is not checked");
+    assertFalse(dl.wasPaused());
+  }
+
+  @Test
+  void aPauseOfTheUserOrOfANetworkRuleStaysWhenTheLastPiecesWereNotWritten() throws Exception {
+    FakeTorrentHandle byUser = unwritten("latebyuser");
+    BTDownload user = finishedWithoutSeeding(byUser);
+    user.pause();
+    user.fileFailed(28);
+    assertTrue(byUser.calls().contains("recheck"));
+    assertFalse(byUser.calls().contains("resume"));
+    assertTrue(user.wasPaused());
+
+    FakeTorrentHandle byRule = unwritten("latebyrule");
+    BTDownload rule = finishedWithoutSeeding(byRule);
+    rule.pauseForPolicy();
+    rule.fileFailed(28);
+    assertFalse(byRule.calls().contains("resume"));
+  }
+
+  @Test
+  void aTorrentThatWaitsForI2pIsNotResumedByAFailedWrite() throws Exception {
+    FakeTorrentHandle handle = unwritten("latei2p");
+    BTDownload dl = finishedWithoutSeeding(handle);
+    java.lang.reflect.Field field = BTEngine.class.getDeclaredField("networkBlocked");
+    field.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    java.util.Map<String, String> blocked = (java.util.Map<String, String>) field.get(local.engine);
+    String hash = local.engine.canonicalInfoHash(new TorrentHandle(handle));
+    blocked.put(hash, "no I2P");
+    try {
+      dl.fileFailed(28);
+    } finally {
+      blocked.remove(hash);
+    }
+
+    assertFalse(handle.calls().contains("resume"));
+    assertFalse(dl.wasPaused(), "it runs when I2P is back");
+  }
+
+  @Test
+  void aCheckForgetsThePiecesThatAreNotOnDisk() throws Exception {
+    TorrentInfo ti = metadata("recheckedpieces");
+    FakeTorrentHandle handle = new FakeTorrentHandle(ti);
+    handle.status.setSave_path(dir.toString());
+    handle.status.pieces = ti.numPieces();
+    handle.status.havePieces = 64 * 1024 / ti.pieceLength();
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    BTDownloadItem first = (BTDownloadItem) dl.getItems().get(0);
+    assertEquals(64 * 1024, first.getSequentialDownloaded());
+
+    handle.status.havePieces = 0;
+    dl.torrentChecked();
+
+    assertEquals(0, first.getSequentialDownloaded());
+  }
+
+  private FakeTorrentHandle unwritten(String name) throws Exception {
+    return handle(
+        name,
+        s -> {
+          s.setFlags(TorrentFlags.UPLOAD_MODE.or_(TorrentFlags.PAUSED));
+          s.setIs_finished(true);
+        });
+  }
+
+  /** As the apps do when finished torrents are not to be seeded. */
+  private static BTDownload finishedWithoutSeeding(FakeTorrentHandle handle) {
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    dl.setListener(
+        new BTDownloadListener() {
+          @Override
+          public void finished(BTDownload d) {
+            d.pause();
+          }
+
+          @Override
+          public void removed(BTDownload d, java.util.Set<File> incompleteFiles) {}
+        });
+    dl.torrentFinished();
+    return dl;
+  }
+
+  @Test
+  void resumingATorrentWithUnwrittenPiecesChecksItBeforeItWritesAgain() throws Exception {
+    FakeTorrentHandle handle =
+        handle(
+            "resumedlate",
+            s -> {
+              s.setFlags(TorrentFlags.UPLOAD_MODE);
+              s.setIs_finished(true);
+            });
+
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    dl.refreshStatusCache();
+    dl.resume();
+
+    assertEquals("recheck", handle.calls().get(0));
+  }
+
+  @Test
+  void aFileErrorOfAnUnfinishedTorrentDoesNotCheckItsFiles() throws Exception {
+    FakeTorrentHandle handle = handle("early", s -> s.setFlags(TorrentFlags.UPLOAD_MODE));
+
+    new BTDownload(local.engine, new TorrentHandle(handle)).fileFailed(28);
+
+    assertEquals(List.of(), handle.calls());
+  }
+
+  @Test
+  void aPausedTorrentIsNotBlamedForAFullDisk() throws Exception {
+    BTDownload paused =
+        download(s -> s.setFlags(TorrentFlags.UPLOAD_MODE.or_(TorrentFlags.PAUSED)));
+    BTDownload finished = download(s -> s.setIs_finished(true));
     paused.noteFileError(28);
     finished.noteFileError(28);
 
     assertEquals(TransferState.PAUSED, paused.getState());
-    assertEquals(TransferState.SEEDING, finished.getState());
+    assertEquals(TransferState.SEEDING, finished.getState(), "libtorrent writes again");
     assertFalse(finished.isStoppedByError());
   }
 
