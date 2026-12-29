@@ -13,6 +13,7 @@ import com.frostwire.search.relay.event.IceBridgeEvent;
 import com.frostwire.search.relay.event.IceBridgeEventLog;
 import com.frostwire.search.relay.icebridge.IceBridgeAuth;
 import com.frostwire.search.relay.icebridge.IceBridgeConfig;
+import com.frostwire.search.relay.icebridge.IceBridgeConstants;
 import com.frostwire.search.relay.icebridge.IceBridgeMetrics;
 import com.frostwire.search.relay.icebridge.IceBridgeTokens;
 import com.frostwire.search.relay.icebridge.MeshEnvelope;
@@ -20,6 +21,7 @@ import com.frostwire.search.relay.icebridge.MeshProtocolId;
 import com.frostwire.search.relay.icebridge.peer.PeerRecord;
 import com.frostwire.search.relay.icebridge.peer.PeerRegistry;
 import com.frostwire.search.relay.icebridge.udp.RudpSessionManager;
+import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -35,11 +37,15 @@ import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
+import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.codec.http.QueryStringDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -55,7 +61,8 @@ import java.util.stream.Collectors;
  *   <li>{@code POST /probe} — start or poll an rUDP identity handshake with an {@code ip:port}.
  *   <li>{@code GET /lookup?count=N} — return up to N forward-capable peers.
  *   <li>{@code POST /send} — send an opaque payload to a target peer.
- *   <li>{@code GET /poll?count=N} — retrieve received payloads queued for the local process.
+ *   <li>{@code GET /poll?count=N&pub=KEY&waitMs=N} — drain messages for an optional consumer. An
+ *       empty queue answers immediately unless waitMs is positive (maximum 25,000 ms).
  *   <li>{@code GET /metrics} — return in-memory counters and registry size.
  *   <li>{@code GET /events} — return recent IceBridge events, newest first (filterable).
  *   <li>{@code GET /catalog?pub=<base64url>&timeoutMs=<n>} — fetch a peer's shared-torrent catalog.
@@ -89,6 +96,9 @@ public final class ControlHandler extends SimpleChannelInboundHandler<FullHttpRe
   private final IceBridgeTokens authTokens;
   private final CatalogFetcher catalogFetcher;
   private final TorrentFetcher torrentFetcher;
+
+  /** The poll that waits, if any. Used only on this connection's event loop. */
+  private PendingPoll pending;
 
   /**
    * Creates a handler. {@code ControlServer} makes one per accepted connection.
@@ -126,6 +136,7 @@ public final class ControlHandler extends SimpleChannelInboundHandler<FullHttpRe
 
   @Override
   protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest request) {
+    finishPending(); // answers go out in the order of the requests
     metrics.controlRequest();
 
     // SEC5: Require a valid bearer token (supports multiple) on all endpoints except /health.
@@ -176,7 +187,10 @@ public final class ControlHandler extends SimpleChannelInboundHandler<FullHttpRe
       } else if (method == HttpMethod.POST && "/send".equals(path)) {
         response = handleSend(request);
       } else if (method == HttpMethod.GET && "/poll".equals(path)) {
-        response = handlePoll(uri);
+        response = handlePoll(ctx, request);
+        if (response == null) {
+          return; // it waits for a message
+        }
       } else if (method == HttpMethod.GET && "/metrics".equals(path)) {
         response = handleMetrics();
       } else if (method == HttpMethod.GET && "/events".equals(path)) {
@@ -429,7 +443,9 @@ public final class ControlHandler extends SimpleChannelInboundHandler<FullHttpRe
     return ApiResponse.success("queued");
   }
 
-  private ApiResponse<List<InboundMessageInfo>> handlePoll(String uri) {
+  private ApiResponse<List<InboundMessageInfo>> handlePoll(
+      ChannelHandlerContext ctx, FullHttpRequest request) {
+    String uri = request.uri();
     if (inboundQueue == null) {
       return ApiResponse.error("inbound queue not available");
     }
@@ -459,8 +475,84 @@ public final class ControlHandler extends SimpleChannelInboundHandler<FullHttpRe
         return ApiResponse.error("invalid pub");
       }
     }
-    List<InboundMessage> drained =
-        clientPub != null ? inboundQueue.pollForTarget(clientPub, max) : inboundQueue.poll(max);
+    long waitMs = 0;
+    String wait = firstParam(decoder, "waitMs");
+    if (wait != null) {
+      try {
+        waitMs = Math.min(Long.parseLong(wait), IceBridgeConstants.MAX_POLL_WAIT_MS);
+      } catch (NumberFormatException ignored) {
+        // Same fallback as an omitted wait.
+      }
+    }
+    String key = clientPub == null ? InboundMessageQueue.SHARED_KEY : Hex.encode(clientPub);
+    PendingPoll poll = new PendingPoll(ctx, request, key, max);
+    List<InboundMessage> batch = inboundQueue.pollOrWait(key, max, waitMs > 0 ? poll : null);
+    if (batch != null) {
+      return pollResponse(batch);
+    }
+    pending = poll;
+    poll.timeout = ctx.executor().schedule(poll::finish, waitMs, TimeUnit.MILLISECONDS);
+    return null;
+  }
+
+  @Override
+  public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+    finishPending();
+    super.channelInactive(ctx);
+  }
+
+  private void finishPending() {
+    if (pending != null) {
+      pending.finish();
+    }
+  }
+
+  /**
+   * A poll that waits for a message. Only {@link #run} is called from other threads; the rest runs
+   * on the connection's event loop. The request is released when its handler returns, so this keeps
+   * only what the answer needs.
+   */
+  private final class PendingPoll implements Runnable {
+    private final ChannelHandlerContext ctx;
+    private final HttpVersion version;
+    private final boolean keepAlive;
+    private final String key;
+    private final int max;
+    private ScheduledFuture<?> timeout;
+
+    PendingPoll(ChannelHandlerContext ctx, FullHttpRequest request, String key, int max) {
+      this.ctx = ctx;
+      this.version = request.protocolVersion();
+      this.keepAlive = HttpUtil.isKeepAlive(request);
+      this.key = key;
+      this.max = max;
+    }
+
+    @Override
+    public void run() {
+      try {
+        ctx.executor().execute(this::finish);
+      } catch (RejectedExecutionException e) {
+        LOG.debug("The control server stopped while a poll waited");
+      }
+    }
+
+    private void finish() {
+      if (pending != this) {
+        return;
+      }
+      pending = null;
+      timeout.cancel(false);
+      // a connection that is gone must not take messages with it
+      boolean active = ctx.channel().isActive();
+      List<InboundMessage> batch = inboundQueue.endWait(key, this, active ? max : 0);
+      if (active) {
+        sendJson(ctx, version, keepAlive, HttpResponseStatus.OK, pollResponse(batch));
+      }
+    }
+  }
+
+  private static ApiResponse<List<InboundMessageInfo>> pollResponse(List<InboundMessage> drained) {
     List<InboundMessageInfo> result =
         drained.stream()
             .map(
@@ -614,15 +706,22 @@ public final class ControlHandler extends SimpleChannelInboundHandler<FullHttpRe
 
   private void sendJson(
       ChannelHandlerContext ctx, FullHttpRequest request, HttpResponseStatus status, Object body) {
+    sendJson(ctx, request.protocolVersion(), HttpUtil.isKeepAlive(request), status, body);
+  }
+
+  private void sendJson(
+      ChannelHandlerContext ctx,
+      HttpVersion version,
+      boolean keepAlive,
+      HttpResponseStatus status,
+      Object body) {
     byte[] bytes = GSON.toJson(body).getBytes(StandardCharsets.UTF_8);
     FullHttpResponse response =
-        new DefaultFullHttpResponse(
-            request.protocolVersion(), status, Unpooled.wrappedBuffer(bytes));
+        new DefaultFullHttpResponse(version, status, Unpooled.wrappedBuffer(bytes));
     response
         .headers()
         .set(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=UTF-8")
         .set(HttpHeaderNames.CONTENT_LENGTH, bytes.length);
-    boolean keepAlive = HttpUtil.isKeepAlive(request);
     if (!keepAlive) {
       ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
     } else {

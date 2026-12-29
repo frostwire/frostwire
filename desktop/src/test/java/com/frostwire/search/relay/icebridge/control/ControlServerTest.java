@@ -18,6 +18,11 @@ import com.frostwire.search.relay.icebridge.peer.PeerRegistry;
 import com.frostwire.search.relay.icebridge.udp.RudpSessionManager;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.http.DefaultFullHttpRequest;
+import io.netty.handler.codec.http.FullHttpResponse;
+import io.netty.handler.codec.http.HttpMethod;
+import io.netty.handler.codec.http.HttpVersion;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -26,6 +31,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.Signature;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +88,162 @@ class ControlServerTest {
     }
     if (tmpTokens != null) {
       assertTrue(tmpTokens.delete() || !tmpTokens.exists());
+    }
+  }
+
+  private CompletableFuture<HttpResponse<String>> poll(String query, String token) {
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create(baseUrl() + "/poll?" + query))
+            .header("X-IceBridge-Token", token)
+            .GET()
+            .build();
+    return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private static void assertEmptyPoll(CompletableFuture<HttpResponse<String>> poll)
+      throws Exception {
+    HttpResponse<String> response = poll.get(5, TimeUnit.SECONDS);
+    assertEquals(200, response.statusCode());
+    assertEquals(List.of(), GSON.fromJson(response.body(), ApiResponse.class).data);
+  }
+
+  private void awaitWaiters(int count) throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    while (inboundQueue.waiterCount() != count && System.nanoTime() < deadline) Thread.sleep(10);
+    assertEquals(count, inboundQueue.waiterCount());
+  }
+
+  @Test
+  void onlyAuthorizedPollCanReplaceWaiterAndUnregisterEndsWait() throws Exception {
+    byte[] pub = identity.ed25519PubRaw();
+    String target = "pub=" + Base64.getUrlEncoder().withoutPadding().encodeToString(pub);
+    String query = target + "&waitMs=25000";
+    assertEmptyPoll(poll(query, authToken));
+    assertTrue(inboundQueue.registerConsumer(pub));
+    var first = poll(query, authToken);
+    awaitWaiters(1);
+    assertEquals(401, poll(query, "invalid").get(5, TimeUnit.SECONDS).statusCode());
+    assertEquals(400, poll(query + "&pub=", authToken).get(5, TimeUnit.SECONDS).statusCode());
+    assertFalse(first.isDone());
+    var second = poll(query, authToken);
+    assertEmptyPoll(first);
+    assertFalse(second.isDone());
+    assertTrue(inboundQueue.unregisterConsumer(pub));
+    assertEmptyPoll(second);
+    awaitWaiters(0);
+    assertTrue(inboundQueue.registerConsumer(pub));
+    var third = poll(query, authToken);
+    awaitWaiters(1);
+    assertEmptyPoll(poll(target, authToken));
+    assertEmptyPoll(third);
+  }
+
+  @Test
+  void disconnectedWaiterLeavesNextMessageForImmediatePoll() throws Exception {
+    try (var socket = new java.net.Socket("127.0.0.1", server.port())) {
+      socket
+          .getOutputStream()
+          .write(
+              ("GET /poll?waitMs=25000 HTTP/1.1\r\nHost: 127.0.0.1\r\nX-IceBridge-Token: "
+                      + authToken
+                      + "\r\n\r\n")
+                  .getBytes(StandardCharsets.US_ASCII));
+      awaitWaiters(1);
+    }
+    awaitWaiters(0);
+    inboundQueue.onMessage(null, new byte[] {7});
+    assertTrue(poll("count=1", authToken).get(5, TimeUnit.SECONDS).body().contains("\"Bw\""));
+    assertEmptyPoll(poll("count=1", authToken));
+  }
+
+  @Test
+  void shutdownEndsAWait() throws Exception {
+    var waiting = poll("waitMs=25000", authToken);
+    awaitWaiters(1);
+    server.close();
+    server = null;
+    waiting.handle((response, error) -> true).get(5, TimeUnit.SECONDS);
+    awaitWaiters(0);
+  }
+
+  private ControlHandler handler() {
+    return new ControlHandler(
+        registry, metrics, null, null, inboundQueue, server.authTokens(), null, null);
+  }
+
+  private void startPoll(EmbeddedChannel channel, String wait) {
+    var request =
+        new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET, "/poll?waitMs=" + wait);
+    request.headers().set("X-IceBridge-Token", authToken);
+    channel.writeInbound(request);
+    assertEquals(0, request.refCnt());
+    assertEquals(1, inboundQueue.waiterCount());
+  }
+
+  private void assertEmptyPoll(EmbeddedChannel channel) {
+    FullHttpResponse response = channel.readOutbound();
+    assertNotNull(response);
+    try {
+      assertEquals(
+          List.of(),
+          GSON.fromJson(response.content().toString(StandardCharsets.UTF_8), ApiResponse.class)
+              .data);
+      assertEquals(0, inboundQueue.waiterCount());
+      assertNull(channel.readOutbound());
+    } finally {
+      response.release();
+    }
+  }
+
+  @Test
+  void pollTimeoutUsesMillisecondsAndCapsAt25Seconds() {
+    EmbeddedChannel channel = new EmbeddedChannel(handler());
+    try {
+      channel.freezeTime();
+      for (int wait : new int[] {123, 999999}) {
+        startPoll(channel, Integer.toString(wait));
+        channel.advanceTimeBy(Math.min(wait, 25000) - 1, TimeUnit.MILLISECONDS);
+        channel.runScheduledPendingTasks();
+        assertNull(channel.readOutbound());
+        channel.advanceTimeBy(1, TimeUnit.MILLISECONDS);
+        channel.runScheduledPendingTasks();
+        assertEmptyPoll(channel);
+      }
+    } finally {
+      channel.finishAndReleaseAll();
+    }
+  }
+
+  @Test
+  void aPollOfAConsumerThatLeftDoesNotTakeWhatArrivesForTheNextOne() {
+    EmbeddedChannel channel = new EmbeddedChannel(handler());
+    try {
+      startPoll(channel, "25000");
+      assertTrue(inboundQueue.setSharedConsumerEnabled(false));
+      assertTrue(inboundQueue.setSharedConsumerEnabled(true));
+      inboundQueue.onMessage(null, new byte[] {1});
+      channel.runPendingTasks();
+      assertEmptyPoll(channel);
+      assertEquals(1, inboundQueue.size());
+    } finally {
+      channel.finishAndReleaseAll();
+    }
+  }
+
+  @Test
+  void newerPollOwnsBatchWhenOfferPrecedesOldWaiterCallback() {
+    EmbeddedChannel channel = new EmbeddedChannel(handler());
+    try {
+      startPoll(channel, "25000");
+      inboundQueue.onMessage(null, new byte[] {1});
+      // The message callback is queued. A different connection wins the queue lock first.
+      var batch = inboundQueue.pollOrWait(InboundMessageQueue.SHARED_KEY, 1, null);
+      assertEquals(1, batch.size());
+      channel.runPendingTasks();
+      assertEmptyPoll(channel);
+      assertEquals(0, inboundQueue.size());
+    } finally {
+      channel.finishAndReleaseAll();
     }
   }
 

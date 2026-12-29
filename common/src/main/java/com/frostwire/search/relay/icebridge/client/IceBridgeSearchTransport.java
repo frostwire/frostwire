@@ -31,8 +31,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Bridges the IceBridge HTTP control API to the {@link DistributedSearchTransport} interface used
  * by application protocols (first consumer: distributed search).
  *
- * <p>Runs a single daemon poller thread that periodically calls {@link IceBridgeClient#poll(int)}
- * and dispatches every received payload to all registered {@link PayloadListener} instances.
+ * <p>Runs a single daemon poller thread that waits for messages, takes the rest of a burst, pauses
+ * and starts over. It dispatches every received payload to all registered {@link PayloadListener}
+ * instances.
  */
 public final class IceBridgeSearchTransport implements DistributedSearchTransport, AutoCloseable {
 
@@ -244,6 +245,7 @@ public final class IceBridgeSearchTransport implements DistributedSearchTranspor
   public synchronized void close() {
     closed = true;
     scheduler.shutdownNow();
+    client.cancelWaitingPoll();
     for (PayloadListener listener : listeners) {
       if (listener instanceof IncomingSearchRequestHandler) {
         ((IncomingSearchRequestHandler) listener).stop();
@@ -267,7 +269,7 @@ public final class IceBridgeSearchTransport implements DistributedSearchTranspor
     }
     try {
       for (int batch = 0; batch < MAX_DRAIN_BATCHES && !closed; batch++) {
-        List<InboundMessage> messages = client.poll(POLL_BATCH_SIZE);
+        List<InboundMessage> messages = client.poll(POLL_BATCH_SIZE, batch == 0);
         if (m != null) {
           m.incrementTransportPollDrainBatches(1);
           m.incrementTransportMessagesDrained(messages.size());

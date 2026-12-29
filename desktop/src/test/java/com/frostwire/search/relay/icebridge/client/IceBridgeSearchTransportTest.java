@@ -25,7 +25,13 @@ import com.frostwire.search.relay.ShareVisibilityPolicy;
 import com.frostwire.search.relay.TorrentMetadataProvider;
 import com.frostwire.search.relay.TorrentMetadataRequest;
 import com.frostwire.search.relay.TorrentMetadataResponse;
+import com.frostwire.search.relay.icebridge.IceBridgeConfig;
+import com.frostwire.search.relay.icebridge.IceBridgeMetrics;
+import com.frostwire.search.relay.icebridge.IceBridgeTokens;
 import com.frostwire.search.relay.icebridge.MeshProtocolId;
+import com.frostwire.search.relay.icebridge.control.ControlServer;
+import com.frostwire.search.relay.icebridge.control.InboundMessageQueue;
+import com.frostwire.search.relay.icebridge.peer.PeerRegistry;
 import com.google.gson.Gson;
 import com.sun.net.httpserver.HttpServer;
 import java.lang.reflect.Field;
@@ -46,6 +52,101 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class IceBridgeSearchTransportTest {
+
+  @Test
+  void idlePollWakesOnDeliveryAndCancelsOnIdentityChangeAndClose() throws Exception {
+    IceBridgeConfig config = IceBridgeConfig.newBuilder().controlHttpPort(0).build();
+    IceBridgeMetrics metrics = new IceBridgeMetrics();
+    InboundMessageQueue queue = new InboundMessageQueue();
+    IceBridgeTokens tokens = new IceBridgeTokens(null);
+    String token = "ab".repeat(32);
+    tokens.addRuntimeToken(token);
+    try (ControlServer server =
+        new ControlServer(new PeerRegistry(config), metrics, config, null, queue, tokens)) {
+      server.start();
+      AtomicInteger polls = new AtomicInteger();
+      AtomicInteger open = new AtomicInteger();
+      try (IceBridgeClient client =
+          new IceBridgeClient(
+              "http://127.0.0.1:" + server.port(),
+              builder ->
+                  builder.addInterceptor(
+                      chain -> {
+                        if (!chain.request().url().encodedPath().equals("/poll"))
+                          return chain.proceed(chain.request());
+                        if (chain.request().url().queryParameter("waitMs") != null) {
+                          assertTrue(chain.readTimeoutMillis() > 25_000);
+                          assertTrue(
+                              chain.call().timeout().timeoutNanos() > TimeUnit.SECONDS.toNanos(25));
+                        }
+                        polls.incrementAndGet();
+                        open.incrementAndGet();
+                        try {
+                          return chain.proceed(chain.request());
+                        } finally {
+                          open.decrementAndGet();
+                        }
+                      }))) {
+        byte[] pub = new byte[32];
+        client.setAuthToken(token);
+        client.setOwnPub(pub);
+        IceBridgeSearchTransport transport = new IceBridgeSearchTransport(client);
+        try {
+          var received = new java.util.concurrent.LinkedBlockingQueue<Byte>();
+          transport.addListener((source, payload, time) -> received.add(payload[0]));
+          transport.start();
+          await(() -> polls.get() > 0);
+          assertNull(received.poll(2, TimeUnit.SECONDS));
+          assertTrue(polls.get() <= 2, "idle /poll requests in two seconds = " + polls.get());
+          assertEquals(1, open.get());
+          assertTimeout(java.time.Duration.ofSeconds(5), () -> assertTrue(client.health()));
+          assertTrue(queue.offerForTarget(pub, null, new byte[] {7}));
+          assertEquals(Byte.valueOf((byte) 7), received.poll(5, TimeUnit.SECONDS));
+          await(() -> open.get() == 1);
+          int before = polls.get();
+          // Transition via the shared queue. No /consumer unsubscribe wakes a shared poll,
+          // so only client-side cancellation can release it when switching back.
+          client.setOwnPub(null);
+          await(() -> polls.get() > before && open.get() == 1);
+          int shared = polls.get();
+          pub[0]++;
+          client.setOwnPub(pub);
+          await(() -> polls.get() > shared && open.get() == 1);
+          assertTrue(queue.offerForTarget(pub, null, new byte[] {8}));
+          assertEquals(Byte.valueOf((byte) 8), received.poll(5, TimeUnit.SECONDS));
+          await(() -> open.get() == 1);
+        } finally {
+          assertTimeout(java.time.Duration.ofSeconds(5), transport::close);
+        }
+        await(() -> open.get() == 0);
+        assertTrue(client.health());
+      }
+    }
+  }
+
+  private static void await(java.util.function.BooleanSupplier condition)
+      throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    while (!condition.getAsBoolean() && System.nanoTime() < deadline) Thread.sleep(10);
+    assertTrue(condition.getAsBoolean());
+  }
+
+  @Test
+  void olderRelayGetsImmediateBurstDrainAndSpacedRounds() throws Exception {
+    try (Fixture fixture = new Fixture()) {
+      for (int i = 0; i < 257; i++) fixture.offer(new byte[] {1});
+      fixture.transport.start();
+      await(() -> fixture.queries.size() >= 4);
+      assertTrue(fixture.queries.get(0).contains("waitMs=25000"));
+      assertFalse(fixture.queries.get(1).contains("waitMs"));
+      for (int i = 2; i < 4; i++) {
+        assertTrue(fixture.queries.get(i).contains("waitMs=25000"));
+        assertTrue(
+            fixture.times.get(i) - fixture.times.get(i - 1) >= TimeUnit.MILLISECONDS.toNanos(300));
+      }
+      assertTrue(fixture.messages.isEmpty());
+    }
+  }
 
   @Test
   void blockedRequestWorkersDoNotBlockResponsesAndQueueRemainsBounded() throws Exception {
@@ -544,6 +645,8 @@ class IceBridgeSearchTransportTest {
   /** Local control fixture: no UDP, discovery, or external network participation. */
   private static final class Fixture implements AutoCloseable {
     final ConcurrentLinkedQueue<Map<String, Object>> messages = new ConcurrentLinkedQueue<>();
+    final List<Long> times = new CopyOnWriteArrayList<>();
+    final List<String> queries = new CopyOnWriteArrayList<>();
     final AtomicInteger sends = new AtomicInteger();
     final List<Integer> sentProtocols = new CopyOnWriteArrayList<>();
     final CountDownLatch sendStarted = new CountDownLatch(1);
@@ -560,6 +663,8 @@ class IceBridgeSearchTransportTest {
           exchange -> {
             List<Map<String, Object>> batch = new ArrayList<>();
             if (exchange.getRequestURI().getPath().equals("/poll")) {
+              times.add(System.nanoTime());
+              queries.add(exchange.getRequestURI().getQuery());
               Map<String, Object> message;
               while (batch.size() < 256 && (message = messages.poll()) != null) batch.add(message);
             } else if (exchange.getRequestURI().getPath().equals("/send")) {

@@ -30,6 +30,9 @@ public final class IceBridgeConstants {
    */
   public static final String SOFTWARE_VERSION = "1.1.0";
 
+  /** Maximum time in milliseconds an empty control poll may wait. */
+  public static final int MAX_POLL_WAIT_MS = 25_000;
+
   /** Default Ed25519 public-key length in bytes. */
   public static final int ED25519_PUB_LENGTH = 32;
 

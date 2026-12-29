@@ -23,6 +23,7 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.Signature;
 import java.util.ArrayList;
@@ -69,6 +70,13 @@ public final class IceBridgeClient implements AutoCloseable {
   private static final String LOOPBACK_CONTROL_URL = "http://127.0.0.1:";
 
   private final OkHttpClient http;
+
+  /** For polls that wait: it has longer timeouts. */
+  private final OkHttpClient waitingHttp;
+
+  /** The latest poll that waits. Set with this client locked, like the key it asks with. */
+  private volatile Call waitingPoll;
+
   private volatile String baseUrl;
   private final boolean localControlPort;
   private volatile String authToken;
@@ -141,6 +149,13 @@ public final class IceBridgeClient implements AutoCloseable {
                     .followRedirects(false)
                     .followSslRedirects(false))
             .build();
+    long waitingMs =
+        IceBridgeConstants.MAX_POLL_WAIT_MS + TimeUnit.SECONDS.toMillis(CALL_TIMEOUT_SEC);
+    this.waitingHttp =
+        http.newBuilder()
+            .readTimeout(waitingMs, TimeUnit.MILLISECONDS)
+            .callTimeout(waitingMs, TimeUnit.MILLISECONDS)
+            .build();
   }
 
   /**
@@ -168,8 +183,8 @@ public final class IceBridgeClient implements AutoCloseable {
 
   /**
    * Optional own public key so {@link #poll(int)} can request a per-client demux queue on multi
-   * USE_REMOTE forwarders ({@code /poll?pub=}). Subscribes synchronously before changing poll mode;
-   * call off the UI thread.
+   * USE_REMOTE forwarders ({@code /poll?pub=}). Subscribes synchronously before changing poll mode,
+   * and ends a poll that waits for the previous key; call off the UI thread.
    */
   public synchronized void setOwnPub(byte[] ownPub) {
     if (closed) {
@@ -193,6 +208,15 @@ public final class IceBridgeClient implements AutoCloseable {
     }
     this.ownPub = next != null && consumer(next, true) ? next : null;
     identityPolling = next != null;
+    cancelWaitingPoll();
+  }
+
+  /** Ends the poll that waits for a message, if any. The next one asks with the current key. */
+  void cancelWaitingPoll() {
+    Call poll = waitingPoll;
+    if (poll != null) {
+      poll.cancel();
+    }
   }
 
   private boolean consumer(byte[] pub, boolean enabled) {
@@ -571,19 +595,35 @@ public final class IceBridgeClient implements AutoCloseable {
 
   /** Poll the local IceBridge for payloads addressed to us. */
   public List<InboundMessage> poll(int count) {
-    byte[] pub;
+    return poll(count, false);
+  }
+
+  /**
+   * Polls. With {@code wait}, a relay that has no message answers when one arrives, or after {@link
+   * IceBridgeConstants#MAX_POLL_WAIT_MS}. One that doesn't know the parameter answers at once.
+   */
+  List<InboundMessage> poll(int count, boolean wait) {
+    String path;
+    Call call;
     synchronized (this) {
       if (closed || count <= 0 || identityPolling && ownPub == null) {
         return Collections.emptyList();
       }
-      pub = ownPub;
-    }
-    String path = "/poll?count=" + Math.min(count, 256);
-    if (pub != null && pub.length == 32) {
-      path += "&pub=" + Base64.getUrlEncoder().withoutPadding().encodeToString(pub);
+      path = "/poll?count=" + Math.min(count, 256);
+      if (ownPub != null) {
+        path += "&pub=" + Base64.getUrlEncoder().withoutPadding().encodeToString(ownPub);
+      }
+      if (wait) {
+        path += "&waitMs=" + IceBridgeConstants.MAX_POLL_WAIT_MS;
+      }
+      call = (wait ? waitingHttp : http).newCall(newGet(path));
+      if (wait) {
+        waitingPoll = call;
+      }
     }
     ApiResponse<List<com.frostwire.search.relay.icebridge.control.InboundMessageInfo>> response =
         get(
+            call,
             path,
             new TypeToken<
                 ApiResponse<
@@ -612,6 +652,7 @@ public final class IceBridgeClient implements AutoCloseable {
       return;
     }
     http.dispatcher().cancelAll();
+    cancelWaitingPoll();
     if (ownPub != null) {
       consumer(ownPub, false);
       ownPub = null;
@@ -631,19 +672,30 @@ public final class IceBridgeClient implements AutoCloseable {
       return null;
     }
     try {
-      Request.Builder builder = new Request.Builder().url(baseUrl + path).get();
-      addAuthHeader(builder);
-      Call call = http.newCall(builder.build());
+      Call call = http.newCall(newGet(path));
       call.timeout().timeout(Math.max(1, Math.min(timeoutMs, 10_000)), TimeUnit.MILLISECONDS);
-      try (Response response = call.execute()) {
-        String body = readBody(response);
-        if (body == null) {
-          return null;
-        }
-        return GSON.fromJson(body, type.getType());
-      }
-    } catch (Exception e) {
+      return get(call, path, type);
+    } catch (IllegalArgumentException e) { // a token that can't be in a header
       LOG.warn("IceBridgeClient GET " + path + " failed: " + e);
+      return null;
+    }
+  }
+
+  private Request newGet(String path) {
+    Request.Builder builder = new Request.Builder().url(baseUrl + path).get();
+    addAuthHeader(builder);
+    return builder.build();
+  }
+
+  private static <T> T get(Call call, String path, TypeToken<T> type) {
+    try (Response response = call.execute()) {
+      String body = readBody(response);
+      return body == null ? null : GSON.fromJson(body, type.getType());
+    } catch (Exception e) {
+      // a call that takes too long counts as canceled too, but that is a failure
+      if (!call.isCanceled() || e instanceof InterruptedIOException) {
+        LOG.warn("IceBridgeClient GET " + path + " failed: " + e);
+      }
       return null;
     }
   }

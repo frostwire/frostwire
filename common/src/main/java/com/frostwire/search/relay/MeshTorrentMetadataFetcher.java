@@ -98,7 +98,8 @@ public final class MeshTorrentMetadataFetcher
   /**
    * How long the fetch may go without a new chunk before it asks the holder again for the missing
    * ones. Each further re-request waits twice as long as the previous one. Long enough that rUDP's
-   * own first retransmit (500 ms) and both sides' 300 ms polls normally land first.
+   * first retransmit (500 ms) normally arrives first, even with the 300 ms pause between poll
+   * rounds.
    */
   static final long RE_REQUEST_AFTER_MS = 1_500;
 

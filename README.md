@@ -224,7 +224,7 @@ All control API endpoints (except `/health`) require the token in the `X-IceBrid
 | `/probe` | POST | Yes | Find out who is at an `ip:port` by opening a handshake |
 | `/lookup` | GET | Yes | List the known peers, at most `count`, or only the forwarders |
 | `/send` | POST | Yes | Send an opaque payload to a remote peer via rUDP |
-| `/poll` | GET | Yes | Drain inbound messages |
+| `/poll` | GET | Yes | Drain inbound messages immediately, or use optional `waitMs` to wait up to 25,000 milliseconds if the queue is empty |
 | `/metrics` | GET | Yes | Runtime metrics (packet counts, registry size, etc.) |
 | `/events` | GET | Yes | Recent log events, filtered by level, category, text, peer or time |
 | `/catalog` | GET | Yes | The torrents that a peer shares |

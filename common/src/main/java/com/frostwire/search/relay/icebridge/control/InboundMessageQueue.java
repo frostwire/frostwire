@@ -38,7 +38,7 @@ public final class InboundMessageQueue implements RudpMessageListener {
   private static final int DEFAULT_MAX_SIZE = 512;
 
   /** Shared queue for messages without an explicit control-plane target. */
-  private static final String SHARED_KEY = "";
+  static final String SHARED_KEY = "";
 
   private static final int MAX_CONSUMERS = 256;
   private static final int MAX_MESSAGES = 4096;
@@ -46,6 +46,9 @@ public final class InboundMessageQueue implements RudpMessageListener {
   private static final long MAX_BYTES = 16L * 1024 * 1024;
   private final Map<String, ArrayDeque<InboundMessage>> queues = new HashMap<>();
   private final Set<String> consumers = new HashSet<>();
+
+  // The one request per consumer that waits for a message. Like all state here, guarded by this.
+  private final Map<String, Runnable> waiters = new HashMap<>();
   private final int maxSizePerQueue;
   private boolean sharedConsumerEnabled = true;
   private int messageCount;
@@ -89,6 +92,7 @@ public final class InboundMessageQueue implements RudpMessageListener {
       return false;
     }
     consumers.remove(key);
+    release(key);
     return true;
   }
 
@@ -98,6 +102,9 @@ public final class InboundMessageQueue implements RudpMessageListener {
       return false;
     }
     sharedConsumerEnabled = enabled;
+    if (!enabled) {
+      release(SHARED_KEY);
+    }
     return true;
   }
 
@@ -172,6 +179,7 @@ public final class InboundMessageQueue implements RudpMessageListener {
         new InboundMessage(source, appPayload.clone(), System.currentTimeMillis(), protocolId));
     messageCount++;
     retainedBytes += source.length + appPayload.length;
+    wake(targetKey);
     logSuccessfulProtocol(sourcePub, protocolId, appPayload, targetKey);
     return true;
   }
@@ -239,6 +247,46 @@ public final class InboundMessageQueue implements RudpMessageListener {
       return new ArrayList<>();
     }
     return pollKey(Hex.encode(targetPub), max);
+  }
+
+  /**
+   * Takes messages, or keeps {@code waiter} if there are none, and then returns null. A newer poll
+   * of the same consumer takes the place of the one that waits.
+   *
+   * @param waiter called with this queue locked, so it may only schedule its {@link #endWait}, or
+   *     null not to wait
+   */
+  synchronized List<InboundMessage> pollOrWait(String key, int max, Runnable waiter) {
+    release(key);
+    List<InboundMessage> batch = pollKey(key, max);
+    boolean enabled = SHARED_KEY.equals(key) ? sharedConsumerEnabled : consumers.contains(key);
+    if (!batch.isEmpty() || waiter == null || !enabled) {
+      return batch;
+    }
+    waiters.put(key, waiter);
+    return null;
+  }
+
+  /** Answers a wait. Takes messages only if {@code waiter} still is the one that waits. */
+  synchronized List<InboundMessage> endWait(String key, Runnable waiter, int max) {
+    return pollKey(key, waiters.remove(key, waiter) ? max : 0);
+  }
+
+  /** Ends a wait without messages. */
+  private void release(String key) {
+    wake(key);
+    waiters.remove(key);
+  }
+
+  private void wake(String key) {
+    Runnable waiter = waiters.get(key);
+    if (waiter != null) {
+      waiter.run();
+    }
+  }
+
+  synchronized int waiterCount() {
+    return waiters.size();
   }
 
   private synchronized List<InboundMessage> pollKey(String key, int max) {
