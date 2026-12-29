@@ -19,6 +19,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -228,6 +229,73 @@ final class OkHttpClientWrapperLoopbackTest {
     client.save(base + "/big", f);
     assertEquals(List.of("cancel"), events);
     assertTrue(f.length() < 200 * 1024);
+  }
+
+  @Test
+  void aDownloadWhoseLastBytesDoNotFitOnTheDiskFails(@TempDir File tmp) {
+    List<String> events = new ArrayList<>();
+    OkHttpClientWrapper full = clientOnAFullDisk(events, false);
+
+    IOException e =
+        assertThrows(
+            IOException.class, () -> full.save(base + "/hello", new File(tmp, "hello.txt")));
+
+    assertEquals(FullDisk.MESSAGE, e.getMessage());
+    assertEquals(List.of("data 11"), events, "the listener isn't told that it is complete");
+  }
+
+  @Test
+  void aCanceledDownloadIsCanceledAlsoOnAFullDisk(@TempDir File tmp) throws IOException {
+    List<String> events = new ArrayList<>();
+
+    clientOnAFullDisk(events, true).save(base + "/hello", new File(tmp, "hello.txt"));
+
+    assertEquals(List.of("data 11", "cancel"), events);
+  }
+
+  private OkHttpClientWrapper clientOnAFullDisk(List<String> events, boolean cancelOnData) {
+    OkHttpClientWrapper full =
+        new OkHttpClientWrapper(pool, true) {
+          @Override
+          FileOutputStream openFile(File file, boolean append) throws IOException {
+            return new FullDisk(file);
+          }
+        };
+    full.setListener(
+        new HttpClient.HttpClientListenerAdapter() {
+          @Override
+          public void onData(HttpClient c, byte[] buffer, int offset, int length) {
+            events.add("data " + length);
+            if (cancelOnData) {
+              c.cancel();
+            }
+          }
+
+          @Override
+          public void onComplete(HttpClient c) {
+            events.add("complete");
+          }
+
+          @Override
+          public void onCancel(HttpClient c) {
+            events.add("cancel");
+          }
+        });
+    return full;
+  }
+
+  /** A file on a disk without room for a single byte. */
+  static final class FullDisk extends FileOutputStream {
+    static final String MESSAGE = "No space left on device";
+
+    FullDisk(File file) throws IOException {
+      super(file);
+    }
+
+    @Override
+    public void write(byte[] b, int off, int len) throws IOException {
+      throw new IOException(MESSAGE);
+    }
   }
 
   @Test

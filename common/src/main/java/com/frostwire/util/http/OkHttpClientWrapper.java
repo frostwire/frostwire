@@ -314,7 +314,7 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       throws IOException {
     final boolean append = resume && file.exists();
     final long rangeStart = append ? file.length() : -1;
-    final FileOutputStream fos = new FileOutputStream(file, append);
+    final FileOutputStream fos = openFile(file, append);
     final BufferedOutputStream bos = new BufferedOutputStream(fos, 32768); // 32 KiB buffer
     OkHttpClient client =
         sharedClient
@@ -332,6 +332,7 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
           rangeBytes > 0
               ? saveInRanges(client, builder, url, file, resume, rangeStart, rangeBytes, bos, fos)
               : saveAtOnce(client, builder, url, file, resume, rangeStart, bos, fos);
+      writeLastBytes(bos);
     } finally {
       closeQuietly(bos);
       closeQuietly(fos);
@@ -345,6 +346,26 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       onCancel();
     } else {
       onComplete();
+    }
+  }
+
+  /** Opens the file a download is saved to; a test can make its writes fail. */
+  FileOutputStream openFile(File file, boolean append) throws IOException {
+    return new FileOutputStream(file, append);
+  }
+
+  /**
+   * Writes what is still in the buffer and closes the file. That fails when the disk is full, for
+   * example, and the file is then damaged: the download must not be reported as complete. For a
+   * canceled one it doesn't matter, because it goes on from the bytes that did reach the file.
+   */
+  private void writeLastBytes(BufferedOutputStream bos) throws IOException {
+    try {
+      bos.close();
+    } catch (IOException e) {
+      if (!canceled) {
+        throw e;
+      }
     }
   }
 

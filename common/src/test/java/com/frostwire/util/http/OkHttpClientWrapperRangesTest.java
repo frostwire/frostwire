@@ -16,6 +16,7 @@ import com.frostwire.util.ThreadPool;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -48,6 +49,7 @@ final class OkHttpClientWrapperRangesTest {
   private final List<String> requested = new CopyOnWriteArrayList<>();
   private final List<String> events = new ArrayList<>();
   private Answer answer = (ex, start, end) -> sendRange(ex, start, end, "" + FILE.length());
+  private boolean diskFull;
   private HttpServer server;
   private ThreadPool pool;
   private OkHttpClientWrapper client;
@@ -63,6 +65,13 @@ final class OkHttpClientWrapperRangesTest {
           @Override
           long rangeBytes(String address) {
             return 4;
+          }
+
+          @Override
+          FileOutputStream openFile(File file, boolean append) throws IOException {
+            return diskFull
+                ? new OkHttpClientWrapperLoopbackTest.FullDisk(file)
+                : super.openFile(file, append);
           }
         };
     client.setListener(
@@ -258,6 +267,16 @@ final class OkHttpClientWrapperRangesTest {
     File refused = new File(tmp, "refused.mp4");
     assertThrows(IOException.class, () -> client.save(url, refused));
     assertFalse(refused.exists(), "a failed download leaves no empty file behind");
+  }
+
+  @Test
+  void aFileWhoseLastBytesDoNotFitOnTheDiskIsNotComplete() {
+    diskFull = true;
+
+    assertThrows(IOException.class, () -> client.save(url, new File(tmp, "video.mp4")));
+
+    assertEquals(3, requested.size(), "every range arrived");
+    assertFalse(events.contains("complete"));
   }
 
   @Test
