@@ -16,9 +16,11 @@ import java.lang.ref.ReferenceQueue;
 import java.lang.ref.SoftReference;
 import java.lang.ref.WeakReference;
 import java.util.Calendar;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 
-/** JUnit coverage for DateParser (the sibling DateParserTest is a main-method program). */
 final class DateParserBehaviorTest {
 
   /** A timestamp written with a trailing Z is UTC, whatever zone the JVM runs in (#1637). */
@@ -51,6 +53,19 @@ final class DateParserBehaviorTest {
     assertEquals(local(2024, 3, 5, 0, 0, 0), DateParser.parseTorrentDate("2024/03/05"));
     assertEquals(local(2024, 3, 5, 0, 0, 0), DateParser.parseTorrentDate("  2024-03-05  "));
     assertTrue(DateParser.parseTorrentDate("2024/03/05 14:30:15 +0000") > 0);
+  }
+
+  @Test
+  void concurrentParsersKeepTheirDatesSeparate() throws Exception {
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      List<Callable<Long>> parses =
+          List.of(
+              () -> DateParser.parseTorrentDate("2001-01-01T00:00:00Z"),
+              () -> DateParser.parseTorrentDate("2024-03-05T14:30:15Z"));
+      var results = pool.invokeAll(parses);
+      assertEquals(utc(2001, 1, 1, 0, 0, 0), results.get(0).get());
+      assertEquals(utc(2024, 3, 5, 14, 30, 15), results.get(1).get());
+    }
   }
 
   @Test

@@ -10,10 +10,13 @@ package com.frostwire.search;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +49,20 @@ class SearchManagerListenersTest {
       assertTrue(recorder.stopped.await(10, TimeUnit.SECONDS), "the search ended");
       assertEquals(List.of("results 2", "error 7 boom", "stopped"), recorder.events);
     }
+  }
+
+  @Test
+  void deliversEveryBatchBeforeStopping() throws InterruptedException {
+    long token = token();
+    Recorder recorder = add(new Recorder(token));
+    List<Named> results = IntStream.range(0, 2000).mapToObj(i -> new Named("result-" + i)).toList();
+    manager.perform(new OneShotPerformer(token, results, 100));
+
+    assertTrue(recorder.stopped.await(10, TimeUnit.SECONDS), "the search ended");
+    List<String> expected = new ArrayList<>(Collections.nCopies(20, "results 100"));
+    expected.add("error 7 boom");
+    expected.add("stopped");
+    assertEquals(expected, recorder.events);
   }
 
   @Test
@@ -183,14 +200,23 @@ class SearchManagerListenersTest {
     }
   }
 
-  /** Finds two results and reports one error. */
+  /** Delivers results in batches and reports one error. */
   private static class OneShotPerformer implements ISearchPerformer {
     private final long token;
     private volatile SearchListener listener;
     private volatile boolean stopped;
 
+    private final List<Named> results;
+    private final int batchSize;
+
     OneShotPerformer(long token) {
+      this(token, List.of(new Named("a"), new Named("b")), 2);
+    }
+
+    OneShotPerformer(long token, List<Named> results, int batchSize) {
       this.token = token;
+      this.results = results;
+      this.batchSize = batchSize;
     }
 
     @Override
@@ -200,7 +226,9 @@ class SearchManagerListenersTest {
 
     @Override
     public void perform() {
-      listener.onResults(token, List.of(new Named("a"), new Named("b")));
+      for (int i = 0; i < results.size(); i += batchSize) {
+        listener.onResults(token, results.subList(i, Math.min(i + batchSize, results.size())));
+      }
       listener.onError(token, new SearchError(7, "boom"));
     }
 

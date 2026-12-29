@@ -21,7 +21,6 @@ import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** JUnit coverage for the string helpers that the main-method test in this package skips. */
 final class StringUtilsBehaviorTest {
 
   @Test
@@ -90,9 +89,20 @@ final class StringUtilsBehaviorTest {
   }
 
   @Test
-  void unicodeAndWhitespaceCleaning() {
+  void collapsesWhitespaceWithoutTrimming() {
     assertEquals("a b", StringUtils.removeDoubleSpaces("a    b"));
+    assertEquals(" hello world ", StringUtils.removeDoubleSpaces("  hello\t\n  world  "));
+    assertEquals("hello world", StringUtils.removeDoubleSpaces("hello world"));
+    assertEquals("", StringUtils.removeDoubleSpaces(""));
     assertNull(StringUtils.removeDoubleSpaces(null));
+  }
+
+  @Test
+  void filtersControlsAndSymbolsButKeepsPunctuationAndNumbers() {
+    assertEquals("HelloWorld", StringUtils.removeUnicodeCharacters("Hello\u0001World\u0002"));
+    assertEquals("Hello  World ", StringUtils.removeUnicodeCharacters("Hello 😀 World ™"));
+    String text = "Hello, мир! (世界) مرحبا ①②③";
+    assertEquals(text, StringUtils.removeUnicodeCharacters(text));
     assertEquals("café 1!", StringUtils.removeUnicodeCharacters("café 1!"));
     // symbols and emoji are dropped, letters of any script are kept
     assertEquals("ab", StringUtils.removeUnicodeCharacters("a☃b😀"));

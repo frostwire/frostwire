@@ -18,6 +18,7 @@
 
 package com.frostwire.search;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.licenses.CreativeCommonsLicense;
@@ -93,6 +94,17 @@ class PerformersHelperAnrRegressionTest {
     assertTrue(
         PerformersHelper.countMatchedTokens(normalized.get(searchResults.get(0)), tokens) > 0,
         "Top-ranked result should match at least one query token");
+  }
+
+  @Test
+  void normalizesSearchTitlesWithMixedSeparators() {
+    var result =
+        new MockFileSearchResult(
+            "www.example.com/Artist\t-\nAlbum\\File_Name.With-Special;Chars (2024) [HD].torrent",
+            "");
+    assertEquals(
+        "example artist album file name with special chars 2024 hd",
+        PerformersHelper.searchResultAsNormalizedString(result));
   }
 
   @Test

@@ -41,7 +41,9 @@ final class ZipUtilsTest {
 
   @Test
   void unzipsFilesAndFoldersAndReportsProgress(@TempDir File tmp) throws IOException {
-    File zip = makeZip(tmp, "folder/", "", "folder/a.txt", "alpha", "b.txt", "bravo");
+    String largeFile =
+        "0123456789abcdef".repeat(20 * 1024) + "tail"; // Ten 32 KiB buffers and a partial write.
+    File zip = makeZip(tmp, "folder/", "", "folder/a.txt", "alpha", "b.txt", largeFile);
     File out = new File(tmp, "out");
     List<String> names = new ArrayList<>();
     List<Integer> progress = new ArrayList<>();
@@ -61,7 +63,7 @@ final class ZipUtilsTest {
             });
     assertTrue(ok);
     assertEquals("alpha", Files.readString(new File(out, "folder/a.txt").toPath()));
-    assertEquals("bravo", Files.readString(new File(out, "b.txt").toPath()));
+    assertEquals(largeFile, Files.readString(new File(out, "b.txt").toPath()));
     assertEquals(List.of("folder/a.txt", "b.txt"), names);
     assertEquals(100, progress.get(progress.size() - 1));
     assertTrue(progress.get(0) < 100);

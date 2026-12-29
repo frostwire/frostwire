@@ -1263,6 +1263,7 @@ test {
     dependsOn icebridgeJar
     dependsOn tasks.named('jar')
     inputs.file('FROSTWIRE_SKILL.md')
+    inputs.dir('../android/src/test')
     // Packaged-runtime tests must see the current artifact, including packaging-only changes.
     inputs.file(tasks.named('jar').flatMap { it.archiveFile })
     inputs.file(tasks.named('icebridgeJar').flatMap { it.archiveFile })
