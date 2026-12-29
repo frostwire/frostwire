@@ -13,8 +13,9 @@ import com.frostwire.mcp.desktop.state.SearchSessionManager;
 import com.google.gson.JsonObject;
 
 /**
- * MCP tool {@code frostwire_search_status}: Check the status of a running search session. Takes the
- * {@code token} returned by {@code frostwire_search}.
+ * MCP tool {@code frostwire_search_status}: whether a search is still running, how many results it
+ * has and the last error of an engine, if any. Takes the {@code token} returned by {@code
+ * frostwire_search}.
  */
 public class SearchStatusTool implements MCPTool {
   @Override
@@ -24,7 +25,9 @@ public class SearchStatusTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Check the status of a running search session.";
+    return "Check a search: running, complete (finished or cancelled) or not_found. An error next to"
+        + " running or complete means that an engine failed; the others go on. A finished search is"
+        + " forgotten when a new one starts 10 minutes or more after it ended.";
   }
 
   @Override
@@ -62,13 +65,10 @@ public class SearchStatusTool implements MCPTool {
       return result;
     }
 
+    // One engine failing doesn't end the search: the others may still find something.
+    result.addProperty("status", session.isComplete() ? "complete" : "running");
     if (session.getError() != null) {
-      result.addProperty("status", "error");
       result.addProperty("error", session.getError());
-    } else if (session.isComplete()) {
-      result.addProperty("status", "complete");
-    } else {
-      result.addProperty("status", "running");
     }
 
     result.addProperty("resultCount", session.getResults().size());

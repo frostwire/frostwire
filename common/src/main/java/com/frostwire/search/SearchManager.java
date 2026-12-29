@@ -251,17 +251,23 @@ public final class SearchManager {
     }
   }
 
+  /**
+   * Tells the listeners that a search ended, unless a task of it is left. Tasks of other searches
+   * stay in the list even when they were stopped: each reports the end of its own search.
+   */
   private void checkIfFinished(long token) {
     SearchTask pendingTask = null;
     synchronized (tasks) {
       Iterator<SearchTask> it = tasks.iterator();
       while (it.hasNext() && pendingTask == null) {
         SearchTask task = it.next();
-        if (task.token() == token && !task.stopped()) {
-          pendingTask = task;
+        if (task.token() != token) {
+          continue;
         }
         if (task.stopped()) {
           it.remove();
+        } else {
+          pendingTask = task;
         }
       }
     }

@@ -9,6 +9,8 @@ package com.frostwire.mcp.desktop.state;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.mcp.MCPServer;
@@ -193,6 +195,107 @@ class SearchSessionThroughTheSearchManagerTest {
 
     assertEquals("complete", done.get("status").getAsString(), done.toString());
     assertEquals(3, done.get("resultCount").getAsInt());
+  }
+
+  @Test
+  void anEngineThatFailsDoesNotEndTheSearchOfTheOthers() throws InterruptedException {
+    CountDownLatch failed = new CountDownLatch(1);
+    CountDownLatch releaseWorkingOne = new CountDownLatch(1);
+    SearchSession session =
+        SearchSessionManager.instance()
+            .startSearch(
+                "linux",
+                token ->
+                    List.of(
+                        new MemoryPerformer(token, List.of()) {
+                          @Override
+                          public void perform() {
+                            getListener().onError(token, new SearchError(0, "timeout"));
+                            failed.countDown();
+                          }
+                        },
+                        new MemoryPerformer(token, List.of(new Result("found"))) {
+                          @Override
+                          public void perform() {
+                            awaitQuietly(releaseWorkingOne);
+                            super.perform();
+                          }
+                        }));
+    awaitQuietly(failed);
+
+    JsonObject running = new SearchStatusTool().execute(token(session.getToken()));
+    assertEquals("running", running.get("status").getAsString(), running.toString());
+    assertEquals("timeout", running.get("error").getAsString());
+
+    releaseWorkingOne.countDown();
+    JsonObject done = waitUntilComplete(session.getToken());
+    assertEquals("complete", done.get("status").getAsString(), done.toString());
+    assertEquals("timeout", done.get("error").getAsString());
+    assertEquals(1, done.get("resultCount").getAsInt());
+  }
+
+  @Test
+  void aNewSearchForgetsTheOnesThatEndedAWhileAgo() throws InterruptedException {
+    SearchSessionManager manager = SearchSessionManager.instance();
+    CountDownLatch releaseLong = new CountDownLatch(1);
+    CountDownLatch releaseRunning = new CountDownLatch(1);
+    try {
+      SearchSession finished = manager.startSearch("finished", token -> List.of());
+      SearchSession longOne =
+          manager.startSearch("long", token -> List.of(held(token, releaseLong)));
+      SearchSession running =
+          manager.startSearch("running", token -> List.of(held(token, releaseRunning)));
+
+      minutesLater(manager, 11);
+      releaseLong.countDown();
+      waitUntilComplete(longOne.getToken());
+      manager.startSearch("eleven minutes later", token -> List.of());
+      assertNull(manager.getSession(finished.getToken()));
+      assertSame(longOne, manager.getSession(longOne.getToken()), "it ended just now");
+
+      minutesLater(manager, 22);
+      manager.startSearch("twenty-two minutes later", token -> List.of());
+      assertNull(manager.getSession(longOne.getToken()));
+      assertSame(running, manager.getSession(running.getToken()));
+
+      releaseRunning.countDown();
+      assertEquals(1, waitUntilComplete(running.getToken()).get("resultCount").getAsInt());
+    } finally {
+      manager.clock = System::currentTimeMillis;
+      releaseLong.countDown();
+      releaseRunning.countDown();
+    }
+  }
+
+  @Test
+  void aSearchThatEndsWhileTheServerRestartsIsComplete() throws InterruptedException {
+    CountDownLatch release = new CountDownLatch(1);
+    SearchSession session =
+        SearchSessionManager.instance()
+            .startSearch("linux", token -> List.of(held(token, release)));
+    SearchManager.getInstance().removeListener(MCPNotificationBridge.instance());
+    try {
+      release.countDown();
+      JsonObject done = waitUntilComplete(session.getToken());
+      assertEquals("complete", done.get("status").getAsString(), done.toString());
+    } finally {
+      SearchManager.getInstance().addListener(MCPNotificationBridge.instance());
+    }
+  }
+
+  private static void minutesLater(SearchSessionManager manager, int minutes) {
+    manager.clock = () -> System.currentTimeMillis() + minutes * 60_000L;
+  }
+
+  /** Finds one result once it is let go. */
+  private static MemoryPerformer held(long token, CountDownLatch release) {
+    return new MemoryPerformer(token, List.of(new Result("late"))) {
+      @Override
+      public void perform() {
+        awaitQuietly(release);
+        super.perform();
+      }
+    };
   }
 
   @Test

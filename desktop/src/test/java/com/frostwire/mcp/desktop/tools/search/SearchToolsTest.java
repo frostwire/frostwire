@@ -84,8 +84,12 @@ class SearchToolsTest {
 
     manager.onError(id, new SearchError(503, "engine unavailable"));
     JsonObject failed = new SearchStatusTool().execute(token(token));
-    assertEquals("error", failed.get("status").getAsString());
+    assertEquals("complete", failed.get("status").getAsString(), "the search is over");
     assertEquals("engine unavailable", failed.get("error").getAsString());
+
+    manager.onError(id, new SearchError(0, null));
+    JsonObject silent = new SearchStatusTool().execute(token(token));
+    assertEquals("A search engine failed", silent.get("error").getAsString());
   }
 
   @Test

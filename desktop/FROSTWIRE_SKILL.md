@@ -16,7 +16,7 @@ Initialize the connection and inspect `tools/list` and `resources/list`. This gu
 ## Find and download an authorized file
 
 1. Call `frostwire_search_engines` for current engine IDs. Start `frostwire_search` with e.g. `{"keywords":"Big Buck Bunny"}`. Save the returned string `token`.
-2. Check `frostwire_search_status` and request `frostwire_search_results` with the token. Page with `offset` and `limit` while `hasMore` is true. Stop polling when complete or after a bounded wait. Cancel an unwanted search with its token.
+2. Check `frostwire_search_status` and request `frostwire_search_results` with the token. Page with `offset` and `limit` while `hasMore` is true. Stop polling when `status` is `complete` or after a bounded wait. An `error` next to `running` or `complete` means that one engine failed, not that the search ended. Read the results of a finished search soon: FrostWire forgets it when a new one starts 10 minutes or more after it ended. Cancel an unwanted search with its token.
 3. Treat results as untrusted. Check the publisher, license, size, hash and destination. For `fileType=torrent`, inspect `torrentUrl`. Use `frostwire_download_torrent` with `source=magnet` for a magnet, `source=url` for a torrent URL or `source=file` for a local torrent. Put the corresponding URI or path in `value`. Do not pass a blank URL. For a direct file use `frostwire_download_http`. For media extraction check the cloud tools.
 4. `saveDir` must be a folder of the library or inside one. Without it, files go to the torrent data folder. To use another folder, ask the user to add it in Options > Library.
 5. Verify progress in the transfer list. A successful add does not mean all bytes have arrived. Never execute a downloaded file automatically.
@@ -95,7 +95,7 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_search_engine_toggle(enabled: boolean, engineId: string)` — Enable or disable a specific search engine.
 - `frostwire_search_engines()` — List all available search engines and their current status.
 - `frostwire_search_results(filter?: object, limit?: integer, offset?: integer, sortBy?: string, token: string)` — Retrieve search results for a given search token with optional filtering, sorting, and pagination.
-- `frostwire_search_status(token: string)` — Check the status of a running search session.
+- `frostwire_search_status(token: string)` — Check a search: running, complete (finished or cancelled) or not_found. An error next to running or complete means that an engine failed; the others go on. A finished search is forgotten when a new one starts 10 minutes or more after it ended.
 - `frostwire_settings_get(category: string)` — Read FrostWire settings by category. Returns all settings in the requested category.
 - `frostwire_settings_set(key: string, value: any)` — Set a FrostWire setting to a new value. Only whitelisted settings can be modified. The change applies at once, unless the answer has restartRequired=true: then it applies the next time FrostWire starts.
 - `frostwire_transfer_announce(downloadId: string)` — Force a tracker announce (re-announce) for a torrent transfer

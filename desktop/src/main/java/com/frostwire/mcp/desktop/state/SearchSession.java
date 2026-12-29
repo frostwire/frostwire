@@ -12,6 +12,7 @@ import com.frostwire.search.SearchResult;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * State of one search started through MCP: the keywords, the engine searches (performers) running
@@ -26,7 +27,9 @@ public class SearchSession {
   private volatile boolean complete;
   private volatile boolean submitted;
   private volatile String error;
+  private final LongSupplier clock;
   private final long createdAt;
+  private volatile long endedAt;
 
   /**
    * Creates a session and records its creation time.
@@ -36,10 +39,16 @@ public class SearchSession {
    * @param performers the engine searches already created for this session
    */
   public SearchSession(long token, String keywords, List<ISearchPerformer> performers) {
+    this(token, keywords, performers, System::currentTimeMillis);
+  }
+
+  SearchSession(
+      long token, String keywords, List<ISearchPerformer> performers, LongSupplier clock) {
     this.token = token;
     this.keywords = keywords;
     this.performers = performers;
-    this.createdAt = System.currentTimeMillis();
+    this.clock = clock;
+    this.createdAt = clock.getAsLong();
   }
 
   /**
@@ -53,7 +62,10 @@ public class SearchSession {
 
   /** Marks the session complete. */
   public void setComplete() {
-    this.complete = true;
+    if (!complete) {
+      endedAt = clock.getAsLong();
+      complete = true;
+    }
   }
 
   /** Every performer of the search has been handed to the SearchManager. */
@@ -66,12 +78,12 @@ public class SearchSession {
   }
 
   /**
-   * Records an error message from a search engine; it does not complete the session.
+   * Records the failure of a search engine; it does not complete the session.
    *
-   * @param error the message
+   * @param error the message; some exceptions have none
    */
   public void setError(String error) {
-    this.error = error;
+    this.error = error == null || error.isBlank() ? "A search engine failed" : error;
   }
 
   /** Returns the session's identifier, the value MCP clients pass back to poll and cancel it. */
@@ -106,6 +118,11 @@ public class SearchSession {
     return createdAt;
   }
 
+  /** When the session was completed, in epoch milliseconds; 0 while it runs. */
+  long getEndedAt() {
+    return endedAt;
+  }
+
   /** Returns true when every performer reports itself stopped. */
   public boolean allPerformersStopped() {
     for (ISearchPerformer p : performers) {
@@ -121,6 +138,6 @@ public class SearchSession {
     for (ISearchPerformer p : performers) {
       p.stop();
     }
-    complete = true;
+    setComplete();
   }
 }

@@ -20,11 +20,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongFunction;
+import java.util.function.LongSupplier;
 
 /**
  * Registry of the MCP search sessions by token. It is a {@code SearchListener} that routes results,
- * stops and errors of the {@code SearchManager} to the right session. Sessions are discarded by
- * {@link #cleanup()}.
+ * stops and errors of the {@code SearchManager} to the right session. Starting a search discards
+ * the ones that ended a while ago, see {@link #cleanup()}.
  */
 public class SearchSessionManager implements SearchListener {
   private static final SearchSessionManager INSTANCE = new SearchSessionManager();
@@ -32,6 +33,9 @@ public class SearchSessionManager implements SearchListener {
 
   private final Map<Long, SearchSession> sessions = new ConcurrentHashMap<>();
   private final AtomicLong tokenCounter = new AtomicLong(1);
+
+  /** The time in epoch milliseconds; tests put it forward. */
+  volatile LongSupplier clock = System::currentTimeMillis;
 
   private SearchSessionManager() {}
 
@@ -76,9 +80,10 @@ public class SearchSessionManager implements SearchListener {
    * Package-private so tests can run a search on performers of their own.
    */
   SearchSession startSearch(String keywords, LongFunction<List<ISearchPerformer>> performersFor) {
+    cleanup();
     long token = tokenCounter.getAndIncrement();
     List<ISearchPerformer> performers = performersFor.apply(token);
-    SearchSession session = new SearchSession(token, keywords, performers);
+    SearchSession session = new SearchSession(token, keywords, performers, () -> clock.getAsLong());
     sessions.put(token, session);
     SearchManager searchManager = SearchManager.getInstance();
     for (ISearchPerformer performer : performers) {
@@ -88,10 +93,18 @@ public class SearchSessionManager implements SearchListener {
     // happen while later performers are still being handed to it. Only reports after every
     // performer was handed over count; if all of them finished before that, the search is done.
     session.setSubmitted();
-    if (!searchManager.isSearching(token)) {
+    completeIfOver(session);
+    return session;
+  }
+
+  /**
+   * Completes a session whose search has nothing left to run. {@link #onStopped} does that as well,
+   * but it isn't heard while the MCP server is stopped or restarting.
+   */
+  private static void completeIfOver(SearchSession session) {
+    if (session.isSubmitted() && !SearchManager.getInstance().isSearching(session.getToken())) {
       session.setComplete();
     }
-    return session;
   }
 
   /**
@@ -100,7 +113,11 @@ public class SearchSessionManager implements SearchListener {
    * @param token the token returned by {@link #createSearch}
    */
   public SearchSession getSession(long token) {
-    return sessions.get(token);
+    SearchSession session = sessions.get(token);
+    if (session != null) {
+      completeIfOver(session);
+    }
+    return session;
   }
 
   @Override
@@ -133,17 +150,18 @@ public class SearchSessionManager implements SearchListener {
   }
 
   /**
-   * Forgets the sessions that are complete and were created more than 10 minutes ago; running
-   * sessions are kept.
+   * Forgets the sessions that ended more than 10 minutes ago, and their results; running sessions
+   * are kept.
    */
   public void cleanup() {
-    long now = System.currentTimeMillis();
+    long now = clock.getAsLong();
     sessions
         .entrySet()
         .removeIf(
             entry -> {
               SearchSession session = entry.getValue();
-              return session.isComplete() && (now - session.getCreatedAt()) > SESSION_TTL_MS;
+              completeIfOver(session);
+              return session.isComplete() && (now - session.getEndedAt()) > SESSION_TTL_MS;
             });
   }
 }

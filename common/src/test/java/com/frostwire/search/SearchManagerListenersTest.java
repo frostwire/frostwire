@@ -94,6 +94,30 @@ class SearchManagerListenersTest {
     assertTrue(removed.events.isEmpty());
   }
 
+  /** The first search to end took the tasks of the others along, and they never ended. */
+  @Test
+  void stoppingAllSearchesEndsEachOfThem() throws InterruptedException {
+    CountDownLatch started = new CountDownLatch(2);
+    CountDownLatch firstMayEnd = new CountDownLatch(1);
+    CountDownLatch secondMayEnd = new CountDownLatch(1);
+    long firstToken = token();
+    long secondToken = firstToken + 1;
+    Recorder first = add(new Recorder(firstToken));
+    Recorder second = add(new Recorder(secondToken));
+    manager.perform(new HeldPerformer(firstToken, started, firstMayEnd));
+    manager.perform(new HeldPerformer(secondToken, started, secondMayEnd));
+    assertTrue(started.await(10, TimeUnit.SECONDS), "both searches run");
+
+    manager.stop();
+    firstMayEnd.countDown();
+    assertTrue(first.stopped.await(10, TimeUnit.SECONDS), "the first search ended");
+    secondMayEnd.countDown();
+
+    assertTrue(second.stopped.await(10, TimeUnit.SECONDS), "the second search ended");
+    assertEquals(List.of("stopped"), first.events);
+    assertEquals(List.of("stopped"), second.events);
+  }
+
   private <T extends SearchListener> T add(T listener) {
     added.add(listener);
     manager.addListener(listener);
@@ -137,8 +161,30 @@ class SearchManagerListenersTest {
     }
   }
 
+  /** Works until it is let go, as a request that is under way when its search is stopped. */
+  private static final class HeldPerformer extends OneShotPerformer {
+    private final CountDownLatch started;
+    private final CountDownLatch mayEnd;
+
+    HeldPerformer(long token, CountDownLatch started, CountDownLatch mayEnd) {
+      super(token);
+      this.started = started;
+      this.mayEnd = mayEnd;
+    }
+
+    @Override
+    public void perform() {
+      started.countDown();
+      try {
+        mayEnd.await(10, TimeUnit.SECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
   /** Finds two results and reports one error. */
-  private static final class OneShotPerformer implements ISearchPerformer {
+  private static class OneShotPerformer implements ISearchPerformer {
     private final long token;
     private volatile SearchListener listener;
     private volatile boolean stopped;
