@@ -443,7 +443,7 @@ pub struct WatchArgs {
     /// Stop after this many seconds.
     #[arg(long, value_name = "SECONDS")]
     pub timeout: Option<u64>,
-    /// Stop once the transfer finishes (needs an id).
+    /// Stop once the transfer finishes or its state is error (needs an id).
     #[arg(long, requires = "id")]
     pub until_complete: bool,
     /// Seconds between looks at the engine.

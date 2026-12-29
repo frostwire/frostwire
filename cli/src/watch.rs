@@ -78,7 +78,8 @@ pub struct WatchReport {
     /// How many events it printed.
     pub events: u64,
     /// `timeout` (after `--timeout`), `complete` (with `--until-complete`, the transfer
-    /// finished) or `removed` (the watched transfer was removed).
+    /// finished), `error` (with `--until-complete`, the transfer's state is `error`: its last
+    /// event has `transfer.error`) or `removed` (the watched transfer was removed).
     pub reason: String,
 }
 

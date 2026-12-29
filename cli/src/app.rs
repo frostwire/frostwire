@@ -1760,6 +1760,9 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
                 if let Some(reason) = e.transfer.stop_reason {
                     let _ = write!(text, " ({})", reason.label());
                 }
+                if let Some(error) = &e.transfer.error {
+                    let _ = write!(text, " ({})", style.red(error));
+                }
                 text
             };
             let _ = writeln!(out, "{line}");
@@ -1769,9 +1772,23 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
         }
         let _ = out.flush();
         drop(out);
-        if end.is_none() && a.until_complete && transfers.first().is_some_and(Transfer::is_complete)
+        if end.is_none()
+            && a.until_complete
+            && let Some(t) = transfers.first()
         {
-            end = Some("complete");
+            if t.is_complete() {
+                // Finished is not "on disk" yet: the engine flushes the write cache first.
+                // Failed or removed meanwhile: the next look has the event for it.
+                let settle = Request::Settle { id: t.id.clone() };
+                match client::request_as::<Transfer>(home, &settle) {
+                    Ok(settled) if settled.is_complete() => end = Some("complete"),
+                    Ok(_) => {}
+                    Err(e) if e.code == ErrorCode::NotFound => {}
+                    Err(e) => return Err(e),
+                }
+            } else if t.state == TransferState::Error {
+                end = Some("error");
+            }
         }
         if let Some(why) = end {
             break why;

@@ -144,8 +144,8 @@ round; the engine goes on. When the VPN check itself panics, the engine acts as 
 look), `added`, `metadata`, `state` (with `previous_state`) and `removed`; progress and speeds
 alone are not events. It needs no long-lived engine connection, so it cannot exhaust the
 engine's connection limit or keep it from stopping; when the engine goes away the stream ends
-with a `daemon_not_running` failure envelope. `--until-complete` and `--timeout` end it with a
-final `watch` envelope.
+with a `daemon_not_running` failure envelope. `--until-complete` (the transfer finished
+or its state is `error`) and `--timeout` end it with a final `watch` envelope, whose `reason` says which.
 
 ## IceBridge
 

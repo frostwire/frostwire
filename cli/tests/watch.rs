@@ -4,8 +4,13 @@
 
 //! `fw watch`: the events between two looks at the transfers.
 
+use frostwire::paths::Home;
+use frostwire::protocol::{DaemonInfo, Envelope, Request};
 use frostwire::transfer::{Transfer, TransferState};
 use frostwire::watch::{EventKind, Watcher, diff};
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::sync::{Arc, Mutex};
 
 fn transfer(id: &str, state: TransferState, total: u64) -> Transfer {
     Transfer {
@@ -106,4 +111,111 @@ fn events_serialize_with_snake_case_names() {
             serde_json::Value::String(k.label().into())
         );
     }
+}
+
+/// An engine that knows one transfer: it answers every request with it and notes the requests.
+/// With `lost`, the transfer is removed before it is settled. Runs until the test process ends.
+fn engine_with(home: &std::path::Path, t: &Transfer, lost: bool) -> Arc<Mutex<Vec<Request>>> {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let info = DaemonInfo {
+        pid: std::process::id(),
+        port: listener.local_addr().unwrap().port(),
+        token: "local".into(),
+        version: "test".into(),
+        started_at: 0,
+    };
+    let file = Home::at(home).daemon_file();
+    std::fs::write(file, serde_json::to_vec(&info).unwrap()).unwrap();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (notes, t) = (Arc::clone(&asked), t.clone());
+    std::thread::spawn(move || {
+        let mut gone = false;
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).unwrap();
+            let request = serde_json::from_str::<Envelope>(&line).unwrap().request;
+            gone |= lost && matches!(request, Request::Settle { .. });
+            let reply = match request {
+                Request::List if gone => serde_json::json!({"ok": true, "data": []}),
+                Request::List => serde_json::json!({"ok": true, "data": [t]}),
+                _ if gone => serde_json::json!({
+                    "ok": false, "error": {"code": "not_found", "message": "removed"}
+                }),
+                _ => serde_json::json!({"ok": true, "data": t}),
+            };
+            notes.lock().unwrap().push(request);
+            stream.write_all(format!("{reply}\n").as_bytes()).unwrap();
+        }
+    });
+    asked
+}
+
+/// Runs `fw --json watch` on `t` with `args`: its envelopes and what it asked the engine.
+fn watched(t: &Transfer, lost: bool, args: &[&str]) -> (Vec<serde_json::Value>, Vec<Request>) {
+    let dir = tempfile::tempdir().unwrap();
+    let asked = engine_with(dir.path(), t, lost);
+    let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("fw"))
+        .env_remove("FW_HOME")
+        .env_remove("FW_JSON")
+        .arg("--home")
+        .arg(dir.path())
+        .args(["--json", "watch", &t.id, "--interval", "0.1"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let lines = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let asked = asked.lock().unwrap().clone();
+    (lines, asked)
+}
+
+fn failed() -> Transfer {
+    let mut t = Transfer::example();
+    t.state = TransferState::Error;
+    t.error = Some("Input/output error".into());
+    t
+}
+
+/// A failed transfer never completes: waiting for it would take for ever.
+#[test]
+fn until_complete_ends_when_the_transfer_fails() {
+    let (lines, _) = watched(&failed(), false, &["--until-complete", "--timeout", "3"]);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[0]["data"]["transfer"]["error"], "Input/output error");
+    assert_eq!(lines[1]["ok"], true);
+    assert_eq!(lines[1]["data"]["reason"], "error");
+}
+
+/// The person may resume it: only `--until-complete` waits for an end.
+#[test]
+fn watch_alone_goes_on_after_a_failure() {
+    let (lines, _) = watched(&failed(), false, &["--timeout", "1"]);
+    assert_eq!(lines.last().unwrap()["data"]["reason"], "timeout");
+}
+
+/// Finished is not "on disk" yet: the engine writes its cache first, as for `--wait`.
+#[test]
+fn until_complete_has_the_files_written_before_it_ends() {
+    let mut t = Transfer::example();
+    t.state = TransferState::Finished;
+    let (lines, asked) = watched(&t, false, &["--until-complete", "--timeout", "3"]);
+    assert_eq!(lines.last().unwrap()["data"]["reason"], "complete");
+    assert!(
+        matches!(asked.last(), Some(Request::Settle { id }) if *id == t.id),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn a_transfer_removed_while_its_files_are_written_ends_as_removed() {
+    let mut t = Transfer::example();
+    t.state = TransferState::Finished;
+    let (lines, _) = watched(&t, true, &["--until-complete", "--timeout", "3"]);
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines[1]["data"]["event"], "removed");
+    assert_eq!(lines[2]["data"]["reason"], "removed");
 }

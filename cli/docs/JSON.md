@@ -71,8 +71,8 @@ Failure:
 | 7 | `io` | reading or writing a file failed |
 | 8 | `conflict` | the request conflicts with the current state: an ambiguous id prefix, another engine on this home, a wrong token |
 | 9 | `timeout` | `--wait` or engine start/stop took longer than allowed (the download keeps going) |
-| 10 | `vpn_required` | VPN-Drop protection is on and there is no VPN (`download`, `resume`) |
-| 11 | `i2p_unavailable` | no SAM bridge answers at the external router's address (`fw i2p start --external` without `--force`) |
+| 10 | `vpn_required` | VPN-Drop protection is on and there is no VPN (`download`, `resume`, `resume-all`, `create-torrent --seed`, `icebridge start`) |
+| 11 | `i2p_unavailable` | no SAM bridge answers at the external router's address (`fw i2p start --external` without `--force`), or I2P is off and the transfer is I2P only (`download`, `resume`) |
 | 12 | `engine` | libtorrent refused the request |
 | 13 | `unsupported` | reserved: understood but not supported yet (no command returns it today) |
 
@@ -118,7 +118,13 @@ this transfer, after its own choices; a transfer resumed by hand past a limit re
 
 A transfer is complete when its state is `finished` or `seeding`, or when it has a `stop_reason`
 and `progress` is 1. `download --wait` succeeds in all three cases, and so does
-`watch --until-complete`. A `watch` event of a stop is a `state` event to `paused` whose
+`watch --until-complete`; both first give the engine up to 15 seconds to write its cache to disk.
+When the state becomes `error`, `download --wait` ends with the error `engine`, and
+`watch --until-complete` prints the event, whose `transfer.error` says why, and ends with `ok: true`
+and the `reason` `error`. The other reasons are `complete`, `removed` and `timeout`, all with exit
+status 0: check `data.reason`. Without `--until-complete`, `watch` goes on after an error. A full or
+read-only disk is not an `error`: the transfer stays `downloading` and writing is tried again later,
+so give both commands a `--timeout`. A `watch` event of a stop is a `state` event to `paused` whose
 `transfer.stop_reason` says why.
 
 The settings `seed_ratio_limit` (a number, 0 for none), `seed_time_limit` (seconds, 0 for none)

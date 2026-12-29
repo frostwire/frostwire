@@ -41,7 +41,7 @@
           "minimum": 0
         },
         "reason": {
-          "description": "`timeout` (after `--timeout`), `complete` (with `--until-complete`, the transfer\nfinished) or `removed` (the watched transfer was removed).",
+          "description": "`timeout` (after `--timeout`), `complete` (with `--until-complete`, the transfer\nfinished), `error` (with `--until-complete`, the transfer's state is `error`: its last\nevent has `transfer.error`) or `removed` (the watched transfer was removed).",
           "type": "string"
         }
       },

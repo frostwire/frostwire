@@ -42,7 +42,7 @@ fw --json files "$ID"
 fw --json watch "$ID" --until-complete --timeout 120
 ```
 
-Choose a torrent from `data.results` and use its `magnet`. Keep the returned `data.transfer.id`. After a timeout check transfers before retrying. For a video result use its URL with `fw video`. Use `fw get` for a direct HTTP(S) file. These web operations are separate from BitTorrent network selection.
+Choose a torrent from `data.results` and use its `magnet`. Keep the returned `data.transfer.id`. `watch --until-complete` also ends, with exit status 0, when the transfer's state is `error` or it is removed: check `data.reason` for `complete`. A full disk is not reported as an error, so always give a timeout. After a timeout check transfers before retrying. For a video result use its URL with `fw video`. Use `fw get` for a direct HTTP(S) file. These web operations are separate from BitTorrent network selection.
 
 By default payloads go to `~/Downloads/FrostWire` and torrent metadata to `~/Downloads/Torrents`. Use `--dir` to override the payload destination. Inspect file paths before changing priorities. Get explicit authorization before deleting data, changing global settings or sharing files publicly.
 
@@ -285,7 +285,7 @@ Print an event each time a transfer is added, gets its metadata, changes state o
 fw watch [OPTIONS] [ID]
   [ID]  Only this transfer (an id, or a unique prefix of 4+ characters)
       --timeout <SECONDS>   Stop after this many seconds
-      --until-complete      Stop once the transfer finishes (needs an id)
+      --until-complete      Stop once the transfer finishes or its state is error (needs an id)
       --interval <SECONDS>  Seconds between looks at the engine [default: 1]
 ```
 
