@@ -147,6 +147,8 @@ class IceBridgeIdentityFileTest {
     IdentityKeys keys = IdentityKeys.generate();
     IdentityKeys.save(keys, file.toFile());
     Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"));
+    // The umask of whoever runs the tests may keep new folders private.
+    Files.setPosixFilePermissions(file.getParent(), PosixFilePermissions.fromString("rwxr-xr-x"));
     return keys.ed25519PubRaw();
   }
 
