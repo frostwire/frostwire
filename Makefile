@@ -7,7 +7,7 @@
 # The release targets show what they are about to do and ask once. YES=1 skips the question (and, for
 # the desktop, the script's own publish and deploy questions): that is the unattended form.
 .PHONY: help tasks default format check test run \
-	desktop-format desktop-check desktop-test desktop-fuzz-replay desktop-jar desktop-run desktop-release desktop-release-status desktop-release-preflight \
+	desktop-format desktop-check desktop-test desktop-test-alone desktop-fuzz-replay desktop-jar desktop-run desktop-release desktop-release-status desktop-release-preflight \
 	android-format android-check android-lint android-r8 android-test android-apk android-release android-release-status \
 	tools-test java-audit telluride-gates telluride-release
 
@@ -52,6 +52,10 @@ desktop-check: ## Desktop: spotlessCheck, main and test compile
 
 desktop-test: ## Desktop tests (live-site tests are skipped; add -Plive through GRADLE_ARGS to run them)
 	cd desktop && ./gradlew test $(GRADLE_ARGS)
+
+# --rerun: Gradle doesn't count the number of classes per process as a change.
+desktop-test-alone: ## Desktop tests, each class in a process of its own: finds those that need another one first (slow)
+	cd desktop && ./gradlew test --rerun -PtestAlone $(GRADLE_ARGS)
 
 desktop-fuzz-replay: ## Replay the saved fuzz inputs of the common, desktop and Android parsers (no fuzzing)
 	cd desktop && ./gradlew fuzzTest $(GRADLE_ARGS)

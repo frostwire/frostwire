@@ -1,0 +1,43 @@
+name: desktop tests alone
+
+# Each desktop test class in a process of its own (make desktop-test-alone). In "desktop tests" the
+# classes of a slice share two processes, so one can pass only because another had set the platform or
+# filled a cache before it, and fail on the day the slices change. Too slow for every push: daily.
+on:
+  schedule:
+    - cron: "37 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test alone (slice ${{ matrix.shard }}/5)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@v6
+        with:
+          java-version: '27'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - run: make desktop-test-alone GRADLE_ARGS=-PtestShard=${{ matrix.shard }}/5
+
+      - name: Upload test results
+        if: failure() && hashFiles('desktop/build/test-results/test/*.xml') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-alone-${{ matrix.shard }}
+          path: desktop/build/test-results/test/*.xml
+          retention-days: 7

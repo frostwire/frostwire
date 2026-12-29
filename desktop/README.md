@@ -117,7 +117,8 @@ Then run the project with:
 `./gradlew run`
 
 And its tests with `./gradlew test`. From the root of the repository, `make desktop-run` and
-`make desktop-test` do the same.
+`make desktop-test` do the same. `make desktop-test-alone` runs each test class in a process of its
+own, slowly: it finds tests that pass only after another one. CI does that every day.
 
 Developer debugging (JMX on localhost:9595 and JDWP on localhost:9696) is opt-in:
 
