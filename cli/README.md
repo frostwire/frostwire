@@ -13,7 +13,7 @@ Gradle build), built on the same Rust engines as FrostWire:
 | I2P | [frostwire-i2p](https://crates.io/crates/frostwire-i2p) | fw's own I2P router (experimental: nobody has reviewed it for anonymity yet) |
 | IceBridge | [icebridge-rs](https://crates.io/crates/icebridge-rs) | identity, DHT discovery, signed search and forwarding |
 
-License: MIT, see [LICENSE](LICENSE) (the FrostWire apps in this repository are GPL-3.0). Minimum Rust: 1.100 (the latest stable).
+License: MIT, see [LICENSE](LICENSE) (the FrostWire apps in this repository are GPL-3.0). `fw licenses` prints the licenses of the software inside fw. Minimum Rust: 1.100 (the latest stable).
 
 ## Install
 

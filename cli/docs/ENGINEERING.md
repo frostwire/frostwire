@@ -21,6 +21,7 @@ warnings, tests on the platforms we ship, an independent review, coverage floors
 | Fuzz corpus replay | `make fuzz-replay` | cli / fuzz-replay |
 | Time-boxed fuzzing (300 s per target) | `make fuzz TARGET=...` | cli fuzz (weekly) |
 | Dependency policy | `make deny` | cli audit (push + daily) |
+| License texts inside fw up to date | `make notices-check` (`make notices` rewrites them) | cli audit (push + daily) |
 | Dependency freshness | Dependabot (`/cli`, `/cli/fuzz`, weekly) | |
 
 `make gates` runs fmt-check, check, clippy, test and doc. Nothing is committed unless

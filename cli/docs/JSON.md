@@ -31,6 +31,11 @@ starts omit it.
 UTF-8 Markdown guide in `data.markdown`, including the final newline. Use
 `fw schema skill` for its schema. Plain `fw skill` prints just the Markdown.
 
+## Licenses
+
+`fw --json licenses` returns the names, licenses and license texts of the software inside fw in
+`data.text`, about 300 KB of plain text for people to read.
+
 ## The envelope
 
 Success:

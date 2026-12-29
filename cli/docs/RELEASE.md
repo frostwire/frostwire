@@ -23,6 +23,12 @@ Run `./fw --help` there. If your extractor discarded the execute bit, run
 
 ## Packaging and verification
 
+The licenses of the libraries inside fw ask for their text to come with every copy, so each
+program carries it: `fw licenses`. `make notices` writes it to `THIRD_PARTY.txt` from the crates
+that ship, plus `notices/native.txt`, which is kept by hand: update that one when a release starts
+to contain other native code. The cli audit workflow fails when the file is out of date, so
+a dependency update that brings a new crate or changes a license text needs `make notices`.
+
 Each build checks runtime dependencies, version, help and offline JSON status.
 After signing and notarization, the release script packages the four Unix binaries
 with mode 0755. It checks that each ZIP contains only `fw` and that its bytes match

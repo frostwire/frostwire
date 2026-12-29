@@ -191,6 +191,7 @@ fn only_explicit_commands_contact_the_release_api() {
         &["version"][..],
         &["status"],
         &["skill"],
+        &["licenses"],
         &["schema", "upgrade"],
     ] {
         fw(args).assert().success().stderr("");

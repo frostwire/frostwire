@@ -59,6 +59,7 @@ pub mod icebridge;
 pub mod input;
 pub mod ipfilter;
 pub mod library;
+mod licenses;
 pub mod logs;
 pub mod magnet;
 mod mesh;

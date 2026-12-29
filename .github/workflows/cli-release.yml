@@ -122,6 +122,7 @@ jobs:
           "$exe" --json version | grep -F "\"build\":$((major * 1000000 + minor * 1000 + patch)),\"release_build\":true"
           "$exe" torrent-info --help
           "$exe" skill | cmp - ../FROSTWIRE_CLI_SKILL.md
+          "$exe" licenses | cmp - ../THIRD_PARTY.txt
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.asset }}

@@ -11,6 +11,36 @@ use predicates::prelude::*;
 
 const V1: &str = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
 
+/// The programs contain other projects' code, whose licenses must come with every copy.
+#[test]
+fn licenses_of_the_software_inside_fw() {
+    let home = TestHome::bare();
+    let report = home.ok(&["licenses"]);
+    let text = report["text"].as_str().unwrap();
+    for part in [
+        "Arvid Norberg",
+        "Boost Software License - Version 1.0",
+        "The OpenSSL Project Authors",
+        "Rich Felker",
+        "The Rust Project Developers",
+        "Fabrice Bellard",
+        "David Bonnet",
+        "GCC",
+        "Permission is hereby granted, free of charge",
+        "Redistributions in binary form must reproduce",
+        "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",
+        "Mozilla Public License",
+        "\nfrostwire-rlibtorrent-sys ",
+    ] {
+        assert!(text.contains(part), "{part} is missing");
+    }
+    home.fw(&["licenses"])
+        .assert()
+        .success()
+        .stdout(text.to_string())
+        .stderr("");
+}
+
 #[test]
 fn magnet_parse_make_and_errors() {
     let home = TestHome::bare();

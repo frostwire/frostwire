@@ -732,6 +732,14 @@ fw schema [COMMAND]
   [COMMAND]  The command (`transfers`, `settings.get`, ...); every command when absent
 ```
 
+### `fw licenses`
+
+Print the licenses of the software inside fw
+
+```text
+fw licenses
+```
+
 ### `fw version`
 
 Print fw, libtorrent, Rust wrapper, DHT, IceBridge and I2P versions

@@ -53,6 +53,7 @@ fn help_lists_every_command_with_examples() {
         "vpn",
         "i2p",
         "icebridge",
+        "licenses",
         "skill",
         "schema",
         "version",

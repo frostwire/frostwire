@@ -377,6 +377,9 @@ pub enum Command {
         /// The command (`transfers`, `settings.get`, ...); every command when absent.
         command: Option<String>,
     },
+    /// Print the licenses of the software inside fw.
+    #[command(after_help = "Examples:\n  fw licenses | less\n  fw --json licenses")]
+    Licenses,
     /// Print fw, libtorrent, Rust wrapper, DHT, IceBridge and I2P versions.
     Version,
     /// Run the engine (what `fw start` launches in the background).

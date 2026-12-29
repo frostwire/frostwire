@@ -1,13 +1,14 @@
 name: cli audit
 
-# fw's dependency policy (cli/deny.toml): RustSec advisories, licenses, bans and sources. Daily as
-# well, because an advisory can land against a dependency that has not changed. `cd cli && make deny`.
+# fw's dependency policy (cli/deny.toml): RustSec advisories, licenses, bans and sources, and the
+# license texts that fw carries (cli/THIRD_PARTY.txt). Daily as well, because
+# an advisory can land against a dependency that has not changed. `cd cli && make deny notices-check`.
 on:
   push:
     branches: [master]
-    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', 'cli/changelog.txt', '.github/workflows/cli-audit.yml']
+    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', 'cli/THIRD_PARTY.txt', 'cli/notices/**', 'cli/scripts/notices.py', 'cli/changelog.txt', '.github/workflows/cli-audit.yml']
   pull_request:
-    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', 'cli/changelog.txt', '.github/workflows/cli-audit.yml']
+    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', 'cli/THIRD_PARTY.txt', 'cli/notices/**', 'cli/scripts/notices.py', 'cli/changelog.txt', '.github/workflows/cli-audit.yml']
   schedule:
     - cron: "41 5 * * *"
   workflow_dispatch:
@@ -30,3 +31,4 @@ jobs:
         with:
           tool: cargo-deny@0.20.2
       - run: make deny
+      - run: make notices-check

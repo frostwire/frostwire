@@ -301,6 +301,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Icebridge(IcebridgeCommand::Share { .. }) => "icebridge.share",
         Command::Icebridge(IcebridgeCommand::Unshare { .. }) => "icebridge.unshare",
         Command::Update { .. } => "update",
+        Command::Licenses => "licenses",
         Command::Skill => "skill",
         Command::Schema { .. } => "schema",
         Command::Version => "version",
@@ -433,6 +434,7 @@ fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
             let report = crate::update::run(*check)?;
             done("update", &report, report.to_string())
         }
+        Command::Licenses => licenses(),
         Command::Skill => {
             let report = crate::skill::report();
             let human = report.markdown.trim_end_matches('\n').to_owned();
@@ -449,6 +451,12 @@ fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
             )
         }
     }
+}
+
+fn licenses() -> Result<Done> {
+    let report = crate::licenses::report();
+    let human = report.text.trim_end_matches('\n').to_owned();
+    done("licenses", &report, human)
 }
 
 fn get(

@@ -83,6 +83,13 @@ schemas: ## Rewrite schemas/*.json from the types after an intended change to th
 deny: ## Check dependencies against deny.toml (advisories, licenses, bans, sources)
 	cargo deny --locked check
 
+.PHONY: notices notices-check
+notices: ## Rewrite THIRD_PARTY.txt (fw licenses) after a dependency change
+	python3 scripts/notices.py
+
+notices-check: ## Fail when THIRD_PARTY.txt does not match the libraries inside fw
+	python3 scripts/notices.py --check
+
 audit: ## RustSec advisories over the whole lockfile (cargo install cargo-audit)
 	cargo audit
 
