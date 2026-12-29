@@ -13,10 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.FileSearchResult;
-import com.frostwire.search.SearchError;
-import com.frostwire.search.SearchListener;
-import com.frostwire.search.SearchResult;
 import com.frostwire.util.http.HttpClient;
+import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +34,7 @@ class InternetArchiveCrawlingStrategyTest {
           + "\"/album_meta.xml\":{\"size\":\"5\",\"format\":\"Metadata\"}}}";
 
   @Test
-  void everyFileHasADownload() {
+  void everyFileHasADownload() throws IOException {
     List<CompositeFileSearchResult> files = crawl();
     assertEquals(3, files.size());
 
@@ -63,7 +61,7 @@ class InternetArchiveCrawlingStrategyTest {
   }
 
   @Test
-  void theDetailsPageOfAFileIsTheOnePeopleRead() {
+  void theDetailsPageOfAFileIsTheOnePeopleRead() throws IOException {
     for (CompositeFileSearchResult file : crawl()) {
       assertEquals("https://archive.org/details/album", file.getDetailsUrl());
       assertFalse(file.isPreliminary());
@@ -71,29 +69,15 @@ class InternetArchiveCrawlingStrategyTest {
   }
 
   /** Crawls the item that the search answers with, as the performer does. */
-  private static List<CompositeFileSearchResult> crawl() {
+  private static List<CompositeFileSearchResult> crawl() throws IOException {
     List<FileSearchResult> found =
         new InternetArchiveSearchPattern()
             .parseResults(
                 "{\"response\":{\"docs\":[{\"identifier\":\"album\",\"title\":\"An album\"}]}}");
     List<String> requested = new ArrayList<>();
-    List<CompositeFileSearchResult> files = new ArrayList<>();
-    new InternetArchiveCrawlingStrategy(answering(requested), 1000, 1)
-        .crawlResults(
-            found,
-            new SearchListener() {
-              @Override
-              public void onResults(long token, List<? extends SearchResult> results) {
-                results.forEach(r -> files.add((CompositeFileSearchResult) r));
-              }
-
-              @Override
-              public void onError(long token, SearchError error) {}
-
-              @Override
-              public void onStopped(long token) {}
-            },
-            1);
+    List<CompositeFileSearchResult> files =
+        new InternetArchiveCrawlingStrategy(answering(requested), 1000)
+            .crawl(found.get(0)).stream().map(f -> (CompositeFileSearchResult) f).toList();
     assertEquals(List.of("https://archive.org/details/album?output=json"), requested);
     return files;
   }

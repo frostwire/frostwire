@@ -11,8 +11,8 @@ directory. This guide is for adding or repairing one that reads a website or a w
 - `CompositeFileSearchResult`: one result. Its builder takes a name, a size, a page and a source,
   and what can be done with it: `torrent(...)`, `download(...)` or `streaming(...)`.
 - `CrawlingStrategy`: only for sites whose results need a second request each, for example to read
-  the list of files. `One337xCrawlingStrategy` is one. It must call `listener.onResults(...)`
-  itself.
+  the list of files. `One337xCrawlingStrategy` is one. It reads the page of one result and returns
+  what it finds; `SearchPerformer` goes through the results and stops when the search does.
 - `SearchPerformer`: runs one search. It asks once, for the first page only, on a background thread.
   You don't write or extend it.
 - `SearchEngines`: the list of engines that both apps show.

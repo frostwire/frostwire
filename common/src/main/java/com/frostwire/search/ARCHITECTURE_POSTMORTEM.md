@@ -121,14 +121,15 @@ Crawling is no longer baked into inheritance:
 
 ```java
 public interface CrawlingStrategy {
-    void crawlResults(List<FileSearchResult> results, SearchListener listener, long token);
+    List<FileSearchResult> crawl(FileSearchResult result) throws IOException;
 }
 ```
 
 **Benefits:**
 - Crawling is optional, not mandatory
 - Same engine can use different crawling strategies
-- Can share crawling implementations (TorrentCrawlingStrategy used by 10+ engines)
+- `SearchPerformer` goes through the results, so it can stop between two pages and show each page's
+  results at once
 
 #### 4. CompositeFileSearchResult (Renamed)
 All results are instances of one class with optional metadata:

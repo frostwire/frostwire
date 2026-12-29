@@ -23,14 +23,13 @@ import com.frostwire.regex.Pattern;
 import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.CrawlingStrategy;
 import com.frostwire.search.FileSearchResult;
-import com.frostwire.search.SearchListener;
 import com.frostwire.search.SizeParser;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.StringUtils;
 import com.frostwire.util.UserAgentGenerator;
 import com.frostwire.util.http.HttpClient;
-import java.util.ArrayList;
+import java.io.IOException;
 import java.util.List;
 import java.util.regex.PatternSyntaxException;
 
@@ -50,14 +49,10 @@ public class One337xCrawlingStrategy implements CrawlingStrategy {
 
   private final HttpClient httpClient;
   private final int timeout;
-  private final int maxCrawls;
 
-  /**
-   * Creates a strategy that uses the search HTTP client, a 30000 ms timeout and crawls at most 100
-   * results.
-   */
+  /** Creates a strategy that uses the search HTTP client and a 30000 ms timeout. */
   public One337xCrawlingStrategy() {
-    this(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH), 30000, 100);
+    this(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH), 30000);
   }
 
   /**
@@ -66,12 +61,10 @@ public class One337xCrawlingStrategy implements CrawlingStrategy {
    *
    * @param httpClient client used to fetch the details pages
    * @param timeout request timeout in milliseconds
-   * @param maxCrawls maximum number of results whose details page is fetched
    */
-  public One337xCrawlingStrategy(HttpClient httpClient, int timeout, int maxCrawls) {
+  public One337xCrawlingStrategy(HttpClient httpClient, int timeout) {
     this.httpClient = httpClient;
     this.timeout = timeout;
-    this.maxCrawls = maxCrawls;
 
     if (detailsPattern == null) {
       try {
@@ -90,42 +83,15 @@ public class One337xCrawlingStrategy implements CrawlingStrategy {
   }
 
   @Override
-  @SuppressWarnings("unchecked")
-  public void crawlResults(List<FileSearchResult> results, SearchListener listener, long token) {
-    int crawlCount = 0;
-    List<FileSearchResult> crawledResults = new ArrayList<>();
-
-    for (FileSearchResult result : results) {
-      if (crawlCount >= maxCrawls) {
-        break;
-      }
-
-      try {
-        String detailsUrl = result.getDetailsUrl();
-        if (detailsUrl != null && !detailsUrl.isEmpty()) {
-          String detailsHtml =
-              httpClient.get(detailsUrl, timeout, DEFAULT_USER_AGENT, null, null, null);
-          if (detailsHtml != null) {
-            FileSearchResult crawledResult = extractTorrentDetails(result, detailsHtml);
-            if (crawledResult != null) {
-              crawledResults.add(crawledResult);
-              crawlCount++;
-            }
-          }
-        }
-      } catch (Exception e) {
-        LOG.warn(
-            "Error crawling 1337X torrent details from "
-                + result.getDetailsUrl()
-                + ": "
-                + e.getMessage());
-      }
+  public List<FileSearchResult> crawl(FileSearchResult result) throws IOException {
+    String detailsUrl = result.getDetailsUrl();
+    if (detailsUrl == null || detailsUrl.isEmpty()) {
+      return List.of();
     }
-
-    // Report only crawled results to listener (preliminary results are resolved)
-    if (listener != null && !crawledResults.isEmpty()) {
-      listener.onResults(token, (List) crawledResults);
-    }
+    String detailsHtml = httpClient.get(detailsUrl, timeout, DEFAULT_USER_AGENT, null, null, null);
+    FileSearchResult torrent =
+        detailsHtml == null ? null : extractTorrentDetails(result, detailsHtml);
+    return torrent == null ? List.of() : List.of(torrent);
   }
 
   /**

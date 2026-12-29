@@ -21,7 +21,6 @@ package com.frostwire.search.internetarchive;
 import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.CrawlingStrategy;
 import com.frostwire.search.FileSearchResult;
-import com.frostwire.search.SearchListener;
 import com.frostwire.search.StreamableUtils;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.JsonUtils;
@@ -31,6 +30,7 @@ import com.frostwire.util.http.HttpClient;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -52,14 +52,10 @@ public class InternetArchiveCrawlingStrategy implements CrawlingStrategy {
 
   private final HttpClient httpClient;
   private final int timeout;
-  private final int maxCrawls;
 
-  /**
-   * Creates a strategy that uses the shared SEARCH HTTP client, a 30000 ms request timeout and
-   * crawls at most 100 items per call to {@code crawlResults}.
-   */
+  /** Creates a strategy that uses the search HTTP client and a 30000 ms timeout. */
   public InternetArchiveCrawlingStrategy() {
-    this(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH), 30000, 100);
+    this(HttpClientFactory.getInstance(HttpClientFactory.HttpContext.SEARCH), 30000);
   }
 
   /**
@@ -67,52 +63,20 @@ public class InternetArchiveCrawlingStrategy implements CrawlingStrategy {
    *
    * @param httpClient the client used to fetch each item's JSON details page
    * @param timeout the per-request timeout in milliseconds
-   * @param maxCrawls the maximum number of preliminary results whose details are fetched in one
-   *     {@code crawlResults} call; results beyond that are not crawled
    */
-  public InternetArchiveCrawlingStrategy(HttpClient httpClient, int timeout, int maxCrawls) {
+  public InternetArchiveCrawlingStrategy(HttpClient httpClient, int timeout) {
     this.httpClient = httpClient;
     this.timeout = timeout;
-    this.maxCrawls = maxCrawls;
   }
 
   @Override
-  @SuppressWarnings("unchecked")
-  public void crawlResults(List<FileSearchResult> results, SearchListener listener, long token) {
-    int crawlCount = 0;
-    List<FileSearchResult> crawledResults = new ArrayList<>();
-
-    for (FileSearchResult result : results) {
-      if (crawlCount >= maxCrawls) {
-        break;
-      }
-
-      try {
-        String detailsUrl = result.getDetailsUrl();
-        if (detailsUrl != null && !detailsUrl.isEmpty()) {
-          String detailsJson =
-              httpClient.get(detailsUrl, timeout, DEFAULT_USER_AGENT, null, null, null);
-          if (detailsJson != null) {
-            List<FileSearchResult> crawledFiles = extractFilesFromDetails(result, detailsJson);
-            if (!crawledFiles.isEmpty()) {
-              crawledResults.addAll(crawledFiles);
-              crawlCount++;
-            }
-          }
-        }
-      } catch (Exception e) {
-        LOG.warn(
-            "Error crawling Internet Archive details from "
-                + result.getDetailsUrl()
-                + ": "
-                + e.getMessage());
-      }
+  public List<FileSearchResult> crawl(FileSearchResult result) throws IOException {
+    String detailsUrl = result.getDetailsUrl();
+    if (detailsUrl == null || detailsUrl.isEmpty()) {
+      return List.of();
     }
-
-    // Report crawled results to listener (preliminary results are now resolved)
-    if (listener != null && !crawledResults.isEmpty()) {
-      listener.onResults(token, (List) crawledResults);
-    }
+    String detailsJson = httpClient.get(detailsUrl, timeout, DEFAULT_USER_AGENT, null, null, null);
+    return detailsJson == null ? List.of() : extractFilesFromDetails(result, detailsJson);
   }
 
   /**

@@ -31,8 +31,6 @@ import com.frostwire.util.UrlUtils;
  */
 public class SearchPerformerFactory {
   private static final int DEFAULT_TIMEOUT = 30000;
-  private static final TorrentCrawlingStrategy DEFAULT_TORRENT_CRAWLING =
-      new TorrentCrawlingStrategy();
 
   /**
    * Creates a simple search performer without crawling.

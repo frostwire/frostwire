@@ -18,22 +18,23 @@
 
 package com.frostwire.search;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
- * Strategy interface for crawling into search results to get more detailed information.
- * Implementations handle caching, threading, and result parsing for crawled data.
+ * Reads the page of one search result, for engines whose results need a second request each. {@link
+ * SearchPerformer} calls it for one result after another, so that a stopped search reads no more
+ * pages and what each page gives is shown at once.
  *
  * @author gubatron
  */
 public interface CrawlingStrategy {
   /**
-   * Crawls into the given results to extract additional information. Updates results in-place by
-   * setting crawled children via FileSearchResult.setCrawlableChildren().
+   * Reads the page of a result. Blocks while the page downloads.
    *
-   * @param results the initial search results to crawl into
-   * @param listener the search listener to notify when crawling is complete
-   * @param token the search token for identifying the search session
+   * @param result a result of the search page
+   * @return the complete results that the page gives, without nulls; empty if there are none
+   * @throws IOException if the page can't be downloaded
    */
-  void crawlResults(List<FileSearchResult> results, SearchListener listener, long token);
+  List<FileSearchResult> crawl(FileSearchResult result) throws IOException;
 }

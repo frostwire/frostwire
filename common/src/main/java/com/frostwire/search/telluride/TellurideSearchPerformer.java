@@ -63,9 +63,9 @@ public class TellurideSearchPerformer implements ISearchPerformer {
 
   /**
    * True before the first {@link #perform()} finishes (it is reset to false at the start) and after
-   * {@link #stop()} or the end of perform; not volatile.
+   * {@link #stop()} or the end of perform.
    */
-  protected boolean stopped;
+  protected volatile boolean stopped;
 
   private SearchListener listener;
 

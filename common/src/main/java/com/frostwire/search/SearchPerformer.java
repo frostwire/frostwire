@@ -42,6 +42,9 @@ public class SearchPerformer implements ISearchPerformer {
   private static final Logger LOG = Logger.getLogger(SearchPerformer.class);
   private static final String DEFAULT_USER_AGENT = UserAgentGenerator.getUserAgent();
 
+  /** How many results of a search have their page read, at most. */
+  private static final int MAX_CRAWLS = 100;
+
   private final long token;
   private final String keywords;
   private final String encodedKeywords;
@@ -50,11 +53,8 @@ public class SearchPerformer implements ISearchPerformer {
   private final HttpClient httpClient;
   private final int timeout;
 
-  /**
-   * Set to true by {@link #stop()}; not volatile, so threads other than the one that stopped it may
-   * see the change late.
-   */
-  protected boolean stopped;
+  /** Set to true by {@link #stop()}, which another thread calls while this one works. */
+  protected volatile boolean stopped;
 
   private SearchListener listener;
 
@@ -155,7 +155,7 @@ public class SearchPerformer implements ISearchPerformer {
 
       // If we have a crawling strategy, use it to crawl the results
       if (crawlingStrategy != null && !results.isEmpty()) {
-        crawlingStrategy.crawlResults(results, listener, token);
+        crawl(results);
       } else {
         // Otherwise, just report the results directly
         onResults(results);
@@ -164,6 +164,26 @@ public class SearchPerformer implements ISearchPerformer {
       LOG.error("Search error: " + e.getMessage(), e);
       if (listener != null && !stopped) {
         listener.onError(token, new SearchError(-1, e.getMessage()));
+      }
+    }
+  }
+
+  /**
+   * Reads the pages of the results, one after another, and delivers what each gives. A page that
+   * fails is skipped. Once stopped, it reads no more pages and drops the one it was reading.
+   */
+  private void crawl(List<FileSearchResult> results) {
+    for (FileSearchResult result : results.subList(0, Math.min(MAX_CRAWLS, results.size()))) {
+      if (stopped) {
+        return;
+      }
+      try {
+        List<FileSearchResult> found = crawlingStrategy.crawl(result);
+        if (!found.isEmpty()) {
+          onResults(found);
+        }
+      } catch (Exception e) {
+        LOG.warn("Error reading the page " + result.getDetailsUrl() + ": " + e.getMessage());
       }
     }
   }
