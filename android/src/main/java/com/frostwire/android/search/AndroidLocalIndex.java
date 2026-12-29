@@ -255,6 +255,8 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
         // rowid stays stable; db.replace() would allocate a new rowid
         // and orphan shared_files/shared_files_fts rows keyed by it.
         Long existingRowid = lookupRowid(t.infoHashHex());
+        boolean filesAreStored =
+            existingRowid != null && filesAreStored(existingRowid, t.filesJson());
         ContentValues cv = new ContentValues(12);
         cv.put("info_hash", t.infoHashHex());
         cv.put("name", t.name());
@@ -277,7 +279,9 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
         } else {
           db.insertOrThrow(TABLE, null, cv);
         }
-        syncSharedFiles(t.infoHashHex(), t.filesJson());
+        if (!filesAreStored) {
+          syncSharedFiles(t.infoHashHex(), t.filesJson());
+        }
         db.setTransactionSuccessful();
       } finally {
         db.endTransaction();
@@ -680,6 +684,32 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       }
     }
     return null;
+  }
+
+  /**
+   * Whether the torrent has this same file list, and all of its file rows. The lists are compared
+   * by SQLite: a long one does not fit in a cursor. The rows are counted apart from them, because a
+   * join reads the list once per file on Android 8 to 10.
+   */
+  private boolean filesAreStored(long torrentRowid, String filesJson) {
+    String rowid = String.valueOf(torrentRowid);
+    try (Cursor c =
+        db.rawQuery(
+            "SELECT files_json = ?, (SELECT count(*) FROM "
+                + FILES_TABLE
+                + " WHERE torrent_rowid = ?), (SELECT count("
+                + (fts5Available ? "fts_rowid" : "*")
+                + ") FROM "
+                + FILES_TABLE
+                + " WHERE torrent_rowid = ?) FROM "
+                + TABLE
+                + " WHERE rowid = ?",
+            new String[] {filesJson, rowid, rowid, rowid})) {
+      return c.moveToFirst()
+          && c.getInt(0) == 1
+          && c.getInt(1) == c.getInt(2)
+          && c.getInt(1) == FilesJson.parse(filesJson, MAX_FILES_PER_TORRENT).size();
+    }
   }
 
   private void syncSharedFiles(String infoHashHex, String filesJson) {

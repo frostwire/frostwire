@@ -320,9 +320,9 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
 
   /**
    * Inserts the torrent, or overwrites every column of the row with the same info hash, and
-   * refreshes its per-file search rows, all in one transaction. An existing row is updated in place
-   * so its file index rows stay attached. Rolls back on failure, and closes the table if even that
-   * fails.
+   * refreshes its per-file search rows if its files changed or some rows are missing, all in one
+   * transaction. An existing row is updated in place so its file index rows stay attached. Rolls
+   * back on failure, and closes the table if even that fails.
    *
    * @param t the torrent to store
    * @throws IllegalStateException if the database operation fails or the table is closed
@@ -424,6 +424,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     // exists so shared_files/shared_files_fts rows keyed by the
     // stable rowid are never orphaned. INSERT only for new rows.
     TorrentRow previous = lookupTorrent(normalizeHex(t.infoHashHex()));
+    boolean filesAreStored = previous != null && filesAreStored(previous.rowid(), t.filesJson());
     if (previous != null) {
       try (PreparedStatement ps = connection.prepareStatement(updateSql)) {
         ps.setString(1, t.name());
@@ -465,12 +466,41 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
         ps.executeUpdate();
       }
     }
-    TorrentRow stored = syncSharedFiles(normalizeHex(t.infoHashHex()), t.filesJson());
+    if (filesAreStored) {
+      return null;
+    }
+    TorrentRow stored =
+        syncSharedFiles(normalizeHex(t.infoHashHex()), t.filesJson(), previous != null);
     if (stored == null) {
       return null;
     }
     return new IndexTotals(
         previous == null ? 1 : 0, stored.bytes() - (previous == null ? 0 : previous.bytes()));
+  }
+
+  /**
+   * Whether the torrent has this same file list, and all of its file rows. The lists are compared
+   * by SQLite, so the stored one, which can be many megabytes, is not read into memory.
+   */
+  private boolean filesAreStored(long torrentRowid, String filesJson) throws SQLException {
+    try (PreparedStatement ps =
+        connection.prepareStatement(
+            "SELECT files_json = ?1, (SELECT count(*) FROM "
+                + FILES_TABLE
+                + " WHERE torrent_rowid = ?2), (SELECT count(fts_rowid) FROM "
+                + FILES_TABLE
+                + " WHERE torrent_rowid = ?2) FROM "
+                + TABLE
+                + " WHERE rowid = ?2")) {
+      ps.setString(1, filesJson);
+      ps.setLong(2, torrentRowid);
+      try (ResultSet rs = ps.executeQuery()) {
+        return rs.next()
+            && rs.getBoolean(1)
+            && rs.getInt(2) == rs.getInt(3)
+            && rs.getInt(2) == FilesJson.parse(filesJson, MAX_FILES_PER_TORRENT).size();
+      }
+    }
   }
 
   /**
@@ -481,14 +511,19 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
    * shared_files} row stores its FTS counterpart's rowid in {@code fts_rowid} so cleanup deletes
    * FTS rows by indexed {@code rowid} instead of scanning the UNINDEXED {@code torrent_rowid}
    * column.
+   *
+   * @param known whether the torrent was stored before, so that it may have old rows
    */
-  private TorrentRow syncSharedFiles(String infoHashHex, String filesJson) throws SQLException {
+  private TorrentRow syncSharedFiles(String infoHashHex, String filesJson, boolean known)
+      throws SQLException {
     TorrentRow row = lookupTorrent(infoHashHex);
     if (row == null) {
       return null;
     }
     long torrentRowid = row.rowid();
-    deleteSharedFilesByTorrentRowid(torrentRowid);
+    if (known) {
+      deleteSharedFilesByTorrentRowid(torrentRowid);
+    }
     // Insert new shared_files rows and FTS entries.
     List<FilesJson.FileEntry> entries = FilesJson.parse(filesJson, MAX_FILES_PER_TORRENT);
     if (entries.isEmpty()) {
@@ -521,8 +556,9 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
 
   /**
    * Delete {@code shared_files} + {@code shared_files_fts} rows for one torrent. FTS rows are
-   * deleted by their indexed {@code rowid} (read from the stored {@code fts_rowid} column), never
-   * by filtering the UNINDEXED {@code torrent_rowid} column.
+   * deleted by their indexed {@code rowid} (read from the stored {@code fts_rowid} column). Only a
+   * torrent without file rows, or with rows from before v4, needs a search through all FTS rows,
+   * which takes longer the more files are indexed.
    */
   private void deleteSharedFilesByTorrentRowid(long torrentRowid) throws SQLException {
     List<Long> ftsRowids = new ArrayList<>();
@@ -558,8 +594,6 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
       }
     }
     if (ftsRowids.isEmpty() || hasLegacyRows) {
-      // Legacy rows without fts_rowid (pre-v4) fall back to a
-      // torrent_rowid scan; v4 migration backfills so this is rare.
       try (PreparedStatement delFts =
           connection.prepareStatement("DELETE FROM " + FILES_FTS + " WHERE torrent_rowid = ?")) {
         delFts.setLong(1, torrentRowid);
@@ -1174,7 +1208,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
           String infoHash = rs.getString(1);
           String filesJson = rs.getString(2);
           try {
-            syncSharedFiles(infoHash, filesJson);
+            syncSharedFiles(infoHash, filesJson, true);
           } catch (SQLException e) {
             LOG.warn("backfillSharedFiles failed for " + infoHash, e);
           }

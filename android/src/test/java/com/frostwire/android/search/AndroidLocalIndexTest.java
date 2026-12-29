@@ -15,6 +15,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
+import android.database.DatabaseUtils;
 import android.database.SQLException;
 import android.database.sqlite.SQLiteCursor;
 import android.database.sqlite.SQLiteDatabase;
@@ -310,12 +311,60 @@ public class AndroidLocalIndexTest {
         "CREATE TRIGGER injected BEFORE INSERT ON shared_files"
             + " BEGIN SELECT RAISE(ABORT, 'injected'); END");
     assertThrows(SQLException.class, () -> index.upsert(added));
-    assertThrows(SQLException.class, () -> index.upsert(kept.toBuilder().name("After").build()));
+    LocalSharedTorrent changed =
+        kept.toBuilder().name("After").filesJson(added.filesJson()).build();
+    assertThrows(SQLException.class, () -> index.upsert(changed));
     db.execSQL("DROP TRIGGER injected");
 
     assertFalse("stored without its files", index.contains(added.infoHashHex()));
     assertEquals("Before", index.get(kept.infoHashHex()).orElseThrow().name());
     assertEquals(1, index.search("first.pdf", 10).size());
+  }
+
+  @Test
+  public void onlyChangedOrMissingFilesAreWrittenAgainWithLike() {
+    assertOnlyChangedOrMissingFilesAreWrittenAgain(
+        "DELETE FROM shared_files WHERE file_path = 'second.pdf'");
+  }
+
+  @Test
+  public void onlyChangedOrMissingFilesAreWrittenAgainWithFts5Queries() {
+    openWithFullTextTables();
+    String notSearchable = ";DELETE FROM shared_files_fts WHERE file_path = 'second.pdf'";
+    assertOnlyChangedOrMissingFilesAreWrittenAgain(
+        "DELETE FROM shared_files WHERE file_path = 'second.pdf'" + notSearchable,
+        "UPDATE shared_files SET fts_rowid = NULL WHERE file_path = 'second.pdf'" + notSearchable);
+  }
+
+  private void assertOnlyChangedOrMissingFilesAreWrittenAgain(String... damages) {
+    LocalSharedTorrent torrent =
+        makeTorrentWithFiles("known", "Before", 1, fileList("first.pdf", "second.pdf"));
+    index.upsert(torrent);
+    SQLiteDatabase db = ReflectionHelpers.getField(index, "db");
+    // The stand-in for FTS5 doesn't have its way of deleting.
+    db.execSQL("DROP TRIGGER IF EXISTS shared_torrents_au");
+    db.execSQL(
+        "CREATE TRIGGER injected BEFORE DELETE ON shared_files"
+            + " BEGIN SELECT RAISE(ABORT, 'written again'); END");
+    index.upsert(torrent.toBuilder().name("After").build());
+    db.execSQL("DROP TRIGGER injected");
+    assertEquals("After", index.search("second", 10).get(0).name());
+
+    for (String damage : damages) {
+      for (String statement : damage.split(";")) {
+        db.execSQL(statement);
+      }
+      index.upsert(torrent);
+      assertEquals(damage, "second.pdf", index.search("second", 10).get(0).matchedFile());
+      assertEquals(damage, 2, DatabaseUtils.queryNumEntries(db, "shared_files"));
+    }
+
+    index.upsert(torrent.toBuilder().filesJson(fileList("third.pdf")).build());
+    assertEquals(0, index.search("second", 10).size());
+    assertEquals("third.pdf", index.search("third", 10).get(0).matchedFile());
+
+    index.upsert(torrent.toBuilder().filesJson("[]").build());
+    assertEquals(0, index.search("third", 10).size());
   }
 
   private static String manyFiles(int count) {

@@ -376,7 +376,8 @@ class LocalIndexTableTest {
     failures.put(INSERT_FILE, new OutOfMemoryError("injected"));
     assertThrows(OutOfMemoryError.class, () -> table.upsert(added));
     assertThrows(
-        OutOfMemoryError.class, () -> table.upsert(kept.toBuilder().name("After").build()));
+        OutOfMemoryError.class,
+        () -> table.upsert(kept.toBuilder().name("After").filesJson(SECOND).build()));
     failures.clear();
 
     assertFalse(table.contains(added.infoHashHex()), "stored without its files");
@@ -436,6 +437,74 @@ class LocalIndexTableTest {
       check.execute(
           "INSERT INTO shared_torrents_fts(shared_torrents_fts, rank)"
               + " VALUES('integrity-check', 1)");
+    }
+  }
+
+  @Test
+  void theSameFilesAreNotWrittenAgain() throws Exception {
+    reopenWithFailures();
+    LocalSharedTorrent torrent = torrentWithFiles("Before", FIRST, 1000);
+    LocalSharedTorrent withoutFiles = torrentWithFiles("Empty", "[{\"size\":1}]", 1000);
+    table.upsert(torrent);
+    table.upsert(withoutFiles);
+    LocalIndexTable.IndexTotals totals = LocalIndexTable.cachedTotals();
+
+    failures.put("DELETE FROM shared_files", new SQLException("deleted again"));
+    failures.put(INSERT_FILE, new SQLException("written again"));
+    table.upsert(torrent.toBuilder().name("After").lastSeenAt(2000).build());
+    table.upsert(withoutFiles.toBuilder().lastSeenAt(2000).build());
+    failures.clear();
+
+    LocalSharedTorrent found = table.search("first", 10).get(0);
+    assertEquals("After", found.name());
+    assertEquals(2000, found.lastSeenAt());
+    assertEquals(1, table.search("after", 10).size());
+    assertEquals(0, table.search("before", 10).size());
+    assertEquals(totals, LocalIndexTable.cachedTotals());
+  }
+
+  @Test
+  void aListWithoutFilesReplacesOneWithFiles() {
+    LocalSharedTorrent torrent = torrentWithFiles("Known", FIRST, 1000);
+    table.upsert(torrent);
+    table.upsert(torrent.toBuilder().filesJson("[]").build());
+    assertEquals(0, table.search("first", 10).size());
+  }
+
+  @Test
+  void aNewTorrentDoesNotScanTheFilesOfTheOthers() throws Exception {
+    reopenWithFailures();
+    failures.put("DELETE FROM shared_files_fts WHERE torrent_rowid", new SQLException("a scan"));
+    table.upsert(torrentWithFiles("New", FIRST, 1000));
+    assertEquals(1, table.search("first", 10).size());
+  }
+
+  @Test
+  void missingFilesOfAKnownTorrentAreAddedAgain() throws Exception {
+    String both = "[{\"path\":\"first.pdf\",\"size\":1},{\"path\":\"second.pdf\",\"size\":1}]";
+    LocalSharedTorrent torrent = torrentWithFiles("Known", both, 1000);
+    for (String damage :
+        List.of(
+            "DELETE FROM shared_files",
+            "DELETE FROM shared_files WHERE file_path = 'second.pdf';"
+                + "DELETE FROM shared_files_fts WHERE file_path = 'second.pdf'",
+            "UPDATE shared_files SET fts_rowid = NULL WHERE file_path = 'second.pdf'")) {
+      table.upsert(torrent);
+      try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+          Statement change = other.createStatement()) {
+        for (String statement : damage.split(";")) {
+          change.execute(statement);
+        }
+        table.upsert(torrent);
+        try (ResultSet rows =
+            change.executeQuery(
+                "SELECT (SELECT count(fts_rowid) FROM shared_files),"
+                    + " (SELECT count(*) FROM shared_files_fts)")) {
+          assertTrue(rows.next());
+          assertEquals("2, 2", rows.getInt(1) + ", " + rows.getInt(2), damage);
+        }
+      }
+      assertEquals(1, table.search("second", 10).size(), damage);
     }
   }
 
