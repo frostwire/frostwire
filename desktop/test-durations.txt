@@ -56,7 +56,6 @@
 0.92 com.frostwire.tests.DesktopTranslationsCompletenessTest
 0.86 com.frostwire.search.relay.icebridge.TopologyAutoResearchTest
 0.85 com.frostwire.search.relay.icebridge.client.IceBridgeClientTest
-0.84 com.frostwire.database.sqlite.SQLiteQueryBuilderTest
 0.83 com.frostwire.gui.bittorrent.TorrentNetworkChoiceTest
 0.79 com.frostwire.mcp.desktop.tools.relay2.RelayToolsTest
 0.77 com.frostwire.bittorrent.TorrentAlertRouterNativeTest
@@ -67,12 +66,10 @@
 0.66 com.frostwire.gui.bittorrent.PaymentOptionsPanelTest
 0.63 com.frostwire.gui.library.LibraryResolvedRowsOffEdtTest
 0.62 com.frostwire.bittorrent.BTDownloadItemTest
-0.58 com.frostwire.database.CursorTest
 0.56 com.frostwire.gui.bittorrent.BtTransferCatalogPublicationTest
 0.56 com.frostwire.search.relay.icebridge.udp.RudpSessionManagerComprehensiveTest
 0.55 com.limegroup.gnutella.gui.util.SwingDebouncerTest
 0.54 com.frostwire.bittorrent.EventsNextEachTest
-0.54 com.frostwire.database.sqlite.SQLiteOpenHelperTest
 0.51 com.frostwire.tests.LauncherOffEdtTest
 0.51 com.frostwire.tests.MediaTypeSavedFilesDirectoryHolderTest
 0.51 com.frostwire.search.relay.RudpPeerProberTest
@@ -120,7 +117,6 @@
 0.27 com.frostwire.search.relay.icebridge.control.InboundMessageQueueBackpressureTest
 0.27 com.limegroup.gnutella.gui.WindowsTakeNoDropsTest
 0.27 com.frostwire.gui.bittorrent.HttpDownloadCompletionTest
-0.26 com.frostwire.database.sqlite.SQLiteDatabaseTest
 0.26 com.frostwire.mcp.desktop.tools.IceBridgeMcpToolsSmokeTest
 0.25 com.frostwire.search.relay.KarmaChainVerifyHardeningTest
 0.25 com.frostwire.gui.searchfield.JXSearchFieldTest

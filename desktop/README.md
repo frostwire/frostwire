@@ -34,7 +34,7 @@ layout has been simplified enourmously for FrostWire 6.
 - Media files open in the operating system's default player: FrostWire does not bundle a media player on the desktop
 - The good looks and the dark theme come from [FlatLaf](https://www.formdev.com/flatlaf/)
 - HTTP interaction comes from [OkHttp](https://square.github.io/okhttp/)
-- The search cache and the index of your shared torrents are [SQLite](https://www.sqlite.org/) databases
+- The index of your shared torrents and the karma data are in one [SQLite](https://www.sqlite.org/) database
 - JSON parsing comes from [Gson](https://github.com/google/gson), and so on and so on.
 
 # IceBridge client ports

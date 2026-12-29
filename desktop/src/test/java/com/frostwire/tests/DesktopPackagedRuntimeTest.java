@@ -152,6 +152,54 @@ class DesktopPackagedRuntimeTest {
   }
 
   /**
+   * A package that lost its last user is code to maintain for nothing. This follows the program
+   * from its entry point, class by class. Classes loaded only by their name have to be listed as a
+   * start.
+   */
+  @Test
+  void theProgramReachesEachOfItsPackages() throws Exception {
+    Set<String> packages = new TreeSet<>();
+    Set<String> reached = new HashSet<>();
+    ArrayDeque<String> toRead = new ArrayDeque<>();
+    toRead.add("com/limegroup/gnutella/gui/Main");
+    toRead.add("com/limegroup/gnutella/gui/GUILoader"); // Main starts it by its name
+    toRead.add("org/limewire/i18n/Messages"); // the translations, see I18n
+    try (ZipFile jar = new ZipFile(packagedJar().toFile())) {
+      for (String start : toRead) {
+        assertNotNull(jar.getEntry(start + ".class"), start + " is a start, but not in the jar");
+      }
+      for (ZipEntry entry : Collections.list(jar.entries())) {
+        String name = entry.getName();
+        if (name.endsWith(".class") && isOurs(name)) {
+          packages.add(packageOf(name));
+        }
+      }
+      while (!toRead.isEmpty()) {
+        String name = toRead.remove();
+        ZipEntry entry = jar.getEntry(name + ".class");
+        if (entry == null || !isOurs(name) || !reached.add(name)) {
+          continue;
+        }
+        try (InputStream in = jar.getInputStream(entry)) {
+          toRead.addAll(classesUsedIn(in.readAllBytes()));
+        }
+      }
+    }
+    reached.forEach(name -> packages.remove(packageOf(name)));
+    assertEquals(Set.of(), packages, "nothing in the program uses these packages");
+  }
+
+  private static boolean isOurs(String name) {
+    return name.startsWith("com/frostwire/")
+        || name.startsWith("com/limegroup/")
+        || name.startsWith("org/limewire/");
+  }
+
+  private static String packageOf(String name) {
+    return name.substring(0, name.lastIndexOf('/'));
+  }
+
+  /**
    * build.gradle leaves the libraries the relay doesn't use out of icebridge.jar. This follows the
    * relay from its entry point, through the libraries too, so that one it starts to use is noticed
    * here and not by people whose distributed search stops. Not seen here: classes loaded by their
