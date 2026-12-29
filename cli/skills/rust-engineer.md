@@ -1,141 +1,185 @@
 ---
 name: rust-engineer
 description: >
-  MentisChat Rust engineering standards for writing, reviewing, and fixing
-  production code. Merged house style (MentisDB rust-engineer +
-  DiarioBitcoin rust-backend-engineer). Use whenever implementing features,
-  fixing bugs, adding APIs or MCP tools, or reviewing Rust changes in this
-  repository. For micro-optimization and hot-path audits, also load
-  rust-performance-reviewer; for shared state and locks,
-  rust-concurrency-patterns; for benches, rust-criterion-benchmarking;
-  for parsers and untrusted input, rust-fuzzing.
-  Triggers: rust code, bug fix, implement, refactor, clippy, add test,
-  public API, review rust, MCP tool, enum design.
+  House standards for writing, reviewing and fixing production Rust in any
+  repository: the gate, types and enums, error handling, design bias, docs,
+  tests, the review lens and hard-earned lessons. Use when implementing a
+  feature, fixing a bug, adding or changing a public API, refactoring, or
+  reviewing Rust changes. Also load rust-concurrency-patterns for shared
+  state and locks, rust-criterion-benchmarking for benches and performance
+  claims, rust-fuzzing for parsers and untrusted input, and
+  rust-performance-reviewer for hot-path audits.
 triggers:
   - rust engineer
   - rust coding style
   - implement rust
   - fix rust bug
+  - refactor rust
   - clippy
   - public API
   - write tests
   - review rust
   - enum design
-  - mcp tool
+  - error handling
 ---
 
-# MentisChat Rust Engineer Skill
+# Rust Engineer
 
-Load this skill before writing or reviewing Rust in this repository.
-It merges the MentisDB `rust-engineer` house style with the DiarioBitcoin
-`rust-backend-engineer` standards, adapted to the mentischat crate.
+Standards for writing and reviewing production Rust in any repository; the repo's own rules win where they are stricter.
 
-## Companion skills (load when relevant)
+## Companion skills
 
-| Skill | When |
-|-------|------|
-| [`rust-performance-reviewer.md`](rust-performance-reviewer.md) | Hot-path audits, allocation/cache footprint review, flat profiles |
-| [`rust-concurrency-patterns.md`](rust-concurrency-patterns.md) | The store, the bus, blocking pulls, retention: lock order, guards vs `.await`, `Notify` wakeups, cursors |
-| [`rust-criterion-benchmarking.md`](rust-criterion-benchmarking.md) | Writing or reading `cargo bench` runs under `benches/`, baselines, throughput vs latency |
-| [`rust-fuzzing.md`](rust-fuzzing.md) | Names, request bodies, WS frames, snapshot restore, Bus op sequences: cargo-fuzz targets, invariants, findings into `tests/` |
+| Skill | Load when |
+|-------|-----------|
+| `rust-concurrency-patterns` | Shared mutable state, locks, lock order, guards and `.await`, `Notify` wakeups, write buffering, WAL |
+| `rust-criterion-benchmarking` | Writing or reading `cargo bench` runs, baselines, throughput vs latency, backing a performance claim |
+| `rust-fuzzing` | Parsers, decoders, file loaders, wire bodies, state machines driven by outside callers |
+| `rust-performance-reviewer` | Hot-path audits, allocation and cache footprint, flat profiles, API design for speed |
 
-Do not re-derive performance, concurrency, bench, or fuzzing conventions from memory —
-open the companion skill and follow it.
+Do not re-derive concurrency, benchmarking, fuzzing or performance
+conventions from memory. Open the companion skill and follow it. If a
+repository does not carry one, the quick rules below are the minimum.
 
 ## Non-negotiables
 
-1. **Warning-free builds.** `make clippy` is the gate (the Makefile builds
-   in release mode only):
+1. **Run the repo's full gate; warnings are errors.** Use the gate the repo
+   defines (`make check`, `make ci`, `make clippy`, or whatever its
+   AGENTS.md names), not a subset you picked. If the repo has no gate, run:
    ```bash
-   make fmt      # cargo fmt
-   make clippy   # cargo clippy --release --all-targets --all-features --locked -- -D warnings
-   make test     # cargo test --release --all-features --locked
-   make ci       # fmt-check, check, clippy, test, doc (RUSTDOCFLAGS=-D warnings)
+   cargo fmt --all --check
+   cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+   cargo test --workspace --all-features --locked
+   RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
    ```
-   Treat every Clippy warning as a hard error. Do not paper over with `#[allow]`
-   unless the reason is documented and unavoidable.
+   Treat every Clippy warning as a hard error. Do not paper over one with
+   `#[allow]` unless the reason is written next to it and unavoidable. If the
+   repo builds in release mode only, or checks MSRV, comment style or a
+   lockfile, those are part of the gate too.
 
-2. **Tests live outside production modules.** All tests are integration tests
-   under `tests/` (`tests/bus.rs`, `tests/http.rs`, `tests/mcp.rs`). Never add
-   `#[cfg(test)] mod tests { ... }` blocks to source files in `src/`. Small
-   pure unit tests next to private helpers are acceptable only when they
-   cannot be expressed through the public surface.
+2. **Follow the repo's test layout.** Where the repo has none, put tests
+   under `tests/` as integration tests that use the public API, and keep
+   `#[cfg(test)] mod tests` out of `src/` except for small pure tests of
+   private helpers that cannot be reached through the public surface. Where
+   the repo already keeps unit tests next to the code, follow it.
 
 3. **Every bug fix needs a regression test.** Reproduce the failure first,
    then fix, then prove the test fails without the fix and passes with it.
 
-4. **Public surface is a manual.** Every exported type, function, trait, enum
-   variant, and struct field gets rustdoc. Prefer short prose plus a runnable
-   `# Examples` block over long narrative. Document errors, invariants, and
-   when *not* to use the API. Use `# Errors`, `# Panics`, `# Safety` sections
-   per Rust convention where applicable.
+4. **The public surface is a manual.** Every exported type, function, trait,
+   enum variant and struct field gets rustdoc. Prefer short prose plus a
+   runnable `# Examples` block over long narrative. Document errors,
+   invariants, and when *not* to use the API, with `# Errors`, `# Panics` and
+   `# Safety` sections where they apply.
 
 5. **Parameters and types are correct by construction.** Prefer enums and
-   newtypes over free-form strings (see `names.rs`, `errors.rs`). Validate at
-   construction time. Fail early with specific error enums, not opaque
-   `String` errors.
+   newtypes over free-form strings. Validate at construction time. Fail early
+   with specific error enums, not opaque `String` errors.
 
-6. **Update `changelog.txt` when the work is done.** Add an entry under the
-   topmost section of `changelog.txt` (usually `UNRELEASED`). Do not invent a
-   new version header unless you are cutting a release. After adding your
-   entry, re-sort all entries in that top section by impact:
-   most important first, trivial last. Typical order:
+6. **Follow the repo's changelog convention if it has one.** If the repo
+   keeps a changelog, add an entry under its topmost unreleased section, in
+   its existing style, written so a reader understands the change without the
+   diff. Do not invent a release header unless you are cutting a release. If
+   the convention orders entries by impact, re-sort after adding yours
+   (security and data loss first, docs and chores last). If the repo has no
+   changelog, do not create one.
 
-   1. Security / data-loss / integrity breaks
-   2. User-facing bugs (MCP wire, REST, mailbox semantics)
-   3. Features and API surface changes
-   4. Performance and scalability
-   5. Tests, refactors, internal cleanups
-   6. Docs-only and chore
+7. **Pin contract-bearing dependencies exactly.** A dependency whose wire
+   format, schema, hash or protocol is part of your contract (`=x.y.z`, a git
+   tag, a vendored release) moves only in a deliberate change that says what
+   changed and how compatibility was checked. Every other dependency must
+   earn its compile time; do not add one casually.
 
-   Match existing style: bullet lines with a short prefix such as
-   `fix(scope):`, `feat(scope):`, `perf(scope):`, `docs(scope):`,
-   `test(scope):`, `refactor(scope):`, then a clear one- or two-line
-   description of *what changed and why it matters*.
+<!-- shared: how-we-write-rust -->
+## How we write Rust
+
+> Beautiful code can be seen to be right. It says each thing once, where a reader looks for it first, and nothing in it can be taken away.
+
+Correct comes first, then clear, then said once, then short. Fast matters where a measurement says so.
+
+**Say it once.** Repetition is the mistake that most others grow from.
+
+- Search the crate, the workspace and `std` before writing a helper.
+- Two short copies are tolerable. At the third, extract, unless they only look alike. Reach for a function first, then a generic, and a macro last.
+- What must agree has one source from the start: a `const`, a type, a table, one serde struct for a wire format. Where that is impossible (docs, another language, a script), a test compares the copies.
+- Code that looks alike but changes for different reasons stays apart.
+- Fix the shape, not the site: look for the same mistake in the siblings, and fix them together.
+
+**Keep it simple.** If one sentence cannot explain it, it is over-engineered.
+
+- No trait, generic, option, feature flag or builder for a need that nobody has today.
+- Delete what a change makes unused. A refactor that removes lines is the good kind.
+
+**Compose. Never imitate inheritance.**
+
+- A struct holds the parts it needs and calls them. Behavior that varies is passed in: a closure, an `impl Trait` argument, a field.
+- A closed set of kinds is an `enum` with a `match`, not a trait with one type per kind.
+- A trait earns its place with two real implementations, or with a boundary that a test has to replace. Keep it small.
+- No `Deref` on a type that is not a pointer, no "base" struct embedded to share methods, no trait whose default methods act as a base class, no ladders of supertraits.
+
+**Smallest scope.** Prefer a local, then private, then `pub(crate)`, then `pub`.
+
+- Ask for the least that works: `&str`, `&[T]`, `impl Iterator`, or the one field instead of the whole struct.
+- Test through the public behavior first. Only where the repo keeps every test outside `src/` may a helper become `pub`, and documented, for its test.
+- Keep borrows, guards and handles short-lived. State has one owner. A `static` or a global `OnceLock` needs a reason that an argument cannot meet.
+
+**Inputs in, result out.** Decisions are functions of their arguments. The clock, randomness, files, network and environment stay at the edge and are passed in.
+
+**Easy to test is the design check.** The best test is an input and an expected output. When a test needs a sleep, a long setup or a look inside, split the code instead of working around it in the test.
+
+**Let it be discovered.** Someone who knows the problem finds the way without a guide.
+
+- Modules and types carry the words of the problem. Conversions are `From`, `TryFrom` and `FromStr`, and defaults are `Default`, where a Rust reader expects them.
+- Types and signatures show the right use and refuse the wrong one. If calls have an order that matters, let the types enforce it where that stays simple.
+- No magic strings, no registration that a reader cannot find. A generated list is fine when the docs say where it comes from.
+- A name tells the whole effect: that it blocks, writes, or can fail.
+
+**Leave good code alone.** Write in the style of the code around you. Reshape only what the change needs, in its own commit, with tests that hold the behavior still. In a review, name the cost (a second place to edit, a state that can be wrong, a test that cannot be written) and not the taste.
+<!-- /shared: how-we-write-rust -->
 
 ## Core philosophy
 
 **Immutability is the default. Mutability is the last resort.**
 
-- Prefer immutable data structures and functional patterns (`map`, `filter`,
-  iterators) over mutable state.
+- Prefer immutable data and iterator pipelines (`map`, `filter`, `fold`)
+  over mutable state.
 - Use `let`, not `let mut`, unless you can justify the mutation.
-- When mutation is unavoidable, contain it to the smallest possible scope and
-  document why.
+- When mutation is unavoidable, keep it in the smallest scope and say why.
 - Prefer returning new values over modifying existing ones.
 
-**Strongly-typed domains eliminate entire classes of bugs.**
+**Strongly typed domains remove whole classes of bugs.**
 
-- Never use raw `String` constants as function parameters, control values, or
+- Never use raw `String` constants as parameters, control values or
   discriminators.
-- Model every domain concept with enums that encode valid states at compile
-  time (`TakenReason`, error codes, wait outcomes).
-- Make enums ergonomic at the boundary with `FromStr`, `Display`, and serde;
-  use `#[serde(rename_all = "snake_case")]` for consistent serialization.
+- Model each domain concept with an enum or newtype that encodes the valid
+  states at compile time.
+- Make those types easy to use at the boundary with `FromStr`, `Display` and
+  serde.
 
-**Simplicity and composability over cleverness.**
+**Types, then logic, then tests.**
 
-- Design types first (structs, enums, errors), then logic, then tests.
-- Short, focused functions that do one thing well (typically under 30 lines).
-- Compose small functions rather than writing monoliths.
-- Explicit over implicit — no excessive trait magic or macro complexity unless
-  it genuinely reduces code.
-- If a function needs a comment to explain what it does, break it into
-  smaller, well-named parts.
+- Design structs, enums and errors first.
+- Short functions that do one thing (typically under 30 lines).
+- If a function needs a comment to explain *what* it does, split it into
+  well-named parts.
 
-## Enum design
+## Domain modelling (enum design)
 
-1. **Always derive**: `Debug, Clone, PartialEq, Eq, Serialize, Deserialize` at
-   minimum.
-2. Add `Copy` when variants carry no heap data.
+1. Derive at least `Debug, Clone, PartialEq, Eq`, plus `Serialize,
+   Deserialize` when the type crosses a boundary.
+2. Add `Copy` when no variant carries heap data.
 3. Implement `Display` for human-readable output and `FromStr` for parsing,
-   each with a dedicated error type — never `String` as an error type.
-4. Consider `strum::EnumString` / `strum::Display` for boilerplate reduction.
-5. Test every enum's `Display` → `FromStr` roundtrip and its rejection of
-   invalid input, in `tests/`.
+   each with a dedicated error type, never `String`.
+4. Use `#[serde(rename_all = "snake_case")]` (or the repo's existing casing)
+   so the wire form is consistent and independent of Rust names.
+5. `strum::EnumString` / `strum::Display` are fine for boilerplate if the
+   repo already uses `strum`.
+6. Test every enum's `Display` to `FromStr` round trip and its rejection of
+   invalid input.
+7. Newtypes for identifiers and bounded values (`AgentName`, `ChainKey`,
+   `Score`) validate in their constructor, so every value in the program is
+   already valid.
 
 ```rust
-// Illustrative: a unit enum parsed at a boundary (CLI flag, env var).
 impl std::str::FromStr for Mode {
     type Err = ParseModeError; // a dedicated type, never String
 
@@ -151,102 +195,118 @@ impl std::str::FromStr for Mode {
 
 ## Error handling
 
-- Use `thiserror` for library/domain errors; `anyhow` only in binary/test code
-  if needed. This repo currently hand-rolls typed errors in `errors.rs` —
-  follow that pattern unless the enum grows large.
-- Define specific error enums per module — never `Box<dyn Error>` in library
-  code.
-- Reserve `unwrap()`/`expect()` for provably infallible cases; always give
-  `expect()` a message. No `unwrap()` on daemon request paths, and none
-  inside a store lock section (`parking_lot` locks do not poison; a panic
-  there leaves state half-updated).
+- `thiserror` (or hand-rolled enums, if that is the repo's pattern) for
+  library and domain errors; `anyhow` only in binaries, tools and tests.
+- One specific error enum per module or concern; never `Box<dyn Error>` in
+  library code.
+- Reserve `unwrap()` and `expect()` for provably infallible cases, and give
+  every `expect()` a message saying why it cannot fail. No `unwrap()` on
+  request paths, and none inside a lock section (`parking_lot` locks do not
+  poison, so a panic there leaves state half-updated).
 - Propagate with `?`; avoid match chains that only re-wrap an error.
-- At the MCP boundary, domain failures return `Ok(ToolResult::failure(json))`
-  (`isError: true`); only malformed requests become Rust `Err`.
+- Error variants carry enough context to say *which* input failed and why,
+  without embedding secrets or raw untrusted bodies.
+- At a protocol boundary, keep the protocol's split between "the request was
+  malformed" and "the operation failed": domain failures go back as the
+  protocol's failure result, not as a transport error.
 
-## Design bias (KISS + robust)
+## Design bias
 
-- **One mechanism. No speculative fallbacks.** Ship exactly one way to do
-  something; a fallback is a second mechanism to test, document, and debug.
-- **Keep it simple and stupid.** Small functions, obvious control flow.
-- **Code robust parts that are used together.** Co-locate related types,
-  validation, and persistence.
-- **Be intentional with memory.** Avoid needless clones on hot paths; prefer
-  borrowing. Durability and correctness beat micro-optimizations — measure
-  first (`rust-performance-reviewer`).
-- **Lock granularity over cleverness.** The store is moving from one global
-  `tokio::sync::Mutex` to short `parking_lot` sections over per-conversation
-  logs. Never hold any lock across `.await`; take locks only in the order the
-  store's module docs list. Details: `rust-concurrency-patterns`.
-- **Comment only what is not obvious.** Comment *why* for concurrency,
-  compatibility, or surprising invariants.
+- **One mechanism, no speculative fallbacks.** Ship exactly one way to do
+  something; a fallback is a second mechanism to test, document and debug.
+- **Co-locate what is used together.** Related types, validation and
+  persistence live in one coherent module, not scattered helpers.
+- **Be intentional with memory.** Avoid needless clones and large temporary
+  allocations on hot paths; borrow and stream where it stays readable.
+  Correctness and durability beat micro-optimizations; measure first.
+- **Integrity first for persistent data.** Serialization and persistence
+  changes keep every explicit integrity check (hashes, checksums, frozen
+  fixtures, version pins) intact.
+- **Respect dependency direction.** If the repo says crate A must not depend
+  on crate B, that is a hard rule, not a style preference.
+- **Lock granularity over cleverness.** Every shared lock is a serialization
+  point. Prefer per-entity locks over one global lock.
+- **Comment only what is not obvious.** Prefer better names and types over
+  narrating code; comment *why* for security, concurrency, compatibility or
+  surprising invariants.
 
-## Concurrency quick rules (full skill: companion)
+## Concurrency quick rules
 
-Summary only — open `rust-concurrency-patterns.md` for patterns and code.
+Summary only; open `rust-concurrency-patterns` for patterns and code.
 
-1. No `std`/`parking_lot` guard alive at an `.await`; copy `Arc`s out, drop
-   the guard, then await. `tokio::sync::Mutex` only if a guard truly must
-   cross an `.await` (the store has no such section).
-2. Multiple locks: the documented order, on every path. A `DashMap` `Ref`
-   is a lock; clone the `Arc` out before locking the value.
-3. Taking messages and marking them read is one critical section with no
-   `.await` inside.
-4. Blocking pulls: create and `enable()` the `Notified` *before* checking the
-   inbox, then await it with the deadline; loop and re-check after every
-   wake.
-5. Messages are `Arc`'d; build JSON, log, and do I/O after releasing locks.
+1. No `std::sync` or `parking_lot` guard alive at an `.await`. Copy what you
+   need (usually `Arc`s) out, drop the guard, then await. Use
+   `tokio::sync` locks only when a guard truly must cross an `.await`.
+2. Maps of entities: `DashMap<K, Arc<Entity>>` or a briefly held outer lock
+   that only hands out `Arc`s. A `DashMap` `Ref` is a lock; clone the `Arc`
+   out before locking the value or awaiting.
+3. More than one lock: one documented order, on every path.
+4. Read-then-update steps that must be atomic happen in one critical section
+   with no `.await` inside.
+5. Waiting on `Notify`: enable the `Notified` before checking the condition,
+   then loop and re-check after every wake.
+6. Buffered writers flush on `Drop`; batching is an operator knob, never a
+   silent default that loses data.
 
-## Benchmarking quick rules (full skill: companion)
+## Benchmarking quick rules
 
-Summary only — open `rust-criterion-benchmarking.md` for setup and gotchas.
+Summary only; open `rust-criterion-benchmarking` for setup and gotchas.
 
-1. Benches live under `benches/` with `harness = false`; tests stay in `tests/`.
+1. Benches live under `benches/` with `harness = false`; tests stay in
+   `tests/`.
 2. `std::hint::black_box` results; `Throughput::Elements` for batches;
    setup in `iter_batched`, not in the timed closure.
-3. Capture with `cargo bench 2>&1 | tee …` — bare `>` swallows Criterion.
+3. Capture with `cargo bench 2>&1 | tee ...`; a bare `>` swallows output.
 4. Compare absolute medians against a named baseline; Criterion's
    "regressed" label drifts with machine load.
-5. End-to-end HTTP load is a harness-free bench or a script against a
-   running daemon, not a Criterion micro-bench.
+5. End-to-end HTTP load is a harness-free bench binary or a script against a
+   running service, not a Criterion micro-bench.
 
-## Fuzzing quick rules (full skill: companion)
+## Fuzzing quick rules
 
-Summary only — open `rust-fuzzing.md` for layout, harness rules and CI.
+Summary only; open `rust-fuzzing` for layout, harness rules and CI.
 
-1. Every trust boundary has a target under `fuzz/fuzz_targets/`: name
-   validation, request and frame decoding, snapshot restore, and the Bus as
-   a sequence of operations checked against a reference model.
-2. Each target asserts an invariant (round-trip, bounds, model agreement,
+1. Every trust boundary has a target under `fuzz/fuzz_targets/`: name and id
+   validation, request and frame decoding, file and snapshot loading, query
+   parsing, and stateful APIs as sequences of operations checked against a
+   reference model.
+2. Each target asserts an invariant (round trip, bounds, model agreement,
    typed rejection), not just "no panic".
-3. Every crash is minimized into a named stable regression test under
-   `tests/`, and the input goes into `fuzz/corpus/<target>/`.
-4. `fuzz/` is its own nightly-only package with its own `[workspace]`;
-   `make ci`, clippy and the MSRV job never build it. `make fuzz-build`
-   and `make fuzz-replay` run in a separate CI job.
+3. Every crash is minimized into a named stable regression test, and the
+   input goes into `fuzz/corpus/<target>/`.
+4. `fuzz/` is its own nightly-only package with its own `[workspace]`; the
+   stable gate, MSRV check and `cargo publish` never build it.
 
-## Dependency direction
+## Performance quick rules
 
-- mentischat is a downstream consumer of `cloudllm_mcp`: pin it exactly
-  (`=0.3.6`) and upgrade deliberately — wire compat is contractual.
-- Do not add dependencies casually; every addition must earn its compile time.
+Summary only; open `rust-performance-reviewer` for the lenses.
+
+1. Classify first: is the code per request or per item? If not, it is not a
+   hot path; do not micro-optimize it.
+2. Structural fixes (algorithm, query plan, full scans, N+1 calls, lock per
+   item) before allocation polish.
+3. Every Important or Critical finding cites `file:line` and is backed by a
+   bench, profile or an explicit estimate.
+4. A performance claim in a commit or changelog carries before and after
+   numbers.
 
 ## Documentation style
 
 ```rust
-//! Module-level overview: what this is, when to use it, storage model.
+//! Module overview: what this is, when to use it, its storage or state model.
 
 /// One-line summary of the type or function.
 ///
-/// Longer explanation of policy, invariants, and failure modes.
+/// Longer explanation of policy, invariants and failure modes.
 ///
 /// # Examples
 ///
 /// ```
-/// use mentischat::names::is_valid_agent_name;
+/// use mycrate::names::AgentName;
 ///
-/// assert!(is_valid_agent_name("grok"));
-/// assert!(!is_valid_agent_name("-bad name"));
+/// let name: AgentName = "grok".parse()?;
+/// assert_eq!(name.as_str(), "grok");
+/// # Ok::<(), mycrate::names::ParseNameError>(())
 /// ```
 pub struct Example {
     /// Human-readable field documentation.
@@ -255,181 +315,196 @@ pub struct Example {
 ```
 
 - Document every public field.
-- Document error variants with operator-facing meaning.
-- Keep examples compiling under `cargo test --doc` where possible.
+- Document error variants with their operator-facing meaning.
+- Keep examples compiling under `cargo test --doc`.
+- Comments and rustdoc state what the code does now, in the present tense.
+  Never narrate history ("used to", "previously", "no longer", "changed
+  from", "fixed", "removed"); history belongs in commit messages and PRs.
+  Remove such comments when you edit the code around them.
+- Required rustdoc on public items is API documentation; inline comments
+  still cover only what is not obvious.
+- Follow the repo's comment-style rules on top of this (some repos lint for
+  dashes, task markers or divider banners).
 
 ## Implementation checklist
 
 | Step | Action |
 |------|--------|
-| 1 | Read neighboring modules for naming, error, and layout patterns |
-| 2 | Prefer extending an existing type over adding a parallel abstraction |
-| 3 | Use `Result` + domain error enums; implement `Display` + `Error` |
-| 4 | Never log message bodies or secrets — log ids, names, byte lengths |
-| 5 | For shared state: check lock scope and order (`rust-concurrency-patterns`) |
-| 6 | Add or update tests under `tests/` for the behavior change |
-| 7 | Run `make clippy` and relevant `cargo test` filters |
-| 8 | If hot-path performance changed, consult `rust-performance-reviewer` and add or update a bench under `benches/` |
-| 8b | If the change parses external input or adds an operation callers can drive, add or extend a fuzz target (`rust-fuzzing`) |
-| 9 | Update rustdoc if the public contract changed |
-| 10 | Update `changelog.txt` under the **top** section; re-sort by impact |
-| 11 | Granular commits: one logical change per commit, per file when practical |
+| 1 | Read the repo's AGENTS.md, Makefile and neighbouring modules for naming, error and layout patterns |
+| 2 | Search for an existing helper, type or rule, and extend it before adding a parallel one |
+| 3 | Design types and error enums first; implement `Display` and `Error` |
+| 4 | Never log secrets, tokens or message bodies; log ids, names and byte lengths. Compare secrets in constant time |
+| 5 | Shared state: check lock scope and order (`rust-concurrency-patterns`) |
+| 6 | Add or update tests for the behaviour change, in the repo's test layout |
+| 7 | Run the repo's full gate |
+| 8 | Hot path changed: consult `rust-performance-reviewer` and add or update a bench |
+| 9 | Parses external input or adds an operation callers can drive: add or extend a fuzz target (`rust-fuzzing`) |
+| 10 | Public contract changed: update rustdoc, and any pinned fixtures or schema through the repo's documented regeneration step |
+| 11 | Changelog entry if the repo keeps one |
+| 12 | Granular commits: one logical change per commit |
 
 ## Testing conventions
 
-- Integration tests under `tests/` with clear behavioral names:
-  `a_read_message_is_pulled_once_and_kept_as_read`. Shared helpers live in
-  `tests/common/mod.rs`.
-- Document each test with a `///` line saying which behavior it pins.
-- If a private helper needs a direct test, make it `pub` (integration tests
-  cannot reach `pub(crate)`) rather than adding a `#[cfg(test)]` escape hatch.
-- Use temp dirs (never touch `~/.cloudllm/mentischat/` in tests); always clean up.
-- Cover success path, denial path, and restart/crash-reopen cases.
-- For wire behavior: test initialize handshake, tools/list shape, isError
-  mapping, and transport guards (405/403).
-- Do not rely on env pollution; lock process-global env when needed.
-- Assert ordering with deterministic capture, never wall-clock timing races.
-- Pin external contract limits with production-shaped payloads, not toy fixtures.
-- Hermetic suites miss real-world shape — run one live smoke against a real
-  harness before calling a release done.
+- Behavioural test names: `a_read_message_is_pulled_once`, not `test_3`.
+  A `///` line on each test says which behaviour it pins.
+- Shared helpers live in `tests/common/mod.rs`.
+- Test through the public behavior first. If a private helper still needs a
+  direct test and the repo keeps tests in `tests/`, make it `pub` and
+  document it rather than adding a `#[cfg(test)]` escape hatch.
+- Temp directories and unique paths; never touch the user's real data or
+  config directories; always clean up.
+- Cover the success path, the denial path, and restart or reopen cases for
+  anything persistent. For wire formats, cover upgrade and compatibility.
+- Auth and security: test missing credential, wrong credential, wrong scope,
+  revoked credential, and the happy path with the *minimal* privilege that
+  should work.
+- Frozen fixtures and golden files are regenerated only by the repo's
+  documented command after a deliberate change, and every changed value is
+  read in the diff. Never hand-edit them.
+- Process-global state (env vars, listeners, hooks) is serialized: one lock
+  per test binary, or sequential scenarios inside one test under RAII
+  guards.
+- Assert ordering with deterministic capture (channels, a recording
+  listener), never wall-clock timing.
+- Pin external contract limits with production-shaped payloads, not toy
+  fixtures.
 - Concurrency: multi-thread runtime races for exactly-once and lost-wakeup
-  cases (see `rust-concurrency-patterns`).
-- Performance claims need numbers from Criterion or a load run, not vibes.
+  cases (`rust-concurrency-patterns`).
+- Hermetic suites miss real-world shape. Run one live smoke against the real
+  consumer before calling a release done.
+- Performance claims need numbers from Criterion or a load run.
 
-## Review lens (use when auditing a bug)
+## Review lens
 
-1. **Correctness:** Is the happy path correct for the least-privilege caller?
-2. **Fail modes:** Do error bodies distinguish which agent/name failed and why?
-3. **Defaults:** What happens when optional parameters are omitted?
-4. **Delivery guarantees:** Can this change drop mail, duplicate rows, or tear
-   a batch? `check_inbox` hands each message out exactly once by marking it
-   read in the transaction that returns it; read mail stays for `history`
-   until the read TTL. Unread mail never expires on its own.
-   (In the in-memory store that transaction is one lock section: read past
-   the cursor, advance it, mark read, no `.await` in between.)
-5. **Regression surface:** Is there a test that would have caught this?
-6. **Concurrency:** Can a wakeup be lost between the inbox check and the
-   park? Can two concurrent pulls for one agent get the same message? Is a
-   lock held across `.await`, or taken out of the documented order?
-7. **Simplicity:** Is there a smaller fix that preserves the contract?
-8. **Changelog:** Does the top section describe this change, ordered by impact?
+Use when auditing a bug or a change.
+
+1. **Correctness:** is the happy path right for the least-privileged caller?
+2. **Fail modes:** do errors say which input failed and why, and distinguish
+   "missing" from "wrong" from "not allowed"?
+3. **Defaults:** what happens when optional parameters are omitted?
+4. **Scope leakage:** can a scoped credential or tenant reach another one
+   through nested fields, default keys or a misclassified operation?
+5. **Delivery and integrity:** can this drop, duplicate or tear data? Does a
+   persisted format still pass its integrity checks?
+6. **Regression surface:** is there a test that would have caught this?
+7. **Concurrency:** a lock across `.await`, locks out of order, a lost
+   wakeup, a global lock on the hot path?
+8. **Shape:** is there a smaller fix that keeps the contract? Does a rule now
+   live in two places, a trait imitate a base class, or a function reach for
+   hidden state?
+9. **Release notes:** if the repo keeps a changelog, does it describe this?
 
 Review type design before line-by-line logic, and failure modes and tests
-before micro-optimizations. Prefer a small refactor that improves type safety
-over a large stylistic rewrite.
+before micro-optimizations. Prefer a small refactor that improves type
+safety over a large stylistic rewrite.
 
-## Changelog discipline
+## Hard-earned lessons
 
-1. Edit only the top section of `changelog.txt`; never bury notes under a
-   released version.
-2. Write a bullet an operator can understand without reading the diff.
-3. Re-sort the whole top section by impact after adding yours: a security
-   fix outranks a docs tweak even if the tweak landed later.
+Distilled from real production mistakes. They override generic best
+practice when they conflict.
 
-## Hard-earned lessons (workspace post-mortems)
-
-Distilled from real production mistakes across sibling projects. These
-override generic best practices when they conflict.
-
-1. **Verify claims before asserting them.** General-knowledge assumptions
-   about external systems die on live verification. Verify at the deepest
-   level the pipeline depends on.
+1. **Verify claims before asserting them.** Assumptions about external
+   systems die on live verification. Verify at the deepest level the
+   pipeline depends on.
 2. **Match the tool to the job.** Copying an existing pattern without
-   evaluating fit is how you ship a broken core value prop.
-3. **Simulate the exact external-API contract before shipping UX.** Reading
-   the transport (curl 200) is not verifying rendering or protocol semantics.
-4. **Timeouts must cover EVERY wait — including library internals and cleanup
-   paths.** Wrap whole external operations in a watchdog, not just the steps
-   that accept a timeout parameter.
+   checking its fit is how a broken core feature ships.
+3. **Simulate the exact external contract before shipping.** A transport
+   success (curl returns 200) does not verify rendering or protocol
+   semantics.
+4. **Timeouts cover every wait, including library internals and cleanup
+   paths.** Wrap whole external operations in a watchdog, not only the steps
+   that take a timeout parameter.
 5. **"Success" on empty input is data loss.** Pre-flight any invariant that a
-   downstream trim/queue/buffer can silently violate; fail loudly first.
-6. **Error strings that get persisted or displayed must never embed raw
-   response bodies** — the parse-failure path is exactly when the body may
-   carry live secrets. Summarize untrusted bodies with char-boundary-safe
-   truncation.
-7. **Never hold a `std::Mutex` guard across `.await`** — clippy
-   `await_holding_lock` errors under `-D warnings`. The same goes for
-   `parking_lot` guards. Tests that mutate the same env vars run as
-   sequential scenarios inside one test under one set of RAII guards.
-8. **Pin bogus provider credentials in "hermetic" tests.** Dev shells export
-   real API keys; set the env var to junk so network stages cannot fire.
-9. **Reachability ≠ 2xx.** Probes must match `Ok(_) | Err(StatusCode(401|403))`
-   — a 401 proves presence.
+   downstream trim, queue or buffer can silently violate, and fail loudly.
+6. **Persisted or displayed error strings never embed raw response bodies.**
+   The parse-failure path is exactly when a body may carry live secrets.
+   Summarize untrusted bodies with char-boundary-safe truncation.
+7. **Never hold a `std::sync` or `parking_lot` guard across `.await`.**
+   Clippy's `await_holding_lock` rejects it under `-D warnings`.
+8. **Pin bogus credentials in "hermetic" tests.** Dev shells export real API
+   keys; set them to junk so network stages cannot fire.
+9. **Reachability is not 2xx.** A probe for "is this service present" treats
+   401 and 403 as present. In clients where non-2xx is an `Err`,
+   `call().is_ok()` reads a gated endpoint as absent.
 10. **Evolve wire protocols with `#[serde(default)]` optional fields** and an
-    explicit old-version degradation story pinned by serde tests.
-11. **A lib fix ships nowhere until every binary linking it is reinstalled**
-    — keep the binary matrix in mind on shared-lib changes.
-12. **Never hardcode secrets in start scripts** — source from one props/env
+    explicit, tested story for how old peers degrade. Never change the
+    meaning of an existing field.
+11. **A library fix ships nowhere until every binary that links it is rebuilt
+    and reinstalled.** Keep the binary matrix in mind on shared-crate
+    changes.
+12. **Never hardcode secrets in scripts.** Source them from one env or props
     file of truth; hardcoded copies drift into auth outages.
-13. **Follow the existing naming convention before inventing one.** Env vars
-    are `MENTISCHAT_*`; grep the existing keys, flags, and error codes first.
-14. **Verify topology before theorizing.** First commands in any "the daemon
-    is broken" mystery: `lsof -nP -iTCP:9480 -sTCP:LISTEN`, `ps aux | grep
-    mentischat`, which binary is installed. A wrong mental model is the most
+13. **Follow the existing naming convention before inventing one.** Grep the
+    existing env vars, flags and error codes first.
+14. **Verify topology before theorizing.** In any "the service is broken"
+    mystery, first check which process listens on the port, which binary is
+    installed, and which config it read. A wrong mental model is the most
     expensive bug.
-15. **Narrate before touching a running daemon.** Even safe actions (stop,
-    restart, wiping the data directory) alarm the operator when they arrive
-    unexplained. State what will run and why; get the OK.
+15. **Narrate before touching a running service.** Even safe actions (stop,
+    restart, wiping a data directory) alarm the operator when they arrive
+    unexplained. Say what will run and why, and get the OK.
 16. **After a surprising edit success, re-read the file.** An edit that
-    "shouldn't have matched" and did can leave a duplicated brace only the
+    should not have matched and did can leave a duplicated brace only the
     compiler catches.
-17. **HTTP 200 ≠ usable.** Check content type and body shape, not only the
-    status, when verifying anything that speaks HTTP (including this
-    daemon's REST mirror).
-18. **Detection helpers fail silently — verify them live on the real host
-    class.** Env overrides are not a substitute for checking the real path
+17. **HTTP 200 is not "usable".** Check content type and body shape, not only
+    status.
+18. **Detection helpers fail silently.** Verify them live on the real host
+    class; env overrides are not a substitute for checking the real path
     once.
-19. **Expose one public function rather than duplicating a routine across
+19. **Expose one public function rather than copying a routine across
     crates.** Two copies always drift.
-20. **Every fallback layer re-validates its output** before accepting it; a
-    fallback that can never make things worse can be reordered freely.
-21. **Process-global slots (env vars, listeners, hooks) make parallel tests
-    race.** Serialize those tests with a file-local `tokio::sync::Mutex` and
-    assert order with a recording listener, never wall-clock timing.
-22. **Platform caps are part of the contract.** Any dynamic content placed
-    into a size-capped field (name length, description bytes, body cap,
-    echoed tool names) gets a test pinning the limit with production-shaped
+20. **Every fallback layer re-validates its output** before accepting it.
+21. **Platform caps are part of the contract.** Dynamic content placed in a
+    size-capped field gets a test pinning the limit with production-shaped
     payloads.
 
 ## Anti-patterns
 
-- Stringly-typed states or tool policies where an enum fits
-- Putting test suites inside `src/` modules
-- `unwrap()` on daemon request paths
-- Vague error bodies that do not say which agent/name failed or why
-- `Arc<RwLock<HashMap<…>>>` held while working on a value (use DashMap or
-  a briefly held outer lock that only hands out per-entity `Arc`s)
-- `std::sync::Mutex` held across `.await` (or any `parking_lot` guard)
-- A `DashMap` `Ref` held across `.await` or while locking its value
+- Stringly-typed states, scopes, roles or policies where an enum fits
+- Tests in a layout the repo does not use
+- `unwrap()` on request paths or inside lock sections
+- Vague errors that do not say which input failed or why, or that say
+  "missing" when the credential was present but the scope was wrong
+- Silent fall-through to a permissive default without a documented reason
+- `Arc<RwLock<HashMap<..>>>` held while working on a value
+- A `std::sync` or `parking_lot` guard, or a `DashMap` `Ref`, alive at an
+  `.await`
 - Two locks taken in different orders on two paths
-- Checking the inbox before creating and enabling the `Notified`
-- Cloning message bodies where an `Arc` clone would do
 - Buffered writers without a `Drop` flush
 - Drive-by refactors unrelated to the task
-- `#[allow(dead_code)]` / `#[allow(clippy::…)]` without a written reason
-- Claiming a performance win without a bench or load number
-- A new parser or decoder of untrusted input with no fuzz target, or a
-  fuzz finding fixed without a regression test in `tests/`
-- Shipping a fix/feature/test without a `changelog.txt` entry under the top
-  section, appended in random order instead of sorted by impact
-- Writing changelog lines that only restate the commit subject
-- Dual-writing chat traffic into MentisDB (the mailbox is not the ledger)
-- Adding a seventh MCP tool when the six cover the contract
-- Timing-based ordering assertions in async tests, and tests that mutate
-  process-global state without serializing against the rest of their binary
+- `#[allow(dead_code)]` or `#[allow(clippy::...)]` without a written reason
+- A performance claim without a bench or load number
+- A new parser of untrusted input with no fuzz target, or a fuzz finding
+  fixed without a regression test
+- Hand-edited golden files or frozen fixtures
+- A floating version on a dependency whose format is part of your contract
+- Changelog lines (where the repo keeps one) that only restate the commit
+  subject
+- Timing-based ordering assertions in async tests
 - Speculative fallbacks: a second mechanism nobody asked for
+- The same rule or constant written in two places with nothing that compares them
+- `Deref`, embedded "base" structs or default trait methods used as inheritance
+- A trait with one implementation and no test that replaces it
+
+## Project notes
+
+Before changing code, read the repo's `AGENTS.md` (and nested ones for the
+area you touch), its `Makefile` or task runner, its changelog if any, and any
+repo-local skills. They win wherever they are stricter or more specific than
+this skill: the exact gate command, release-mode builds, MSRV, comment-style
+lint, test layout, frozen rules or fixtures and how to regenerate them,
+dependency direction between crates, pinned versions, env var prefixes,
+ports and data paths.
 
 ## Version history
 
-- **2026-08-22** — Initial combined skill for mentischat from MentisDB
-  `rust-engineer` and DiarioBitcoin `rust-backend-engineer`.
-- **2026-10-30** — Refreshed from the newer sibling skills: companions
-  `rust-concurrency-patterns` and `rust-criterion-benchmarking` with quick
-  rules; Makefile gate commands (release mode, `make ci`); enum roundtrip
-  tests, `let` over `let mut`, `?` propagation, `pub` over `#[cfg(test)]`
-  escape hatches; changelog discipline; review lens and anti-patterns phrased
-  for the in-memory store (lock order, `parking_lot` guards, `Notify`
-  wakeups, cursors); lessons 13–22 from the DiarioBitcoin and MentisDB
-  post-mortems.
-- **2026-10-30** — Fuzzing: companion `rust-fuzzing`, quick rules,
-  checklist step 8b and an anti-pattern.
+- **2026-12-29**: New section *How we write Rust* (say it once, compose,
+  smallest scope, testable, easy to discover), shared by all our Rust
+  projects.
+- **2026-11-07**: Shared general skill. Merged from the MentisChat
+  `rust-engineer` (2026-10-30, itself a merge of the MentisDB and
+  DiarioBitcoin skills) and the MentisDB `rust-engineer` (2026-10-30).
+  Project specifics (Makefile targets, release-mode gate, changelog file and
+  ordering, pinned MCP crate, tool counts, ports, env prefixes, data paths,
+  mailbox semantics) replaced with general rules; test layout now defers to
+  the repo.
