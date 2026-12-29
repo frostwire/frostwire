@@ -38,6 +38,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Torrents that do nothing take less work: FrostWire asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
    - fix:On macOS, FrostWire's splash window no longer freezes while a library for its look loads. FrostWire unpacked new copies of that library and the database's at every start, which macOS is slow to load the first time. Now it keeps them, so later starts are quicker
    - update:Smart Search is gone from Options: no search used it any more, so turning it on or off changed nothing. FrostWire deletes its old database, which could take up more than 100 MB
+   - update:Jaudiotagger 3.0.1, which reads the titles and covers of your music, replaces a copy from 2020. A damaged music file that would take far too much memory now simply counts as unreadable
    - update:The installer is more than 70 MB smaller. FrostWire and the relay program inside it no longer carry the large libraries of other systems, or several they never use
    - update:The download is about 5 MB smaller: FrostWire ships only the 9 parts of the Netty network library that IceBridge uses, not all 39
    - fix:search: Nyaa shows all of its results. Most were missing: only those with comments appeared. Copy Hash gives their complete hash, and downloads use the trackers the site lists

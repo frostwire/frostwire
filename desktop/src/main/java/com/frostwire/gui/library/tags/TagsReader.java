@@ -21,6 +21,7 @@ package com.frostwire.gui.library.tags;
 import com.frostwire.util.Logger;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.function.Function;
 
 /**
  * Reads the tags and the embedded cover of one audio or video file, picking the parser from the
@@ -53,13 +54,7 @@ public class TagsReader {
    *     parsed
    */
   public TagsData parse() {
-    TagsData data = null;
-    if (parser != null) {
-      data = parser.parse();
-    } else {
-      LOG.warn("Unable to create tags parser for file: " + file);
-    }
-    return data;
+    return read(TagsParser::parse);
   }
 
   /**
@@ -68,13 +63,24 @@ public class TagsReader {
    * @return the image, or null when the file has none, can't be decoded or has no parser
    */
   public BufferedImage getArtwork() {
-    BufferedImage image = null;
-    if (parser != null) {
-      image = parser.getArtwork();
-    } else {
+    return read(TagsParser::getArtwork);
+  }
+
+  /**
+   * The parsers reserve as much memory, and follow as many boxes inside boxes, as a damaged file
+   * claims to have. Running out of either means that this file can't be read, nothing more.
+   */
+  private <T> T read(Function<TagsParser, T> what) {
+    if (parser == null) {
       LOG.warn("Unable to create tags parser for file: " + file);
+      return null;
     }
-    return image;
+    try {
+      return what.apply(parser);
+    } catch (OutOfMemoryError | StackOverflowError e) {
+      LOG.warn("Damaged file: " + file + ", " + e);
+      return null;
+    }
   }
 
   @SuppressWarnings("unused")
