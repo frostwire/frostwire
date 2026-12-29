@@ -39,6 +39,7 @@ import com.frostwire.search.soundcloud.SoundcloudSearchResult;
 import com.frostwire.search.soundcloud.SoundcloudUtils;
 import com.frostwire.search.torrent.TorrentItemSearchResult;
 import com.frostwire.search.torrent.TorrentSearchResult;
+import com.frostwire.transfers.ReservedFile;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Hex;
 import com.frostwire.util.HttpClientFactory;
@@ -721,8 +722,8 @@ public final class BTDownloadMediator
   /**
    * Builds an HTTP-backed transfer (HTTP, SoundCloud, slide) on a background thread and adds it to
    * the table on the EDT. Their constructors pick a free file name in the save folder: {@link
-   * org.limewire.util.FileUtils#buildFile} checks the disk for each candidate, which stalled the
-   * EDT on slow or network drives (Icebase #3d3df2cf8612).
+   * com.frostwire.transfers.ReservedFile} checks the disk for each candidate, which stalled the EDT
+   * on slow or network drives (Icebase #3d3df2cf8612).
    */
   private void addBuiltOffEdt(Supplier<BTDownload> build) {
     buildThenAdd(build, DesktopParallelExecutor::execute, GUIMediator::safeInvokeLater, this::add);
@@ -1647,9 +1648,12 @@ public final class BTDownloadMediator
 
   private File extractAudio(File videoMp4) {
     File mp4 = videoMp4.getAbsoluteFile();
-    File extractedAudio =
-        new File(mp4.getParentFile(), FilenameUtils.getBaseName(mp4.getName()) + ".m4a")
-            .getAbsoluteFile();
+    String audioName = FilenameUtils.getBaseName(mp4.getName()) + ".m4a";
+    ReservedFile reserved =
+        ReservedFile.reserve(
+            n -> ReservedFile.numbered(mp4.getParentFile(), audioName, Integer.MAX_VALUE, n),
+            File::exists);
+    File extractedAudio = reserved.file();
     Mp4Info inf = Mp4Info.audio(null, null, null, null);
     try {
       Mp4Demuxer.audio(mp4, extractedAudio, inf, null);
@@ -1660,6 +1664,8 @@ public final class BTDownloadMediator
               + mp4.getAbsolutePath(),
           e);
       return null;
+    } finally {
+      reserved.release();
     }
     return extractedAudio;
   }

@@ -37,8 +37,6 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Consumer;
-import org.apache.commons.io.FilenameUtils;
-import org.limewire.util.FileUtils;
 
 /**
  * A plain HTTP(S) download in the Transfers table. It downloads on a small shared daemon thread
@@ -65,8 +63,6 @@ public class HttpDownload extends HttpBTDownload {
   private final String url;
   private final String title;
   private final String saveAs;
-  private final File completeFile;
-  private final File incompleteFile;
   private final String md5; // optional
   private final Executor executor;
   private final Consumer<HttpDownload> seedTransfer;
@@ -77,7 +73,7 @@ public class HttpDownload extends HttpBTDownload {
   private final boolean deleteDataWhenCancelled;
 
   private final Map<String, String> httpHeaders;
-  private File saveFile;
+  private volatile File saveFile;
   private int md5CheckingProgress;
   private boolean isResumable;
 
@@ -134,7 +130,7 @@ public class HttpDownload extends HttpBTDownload {
       Map<String, String> httpHeaders,
       Executor executor,
       Consumer<HttpDownload> seedTransfer) {
-    super(saveFileAs, fileSize);
+    super(saveFileAs, fileSize, ".incomplete");
     this.executor = executor;
     this.seedTransfer = seedTransfer;
     url = theURL;
@@ -143,17 +139,9 @@ public class HttpDownload extends HttpBTDownload {
     md5 = md5hash;
     deleteDataWhenCancelled = deleteFileWhenTransferCancelled;
     this.httpHeaders = httpHeaders == null ? null : new HashMap<>(httpHeaders);
-    completeFile = FileUtils.buildFile(SharingSettings.TORRENT_DATA_DIR_SETTING.getValue(), saveAs);
-    incompleteFile = buildIncompleteFile(completeFile);
     isResumable = shouldResume;
+    saveFile = completeFile;
     start(shouldResume);
-  }
-
-  private static File buildIncompleteFile(File file) {
-    String prefix = FilenameUtils.getBaseName(file.getName());
-    String ext = FilenameUtils.getExtension(file.getAbsolutePath());
-    return org.apache.commons.io.FileUtils.validFilepathLengthFile(
-        new File(HttpBTDownload.getIncompleteFolder(), prefix + ".incomplete." + ext));
   }
 
   @Override
@@ -198,7 +186,14 @@ public class HttpDownload extends HttpBTDownload {
   @Override
   public void remove() {
     synchronized (completionLock) {
+      TransferState before = state;
       super.remove();
+      // No task is running that would do this.
+      if (before == TransferState.PAUSED) {
+        httpClient.getListener().onCancel(httpClient);
+      } else if (before == TransferState.ERROR_MOVING_INCOMPLETE) {
+        releaseFiles();
+      }
     }
   }
 
@@ -220,6 +215,9 @@ public class HttpDownload extends HttpBTDownload {
 
   @Override
   public void resume() {
+    if (!canStartAgain()) {
+      return;
+    }
     httpClient.resetCancellation();
     start(true);
   }
@@ -246,10 +244,11 @@ public class HttpDownload extends HttpBTDownload {
       completionStarted = false;
       state = TransferState.WAITING;
     }
-    saveFile = org.apache.commons.io.FileUtils.validFilepathLengthFile(completeFile);
     executor.execute(
         () -> {
           try {
+            holdFiles();
+            saveFile = completeFile;
             File expectedFile =
                 org.apache.commons.io.FileUtils.validFilepathLengthFile(
                     new File(SharingSettings.TORRENT_DATA_DIR_SETTING.getValue(), saveAs));
@@ -271,6 +270,7 @@ public class HttpDownload extends HttpBTDownload {
             while (true) {
               try {
                 if (httpClient.isCanceled()) {
+                  httpClient.getListener().onCancel(httpClient);
                   return;
                 }
                 httpClient.save(url, incompleteFile, resume || attempts > 0, httpHeaders);
@@ -292,11 +292,6 @@ public class HttpDownload extends HttpBTDownload {
             onDownloadError(e);
           }
         });
-  }
-
-  @Override
-  void cleanupIncomplete() {
-    cleanupFile(incompleteFile);
   }
 
   private boolean checkMD5(File file) {
@@ -360,6 +355,7 @@ public class HttpDownload extends HttpBTDownload {
         bytesReceived = size;
       }
       state = TransferState.FINISHED;
+      releaseFiles();
       // SlideDownload can consume/delete its zip in the hook; there is then nothing to seed.
       if (autoSeed && saveFile.isFile() && SharingSettings.SEED_FINISHED_TORRENTS.getValue()) {
         seedTransfer.accept(this);
@@ -386,6 +382,7 @@ public class HttpDownload extends HttpBTDownload {
       } else {
         state = TransferState.ERROR;
         cleanup();
+        releaseFiles();
       }
     }
 
@@ -409,7 +406,8 @@ public class HttpDownload extends HttpBTDownload {
           return;
         }
         state = TransferState.ERROR_HASH_MD5;
-        cleanupIncomplete();
+        cleanup();
+        releaseFiles();
         return;
       }
       synchronized (completionLock) {
@@ -417,18 +415,20 @@ public class HttpDownload extends HttpBTDownload {
           onCancel(client);
           return;
         }
-        if (!incompleteFile.renameTo(completeFile)) {
-          state = TransferState.ERROR_MOVING_INCOMPLETE;
-          LOG.error(
-              "Could not rename ["
-                  + incompleteFile.getAbsolutePath()
-                  + "] into ["
-                  + completeFile.getAbsolutePath()
-                  + "]");
-          return;
-        }
-        cleanupIncomplete();
+        state = TransferState.CHECKING; // from here on it can be canceled, but not paused
       }
+      // Without the lock: pause() waits for it on the EDT, and moving to another disk is slow.
+      if (!moveIntoPlace(incompleteFile)) {
+        synchronized (completionLock) {
+          if (httpClient.isCanceled()) {
+            onCancel(client);
+          } else {
+            state = TransferState.ERROR_MOVING_INCOMPLETE;
+          }
+        }
+        return;
+      }
+      saveFile = completeFile;
       completeDownload(true);
     }
 
@@ -443,9 +443,11 @@ public class HttpDownload extends HttpBTDownload {
         } else if (state.equals(TransferState.PAUSING)) {
           state = TransferState.PAUSED;
           isResumable = true;
+          return; // it goes on with the same files
         } else {
           state = TransferState.CANCELED;
         }
+        releaseFiles();
       }
     }
 

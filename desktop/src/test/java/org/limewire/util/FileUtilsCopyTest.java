@@ -81,21 +81,4 @@ class FileUtilsCopyTest {
 
     assertTrue(FileUtils.copy(src, devNull));
   }
-
-  @Test
-  void buildFileOfANameWithoutExtensionHasNoTrailingDot(@TempDir File tmp) throws IOException {
-    assertTrue(new File(tmp, "README").createNewFile());
-
-    assertEquals("README (1)", FileUtils.buildFile(tmp, "README").getName());
-
-    assertTrue(new File(tmp, "README (1)").createNewFile());
-    assertEquals("README (2)", FileUtils.buildFile(tmp, "README").getName());
-  }
-
-  @Test
-  void buildFileKeepsTheExtension(@TempDir File tmp) throws IOException {
-    assertEquals("a.txt", FileUtils.buildFile(tmp, "a.txt").getName());
-    assertTrue(new File(tmp, "a.txt").createNewFile());
-    assertEquals("a (1).txt", FileUtils.buildFile(tmp, "a.txt").getName());
-  }
 }

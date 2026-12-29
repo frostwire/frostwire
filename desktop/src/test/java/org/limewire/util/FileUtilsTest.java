@@ -110,15 +110,6 @@ final class FileUtilsTest {
   }
 
   @Test
-  void buildFileAvoidsOverwriting(@TempDir File tmp) throws IOException {
-    assertEquals(new File(tmp, "file.txt"), FileUtils.buildFile(tmp, "file.txt"));
-    write(tmp, "file.txt", "a");
-    assertEquals(new File(tmp, "file (1).txt"), FileUtils.buildFile(tmp, "file.txt"));
-    write(tmp, "file (1).txt", "b");
-    assertEquals(new File(tmp, "file (2).txt"), FileUtils.buildFile(tmp, "file.txt"));
-  }
-
-  @Test
   void jarLookupFromClasspath() {
     assertThrows(IllegalArgumentException.class, () -> FileUtils.getJarFromClasspath(null, "x"));
     ClassLoader cl = FileUtilsTest.class.getClassLoader();

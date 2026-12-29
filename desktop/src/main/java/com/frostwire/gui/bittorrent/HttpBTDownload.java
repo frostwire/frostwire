@@ -20,13 +20,20 @@ package com.frostwire.gui.bittorrent;
 
 import com.frostwire.bittorrent.CopyrightLicenseBroker;
 import com.frostwire.bittorrent.PaymentOptions;
+import com.frostwire.transfers.ReservedFile;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.http.HttpClient;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import org.apache.commons.io.FileUtils;
 
 /**
@@ -38,7 +45,18 @@ import org.apache.commons.io.FileUtils;
 abstract class HttpBTDownload implements BTDownload {
   private static final Logger LOG = Logger.getLogger(HttpBTDownload.class);
   private static final int SPEED_AVERAGE_CALCULATION_INTERVAL_MILLISECONDS = 1000;
-  final File completeFile;
+
+  /** The finished file. Changes if another file takes the name before the download is done. */
+  volatile File completeFile;
+
+  /** Where the download is written until it is done. */
+  volatile File incompleteFile;
+
+  private final String filename;
+  private final String incompleteMark;
+  private ReservedFile heldComplete;
+  private ReservedFile heldIncomplete;
+  private boolean fileIsOurs; // this download put the file at completeFile
   final HttpClient httpClient;
   private final Date dateCreated;
   // Volatile: written by download threads, read lock-free by the transfers table on the EDT.
@@ -51,10 +69,15 @@ abstract class HttpBTDownload implements BTDownload {
   private long speedMarkTimestamp;
   private long totalReceivedSinceLastSpeedStamp;
 
-  HttpBTDownload(String filename, long size) {
-    completeFile =
-        org.limewire.util.FileUtils.buildFile(
-            SharingSettings.TORRENT_DATA_DIR_SETTING.getValue(), filename);
+  /**
+   * Checks the disk for free names, so call it off the EDT.
+   *
+   * @param incompleteMark put before the extension in the name of the incomplete file
+   */
+  HttpBTDownload(String filename, long size, String incompleteMark) {
+    this.filename = filename;
+    this.incompleteMark = incompleteMark;
+    holdFiles();
     this.size = size;
     dateCreated = new Date();
     bytesReceived = 0;
@@ -98,10 +121,6 @@ abstract class HttpBTDownload implements BTDownload {
     return incompleteFolder;
   }
 
-  static File buildTempFile(String name, String ext) {
-    return new File(HttpBTDownload.getIncompleteFolder(), name + "." + ext);
-  }
-
   abstract HttpClient.HttpClientListener createHttpClientListener();
 
   void updateAverageDownloadSpeed() {
@@ -118,9 +137,106 @@ abstract class HttpBTDownload implements BTDownload {
     }
   }
 
-  void cleanup() {
-    cleanupIncomplete();
-    cleanupComplete();
+  /**
+   * Holds a free name for the finished file, and one for the incomplete file made from it. Does
+   * nothing while they are held; a transfer that ended and is started again gets new ones. Checks
+   * the disk, so call it off the EDT.
+   */
+  final synchronized void holdFiles() {
+    if (heldComplete != null && heldComplete.isHeld()) {
+      return;
+    }
+    fileIsOurs = false;
+    holdCompleteName();
+    String name = completeFile.getName();
+    int dot = name.lastIndexOf('.');
+    String incompleteName =
+        dot < 0
+            ? name + incompleteMark
+            : name.substring(0, dot) + incompleteMark + name.substring(dot);
+    File folder = getIncompleteFolder();
+    // A file with this name is a partial download that can be resumed, so it may exist.
+    heldIncomplete =
+        ReservedFile.reserve(
+            n -> ReservedFile.numbered(folder, incompleteName, Integer.MAX_VALUE, n), f -> false);
+    incompleteFile = heldIncomplete.file();
+  }
+
+  private void holdCompleteName() {
+    // The name can have a folder in it.
+    File wanted = new File(SharingSettings.TORRENT_DATA_DIR_SETTING.getValue(), filename);
+    heldComplete =
+        ReservedFile.reserve(
+            n ->
+                ReservedFile.numbered(
+                    wanted.getParentFile(), wanted.getName(), Integer.MAX_VALUE, n),
+            File::exists);
+    completeFile = heldComplete.file();
+  }
+
+  /** Lets other downloads use the names. After this, {@link #cleanup()} leaves them alone. */
+  final synchronized void releaseFiles() {
+    heldComplete.release();
+    heldIncomplete.release();
+  }
+
+  /**
+   * Moves the downloaded file to its final name, or to the next free one if a file took that name
+   * in the meantime. Never replaces a file.
+   *
+   * @return false if it could not be moved
+   */
+  final synchronized boolean moveIntoPlace(File downloaded) {
+    // Held until the end, so that every try is with another name. File.exists() can't see all that
+    // is in the way: it is false for a link to a disk that isn't there.
+    List<ReservedFile> taken = new ArrayList<>();
+    try {
+      while (true) {
+        try {
+          // Copies the file if the folders are on different disks.
+          Files.move(downloaded.toPath(), completeFile.toPath());
+          fileIsOurs = true;
+          return true;
+        } catch (FileAlreadyExistsException e) {
+          taken.add(heldComplete);
+          holdCompleteName();
+        }
+      }
+    } catch (InvalidPathException e) { // a name that only java.io.File accepts
+      fileIsOurs = !completeFile.exists() && downloaded.renameTo(completeFile);
+      return fileIsOurs;
+    } catch (IOException e) {
+      LOG.error("Could not move [" + downloaded + "] to [" + completeFile + "]", e);
+      return false;
+    } finally {
+      taken.forEach(ReservedFile::release);
+    }
+  }
+
+  /** Whether this download made the file at {@link #completeFile}, and did not find it there. */
+  final synchronized boolean madeCompleteFile() {
+    return fileIsOurs;
+  }
+
+  /**
+   * Whether Resume may start the download. It is called for every selected transfer, also for those
+   * that are running, whose file a second task would write to as well, and those that are done.
+   */
+  final boolean canStartAgain() {
+    TransferState now = state;
+    return now == TransferState.PAUSED
+        || now == TransferState.CANCELED
+        || TransferState.isErrored(now);
+  }
+
+  /** Deletes the files of this download, and never one that somebody else put there. */
+  final synchronized void cleanup() {
+    if (heldIncomplete.isHeld()) {
+      cleanupIncomplete();
+    }
+    if (fileIsOurs && heldComplete.isLastHolder()) {
+      cleanupFile(completeFile);
+    }
   }
 
   void cleanupFile(File f) {
@@ -132,10 +248,8 @@ abstract class HttpBTDownload implements BTDownload {
     }
   }
 
-  abstract void cleanupIncomplete();
-
-  private void cleanupComplete() {
-    cleanupFile(completeFile);
+  void cleanupIncomplete() {
+    cleanupFile(incompleteFile);
   }
 
   @Override
@@ -177,12 +291,6 @@ abstract class HttpBTDownload implements BTDownload {
     }
     if (deleteDataWhenRemoved) {
       cleanup();
-      if (!getSaveLocation().delete()) {
-        LOG.warn(
-            "HttpBTDownload.remove(): could not delete ["
-                + getSaveLocation().getAbsolutePath()
-                + "]");
-      }
     }
   }
 

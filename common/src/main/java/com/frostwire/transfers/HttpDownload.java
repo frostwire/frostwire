@@ -45,7 +45,10 @@ public class HttpDownload extends BaseHttpDownload {
 
   @Override
   protected void onFinishing() {
-    moveAndComplete(tempPath, savePath);
+    if (isComplete()) {
+      return; // removed while a subclass was working on the file
+    }
+    moveAndComplete(tempPath, freeSavePath());
   }
 
   /** Returns the URL being downloaded. */

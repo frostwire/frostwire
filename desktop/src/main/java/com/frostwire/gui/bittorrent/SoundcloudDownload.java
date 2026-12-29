@@ -33,7 +33,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
-import org.apache.commons.io.FilenameUtils;
 
 /**
  * An HTTP transfer of a SoundCloud track (a direct stream or an HLS playlist). It downloads to a
@@ -49,14 +48,10 @@ public class SoundcloudDownload extends HttpBTDownload {
   private static final Executor SOUNDCLOUD_THREAD_POOL =
       ThreadPool.newThreadPool("SoundcloudDownload", 6, true);
   private final SoundcloudSearchResult sr;
-  private final File tempAudio;
 
   SoundcloudDownload(SoundcloudSearchResult sr) {
-    super(sr.getFilename(), sr.getSize());
+    super(sr.getFilename(), sr.getSize(), "");
     this.sr = sr;
-    String filename = sr.getFilename();
-    tempAudio =
-        buildTempFile(FilenameUtils.getBaseName(filename), FilenameUtils.getExtension(filename));
     start();
   }
 
@@ -85,6 +80,10 @@ public class SoundcloudDownload extends HttpBTDownload {
 
   @Override
   public void resume() {
+    if (!canStartAgain()) {
+      return;
+    }
+    httpClient.resetCancellation();
     start();
   }
 
@@ -94,18 +93,20 @@ public class SoundcloudDownload extends HttpBTDownload {
   }
 
   private void start() {
-    start(tempAudio);
-  }
-
-  private void start(final File temp) {
     state = TransferState.WAITING;
     SOUNDCLOUD_THREAD_POOL.execute(
         () -> {
           String downloadUrl = null;
           try {
+            holdFiles();
+            File temp = incompleteFile;
             downloadUrl = sr.getDownloadUrl();
             if (downloadUrl == null) {
               throw new IOException("SoundCloud returned no stream URL for " + sr.getDetailsUrl());
+            }
+            if (httpClient.isCanceled()) { // while it was waiting; save() would forget that
+              httpClient.getListener().onCancel(httpClient);
+              return;
             }
             if (sr.isHls()) {
               HlsAudioDownloader.save(httpClient, downloadUrl, temp);
@@ -121,7 +122,13 @@ public class SoundcloudDownload extends HttpBTDownload {
 
   @Override
   void cleanupIncomplete() {
-    cleanupFile(tempAudio);
+    super.cleanupIncomplete();
+    cleanupFile(taggedFile());
+  }
+
+  /** The copy of the incomplete file that gets the title, artist and cover. */
+  private File taggedFile() {
+    return new File(incompleteFile.getPath() + ".tagged");
   }
 
   @Override
@@ -186,7 +193,7 @@ public class SoundcloudDownload extends HttpBTDownload {
     if (isCompleted()) {
       return completeFile;
     } else {
-      return tempAudio;
+      return incompleteFile;
     }
   }
 
@@ -201,6 +208,7 @@ public class SoundcloudDownload extends HttpBTDownload {
     public void onError(HttpClient client, Throwable e) {
       state = TransferState.ERROR;
       cleanup();
+      releaseFiles();
     }
 
     @Override
@@ -215,19 +223,28 @@ public class SoundcloudDownload extends HttpBTDownload {
     @Override
     public void onComplete(HttpClient client) {
       if (state != TransferState.REDIRECTING) {
-        if (!setAlbumArt(tempAudio.getAbsolutePath(), completeFile.getAbsolutePath())) {
-          boolean renameTo = tempAudio.renameTo(completeFile);
-          if (!renameTo) {
-            state = TransferState.ERROR_MOVING_INCOMPLETE;
-            cleanupIncomplete();
-            return;
-          }
+        File tagged = taggedFile();
+        boolean hasTags = setAlbumArt(incompleteFile.getAbsolutePath(), tagged.getAbsolutePath());
+        if (client.isCanceled()) {
+          onCancel(client);
+          return;
+        }
+        if (!moveIntoPlace(hasTags ? tagged : incompleteFile)) {
+          state = TransferState.ERROR_MOVING_INCOMPLETE;
+          cleanup();
+          releaseFiles();
+          return;
+        }
+        cleanupIncomplete();
+        if (client.isCanceled()) {
+          onCancel(client);
+          return;
         }
         state = TransferState.FINISHED;
+        releaseFiles();
         if (SharingSettings.SEED_FINISHED_TORRENTS.getValue()) {
           BittorrentDownload.RendererHelper.onSeedTransfer(dl, false);
         }
-        cleanupIncomplete();
       }
     }
 
@@ -238,9 +255,11 @@ public class SoundcloudDownload extends HttpBTDownload {
         state = TransferState.CANCELED;
       } else if (state.equals(TransferState.PAUSING)) {
         state = TransferState.PAUSED;
+        return;
       } else {
         state = TransferState.CANCELED;
       }
+      releaseFiles();
     }
 
     @Override

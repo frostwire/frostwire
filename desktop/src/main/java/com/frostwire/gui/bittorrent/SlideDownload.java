@@ -56,7 +56,8 @@ public class SlideDownload extends HttpDownload {
     File destDir = file.getParentFile();
     try {
       unzip(file, destDir);
-      if (!file.delete()) {
+      // A zip that was there before this download is not ours to delete.
+      if (madeCompleteFile() && !file.delete()) {
         file.deleteOnExit();
       }
     } catch (IOException e) {

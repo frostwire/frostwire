@@ -209,9 +209,7 @@ class HttpDownloadCompletionTest {
   @Test
   void moveFailureDoesNotPostprocessOrSeed() throws Exception {
     try (Fixture fixture = new Fixture(false, false)) {
-      Path destination = fixture.download.getSaveLocation().toPath();
-      Files.createDirectory(destination);
-      Files.write(destination.resolve("prevent-replacement"), VIDEO);
+      Files.delete(fixture.download.getSaveLocation().getParentFile().toPath());
       fixture.runCompletion(false).get(5, TimeUnit.SECONDS);
       assertEquals(TransferState.ERROR_MOVING_INCOMPLETE, fixture.download.getState());
       assertEquals(0, fixture.postprocessCalls.get());

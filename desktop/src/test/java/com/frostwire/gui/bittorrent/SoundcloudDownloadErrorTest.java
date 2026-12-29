@@ -7,6 +7,8 @@
 package com.frostwire.gui.bittorrent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.frostwire.search.soundcloud.SoundcloudItem;
@@ -44,6 +46,38 @@ class SoundcloudDownloadErrorTest {
 
   @Test
   void aTrackWithNoStreamUrlEndsInError() throws Exception {
+    failingDownload();
+  }
+
+  /** The failed one used to delete any file with its name, such as the same track from before. */
+  @Test
+  void aFailedTrackDoesNotDeleteTheFileOfAnother() throws Exception {
+    SoundcloudDownload failed = failingDownload();
+    Path other = Files.writeString(failed.getSaveLocation().toPath(), "other");
+
+    failed.onDownloadError(new java.io.IOException("broken"));
+
+    assertEquals("other", Files.readString(other));
+    SoundcloudDownload next = failingDownload();
+    assertNotEquals(failed.getSaveLocation(), next.getSaveLocation());
+  }
+
+  @Test
+  void aTrackCanceledWhileItGetsItsTagsLeavesNoFile() throws Exception {
+    SoundcloudDownload download = failingDownload();
+    download.holdFiles();
+    Files.writeString(download.incompleteFile.toPath(), "audio");
+    download.state = TransferState.CANCELING;
+    download.httpClient.cancel();
+
+    download.httpClient.getListener().onComplete(download.httpClient);
+
+    assertEquals(TransferState.CANCELED, download.getState());
+    assertFalse(download.incompleteFile.exists());
+    assertFalse(download.completeFile.exists());
+  }
+
+  private static SoundcloudDownload failingDownload() throws Exception {
     SoundcloudItem item = new SoundcloudItem();
     item.title = "No stream";
     item.permalink = "no-stream";
@@ -59,5 +93,6 @@ class SoundcloudDownloadErrorTest {
       Thread.sleep(20);
     }
     assertEquals(TransferState.ERROR, download.getState());
+    return download;
   }
 }

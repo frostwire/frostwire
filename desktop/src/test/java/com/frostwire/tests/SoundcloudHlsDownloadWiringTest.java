@@ -44,7 +44,7 @@ class SoundcloudHlsDownloadWiringTest {
           String desktop =
               source("src/main/java/com/frostwire/gui/bittorrent/SoundcloudDownload.java");
           assertTrue(shared.contains("if(!sr.isHls()){downloadAndUpdateCoverArt(sr,tempPath);}"));
-          assertTrue(desktop.contains("FilenameUtils.getExtension(filename)"));
+          assertTrue(desktop.contains("super(sr.getFilename(),sr.getSize(),\"\")"));
           assertTrue(desktop.contains("if(sr.isHls()){returnfalse;"));
         });
   }

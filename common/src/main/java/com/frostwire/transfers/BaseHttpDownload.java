@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import javax.net.ssl.SSLException;
-import org.apache.commons.io.FilenameUtils;
 
 /**
  * Base class of the plain HTTP downloads. It downloads a URL to a temporary file on a worker thread
@@ -57,13 +56,25 @@ public abstract class BaseHttpDownload implements Transfer {
   protected final Info info;
 
   /**
-   * Final location of the file, in the data directory; chosen at construction so that it does not
-   * overwrite an existing file (a number in parentheses is appended).
+   * Final location of the file, in the data directory; chosen at construction so that it is not the
+   * name of an existing file or of another unfinished download (a number in parentheses is
+   * appended). See {@link #freeSavePath()}.
    */
-  protected final File savePath;
+  protected volatile File savePath;
 
   /** Temporary file written while downloading, in the temp directory. */
   protected final File tempPath;
+
+  private ReservedFile heldSavePath;
+  private ReservedFile heldTempPath;
+
+  private final Object workLock = new Object();
+  private int workers; // tasks queued or running that can still use the files
+  private volatile boolean removed;
+  private volatile boolean deleteDataOnRemove;
+
+  /** True from when this download starts to write the file at {@link #savePath}. */
+  private volatile boolean savePathIsOurs;
 
   /** Moment the transfer object was created. */
   protected final Date created;
@@ -107,27 +118,79 @@ public abstract class BaseHttpDownload implements Transfer {
       complete(TransferState.ERROR_TEMP_DIR);
     }
     String filename = cleanupFilename(info.filename());
-    this.savePath = buildFile(fs, saveDir, filename);
-    this.tempPath = buildFile(fs, tempDir, filename);
+    this.heldSavePath = holdName(saveDir, filename);
+    this.savePath = heldSavePath.file();
+    this.heldTempPath = holdName(tempDir, filename);
+    this.tempPath = heldTempPath.file();
     this.created = new Date();
     this.stat = new SpeedStat();
     this.state = TransferState.WAITING;
     this.complete = false;
   }
 
-  static File buildFile(FileSystem fs, File saveDir, String name) {
-    String baseName = FilenameUtils.getBaseName(name);
-    if (baseName.length() > 127) { // the goal is 255, but unsafe after 127 in some systems
-      baseName = baseName.substring(0, 127); // end index is exclusive
+  /** Holds a free name in the folder; checks the disk. */
+  private static ReservedFile holdName(File folder, String name) {
+    FileSystem fs = Platforms.fileSystem();
+    // the goal is 255, but unsafe after 127 in some systems
+    return ReservedFile.reserve(n -> ReservedFile.numbered(folder, name, 127, n), fs::exists);
+  }
+
+  /**
+   * Returns the final path, free at this moment: if a file took its name while this download was
+   * running, {@link #savePath} changes to the next free name. Call it right before moving the
+   * finished file there.
+   */
+  protected final File freeSavePath() {
+    if (Platforms.fileSystem().exists(savePath)) {
+      ReservedFile taken = heldSavePath;
+      heldSavePath = holdName(savePath.getParentFile(), cleanupFilename(info.filename()));
+      savePath = heldSavePath.file();
+      taken.release();
     }
-    String ext = FilenameUtils.getExtension(name);
-    File f = new File(saveDir, baseName + "." + ext);
-    int i = 1;
-    while (fs.exists(f) && i < 30) {
-      f = new File(saveDir, baseName + " (" + i + ")." + ext);
-      i++;
+    return savePath;
+  }
+
+  private void beginWork() {
+    synchronized (workLock) {
+      workers++;
     }
-    return f;
+  }
+
+  private void endWork() {
+    synchronized (workLock) {
+      workers--;
+    }
+    releaseNamesIfDone();
+  }
+
+  /**
+   * Lets other downloads use the names once this one has ended and no task of it is left. A removed
+   * download can still be adding the cover to its file; if its names were free by then, it would do
+   * that to the file of the next download.
+   */
+  private void releaseNamesIfDone() {
+    synchronized (workLock) {
+      // null when the constructor could not make the folders
+      if (!complete || workers > 0 || heldSavePath == null || !heldSavePath.isHeld()) {
+        return;
+      }
+      if (removed) {
+        deleteFiles(); // again: the last task may have written them after remove()
+      }
+      heldSavePath.release();
+      heldTempPath.release();
+    }
+  }
+
+  private void deleteFiles() {
+    FileSystem fs = Platforms.fileSystem();
+    if (fs.exists(tempPath) && !fs.delete(tempPath)) {
+      LOG.warn("Error deleting temporary file: " + tempPath);
+    }
+    // a file at savePath that this download did not write is somebody else's
+    if (deleteDataOnRemove && savePathIsOurs && fs.exists(savePath) && !fs.delete(savePath)) {
+      LOG.warn("Error deleting download data file: " + savePath);
+    }
   }
 
   static String cleanupFilename(String filename) {
@@ -225,14 +288,12 @@ public abstract class BaseHttpDownload implements Transfer {
     if (client != null) {
       client.cancel();
     }
+    deleteDataOnRemove = deleteData;
+    removed = true;
     complete(state = TransferState.CANCELED);
-    FileSystem fs = Platforms.fileSystem();
-    if (fs.delete(tempPath)) {
-      LOG.warn("Error deleting temporary file: " + tempPath);
-    }
-    if (deleteData) {
-      if (fs.delete(savePath)) {
-        LOG.warn("Error deleting download data file: " + savePath);
+    synchronized (workLock) {
+      if (heldSavePath.isHeld()) { // else the last task has ended and deleted them already
+        deleteFiles();
       }
     }
   }
@@ -271,9 +332,18 @@ public abstract class BaseHttpDownload implements Transfer {
     if (complete) {
       return;
     }
+    beginWork();
     THREAD_POOL.execute(
         new Thread(getDisplayName()) {
           public void run() {
+            try {
+              download();
+            } finally {
+              endWork();
+            }
+          }
+
+          private void download() {
             int attempt = 0;
             boolean resumeAttempt = resume;
             HttpClient client =
@@ -361,6 +431,7 @@ public abstract class BaseHttpDownload implements Transfer {
           error(e);
         }
       }
+      releaseNamesIfDone();
     }
   }
 
@@ -376,6 +447,7 @@ public abstract class BaseHttpDownload implements Transfer {
     TransferState oldState = state;
     state = TransferState.FINISHING;
     notifyStateChanged(oldState, TransferState.FINISHING);
+    beginWork();
     THREAD_POOL.execute(
         () -> {
           try {
@@ -385,6 +457,8 @@ public abstract class BaseHttpDownload implements Transfer {
             onFinishing();
           } catch (Throwable e) {
             error(e);
+          } finally {
+            endWork();
           }
         });
   }
@@ -455,6 +529,7 @@ public abstract class BaseHttpDownload implements Transfer {
               + " likely returned empty response");
     }
     FileSystem fs = Platforms.fileSystem();
+    savePathIsOurs |= dst.equals(savePath);
     boolean copied = fs.copy(src, dst);
     LOG.info(
         "BaseHttpDownload::moveAndComplete fs.copy result="
