@@ -11,6 +11,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Resume with several web downloads selected only starts those that are paused, canceled or failed. It also downloaded the finished ones again and started the running ones twice, which could spoil their files
    - fix:The Files tab of a transfer with a great many files does much less work while it is open: it asks for the progress and priority of all files at once, not of each file by itself. AI agents get a transfer's file list faster too
    - fix:A torrent that could not be saved because the disk is full says so. It was shown as downloading or paused, without a reason. Free some space, then resume it, or pause and resume it. When the disk filled up at the very end, the torrent was even shown as finished; now what is missing is downloaded
+   - fix:"Send to friend" works for torrents of the "v2 Only" type: the window with the link never opened. Copy Magnet in that window now includes the name and the trackers, as it does in the list of transfers
    - fix:A web or video download whose last bytes don't fit on the disk is reported as failed. The damaged file was shown as finished
    - fix:"Extract audio" no longer replaces an audio file with the same name that you already had
    - fix:The files of a promoted album or video no longer replace files with the same names in your save folder when they are unpacked

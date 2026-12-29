@@ -148,7 +148,7 @@ class BTEngineToolsTest {
     TorrentInfo torrent = new TorrentInfo(new File(out.get("torrentPath").getAsString()));
     assertFalse(torrent.infoHashType().has_v1());
     assertTrue(torrent.infoHashType().has_v2());
-    assertTrue(out.has("infoHash"));
+    assertEquals(torrent.infoHashV2().toString(), out.get("infoHash").getAsString());
   }
 
   @Test

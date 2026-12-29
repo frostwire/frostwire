@@ -18,7 +18,6 @@
 
 package com.frostwire.gui.bittorrent;
 
-import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.DefaultTrackers;
 import com.frostwire.jlibtorrent.*;
 import com.frostwire.jlibtorrent.swig.*;
@@ -150,7 +149,32 @@ public final class TorrentUtil {
     return getMagnet(sr.getHash());
   }
 
-  static String getMagnetURLParameters(TorrentInfo torrent) {
+  /**
+   * Returns the magnet link of a torrent of any type, with its name and trackers.
+   *
+   * @param peers the {@code x.pe} parameters to end it with, as {@code BTEngine.magnetPeers()}
+   *     gives them
+   */
+  static String getMagnet(TorrentInfo torrent, String peers) {
+    return torrent.makeMagnetUri() + peers;
+  }
+
+  /**
+   * Returns the link to share a torrent with: a web page that opens its magnet link, or the magnet
+   * link itself for a v2-only torrent, because the page's address is made of a v1 hash.
+   *
+   * @param peers as in {@link #getMagnet(TorrentInfo, String)}
+   */
+  static String getShareLink(TorrentInfo torrent, String peers) {
+    return torrent.infoHashType().has_v1()
+        ? "http://maglnk.xyz/"
+            + torrent.infoHashV1()
+            + "/?"
+            + getMagnetURLParameters(torrent, peers)
+        : getMagnet(torrent, peers);
+  }
+
+  private static String getMagnetURLParameters(TorrentInfo torrent, String peers) {
     StringBuilder sb = new StringBuilder();
     // dn (display name)
     sb.append("dn=");
@@ -163,7 +187,7 @@ public final class TorrentUtil {
       sb.append(UrlUtils.encode(url));
     }
     // x.pe (bootstrapping peer(s) ip:port)
-    sb.append(BTEngine.getInstance().magnetPeers());
+    sb.append(peers);
     return sb.toString();
   }
 

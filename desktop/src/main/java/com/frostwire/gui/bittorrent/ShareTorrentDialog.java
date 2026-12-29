@@ -67,7 +67,6 @@ public class ShareTorrentDialog extends JDialog {
   private JLabel feedbackLabel;
   private List<URLShortenerHttpClientListener> shortenerListeners;
   private String link;
-  private String info_hash;
   private String torrent_name;
 
   /**
@@ -79,8 +78,8 @@ public class ShareTorrentDialog extends JDialog {
   }
 
   /**
-   * Creates the dialog for a torrent, derives its name, info-hash and share link, and builds the
-   * Swing components.
+   * Creates the dialog for a torrent, derives its name and share link, and builds the Swing
+   * components.
    *
    * @param frame the owner window, which the dialog is centered on
    * @param torrent the torrent to share
@@ -124,7 +123,6 @@ public class ShareTorrentDialog extends JDialog {
   private void setupUI() {
     setupWindow();
     initTorrentName();
-    initInfoHash();
     GridBagConstraints c = new GridBagConstraints();
     // INTRO LABEL
     c.anchor = GridBagConstraints.LINE_START;
@@ -180,9 +178,11 @@ public class ShareTorrentDialog extends JDialog {
           }
         });
     container.add(textArea, c);
-    initURLShortenerListeners();
-    performAsyncURLShortening(
-        shortenerListeners.get(new Random().nextInt(shortenerListeners.size() - 1)));
+    if (getLink().startsWith("http")) { // link shorteners take web links, not magnets
+      initURLShortenerListeners();
+      performAsyncURLShortening(
+          shortenerListeners.get(new Random().nextInt(shortenerListeners.size() - 1)));
+    }
     // BUTTON ROW
     initActions();
     c = new GridBagConstraints();
@@ -276,13 +276,9 @@ public class ShareTorrentDialog extends JDialog {
     torrent_name = torrent.name();
   }
 
-  private void initInfoHash() {
-    info_hash = torrent.infoHashV1().toString();
-  }
-
   private String getLink() {
     if (link == null) {
-      link = "http://maglnk.xyz/" + info_hash + "/?" + TorrentUtil.getMagnetURLParameters(torrent);
+      link = TorrentUtil.getShareLink(torrent, BTEngine.getInstance().magnetPeers());
     }
     return link;
   }
@@ -466,7 +462,7 @@ public class ShareTorrentDialog extends JDialog {
     @Override
     public void actionPerformed(ActionEvent e) {
       GUIMediator.setClipboardContent(
-          TorrentUtil.getMagnet(info_hash) + BTEngine.getInstance().magnetPeers());
+          TorrentUtil.getMagnet(torrent, BTEngine.getInstance().magnetPeers()));
       setTitle(I18n.tr("Magnet copied to clipboard."));
       JButton source = (JButton) e.getSource();
       showFeedback(
