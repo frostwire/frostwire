@@ -92,6 +92,21 @@ public class DeclaredLibrariesAreUsedTest {
     assertEquals("no longer declared: remove them here", new TreeSet<String>(), gone);
   }
 
+  /** Google and Maven Central have names of their own in Gradle. */
+  @Test
+  public void librariesComeOnlyFromRepositoriesOfReleases() throws IOException {
+    TreeSet<String> addresses = new TreeSet<>();
+    Matcher m =
+        Pattern.compile("maven \\{ url = \"([^\"]+)\"")
+            .matcher(Files.readString(Path.of("build.gradle")));
+    while (m.find()) {
+      addresses.add(m.group(1));
+    }
+    assertEquals(
+        new TreeSet<>(List.of("https://dl.frostwire.com/maven", "https://plugins.gradle.org/m2/")),
+        addresses);
+  }
+
   private static String code() throws IOException {
     StringBuilder code = new StringBuilder(Files.readString(Path.of("AndroidManifest.xml")));
     for (String root :

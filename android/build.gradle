@@ -50,7 +50,6 @@ plugins {
 repositories {
     google()
     mavenCentral()
-    maven { url = "https://oss.sonatype.org/content/repositories/snapshots" }
     // com.frostwire (jlibtorrent) comes only from FrostWire's repository, never Maven Central,
     // which rate-limits CI runners with HTTP 429 (Gradle then fails instead of trying further).
     exclusiveContent {
