@@ -7,6 +7,7 @@ UNRELEASED
  - fix: fw icebridge start no longer starts a public node while VPN-Drop protection has no VPN, and a public node stops when the VPN drops.
  - fix: the report of an engine's first crash is sent at once; it could wait for a minute.
  - fix: fw watch no longer reports a paused transfer as running just before it is removed, and listing transfers no longer fails while one is being removed.
+ - update: the built-in I2P router uses frostwire-i2p 0.1.8: far less processor time with many links, and on Windows an I2P program that went away no longer stops datagrams for the others.
  - update: fw --help, fw version and fw start say how to support development: https://www.frostwire.com/give. JSON output does not.
 
 0.1.3 2026-12-22
