@@ -203,7 +203,6 @@
     <string name="dialog_new_transfer_check_text">Show this next time</string>
     <string name="show_new_transfer_dialog">Show New Transfer dialog</string>
     <string name="dummy_action" translatable="false">[Action]</string>
-    <string name="clear">Clear</string>
     <string name="wizard_previous">Previous</string>
     <string name="wizard_next">Next</string>
     <string name="wizard_finish">Finish</string>
@@ -235,10 +234,6 @@
     <string name="torrent_scheme_download_not_supported">Download not supported</string>
     <string name="retry">Retry</string>
     <string name="use_archiveorg">Use Archive.org</string>
-    <string name="crawl_cache_size">Crawl cache %1$.2fMB</string>
-    <string name="deleted_crawl_cache">Deleted crawl cache</string>
-    <string name="clear_search_cache">Clear search cache</string>
-    <string name="clear_search_cache_summary">Clear search cache entries</string>
     <string name="searching_feedback">Searching…</string>
     <string name="search_icebridge_starting">Starting Distributed Search…</string>
     <string name="search_icebridge_not_running">Distributed Search is not running</string>

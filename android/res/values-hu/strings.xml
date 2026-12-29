@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">Max letöltési sebesség</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Kérése újra</string>
-    <string name="clear_search_cache">Tiszta keresési gyorsítótár</string>
     <string name="drawer_close">Navigációs fiók bezárása</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire egy fájl böngésző és letöltő alkalmazás, ezért képesnek kell lennie, hogy hozzáférjen a lemezre.\n\nAnélkül, hogy a jogosultságok FrostWire nem tud dolgozni.\n\nMegpróbálod újra?</string>
     <string name="unprotected_connection">védtelen</string>
@@ -94,7 +93,6 @@
     <string name="confirm_download">Letöltés megerősítése</string>
     <string name="sdcard_storage">Tárolás SD kártya</string>
     <string name="other_settings">Egyéb beállítások</string>
-    <string name="deleted_crawl_cache">Törölt csúszás cache</string>
     <string name="size_unknown">mérete ismeretlen</string>
     <string name="are_you_sure_you_want_to_download_the_following">Biztos benne, hogy le akarja tölteni a következő %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Visszanyer</string>
@@ -152,7 +150,6 @@
     <string name="media_type_audio">Hang</string>
     <string name="thirty_days">30 nap</string>
     <string name="remove_ads_description">Élvezze a hirdetés-mentes élmény, támogassa FrostWire</string>
-    <string name="crawl_cache_size">Bejárási gyorsítótár %1$.2fMB</string>
     <string name="wizard_previous">Előző</string>
     <string name="azureus_manager_item_downloading">A letöltés</string>
     <string name="pausing">Szüneteltetése</string>
@@ -161,7 +158,6 @@
     <string name="peers">Peers</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire nem tud írni a kiválasztott tárolási útvonalat</string>
-    <string name="clear">Tiszta</string>
     <string name="processing_payment">Feldolgozás fizetés, frissítse néhány másodperc</string>
     <string name="my_music">Én zeném</string>
     <string name="playing">Lejátszása</string>
@@ -223,7 +219,6 @@
     <string name="use_archiveorg">Használja Archive.org</string>
     <string name="wifi_network_unavailable">Wifi hálózat nem érhető el</string>
     <string name="select_all">Mindet kiválaszt</string>
-    <string name="clear_search_cache_summary">Tiszta keresési gyorsítótár bejegyzések</string>
     <string name="cheaper_than_drinks">Olcsóbb, mint italok</string>
     <string name="delete_file_menu_action_count">Töröl (%s)</string>
     <string name="file_descriptor_sd_mounted">Ez a fájl törlésre került az SD kártyára, vagy az SD-kártyát behelyezte egy másikat.</string>

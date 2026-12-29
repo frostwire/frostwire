@@ -44,8 +44,7 @@ import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.platform.Platforms;
 import com.frostwire.platform.SystemPaths;
-import com.frostwire.search.CrawlCacheManager;
-import com.frostwire.search.LibTorrentMagnetDownloader;
+import com.frostwire.search.OldCrawlCache;
 import com.frostwire.util.Logger;
 import dalvik.system.ZipPathValidator;
 import java.io.File;
@@ -172,10 +171,9 @@ public class MainApplication extends Application {
     // Start image loader
     FWImageLoader.start(this);
 
-    // Initialize search components
+    // Free the space of a cache that older versions kept
     SystemUtils.postToHandler(
-        SystemUtils.HandlerThreadName.SEARCH_PERFORMER,
-        () -> this.initializeCrawlPagedWebSearchPerformer(this));
+        SystemUtils.HandlerThreadName.SEARCH_PERFORMER, () -> deleteOldCrawlCache(this));
 
     SystemUtils.postToHandler(
         SystemUtils.HandlerThreadName.SEARCH_PERFORMER, SearchMediator::instance);
@@ -263,9 +261,11 @@ public class MainApplication extends Application {
     }
   }
 
-  private void initializeCrawlPagedWebSearchPerformer(Context context) {
-    CrawlCacheManager.setCache(new DiskCrawlCache(context));
-    CrawlCacheManager.setMagnetDownloader(new LibTorrentMagnetDownloader());
+  /** Deletes the folder in which older versions kept a search cache that no search used. */
+  static void deleteOldCrawlCache(Context context) {
+    if (context.getExternalFilesDir(null) != null) { // null while the storage isn't available
+      OldCrawlCache.delete(SystemUtils.getCacheDir(context, "search"));
+    }
   }
 
   // don't try to refactor this into an async call since this guy runs on a thread

@@ -30,7 +30,6 @@
     <string name="torrent_max_download_speed">Maxima viteza de descărcare</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Din nou Cerere de</string>
-    <string name="clear_search_cache">Goliți memoria cache căutare</string>
     <string name="drawer_close">Închide sertar de navigare</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire este o aplicație browser de fișiere și downloader, prin urmare, acesta trebuie să fie capabil de a accesa discul.\n\nFără a permisiunile dvs. FrostWire nu poate funcționa.\n\nDoriți să încercați din nou?</string>
     <string name="unprotected_connection">neprotejat</string>
@@ -92,7 +91,6 @@
     <string name="confirm_download">Confirmaţi descărcarea</string>
     <string name="sdcard_storage">Stocare a lui SD</string>
     <string name="other_settings">Alte setari</string>
-    <string name="deleted_crawl_cache">Șters memoria cache de accesare cu crawlere</string>
     <string name="size_unknown">dimensiuni necunoscute</string>
     <string name="are_you_sure_you_want_to_download_the_following">Sunteți sigur că doriți să descărcați următoarele %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Relua</string>
@@ -150,7 +148,6 @@
     <string name="media_type_audio">Audio</string>
     <string name="thirty_days">30 de zile</string>
     <string name="remove_ads_description">Bucurați-vă de experiența ad-free, suport FrostWire</string>
-    <string name="crawl_cache_size">Cache de explorare %1$.2fMB</string>
     <string name="wizard_previous">Anterior</string>
     <string name="azureus_manager_item_downloading">Descărcarea</string>
     <string name="pausing">Întrerupând</string>
@@ -159,7 +156,6 @@
     <string name="peers">Peers</string>
     <string name="dummy_title_bold">[Din titlu cu caractere aldine]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire nu se poate scrie pe calea de stocare selectată</string>
-    <string name="clear">Limpezi</string>
     <string name="processing_payment">Plată de procesare, de reîmprospătare în câteva secunde</string>
     <string name="my_music">Muzica mea</string>
     <string name="playing">Redarea</string>
@@ -221,7 +217,6 @@
     <string name="use_archiveorg">Utilizați Archive.org</string>
     <string name="wifi_network_unavailable">Wi-Fi de rețea Indisponibil</string>
     <string name="select_all">Selectează tot</string>
-    <string name="clear_search_cache_summary">Ștergeți intrările de căutare cache</string>
     <string name="cheaper_than_drinks">Mai ieftin decât Băuturi</string>
     <string name="delete_file_menu_action_count">Șterge (%s)</string>
     <string name="file_descriptor_sd_mounted">Acest fișier a fost șters de pe card SD, sau cardul SD ați introdus este unul diferit.</string>

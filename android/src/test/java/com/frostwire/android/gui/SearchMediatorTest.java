@@ -26,7 +26,6 @@ import android.app.Application;
 import com.frostwire.android.gui.adapters.SearchResultListAdapter;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.util.SystemUtils;
-import com.frostwire.search.CrawlCacheManager;
 import com.frostwire.search.CrawlableSearchResult;
 import com.frostwire.search.CrawledSearchResult;
 import com.frostwire.search.ISearchPerformer;
@@ -70,8 +69,7 @@ public class SearchMediatorTest {
     try (MockedStatic<SearchManager> managers = mockStatic(SearchManager.class);
         MockedStatic<SystemUtils> system = mockStatic(SystemUtils.class);
         MockedStatic<Engine> engines = mockStatic(Engine.class);
-        MockedStatic<AndroidSearchEngines> searchEngines = mockStatic(AndroidSearchEngines.class);
-        MockedStatic<CrawlCacheManager> crawl = mockStatic(CrawlCacheManager.class)) {
+        MockedStatic<AndroidSearchEngines> searchEngines = mockStatic(AndroidSearchEngines.class)) {
       system.when(SystemUtils::isUIThread).thenReturn(false); // searches run off the UI thread
       managers.when(SearchManager::getInstance).thenReturn(manager);
       engines.when(Engine::instance).thenReturn(engine);
@@ -253,12 +251,6 @@ public class SearchMediatorTest {
       assertFalse("a torrent with a hash is a different result", mediator.hasBeenOpened(torrent));
       mediator.markOpened(torrent, null);
       assertTrue(mediator.hasBeenOpened(torrent));
-
-      // the crawl cache is delegated
-      crawl.when(CrawlCacheManager::getCacheNumEntries).thenReturn(12L);
-      assertEquals(12, mediator.getCacheSize());
-      mediator.clearCache();
-      crawl.verify(CrawlCacheManager::clearCache);
     }
   }
 }

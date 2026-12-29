@@ -320,7 +320,6 @@ com.frostwire.search/
 - `CompositeFileSearchResult.java` - Main result class (unified from hierarchy)
 - `SearchTimeoutException.java` - Exception with context
 - `SizeParser.java` - Shared utility (consolidated from 7 duplicates)
-- `CrawlCacheManager.java` - Cache for crawl operations
 - `CrawlableCapability.java` - Marker interface for crawlable results
 - `StreamableCapability.java` - Marker interface for streaming results
 - `StreamableUtils.java` - Utilities for streaming

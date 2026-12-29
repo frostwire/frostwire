@@ -127,7 +127,6 @@
     <string name="dialog_new_transfer_text_text">Да ли сте сигурни да желите да преузмете %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Схов тхис следећи пут</string>
     <string name="show_new_transfer_dialog">Показују нови дијалог Трансфер</string>
-    <string name="clear">Јасно</string>
     <string name="wizard_previous">Претходна</string>
     <string name="wizard_next">Следећи</string>
     <string name="wizard_finish">завршити</string>
@@ -156,10 +155,6 @@
     <string name="torrent_scheme_download_not_supported">Довнлоад није подржан</string>
     <string name="retry">Покушајте поново</string>
     <string name="use_archiveorg">Користе Archive.org</string>
-    <string name="crawl_cache_size">цравл кеш %1$.2fMB</string>
-    <string name="deleted_crawl_cache">Делетед краул кеш</string>
-    <string name="clear_search_cache">Јасно претрага кеш</string>
-    <string name="clear_search_cache_summary">Цлеар Сеарцх кеш уноса</string>
     <string name="no_results_feedback">Но ресултс вере фоунд.</string>
     <string name="use_frostclick">Користе FrostClick</string>
     <string name="transfer_status_demuxing">Demuxing</string>

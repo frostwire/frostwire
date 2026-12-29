@@ -114,7 +114,6 @@
     <string name="dialog_new_transfer_text_text">Czy na pewno chcesz pobrać %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Pokaż to następnym razem</string>
     <string name="show_new_transfer_dialog">Pokaż Nowe Okno Transferu</string>
-    <string name="clear">Wyczyść</string>
     <string name="wizard_previous">Poprzedni</string>
     <string name="wizard_next">Następny</string>
     <string name="wizard_finish">Zakończ</string>
@@ -142,10 +141,6 @@
     <string name="torrent_scheme_download_not_supported">Pobranie nie jest wspomagane</string>
     <string name="retry">Ponów</string>
     <string name="use_archiveorg">Używaj Archive.org</string>
-    <string name="crawl_cache_size">Indeksuj Pamięć Podręczną %1$.2fMB</string>
-    <string name="deleted_crawl_cache">Usunięto Indeks Pamięci Podręcznej</string>
-    <string name="clear_search_cache">Wyczyść Pamięć Podręczną Wyszukiwania</string>
-    <string name="clear_search_cache_summary">Wyczyść Pamięć Podręczną Wyszukiwania</string>
     <string name="no_results_feedback">Nie znaleziono żadnych rezultatów.\n\nSprawdź swoje połączenie z internetem lub użyj innych słów kluczowych.</string>
     <string name="use_frostclick">Używaj FrostClick</string>
     <string name="drawer_close">Zamknij menu nawigacji</string>

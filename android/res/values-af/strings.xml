@@ -36,7 +36,6 @@
     <string name="torrent_max_download_speed">Maksimale aflaai spoed</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Versoek weer</string>
-    <string name="clear_search_cache">Maak soek kas leeg</string>
     <string name="sharing_privacy_settings">Deel en privaatheid</string>
     <string name="drawer_close">Maak die navigasielaaier toe</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire is \'n lêerblaaier en aflaaiprogram, daarom moet jy toegang hê tot jou skyf.\n\nSonder jou toestemming kan FrostWire nie werk nie.\n\nWil jy weer probeer?</string>
@@ -131,7 +130,6 @@
     <string name="notification_other_header">Kennisgewings en Ander</string>
     <string name="sdcard_storage">SD berging</string>
     <string name="other_settings">Ander instellings</string>
-    <string name="deleted_crawl_cache">Crawl Cache verwyder</string>
     <string name="size_unknown">grootte onbekend</string>
     <string name="are_you_sure_you_want_to_download_the_following">Is jy seker dat jy die volgende wil aflaai %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Begin weer</string>
@@ -200,7 +198,6 @@
     <string name="thirty_days">30 dae</string>
     <string name="remove_ads_description">Geniet die advertensie-vrye ervaring, ondersteun FrostWire</string>
     <string name="build">build</string>
-    <string name="crawl_cache_size">Kruipkas %1$.2fMB</string>
     <string name="wizard_previous">Vorige</string>
     <string name="azureus_manager_item_downloading">Aflaai</string>
     <string name="pausing">Pousering</string>
@@ -209,7 +206,6 @@
     <string name="peers">Peers</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire kan nie op die geselekteerde bergingspad skryf nie</string>
-    <string name="clear">Duidelik</string>
     <string name="processing_payment">Verwerking van betaling, verfris oor \'n paar sekondes</string>
     <string name="my_music">My Musiek</string>
     <string name="playing">Speel</string>
@@ -279,7 +275,6 @@
     <string name="use_archiveorg">Gebruik Archive.org</string>
     <string name="wifi_network_unavailable">Wifi Netwerk nie beskikbaar nie</string>
     <string name="select_all">Kies Alles</string>
-    <string name="clear_search_cache_summary">Vee soekkasinskrywings uit</string>
     <string name="cheaper_than_drinks">Goedkoper as Drank</string>
     <string name="delete_file_menu_action_count">Verwyder (%s)</string>
     <string name="deselect_all">Deselecteer alles</string>

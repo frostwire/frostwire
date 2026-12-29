@@ -30,7 +30,6 @@
     <string name="torrent_max_download_speed">Maksimal nedlastingshastighet</string>
     <string name="torrent_max_peers">Maks Peers</string>
     <string name="request_again">Forespørselen på nytt</string>
-    <string name="clear_search_cache">Tøm søke cache</string>
     <string name="sharing_privacy_settings">Deling og personvern</string>
     <string name="drawer_close">Lukk navigasjonsmenyen</string>
     <string name="why_we_need_storage_permissions_summary">Frostwire er en fil nettleser og overførte app, derfor må den være i stand til å få tilgang til disken.\n\nUten tillatelsene Frostwire ikke kan arbeide.\n\nLyst til å prøve igjen?</string>
@@ -114,7 +113,6 @@
     <string name="notification_other_header">Viktige opplysninger og annet</string>
     <string name="sdcard_storage">SD-kort lagring</string>
     <string name="other_settings">Andre innstillinger</string>
-    <string name="deleted_crawl_cache">Slettet crawl cache</string>
     <string name="size_unknown">størrelse ukjent</string>
     <string name="are_you_sure_you_want_to_download_the_following">Er du sikker på at du vil laste ned følgende %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Gjenoppta</string>
@@ -175,7 +173,6 @@
     <string name="media_type_audio">Audio</string>
     <string name="thirty_days">30 dager</string>
     <string name="remove_ads_description">Nyt ad-fri opplevelse, støtte Frostwire</string>
-    <string name="crawl_cache_size">Crawl-buffer %1$.2fMB</string>
     <string name="wizard_previous">Tidligere</string>
     <string name="azureus_manager_item_downloading">Nedlasting</string>
     <string name="pausing">Midlertidig stans</string>
@@ -184,7 +181,6 @@
     <string name="peers">Peers</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">Frostwire kan ikke skrive på den valgte lagringsbanen</string>
-    <string name="clear">Klar</string>
     <string name="processing_payment">Behandlingstid betaling, oppdatere i noen få sekunder</string>
     <string name="my_music">Min musikk</string>
     <string name="playing">Spille</string>
@@ -248,7 +244,6 @@
     <string name="use_archiveorg">Bruk Archive.org</string>
     <string name="wifi_network_unavailable">Wifi Nettverk utilgjengelig</string>
     <string name="select_all">Velg alle</string>
-    <string name="clear_search_cache_summary">Fjern søkehurtigbufferoppføringer</string>
     <string name="cheaper_than_drinks">Billigere enn Drikke</string>
     <string name="delete_file_menu_action_count">Slett (%s)</string>
     <string name="file_descriptor_sd_mounted">Denne filen ble slettet fra SD-kortet, eller SD-kortet du har satt inn er en annen.</string>

@@ -19,9 +19,7 @@
 package com.limegroup.gnutella.settings;
 
 import com.limegroup.gnutella.MediaType;
-import java.io.File;
 import org.limewire.setting.*;
-import org.limewire.util.CommonUtils;
 
 /** Settings for searches. */
 public final class SearchSettings extends LimeProps {
@@ -44,14 +42,6 @@ public final class SearchSettings extends LimeProps {
       FACTORY.createBooleanSetting("ENABLE_SPAM_FILTER", true);
 
   /**
-   * Folder of the smart search crawl cache database, {@code crawldb} inside the user settings
-   * directory.
-   */
-  public static final FileSetting SMART_SEARCH_DATABASE_FOLDER =
-      FACTORY.createFileSetting(
-          "SMART_SEARCH_DATABASE_FOLDER", new File(CommonUtils.getUserSettingsDir(), "crawldb"));
-
-  /**
    * The media type tab the user last clicked in search results; new searches open on it. Only a
    * click changes it: the old LAST_MEDIA_TYPE_USED was also overwritten each time results switched
    * the tab by themselves, so it no longer says what users picked and is not read.
@@ -59,10 +49,6 @@ public final class SearchSettings extends LimeProps {
   public static final StringSetting LAST_MEDIA_TYPE_CLICKED =
       FACTORY.createStringSetting(
           "LAST_MEDIA_TYPE_CLICKED", MediaType.getTorrentMediaType().getMimeType());
-
-  /** Whether crawled search results are stored in the smart search cache. On by default. */
-  public static final BooleanSetting SMART_SEARCH_ENABLED =
-      FACTORY.createBooleanSetting("SMART_SEARCH_ENABLED", true);
 
   /**
    * Whether the search result's detail page is shown after the user starts a download from it. Off

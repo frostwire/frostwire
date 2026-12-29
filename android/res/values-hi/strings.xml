@@ -114,7 +114,6 @@
     <string name="dialog_new_transfer_text_text">आप सुनिश्चित करें कि आप डाउनलोड %1$s (%2$s) करना चाहते हैं</string>
     <string name="dialog_new_transfer_check_text">यह अगली बार दिखाएँ</string>
     <string name="show_new_transfer_dialog">नई स्थानांतरण संवाद दिखाएँ</string>
-    <string name="clear">स्पष्ट</string>
     <string name="wizard_previous">पिछला</string>
     <string name="wizard_next">अगला</string>
     <string name="wizard_finish">समाप्त</string>
@@ -134,7 +133,6 @@
     <string name="error_connection_timed_out">त्रुटि: कनेक्शन का समय समाप्त / गिरा दिया। पुनः प्रयास करें।</string>
     <string name="torrent_max_peers">मैक्स साथियों</string>
     <string name="request_again">फिर से अनुरोध</string>
-    <string name="clear_search_cache">साफ खोज कैश</string>
     <string name="drawer_close">बंद नेविगेशन दराज</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire, एक फ़ाइल ब्राउज़र और डाउनलोडर app है इसलिए इसे अपने डिस्क का उपयोग करने में सक्षम होने की जरूरत\n\nआपकी अनुमति के बिना FrostWire काम नहीं कर सकता।\n\nफिर से कोशिश करना चाहते हैं?</string>
     <string name="unprotected_connection">अरक्षित</string>
@@ -169,7 +167,6 @@
     <string name="cloud_downloads_coming">क्षमा करें: यहाँ से बादल डाउनलोड शुरू आगे अद्यतन पर उपलब्ध हो जाएगा।</string>
     <string name="confirm_download">डाउनलोड की पुष्टि</string>
     <string name="sdcard_storage">एसडीएस संग्रहण</string>
-    <string name="deleted_crawl_cache">हटाए गए क्रॉल कैश</string>
     <string name="are_you_sure_you_want_to_download_the_following">क्या आप वाकई निम्नलिखित डाउनलोड करना चाहते हैं  %1$s (%2$s)?</string>
     <string name="magnet_url_added">चुंबक यूआरएल स्थानान्तरण के लिए कहा। (मैग्नेट वाई-फाई पर सबसे अच्छा काम करते हैं)</string>
     <string name="http_download_status_uncompressing">अनकंप्रेस हो रहा है</string>
@@ -202,7 +199,6 @@
     <string name="transfers_select_all">सब</string>
     <string name="thirty_days">तीस दिन</string>
     <string name="remove_ads_description">विज्ञापन मुक्त अनुभव का आनंद लें, समर्थन FrostWire</string>
-    <string name="crawl_cache_size">क्रॉल कैश %1$.2fMB</string>
     <string name="pausing">रोकना</string>
     <string name="dummy_title_bold">[बोल्ड शीर्षक]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire से चयनित भंडारण के रास्ते पर नहीं लिख सकते हैं</string>
@@ -252,7 +248,6 @@
     <string name="use_archiveorg">उपयोग Archive.org</string>
     <string name="wifi_network_unavailable">वाईफाई नेटवर्क अनुपलब्ध</string>
     <string name="select_all">सभी का चयन करे</string>
-    <string name="clear_search_cache_summary">साफ खोज कैश प्रविष्टियों</string>
     <string name="cheaper_than_drinks">पेय की तुलना में सस्ता</string>
     <string name="file_descriptor_sd_mounted">इस फ़ाइल में एसडी कार्ड से हटा दिया गया था, या एसडी कार्ड तुम डाला है एक अलग से एक है।</string>
     <string name="pick_the_files_you_want_to_download_from_this_torrent">फ़ाइलों उठाओ, आप इस धार से डाउनलोड करना चाहते</string>

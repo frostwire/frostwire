@@ -81,7 +81,6 @@
     <string name="download_finished">Preuzimanje gotovo</string>
     <string name="clear_complete">Pročiščavanje gotovo</string>
     <string name="downloading_promotion">Preuzimam %s</string>
-    <string name="clear">Pročistiti</string>
     <string name="wizard_previous">Prijašnje</string>
     <string name="wizard_next">Sljedeće</string>
     <string name="wizard_finish">Završi</string>
@@ -107,7 +106,6 @@
     <string name="azureus_peer_manager_status_finished">Završeno</string>
     <string name="torrent_max_download_speed">Maksimalna brzina preuzimanja</string>
     <string name="torrent_max_peers">Maksimalni broj preuzimatelja</string>
-    <string name="clear_search_cache">Ocisti predmemoriju tražilice</string>
     <string name="drawer_close">Zatvori navigacijsku ladicu</string>
     <string name="saving_to_internal_memory_description">Imate i SD karticu (%1$s dostupno)</string>
     <string name="dialog_new_transfer_text_text">Jeste li sigurni da želite preuzeti %1$s (%2$s)</string>
@@ -125,7 +123,6 @@
     <string name="android_will_erase_files_if_frostwire_is_uninstalled">Android će obrisati preuzete datoteke ako je FrostWire deinstaliran.</string>
     <string name="app_shutdown_dlg_message">Ovo će ugasiti sve prijenose i servise u pozadini. Jeste li sigurni?</string>
     <string name="saving_to_internal_memory">Spremam u internu memoriju</string>
-    <string name="deleted_crawl_cache">Predmemorija indeksiranja izbrisana</string>
     <string name="are_you_sure_you_want_to_download_the_following">Jeste li sigurni da želite preuzeti %1$s (%2$s)?</string>
     <string name="are_you_sure_delete_files">Jeste li sigurni da želite PERMANENTNO OBRISATI odabrane datoteke sa vašeg uređaja?</string>
     <string name="magnet_url_added">Magnet URL dodan u prijenose. (magneti najbolje rade na Wi-Fiu)</string>
@@ -151,7 +148,6 @@
     <string name="seed">Dijeli</string>
     <string name="you_need_a_bitcoin_wallet_app">Morate imati instaliranu Bitcoin lisnicu na vašem uređaju kako biste slali BTC donacije.</string>
     <string name="transfers_select_all">svi</string>
-    <string name="crawl_cache_size">Predmemorija indeksiranja %1$.2fMB</string>
     <string name="pausing">Pauziram</string>
     <string name="yes_no_cancel_transfer_question">Jeste li sigurni da želite zaustaviti i obrisati ovo preuzimanje sa liste (podatci neće biti obrisani)?</string>
     <string name="dialog_new_transfer_check_text">Pokaži ovo sljedeći put</string>
@@ -176,7 +172,6 @@
     <string name="http_download_status_save_dir_error">Mapa za spremanje ne postoji ili ne može biti stvorena</string>
     <string name="device_storage">Spremište uređaja</string>
     <string name="media_type_applications">Aplikacije</string>
-    <string name="clear_search_cache_summary">Očisti unose predmemorije traženja</string>
     <string name="delete_file_menu_action_count">Obriši (%s)</string>
     <string name="file_descriptor_sd_mounted">Ova datoteka je bila obrisana sa SD kartice ili je SD kartica koju ste umetnuli drugačija.</string>
     <string name="cancel_delete_menu_action">Zaustavi i obriši podatke</string>

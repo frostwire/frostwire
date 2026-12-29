@@ -33,7 +33,6 @@
     <string name="torrent_max_download_speed">Maksimum Muat turun Speed</string>
     <string name="torrent_max_peers">Negara setara maksimum</string>
     <string name="request_again">Meminta lagi</string>
-    <string name="clear_search_cache">Kosongkan cache</string>
     <string name="drawer_close">Tutup laci navigasi</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire adalah aplikasi pelayar fail dan Downloader, oleh itu ia perlu boleh mengakses cakera anda.\n\nTanpa keizinan anda FrostWire tidak boleh bekerja.\n\nIngin mencuba lagi?</string>
     <string name="unprotected_connection">tidak dilindungi</string>
@@ -96,7 +95,6 @@
     <string name="confirm_download">Sahkan Muat turun</string>
     <string name="sdcard_storage">Masih mendengar pada port</string>
     <string name="other_settings">Tetapan lain</string>
-    <string name="deleted_crawl_cache">Cache merangkak dipadam</string>
     <string name="size_unknown">saiz tidak diketahui</string>
     <string name="are_you_sure_you_want_to_download_the_following">Adakah anda pasti anda ingin muat turun berikut %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Menyambung</string>
@@ -155,7 +153,6 @@
     <string name="media_type_audio">Audio</string>
     <string name="thirty_days">30 hari</string>
     <string name="remove_ads_description">Nikmati pengalaman bebas iklan, menyokong FrostWire</string>
-    <string name="crawl_cache_size">Cache perangkakan %1$.2fMB</string>
     <string name="wizard_previous">Sebelum</string>
     <string name="azureus_manager_item_downloading">Memuat turun</string>
     <string name="pausing">Berhenti</string>
@@ -164,7 +161,6 @@
     <string name="peers">Rakan-rakan</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire tidak boleh menulis di atas jalan penyimpanan yang dipilih</string>
-    <string name="clear">Membersihkan</string>
     <string name="processing_payment">Bayaran pemprosesan, menyegarkan dalam beberapa saat</string>
     <string name="my_music">Muzik saya</string>
     <string name="playing">Bermain</string>
@@ -228,7 +224,6 @@
     <string name="use_archiveorg">Gunakan Archive.org</string>
     <string name="wifi_network_unavailable">Wifi Network Unavailable</string>
     <string name="select_all">Pilih semua</string>
-    <string name="clear_search_cache_summary">Jelas entri cache carian</string>
     <string name="cheaper_than_drinks">Lebih murah daripada Minuman</string>
     <string name="delete_file_menu_action_count">Padam (%s)</string>
     <string name="file_descriptor_sd_mounted">Fail ini telah dipadam dari kad SD, atau kad SD anda telah dimasukkan adalah satu yang berbeza.</string>

@@ -114,7 +114,6 @@
     <string name="dialog_new_transfer_text_text">Bạn có chắc chắn bạn muốn tải về %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Hiển thị hộp thoại này vào lần sau</string>
     <string name="show_new_transfer_dialog">Hiển thị khung chia sẻ mới?</string>
-    <string name="clear">Xóa</string>
     <string name="wizard_previous">Trở lại</string>
     <string name="wizard_next">Tiếp tục</string>
     <string name="wizard_finish">Hoàn thành</string>
@@ -140,7 +139,6 @@
     <string name="all_free_downloads">Tất cả các tải miễn phí</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Yêu cầu lần nữa</string>
-    <string name="clear_search_cache">Bộ nhớ cache tìm kiếm</string>
     <string name="drawer_close">Đóng ngăn điều hướng</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire là một ứng dụng trình duyệt tập tin và downloader, do đó nó cần để có thể truy cập vào ổ đĩa của bạn.\n\nNếu không có quyền của bạn FrostWire không thể làm việc.\n\nBạn có muốn thử một lần nữa?</string>
     <string name="unprotected_connection">không được bảo hộ</string>
@@ -173,7 +171,6 @@
     <string name="cloud_downloads_coming">Xin lỗi: Bắt đầu tải đám mây từ đây sẽ có sẵn trên bản cập nhật tiếp theo.</string>
     <string name="confirm_download">Xác nhận Tải về</string>
     <string name="sdcard_storage">Lưu trữ SD</string>
-    <string name="deleted_crawl_cache">Bộ nhớ cache bò xóa</string>
     <string name="are_you_sure_you_want_to_download_the_following">Bạn có chắc chắn bạn muốn tải về sau %1$s (%2$s)?</string>
     <string name="magnet_url_added">URL Magnet thêm vào chuyển. (Nam châm làm việc tốt nhất trên Wi-Fi)</string>
     <string name="one_time_purchase">Một Thời gian mua</string>
@@ -205,7 +202,6 @@
     <string name="transfers_select_all">tất cả các</string>
     <string name="thirty_days">30 ngày</string>
     <string name="remove_ads_description">Hãy tận hưởng những trải nghiệm quảng cáo miễn phí, hỗ trợ FrostWire</string>
-    <string name="crawl_cache_size">Thu thập thông tin bộ nhớ cache %1$.2fMB</string>
     <string name="pausing">Tạm dừng</string>
     <string name="dummy_title_bold">[tiêu đề đậm]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire không thể viết trên con đường lưu trữ được chọn</string>
@@ -253,7 +249,6 @@
     <string name="use_archiveorg">Chọn Archive.org</string>
     <string name="wifi_network_unavailable">Không có mạng Wifi</string>
     <string name="select_all">Chọn tất cả</string>
-    <string name="clear_search_cache_summary">mục cache tìm kiếm rõ ràng</string>
     <string name="cheaper_than_drinks">Rẻ hơn so với đồ uống</string>
     <string name="file_descriptor_sd_mounted">Tập tin này đã bị xóa từ thẻ SD, hoặc thẻ SD bạn đã chèn vào là một trong những khác nhau.</string>
     <string name="advertisement">Quảng cáo</string>

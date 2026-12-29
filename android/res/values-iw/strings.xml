@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">מהירות הורדה מקסימלית</string>
     <string name="torrent_max_peers">Peers המקסימלי</string>
     <string name="request_again">בקש שוב</string>
-    <string name="clear_search_cache">מטמון נקה חיפוש</string>
     <string name="sharing_privacy_settings">שיתוף ופרטיות</string>
     <string name="drawer_close">סגור את חלונית הניווט</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire היא תוכנת קובץ דפדפן Downloader, ולכן הוא צריך להיות מסוגל לגשת לדיסק שלך.\n\nללא הרשאות שלך FrostWire לא יכול לעבוד.\n\nרוצה לנסות שוב?</string>
@@ -115,7 +114,6 @@
     <string name="notification_other_header">הודעות ו אחר</string>
     <string name="sdcard_storage">אחסון כרטיס SD</string>
     <string name="other_settings">הגדרות אחרות</string>
-    <string name="deleted_crawl_cache">מטמון לזחול שנמחק</string>
     <string name="size_unknown">גודל לא ידוע</string>
     <string name="are_you_sure_you_want_to_download_the_following"> האם אתה בטוח שאתה רוצה להוריד את הבאה (%1$s (%2$s?</string>
     <string name="resume_torrent_menu_action">קורות חיים</string>
@@ -176,7 +174,6 @@
     <string name="media_type_audio">שֶׁמַע</string>
     <string name="thirty_days">30 ימים</string>
     <string name="remove_ads_description">תהנה ללא ניסיון מודעות, לתמוך FrostWire</string>
-    <string name="crawl_cache_size">מטמון סריקה %1$.2fMB</string>
     <string name="wizard_previous">קודם</string>
     <string name="azureus_manager_item_downloading">הורדת</string>
     <string name="pausing">השהיית</string>
@@ -185,7 +182,6 @@
     <string name="peers">Peers</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire לא יכול לכתוב על נתיב האחסון שנבחר</string>
-    <string name="clear">ברור</string>
     <string name="processing_payment">תשלום עיבוד, לרענן בעוד כמה שניות</string>
     <string name="my_music">המוסיקה שלי</string>
     <string name="playing">הַקשָׁבָה</string>
@@ -249,7 +245,6 @@
     <string name="use_archiveorg">השתמש Archive.org</string>
     <string name="wifi_network_unavailable">Wifi רשת לא זמין</string>
     <string name="select_all">בחר הכל</string>
-    <string name="clear_search_cache_summary">ערכי מטמון החיפוש נקו</string>
     <string name="cheaper_than_drinks">זול יותר מאשר משקאות</string>
     <string name="delete_file_menu_action_count">מחיקה (%s)</string>
     <string name="file_descriptor_sd_mounted">קובץ זה נמחק מכרטיס SD, או כרטיס SD שהוספת הוא אחר.</string>

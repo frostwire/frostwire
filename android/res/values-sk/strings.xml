@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">Maximálna rýchlosť sťahovania</string>
     <string name="torrent_max_peers">Maximálna rovesníkmi</string>
     <string name="request_again">Požiadať znovu</string>
-    <string name="clear_search_cache">Vymazať cache vyhľadávania</string>
     <string name="drawer_close">Zavrieť navigačný panel</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire je prehliadač súborov a downloader app, a preto musí byť schopný získať prístup k disku.\n\nBez toho aby svoje oprávnenia FrostWire nemôže fungovať.\n\nChcete to skúsiť znova?</string>
     <string name="unprotected_connection">nechránený</string>
@@ -95,7 +94,6 @@
     <string name="confirm_download">Potvrdiť stiahnutie</string>
     <string name="sdcard_storage">Skladovanie SD karty.</string>
     <string name="other_settings">Ďalšie nastavenia</string>
-    <string name="deleted_crawl_cache">Vypúšťa medzipamäte kraul</string>
     <string name="size_unknown">veľkosť neznáma</string>
     <string name="are_you_sure_you_want_to_download_the_following">Ste si istí, že chcete stiahnuť nasledujúce %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Pokračovať</string>
@@ -154,7 +152,6 @@
     <string name="media_type_audio">Audio</string>
     <string name="thirty_days">30 dní</string>
     <string name="remove_ads_description">Neopakovateľný zážitok bez reklám, podporu FrostWire</string>
-    <string name="crawl_cache_size">Vyrovnávacia pamäť prehľadávania %1$.2fMB</string>
     <string name="wizard_previous">Predchádzajúca</string>
     <string name="azureus_manager_item_downloading">Sťahovanie</string>
     <string name="pausing">Pozastavenie</string>
@@ -163,7 +160,6 @@
     <string name="peers">Rovesníkmi</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire nemožno zapisovať na zvolenej ceste batožín</string>
-    <string name="clear">Jasný</string>
     <string name="processing_payment">Spracúva sa platba, o niekoľko sekúnd obnovte stránku</string>
     <string name="my_music">Moja hudba</string>
     <string name="playing">Prehrávanie</string>
@@ -227,7 +223,6 @@
     <string name="use_archiveorg">Použiť Archive.org</string>
     <string name="wifi_network_unavailable">WiFi sieť nie je k dispozícii</string>
     <string name="select_all">Vybrať všetko</string>
-    <string name="clear_search_cache_summary">Jasné záznamy medzipamäte vyhľadávania</string>
     <string name="cheaper_than_drinks">Lacnejšie ako Nápoje</string>
     <string name="delete_file_menu_action_count">Zmazať (%s)</string>
     <string name="file_descriptor_sd_mounted">Tento súbor bol odstránený z karty SD alebo SD karta, ktorú ste vložili je iný.</string>

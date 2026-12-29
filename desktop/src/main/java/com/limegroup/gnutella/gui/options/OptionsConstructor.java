@@ -262,7 +262,6 @@ public final class OptionsConstructor {
         I18n.tr("Searching"),
         SearchEnginesPaneItem.class,
         MaximumSearchesPaneItem.class,
-        SmartSearchDBPaneItem.class,
         DetailsPaneItem.class,
         AutoSearchClipboardURLsPaneItem.class);
     // status bar

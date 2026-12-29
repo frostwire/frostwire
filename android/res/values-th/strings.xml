@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">แม็กซ์ความเร็วในการดาวน์โหลด</string>
     <string name="torrent_max_peers">ทำเนียบแม็กซ์</string>
     <string name="request_again">ขออีกครั้ง</string>
-    <string name="clear_search_cache">แคชล้างการค้นหา</string>
     <string name="drawer_close">ปิดลิ้นชักการนำทาง</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire เป็นเบราว์เซอร์ของไฟล์และดาวน์โหลดแอพพลิเคจึงต้องการที่จะสามารถเข้าถึงดิสก์ของคุณ\n\nโดยไม่ต้องสิทธิ์ของคุณ FrostWire ไม่สามารถทำงานได้\n\nต้องการที่จะลองอีกครั้งหรือไม่</string>
     <string name="unprotected_connection">ไม่มีการป้องกัน</string>
@@ -95,7 +94,6 @@
     <string name="confirm_download">ยืนยันการดาวน์โหลด</string>
     <string name="sdcard_storage">การจัดเก็บข้อมูล SD</string>
     <string name="other_settings">ตั้งค่าอื่น ๆ</string>
-    <string name="deleted_crawl_cache">แคชรวบรวมข้อมูลที่ถูกลบ</string>
     <string name="size_unknown">ไม่ทราบขนาด</string>
     <string name="are_you_sure_you_want_to_download_the_following">คุณแน่ใจหรือไม่ว่าคุณต้องการดาวน์โหลดต่อไปนี้ %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">ประวัติย่อ</string>
@@ -154,7 +152,6 @@
     <string name="media_type_audio">เสียง</string>
     <string name="thirty_days">30 วัน</string>
     <string name="remove_ads_description">เพลิดเพลินไปกับประสบการณ์โฆษณาฟรีสนับสนุน FrostWire</string>
-    <string name="crawl_cache_size">แคชรวบรวมข้อมูล %1$.2fMB</string>
     <string name="wizard_previous">ก่อน</string>
     <string name="azureus_manager_item_downloading">ดาวน์โหลด</string>
     <string name="pausing">การหยุดชั่วคราว</string>
@@ -163,7 +160,6 @@
     <string name="peers">เพื่อนร่วมงาน</string>
     <string name="dummy_title_bold">[ชื่อตัวหนา]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire ไม่สามารถเขียนบนเส้นทางการจัดเก็บที่เลือก</string>
-    <string name="clear">ชัดเจน</string>
     <string name="processing_payment">การชำระเงินการประมวลผลการฟื้นฟูในไม่กี่วินาที</string>
     <string name="my_music">เพลงของฉัน</string>
     <string name="playing">เล่น</string>
@@ -227,7 +223,6 @@
     <string name="use_archiveorg">ใช้ Archive.org</string>
     <string name="wifi_network_unavailable">เครือข่าย Wifi สามารถใช้งานได้</string>
     <string name="select_all">เลือกทั้งหมด</string>
-    <string name="clear_search_cache_summary">รายการแคชล้างการค้นหา</string>
     <string name="cheaper_than_drinks">ราคาถูกกว่าเครื่องดื่ม</string>
     <string name="delete_file_menu_action_count">ลบ (%s)</string>
     <string name="file_descriptor_sd_mounted">ไฟล์นี้ถูกลบออกจากการ์ด SD หรือการ์ด SD ที่คุณใส่อยู่ที่แตกต่างกันอย่างใดอย่างหนึ่ง</string>

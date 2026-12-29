@@ -111,7 +111,6 @@
     <string name="dialog_new_transfer_text_text">Bunu indirmek istediğinize emin misiniz %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Gelecek sefer bunu göster</string>
     <string name="show_new_transfer_dialog">Yeni Transfer Diyalogunu Göster</string>
-    <string name="clear">Temizle</string>
     <string name="wizard_previous">Önceki</string>
     <string name="wizard_next">Sonraki</string>
     <string name="wizard_finish">Bitir</string>
@@ -139,10 +138,6 @@
     <string name="torrent_scheme_download_not_supported">İndirme desteklenmiyor</string>
     <string name="retry">Tekrar Deneyin</string>
     <string name="use_archiveorg">Archive.org\'u kullanın</string>
-    <string name="crawl_cache_size">%1$.2fMB Alt Önbellek</string>
-    <string name="deleted_crawl_cache">Silinmiş alt önbellek</string>
-    <string name="clear_search_cache">Arama Önbelleğini Temizle</string>
-    <string name="clear_search_cache_summary">Arama Önbelleği Girdilerini Temizle</string>
     <string name="no_results_feedback">Hiç sonuç bulunamadı.\n\nİnternet bağlantınızı kontrol edin veya\nfarklı arama terimleri deneyin.</string>
     <string name="use_frostclick">FrostClick\'i Kullanın</string>
     <string name="your_installation_is_complete">Kurulumunuz tamamlandı.</string>

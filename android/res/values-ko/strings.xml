@@ -113,7 +113,6 @@
     <string name="dialog_new_transfer_text_text">정말 다운로드하시겠습니까?%1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">다음에 보기</string>
     <string name="show_new_transfer_dialog">새로운 트랜스퍼 대화창 보기</string>
-    <string name="clear">비우기</string>
     <string name="wizard_previous">이전</string>
     <string name="wizard_next">다음</string>
     <string name="wizard_finish">완료</string>
@@ -137,7 +136,6 @@
     <string name="all_free_downloads">무료 다운로드</string>
     <string name="torrent_max_peers">최대 동료</string>
     <string name="request_again">다시 요청</string>
-    <string name="clear_search_cache">검색 캐시 지우기</string>
     <string name="drawer_close">탐색 창 닫기</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire는 파일 브라우저 및 다운로더 앱이므로 디스크에 액세스 할 수 있어야합니다.\n\n귀하의 허락 없이는 FrostWire가 작동하지 않습니다.\n\n다시 시도하고 싶습니까?</string>
     <string name="unprotected_connection">보호되지 않은</string>
@@ -171,7 +169,6 @@
     <string name="cloud_downloads_coming">죄송합니다 : 여기에서 시작하는 클라우드 다운로드는 추가 업데이트에서 제공됩니다.</string>
     <string name="confirm_download">다운로드 확인</string>
     <string name="sdcard_storage">SD의 저장소</string>
-    <string name="deleted_crawl_cache">크롤링 캐시 삭제됨</string>
     <string name="are_you_sure_you_want_to_download_the_following">다음을 다운로드 하시겠습니까 %1$s (%2$s)?</string>
     <string name="magnet_url_added">전송에 자석 URL이 추가되었습니다. (자석은 Wi-Fi에서 가장 잘 작동합니다)</string>
     <string name="http_download_status_uncompressing">압축 해제</string>
@@ -204,7 +201,6 @@
     <string name="transfers_select_all">모든</string>
     <string name="thirty_days">30 일</string>
     <string name="remove_ads_description">광고없는 경험을 즐기고 FrostWire를 지원하십시오.</string>
-    <string name="crawl_cache_size">크롤링 캐시 %1$.2fMB</string>
     <string name="pausing">일시 중지 중</string>
     <string name="dummy_title_bold">[굵은 글씨체]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire가 선택한 저장 경로에 쓸 수 없습니다.</string>
@@ -252,7 +248,6 @@
     <string name="use_archiveorg">Archive.org사용</string>
     <string name="wifi_network_unavailable">Wi-Fi 네트워크를 사용할 수 없음</string>
     <string name="select_all">모두 선택</string>
-    <string name="clear_search_cache_summary">검색 캐시 항목 지우기</string>
     <string name="cheaper_than_drinks">음료보다 저렴합니다.</string>
     <string name="file_descriptor_sd_mounted">이 파일은 SD 카드에서 삭제되었거나 삽입 한 SD 카드가 다릅니다.</string>
     <string name="advertisement">광고</string>

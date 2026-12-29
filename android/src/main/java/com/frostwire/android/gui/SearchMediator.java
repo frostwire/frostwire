@@ -21,7 +21,6 @@ package com.frostwire.android.gui;
 import com.frostwire.android.gui.adapters.SearchResultListAdapter;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.util.SystemUtils;
-import com.frostwire.search.CrawlCacheManager;
 import com.frostwire.search.CrawledSearchResult;
 import com.frostwire.search.ISearchPerformer;
 import com.frostwire.search.PerformersHelper;
@@ -290,16 +289,6 @@ public final class SearchMediator {
     }
     long abs = t >= 0 ? t : -t;
     return abs == 0 ? 1L : abs;
-  }
-
-  /** Clears the crawl cache that stores torrent-crawl results. */
-  public void clearCache() {
-    CrawlCacheManager.clearCache();
-  }
-
-  /** Returns the number of entries in the crawl cache (not a size in bytes, despite the name). */
-  public long getCacheSize() {
-    return CrawlCacheManager.getCacheNumEntries();
   }
 
   /**

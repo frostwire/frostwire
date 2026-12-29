@@ -115,7 +115,6 @@
     <string name="dialog_new_transfer_text_text">Θέλεις σίγουρα να κατεβάσεις το %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Εμφάνιση την επόμενη φορά</string>
     <string name="show_new_transfer_dialog">Δείξε το παράθυρο Νέας Μεταφοράς</string>
-    <string name="clear">Καθαρισμός</string>
     <string name="wizard_previous">Προηγούμενο</string>
     <string name="wizard_next">Επόμενο</string>
     <string name="wizard_finish">Ολοκλήρωση</string>
@@ -144,10 +143,6 @@
     <string name="torrent_scheme_download_not_supported">Το κατέβασμα δεν υποστηρίζεται</string>
     <string name="retry">Επανάληψη</string>
     <string name="use_archiveorg">Χρήση Archive.org</string>
-    <string name="crawl_cache_size">Κρυφή μνήμη ανίχνευσης %1$.2fMB</string>
-    <string name="deleted_crawl_cache">Διαγράφηκε το crawl cache</string>
-    <string name="clear_search_cache">Διαγραφή cache αναζήτησης</string>
-    <string name="clear_search_cache_summary">Διαγραφή στοιχείων cache αναζήτησης</string>
     <string name="no_results_feedback">Δεν βρέθηκαν αποτελέσματα.\n\nΈλεγξε τη σύνδεση στο internet ή\nδοκίμασε διαφορετικούς όρους.</string>
     <string name="use_frostclick">Χρήση FrostClick</string>
     <string name="transfer_status_demuxing">Demuxing</string>

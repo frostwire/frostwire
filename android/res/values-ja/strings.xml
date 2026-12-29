@@ -118,7 +118,6 @@
     <string name="dialog_new_transfer_text_text">%1$s (%2$s)をダウンロードしますか？</string>
     <string name="dialog_new_transfer_check_text">これを次回表示する</string>
     <string name="show_new_transfer_dialog">次の転送ダイアログを表示する</string>
-    <string name="clear">クリア</string>
     <string name="wizard_previous">前へ</string>
     <string name="wizard_next">次へ</string>
     <string name="wizard_finish">終了</string>
@@ -147,10 +146,6 @@
     <string name="torrent_scheme_download_not_supported">ダウンロードはサポートされていません</string>
     <string name="retry">リトライ</string>
     <string name="use_archiveorg">Archive.orgを使用する</string>
-    <string name="crawl_cache_size">クロールキャッシュ %1$.2fMB</string>
-    <string name="deleted_crawl_cache">クロールキャッシュを削除しました</string>
-    <string name="clear_search_cache">検索キャッシュをクリアする</string>
-    <string name="clear_search_cache_summary">検索キャッシュのエントリをクリアします</string>
     <string name="no_results_feedback">結果が見つかりませんでした。\n\nインターネット接続を確認するか\n別の検索条件を試してください。</string>
     <string name="use_frostclick">FrostClickを使用する</string>
     <string name="transfer_status_demuxing">分離中</string>

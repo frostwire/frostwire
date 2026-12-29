@@ -121,7 +121,6 @@
     <string name="dialog_new_transfer_text_text">Bist du sicher, du willst %1$s (%2$s) herunterladen?</string>
     <string name="dialog_new_transfer_check_text">Das nächste Mal anzeigen</string>
     <string name="show_new_transfer_dialog">Neues Übertragungs-Dialogfeld anzeigen</string>
-    <string name="clear">Löschen</string>
     <string name="wizard_previous">Voherige</string>
     <string name="wizard_next">Weiter</string>
     <string name="wizard_finish">Fertig</string>
@@ -150,7 +149,6 @@
     <string name="error_connection_timed_out">Fehler: Verbindung Zeitüberschreitung/gesunken. Versuch es noch einmal.</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Erneut anfordern</string>
-    <string name="clear_search_cache">Suche löschen Cache</string>
     <string name="drawer_close">Schließen Navigationsleiste</string>
     <string name="why_we_need_storage_permissions_summary">Frostwire ist ein Dateibrowser und Downloader App, deshalb muss es in der Lage sein, Ihre Festplatte zugreifen.\n\nOhne Ihre Berechtigungen können Frostwire nicht funktionieren.\n\nVersuch es noch einmal?</string>
     <string name="unprotected_connection">ungeschützt</string>
@@ -182,7 +180,6 @@
     <string name="cloud_downloads_coming">Leider starten Cloud-Downloads von hier auf weitere Updates zur Verfügung stehen.</string>
     <string name="confirm_download">Bestätigen herunterladen</string>
     <string name="sdcard_storage">SDs Lagerung</string>
-    <string name="deleted_crawl_cache">Gelöschte Crawl-Cache</string>
     <string name="are_you_sure_you_want_to_download_the_following">Sind Sie sicher, dass Sie die folgende herunterladen möchten %1$s (%2$s)?</string>
     <string name="magnet_url_added">Magnet-URL hinzugefügt, um Transfers. (Magnete funktionieren am besten auf Wi-Fi)</string>
     <string name="http_download_status_uncompressing">Dekomprimieren</string>
@@ -212,7 +209,6 @@
     <string name="you_need_a_bitcoin_wallet_app">Sie benötigen einen Bitcoin Brieftasche auf Ihrem Gerät installiert eine BTC Spende einreichen.</string>
     <string name="thirty_days">30 Tage</string>
     <string name="remove_ads_description">Genießen Sie die werbefreie Erfahrung, unterstützen Frostwire</string>
-    <string name="crawl_cache_size">Crawl-Cache %1$.2fMB</string>
     <string name="pausing">Pausieren</string>
     <string name="dummy_title_bold">[Bold Titel]</string>
     <string name="storage_picker_treeuri_cant_write">Frostwire kann auf dem ausgewählten Speicherpfad nicht schreiben</string>
@@ -257,7 +253,6 @@
     <string name="invalid_filename">Ungültiger Dateiname</string>
     <string name="wifi_network_unavailable">Wifi-Netzwerk nicht verfügbar</string>
     <string name="select_all">Alles auswählen</string>
-    <string name="clear_search_cache_summary">Suche löschen Cache-Einträge</string>
     <string name="cheaper_than_drinks">Günstiger als Getränke</string>
     <string name="file_descriptor_sd_mounted">Diese Datei wurde von der SD-Karte gelöscht oder die SD-Karte, die Sie eingefügt haben, ist eine andere.</string>
     <string name="pick_the_files_you_want_to_download_from_this_torrent">Wählen Sie die Dateien wollen Sie aus dem Torrent zum Download</string>

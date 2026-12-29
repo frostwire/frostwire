@@ -8,26 +8,19 @@
 package com.frostwire.android.gui.fragments.preference;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.content.Context;
-import android.widget.Button;
 import androidx.preference.CheckBoxPreference;
-import androidx.preference.Preference;
 import androidx.test.core.app.ApplicationProvider;
-import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationRepository;
 import com.frostwire.android.core.Constants;
-import com.frostwire.android.gui.SearchMediator;
 import com.frostwire.android.gui.fragments.FragmentTestHost;
 import org.junit.After;
 import org.junit.Before;
@@ -41,41 +34,22 @@ import org.robolectric.annotation.Config;
 @Config(sdk = 34, application = Application.class)
 public class OtherFragmentTest {
   private MockedStatic<ConfigurationRepository> repository;
-  private MockedStatic<SearchMediator> mediators;
-  private SearchMediator mediator;
 
   @Before
   public void setUp() {
     repository = mockStatic(ConfigurationRepository.class);
-    mediator = mock(SearchMediator.class);
-    mediators = mockStatic(SearchMediator.class);
-    mediators.when(SearchMediator::instance).thenReturn(mediator);
-    when(mediator.getCacheSize()).thenReturn(3L * 1024 * 1024);
   }
 
   @After
   public void tearDown() {
-    mediators.close();
     repository.close();
   }
 
   @Test
-  public void clearingTheCrawlCacheClearsItAndShowsTheNewSize() {
+  public void thereIsNoButtonForTheSearchCacheThatNoSearchUsed() {
     OtherFragment fragment = new OtherFragment();
     FragmentTestHost.launch(fragment);
-    Preference clearIndex = fragment.findPreference("frostwire.prefs.internal.clear_index");
-    assertNotNull(clearIndex);
-    assertEquals(
-        fragment.getString(R.string.crawl_cache_size, 3.0f), clearIndex.getSummary().toString());
-
-    when(mediator.getCacheSize()).thenReturn(0L);
-    Button clear = PreferenceTestSupport.button(fragment, fragment.getString(R.string.clear));
-    assertNotNull(clear);
-    clear.performClick();
-
-    verify(mediator).clearCache();
-    assertEquals(
-        fragment.getString(R.string.crawl_cache_size, 0.0f), clearIndex.getSummary().toString());
+    assertNull(fragment.findPreference("frostwire.prefs.internal.clear_index"));
   }
 
   @Test

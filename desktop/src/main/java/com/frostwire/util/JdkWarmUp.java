@@ -422,9 +422,8 @@ public final class JdkWarmUp {
    * The settings groups that read their properties file in a static initializer, on whichever
    * thread touches them first. QuestionsHandler's was the Options window's Associations pane on the
    * EDT, where the read waited on the disk (Icebase #692d1188f8b1); the others are built the same
-   * way. SearchSettings creates the smart search database folder in its static initializer ({@code
-   * File.isDirectory} and {@code mkdirs}), and the header's schema listener touched it first on the
-   * EDT while the disk was slow (Icebase #362158dad9ae).
+   * way. The header's schema listener touched SearchSettings first on the EDT while the disk was
+   * slow (Icebase #362158dad9ae).
    */
   static final List<String> SETTINGS_GROUPS_TO_INITIALIZE =
       List.of(

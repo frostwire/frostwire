@@ -113,7 +113,6 @@
     <string name="dialog_new_transfer_text_text">Weet je zeker dat je %1$s (%2$s) wilt downloaden</string>
     <string name="dialog_new_transfer_check_text">Toon dit volgende keer</string>
     <string name="show_new_transfer_dialog">Toon Nieuw Tranfer dialoog</string>
-    <string name="clear">Leegmaken</string>
     <string name="wizard_previous">Vorige</string>
     <string name="wizard_next">Volgende</string>
     <string name="wizard_finish">Voltooien</string>
@@ -139,7 +138,6 @@
     <string name="error_connection_timed_out">Fout: verbinding time-out/gedaald. Probeer het nog eens.</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Vraag weer</string>
-    <string name="clear_search_cache">Duidelijke zoeken cachegeheugen</string>
     <string name="drawer_close">Sluiten navigatielade</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire is een bestand browser en downloader app, dus het moet in staat zijn om toegang tot uw schijf.\n\nZonder uw rechten FrostWire niet kunnen werken.\n\nWil je nog eens proberen?</string>
     <string name="unprotected_connection">onbeschermd</string>
@@ -173,7 +171,6 @@
     <string name="cloud_downloads_coming">Sorry: vanaf wolk downloads vanaf hier zal beschikbaar zijn op verdere updates zijn.</string>
     <string name="confirm_download">Bevestig downloaden</string>
     <string name="sdcard_storage">SD-opslag</string>
-    <string name="deleted_crawl_cache">Verwijderde crawl cachegeheugen</string>
     <string name="are_you_sure_you_want_to_download_the_following">Weet u zeker dat u het volgende downloaden %1$s (%2$s)?</string>
     <string name="magnet_url_added">Magneet URL toegevoegd aan transfers. (Magneten werken het beste op Wifi)</string>
     <string name="one_time_purchase">Eenmalige Aankoop</string>
@@ -204,7 +201,6 @@
     <string name="transfers_select_all">alle</string>
     <string name="thirty_days">30 dagen</string>
     <string name="remove_ads_description">Geniet van de ad-free ervaring, ondersteuning van FrostWire</string>
-    <string name="crawl_cache_size">Crawl cachegeheugen %1$.2fMB</string>
     <string name="pausing">Pauzeren</string>
     <string name="dummy_title_bold">[Bold Titel]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire kan niet schrijven op de geselecteerde opslagpad</string>
@@ -251,7 +247,6 @@
     <string name="use_archiveorg">Gebruik Archive.org</string>
     <string name="wifi_network_unavailable">WiFi-netwerk beschikbaar</string>
     <string name="select_all">Selecteer alles</string>
-    <string name="clear_search_cache_summary">Duidelijke zoeken cachevermeldingen</string>
     <string name="cheaper_than_drinks">Goedkoper dan een drankje</string>
     <string name="file_descriptor_sd_mounted">Dit bestand is verwijderd van de SD-kaart of de SD-kaart die u hebt geplaatst is een andere.</string>
     <string name="pick_the_files_you_want_to_download_from_this_torrent">Kies de bestanden die u wilt van deze torrent te downloaden</string>

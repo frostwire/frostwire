@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">Максімальная хуткасць запампоўкі</string>
     <string name="torrent_max_peers">Максімум аднагодкі</string>
     <string name="request_again">Перапытваць.</string>
-    <string name="clear_search_cache">Ачысціць кэш пошуку</string>
     <string name="drawer_close">Зачыніць панэль навігацыі</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire з\'яўляецца файлавы браўзэр і дадатак-загрузнік, таму ён павінен быць у стане атрымаць доступ да дыска.\n\nБез вашых дазволаў FrostWire не можа працаваць.\n\nХочаце паспрабаваць яшчэ раз?</string>
     <string name="unprotected_connection">неабаронены</string>
@@ -94,7 +93,6 @@
     <string name="confirm_download">Пацвердзіце Спампаваць</string>
     <string name="sdcard_storage">SD Карта памяці</string>
     <string name="other_settings">Іншыя налады</string>
-    <string name="deleted_crawl_cache">Выдаляецца кэш поўзаць</string>
     <string name="size_unknown">памер не вядомы</string>
     <string name="are_you_sure_you_want_to_download_the_following">Вы ўпэўненыя, што вы хочаце спампаваць наступныя %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Рэзюмэ</string>
@@ -152,7 +150,6 @@
     <string name="media_type_audio">Аўдыё</string>
     <string name="thirty_days">30 дзён</string>
     <string name="remove_ads_description">Атрымлівайце асалоду ад вопыт без рэкламы, падтрымкі FrostWire</string>
-    <string name="crawl_cache_size">Кэш абходу %1$.2fMB</string>
     <string name="wizard_previous">Папярэдні</string>
     <string name="azureus_manager_item_downloading">Загрузка</string>
     <string name="pausing">Прыпыненне</string>
@@ -161,7 +158,6 @@
     <string name="peers">Аднагодкі</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire не можа пісаць на абраным шляху захоўвання</string>
-    <string name="clear">Ясна</string>
     <string name="processing_payment">Апрацоўка плацяжоў, абнавіць на працягу некалькіх секунд</string>
     <string name="my_music">Мая музыка</string>
     <string name="playing">Прайграванне</string>
@@ -224,7 +220,6 @@
     <string name="use_archiveorg">Выкарыстоўвайце Archive.org</string>
     <string name="wifi_network_unavailable">Wi-Fi сетка не даступная</string>
     <string name="select_all">Абраць усё</string>
-    <string name="clear_search_cache_summary">Ачысціць кэш пошуку запісаў</string>
     <string name="cheaper_than_drinks">Танней, чым напоі</string>
     <string name="delete_file_menu_action_count">Выдаліць (%s)</string>
     <string name="file_descriptor_sd_mounted">Гэты файл быў выдалены з SD-карты ці SD карты вы ўставілі будзе іншым.</string>

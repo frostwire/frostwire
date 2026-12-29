@@ -113,7 +113,6 @@
     <string name="dialog_new_transfer_text_text">Voulez-vous vraiment télécharger %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Afficher ceci la prochaine fois </string>
     <string name="show_new_transfer_dialog">Afficher la boite de dialogue du nouveau transfert </string>
-    <string name="clear">Effacer</string>
     <string name="wizard_previous">Précédent </string>
     <string name="wizard_next">Suivant </string>
     <string name="wizard_finish">Terminer </string>
@@ -141,10 +140,6 @@
     <string name="torrent_scheme_download_not_supported">Ce type de téléchargement n\'est pas pris en charge</string>
     <string name="retry">Réessayez</string>
     <string name="use_archiveorg">Utilisez Archive.org</string>
-    <string name="crawl_cache_size">Taille du cache de parcourt %1$.2fMB</string>
-    <string name="deleted_crawl_cache">Effacer le cache de parcourt</string>
-    <string name="clear_search_cache">Effacer le cache de recherche</string>
-    <string name="clear_search_cache_summary">Effacez les entrées de cache de recherche</string>
     <string name="no_results_feedback">Aucun résultat n\'a été trouvé.\n\nVérifiez votre connexion Internet ou\n faites une autre recherche.</string>
     <string name="use_frostclick">Utilisez FrostClick.com</string>
     <string name="cant_open_file_does_not_exist">Vous ne pouvez pas ouvrir %1$s, n\'existe pas le fichier.</string>

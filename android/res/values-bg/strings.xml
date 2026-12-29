@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">Максимална скорост на изтегляне</string>
     <string name="torrent_max_peers">Макс връстници</string>
     <string name="request_again">Искане отново</string>
-    <string name="clear_search_cache">Ясно търсене кеш</string>
     <string name="drawer_close">Затваряне на панела за навигация</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire е приложение за файлов браузър и изтегляне, затова тя трябва да бъде в състояние за достъп до вашия диск.\n\nБез да ви е разрешено да FrostWire не може да работи.\n\nИскате ли да опитате отново?</string>
     <string name="unprotected_connection">беззащитен</string>
@@ -95,7 +94,6 @@
     <string name="confirm_download">Потвърдете изтегляне</string>
     <string name="sdcard_storage">Съхранение на SD карта</string>
     <string name="other_settings">Други настройки</string>
-    <string name="deleted_crawl_cache">Изтрити обхождане на кеша</string>
     <string name="size_unknown">размер неизвестен</string>
     <string name="are_you_sure_you_want_to_download_the_following">Сигурни ли сте, че искате да изтеглите следните %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Продължи</string>
@@ -154,7 +152,6 @@
     <string name="media_type_audio">звуков</string>
     <string name="thirty_days">30 дни</string>
     <string name="remove_ads_description">Насладете се на опита, без реклами, подкрепят FrostWire</string>
-    <string name="crawl_cache_size">Кеш на обхождане %1$.2fMB</string>
     <string name="wizard_previous">Предишна</string>
     <string name="azureus_manager_item_downloading">Свалянето</string>
     <string name="pausing">Пауза</string>
@@ -163,7 +160,6 @@
     <string name="peers">Връстниците</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire не може да пише на избрания път за съхранение</string>
-    <string name="clear">Ясно</string>
     <string name="processing_payment">Подготовка плащане, опресняване на няколко секунди.</string>
     <string name="my_music">Моята музика</string>
     <string name="playing">Възпроизвеждане</string>
@@ -227,7 +223,6 @@
     <string name="use_archiveorg">Използвайте Archive.org</string>
     <string name="wifi_network_unavailable">Wifi мрежа не е налична</string>
     <string name="select_all">Избери всички</string>
-    <string name="clear_search_cache_summary">Ясно записи търсене кеш</string>
     <string name="cheaper_than_drinks">По-евтини, отколкото напитки</string>
     <string name="delete_file_menu_action_count">Изтрий (%s)</string>
     <string name="file_descriptor_sd_mounted">Този файл е изтрит от SD карта, или на SD картата, която сте поставили, е различен.</string>

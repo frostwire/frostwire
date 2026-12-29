@@ -22,19 +22,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The search related Options panes: how many searches run at once, filters and Smart Search. */
+/** The search related Options panes: how many searches run at once and filters. */
 class SearchPanesTest {
   private int parallel;
   private String[] banned;
   private boolean adult;
-  private boolean smart;
 
   @BeforeEach
   void save() {
     parallel = SearchSettings.PARALLEL_SEARCH.getValue();
     banned = FilterSettings.BANNED_WORDS.getValue();
     adult = FilterSettings.FILTER_ADULT.getValue();
-    smart = SearchSettings.SMART_SEARCH_ENABLED.getValue();
   }
 
   @AfterEach
@@ -42,7 +40,6 @@ class SearchPanesTest {
     SearchSettings.PARALLEL_SEARCH.setValue(parallel);
     FilterSettings.BANNED_WORDS.setValue(banned);
     FilterSettings.FILTER_ADULT.setValue(adult);
-    SearchSettings.SMART_SEARCH_ENABLED.setValue(smart);
   }
 
   @Test
@@ -108,20 +105,5 @@ class SearchPanesTest {
     JCheckBox adultBox = PaneSupport.only(pane.getContainer(), JCheckBox.class);
     adultBox.setSelected(!adultBox.isSelected());
     assertTrue(pane.isDirty());
-  }
-
-  @Test
-  void smartSearchSavesItsBox() throws Exception {
-    SearchSettings.SMART_SEARCH_ENABLED.setValue(true);
-    SmartSearchDBPaneItem pane = PaneSupport.onEdt(SmartSearchDBPaneItem::new);
-    JCheckBox box = PaneSupport.only(pane.getContainer(), JCheckBox.class);
-    assertTrue(box.isSelected(), "built with the stored value");
-    assertFalse(pane.isDirty());
-
-    box.setSelected(false);
-    assertTrue(pane.isDirty());
-    assertFalse(pane.applyOptions());
-    assertFalse(SearchSettings.SMART_SEARCH_ENABLED.getValue());
-    assertFalse(pane.isDirty());
   }
 }

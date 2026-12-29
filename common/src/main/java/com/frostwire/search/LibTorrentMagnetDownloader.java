@@ -21,13 +21,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * {@link MagnetDownloader} backed by the libtorrent session of {@code BTEngine}. It also has static
- * helpers that read FrostWire's extra magnet parameters ({@code x.pe}, {@code x.hp}, {@code x.hc}).
+ * Fetches the .torrent metadata that a magnet link points to, with the libtorrent session of {@code
+ * BTEngine}. It also has static helpers that read FrostWire's extra magnet parameters ({@code
+ * x.pe}, {@code x.hp}, {@code x.hc}).
  *
  * @author gubatron
  * @author aldenml
  */
-public class LibTorrentMagnetDownloader implements MagnetDownloader {
+public class LibTorrentMagnetDownloader {
 
   private static final Logger LOG = Logger.getLogger(LibTorrentMagnetDownloader.class);
 

@@ -113,7 +113,6 @@
     <string name="dialog_new_transfer_text_text">Jste si jisti, že chcete stáhnout %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Ukaž to příště</string>
     <string name="show_new_transfer_dialog">Zobrazit novy dialog pro Transfer</string>
-    <string name="clear">Vymazat</string>
     <string name="wizard_previous">Předchozí</string>
     <string name="wizard_next">Další</string>
     <string name="wizard_finish">Konec</string>
@@ -139,7 +138,6 @@
     <string name="all_free_downloads">Všichni ke stažení zdarma</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Požádat znovu</string>
-    <string name="clear_search_cache">Vymazat mezipaměti vyhledávání</string>
     <string name="drawer_close">Close navigační panel</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire je prohlížeč souborů a downloader app, a proto musí být schopen získat přístup k disku.\n\nAniž by svá oprávnění FrostWire nemůže fungovat.\n\nChcete to zkusit znovu?</string>
     <string name="unprotected_connection">nechráněný</string>
@@ -172,7 +170,6 @@
     <string name="cloud_downloads_coming">Omlouváme: Počínaje stažení cloudových odtud budou k dispozici další aktualizace.</string>
     <string name="confirm_download">Potvrdit stažení</string>
     <string name="sdcard_storage">Úložiště SD</string>
-    <string name="deleted_crawl_cache">Vypouští mezipaměti kraul</string>
     <string name="are_you_sure_you_want_to_download_the_following">Jste si jisti, že chcete stáhnout následující %1$s (%2$s)?</string>
     <string name="magnet_url_added">Magnet URL přidána do převodů. (Magnety fungují nejlépe přes Wi-Fi)</string>
     <string name="one_time_purchase">Koupit nyní!</string>
@@ -204,7 +201,6 @@
     <string name="transfers_select_all">všechno</string>
     <string name="thirty_days">30 dní</string>
     <string name="remove_ads_description">Neopakovatelný zážitek bez reklam, podporu FrostWire</string>
-    <string name="crawl_cache_size">Mezipaměť procházení %1$.2fMB</string>
     <string name="pausing">Pozastavení</string>
     <string name="dummy_title_bold">[Tučně Název]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire nelze zapisovat na zvolené cestě skladování</string>
@@ -252,7 +248,6 @@
     <string name="use_archiveorg">Použít Archive.org</string>
     <string name="wifi_network_unavailable">WiFi síť není k dispozici</string>
     <string name="select_all">Vybrat vše</string>
-    <string name="clear_search_cache_summary">Jasné záznamy mezipaměti vyhledávání</string>
     <string name="cheaper_than_drinks">Levnější než nápojů</string>
     <string name="file_descriptor_sd_mounted">Tento soubor byl odstraněn z karty SD nebo SD karta, kterou jste vložili je jiný.</string>
     <string name="advertisement">inzerát</string>

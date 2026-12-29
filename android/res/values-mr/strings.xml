@@ -35,7 +35,6 @@
     <string name="tip_touch_tags_to"><![CDATA[ <b>माहिती:</b> लावलेले लागू टॅग स्पर्श करा]]></string>
     <string name="torrent_max_peers">कमाल सहकर्मी</string>
     <string name="request_again">पुन्हा विनंती करा</string>
-    <string name="clear_search_cache">शोध कॅशे साफ करा</string>
     <string name="trackers">ट्रॅकर्स</string>
     <string name="source_type">स्त्रोत: %1$s</string>
     <string name="sharing_privacy_settings">सामायिकरण आणि गोपनीयता</string>
@@ -138,7 +137,6 @@
     <string name="notification_other_header">सूचना आणि इतर</string>
     <string name="sdcard_storage">SD कार्ड स्टोरेज</string>
     <string name="other_settings">इतर सेटिंग्ज</string>
-    <string name="deleted_crawl_cache">हटविलेला कॅशे</string>
     <string name="size_unknown">अज्ञात आकार</string>
     <string name="are_you_sure_you_want_to_download_the_following">आपल्याला खात्री आहे की आपण खालील डाउनलोड करू इच्छिता %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">पुन्हा सुरू करा</string>
@@ -218,7 +216,6 @@
     <string name="remove_ads_description">नाही जाहिराती अनुभव आनंद घ्या, FrostWire समर्थन</string>
     <string name="build">बिल्ड करा</string>
     <string name="completed">पूर्ण झाले</string>
-    <string name="crawl_cache_size">क्रॉल कॅशे %1$.2fMB</string>
     <string name="wizard_previous">मागील</string>
     <string name="unprotected_connections_visibility_bullet_html"><![CDATA[ <b>आपली गोपनीयता मूलभूत मानवी हक्क आहे</b>. असुरक्षित कनेक्शन म्हणजे आपण ज्यासह ऑनलाइन करता आहात त्या सर्व गोष्टी <b>डाउनलोड, शोध, मेसेजिंग</b>, आपल्या नेटवर्कवरील कोणाहीद्वारे परीक्षण केले जाऊ शकते आणि व्यत्यय आणला जाऊ शकतो, उदा. इंटरनेट सेवा प्रदाते, हॅकर्स, सरकार.<br><br><b>आम्ही एक VPN सेवा वापरण्याची शिफारस करतो</b>. <br> विश्वसनीय पर्याय प्रदान करणारे आणि फ्रॉस्टवायरसह चांगले कार्य करणारे काही पर्याय येथे आहेत:]]></string>
     <string name="azureus_manager_item_downloading">डाउनलोड करीत आहे</string>
@@ -229,7 +226,6 @@
     <string name="peers">सहकर्मी</string>
     <string name="dummy_title_bold">[ठळक शीर्षक]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire निवडलेल्या स्टोरेज पाथवर लिहिणे शक्य नाही</string>
-    <string name="clear">साफ करा</string>
     <string name="processing_payment">देयावर प्रक्रिया करणे, काही सेकंदांमध्ये रीफ्रेश करा</string>
     <string name="my_music">माझे संगीत</string>
     <string name="playing">खेळत आहे</string>
@@ -304,7 +300,6 @@
     <string name="use_archiveorg">Archive.org वापरा</string>
     <string name="wifi_network_unavailable">Wi-fi नेटवर्क अनुपलब्ध आहे</string>
     <string name="select_all">सर्व निवडा</string>
-    <string name="clear_search_cache_summary">शोध कॅशे प्रविष्ट्या साफ करा</string>
     <string name="cheaper_than_drinks">पेय पेक्षा स्वस्त</string>
     <string name="delete_file_menu_action_count">हटवा (%s)</string>
     <string name="deselect_all">सर्वची निवड रद्द करा</string>

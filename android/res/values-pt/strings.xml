@@ -114,7 +114,6 @@
     <string name="dialog_new_transfer_text_text">Você tem certeza que deseja baixar %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Mostre isso na próxima vez</string>
     <string name="show_new_transfer_dialog">Mostre o diálogo da Nova Tranferência</string>
-    <string name="clear">Limpar</string>
     <string name="wizard_previous">Anterior</string>
     <string name="wizard_next">Próximo</string>
     <string name="wizard_finish">Terminar</string>
@@ -142,10 +141,6 @@
     <string name="torrent_scheme_download_not_supported">"O download não é suportado"</string>
     <string name="retry">"Tentar novamente"</string>
     <string name="use_archiveorg">"Usat Archive.org</string>
-    <string name="crawl_cache_size">Crawl Cache %1$.2fMB</string>
-    <string name="deleted_crawl_cache">"Excluír crawl cache"</string>
-    <string name="clear_search_cache">"Apagar a busca de cache"</string>
-    <string name="clear_search_cache_summary">"Apagar a busca das entradas cache"</string>
     <string name="no_results_feedback">"Nenhum resultado foi encontrado.\n\nVerifique sua conexão com a internet ou\ntente termos de pesquisa diferentes".</string>
     <string name="use_frostclick">"Usar FrostClick"</string>
     <string name="drawer_close">Fechar gaveta navegação</string>

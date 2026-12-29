@@ -97,7 +97,6 @@ public final class SearchMediator {
 
   private static JComponent RESULT_COMPONENT_PLACEHOLDER;
   private static SearchFilterFactory SEARCH_FILTER_FACTORY;
-  private final long MAX_CRAWLCACHE_SIZE = 250 * 1000 * 1024;
   private final SearchManager manager;
 
   /** Constructs the UI components of the search result display area of the search tab. */
@@ -133,24 +132,6 @@ public final class SearchMediator {
                   });
         });
 
-    new Thread(
-            () -> {
-              try {
-                DatabaseCrawlCache databaseCrawlCache = new DatabaseCrawlCache();
-                if (databaseCrawlCache.sizeInBytes() > MAX_CRAWLCACHE_SIZE) {
-                  LOG.info("SearchMediator() - reseting crawl cache, too big");
-                  databaseCrawlCache.clear();
-                  databaseCrawlCache = new DatabaseCrawlCache();
-                  LOG.info("SearchMediator() - crawl cache reset successful");
-                }
-                CrawlCacheManager.setCache(databaseCrawlCache);
-              } catch (Throwable t) {
-                LOG.error("could not set database crawl cache", t);
-              }
-            },
-            "CrawlCacheManager-initializer")
-        .start();
-    CrawlCacheManager.setMagnetDownloader(new LibTorrentMagnetDownloader());
     this.manager = SearchManager.getInstance();
     this.manager.addListener(
         new SearchListener() {
@@ -778,25 +759,5 @@ public final class SearchMediator {
       updateSearchIcon(token, false);
       rp.stop();
     }
-  }
-
-  /**
-   * Empties the crawl cache of downloaded .torrent files and crawled pages. Failures are ignored.
-   */
-  public void clearCache() {
-    try {
-      CrawlCacheManager.clearCache();
-    } catch (Throwable ignored) {
-    }
-  }
-
-  /** Returns the number of entries in the crawl cache, or 0 when the cache can not be read. */
-  public long getTotalTorrents() {
-    long r = 0;
-    try {
-      r = CrawlCacheManager.getCacheNumEntries();
-    } catch (Throwable ignored) {
-    }
-    return r;
   }
 }

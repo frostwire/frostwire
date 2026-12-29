@@ -63,9 +63,6 @@
     <string name="storage_preference_summary">آپ کے ڈونلوڈ کس جگہ پہ رکھی جاے </string>
     <string name="loading">لوڈ ہو رہا ہے</string>
     <string name="stop">رکو</string>
-    <string name="crawl_cache_size">کرال کا کیشے %1$.2fMB</string>
-    <string name="deleted_crawl_cache">کرال کا کیشے صاف کریں</string>
-    <string name="clear_search_cache">سرچ کا کیشے صاف کریں</string>
     <string name="azureus_peer_manager_status_finished">ختم</string>
     <string name="your_installation_is_complete">آپ کی تنصیب مکمل ہو گیا ہے.</string>
     <string name="error_connection_timed_out">غلطی: کنکشن / وقت ختم گرا. دوبارہ کوشش کریں.</string>
@@ -179,7 +176,6 @@
     <string name="peers">ہم عمر</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire منتخب شدہ اسٹوریج راہ پر نہیں لکھ سکتا</string>
-    <string name="clear">صاف</string>
     <string name="processing_payment">پروسیسنگ ادائیگی، چند سیکنڈ میں ریفریش</string>
     <string name="my_music">میری موسیقی</string>
     <string name="playing">چل رہا ہے</string>
@@ -236,7 +232,6 @@
     <string name="use_archiveorg">استعمال Archive.org</string>
     <string name="wifi_network_unavailable">وائی فائی نیٹ ورک دستیاب نہیں</string>
     <string name="select_all">تمام منتخب کریں</string>
-    <string name="clear_search_cache_summary">سرچ ختم کریں کیشے اندراجات</string>
     <string name="cheaper_than_drinks">جام سے سستا</string>
     <string name="delete_file_menu_action_count">حذف کریں (%s)</string>
     <string name="file_descriptor_sd_mounted">یہ فائل ایسڈی کارڈ سے خارج کر دیا گیا، یا ایس ڈی کارڈ آپ ڈالا ہے ایک مختلف ایک ہے.</string>

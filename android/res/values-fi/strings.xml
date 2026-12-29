@@ -30,7 +30,6 @@
     <string name="torrent_max_download_speed">Suurin Latausnopeus</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Pyydä Jälleen</string>
-    <string name="clear_search_cache">Tyhjennä haku välimuisti</string>
     <string name="sharing_privacy_settings">Jakaminen ja yksityisyys</string>
     <string name="drawer_close">Sulje navigointipaneeli</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire on tiedostoselain ja downloader app, joten se on voitava käyttää levyn.\n\nIlman käyttöoikeudet FrostWire ei voi toimia.\n\nHaluatko yrittää uudelleen?</string>
@@ -113,7 +112,6 @@
     <string name="notification_other_header">Ilmoitukset ja muut</string>
     <string name="sdcard_storage">SD-kortti varastointi</string>
     <string name="other_settings">Muut asetukset</string>
-    <string name="deleted_crawl_cache">Poistettu ryömiä välimuisti</string>
     <string name="size_unknown">koko tuntematon</string>
     <string name="are_you_sure_you_want_to_download_the_following">Oletko varma, että haluat ladata seuraavan %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Jatkaa</string>
@@ -174,7 +172,6 @@
     <string name="media_type_audio">Audio</string>
     <string name="thirty_days">30 päivää</string>
     <string name="remove_ads_description">Nauti ilman mainoksia kokemus, tukemaan FrostWire</string>
-    <string name="crawl_cache_size">Indeksointivälimuisti %1$.2fMB</string>
     <string name="wizard_previous">Edellinen</string>
     <string name="azureus_manager_item_downloading">Lataaminen</string>
     <string name="pausing">Keskeytät</string>
@@ -183,7 +180,6 @@
     <string name="peers">Peers</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire voi kirjoittaa valitun tallennuspolun</string>
-    <string name="clear">Tyhjentää</string>
     <string name="processing_payment">Käsittely maksu, virkistää muutamassa sekunnissa</string>
     <string name="my_music">Musiikkini</string>
     <string name="playing">Soivan</string>
@@ -247,7 +243,6 @@
     <string name="use_archiveorg">Käytä Archive.org</string>
     <string name="wifi_network_unavailable">Wifi Verkko ei ole käytettävissä</string>
     <string name="select_all">Valitse kaikki</string>
-    <string name="clear_search_cache_summary">Tyhjennä haku välimuistimerkintöjä</string>
     <string name="cheaper_than_drinks">Halvempi kuin Juomat</string>
     <string name="delete_file_menu_action_count">Poista (%s)</string>
     <string name="file_descriptor_sd_mounted">Tämä tiedosto poistetaan SD-kortti, tai SD-kortti olet asettanut on toisenlainen.</string>

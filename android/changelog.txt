@@ -12,6 +12,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Videos, pictures and documents on a memory card open from the app's library, instead of saying that the file can't be opened
   - fix:A song you download no longer keeps half a cover when the connection breaks, or the cover of a deleted song that had the same file name
   - fix:A download started just as the app opens can no longer be missing from the list
+  - update:Settings no longer offers to clear a search cache that no search used. Its leftover files, up to 50 MB, are deleted
   - fix:Music player: when the phone's storage is full, the app no longer crashes because the play queue can't be saved, while playing or when you close the player. The music plays on, and the queue is saved with the next change once there is room (#1754)
   - fix:Updating from a version from before April 2026 while the phone's storage is full no longer loses your settings or crashes the app at startup. FrostWire uses them right away and saves them at a later start, when there is room (#1757)
   - fix:A broken or hostile website can no longer fill the memory of the app with an endless or highly compressed reply to a search

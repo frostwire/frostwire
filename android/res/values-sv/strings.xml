@@ -32,7 +32,6 @@
     <string name="torrent_max_download_speed">Max Totalt nedladdningshastighet</string>
     <string name="torrent_max_peers">Max Totalt Peers</string>
     <string name="request_again">Begäran igen</string>
-    <string name="clear_search_cache">Tydlig sökning cache</string>
     <string name="sharing_privacy_settings">Delning och sekretess</string>
     <string name="drawer_close">Stäng navigeringspanelen</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire är en filhanterare och dataöverföring app, därför måste kunna komma åt din disk.\n\nUtan dina behörigheter FrostWire inte kan arbeta.\n\nVill du försöka igen?</string>
@@ -115,7 +114,6 @@
     <string name="notification_other_header">Anmälningar och annan</string>
     <string name="sdcard_storage">SD-kort lagring</string>
     <string name="other_settings">Andra inställningar</string>
-    <string name="deleted_crawl_cache">Utgår crawl cache</string>
     <string name="size_unknown">storlek okänt</string>
     <string name="are_you_sure_you_want_to_download_the_following">Är du säker på att du vill hämta följande %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">Återuppta</string>
@@ -176,7 +174,6 @@
     <string name="media_type_audio">Audio</string>
     <string name="thirty_days">30 dagar</string>
     <string name="remove_ads_description">Njut av utan annonser erfarenhet, stödja FrostWire</string>
-    <string name="crawl_cache_size">Crawl-cache %1$.2fMB</string>
     <string name="wizard_previous">Tidigare</string>
     <string name="azureus_manager_item_downloading">Nedladdning</string>
     <string name="pausing">Pausa</string>
@@ -185,7 +182,6 @@
     <string name="peers">Peers</string>
     <string name="dummy_title_bold">[Bold Title]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire kan inte skriva på det valda lagringsbanan</string>
-    <string name="clear">Klar</string>
     <string name="processing_payment">Bearbetning betalning, uppdatera i några sekunder</string>
     <string name="my_music">Min musik</string>
     <string name="playing">Spelar</string>
@@ -249,7 +245,6 @@
     <string name="use_archiveorg">Använda Archive.org</string>
     <string name="wifi_network_unavailable">Wifi Nätverk Ej tillgänglig</string>
     <string name="select_all">Välj alla</string>
-    <string name="clear_search_cache_summary">Tydliga inlägg Sök cache</string>
     <string name="cheaper_than_drinks">Billigare än drycker</string>
     <string name="delete_file_menu_action_count">Radera (%s)</string>
     <string name="file_descriptor_sd_mounted">Den här filen har tagits bort från SD-kortet eller SD-kortet som sitter i är en annan.</string>

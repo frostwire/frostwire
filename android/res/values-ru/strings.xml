@@ -216,7 +216,6 @@
     <string name="dialog_new_transfer_text_text">Вы уверены, что хотите скачать %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Спрашивать каждый раз</string>
     <string name="show_new_transfer_dialog">Показывать окно новой передачи данных</string>
-    <string name="clear">Очистить</string>
     <string name="wizard_previous">Вернуться</string>
     <string name="wizard_next">Продолжить</string>
     <string name="wizard_finish">Завершить</string>
@@ -244,10 +243,6 @@
     <string name="torrent_scheme_download_not_supported">Загрузка не поддерживается</string>
     <string name="retry">Повторить поиск</string>
     <string name="use_archiveorg">Использовать Archive.org</string>
-    <string name="crawl_cache_size">Кэш индекса %1$.2fМБ</string>
-    <string name="deleted_crawl_cache">Очистить кэш индекса</string>
-    <string name="clear_search_cache">Очистить кэш поиска</string>
-    <string name="clear_search_cache_summary">Очистить кэш поиска</string>
     <string name="no_results_feedback">Ничего не найдено.\n\nПроверьте интернет соединение или\nпопробуйте другие ключевые слова.</string>
     <string name="use_frostclick">Использовать FrostClick</string>
     <string name="transfer_status_demuxing">Демультиплексирование</string>

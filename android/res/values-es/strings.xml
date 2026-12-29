@@ -117,7 +117,6 @@
     <string name="dialog_new_transfer_text_text">¿Estás seguro de que quieres descargar %1$s (%2$s)?</string>
     <string name="dialog_new_transfer_check_text">Mostrar esto la próxima vez</string>
     <string name="show_new_transfer_dialog">Mostrar el Diálogo de Nueva Transferencia</string>
-    <string name="clear">Borrar</string>
     <string name="wizard_previous">Anterior</string>
     <string name="wizard_next">Siguiente</string>
     <string name="wizard_finish">Terminar</string>
@@ -146,10 +145,6 @@
     <string name="torrent_scheme_download_not_supported">Descarga no suportada</string>
     <string name="retry">Reintentar</string>
     <string name="use_archiveorg">Usar Archive.org</string>
-    <string name="crawl_cache_size">Arrastrar Cache %1$.2fMB</string>
-    <string name="deleted_crawl_cache">Borrar arrastre de cache</string>
-    <string name="clear_search_cache">Limpiar cache de búsquedas</string>
-    <string name="clear_search_cache_summary">Limpiar entradas en cache de búsquedas</string>
     <string name="no_results_feedback">No se encontraron resultados.\n\nRevisa tu conexión a Internet o\nprueba otra búsqueda.</string>
     <string name="use_frostclick">Usa FrostClick.com</string>
     <string name="use_torrentz2">Usar Torrentz2</string>

@@ -34,7 +34,6 @@
     <string name="tip_touch_tags_to"><![CDATA[ <b>తెలిసి ఉండాలి:</b> వర్తింపజేసిన ట్యాగ్లను తాకండి]]></string>
     <string name="torrent_max_peers">మాక్స్ పీర్స్</string>
     <string name="request_again">మళ్ళీ అభ్యర్థించండి</string>
-    <string name="clear_search_cache">శోధన కాష్ను క్లియర్ చేయండి</string>
     <string name="trackers">గుర్తించేవి</string>
     <string name="source_type">మూలం: %1$s</string>
     <string name="sharing_privacy_settings">భాగస్వామ్యం మరియు గోప్యత</string>
@@ -136,7 +135,6 @@
     <string name="notification_other_header">నోటిఫికేషన్లు మరియు ఇతర</string>
     <string name="sdcard_storage">SD యొక్క నిల్వ</string>
     <string name="other_settings">ఇతర సెట్టింగులు</string>
-    <string name="deleted_crawl_cache">తొలగించిన క్రాల్ కాష్</string>
     <string name="size_unknown">పరిమాణం తెలియదు</string>
     <string name="are_you_sure_you_want_to_download_the_following">మీరు ఖచ్చితంగా దిగువ డౌన్ లోడ్ చేయాలనుకుంటున్నారా %1$s (%2$s)?</string>
     <string name="resume_torrent_menu_action">పునఃప్రారంభం</string>
@@ -215,7 +213,6 @@
     <string name="remove_ads_description">ప్రకటన లేని అనుభవాన్ని ఆనందించండి, ఫ్రోస్ట్వైర్కు మద్దతు ఇవ్వండి</string>
     <string name="build">నిర్మించడానికి</string>
     <string name="completed">పూర్తయింది</string>
-    <string name="crawl_cache_size">క్రాల్ కాష్ %1$.2fMB</string>
     <string name="wizard_previous">మునుపటి</string>
     <string name="unprotected_connections_visibility_bullet_html"><![CDATA[ <b>మీ గోప్యత ప్రాథమిక మానవ హక్కు</b>. ఒక అసురక్షిత కనెక్షన్ మీరు ఆన్లైన్లో చేస్తున్న ప్రతిదాన్ని సూచిస్తుంది <b>డౌన్లోడ్లు, శోధనలు, సందేశం</b>, మీ నెట్వర్క్లో ఎవరినైనా పరిశీలించడం మరియు అడ్డగించడం చేయవచ్చు, ఉదా. ఇంటర్నెట్ సర్వీస్ ప్రొవైడర్లు, హ్యాకర్లు, ప్రభుత్వాలు.<br><br><b>మేము ఖచ్చితంగా VPN సేవను ఉపయోగించాలని సిఫార్సు చేస్తున్నాము</b>. <br> ఇక్కడ నమ్మకమైన సేవ అందించడానికి మరియు FrostWire బాగా పని కొన్ని ఎంపికలు ఉన్నాయి:]]></string>
     <string name="azureus_manager_item_downloading">డౌన్లోడ్ చేస్తోంది</string>
@@ -226,7 +223,6 @@
     <string name="peers">తోటివారి</string>
     <string name="dummy_title_bold">[బోల్డ్ శీర్షిక]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire ఎంపిక నిల్వ మార్గంలో రాయలేదు</string>
-    <string name="clear">ప్రశాంతంగా</string>
     <string name="processing_payment">కొన్ని సెకన్లలో చెల్లింపును ప్రాసెస్ చేయండి, రిఫ్రెష్ చేయండి</string>
     <string name="my_music">నా సంగీతం</string>
     <string name="playing">సాధన</string>
@@ -301,7 +297,6 @@
     <string name="use_archiveorg">Archive.org ఉపయోగించండి</string>
     <string name="wifi_network_unavailable">Wi-fi నెట్వర్క్ అందుబాటులో లేదు</string>
     <string name="select_all">అన్ని ఎంచుకోండి</string>
-    <string name="clear_search_cache_summary">శోధన కాష్ నమోదులను క్లియర్ చేయండి</string>
     <string name="cheaper_than_drinks">పానీయాలు కంటే చీ</string>
     <string name="delete_file_menu_action_count">తొలగించు (%s)</string>
     <string name="deselect_all">అన్ని ఎంపికలను తీసివేయండి</string>

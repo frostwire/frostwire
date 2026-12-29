@@ -113,7 +113,6 @@
     <string name="dialog_new_transfer_text_text">你确定想要下载 %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">下一次再显示</string>
     <string name="show_new_transfer_dialog">显示新传输对话框</string>
-    <string name="clear">清除</string>
     <string name="wizard_previous">先前</string>
     <string name="wizard_next">其次</string>
     <string name="wizard_finish">完成</string>
@@ -133,7 +132,6 @@
     <string name="storage_preference_title">选择存储位置</string>
     <string name="storage_preference_summary">将保存文件的默认存储位置。</string>
     <string name="torrent_max_peers">最大连接数</string>
-    <string name="clear_search_cache">清楚搜索缓存</string>
     <string name="drawer_close">关闭导航栏</string>
     <string name="saving_to_internal_memory_description">您也有一张 SD 卡（%1$s 可用）</string>
     <string name="add_transfer_label">贴上 Magnet（磁力）鏈接或 Torrent 鏈接</string>
@@ -149,7 +147,6 @@
     <string name="cloud_downloads_coming">抱歉：要从这里进行云下载，请等待产品进一步更新。</string>
     <string name="confirm_download">确认下载</string>
     <string name="sdcard_storage">SD 卡容量</string>
-    <string name="deleted_crawl_cache">刪除的爬行緩存</string>
     <string name="are_you_sure_you_want_to_download_the_following">您确定要下载下列的 %1$s (%2$s)？</string>
     <string name="magnet_url_added">Magnet（磁力）连接已添加到传输，（磁力在 Wi-Fi 效果最好）</string>
     <string name="or_enter_url">或輸入 URL 鏈接</string>
@@ -169,7 +166,6 @@
     <string name="seed">Seed（种子）</string>
     <string name="you_need_a_bitcoin_wallet_app">要提交比特币 (BTC) 捐款，设备需安裝有比特币钱包。</string>
     <string name="transfers_select_all">全部</string>
-    <string name="crawl_cache_size">爬取中的缓存 %1$.2fMB</string>
     <string name="pausing">暂停</string>
     <string name="my_music">音乐文件夾</string>
     <string name="error_moving_incomplete">错误：移动未完成</string>
@@ -188,7 +184,6 @@
     <string name="http_download_status_save_dir_error">存储目录不存在或无法创建</string>
     <string name="device_storage">设备容量</string>
     <string name="use_archiveorg">使用 Archive.org</string>
-    <string name="clear_search_cache_summary">清除搜索缓存条目</string>
     <string name="file_descriptor_sd_mounted">这个文件已经被 SD 卡刪除，或者您插入了不同的 SD 卡。</string>
     <string name="loading">加载中</string>
     <string name="downloading_metadata">下载元数据</string>

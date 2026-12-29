@@ -112,7 +112,6 @@
     <string name="dialog_new_transfer_text_text">Apakah Anda yakin ingin mengunduh %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">Tampilkan ini nanti</string>
     <string name="show_new_transfer_dialog">Tampilkan dialog Transfer Baru</string>
-    <string name="clear">Bersih</string>
     <string name="wizard_previous">Sebelum</string>
     <string name="wizard_next">Selanjutnya</string>
     <string name="wizard_finish">Selesai</string>
@@ -136,7 +135,6 @@
     <string name="all_free_downloads">Semua download gratis</string>
     <string name="torrent_max_peers">Max Peers</string>
     <string name="request_again">Meminta lagi</string>
-    <string name="clear_search_cache">Jelas search cache</string>
     <string name="drawer_close">Tutup laci navigasi</string>
     <string name="why_we_need_storage_permissions_summary">FrostWire adalah peramban berkas dan downloader aplikasi, oleh karena itu perlu untuk dapat mengakses disk Anda.\n\nTanpa izin Anda FrostWire tidak bisa bekerja.\n\nIngin mencoba lagi?</string>
     <string name="unprotected_connection">tak terlindung</string>
@@ -170,7 +168,6 @@
     <string name="cloud_downloads_coming">Maaf: Mulai download cloud dari sini akan tersedia pada update lebih lanjut.</string>
     <string name="confirm_download">Konfirmasi Unduh</string>
     <string name="sdcard_storage">Penyimpanan SD</string>
-    <string name="deleted_crawl_cache">Cache merangkak dihapus</string>
     <string name="are_you_sure_you_want_to_download_the_following">Apakah Anda yakin Anda ingin men-download berikut %1$s (%2$s)?</string>
     <string name="magnet_url_added">URL magnet ditambahkan ke transfer. (Magnet bekerja terbaik untuk Wi-Fi)</string>
     <string name="http_download_status_uncompressing">Mengekstrak</string>
@@ -203,7 +200,6 @@
     <string name="transfers_select_all">semua</string>
     <string name="thirty_days">30 hari</string>
     <string name="remove_ads_description">Nikmati pengalaman bebas iklan, mendukung FrostWire</string>
-    <string name="crawl_cache_size">Cache perayapan %1$.2fMB</string>
     <string name="pausing">Berhenti</string>
     <string name="dummy_title_bold">[Judul Bold]</string>
     <string name="storage_picker_treeuri_cant_write">FrostWire tidak bisa menulis di jalan penyimpanan yang dipilih</string>
@@ -251,7 +247,6 @@
     <string name="use_archiveorg">Gunakan Archive.org</string>
     <string name="wifi_network_unavailable">Wifi Jaringan Tidak Tersedia</string>
     <string name="select_all">Pilih Semua</string>
-    <string name="clear_search_cache_summary">Entri cache search jelas</string>
     <string name="cheaper_than_drinks">Lebih murah daripada minuman</string>
     <string name="file_descriptor_sd_mounted">Berkas ini telah dihapus dari kartu SD, atau kartu SD Anda telah memasukkan adalah satu yang berbeda.</string>
     <string name="advertisement">iklan</string>

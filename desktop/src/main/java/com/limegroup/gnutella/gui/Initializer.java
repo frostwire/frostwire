@@ -26,6 +26,7 @@ import com.frostwire.gui.bittorrent.TorrentNetworkChoice;
 import com.frostwire.gui.theme.MacLogicalFonts;
 import com.frostwire.gui.theme.ThemeFallbackNotice;
 import com.frostwire.gui.theme.ThemeMediator;
+import com.frostwire.search.OldCrawlCache;
 import com.frostwire.search.relay.BTEngineListenerChain;
 import com.frostwire.search.relay.BlockHeaderSource;
 import com.frostwire.search.relay.CompositePeerDiscoverySource;
@@ -81,6 +82,7 @@ import com.limegroup.gnutella.gui.search.LocalSearchEngineWire;
 import com.limegroup.gnutella.gui.search.NamedMediaType;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import com.limegroup.gnutella.settings.*;
+import com.limegroup.gnutella.settings.ApplicationSettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
 import com.limegroup.gnutella.util.MacOSXUtils;
 import java.awt.*;
@@ -516,11 +518,24 @@ final class Initializer {
     DesktopParallelExecutor.execute(GUIUtils::warmUpDateTimeFormat);
     // The file choosers start in the last directory; find out off the EDT that it still exists.
     DesktopParallelExecutor.execute(FileChooserHandler::getLastInputDirectory);
+    DesktopParallelExecutor.execute(() -> deleteOldCrawlCache(CommonUtils.getUserSettingsDir()));
     GUIMediator.safeInvokeAndWait(
         () -> {
           GUIMediator.setSplashScreenString(I18n.tr("Loading Internationalization Support..."));
         });
     I18NConvert.instance();
+  }
+
+  /**
+   * Deletes the databases in which older versions kept a search cache that no search used, up to
+   * 250 MB. Works on the disk, so call it off the EDT.
+   */
+  static void deleteOldCrawlCache(File userSettingsDir) {
+    File databases = ApplicationSettings.APP_DATABASES_PATH.getValue();
+    OldCrawlCache.delete(
+        new File(databases, "crawldb.1"),
+        new File(databases, "crawldb.2"),
+        new File(userSettingsDir, "crawldb"));
   }
 
   /** Starts the core. */

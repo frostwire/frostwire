@@ -111,7 +111,6 @@
     <string name="dialog_new_transfer_text_text">هل أنت متأكد انك تريد تنزيل %1$s (%2$s)</string>
     <string name="dialog_new_transfer_check_text">عرض في المرة القادمة</string>
     <string name="show_new_transfer_dialog">عرض رسالة النقل الجديدة</string>
-    <string name="clear">مسح</string>
     <string name="wizard_previous">السابق</string>
     <string name="wizard_next">التالي</string>
     <string name="wizard_finish">انهاء</string>
@@ -139,10 +138,6 @@
     <string name="torrent_scheme_download_not_supported">هذا التنزيل غير مدعوم</string>
     <string name="retry">إعادة المحاولة</string>
     <string name="use_archiveorg">Archive.org استخدم</string>
-    <string name="crawl_cache_size">ذاكرة جمع البيانات %1$.2fMB ف.م.ب</string>
-    <string name="deleted_crawl_cache">حذف ذاكرة جمع البيانات</string>
-    <string name="clear_search_cache">حذف ذاكرة البحث</string>
-    <string name="clear_search_cache_summary">حذف مدخلات ذاكرة البحث</string>
     <string name="no_results_feedback">.لم يتم العثور على نتائح.  n/n/ تحقق من اتصال الإنترنت الخاص بك أو/ حاول استخدام مصطلح مختلف للبحث</string>
     <string name="use_frostclick">FrostClick استخدم</string>
     <string name="your_installation_is_complete">التثبيت كاملة.</string>
