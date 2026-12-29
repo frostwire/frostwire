@@ -98,11 +98,11 @@ fn remove_everything(
 /// `--delete-torrent` deletes the copy that fw saved in `Downloads/Torrents`.
 fn remove_with_saved_copy(me: &TestHome, id: &str, copy: &std::path::Path) {
     let removed = me.ok(&["rmtransfer", id, "--delete-files", "--delete-torrent"]);
-    assert_eq!(
-        removed["torrent_deleted"],
-        copy.to_str().unwrap(),
-        "{removed}"
-    );
+    // as paths: on Windows the test's own has both kinds of slashes
+    let deleted = removed["torrent_deleted"]
+        .as_str()
+        .map(std::path::Path::new);
+    assert_eq!(deleted, Some(copy), "{removed}");
     assert!(!copy.exists());
 }
 
