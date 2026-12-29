@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.util.Launcher;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
@@ -57,10 +58,58 @@ class LauncherFailureHandlingTest {
 
   @Test
   void programsAreRecognizedInUpperAndLowerCase(@TempDir Path dir) throws Exception {
-    for (String name : List.of("setup.exe", "movie.EXE", "a.Bat")) {
-      assertTrue(Launcher.isForbidden(Files.createFile(dir.resolve(name)).toFile()), name);
+    for (String name :
+        List.of("setup.exe", "movie.EXE", "a.Bat", "b.msi", "c.SCR", "d.ps1", "e.hta", "f.url")) {
+      assertRefused(Files.createFile(dir.resolve(name)));
     }
-    assertFalse(Launcher.isForbidden(Files.createFile(dir.resolve("song.mp3")).toFile()));
-    assertFalse(Launcher.isForbidden(Files.createDirectory(dir.resolve("folder.com")).toFile()));
+    for (String name : List.of("a.command", "b.Tool", "c.terminal", "d.webloc", "e.pkg")) {
+      assertRefused(Files.createFile(dir.resolve(name)));
+    }
+    for (String name : List.of("a.desktop", "b.sh", "c.AppImage", "d.deb", "e.jar", "f.py")) {
+      assertRefused(Files.createFile(dir.resolve(name)));
+    }
+  }
+
+  @Test
+  void mediaDocumentsArchivesAndFoldersAreNotPrograms(@TempDir Path dir) throws Exception {
+    for (String name : List.of("song.mp3", "book.pdf", "files.zip", "disk.dmg", "readme")) {
+      assertFalse(Launcher.isForbidden(Files.createFile(dir.resolve(name)).toFile()), name);
+    }
+    for (String name : List.of("Album", "folder.com")) {
+      assertFalse(Launcher.isForbidden(Files.createDirectory(dir.resolve(name)).toFile()), name);
+    }
+  }
+
+  @Test
+  void foldersThatMacOsRunsAsProgramsAreRefused(@TempDir Path dir) throws Exception {
+    for (String name : List.of("Some.app", "Other.APP", "Some.workflow")) {
+      assertRefused(Files.createDirectory(dir.resolve(name)));
+    }
+  }
+
+  /** Windows ignores dots and spaces at the end of a name, so "setup.exe." starts setup.exe. */
+  @Test
+  void dotsAndSpacesAfterTheExtensionDoNotHideAProgram(@TempDir Path dir) throws Exception {
+    Assumptions.assumeFalse(OSUtils.isWindows(), "Windows cannot store such a name");
+    assertRefused(Files.createFile(dir.resolve("setup.exe.")));
+    assertRefused(Files.createFile(dir.resolve("setup.exe . ")));
+  }
+
+  /** A torrent can mark its files as executable, and macOS runs one without an extension. */
+  @Test
+  void anExecutableFileWithoutAnExtensionIsRefused(@TempDir Path dir) throws Exception {
+    Assumptions.assumeFalse(OSUtils.isWindows(), "Windows goes by the extension only");
+    Path program = Files.createFile(dir.resolve("readme"));
+    assertTrue(program.toFile().setExecutable(true));
+    assertRefused(program);
+
+    Path song = Files.createFile(dir.resolve("song.mp3"));
+    assertTrue(song.toFile().setExecutable(true));
+    assertFalse(
+        Launcher.isForbidden(song.toFile()), "opens in the music player, whatever its mode");
+  }
+
+  private static void assertRefused(Path file) {
+    assertTrue(Launcher.isForbidden(file.toFile()), file.getFileName().toString());
   }
 }

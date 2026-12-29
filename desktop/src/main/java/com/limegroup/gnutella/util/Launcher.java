@@ -25,12 +25,12 @@ import java.awt.*;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.StringUtils;
 
 /**
  * This class launches files in their associated applications and opens urls in the default browser
@@ -62,19 +62,44 @@ import org.apache.commons.io.FilenameUtils;
  */
 // 2345678|012345678|012345678|012345678|012345678|012345678|012345678|012345678|
 public final class Launcher {
-  private static final List<String> FORBIDDEN_EXTENSIONS =
-      Arrays.asList("exe", "vbs", "lnk", "bat", "sys", "com", "js", "scpt");
+  /**
+   * Programs, scripts, installers and shortcuts. Not archives: opening one starts nothing in it.
+   */
+  private static final Set<String> FORBIDDEN_EXTENSIONS =
+      Set.of(
+          """
+          exe com bat cmd scr pif sys msi msp msix msixbundle appx appxbundle appinstaller
+          vbs vbe js jse ws wsf wsh wsc sct hta ps1 reg cpl msc chm lnk url
+          application appref-ms settingcontent-ms
+          command tool terminal scpt applescript webloc inetloc fileloc pkg mpkg
+          desktop sh run appimage deb rpm flatpakref
+          jar jnlp py pyw
+          """
+              .strip()
+              .split("\\s+"));
+
+  /** Folders that macOS runs as programs or scripts. */
+  private static final Set<String> FORBIDDEN_FOLDER_EXTENSIONS =
+      Set.of("app", "workflow", "action", "scptd", "prefpane");
 
   /**
-   * Tells whether a file is a program or script that FrostWire never launches, by its extension in
-   * upper or lower case. Reads the file system.
+   * Tells whether opening a file would start a program, script or installer, or follow a shortcut.
+   * FrostWire never launches those. Goes by the extension in upper or lower case, on every system
+   * alike. Also true for a macOS program folder, and outside Windows for an executable file without
+   * an extension. Reads the file system.
    *
-   * @param file the file to check
+   * @param file the file or folder to check
    */
   public static boolean isForbidden(File file) {
+    // Windows ignores dots and spaces at the end of a name
+    String name = StringUtils.stripEnd(file.getName(), ". ");
+    String extension = FilenameUtils.getExtension(name).toLowerCase(Locale.ROOT);
+    if (file.isDirectory()) {
+      return FORBIDDEN_FOLDER_EXTENSIONS.contains(extension);
+    }
     return file.isFile()
-        && FORBIDDEN_EXTENSIONS.contains(
-            FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT));
+        && (FORBIDDEN_EXTENSIONS.contains(extension)
+            || extension.isEmpty() && !OSUtils.isWindows() && file.canExecute());
   }
 
   /** This class should be never be instantiated; this just ensures so. */
@@ -123,8 +148,8 @@ public final class Launcher {
 
   /**
    * Launches the file whose abstract path is specified in the `File` parameter, on {@link
-   * DesktopParallelExecutor}. This method will not launch any file with .exe, .vbs, .lnk, .bat,
-   * .sys, or .com extensions: it reports a {@link SecurityException} to {@code onFailure} instead.
+   * DesktopParallelExecutor}. A program or script is not launched, see {@link #isForbidden}: that
+   * is reported to {@code onFailure} as a {@link SecurityException}.
    *
    * <p>The extension check reads the file system and {@code Desktop.open} can stall for hundreds of
    * milliseconds (X11 desktop integration on Linux), so both run on the pool thread. {@code
