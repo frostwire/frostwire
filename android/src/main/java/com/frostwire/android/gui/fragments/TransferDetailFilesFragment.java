@@ -38,6 +38,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.SimpleItemAnimator;
 import com.frostwire.android.R;
 import com.frostwire.android.core.MediaType;
+import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
 import com.frostwire.android.gui.views.OpenTransferFileClickListener;
@@ -47,15 +48,18 @@ import com.frostwire.transfers.TransferItem;
 import com.frostwire.util.Logger;
 import java.io.File;
 import java.text.MessageFormat;
-import java.util.LinkedList;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import org.apache.commons.io.FilenameUtils;
 
 /**
  * "Files" tab of the transfer details screen: lists the files of the torrent with their sizes in a
- * RecyclerView. Items are read from the cached list on the main thread; when they are not loaded
- * yet they are fetched and sorted on the HIGH_PRIORITY handler thread, because reading them from
- * libtorrent can block, and very long lists are paged.
+ * RecyclerView. The files and their progress are read on the HIGH_PRIORITY handler thread, because
+ * libtorrent can take a while to answer, and very long lists are paged.
  *
  * @author gubatron
  * @author aldenml
@@ -70,9 +74,11 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
   private TextView totalSizeTextView;
   private RecyclerView recyclerView;
   private TransferDetailFilesRecyclerViewAdapter adapter;
-  private String adapterInfoHash;
-  // Avoid re-sorting the same list reference every timer tick.
-  private List<TransferItem> lastSortedItems;
+  // The transfer's list that is shown, and its files in the order of the rows.
+  private List<TransferItem> shownItems;
+  private List<TransferItem> shownOrder;
+  // The transfer whose files are being read, if any.
+  private UIBittorrentDownload reading;
 
   /**
    * Creates the fragment with the {@code fragment_transfer_detail_files} layout; required by the
@@ -116,88 +122,105 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
     }
   }
 
+  /**
+   * Reads the files' progress in the background, with one question to libtorrent for all of them,
+   * and shows it. The rows are sorted by progress when the tab opens or the files change, and keep
+   * their places after that, so none moves away from a finger about to tap it.
+   */
   @Override
   protected void updateComponents() {
-    if (uiBittorrentDownload == null) {
+    final UIBittorrentDownload download = uiBittorrentDownload;
+    if (download == null || download == reading) {
       return;
     }
-    // Use peekItems() to avoid blocking JNI on UI thread.
-    // getItems() triggers calculateItems() -> dl.getItems() which blocks.
-    List<TransferItem> items = uiBittorrentDownload.peekItems();
-    if (items == null) {
-      // Load and sort in one background pass so the initial render does not
-      // wait on two sequential tasks.
-      SystemUtils.postToHandler(
-          SystemUtils.HandlerThreadName.HIGH_PRIORITY,
-          () -> {
-            final List<TransferItem> loadedItems = uiBittorrentDownload.getItems();
-            if (loadedItems != null) {
-              final List<TransferItem> sortedItems =
-                  TransferDetailFilesRecyclerViewAdapter.sortByProgress(loadedItems);
-              SystemUtils.postToUIThread(() -> updateComponentsWithItems(sortedItems, true));
+    reading = download;
+    final List<TransferItem> lastItems = shownItems;
+    final List<TransferItem> lastOrder = shownOrder;
+    SystemUtils.postToHandler(
+        SystemUtils.HandlerThreadName.HIGH_PRIORITY,
+        () -> {
+          List<TransferItem> items = null;
+          List<TransferItemState> states = null;
+          try {
+            items = download.getItems();
+            List<TransferItem> order = items == lastItems ? lastOrder : sameOrder(items, lastOrder);
+            if (order != null) {
+              states = TransferItemState.of(order);
+            } else if (items != null) {
+              states = TransferItemState.of(items);
+              states.sort((a, b) -> Integer.compare(b.progress(), a.progress()));
             }
-          });
-      return;
-    }
-    updateComponentsWithItems(items, false);
+          } catch (Throwable e) {
+            LOG.error("Could not read the files of the transfer", e);
+          }
+          final List<TransferItem> readItems = items;
+          final List<TransferItemState> readStates = states;
+          SystemUtils.postToUIThread(() -> showFiles(download, readItems, readStates));
+        });
   }
 
-  private void updateComponentsWithItems(List<TransferItem> items, boolean alreadySorted) {
-    if (uiBittorrentDownload == null || items == null || !isAdded()) {
+  /**
+   * The files in the order of the rows, or null when they are not the same files. The transfer
+   * makes a new list now and then, also when only its state changed.
+   */
+  private static List<TransferItem> sameOrder(List<TransferItem> items, List<TransferItem> rows) {
+    if (items == null || rows == null || items.size() != rows.size()) {
+      return null;
+    }
+    Map<File, TransferItem> byFile = new HashMap<>();
+    for (TransferItem item : items) {
+      byFile.put(item.getFile(), item);
+    }
+    List<TransferItem> ordered = new ArrayList<>(rows.size());
+    for (TransferItem row : rows) {
+      TransferItem item = byFile.remove(row.getFile());
+      if (item == null) {
+        return null;
+      }
+      ordered.add(item);
+    }
+    return ordered;
+  }
+
+  private void showFiles(
+      UIBittorrentDownload download, List<TransferItem> items, List<TransferItemState> states) {
+    if (reading == download) {
+      reading = null;
+    }
+    // The same transfer can come in another wrapper, see ensureTorrentHandle.
+    if (uiBittorrentDownload == null
+        || !Objects.equals(download.getInfoHash(), uiBittorrentDownload.getInfoHash())
+        || states == null
+        || !isAdded()
+        || recyclerView == null) {
       return;
     }
-    String currentInfoHash = uiBittorrentDownload.getInfoHash();
-    boolean transferChanged =
-        adapter == null || adapterInfoHash == null || !adapterInfoHash.equals(currentInfoHash);
-    if (transferChanged) {
-      boolean usePagination = items.size() >= LARGE_FILE_LIST_THRESHOLD;
+    if (adapter == null) {
       adapter =
           new TransferDetailFilesRecyclerViewAdapter(
-              items, usePagination ? PAGE_SIZE : Integer.MAX_VALUE);
-      adapterInfoHash = currentInfoHash;
-      lastSortedItems = items;
-      if (recyclerView != null) {
-        recyclerView.setAdapter(adapter);
-      }
+              items.size() >= LARGE_FILE_LIST_THRESHOLD ? PAGE_SIZE : Integer.MAX_VALUE);
     }
-    fileNumberTextView.setText(getString(R.string.n_files, items.size()));
-    totalSizeTextView.setText(UIUtils.getBytesInHuman(uiBittorrentDownload.getSize()));
-    if (recyclerView.getAdapter() == null) {
+    if (recyclerView.getAdapter() != adapter) {
       recyclerView.setAdapter(adapter);
     }
-    if (transferChanged) {
-      if (alreadySorted) {
-        adapter.setPreSortedItems(items);
-      } else {
-        adapter.updateTransferItems(items);
-      }
-    } else if (lastSortedItems != items) {
-      lastSortedItems = items;
-      adapter.updateTransferItems(items);
+    if (items != shownItems) {
+      shownItems = items;
+      shownOrder = states.stream().map(TransferItemState::item).collect(Collectors.toList());
     }
+    fileNumberTextView.setText(getString(R.string.n_files, items.size()));
+    totalSizeTextView.setText(UIUtils.getBytesInHuman(download.getSize()));
+    adapter.showFiles(states);
   }
 
   @Override
   protected void onTransferChanged() {
-    adapterInfoHash = null;
-    lastSortedItems = null;
+    shownItems = null;
+    shownOrder = null;
     adapter = null;
     if (recyclerView != null) {
       recyclerView.setAdapter(null);
     }
-    // Eagerly load and sort on a dedicated thread when a new transfer is bound.
-    if (uiBittorrentDownload != null) {
-      SystemUtils.postToHandler(
-          SystemUtils.HandlerThreadName.HIGH_PRIORITY,
-          () -> {
-            final List<TransferItem> loadedItems = uiBittorrentDownload.getItems();
-            if (loadedItems != null) {
-              final List<TransferItem> sortedItems =
-                  TransferDetailFilesRecyclerViewAdapter.sortByProgress(loadedItems);
-              SystemUtils.postToUIThread(() -> updateComponentsWithItems(sortedItems, true));
-            }
-          });
-    }
+    updateComponents();
   }
 
   private static final class TransferDetailFilesTransferItemViewHolder
@@ -209,90 +232,42 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
     private TextView fileProgressTextView;
     private TextView fileSizeTextView;
     private ImageButton playButtonImageView;
-    private long bindingGeneration;
 
     TransferDetailFilesTransferItemViewHolder(RelativeLayout itemView) {
       super(itemView);
     }
 
-    void updateTransferItem(TransferItem transferItem) {
+    void updateTransferItem(TransferItemState state) {
       if (playButtonImageView == null) {
         initComponents();
       }
-      long generation = ++bindingGeneration;
-      // A tap on the row opens the file (or says why it can't), see initComponents.
-      itemView.setTag(transferItem);
+      // A tap on the row opens the file (or says why it can't), see initComponents. It gets the
+      // live file, to look at how far it is by then.
+      itemView.setTag(state.item());
+      File file = state.getFile();
       if (fileNameTextView != null) {
-        fileNameTextView.setText(transferItem.getName());
+        fileNameTextView.setText(state.getName());
       }
-      if (fileTypeImageView != null && transferItem.getFile() != null) {
+      if (fileTypeImageView != null && file != null) {
         fileTypeImageView.setImageResource(
-            MediaType.getFileTypeIconId(
-                FilenameUtils.getExtension(transferItem.getFile().getAbsolutePath())));
+            MediaType.getFileTypeIconId(FilenameUtils.getExtension(file.getAbsolutePath())));
+      }
+      if (fileProgressBar != null) {
+        fileProgressBar.setProgress(state.progress());
+      }
+      if (fileProgressTextView != null) {
+        fileProgressTextView.setText(MessageFormat.format("{0}%", state.progress()));
+      }
+      if (fileSizeTextView != null) {
+        fileSizeTextView.setText(
+            UIUtils.getBytesInHuman(state.downloaded())
+                + "/"
+                + UIUtils.getBytesInHuman(state.getSize()));
       }
       if (playButtonImageView != null) {
-        playButtonImageView.setTag(null);
-        playButtonImageView.setVisibility(View.GONE);
-      }
-      final Bundle bundle = new Bundle();
-      SystemUtils.postToHandler(
-          SystemUtils.HandlerThreadName.HIGH_PRIORITY,
-          () -> {
-            updateTransferDataTask(transferItem, bundle);
-            SystemUtils.postToUIThread(
-                () -> updateTransferDataPost(this, transferItem, generation, bundle));
-          });
-    }
-
-    private static void updateTransferDataTask(
-        final TransferItem transferItem, final Bundle bundleResult) {
-      SystemUtils.ensureBackgroundThreadOrCrash(
-          "TransferDetailFilesTransferItemViewHolder::updateTransferDataTask");
-      Thread.currentThread().setName("updateTransferDataTask");
-      bundleResult.putInt(
-          "fileTypeIconId",
-          MediaType.getFileTypeIconId(
-              FilenameUtils.getExtension(transferItem.getFile().getAbsolutePath())));
-      bundleResult.putInt("progress", transferItem.getProgress());
-      bundleResult.putString(
-          "downloadedPercentage",
-          UIUtils.getBytesInHuman(transferItem.getDownloaded())
-              + "/"
-              + UIUtils.getBytesInHuman(transferItem.getSize()));
-      bundleResult.putBoolean("isComplete", transferItem.isComplete());
-    }
-
-    private static void updateTransferDataPost(
-        TransferDetailFilesTransferItemViewHolder holder,
-        TransferItem transferItem,
-        long generation,
-        Bundle bundle) {
-      if (holder.bindingGeneration != generation) {
-        return;
-      }
-      if (holder.fileTypeImageView != null) {
-        holder.fileTypeImageView.setImageResource(bundle.getInt("fileTypeIconId"));
-      }
-      if (holder.fileNameTextView != null) {
-        holder.fileNameTextView.setText(transferItem.getName());
-      }
-      int progress = bundle.getInt("progress");
-      if (holder.fileProgressBar != null) {
-        holder.fileProgressBar.setProgress(progress);
-      }
-      if (holder.fileProgressTextView != null) {
-        holder.fileProgressTextView.setText(MessageFormat.format("{0}%", progress));
-      }
-      if (holder.fileSizeTextView != null) {
-        holder.fileSizeTextView.setText(bundle.getString("downloadedPercentage"));
-      }
-      // isComplete() queries native file progress. Use the worker result even on a Play tap.
-      if (holder.playButtonImageView != null && bundle.getBoolean("isComplete")) {
-        File file = transferItem.getFile();
-        if (file != null) {
-          holder.playButtonImageView.setTag(file);
-          holder.playButtonImageView.setVisibility(View.VISIBLE);
-        }
+        boolean playable = state.complete() && file != null;
+        playButtonImageView.setTag(playable ? file : null);
+        playButtonImageView.setVisibility(playable ? View.VISIBLE : View.GONE);
       }
     }
 
@@ -316,21 +291,19 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
   }
 
   private static final class TransferDetailFilesRecyclerViewAdapter
-      extends ListAdapter<TransferItem, TransferDetailFilesTransferItemViewHolder> {
+      extends ListAdapter<TransferItemState, TransferDetailFilesTransferItemViewHolder> {
 
-    private final List<TransferItem> combinedItems;
+    private final List<TransferItemState> combinedItems;
     private final int pageSize;
     private int currentPage = 0;
-    private List<TransferItem> allItems;
+    private List<TransferItemState> allItems;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable pendingLoadMoreRunnable;
 
-    TransferDetailFilesRecyclerViewAdapter(List<TransferItem> items, int pageSize) {
+    TransferDetailFilesRecyclerViewAdapter(int pageSize) {
       super(new TransferItemDiffCallback());
-      this.allItems = new LinkedList<>(items);
       this.pageSize = pageSize;
-      this.combinedItems = new LinkedList<>();
-      loadNextPage();
+      this.combinedItems = new ArrayList<>();
     }
 
     private void loadNextPage() {
@@ -352,7 +325,7 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
     void loadMorePages() {
       if (hasMorePages()) {
         loadNextPage();
-        submitList(new LinkedList<>(combinedItems));
+        submitList(new ArrayList<>(combinedItems));
       }
     }
 
@@ -373,7 +346,7 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
     @Override
     public void onBindViewHolder(
         @NonNull TransferDetailFilesTransferItemViewHolder viewHolder, int i) {
-      TransferItem transferItem = getItem(i);
+      TransferItemState transferItem = getItem(i);
       if (transferItem == null) {
         return;
       }
@@ -392,67 +365,33 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
       viewHolder.updateTransferItem(transferItem);
     }
 
-    void updateTransferItems(List<TransferItem> freshItems) {
-      if (freshItems == null) {
-        return;
-      }
-      // Sorting reads the files' progress, which waits for libtorrent.
-      SystemUtils.postToHandler(
-          SystemUtils.HandlerThreadName.HIGH_PRIORITY,
-          () -> {
-            List<TransferItem> sortedFresh = sortByProgress(freshItems);
-            SystemUtils.postToUIThread(() -> setSortedItems(sortedFresh));
-          });
-    }
-
-    void setPreSortedItems(List<TransferItem> sortedItems) {
-      if (sortedItems == null) {
-        return;
-      }
-      setSortedItems(sortedItems);
-    }
-
-    private void setSortedItems(List<TransferItem> sortedItems) {
+    void showFiles(List<TransferItemState> files) {
       // A refresh keeps as many pages as the user already scrolled through.
       final int pagesShown = Math.max(1, currentPage);
-      allItems = sortedItems;
+      allItems = files;
       currentPage = 0;
       combinedItems.clear();
       for (int page = 0; page < pagesShown; page++) {
         loadNextPage();
       }
-      submitList(new LinkedList<>(combinedItems));
-    }
-
-    private static List<TransferItem> sortByProgress(List<TransferItem> items) {
-      List<TransferItem> sorted = new LinkedList<>(items);
-      try {
-        if (sorted.size() > 1) {
-          List<TransferItemState> states = TransferItemState.of(items);
-          states.sort((a, b) -> Integer.compare(b.progress(), a.progress()));
-          sorted.clear();
-          for (TransferItemState state : states) {
-            sorted.add(state.item());
-          }
-        }
-      } catch (Throwable ignored) {
-      }
-      return sorted;
+      submitList(new ArrayList<>(combinedItems));
     }
   }
 
-  private static final class TransferItemDiffCallback extends DiffUtil.ItemCallback<TransferItem> {
+  private static final class TransferItemDiffCallback
+      extends DiffUtil.ItemCallback<TransferItemState> {
     @Override
-    public boolean areItemsTheSame(TransferItem oldItem, TransferItem newItem) {
+    public boolean areItemsTheSame(TransferItemState oldItem, TransferItemState newItem) {
       return oldItem.getFile() != null
           && newItem.getFile() != null
           && oldItem.getFile().getAbsolutePath().equals(newItem.getFile().getAbsolutePath());
     }
 
     @Override
-    public boolean areContentsTheSame(TransferItem oldItem, TransferItem newItem) {
-      return oldItem.getProgress() == newItem.getProgress()
-          && oldItem.isComplete() == newItem.isComplete();
+    public boolean areContentsTheSame(TransferItemState oldItem, TransferItemState newItem) {
+      return oldItem.downloaded() == newItem.downloaded()
+          && oldItem.progress() == newItem.progress()
+          && oldItem.complete() == newItem.complete();
     }
   }
 }

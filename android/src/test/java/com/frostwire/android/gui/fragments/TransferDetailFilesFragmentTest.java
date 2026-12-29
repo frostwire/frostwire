@@ -36,6 +36,7 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.libtorrent.FakeTorrentHandle;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTDownloadItem;
+import com.frostwire.jlibtorrent.FileStorage;
 import com.frostwire.jlibtorrent.TorrentBuilder;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
@@ -185,45 +186,150 @@ public class TransferDetailFilesFragmentTest {
             .toString());
   }
 
+  /**
+   * The rows showed the progress of the moment the tab opened until they were scrolled away and
+   * back.
+   */
+  @Test
+  public void aTimerTickShowsTheNewProgressAskingOnce() throws Exception {
+    FakeTorrentHandle handle = new FakeTorrentHandle(torrent("a.txt", "b.txt", "c.txt"));
+    setProgress(handle, 100, 1000, 500);
+    TransferDetailFilesFragment fragment = launch();
+    List<TransferItem> items = itemsOf(handle);
+    UIBittorrentDownload d = download(HASH, items);
+    when(d.peekItems()).thenReturn(items);
+    open(fragment, d);
+    assertEquals(Arrays.asList("b.txt 100%", "c.txt 50%", "a.txt 10%"), rows(fragment));
+    int reads = handle.progressReads.get();
+
+    // a.txt is now ahead of c.txt, but the rows stay where they are
+    setProgress(handle, 1000, 1000, 600);
+    fragment.onTime();
+    FragmentTestHost.settleUntil(
+        () -> {
+          layout(recycler(fragment));
+          return rows(fragment).contains("c.txt 60%");
+        });
+
+    assertEquals(Arrays.asList("b.txt 100%", "c.txt 60%", "a.txt 100%"), rows(fragment));
+    assertEquals("one question for all files", reads + 1, handle.progressReads.get());
+    View play =
+        recycler(fragment)
+            .getChildAt(2)
+            .findViewById(R.id.fragment_transfer_detail_files_file_play_icon);
+    assertEquals("a.txt arrived and can be opened", View.VISIBLE, play.getVisibility());
+  }
+
   /** With thousands of files, one question for each took seconds. */
   @Test
-  public void sortingTheFilesAsksForTheirProgressOnce() throws Exception {
-    File folder = tmp.newFolder("album");
-    for (String name : new String[] {"a.txt", "b.txt", "c.txt"}) {
-      Files.write(new File(folder, name).toPath(), new byte[1000]);
-    }
-    TorrentInfo ti =
-        TorrentInfo.bdecode(
-            new TorrentBuilder()
-                .path(folder)
-                .flags(TorrentBuilder.V1_ONLY)
-                .generate()
-                .entry()
-                .bencode());
-    FakeTorrentHandle handle = new FakeTorrentHandle(ti);
-    TorrentHandle th = new TorrentHandle(handle);
-    List<TransferItem> items = new ArrayList<>();
-    for (int i = 0; i < ti.numFiles(); i++) {
-      String path = ti.files().filePath(i);
-      handle.progress[i] = path.endsWith("a.txt") ? 100 : path.endsWith("b.txt") ? 1000 : 500;
-      items.add(new BTDownloadItem(th, i, path, ti.files().fileSize(i), null, tmp.getRoot()));
-    }
+  public void openingTheTabAsksForTheProgressOnce() throws Exception {
+    FakeTorrentHandle handle = new FakeTorrentHandle(torrent("a.txt", "b.txt", "c.txt"));
     TransferDetailFilesFragment fragment = launch();
-    fragment.bindToTransfer(download(HASH, items));
-
-    // the rows are not laid out yet, so all that was read is the order
+    open(fragment, download(HASH, itemsOf(handle)));
     assertEquals(1, handle.progressReads.get());
+  }
+
+  /** The transfer makes a new list of the same files, for one when a tab is closed. */
+  @Test
+  public void theRowsKeepTheirPlacesInANewListOfTheSameFiles() throws Exception {
+    FakeTorrentHandle handle = new FakeTorrentHandle(torrent("a.txt", "b.txt", "c.txt"));
+    setProgress(handle, 100, 1000, 500);
+    UIBittorrentDownload d = download(HASH, itemsOf(handle));
+    TransferDetailFilesFragment fragment = launch();
+    open(fragment, d);
+
+    setProgress(handle, 900, 1000, 500);
+    when(d.getItems()).thenReturn(itemsOf(handle));
+    fragment.onTime();
+    FragmentTestHost.settleUntil(
+        () -> {
+          layout(recycler(fragment));
+          return rows(fragment).contains("a.txt 90%");
+        });
+
+    assertEquals(Arrays.asList("b.txt 100%", "c.txt 50%", "a.txt 90%"), rows(fragment));
+  }
+
+  @Test
+  public void filesReadForAnotherWrapperOfTheTransferAreShown() throws Exception {
+    FakeTorrentHandle handle = new FakeTorrentHandle(torrent("a.txt", "b.txt", "c.txt"));
+    TransferDetailFilesFragment fragment = launch();
+    fragment.bindToTransfer(download(HASH, itemsOf(handle)));
+    // before the files that were read reach the screen
+    fragment.bindToTransfer(download(HASH, itemsOf(handle)));
+    shadowOf(Looper.getMainLooper()).idle();
+    FragmentTestHost.settleUntil(() -> count(fragment) == 3);
+    assertEquals(3, count(fragment));
+  }
+
+  private static void open(TransferDetailFilesFragment fragment, UIBittorrentDownload d)
+      throws Exception {
+    fragment.bindToTransfer(d);
     shadowOf(Looper.getMainLooper()).idle();
     FragmentTestHost.settleUntil(() -> count(fragment) == 3);
     layout(recycler(fragment));
     shadowOf(Looper.getMainLooper()).idle();
-    List<String> names = new ArrayList<>();
-    for (int i = 0; i < 3; i++) {
+  }
+
+  @Test
+  public void aTorrentThatCannotBeReadIsAskedAgain() throws Exception {
+    List<TransferItem> items = new ArrayList<>();
+    items.add(item("a.txt", 10, false));
+    UIBittorrentDownload d = download(HASH, items);
+    when(d.getItems()).thenThrow(new IllegalStateException("handle gone")).thenReturn(items);
+    TransferDetailFilesFragment fragment = launch();
+    fragment.bindToTransfer(d);
+    shadowOf(Looper.getMainLooper()).idle();
+    assertEquals(-1, count(fragment));
+
+    fragment.onTime();
+    shadowOf(Looper.getMainLooper()).idle();
+    FragmentTestHost.settleUntil(() -> count(fragment) == 1);
+    assertEquals(1, count(fragment));
+  }
+
+  private TorrentInfo torrent(String... names) throws Exception {
+    File folder = tmp.newFolder("album");
+    for (String name : names) {
+      Files.write(new File(folder, name).toPath(), new byte[1000]);
+    }
+    return TorrentInfo.bdecode(
+        new TorrentBuilder()
+            .path(folder)
+            .flags(TorrentBuilder.V1_ONLY)
+            .generate()
+            .entry()
+            .bencode());
+  }
+
+  private List<TransferItem> itemsOf(FakeTorrentHandle handle) {
+    TorrentHandle th = new TorrentHandle(handle);
+    FileStorage files = handle.metadata.files();
+    List<TransferItem> items = new ArrayList<>();
+    for (int i = 0; i < files.numFiles(); i++) {
+      items.add(
+          new BTDownloadItem(th, i, files.filePath(i), files.fileSize(i), null, tmp.getRoot()));
+    }
+    return items;
+  }
+
+  /** The torrent lists its files in the folder's order, which is not always by name. */
+  private static void setProgress(FakeTorrentHandle handle, long a, long b, long c) {
+    for (int i = 0; i < handle.progress.length; i++) {
+      String path = handle.metadata.files().filePath(i);
+      handle.progress[i] = path.endsWith("a.txt") ? a : path.endsWith("b.txt") ? b : c;
+    }
+  }
+
+  private static List<String> rows(TransferDetailFilesFragment fragment) {
+    List<String> rows = new ArrayList<>();
+    for (int i = 0; i < recycler(fragment).getChildCount(); i++) {
       View row = recycler(fragment).getChildAt(i);
       TextView name = row.findViewById(R.id.fragment_transfer_detail_files_file_name);
-      names.add(name.getText().toString());
+      TextView percent = row.findViewById(R.id.fragment_transfer_detail_files_file_percentage);
+      rows.add(name.getText() + " " + percent.getText());
     }
-    assertEquals(Arrays.asList("b.txt", "c.txt", "a.txt"), names);
+    return rows;
   }
 
   @Test
@@ -318,7 +424,6 @@ public class TransferDetailFilesFragmentTest {
     List<TransferItem> items = new ArrayList<>();
     items.add(item("a.txt", 10, false));
     UIBittorrentDownload d = download(HASH, items);
-    when(d.peekItems()).thenReturn(null);
     TransferDetailFilesFragment fragment = launch();
     fragment.bindToTransfer(d);
     shadowOf(Looper.getMainLooper()).idle();
@@ -327,7 +432,7 @@ public class TransferDetailFilesFragmentTest {
     // the same transfer, now cached with one more file
     List<TransferItem> more = new ArrayList<>(items);
     more.add(item("b.txt", 20, false));
-    when(d.peekItems()).thenReturn(more);
+    when(d.getItems()).thenReturn(more);
     fragment.onTime();
     shadowOf(Looper.getMainLooper()).idle();
     FragmentTestHost.settleUntil(() -> count(fragment) == 2);
