@@ -1,7 +1,9 @@
 # FrostWire Distributed Search & IceBridge Relay Network
 
-> **Note (2026)**: Evolutionary record. Hybrid identity (direct TCP) + IceBridge rUDP is implemented.
-> Operator guide: `ICEBRIDGE.md`. Revision plan: `desktop/ICEBRIDGE_REVISION_PLAN.md`.
+> **This is the original design and its history, not a description of today.** How IceBridge works now is in
+> `ICEBRIDGE.md`. Two things to know when you read on: peers prove their identity over rUDP, as the TCP identity server
+> was removed in October 2026; and **searches are signed but not encrypted**: encryption was planned here and is not built.
+> Revision plan: `desktop/ICEBRIDGE_REVISION_PLAN.md`.
 > Architecture north-star (external review + status matrix): `ICEBRIDGE_ARCHITECTURE_REVIEW.md`.
 
 > **IceBridge** is an **independent, protocol-agnostic relay network** (mesh + discovery + identity
@@ -14,7 +16,7 @@
 
 | Layer | Owns | Does **not** own |
 |-------|------|------------------|
-| **IceBridge network** | Ed25519 node identity for mesh, TCP identity handshake, rUDP mesh, hole-punch, roles CLIENT/FORWARDER/BOTH, control API, **DHT announce/lookup for relays/bootstrap** | Search keywords, torrent indexes, karma scoring, Swing/Android UI |
+| **IceBridge network** | Ed25519 node identity for mesh, rUDP identity handshake, rUDP mesh, hole-punch, roles CLIENT/FORWARDER/BOTH, control API, **DHT announce/lookup for relays/bootstrap** | Search keywords, torrent indexes, karma scoring, Swing/Android UI |
 | **FrostWire Distributed Search** | LocalIndex, signed search request/response, performer, trust floor for *search*, DHT peer topic for FW peers, BEP 46 index manifests | Must not be required for a pure IceBridge forwarder to be discoverable |
 
 **Hard requirement (2026-07):** A standalone `./gradlew icebridge` process with role FORWARDER/BOTH **must** join the public DHT (minimal jlibtorrent `SessionManager`, no full BT download stack required) and announce under the relay (and optionally bootstrap) BEP 5 topics so pure cloud forwarders appear on the IceBridge network **without any desktop FrostWire peer**.
@@ -32,7 +34,7 @@ Every FrostWire user can become part of a global search network that **uses** Ic
 3. Each node can ask trusted peers and relays (via IceBridge) for matching results.
 4. Well-connected **IceBridge** servents (including headless cloud) help NAT-restricted users reach the mesh.
 5. Search-layer identity, manifests, query results, and trust records are signed with Ed25519.
-6. Search payloads should be end-to-end encrypted so IceBridge hops do not learn query text or result content (payload crypto is app-layer; IceBridge remains opaque-byte routing).
+6. Search payloads should be end-to-end encrypted so IceBridge hops do not learn query text or result content (payload crypto is app-layer; IceBridge remains opaque-byte routing). **Planned, not built.**
 
 Non-goals for IceBridge itself:
 
@@ -96,7 +98,7 @@ inside signed application records when a strong content hash is needed.
 | FrostWire Desktop    |       | Headless IceBridge   |       | FrostWire Desktop    |
 | LocalIndex(SQLite)   |<----->| Servent              |<----->| LocalIndex(SQLite)   |
 | Search UI            | HTTP | RAM caches only      | rUDP  | Search UI            |
-| or stdio             | or   | forwards opaque blobs| E2E   | or stdio             |
+| or stdio             | or   | forwards opaque blobs|signed | or stdio             |
 +----------------------+       +----------------------+       +----------------------+
         |                              |                              |
         v                              v                              v
@@ -107,19 +109,13 @@ inside signed application records when a strong content hash is needed.
 
 FrostWire (desktop or Android) primarily routes distributed search and peer communication through an **IceBridge** instance.
 
-**Current architecture (as implemented):**
-
-- **Identity / bootstrap plane**: Direct TCP (on the "relay listen port") using `IncomingRelayServer` + `DirectTcpPeerAuthenticator` + `OutgoingRelayClient`. Used to exchange and verify `IdentityRecord` (BEP 46) after DHT discovery. This gives each node a verified Ed25519 pubkey + rUDP endpoint for a peer.
-- **Data / relay plane**: Opaque payloads routed over the **IceBridge rUDP mesh** (`IceBridgeSearchTransport` implementing `DistributedSearchTransport`). Desktop talks to a local or remote IceBridge via its HTTP control API (`/send`, `/poll`, `/route`, `/lookup` etc.). IceBridge handles reliable delivery, NAT traversal, and forwarding over rUDP.
-- Desktop **never** sends search payloads directly to remote peers over the identity TCP path in the final flow; it goes through the IceBridge transport abstraction.
-- A local IceBridge can be forked as a child process (default) or a remote/standalone IceBridge can be used (useful for cloud relays or testing).
+The planes and ports in use today are in `ICEBRIDGE.md`, under "Hybrid planes".
 
 | Role              | Desktop                  | IceBridge (local child or remote) | Needs disk          | Purpose |
 |-------------------|--------------------------|-----------------------------------|---------------------|---------|
 | Index role        | Yes (LocalIndexTable)    | Optional (cache)                  | SQLite / RAM        | Local torrent metadata |
 | Search role       | Yes (`DistributedSearchPerformer`) | Routes opaque payloads        | Small               | Mesh query + result merge |
 | Relay / Forwarder | Can (via local IceBridge)| Primary                           | RAM only (cloud)    | rUDP mesh + forwarding for NATed nodes |
-| Identity server   | Yes (`IncomingRelayServer` on relay port) | Also (standalone)            | No                  | TCP bootstrap for verified pubkeys + rUDP addrs |
 
 Desktop normally forks a **local IceBridge** child. Users can also point at a remote IceBridge (e.g. one launched with `./gradlew icebridge` on a VPS). Android supports in-process IceBridge.
 
@@ -137,22 +133,20 @@ Shared across Desktop, Android, and standalone IceBridge:
 - **Control API** (`control/`): `ControlServer` (Netty, bound to 127.0.0.1), `ControlHandler` (endpoints: /register, /route, /lookup, /send, /poll, /metrics, /health). Auth via `X-IceBridge-Token`.
 - **rUDP mesh**: `RudpServer`, `RudpSessionManager`, `RudpSession`, fragmentation, hole-punch support.
 - **Peer/relay management**: `PeerRegistry`, `PeerDirectory`, `PeerRegistrySync`.
-- **Discovery + identity**: `DhtPeerDiscoverySource`, `PeerDiscovery` (with `DirectTcpPeerAuthenticator` for bootstrap), `IdentityKeys`, `IdentityRecord` (includes `rudpPort` + `role` since v2), `DhtAdvertiser`, `IdentityRecordPublisher`.
+- **Discovery + identity**: `DhtPeerDiscoverySource`, `PeerDiscovery`, `IdentityKeys`, `IdentityRecord` (includes `rudpPort` + `role` since v2), `DhtAdvertiser`, `IdentityRecordPublisher`.
 - **Search transport abstraction**: `DistributedSearchTransport`, `IceBridgeSearchTransport` (polls IceBridge + sends opaque payloads), `IncomingSearchRequestHandler`, `DistributedSearchPerformer`.
 - **Wire + records**: `RelayWireCodec`, `RemoteSearchRequest`/`RemoteSearchResponse` (signed), `RelayConstants`.
 - **Constants / helpers**: `RelayConstants` (topics, default ports).
 
 The IceBridge fat JAR (built by `desktop/build.gradle` `icebridgeJar` task) contains only what's needed for a headless servent (no Swing, no SQLite for pure-relay use). Main class: `com.frostwire.search.relay.icebridge.IceBridgeServer`.
 
-Desktop also starts its own `IncomingRelayServer` (direct TCP identity handshake listener) on the configured relay listen port in addition to talking to IceBridge for data.
-
 ### 3.2 `desktop/`
 
 - `LocalIndexTable` + `SharedTorrentIndexer` + local search performer (unchanged).
-- `SearchEnginesSettings`: `ICEBRIDGE_ENABLED`, `ICEBRIDGE_USE_REMOTE`, `ICEBRIDGE_REMOTE_URL`, `ICEBRIDGE_REMOTE_AUTH_TOKEN`, `ICEBRIDGE_RUDP_PORT`, `ICEBRIDGE_RELAY_LISTEN_PORT`, `ICEBRIDGE_ROLE`, etc.
-- `IceBridgeSettingsPaneItem`: full options panel (enable, local vs remote radio, bind host, rUDP port, relay listen port (identity), role, remote URL + token).
-- `IceBridgeProcessLauncher`: builds command line for child `icebridge.jar` (passes --rudp-port, --relay-port, --control-http-port, --role, --host, --auth-token, --identity-file). Shares the same Ed25519 identity.
-- `Initializer.startRelayStack` / `startIceBridgeSearch` / `startPeerDiscovery`: wires everything, supports remote IceBridge client, starts desktop's `IncomingRelayServer`, DHT advertiser, discovery scheduler (aggressive 30s + immediate tick), `PeerRegistrySync`.
+- `SearchEnginesSettings`: `ICEBRIDGE_ENABLED`, `ICEBRIDGE_USE_REMOTE`, `ICEBRIDGE_REMOTE_URL`, `ICEBRIDGE_REMOTE_AUTH_TOKEN`, `ICEBRIDGE_RUDP_PORT`, `ICEBRIDGE_ROLE`, etc.
+- `IceBridgeSettingsPaneItem`: full options panel (enable, local vs remote radio, bind host, rUDP port, role, remote URL + token).
+- `IceBridgeProcessLauncher`: builds command line for child `icebridge.jar` (passes --rudp-port, --relay-port, --control-http-port, --role, --host, --auth-tokens-file, --identity-file). Shares the same Ed25519 identity.
+- `Initializer.startRelayStack` / `startIceBridgeSearch` / `startPeerDiscovery`: wires everything, supports remote IceBridge client, DHT advertiser, discovery scheduler (aggressive 30s + immediate tick), `PeerRegistrySync`.
 - `IceBridgeSearchTransport` (via `DistributedSearchTransport`): the bridge used by `DistributedSearchPerformer`.
 - `IceBridgeClient` (OkHttp) used for both local child and remote.
 - UI elements updated to label results appropriately (Local / Distributed / Peer).
@@ -163,7 +157,7 @@ Standalone fat JAR built by `icebridgeJar` task (main = `IceBridgeServer`).
 
 This process is a **first-class IceBridge network node**, not a desktop accessory. It must be able to:
 
-1. Bind identity TCP + rUDP mesh + control API.
+1. Bind rUDP mesh + control API.
 2. Hold an IceBridge node identity (`identity.dat` / Ed25519).
 3. **Announce and (optionally) lookup on DHT** so other IceBridge nodes and FrostWire clients find it under `frostwire-relays-v1` / bootstrap topics without any FrostWire GUI process.
 4. Route opaque payloads for any app protocol (distributed search is the first client).
@@ -183,13 +177,12 @@ Config sources (all supported):
 - For remote use from desktop: the control URL + one bearer token.
 
 **Auth tokens** (control API):
-- Single `--auth-token` still supported (local child process).
-- Preferred: `ICEBRIDGE_AUTH_TOKENS_FILE` (default `icebridge-tokens.txt`). One token per line.
+- `ICEBRIDGE_AUTH_TOKENS_FILE` or `--auth-tokens-file` (default `icebridge-tokens.txt`). One token per line.
 - `--generate-token` command: prints exactly one new secure token to stdout (for admin to hand to a user), appends it to the tokens file with timestamp comment. Tokens are hot-reloaded on every auth check — no restart needed.
 - Header: `X-IceBridge-Token`.
 - `/health` is unauthenticated.
 
-The child launched by desktop receives its token on the command line and uses it for its local control API.
+The child launched by desktop gets its token in such a file, never on the command line, where other programs could read it.
 
 **Standalone DHT (implemented 2026-07):** `IceBridgeDhtSession` + `DhtAdvertiser(sessionSupplier, …)` wired from `IceBridgeServer` when `dhtEnabled`. Desktop `DhtAdvertiser` still defaults to `BTEngine.getInstance()` supplier. In-process Android/desktop child builders leave `dhtEnabled=false` so they do not double-run DHT.
 
@@ -200,22 +193,9 @@ Reuses large parts of `common/`:
 - `AndroidLocalIndex` (SQLite + FTS5).
 - `AndroidRelayStack`, `AndroidKarmaChainStore`, etc.
 - Same discovery, identity, and transport abstractions.
-- `IncomingRelayServer` (identity TCP) and rUDP also run in-process.
+- rUDP also runs in-process.
 
 See `EngineForegroundService` wiring.
-
----
-
-## 3.5 IceBridge + Hybrid Relay Reality (Current)
-
-See the detailed description added in section 3.5 above (the hybrid identity TCP + IceBridge rUDP model, ports, auth tokens, generate command, desktop + Android integration, and discovery flow).
-
-Key evolution points from the original design:
-- A pragmatic **direct TCP identity/bootstrap plane** was added (and stabilized) alongside the rUDP data plane. This makes initial pubkey + endpoint verification reliable even before/without a full mesh.
-- Desktop maintains both its own `IncomingRelayServer` (for identity handshakes) **and** a (child or remote) IceBridge instance for rUDP routing.
-- Full remote IceBridge support + rich configuration UI were added.
-- Auth for the control plane moved to a multi-token file with a safe one-time ` --generate-token` command and hot reload.
-- Discovery includes strong self-skip (own pub + local interfaces) to handle co-located desktop + standalone cases.
 
 ---
 
@@ -280,14 +260,11 @@ public interface LocalIndex {
 Each node has stable key material:
 
 - Ed25519 keypair for signatures and identity.
-- X25519 public key for ECDH transport sessions.
+- X25519 public key, reserved for encrypted transport sessions (planned, not built).
 - Libtorrent node ID for DHT addressability.
 - uTP listen port, or 0 when not listening.
 
-Desktop identity file:
-
-- `~/.frostwire/identity.dat`
-- POSIX mode 0600.
+Desktop identity file: its path on each system is in `ICEBRIDGE.md`, under "Desktop usage".
 
 Android identity file:
 
@@ -314,7 +291,7 @@ Use SHA-1 topic hashes:
 | Topic | Purpose |
 |-------|---------|
 | `SHA1("frostwire-peers-v1")` | General FrostWire peers willing to answer search. |
-| `SHA1("frostwire-relays-v1")` | Public relays willing to forward encrypted blobs. |
+| `SHA1("frostwire-relays-v1")` | Public relays willing to forward opaque messages. |
 | `SHA1("frostwire-bootstrap-v1")` | Stable foundation/headless bootstrap nodes. |
 
 ### 6.2 Announce
@@ -333,11 +310,11 @@ announce bootstrap topic.
 After `dhtGetPeers(topicHash)`, servents connect to candidates over **rUDP** and perform:
 
 1. NAT traversal / hole punching where needed, falling back to a known forwarder.
-2. Exchange `IdentityRecord`.
-3. Verify Ed25519 self-signature.
-4. Challenge/response with 32-byte nonces.
-5. Derive transport key with X25519 + KDF label `frostwire-relay-transport-v1`.
-6. Start encrypted framed messages.
+2. A signed handshake with 32-byte nonces, in which each side proves its Ed25519 key.
+3. Fetch the signed `IdentityRecord` for that key from the DHT.
+4. Verify its Ed25519 self-signature.
+5. Derive transport key with X25519 + KDF label `frostwire-relay-transport-v1`. **Planned, not built.**
+6. Start encrypted framed messages. **Planned, not built.**
 
 Bad identities are dropped before any search payload is accepted.
 
@@ -415,17 +392,17 @@ Rows are scored by text match and trust score. Exact torrent availability still 
 
 1. Normalize the query.
 2. Search local FTS5.
-3. Send encrypted `SearchQuery` to connected trusted peers and selected relays.
+3. Send signed `SearchQuery` to connected trusted peers and selected relays.
 4. Peers search their local index and return signed `SearchResultEnvelope` messages.
 5. Merge by infohash, score by local text score, trust score, seed confidence, recency.
 6. Return results to the standard Search UI.
 
 ### 8.3 Relay search
 
-IceBridge forwards opaque encrypted frames:
+IceBridge forwards frames without interpreting them:
 
 - It sees source connection, target peer or route hint, payload size, and timing.
-- It does not see query text or result contents.
+- The frames are not encrypted: a relay can read the query text and the results. Hiding them is planned, not built.
 - It enforces per-source and per-target rate limits.
 
 The relay can also act as a stable peer directory cache, but cached identities/manifests must be signed
@@ -633,21 +610,16 @@ Feature build order:
 - Full IceBridge servent (`IceBridgeServer` + Netty control API + rUDP mesh).
 - Local child process launch + **remote/standalone IceBridge** support (with auth token).
 - Comprehensive configuration: `SearchEnginesSettings`, full Swing options pane (`IceBridgeSettingsPaneItem`), env var overrides, `.env` support for standalone.
-- Separate configurable ports: rUDP port vs relay listen port (identity TCP handshake).
 - `DistributedSearchTransport` + `IceBridgeSearchTransport` + `DistributedSearchPerformer` wired through IceBridge (opaque payloads).
 - `PeerRegistrySync`, `IncomingSearchRequestHandler`.
 - `DhtPeerDiscoverySource` (aggressive relays-first), self-skip using own Ed25519 pub + local interface matching.
-- `IdentityRecord` v2 (rudpPort + role), BEP 46 publication + direct TCP bootstrap.
+- `IdentityRecord` v2 (rudpPort + role), BEP 46 publication.
 - Multiple bearer tokens for control API + `--generate-token` (prints once, hot-reloadable file).
 - Android in-process port (AndroidRelayStack, AndroidLocalIndex, etc.).
 - Many robustness fixes (self-discovery, port conflicts, scheduler timing, etc.).
 
-**Hybrid nature** (the biggest evolution from the pure original doc):
-The system uses a direct TCP identity/auth plane (for reliable verified pubkeys from DHT contacts) + the IceBridge rUDP plane (for actual search payload routing and forwarding). This was a pragmatic stabilization + bootstrap choice.
-
-Search payloads over IceBridge are opaque to the relay layer but are signed and processed by the search application code.
-
-The original "everything opaque through local IceBridge only" vision is largely realized for the data path; the identity plane is an additional direct mechanism.
+The TCP identity handshake that this checkpoint had next to the rUDP mesh was removed in October 2026: the rUDP
+handshake proves the identity of a peer.
 
 ### 12.2 Stabilization Pass Before Distributed Search
 
@@ -700,7 +672,7 @@ Alice starts FrostWire and adds a magnet for `ubuntu-24.04.iso`.
 6. Bob's desktop searches local FTS5 and asks the local IceBridge to send signed `SearchQuery` messages to authenticated peers and forwarders.
 7. Alice receives the query through her IceBridge servent, searches her local index, returns a signed result envelope through IceBridge.
 8. Bob verifies Alice's signature and trust score, merges the result into normal Search UI.
-9. If Bob is behind symmetric NAT, IceBridge finds a forwarder and relays the encrypted query/response.
+9. If Bob is behind symmetric NAT, IceBridge finds a forwarder and relays the signed query/response.
 10. Bob can click Alice's peer badge to browse Alice's signed manifest.
 
 ---
@@ -722,25 +694,3 @@ Alice starts FrostWire and adds a magnet for `ubuntu-24.04.iso`.
 - Android device experience and battery impact of in-process stack.
 - Curated bootstrap host lists as *supplement* to DHT (not a replacement for DHT announce).
 - Desktop Identity Settings “Initialize Identity” button (PoW generate with progress).
-
----
-
-## 15. Note on Future Documentation
-
-A dedicated `ICEBRIDGE.md` (or `docs/icebridge/`) is planned. It should cover:
-
-- Capabilities (rUDP mesh, control API endpoints, NAT traversal, roles).
-- Usage on desktop (settings pane, local child vs remote, what the ports mean).
-- Usage on Android.
-- Running a standalone cloud relay (`./gradlew icebridge`, .env, --generate-token, tokens file, ports, role=FORWARDER, firewall).
-- Security model (identity, bearer tokens for control, signed search messages).
-- Debugging, logs, and common pitfalls (self-discovery, bind host, port conflicts).
-- How the identity TCP plane and rUDP data plane interact.
-
-This DESIGN document captures the historical intent and the major evolutionary steps taken.
-
----
-
-*Status (2026)*: The IceBridge servent, control API, rUDP mesh, desktop integration (local + remote), Android support, configuration UI, discovery, and distributed search performer over the transport have all been implemented and iterated on (including multiple-token auth, self-skip, port configurability, and stabilization of the direct identity bootstrap path).
-
-Next documentation / cleanup steps include a comprehensive `ICEBRIDGE.md` (see note at top of this file).

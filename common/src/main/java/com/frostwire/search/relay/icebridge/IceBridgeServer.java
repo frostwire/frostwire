@@ -794,7 +794,7 @@ public final class IceBridgeServer implements AutoCloseable {
     out.println(
         "  CLI overrides exported ICEBRIDGE_* env, then system properties/.env, then role"
             + " defaults.");
-    out.println("  --rudp-port PORT           rUDP listen port (0 = disable, auto for local)");
+    out.println("  --rudp-port PORT           rUDP listen port (0 = any free port)");
     out.println(
         "  --relay-port PORT          ignored by peer verification (rUDP); non-zero selects"
             + " standalone forwarder mode (default 6888)");

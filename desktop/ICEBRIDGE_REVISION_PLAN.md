@@ -51,7 +51,7 @@
 | Android in-process stack | Code complete, device untested | `AndroidRelayStack` |
 | Karma | Core done | chains, energy, BFS trust, persistence load |
 | E2E payload encryption (X25519) | **Not done** (keys present only) | reserved KDF label in constants |
-| `ICEBRIDGE.md` operator guide | **Not done** | design doc §15 |
+| `ICEBRIDGE.md` operator guide | Done | `ICEBRIDGE.md` |
 
 ### Stabilization pass (design §12.2)
 
@@ -129,7 +129,7 @@ Sub-agents **must**:
 | **W2** | **A6** | **Host-cache seeding (M2)** — stop upserting unverified cache entries into PeerDirectory (or mark as non-auth spam-limited); keep table for UI. | Parallel | Discovery still works; less auth spam |
 | **W3** | **A7** | **common/ Files abstraction (H1)** — replace `java.nio.file.Files` usage in IdentityKeys / tokens / host cache with `File` + streams or platform adapters. | Careful, may touch Android | `common` has no `java.nio.file` imports; desktop+android compile |
 | **W3** | **A8** | **Regression pack** — ensure tests for self-skip, listener-before-send, fragment reassembly, ttl=0, ProcessBuilder redirect still pass; add any missing. | After W1–W2 | `./gradlew test --tests 'com.frostwire.search.relay.*'` green |
-| **W3** | **A9** | **ICEBRIDGE.md stub** — operator guide from design §15 (ports, local vs remote, tokens, self-discovery pitfalls, EC2). Pure docs. | Parallel anytime | `docs/ICEBRIDGE.md` or repo root |
+| **W3** | **A9** | **ICEBRIDGE.md stub** — operator guide (ports, local vs remote, tokens, self-discovery pitfalls, EC2). Pure docs. | Parallel anytime | `docs/ICEBRIDGE.md` or repo root |
 
 ### B. Human-held (needs you)
 

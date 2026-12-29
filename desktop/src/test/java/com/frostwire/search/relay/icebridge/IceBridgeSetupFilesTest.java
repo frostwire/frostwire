@@ -23,8 +23,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.search.relay.PeerDiscovery;
+import com.frostwire.search.relay.RelayConstants;
 import com.frostwire.search.relay.icebridge.client.IncomingSearchRequestHandler;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -84,6 +89,29 @@ class IceBridgeSetupFilesTest {
     for (String name : List.of("FORCE_ENV", "icebridge-token.once", "icebridge-tokens.txt")) {
       assertTrue(!guide.contains(name) || installer.contains(name), "the installer has no " + name);
     }
+  }
+
+  @Test
+  void theGuideSaysWhatRelaysCanReadAndWhereTheIdentityIs() throws IOException {
+    String guide = read("ICEBRIDGE.md");
+    assertTrue(guide.contains("signed but **not encrypted**"), "what relays can read");
+    for (String settings : List.of("~/.frostwire5", "~/Library/Preferences/FrostWire5")) {
+      String identity = RelayConstants.identityFile(new File(settings)).getPath();
+      assertTrue(guide.contains(identity.replace('\\', '/')), identity);
+    }
+  }
+
+  @Test
+  void theHelpDoesNotSayThatPortZeroTurnsTheMeshOff() {
+    ByteArrayOutputStream help = new ByteArrayOutputStream();
+    IceBridgeServer.printHelp(new PrintStream(help, true, StandardCharsets.UTF_8));
+    String rudp =
+        help.toString(StandardCharsets.UTF_8)
+            .lines()
+            .filter(line -> line.contains("--rudp-port"))
+            .findFirst()
+            .orElseThrow();
+    assertTrue(rudp.contains("0 = any free port"), rudp);
   }
 
   /** The installer's own checks: its settings parser, folders and service unit. */

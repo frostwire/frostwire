@@ -1,8 +1,7 @@
-# IceBridge Operator Guide (stub)
+# IceBridge Operator Guide
 
-> Status: stub from 2026-07 revision. Expand as ops experience grows.  
-> Architecture source of truth: `DESIGN_RELAY_REGISTRY.md`.  
-> Desktop plan / review: `desktop/ICEBRIDGE_REVISION_PLAN.md`.
+> This is the description of IceBridge as it works today. `DESIGN_RELAY_REGISTRY.md` keeps the original design and its
+> history.
 
 ## What IceBridge is
 
@@ -22,13 +21,14 @@ FrostWire desktop/Android are **clients and optional co-located nodes** of that 
 
 ### Hybrid planes
 
-| Plane | Port (defaults) | Purpose |
+| Plane | Port (standalone defaults) | Purpose |
 |-------|-----------------|---------|
 | Identity / bootstrap | none: the rUDP handshake below proves the Ed25519 key; the signed `IdentityRecord` (BEP 46) says role/capabilities | No TCP identity port any more |
 | Mesh data | UDP **6889** (`ICEBRIDGE_RUDP_PORT`) | Authenticated rUDP + fragmentation |
 | Control API | TCP **8081** bound to **127.0.0.1 only** | `/health`, `/register`, `/route`, `/send`, `/poll`, `/metrics` (SSH tunnel for remote ops) |
 
-Desktop runs a **child** IceBridge process (or attaches to a **remote** standalone). Peer discovery asks the daemon to probe candidates over rUDP (`POST /probe`).
+Desktop runs a **child** IceBridge process, on a free UDP and a free control port that change with each start unless you set
+the UDP port in the options (or attaches to a **remote** standalone). Peer discovery asks the daemon to probe candidates over rUDP (`POST /probe`).
 
 ### Content-aware search routing (app layer, `protocolId=8` `INDEX_DIGEST`)
 
@@ -48,7 +48,7 @@ reached only by luck. Instead:
 ### How a node finds other nodes (discovery)
 
 `PeerDiscovery` runs a pass every 30s. Candidates come from three sources, all of which must pass the
-rUDP identity-discovery handshake (`POST /probe`, an identity-free HELLO that proves the endpoint holds its Ed25519 key) before a peer is registered. A candidate is an `ip:udpPort`; the DHT announces the **rUDP** port:
+rUDP identity-discovery handshake (`POST /probe`, a HELLO that names our key but not the one we expect, and makes the endpoint prove that it holds its Ed25519 key) before a peer is registered. A candidate is an `ip:udpPort`; the DHT announces the **rUDP** port:
 
 | Source | Candidates | Notes |
 |--------|------------|-------|
@@ -91,15 +91,19 @@ Settings → IceBridge / Search engines:
 - **Local child**: launches `build/libs/icebridge.jar` (dev) or `icebridge.jar` under user settings (prod).
 - **Remote**: set remote URL + bearer token (no local subprocess).
 
-Ports are configurable. **Do not** run two processes binding the same UDP 6889 without changing one side.
+The UDP port is picked for you unless you set one. **Do not** set the same port for two processes on one computer.
 
 Logs print a structured config dump at startup (`[set]` for tokens, never the secret).
 
-Identity file (shared with desktop relay stack):
+The identity file holds the private key of your node. Back it up to keep the same identity:
 
-```text
-~/.frostwire/libtorrent/identity.dat
-```
+| System | File |
+|--------|------|
+| Windows, Linux | `~/.frostwire5/libtorrent/identity.dat` |
+| macOS | `~/Library/Preferences/FrostWire5/libtorrent/identity.dat` |
+
+`~` is your home folder. A portable installation keeps the file in its own settings folder, under the same
+`libtorrent/identity.dat`.
 
 ## Standalone / cloud relay
 
@@ -143,8 +147,8 @@ Firewall: open **UDP rUDP**. No TCP port is needed by peers. Control HTTP should
 
 ### Co-located desktop + standalone
 
-- Point desktop at remote IceBridge **or** change standalone `ICEBRIDGE_RUDP_PORT`.
-- Recommended dual-run pattern (desktop keeps UDP 6889):
+- With the desktop's UDP port left at automatic, both run side by side. Or point desktop at the standalone as a remote.
+- If you set the desktop's port to 6889, give the standalone other ports:
   ```bash
   ICEBRIDGE_ROLE=FORWARDER ICEBRIDGE_RELAY_PORT=7000 ICEBRIDGE_RUDP_PORT=7001 \
     ICEBRIDGE_CONTROL_HTTP_PORT=18081 ICEBRIDGE_DHT=true ./gradlew icebridge
@@ -218,6 +222,9 @@ cd ~/frostwire/desktop
 
 ## Security model
 
+- **What relays can read**: searches and their answers are signed but **not encrypted**. The signature shows who asked
+  or answered and that nobody changed the words or the answer; it hides nothing. Each relay that passes a search on, and each peer that answers
+  it, can read the words searched for and the public key of the node that asked.
 - **Search**: Ed25519 signed request/response; timestamp skew; rate limits on **requesterPub** after verify.
 - **Multi-hop search**: enabled. Forwarders keep the requester's signature and add themselves to the unsigned path, which stops loops; each hop lowers the TTL.
 - **Control API**: `X-IceBridge-Token` on all routes except `/health`.
@@ -257,7 +264,7 @@ In-process IceBridge (no subprocess). Wired via `AndroidRelayStack`. Real-device
 
 ## Related docs
 
-- `DESIGN_RELAY_REGISTRY.md` — design + evolutionary record  
+- `DESIGN_RELAY_REGISTRY.md` — the original design and its history  
 - `ICEBRIDGE_ARCHITECTURE_REVIEW.md` — north-star layering review + implementation status matrix  
 - `desktop/ICEBRIDGE_REVISION_PLAN.md` — 2026-07 review findings and task waves  
 - Skills: `skills/frostwire-engineer`, `skills/frostwire-code-reviewer` (§12 IceBridge)
