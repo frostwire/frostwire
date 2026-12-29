@@ -1,0 +1,55 @@
+/*
+ *     Created by Angel Leon (@gubatron)
+ *     Copyright (c) 2011-2026, FrostWire(R). All rights reserved.
+ *
+ *     Licensed under GPL v3. See LICENSE file.
+ */
+
+// Shared by desktop/build.gradle and android/build.gradle.
+//
+// shippedLibraries writes build/shipped-libraries.txt for tools/java_audit.py: one line for each
+// library that goes in the app, also those that other libraries bring in (group:name:version), and
+// "file:<name>" for a jar that is kept in the repository.
+//
+// Usage in the build file: apply this script and name the configurations to read:
+//     tasks.named('shippedLibraries') { configurationNames = ['runtimeClasspath'] }
+
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+abstract class ShippedLibraries extends DefaultTask {
+    @Input
+    List<String> configurationNames = []
+
+    @TaskAction
+    void write() {
+        def lines = new TreeSet<String>()
+        configurationNames.each { name ->
+            def configuration = project.configurations.getByName(name)
+            // A library that couldn't be fetched would be left out without a word.
+            configuration.incoming.resolutionResult.allDependencies { dependency ->
+                if (dependency instanceof UnresolvedDependencyResult) {
+                    throw new GradleException("${name}: could not resolve ${dependency.attempted}", dependency.failure)
+                }
+            }
+            configuration.incoming.resolutionResult.allComponents { component ->
+                if (component.id instanceof ModuleComponentIdentifier) {
+                    lines.add("${component.id.group}:${component.id.module}:${component.id.version}".toString())
+                }
+            }
+            configuration.allDependencies.withType(FileCollectionDependency).each { dependency ->
+                dependency.files.files.each { lines.add("file:${it.name}".toString()) }
+            }
+        }
+        def list = project.layout.buildDirectory.file('shipped-libraries.txt').get().asFile
+        list.parentFile.mkdirs()
+        list.setText(lines.join('\n') + '\n', 'UTF-8')
+        logger.lifecycle("${lines.size()} libraries: ${list}")
+    }
+}
+
+tasks.register('shippedLibraries', ShippedLibraries) {
+    group = 'verification'
+    description = 'Lists the libraries that go in the app, for the check for known vulnerabilities (make java-audit)'
+    outputs.upToDateWhen { false }
+}

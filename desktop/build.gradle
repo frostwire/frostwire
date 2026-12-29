@@ -434,6 +434,10 @@ repositories {
 }
 
 apply from: '../tools/build-scripts/relocate-i2p-bouncycastle.gradle'
+apply from: '../tools/build-scripts/shipped-libraries.gradle'
+
+// compileClasspath has JNA on every system: only a Windows build ships it.
+tasks.named('shippedLibraries') { configurationNames = ['runtimeClasspath', 'compileClasspath', 'i2pRouterRaw'] }
 
 dependencies {
     // @Nullable cross-os annotation

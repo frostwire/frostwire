@@ -390,6 +390,9 @@ def jlibtorrentHostNative() {
 }
 
 apply from: '../tools/build-scripts/relocate-i2p-bouncycastle.gradle'
+apply from: '../tools/build-scripts/shipped-libraries.gradle'
+
+tasks.named('shippedLibraries') { configurationNames = ['plus1ReleaseRuntimeClasspath', 'i2pRouterRaw'] }
 
 dependencies {
     // @Nullable cross-os annotation

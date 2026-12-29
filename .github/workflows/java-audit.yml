@@ -1,0 +1,35 @@
+name: java audit
+
+# Known vulnerabilities in the Java libraries that go in the desktop and Android apps, also those that
+# other libraries bring in (make java-audit). Daily as well, because an advisory can land against a
+# library that has not changed. What can't hurt us goes in tools/java-audit-ignored.txt, with a reason.
+on:
+  push:
+    branches: [master]
+    paths: &paths
+      - 'desktop/build.gradle'
+      - 'android/build.gradle'
+      - 'tools/build-scripts/**'
+      - 'tools/java_audit.py'
+      - 'tools/java-audit-ignored.txt'
+      - 'Makefile'
+      - '.github/actions/android-setup/**'
+      - '.github/workflows/java-audit.yml'
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: "11 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # Its JDK 21 is enough for the desktop too: nothing is compiled here.
+      - uses: ./.github/actions/android-setup
+      - run: make java-audit

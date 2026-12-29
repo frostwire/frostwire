@@ -1,0 +1,3 @@
+# Published vulnerabilities in our Java libraries that can't hurt FrostWire (tools/java_audit.py).
+# One a line: the advisory, the last day that it is ignored, and why it can't hurt us. For example:
+# GHSA-xxxx-xxxx-xxxx 2027-03-31 only servers that accept MQTT are affected, and we have none

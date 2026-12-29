@@ -9,7 +9,7 @@
 .PHONY: help tasks default format check test run \
 	desktop-format desktop-check desktop-test desktop-fuzz-replay desktop-jar desktop-run desktop-release desktop-release-status desktop-release-preflight \
 	android-format android-check android-lint android-test android-apk android-release android-release-status \
-	tools-test telluride-gates telluride-release
+	tools-test java-audit telluride-gates telluride-release
 
 default: help
 
@@ -106,6 +106,11 @@ android-release: ## Release FrostWire for Android: signed CI build, verify, tag,
 
 tools-test: ## Tests of the Android release, Telluride bump and CI check scripts (CI: tools tests)
 	python3 -m unittest discover -s tools/tests -v
+
+java-audit: ## Known vulnerabilities in the Java libraries of both apps, from osv.dev (CI: java audit, daily)
+	cd desktop && ./gradlew shippedLibraries
+	cd android && ./gradlew shippedLibraries
+	python3 -I tools/java_audit.py desktop/build/shipped-libraries.txt android/build/shipped-libraries.txt
 
 telluride-gates: ## Telluride's own gates: fmt, clippy, tests and coverage (in its repo)
 	$(MAKE) -C $(TELLURIDE_DIR) gates
