@@ -13,10 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.time.Duration;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.junit.jupiter.api.Test;
 
 final class JFIFInputStreamTest {
@@ -127,6 +131,27 @@ final class JFIFInputStreamTest {
     assertNull(stream().getNextSegment());
     assertNull(stream(0xff).getNextSegment());
     assertNull(stream(1, 2, 3).getNextSegment());
+  }
+
+  /** A cover cut short inside a segment used to keep its reader looping for ever. */
+  @Test
+  void aStreamThatEndsInsideASegmentEnds() {
+    byte[] cut = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xe0, 0x00, 0x10, 1, 2};
+    assertEndsAfterTwoSegments(new ByteArrayInputStream(cut));
+    assertEndsAfterTwoSegments(
+        new ImageInputStreamAdapter(
+            new MemoryCacheImageInputStream(new ByteArrayInputStream(cut))));
+  }
+
+  private static void assertEndsAfterTwoSegments(InputStream cut) {
+    JFIFInputStream in = new JFIFInputStream(cut);
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(10),
+        () -> {
+          assertEquals(0xffd8, in.getNextSegment().marker);
+          assertEquals(0xffe0, in.getNextSegment().marker);
+          assertNull(in.getNextSegment());
+        });
   }
 
   @Test

@@ -10,6 +10,7 @@
  */
 package com.frostwire.jpeg;
 
+import java.io.EOFException;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -143,14 +144,13 @@ class JFIFInputStream extends FilterInputStream {
     // marker
     if (!segment.isEntropyCoded()) {
       markerFound = false;
-      do {
-        long skipped = in.skip(segment.length - offset + segment.offset);
-        if (skipped == -1) {
-          segment = new Segment(0, offset, -1);
-          return null;
-        }
-        offset += skipped;
-      } while (offset < segment.length + segment.offset);
+      long end = segment.offset + segment.length;
+      try {
+        in.skipNBytes(end - offset);
+      } catch (EOFException e) {
+        return null; // the image was cut short inside this segment
+      }
+      offset = Math.max(offset, end);
       if (doubleSegMarkers.contains(segment.marker)) {
         segment = new Segment(0, offset, -1);
         return segment;
