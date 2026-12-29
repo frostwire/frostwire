@@ -475,6 +475,7 @@ public final class JdkWarmUp {
           "com.frostwire.gui.library.LibraryUtils",
           "com.frostwire.gui.components.transfers.TransferDetailFiles",
           "com.frostwire.gui.bittorrent.BittorrentDownload",
+          "com.frostwire.gui.bittorrent.TorrentMakerQueue",
           "com.frostwire.gui.theme.SkinFileChooserUI",
           "com.frostwire.gui.theme.BaseFileChooserUI",
           "com.limegroup.gnutella.gui.NativeFolderChooser$Worker",

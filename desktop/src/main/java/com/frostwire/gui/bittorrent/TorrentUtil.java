@@ -20,7 +20,6 @@ package com.frostwire.gui.bittorrent;
 
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.DefaultTrackers;
-import com.frostwire.concurrent.concurrent.ThreadExecutor;
 import com.frostwire.jlibtorrent.*;
 import com.frostwire.jlibtorrent.swig.*;
 import com.frostwire.search.relay.IdentityKeys;
@@ -347,15 +346,14 @@ public final class TorrentUtil {
       TorrentType torrentType) {
     if (EventQueue.isDispatchThread()) {
       // DO NOT DO THIS ON THE EDT
-      ThreadExecutor.startThread(
+      TorrentMakerQueue.schedule(
           () ->
               makeTorrentAndDownload(
                   file,
                   uiTorrentMakerListener,
                   showShareTorrentDialog,
                   dhtTrackedOnly,
-                  torrentType),
-          "TorrentUtil:makeTorrentAndDownload");
+                  torrentType));
       return;
     }
 
@@ -431,6 +429,14 @@ public final class TorrentUtil {
 
       if (ec.value() != 0 && uiTorrentMakerListener != null) {
         uiTorrentMakerListener.onCreateTorrentError(ec);
+        return;
+      }
+      if (!file.exists()) {
+        // The transfer was removed with its data meanwhile: seeding would download it again.
+        LOG.warn("TorrentUtil:makeTorrentAndDownload stopped, file was removed: " + file);
+        if (uiTorrentMakerListener != null) {
+          uiTorrentMakerListener.onException();
+        }
         return;
       }
       final entry torrentEntry = torrentCreator.generate();

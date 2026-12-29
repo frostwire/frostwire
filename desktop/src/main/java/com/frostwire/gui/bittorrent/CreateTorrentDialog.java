@@ -634,6 +634,9 @@ public class CreateTorrentDialog extends JDialog {
   }
 
   private void onContentSelectionButton(int onContentSelectionButton) {
+    if (!buttonSaveAs.isEnabled()) {
+      return; // a torrent is being made, or waits its turn: as for a dropped file
+    }
     showFileChooser(onContentSelectionButton);
     revertSaveCloseButtons();
   }
@@ -699,7 +702,10 @@ public class CreateTorrentDialog extends JDialog {
     if (!showSaveAsDialog()) {
       return;
     }
-    BackgroundQueuedExecutorService.schedule(
+    // Now, not when its turn comes: a second click must not ask for the same torrent again.
+    disableSaveCloseButtons();
+    contentChoices.incrementAndGet(); // content still being read is not what is saved
+    TorrentMakerQueue.schedule(
         () -> {
           if (makeTorrent()) {
             revertSaveCloseButtons();
@@ -808,7 +814,6 @@ public class CreateTorrentDialog extends JDialog {
 
   private boolean makeTorrent() {
     boolean result;
-    disableSaveCloseButtons();
     File f = new File((create_from_dir) ? directoryPath : singlePath);
     try {
       reportCurrentTask(I18n.tr("Adding files..."));
@@ -1001,17 +1006,11 @@ public class CreateTorrentDialog extends JDialog {
     buttonClose.setEnabled(true);
   }
 
-  /**
-   * Not sure if we need to implement this, I suppose this changed one of the buttons of the wizard
-   * from next|cancel to close
-   */
+  /** Call it on the EDT, so that no second click comes between. */
   private void disableSaveCloseButtons() {
-    SwingUtilities.invokeLater(
-        () -> {
-          buttonSaveAs.setText(I18n.tr("Saving Torrent..."));
-          buttonSaveAs.setEnabled(false);
-          buttonClose.setEnabled(false);
-        });
+    buttonSaveAs.setText(I18n.tr("Saving Torrent..."));
+    buttonSaveAs.setEnabled(false);
+    buttonClose.setEnabled(false);
   }
 
   private void showWebseedsErrorMessage(Exception webSeedsException) {

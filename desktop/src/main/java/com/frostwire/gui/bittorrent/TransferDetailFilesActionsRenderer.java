@@ -169,12 +169,12 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
       GUIMediator.showError(I18n.tr("Cannot share this file because it no longer exists on disk."));
       return;
     }
-    // Hashing the file can take long, so it waits on the background queue, as the transfer's own
-    // seed action does, instead of a thread started on the EDT.
+    // Hashing the file can take long: like the transfer's own seed action, it waits on the queue
+    // for making torrents instead of a thread started on the EDT.
     TorrentUtil.askForPermissionToSeedAndSeedDownloads(
         null,
         () ->
-            BackgroundQueuedExecutorService.schedule(
+            TorrentMakerQueue.schedule(
                 () -> {
                   TorrentUtil.makeTorrentAndDownload(file, null, true);
                   GUIMediator.safeInvokeLater(

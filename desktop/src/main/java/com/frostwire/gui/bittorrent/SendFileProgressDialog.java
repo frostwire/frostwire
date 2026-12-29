@@ -18,7 +18,6 @@
 
 package com.frostwire.gui.bittorrent;
 
-import com.frostwire.concurrent.concurrent.ThreadExecutor;
 import com.frostwire.jlibtorrent.swig.error_code;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.DropTargets;
@@ -139,9 +138,8 @@ public class SendFileProgressDialog extends JDialog {
     if (_preselectedFile == null) {
       chooseFile();
     } else {
-      ThreadExecutor.startThread(
-          () -> onApprovedFileSelectionToSend(_preselectedFile.getAbsoluteFile()),
-          "SendFileProgressDialog:onApprovedFileSelectionToSend");
+      TorrentMakerQueue.schedule(
+          () -> onApprovedFileSelectionToSend(_preselectedFile.getAbsoluteFile()));
     }
   }
 
@@ -154,9 +152,8 @@ public class SendFileProgressDialog extends JDialog {
     int result = fileChooser.showOpenDialog(this);
     if (result == JFileChooser.APPROVE_OPTION) {
       final File selectedFile = fileChooser.getSelectedFile();
-      ThreadExecutor.startThread(
-          () -> onApprovedFileSelectionToSend(selectedFile.getAbsoluteFile()),
-          "SendFileProgressDialog:onApprovedFileSelectionToSend");
+      TorrentMakerQueue.schedule(
+          () -> onApprovedFileSelectionToSend(selectedFile.getAbsoluteFile()));
     } else if (result == JFileChooser.CANCEL_OPTION) {
       onCancelButton();
     } else if (result == JFileChooser.ERROR_OPTION) {

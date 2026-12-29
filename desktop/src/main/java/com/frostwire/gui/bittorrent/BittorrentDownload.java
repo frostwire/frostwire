@@ -549,7 +549,7 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
               TorrentUtil.askForPermissionToSeedAndSeedDownloads(
                   null,
                   () ->
-                      BackgroundQueuedExecutorService.schedule(
+                      TorrentMakerQueue.schedule(
                           () -> {
                             TorrentUtil.makeTorrentAndDownload(
                                 dl.getSaveLocation(), null, showShareTorrentDialog);

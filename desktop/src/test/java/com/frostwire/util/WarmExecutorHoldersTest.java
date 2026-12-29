@@ -44,6 +44,7 @@ class WarmExecutorHoldersTest {
           "LibraryUtils-Executor",
           "TransferDetailFiles-Rebuild",
           "TorrentControl",
+          "TorrentMaker",
           "FileChooserIcons",
           "FileChooserDirectoryDisplayLoader",
           "NativeFolderPicker",
