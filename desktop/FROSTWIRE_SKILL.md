@@ -51,7 +51,7 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 
 - `frostwire_btengine_create_torrent(path: string, pieceSize?: integer, torrentType?: string, trackers?: array, webSeeds?: array)` — Create a .torrent file from a local file or directory. Returns the torrent path, magnet URI, and info hash. When trackers are omitted, embeds FrostWire DefaultTrackers so peers can find the seeder without DHT.
 - `frostwire_btengine_pause()` — Pause the BitTorrent engine. All active torrents will be paused.
-- `frostwire_btengine_resume()` — Resume the BitTorrent engine. All paused torrents will resume.
+- `frostwire_btengine_resume()` — Resume the BitTorrent engine, and with it all its torrents. Refused while VPN-Drop protection is on and no VPN is active.
 - `frostwire_btengine_status()` — Get the current status of the BitTorrent engine including download/upload rates, DHT nodes, and settings.
 - `frostwire_cloud_download(audioOnly?: boolean, saveDir?: string, url: string)` — Download media from a cloud URL (YouTube, SoundCloud, etc.) using Telluride, which chooses the format.
 - `frostwire_cloud_search(url: string)` — Search for downloadable media from a cloud URL (YouTube, SoundCloud, etc.). Returns available formats and metadata.

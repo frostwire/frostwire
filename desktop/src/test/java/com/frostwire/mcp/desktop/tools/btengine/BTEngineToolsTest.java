@@ -60,6 +60,17 @@ class BTEngineToolsTest {
   }
 
   @Test
+  void theEngineStaysPausedWhileVpnDropProtectionHoldsIt() {
+    BTEngine.getInstance().pause();
+
+    JsonObject refused = BTEngineResumeTool.resume(() -> false);
+
+    assertTrue(BTEngine.getInstance().isPausedCached());
+    assertTrue(refused.get("paused").getAsBoolean());
+    assertTrue(refused.get("error").getAsString().contains("VPN"));
+  }
+
+  @Test
   void pauseAndResumeTheEngineAndReportItInTheStatus() {
     JsonObject paused = new BTEnginePauseTool().execute(new JsonObject());
     assertTrue(paused.get("paused").getAsBoolean());

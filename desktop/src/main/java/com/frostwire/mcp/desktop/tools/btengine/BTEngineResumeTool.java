@@ -10,10 +10,12 @@ package com.frostwire.mcp.desktop.tools.btengine;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.mcp.MCPTool;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.gui.VPNDropGuard;
+import java.util.function.BooleanSupplier;
 
 /**
- * MCP tool {@code frostwire_btengine_resume}: Resume the BitTorrent engine. All paused torrents
- * will resume. Takes no arguments.
+ * MCP tool {@code frostwire_btengine_resume}: Resume the BitTorrent engine, unless VPN-Drop
+ * protection holds it. Takes no arguments.
  */
 public final class BTEngineResumeTool implements MCPTool {
 
@@ -24,7 +26,7 @@ public final class BTEngineResumeTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Resume the BitTorrent engine. All paused torrents will resume.";
+    return "Resume the BitTorrent engine, and with it all its torrents. Refused while VPN-Drop protection is on and no VPN is active.";
   }
 
   @Override
@@ -37,9 +39,18 @@ public final class BTEngineResumeTool implements MCPTool {
 
   @Override
   public JsonObject execute(JsonObject arguments) {
-    BTEngine.getInstance().resume();
+    return resume(VPNDropGuard::isBitTorrentAllowed);
+  }
+
+  static JsonObject resume(BooleanSupplier allowed) {
+    BTEngine engine = BTEngine.getInstance();
     JsonObject result = new JsonObject();
-    result.addProperty("paused", false);
+    if (allowed.getAsBoolean()) {
+      engine.resume();
+    } else {
+      result.addProperty("error", "VPN-Drop protection is on and no VPN is active");
+    }
+    result.addProperty("paused", engine.isPausedCached());
     return result;
   }
 }
