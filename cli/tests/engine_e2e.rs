@@ -371,6 +371,34 @@ fn a_transfer_that_cannot_be_written_is_an_error_until_it_is_resumed() {
     same_files(seed.content.path(), &me.path().join("downloads"));
 }
 
+/// A failed write that is not libtorrent's idea of a full disk, here because a folder is in the
+/// way, leaves an error in libtorrent that lasts until it runs again.
+#[test]
+fn a_transfer_that_libtorrent_stopped_with_an_error_can_be_paused_and_resumed() {
+    let seed = seeder(600_000);
+    let me = TestHome::new();
+    me.start();
+    let folder = me.path().join("downloads/album/one.bin");
+    std::fs::create_dir_all(&folder).unwrap();
+    let failed = || {
+        me.err(&download_from(&seed));
+        let shown = me.ok(&["show", &seed.id]);
+        assert_eq!(shown["state"], "error", "{shown}");
+    };
+    failed();
+    let all = me.ok(&["pause-all"]);
+    assert_eq!(all["transfers"][0]["state"], "paused", "{all}");
+    me.ok(&["resume", &seed.id]);
+    failed();
+    assert_eq!(me.ok(&["pause", &seed.id])["state"], "paused");
+
+    std::fs::remove_dir(&folder).unwrap();
+    let resumed = me.ok(&["resume", &seed.id]);
+    assert_ne!(resumed["state"], "error", "{resumed}");
+    me.ok(&download_from(&seed));
+    same_files(seed.content.path(), &me.path().join("downloads"));
+}
+
 /// The last pieces can fail to be written after libtorrent has counted them, more often the
 /// smaller the torrent. It is not a finished transfer then, not even one that must not seed.
 #[test]

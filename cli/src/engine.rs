@@ -2136,11 +2136,12 @@ impl Engine {
         h.unset_flags(TorrentFlags::AUTO_MANAGED)?;
         h.pause()?;
         self.seeds.count(&h, Instant::now(), true);
-        let t = self.view(&h)?;
-        self.set_paused_record(&t.id, true);
+        self.set_paused_record(&transfer_of(&h)?.id, true);
         self.snapshots.request(&h);
         self.snapshots.wait(Some(&h));
-        Ok(t)
+        // Last: what was still to be written when it paused can fail too.
+        h.clear_error()?;
+        self.view(&h)
     }
 
     /// Invalidates the paused snapshot before re-enabling auto-management and resuming. A
@@ -2389,6 +2390,7 @@ impl Engine {
     /// # Errors
     /// [`ErrorCode::Engine`].
     pub fn pause_all(&self) -> Result<Vec<Transfer>> {
+        let mut paused = Vec::new();
         for h in self.handles()? {
             let Ok(t) = transfer_of(&h) else { continue };
             if t.state == crate::transfer::TransferState::Paused {
@@ -2399,8 +2401,13 @@ impl Engine {
             self.seeds.count(&h, Instant::now(), true);
             self.set_paused_record(&t.id, true);
             self.snapshots.request(&h);
+            paused.push(h);
         }
         self.snapshots.wait(None);
+        for h in paused {
+            // Fails only for one that was removed meanwhile.
+            let _ = h.clear_error();
+        }
         self.list()
     }
 
