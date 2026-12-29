@@ -37,6 +37,7 @@ import com.frostwire.transfers.TransferState;
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.Date;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -219,9 +220,12 @@ public class TransferDetailDetailsFragmentTest {
   @Test
   public void aMagnetThatIsGoneIsNotCopied() {
     UIBittorrentDownload d = download();
+    // not stubbed again later: the open tab calls the mock from another thread
+    AtomicReference<String> magnet = new AtomicReference<>(MAGNET);
+    when(d.getCachedMagnetUri()).thenAnswer(call -> magnet.get());
     TransferDetailDetailsFragment fragment = launch(d);
     // the magnet disappears after it was shown: copying it does nothing
-    when(d.getCachedMagnetUri()).thenReturn(null);
+    magnet.set(null);
     ((ClipboardManager)
             ApplicationProvider.getApplicationContext().getSystemService(Context.CLIPBOARD_SERVICE))
         .setPrimaryClip(ClipData.newPlainText("x", "before"));

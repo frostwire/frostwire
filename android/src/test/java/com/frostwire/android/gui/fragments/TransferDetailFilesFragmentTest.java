@@ -47,6 +47,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -234,12 +235,15 @@ public class TransferDetailFilesFragmentTest {
   public void theRowsKeepTheirPlacesInANewListOfTheSameFiles() throws Exception {
     FakeTorrentHandle handle = new FakeTorrentHandle(torrent("a.txt", "b.txt", "c.txt"));
     setProgress(handle, 100, 1000, 500);
-    UIBittorrentDownload d = download(HASH, itemsOf(handle));
+    // not stubbed again later: the open tab calls the mock from another thread
+    AtomicReference<List<TransferItem>> cached = new AtomicReference<>(itemsOf(handle));
+    UIBittorrentDownload d = download(HASH, cached.get());
+    when(d.getItems()).thenAnswer(call -> cached.get());
     TransferDetailFilesFragment fragment = launch();
     open(fragment, d);
 
     setProgress(handle, 900, 1000, 500);
-    when(d.getItems()).thenReturn(itemsOf(handle));
+    cached.set(itemsOf(handle));
     fragment.onTime();
     FragmentTestHost.settleUntil(
         () -> {
@@ -423,7 +427,9 @@ public class TransferDetailFilesFragmentTest {
   public void aTimerTickWithNewItemsReplacesTheList() throws Exception {
     List<TransferItem> items = new ArrayList<>();
     items.add(item("a.txt", 10, false));
+    AtomicReference<List<TransferItem>> cached = new AtomicReference<>(items);
     UIBittorrentDownload d = download(HASH, items);
+    when(d.getItems()).thenAnswer(call -> cached.get());
     TransferDetailFilesFragment fragment = launch();
     fragment.bindToTransfer(d);
     shadowOf(Looper.getMainLooper()).idle();
@@ -432,7 +438,7 @@ public class TransferDetailFilesFragmentTest {
     // the same transfer, now cached with one more file
     List<TransferItem> more = new ArrayList<>(items);
     more.add(item("b.txt", 20, false));
-    when(d.getItems()).thenReturn(more);
+    cached.set(more);
     fragment.onTime();
     shadowOf(Looper.getMainLooper()).idle();
     FragmentTestHost.settleUntil(() -> count(fragment) == 2);
