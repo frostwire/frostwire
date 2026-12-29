@@ -756,4 +756,6 @@
     <string name="daily_data_limit_reached_text">Siirrot käyttivät tämän päivän %1$d Mt. Ne on keskeytetty keskiyöhön asti; nosta rajaa tai poista se käytöstä Asetuksissa jatkaaksesi heti.</string>
     <string name="daily_data_limit_download_not_started">Päivittäinen dataraja täynnä. Lataus ei alkanut; yritä uudelleen keskiyön jälkeen tai nosta rajaa Asetuksissa.</string>
     <string name="daily_data_limit_resume_after_midnight">Päivittäinen dataraja täynnä. Tämä siirto jatkuu keskiyön jälkeen tai kun nostat rajaa Asetuksissa.</string>
+    <string name="icebase_title">Lähetä raportteja Icebaseen</string>
+    <string name="icebase_summary">Raportit kertovat kaatumisista, jumiutumisista ja siitä, miksi Android pysäytti sovelluksen. Ne sisältävät satunnaisen numeron kullekin istunnolle, koodin kohtia sekä sovelluksen ja järjestelmän versiot. Ne eivät sisällä nimiä, tiedostoja, hakuja tai osoitteita.</string>
 </resources>

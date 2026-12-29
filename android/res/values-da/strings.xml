@@ -756,4 +756,6 @@
     <string name="daily_data_limit_reached_text">Overførslerne har brugt dagens %1$d MB. De er sat på pause til midnat; hæv eller slå grænsen fra i Indstillinger for at fortsætte nu.</string>
     <string name="daily_data_limit_download_not_started">Daglig datagrænse nået. Downloaden startede ikke; prøv igen efter midnat, eller hæv grænsen i Indstillinger.</string>
     <string name="daily_data_limit_resume_after_midnight">Daglig datagrænse nået. Denne overførsel fortsætter efter midnat, eller når du hæver grænsen i Indstillinger.</string>
+    <string name="icebase_title">Send rapporter til Icebase</string>
+    <string name="icebase_summary">Rapporterne beskriver nedbrud, fastfrysninger og hvorfor Android stoppede appen. De indeholder et tilfældigt nummer for hver session, steder i koden og versioner af appen og systemet. De indeholder ingen navne, filer, søgninger eller adresser.</string>
 </resources>

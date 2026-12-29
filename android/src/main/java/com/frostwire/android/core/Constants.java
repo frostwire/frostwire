@@ -524,6 +524,9 @@ public final class Constants {
   public static final String PREF_KEY_GUI_INITIAL_SETTINGS_COMPLETE =
       "frostwire.prefs.gui.initial_settings_complete";
 
+  /** Whether to send reports and session counts to Icebase. On by default. */
+  public static final String PREF_KEY_GUI_ICEBASE_ENABLED = "frostwire.prefs.gui.icebase_enabled";
+
   /**
    * Boolean preference, default true: whether the persistent status notification is shown. Read by
    * {@code NotificationUpdateDaemon}; toggled in the settings ({@code OtherFragment}).

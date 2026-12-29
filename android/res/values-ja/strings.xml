@@ -757,4 +757,6 @@
     <string name="daily_data_limit_reached_text">転送が今日の %1$d MB を使い切りました。深夜 0 時まで一時停止します。今すぐ続けるには設定で上限を上げるかオフにしてください。</string>
     <string name="daily_data_limit_download_not_started">1 日のデータ上限に達しました。ダウンロードは開始されませんでした。深夜 0 時以降にもう一度試すか、設定で上限を上げてください。</string>
     <string name="daily_data_limit_resume_after_midnight">1 日のデータ上限に達しました。この転送は深夜 0 時以降、または設定で上限を上げたときに再開します。</string>
+    <string name="icebase_title">Icebase にレポートを送信</string>
+    <string name="icebase_summary">レポートにはクラッシュやフリーズの情報、Android がアプリを停止した理由、セッションごとのランダムな番号、コード内の該当箇所、アプリとシステムのバージョンが含まれます。名前、ファイル、検索内容、アドレスは含まれません。</string>
 </resources>

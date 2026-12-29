@@ -756,4 +756,6 @@
     <string name="daily_data_limit_reached_text">传输已用完今天的 %1$d MB，将暂停至午夜；如需现在继续，请在设置中提高或关闭上限。</string>
     <string name="daily_data_limit_download_not_started">已达到每日流量上限。下载未开始；请在午夜后重试，或在设置中提高上限。</string>
     <string name="daily_data_limit_resume_after_midnight">已达到每日流量上限。此传输将在午夜后继续，或在您于设置中提高上限后继续。</string>
+    <string name="icebase_title">向 Icebase 发送报告</string>
+    <string name="icebase_summary">报告会说明应用崩溃、卡死的情况以及 Android 停止应用的原因。报告包含每次会话的随机编号、代码位置、应用和系统版本，不含姓名、文件、搜索内容或地址。</string>
 </resources>

@@ -228,7 +228,8 @@ object ConfigurationRepository {
     @JvmStatic
     fun resetToDefaults() {
         for ((key, value) in defaults) {
-            setDefault(key, value)
+            // Resetting unrelated settings must not undo an explicit opt-out.
+            if (key != Constants.PREF_KEY_GUI_ICEBASE_ENABLED) setDefault(key, value)
         }
     }
 
@@ -248,7 +249,12 @@ object ConfigurationRepository {
     private fun persistAsync(key: String, value: Any?) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                dataStore.edit { prefs -> put(prefs, key, value) }
+                dataStore.edit { prefs ->
+                    // Async writes can arrive out of order after rapid switch changes.
+                    if (key != Constants.PREF_KEY_GUI_ICEBASE_ENABLED || cache[key] == value) {
+                        put(prefs, key, value)
+                    }
+                }
             } catch (e: Throwable) {
                 LOG.warn("persistAsync(key=$key) failed", e)
             }
@@ -276,6 +282,8 @@ object ConfigurationRepository {
                 cache[key.name] = value
             }
         } catch (e: Throwable) {
+            // An unreadable store may contain an opt-out. Never seed "on" over it.
+            cache[Constants.PREF_KEY_GUI_ICEBASE_ENABLED] = false
             LOG.warn("loadFromDataStore failed, starting with empty cache", e)
         }
     }
@@ -436,6 +444,7 @@ object ConfigurationRepository {
         m[Constants.PREF_KEY_GUI_TOS_ACCEPTED] = false
         m[Constants.PREF_KEY_GUI_FINISHED_DOWNLOADS_BETWEEN_RATINGS_REMINDER] = 10
         m[Constants.PREF_KEY_GUI_INITIAL_SETTINGS_COMPLETE] = false
+        m[Constants.PREF_KEY_GUI_ICEBASE_ENABLED] = true
         m[Constants.PREF_KEY_GUI_ENABLE_PERMANENT_STATUS_NOTIFICATION] = true
         m[Constants.PREF_KEY_GUI_SEARCH_KEYWORDFILTERDRAWER_TIP_TOUCHTAGS_DISMISSED] = false
         m[Constants.PREF_KEY_GUI_SEARCH_FILTER_DRAWER_BUTTON_CLICKED] = false

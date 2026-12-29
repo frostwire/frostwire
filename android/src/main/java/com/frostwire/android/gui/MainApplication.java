@@ -34,6 +34,7 @@ import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.views.AbstractActivity;
 import com.frostwire.android.util.FWImageLoader;
 import com.frostwire.android.util.GooglePlayServices;
+import com.frostwire.android.util.IcebaseReports;
 import com.frostwire.android.util.PreviousAnrReporter;
 import com.frostwire.android.util.RunStrict;
 import com.frostwire.android.util.SavedStateSizes;
@@ -72,9 +73,13 @@ public class MainApplication extends Application {
   private static Context appContext;
   private static volatile Throwable btEngineInitializationFailure;
 
+  private Runnable startReports;
+
   @Override
   public void onCreate() {
     super.onCreate();
+    ImageLoaderLifecycleCallbacks lifecycle = new ImageLoaderLifecycleCallbacks();
+    startReports = IcebaseReports.prepare(this, () -> lifecycle.activityCount);
 
     // CRITICAL PATH ONLY: Keep UI thread work minimal for fast startup
 
@@ -105,7 +110,7 @@ public class MainApplication extends Application {
     SystemUtils.postToHandler(SystemUtils.HandlerThreadName.MISC, this::initializeInBackground);
 
     // Register lifecycle callbacks to handle app background/foreground transitions
-    registerActivityLifecycleCallbacks(new ImageLoaderLifecycleCallbacks());
+    registerActivityLifecycleCallbacks(lifecycle);
   }
 
   /** Google's libraries bind through here too, see {@link GooglePlayServices}. */
@@ -150,6 +155,7 @@ public class MainApplication extends Application {
   }
 
   private void onConfigurationReady() {
+    startReports.run();
     // Set menu icons visible
     AbstractActivity.setMenuIconsVisible(true);
 

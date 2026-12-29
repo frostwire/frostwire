@@ -756,4 +756,6 @@
     <string name="daily_data_limit_reached_text">Oordragte het vandag se %1$d MB gebruik. Hulle is gepouseer tot middernag; verhoog of skakel die limiet in Instellings af om nou voort te gaan.</string>
     <string name="daily_data_limit_download_not_started">Daaglikse datalimiet bereik. Die aflaai het nie begin nie; probeer weer na middernag of verhoog die limiet in Instellings.</string>
     <string name="daily_data_limit_resume_after_midnight">Daaglikse datalimiet bereik. Hierdie oordrag gaan voort na middernag, of wanneer jy die limiet in Instellings verhoog.</string>
+    <string name="icebase_title">Stuur verslae aan Icebase</string>
+    <string name="icebase_summary">Verslae beskryf ineenstortings, vaslopers en hoekom Android die toepassing gestop het. Dit sluit ’n ewekansige nommer vir elke sessie, plekke in die kode en die weergawes van die toepassing en stelsel in. Geen name, lêers, soektogte of adresse word ingesluit nie.</string>
 </resources>

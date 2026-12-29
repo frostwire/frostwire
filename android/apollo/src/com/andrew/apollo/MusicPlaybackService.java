@@ -81,6 +81,7 @@ import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.core.DataStoreManager;
 import com.frostwire.android.util.ForegroundNotificationRecorder;
+import com.frostwire.android.util.IcebaseReports;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
@@ -620,7 +621,7 @@ public class MusicPlaybackService extends MediaSessionService {
             ForegroundNotificationRecorder.MUSIC_START, this, tempNotification);
         startForeground(Constants.JOB_ID_MUSIC_PLAYBACK_SERVICE, tempNotification);
       }
-      mForegroundNotificationStarted = true;
+      setForegroundNotificationStarted(true);
       LOG.info(
           "onStartCommand: Called startForeground() with "
               + (current != null ? "the media" : "a temporary")
@@ -689,7 +690,7 @@ public class MusicPlaybackService extends MediaSessionService {
           "MusicPlaybackService.onUpdateNotification: cached notification unavailable while app is backgrounded; falling back to Media3 background update");
       try {
         super.onUpdateNotification(session, false);
-        mForegroundNotificationStarted = false;
+        setForegroundNotificationStarted(false);
       } catch (Exception e) {
         LOG.error(
             "MusicPlaybackService.onUpdateNotification: Error updating notification without foreground",
@@ -706,19 +707,19 @@ public class MusicPlaybackService extends MediaSessionService {
     }
     try {
       super.onUpdateNotification(session, startInForeground);
-      mForegroundNotificationStarted = startInForeground;
+      setForegroundNotificationStarted(startInForeground);
     } catch (Exception e) {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
           && e instanceof android.app.ForegroundServiceStartNotAllowedException) {
         LOG.warn(
             "MusicPlaybackService.onUpdateNotification: Cannot start foreground from background on Android 12+");
         if (updateNotificationFromCache(session)) {
-          mForegroundNotificationStarted = isMedia3StartedInForeground();
+          setForegroundNotificationStarted(isMedia3StartedInForeground());
           return;
         }
         try {
           super.onUpdateNotification(session, false);
-          mForegroundNotificationStarted = false;
+          setForegroundNotificationStarted(false);
         } catch (Exception retryError) {
           LOG.error(
               "MusicPlaybackService.onUpdateNotification: Error updating notification after foreground start was denied",
@@ -728,6 +729,11 @@ public class MusicPlaybackService extends MediaSessionService {
         LOG.error("MusicPlaybackService.onUpdateNotification: Error updating notification", e);
       }
     }
+  }
+
+  private void setForegroundNotificationStarted(boolean started) {
+    mForegroundNotificationStarted = started;
+    IcebaseReports.working(this, started);
   }
 
   private boolean isNotificationPromotionAllowed() {
@@ -877,7 +883,7 @@ public class MusicPlaybackService extends MediaSessionService {
     LOG.info("onDestroy() destroying MusicPlaybackService");
     super.onDestroy();
     mDestroyed = true;
-    mForegroundNotificationStarted = false;
+    setForegroundNotificationStarted(false);
     if (mNotificationProvider != null) {
       mNotificationProvider.clear();
       mNotificationProvider = null;

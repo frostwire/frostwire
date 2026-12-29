@@ -34,4 +34,9 @@
         android:key="frostwire.prefs.gui.distraction_free_search"
         android:summary="@string/distraction_free_search_results_summary"
         android:title="@string/distraction_free_search_results" />
+    <SwitchPreference
+        android:key="frostwire.prefs.gui.icebase_enabled"
+        android:defaultValue="true"
+        android:summary="@string/icebase_summary"
+        android:title="@string/icebase_title" />
 </PreferenceScreen>

@@ -53,6 +53,45 @@ public class ConfigurationRepositoryMigrationTest {
   }
 
   @Test
+  public void icebaseOptOutSurvivesRapidChangesResetAndRestart() throws Exception {
+    String key = Constants.PREF_KEY_GUI_ICEBASE_ENABLED;
+    ConfigurationRepository.initialize(context);
+    assertTrue(ConfigurationRepository.getBoolean(key));
+    ConfigurationRepository.setBoolean(key, false);
+    ConfigurationRepository.setBoolean(key, true);
+    ConfigurationRepository.setBoolean(key, false);
+    ConfigurationRepository.resetToDefaults();
+    assertFalse(ConfigurationRepository.getBoolean(key));
+    awaitStored(key, "false");
+    forgetTheStart();
+    ConfigurationRepository.initialize(context);
+    assertFalse(ConfigurationRepository.getBoolean(key));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  public void unreadablePreferencesDoNotEnableIcebase() throws Exception {
+    String key = Constants.PREF_KEY_GUI_ICEBASE_ENABLED;
+    var store = DataStoreManager.dataStore(context, STORE);
+    DataStoreManager.putBoolean(store, key, false);
+    ((Map<String, Object>) field(DataStoreManager.class, "dataStores").get(null))
+        .put(
+            STORE,
+            Proxy.newProxyInstance(
+                DataStore.class.getClassLoader(),
+                new Class<?>[] {DataStore.class},
+                (proxy, method, args) -> {
+                  if (method.getName().equals("getData"))
+                    throw new IllegalStateException("read failed");
+                  return method.invoke(store, args);
+                }));
+    ConfigurationRepository.initialize(context);
+    assertFalse(ConfigurationRepository.getBoolean(key));
+    awaitStored(Constants.PREF_KEY_GUI_SHOW_NEW_TRANSFER_DIALOG, "true");
+    assertEquals("false", stored(key));
+  }
+
+  @Test
   public void anUpgradeImportsLegacyPreferencesAndRunsTheMigrations() {
     legacy
         .edit()

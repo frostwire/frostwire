@@ -8,6 +8,7 @@
 package com.frostwire.android.gui.fragments.preference;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mockStatic;
@@ -18,7 +19,9 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.content.Context;
 import androidx.preference.CheckBoxPreference;
+import androidx.preference.SwitchPreference;
 import androidx.test.core.app.ApplicationProvider;
+import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationRepository;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.fragments.FragmentTestHost;
@@ -43,6 +46,22 @@ public class OtherFragmentTest {
   @After
   public void tearDown() {
     repository.close();
+  }
+
+  @Test
+  public void icebaseSwitchDefaultsOnAndSavesOptOut() {
+    String key = Constants.PREF_KEY_GUI_ICEBASE_ENABLED;
+    repository.when(() -> ConfigurationRepository.getBoolean(key, true)).thenReturn(true);
+    OtherFragment fragment = new OtherFragment();
+    FragmentTestHost.launch(fragment);
+    SwitchPreference icebase = fragment.findPreference(key);
+    assertTrue(icebase.isChecked());
+    assertEquals(fragment.getString(R.string.icebase_title), icebase.getTitle());
+    assertEquals(fragment.getString(R.string.icebase_summary), icebase.getSummary());
+
+    icebase.performClick();
+    assertFalse(icebase.isChecked());
+    repository.verify(() -> ConfigurationRepository.setBoolean(key, false));
   }
 
   @Test

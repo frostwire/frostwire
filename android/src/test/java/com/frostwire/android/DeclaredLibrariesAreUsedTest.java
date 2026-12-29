@@ -52,6 +52,7 @@ public class DeclaredLibrariesAreUsedTest {
           Map.entry("androidx.media3:media3-exoplayer", "androidx.media3.exoplayer."),
           Map.entry("androidx.media3:media3-session", "androidx.media3.session."),
           Map.entry("androidx.media3:media3-common", "androidx.media3.common."),
+          Map.entry("com.frostwire:icebase-android", "com.frostwire.icebase."),
           Map.entry("com.frostwire:jlibtorrent-android", "com.frostwire.jlibtorrent."),
           Map.entry("net.i2p:i2p", "net.i2p."),
           Map.entry("io.netty:netty-codec-http", "io.netty.handler.codec.http."),

@@ -757,4 +757,6 @@
     <string name="daily_data_limit_reached_text">ההעברות ניצלו את %1$d ה-MB של היום. הן מושהות עד חצות; כדי להמשיך עכשיו יש להגדיל או לכבות את המגבלה בהגדרות.</string>
     <string name="daily_data_limit_download_not_started">הגעת למגבלת הנתונים היומית. ההורדה לא התחילה; אפשר לנסות שוב אחרי חצות או להגדיל את המגבלה בהגדרות.</string>
     <string name="daily_data_limit_resume_after_midnight">הגעת למגבלת הנתונים היומית. ההעברה הזו תמשיך אחרי חצות, או כשתגדילו את המגבלה בהגדרות.</string>
+    <string name="icebase_title">שליחת דוחות ל־Icebase</string>
+    <string name="icebase_summary">הדוחות מתארים קריסות, קפיאות והסיבות שבגללן Android עצרה את האפליקציה. הם כוללים מספר אקראי לכל הפעלה, מיקומים בקוד ואת גרסאות האפליקציה והמערכת. הם לא כוללים שמות, קבצים, חיפושים או כתובות.</string>
 </resources>

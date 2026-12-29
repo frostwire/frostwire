@@ -756,4 +756,6 @@
     <string name="daily_data_limit_reached_text">Prenosy dnes využili %1$d MB. Sú pozastavené do polnoci; ak chcete pokračovať hneď, zvýšte alebo vypnite limit v Nastaveniach.</string>
     <string name="daily_data_limit_download_not_started">Denný limit dát bol dosiahnutý. Sťahovanie sa nezačalo; skúste to znova po polnoci alebo zvýšte limit v Nastaveniach.</string>
     <string name="daily_data_limit_resume_after_midnight">Denný limit dát bol dosiahnutý. Tento prenos bude pokračovať po polnoci alebo keď zvýšite limit v Nastaveniach.</string>
+    <string name="icebase_title">Odosielať hlásenia do Icebase</string>
+    <string name="icebase_summary">Hlásenia opisujú pády a zamrznutia aplikácie aj dôvody, prečo ju Android zastavil. Obsahujú náhodné číslo pre každú reláciu, miesta v kóde a verzie aplikácie a systému. Neobsahujú mená, súbory, vyhľadávania ani adresy.</string>
 </resources>

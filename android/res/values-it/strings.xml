@@ -756,4 +756,6 @@
     <string name="daily_data_limit_reached_text">I trasferimenti hanno usato i %1$d MB di oggi. Sono in pausa fino a mezzanotte; aumenta o disattiva il limite nelle Impostazioni per continuare subito.</string>
     <string name="daily_data_limit_download_not_started">Limite di dati giornaliero raggiunto. Il download non è partito; riprova dopo mezzanotte o aumenta il limite nelle Impostazioni.</string>
     <string name="daily_data_limit_resume_after_midnight">Limite di dati giornaliero raggiunto. Questo trasferimento riprenderà dopo mezzanotte, o quando aumenterai il limite nelle Impostazioni.</string>
+    <string name="icebase_title">Invia segnalazioni a Icebase</string>
+    <string name="icebase_summary">Le segnalazioni riguardano arresti anomali, blocchi e motivi per cui Android ha interrotto l’app. Includono un numero casuale per ogni sessione, i punti del codice interessati e le versioni dell’app e del sistema. Non contengono nomi, file, ricerche o indirizzi.</string>
 </resources>

@@ -756,4 +756,6 @@
     <string name="daily_data_limit_reached_text">Aktarımlar bugünün %1$d MB\'ını kullandı. Gece yarısına kadar duraklatıldılar; şimdi devam etmek için Ayarlar\'dan sınırı yükseltin veya kapatın.</string>
     <string name="daily_data_limit_download_not_started">Günlük veri sınırına ulaşıldı. İndirme başlamadı; gece yarısından sonra yeniden deneyin veya Ayarlar\'dan sınırı yükseltin.</string>
     <string name="daily_data_limit_resume_after_midnight">Günlük veri sınırına ulaşıldı. Bu aktarım gece yarısından sonra ya da Ayarlar\'dan sınırı yükselttiğinizde devam eder.</string>
+    <string name="icebase_title">Icebase’e rapor gönder</string>
+    <string name="icebase_summary">Raporlar çökmeleri, donmaları ve Android’in uygulamayı neden durdurduğunu açıklar. Her oturum için rastgele bir sayı, koddaki konumlar ile uygulama ve sistem sürümlerini içerir. Ad, dosya, arama veya adres içermez.</string>
 </resources>

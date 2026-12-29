@@ -44,6 +44,7 @@ import com.frostwire.android.gui.activities.MainActivity;
 import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.search.AndroidRelayStack;
 import com.frostwire.android.util.ForegroundNotificationRecorder;
+import com.frostwire.android.util.IcebaseReports;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.util.Logger;
@@ -243,6 +244,7 @@ public class EngineForegroundService extends Service implements IEngineService {
       return START_NOT_STICKY;
     }
     foregroundReady = true;
+    IcebaseReports.working(this, true);
 
     if (intent != null && SHUTDOWN_ACTION.equals(intent.getAction())) {
       LOG.info("EngineForegroundService::onStartCommand() - Received SHUTDOWN_ACTION");
@@ -295,6 +297,7 @@ public class EngineForegroundService extends Service implements IEngineService {
             + startId);
     try {
       stopForeground(Service.STOP_FOREGROUND_REMOVE);
+      IcebaseReports.working(this, false);
     } catch (Throwable t) {
       LOG.error("EngineForegroundService::onTimeout() - could not leave the foreground", t);
     }
@@ -370,6 +373,7 @@ public class EngineForegroundService extends Service implements IEngineService {
   @Override
   public void onDestroy() {
     foregroundReady = false;
+    IcebaseReports.working(this, false);
     // The router lives in this process: without the foreground service the system may kill it
     AndroidI2pRouter.onServiceDestroyed(this);
     engineGeneration.retire();
@@ -626,6 +630,7 @@ public class EngineForegroundService extends Service implements IEngineService {
     }
     Engine.instance().shutdown();
     stopForeground(Service.STOP_FOREGROUND_REMOVE);
+    IcebaseReports.working(this, false);
     stopSelf();
   }
 

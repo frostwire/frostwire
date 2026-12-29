@@ -70,6 +70,7 @@ public class ConfigurationManagerTest {
 
   @Test
   public void defaultsAreSeeded() {
+    assertTrue(cm.getBoolean(Constants.PREF_KEY_GUI_ICEBASE_ENABLED));
     assertEquals(50, cm.getInt(Constants.PREF_KEY_GUI_SUPPORT_VPN_THRESHOLD, -1));
     assertEquals(4L, cm.getLong(Constants.PREF_KEY_TORRENT_MAX_DOWNLOADS, -1));
     assertEquals("BOTH", cm.getString(Constants.PREF_KEY_ICEBRIDGE_ROLE));
