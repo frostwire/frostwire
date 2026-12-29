@@ -22,6 +22,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import org.apache.commons.io.FilenameUtils;
 
 /**
@@ -36,7 +37,7 @@ class TagsParserFactory {
   private static final List<String> JAUDIOTAGGER_EXTENSIONS = Arrays.asList("wma", "wav");
 
   public TagsParser getInstance(File file) {
-    String ext = FilenameUtils.getExtension(file.getName());
+    String ext = FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT);
     if (isMP3(ext)) {
       return new MP3Parser(file);
     } else if (isM4A(ext)) {

@@ -21,6 +21,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - update:Guava 33.8.0, a library that the music player uses, which repairs a published vulnerability. FrostWire doesn't use the part that was affected
   - update:The app is smaller: it includes only the 9 parts of the Netty network library that IceBridge uses, not all of them
   - fix:Videos, pictures and documents on a memory card open from the app's library, instead of saying that the file can't be opened
+  - fix:Files whose name ends in capital letters, such as SONG.MP3 or CLIP.MP4, open as music and videos, and finished web downloads named so have their play button
   - fix:A song you download no longer keeps half a cover when the connection breaks, or the cover of a deleted song that had the same file name
   - fix:A download started just as the app opens can no longer be missing from the list
   - update:Settings no longer offers to clear a search cache that no search used. Its leftover files, up to 50 MB, are deleted

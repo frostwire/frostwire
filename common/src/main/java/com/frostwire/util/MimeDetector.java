@@ -19,6 +19,7 @@
 package com.frostwire.util;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -42,13 +43,13 @@ public final class MimeDetector {
   /**
    * Returns the MIME type for a file extension.
    *
-   * @param ext the extension without the dot, in the case used by the table (lowercase), for
-   *     example {@code mp3}
+   * @param ext the extension without the dot, in capital or small letters, for example {@code mp3};
+   *     may be null
    * @return the MIME type, or {@link #UNKNOWN} when the extension is not known
    */
   public static String getMimeType(String ext) {
     ensureMap();
-    return map.containsKey(ext) ? map.get(ext) : UNKNOWN;
+    return ext == null ? UNKNOWN : map.getOrDefault(ext.toLowerCase(Locale.ROOT), UNKNOWN);
   }
 
   private static void ensureMap() {

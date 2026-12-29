@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -78,6 +79,21 @@ class TagsReaderTest {
 
     assertNotNull(cover);
     assertEquals(16, cover.getWidth());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"id3v23.mp3", "song.flac", "song.ogg", "song.wma", "song.wav"})
+  void capitalLettersInTheExtensionChangeNothing(String name) throws IOException {
+    TagsData tags = parse(name.toUpperCase(Locale.ROOT), resource(name));
+
+    assertNotNull(tags);
+    assertEquals(parse(name, resource(name)).getTitle(), tags.getTitle());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"id3v23.mp3", "song.flac"})
+  void readsTheCoverOfAFileNamedInCapitals(String name) throws IOException {
+    assertNotNull(reader(name.toUpperCase(Locale.ROOT), resource(name)).getArtwork());
   }
 
   @ParameterizedTest

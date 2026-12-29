@@ -34,12 +34,13 @@ public final class StreamableUtils {
   }
 
   /**
-   * Determines if a filename has a streamable media extension.
+   * Determines if a filename has a streamable media extension, in capital or small letters.
    *
    * @param filename the filename to check
    * @return true if the file extension is a streamable media type
    */
   public static boolean isStreamable(String filename) {
-    return Arrays.asList(STREAMABLE_EXTENSIONS).contains(FilenameUtils.getExtension(filename));
+    String ext = FilenameUtils.getExtension(filename);
+    return Arrays.stream(STREAMABLE_EXTENSIONS).anyMatch(known -> known.equalsIgnoreCase(ext));
   }
 }

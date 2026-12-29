@@ -8,7 +8,6 @@
 package com.frostwire.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,12 +34,16 @@ final class MimeDetectorTest {
   }
 
   @Test
-  void unknownOrWrongCaseExtensionsFallBackToOctetStream() {
+  void unknownExtensionsFallBackToOctetStream() {
     assertEquals(MimeDetector.UNKNOWN, MimeDetector.getMimeType("definitely-not-an-extension"));
     assertEquals(MimeDetector.UNKNOWN, MimeDetector.getMimeType(""));
     assertEquals("application/octet-stream", MimeDetector.UNKNOWN);
-    // lookups are case-sensitive: callers must lower-case the extension
-    assertNotEquals(MimeDetector.UNKNOWN, MimeDetector.getMimeType("mp3"));
-    assertEquals(MimeDetector.UNKNOWN, MimeDetector.getMimeType("MP3"));
+    assertEquals(MimeDetector.UNKNOWN, MimeDetector.getMimeType(null));
+  }
+
+  @Test
+  void capitalLettersChangeNothing() {
+    assertEquals("audio/mpeg", MimeDetector.getMimeType("MP3"));
+    assertEquals("video/mp4", MimeDetector.getMimeType("Mp4"));
   }
 }
