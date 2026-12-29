@@ -1219,6 +1219,14 @@ test {
         fileTree('../android/src/test/java').matching { include '**/*.java' }.files*.path.sort()
                 .collect { it.substring(it.indexOf('android/src/test'.replace('/', File.separator))) }
     })
+    // SearchGuideTest: the guide for adding a search engine, and the Android files it names.
+    inputs.files('../common/src/main/java/com/frostwire/search/README.md',
+            '../android/res/xml/settings_search_engines.xml', '../android/res/values/strings.xml',
+            '../android/src/main/java/com/frostwire/android/core/Constants.java',
+            '../android/src/main/java/com/frostwire/android/core/ConfigurationRepository.kt',
+            '../android/src/main/java/com/frostwire/android/gui/AndroidSearchEngineAdapter.java',
+            '../android/src/test/java/com/frostwire/android/core/AndroidStringResourceParityTest.java')
+            .withPropertyName('searchGuideUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree('scripts'), fileTree('src/test/scripts'))
             .withPropertyName('scriptsUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
     // FuzzHarnessInputsTest compares the fuzz harnesses with their saved inputs.
