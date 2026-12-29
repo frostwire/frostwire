@@ -548,11 +548,6 @@ public class TransferManagerTest {
   }
 
   @Test
-  public void theAvailableBytesOfTheStorageMountAreReadFromTheConfiguredPath() {
-    assertTrue(TransferManager.getCurrentMountAvailableBytes() >= 0);
-  }
-
-  @Test
   public void aMissingTorrentHandleHasNoUiDownload() {
     assertNull(manager.ensureUiDownload(null));
   }
@@ -688,6 +683,18 @@ public class TransferManagerTest {
     verify(errored).remove(false);
     verify(seeding, never()).remove(false);
     verify(downloading, never()).remove(false);
+  }
+
+  @Test
+  public void clearingKeepsATorrentThatGoesOnOnceThereIsSpace() {
+    UIBittorrentDownload full = registeredUi("full");
+    when(full.getState()).thenReturn(TransferState.ERROR_DISK_FULL);
+    when(full.isStoppedByError()).thenReturn(true);
+    UIBittorrentDownload gone = registeredUi("gone");
+    when(gone.getState()).thenReturn(TransferState.ERROR);
+    manager.clearComplete();
+    verify(full, never()).remove(false);
+    verify(gone).remove(false);
   }
 
   @Test

@@ -49,6 +49,7 @@ import com.frostwire.android.gui.fragments.preference.TorrentPreferenceFragment;
 import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.tasks.AsyncDownloadSoundcloudFromUrl;
 import com.frostwire.android.gui.transfers.TransferManager;
+import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.util.TransferUpdateExecutor;
 import com.frostwire.android.gui.views.ClearableEditTextView;
 import com.frostwire.transfers.Transfer;
@@ -221,6 +222,26 @@ public class TransfersFragmentTest {
     fragment.onTime(true);
     FragmentTestHost.settleUntil(() -> list(fragment).getAdapter().getItemCount() == 5);
     assertEquals(5, list(fragment).getAdapter().getItemCount());
+  }
+
+  @Test
+  public void aTorrentWithoutSpaceStaysInTheDownloadingTab() throws Exception {
+    UIBittorrentDownload full = mock(UIBittorrentDownload.class);
+    when(full.getDisplayName()).thenReturn("full");
+    when(full.getState()).thenReturn(TransferState.ERROR_DISK_FULL);
+    when(full.getCreated()).thenReturn(new Date(1));
+    when(full.isStoppedByError()).thenReturn(true);
+    transfers.add(full);
+    transfers.add(transfer("failed web download", TransferState.ERROR_DISK_FULL, 2));
+    TestTransfersFragment fragment = launch();
+    FragmentTestHost.settleUntil(() -> list(fragment).getAdapter() != null);
+    FragmentTestHost.settleUntil(() -> list(fragment).getAdapter().getItemCount() == 2);
+
+    fragment.selectStatusTab(TransfersFragment.TransferStatus.DOWNLOADING);
+    fragment.onTime(true);
+
+    FragmentTestHost.settleUntil(() -> list(fragment).getAdapter().getItemCount() == 1);
+    assertEquals(1, list(fragment).getAdapter().getItemCount());
   }
 
   @Test

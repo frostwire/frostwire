@@ -84,9 +84,7 @@ public class UIBittorrentDownloadTest {
     local = torrent.local;
     album = torrent.album;
     manager = mock(TransferManager.class);
-    // plenty of space, whatever the Robolectric file system says
     managers = mockStatic(TransferManager.class);
-    managers.when(TransferManager::getCurrentMountAvailableBytes).thenReturn(Long.MAX_VALUE);
     // a finished transfer keeps seeding (the finished listener pauses it otherwise)
     ConfigurationManager config = mock(ConfigurationManager.class);
     when(config.getBoolean(Constants.PREF_KEY_TORRENT_SEED_FINISHED_TORRENTS)).thenReturn(true);
@@ -288,19 +286,6 @@ public class UIBittorrentDownloadTest {
 
     assertTrue(ui.isPaused());
     assertEquals(TransferState.PAUSED, ui.getState());
-  }
-
-  @Test
-  public void aFullDiskShowsTheDiskFullState() throws Exception {
-    BTDownload dl = add(null, false);
-    managers.when(TransferManager::getCurrentMountAvailableBytes).thenReturn(0L);
-    assertEquals(TransferState.ERROR_DISK_FULL, new UIBittorrentDownload(manager, dl).getState());
-    // when the free space can't be read the transfer is not blamed for it
-    managers
-        .when(TransferManager::getCurrentMountAvailableBytes)
-        .thenThrow(new IllegalStateException("no storage path"));
-    assertNotEquals(
-        TransferState.ERROR_DISK_FULL, new UIBittorrentDownload(manager, dl).getState());
   }
 
   @Test

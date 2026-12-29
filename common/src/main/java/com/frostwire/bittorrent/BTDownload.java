@@ -72,8 +72,15 @@ public final class BTDownload implements BittorrentDownload {
     AlertType.STATE_CHANGED.swig(),
     AlertType.SAVE_RESUME_DATA.swig(),
     AlertType.PIECE_FINISHED.swig(),
-    AlertType.STORAGE_MOVED.swig()
+    AlertType.STORAGE_MOVED.swig(),
+    AlertType.FILE_ERROR.swig()
   };
+
+  /**
+   * The system's codes for a full disk: ENOSPC, and Windows' ERROR_HANDLE_DISK_FULL and
+   * ERROR_DISK_FULL. Codes and not messages, which Windows translates.
+   */
+  private static final Set<Integer> DISK_FULL_CODES = Set.of(28, 39, 112);
 
   private static final String EXTRA_DATA_KEY = "extra_data";
   static final String WAS_PAUSED_EXTRA_KEY = "was_paused";
@@ -114,6 +121,10 @@ public final class BTDownload implements BittorrentDownload {
 
   private volatile TorrentStatus cachedStatus;
   private volatile boolean finishedPublic;
+
+  /** The system's code of the file error libtorrent reported since the last resume, or 0. */
+  private volatile int fileErrorCode;
+
   private volatile long lastStatusUpdateTime;
   private final AtomicBoolean statusRefreshScheduled = new AtomicBoolean(false);
   private final Object statusRefreshLock = new Object();
@@ -351,8 +362,9 @@ public final class BTDownload implements BittorrentDownload {
   /**
    * Maps libtorrent's status to the app's {@link TransferState}. A stopped engine gives {@code
    * STOPPED} and a paused engine or torrent gives {@code PAUSED}; a torrent whose handle is invalid
-   * gives {@code ERROR}; a completed torrent is reported as {@code SEEDING}. Uses the cached
-   * status.
+   * gives {@code ERROR}; a completed torrent is reported as {@code SEEDING}. An unfinished torrent
+   * that {@linkplain #isStoppedByError() an error stopped} gives {@code ERROR_DISK_FULL} when the
+   * disk is full, otherwise {@code ERROR}. Uses the cached status.
    */
   public TransferState getState() {
     if (!engine.isRunning()) {
@@ -374,14 +386,15 @@ public final class BTDownload implements BittorrentDownload {
     if (isPaused && engine.isWaitingForI2p(canonicalHash)) {
       return TransferState.WAITING_FOR_I2P;
     }
+    if (isStoppedByError(status)) {
+      return DISK_FULL_CODES.contains(fileErrorCode)
+          ? TransferState.ERROR_DISK_FULL
+          : TransferState.ERROR;
+    }
     if (isPaused) {
       return TransferState.PAUSED;
     }
-    final boolean done =
-        status.isFinished()
-            || Float.compare(status.progress(), 1f) >= 0
-            || (status.totalWanted() > 0 && status.totalWantedDone() >= status.totalWanted());
-    if (done) {
+    if (isDone(status)) {
       return TransferState.SEEDING;
     }
     final TorrentStatus.State state = status.state();
@@ -402,6 +415,47 @@ public final class BTDownload implements BittorrentDownload {
         return TransferState.UNKNOWN;
       default:
         return TransferState.UNKNOWN;
+    }
+  }
+
+  private static boolean isDone(TorrentStatus status) {
+    return status.isFinished()
+        || Float.compare(status.progress(), 1f) >= 0
+        || (status.totalWanted() > 0 && status.totalWantedDone() >= status.totalWanted());
+  }
+
+  /**
+   * Returns whether an error, such as a full disk, stopped the torrent before it was finished; the
+   * user did not pause it. After a failed write libtorrent sets no error: it only turns on upload
+   * mode, and tries again within about ten minutes. After other file errors, which can follow a
+   * failed write, it pauses the torrent for good. {@link #resume()} tries at once in both cases.
+   * Uses the cached status.
+   */
+  public boolean isStoppedByError() {
+    TorrentStatus status = getCachedStatus();
+    return status != null && isStoppedByError(status);
+  }
+
+  private boolean isStoppedByError(TorrentStatus status) {
+    if (isDone(status)) {
+      return false;
+    }
+    return isPaused(status)
+        ? !wasPaused() && status.errorCode().isError()
+        : fileErrorCode != 0 && status.flags().and_(TorrentFlags.UPLOAD_MODE).nonZero();
+  }
+
+  /**
+   * Keeps why a file failed; the torrent's status says whether that stopped it. A full disk stays
+   * the reason until {@link #resume()}: what fails after it, like reading the piece that was not
+   * written, is its consequence.
+   */
+  void noteFileError(int code) {
+    if (code != fileErrorCode) {
+      LOG.warn("BTDownload::file error " + code + " in torrent " + canonicalHash);
+    }
+    if (!DISK_FULL_CODES.contains(fileErrorCode)) {
+      fileErrorCode = code;
     }
   }
 
@@ -819,12 +873,16 @@ public final class BTDownload implements BittorrentDownload {
    * Resumes a paused torrent: sets the auto-managed flag, resumes it, records the {@link
    * #wasPaused()} extra as {@code false} and saves resume data in the background. When the torrent
    * is restricted to I2P and no usable I2P router is available it stays paused and waits for I2P
-   * instead ({@link #isWaitingForI2p()}): it runs by itself once I2P is usable.
+   * instead ({@link #isWaitingForI2p()}): it runs by itself once I2P is usable. A torrent that
+   * {@linkplain #isStoppedByError() an error stopped} tries again.
    */
   public void resume() {
     if (!th.isValid()) {
       return;
     }
+    // After a failed write libtorrent only uploads; a resume alone does not end that.
+    fileErrorCode = 0;
+    th.unsetFlags(TorrentFlags.UPLOAD_MODE);
     if (engine.isNetworkBlocked(th)) {
       // I2P only without a usable I2P: the resume must not open the clearnet door, it waits.
       extra.put(WAS_PAUSED_EXTRA_KEY, Boolean.FALSE.toString());
@@ -1572,6 +1630,9 @@ public final class BTDownload implements BittorrentDownload {
           break;
         case STORAGE_MOVED:
           doResumeData(true);
+          break;
+        case FILE_ERROR:
+          noteFileError(((FileErrorAlert) alert).error().value());
           break;
       }
     }

@@ -329,7 +329,7 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
     final boolean pausedButUnfinished =
         !initializer.isCompleted()
             && (state == TransferState.PAUSED || state == TransferState.WAITING_FOR_I2P);
-    return downloading || pausedButUnfinished;
+    return downloading || pausedButUnfinished || initializer.isStoppedByError();
   }
 
   /** Returns true when the transfer has completed and is not seeding. */

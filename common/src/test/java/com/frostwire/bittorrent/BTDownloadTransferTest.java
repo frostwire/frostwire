@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.frostwire.bittorrent.LocalEngine.Events;
 import com.frostwire.jlibtorrent.SessionManager;
@@ -126,6 +127,32 @@ class BTDownloadTransferTest {
     String hash = ti.infoHashV1().toHex();
     await(() -> saveDir.equals(local.engine.readSavePath(hash)), "the resume data has the folder");
     assertEquals(new File(local.ctx.torrentsDir, "song.torrent"), dl.getTorrentFile());
+  }
+
+  @Test
+  void aTransferWhoseFilesCouldNotBeWrittenGoesOnWhenResumed() throws Exception {
+    TorrentInfo ti = album(dir.resolve("seed"), "locked", null);
+    seeder = LocalEngine.seed(ti, dir.resolve("seed").toFile());
+    Path folder = Files.createDirectories(dir.resolve("save/locked"));
+    assumeTrue(folder.toFile().setWritable(false) && !Files.isWritable(folder));
+    try {
+      local.engine.download(ti, dir.resolve("save").toFile(), null, peers(seeder), true);
+      BTDownload dl = Events.next(local.events.added, "locked");
+
+      // The write fails, and then reading the file that isn't there, which pauses the torrent.
+      await(
+          () -> LocalEngine.isPaused(dl) && dl.getState() == TransferState.ERROR,
+          "the file error shows");
+      assertTrue(dl.isStoppedByError());
+
+      assertTrue(folder.toFile().setWritable(true));
+      dl.resume();
+
+      await(() -> dl.getState() == TransferState.SEEDING, "it finished once it could be written");
+      assertFalse(dl.isStoppedByError());
+    } finally {
+      folder.toFile().setWritable(true);
+    }
   }
 
   /**

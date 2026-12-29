@@ -21,7 +21,6 @@ package com.frostwire.android.gui.transfers;
 import static com.frostwire.android.util.SystemUtils.postToHandler;
 
 import android.net.Uri;
-import android.os.StatFs;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.ConfigurationRepository;
@@ -406,7 +405,8 @@ public final class TransferManager {
 
   /**
    * Removes finished transfers: completed HTTP downloads, and torrents that are complete and paused
-   * or in an error state. Data on disk is kept.
+   * or in an error state, except those that an error stopped and that can go on. Data on disk is
+   * kept.
    */
   public void clearComplete() {
     List<Transfer> transfers = getTransfers();
@@ -420,8 +420,7 @@ public final class TransferManager {
       } else if (transfer instanceof BittorrentDownload) {
         BittorrentDownload bd = (BittorrentDownload) transfer;
         boolean isFinished = bd.isComplete() && bd.isPaused();
-        boolean isErrored = TransferState.isErrored(bd.getState());
-        if (isFinished || isErrored) {
+        if (isFinished || UIBittorrentDownload.isOver(bd)) {
           bd.remove(false);
         }
       }
@@ -1138,11 +1137,6 @@ public final class TransferManager {
       bittorrentDownloadsMap.remove(infoHashString);
       bittorrentDownloadsMap.put(infoHashString, uiBtDownload);
     }
-  }
-
-  static long getCurrentMountAvailableBytes() {
-    StatFs stat = new StatFs(ConfigurationManager.instance().getStoragePath());
-    return (stat.getBlockSizeLong() * stat.getAvailableBlocksLong());
   }
 
   private void registerPreferencesChangeListener() {

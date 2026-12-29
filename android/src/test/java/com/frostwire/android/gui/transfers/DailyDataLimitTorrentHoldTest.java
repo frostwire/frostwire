@@ -65,7 +65,6 @@ public class DailyDataLimitTorrentHoldTest {
     torrent = new LoopbackTorrent(tmp.newFolder("root").toPath());
     manager = mock(TransferManager.class);
     managers = mockStatic(TransferManager.class);
-    managers.when(TransferManager::getCurrentMountAvailableBytes).thenReturn(Long.MAX_VALUE);
     configStatic = mockStatic(ConfigurationManager.class);
     configStatic.when(ConfigurationManager::instance).thenReturn(mock(ConfigurationManager.class));
     NetworkManager network = mock(NetworkManager.class);

@@ -16,6 +16,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -28,6 +29,7 @@ import com.frostwire.android.libtorrent.TestEngine;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTDownload;
 import com.frostwire.transfers.TransferItem;
+import com.frostwire.transfers.TransferState;
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -69,7 +71,6 @@ public class UIBittorrentDownloadFailuresTest {
               return null;
             });
     managers = mockStatic(TransferManager.class);
-    managers.when(TransferManager::getCurrentMountAvailableBytes).thenReturn(Long.MAX_VALUE);
     torrent = new LoopbackTorrent(tmp.newFolder("root").toPath());
     manager = mock(TransferManager.class);
   }
@@ -118,6 +119,25 @@ public class UIBittorrentDownloadFailuresTest {
     assertEquals("torrent", ui.getPredominantFileExtension());
     assertEquals(-1, ui.getCachedFileCount());
     assertNull(ui.getCachedTorrentComment());
+  }
+
+  @Test
+  public void aFullDiskShowsWhileTheEngineSaysSo() throws Exception {
+    BTDownload dl = realDownload();
+    UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
+    assertFalse(ui.isStoppedByError());
+
+    doReturn(TransferState.ERROR_DISK_FULL).when(dl).getState();
+    doReturn(true).when(dl).isStoppedByError();
+    ui.updateCachedState();
+    assertEquals(TransferState.ERROR_DISK_FULL, ui.getState());
+    assertTrue(ui.isStoppedByError());
+
+    doReturn(TransferState.DOWNLOADING).when(dl).getState();
+    doReturn(false).when(dl).isStoppedByError();
+    ui.updateCachedState();
+    assertEquals(TransferState.DOWNLOADING, ui.getState());
+    assertFalse(ui.isStoppedByError());
   }
 
   @Test

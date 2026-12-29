@@ -1181,7 +1181,8 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
         || state == TransferState.FINISHING
         || state == TransferState.PAUSING
         || state == TransferState.PAUSED
-        || state == TransferState.WAITING_FOR_I2P;
+        || state == TransferState.WAITING_FOR_I2P
+        || (transfer instanceof UIBittorrentDownload ui && ui.isStoppedByError());
   }
 
   private boolean isSeeding(Transfer transfer) {
@@ -1274,7 +1275,7 @@ public class TransfersFragment extends AbstractFragment implements TimerObserver
       if (t == null) {
         continue;
       }
-      if (TransferState.isErrored(t.getState())) {
+      if (UIBittorrentDownload.isOver(t)) {
         return true;
       }
     }

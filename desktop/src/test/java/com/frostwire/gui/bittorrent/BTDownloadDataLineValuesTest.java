@@ -200,6 +200,12 @@ class BTDownloadDataLineValuesTest {
     assertTrue(line.isDownloading(), "paused before it finished still counts as a download");
     m.put("isCompleted", true);
     assertFalse(line.isDownloading());
+
+    m.put("isCompleted", false);
+    m.put("getState", TransferState.ERROR_DISK_FULL);
+    assertFalse(line.isDownloading(), "a web download that failed is over");
+    m.put("isStoppedByError", true);
+    assertTrue(line.isDownloading(), "a torrent goes on once there is space");
   }
 
   @Test

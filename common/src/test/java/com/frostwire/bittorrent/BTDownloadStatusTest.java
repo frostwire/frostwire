@@ -106,6 +106,51 @@ class BTDownloadStatusTest {
   }
 
   @Test
+  void aTorrentThatCannotBeWrittenShowsWhyUntilLibtorrentWritesAgain() throws Exception {
+    FakeTorrentHandle handle = handle("full", s -> s.setFlags(TorrentFlags.UPLOAD_MODE));
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    assertEquals(TransferState.DOWNLOADING, dl.getState(), "no error was reported");
+    assertFalse(dl.isStoppedByError());
+
+    for (int diskFull : new int[] {28, 39, 112}) {
+      dl.noteFileError(diskFull);
+      assertEquals(TransferState.ERROR_DISK_FULL, dl.getState());
+      assertTrue(dl.isStoppedByError());
+    }
+    dl.noteFileError(2); // the piece that was not written can't be read either
+    assertEquals(TransferState.ERROR_DISK_FULL, dl.getState());
+
+    dl.resume();
+    dl.refreshStatusCache();
+    dl.noteFileError(13); // not allowed to write there
+    assertEquals(TransferState.ERROR, dl.getState());
+    assertTrue(dl.isStoppedByError());
+
+    handle.status = new FakeStatus();
+    dl.refreshStatusCache();
+    assertEquals(TransferState.DOWNLOADING, dl.getState());
+    assertFalse(dl.isStoppedByError());
+  }
+
+  @Test
+  void aPausedOrFinishedTorrentIsNotBlamedForAFullDisk() throws Exception {
+    BTDownload paused =
+        download(s -> s.setFlags(TorrentFlags.UPLOAD_MODE.or_(TorrentFlags.PAUSED)));
+    BTDownload finished =
+        download(
+            s -> {
+              s.setFlags(TorrentFlags.UPLOAD_MODE);
+              s.setIs_finished(true);
+            });
+    paused.noteFileError(28);
+    finished.noteFileError(28);
+
+    assertEquals(TransferState.PAUSED, paused.getState());
+    assertEquals(TransferState.SEEDING, finished.getState());
+    assertFalse(finished.isStoppedByError());
+  }
+
+  @Test
   void whileTheEngineIsPausedEveryTransferShowsAsPaused() throws Exception {
     BTDownload dl = download(s -> s.setState(state_t.downloading));
     local.engine.pause();
@@ -402,6 +447,7 @@ class BTDownloadStatusTest {
     BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
     int requests = handle.resumeDataRequests.get();
     int autoManaged = TorrentFlags.AUTO_MANAGED.to_int();
+    int uploadMode = TorrentFlags.UPLOAD_MODE.to_int();
 
     dl.pause();
 
@@ -413,7 +459,9 @@ class BTDownloadStatusTest {
 
     assertFalse(dl.wasPaused());
     assertEquals(
-        List.of("unset " + autoManaged, "pause", "set " + autoManaged, "resume"), handle.calls());
+        List.of(
+            "unset " + autoManaged, "pause", "unset " + uploadMode, "set " + autoManaged, "resume"),
+        handle.calls());
     await(() -> handle.resumeDataRequests.get() > requests + 1, "the resume asked for it too");
   }
 

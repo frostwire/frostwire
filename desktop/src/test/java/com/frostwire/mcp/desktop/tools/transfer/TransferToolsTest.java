@@ -110,7 +110,10 @@ class TransferToolsTest {
     JsonObject resumed = new TransferResumeTool().execute(id(ubuntu));
     assertEquals(ubuntu.id(), resumed.get("downloadId").getAsString());
     assertEquals("STOPPED", resumed.get("state").getAsString(), "the engine isn't running");
-    assertEquals(List.of("set_flags", "resume"), ubuntu.handle().calls);
+    assertEquals(
+        List.of("unset_flags", "set_flags", "resume"),
+        ubuntu.handle().calls,
+        "a file error is forgotten first");
   }
 
   @Test

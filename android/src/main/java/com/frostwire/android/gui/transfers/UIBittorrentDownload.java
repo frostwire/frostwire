@@ -30,6 +30,7 @@ import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.bittorrent.TransferItemState;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.transfers.BittorrentDownload;
+import com.frostwire.transfers.Transfer;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.transfers.TransferStateListener;
@@ -75,8 +76,6 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   private long size;
   private volatile List<TransferItem> items;
 
-  private boolean noSpaceAvailableInCurrentMount;
-
   // Cached values to avoid blocking JNI calls on UI thread (ANR fix)
   // These are updated asynchronously via updateCachedState()
   private volatile TransferState cachedState;
@@ -90,6 +89,7 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   private volatile long cachedEta;
   private volatile boolean cachedSeeding;
   private volatile boolean cachedPaused;
+  private volatile boolean cachedStoppedByError;
   private volatile boolean removedFromSharing;
   private volatile boolean sharingPaused;
   private volatile boolean policyPaused;
@@ -116,8 +116,8 @@ public final class UIBittorrentDownload implements BittorrentDownload {
   /**
    * Wraps a torrent download. Installs a {@code UIBTDownloadListener} if the download has no
    * listener, applies the network policy (paused when VPN-only has no VPN or mobile data savings is
-   * on, otherwise resumed unless it was paused before), checks whether the current mount has room
-   * for the torrent, and fills the cache. Calls into libtorrent, so create it off the main thread.
+   * on, otherwise resumed unless it was paused before) and fills the cache. Calls into libtorrent,
+   * so create it off the main thread.
    *
    * @param manager the transfer manager that owns this download
    * @param dl the underlying torrent download
@@ -152,11 +152,6 @@ public final class UIBittorrentDownload implements BittorrentDownload {
       }
     }
 
-    try {
-      noSpaceAvailableInCurrentMount = TransferManager.getCurrentMountAvailableBytes() < size;
-    } catch (Throwable ignored) {
-    }
-
     // Initialize cached state (may block briefly, but only during construction)
     updateCachedState();
     if (networkPolicyBlocksTorrent || dataLimitPaused) {
@@ -174,7 +169,12 @@ public final class UIBittorrentDownload implements BittorrentDownload {
       TransferState oldState = cachedState;
       int oldProgress = cachedProgress;
       boolean explicitlyPaused = dl.wasPaused();
+      boolean stoppedByError = dl.isStoppedByError();
+      // True before the state is an error and until it no longer is: "clear finished" removes a
+      // failed torrent that can't go on.
+      cachedStoppedByError |= stoppedByError;
       cachedState = explicitlyPaused ? TransferState.PAUSED : dl.getState();
+      cachedStoppedByError = stoppedByError;
       cachedProgress = dl.getProgress();
       cachedConnectedSeeds = dl.getConnectedSeeds();
       cachedTotalSeeds = dl.getTotalSeeds();
@@ -682,6 +682,20 @@ public final class UIBittorrentDownload implements BittorrentDownload {
     return sharingPaused;
   }
 
+  /** Returns true for a failed transfer that can't go on from where it stopped. */
+  public static boolean isOver(Transfer transfer) {
+    return TransferState.isErrored(transfer.getState())
+        && !(transfer instanceof UIBittorrentDownload ui && ui.isStoppedByError());
+  }
+
+  /**
+   * Returns true if an error, such as full storage, stopped the torrent before it was finished. It
+   * can go on from there. Reads the cache only.
+   */
+  public boolean isStoppedByError() {
+    return cachedStoppedByError;
+  }
+
   @Override
   public String getDisplayName() {
     return displayName;
@@ -689,9 +703,6 @@ public final class UIBittorrentDownload implements BittorrentDownload {
 
   @Override
   public TransferState getState() {
-    if (noSpaceAvailableInCurrentMount) {
-      return TransferState.ERROR_DISK_FULL;
-    }
     // Return cached state to avoid blocking JNI call on UI thread (ANR fix)
     // NEVER fall back to dl.getState() - it calls blocking th.status()
     // Cached value is updated asynchronously via updateCachedState()

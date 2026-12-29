@@ -70,7 +70,6 @@ public final class RealTransfer implements AutoCloseable {
   public static RealTransfer start(
       Path root, boolean[] selection, boolean withSeeder, boolean partialPeer) throws Exception {
     MockedStatic<TransferManager> managers = mockStatic(TransferManager.class);
-    managers.when(TransferManager::getCurrentMountAvailableBytes).thenReturn(Long.MAX_VALUE);
     ConfigurationManager config = mock(ConfigurationManager.class);
     when(config.getBoolean(Constants.PREF_KEY_TORRENT_SEED_FINISHED_TORRENTS)).thenReturn(true);
     MockedStatic<ConfigurationManager> configStatic = mockStatic(ConfigurationManager.class);

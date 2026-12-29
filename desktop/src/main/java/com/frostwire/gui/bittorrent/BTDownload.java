@@ -76,6 +76,14 @@ public interface BTDownload {
   TransferState getState();
 
   /**
+   * Returns whether an error, such as a full disk, stopped a torrent that can go on from there.
+   * Other downloads that fail are over.
+   */
+  default boolean isStoppedByError() {
+    return false;
+  }
+
+  /**
    * Removes the transfer from the session, deleting the .torrent and the downloaded data according
    * to the last {@link #setDeleteTorrentWhenRemove(boolean)} and {@link
    * #setDeleteDataWhenRemove(boolean)} values.

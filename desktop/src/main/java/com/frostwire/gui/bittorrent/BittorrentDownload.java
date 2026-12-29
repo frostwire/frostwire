@@ -180,6 +180,11 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
   }
 
   @Override
+  public boolean isStoppedByError() {
+    return dl.isStoppedByError();
+  }
+
+  @Override
   public void remove() {
     dl.remove(deleteTorrentWhenRemove, deleteDataWhenRemove);
   }

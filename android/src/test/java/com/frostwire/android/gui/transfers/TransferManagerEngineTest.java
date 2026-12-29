@@ -112,9 +112,7 @@ public class TransferManagerEngineTest {
     engines = mockStatic(BTEngine.class);
     engines.when(BTEngine::getInstance).thenReturn(local.engine);
 
-    // plenty of space, whatever the Robolectric file system says
     managers = mockStatic(TransferManager.class, CALLS_REAL_METHODS);
-    managers.when(TransferManager::getCurrentMountAvailableBytes).thenReturn(Long.MAX_VALUE);
     manager = TransferManager.instance();
     manager.onShutdown(false);
     manager.resetStartedTransfers();
