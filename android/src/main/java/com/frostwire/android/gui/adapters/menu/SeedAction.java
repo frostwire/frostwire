@@ -235,14 +235,19 @@ public class SeedAction extends MenuAction implements AbstractDialog.OnDialogCli
 
   private void seedFileDescriptor(FWFileDescriptor fd) {
     if (fd.filePath.endsWith(".torrent")) {
-      try {
-        BTEngine.getInstance().download(new File(fd.filePath), null, new boolean[] {true});
-      } catch (Throwable e) {
-        // TODO: better user notification
-        LOG.error("Error starting download from file descriptor", e);
-        // sometimes a file descriptor could be visible in the UI but does not exist
-        // due to the android providers getting out of sync.
-      }
+      File torrent = new File(fd.filePath);
+      SystemUtils.postToHandler(
+          SystemUtils.HandlerThreadName.DOWNLOADER,
+          () -> {
+            if (seedingHeldBack()) {
+              return;
+            }
+            try {
+              BTEngine.getInstance().download(torrent, null, new boolean[] {true});
+            } catch (Throwable e) {
+              LOG.error("Error starting download from file descriptor", e);
+            }
+          });
     } else {
       final Transfer toClear = transferToClear;
       SystemUtils.postToHandler(
@@ -254,14 +259,17 @@ public class SeedAction extends MenuAction implements AbstractDialog.OnDialogCli
   }
 
   private static void seedBTDownload(BittorrentDownload download) {
-    // Policy can change while waiting behind other torrent operations.
-    TransferManager manager = TransferManager.instance();
-    if (ConfigurationManager.instance().isSeedFinishedTorrents()
-        && !seedingOnlyOnWifiButNoWifi()
-        && !manager.isMobileAndDataSavingsOn()
-        && !manager.isBittorrentOnVpnOnlyAndNoVpn()) {
+    if (ConfigurationManager.instance().isSeedFinishedTorrents() && !seedingHeldBack()) {
       download.resume();
     }
+  }
+
+  /** Asked again right before seeding: it can change while other torrent operations are ahead. */
+  private static boolean seedingHeldBack() {
+    TransferManager manager = TransferManager.instance();
+    return seedingOnlyOnWifiButNoWifi()
+        || manager.isMobileAndDataSavingsOn()
+        || manager.isBittorrentOnVpnOnlyAndNoVpn();
   }
 
   private void onSeedingEnabled() {

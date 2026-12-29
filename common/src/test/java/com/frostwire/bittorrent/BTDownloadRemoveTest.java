@@ -13,6 +13,7 @@ import static com.frostwire.bittorrent.LocalEngine.torrent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -51,6 +52,47 @@ class BTDownloadRemoveTest {
   @AfterEach
   void stopEngine() {
     local.close();
+  }
+
+  private BTDownload addAlbum(int seed) throws Exception {
+    TorrentInfo ti = torrent(content(dir.resolve(seed + "/album"), 40_000, seed), null);
+    local.engine.download(ti, dir.resolve("save" + seed).toFile(), null, null, true);
+    return Events.next(local.events.added, "album");
+  }
+
+  @Test
+  void removingTheSecondTorrentLeavesTheFirst() throws Exception {
+    BTDownload first = addAlbum(1);
+    File original = first.getTorrentFile();
+    BTDownload second = addAlbum(2);
+    File copy = second.getTorrentFile();
+    second.remove(true, false);
+    assertTrue(original.isFile());
+    assertFalse(copy.exists());
+    assertEquals(first.getV1InfoHash(), new TorrentInfo(original).infoHashV1().toHex());
+  }
+
+  @Test
+  void aTorrentSavedBeforeTheTorrentsFolderChangedIsStillItsOwn() throws Exception {
+    BTDownload dl = addAlbum(1);
+    File original = dl.getTorrentFile();
+    local.ctx.torrentsDir = Files.createDirectory(dir.resolve("new-folder")).toFile();
+    assertEquals(original, dl.getTorrentFile());
+    dl.remove(true, false);
+    assertFalse(original.exists());
+  }
+
+  @Test
+  void anOldPathNowHoldingAnotherTorrentIsNeitherReturnedNorDeleted() throws Exception {
+    BTDownload first = addAlbum(1);
+    File original = first.getTorrentFile();
+    TorrentInfo other = torrent(content(dir.resolve("other/album"), 40_000, 2), null);
+    Files.write(original.toPath(), other.bencode());
+    File stale = first.getTorrentFile();
+    first.remove(true, false);
+    assertTrue(original.isFile());
+    assertNull(stale);
+    assertEquals(other.infoHashV1(), new TorrentInfo(original).infoHashV1());
   }
 
   @Test

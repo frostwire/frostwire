@@ -16,9 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.frostwire.bittorrent.LocalEngine.Events;
+import com.frostwire.jlibtorrent.Entry;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.TorrentBuilder;
 import com.frostwire.jlibtorrent.TorrentHandle;
@@ -27,12 +30,18 @@ import com.frostwire.jlibtorrent.swig.torrent_flags_t;
 import com.frostwire.search.torrent.TorrentCrawledSearchResult;
 import com.frostwire.transfers.TransferItem;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import org.junit.jupiter.api.AfterEach;
@@ -64,7 +73,195 @@ class BTEngineDownloadTest {
   }
 
   @Test
-  void aTorrentFileIsAddedWithASessionCopyThatRemembersWhereItCameFrom() throws Exception {
+  void sameNameKeepsBothTorrentsAndReusesTheNumberedCopy() throws Exception {
+    TorrentInfo first = torrent(content(dir.resolve("a/album"), 40_000, 1), null);
+    TorrentInfo second =
+        torrent(content(dir.resolve("b/album"), 40_000, 2), TorrentBuilder.V2_ONLY);
+    local.engine.download(first, dir.resolve("one").toFile(), null, null, true);
+    BTDownload one = Events.next(local.events.added, "album");
+    local.engine.download(second, dir.resolve("two").toFile(), null, null, true);
+    BTDownload two = Events.next(local.events.added, "album");
+    assertEquals(new File(local.ctx.torrentsDir, "album.torrent"), one.getTorrentFile());
+    assertEquals(new File(local.ctx.torrentsDir, "album (1).torrent"), two.getTorrentFile());
+    assertEquals(
+        local.engine.canonicalInfoHash(first),
+        local.engine.canonicalInfoHash(new TorrentInfo(one.getTorrentFile())));
+    assertEquals(
+        local.engine.canonicalInfoHash(second),
+        local.engine.canonicalInfoHash(new TorrentInfo(two.getTorrentFile())));
+    local.engine.download(second, dir.resolve("two").toFile(), null, null, true);
+    assertEquals(2, local.ctx.torrentsDir.list().length);
+  }
+
+  /** The same torrent can come back with other trackers: the file must have the new ones. */
+  @Test
+  void aNewerCopyOfTheSameTorrentReplacesItsOwnFile() throws Exception {
+    TorrentInfo ti = album("album");
+    File folder = local.ctx.torrentsDir;
+    File saved = SavedTorrent.save(folder, "album.torrent", ti.bencode()).file();
+    Map<String, Entry> newer = new HashMap<>(Entry.bdecode(ti.bencode()).dictionary());
+    newer.put("announce", new Entry("http://127.0.0.1:1/announce"));
+    byte[] bytes = Entry.fromMap(newer).bencode();
+
+    assertEquals(saved, SavedTorrent.save(folder, "album.torrent", bytes).file());
+    assertArrayEquals(bytes, Files.readAllBytes(saved.toPath()));
+  }
+
+  @Test
+  void addingATorrentAgainKeepsThePathOfItsSavedFile() throws Exception {
+    TorrentInfo ti = album("album");
+    local.engine.download(ti, null, null, null, true);
+    BTDownload dl = Events.next(local.events.added, "album");
+    File saved = dl.getTorrentFile();
+    local.engine.download(torrentFile(ti, dir.resolve("in/album.torrent")), null, null);
+    assertEquals(saved, dl.getTorrentFile());
+    local.engine.download(ti, null, null, null, false);
+    assertEquals(saved, dl.getTorrentFile());
+  }
+
+  @Test
+  void aTorrentSavedAgainStaysInItsNumberedFileWhenTheFirstNameIsFree() throws Exception {
+    TorrentInfo first = torrent(content(dir.resolve("a/album"), 40_000, 1), null);
+    TorrentInfo second = torrent(content(dir.resolve("b/album"), 40_000, 2), null);
+    local.engine.download(first, dir.resolve("one").toFile(), null, null, true);
+    BTDownload one = Events.next(local.events.added, "album");
+    local.engine.download(second, dir.resolve("two").toFile(), null, null, true);
+    BTDownload two = Events.next(local.events.added, "album");
+    File numbered = two.getTorrentFile();
+    one.remove(true, false);
+
+    local.engine.download(second, dir.resolve("two").toFile(), null, null, true);
+
+    assertEquals(numbered, two.getTorrentFile());
+    assertArrayEquals(new String[] {numbered.getName()}, local.ctx.torrentsDir.list());
+  }
+
+  /** Removing the transfer deletes the recorded file: it must not become the person's own copy. */
+  @Test
+  void openingABackupInTheTorrentsFolderDoesNotMakeItTheSavedFile() throws Exception {
+    TorrentInfo ti = album("album");
+    local.engine.download(ti, null, null, null, true);
+    BTDownload dl = Events.next(local.events.added, "album");
+    File saved = dl.getTorrentFile();
+    File backup = torrentFile(ti, local.ctx.torrentsDir.toPath().resolve("backup.torrent"));
+
+    local.engine.download(backup, null, null);
+
+    assertEquals(saved, dl.getTorrentFile());
+  }
+
+  /** The platform writes over the file itself: on a full disk that would cost the old one. */
+  @Test
+  void aFileThatCannotBeReplacedSafelyIsLeftAsItWas() throws Exception {
+    File folder = local.ctx.torrentsDir;
+    File file = Files.write(folder.toPath().resolve("a.torrent"), new byte[] {1}).toFile();
+    assumeTrue(
+        file.setWritable(false) && folder.setWritable(false) && !Files.isWritable(folder.toPath()));
+    try {
+      assertThrows(
+          IOException.class,
+          () ->
+              SavedTorrent.write(
+                  file,
+                  new byte[] {2},
+                  (f, data) -> {
+                    throw new AssertionError("the platform must not write over it");
+                  }));
+    } finally {
+      folder.setWritable(true);
+    }
+    assertArrayEquals(new byte[] {1}, Files.readAllBytes(file.toPath()));
+  }
+
+  /** On Android only the platform can write to a memory card. */
+  @Test
+  void aFolderThatOnlyThePlatformCanWriteToIsWrittenByIt() throws Exception {
+    File folder = local.ctx.torrentsDir;
+    assumeTrue(folder.setWritable(false) && !Files.isWritable(folder.toPath()));
+    File file = new File(folder, "a.torrent");
+    AtomicReference<File> written = new AtomicReference<>();
+    try {
+      SavedTorrent.write(
+          file,
+          new byte[] {1},
+          (f, data) -> {
+            written.set(f);
+            return true;
+          });
+      assertEquals(file, written.get());
+      assertThrows(
+          IOException.class, () -> SavedTorrent.write(file, new byte[] {1}, (f, data) -> false));
+    } finally {
+      folder.setWritable(true);
+    }
+  }
+
+  @Test
+  void aFolderAndAnUnreadableTorrentKeepTheirNames() throws Exception {
+    Path folder = local.ctx.torrentsDir.toPath();
+    Files.createDirectory(folder.resolve("album.torrent"));
+    Path corrupt = Files.write(folder.resolve("album (1).torrent"), new byte[] {1, 2});
+    TorrentInfo ti = album("album", TorrentBuilder.V1_ONLY);
+    local.engine.download(ti, null, null, null, true);
+    BTDownload dl = Events.next(local.events.added, "album");
+    assertEquals(folder.resolve("album (2).torrent").toFile(), dl.getTorrentFile());
+    assertArrayEquals(new byte[] {1, 2}, Files.readAllBytes(corrupt));
+    assertTrue(Files.isDirectory(folder.resolve("album.torrent")));
+  }
+
+  @Test
+  void concurrentSavesOfLongNamesKeepOneCopyPerHash() throws Exception {
+    String name = "音".repeat(200) + ".torrent";
+    byte[] first = album("one").bencode();
+    byte[] second = album("two").bencode();
+    File folder = local.ctx.torrentsDir;
+    ExecutorService workers = Executors.newFixedThreadPool(3);
+    try {
+      var one = workers.submit(() -> SavedTorrent.save(folder, name, first));
+      var two = workers.submit(() -> SavedTorrent.save(folder, name, second));
+      var again = workers.submit(() -> SavedTorrent.save(folder, name, first));
+      assertEquals(one.get().file(), again.get().file());
+      assertEquals("one", new TorrentInfo(one.get().file()).name());
+      assertEquals("two", new TorrentInfo(two.get().file()).name());
+      assertEquals(2, folder.list().length);
+    } finally {
+      workers.shutdownNow();
+    }
+  }
+
+  @Test
+  void failedSaveLeavesTheSessionCopyWithoutAPath() throws Exception {
+    TorrentInfo ti = album("blocked");
+    local.ctx.torrentsDir = Files.createFile(dir.resolve("not-a-directory")).toFile();
+    local.engine.download(ti, null, null, null, true);
+    assertNull(Events.next(local.events.added, "blocked").getTorrentFile());
+    assertNoRecordedPath(ti);
+  }
+
+  @Test
+  void withoutSavingThereIsNoRecordedPathEvenIfTheNameMatches() throws Exception {
+    TorrentInfo ti = album("unsaved");
+    torrentFile(ti, local.ctx.torrentsDir.toPath().resolve("unsaved.torrent"));
+    local.engine.download(ti, null, null, null, false);
+    assertNull(Events.next(local.events.added, "unsaved").getTorrentFile());
+    assertNoRecordedPath(ti);
+  }
+
+  private void assertNoRecordedPath(TorrentInfo ti) throws Exception {
+    File session = local.engine.resumeTorrentFile(local.engine.canonicalInfoHash(ti));
+    assertFalse(Entry.bdecode(session).dictionary().containsKey("torrent_orig_path"));
+  }
+
+  @Test
+  void openedTorrentKeepsItsActualNameInsideTheTorrentsFolder() throws Exception {
+    TorrentInfo ti = album("original");
+    File opened = torrentFile(ti, local.ctx.torrentsDir.toPath().resolve("other (2).torrent"));
+    local.engine.download(opened, null, null);
+    assertEquals(opened, Events.next(local.events.added, "original").getTorrentFile());
+  }
+
+  @Test
+  void anExternalTorrentFileIsAddedWithoutRecordingAPathForDeletion() throws Exception {
     TorrentInfo ti = album("album");
     File torrent = torrentFile(ti, dir.resolve("in/album.torrent"));
     File saveDir = dir.resolve("save").toFile();
@@ -84,7 +281,8 @@ class BTEngineDownloadTest {
     assertTrue(sessionCopy.isFile(), "the session copy of the torrent was written");
     assertEquals(
         hash, TorrentInfo.bdecode(Files.readAllBytes(sessionCopy.toPath())).infoHashV1().toHex());
-    assertEquals(local.engine.torrentFile("album"), local.engine.readTorrentPath(hash));
+    assertNull(local.engine.readTorrentPath(hash));
+    assertNoRecordedPath(ti);
     await(() -> saveDir.equals(local.engine.readSavePath(hash)), "the resume data has the folder");
   }
 

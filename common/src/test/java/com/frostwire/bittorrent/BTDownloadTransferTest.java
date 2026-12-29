@@ -196,7 +196,7 @@ class BTDownloadTransferTest {
     local.engine.beforeResumeTorrentBackfill =
         () -> {
           // The adding thread writes its full copy while the backfill is about to write.
-          Thread thread = new Thread(() -> local.engine.saveResumeTorrent(ti), "adder");
+          Thread thread = new Thread(() -> local.engine.saveResumeTorrent(ti, saved), "adder");
           if (!adder.compareAndSet(null, thread)) {
             return;
           }

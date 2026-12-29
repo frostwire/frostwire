@@ -60,6 +60,18 @@ class BTEngineToolsTest {
   }
 
   @Test
+  void createTorrentKeepsBothFilesWithTheSameName() throws Exception {
+    CreateTorrentTool tool = new CreateTorrentTool();
+    File first =
+        new File(tool.execute(path(write("song", 40000))).get("torrentPath").getAsString());
+    File second =
+        new File(tool.execute(path(write("song", 50000))).get("torrentPath").getAsString());
+    assertEquals(40000, new TorrentInfo(first).totalSize());
+    assertEquals("song (1).torrent", second.getName());
+    assertEquals(50000, new TorrentInfo(second).totalSize());
+  }
+
+  @Test
   void theEngineStaysPausedWhileVpnDropProtectionHoldsIt() {
     BTEngine.getInstance().pause();
 

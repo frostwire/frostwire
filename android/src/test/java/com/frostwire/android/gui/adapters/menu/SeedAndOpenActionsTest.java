@@ -279,6 +279,21 @@ public class SeedAndOpenActionsTest {
   }
 
   @Test
+  public void seedingATorrentFileReadsItOnlyOnTheDownloaderQueue() {
+    when(config.isSeedFinishedTorrents()).thenReturn(true);
+    try (MockedStatic<BTEngine> engines = mockStatic(BTEngine.class)) {
+      BTEngine engine = mock(BTEngine.class);
+      engines.when(BTEngine::getInstance).thenReturn(engine);
+      new SeedAction(activity, file("/sdcard/album.torrent")).onClick();
+      engines.verifyNoInteractions();
+      system.verify(
+          () -> SystemUtils.postToHandler(eq(SystemUtils.HandlerThreadName.DOWNLOADER), any()));
+      posted.remove(0).run();
+      verify(engine).download(new File("/sdcard/album.torrent"), null, new boolean[] {true});
+    }
+  }
+
+  @Test
   public void seedingAPlainFileHandsItToTheTorrentCreatorOffTheMainThread() {
     when(config.isSeedFinishedTorrents()).thenReturn(true);
     Transfer toClear = mock(Transfer.class);

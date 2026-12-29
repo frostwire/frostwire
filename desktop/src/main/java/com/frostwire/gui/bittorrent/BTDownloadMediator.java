@@ -20,6 +20,7 @@ package com.frostwire.gui.bittorrent;
 
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.PaymentOptions;
+import com.frostwire.bittorrent.SavedTorrent;
 import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.gui.bittorrent.BTDownloadActions.PlaySingleMediaFileAction;
 import com.frostwire.gui.components.slides.Slide;
@@ -910,36 +911,8 @@ public final class BTDownloadMediator
 
     if (VPNDropGuard.canUseBitTorrent()) {
       try {
-        File torrentToAdd = torrentFile;
-        try {
-          // Ensure the .torrent exists under the configured Torrents directory so it can be
-          // discovered/restored
-          File torrentsDir =
-              com.limegroup.gnutella.settings.SharingSettings.TORRENTS_DIR_SETTING.getValue();
-          if (torrentsDir != null) {
-            if (!torrentsDir.exists()) {
-              // noinspection ResultOfMethodCallIgnored
-              torrentsDir.mkdirs();
-            }
-            File parent = torrentFile.getParentFile();
-            // If the .torrent is outside the configured torrentsDir, copy it there
-            if (parent == null || !torrentsDir.equals(parent)) {
-              File target = new File(torrentsDir, torrentFile.getName());
-              try {
-                java.nio.file.Files.copy(
-                    torrentFile.toPath(),
-                    target.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                torrentToAdd = target;
-              } catch (Throwable ignored) {
-                // fall back to original file if copy fails
-                torrentToAdd = torrentFile;
-              }
-            }
-          }
-        } catch (Throwable ignored) {
-          // best effort only
-        }
+        File torrentToAdd =
+            copyTorrent(torrentFile, SharingSettings.TORRENTS_DIR_SETTING.getValue());
         BTEngine.getInstance().download(torrentToAdd, saveDir, null);
         GUIMediator.safeInvokeLater(onAdded);
       } catch (Throwable e) {
@@ -1098,36 +1071,7 @@ public final class BTDownloadMediator
       boolean[] filesSelection,
       TorrentNetworkMode networkMode) {
     try {
-      // Ensure the .torrent exists under the configured Torrents directory
-      File torrentToUse = torrentFile;
-      try {
-        File torrentsDir =
-            com.limegroup.gnutella.settings.SharingSettings.TORRENTS_DIR_SETTING.getValue();
-        if (torrentsDir != null) {
-          if (!torrentsDir.exists()) {
-            // noinspection ResultOfMethodCallIgnored
-            torrentsDir.mkdirs();
-          }
-          File parent = torrentFile.getParentFile();
-          // If the .torrent is outside the configured torrentsDir, copy it there
-          if (parent == null || !torrentsDir.equals(parent)) {
-            File target = new File(torrentsDir, torrentFile.getName());
-            try {
-              java.nio.file.Files.copy(
-                  torrentFile.toPath(),
-                  target.toPath(),
-                  java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-              torrentToUse = target;
-            } catch (Throwable ignored) {
-              // fall back to original file if copy fails
-              torrentToUse = torrentFile;
-            }
-          }
-        }
-      } catch (Throwable ignored) {
-        // best effort only
-      }
-
+      File torrentToUse = copyTorrent(torrentFile, SharingSettings.TORRENTS_DIR_SETTING.getValue());
       if (saveDir == null) {
         BTEngine engine = BTEngine.getInstance();
         if (networkMode != null) {
@@ -1145,6 +1089,20 @@ public final class BTDownloadMediator
       }
     } catch (Exception e) {
       GUIMediator.safeInvokeLater(() -> reportTorrentOpenFailure(torrentFile, e));
+    }
+  }
+
+  static File copyTorrent(File source, File folder) {
+    if (folder == null || folder.equals(source.getParentFile())) {
+      return source;
+    }
+    try {
+      return SavedTorrent.save(
+              folder, source.getName(), java.nio.file.Files.readAllBytes(source.toPath()))
+          .file();
+    } catch (IOException | RuntimeException e) {
+      LOG.warn("Could not copy torrent to " + folder, e);
+      return source;
     }
   }
 

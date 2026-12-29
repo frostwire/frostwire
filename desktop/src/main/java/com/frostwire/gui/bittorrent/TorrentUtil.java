@@ -19,6 +19,7 @@
 package com.frostwire.gui.bittorrent;
 
 import com.frostwire.bittorrent.DefaultTrackers;
+import com.frostwire.bittorrent.SavedTorrent;
 import com.frostwire.jlibtorrent.*;
 import com.frostwire.jlibtorrent.swig.*;
 import com.frostwire.search.relay.IdentityKeys;
@@ -27,7 +28,6 @@ import com.frostwire.search.relay.SharedTorrentIndexer;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
-import com.frostwire.util.WholeFiles;
 import com.limegroup.gnutella.gui.DialogOption;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
@@ -474,9 +474,8 @@ public final class TorrentUtil {
       throw new IOException(
           I18n.tr("FrostWire could not create the Torrent Data Folder {0}", torrentsFolder));
     }
-    File torrentFile = new File(torrentsFolder, file.getName() + ".torrent");
-    WholeFiles.write(torrentFile, bytes);
-    return new MadeTorrent(TorrentInfo.bdecode(bytes), torrentFile);
+    SavedTorrent saved = SavedTorrent.save(torrentsFolder, file.getName() + ".torrent", bytes);
+    return new MadeTorrent(saved.info(), saved.file());
   }
 
   private static void requireExists(File file) throws IOException {

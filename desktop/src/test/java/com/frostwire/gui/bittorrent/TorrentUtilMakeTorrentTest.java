@@ -48,6 +48,17 @@ class TorrentUtilMakeTorrentTest {
   }
 
   @Test
+  void makingTwoTorrentsWithTheSameNameKeepsBoth() throws IOException {
+    Path song = dir.resolve("song");
+    Path folder = dir.resolve("torrents");
+    share(Files.write(song, new byte[40000]), folder);
+    share(Files.write(song, new byte[50000]), folder);
+    assertEquals(40000, new TorrentInfo(seeded.get(0).torrentFile()).totalSize());
+    assertEquals(folder.resolve("song (1).torrent").toFile(), seeded.get(1).torrentFile());
+    assertEquals(50000, new TorrentInfo(seeded.get(1).torrentFile()).totalSize());
+  }
+
+  @Test
   void aFileIsSeededFromTheTorrentThatWasSaved() throws IOException {
     Path song = Files.write(dir.resolve("song.mp3"), new byte[40_000]);
     Path torrents = dir.resolve("made/when/missing");

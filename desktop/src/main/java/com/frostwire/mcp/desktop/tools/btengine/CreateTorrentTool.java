@@ -8,6 +8,7 @@
 package com.frostwire.mcp.desktop.tools.btengine;
 
 import com.frostwire.bittorrent.DefaultTrackers;
+import com.frostwire.bittorrent.SavedTorrent;
 import com.frostwire.jlibtorrent.Entry;
 import com.frostwire.jlibtorrent.TorrentBuilder;
 import com.frostwire.jlibtorrent.TorrentInfo;
@@ -18,9 +19,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.settings.SharingSettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
-import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 
 /**
  * MCP tool {@code frostwire_btengine_create_torrent}: Create a .torrent file from a local file or
@@ -149,14 +148,10 @@ public final class CreateTorrentTool implements MCPTool {
       Entry entry = result.entry();
       byte[] bencoded = entry.bencode();
       File torrentsDir = SharingSettings.TORRENTS_DIR_SETTING.getValue();
-      if (!torrentsDir.exists()) {
-        torrentsDir.mkdirs();
-      }
-      File torrentFile = new File(torrentsDir, sourceFile.getName() + ".torrent");
-      try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(torrentFile))) {
-        bos.write(bencoded);
-      }
-      TorrentInfo ti = TorrentInfo.bdecode(bencoded);
+      SavedTorrent saved =
+          SavedTorrent.save(torrentsDir, sourceFile.getName() + ".torrent", bencoded);
+      File torrentFile = saved.file();
+      TorrentInfo ti = saved.info();
       String magnetUri = ti.makeMagnetUri();
       String infoHash = getInfoHash(ti);
       JsonObject json = new JsonObject();

@@ -1021,9 +1021,12 @@ public final class BTDownload implements BittorrentDownload {
       engine.untrackDownload(canonicalHash, this);
     }
     if (deleteTorrent) {
-      File torrent = engine.readTorrentPath(infoHash);
-      if (torrent != null) {
-        Platforms.get().fileSystem().delete(torrent);
+      // Don't let another removal and save reuse this name between the check and deletion.
+      synchronized (SavedTorrent.class) {
+        File torrent = engine.readTorrentPath(infoHash);
+        if (torrent != null) {
+          Platforms.get().fileSystem().delete(torrent);
+        }
       }
     }
     // remove any leftover resume/torrent sidecar files under both v1 and v2 hash names
@@ -1395,11 +1398,16 @@ public final class BTDownload implements BittorrentDownload {
   }
 
   /**
-   * Returns the saved {@code .torrent} file of this torrent, or {@code null} when none has been
-   * written.
+   * Checks the saved file on disk and returns it only if it still belongs to this transfer. Returns
+   * null otherwise. Call off the UI thread.
    */
   public File getTorrentFile() {
     return engine.readTorrentPath(engine.canonicalInfoHash(th));
+  }
+
+  /** Reads and verifies the saved torrent off the UI thread, returning null if unavailable. */
+  public SavedTorrent getSavedTorrent() {
+    return engine.readSavedTorrent(engine.canonicalInfoHash(th));
   }
 
   /**

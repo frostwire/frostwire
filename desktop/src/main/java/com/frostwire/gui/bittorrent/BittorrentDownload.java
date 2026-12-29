@@ -402,7 +402,8 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
   }
 
   TorrentInfo getTorrentInfo() {
-    return new TorrentInfo(dl.getTorrentFile());
+    SavedTorrent saved = dl.getSavedTorrent();
+    return saved == null ? null : saved.info();
   }
 
   /**
@@ -474,16 +475,13 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
   }
 
   private MetadataLoader.Loaded readMetadata() {
-    File torrent = dl.getTorrentFile();
-    if (torrent == null || !torrent.exists() || !torrent.canRead()) {
-      return null;
-    }
-    BTInfoAdditionalMetadataHolder holder =
-        new BTInfoAdditionalMetadataHolder(torrent, getDisplayName());
+    TorrentInfo info = getTorrentInfo();
+    return info == null ? null : readMetadata(info, getDisplayName());
+  }
+
+  static MetadataLoader.Loaded readMetadata(TorrentInfo info, String displayName) {
+    BTInfoAdditionalMetadataHolder holder = new BTInfoAdditionalMetadataHolder(info, displayName);
     PaymentOptions paymentOptions = holder.getPaymentOptions();
-    if (paymentOptions != null) {
-      paymentOptions.setItemName(getDisplayName());
-    }
     return new MetadataLoader.Loaded(holder.getLicenseBroker(), paymentOptions);
   }
 

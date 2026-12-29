@@ -69,7 +69,7 @@ class BTDownloadResumeDataTest {
     Path sameTorrent = linkTo(torrentFile, "old.torrent");
 
     dl.resume();
-    local.engine.saveResumeTorrent(ti);
+    local.engine.saveResumeTorrent(ti, null);
 
     await(() -> "false".equals(extraOf(hash).get("was_paused")), "the resume was saved");
     assertEquals("true", LocalEngine.resumeExtra(sameResume.toFile()).get("was_paused"));

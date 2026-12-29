@@ -27,10 +27,9 @@ class ResumePersistenceTest {
         engine.contains("String canonicalInfoHash(TorrentInfo ti)"),
         "BTEngine must define one canonical hash for persistence naming");
     // session .torrent naming
-    int srt = engine.indexOf("void saveResumeTorrent(TorrentInfo ti)");
+    int srt = engine.indexOf("void saveResumeTorrent(TorrentInfo ti, File saved)");
     assertTrue(srt >= 0, "saveResumeTorrent not found");
-    String srtBody =
-        engine.substring(srt, engine.indexOf("private String getEscapedFilename", srt));
+    String srtBody = engine.substring(srt, engine.indexOf("private void fireStarted", srt));
     assertTrue(
         srtBody.contains("canonicalInfoHash(ti)"),
         "session .torrent must be named by the canonical hash");

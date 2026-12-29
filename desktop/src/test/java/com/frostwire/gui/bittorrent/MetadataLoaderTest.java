@@ -13,10 +13,17 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.gui.bittorrent.BittorrentDownload.MetadataLoader;
+import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.util.Bencode;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Adding a transfer asked for its license metadata on the EDT, which went through jlibtorrent, the
@@ -27,6 +34,47 @@ class MetadataLoaderTest {
 
   private final List<Runnable> queued = new ArrayList<>();
   private final AtomicInteger lookups = new AtomicInteger();
+
+  @Test
+  void openingAnotherAlbumKeepsEachTipWithItsTorrent(@TempDir Path dir) throws Exception {
+    File folder = Files.createDirectory(dir.resolve("torrents")).toFile();
+    File first = new File(folder, "album.torrent");
+    Files.write(first.toPath(), album("https://example.org/one"));
+    File opened =
+        Files.write(dir.resolve("album.torrent"), album("https://example.org/two")).toFile();
+
+    File second = BTDownloadMediator.copyTorrent(opened, folder);
+
+    assertEquals(new File(folder, "album (1).torrent"), second);
+    assertEquals(second, BTDownloadMediator.copyTorrent(opened, folder));
+    assertEquals(
+        "https://example.org/one",
+        BittorrentDownload.readMetadata(new TorrentInfo(first), "album")
+            .paymentOptions()
+            .paypalUrl);
+    assertEquals(
+        "https://example.org/two",
+        BittorrentDownload.readMetadata(new TorrentInfo(second), "album")
+            .paymentOptions()
+            .paypalUrl);
+  }
+
+  private static byte[] album(String tip) {
+    return Bencode.encode(
+        Map.of(
+            "info",
+            Map.of(
+                "name",
+                "album",
+                "length",
+                1L,
+                "piece length",
+                16384L,
+                "pieces",
+                "0123456789abcdefghij",
+                "paymentOptions",
+                Map.of("paymentOptions", Map.of("paypalUrl", tip)))));
+  }
 
   @Test
   void theLookupRunsOnTheExecutorNotOnTheCaller() {

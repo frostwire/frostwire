@@ -402,11 +402,6 @@ public final class BTEngine extends SessionManager {
     ctxSetupLatch.countDown();
   }
 
-  // this is here until we have a properly done OS utils.
-  private static String escapeFilename(String s) {
-    return s.replaceAll("[\\\\/:*?\"<>|\\[\\]]+", "_");
-  }
-
   /**
    * The DHT routers the session bootstraps from, as {@code host:port} separated by commas. Created
    * trackerless torrents embed them as their {@code nodes} (BEP 5).
@@ -848,7 +843,6 @@ public final class BTEngine extends SessionManager {
     Priority[] priorities = null;
     Sha1Hash infoHashV1 = getSafeHashForFind(ti);
     TorrentHandle th = infoHashV1 != null ? find(infoHashV1) : null;
-    boolean torrentHandleExists = th != null;
     if (th != null) {
       if (th.isValid()) {
         priorities = th.filePriorities();
@@ -864,9 +858,8 @@ public final class BTEngine extends SessionManager {
     }
 
     download(ti, saveDir, priorities, null, null);
-    if (!torrentHandleExists) {
-      saveResumeTorrent(ti);
-    }
+    File own = readTorrentPath(canonicalInfoHash(ti));
+    saveResumeTorrent(ti, own != null ? own : torrent);
   }
 
   /**
@@ -968,10 +961,7 @@ public final class BTEngine extends SessionManager {
     }
     download(ti, saveDir, priorities, null, peers);
 
-    saveResumeTorrent(ti);
-    if (saveTorrentFile) {
-      saveTorrent(ti);
-    }
+    saveResumeTorrent(ti, saveTorrentFile ? saveTorrent(ti) : null);
   }
 
   @Override
@@ -1201,10 +1191,7 @@ public final class BTEngine extends SessionManager {
       download(ti, saveDir, priorities, null, null);
     }
     if (!exists) {
-      saveResumeTorrent(ti);
-      if (!dontSaveTorrentFile) {
-        saveTorrent(ti);
-      }
+      saveResumeTorrent(ti, dontSaveTorrentFile ? null : saveTorrent(ti));
     }
   }
 
@@ -1328,10 +1315,6 @@ public final class BTEngine extends SessionManager {
 
   private static byte[] torrentBytes(TorrentInfo ti) {
     return Vectors.byte_vector2bytes(ti.toEntry().swig().bencode());
-  }
-
-  File torrentFile(String name) {
-    return new File(ctx.torrentsDir, name + ".torrent");
   }
 
   File resumeDataFile(String infoHash) {
@@ -2355,6 +2338,10 @@ public final class BTEngine extends SessionManager {
    * TorrentNetworkPolicyStore#canonicalKey}, the single implementation.
    */
   public String canonicalInfoHash(TorrentInfo ti) {
+    return hashOf(ti);
+  }
+
+  static String hashOf(TorrentInfo ti) {
     if (ti == null) {
       return null;
     }
@@ -2397,7 +2384,7 @@ public final class BTEngine extends SessionManager {
    * the log for a torrent that has none, and this runs many times for each torrent at the start
    * (frostwire/frostwire#1760).
    */
-  private String canonicalInfoHash(InfoHash hashes) {
+  private static String canonicalInfoHash(InfoHash hashes) {
     if (hashes == null) {
       return null;
     }
@@ -2560,45 +2547,52 @@ public final class BTEngine extends SessionManager {
   }
 
   File readTorrentPath(String infoHash) {
-    File torrent = null;
-    try {
-      byte[] arr = FileUtils.readFileToByteArray(resumeTorrentFile(infoHash));
-      entry e = entry.bdecode(Vectors.bytes2byte_vector(arr));
-      torrent = new File(e.dict().get(TORRENT_ORIG_PATH_KEY).string());
-    } catch (Throwable e) {
-      // can't recover an original torrent path
-    }
-    return torrent;
+    SavedTorrent saved = readSavedTorrent(infoHash);
+    return saved == null ? null : saved.file();
   }
 
-  private void saveTorrent(TorrentInfo ti) {
-    File torrentFile;
+  SavedTorrent readSavedTorrent(String infoHash) {
+    if (infoHash == null) {
+      return null;
+    }
     try {
-      String name = getEscapedFilename(ti);
-      torrentFile = torrentFile(name);
-      File parent = torrentFile.getParentFile();
-      if (parent != null && !parent.exists()) {
-        parent.mkdirs();
-      }
-      byte[] arr = ti.toEntry().bencode();
-      FileSystem fs = Platforms.get().fileSystem();
-      fs.write(torrentFile, arr);
+      byte[] bytes = FileUtils.readFileToByteArray(resumeTorrentFile(infoHash));
+      Entry path = Entry.bdecode(bytes).dictionary().get(TORRENT_ORIG_PATH_KEY);
+      return path == null ? null : SavedTorrent.read(new File(path.string()), infoHash);
+    } catch (Throwable e) {
+      return null;
+    }
+  }
+
+  private File saveTorrent(TorrentInfo ti) {
+    try {
+      String hash = canonicalInfoHash(ti);
+      File own = readTorrentPath(hash);
+      String name = ti.name() == null || ti.name().isEmpty() ? hash : ti.name();
+      String filename = own != null ? own.getName() : name + ".torrent";
+      return SavedTorrent.save(ctx.torrentsDir, filename, ti.toEntry().bencode()).file();
     } catch (Throwable e) {
       LOG.warn("Error saving torrent info to file", e);
+      return null;
     }
   }
 
   /**
    * Writes the session copy of {@code ti} with the path of its saved .torrent, replacing a copy
    * {@link #ensureResumeTorrentFile} may have written without it.
+   *
+   * @param saved the .torrent, or null. Removing the transfer can delete it, so it is recorded only
+   *     if it is in the Torrents folder; otherwise the one recorded before is kept
    */
-  void saveResumeTorrent(TorrentInfo ti) {
+  void saveResumeTorrent(TorrentInfo ti, File saved) {
     try {
-      String name = getEscapedFilename(ti);
       entry e = ti.toEntry().swig();
-      e.dict().put(TORRENT_ORIG_PATH_KEY, new entry(torrentFile(name).getAbsolutePath()));
-      byte[] arr = Vectors.byte_vector2bytes(e.bencode());
       String hash = canonicalInfoHash(ti);
+      File own = SavedTorrent.inFolder(ctx.torrentsDir, saved) ? saved : readTorrentPath(hash);
+      if (own != null) {
+        e.dict().put(TORRENT_ORIG_PATH_KEY, new entry(own.getAbsolutePath()));
+      }
+      byte[] arr = Vectors.byte_vector2bytes(e.bencode());
       if (hash != null) {
         synchronized (resumeTorrentLock) {
           WholeFiles.write(resumeTorrentFile(hash), arr);
@@ -2609,15 +2603,6 @@ public final class BTEngine extends SessionManager {
     } catch (Throwable e) {
       LOG.warn("Error saving resume torrent", e);
     }
-  }
-
-  private String getEscapedFilename(TorrentInfo ti) {
-    String name = ti.name();
-    if (name == null || name.isEmpty()) {
-      Sha1Hash infoHashV1 = getSafeHashForFind(ti);
-      name = infoHashV1 != null ? infoHashV1.toString() : "unknown";
-    }
-    return escapeFilename(name);
   }
 
   private void fireStarted() {
