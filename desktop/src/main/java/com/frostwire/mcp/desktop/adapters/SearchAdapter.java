@@ -7,9 +7,7 @@
 
 package com.frostwire.mcp.desktop.adapters;
 
-import com.frostwire.search.HttpSearchResult;
 import com.frostwire.search.SearchResult;
-import com.frostwire.search.torrent.TorrentSearchResult;
 import com.google.gson.JsonObject;
 
 /** Converts search results to the JSON the MCP search tools return. */
@@ -34,20 +32,21 @@ public class SearchAdapter {
         "thumbnailUrl", result.getThumbnailUrl() != null ? result.getThumbnailUrl() : "");
     json.addProperty("license", result.getLicense() != null ? result.getLicense().getName() : "");
 
-    if (result instanceof TorrentSearchResult) {
-      TorrentSearchResult tsr = (TorrentSearchResult) result;
-      json.addProperty("filename", tsr.getFilename());
-      json.addProperty("size", tsr.getSize());
-      json.addProperty("seeds", tsr.getSeeds());
-      json.addProperty("hash", tsr.getHash() != null ? tsr.getHash() : "");
-      json.addProperty("torrentUrl", tsr.getTorrentUrl() != null ? tsr.getTorrentUrl() : "");
-      json.addProperty("fileType", "torrent");
-    } else if (result instanceof HttpSearchResult) {
-      HttpSearchResult hsr = (HttpSearchResult) result;
-      json.addProperty("filename", hsr.getFilename());
-      json.addProperty("size", hsr.getSize());
-      json.addProperty("downloadUrl", hsr.getDownloadUrl() != null ? hsr.getDownloadUrl() : "");
-      json.addProperty("fileType", "cloud");
+    FoundFile file = FoundFile.of(result);
+    if (file != null) {
+      json.addProperty("filename", file.filename());
+      json.addProperty("size", file.size());
+      String address = file.url().get();
+      String url = address != null ? address : "";
+      if (file.torrent()) {
+        json.addProperty("seeds", file.seeds());
+        json.addProperty("hash", file.hash() != null ? file.hash() : "");
+        json.addProperty("torrentUrl", url);
+        json.addProperty("fileType", "torrent");
+      } else {
+        json.addProperty("downloadUrl", url);
+        json.addProperty("fileType", "cloud");
+      }
     }
 
     return json;

@@ -18,6 +18,7 @@ import com.frostwire.licenses.Licenses;
 import com.frostwire.mcp.desktop.adapters.SearchAdapter;
 import com.frostwire.mcp.desktop.state.SearchSession;
 import com.frostwire.mcp.desktop.state.SearchSessionManager;
+import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.CrawlableSearchResult;
 import com.frostwire.search.HttpSearchResult;
 import com.frostwire.search.ISearchPerformer;
@@ -218,6 +219,74 @@ class SearchToolsTest {
     assertEquals("", p.get("detailsUrl").getAsString(), "missing urls are empty strings");
     assertEquals("", p.get("thumbnailUrl").getAsString());
     assertEquals("", p.get("license").getAsString());
+  }
+
+  @Test
+  void resultsOfTheEnginesAreDescribedFilteredAndSortedByWhatTheyAre() {
+    // What the engines produce today: one class for torrents, files and pages.
+    SearchResult small =
+        composite("small.iso", 10).torrent("magnet:?xt=urn:btih:aa", "aa", 5, null).build();
+    SearchResult big =
+        composite("big.iso", 1000).torrent("https://t/big.torrent", "bb", 90, null).build();
+    SearchResult song = composite("song.mp3", 100).download("https://dl/song.mp3").build();
+    SearchResult page = composite("video", -1).preliminary(true).build();
+    String token = searchWith(List.of(small, page, song, big));
+
+    JsonArray results = new SearchResultsTool().execute(token(token)).getAsJsonArray("results");
+    JsonObject t = results.get(0).getAsJsonObject();
+    assertEquals("torrent", t.get("fileType").getAsString());
+    assertEquals("small.iso", t.get("filename").getAsString());
+    assertEquals(10, t.get("size").getAsLong());
+    assertEquals(5, t.get("seeds").getAsInt());
+    assertEquals("aa", t.get("hash").getAsString());
+    assertEquals("magnet:?xt=urn:btih:aa", t.get("torrentUrl").getAsString());
+    assertFalse(results.get(1).getAsJsonObject().has("fileType"), "a page is not a file");
+    JsonObject c = results.get(2).getAsJsonObject();
+    assertEquals("cloud", c.get("fileType").getAsString());
+    assertEquals("song.mp3", c.get("filename").getAsString());
+    assertEquals(100, c.get("size").getAsLong());
+    assertEquals("https://dl/song.mp3", c.get("downloadUrl").getAsString());
+
+    assertEquals(
+        List.of("small.iso", "big.iso"), names(results(token, filter("fileType", "torrent"))));
+    assertEquals(List.of("song.mp3"), names(results(token, filter("fileType", "cloud"))));
+    JsonObject seeded = new JsonObject();
+    seeded.addProperty("fileType", "torrent");
+    seeded.addProperty("minSeeds", 50);
+    assertEquals(List.of("big.iso"), names(results(token, filter(seeded))));
+    JsonObject sized = new JsonObject();
+    sized.addProperty("minSize", 50);
+    sized.addProperty("maxSize", 500);
+    assertEquals(List.of("video", "song.mp3"), names(results(token, filter(sized))));
+    assertEquals(
+        List.of("big.iso", "small.iso", "video", "song.mp3"),
+        names(results(token, sortBy("seeds"))));
+    assertEquals(
+        List.of("big.iso", "song.mp3", "small.iso", "video"),
+        names(results(token, sortBy("size"))));
+  }
+
+  @Test
+  void filteringAndSortingNeverAskForTheAddressOfAFile() {
+    // SoundCloud looks it up on the network, one request for each song.
+    FakeCloud song =
+        new FakeCloud("song.mp3", 100, "SoundCloud", 1) {
+          @Override
+          public String getDownloadUrl() {
+            throw new AssertionError("asked for the address");
+          }
+        };
+    String token =
+        searchWith(List.of(song, composite("a.iso", 10).torrent("u", "h", 5, null).build()));
+
+    assertEquals(List.of("a.iso"), names(results(token, filter("fileType", "torrent"))));
+    JsonObject args = sortBy("seeds");
+    args.addProperty("limit", 1);
+    assertEquals(List.of("a.iso"), names(results(token, args)));
+  }
+
+  private static CompositeFileSearchResult.Builder composite(String name, long size) {
+    return CompositeFileSearchResult.builder().displayName(name).filename(name).size(size);
   }
 
   @Test
@@ -537,7 +606,7 @@ class SearchToolsTest {
     }
   }
 
-  private static final class FakeCloud extends FakeResult implements HttpSearchResult {
+  private static class FakeCloud extends FakeResult implements HttpSearchResult {
     final long size;
     String downloadUrl;
 

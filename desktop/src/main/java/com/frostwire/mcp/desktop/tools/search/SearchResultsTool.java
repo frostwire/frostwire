@@ -8,17 +8,17 @@
 package com.frostwire.mcp.desktop.tools.search;
 
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.FoundFile;
 import com.frostwire.mcp.desktop.adapters.SearchAdapter;
 import com.frostwire.mcp.desktop.state.SearchSession;
 import com.frostwire.mcp.desktop.state.SearchSessionManager;
-import com.frostwire.search.HttpSearchResult;
 import com.frostwire.search.SearchResult;
-import com.frostwire.search.torrent.TorrentSearchResult;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -142,24 +142,18 @@ public class SearchResultsTool implements MCPTool {
     return results.stream()
         .filter(
             sr -> {
-              if (fileType != null) {
-                if ("torrent".equals(fileType) && !(sr instanceof TorrentSearchResult)) {
-                  return false;
-                }
-                if ("cloud".equals(fileType) && !(sr instanceof HttpSearchResult)) {
-                  return false;
-                }
+              FoundFile file = FoundFile.of(sr);
+              boolean torrent = file != null && file.torrent();
+              if ("torrent".equals(fileType) && !torrent) {
+                return false;
               }
-
-              if (sr instanceof TorrentSearchResult) {
-                TorrentSearchResult tsr = (TorrentSearchResult) sr;
-                if (minSize != null && tsr.getSize() < minSize) return false;
-                if (maxSize != null && tsr.getSize() > maxSize) return false;
-                if (minSeeds != null && tsr.getSeeds() < minSeeds) return false;
-              } else if (sr instanceof HttpSearchResult) {
-                HttpSearchResult hsr = (HttpSearchResult) sr;
-                if (minSize != null && hsr.getSize() < minSize) return false;
-                if (maxSize != null && hsr.getSize() > maxSize) return false;
+              if ("cloud".equals(fileType) && (file == null || torrent)) {
+                return false;
+              }
+              if (file != null) {
+                if (minSize != null && file.size() < minSize) return false;
+                if (maxSize != null && file.size() > maxSize) return false;
+                if (torrent && minSeeds != null && file.seeds() < minSeeds) return false;
               }
 
               if (source != null && !source.equalsIgnoreCase(sr.getSource())) {
@@ -171,32 +165,24 @@ public class SearchResultsTool implements MCPTool {
         .collect(Collectors.toList());
   }
 
+  /** Orders by a number of the file, the largest first; a result without a file counts as 0. */
+  private static Comparator<SearchResult> largestFirst(ToLongFunction<FoundFile> number) {
+    return Comparator.comparingLong(
+            (SearchResult sr) -> {
+              FoundFile file = FoundFile.of(sr);
+              return file == null ? 0 : number.applyAsLong(file);
+            })
+        .reversed();
+  }
+
   private List<SearchResult> applySorting(List<SearchResult> results, String sortBy) {
     Comparator<SearchResult> comparator = null;
     switch (sortBy) {
       case "seeds":
-        comparator =
-            (a, b) -> {
-              int sa =
-                  (a instanceof TorrentSearchResult) ? ((TorrentSearchResult) a).getSeeds() : 0;
-              int sb =
-                  (b instanceof TorrentSearchResult) ? ((TorrentSearchResult) b).getSeeds() : 0;
-              return Integer.compare(sb, sa);
-            };
+        comparator = largestFirst(FoundFile::seeds);
         break;
       case "size":
-        comparator =
-            (a, b) -> {
-              long sa =
-                  (a instanceof TorrentSearchResult)
-                      ? ((TorrentSearchResult) a).getSize()
-                      : (a instanceof HttpSearchResult) ? ((HttpSearchResult) a).getSize() : 0L;
-              long sbb =
-                  (b instanceof TorrentSearchResult)
-                      ? ((TorrentSearchResult) b).getSize()
-                      : (b instanceof HttpSearchResult) ? ((HttpSearchResult) b).getSize() : 0L;
-              return Long.compare(sbb, sa);
-            };
+        comparator = largestFirst(FoundFile::size);
         break;
       case "creationTime":
         comparator = (a, b) -> Long.compare(b.getCreationTime(), a.getCreationTime());
