@@ -31,6 +31,7 @@ import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.icebridge.PeerCatalogWindow;
 import com.limegroup.gnutella.gui.util.PopupUtils;
 import javax.swing.*;
+import org.limewire.util.CommonUtils;
 
 /**
  * UI wrapper for V2 CompositeFileSearchResult (e.g., YouTube videos, torrents, crawlable results).
@@ -43,6 +44,7 @@ import javax.swing.*;
 public final class FileSearchResultUIWrapper extends AbstractUISearchResult {
   private final CompositeFileSearchResult searchResult;
   private final String distributedSourcePeerHex;
+  private final WebDownloads webDownloads;
 
   /**
    * Wraps a composite search result for the table.
@@ -52,9 +54,27 @@ public final class FileSearchResultUIWrapper extends AbstractUISearchResult {
    * @param query the text of the search
    */
   public FileSearchResultUIWrapper(CompositeFileSearchResult sr, SearchEngine se, String query) {
+    this(
+        sr,
+        se,
+        query,
+        (url, title, saveFileAs, size) ->
+            GUIMediator.instance().openHttp(url, title, saveFileAs, size, false));
+  }
+
+  /** As the public constructor, with the way to start a web download, for tests. */
+  FileSearchResultUIWrapper(
+      CompositeFileSearchResult sr, SearchEngine se, String query, WebDownloads webDownloads) {
     super(createFileSearchResultAdapter(sr), se, query);
     this.searchResult = sr;
+    this.webDownloads = webDownloads;
     this.distributedSourcePeerHex = KarmaDisplayCache.sourcePeerHex(sr);
+  }
+
+  /** Starts the download of a file that has a web address of its own. */
+  @FunctionalInterface
+  interface WebDownloads {
+    void start(String url, String title, String saveFileAs, long size);
   }
 
   @Override
@@ -111,6 +131,11 @@ public final class FileSearchResultUIWrapper extends AbstractUISearchResult {
         return v2Result.isPreliminary();
       }
     };
+  }
+
+  /** The file's own web address, or null if the result is a torrent or a page. */
+  String getFileUrl() {
+    return searchResult.getHttpDownloadUrl().orElse(null);
   }
 
   @Override
@@ -203,6 +228,19 @@ public final class FileSearchResultUIWrapper extends AbstractUISearchResult {
           };
       // Always use partial=true for torrents to show file selection dialog
       GUIMediator.instance().openTorrentSearchResult(torrentAdapter, true);
+    } else {
+      // A file with its own web address, like those of the Internet Archive
+      searchResult
+          .getHttpDownloadUrl()
+          .ifPresent(
+              url -> {
+                webDownloads.start(
+                    url,
+                    searchResult.getDisplayName(),
+                    CommonUtils.convertFileName(searchResult.getFilename()),
+                    searchResult.getSize());
+                showSearchResultWebPage(false);
+              });
     }
   }
 

@@ -184,6 +184,8 @@ public class InternetArchiveCrawlingStrategy implements CrawlingStrategy {
           FilenameUtils.getBaseName(filename) + " (" + preliminaryResult.getDisplayName() + ")";
       String downloadUrl =
           InternetArchiveCrawledSearchResult.buildDownloadUrl(DOMAIN, identifier, file.filename);
+      // The search result's address answers with JSON for this crawler; people read the page
+      String detailsPage = "https://" + DOMAIN + "/details/" + identifier;
       long fileSize = calcSize(file);
 
       // Determine result type based on file
@@ -193,7 +195,7 @@ public class InternetArchiveCrawlingStrategy implements CrawlingStrategy {
             .displayName(displayName)
             .filename(filename)
             .size(fileSize)
-            .detailsUrl(preliminaryResult.getDetailsUrl())
+            .detailsUrl(detailsPage)
             .source(preliminaryResult.getSource())
             .creationTime(preliminaryResult.getCreationTime())
             .download(downloadUrl)
@@ -206,7 +208,7 @@ public class InternetArchiveCrawlingStrategy implements CrawlingStrategy {
             .displayName(displayName)
             .filename(filename)
             .size(totalSize) // IMPORTANT: total size from all files
-            .detailsUrl(preliminaryResult.getDetailsUrl())
+            .detailsUrl(detailsPage)
             .source(preliminaryResult.getSource())
             .creationTime(preliminaryResult.getCreationTime())
             .torrent(downloadUrl, "", 3, downloadUrl) // Seeds hardcoded to 3
@@ -218,7 +220,7 @@ public class InternetArchiveCrawlingStrategy implements CrawlingStrategy {
             .displayName(displayName)
             .filename(filename)
             .size(fileSize)
-            .detailsUrl(preliminaryResult.getDetailsUrl())
+            .detailsUrl(detailsPage)
             .source(preliminaryResult.getSource())
             .creationTime(preliminaryResult.getCreationTime())
             .download(downloadUrl)

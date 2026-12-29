@@ -15,7 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.engines.SearchEngineID;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
+import java.util.Set;
 import javax.swing.JMenuItem;
 import org.junit.jupiter.api.Test;
 
@@ -87,6 +90,74 @@ class FileSearchResultUIWrapperTest {
     assertTrue(hasItem(menu, "View in YouTube"));
     assertFalse(hasItem(menu, "Distributed Result Details"));
     assertFalse(hasItem(menu, "Browse Shared Torrents"));
+  }
+
+  @Test
+  void downloadingADirectFileStartsOneWebDownload() {
+    assertEquals(
+        List.of("https://example.test/a/song.mp3|Song (An album)|song.mp3|4096"),
+        webDownloadsOf(directFile().build()));
+  }
+
+  @Test
+  void aFileThatCanAlsoBeStreamedIsDownloadedToo() {
+    assertEquals(
+        List.of("https://example.test/a/song.mp3|Song (An album)|song.mp3|4096"),
+        webDownloadsOf(directFile().streaming("https://example.test/a/song.mp3").build()));
+  }
+
+  @Test
+  void downloadingAFileMarksOnlyThatFileOfItsItem() {
+    String page = "https://example.test/item";
+    String song = keyOf(directFile().detailsUrl(page).build());
+    String other =
+        keyOf(directFile().download("https://example.test/a/b.mp3").detailsUrl(page).build());
+    String torrent =
+        keyOf(
+            CompositeFileSearchResult.builder()
+                .filename("item.torrent")
+                .detailsUrl(page)
+                .torrent("https://example.test/item.torrent", "", 3, null)
+                .build());
+    assertEquals(3, Set.of(song, other, torrent).size());
+  }
+
+  private static String keyOf(CompositeFileSearchResult result) {
+    return DownloadedSearchResults.keyOf(wrapper(result));
+  }
+
+  @Test
+  void theFileIsSavedWithANameTheSystemAccepts() {
+    String started = webDownloadsOf(directFile().filename("हिन्दी\tगीत.mp3").build()).get(0);
+    assertEquals("हिन्दी_गीत.mp3", started.split("\\|")[2]);
+  }
+
+  @Test
+  void aResultWithNothingToDownloadStartsNothing() {
+    CompositeFileSearchResult nothing =
+        CompositeFileSearchResult.builder().displayName("Song").filename("song.mp3").build();
+    assertEquals(List.of(), webDownloadsOf(nothing));
+  }
+
+  private static CompositeFileSearchResult.Builder directFile() {
+    return CompositeFileSearchResult.builder()
+        .displayName("Song (An album)")
+        .filename("song.mp3")
+        .size(4096)
+        .source("Internet Archive")
+        .download("https://example.test/a/song.mp3");
+  }
+
+  private static List<String> webDownloadsOf(CompositeFileSearchResult result) {
+    List<String> started = new ArrayList<>();
+    new FileSearchResultUIWrapper(
+            result,
+            DesktopSearchEngines.byId(SearchEngineID.INTERNET_ARCHIVE_ID),
+            "song",
+            (url, title, saveFileAs, size) ->
+                started.add(url + "|" + title + "|" + saveFileAs + "|" + size))
+        .download(false);
+    return started;
   }
 
   private static CompositeFileSearchResult result(String source, String magnet) {

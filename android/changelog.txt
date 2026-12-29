@@ -11,6 +11,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Search results that arrive while the list is being sorted are no longer lost, and those of the last search no longer come back in a new one. Long searches also use less processor and battery
   - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites
   - fix:The links of search results and the PayPal tip of a torrent open only web pages and magnet links. A website, or whoever made the torrent, could make them open another app
+  - fix:The source link of an Internet Archive search result opens the item's page, not a page of raw data
   - fix:Another app installed on the phone can no longer make FrostWire hand one of its private files, or another file of its choice, to a different app
   - update:Guava 33.8.0, a library that the music player uses, which repairs a published vulnerability. FrostWire doesn't use the part that was affected
   - update:The app is smaller: it includes only the 9 parts of the Netty network library that IceBridge uses, not all of them

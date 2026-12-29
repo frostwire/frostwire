@@ -59,11 +59,17 @@ final class DownloadedSearchResults {
             BackgroundQueuedExecutorService::schedule);
   }
 
-  /** Torrents are identified by info hash, everything else by its details page. */
+  /**
+   * Torrents are identified by info hash, a file by its own web address, everything else by its
+   * details page, which the files of an item share.
+   */
   static String keyOf(UISearchResult sr) {
     String hash = sr.getHash();
     if (hash != null && !hash.isEmpty()) {
       return "hash:" + hash.toLowerCase(Locale.US);
+    }
+    if (sr instanceof FileSearchResultUIWrapper file && file.getFileUrl() != null) {
+      return "url:" + file.getFileUrl();
     }
     String detailsUrl = sr.getDetailsUrl();
     if (detailsUrl != null && !detailsUrl.isEmpty()) {
