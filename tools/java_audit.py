@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 
 IGNORED = Path(__file__).resolve().parent / "java-audit-ignored.txt"
-# Both apps ship these; the first comes with netty-all and the second is added in its own way.
+# Both apps ship these; the first is declared by both and the second is added in its own way.
 EXPECTED = ("io.netty:netty-codec-http", "net.i2p:router")
 # Has published vulnerabilities: if the database knows none, its answers mean nothing.
 CANARY = "io.netty:netty-codec-http:4.1.100.Final"

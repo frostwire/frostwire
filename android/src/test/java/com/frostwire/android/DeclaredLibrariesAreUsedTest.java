@@ -54,7 +54,7 @@ public class DeclaredLibrariesAreUsedTest {
           Map.entry("androidx.media3:media3-common", "androidx.media3.common."),
           Map.entry("com.frostwire:jlibtorrent-android", "com.frostwire.jlibtorrent."),
           Map.entry("net.i2p:i2p", "net.i2p."),
-          Map.entry("io.netty:netty-all", "io.netty."),
+          Map.entry("io.netty:netty-codec-http", "io.netty.handler.codec.http."),
           Map.entry("org.bouncycastle:bcprov-jdk18on", "org.bouncycastle."));
 
   /** Declared on purpose although nothing mentions them. */

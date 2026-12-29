@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.junit.jupiter.api.Test;
@@ -60,11 +61,30 @@ class PackagedJarExtractionTest {
     assertEquals(List.of(), entries("icebridge.jar", ".*org/sqlite/.*"));
   }
 
-  /** Netty's QUIC brings a library of its own for five systems, and nothing here speaks QUIC. */
+  /**
+   * IceBridge needs 9 of Netty's 39 modules. The others brought libraries for every system, code
+   * for protocols that nothing here speaks, and their security notices.
+   */
   @Test
-  void neitherJarCarriesNettysQuicLibraries() throws Exception {
-    assertEquals(List.of(), entries("frostwire.jar", ".*/native/.*quiche.*"));
-    assertEquals(List.of(), entries("icebridge.jar", ".*/native/.*quiche.*"));
+  void bothJarsCarryOnlyTheNettyModulesInUse() throws Exception {
+    List<String> used =
+        Stream.of(
+                "buffer",
+                "codec-base",
+                "codec-compression",
+                "codec-http",
+                "common",
+                "handler",
+                "resolver",
+                "transport",
+                "transport-native-unix-common")
+            .map(module -> "META-INF/maven/io.netty/netty-" + module + "/pom.properties")
+            .sorted()
+            .toList();
+    for (String jar : List.of("frostwire.jar", "icebridge.jar")) {
+      assertEquals(used, entries(jar, "META-INF/maven/io\\.netty/.*/pom\\.properties"), jar);
+      assertEquals(List.of(), entries(jar, "META-INF/native/.*netty.*"), jar);
+    }
   }
 
   private static List<String> torrentLibraries(String filename) throws Exception {

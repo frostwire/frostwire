@@ -111,7 +111,7 @@
 -dontwarn java.lang.management.RuntimeMXBean
 
 # Netty (rUDP transport) references optional codecs it never loads on Android
-# (brotli/zstd/lz4/lzma, UDT, SCTP, protobuf-nano, tcnative, log facades).
+# (brotli/zstd/lz4/lzma, tcnative, log facades).
 # Rules below are the -dontwarn set R8 generates for those references.
 -dontwarn com.aayushatharva.brotli4j.Brotli4jLoader
 -dontwarn com.aayushatharva.brotli4j.decoder.DecoderJNI$Status
@@ -119,34 +119,9 @@
 -dontwarn com.aayushatharva.brotli4j.encoder.BrotliEncoderChannel
 -dontwarn com.aayushatharva.brotli4j.encoder.Encoder$Mode
 -dontwarn com.aayushatharva.brotli4j.encoder.Encoder$Parameters
--dontwarn com.barchart.udt.OptionUDT
--dontwarn com.barchart.udt.SocketUDT
--dontwarn com.barchart.udt.StatusUDT
--dontwarn com.barchart.udt.TypeUDT
--dontwarn com.barchart.udt.nio.ChannelUDT
--dontwarn com.barchart.udt.nio.KindUDT
--dontwarn com.barchart.udt.nio.NioServerSocketUDT
--dontwarn com.barchart.udt.nio.NioSocketUDT
--dontwarn com.barchart.udt.nio.RendezvousChannelUDT
--dontwarn com.barchart.udt.nio.SelectorProviderUDT
--dontwarn com.barchart.udt.nio.ServerSocketChannelUDT
--dontwarn com.barchart.udt.nio.SocketChannelUDT
--dontwarn com.fasterxml.aalto.AsyncByteArrayFeeder
--dontwarn com.fasterxml.aalto.AsyncInputFeeder
--dontwarn com.fasterxml.aalto.AsyncXMLInputFactory
--dontwarn com.fasterxml.aalto.AsyncXMLStreamReader
--dontwarn com.fasterxml.aalto.stax.InputFactoryImpl
 -dontwarn com.github.luben.zstd.Zstd
 -dontwarn com.github.luben.zstd.ZstdInputStreamNoFinalizer
 -dontwarn com.github.luben.zstd.util.Native
--dontwarn com.google.protobuf.ExtensionRegistry
--dontwarn com.google.protobuf.ExtensionRegistryLite
--dontwarn com.google.protobuf.MessageLite$Builder
--dontwarn com.google.protobuf.MessageLite
--dontwarn com.google.protobuf.MessageLiteOrBuilder
--dontwarn com.google.protobuf.Parser
--dontwarn com.google.protobuf.nano.CodedOutputByteBufferNano
--dontwarn com.google.protobuf.nano.MessageNano
 -dontwarn com.jcraft.jzlib.Deflater
 -dontwarn com.jcraft.jzlib.Inflater
 -dontwarn com.jcraft.jzlib.JZlib$WrapperType
@@ -159,18 +134,6 @@
 -dontwarn com.ning.compress.lzf.util.ChunkDecoderFactory
 -dontwarn com.ning.compress.lzf.util.ChunkEncoderFactory
 -dontwarn com.oracle.svm.core.annotate.TargetClass
--dontwarn com.sun.nio.sctp.AbstractNotificationHandler
--dontwarn com.sun.nio.sctp.Association
--dontwarn com.sun.nio.sctp.MessageInfo
--dontwarn com.sun.nio.sctp.NotificationHandler
--dontwarn com.sun.nio.sctp.SctpChannel
--dontwarn com.sun.nio.sctp.SctpServerChannel
--dontwarn com.sun.nio.sctp.SctpSocketOption
--dontwarn com.sun.nio.sctp.SctpStandardSocketOptions$InitMaxStreams
--dontwarn com.sun.nio.sctp.SctpStandardSocketOptions
--dontwarn gnu.io.CommPort
--dontwarn gnu.io.CommPortIdentifier
--dontwarn gnu.io.SerialPort
 -dontwarn io.netty.internal.tcnative.AsyncSSLPrivateKeyMethod
 -dontwarn io.netty.internal.tcnative.AsyncTask
 -dontwarn io.netty.internal.tcnative.Buffer
@@ -195,13 +158,11 @@
 -dontwarn javax.naming.directory.InitialDirContext
 -dontwarn javax.naming.ldap.LdapName
 -dontwarn javax.naming.ldap.Rdn
--dontwarn javax.xml.stream.XMLStreamException
 -dontwarn lzma.sdk.ICodeProgress
 -dontwarn lzma.sdk.lzma.Encoder
 -dontwarn net.jpountz.lz4.LZ4Compressor
 -dontwarn net.jpountz.lz4.LZ4Exception
 -dontwarn net.jpountz.lz4.LZ4Factory
--dontwarn net.jpountz.lz4.LZ4FastDecompressor
 -dontwarn net.jpountz.lz4.LZ4SafeDecompressor
 -dontwarn net.jpountz.xxhash.XXHash32
 -dontwarn net.jpountz.xxhash.XXHashFactory
@@ -214,12 +175,6 @@
 -dontwarn org.apache.logging.log4j.message.MessageFactory
 -dontwarn org.apache.logging.log4j.spi.ExtendedLogger
 -dontwarn org.apache.logging.log4j.spi.ExtendedLoggerWrapper
--dontwarn org.jboss.marshalling.ByteInput
--dontwarn org.jboss.marshalling.ByteOutput
--dontwarn org.jboss.marshalling.Marshaller
--dontwarn org.jboss.marshalling.MarshallerFactory
--dontwarn org.jboss.marshalling.MarshallingConfiguration
--dontwarn org.jboss.marshalling.Unmarshaller
 -dontwarn org.osgi.annotation.bundle.Export
 -dontwarn org.slf4j.ILoggerFactory
 -dontwarn org.slf4j.Logger

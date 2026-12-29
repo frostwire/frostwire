@@ -57,7 +57,7 @@ Verify these values against current Gradle source/target, minSdk, desugaring, de
 | OkHttp | **OK** | Available on both desktop (4.12.0) and Android (5.3.2); verify shared API compatibility |
 | Gson | **OK** | Available on both |
 | jlibtorrent | **OK** | Available on both |
-| Netty | **OK** | Available on both (desktop 4.2.0.Final, Android same); verify current resolution |
+| Netty | **OK** | Available on both (the same version, and only `netty-codec-http` with the modules it needs: declare another one before using it); verify current resolution |
 | BouncyCastle | **Available on both; verify artifact/API** | Android declares `bcprov-jdk18on:1.83`; desktop declares `bcpkix-jdk18on:1.83`. Provider availability does not imply every PKIX API is shared |
 
 **When reviewing `common/` changes, ALWAYS check:**

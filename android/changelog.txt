@@ -13,6 +13,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:The links of search results and the PayPal tip of a torrent open only web pages and magnet links. A website, or whoever made the torrent, could make them open another app
   - fix:Another app installed on the phone can no longer make FrostWire hand one of its private files, or another file of its choice, to a different app
   - update:Guava 33.8.0, a library that the music player uses, which repairs a published vulnerability. FrostWire doesn't use the part that was affected
+  - update:The app is smaller: it includes only the 9 parts of the Netty network library that IceBridge uses, not all of them
   - fix:Videos, pictures and documents on a memory card open from the app's library, instead of saying that the file can't be opened
   - fix:A song you download no longer keeps half a cover when the connection breaks, or the cover of a deleted song that had the same file name
   - fix:A download started just as the app opens can no longer be missing from the list

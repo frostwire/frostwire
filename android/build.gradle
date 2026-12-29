@@ -461,12 +461,9 @@ dependencies {
     implementation 'net.i2p.client:streaming:2.14.1'
     implementation files('../desktop/lib/jars/i2p-sam-2.14.1.jar')
 
-    // Netty for IceBridge rUDP transport (in-process daemon on Android)
-    implementation('io.netty:netty-all:4.2.22.Final') {
-        // IceBridge uses Netty NIO UDP and HTTP; its platform-specific QUIC native transports
-        // are unused on Android and package duplicate per-platform license resources.
-        exclude group: 'io.netty', module: 'netty-codec-native-quic'
-    }
+    // Netty for IceBridge rUDP transport (in-process daemon on Android). This one and the 8 modules
+    // it needs, not netty-all: that brings all of them.
+    implementation 'io.netty:netty-codec-http:4.2.22.Final'
 
     // Software Ed25519 KeyFactory/Signature — AndroidKeyStore cannot import
     // jlibtorrent PKCS#8 seeds (API 34+ InvalidKeySpecException).
