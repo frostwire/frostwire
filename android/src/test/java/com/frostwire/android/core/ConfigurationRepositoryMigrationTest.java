@@ -53,6 +53,32 @@ public class ConfigurationRepositoryMigrationTest {
   }
 
   @Test
+  public void icebaseOptOutSurvivesFailedWriteAndRestartUntilExplicitOptIn() throws Exception {
+    String key = Constants.PREF_KEY_GUI_ICEBASE_ENABLED;
+    ConfigurationRepository.initialize(context);
+    awaitStored(key, "true");
+    letBackgroundWritesEnd();
+    File blocker = blockWrites(STORE);
+    try {
+      ConfigurationRepository.setBoolean(key, false);
+      assertFalse(ConfigurationRepository.getBoolean(key));
+      letBackgroundWritesEnd();
+    } finally {
+      unblock(blocker);
+    }
+    assertEquals("true", stored(key));
+    forgetTheStart();
+    ConfigurationRepository.initialize(context);
+    assertFalse(ConfigurationRepository.getBoolean(key));
+
+    ConfigurationRepository.setBoolean(key, true);
+    letBackgroundWritesEnd();
+    forgetTheStart();
+    ConfigurationRepository.initialize(context);
+    assertTrue(ConfigurationRepository.getBoolean(key));
+  }
+
+  @Test
   public void icebaseOptOutSurvivesRapidChangesResetAndRestart() throws Exception {
     String key = Constants.PREF_KEY_GUI_ICEBASE_ENABLED;
     ConfigurationRepository.initialize(context);

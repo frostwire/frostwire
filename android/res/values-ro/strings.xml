@@ -757,5 +757,5 @@
     <string name="daily_data_limit_download_not_started">Limita zilnică de date a fost atinsă. Descărcarea nu a pornit; încearcă din nou după miezul nopții sau mărește limita din Setări.</string>
     <string name="daily_data_limit_resume_after_midnight">Limita zilnică de date a fost atinsă. Acest transfer continuă după miezul nopții sau când mărești limita din Setări.</string>
     <string name="icebase_title">Trimite rapoarte către Icebase</string>
-    <string name="icebase_summary">Rapoartele descriu închiderile neașteptate, blocările și motivele pentru care Android a oprit aplicația. Includ un număr aleatoriu pentru fiecare sesiune, poziții în cod și versiunile aplicației și sistemului. Nu conțin nume, fișiere, căutări sau adrese.</string>
+    <string name="icebase_summary">Rapoartele descriu închiderile neașteptate, blocările și motivele pentru care Android a oprit aplicația. Includ un număr aleatoriu pentru fiecare sesiune, poziții în cod, versiunile aplicației și sistemului, numărul de procesoare și capacitatea memoriei. Nu conțin nume, fișiere, căutări sau adrese. În timpul funcționării, aplicația trimite periodic un mesaj scurt.</string>
 </resources>

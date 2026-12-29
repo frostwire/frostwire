@@ -758,5 +758,5 @@
     <string name="daily_data_limit_download_not_started">Daily data limit reached. The download did not start; try again after midnight or raise the limit in Settings.</string>
     <string name="daily_data_limit_resume_after_midnight">Daily data limit reached. This transfer resumes after midnight, or when you raise the limit in Settings.</string>
     <string name="icebase_title">Send reports to Icebase</string>
-    <string name="icebase_summary">Reports describe crashes, freezes and why Android stopped the app. They include a random number per session, code locations and app and system versions. They contain no names, files, searches or addresses.</string>
+    <string name="icebase_summary">Reports describe crashes, freezes and why Android stopped the app. They include a random number per session, code locations, app and system versions, processor count and memory size. They contain no names, files, searches or addresses. The app sends a short message regularly while running.</string>
 </resources>

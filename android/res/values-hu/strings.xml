@@ -757,5 +757,5 @@
     <string name="daily_data_limit_download_not_started">Elérte a napi adatkorlátot. A letöltés nem indult el; próbálja újra éjfél után, vagy emelje meg a korlátot a Beállításokban.</string>
     <string name="daily_data_limit_resume_after_midnight">Elérte a napi adatkorlátot. Ez az átvitel éjfél után folytatódik, vagy amikor megemeli a korlátot a Beállításokban.</string>
     <string name="icebase_title">Jelentések küldése az Icebase-nek</string>
-    <string name="icebase_summary">A jelentések az összeomlásokról, a lefagyásokról és arról szólnak, hogy az Android miért állította le az alkalmazást. Tartalmaznak egy véletlen számot munkamenetenként, kódrészletek helyét, valamint az alkalmazás és a rendszer verzióját. Nem tartalmaznak neveket, fájlokat, kereséseket vagy címeket.</string>
+    <string name="icebase_summary">A jelentések az összeomlásokról, a lefagyásokról és arról szólnak, hogy az Android miért állította le az alkalmazást. Tartalmaznak egy véletlen számot munkamenetenként, kódrészletek helyét, az alkalmazás és a rendszer verzióját, a processzorok számát és a memória méretét. Nem tartalmaznak neveket, fájlokat, kereséseket vagy címeket. Az alkalmazás futás közben rendszeresen rövid üzenetet küld.</string>
 </resources>

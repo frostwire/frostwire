@@ -757,5 +757,5 @@
     <string name="daily_data_limit_download_not_started">Batas data harian tercapai. Unduhan tidak dimulai; coba lagi setelah tengah malam atau naikkan batas di Setelan.</string>
     <string name="daily_data_limit_resume_after_midnight">Batas data harian tercapai. Transfer ini berlanjut setelah tengah malam, atau saat Anda menaikkan batas di Setelan.</string>
     <string name="icebase_title">Kirim laporan ke Icebase</string>
-    <string name="icebase_summary">Laporan mencakup aplikasi yang tiba-tiba tertutup atau macet serta alasan Android menghentikannya. Laporan berisi nomor acak untuk setiap sesi, lokasi dalam kode, serta versi aplikasi dan sistem. Laporan tidak berisi nama, file, pencarian, atau alamat.</string>
+    <string name="icebase_summary">Laporan mencakup aplikasi yang tiba-tiba tertutup atau macet serta alasan Android menghentikannya. Laporan berisi nomor acak untuk setiap sesi, lokasi dalam kode, versi aplikasi dan sistem, jumlah prosesor, serta kapasitas memori. Laporan tidak berisi nama, file, pencarian, atau alamat. Saat berjalan, aplikasi mengirim pesan singkat secara berkala.</string>
 </resources>

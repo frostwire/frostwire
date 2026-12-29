@@ -23,6 +23,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -34,6 +38,9 @@ object ConfigurationRepository {
     private val LOG = Logger.getLogger(ConfigurationRepository::class.java)
 
     private lateinit var dataStore: DataStore<Preferences>
+
+    private lateinit var icebaseConsent: File
+    private val icebaseWrites = Mutex()
 
     private val cache = ConcurrentHashMap<String, Any?>()
 
@@ -59,6 +66,7 @@ object ConfigurationRepository {
         dataStore = FrostwirePreferences.dataStore
         migrateFromSharedPreferences(context)
         loadFromDataStore()
+        loadIcebaseConsent(context)
         migrateIceBridgeRudpPortToAuto()
         migrateDistributedParticipationPreference()
         seedDefaults()
@@ -246,14 +254,54 @@ object ConfigurationRepository {
         }
     }
 
+    // Reserve a byte while enabled. Turning reporting off only needs to truncate an
+    // existing file, even when there is no room for DataStore's replacement file.
+    private fun loadIcebaseConsent(context: Context) {
+        val key = Constants.PREF_KEY_GUI_ICEBASE_ENABLED
+        icebaseConsent = File(context.filesDir, "icebase-consent")
+        try {
+            if (!icebaseConsent.exists() && getBoolean(key)) {
+                writeIcebaseConsent(true)
+            }
+            if (icebaseConsent.length() != 1L) cache[key] = false
+        } catch (e: IOException) {
+            cache[key] = false
+            LOG.warn("Could not initialize Icebase consent", e)
+        }
+    }
+
+    private fun writeIcebaseConsent(enabled: Boolean) {
+        icebaseConsent.outputStream().use {
+            if (enabled) it.write(1)
+            it.fd.sync()
+        }
+    }
+
+    private suspend fun persistIcebaseConsent(key: String, enabled: Boolean) {
+        icebaseWrites.withLock {
+            if (cache[key] != enabled) return
+            if (!enabled) {
+                try {
+                    writeIcebaseConsent(false)
+                } catch (e: IOException) {
+                    LOG.warn("Could not save Icebase opt-out marker", e)
+                }
+            }
+            dataStore.edit { it[booleanPreferencesKey(key)] = enabled }
+            // Only clear an opt-out after the main store has accepted an explicit opt-in.
+            if (enabled && cache[key] == true && icebaseConsent.length() != 1L) {
+                writeIcebaseConsent(true)
+            }
+        }
+    }
+
     private fun persistAsync(key: String, value: Any?) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                dataStore.edit { prefs ->
-                    // Async writes can arrive out of order after rapid switch changes.
-                    if (key != Constants.PREF_KEY_GUI_ICEBASE_ENABLED || cache[key] == value) {
-                        put(prefs, key, value)
-                    }
+                if (key == Constants.PREF_KEY_GUI_ICEBASE_ENABLED) {
+                    persistIcebaseConsent(key, value as Boolean)
+                } else {
+                    dataStore.edit { put(it, key, value) }
                 }
             } catch (e: Throwable) {
                 LOG.warn("persistAsync(key=$key) failed", e)

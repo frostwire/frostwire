@@ -757,5 +757,5 @@
     <string name="daily_data_limit_download_not_started">Đã đạt giới hạn dữ liệu hằng ngày. Lượt tải xuống chưa bắt đầu; hãy thử lại sau nửa đêm hoặc tăng giới hạn trong Cài đặt.</string>
     <string name="daily_data_limit_resume_after_midnight">Đã đạt giới hạn dữ liệu hằng ngày. Lượt truyền tải này sẽ tiếp tục sau nửa đêm, hoặc khi bạn tăng giới hạn trong Cài đặt.</string>
     <string name="icebase_title">Gửi báo cáo đến Icebase</string>
-    <string name="icebase_summary">Báo cáo mô tả các lần ứng dụng gặp sự cố, bị treo và lý do Android dừng ứng dụng. Báo cáo gồm một số ngẫu nhiên cho mỗi phiên, vị trí trong mã và phiên bản ứng dụng và hệ thống. Báo cáo không chứa tên, tệp, nội dung tìm kiếm hay địa chỉ.</string>
+    <string name="icebase_summary">Báo cáo mô tả các lần ứng dụng gặp sự cố, bị treo và lý do Android dừng ứng dụng. Báo cáo gồm một số ngẫu nhiên cho mỗi phiên, vị trí trong mã, phiên bản ứng dụng và hệ thống, số bộ xử lý và dung lượng bộ nhớ. Báo cáo không chứa tên, tệp, nội dung tìm kiếm hay địa chỉ. Khi hoạt động, ứng dụng định kỳ gửi một tin nhắn ngắn.</string>
 </resources>

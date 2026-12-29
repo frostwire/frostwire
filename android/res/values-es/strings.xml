@@ -760,5 +760,5 @@
     <string name="daily_data_limit_download_not_started">Límite diario de datos alcanzado. La descarga no empezó; inténtalo después de la medianoche o sube el límite en Ajustes.</string>
     <string name="daily_data_limit_resume_after_midnight">Límite diario de datos alcanzado. Esta transferencia continuará después de la medianoche, o cuando subas el límite en Ajustes.</string>
     <string name="icebase_title">Enviar informes a Icebase</string>
-    <string name="icebase_summary">Los informes describen los fallos y bloqueos de la aplicación y por qué Android la detuvo. Incluyen un número aleatorio por sesión, ubicaciones en el código y las versiones de la aplicación y del sistema. No contienen nombres, archivos, búsquedas ni direcciones.</string>
+    <string name="icebase_summary">Los informes describen los fallos y bloqueos de la aplicación y por qué Android la detuvo. Incluyen un número aleatorio por sesión, ubicaciones en el código, las versiones de la aplicación y del sistema, el número de procesadores y la cantidad de memoria. No contienen nombres, archivos, búsquedas ni direcciones. Mientras está en marcha, la aplicación envía un mensaje breve periódicamente.</string>
 </resources>
