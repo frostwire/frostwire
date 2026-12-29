@@ -7,14 +7,14 @@
 package com.frostwire.android.gui;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.app.Notification;
+import android.app.NotificationManager;
 import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
@@ -42,16 +42,12 @@ public class NotificationUpdateDaemonSimpleStyleTest {
         MockedStatic<TransferManager> transfersStatic = mockStatic(TransferManager.class)) {
       configStatic.when(ConfigurationManager::instance).thenReturn(config);
       transfersStatic.when(TransferManager::instance).thenReturn(transfers);
-      NotificationUpdateDaemon daemon =
-          new NotificationUpdateDaemon(ApplicationProvider.getApplicationContext());
-      assertNull(daemon.getNotificationViews());
-      Notification first = daemon.getNotificationObject();
-      assertNotNull(first);
-      assertEquals(
-          "FrostWire is running", first.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
-      assertEquals(1000, daemon.updateNotification());
-      String text =
-          daemon.getNotificationObject().extras.getCharSequence(Notification.EXTRA_TEXT).toString();
+      Application app = ApplicationProvider.getApplicationContext();
+      assertEquals(1000, new NotificationUpdateDaemon(app).updateNotification());
+      Notification posted =
+          shadowOf(app.getSystemService(NotificationManager.class))
+              .getNotification(Constants.NOTIFICATION_FROSTWIRE_STATUS);
+      String text = posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString();
       assertEquals(true, text.contains("3 @") && text.contains("1 @"));
     }
   }

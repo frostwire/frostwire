@@ -54,23 +54,31 @@ public final class NotificationUpdateDaemon {
   private static final long IDLE_UPDATE_INTERVAL_MS = 15000;
 
   private final Context mParentContext;
-  private RemoteViews notificationViews;
-  private Notification notificationObject;
+  private final PendingIntent showIntent;
+  private final PendingIntent shutdownIntent;
+
+  /** The time on every update, so that an update doesn't move it among the other notifications. */
+  private final long createdAt = System.currentTimeMillis();
+
+  /** Whether the plain notification is used instead of the one with its own layout. */
+  private boolean plain =
+      EngineStatusNotificationStylePolicy.resolve(Build.VERSION.SDK_INT)
+          == EngineStatusNotificationStylePolicy.Style.SIMPLE_NOTIFICATION;
+
   private final Object lock = new Object();
   private HandlerThread handlerThread;
   private Handler handler;
   private boolean running;
 
   /**
-   * Builds the status notification (when the permanent status notification preference is on) but
-   * does not post it; call {@link #start()} for that. Reads {@code ConfigurationManager}, so it
-   * must already be created.
+   * Prepares the status notification but does not post it; call {@link #start()} for that.
    *
    * @param parentContext any context; its application context is retained
    */
   public NotificationUpdateDaemon(Context parentContext) {
     mParentContext = parentContext.getApplicationContext();
-    setupNotification();
+    showIntent = openMainActivity(0, Constants.ACTION_SHOW_TRANSFERS);
+    shutdownIntent = openMainActivity(1, Constants.ACTION_REQUEST_SHUTDOWN);
   }
 
   /**
@@ -80,7 +88,7 @@ public final class NotificationUpdateDaemon {
    * Thread-safe (guarded by an internal lock).
    */
   public void start() {
-    if (!ensureNotificationEnabled()) {
+    if (!isNotificationEnabled()) {
       LOG.info("NotificationUpdateDaemon start aborted - permanent notification disabled");
       return;
     }
@@ -173,104 +181,58 @@ public final class NotificationUpdateDaemon {
     }
   }
 
-  private void setupNotification() {
-    if (!ConfigurationManager.instance()
-        .getBoolean(Constants.PREF_KEY_GUI_ENABLE_PERMANENT_STATUS_NOTIFICATION)) {
-      LOG.info(
-          "setupNotification() aborted, PREF_KEY_GUI_ENABLE_PERMANENT_STATUS_NOTIFICATION=false");
-      return;
-    }
-
-    PendingIntent showFrostWireIntent = createShowFrostWireIntent();
-    PendingIntent shutdownIntent = createShutdownIntent();
-
-    if (EngineStatusNotificationStylePolicy.resolve(Build.VERSION.SDK_INT)
-        == EngineStatusNotificationStylePolicy.Style.SIMPLE_NOTIFICATION) {
-      setupSimpleNotification(showFrostWireIntent, "FrostWire is running");
-      LOG.info("setupNotification() using simple notification policy");
-      return;
-    }
-
-    try {
-      RemoteViews remoteViews =
-          new RemoteViews(
-              mParentContext.getPackageName(), R.layout.view_permanent_status_notification);
-
-      remoteViews.setOnClickPendingIntent(R.id.view_permanent_status_shutdown, shutdownIntent);
-      remoteViews.setOnClickPendingIntent(
-          R.id.view_permanent_status_text_title, showFrostWireIntent);
-
-      Notification notification =
-          new NotificationCompat.Builder(
-                  mParentContext, Constants.FROSTWIRE_NOTIFICATION_CHANNEL_ID)
-              .setSmallIcon(R.drawable.frostwire_notification_flat)
-              .setContentIntent(showFrostWireIntent)
-              .setCustomContentView(remoteViews)
-              .setOngoing(true) // Makes the notification persistent; FLAG_NO_CLEAR is implied
-              .build();
-
-      notificationViews = remoteViews;
-      notificationObject = notification;
-      LOG.info("setupNotification() completed successfully with RemoteViews");
-    } catch (Throwable e) {
-      LOG.error(
-          "Failed to create notification with RemoteViews, falling back to simple notification", e);
-      setupSimpleNotification(showFrostWireIntent, "FrostWire is running");
-    }
-  }
-
-  private PendingIntent createShowFrostWireIntent() {
+  private PendingIntent openMainActivity(int requestCode, String action) {
     return PendingIntent.getActivity(
         mParentContext,
-        0,
+        requestCode,
         new Intent(mParentContext, MainActivity.class)
-            .setAction(Constants.ACTION_SHOW_TRANSFERS)
+            .setAction(action)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_CLEAR_TASK),
         PendingIntent.FLAG_IMMUTABLE);
   }
 
-  private PendingIntent createShutdownIntent() {
-    return PendingIntent.getActivity(
-        mParentContext,
-        1,
-        new Intent(mParentContext, MainActivity.class)
-            .setAction(Constants.ACTION_REQUEST_SHUTDOWN)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_CLEAR_TASK),
-        PendingIntent.FLAG_IMMUTABLE);
+  /** Falls back to the plain notification, from then on, when the other one can't be built. */
+  private Notification build(String downloads, String uploads) {
+    if (!plain) {
+      try {
+        return buildWithLayout(downloads, uploads);
+      } catch (Throwable e) {
+        LOG.error("Failed to create the notification with RemoteViews, using a plain one", e);
+        plain = true;
+      }
+    }
+    return newBuilder()
+        .setContentTitle("FrostWire")
+        .setContentText("↓ " + downloads + ", ↑ " + uploads)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .build();
   }
 
   /**
-   * Returns the notification last built, or null when the permanent status notification is disabled
-   * or creating it failed.
+   * Always with new RemoteViews: they keep every change made to them, and each post sends them all.
    */
-  public Notification getNotificationObject() {
-    return notificationObject;
+  private Notification buildWithLayout(String downloads, String uploads) {
+    RemoteViews views =
+        new RemoteViews(
+            mParentContext.getPackageName(), R.layout.view_permanent_status_notification);
+    views.setOnClickPendingIntent(R.id.view_permanent_status_shutdown, shutdownIntent);
+    views.setOnClickPendingIntent(R.id.view_permanent_status_text_title, showIntent);
+    views.setTextViewText(R.id.view_permanent_status_text_downloads, downloads);
+    views.setTextViewText(R.id.view_permanent_status_text_uploads, uploads);
+    return newBuilder().setCustomContentView(views).setWhen(createdAt).build();
   }
 
-  /**
-   * Returns the custom content view of the notification so callers can update its texts, or null
-   * while the plain (non-RemoteViews) notification is in use.
-   */
-  public RemoteViews getNotificationViews() {
-    return notificationViews;
+  private NotificationCompat.Builder newBuilder() {
+    return new NotificationCompat.Builder(
+            mParentContext, Constants.FROSTWIRE_NOTIFICATION_CHANNEL_ID)
+        .setSmallIcon(R.drawable.frostwire_notification_flat)
+        .setContentIntent(showIntent)
+        .setOngoing(true); // Makes the notification persistent; FLAG_NO_CLEAR is implied
   }
 
-  /** Returns the application context this daemon was created with. */
-  public Context getParentContext() {
-    return mParentContext;
-  }
-
-  private boolean ensureNotificationEnabled() {
-    if (!ConfigurationManager.instance()
-        .getBoolean(Constants.PREF_KEY_GUI_ENABLE_PERMANENT_STATUS_NOTIFICATION)) {
-      return false;
-    }
-
-    if (notificationObject == null) {
-      setupNotification();
-    }
-
-    return notificationObject != null;
+  private static boolean isNotificationEnabled() {
+    return ConfigurationManager.instance()
+        .getBoolean(Constants.PREF_KEY_GUI_ENABLE_PERMANENT_STATUS_NOTIFICATION);
   }
 
   private void ensureHandlerLocked() {
@@ -302,7 +264,7 @@ public final class NotificationUpdateDaemon {
       };
 
   long updateNotification() {
-    if (!ensureNotificationEnabled()) {
+    if (!isNotificationEnabled()) {
       return IDLE_UPDATE_INTERVAL_MS;
     }
 
@@ -321,69 +283,22 @@ public final class NotificationUpdateDaemon {
     String sDown = UIUtils.rate2speed(downloadRate);
     String sUp = UIUtils.rate2speed(uploadRate);
 
-    if (notificationViews != null) {
-      // Update RemoteViews if available
-      try {
-        notificationViews.setTextViewText(
-            R.id.view_permanent_status_text_downloads, downloads + " @ " + sDown);
-        notificationViews.setTextViewText(
-            R.id.view_permanent_status_text_uploads, uploads + " @ " + sUp);
-      } catch (Throwable e) {
-        LOG.error("Failed to update RemoteViews, will recreate notification", e);
-        setupNotification(); // Try to recreate the notification
-        return IDLE_UPDATE_INTERVAL_MS;
-      }
-    } else {
-      // Update simple notification content
-      try {
-        PendingIntent showFrostWireIntent = createShowFrostWireIntent();
-        String contentText = "↓ " + downloads + " @ " + sDown + ", ↑ " + uploads + " @ " + sUp;
-        setupSimpleNotification(showFrostWireIntent, contentText);
-      } catch (Throwable e) {
-        LOG.error("Failed to update fallback notification", e);
-        return IDLE_UPDATE_INTERVAL_MS;
-      }
-    }
-
     NotificationManager manager =
         (NotificationManager) mParentContext.getSystemService(Context.NOTIFICATION_SERVICE);
-    if (manager != null && notificationObject != null) {
+    if (manager != null) {
       try {
-        manager.notify(Constants.NOTIFICATION_FROSTWIRE_STATUS, notificationObject);
+        manager.notify(
+            Constants.NOTIFICATION_FROSTWIRE_STATUS,
+            build(downloads + " @ " + sDown, uploads + " @ " + sUp));
       } catch (SecurityException e) {
         LOG.warn("SecurityException posting notification: " + e.getMessage(), e);
       } catch (Throwable e) {
         LOG.error("Failed to post notification: " + e.getMessage(), e);
-        // Try to recreate notification on next update
-        setupNotification();
       }
     } else {
-      LOG.warn("NotificationManager or notificationObject is null. Cannot update notification.");
+      LOG.warn("NotificationManager is null. Cannot update notification.");
     }
 
     return (downloads > 0 || uploads > 0) ? ACTIVE_UPDATE_INTERVAL_MS : IDLE_UPDATE_INTERVAL_MS;
-  }
-
-  private void setupSimpleNotification(PendingIntent showFrostWireIntent, String contentText) {
-    try {
-      Notification notification =
-          new NotificationCompat.Builder(
-                  mParentContext, Constants.FROSTWIRE_NOTIFICATION_CHANNEL_ID)
-              .setSmallIcon(R.drawable.frostwire_notification_flat)
-              .setContentTitle("FrostWire")
-              .setContentText(contentText)
-              .setContentIntent(showFrostWireIntent)
-              .setOngoing(true) // FLAG_NO_CLEAR is implied by setOngoing(true)
-              .setPriority(NotificationCompat.PRIORITY_LOW)
-              .build();
-
-      notificationViews = null;
-      notificationObject = notification;
-      LOG.info("setupSimpleNotification() completed successfully");
-    } catch (Throwable fallbackError) {
-      LOG.error("Failed to create fallback notification", fallbackError);
-      notificationViews = null;
-      notificationObject = null;
-    }
   }
 }
