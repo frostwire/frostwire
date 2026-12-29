@@ -1230,12 +1230,9 @@ public final class BTDownload implements BittorrentDownload {
       if (items.isEmpty()) {
         return wanted;
       }
-      Priority[] priorities = th.filePriorities();
-      FileStorage files = th.torrentFile().files();
+      int[] priorities = TransferItemState.filePriorities(th);
       for (int i = 0; i < items.size(); i++) {
-        // filePriorities() can call padding files wanted; filePriority(i) never does.
-        boolean ignored = i < priorities.length && priorities[i] == Priority.IGNORE;
-        if (!ignored && !files.padFileAt(i)) {
+        if (priorities[i] != Priority.IGNORE.swig()) {
           wanted.add(items.get(i));
         }
       }

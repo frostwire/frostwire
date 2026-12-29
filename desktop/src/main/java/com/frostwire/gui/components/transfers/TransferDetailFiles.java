@@ -19,6 +19,7 @@
 
 package com.frostwire.gui.components.transfers;
 
+import com.frostwire.bittorrent.TransferItemState;
 import com.frostwire.gui.bittorrent.BittorrentDownload;
 import com.frostwire.gui.bittorrent.TransferDetailFilesActionsRenderer;
 import com.frostwire.transfers.TransferItem;
@@ -200,14 +201,7 @@ public final class TransferDetailFiles extends JPanel
             // All JNI calls happen here, off the EDT.
             boolean newIsPartial = target.getDl().isPartial();
             List<TransferItem> items = target.getDl().getItems();
-            List<TransferItemHolder> holders = Collections.emptyList();
-            if (items != null && !items.isEmpty()) {
-              holders = new ArrayList<>(items.size());
-              int i = 0;
-              for (TransferItem item : items) {
-                holders.add(new TransferItemHolder(i++, item));
-              }
-            }
+            List<TransferItemHolder> holders = holders(items);
             final boolean finalIsPartial = newIsPartial;
             final List<TransferItemHolder> finalHolders = holders;
             int builtProgress = -1;
@@ -249,6 +243,15 @@ public final class TransferDetailFiles extends JPanel
     }
   }
 
+  /** The rows of a torrent's files as they are now. Waits for libtorrent: not on the EDT. */
+  static List<TransferItemHolder> holders(List<TransferItem> items) {
+    List<TransferItemHolder> holders = new ArrayList<>(items.size());
+    for (TransferItemState state : TransferItemState.of(items)) {
+      holders.add(new TransferItemHolder(holders.size(), state));
+    }
+    return holders;
+  }
+
   /**
    * A Transfer item does not know its own position within the torrent item list, this class keeps
    * that number and a reference to the transfer item.
@@ -281,15 +284,13 @@ public final class TransferDetailFiles extends JPanel
     final String displayName;
     final String fileType;
 
-    TransferItemHolder(int fileOffset, TransferItem transferItem) {
+    TransferItemHolder(int fileOffset, TransferItemState state) {
       this.fileOffset = fileOffset;
-      this.transferItem = transferItem;
-      // isComplete() / getProgress() / isSkipped() / getPriority() call JNI — safe here because
-      // TransferItemHolder is always constructed inside a background thread.
-      this.complete = transferItem.isComplete();
-      this.progress = this.complete ? 100 : transferItem.getProgress();
-      this.skipped = transferItem.isSkipped();
-      this.priority = transferItem.getPriority();
+      this.transferItem = state.item();
+      this.complete = state.complete();
+      this.progress = this.complete ? 100 : state.progress();
+      this.skipped = state.skipped();
+      this.priority = state.priority();
       String fileName = SafeText.sanitize(transferItem.getName());
       this.displayName = fileName;
       int extensionSeparator = fileName.lastIndexOf('.');

@@ -10,6 +10,7 @@ package com.frostwire.gui.components.transfers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.frostwire.bittorrent.TransferItemState;
 import com.frostwire.transfers.TransferItem;
 import com.limegroup.gnutella.gui.tables.BasicDataLineModel;
 import java.lang.reflect.Field;
@@ -40,14 +41,20 @@ class TransferDetailFilesSortTest {
       holders.add(
           new TransferDetailFiles.TransferItemHolder(
               i,
-              item(
-                  "file" + i,
-                  size,
-                  () -> {
-                    if (Thread.holdsLock(listLock)) {
-                      sortKeyReadUnderLock.set(true);
-                    }
-                  })));
+              new TransferItemState(
+                  item(
+                      "file" + i,
+                      size,
+                      () -> {
+                        if (Thread.holdsLock(listLock)) {
+                          sortKeyReadUnderLock.set(true);
+                        }
+                      }),
+                  0,
+                  0,
+                  false,
+                  false,
+                  4)));
     }
     int[] events = {0};
     model.addTableModelListener(e -> events[0]++);

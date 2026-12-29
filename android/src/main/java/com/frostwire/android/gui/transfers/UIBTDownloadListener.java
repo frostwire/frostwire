@@ -36,6 +36,7 @@ import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTDownload;
 import com.frostwire.bittorrent.BTDownloadListener;
+import com.frostwire.bittorrent.TransferItemState;
 import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.util.Logger;
@@ -82,7 +83,7 @@ public final class UIBTDownloadListener implements BTDownloadListener {
       // copy the files.
       moveFinishedTransferItemsToMediaStoreAsync(dl, SystemUtils.hasAndroid10());
     } else {
-      dl.getItems().stream()
+      TransferItemState.of(dl.getItems()).stream()
           .filter(TransferItem::isComplete)
           .forEach(
               item -> {
@@ -130,7 +131,7 @@ public final class UIBTDownloadListener implements BTDownloadListener {
     // We write to /storage/emulated/0/Android/data/com.frostwire.android/files/
     // on Android10, therefore we need to use the media store to move
     // the downloaded files to the public Downloads/FrostWire folder
-    dl.getItems().stream()
+    TransferItemState.of(dl.getItems()).stream()
         .filter(TransferItem::isComplete)
         .forEach(
             item -> {

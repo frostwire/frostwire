@@ -33,15 +33,24 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.android.gui.util.UIUtils;
+import com.frostwire.android.libtorrent.FakeTorrentHandle;
 import com.frostwire.android.util.SystemUtils;
+import com.frostwire.bittorrent.BTDownloadItem;
+import com.frostwire.jlibtorrent.TorrentBuilder;
+import com.frostwire.jlibtorrent.TorrentHandle;
+import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.transfers.TransferState;
 import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
@@ -53,6 +62,8 @@ import org.robolectric.shadows.ShadowToast;
 public class TransferDetailFilesFragmentTest {
   private static final String HASH = "0123456789abcdef0123456789abcdef01234567";
   private static final String OTHER_HASH = "89abcdef0123456789abcdef0123456789abcdef";
+
+  @Rule public TemporaryFolder tmp = new TemporaryFolder();
 
   private MockedStatic<SystemUtils> utils;
   private int openJobs;
@@ -172,6 +183,47 @@ public class TransferDetailFilesFragmentTest {
         ((TextView) first.findViewById(R.id.fragment_transfer_detail_files_file_name))
             .getText()
             .toString());
+  }
+
+  /** With thousands of files, one question for each took seconds. */
+  @Test
+  public void sortingTheFilesAsksForTheirProgressOnce() throws Exception {
+    File folder = tmp.newFolder("album");
+    for (String name : new String[] {"a.txt", "b.txt", "c.txt"}) {
+      Files.write(new File(folder, name).toPath(), new byte[1000]);
+    }
+    TorrentInfo ti =
+        TorrentInfo.bdecode(
+            new TorrentBuilder()
+                .path(folder)
+                .flags(TorrentBuilder.V1_ONLY)
+                .generate()
+                .entry()
+                .bencode());
+    FakeTorrentHandle handle = new FakeTorrentHandle(ti);
+    TorrentHandle th = new TorrentHandle(handle);
+    List<TransferItem> items = new ArrayList<>();
+    for (int i = 0; i < ti.numFiles(); i++) {
+      String path = ti.files().filePath(i);
+      handle.progress[i] = path.endsWith("a.txt") ? 100 : path.endsWith("b.txt") ? 1000 : 500;
+      items.add(new BTDownloadItem(th, i, path, ti.files().fileSize(i), null, tmp.getRoot()));
+    }
+    TransferDetailFilesFragment fragment = launch();
+    fragment.bindToTransfer(download(HASH, items));
+
+    // the rows are not laid out yet, so all that was read is the order
+    assertEquals(1, handle.progressReads.get());
+    shadowOf(Looper.getMainLooper()).idle();
+    FragmentTestHost.settleUntil(() -> count(fragment) == 3);
+    layout(recycler(fragment));
+    shadowOf(Looper.getMainLooper()).idle();
+    List<String> names = new ArrayList<>();
+    for (int i = 0; i < 3; i++) {
+      View row = recycler(fragment).getChildAt(i);
+      TextView name = row.findViewById(R.id.fragment_transfer_detail_files_file_name);
+      names.add(name.getText().toString());
+    }
+    assertEquals(Arrays.asList("b.txt", "c.txt", "a.txt"), names);
   }
 
   @Test

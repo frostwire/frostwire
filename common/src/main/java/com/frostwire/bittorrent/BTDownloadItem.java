@@ -27,7 +27,8 @@ import java.io.File;
 /**
  * One file of a torrent as shown in a transfer's file list: the {@link TransferItem} view over a
  * file index of a {@link TorrentHandle}. Progress and priority are read from libtorrent on every
- * call and degrade to 0 / skipped when the handle is invalid.
+ * call and degrade to 0 / skipped when the handle is invalid. To go through all the files of a
+ * torrent use {@link TransferItemState#of}, which asks libtorrent once.
  *
  * @author gubatron
  * @author aldenml
@@ -64,6 +65,16 @@ public class BTDownloadItem implements TransferItem {
     this.name = file.getName();
     this.size = fileSize;
     this.piecesTracker = piecesTracker;
+  }
+
+  /** The torrent this file belongs to, may be null. */
+  TorrentHandle handle() {
+    return th;
+  }
+
+  /** The position of this file in its torrent. */
+  int index() {
+    return index;
   }
 
   @Override
@@ -115,10 +126,14 @@ public class BTDownloadItem implements TransferItem {
 
   @Override
   public int getProgress() {
-    if (!th.isValid() || size == 0) { // edge cases
+    return th.isValid() ? progress(getDownloaded(), size) : 0;
+  }
+
+  /** The percentage of a file that is downloaded; 0 for an empty one. */
+  static int progress(long downloaded, long size) {
+    if (size == 0) {
       return 0;
     }
-    long downloaded = getDownloaded();
     if (downloaded == size) {
       return 100;
     }

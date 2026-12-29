@@ -42,11 +42,11 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractTransferDetailFragment;
 import com.frostwire.android.gui.views.OpenTransferFileClickListener;
 import com.frostwire.android.util.SystemUtils;
+import com.frostwire.bittorrent.TransferItemState;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.util.Logger;
 import java.io.File;
 import java.text.MessageFormat;
-import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import org.apache.commons.io.FilenameUtils;
@@ -396,7 +396,7 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
       if (freshItems == null) {
         return;
       }
-      // Sort calls getProgress() which does blocking JNI (fileProgress).
+      // Sorting reads the files' progress, which waits for libtorrent.
       SystemUtils.postToHandler(
           SystemUtils.HandlerThreadName.HIGH_PRIORITY,
           () -> {
@@ -428,13 +428,12 @@ public class TransferDetailFilesFragment extends AbstractTransferDetailFragment 
       List<TransferItem> sorted = new LinkedList<>(items);
       try {
         if (sorted.size() > 1) {
-          java.util.HashMap<TransferItem, Integer> progressCache =
-              new java.util.HashMap<>(sorted.size());
-          for (TransferItem item : sorted) {
-            progressCache.put(item, item.getProgress());
+          List<TransferItemState> states = TransferItemState.of(items);
+          states.sort((a, b) -> Integer.compare(b.progress(), a.progress()));
+          sorted.clear();
+          for (TransferItemState state : states) {
+            sorted.add(state.item());
           }
-          Collections.sort(
-              sorted, (o1, o2) -> -Integer.compare(progressCache.get(o1), progressCache.get(o2)));
         }
       } catch (Throwable ignored) {
       }

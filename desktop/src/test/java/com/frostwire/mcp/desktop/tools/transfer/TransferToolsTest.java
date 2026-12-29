@@ -329,6 +329,7 @@ class TransferToolsTest {
 
     JsonArray items = detail.getAsJsonArray("items");
     assertEquals(2, items.size());
+    assertEquals(1, ubuntu.handle().progressReads, "one question for all files");
     JsonObject first = items.get(0).getAsJsonObject();
     assertEquals("file0.bin", first.get("name").getAsString());
     assertEquals(40_000, first.get("size").getAsLong());

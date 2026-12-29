@@ -137,6 +137,10 @@ public final class TestTransfers {
     public final List<String> calls = new ArrayList<>();
     public int[] priorities;
     public long[] progress;
+
+    /** How often the progress of all files was asked for. */
+    public int progressReads;
+
     public int downloadLimit = -1;
     public int uploadLimit = -1;
 
@@ -209,6 +213,7 @@ public final class TestTransfers {
 
     @Override
     public void file_progress(int64_vector out, file_progress_flags_t flags) {
+      progressReads++;
       for (long bytes : progress) {
         out.add(bytes);
       }

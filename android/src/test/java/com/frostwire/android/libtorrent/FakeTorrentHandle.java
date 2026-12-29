@@ -47,6 +47,10 @@ public final class FakeTorrentHandle extends torrent_handle {
   public RuntimeException priorityFailure;
   public long[] progress;
   public RuntimeException progressFailure;
+
+  /** How often the progress of all files was asked for. */
+  public final AtomicInteger progressReads = new AtomicInteger();
+
   public final AtomicInteger resumeDataRequests = new AtomicInteger();
   public final List<String> calls = new ArrayList<>();
 
@@ -134,6 +138,7 @@ public final class FakeTorrentHandle extends torrent_handle {
 
   @Override
   public void file_progress(int64_vector v, file_progress_flags_t flags) {
+    progressReads.incrementAndGet();
     if (progressFailure != null) {
       throw progressFailure;
     }

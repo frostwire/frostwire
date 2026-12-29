@@ -8,6 +8,7 @@
 package com.frostwire.mcp.desktop.adapters;
 
 import com.frostwire.bittorrent.BTDownload;
+import com.frostwire.bittorrent.TransferItemState;
 import com.frostwire.gui.bittorrent.BTDownloadMediator;
 import com.frostwire.gui.bittorrent.BittorrentDownload;
 import com.frostwire.transfers.TransferItem;
@@ -115,8 +116,8 @@ public final class TransferAdapter {
       return arr;
     }
     int end = Math.min(items.size(), limit);
-    for (int i = 0; i < end; i++) {
-      arr.add(toItemJson(items.get(i)));
+    for (TransferItem item : TransferItemState.of(items.subList(0, end))) {
+      arr.add(toItemJson(item));
     }
     return arr;
   }

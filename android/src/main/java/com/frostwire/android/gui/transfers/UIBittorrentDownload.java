@@ -27,6 +27,7 @@ import com.frostwire.bittorrent.BTDownloadItem;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.PaymentOptions;
 import com.frostwire.bittorrent.TorrentNetworkMode;
+import com.frostwire.bittorrent.TransferItemState;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.TransferItem;
@@ -645,7 +646,7 @@ public final class UIBittorrentDownload implements BittorrentDownload {
           if (deleteData && isComplete()) {
             // This block runs on CONFIG_MANAGER thread (safe for I/O operations)
             if (Ref.alive(contextRef)) {
-              getItems().stream()
+              TransferItemState.of(getItems()).stream()
                   .filter(TransferItem::isComplete)
                   .forEach(
                       item -> {
