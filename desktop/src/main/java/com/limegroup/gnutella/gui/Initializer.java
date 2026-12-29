@@ -1298,7 +1298,7 @@ final class Initializer {
     BTEngine.onCtxSetupComplete();
     EngineReadiness.markReady();
     SavedIPFilter.startEngine(BTEngine.getInstance());
-    VPNStatusRefresher.getInstance().addRefreshListener(new VPNDropGuard());
+    VPNDropGuard.start(BTEngine.getInstance(), VPNStatusRefresher.getInstance());
   }
 
   /** Runs control requests that we queued early in initializing. */

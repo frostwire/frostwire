@@ -10,12 +10,14 @@ package com.limegroup.gnutella.gui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import java.awt.Component;
 import java.awt.event.ContainerEvent;
 import java.awt.event.ContainerListener;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -117,6 +119,21 @@ class VPNStatusButtonRefreshTest {
     assertEquals(2, added.get());
     assertEquals(1, removed.get(), "VPN back on removes only the label");
     assertEquals(1, button.getComponentCount());
+  }
+
+  /** Startup asks for the VPN before the status bar exists; the next report is 20 seconds away. */
+  @Test
+  void aButtonMadeAfterTheFirstReportShowsWhatItSaid() throws Exception {
+    Consumer<Runnable> background = VPNDropGuard.background;
+    VPNDropGuard.background = protection -> {};
+    try {
+      onEdt(() -> new VPNDropGuard().onStatusUpdated(true));
+      onEdt(() -> button.listenTo(new VPNStatusRefresher()));
+      assertTrue(button.getLastVPNStatus());
+    } finally {
+      onEdt(() -> new VPNDropGuard().onStatusUpdated(false));
+      VPNDropGuard.background = background;
+    }
   }
 
   private void watchIcon() {

@@ -1151,6 +1151,12 @@ public final class GUIMediator {
 
   /** Refreshes the various gui components that require refreshing. */
   void refreshGUI() {
+    notifyRefreshListeners();
+    updateConnectionQualityAsync();
+  }
+
+  /** Tells every {@link RefreshListener}; one that throws does not stop the others. */
+  static void notifyRefreshListeners() {
     for (RefreshListener listener : REFRESH_LIST) {
       try {
         listener.refresh();
@@ -1160,7 +1166,6 @@ public final class GUIMediator {
         ErrorService.error(t);
       }
     }
-    updateConnectionQualityAsync();
   }
 
   private void updateConnectionQualityAsync() {

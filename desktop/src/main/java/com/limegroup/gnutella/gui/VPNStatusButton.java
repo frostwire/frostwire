@@ -164,6 +164,15 @@ public final class VPNStatusButton extends JPanel implements VPNStatusRefresher.
                 "FrostWire can't detect an encrypted VPN connection, your privacy is at risk. Click icon to set up an encrypted VPN connection."));
   }
 
+  /**
+   * Shows the reports of {@code refresher}, starting with what VPN-Drop protection knows: the first
+   * report can come before the status bar exists. Call it on the EDT.
+   */
+  void listenTo(VPNStatusRefresher refresher) {
+    refresher.addRefreshListener(this);
+    onStatusUpdated(VPNDropGuard.lastKnownVPNStatus());
+  }
+
   @Override
   public void onStatusUpdated(boolean vpnIsOn) {
     updateVPNIcon(vpnIsOn);

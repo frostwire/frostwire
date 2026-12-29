@@ -56,6 +56,21 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
   static Consumer<Runnable> explainer = VPNDropGuard::showExplanationDialog;
 
   /**
+   * Starts the protection: the guard listens to {@code refresher}, which looks for the VPN now and
+   * then whenever the GUI timer asks it. With the protection on, the engine is paused until a
+   * report says that a VPN is active. Call it off the EDT, before the saved torrents are restored.
+   */
+  static void start(BTEngine engine, VPNStatusRefresher refresher) {
+    if (ConnectionSettings.VPN_DROP_PROTECTION.getValue()) {
+      engine.pause();
+    }
+    refresher.addRefreshListener(new VPNDropGuard());
+    refresher.refresh();
+    // the timer's listeners belong to the EDT
+    GUIMediator.safeInvokeLater(() -> GUIMediator.addRefreshListener(refresher::refresh));
+  }
+
+  /**
    * Runs {@code action} if BitTorrent may be used right now, and otherwise shows the dialog that
    * explains why not. This is the check for actions the user starts in the UI.
    *
@@ -245,6 +260,11 @@ public class VPNDropGuard implements VPNStatusRefresher.VPNStatusListener {
     } else if (!vpnDropProtectionOn && instance.isPausedCached()) {
       instance.resume();
     }
+  }
+
+  /** Whether the last report said that a VPN is active; false before the first one. */
+  static boolean lastKnownVPNStatus() {
+    return lastKnownVPNStatus;
   }
 
   @Override

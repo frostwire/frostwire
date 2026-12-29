@@ -25,9 +25,10 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
- * Polls whether a VPN is active and tells the registered listeners. {@link #refresh()} is called
- * often by the UI, but the check runs at most once per 20 seconds, on a background thread, and the
- * results are delivered on the EDT.
+ * Polls whether a VPN is active and tells the registered listeners. VPN-Drop protection depends on
+ * it, so {@link VPNDropGuard#start} has the GUI timer call {@link #refresh()} for as long as
+ * FrostWire runs, whatever the status bar shows. It is called often, but the check runs at most
+ * once per 20 seconds, on a background thread, and the results are delivered on the EDT.
  */
 public class VPNStatusRefresher {
   private static VPNStatusRefresher instance;
@@ -36,7 +37,7 @@ public class VPNStatusRefresher {
   private final Set<VPNStatusListener> clients = new CopyOnWriteArraySet<>();
   private boolean active = true;
 
-  private VPNStatusRefresher() {}
+  VPNStatusRefresher() {}
 
   /** Returns the singleton, creating it on first call. The lazy creation is synchronized. */
   public static synchronized VPNStatusRefresher getInstance() {

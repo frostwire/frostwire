@@ -57,7 +57,6 @@ public final class StatusLine {
 
   static final int STATUS_TURBOCHARGED = 1;
   private final ImageIcon[] _connectionQualityMeterIcons = new ImageIcon[7];
-  private VPNStatusRefresher vpnStatusRefresher;
   private VPNStatusButton vpnStatusButton;
   private I2PStatusButton i2pStatusButton;
   private VPNDropProtectionCheckbox vpnDropProtectionCheckbox;
@@ -235,10 +234,10 @@ public final class StatusLine {
           // VPN status
           vpnStatusButton = new VPNStatusButton();
           i2pStatusButton = new I2PStatusButton();
-          vpnStatusRefresher = VPNStatusRefresher.getInstance();
+          VPNStatusRefresher vpnStatusRefresher = VPNStatusRefresher.getInstance();
           // The indicator has a fixed footprint. Rebuilding the bar on a VPN result detaches
           // unrelated controls and forces a synchronous layout of every indicator on the EDT.
-          vpnStatusRefresher.addRefreshListener(vpnStatusButton);
+          vpnStatusButton.listenTo(vpnStatusRefresher);
           // VPN-Drop protection checkbox
           vpnDropProtectionCheckbox = new VPNDropProtectionCheckbox();
           vpnStatusRefresher.addRefreshListener(
@@ -429,7 +428,6 @@ public final class StatusLine {
         remainingWidth = addStatusIndicator(connectionQualityMeter, sepWidth, remainingWidth, gbc);
       }
       if (StatusBarSettings.VPN_DISPLAY_ENABLED.getValue()) {
-        vpnStatusRefresher.refresh(); // async call
         remainingWidth = addStatusIndicator(vpnStatusButton, sepWidth, remainingWidth, gbc);
       }
       if (StatusBarSettings.I2P_DISPLAY_ENABLED.getValue()) {
@@ -1095,9 +1093,6 @@ public final class StatusLine {
     }
     if (seedingStatusButton != null) {
       updateSeedingStatus();
-    }
-    if (StatusBarSettings.VPN_DISPLAY_ENABLED.getValue()) {
-      vpnStatusRefresher.refresh(); // async, throttled
     }
   }
 
