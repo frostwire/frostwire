@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.frostwire.mcp.desktop.EngineContext;
+import com.frostwire.tests.BrokenBodyServer;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
@@ -179,6 +180,24 @@ class IPFilterToolsTest {
     assertFalse(out.get("cleared").getAsBoolean());
     String error = out.get("error").getAsString();
     assertTrue(error.startsWith("Failed to clear the IP filter: "), error);
+  }
+
+  @Test
+  void importReportsADownloadThatBreaksAndSavesNothing() throws IOException {
+    SavedIPFilter.add(List.of(new IPRange("existing", "10.0.0.1", "10.0.0.1")));
+    try (BrokenBodyServer server = new BrokenBodyServer((BLOCKLIST + "\n").repeat(50))) {
+      for (String path : List.of("/length", "/chunked", "/gzip")) {
+        JsonObject args = new JsonObject();
+        args.addProperty("url", server.url(path));
+        JsonObject out = new IPFilterImportTool().execute(args);
+
+        assertTrue(out.has("error"), path);
+        assertTrue(out.get("error").getAsString().startsWith("Failed to download blocklist"), path);
+        assertEquals(0, out.get("imported").getAsInt(), path);
+        assertEquals(1, readSavedFilter().size(), path);
+        assertFalse(new File(settingsDir, "mcp_blocklist_download.temp").exists(), path);
+      }
+    }
   }
 
   @Test

@@ -8,12 +8,14 @@
 package com.limegroup.gnutella.gui.options.panes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.frostwire.mcp.desktop.EngineContext;
 import com.frostwire.mcp.desktop.tools.ipfilter.IPFilterAddTool;
 import com.frostwire.mcp.desktop.tools.ipfilter.IPFilterClearTool;
 import com.frostwire.mcp.desktop.tools.ipfilter.IPFilterImportTool;
+import com.frostwire.tests.BrokenBodyServer;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.IPRange;
 import com.limegroup.gnutella.gui.options.panes.ipfilter.SavedIPFilter;
@@ -104,6 +106,40 @@ class IPFilterPaneItemTest {
     Files.write(list, gzip.toByteArray());
     importList(list);
     assertEquals(5001, SavedIPFilter.load().size());
+  }
+
+  @Test
+  void aListWhoseDownloadBreaksIsReportedAndNotImported() throws Exception {
+    Path temp = CommonUtils.getUserSettingsDir().toPath().resolve("downloaded_blocklist.temp");
+    try (BrokenBodyServer server = new BrokenBodyServer(p2p("A", 1, 300))) {
+      int failures = 0;
+      for (String address :
+          List.of(
+              server.url("/length"),
+              server.url("/chunked"),
+              server.url("/gzip"),
+              "http://127.0.0.1:1/",
+              "httplist.p2p")) {
+        importList(address);
+        assertEquals(++failures, errors.shown.size(), address);
+        assertEquals(List.of(BEFORE), SavedIPFilter.load(), address);
+        assertFalse(Files.exists(temp), address);
+      }
+      importList(server.url("/whole"));
+      assertEquals(failures, errors.shown.size(), errors.shown::toString);
+      waitForRows(301);
+    }
+  }
+
+  @Test
+  void aDownloadThatCannotBeWrittenIsReported() throws Exception {
+    Path temp = CommonUtils.getUserSettingsDir().toPath().resolve("downloaded_blocklist.temp");
+    Files.createDirectories(temp.resolve("not a file"));
+    try (BrokenBodyServer server = new BrokenBodyServer(p2p("A", 1, 300))) {
+      importList(server.url("/whole"));
+    }
+    assertEquals(1, errors.shown.size(), errors.shown::toString);
+    assertEquals(List.of(BEFORE), SavedIPFilter.load());
   }
 
   @Test
@@ -233,8 +269,12 @@ class IPFilterPaneItemTest {
   }
 
   private void importList(Path list) throws Exception {
+    importList(list.toString());
+  }
+
+  private void importList(String address) throws Exception {
     PaneSupport.onEdt(
-        () -> PaneSupport.only(pane.getContainer(), JTextField.class).setText(list.toString()));
+        () -> PaneSupport.only(pane.getContainer(), JTextField.class).setText(address));
     click("Import");
     waitUntilUsable();
   }

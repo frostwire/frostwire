@@ -196,15 +196,16 @@ public class IPFilterPaneItem extends AbstractPaneItem {
       try {
         URI uri = URI.create(filterDataPath);
         HttpClient http = new JdkHttpClient();
-        http.setListener(
-            new IPFilterHttpListener(
-                this, new File(CommonUtils.getUserSettingsDir(), "downloaded_blocklist.temp")));
+        http.setListener(new IPFilterHttpListener(this));
+        File downloaded = new File(CommonUtils.getUserSettingsDir(), "downloaded_blocklist.temp");
         httpExecutor.execute(
             () -> {
               try {
-                LOG.info("http.get() -> " + uri.toURL().toString());
-                http.get(uri.toURL().toString());
-              } catch (IOException e) {
+                LOG.info("Downloading the block list " + uri);
+                http.save(uri.toURL().toString(), downloaded);
+                importFromIPBlockFileAsync(downloaded, true);
+              } catch (IOException | RuntimeException e) {
+                downloaded.delete();
                 LOG.error("Failed to download block list from " + uri, e);
                 String errorMsg = e.getMessage();
                 if (errorMsg == null || errorMsg.isEmpty()) {
@@ -226,7 +227,7 @@ public class IPFilterPaneItem extends AbstractPaneItem {
         fileUrlTextField.selectAll();
         return;
       }
-      return; // HTTP Listener will take care of this from another thread
+      return; // the import starts when the download is done
     }
     importFromIPBlockFileAsync(new File(filterDataPath), false);
   }

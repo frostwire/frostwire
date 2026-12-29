@@ -145,7 +145,12 @@ public class IPFilterImportTool implements MCPTool {
   private File downloadBlocklist(String url) throws IOException {
     File tempFile = new File(CommonUtils.getUserSettingsDir(), "mcp_blocklist_download.temp");
     JdkHttpClient http = new JdkHttpClient();
-    http.save(url, tempFile, false, 60000, null, null);
+    try {
+      http.save(url, tempFile, false, 60000, null, null);
+    } catch (IOException | RuntimeException e) {
+      tempFile.delete();
+      throw e;
+    }
     return tempFile;
   }
 

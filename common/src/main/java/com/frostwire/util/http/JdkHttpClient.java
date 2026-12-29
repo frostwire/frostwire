@@ -407,11 +407,20 @@ public final class JdkHttpClient extends AbstractHttpClient {
       try {
         byte[] b = new byte[4096];
         int n;
+        long read = 0;
         while (!canceled && (n = in.read(b, 0, b.length)) != -1) {
           if (!canceled) {
             out.write(b, 0, n);
             onData(b, 0, n);
+            read += n;
           }
+        }
+        // A connection that closes early looks like the end of the body. GZIPInputStream notices.
+        // With a Transfer-Encoding, Content-Length means nothing (RFC 9112, 6.3).
+        boolean plain = in == raw && conn.getHeaderField("Transfer-Encoding") == null;
+        long expected = plain ? conn.getContentLengthLong() : -1;
+        if (!canceled && read < expected) {
+          throw new EOFException("Got only " + read + " of " + expected + " bytes");
         }
         closeQuietly(out);
         if (canceled) {
@@ -420,7 +429,12 @@ public final class JdkHttpClient extends AbstractHttpClient {
           onComplete();
         }
       } catch (Exception e) {
+        if (canceled) {
+          onCancel();
+          return;
+        }
         onError(e);
+        throw e;
       }
     } finally {
       // every way out, including the status and range refusals above, ends the connection

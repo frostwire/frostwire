@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.tests.BrokenBodyServer;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
@@ -259,6 +260,37 @@ final class JdkHttpClientTest {
     assertTrue(bytes.length < 256 * 1024);
     client.resetCancellation();
     assertFalse(client.isCanceled());
+  }
+
+  @Test
+  void aBodyThatBreaksPartwayIsAFailure(@TempDir File tmp) throws IOException {
+    try (BrokenBodyServer broken = new BrokenBodyServer("0123456789".repeat(2000))) {
+      for (String path : List.of("/length", "/chunked", "/gzip")) {
+        List<String> events = new ArrayList<>();
+        JdkHttpClient client = new JdkHttpClient();
+        client.setListener(
+            new HttpClient.HttpClientListenerAdapter() {
+              @Override
+              public void onError(HttpClient c, Throwable e) {
+                events.add("error");
+              }
+
+              @Override
+              public void onComplete(HttpClient c) {
+                events.add("complete");
+              }
+            });
+        String url = broken.url(path);
+        assertThrows(IOException.class, () -> client.get(url, 5000), path);
+        assertEquals(List.of("error"), events, path);
+        assertThrows(IOException.class, () -> client.save(url, new File(tmp, "out")), path);
+        assertNull(client.getBytes(url, 5000), path);
+        assertEquals(List.of("error", "error", "error"), events, path);
+      }
+      for (String path : List.of("/whole", "/both")) {
+        assertEquals(20_000, new JdkHttpClient().get(broken.url(path), 5000).length(), path);
+      }
+    }
   }
 
   @Test
