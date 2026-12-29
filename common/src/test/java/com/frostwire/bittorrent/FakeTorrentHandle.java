@@ -83,6 +83,11 @@ final class FakeTorrentHandle extends torrent_handle {
   }
 
   @Override
+  public boolean op_eq(torrent_handle other) {
+    return this == other;
+  }
+
+  @Override
   public torrent_status status(status_flags_t flags) {
     FakeStatus read = status;
     CountDownLatch gate = statusGate;

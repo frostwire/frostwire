@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import com.frostwire.bittorrent.LocalEngine.Events;
 import com.frostwire.jlibtorrent.SessionManager;
 import com.frostwire.jlibtorrent.TorrentBuilder;
+import com.frostwire.jlibtorrent.TorrentFlags;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.TorrentStatus;
 import com.frostwire.jlibtorrent.Vectors;
@@ -73,6 +74,26 @@ class BTDownloadTransferTest {
       seeder.stop();
     }
     local.close();
+  }
+
+  /** The clock stands where only a change that libtorrent reports makes the status be read. */
+  @Test
+  void aChangeThatLibtorrentReportsIsShownByEveryDownloadOfTheTorrent() throws Exception {
+    TorrentInfo ti = album(dir.resolve("seed"), "reported", null);
+    local.engine.download(ti, dir.resolve("save").toFile(), null, null, true);
+    BTDownload first = Events.next(local.events.added, "reported");
+    BTDownload second = new BTDownload(local.engine, first.getTorrentHandle());
+    for (BTDownload dl : List.of(first, second)) {
+      dl.clock = () -> 0;
+      dl.refreshStatusCache();
+      dl.clock = () -> 5000;
+      assertFalse(dl.isSequentialDownload());
+    }
+
+    first.getTorrentHandle().setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD);
+
+    await(first::isSequentialDownload, "the first download shows the change");
+    await(second::isSequentialDownload, "the second one does too");
   }
 
   @Test

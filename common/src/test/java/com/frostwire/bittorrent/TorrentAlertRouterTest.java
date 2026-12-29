@@ -109,6 +109,36 @@ class TorrentAlertRouterTest {
     assertEquals(1, listener.alerts.get());
   }
 
+  /** With thousands of torrents, comparing each unknown handle with all of them takes too long. */
+  @Test
+  void anAlertRoutedByIdIsNotComparedWithOtherTorrents() {
+    AtomicInteger comparisons = new AtomicInteger();
+    TorrentAlertRouter<FakeHandle> router =
+        new TorrentAlertRouter<>(
+            new TorrentAlertRouter.Handles<>() {
+              @Override
+              public long id(FakeHandle handle) {
+                return HANDLES.id(handle);
+              }
+
+              @Override
+              public boolean same(FakeHandle a, FakeHandle b) {
+                comparisons.incrementAndGet();
+                return HANDLES.same(a, b);
+              }
+            });
+    Object torrent = new Object();
+    Counting listener = new Counting();
+    router.add(new FakeHandle(7, torrent), listener);
+
+    assertFalse(router.dispatchById(new FakeHandle(8, new Object()), null));
+    assertFalse(router.dispatchById(new FakeHandle(0, torrent), null));
+    assertEquals(0, comparisons.get());
+
+    assertTrue(router.dispatchById(new FakeHandle(7, torrent), null));
+    assertEquals(1, listener.alerts.get());
+  }
+
   @Test
   void aReusedIdNeverSendsAnAlertToAnotherDownload() {
     TorrentAlertRouter<FakeHandle> router = new TorrentAlertRouter<>(HANDLES);

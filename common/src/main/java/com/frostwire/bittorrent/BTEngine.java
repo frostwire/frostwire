@@ -3043,6 +3043,11 @@ public final class BTEngine extends SessionManager {
     public void alert(Alert<?> alert) {
       if (alert instanceof TorrentAlert<?> torrentAlert) {
         downloadAlerts.dispatch(torrentAlert.swig().getHandle(), alert);
+      } else if (alert instanceof StateUpdateAlert update) {
+        // Only says which torrents changed: its statuses are the alert's memory, not to be kept.
+        for (TorrentStatus status : update.status()) {
+          downloadAlerts.dispatchById(status.swig().getHandle(), alert);
+        }
       }
     }
   }

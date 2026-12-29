@@ -23,7 +23,12 @@ import com.frostwire.jlibtorrent.TorrentBuilder;
 import com.frostwire.jlibtorrent.TorrentFlags;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.jlibtorrent.alerts.Alert;
+import com.frostwire.jlibtorrent.alerts.AlertType;
+import com.frostwire.jlibtorrent.swig.alert;
+import com.frostwire.jlibtorrent.swig.alert_category_t;
 import com.frostwire.jlibtorrent.swig.torrent_flags_t;
+import com.frostwire.jlibtorrent.swig.torrent_handle;
 import com.frostwire.jlibtorrent.swig.torrent_status.state_t;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.transfers.TransferState;
@@ -34,6 +39,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -622,12 +630,167 @@ class BTDownloadStatusTest {
     CountDownLatch release = new CountDownLatch(1);
     handle.statusGate = release;
 
-    // Ages the download's one-second status cache; the refresh then waits for release.
-    Thread.sleep(1100);
+    dl.clock = () -> System.currentTimeMillis() + 11_000; // the refresh then waits for release
 
     assertEquals(1, dl.getConnectedPeers(), "the stale status shows while it refreshes");
     release.countDown();
     await(() -> dl.getConnectedPeers() == 7, "the refreshed status shows");
+  }
+
+  @Test
+  void aTorrentIsAskedForItsStatusOnlyWhenItChanged() throws Exception {
+    FakeTorrentHandle handle = handle("idle", s -> {});
+    AtomicLong now = new AtomicLong(System.currentTimeMillis());
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    dl.clock = now::get;
+    refresh(dl);
+    int reads = handle.statusReads.get();
+
+    for (int second = 0; second < 5; second++) {
+      now.addAndGet(1000);
+      dl.getDownloadSpeed();
+      refreshesDone();
+    }
+    assertEquals(reads, handle.statusReads.get(), "nothing changed");
+
+    changed(handle);
+    dl.getDownloadSpeed();
+    refreshesDone();
+    assertEquals(reads + 1, handle.statusReads.get(), "it changed");
+
+    now.addAndGet(5000);
+    dl.getDownloadSpeed();
+    refreshesDone();
+    assertEquals(reads + 1, handle.statusReads.get(), "that change was read");
+
+    now.addAndGet(5001);
+    dl.getDownloadSpeed();
+    refreshesDone();
+    assertEquals(reads + 2, handle.statusReads.get(), "the peers it knows change unreported");
+  }
+
+  /** libtorrent may have reported a change just before the download began to listen. */
+  @Test
+  void aNewDownloadReadsTheStatusAgainAfterASecond() throws Exception {
+    FakeTorrentHandle handle = handle("new", s -> {});
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    int reads = handle.statusReads.get();
+    long created = System.currentTimeMillis();
+    dl.clock = () -> created + 1500;
+
+    dl.getDownloadSpeed();
+    refreshesDone();
+
+    assertEquals(reads + 1, handle.statusReads.get());
+  }
+
+  @Test
+  void theTimesOfAnIdleTorrentKeepCounting() throws Exception {
+    FakeTorrentHandle handle = handle("counting", s -> {});
+    AtomicLong now = new AtomicLong(System.currentTimeMillis());
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    dl.clock = now::get;
+    refresh(dl);
+    int reads = handle.statusReads.get();
+
+    now.addAndGet(1001);
+    dl.getActiveDuration();
+    refreshesDone();
+    now.addAndGet(1001);
+    dl.getSeedingDuration();
+    refreshesDone();
+
+    assertEquals(reads + 2, handle.statusReads.get());
+  }
+
+  @Test
+  void aChangeDuringAStatusReadIsReadToo() throws Exception {
+    FakeTorrentHandle handle = handle("during", s -> {});
+    AtomicLong now = new AtomicLong(System.currentTimeMillis());
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    dl.clock = now::get;
+    refresh(dl);
+    CountDownLatch release = new CountDownLatch(1);
+    handle.statusGate = release;
+    int reads = handle.statusReads.get();
+    Thread refresh = new Thread(dl::refreshStatusCache, "refresh");
+    refresh.start();
+    await(() -> handle.statusReads.get() > reads, "the read began");
+
+    changed(handle);
+    handle.statusGate = null;
+    release.countDown();
+    refresh.join();
+    now.addAndGet(1001);
+    dl.getDownloadSpeed();
+    refreshesDone();
+
+    assertEquals(reads + 2, handle.statusReads.get());
+  }
+
+  /** What the engine does for each torrent that libtorrent reports as changed. */
+  private static void changed(FakeTorrentHandle handle) throws Exception {
+    java.lang.reflect.Field field = BTEngine.class.getDeclaredField("downloadAlerts");
+    field.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    TorrentAlertRouter<torrent_handle> router =
+        (TorrentAlertRouter<torrent_handle>) field.get(local.engine);
+    router.dispatch(handle, stateUpdate());
+  }
+
+  private static Alert<alert> stateUpdate() {
+    return new Alert<>() {
+      @Override
+      public alert swig() {
+        return null;
+      }
+
+      @Override
+      public AlertType type() {
+        return AlertType.STATE_UPDATE;
+      }
+
+      @Override
+      public String what() {
+        return "state_update";
+      }
+
+      @Override
+      public String message() {
+        return "";
+      }
+
+      @Override
+      public alert_category_t category() {
+        return null;
+      }
+
+      @Override
+      public long timestamp() {
+        return 0;
+      }
+    };
+  }
+
+  private static void refresh(BTDownload dl) throws Exception {
+    refreshesDone();
+    dl.refreshStatusCache();
+  }
+
+  /** Waits for the refreshes asked for so far: a task on each of the two workers. */
+  private static void refreshesDone() throws Exception {
+    CyclicBarrier both = new CyclicBarrier(3);
+    for (int i = 0; i < 2; i++) {
+      BTDownload.STATUS_REFRESH_EXECUTOR.execute(
+          () -> {
+            try {
+              both.await();
+            } catch (Exception e) {
+              throw new IllegalStateException(e);
+            }
+          });
+    }
+    both.await(LocalEngine.TIMEOUT_SECONDS, TimeUnit.SECONDS);
   }
 
   @Test

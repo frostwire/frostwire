@@ -35,16 +35,18 @@ import java.io.File;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.LongSupplier;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 
 /**
  * FrostWire's view of one torrent in the libtorrent session: wraps a jlibtorrent {@link
  * TorrentHandle} and exposes the {@link BittorrentDownload} transfer API used by the desktop and
- * Android UIs. Status getters read a snapshot cached for about one second and refreshed on a shared
- * background pool, so they never block the caller on native calls (safe for UI threads); the
- * snapshot can therefore be up to a second stale. The wrapper also persists the torrent's resume
- * data and per-transfer extras (such as the pause flag) through the engine's resume files.
+ * Android UIs. Status getters read a snapshot that is refreshed on a shared background pool, so
+ * they never block the caller on native calls (safe for UI threads). It is refreshed about a second
+ * after libtorrent reports a change, otherwise about every ten seconds while someone asks. The
+ * wrapper also persists the torrent's resume data and per-transfer extras (such as the pause flag)
+ * through the engine's resume files.
  *
  * @author gubatron
  * @author aldenml
@@ -52,7 +54,15 @@ import org.apache.commons.io.FilenameUtils;
 public final class BTDownload implements BittorrentDownload {
   private static final Logger LOG = Logger.getLogger(BTDownload.class);
   private static final long SAVE_RESUME_RESOLUTION_MILLIS = 10000;
-  private static final long STATUS_CACHE_MILLIS = 1000; // Cache status for 1 second to avoid ANR
+
+  /** How long a status is good for once libtorrent said that the torrent changed. */
+  private static final long STATUS_CACHE_MILLIS = 1000;
+
+  /**
+   * How long a status is good for while libtorrent reports no change. Not all is reported: peers
+   * that come and go without sending anything are not.
+   */
+  private static final long UNCHANGED_STATUS_CACHE_MILLIS = 10000;
 
   /**
    * Shared workers for status cache refreshes. Each transfer keeps at most one refresh in flight
@@ -73,7 +83,8 @@ public final class BTDownload implements BittorrentDownload {
     AlertType.SAVE_RESUME_DATA.swig(),
     AlertType.PIECE_FINISHED.swig(),
     AlertType.STORAGE_MOVED.swig(),
-    AlertType.FILE_ERROR.swig()
+    AlertType.FILE_ERROR.swig(),
+    AlertType.STATE_UPDATE.swig()
   };
 
   /**
@@ -132,6 +143,16 @@ public final class BTDownload implements BittorrentDownload {
   private volatile boolean pausedByFinishing;
 
   private volatile long lastStatusUpdateTime;
+
+  /**
+   * Whether libtorrent reported a change since the last status read began. True at first: a change
+   * just before this download began to listen would be missed.
+   */
+  private volatile boolean statusChanged = true;
+
+  /** The time in milliseconds; tests set their own. */
+  volatile LongSupplier clock = System::currentTimeMillis;
+
   private final AtomicBoolean statusRefreshScheduled = new AtomicBoolean(false);
   private final Object statusRefreshLock = new Object();
 
@@ -156,7 +177,7 @@ public final class BTDownload implements BittorrentDownload {
     TorrentStatus initialStatus = th.status();
     this.created = new Date(initialStatus.addedTime());
     this.cachedStatus = initialStatus;
-    this.lastStatusUpdateTime = System.currentTimeMillis();
+    this.lastStatusUpdateTime = clock.getAsLong();
     TorrentInfo ti = th.torrentFile();
     this.piecesTracker = ti != null ? new PiecesTracker(ti) : null;
     this.parts = ti != null ? createPartsFile(savePath.getAbsolutePath(), ti) : null;
@@ -621,15 +642,20 @@ public final class BTDownload implements BittorrentDownload {
    * never synchronously calling expensive JNI methods.
    */
   private TorrentStatus getCachedStatus() {
+    return getCachedStatus(UNCHANGED_STATUS_CACHE_MILLIS);
+  }
+
+  /** The cached status, refreshed after {@code unchangedMillis} when no change was reported. */
+  private TorrentStatus getCachedStatus(long unchangedMillis) {
     if (!th.isValid()) {
       return null;
     }
-    long now = System.currentTimeMillis();
-    long lastUpdate = lastStatusUpdateTime;
+    long age = clock.getAsLong() - lastStatusUpdateTime;
 
     // If cache is still valid, return it immediately (fast path)
-    if (cachedStatus != null && (now - lastUpdate) <= STATUS_CACHE_MILLIS) {
-      return cachedStatus;
+    TorrentStatus status = cachedStatus;
+    if (status != null && age <= (statusChanged ? STATUS_CACHE_MILLIS : unchangedMillis)) {
+      return status;
     }
 
     // Cache is stale or null, return what we have and schedule async refresh
@@ -672,6 +698,7 @@ public final class BTDownload implements BittorrentDownload {
         TorrentStatus status;
         do {
           invalidations = statusInvalidations();
+          statusChanged = false; // before the read: a change during it needs another one
           status = th.status(true);
         } while (!publishStatus(status, invalidations));
         noteFinished(status.isFinished());
@@ -698,7 +725,7 @@ public final class BTDownload implements BittorrentDownload {
         return false;
       }
       cachedStatus = status;
-      lastStatusUpdateTime = System.currentTimeMillis();
+      lastStatusUpdateTime = clock.getAsLong();
       return true;
     }
   }
@@ -762,7 +789,7 @@ public final class BTDownload implements BittorrentDownload {
    * and kept across restarts; 0 when no status is available.
    */
   public long getActiveDuration() {
-    TorrentStatus status = getCachedStatus();
+    TorrentStatus status = getCachedStatus(STATUS_CACHE_MILLIS); // it counts without a change
     return status != null ? status.activeDuration() : 0;
   }
 
@@ -771,7 +798,7 @@ public final class BTDownload implements BittorrentDownload {
    * status is available.
    */
   public long getSeedingDuration() {
-    TorrentStatus status = getCachedStatus();
+    TorrentStatus status = getCachedStatus(STATUS_CACHE_MILLIS); // it counts without a change
     return status != null ? status.seedingDuration() : 0;
   }
 
@@ -1657,6 +1684,9 @@ public final class BTDownload implements BittorrentDownload {
     public void alert(Alert<?> alert) {
       AlertType type = alert.type();
       switch (type) {
+        case STATE_UPDATE:
+          statusChanged = true;
+          break;
         case STATE_CHANGED:
           if (listener != null) {
             try {
@@ -1670,7 +1700,7 @@ public final class BTDownload implements BittorrentDownload {
           try {
             if (th.isValid()) {
               cachedStatus = th.status();
-              lastStatusUpdateTime = System.currentTimeMillis();
+              lastStatusUpdateTime = clock.getAsLong();
               noteFinished(true); // that status can be from just before
             }
           } catch (Throwable t) {

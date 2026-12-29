@@ -120,6 +120,23 @@ final class TorrentAlertRouter<H> {
 
   /** Delivers {@code alert}, raised for {@code handle}, to the listeners of that torrent. */
   void dispatch(H handle, Alert<?> alert) {
+    if (dispatchById(handle, alert)) {
+      return;
+    }
+    for (Route<H> candidate : routes) {
+      if (handles.same(candidate.handle, handle)) {
+        candidate.listener.alert(alert);
+      }
+    }
+  }
+
+  /**
+   * As {@link #dispatch}, without comparing the handle with every other one when its torrent has no
+   * listener or is gone. For alerts that come for many torrents at once, every second.
+   *
+   * @return whether a listener got the alert
+   */
+  boolean dispatchById(H handle, Alert<?> alert) {
     long id = handles.id(handle);
     Set<Route<H>> sameId = id != 0 ? byId.get(id) : null;
     boolean delivered = false;
@@ -131,14 +148,7 @@ final class TorrentAlertRouter<H> {
         }
       }
     }
-    if (delivered) {
-      return;
-    }
-    for (Route<H> candidate : routes) {
-      if (handles.same(candidate.handle, handle)) {
-        candidate.listener.alert(alert);
-      }
-    }
+    return delivered;
   }
 
   /** The number of registered listeners. */
