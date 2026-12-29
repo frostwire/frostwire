@@ -12,13 +12,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.frostwire.desktop.DesktopPlatform;
 import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.platform.Platforms;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,6 +34,11 @@ class TorrentUtilMakeTorrentTest {
 
   private final List<String> reasons = new ArrayList<>();
   private final List<TorrentUtil.MadeTorrent> seeded = new ArrayList<>();
+
+  @BeforeAll
+  static void setPlatform() {
+    Platforms.set(new DesktopPlatform());
+  }
 
   private void share(Path file, Path torrentsFolder) {
     TorrentUtil.makeOrReport(

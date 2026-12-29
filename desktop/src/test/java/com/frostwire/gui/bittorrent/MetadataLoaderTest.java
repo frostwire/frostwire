@@ -12,8 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.desktop.DesktopPlatform;
 import com.frostwire.gui.bittorrent.BittorrentDownload.MetadataLoader;
 import com.frostwire.jlibtorrent.TorrentInfo;
+import com.frostwire.platform.Platforms;
 import com.frostwire.util.Bencode;
 import java.io.File;
 import java.nio.file.Files;
@@ -22,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,6 +34,10 @@ import org.junit.jupiter.api.io.TempDir;
  * the loader's executor, never on the thread asking.
  */
 class MetadataLoaderTest {
+  @BeforeAll
+  static void setPlatform() {
+    Platforms.set(new DesktopPlatform());
+  }
 
   private final List<Runnable> queued = new ArrayList<>();
   private final AtomicInteger lookups = new AtomicInteger();

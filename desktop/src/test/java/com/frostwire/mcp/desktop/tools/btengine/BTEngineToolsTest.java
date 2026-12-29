@@ -13,10 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.DefaultTrackers;
+import com.frostwire.desktop.DesktopPlatform;
 import com.frostwire.jlibtorrent.AnnounceEntry;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.WebSeedEntry;
 import com.frostwire.mcp.desktop.EngineContext;
+import com.frostwire.platform.Platforms;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.settings.ConnectionSettings;
@@ -29,6 +31,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -39,6 +42,10 @@ import org.junit.jupiter.api.io.TempDir;
  * folder, and the setting is put back afterwards.
  */
 class BTEngineToolsTest {
+  @BeforeAll
+  static void setPlatform() {
+    Platforms.set(new DesktopPlatform());
+  }
 
   @TempDir Path dir;
 
