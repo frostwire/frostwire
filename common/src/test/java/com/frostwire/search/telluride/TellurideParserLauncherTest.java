@@ -8,9 +8,11 @@
 package com.frostwire.search.telluride;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.concurrent.concurrent.ThreadExecutor;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -293,5 +295,80 @@ final class TellurideParserLauncherTest {
 
     assertTrue(rec.finished.await(10, TimeUnit.SECONDS));
     assertEquals("-a -- -evil", Files.readString(args.toPath()).trim());
+  }
+
+  private static final String LINK = "http://example.test/v";
+
+  private static TellurideLauncher.Handle download(File program, File dir, Recorder rec) {
+    return TellurideLauncher.launch(program, LINK, dir, false, false, false, false, rec);
+  }
+
+  private static void awaitFile(File file) throws InterruptedException {
+    long end = System.currentTimeMillis() + 10_000;
+    while (!file.isFile()) {
+      assertTrue(System.currentTimeMillis() < end, file.getName() + " was never written");
+      Thread.sleep(20);
+    }
+  }
+
+  /**
+   * A download takes as long as the video is large. The shared worker of ThreadExecutor saves
+   * torrents and sorts tables, and a link looked up meanwhile gave up waiting for its turn.
+   */
+  @Test
+  void aRunningDownloadHoldsUpNeitherOtherWorkNorALookup(@TempDir File tmp) throws Exception {
+    assumeShell();
+    TellurideLauncher.Handle running =
+        download(script(tmp, "touch running\nsleep 60\n"), tmp, new Recorder());
+    try {
+      awaitFile(new File(tmp, "running"));
+
+      CountDownLatch otherWork = new CountDownLatch(1);
+      ThreadExecutor.startThread(otherWork::countDown, "other work");
+      Recorder lookup = new Recorder();
+      TellurideLauncher.launch(
+          script(tmp, "echo '{}'\n"), LINK, tmp, false, true, false, false, lookup);
+
+      assertTrue(otherWork.await(10, TimeUnit.SECONDS), "other work waits for the download");
+      assertTrue(lookup.finished.await(10, TimeUnit.SECONDS), "a lookup waits for the download");
+      assertEquals(List.of("meta {}", "finished 0"), lookup.events);
+    } finally {
+      running.destroy();
+    }
+  }
+
+  /** Two downloads of one video would write the same .part file. */
+  @Test
+  void downloadsRunOneAfterAnotherAndAWaitingOneCanBeCancelled(@TempDir File tmp) throws Exception {
+    assumeShell();
+    Recorder firstEvents = new Recorder();
+    Recorder cancelledEvents = new Recorder();
+    Recorder lastEvents = new Recorder();
+    TellurideLauncher.Handle first =
+        download(script(tmp, "touch first\nsleep 60\n"), tmp, firstEvents);
+    TellurideLauncher.Handle last = null;
+    try {
+      awaitFile(new File(tmp, "first"));
+      TellurideLauncher.Handle cancelled =
+          download(script(tmp, "touch cancelled\n"), tmp, cancelledEvents);
+      last = download(script(tmp, "touch last\n"), tmp, lastEvents);
+
+      assertFalse(lastEvents.finished.await(500, TimeUnit.MILLISECONDS), "it waits its turn");
+      cancelled.destroy();
+      assertTrue(
+          cancelledEvents.finished.await(10, TimeUnit.SECONDS), "a cancel need not wait its turn");
+      assertEquals(List.of("finished -1"), cancelledEvents.events);
+      assertFalse(new File(tmp, "last").exists());
+
+      first.destroy();
+      assertTrue(lastEvents.finished.await(10, TimeUnit.SECONDS), "the next one has its turn");
+      assertEquals(List.of("finished 0"), lastEvents.events);
+      assertFalse(new File(tmp, "cancelled").exists());
+    } finally {
+      first.destroy();
+      if (last != null) {
+        last.destroy();
+      }
+    }
   }
 }

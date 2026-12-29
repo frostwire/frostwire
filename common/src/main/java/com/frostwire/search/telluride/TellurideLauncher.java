@@ -22,6 +22,7 @@ import com.frostwire.concurrent.concurrent.ThreadExecutor;
 import com.frostwire.util.Logger;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.Semaphore;
 
 /**
  * A Java process builder and parser for the telluride cloud downloader. Launches the process
@@ -32,6 +33,12 @@ public final class TellurideLauncher {
   private static final Logger LOG = Logger.getLogger(TellurideLauncher.class);
 
   /**
+   * The turn of a download: they run one after another, because two downloads of one video would
+   * write the same .part file. Metadata lookups don't wait.
+   */
+  private static final Semaphore DOWNLOAD_TURN = new Semaphore(1, true);
+
+  /**
    * The running process of one {@link #launch}, so a cancel kills it at once, also while it prints
    * nothing (the metadata fetch, a merge, a stalled connection) and the output loop has no line to
    * check {@link TellurideListener#aborted()} on.
@@ -39,10 +46,19 @@ public final class TellurideLauncher {
   public static final class Handle {
     private volatile Process process;
     private volatile boolean destroyed;
+    private Thread waitingForTurn; // guarded by this
 
-    /** Kills the process and everything it started (a merge); safe at any time. */
+    /**
+     * Kills the process and everything it started (a merge), or gives up its turn if it is a
+     * download that hasn't started; safe at any time.
+     */
     public void destroy() {
-      destroyed = true;
+      synchronized (this) {
+        destroyed = true;
+        if (waitingForTurn != null) {
+          waitingForTurn.interrupt();
+        }
+      }
       Process p = process;
       if (p != null) {
         destroyTree(p);
@@ -52,6 +68,32 @@ public final class TellurideLauncher {
     /** Whether {@link #destroy()} was called. */
     public boolean isDestroyed() {
       return destroyed;
+    }
+
+    /** Waits for {@link #DOWNLOAD_TURN}; false, without the turn, if this was destroyed first. */
+    private boolean awaitDownloadTurn() {
+      synchronized (this) {
+        if (destroyed) {
+          return false;
+        }
+        waitingForTurn = Thread.currentThread();
+      }
+      boolean acquired = false;
+      try {
+        DOWNLOAD_TURN.acquire();
+        acquired = true;
+      } catch (InterruptedException e) {
+        // destroyed while it waited: this thread is ours and ends here
+      }
+      synchronized (this) {
+        waitingForTurn = null;
+        if (acquired && destroyed) {
+          Thread.interrupted(); // it may have come just after the turn did
+          DOWNLOAD_TURN.release();
+          return false;
+        }
+      }
+      return acquired;
     }
 
     private void started(Process p) {
@@ -88,6 +130,10 @@ public final class TellurideLauncher {
    * We're not using this method anymore, we now communicate with Telluride via HTTP We're leaving
    * this code for unit test purposes.
    *
+   * <p>Each process has a thread of its own, because a download can take hours: on the one shared
+   * worker of {@link ThreadExecutor} it held up everything else. Downloads run one at a time; a
+   * lookup ({@code metaOnly} or {@code playlistOnly}) starts at once.
+   *
    * @param metaOnly Get only metadata about the downloadUrl. If set to true, it ignores audioOnly
    */
   public static Handle launch(
@@ -101,7 +147,7 @@ public final class TellurideLauncher {
       TellurideListener processListener) {
     checkExecutable(executable);
     final Handle handle = new Handle();
-    ThreadExecutor.startThread(
+    final Runnable run =
         launchRunnable(
             handle,
             executable,
@@ -111,9 +157,27 @@ public final class TellurideLauncher {
             metaOnly,
             playlistOnly,
             verboseOutput,
-            processListener),
-        "telluride-process-adapter:" + downloadUrl);
+            processListener);
+    final boolean lookup = metaOnly || playlistOnly;
+    ThreadExecutor.newManagedThread(
+            lookup ? run : () -> runInTurn(handle, run, processListener),
+            "telluride-process-adapter:" + downloadUrl)
+        .start();
     return handle;
+  }
+
+  private static void runInTurn(Handle handle, Runnable run, TellurideListener processListener) {
+    if (!handle.awaitDownloadTurn()) {
+      if (processListener != null) {
+        processListener.onFinished(-1);
+      }
+      return;
+    }
+    try {
+      run.run();
+    } finally {
+      DOWNLOAD_TURN.release();
+    }
   }
 
   private static void checkExecutable(final File executable) {
