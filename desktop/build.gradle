@@ -1300,7 +1300,7 @@ test {
     // No filter here: every test class runs. A list of names would silently skip a class left out of it.
 
     testLogging {
-        events "passed", "failed"
+        events "passed", "failed", "skipped"
         showExceptions = true
         showCauses = true
         showStackTraces = false

@@ -121,6 +121,48 @@ jobs:
           path: desktop/build/test-results/test/*.xml
           retention-days: 7
 
+  # The tests that need macOS skip themselves everywhere else: fonts, menus, native libraries.
+  # OneSystemTestsRunInCiTest fails when one of them is missing here. The setup wizard, drag and
+  # drop and file name tests check something else on a Mac than on Linux, which it can't see.
+  macos:
+    name: Mac-only tests on macOS
+    if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == ''
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Git defaults
+        run: git config --global init.defaultBranch master
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@v6
+        with:
+          java-version: '27'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Run tests
+        run: |
+          cd desktop
+          ./gradlew test \
+            --tests '*CommonUtilsTest' \
+            --tests '*DndHandlersTest' \
+            --tests '*MacLogicalFontsTest' \
+            --tests '*MacNativeLibrariesTest' \
+            --tests '*SetupWizardOtherPagesTest' \
+            --tests '*SkinAquaMenuTest' \
+            --tests '*UpdateMessageReaderTest'
+
+      - name: Upload test results
+        if: failure() && hashFiles('desktop/build/test-results/test/*.xml') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-macos
+          path: desktop/build/test-results/test/*.xml
+          retention-days: 7
+
   # The coverage minimums, and the fuzz corpus replay, over the slices' execution data. This is the
   # job whose name used to be the whole run; it needs every slice green.
   coverage:
