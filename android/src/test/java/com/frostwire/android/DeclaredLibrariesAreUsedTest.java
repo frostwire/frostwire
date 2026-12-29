@@ -40,6 +40,7 @@ public class DeclaredLibrariesAreUsedTest {
           Map.entry("androidx.preference:preference", "androidx.preference."),
           Map.entry("com.google.android.material:material", "com.google.android.material."),
           Map.entry("com.google.code.gson:gson", "com.google.gson."),
+          Map.entry("com.google.guava:guava", "com.google.common."),
           Map.entry("com.google.re2j:re2j", "com.google.re2j."),
           Map.entry("com.squareup.okhttp3:okhttp", "okhttp3."),
           Map.entry("io.coil-kt.coil3:coil", "coil3."),

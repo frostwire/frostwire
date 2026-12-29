@@ -422,6 +422,10 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer-hls:1.11.1'
     implementation 'androidx.media3:media3-session:1.11.1'
     implementation 'androidx.media3:media3-common:1.11.1'
+    constraints {
+        // Media3 1.11.1 asks for 33.3.1, which has a published vulnerability (GHSA-xxph-c9ww-hj94).
+        implementation 'com.google.guava:guava:33.8.0-android'
+    }
 
     // One Android library (AAR): the Java classes, every ABI's native library (abiFilters picks
     // which go in the APK) and its own R8 keep rules.

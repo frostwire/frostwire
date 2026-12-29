@@ -8,6 +8,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Search results that arrive while the list is being sorted are no longer lost, and those of the last search no longer come back in a new one. Long searches also use less processor and battery
   - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites
   - fix:Another app installed on the phone can no longer make FrostWire hand one of its private files, or another file of its choice, to a different app
+  - update:Guava 33.8.0, a library that the music player uses, which repairs a published vulnerability. FrostWire doesn't use the part that was affected
   - fix:Videos, pictures and documents on a memory card open from the app's library, instead of saying that the file can't be opened
   - fix:A song you download no longer keeps half a cover when the connection breaks, or the cover of a deleted song that had the same file name
   - fix:A download started just as the app opens can no longer be missing from the list
