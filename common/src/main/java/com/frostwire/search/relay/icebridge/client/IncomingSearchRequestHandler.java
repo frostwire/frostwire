@@ -126,9 +126,8 @@ public final class IncomingSearchRequestHandler
   private volatile boolean forwardingEnabled = true;
 
   /**
-   * Explicit opt-in for serving catalog browse requests. Defaults to false: a node answers {@link
-   * RemoteCatalogBrowseRequest} (returning its shared-torrent manifest) only after the owner
-   * enables it.
+   * Whether this node answers {@link RemoteCatalogBrowseRequest} with its shared-torrent manifest.
+   * False until the app applies the user's setting, which is on by default in the FrostWire apps.
    */
   private volatile boolean publicCatalogEnabled = false;
 
@@ -295,8 +294,8 @@ public final class IncomingSearchRequestHandler
   }
 
   /**
-   * Enables or disables serving incoming catalog browse requests. Serving is opt-in: default off,
-   * so a node never exposes its shared catalog unless the owner explicitly enables it.
+   * Enables or disables serving incoming catalog browse requests. Off until this is called; the
+   * FrostWire apps pass the user's setting, which is on by default.
    */
   public void setPublicCatalogEnabled(boolean publicCatalogEnabled) {
     this.publicCatalogEnabled = publicCatalogEnabled;

@@ -38,7 +38,7 @@ class NodeCapabilitiesTest {
   void publicCatalogIsIsolatedOptInBit() {
     assertEquals(1L << 7, NodeCapabilities.PUBLIC_CATALOG);
 
-    // Explicit opt-in: absent from every default role mask.
+    // The user's setting adds it: absent from every default role mask.
     assertFalse(
         NodeCapabilities.has(NodeCapabilities.DEFAULT_PEER, NodeCapabilities.PUBLIC_CATALOG));
     assertFalse(

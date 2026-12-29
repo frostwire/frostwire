@@ -254,7 +254,7 @@ final class DistributedSearchResultDetailsWindow {
         fields,
         I18n.tr("Shared-catalog browsing"),
         LibTorrentMagnetDownloader.hasPublicCatalogFlag(magnet)
-            ? I18n.tr("Holder opted in")
+            ? I18n.tr("Yes")
             : I18n.tr("Not offered"),
         false,
         false);

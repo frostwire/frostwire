@@ -42,8 +42,8 @@ public final class NodeCapabilities {
   public static final long AI = 1L << 6;
 
   /**
-   * Explicit opt-in (default off): advertises "my shared-torrent catalog may be crawled". Not part
-   * of any DEFAULT_* mask.
+   * Advertises "my shared-torrent catalog may be crawled". Not part of any DEFAULT_* mask: the
+   * user's setting adds it, which is on by default in the FrostWire apps.
    */
   public static final long PUBLIC_CATALOG = 1L << 7;
 

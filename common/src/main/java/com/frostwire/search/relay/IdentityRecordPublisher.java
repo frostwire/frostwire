@@ -93,7 +93,7 @@ public final class IdentityRecordPublisher {
 
   /**
    * Additional capability bits ORed into the signed record on top of {@link
-   * NodeCapabilities#fromRole(String)}. Used for explicit opt-ins such as {@link
+   * NodeCapabilities#fromRole(String)}. Used for user settings such as {@link
    * NodeCapabilities#PUBLIC_CATALOG}.
    */
   public IdentityRecordPublisher withExtraCaps(long extraCaps) {

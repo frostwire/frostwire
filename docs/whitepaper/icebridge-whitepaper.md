@@ -1029,8 +1029,6 @@ The code is authoritative. Earlier documents and comments say otherwise in these
 
 - The code and documents call the DHT items “BEP 46”. They are BEP 44 salted mutable items.
 
-- `IncomingSearchRequestHandler` comments describe the public catalog as opt-in and off by default. The setting defaults to on.
-
 - Comments describe search payloads as Base64url and bencode. They are standard Base64 and JSON.
 
 - The topology compiled defaults ($`M = 8`$, search TTL 2) are replaced at run time by the role profile ($`M = 32`$ or 6, search TTL 7).

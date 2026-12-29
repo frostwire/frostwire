@@ -80,9 +80,8 @@ public final class RelaySearchService {
   private volatile Predicate<byte[]> spamChecker = k -> false;
 
   /**
-   * Advertised PUBLIC_CATALOG opt-in. When true, response rows carry {@code pc} and the response is
-   * written as wire v4 so requesters can gate "crawl peer" without probing; when false the response
-   * stays wire v3 (old peers keep verifying it).
+   * Whether this node shares its catalog. When true, response rows carry {@code pc} so that
+   * requesters can gate "crawl peer" without probing; when false the rows leave it out.
    */
   private volatile boolean publicCatalog;
 

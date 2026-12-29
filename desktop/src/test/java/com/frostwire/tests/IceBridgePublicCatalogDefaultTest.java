@@ -10,6 +10,7 @@ package com.frostwire.tests;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.mcp.desktop.tools.relay2.PeerCatalogTool;
 import com.limegroup.gnutella.settings.SearchEnginesSettings;
 import org.junit.jupiter.api.Test;
 
@@ -27,5 +28,14 @@ class IceBridgePublicCatalogDefaultTest {
     } finally {
       SearchEnginesSettings.ICEBRIDGE_PUBLIC_CATALOG.setValue(original);
     }
+  }
+
+  /** Agents read this description, so it must say what the setting's default means for people. */
+  @Test
+  void agentsAreToldThatSharingTheCatalogIsOnByDefault() {
+    String description = new PeerCatalogTool().description();
+
+    assertTrue(description.contains("on by default"), description);
+    assertFalse(description.contains("opted in"), description);
   }
 }

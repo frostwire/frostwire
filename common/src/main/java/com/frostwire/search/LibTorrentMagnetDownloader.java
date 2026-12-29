@@ -101,9 +101,9 @@ public class LibTorrentMagnetDownloader {
 
   /**
    * Reads the {@code x.hc} public-catalog flag the Distributed search performer appends to a result
-   * magnet when its holder has opted in to PUBLIC_CATALOG. When set, catalogs of that holder may be
-   * browsed, so the UI offers the "Browse Shared Torrents" action. Fails closed: absent, malformed,
-   * or any value other than {@code 1}/{@code true} yields false.
+   * magnet when its holder shares its catalog. When set, catalogs of that holder may be browsed, so
+   * the UI offers the "Browse Shared Torrents" action. Fails closed: absent, malformed, or any
+   * value other than {@code 1}/{@code true} yields false.
    */
   public static boolean hasPublicCatalogFlag(String magnetUri) {
     if (StringUtils.isNullOrEmpty(magnetUri) || magnetUri.startsWith("http")) {

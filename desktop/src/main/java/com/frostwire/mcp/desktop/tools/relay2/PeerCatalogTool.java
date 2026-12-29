@@ -24,9 +24,10 @@ import java.util.List;
  * MCP tool that fetches a remote peer's shared-torrent catalog over IceBridge.
  *
  * <p>Delegates to {@link CatalogBrowser}, which sends a signed catalog-browse request over the
- * relay transport and verifies the peer-signed manifest that comes back. Peers only answer when
- * they have opted in to {@code PUBLIC_CATALOG}; otherwise the catalog is returned empty. No peer
- * IPs are ever included in the response.
+ * relay transport and verifies the peer-signed manifest that comes back. It lists the torrents the
+ * peer is seeding. Sharing it is on by default in the FrostWire apps; an empty catalog can mean
+ * that the peer seeds nothing public, turned sharing off or did not answer, or that the fetch
+ * failed. No peer IPs are ever included in the response.
  */
 public final class PeerCatalogTool implements MCPTool {
 
@@ -43,7 +44,7 @@ public final class PeerCatalogTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Fetch a peer's shared-torrent catalog over IceBridge by its ed25519 pubkey. Peers only answer if they have opted in to PUBLIC_CATALOG; otherwise the catalog is empty. Returns no IP addresses.";
+    return "Fetch a peer's shared-torrent catalog over IceBridge by its ed25519 pubkey. It lists the torrents the peer is seeding. Sharing it is on by default in the FrostWire apps, and each user can turn it off. An empty catalog can mean that the peer seeds nothing public, turned sharing off or did not answer, or that the fetch failed. Returns no IP addresses.";
   }
 
   @Override

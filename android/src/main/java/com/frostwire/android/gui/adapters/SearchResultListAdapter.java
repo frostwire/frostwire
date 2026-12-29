@@ -79,8 +79,8 @@ import org.apache.commons.io.FilenameUtils;
  * type (audio, video, ...) on the search performer handler thread into a {@link
  * FilteredSearchResults} snapshot, and shows the filtered result on the main thread. Rows show the
  * title, size, source and, for torrents, seeds and age; audio and YouTube rows get a preview play
- * overlay, and Distributed results that opted in get a long-press "browse shared torrents" menu.
- * Subclasses decide what a click on a result does.
+ * overlay, and Distributed results whose holder shares its catalog get a long-press "browse shared
+ * torrents" menu. Subclasses decide what a click on a result does.
  *
  * @author gubatron
  * @author aldenml
@@ -398,9 +398,9 @@ public abstract class SearchResultListAdapter extends AbstractListAdapter<Search
   }
 
   /**
-   * Long-press menu, offered only for Distributed results whose holder opted in to being browsable
-   * (magnet flag {@code x.hc=1} and an {@code x.hp} holder address). Every other row returns null,
-   * so long-press remains a no-op for them.
+   * Long-press menu, offered only for Distributed results whose holder shares its catalog (magnet
+   * flag {@code x.hc=1} and an {@code x.hp} holder address). Every other row returns null, so
+   * long-press remains a no-op for them.
    */
   @Override
   protected MenuAdapter getMenuAdapter(View view) {

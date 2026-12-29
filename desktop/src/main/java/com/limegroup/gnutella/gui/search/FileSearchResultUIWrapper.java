@@ -268,7 +268,7 @@ public final class FileSearchResultUIWrapper extends AbstractUISearchResult {
           3);
     }
     // The holder ID is sufficient to attempt a browse: PeerCatalogWindow tries
-    // the opted-in mesh catalog first, then the holder's public DHT index.
+    // the catalog it shares on the mesh first, then the holder's public DHT index.
     if (distributed && lines.length == 1) {
       String magnet = searchResult.getDetailsUrl();
       byte[] holderPub = LibTorrentMagnetDownloader.parseHolderPub(magnet);

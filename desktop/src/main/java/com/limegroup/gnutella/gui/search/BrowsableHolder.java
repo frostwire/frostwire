@@ -12,8 +12,8 @@ import com.frostwire.search.relay.DistributedSearchPerformer;
 
 /**
  * Decides whether a search result advertises a catalog the user can browse: it came from
- * Distributed Search, its holder is known and the holder opted in to sharing its catalog (the
- * {@code x.hc} flag on the result magnet). Results that do not qualify get no browse action.
+ * Distributed Search, its holder is known and the holder shares its catalog (the {@code x.hc} flag
+ * on the result magnet). Results that do not qualify get no browse action.
  */
 public final class BrowsableHolder {
 

@@ -223,6 +223,17 @@ cd ~/frostwire/desktop
 - **Control API**: `X-IceBridge-Token` on all routes except `/health`.
 - **rUDP**: HELLO auth, app-level fragmentation, session caps, hole-punch requires auth.
 
+## The shared catalog
+
+People can browse the list of torrents a FrostWire app is seeding, and crawlers can index it. **This is on by default.**
+Only torrents that are seeding are listed: not paused or private ones, and not the download history.
+
+To turn it off, clear "Share my catalog so people can browse it and crawlers can index it" in Options > Distributed Search >
+IceBridge on desktop, or in the distributed search settings on Android. The setup wizard asks as well.
+
+A program that uses the relay classes by itself serves no catalog until it calls
+`IncomingSearchRequestHandler.setPublicCatalogEnabled(true)` and gives it a visibility policy.
+
 ## Discovery topics (BEP 5)
 
 - `frostwire-peers-v1`

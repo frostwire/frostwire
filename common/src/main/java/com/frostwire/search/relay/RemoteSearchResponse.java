@@ -52,7 +52,7 @@ public final class RemoteSearchResponse {
   public static final int VERSION_3 = 3;
 
   /**
-   * Wire version 4: a row may carry {@code pc} — the holder's PUBLIC_CATALOG opt-in — so a
+   * Wire version 4: a row may carry {@code pc} — whether the holder shares its catalog — so a
    * requester can gate "crawl peer" before attempting a catalog fetch. Readers still accept v2/v3
    * (no {@code pc} = not crawlable); a v3 reader ignores {@code pc}.
    */
@@ -454,7 +454,7 @@ public final class RemoteSearchResponse {
     /** Responder BT listen endpoints (host:port, v3+; empty when none advertised). */
     public final List<String> seederEndpoints;
 
-    /** Responder's PUBLIC_CATALOG opt-in (v4+): may this holder's catalog be crawled? */
+    /** Whether the responder shares its catalog (v4+): may it be crawled? */
     public final boolean publicCatalog;
 
     /**

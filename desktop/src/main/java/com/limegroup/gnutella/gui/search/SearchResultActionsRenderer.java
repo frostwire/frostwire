@@ -259,7 +259,7 @@ public final class SearchResultActionsRenderer extends FWAbstractJPanelTableCell
     setIconIfChanged(labelPartialDownload, showSolid ? icons.detailsSolid : icons.detailsRest);
     setVisibleIfChanged(labelPartialDownload, isPreliminary);
 
-    // Browse Shared Torrents: only when the holder opted in to sharing its catalog
+    // Browse Shared Torrents: only when the holder shares its catalog
     browsableHolderPub =
         BrowsableHolder.advertisedPub(sr.getSource(), uiSearchResult.getDetailsUrl());
     setIconIfChanged(labelBrowse, showSolid ? icons.browseSolid : icons.browseRest);

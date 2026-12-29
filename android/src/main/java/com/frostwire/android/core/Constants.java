@@ -481,7 +481,10 @@ public final class Constants {
    */
   public static final String PREF_KEY_ICEBRIDGE_ROLE = "frostwire.prefs.icebridge.role";
 
-  /** Explicit opt-in to advertise the shared-torrent catalog to crawlers. Default false. */
+  /**
+   * Boolean preference, default true: whether other people can browse, and crawlers index, the list
+   * of torrents this device is seeding.
+   */
   public static final String PREF_KEY_ICEBRIDGE_PUBLIC_CATALOG =
       "frostwire.prefs.icebridge.public_catalog";
 

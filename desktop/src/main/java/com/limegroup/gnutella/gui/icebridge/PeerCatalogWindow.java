@@ -53,13 +53,13 @@ import javax.swing.WindowConstants;
 import javax.swing.table.AbstractTableModel;
 
 /**
- * Shows the shared-torrent catalog of a peer that opted in to being browsable (Distributed search
- * result magnet flag {@code x.hc=1}).
+ * Shows the shared-torrent catalog of a peer that shares it (Distributed search result magnet flag
+ * {@code x.hc=1}).
  *
  * <p>The catalog is fetched over the IceBridge mesh with the same signed request the relay exposes
- * as {@code GET /catalog} (peers answer only when they opted in to {@code PUBLIC_CATALOG}); if the
- * mesh cannot answer, the peer's DHT-published index is tried so peers that are not currently on
- * the mesh are still browsable. Fetches run off the EDT and stale results from a superseded peer
+ * as {@code GET /catalog} (peers answer unless their owner turned {@code PUBLIC_CATALOG} off); if
+ * the mesh cannot answer, the peer's DHT-published index is tried so peers that are not currently
+ * on the mesh are still browsable. Fetches run off the EDT and stale results from a superseded peer
  * are discarded.
  *
  * <p>Selected rows can be downloaded straight from the browsed holder: the synthesized magnet

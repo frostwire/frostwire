@@ -187,7 +187,7 @@ public final class SetupManager {
     List<SetupWindow> windows = new LinkedList<>();
     if (pages.saveDirectory()) {
       windows.add(new BitTorrentSettingsWindow(this));
-      // Seeding/publishing privacy opt-in, shown alongside the BitTorrent sharing
+      // Seeding/publishing privacy choices, shown alongside the BitTorrent sharing
       // settings on first run and after each version update.
       windows.add(new SeedingPublishingWindow(this));
     }

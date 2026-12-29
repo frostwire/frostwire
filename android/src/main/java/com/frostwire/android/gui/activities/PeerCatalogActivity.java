@@ -47,10 +47,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Shows the shared-torrent catalog of a peer that opted in to being browsable (Distributed search
- * result magnet flag {@code x.hc=1}). The catalog is fetched over the IceBridge mesh with the same
- * signed request the desktop relay exposes as {@code GET /catalog}; tapping an entry starts a
- * transfer whose metadata is fetched from that same holder over the mesh.
+ * Shows the shared-torrent catalog of a peer that shares it (Distributed search result magnet flag
+ * {@code x.hc=1}). The catalog is fetched over the IceBridge mesh with the same signed request the
+ * desktop relay exposes as {@code GET /catalog}; tapping an entry starts a transfer whose metadata
+ * is fetched from that same holder over the mesh.
  *
  * @author gubatron
  */

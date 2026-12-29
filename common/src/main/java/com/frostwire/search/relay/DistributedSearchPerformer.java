@@ -866,7 +866,7 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
                   .encodeToString(row.publisherEd25519Pub);
     }
     if (row.publicCatalog) {
-      // x.hc = holder opted in to PUBLIC_CATALOG: the "crawl peer" action is offered.
+      // x.hc = the holder shares its catalog: the "crawl peer" action is offered.
       magnet += "&x.hc=1";
     }
     // Validate matchedFile: reject null, empty, or pathologically long values.

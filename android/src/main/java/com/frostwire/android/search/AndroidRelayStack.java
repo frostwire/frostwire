@@ -506,7 +506,7 @@ public final class AndroidRelayStack implements AutoCloseable {
       // Gnutella leaf model: CLIENT answers locally but never forwards.
       // Applies to both in-process and USE_REMOTE paths.
       ih.setForwardingEnabled(readConfiguredRole() != IceBridgeConfig.Role.CLIENT);
-      // Opt-in: only serve catalog-browse requests when the user allows crawling.
+      // On by default: others can browse what this device seeds unless the user turned it off.
       ih.setPublicCatalogEnabled(isPublicCatalogEnabled());
       // Symmetric holder: answer TORRENT_FETCH (Protocol #3 METADATA) for
       // torrents this device seeds (e.g. auto-seeded YouTube downloads).
@@ -892,8 +892,8 @@ public final class AndroidRelayStack implements AutoCloseable {
    * MeshProtocolId.CATALOG}: the same signed request the desktop relay control API exposes as
    * {@code GET /catalog}. A {@link CatalogBrowser} is not thread-safe, so calls are serialized
    * here; this method blocks and must be invoked off the UI thread. Returns an empty list when the
-   * stack is not up, the peer has not opted in to PUBLIC_CATALOG, or the peer does not answer
-   * within {@code timeoutMs}.
+   * stack is not up, the peer does not share its catalog, or the peer does not answer within {@code
+   * timeoutMs}.
    */
   public java.util.List<com.frostwire.search.relay.RemoteIndexFetcher.RemoteTorrentEntry>
       browseCatalog(byte[] peerPub, int timeoutMs) {
