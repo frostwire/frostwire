@@ -184,17 +184,15 @@ public class UIUtilsBehaviorTest {
   }
 
   @Test
-  public void shutdownAndGoHomeIntentsTargetTheMainActivity() {
+  public void theShutdownIntentTargetsTheMainActivity() {
     ShadowApplication shadow = Shadows.shadowOf(app);
     UIUtils.sendShutdownIntent(app);
     Intent shutdown = shadow.getNextStartedActivity();
     assertEquals(MainActivity.class.getName(), shutdown.getComponent().getClassName());
-    assertTrue(shutdown.getBooleanExtra("shutdown-frostwire", false));
+    assertTrue(UIUtils.isShutdownIntent(shutdown));
     assertTrue((shutdown.getFlags() & Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0);
-    UIUtils.sendGoHomeIntent(app);
-    Intent home = shadow.getNextStartedActivity();
-    assertTrue(home.getBooleanExtra("gohome-frostwire", false));
-    assertFalse(home.getBooleanExtra("shutdown-frostwire", false));
+    assertFalse(UIUtils.isShutdownIntent(null));
+    assertFalse(UIUtils.isShutdownIntent(new Intent()));
   }
 
   @Test

@@ -13,6 +13,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:On Android 8 to 13 the status notification no longer takes more memory and processor time the longer the app downloads or seeds
   - fix:Search results that arrive while the list is being sorted are no longer lost, and those of the last search no longer come back in a new one. Long searches also use less processor and battery
   - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites
+  - fix:Other apps can no longer close FrostWire, which stopped your downloads and music
   - fix:The links of search results and the PayPal tip of a torrent open only web pages and magnet links. A website, or whoever made the torrent, could make them open another app
   - fix:Internet Archive and 1337x results appear as they are found, not all at the end, which could take minutes. When you stop the search or look for something else, these two engines stop too. They went on reading pages, which could delay the next search
   - fix:The source link of an Internet Archive search result opens the item's page, not a page of raw data

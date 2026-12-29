@@ -32,6 +32,7 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import androidx.fragment.app.Fragment;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
@@ -120,6 +121,7 @@ public class MainActivityBootTest {
     transfers = mockStatic(TransferManager.class);
     transfers.when(TransferManager::instance).thenReturn(manager);
     ui = mockStatic(UIUtils.class);
+    ui.when(() -> UIUtils.isShutdownIntent(any())).thenCallRealMethod();
     networks = mockStatic(com.frostwire.android.gui.NetworkManager.class);
     networks
         .when(com.frostwire.android.gui.NetworkManager::instance)
@@ -275,16 +277,6 @@ public class MainActivityBootTest {
   }
 
   @Test
-  public void goHomeAndFinishExtrasFinishTheActivity() {
-    MainActivity activity = boot();
-    activity.onNewIntent(new Intent().putExtra("gohome-frostwire", true));
-    assertTrue(activity.isFinishing());
-    MainActivity other = boot();
-    other.onNewIntent(new Intent().putExtra(Constants.EXTRA_FINISH_MAIN_ACTIVITY, true));
-    assertTrue(other.isFinishing());
-  }
-
-  @Test
   public void requestShutdownIntentAsksForConfirmation() {
     MainActivity activity = controller(new Intent()).create().start().resume().get();
     shadowOf(Looper.getMainLooper()).idle();
@@ -333,6 +325,17 @@ public class MainActivityBootTest {
     }
   }
 
+  /** Any app can start this screen, with any extra. */
+  @Test
+  public void anotherAppCannotShutFrostWireDown() {
+    Intent outside = new Intent().putExtra("shutdown-frostwire", true);
+    MainActivity activity = controller(outside).create().start().resume().get();
+    activity.onNewIntent(outside);
+    activity.onNewIntent(new Intent().putExtra("shutdown-frostwire", "guess"));
+    assertFalse(activity.isFinishing());
+    verify(engine, never()).shutdown();
+  }
+
   @Test
   public void aShutdownIntentShutsDownInsteadOfBooting() {
     try (MockedStatic<com.frostwire.android.gui.SearchMediator> search =
@@ -344,7 +347,10 @@ public class MainActivityBootTest {
       search
           .when(com.frostwire.android.gui.SearchMediator::instance)
           .thenReturn(mock(com.frostwire.android.gui.SearchMediator.class));
-      Intent shutdown = new Intent().putExtra("shutdown-frostwire", true);
+      Application app = ApplicationProvider.getApplicationContext();
+      ui.when(() -> UIUtils.sendShutdownIntent(app)).thenCallRealMethod();
+      UIUtils.sendShutdownIntent(app);
+      Intent shutdown = shadowOf(app).getNextStartedActivity();
       try {
         controller(shutdown).create();
       } catch (RuntimeException expectedWhileTheUiNeverFinishesBooting) {

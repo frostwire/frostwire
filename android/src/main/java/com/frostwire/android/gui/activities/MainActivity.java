@@ -241,18 +241,11 @@ public class MainActivity extends AbstractActivity
     if (intent == null) {
       intent = getIntent();
     }
-    boolean result = intent != null && intent.getBooleanExtra("shutdown-frostwire", false);
+    boolean result = UIUtils.isShutdownIntent(intent);
     if (result) {
       shutdown();
     }
     return result;
-  }
-
-  private boolean isGoHome(Intent intent) {
-    if (intent == null) {
-      intent = getIntent();
-    }
-    return intent != null && intent.getBooleanExtra("gohome-frostwire", false);
   }
 
   /**
@@ -321,10 +314,6 @@ public class MainActivity extends AbstractActivity
     if (intent == null || isShutdown(intent)) {
       return;
     }
-    if (isGoHome(intent)) {
-      finish();
-      return;
-    }
     if (isMusicPlayerIntent(intent)) {
       intent.setAction(null);
       intent.removeCategory(Intent.CATEGORY_APP_MUSIC);
@@ -357,9 +346,6 @@ public class MainActivity extends AbstractActivity
     if (intent.hasExtra(Constants.EXTRA_DOWNLOAD_COMPLETE_NOTIFICATION)) {
       SystemUtils.postToHandler(
           SystemUtils.HandlerThreadName.MISC, this::onDownloadCompleteNotification);
-    }
-    if (intent.hasExtra(Constants.EXTRA_FINISH_MAIN_ACTIVITY)) {
-      finish();
     }
     super.onNewIntent(intent);
   }

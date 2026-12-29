@@ -20,6 +20,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Intent;
 import com.frostwire.android.gui.activities.MainActivity;
+import com.frostwire.android.gui.util.UIUtils;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -63,7 +64,7 @@ public class OffersTest {
     Offers.showInterstitial(activity, Offers.PLACEMENT_INTERSTITIAL_MAIN, true, false);
     Intent started = Shadows.shadowOf(activity).getNextStartedActivity();
     assertNotNull(started);
-    assertTrue(started.getBooleanExtra("shutdown-frostwire", false));
+    assertTrue(UIUtils.isShutdownIntent(started));
     assertEquals(MainActivity.class.getName(), started.getComponent().getClassName());
     assertFalse(activity.isFinishing());
   }

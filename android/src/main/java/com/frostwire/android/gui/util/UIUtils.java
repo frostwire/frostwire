@@ -73,6 +73,7 @@ import java.lang.ref.WeakReference;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.Random;
+import java.util.UUID;
 import org.apache.commons.io.FilenameUtils;
 
 /**
@@ -87,6 +88,11 @@ import org.apache.commons.io.FilenameUtils;
 public final class UIUtils {
 
   private static final Logger LOG = Logger.getLogger(UIUtils.class);
+
+  private static final String EXTRA_SHUTDOWN = "shutdown-frostwire";
+
+  /** Known only to this process, so no other app can send it. */
+  private static final String SHUTDOWN_TOKEN = UUID.randomUUID().toString();
 
   /** Localizable Number Format constant for the current default locale. */
   private static final NumberFormat NUMBER_FORMAT0; // localized "#,##0"
@@ -177,29 +183,26 @@ public final class UIUtils {
   }
 
   /**
-   * Asks {@code MainActivity} to shut the whole app down, by starting it with the {@code
-   * shutdown-frostwire} extra and clearing the task above it.
+   * Asks {@code MainActivity} to shut the whole app down, by starting it with an intent that {@link
+   * #isShutdownIntent} knows and clearing the task above it.
    *
    * @param ctx a context able to start activities
    */
   public static void sendShutdownIntent(Context ctx) {
     Intent i = new Intent(ctx, MainActivity.class);
     i.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-    i.putExtra("shutdown-frostwire", true);
+    i.putExtra(EXTRA_SHUTDOWN, SHUTDOWN_TOKEN);
     ctx.startActivity(i);
   }
 
   /**
-   * Asks {@code MainActivity} to finish itself so the user lands on the home screen, by starting it
-   * with the {@code gohome-frostwire} extra.
+   * Tells whether an intent comes from {@link #sendShutdownIntent} in this run of the app. Any app
+   * can start {@code MainActivity} with any extra, so the extra alone proves nothing.
    *
-   * @param ctx a context able to start activities
+   * @param intent the intent an activity got, or null
    */
-  public static void sendGoHomeIntent(Context ctx) {
-    Intent i = new Intent(ctx, MainActivity.class);
-    i.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-    i.putExtra("gohome-frostwire", true);
-    ctx.startActivity(i);
+  public static boolean isShutdownIntent(Intent intent) {
+    return intent != null && SHUTDOWN_TOKEN.equals(intent.getStringExtra(EXTRA_SHUTDOWN));
   }
 
   /**

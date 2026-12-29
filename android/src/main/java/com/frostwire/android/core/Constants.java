@@ -806,10 +806,6 @@ public final class Constants {
   public static final String EXTRA_REFRESH_FILE_TYPE =
       "com.frostwire.android.EXTRA_REFRESH_FILE_TYPE";
 
-  /** Intent extra asking {@code MainActivity} to finish itself when launched with it. */
-  public static final String EXTRA_FINISH_MAIN_ACTIVITY =
-      "com.frostwire.android.EXTRA_FINISH_MAIN_ACTIVITY";
-
   /**
    * Key prefix for remembering the first visible list position of a My Files fragment; not
    * referenced elsewhere in the Android sources.
