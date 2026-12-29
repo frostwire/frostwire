@@ -26,7 +26,7 @@ class TorrentUtilCreatedTorrentIndexStructureTest {
     String compact = source.replaceAll("\\s+", "");
     assertTrue(compact.contains("indexCreatedTorrent(torrent,file.getName());"));
     int indexAt = compact.indexOf("indexCreatedTorrent(torrent,file.getName());");
-    int openAt = compact.indexOf("openTorrentForSeed(torrentFile,file.getParentFile())");
+    int openAt = compact.indexOf("openTorrentForSeed(torrentFile,file.getParentFile(),");
     assertTrue(indexAt >= 0 && openAt > indexAt);
     assertTrue(compact.contains("indexer.indexTorrentInfo(torrent,name)"));
   }

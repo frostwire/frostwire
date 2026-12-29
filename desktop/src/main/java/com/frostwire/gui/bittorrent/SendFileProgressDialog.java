@@ -18,10 +18,8 @@
 
 package com.frostwire.gui.bittorrent;
 
-import com.frostwire.jlibtorrent.swig.error_code;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.DropTargets;
-import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.GUIUtils;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.NoDropFileChooser;
@@ -167,30 +165,13 @@ public class SendFileProgressDialog extends JDialog {
 
   private class TorrentMakerListener implements TorrentUtil.UITorrentMakerListener {
     @Override
-    public void onCreateTorrentError(final error_code ec) {
-      GUIMediator.safeInvokeLater(() -> _progressBar.setString("Error: " + ec.message()));
-    }
-
-    @Override
-    public void beforeOpenForSeedInUIThread() {
-      GUIMediator.safeInvokeLater(SendFileProgressDialog.this::dispose);
-    }
-
-    @Override
-    public void onException() {
-      GUIMediator.safeInvokeLater(
-          () ->
-              _progressBar.setString(
-                  "There was an error. Make sure the file/folder is not empty."));
+    public void closeInUIThread() {
+      dispose();
     }
 
     @Override
     public void onPieceProgress(int nPiece, int totalPieces) {
-      if (EventQueue.isDispatchThread()) {
-        _progressBar.setValue((nPiece / totalPieces) * 100);
-      } else {
-        GUIMediator.safeInvokeLater(() -> onPieceProgress(nPiece, totalPieces));
-      }
+      _progressBar.setValue((nPiece / totalPieces) * 100);
     }
   }
 }

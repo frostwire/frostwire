@@ -1311,7 +1311,18 @@ public final class GUIMediator {
    * @param saveDir the directory that already contains the torrent's data
    */
   public void openTorrentForSeed(File torrentFile, File saveDir) {
-    getBTDownloadMediator().openTorrentFileForSeed(torrentFile, saveDir);
+    openTorrentForSeed(torrentFile, saveDir, () -> {});
+  }
+
+  /**
+   * Like {@link #openTorrentForSeed(File, File)}, and tells when the torrent was added.
+   *
+   * @param torrentFile the .torrent file describing the data
+   * @param saveDir the directory that already contains the torrent's data
+   * @param onAdded runs on the EDT once the engine took the torrent without an error
+   */
+  public void openTorrentForSeed(File torrentFile, File saveDir, Runnable onAdded) {
+    getBTDownloadMediator().openTorrentFileForSeed(torrentFile, saveDir, onAdded);
     showTransfers(TransfersTab.FilterMode.ALL);
   }
 

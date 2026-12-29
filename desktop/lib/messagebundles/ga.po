@@ -7490,3 +7490,12 @@ msgstr "Ní úsáidtear an seachfhreastalaí ach le haghaidh torrent. Ceanglaío
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "D’fhág FrostWire {0} mar atá sé. Seiceáil an bhfuil botúin nó nótaí sa chomhad, agus go bhfuil cead ag FrostWire é a léamh agus a athrú."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "Níorbh fhéidir le FrostWire \"{0}\" a roinnt."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "Tá an comhad nó an fillteán folamh."

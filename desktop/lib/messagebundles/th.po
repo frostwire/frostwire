@@ -7674,3 +7674,12 @@ msgstr "พร็อกซีใช้สำหรับทอร์เรนต
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire คงไฟล์ {0} ไว้ตามเดิม ตรวจสอบว่าไฟล์มีข้อผิดพลาดหรือความคิดเห็นหรือไม่ และ FrostWire ได้รับอนุญาตให้อ่านและเปลี่ยนแปลงไฟล์นี้หรือไม่"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire ไม่สามารถแชร์ \"{0}\" ได้"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "ไฟล์หรือโฟลเดอร์ว่างเปล่า"

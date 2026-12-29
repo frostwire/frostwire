@@ -7798,3 +7798,12 @@ msgstr "Der Proxy wird nur für Torrents verwendet. Suchen, Video-Links und ande
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire hat {0} unverändert gelassen. Prüfen Sie, ob die Datei Fehler oder Kommentare enthält und ob FrostWire sie lesen und ändern darf."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire konnte „{0}“ nicht teilen."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "Die Datei oder der Ordner ist leer."

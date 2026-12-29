@@ -554,16 +554,15 @@ public class BittorrentDownload implements com.frostwire.gui.bittorrent.BTDownlo
               TorrentUtil.askForPermissionToSeedAndSeedDownloads(
                   null,
                   () ->
-                      TorrentMakerQueue.schedule(
+                      TorrentUtil.makeTorrentAndDownload(
+                          dl.getSaveLocation(),
+                          null,
+                          showShareTorrentDialog,
                           () -> {
-                            TorrentUtil.makeTorrentAndDownload(
-                                dl.getSaveLocation(), null, showShareTorrentDialog);
+                            // The torrent has the file now.
                             dl.setDeleteDataWhenRemove(false);
-                            GUIMediator.safeInvokeLater(
-                                () -> {
-                                  BTDownloadMediator.instance().remove(dl);
-                                  BTDownloadMediator.instance().updateTableFilters();
-                                });
+                            BTDownloadMediator.instance().remove(dl);
+                            BTDownloadMediator.instance().updateTableFilters();
                           }));
             }
           });

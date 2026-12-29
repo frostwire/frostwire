@@ -7606,3 +7606,12 @@ msgstr "প্রক্সি শুধু টরেন্টের জন্য
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire {0} যেমন ছিল তেমনই রেখেছে। ফাইলে কোনো ভুল বা মন্তব্য আছে কি না এবং FrostWire-এর এটি পড়ার ও পরিবর্তন করার অনুমতি আছে কি না দেখুন।"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire \"{0}\" শেয়ার করতে পারেনি।"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "ফাইল বা ফোল্ডারটি ফাঁকা।"

@@ -7480,3 +7480,12 @@ msgstr "A proxyt csak a torrentek használják. A keresések, a videóhivatkozá
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "A FrostWire változatlanul hagyta ezt: {0}. Ellenőrizze, hogy nincs-e hiba vagy megjegyzés a fájlban, és hogy a FrostWire olvashatja és módosíthatja-e."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "A FrostWire nem tudta megosztani: „{0}”."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "A fájl vagy mappa üres."

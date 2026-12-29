@@ -7699,3 +7699,12 @@ msgstr "代理仅用于 torrent。搜索、视频链接和其他网页下载均�
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire 未更改 {0}。请检查文件中是否有错误或注释，以及 FrostWire 是否有权读取和更改该文件。"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire 无法共享“{0}”。"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "文件或文件夹为空。"

@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.concurrent.concurrent.ThreadExecutor;
-import com.frostwire.jlibtorrent.swig.error_code;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.io.File;
 import java.io.IOException;
@@ -57,30 +56,21 @@ class TorrentMakerQueueTest {
   void aTorrentAskedForOnTheEdtKeepsNoSharedWorkerBusy(@TempDir File dir) throws Exception {
     CountDownLatch making = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
-    TorrentUtil.UITorrentMakerListener slow =
-        new TorrentUtil.UITorrentMakerListener() {
+    File slow =
+        new File(dir, "missing") {
           @Override
-          public void onCreateTorrentError(error_code ec) {}
-
-          @Override
-          public void beforeOpenForSeedInUIThread() {}
-
-          @Override
-          public void onException() { // the file is missing: called by the thread that makes it
+          public boolean exists() { // asked by the thread that makes the torrent
             making.countDown();
             try {
               release.await(60, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
               Thread.currentThread().interrupt();
             }
+            return false;
           }
-
-          @Override
-          public void onPieceProgress(int nPiece, int totalPieces) {}
         };
     try {
-      SwingUtilities.invokeAndWait(
-          () -> TorrentUtil.makeTorrentAndDownload(new File(dir, "missing"), slow, false));
+      SwingUtilities.invokeAndWait(() -> TorrentUtil.makeTorrentAndDownload(slow, null, false));
       assertTrue(making.await(10, TimeUnit.SECONDS));
 
       assertSharedWorkersAreFree();
@@ -126,10 +116,8 @@ class TorrentMakerQueueTest {
           {"SendFileProgressDialog", "onApprovedFileSelectionToSend(selectedFile"},
           {
             "TorrentUtil",
-            "makeTorrentAndDownload(file,uiTorrentMakerListener,"
-                + "showShareTorrentDialog,dhtTrackedOnly,torrentType)"
+            "makeTorrentAndDownload(file,listener,showShareTorrentDialog,onSeeded));return;"
           },
-          {"BittorrentDownload", "TorrentUtil.makeTorrentAndDownload("},
           {"TransferDetailFilesActionsRenderer", "TorrentUtil.makeTorrentAndDownload("}
         }) {
       String source = Files.readString(SOURCES.resolve(caller[0] + ".java")).replaceAll("\\s+", "");
@@ -168,8 +156,8 @@ class TorrentMakerQueueTest {
   void aFileRemovedWhileItIsHashedIsNotSeeded() throws IOException {
     String source = Files.readString(SOURCES.resolve("TorrentUtil.java"));
     int hashed = source.indexOf("libtorrent.set_piece_hashes_posix_disk_io(");
-    int check = source.indexOf("if (!file.exists())", hashed);
+    int check = source.indexOf("requireExists(file);", hashed);
     assertTrue(hashed > 0 && check > hashed);
-    assertTrue(check < source.indexOf("openTorrentForSeed(torrentFile", hashed));
+    assertTrue(check < source.indexOf(".openTorrentForSeed(", hashed));
   }
 }

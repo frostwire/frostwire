@@ -7190,3 +7190,12 @@ msgstr "De Proxy gëtt nëmme fir Torrente benotzt. Sichen, Videolinken an aner 
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire huet {0} gelooss, wéi et ass. Kuckt, ob Feeler oder Kommentaren am Fichier sinn an ob FrostWire e liesen an ännere däerf."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire konnt \"{0}\" net deelen."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "De Fichier oder den Dossier ass eidel."

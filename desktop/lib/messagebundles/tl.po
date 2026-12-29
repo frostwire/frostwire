@@ -7813,3 +7813,12 @@ msgstr "Ginagamit lang ang proxy para sa mga torrent. Kumokonekta nang wala ito 
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "Iniwan ng FrostWire ang {0} kung ano ito. Tingnan kung may mga mali o komento sa file, at kung pinapayagan ang FrostWire na basahin at baguhin ito."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "Hindi maibahagi ng FrostWire ang \"{0}\"."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "Walang laman ang file o folder."

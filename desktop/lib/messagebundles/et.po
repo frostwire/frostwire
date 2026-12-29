@@ -7253,3 +7253,12 @@ msgstr "Proksit kasutatakse ainult torrentite jaoks. Otsingud, videolingid ja mu
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire jättis faili {0} muutmata. Kontrollige, kas failis on vigu või kommentaare ning kas FrostWire tohib seda lugeda ja muuta."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire ei saanud jagada: „{0}“."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "Fail või kaust on tühi."

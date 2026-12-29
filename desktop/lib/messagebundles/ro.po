@@ -7831,3 +7831,12 @@ msgstr "Proxy-ul este folosit numai pentru torrente. Căutările, linkurile vide
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire a lăsat {0} așa cum este. Verificați dacă fișierul conține greșeli sau comentarii și dacă FrostWire are voie să îl citească și să îl modifice."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire nu a putut partaja „{0}”."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "Fișierul sau dosarul este gol."

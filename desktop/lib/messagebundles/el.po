@@ -7760,3 +7760,12 @@ msgstr "Ο διακομιστής μεσολάβησης χρησιμοποιε�
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "Το FrostWire άφησε το {0} όπως είναι. Ελέγξτε αν το αρχείο έχει λάθη ή σχόλια και αν επιτρέπεται στο FrostWire να το διαβάσει και να το αλλάξει."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "Το FrostWire δεν μπόρεσε να μοιραστεί το «{0}»."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "Το αρχείο ή ο φάκελος είναι κενός."

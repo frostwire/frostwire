@@ -891,18 +891,20 @@ public final class BTDownloadMediator
   /**
    * Adds a local {@code .torrent} to the libtorrent engine, so that the data found in {@code
    * saveDir} is verified and seeded. The {@code .torrent} is first copied into the configured
-   * torrents folder when it lives elsewhere. Does nothing while the VPN drop guard blocks
-   * BitTorrent. When called on the EDT it re-schedules itself on a background thread, since adding
-   * a torrent reads files; failures are reported with an error dialog.
+   * torrents folder when it lives elsewhere. While the VPN drop guard blocks BitTorrent, it only
+   * explains that. When called on the EDT it re-schedules itself on a background thread, since
+   * adding a torrent reads files; failures are reported with an error dialog.
    *
    * @param torrentFile the {@code .torrent} file to add
    * @param saveDir folder that already holds the torrent's data
+   * @param onAdded runs on the EDT once the engine took the torrent without an error
    */
-  public void openTorrentFileForSeed(final File torrentFile, final File saveDir) {
+  public void openTorrentFileForSeed(File torrentFile, File saveDir, Runnable onAdded) {
     // If this is called from a UI thread, it needs to be moved to a background thread, ideally
     // reusing an executor
     if (EventQueue.isDispatchThread()) {
-      BackgroundQueuedExecutorService.schedule(() -> openTorrentFileForSeed(torrentFile, saveDir));
+      BackgroundQueuedExecutorService.schedule(
+          () -> openTorrentFileForSeed(torrentFile, saveDir, onAdded));
       return;
     }
 
@@ -939,6 +941,7 @@ public final class BTDownloadMediator
           // best effort only
         }
         BTEngine.getInstance().download(torrentToAdd, saveDir, null);
+        GUIMediator.safeInvokeLater(onAdded);
       } catch (Throwable e) {
         GUIMediator.safeInvokeLater(
             () -> {

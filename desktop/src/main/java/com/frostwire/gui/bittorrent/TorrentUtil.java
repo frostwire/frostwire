@@ -27,6 +27,7 @@ import com.frostwire.search.relay.SharedTorrentIndexer;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
+import com.frostwire.util.WholeFiles;
 import com.limegroup.gnutella.gui.DialogOption;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
@@ -37,9 +38,9 @@ import com.limegroup.gnutella.gui.search.UISearchResult;
 import com.limegroup.gnutella.settings.SharingSettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
 import java.awt.*;
-import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -48,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 
@@ -263,37 +265,61 @@ public final class TorrentUtil {
   }
 
   /**
-   * Creates a torrent with the default tracker list (plus DHT) and optionally shows the share
-   * dialog. Trackers help the public swarm bootstrap content the mesh advertises via x.pe
-   * endpoints.
+   * Like {@link #makeTorrentAndDownload(File, UITorrentMakerListener, boolean, Runnable)}, with
+   * nothing more to do once the torrent is seeded.
    *
-   * @param file - The file/dir to make a torrent out of
-   * @param uiTorrentMakerListener - an optional listener of this process
-   * @param showShareTorrentDialog - show the share dialog when done
+   * @param file the file or folder to share
+   * @param listener told about the progress, or null
+   * @param showShareTorrentDialog whether to show the share window when done
    */
   public static void makeTorrentAndDownload(
-      final File file,
-      final UITorrentMakerListener uiTorrentMakerListener,
-      final boolean showShareTorrentDialog) {
-    makeTorrentAndDownload(file, uiTorrentMakerListener, showShareTorrentDialog, false);
+      File file, UITorrentMakerListener listener, boolean showShareTorrentDialog) {
+    makeTorrentAndDownload(file, listener, showShareTorrentDialog, () -> {});
   }
 
   /**
-   * Creates a torrent with the default tracker list (plus DHT), with specified type, and optionally
-   * shows the share dialog.
+   * Makes a torrent of a file or folder, with the default trackers, and seeds it. The trackers help
+   * the public swarm find content that the mesh advertises via x.pe endpoints. If that fails, the
+   * user is told why and nothing is seeded. Called on the EDT, it does the work on the torrent
+   * maker's thread.
    *
-   * @param file - The file/dir to make a torrent out of
-   * @param uiTorrentMakerListener - an optional listener of this process
-   * @param showShareTorrentDialog - show the share dialog when done
-   * @param torrentType - the type of torrent to create (v1, v2, or hybrid)
+   * @param file the file or folder to share
+   * @param listener told about the progress, or null
+   * @param showShareTorrentDialog whether to show the share window when done
+   * @param onSeeded runs on the EDT once the engine took the torrent without an error, before the
+   *     share window opens
    */
   public static void makeTorrentAndDownload(
-      final File file,
-      final UITorrentMakerListener uiTorrentMakerListener,
-      final boolean showShareTorrentDialog,
-      TorrentType torrentType) {
-    makeTorrentAndDownload(
-        file, uiTorrentMakerListener, showShareTorrentDialog, false, torrentType);
+      File file,
+      UITorrentMakerListener listener,
+      boolean showShareTorrentDialog,
+      Runnable onSeeded) {
+    if (file == null) {
+      LOG.warn("TorrentUtil: no file to make a torrent of");
+      return;
+    }
+    if (EventQueue.isDispatchThread()) {
+      TorrentMakerQueue.schedule(
+          () -> makeTorrentAndDownload(file, listener, showShareTorrentDialog, onSeeded));
+      return;
+    }
+    File torrentsFolder = SharingSettings.TORRENTS_DIR_SETTING.getValue();
+    makeOrReport(
+        () -> makeTorrent(file, torrentsFolder, TorrentType.HYBRID, listener),
+        made -> seed(made, file, listener, showShareTorrentDialog, onSeeded),
+        reason -> {
+          LOG.warn("TorrentUtil: could not make a torrent of " + file + ": " + reason);
+          GUIMediator.safeInvokeLater(
+              () -> {
+                if (listener != null) {
+                  listener.closeInUIThread();
+                }
+                GUIMediator.showError(
+                    I18n.tr("FrostWire could not share \"{0}\".", file.getName())
+                        + "\n\n"
+                        + reason);
+              });
+        });
   }
 
   /**
@@ -338,161 +364,157 @@ public final class TorrentUtil {
     }
   }
 
-  /**
-   * @param file - The file/dir to make a torrent out of
-   * @param uiTorrentMakerListener - an optional listener of this process
-   * @param showShareTorrentDialog - show the share dialog when done
-   * @param dhtTrackedOnly - if true, no trackers are added, otherwise adds a list of default
-   *     trackers.
-   */
-  private static void makeTorrentAndDownload(
-      final File file,
-      final UITorrentMakerListener uiTorrentMakerListener,
-      final boolean showShareTorrentDialog,
-      boolean dhtTrackedOnly) {
-    makeTorrentAndDownload(
-        file, uiTorrentMakerListener, showShareTorrentDialog, dhtTrackedOnly, TorrentType.HYBRID);
+  /** A torrent that was made, and the file that it was saved in. */
+  record MadeTorrent(TorrentInfo torrent, File torrentFile) {}
+
+  /** Makes a torrent, or throws an exception whose message tells the user what is wrong. */
+  interface Maker {
+    MadeTorrent make() throws Exception;
+  }
+
+  /** Makes a torrent, then calls either {@code onMade} or {@code onFailed} with the reason. */
+  static void makeOrReport(Maker maker, Consumer<MadeTorrent> onMade, Consumer<String> onFailed) {
+    MadeTorrent made;
+    try {
+      made = maker.make();
+    } catch (Exception e) {
+      onFailed.accept(reasonOf(e));
+      return;
+    }
+    onMade.accept(made);
+  }
+
+  private static String reasonOf(Exception e) {
+    // Without a reason of the system, the message of a FileSystemException is only the path.
+    boolean onlyThePath = e instanceof FileSystemException f && f.getReason() == null;
+    return onlyThePath || e.getMessage() == null
+        ? e.getClass().getSimpleName() + ": " + e.getMessage()
+        : e.getMessage();
   }
 
   /**
-   * @param file - The file/dir to make a torrent out of
-   * @param uiTorrentMakerListener - an optional listener of this process
-   * @param showShareTorrentDialog - show the share dialog when done
-   * @param dhtTrackedOnly - if true, no trackers are added, otherwise adds a list of default
-   *     trackers.
-   * @param torrentType - the type of torrent to create (v1, v2, or hybrid)
+   * Hashes a file or folder and saves its torrent. Reads all of the content, so don't call it on
+   * the EDT.
+   *
+   * @param file the file or folder to make a torrent of
+   * @param torrentsFolder where to save it, under the name of the file; made if it is missing
+   * @param torrentType v1, v2 or hybrid
+   * @param listener told about the progress, or null
+   * @throws IOException if there is nothing to share, or it could not be read or saved
    */
-  private static void makeTorrentAndDownload(
-      final File file,
-      final UITorrentMakerListener uiTorrentMakerListener,
-      final boolean showShareTorrentDialog,
-      boolean dhtTrackedOnly,
-      TorrentType torrentType) {
-    if (EventQueue.isDispatchThread()) {
-      // DO NOT DO THIS ON THE EDT
-      TorrentMakerQueue.schedule(
-          () ->
-              makeTorrentAndDownload(
-                  file,
-                  uiTorrentMakerListener,
-                  showShareTorrentDialog,
-                  dhtTrackedOnly,
-                  torrentType));
-      return;
-    }
-
-    if (file == null || !file.exists()) {
-      LOG.warn("TorrentUtil:makeTorrentAndDownload refused, file does not exist: " + file);
-      if (uiTorrentMakerListener != null) {
-        uiTorrentMakerListener.onException();
-      }
-      return;
-    }
-
+  static MadeTorrent makeTorrent(
+      File file, File torrentsFolder, TorrentType torrentType, UITorrentMakerListener listener)
+      throws IOException {
+    requireExists(file);
+    add_files_listener allFiles =
+        new add_files_listener() {
+          @Override
+          public boolean pred(String p) {
+            return true;
+          }
+        };
+    // libtorrent 2.1 lists the files first and creates the torrent from that list. The listener
+    // is a director: only delete() frees it, and so the vector once the torrent has its copy.
+    create_file_entry_vector files;
     try {
-      add_files_listener addf_listener =
-          new add_files_listener() {
-            @Override
-            public boolean pred(String p) {
-              return true;
-            }
-          };
-      // libtorrent 2.1 lists the files first and creates the torrent from that list. The listener
-      // is a director: only delete() frees it, and so the vector once the torrent has its copy.
-      create_file_entry_vector files;
-      try {
-        files =
-            libtorrent.list_files_ex(file.getAbsolutePath(), addf_listener, new create_flags_t());
-      } finally {
-        addf_listener.delete();
-      }
-      create_torrent torrentCreator;
-      try {
-        torrentCreator = getCreateTorrent(dhtTrackedOnly, files, torrentType);
-      } finally {
-        files.delete();
-      }
-      final File torrentFile =
-          new File(SharingSettings.TORRENTS_DIR_SETTING.getValue(), file.getName() + ".torrent");
-      final error_code ec = new error_code();
-
-      // libtorrent.set_piece_hashes_ex crashes on macos because of its use of mmap, which handles
-      // memory errors via SIGBUS/SIGSEGV
-      // and these signals sometimes leak to java and crash the JVM.
-      // In windows this is not an issue because mmap provides structured exception handling.
-
-      // no such issues with the posix disk io version.
-      libtorrent.set_piece_hashes_posix_disk_io(
-          torrentCreator,
-          file.getParentFile().getAbsolutePath(),
-          new set_piece_hashes_listener() {
-            final AtomicBoolean progressInvoked = new AtomicBoolean(false);
-            int totalPieces = torrentCreator.num_pieces();
-
-            @Override
-            public void progress(int n_piece) {
-              if (n_piece < 0) {
-                return;
-              }
-              if (totalPieces <= 0) {
-                totalPieces = torrentCreator.num_pieces();
-              }
-              if (uiTorrentMakerListener != null) {
-                if (!progressInvoked.get()) {
-                  progressInvoked.set(true);
-                  GUIMediator.safeInvokeLater(uiTorrentMakerListener::beforeOpenForSeedInUIThread);
-                }
-                GUIMediator.safeInvokeLater(
-                    () -> {
-                      uiTorrentMakerListener.onPieceProgress(n_piece, totalPieces);
-                    });
-              }
-            }
-          },
-          ec);
-
-      if (ec.value() != 0 && uiTorrentMakerListener != null) {
-        uiTorrentMakerListener.onCreateTorrentError(ec);
-        return;
-      }
-      if (!file.exists()) {
-        // The transfer was removed with its data meanwhile: seeding would download it again.
-        LOG.warn("TorrentUtil:makeTorrentAndDownload stopped, file was removed: " + file);
-        if (uiTorrentMakerListener != null) {
-          uiTorrentMakerListener.onException();
-        }
-        return;
-      }
-      final entry torrentEntry = torrentCreator.generate();
-      byte[] bencoded_torrent_bytes = Vectors.byte_vector2bytes(torrentEntry.bencode());
-      FileOutputStream fos = new FileOutputStream(torrentFile);
-      BufferedOutputStream bos = new BufferedOutputStream(fos);
-      bos.write(bencoded_torrent_bytes);
-      bos.flush();
-      bos.close();
-      final TorrentInfo torrent = TorrentInfo.bdecode(bencoded_torrent_bytes);
-      indexCreatedTorrent(torrent, file.getName());
-      if (showShareTorrentDialog) {
-        // Still on the torrent maker's thread: load the dialog's button icons here, not on the
-        // EDT (frostwire/frostwire#1514).
-        ShareTorrentDialog.preloadButtonIcons();
-      }
-      GUIMediator.safeInvokeLater(
-          () -> {
-            if (uiTorrentMakerListener != null) {
-              uiTorrentMakerListener.beforeOpenForSeedInUIThread();
-            }
-            GUIMediator.instance().openTorrentForSeed(torrentFile, file.getParentFile());
-            if (showShareTorrentDialog) {
-              new ShareTorrentDialog(GUIMediator.getAppFrame(), torrent).setVisible(true);
-            }
-          });
-    } catch (final Exception e) {
-      e.printStackTrace();
-      if (uiTorrentMakerListener != null) {
-        uiTorrentMakerListener.onException();
-      }
+      files = libtorrent.list_files_ex(file.getAbsolutePath(), allFiles, new create_flags_t());
+    } finally {
+      allFiles.delete();
     }
+    create_torrent torrentCreator;
+    try {
+      if (files.stream().allMatch(entry -> entry.getSize() == 0)) {
+        throw new IOException(I18n.tr("The file or folder is empty."));
+      }
+      torrentCreator = getCreateTorrent(files, torrentType);
+    } finally {
+      files.delete();
+    }
+    error_code ec = new error_code();
+
+    set_piece_hashes_listener hashed =
+        new set_piece_hashes_listener() {
+          final AtomicBoolean progressInvoked = new AtomicBoolean(false);
+          int totalPieces = torrentCreator.num_pieces();
+
+          @Override
+          public void progress(int n_piece) {
+            if (n_piece < 0 || listener == null) {
+              return;
+            }
+            if (totalPieces <= 0) {
+              totalPieces = torrentCreator.num_pieces();
+            }
+            if (!progressInvoked.getAndSet(true)) {
+              GUIMediator.safeInvokeLater(listener::closeInUIThread);
+            }
+            GUIMediator.safeInvokeLater(() -> listener.onPieceProgress(n_piece, totalPieces));
+          }
+        };
+
+    // libtorrent.set_piece_hashes_ex crashes on macos because of its use of mmap, which handles
+    // memory errors via SIGBUS/SIGSEGV
+    // and these signals sometimes leak to java and crash the JVM.
+    // In windows this is not an issue because mmap provides structured exception handling.
+
+    // no such issues with the posix disk io version.
+    try {
+      libtorrent.set_piece_hashes_posix_disk_io(
+          torrentCreator, file.getAbsoluteFile().getParent(), hashed, ec);
+    } finally {
+      hashed.delete(); // a director too
+    }
+    // If the transfer was removed with its data meanwhile, seeding would download it again.
+    requireExists(file);
+    if (ec.value() != 0) {
+      throw new IOException(ec.message());
+    }
+    byte[] bytes = Vectors.byte_vector2bytes(torrentCreator.generate().bencode());
+    if (!torrentsFolder.isDirectory() && !torrentsFolder.mkdirs()) {
+      throw new IOException(
+          I18n.tr("FrostWire could not create the Torrent Data Folder {0}", torrentsFolder));
+    }
+    File torrentFile = new File(torrentsFolder, file.getName() + ".torrent");
+    WholeFiles.write(torrentFile, bytes);
+    return new MadeTorrent(TorrentInfo.bdecode(bytes), torrentFile);
+  }
+
+  private static void requireExists(File file) throws IOException {
+    if (!file.exists()) {
+      throw new IOException(I18n.tr("Cannot share this file because it no longer exists on disk."));
+    }
+  }
+
+  private static void seed(
+      MadeTorrent made,
+      File file,
+      UITorrentMakerListener listener,
+      boolean showShareTorrentDialog,
+      Runnable onSeeded) {
+    TorrentInfo torrent = made.torrent();
+    File torrentFile = made.torrentFile();
+    indexCreatedTorrent(torrent, file.getName());
+    if (showShareTorrentDialog) {
+      // Still on the torrent maker's thread: load the dialog's button icons here, not on the
+      // EDT (frostwire/frostwire#1514).
+      ShareTorrentDialog.preloadButtonIcons();
+    }
+    GUIMediator.safeInvokeLater(
+        () -> {
+          if (listener != null) {
+            listener.closeInUIThread();
+          }
+          GUIMediator.instance()
+              .openTorrentForSeed(
+                  torrentFile,
+                  file.getParentFile(),
+                  () -> {
+                    onSeeded.run();
+                    if (showShareTorrentDialog) {
+                      new ShareTorrentDialog(GUIMediator.getAppFrame(), torrent).setVisible(true);
+                    }
+                  });
+        });
   }
 
   private static void indexCreatedTorrent(TorrentInfo torrent, String name) {
@@ -515,12 +537,10 @@ public final class TorrentUtil {
   }
 
   private static @NotNull create_torrent getCreateTorrent(
-      boolean dhtTrackedOnly, create_file_entry_vector files, TorrentType torrentType) {
+      create_file_entry_vector files, TorrentType torrentType) {
     create_torrent torrentCreator = createTorrentWithType(files, torrentType);
-    if (!dhtTrackedOnly) {
-      for (String tracker : DefaultTrackers.ANNOUNCE_URLS) {
-        torrentCreator.add_tracker(tracker, 0);
-      }
+    for (String tracker : DefaultTrackers.ANNOUNCE_URLS) {
+      torrentCreator.add_tracker(tracker, 0);
     }
     torrentCreator.set_priv(false);
     torrentCreator.set_creator(
@@ -557,32 +577,16 @@ public final class TorrentUtil {
     return torrent;
   }
 
-  /**
-   * Receives the progress of {@link TorrentUtil#makeTorrentAndDownload}. It is called from the
-   * thread that makes the torrent unless the method says it runs on the EDT.
-   */
+  /** Receives the progress of {@link TorrentUtil#makeTorrentAndDownload}, on the EDT. */
   public interface UITorrentMakerListener {
     /**
-     * Called when libtorrent fails to create the torrent. Not called on the EDT.
-     *
-     * @param ec the libtorrent error
+     * Called when its dialog should close: once the content is being hashed, before the torrent is
+     * opened for seeding, and before an error is shown. It can be called more than once.
      */
-    void onCreateTorrentError(final error_code ec);
+    void closeInUIThread();
 
     /**
-     * Called on the EDT right before the torrent is opened for seeding, when its dialogs should
-     * close.
-     */
-    void beforeOpenForSeedInUIThread();
-
-    /**
-     * Called when torrent creation fails with an exception, for example for an empty folder. Not
-     * called on the EDT.
-     */
-    void onException();
-
-    /**
-     * Called on the EDT as pieces are hashed.
+     * Called as pieces are hashed.
      *
      * @param nPiece number of the piece just hashed, 0-based
      * @param totalPieces total number of pieces of the torrent

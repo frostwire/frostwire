@@ -7490,3 +7490,12 @@ msgstr "代理伺服器僅用於 torrent。搜尋、影片連結和其他網頁�
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire 沒有更改 {0}。請檢查檔案中是否有錯誤或註解，以及 FrostWire 是否獲准讀取和更改該檔案。"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire 無法分享「{0}」。"
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "檔案或資料夾是空的。"

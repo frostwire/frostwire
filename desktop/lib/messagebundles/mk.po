@@ -7082,3 +7082,12 @@ msgstr "Проксито се користи само за торенти. Пр�
 #, java-format
 msgid "FrostWire left {0} as it is. Check the file for mistakes or comments, and that FrostWire is allowed to read and change it."
 msgstr "FrostWire ја остави {0} каква што е. Проверете дали во датотеката има грешки или коментари и дали FrostWire смее да ја чита и менува."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+#, java-format
+msgid "FrostWire could not share \"{0}\"."
+msgstr "FrostWire не можеше да сподели „{0}“."
+
+#: src/main/java/com/frostwire/gui/bittorrent/TorrentUtil.java
+msgid "The file or folder is empty."
+msgstr "Датотеката или папката е празна."
