@@ -215,6 +215,30 @@ impl Seeds {
         crate::daemon_log!("stopped {id}: {}", reason.label());
     }
 
+    /// Runs `h` again if a limit stopped it, because it turned out not to be complete.
+    pub(super) fn not_finished(&self, h: &TorrentHandle) {
+        let _gate = self.gate();
+        let Ok(id) = h.info_hash().map(|i| i.to_hex()) else {
+            return;
+        };
+        let Some(record) = self.records.read(&id).filter(|r| r.stop_reason.is_some()) else {
+            return;
+        };
+        // An I2P only transfer waits until I2P is on again.
+        let held =
+            record.network == crate::network::NetworkMode::I2pOnly && !self.settings().i2p.enabled;
+        self.records.update(&id, |r| {
+            r.paused = false;
+            r.stop_reason = None;
+            r.i2p_hold |= held;
+        });
+        if held {
+            return;
+        }
+        let _ = h.set_flags(TorrentFlags::AUTO_MANAGED);
+        let _ = h.resume();
+    }
+
     /// Fills in what only the record and the meter know.
     pub(super) fn describe(&self, h: &TorrentHandle, t: &mut Transfer) {
         let Some(record) = self.records.read(&t.id) else {

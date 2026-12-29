@@ -1546,11 +1546,21 @@ fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) ->
             let _ = stderr.flush();
         }
         if t.is_complete() {
-            if tty {
-                let _ = writeln!(stderr);
+            // Finished is not "on disk" yet: the engine flushes the write cache first. It is not
+            // finished after all when that fails, and the next look says why.
+            let settle = Request::Settle { id: id.to_string() };
+            match client::request_as::<Transfer>(home, &settle) {
+                Ok(settled) if settled.is_complete() => {
+                    if tty {
+                        let _ = writeln!(stderr);
+                    }
+                    return Ok(settled);
+                }
+                Ok(_) => {}
+                // A slow disk is still writing.
+                Err(e) if e.code == ErrorCode::Timeout => {}
+                Err(e) => return Err(e),
             }
-            // Finished is not "on disk" yet: the engine flushes the write cache first.
-            return client::request_as(home, &Request::Settle { id: id.to_string() });
         }
         if t.state == TransferState::Error {
             if tty {
@@ -1791,7 +1801,7 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
                 match client::request_as::<Transfer>(home, &settle) {
                     Ok(settled) if settled.is_complete() => end = Some("complete"),
                     Ok(_) => {}
-                    Err(e) if e.code == ErrorCode::NotFound => {}
+                    Err(e) if matches!(e.code, ErrorCode::NotFound | ErrorCode::Timeout) => {}
                     Err(e) => return Err(e),
                 }
             } else if t.state == TransferState::Error {

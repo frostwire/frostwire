@@ -639,8 +639,12 @@ const NOT_WRITTEN: &str = "its files can't be written";
 /// Whether libtorrent gave up writing a download, for example because the disk is full. It sets
 /// no error then: it only turns on upload mode, and tries again after about ten minutes. Nothing
 /// here turns that mode on.
+///
+/// A complete transfer counts too: libtorrent has a piece once its hash is right, so the last
+/// ones can fail to be written after it finished. [`Unwritten`] then checks its files again.
 fn stopped_writing(state: crate::transfer::TransferState, flags: TorrentFlags) -> bool {
-    state == crate::transfer::TransferState::Downloading
+    use crate::transfer::TransferState as S;
+    matches!(state, S::Downloading | S::Finished | S::Seeding)
         && flags.contains(TorrentFlags::UPLOAD_MODE)
 }
 
@@ -803,6 +807,47 @@ impl AlertListener for FileErrors {
             && let Some(id) = alert.torrent.as_ref().and_then(|h| h.info_hash().ok())
         {
             self.add(id.to_hex(), format!("{error}: {filename}"));
+        }
+    }
+
+    fn types(&self) -> Option<Vec<i32>> {
+        Some(vec![FILE_ERROR_ALERT])
+    }
+}
+
+/// Checks the files of a complete transfer again when one of its last pieces could not be
+/// written. libtorrent goes on counting it as complete, and would seed it.
+struct Unwritten {
+    seeds: Arc<sharing::Seeds>,
+    snapshots: Arc<ResumeWatch>,
+}
+
+/// Whether libtorrent counts a transfer as complete although some of it was not written.
+fn is_unwritten(h: &TorrentHandle) -> bool {
+    h.status()
+        .is_ok_and(|s| sharing::is_complete(&s) && s.flags.contains(TorrentFlags::UPLOAD_MODE))
+}
+
+/// Has libtorrent look again at what is on disk, when [`is_unwritten`].
+fn check_unwritten(snapshots: &ResumeWatch, h: &TorrentHandle) -> bool {
+    if !is_unwritten(h) {
+        return false;
+    }
+    // Finished resume data would say that the pieces are there.
+    let forgotten = snapshots.invalidate(h);
+    let checked = h.force_recheck().map_err(FwError::from);
+    for e in [forgotten.err(), checked.err()].into_iter().flatten() {
+        crate::daemon_log!("checking a transfer that was not all written: {e}");
+    }
+    true
+}
+
+impl AlertListener for Unwritten {
+    fn alert(&self, alert: &Alert) {
+        if let Some(h) = &alert.torrent
+            && check_unwritten(&self.snapshots, h)
+        {
+            self.seeds.not_finished(h);
         }
     }
 
@@ -1325,6 +1370,10 @@ impl Engine {
             Arc::clone(&vpn_blocked),
         ));
         manager.add_listener(Arc::new(sharing::FinishWatch(Arc::clone(&seeds))));
+        manager.add_listener(Arc::new(Unwritten {
+            seeds: Arc::clone(&seeds),
+            snapshots: Arc::clone(&snapshots),
+        }));
         let engine = Engine {
             seeds,
             peer_answers,
@@ -1679,6 +1728,7 @@ impl Engine {
     /// Lets libtorrent run a transfer, writing again if a failed write had stopped that.
     fn run(&self, h: &TorrentHandle, id: &str) -> Result<()> {
         self.file_errors.forget(id);
+        check_unwritten(&self.snapshots, h);
         h.unset_flags(TorrentFlags::UPLOAD_MODE)?;
         h.set_flags(TorrentFlags::AUTO_MANAGED)?;
         h.resume()?;
@@ -1840,21 +1890,33 @@ impl Engine {
     /// for a flush and waits, up to 15 seconds, for libtorrent to confirm it.
     ///
     /// # Errors
-    /// As [`Engine::get`].
+    /// As [`Engine::get`]; [`ErrorCode::Timeout`] when it is not confirmed in time. A slow disk
+    /// may still be writing, and that can still fail: ask again.
     pub fn settle(&self, id: &str) -> Result<Transfer> {
         let h = self.find(id)?;
         let t = transfer_of(&h)?;
         self.flushes.lock().remove(&t.id);
-        if h.flush_cache().is_ok() {
-            let guard = self.flushes.lock();
-            // A timeout is not an error: the data is most likely there, and the caller asked
-            // to be told when the transfer is complete, which it is.
-            let _ = self
-                .flushes
-                .changed
-                .wait_timeout_while(guard, SETTLE_TIMEOUT, |seen| !seen.contains(&t.id));
+        if let Err(e) = h.flush_cache() {
+            // Removed meanwhile is "not found".
+            self.get(id)?;
+            return Err(e.into());
         }
-        self.get(id)
+        let (seen, timeout) = self
+            .flushes
+            .changed
+            .wait_timeout_while(self.flushes.lock(), SETTLE_TIMEOUT, |seen| {
+                !seen.contains(&t.id)
+            })
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        drop(seen);
+        let settled = self.get(id)?;
+        if timeout.timed_out() && settled.is_complete() {
+            return Err(FwError::new(
+                ErrorCode::Timeout,
+                format!("{} is still being written to disk", settled.name),
+            ));
+        }
+        Ok(settled)
     }
 
     /// Moves a transfer's files into `dir` (created when missing) and saves there from then
@@ -2095,7 +2157,8 @@ impl Engine {
                 .read_record(&id)
                 .is_some_and(|r| r.stop_reason.is_some());
             let complete = h.status().is_ok_and(|s| sharing::is_complete(&s));
-            let waive = stopped || (complete && self.seeds.reached(&h).is_some());
+            let waive =
+                !is_unwritten(&h) && (stopped || (complete && self.seeds.reached(&h).is_some()));
             let _gate = self.seeds.gate();
             self.records.update(&id, |r| {
                 r.paused = false;

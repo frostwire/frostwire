@@ -360,6 +360,38 @@ fn a_transfer_that_cannot_be_written_is_an_error_until_it_is_resumed() {
     same_files(seed.content.path(), &me.path().join("downloads"));
 }
 
+/// The last pieces can fail to be written after libtorrent has counted them, more often the
+/// smaller the torrent. It is not a finished transfer then, not even one that must not seed.
+#[test]
+fn a_finished_transfer_whose_last_pieces_are_not_written_is_an_error() {
+    for no_seed in [false, true, false, true] {
+        let seed = seeder(48_000);
+        let me = TestHome::new();
+        me.start();
+        let file = me.path().join("downloads/album/one.bin");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, vec![0; 48_000]).unwrap();
+        set_writable(&file, false);
+        if std::fs::OpenOptions::new().write(true).open(&file).is_ok() {
+            return;
+        }
+        let mut args = download_from(&seed).to_vec();
+        if no_seed {
+            args.push("--no-seed");
+        }
+        let (e, _) = me.err(&args);
+        assert!(e["message"].as_str().unwrap().contains("one.bin"), "{e}");
+        let shown = me.ok(&["show", &seed.id]);
+        assert_eq!(shown["state"], "error", "{shown}");
+        assert!(shown["progress"].as_f64().unwrap() < 1.0, "{shown}");
+
+        set_writable(&file, true);
+        me.ok(&["resume", &seed.id]);
+        me.ok(&args);
+        same_files(seed.content.path(), &me.path().join("downloads"));
+    }
+}
+
 #[test]
 fn resuming_everything_tries_a_transfer_that_could_not_be_written_again() {
     let seed = seeder(600_000);
