@@ -8,7 +8,7 @@
 # the desktop, the script's own publish and deploy questions): that is the unattended form.
 .PHONY: help tasks default format check test run \
 	desktop-format desktop-check desktop-test desktop-fuzz-replay desktop-jar desktop-run desktop-release desktop-release-status desktop-release-preflight \
-	android-format android-check android-lint android-test android-apk android-release android-release-status \
+	android-format android-check android-lint android-r8 android-test android-apk android-release android-release-status \
 	tools-test java-audit telluride-gates telluride-release
 
 default: help
@@ -86,6 +86,10 @@ android-lint: ## Android: what lint knows to crash on some phones (its list is i
 	cd android && ./gradlew lintPlus1Debug -PlintCrashChecks
 	python3 .github/scripts/check_android_lint.py android/build/reports/lint-results-plus1Debug.xml
 
+# The upload is for real releases: a check sends nothing to Crashlytics.
+android-r8: ## Android: shrink the release build with R8 and check that IceBridge can still start in it
+	cd android && ./gradlew verifyReleaseNettyReflection -x uploadCrashlyticsMappingFilePlus1Release
+
 android-test: ## Android unit tests (a few minutes)
 	cd android && ./gradlew testPlus1DebugUnitTest
 
@@ -124,7 +128,7 @@ telluride-release: ## Release a Telluride build (its own one-step release in its
 
 help tasks: ## Show this help
 	@echo "FrostWire make targets (desktop $(DESKTOP_VERSION) build $(DESKTOP_BUILD), Android $(ANDROID_VERSION) build $(ANDROID_BUILD)):"
-	@grep -E '^[a-zA-Z_-]+( [a-zA-Z_-]+)*:.*##' $(MAKEFILE_LIST) | sed 's/:[^#]*##/:##/' | awk 'BEGIN {FS = ":## "}; {printf "\033[36m%-26s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+( [a-zA-Z0-9_-]+)*:.*##' $(MAKEFILE_LIST) | sed 's/:[^#]*##/:##/' | awk 'BEGIN {FS = ":## "}; {printf "\033[36m%-26s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "Unattended (no question asked: for a scheduled run):"
 	@echo "  make android-release YES=1 SKIP_BLOG=1    the whole Android release; the blog post is posted afterwards"

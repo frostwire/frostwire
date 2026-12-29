@@ -98,7 +98,7 @@ jobs:
 
       # Release builds shrink and rename classes with R8, which debug builds and the tests above
       # don't: a missing keep rule (for jlibtorrent, its AAR's consumer rules) only showed up when
-      # building a release. Shrinks the release build; nothing is signed.
-      - name: Shrink the release build with R8
-        working-directory: android
-        run: ./gradlew minifyPlus1ReleaseWithR8 --no-daemon
+      # building a release. Shrinks the release build and checks that it kept what Netty looks up by
+      # name, without which IceBridge can't start. Nothing is signed or uploaded.
+      - name: Shrink the release build with R8 and check it
+        run: make android-r8
