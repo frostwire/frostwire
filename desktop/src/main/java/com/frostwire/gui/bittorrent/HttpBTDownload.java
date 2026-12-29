@@ -174,6 +174,10 @@ abstract class HttpBTDownload implements BTDownload {
     completeFile = heldComplete.file();
   }
 
+  final boolean incompleteIsHeld() {
+    return heldIncomplete.isHeld();
+  }
+
   /** Lets other downloads use the names. After this, {@link #cleanup()} leaves them alone. */
   final synchronized void releaseFiles() {
     heldComplete.release();

@@ -219,7 +219,30 @@ public class HttpDownload extends HttpBTDownload {
       return;
     }
     httpClient.resetCancellation();
-    start(true);
+    if (state == TransferState.ERROR_MOVING_INCOMPLETE && incompleteIsHeld()) {
+      moveAgain();
+    } else {
+      start(true);
+    }
+  }
+
+  /**
+   * Finishes a download that has all its bytes but could not be moved. Asking the server for the
+   * rest of a complete file is an error, and that deleted it.
+   */
+  private void moveAgain() {
+    synchronized (completionLock) {
+      completionStarted = false;
+      state = TransferState.WAITING;
+    }
+    executor.execute(
+        () -> {
+          if (incompleteFile.isFile()) {
+            httpClient.getListener().onComplete(httpClient);
+          } else {
+            start(true); // it is gone: download it again
+          }
+        });
   }
 
   @Override
@@ -380,9 +403,9 @@ public class HttpDownload extends HttpBTDownload {
         isResumable = false;
         start(false);
       } else {
-        state = TransferState.ERROR;
         cleanup();
         releaseFiles();
+        state = TransferState.ERROR; // last: from here on Resume takes new names
       }
     }
 
@@ -405,9 +428,9 @@ public class HttpDownload extends HttpBTDownload {
           onCancel(client);
           return;
         }
-        state = TransferState.ERROR_HASH_MD5;
         cleanup();
         releaseFiles();
+        state = TransferState.ERROR_HASH_MD5;
         return;
       }
       synchronized (completionLock) {

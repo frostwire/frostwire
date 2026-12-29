@@ -206,9 +206,9 @@ public class SoundcloudDownload extends HttpBTDownload {
 
     @Override
     public void onError(HttpClient client, Throwable e) {
-      state = TransferState.ERROR;
       cleanup();
       releaseFiles();
+      state = TransferState.ERROR; // last: from here on Resume takes new names
     }
 
     @Override
@@ -230,9 +230,9 @@ public class SoundcloudDownload extends HttpBTDownload {
           return;
         }
         if (!moveIntoPlace(hasTags ? tagged : incompleteFile)) {
-          state = TransferState.ERROR_MOVING_INCOMPLETE;
           cleanup();
           releaseFiles();
+          state = TransferState.ERROR_MOVING_INCOMPLETE;
           return;
         }
         cleanupIncomplete();

@@ -19,24 +19,26 @@
 package com.frostwire.gui.bittorrent;
 
 import com.frostwire.gui.components.slides.Slide;
+import com.frostwire.transfers.ReservedFile;
 import com.frostwire.util.Logger;
-import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.IntFunction;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
  * The download of a promo slide's payload. When the downloaded file is a {@code .zip} it is
  * unzipped into the folder that contains it and the archive is then deleted; entries that would
- * escape that folder are rejected.
+ * escape that folder are rejected. A file that is there already is never replaced: the new one gets
+ * a number, unless both are the same.
  */
 public class SlideDownload extends HttpDownload {
   private static final Logger LOG = Logger.getLogger(SlideDownload.class);
-  private static final int BUFFER_SIZE = 8192;
 
   /**
    * Starts downloading the file a slide points to, resuming a partial download when possible.
@@ -60,8 +62,38 @@ public class SlideDownload extends HttpDownload {
       if (madeCompleteFile() && !file.delete()) {
         file.deleteOnExit();
       }
-    } catch (IOException e) {
+    } catch (IOException | IllegalArgumentException e) { // the latter for a name it can't use
       LOG.error("Error unzipping slide download: " + file.getAbsolutePath(), e);
+    }
+  }
+
+  private static void unzipEntry(ZipInputStream zis, File outFile) throws IOException {
+    IntFunction<File> names =
+        n ->
+            n == 0
+                ? outFile
+                : ReservedFile.numbered(
+                    outFile.getParentFile(), outFile.getName(), Integer.MAX_VALUE, n);
+    ReservedFile reserved = ReservedFile.reserve(names, File::exists);
+    Path unpacked = reserved.file().toPath();
+    try {
+      try {
+        Files.copy(zis, unpacked);
+      } catch (FileAlreadyExistsException e) {
+        throw e; // somebody else's
+      } catch (IOException e) {
+        Files.deleteIfExists(unpacked); // half a file
+        throw e;
+      }
+      for (int n = 0; !names.apply(n).equals(reserved.file()); n++) {
+        File existing = names.apply(n);
+        if (existing.isFile() && Files.mismatch(existing.toPath(), unpacked) == -1) {
+          Files.delete(unpacked); // the same slide was unpacked before
+          return;
+        }
+      }
+    } finally {
+      reserved.release();
     }
   }
 
@@ -87,13 +119,7 @@ public class SlideDownload extends HttpDownload {
           if (!parent.exists() && !parent.mkdirs()) {
             throw new IOException("Could not create directory: " + parent.getAbsolutePath());
           }
-          try (OutputStream os = new BufferedOutputStream(new FileOutputStream(outFile))) {
-            byte[] buffer = new byte[BUFFER_SIZE];
-            int read;
-            while ((read = zis.read(buffer)) != -1) {
-              os.write(buffer, 0, read);
-            }
-          }
+          unzipEntry(zis, outFile);
         }
         zis.closeEntry();
       }

@@ -7,6 +7,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Songs and videos that have the same file name are all kept when you download them at the same time: each gets its own file, like "song (1).mp3". They could be mixed up, and one that failed or was canceled could delete the finished one
    - fix:Resume with several web downloads selected only starts those that are paused, canceled or failed. It also downloaded the finished ones again and started the running ones twice, which could spoil their files
    - fix:"Extract audio" no longer replaces an audio file with the same name that you already had
+   - fix:The files of a promoted album or video no longer replace files with the same names in your save folder when they are unpacked
    - fix:On Linux and macOS, other accounts on the same computer can no longer read the private keys of an IceBridge relay you start by hand. If its identity file is not in ~/.frostwire, the relay leaves it as it is and tells you how to protect it
    - fix:Options > IP Filter: importing a block list no longer erases the addresses you imported before, and short lists are no longer cut to their first line. If you use block lists, import them again: what is missing can't be restored. AI agents' changes to the filter are saved too, and a damaged file is reported instead of leaving the page stuck
    - fix:Options > IP Filter: a block list whose download breaks partway is no longer imported in part without a word. FrostWire says that the download failed and keeps your filter as it was, also when an AI agent imports the list

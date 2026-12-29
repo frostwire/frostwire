@@ -17,6 +17,7 @@ import com.frostwire.gui.components.slides.Slide;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.http.HttpClient;
 import com.limegroup.gnutella.settings.SharingSettings;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,8 +25,10 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Random;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -230,6 +233,84 @@ class HttpDownloadOwnFilesTest {
     assertEquals("mine", content(download));
   }
 
+  /** The file is complete: asking the server for the rest is an error, and that deleted it. */
+  @Test
+  void resumeAfterAFailedMoveOnlyMovesTheFile() throws IOException {
+    List<Runnable> tasks = new ArrayList<>();
+    HttpDownload download = download("song.mp3", tasks);
+    receive(download, "all");
+    Path complete = directory.resolve("complete");
+    Files.delete(complete);
+    listener(download).onComplete(download.httpClient);
+    assertEquals(TransferState.ERROR_MOVING_INCOMPLETE, download.getState());
+    Files.createDirectory(complete);
+    tasks.clear();
+
+    download.resume();
+    tasks.get(0).run();
+
+    assertEquals("song.mp3", download.getName());
+    assertEquals("all", content(download));
+  }
+
+  @Test
+  void resumeAfterAFailedMoveDownloadsAFileThatIsGoneAgain() throws IOException {
+    List<Runnable> tasks = new ArrayList<>();
+    HttpDownload download = download("song.mp3", tasks);
+    receive(download, "all");
+    Files.delete(directory.resolve("complete"));
+    listener(download).onComplete(download.httpClient);
+    Files.delete(download.incompleteFile.toPath());
+    tasks.clear();
+
+    download.resume();
+    tasks.get(0).run();
+
+    assertEquals(TransferState.WAITING, download.getState());
+    assertEquals(2, tasks.size(), "it did not start the download");
+  }
+
+  @Test
+  void aDamagedZipLeavesNoHalfFile() throws Exception {
+    Path complete = directory.resolve("complete");
+    ByteArrayOutputStream zip = new ByteArrayOutputStream();
+    try (ZipOutputStream out = new ZipOutputStream(zip)) {
+      out.putNextEntry(new ZipEntry("track.txt"));
+      byte[] noise = new byte[100_000];
+      new Random(1).nextBytes(noise);
+      out.write(noise);
+    }
+    byte[] half = Arrays.copyOf(zip.toByteArray(), zip.size() / 2);
+    Files.write(complete.resolve("album.zip"), half);
+
+    unpackAlbum(half);
+
+    assertFalse(Files.exists(complete.resolve("track.txt")));
+  }
+
+  @Test
+  void aSlideDoesNotReplaceFilesThatWereThere() throws Exception {
+    Path complete = directory.resolve("complete");
+    Files.writeString(complete.resolve("track.txt"), "mine");
+
+    aZipThatWasThereAlreadyIsNotDeletedByTheSlideThatFoundIt();
+    aZipThatWasThereAlreadyIsNotDeletedByTheSlideThatFoundIt(); // leaves no second copy
+
+    assertEquals("mine", Files.readString(complete.resolve("track.txt")));
+    assertEquals("\u0001", Files.readString(complete.resolve("track (1).txt")));
+    try (Stream<Path> files = Files.list(complete)) {
+      assertEquals(3, files.count());
+    }
+  }
+
+  @Test
+  void aSlideThatIsUnpackedAgainDoesNotLeaveCopies() throws Exception {
+    aZipThatWasThereAlreadyIsNotDeletedByTheSlideThatFoundIt();
+    aZipThatWasThereAlreadyIsNotDeletedByTheSlideThatFoundIt();
+
+    assertFalse(Files.exists(directory.resolve("complete").resolve("track (1).txt")));
+  }
+
   @Test
   void aZipThatWasThereAlreadyIsNotDeletedByTheSlideThatFoundIt() throws Exception {
     Path zip = directory.resolve("complete").resolve("album.zip");
@@ -238,6 +319,15 @@ class HttpDownloadOwnFilesTest {
       out.write(1);
     }
     byte[] bytes = Files.readAllBytes(zip);
+
+    unpackAlbum(bytes);
+
+    assertTrue(Files.exists(directory.resolve("complete").resolve("track.txt")));
+    assertTrue(Files.exists(zip));
+  }
+
+  /** Runs the slide of album.zip, which is in the save folder already with these bytes. */
+  private static void unpackAlbum(byte[] bytes) throws Exception {
     String md5 = HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(bytes));
     Slide slide =
         new Slide(
@@ -269,8 +359,6 @@ class HttpDownloadOwnFilesTest {
     }
 
     assertEquals(TransferState.FINISHED, download.getState());
-    assertTrue(Files.exists(directory.resolve("complete").resolve("track.txt")));
-    assertTrue(Files.exists(zip));
   }
 
   @Test
