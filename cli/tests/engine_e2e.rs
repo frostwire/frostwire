@@ -1841,3 +1841,63 @@ fn check_i2p_handoff(home: &TestHome, row: &serde_json::Value) {
     let list = home.ok(&["trackers", id]);
     assert_eq!(list["trackers"][0]["url"], tracker, "{list}");
 }
+
+#[test]
+fn magnet_text_stays_on_one_line() {
+    let home = TestHome::new();
+    home.start();
+    let id = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+    let magnet = format!("magnet:?xt=urn:btih:{id}&dn=日%1B]52;c;aGk=%07%0Ax%C2%9Bz");
+    let name = "日 ]52;c;aGk=  x z";
+    for args in [
+        &["download", &magnet, "--paused"][..],
+        &["transfers"],
+        &["show", id],
+        &["files", id],
+        &["trackers", id],
+        &["magnet", "parse", &magnet],
+    ] {
+        let result = home.fw(args).assert().success().stderr("");
+        let text = std::str::from_utf8(&result.get_output().stdout).unwrap();
+        assert!(
+            text.chars().all(|c| !c.is_control() || c == '\n'),
+            "{text:?}"
+        );
+        assert!(text.contains(name), "{text:?}");
+    }
+    assert_eq!(home.ok(&["show", id])["name"], name);
+    let parsed = home.ok(&["magnet", "parse", &magnet]);
+    assert_eq!(parsed["magnet"], magnet);
+    assert_eq!(parsed["parsed"]["name"], name);
+}
+
+#[test]
+fn only_the_shown_addresses_and_paths_change() {
+    use frostwire::{app, files::FilesReport, output::Style, peers};
+    let url = "http://127.0.0.1:1/a\x1b[31m\n\u{9b}b";
+    let entry = rlibtorrent::AnnounceEntry {
+        url: url.into(),
+        tracker_id: String::new(),
+        tier: 0,
+        fail_limit: 0,
+        source: 1,
+        verified: false,
+        endpoints: vec![],
+    };
+    let trackers = peers::TrackersReport {
+        id: String::new(),
+        name: String::new(),
+        trackers: vec![peers::TrackerState::from_entry(&entry)],
+        web_seeds: vec![url.into()],
+    };
+    assert_eq!(trackers.trackers[0].url, url, "--remove compares it");
+    let mut files = FilesReport::example();
+    files.files[0].path = url.into();
+
+    let plain = Style { color: false };
+    let shown = "http://127.0.0.1:1/a [31m  b";
+    let text = app::render_trackers(&trackers, plain);
+    assert_eq!(text.matches(shown).count(), 2, "{text:?}");
+    let text = app::render_files(&files, plain);
+    assert!(text.contains(shown), "{text:?}");
+}

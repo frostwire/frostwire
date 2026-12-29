@@ -15,6 +15,7 @@
 //! ```
 
 use crate::error::{ErrorCode, FwError, Result};
+use crate::output::{Terminal, single_line};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -124,25 +125,25 @@ pub fn info(url: &str) -> Result<VideoInfo> {
     check_url(url)?;
     let i = extract(url)?;
     Ok(VideoInfo {
-        title: i.title.clone(),
-        id: i.id.clone(),
-        extractor: i.extractor.clone(),
-        webpage_url: i.webpage_url.clone(),
+        title: single_line(&i.title),
+        id: single_line(&i.id),
+        extractor: single_line(&i.extractor),
+        webpage_url: single_line(&i.webpage_url),
         duration_seconds: i.duration,
-        thumbnail: i.thumbnail.clone(),
-        uploader: i.uploader.clone(),
+        thumbnail: i.thumbnail.as_deref().map(single_line),
+        uploader: i.uploader.as_deref().map(single_line),
         formats: i
             .formats
             .iter()
             .map(|f| FormatInfo {
-                format_id: f.format_id.clone(),
-                ext: f.ext.clone(),
+                format_id: single_line(&f.format_id),
+                ext: single_line(&f.ext),
                 width: f.width,
                 height: f.height,
-                vcodec: f.vcodec.clone(),
-                acodec: f.acodec.clone(),
+                vcodec: single_line(&f.vcodec),
+                acodec: single_line(&f.acodec),
                 filesize: f.filesize.or(f.filesize_approx),
-                note: f.format_note.clone(),
+                note: f.format_note.as_deref().map(single_line),
             })
             .collect(),
     })
@@ -180,7 +181,7 @@ pub fn saved_file_from_log(log: &str) -> Option<String> {
 /// [`saved_file_from_log`].
 struct Tee<'a> {
     kept: Vec<u8>,
-    progress: Option<&'a mut dyn Write>,
+    progress: Option<Terminal<&'a mut dyn Write>>,
 }
 
 impl Write for Tee<'_> {
@@ -225,10 +226,11 @@ pub fn download(
     cfg.dir = dir.to_path_buf();
     let mut tee = Tee {
         kept: Vec::new(),
-        progress,
+        progress: progress.map(Terminal::new),
     };
-    telluride::download::download_with(&ctx, &i, audio_only, &mut tee, &cfg)
-        .map_err(|e| FwError::new(ErrorCode::Network, format!("the download failed: {e}")))?;
+    let result = telluride::download::download_with(&ctx, &i, audio_only, &mut tee, &cfg);
+    let _ = tee.flush();
+    result.map_err(|e| FwError::new(ErrorCode::Network, format!("the download failed: {e}")))?;
     let log = String::from_utf8_lossy(&tee.kept).into_owned();
     let name = saved_file_from_log(&log).ok_or_else(|| {
         FwError::internal("Telluride finished without saying which file it saved")
@@ -241,7 +243,7 @@ pub fn download(
     };
     let bytes = std::fs::metadata(&file).map_or(0, |m| m.len());
     Ok(VideoDownload {
-        title: i.title,
+        title: single_line(&i.title),
         file: crate::settings::absolute(file),
         bytes,
         audio_only,

@@ -129,7 +129,14 @@ where
                     .with_hint(first_line(&e.to_string()));
                 print_json(&output::failure_json("fw", &err));
             } else {
-                let _ = e.print();
+                let style = output::Style::for_stream(output::ColorChoice::Auto, true);
+                let text = e.to_string();
+                let _ = writeln!(
+                    output::Terminal::new(std::io::stderr()),
+                    "{}{}",
+                    style.red("error:"),
+                    text.trim_end().trim_start_matches("error:")
+                );
             }
             return error::ErrorCode::Usage.exit_code();
         }
@@ -156,12 +163,16 @@ where
             if cli.json {
                 print_json(&output::success_json(done.command, done.data));
             } else if !done.human.is_empty() {
-                let mut out = std::io::stdout().lock();
+                let mut out = output::Terminal::new(std::io::stdout().lock());
                 let _ = writeln!(out, "{}", done.human);
             }
             if let Some(text) = app::update_reminder(&cli) {
                 let style = output::Style::for_stream(cli.color, true);
-                let _ = writeln!(std::io::stderr(), "\n{} {text}", style.yellow("update:"));
+                let _ = writeln!(
+                    output::Terminal::new(std::io::stderr()),
+                    "\n{} {text}",
+                    style.yellow("update:")
+                );
             }
             0
         }
@@ -170,8 +181,13 @@ where
                 print_json(&output::failure_json(name, &err));
             } else {
                 let style = output::Style::for_stream(cli.color, true);
-                let mut e = std::io::stderr().lock();
-                let _ = writeln!(e, "{} {}", style.red("error:"), err.message);
+                let mut e = output::Terminal::new(std::io::stderr().lock());
+                let _ = writeln!(
+                    e,
+                    "{} {}",
+                    style.red("error:"),
+                    output::single_line(&err.message)
+                );
                 if let Some(h) = &err.hint {
                     let _ = writeln!(e, "{} {h}", style.dim("hint:"));
                 }
@@ -192,5 +208,5 @@ fn first_line(text: &str) -> String {
 
 fn print_json(value: &serde_json::Value) {
     let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "{value}");
+    let _ = writeln!(out, "{}", output::json_line(value));
 }

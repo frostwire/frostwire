@@ -13,6 +13,22 @@ fn hex40() -> impl Strategy<Value = String> {
 
 proptest! {
     #[test]
+    fn terminal_output_is_safe_at_any_write_boundary(bytes in proptest::collection::vec(any::<u8>(), 0..256), size in 1..32usize) {
+        use std::io::Write;
+        let mut out = Vec::new();
+        let mut terminal = frostwire::output::Terminal::new(&mut out);
+        for chunk in bytes.chunks(size) {
+            terminal.write_all(chunk).unwrap();
+        }
+        terminal.flush().unwrap();
+        let text = String::from_utf8(out).unwrap();
+        for (i, _) in text.char_indices().filter(|(_,c)| c.is_control()) {
+            let allowed = ["\n", "\r", "\t", "\x1b[2K", "\x1b[0m", "\x1b[1m", "\x1b[2m", "\x1b[31m", "\x1b[32m", "\x1b[33m", "\x1b[36m"];
+            prop_assert!(allowed.iter().any(|code| text[i..].starts_with(code)));
+        }
+    }
+
+    #[test]
     fn magnets_round_trip(hash in hex40(), name in "\\PC{0,40}", trackers in proptest::collection::vec("[a-z]{1,8}://[a-z.]{1,12}:[0-9]{1,5}", 0..4)) {
         let m = Magnet {
             info_hash_v1: Some(hash),

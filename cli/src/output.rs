@@ -22,7 +22,94 @@
 use crate::error::FwError;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::io::IsTerminal;
+use std::io::{self, IsTerminal, Write};
+
+/// Replaces control characters in a reported field with spaces.
+///
+/// ```
+/// assert_eq!(frostwire::output::single_line("東京\n駅\x1b"), "東京 駅 ");
+/// ```
+#[must_use]
+pub fn single_line(text: &str) -> String {
+    text.replace(char::is_control, " ")
+}
+
+const BOLD: &str = "\x1b[1m";
+const DIM: &str = "\x1b[2m";
+const GREEN: &str = "\x1b[32m";
+const YELLOW: &str = "\x1b[33m";
+const RED: &str = "\x1b[31m";
+const CYAN: &str = "\x1b[36m";
+const RESET: &str = "\x1b[0m";
+pub(crate) const CLEAR_LINE: &str = "\x1b[2K";
+const CODES: &[&str] = &[BOLD, DIM, GREEN, YELLOW, RED, CYAN, RESET, CLEAR_LINE];
+
+/// Writes human output one line at a time. Only layout characters and the exact
+/// sequences for colors and progress are allowed. Flush after a partial line.
+pub struct Terminal<W> {
+    out: W,
+    pending: Vec<u8>,
+}
+
+impl<W: Write> Terminal<W> {
+    /// Wraps a stream for human output. Use [`single_line`] for individual fields.
+    pub fn new(out: W) -> Self {
+        Self {
+            out,
+            pending: Vec::new(),
+        }
+    }
+
+    fn emit(&mut self) -> io::Result<()> {
+        let text = String::from_utf8_lossy(&self.pending);
+        let safe: String = text
+            .char_indices()
+            .map(|(i, c)| match c {
+                '\n' | '\r' | '\t' => c,
+                '\x1b' if CODES.iter().any(|code| text[i..].starts_with(code)) => c,
+                _ if c.is_control() => ' ',
+                _ => c,
+            })
+            .collect();
+        self.pending.clear();
+        self.out.write_all(safe.as_bytes())
+    }
+}
+
+impl<W: Write> Write for Terminal<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        for line in buf.split_inclusive(|&b| b == b'\n') {
+            self.pending.extend_from_slice(line);
+            if line.ends_with(b"\n") {
+                self.emit()?;
+            }
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.emit()?;
+        self.out.flush()
+    }
+}
+
+/// JSON already escapes C0. Escape DEL and C1 too, preserving the decoded values.
+pub(crate) fn json_line(value: &serde_json::Value) -> String {
+    use std::fmt::Write as _;
+    let json = value.to_string();
+    if !json.contains(char::is_control) {
+        return json;
+    }
+    let mut line = String::with_capacity(json.len());
+    for c in json.chars() {
+        if c.is_control() {
+            let _ = write!(line, "\\u{:04x}", u32::from(c));
+        } else {
+            line.push(c);
+        }
+    }
+    line
+}
 
 /// The version of the JSON envelope. Raised only for an incompatible change; adding fields is
 /// compatible and does not raise it.
@@ -154,7 +241,7 @@ impl Style {
 
     fn paint(self, code: &str, text: &str) -> String {
         if self.color {
-            format!("\u{1b}[{code}m{text}\u{1b}[0m")
+            format!("{code}{text}{RESET}")
         } else {
             text.to_string()
         }
@@ -163,37 +250,37 @@ impl Style {
     /// Bold.
     #[must_use]
     pub fn bold(self, text: &str) -> String {
-        self.paint("1", text)
+        self.paint(BOLD, text)
     }
 
     /// Dim, for secondary text.
     #[must_use]
     pub fn dim(self, text: &str) -> String {
-        self.paint("2", text)
+        self.paint(DIM, text)
     }
 
     /// Green, for success.
     #[must_use]
     pub fn green(self, text: &str) -> String {
-        self.paint("32", text)
+        self.paint(GREEN, text)
     }
 
     /// Yellow, for warnings.
     #[must_use]
     pub fn yellow(self, text: &str) -> String {
-        self.paint("33", text)
+        self.paint(YELLOW, text)
     }
 
     /// Red, for errors.
     #[must_use]
     pub fn red(self, text: &str) -> String {
-        self.paint("31", text)
+        self.paint(RED, text)
     }
 
     /// Cyan, for ids and names.
     #[must_use]
     pub fn cyan(self, text: &str) -> String {
-        self.paint("36", text)
+        self.paint(CYAN, text)
     }
 }
 

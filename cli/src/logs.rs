@@ -42,8 +42,9 @@ pub fn write_line(line: std::fmt::Arguments<'_>) {
     use std::io::Write;
     let _ = writeln!(
         std::io::stderr(),
-        "{} fw daemon: {line}",
-        utc_timestamp(now_secs())
+        "{} fw daemon: {}",
+        utc_timestamp(now_secs()),
+        crate::output::single_line(&line.to_string())
     );
 }
 

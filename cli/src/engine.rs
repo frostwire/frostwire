@@ -662,7 +662,7 @@ pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
             .and_then(|m| m.name)
             .unwrap_or_else(|| id.clone())
     } else {
-        s.name.clone()
+        s.name
     };
     let total = clamp_u64(s.total_wanted);
     let done = clamp_u64(s.total_wanted_done);
@@ -673,14 +673,14 @@ pub fn transfer_of(handle: &TorrentHandle) -> Result<Transfer> {
         s.flags.contains(TorrentFlags::AUTO_MANAGED),
         &s.error,
     );
-    let mut error = (!s.error.is_empty()).then(|| s.error.clone());
+    let mut error = (!s.error.is_empty()).then(|| crate::output::single_line(&s.error));
     if stopped_writing(state, s.flags) {
         state = crate::transfer::TransferState::Error;
         error = Some(NOT_WRITTEN.into());
     }
     Ok(Transfer {
         id,
-        name,
+        name: crate::output::single_line(&name),
         state,
         progress: f64::from(s.progress.clamp(0.0, 1.0)),
         total_bytes: total,

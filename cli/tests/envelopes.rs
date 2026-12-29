@@ -165,9 +165,11 @@ fn styles_and_tables() {
         (on.bold("x"), "1"),
         (on.dim("x"), "2"),
         (on.red("x"), "31"),
+        (on.green("x"), "32"),
         (on.yellow("x"), "33"),
         (on.cyan("x"), "36"),
     ] {
+        check_splits(&s, &s);
         assert_eq!(s, format!("\u{1b}[{code}mx\u{1b}[0m"));
     }
     assert!(!ColorChoice::Never.enabled(false, true));
@@ -331,4 +333,32 @@ fn engine_reply_errors_distinguish_closed_invalid_and_timed_out_connections() {
         server.join().unwrap();
         assert_eq!(result.unwrap_err().code, expected);
     }
+}
+
+fn check_splits(input: &str, expected: &str) {
+    use std::io::Write;
+    for at in 0..=input.len() {
+        let mut out = Vec::new();
+        let mut terminal = frostwire::output::Terminal::new(&mut out);
+        let (a, b) = input.as_bytes().split_at(at);
+        terminal.write_all(a).unwrap();
+        terminal.write_all(b).unwrap();
+        terminal.flush().unwrap();
+        assert_eq!(out, expected.as_bytes(), "split at {at}");
+    }
+}
+
+#[test]
+fn terminal_keeps_only_layout_and_known_codes() {
+    check_splits("\r\x1b[2K音\t楽\n", "\r\x1b[2K音\t楽\n");
+    check_splits(
+        "\x1b]52;c;aGk=\x07\x1b[2J\x1b[1;32m\x1b[",
+        " ]52;c;aGk=  [2J [1;32m [",
+    );
+    let controls: String = ('\0'..='\u{9f}').filter(|c| c.is_control()).collect();
+    assert_eq!(frostwire::output::single_line(&controls), " ".repeat(65));
+    check_splits(
+        &controls,
+        &format!("{}\t\n  \r{}", " ".repeat(9), " ".repeat(51)),
+    );
 }

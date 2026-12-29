@@ -9,6 +9,10 @@ Read it line by line; every line is a complete envelope. `--json` is a flag and 
 `FW_JSON` accepts `1`, `true`, `yes`, `y` and `on`. A crash (a bug) is reported as `internal`.
 Without `--json`, the output is meant for people and may change at any time.
 
+Control characters become spaces in search result names, transfer and parsed magnet names and
+video details. Magnet links, tracker and web seed addresses and file paths keep their original
+values, escaped as JSON requires.
+
 ## Component versions
 
 `fw --json version` returns `fw`, `os`, `arch` and the native `libtorrent` version.

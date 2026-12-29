@@ -29,7 +29,7 @@ use crate::files::FilesReport;
 use crate::i2p::ProbeResult;
 use crate::input::{DownloadSource, classify};
 use crate::magnet::{Magnet, parse_info_hash};
-use crate::output::{Style, fit};
+use crate::output::{CLEAR_LINE, Style, Terminal, fit, single_line};
 use crate::paths::Home;
 use crate::protocol::{AddSource, Request};
 use crate::router::{Phase, RouterKind, RouterStatus};
@@ -478,7 +478,7 @@ fn get(
         let _ = match total {
             Some(t) if t > 0 => write!(
                 stderr,
-                "\r\u{1b}[2K{:>3}.{}%  {} of {}  {}",
+                "\r{CLEAR_LINE}{:>3}.{}%  {} of {}  {}",
                 got.saturating_mul(100) / t,
                 got.saturating_mul(1000) / t % 10,
                 format_bytes(got),
@@ -487,7 +487,7 @@ fn get(
             ),
             _ => write!(
                 stderr,
-                "\r\u{1b}[2K{}  {}",
+                "\r{CLEAR_LINE}{}  {}",
                 format_bytes(got),
                 format_rate(rate)
             ),
@@ -545,40 +545,47 @@ fn swarm(home: &Home, command: &Command, style: Style) -> Result<Done> {
                     remove: remove.clone(),
                 },
             )?;
-            let mut human = format!("{} trackers of {}", r.trackers.len(), style.bold(&r.name));
-            for t in &r.trackers {
-                let state = if t.working {
-                    style.green("working")
-                } else if t.updating {
-                    "announcing".to_string()
-                } else if t.fails > 0 {
-                    style.red(&format!("failed {}x", t.fails))
-                } else {
-                    "not contacted".to_string()
-                };
-                let _ = write!(
-                    human,
-                    "\n  tier {}  {}  {state}",
-                    t.tier,
-                    style.cyan(&t.url)
-                );
-                if t.fallback {
-                    human.push_str("  (added by fw: it has no I2P tracker)");
-                }
-                if t.seeds >= 0 || t.peers >= 0 {
-                    let _ = write!(human, "  seeds {} peers {}", t.seeds.max(0), t.peers.max(0));
-                }
-                if !t.message.is_empty() {
-                    let _ = write!(human, "  ({})", t.message);
-                }
-            }
-            for w in &r.web_seeds {
-                let _ = write!(human, "\n  web seed  {}", style.cyan(w));
-            }
+            let human = render_trackers(&r, style);
             done("trackers", &r, human)
         }
         _ => Err(FwError::internal("not a swarm command")),
     }
+}
+
+/// The trackers and web seeds of a transfer, for people.
+#[must_use]
+pub fn render_trackers(r: &crate::peers::TrackersReport, style: Style) -> String {
+    let mut human = format!("{} trackers of {}", r.trackers.len(), style.bold(&r.name));
+    for t in &r.trackers {
+        let state = if t.working {
+            style.green("working")
+        } else if t.updating {
+            "announcing".to_string()
+        } else if t.fails > 0 {
+            style.red(&format!("failed {}x", t.fails))
+        } else {
+            "not contacted".to_string()
+        };
+        let _ = write!(
+            human,
+            "\n  tier {}  {}  {state}",
+            t.tier,
+            style.cyan(&single_line(&t.url))
+        );
+        if t.fallback {
+            human.push_str("  (added by fw: it has no I2P tracker)");
+        }
+        if t.seeds >= 0 || t.peers >= 0 {
+            let _ = write!(human, "  seeds {} peers {}", t.seeds.max(0), t.peers.max(0));
+        }
+        if !t.message.is_empty() {
+            let _ = write!(human, "  ({})", t.message);
+        }
+    }
+    for w in &r.web_seeds {
+        let _ = write!(human, "\n  web seed  {}", style.cyan(&single_line(w)));
+    }
+    human
 }
 
 /// `files`, `priority` and `sequential`.
@@ -1530,13 +1537,13 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
 fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) -> Result<Transfer> {
     let started = Instant::now();
     let tty = progress && std::io::stderr().is_terminal();
-    let mut stderr = std::io::stderr();
+    let mut stderr = Terminal::new(std::io::stderr());
     loop {
         let t: Transfer = client::request_as(home, &Request::Get { id: id.to_string() })?;
         if tty {
             let _ = write!(
                 stderr,
-                "\r\u{1b}[2K{} {:>5.1}%  {}  {} peers  eta {}",
+                "\r{CLEAR_LINE}{} {:>5.1}%  {}  {} peers  eta {}",
                 fit(&t.name, 40),
                 t.progress * 100.0,
                 format_rate(t.download_rate),
@@ -1761,10 +1768,11 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
         let mut end = None;
         for e in watcher.look(&transfers, unix_now()) {
             count += 1;
-            let line = if json {
-                serde_json::to_value(&e)
-                    .map(|v| crate::output::success_json("watch.event", v).to_string())
-                    .map_err(|err| FwError::internal(format!("encoding an event: {err}")))?
+            if json {
+                let data = serde_json::to_value(&e)
+                    .map_err(|err| FwError::internal(format!("encoding an event: {err}")))?;
+                let event = crate::output::success_json("watch.event", data);
+                let _ = writeln!(out, "{}", crate::output::json_line(&event));
             } else {
                 let mut text = format!(
                     "{:<8}  {}  {}",
@@ -1781,9 +1789,8 @@ fn watch(home: &Home, a: &WatchArgs, json: bool, style: Style) -> Result<Done> {
                 if let Some(error) = &e.transfer.error {
                     let _ = write!(text, " ({})", style.red(error));
                 }
-                text
-            };
-            let _ = writeln!(out, "{line}");
+                let _ = writeln!(Terminal::new(&mut out), "{text}");
+            }
             if only.is_some() && e.event == EventKind::Removed {
                 end = Some("removed");
             }
@@ -1862,7 +1869,7 @@ pub fn render_files(r: &FilesReport, style: Style) -> String {
             prio,
             f.progress * 100.0,
             format_bytes(f.size_bytes),
-            f.path
+            single_line(&f.path)
         );
     }
     let _ = write!(
@@ -1879,7 +1886,7 @@ pub fn render_files(r: &FilesReport, style: Style) -> String {
 }
 
 fn render_summary(s: &TorrentSummary, style: Style) -> String {
-    let mut h = format!("{}\n", style.bold(&s.name));
+    let mut h = format!("{}\n", style.bold(&single_line(&s.name)));
     let _ = writeln!(h, "  id        {}", style.cyan(&s.id));
     if let Some(v2) = &s.info_hash_v2 {
         let _ = writeln!(h, "  v2 hash   {v2}");
@@ -2224,7 +2231,7 @@ fn video(home: &Home, a: &VideoArgs, style: Style, progress: bool) -> Result<Don
         style.green("saved:"),
         d.title,
         format_bytes(d.bytes),
-        d.file.display()
+        single_line(&d.file.to_string_lossy())
     );
     done("video", &d, human)
 }
@@ -2318,7 +2325,8 @@ fn magnet(home: &Home, m: &MagnetCommand, style: Style) -> Result<Done> {
             ("magnet.of", t.magnet)
         }
     };
-    let parsed = Magnet::parse(&uri)?;
+    let mut parsed = Magnet::parse(&uri)?;
+    parsed.name = parsed.name.as_deref().map(single_line);
     let mut human = uri.clone();
     if command == "magnet.parse" {
         human = format!(
@@ -2355,7 +2363,7 @@ fn apply(home: &Home) -> Result<bool> {
 fn show_value(v: &serde_json::Value) -> String {
     match v {
         serde_json::Value::String(s) if s.is_empty() => "(empty)".into(),
-        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::String(s) => single_line(s),
         other => other.to_string(),
     }
 }

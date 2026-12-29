@@ -310,3 +310,30 @@ fn default_private_home() {
             ));
     }
 }
+
+#[test]
+fn json_escapes_controls_in_the_original_magnet() {
+    let home = TestHome::bare();
+    let uri = format!("magnet:?xt=urn:btih:{V1}&dn=a\u{9b}\x7fb");
+    let result = home
+        .fw(&["--json", "magnet", "parse", &uri])
+        .assert()
+        .success()
+        .stderr("");
+    let text = std::str::from_utf8(&result.get_output().stdout).unwrap();
+    assert!(!text.trim_end().contains(char::is_control));
+    let json: serde_json::Value = serde_json::from_str(text).unwrap();
+    assert_eq!(json["data"]["magnet"], uri);
+    assert_eq!(json["data"]["parsed"]["name"], "a  b");
+}
+
+#[test]
+fn errors_keep_untrusted_text_on_one_line() {
+    let home = TestHome::bare();
+    let result = home
+        .fw(&["magnet", "parse", "a\x1b[31m\nb"])
+        .assert()
+        .failure();
+    let text = std::str::from_utf8(&result.get_output().stderr).unwrap();
+    assert!(text.contains("a [31m b"), "{text:?}");
+}

@@ -88,3 +88,41 @@ fn the_saved_file_is_read_from_the_log() {
     );
     assert_eq!(saved_file_from_log("nothing"), None);
 }
+
+#[test]
+fn video_text_stays_on_one_line() {
+    let (server, _) = server_with_clip();
+    let page = format!(
+        "<html><head><title>音\x1b[31m楽</title></head><body><video src=\"{}\"></video></body></html>",
+        server.url("/media/clip.mp4")
+    );
+    server.add("/watch", Page::new("text/html; charset=utf-8", page));
+    let home = TestHome::bare();
+    let url = server.url("/watch");
+    let args = ["video", "--info", &url];
+    assert_eq!(home.ok(&args)["title"], "音 [31m楽");
+    home.fw(&args)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("音 [31m楽"));
+}
+
+#[cfg(unix)]
+#[test]
+fn video_progress_leaves_the_saved_path_alone() {
+    let (server, bytes) = server_with_clip();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("音\x1b[2J\u{9b}楽");
+    let mut progress = Vec::new();
+    let saved = frostwire::video::download(
+        &server.url("/media/clip.mp4"),
+        &path,
+        false,
+        Some(&mut progress),
+    )
+    .unwrap();
+    assert!(saved.file.starts_with(&path));
+    assert_eq!(std::fs::read(saved.file).unwrap(), bytes);
+    let text = String::from_utf8(progress).unwrap();
+    assert!(text.contains("音 [2J 楽"), "{text:?}");
+}

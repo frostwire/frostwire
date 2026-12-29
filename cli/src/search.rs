@@ -395,10 +395,11 @@ fn count(t: &str) -> u64 {
 /// Cuts a name to [`MAX_NAME_CHARS`] and replaces control characters (which could drive the
 /// terminal, such as escape sequences) with spaces: names come from untrusted servers.
 fn truncate(name: &str) -> String {
-    name.chars()
-        .take(MAX_NAME_CHARS)
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect()
+    let end = name
+        .char_indices()
+        .nth(MAX_NAME_CHARS)
+        .map_or(name.len(), |(i, _)| i);
+    crate::output::single_line(&name[..end])
 }
 
 fn magnet_for(hash: &str, name: &str) -> String {
