@@ -545,11 +545,8 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
         if (po.bitcoin != null) {
           items.add(new SendBitcoinTipAction(context, po.bitcoin));
         }
-        if (po.paypalUrl != null) {
+        if (po.hasPaypalPage()) {
           items.add(new SendFiatTipAction(context, po.paypalUrl));
-        }
-        if (po.bitcoin != null) {
-          items.add(new SendBitcoinTipAction(context, po.bitcoin));
         }
       }
       if (canChooseNetwork(bittorrentDownload)) {
@@ -904,6 +901,9 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
         return;
       }
       final PaymentOptions paymentOptions = download.getPaymentOptions();
+      if (paymentOptions.bitcoin == null && !paymentOptions.hasPaypalPage()) {
+        return;
+      }
       final Resources r = resourcesRef.get();
       Drawable tipDrawable =
           androidx.core.content.ContextCompat.getDrawable(

@@ -268,6 +268,13 @@ public class TransferListAdapterTest {
         View.GONE, row.findViewById(R.id.view_transfer_list_item_button_details).getVisibility());
     TextView title = row.findViewById(R.id.view_transfer_list_item_title);
     assertNotNull(title.getCompoundDrawables()[0]);
+
+    // an address that can't be opened gets no icon
+    when(dl.getPaymentOptions()).thenReturn(new PaymentOptions(null, "file:///sdcard/a.apk"));
+    adapter = new TransferListAdapter(activity, Arrays.asList(dl));
+    settle(adapter, 1);
+    title = bind(adapter, 0).itemView.findViewById(R.id.view_transfer_list_item_title);
+    assertNull(title.getCompoundDrawables()[0]);
   }
 
   @Test
@@ -642,8 +649,15 @@ public class TransferListAdapterTest {
     TransferListAdapter adapter = new TransferListAdapter(activity, Arrays.asList(dl));
     settle(adapter, 1);
     List<String> kinds = kinds(longClickMenu(adapter, 0));
-    assertTrue(kinds.toString(), kinds.contains("SendBitcoinTipAction"));
+    assertEquals(kinds.toString(), 1, Collections.frequency(kinds, "SendBitcoinTipAction"));
     assertTrue(kinds.toString(), kinds.contains("SendFiatTipAction"));
+
+    when(dl.getPaymentOptions()).thenReturn(new PaymentOptions("bc1q", "file:///sdcard/a.apk"));
+    kinds = kinds(longClickMenu(adapter, 0));
+    assertTrue(kinds.toString(), kinds.contains("SendBitcoinTipAction"));
+    assertFalse(kinds.toString(), kinds.contains("SendFiatTipAction"));
+    when(dl.getPaymentOptions()).thenReturn(options);
+    kinds = kinds(longClickMenu(adapter, 0));
     assertTrue(kinds.toString(), kinds.contains("TransferDetailsMenuAction"));
   }
 

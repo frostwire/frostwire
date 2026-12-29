@@ -301,6 +301,18 @@ public class SimpleMenuActionsTest {
     ui.verify(() -> UIUtils.showLongMessage(failing, R.string.issue_with_tip_donation_uri));
   }
 
+  /** The address comes from the torrent, and Android starts other apps by address too. */
+  @Test
+  public void fiatTipOpensOnlyWebPages() {
+    for (String url : new String[] {"file:///sdcard/a.apk", "market://details?id=x", "", null}) {
+      new SendFiatTipAction(context, url).onClick();
+      assertNull(url, nextStarted());
+    }
+    ui.verify(
+        () -> UIUtils.showLongMessage(context, R.string.issue_with_tip_donation_uri),
+        org.mockito.Mockito.times(4));
+  }
+
   @Test
   public void browseSharedTorrentsOpensTheCatalogOnlyForA32BytePeerKey() {
     byte[] pub = new byte[32];

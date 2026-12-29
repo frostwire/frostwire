@@ -19,6 +19,7 @@
 package com.limegroup.gnutella.util;
 
 import com.frostwire.util.OSUtils;
+import com.frostwire.util.UrlUtils;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
 import java.awt.*;
 import java.io.File;
@@ -80,7 +81,12 @@ public final class Launcher {
   private Launcher() {}
 
   /**
-   * Opens the specified url in the default browser, on {@link DesktopParallelExecutor}.
+   * Opens a web page in the default browser, or a magnet link in the program that handles those, on
+   * {@link DesktopParallelExecutor}.
+   *
+   * <p>Many addresses come from strangers: from a torrent, a search result or a message. The OS
+   * shell would also open a file, a network folder or another program by address, so any other kind
+   * is refused with a {@link SecurityException}.
    *
    * <p>{@code Desktop.browse} asks the OS shell to open the url and can block for seconds, so it
    * never runs on the caller's thread. An invalid url, a missing browser or a platform that cannot
@@ -91,10 +97,28 @@ public final class Launcher {
    * @throws NullPointerException The URL was null.
    */
   public static void openURL(String url, Consumer<Exception> onFailure) {
+    openURL(url, uri -> Desktop.getDesktop().browse(uri), onFailure);
+  }
+
+  // The browser is a parameter so that tests see what would be opened.
+  static void openURL(String url, Browser browser, Consumer<Exception> onFailure) {
     if (url == null) {
       throw new NullPointerException("Attempted to open null URL");
     }
-    runOffEdt(() -> Desktop.getDesktop().browse(new URI(url)), onFailure);
+    runOffEdt(
+        () -> {
+          if (!UrlUtils.isWebOrMagnetAddress(url)) {
+            throw new SecurityException("Neither a web page nor a magnet link");
+          }
+          browser.browse(new URI(url));
+        },
+        onFailure);
+  }
+
+  /** Opens an address with the operating system, which may block for a long time. */
+  @FunctionalInterface
+  interface Browser {
+    void browse(URI uri) throws Exception;
   }
 
   /**

@@ -128,6 +128,14 @@ public class TransferDetailFragmentTest {
   }
 
   @Test
+  public void anAddressThatIsNoWebPageHasNoDonationItem() {
+    when(download.hasPaymentOptions()).thenReturn(true);
+    when(download.getPaymentOptions()).thenReturn(new PaymentOptions(null, "file:///sdcard/a.apk"));
+    launch(true);
+    assertFalse(menu.findItem(R.id.fragment_transfer_detail_menu_donate_fiat).isVisible());
+  }
+
+  @Test
   public void withoutATransferTheMenuIsLeftAlone() {
     launch(false);
     assertTrue(menu.findItem(R.id.fragment_transfer_detail_menu_donate_fiat).isVisible());

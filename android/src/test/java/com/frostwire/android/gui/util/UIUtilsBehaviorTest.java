@@ -225,6 +225,26 @@ public class UIUtilsBehaviorTest {
     assertTrue((launched.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0);
   }
 
+  /** Search results bring their links from websites. */
+  @Test
+  public void openUrlRefusesWhatIsNeitherAWebPageNorAMagnet() {
+    for (String url :
+        new String[] {"market://details?id=x", "file:///sdcard/a.apk", "tel:123", "a/b.html"}) {
+      ui.clear();
+      UIUtils.openURL(app, url);
+      assertTrue(url, background.isEmpty());
+      assertEquals("a toast is queued for " + url, 1, ui.size());
+    }
+  }
+
+  @Test
+  public void openUrlOpensTheMagnetOfADistributedResult() {
+    String magnet = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789";
+    UIUtils.openURL(app, magnet);
+    background.get(0).run();
+    assertEquals(magnet, Shadows.shadowOf(app).getNextStartedActivity().getDataString());
+  }
+
   @Test
   public void openUrlIgnoresMissingOrBlankInput() {
     UIUtils.openURL(null, "https://x");

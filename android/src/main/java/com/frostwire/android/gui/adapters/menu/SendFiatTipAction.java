@@ -24,6 +24,7 @@ import android.net.Uri;
 import com.frostwire.android.R;
 import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.MenuAction;
+import com.frostwire.util.UrlUtils;
 
 /**
  * Menu action that opens a PayPal tip/donation link in a browser or compatible app.
@@ -40,7 +41,8 @@ public final class SendFiatTipAction extends MenuAction {
    * Creates the action.
    *
    * @param context context used to start the viewer
-   * @param paypalUrl URL to open, usually a PayPal donation link
+   * @param paypalUrl address of the web page to open, usually a PayPal donation link; any other
+   *     kind of address is refused with a message
    */
   public SendFiatTipAction(Context context, String paypalUrl) {
     super(
@@ -53,6 +55,11 @@ public final class SendFiatTipAction extends MenuAction {
 
   @Override
   public void onClick(Context context) {
+    // The torrent's publisher chose it, and Android would also start another app by address.
+    if (!UrlUtils.isWebAddress(paypalUrl)) {
+      UIUtils.showLongMessage(getContext(), R.string.issue_with_tip_donation_uri);
+      return;
+    }
     try {
       Intent intent = new Intent(Intent.ACTION_VIEW);
       intent.setData(Uri.parse(paypalUrl));

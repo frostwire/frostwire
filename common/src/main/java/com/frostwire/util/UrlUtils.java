@@ -43,6 +43,7 @@ import java.util.concurrent.ExecutorService;
  * @author aldenml
  */
 public final class UrlUtils {
+  private static final Pattern WEB_ADDRESS = Pattern.compile("(?i)https?://[^/?#\\s\\\\]\\S*");
 
   private static final Logger LOG = Logger.getLogger(UrlUtils.class);
   private static final Pattern infoHashPattern = Pattern.compile("([0-9A-Fa-f]{40})");
@@ -323,6 +324,25 @@ public final class UrlUtils {
       return null;
     }
     return uri.getHost();
+  }
+
+  /**
+   * Whether text is the address of a web page: {@code http} or {@code https}, in any case, with a
+   * host and without spaces. Check addresses that strangers wrote, such as those in a torrent, with
+   * this before handing them to the operating system, which also opens files, network folders and
+   * other programs by address.
+   */
+  public static boolean isWebAddress(String text) {
+    return text != null && WEB_ADDRESS.matcher(text).matches();
+  }
+
+  /**
+   * Whether text is a link that may be opened whoever wrote it: a web page ({@link
+   * #isWebAddress(String)}) or a magnet link, which the results of distributed searches have as
+   * their page.
+   */
+  public static boolean isWebOrMagnetAddress(String text) {
+    return isWebAddress(text) || text != null && text.regionMatches(true, 0, "magnet:?", 0, 8);
   }
 
   /**

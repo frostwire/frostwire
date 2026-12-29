@@ -122,7 +122,8 @@ public final class PaymentOptionsRenderer extends FWAbstractJPanelTableCellRende
   /**
    * Updates the icons for the given cell. Called by the table while painting, so it only reads the
    * {@link PaymentOptions} in {@code value}: the Bitcoin icon is enabled when it has a Bitcoin
-   * address and the PayPal icon when it has a PayPal URL. Failures are logged, not thrown.
+   * address and the PayPal icon when it has the address of a web page. Failures are logged, not
+   * thrown.
    *
    * @param value the cell value, a {@link PaymentOptions} or anything else for no options
    * @param table the table being painted
@@ -139,8 +140,7 @@ public final class PaymentOptionsRenderer extends FWAbstractJPanelTableCellRende
       }
       labelBitcoin.updateActionIcon(
           gotPaymentOptions && !StringUtils.isNullOrEmpty(paymentOptions.bitcoin), showSolid);
-      labelPaypal.updateActionIcon(
-          gotPaymentOptions && !StringUtils.isNullOrEmpty(paymentOptions.paypalUrl), showSolid);
+      labelPaypal.updateActionIcon(gotPaymentOptions && paymentOptions.hasPaypalPage(), showSolid);
     } catch (Throwable t) {
       LOG.error("Unable to update UI data", t);
     }
@@ -148,7 +148,7 @@ public final class PaymentOptionsRenderer extends FWAbstractJPanelTableCellRende
 
   private void openPaymentOptionsURL(PaymentOptions paymentOptions, PaymentMethod method) {
     String paymentOptionsUrl;
-    if (method == PaymentMethod.PAYPAL && !StringUtils.isNullOrEmpty(paymentOptions.paypalUrl)) {
+    if (method == PaymentMethod.PAYPAL && paymentOptions.hasPaypalPage()) {
       paymentOptionsUrl = paymentOptions.paypalUrl;
     } else {
       String paymentOptionsJSON =
@@ -175,7 +175,7 @@ public final class PaymentOptionsRenderer extends FWAbstractJPanelTableCellRende
 
   private void labelPaypal_mouseReleased(MouseEvent e) {
     if (e.getButton() == MouseEvent.BUTTON1 && labelPaypal.isActionEnabled()) {
-      if (paymentOptions != null && !StringUtils.isNullOrEmpty(paymentOptions.paypalUrl)) {
+      if (paymentOptions != null && paymentOptions.hasPaypalPage()) {
         openPaymentOptionsURL(paymentOptions, PaymentMethod.PAYPAL);
       }
     }

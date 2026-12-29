@@ -909,8 +909,8 @@ public final class GUIMediator {
    * Acts as a proxy for the Launcher class so that other classes only need to know about this
    * mediator class.
    *
-   * <p>Opens the specified url in a browser. The browser is started on a background thread; if it
-   * cannot be, the error dialog is posted back to the EDT.
+   * <p>Opens a web page or a magnet link; any other kind of address is refused. The browser is
+   * started on a background thread; if it cannot be, the error dialog is posted back to the EDT.
    *
    * @param url the url to open
    */
@@ -927,6 +927,11 @@ public final class GUIMediator {
       } else {
         GUIMediator.showError(I18n.tr("ERROR: Opening URLs isn't supported on this platform!"));
       }
+    } else if (e instanceof SecurityException) { // neither a web page nor a magnet link
+      GUIMediator.showError(
+          I18n.tr("FrostWire will not launch the specified file for security reasons.")
+              + "\n"
+              + url);
     } else {
       GUIMediator.showError(
           I18n.tr(

@@ -103,7 +103,7 @@ public final class TransferDetailFragment extends AbstractFragment {
                   bitcoinMenuItem.setVisible(false);
                 } else {
                   PaymentOptions po = uiBittorrentDownload.getPaymentOptions();
-                  fiatMenuItem.setVisible(po.paypalUrl != null);
+                  fiatMenuItem.setVisible(po.hasPaypalPage());
                   bitcoinMenuItem.setVisible(po.bitcoin != null);
                 }
               }

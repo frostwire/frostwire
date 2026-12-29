@@ -20,6 +20,7 @@ package com.frostwire.bittorrent;
 
 import com.frostwire.util.Bencode;
 import com.frostwire.util.StringUtils;
+import com.frostwire.util.UrlUtils;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -42,7 +43,10 @@ public class PaymentOptions implements Mappable<String, Map<String, String>> {
    */
   public final String bitcoin;
 
-  /** Simply a valid email address for creating a paypal payment form */
+  /**
+   * The address of a payment page. In a torrent it is any text its publisher chose: open it only if
+   * {@link #hasPaypalPage()}.
+   */
   public final String paypalUrl;
 
   private String itemName;
@@ -61,7 +65,7 @@ public class PaymentOptions implements Mappable<String, Map<String, String>> {
    */
   public PaymentOptions(String bitcoin, String paypal) {
     this.bitcoin = bitcoin;
-    this.paypalUrl = paypal;
+    this.paypalUrl = trim(paypal);
   }
 
   /**
@@ -78,7 +82,7 @@ public class PaymentOptions implements Mappable<String, Map<String, String>> {
         Bencode.asDictionary(paymentOptionsMap.get("paymentOptions"));
     if (dictionary != null) {
       this.bitcoin = Bencode.asString(dictionary.get("bitcoin"));
-      this.paypalUrl = Bencode.asString(dictionary.get("paypalUrl"));
+      this.paypalUrl = trim(Bencode.asString(dictionary.get("paypalUrl")));
     } else {
       this.bitcoin = null;
       this.paypalUrl = null;
@@ -121,6 +125,16 @@ public class PaymentOptions implements Mappable<String, Map<String, String>> {
    */
   public void setItemName(String name) {
     itemName = name;
+  }
+
+  /** Publishers paste it, often with a space at the end, and no browser is asked to open that. */
+  private static String trim(String text) {
+    return text == null ? null : text.trim();
+  }
+
+  /** Whether {@link #paypalUrl} is the address of a web page. */
+  public boolean hasPaypalPage() {
+    return UrlUtils.isWebAddress(paypalUrl);
   }
 
   /** Returns {@code true} when neither a Bitcoin URI nor a PayPal URL is set. */

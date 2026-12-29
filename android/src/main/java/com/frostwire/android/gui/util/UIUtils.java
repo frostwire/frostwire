@@ -526,8 +526,10 @@ public final class UIUtils {
   }
 
   /**
-   * Opens a link in the browser, from the HIGH_PRIORITY handler thread. Shows a toast when no
-   * browser is installed. A null context, or a null or blank URL, is ignored with a warning.
+   * Opens a web page in the browser, or a magnet link in the app that handles those, from the
+   * HIGH_PRIORITY handler thread. Shows a toast when there is no such app, and for any other kind
+   * of address: many come from websites, and Android starts other apps by address too. A null
+   * context, or a null or blank URL, is ignored with a warning.
    *
    * @param context any context; the browser is started in its own task
    * @param url the link, trimmed before use
@@ -541,6 +543,12 @@ public final class UIUtils {
     String trimmedUrl = url.trim();
     if (trimmedUrl.isEmpty()) {
       LOG.warn("openURL: empty url after trimming");
+      return;
+    }
+
+    if (!UrlUtils.isWebOrMagnetAddress(trimmedUrl)) {
+      LOG.warn("openURL: neither a web page nor a magnet link");
+      SystemUtils.postToUIThread(() -> showShortMessage(context, R.string.cant_open_file));
       return;
     }
 
