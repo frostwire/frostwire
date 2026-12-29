@@ -18,6 +18,7 @@ warnings, tests on the platforms we ship, an independent review, coverage floors
 | Coverage floor | `make coverage` | cli / coverage |
 | [Release tooling](RELEASE.md) | `make release-test` | cli / verify (Linux) |
 | Packaging | `make package-check` | cli / package |
+| Search results accepted by Java, and Java's by fw | `make icebridge-interop` | cli interop (also runs for Java changes) |
 | Fuzz corpus replay | `make fuzz-replay` | cli / fuzz-replay |
 | Time-boxed fuzzing (300 s per target) | `make fuzz TARGET=...` | cli fuzz (weekly) |
 | Dependency policy | `make deny` | cli audit (push + daily) |
@@ -138,8 +139,7 @@ private torrents, independent web search failures, and a byte comparison after d
 the returned magnet. A supplied BitTorrent loopback seed keeps the payload test offline.
 
 Run `make icebridge-interop` in the monorepo to check both directions against FrostWire's
-Java transport and search implementation. This separate check needs Python 3, JDK 27, the
-desktop Gradle dependencies cached locally, and the sibling `icebridge-rs` checkout or
-`ICEBRIDGE_RS_DIR` pointing to it. The harness uses a temporary home and the Java fixture
+Java transport and search implementation. This separate check needs Python 3, JDK 27, and the
+sibling `icebridge-rs` checkout or `ICEBRIDGE_RS_DIR` pointing to it. The harness uses a temporary home and the Java fixture
 under `tools/interop`. Both peers listen on loopback. Java checks the signed CLI response,
 then the CLI must accept Java's result and produce the exact expected magnet.

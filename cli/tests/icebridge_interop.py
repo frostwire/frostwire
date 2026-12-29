@@ -16,7 +16,7 @@ TOOLS = Path(os.environ.get("ICEBRIDGE_RS_DIR", ROOT.parents[1] / "icebridge-rs"
 
 def classpath(work):
     output = work / "cp.txt"
-    subprocess.run(["./gradlew", "--offline", "-q", "-I", TOOLS / "classpath.init.gradle",
+    subprocess.run(["./gradlew", "-q", "-I", TOOLS / "classpath.init.gradle",
                     "printRuntimeClasspath"], cwd=ROOT.parent / "desktop", check=True,
                    env=dict(os.environ, ICEBRIDGE_CP_OUT=str(output)))
     cp = output.read_text().strip()

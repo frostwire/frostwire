@@ -1,0 +1,55 @@
+name: cli interop
+
+# fw and FrostWire's Java code must accept each other's signed search results. The other cli
+# workflow never runs for a Java change, so this one starts for both sides.
+on:
+  push:
+    branches: [master]
+    paths: &paths
+      - 'cli/**'
+      - 'common/src/main/java/com/frostwire/search/relay/**'
+      - 'desktop/src/main/java/com/frostwire/search/relay/**'
+      - '.github/workflows/cli-interop.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-interop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  java:
+    name: fw and Java find each other's torrents
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # Its tools/interop has the Java peer. Move the commit on purpose, to one whose own interop
+      # workflow is green.
+      - uses: actions/checkout@v7
+        with:
+          repository: frostwire/icebridge-rs
+          ref: 47422974c7633bb71ea95fc9878ce0d4f59350d4
+          path: icebridge-rs
+      - name: Native build dependencies
+        run: sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update && sudo apt-get install -y cmake libboost-dev libssl-dev
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '27'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: cli
+      - run: make -C cli icebridge-interop
+        env:
+          ICEBRIDGE_RS_DIR: ${{ github.workspace }}/icebridge-rs
