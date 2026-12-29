@@ -47,6 +47,10 @@ public class TellurideDownload implements BTDownload {
 
   private volatile TransferState state = TransferState.WAITING;
   private volatile File saveFile;
+  // false while saveFile is only the expected name: a file called that is not this download's
+  private volatile boolean fileNamedByTelluride;
+  // the file was there when Telluride named it: from an earlier download, until this one finishes
+  private volatile boolean fileWasThereBefore;
   private volatile long size;
   private volatile long bytesReceived;
   private volatile float percentage = -1;
@@ -134,6 +138,8 @@ public class TellurideDownload implements BTDownload {
     public void onDestination(String outputFilename) {
       File file = new File(outputFilename);
       saveFile = file.isAbsolute() ? file : new File(saveDirectory, outputFilename);
+      fileWasThereBefore = saveFile.isFile();
+      fileNamedByTelluride = true;
     }
 
     @Override
@@ -163,7 +169,7 @@ public class TellurideDownload implements BTDownload {
 
     @Override
     public void onFinished(int exitCode) {
-      boolean finishedFile = exitCode == 0 && saveFile.isFile();
+      boolean finishedFile = exitCode == 0 && fileNamedByTelluride && saveFile.isFile();
       if (cancelRequested && !(finishedFile && !deleteDataWhenRemoved)) {
         // CANCELED means the partial file is gone: clean up before announcing it. (A cancel that
         // arrived just after a clean exit keeps the finished file, unless it is being removed.)
@@ -195,9 +201,12 @@ public class TellurideDownload implements BTDownload {
   }
 
   private void cleanupPartialFiles() {
+    if (!fileNamedByTelluride) {
+      return;
+    }
     File file = saveFile;
     new File(file.getPath() + ".part").delete();
-    if (deleteDataWhenRemoved) {
+    if (deleteDataWhenRemoved && !fileWasThereBefore) {
       file.delete();
     }
   }
@@ -276,7 +285,8 @@ public class TellurideDownload implements BTDownload {
     if (running) {
       cancel();
     }
-    if (deleteDataWhenRemoved && !running && !stopping) {
+    boolean ownFile = fileNamedByTelluride && (isCompleted() || !fileWasThereBefore);
+    if (deleteDataWhenRemoved && ownFile && !running && !stopping) {
       // Nothing writes the file any more. While the process is still stopping, onFinished() deletes
       // it once the process is dead: deleting now fails on Windows (the file is open) and on Unix
       // the dying process may write or rename it again.

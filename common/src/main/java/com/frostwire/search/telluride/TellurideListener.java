@@ -59,8 +59,9 @@ public interface TellurideListener {
   void onFinished(int exitCode);
 
   /**
-   * Called when the process announces the file it is writing, from the {@code [download]
-   * Destination:} and {@code [ExtractAudio] Destination:} lines.
+   * Called when the process names the file it is writing, from the {@code [download] Destination:},
+   * {@code [ExtractAudio] Destination:} and {@code [Merger]} lines, or the finished file it found
+   * from an earlier download ({@code has already been downloaded}).
    *
    * @param outputFilename the path as printed by the process
    */

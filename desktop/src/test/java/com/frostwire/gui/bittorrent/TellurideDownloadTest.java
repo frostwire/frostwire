@@ -21,6 +21,7 @@ package com.frostwire.gui.bittorrent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.transfers.TransferState;
@@ -216,7 +217,12 @@ class TellurideDownloadTest {
    */
   @Test
   void removingWithDataDeletesTheFileOnlyAfterTheProcessIsDead(@TempDir File tmp) throws Exception {
-    File telluride = script(tmp, "while true; do echo more >> expected.mp4; sleep 0.1; done\n");
+    File telluride =
+        script(
+            tmp,
+            "echo '[download] Destination: expected.mp4'\n"
+                + "sleep 1\n" // Telluride names the file well before it is there
+                + "while true; do echo more >> expected.mp4; sleep 0.1; done\n");
     TellurideDownload download =
         new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, m -> {});
     File file = new File(tmp, "expected.mp4");
@@ -232,6 +238,109 @@ class TellurideDownloadTest {
     Thread.sleep(1000); // a process that is not dead would write it again
 
     assertFalse(file.exists());
+  }
+
+  /** Telluride doesn't download a video again: it names the file that is there and ends. */
+  @Test
+  void aRepeatedDownloadFinishesAtTheFileThatIsThere(@TempDir File tmp) throws Exception {
+    File existing = file(tmp, "My video-[1].mp4");
+    TellurideDownload download =
+        run(tmp, "echo '[download] My video-[1].mp4 has already been downloaded'\nexit 0\n");
+
+    awaitState(download, TransferState.FINISHED, TransferState.ERROR);
+
+    assertEquals(TransferState.FINISHED, download.getState());
+    assertNull(download.getErrorMessage());
+    assertEquals(existing, download.getSaveLocation());
+    assertEquals(existing.length(), download.getSize());
+
+    download.setDeleteDataWhenRemove(true);
+    download.remove();
+    assertFalse(existing.exists(), "a finished row removed with its data deletes its file");
+  }
+
+  @Test
+  void aFailedRowDeletesNoFileThatTellurideDidNotName(@TempDir File tmp) throws Exception {
+    File other = file(tmp, "expected.mp4");
+    TellurideDownload download = run(tmp, "echo 'ERROR: nope'\nexit 1\n");
+    awaitState(download, TransferState.ERROR);
+
+    download.setDeleteDataWhenRemove(true);
+    download.remove();
+
+    assertTrue(other.exists());
+  }
+
+  /** Telluride names the merged file before it writes it, next to the one from last time. */
+  @Test
+  void aRepeatedMergeThatFailsKeepsTheFileFromTheEarlierDownload(@TempDir File tmp)
+      throws Exception {
+    File earlier = file(tmp, "video.mp4");
+    TellurideDownload download =
+        run(
+            tmp,
+            "echo '[Merger] Merging formats into \"video.mp4\"'\n"
+                + "echo 'ERROR: No space left on device'\nexit 1\n");
+    awaitState(download, TransferState.ERROR);
+
+    download.setDeleteDataWhenRemove(true);
+    download.remove();
+
+    assertTrue(earlier.exists());
+  }
+
+  @Test
+  void aCancelledRepeatKeepsTheFileFromTheEarlierDownload(@TempDir File tmp) throws Exception {
+    File earlier = file(tmp, "video.mp4");
+    TellurideDownload download =
+        run(tmp, "echo '[Merger] Merging formats into \"video.mp4\"'\nsleep 120\n");
+    long end = System.currentTimeMillis() + 10_000;
+    while (!download.getSaveLocation().equals(earlier)) {
+      assertTrue(System.currentTimeMillis() < end, "Telluride named the file");
+      Thread.sleep(20);
+    }
+
+    download.setDeleteDataWhenRemove(true);
+    download.remove();
+    awaitStateWithin(download, 10, TransferState.CANCELED);
+
+    assertTrue(earlier.exists());
+  }
+
+  @Test
+  void aCleanExitDoesNotFinishAtAFileThatTellurideDidNotName(@TempDir File tmp) throws Exception {
+    file(tmp, "expected.mp4");
+    TellurideDownload download = run(tmp, "exit 0\n");
+
+    awaitState(download, TransferState.ERROR, TransferState.FINISHED);
+
+    assertEquals(TransferState.ERROR, download.getState());
+  }
+
+  @Test
+  void aCancelledRowDeletesNoFileThatTellurideDidNotName(@TempDir File tmp) throws Exception {
+    File other = file(tmp, "expected.mp4");
+    File otherPart = file(tmp, "expected.mp4.part");
+    TellurideDownload download = run(tmp, "sleep 120\n");
+
+    download.setDeleteDataWhenRemove(true);
+    download.remove();
+    awaitStateWithin(download, 10, TransferState.CANCELED);
+
+    assertTrue(other.exists());
+    assertTrue(otherPart.exists());
+  }
+
+  private static File file(File dir, String name) throws IOException {
+    File file = new File(dir, name);
+    Files.writeString(file.toPath(), "not from this download");
+    return file;
+  }
+
+  /** Starts a download that expects {@code expected.mp4}, until Telluride names a file. */
+  private static TellurideDownload run(File dir, String body) throws IOException {
+    return new TellurideDownload(
+        script(dir, body), PAGE, false, "A title", "expected.mp4", dir, m -> {});
   }
 
   /** The audio row of a muxed-only page runs `telluride -a <page>` and ends at the mp3. */

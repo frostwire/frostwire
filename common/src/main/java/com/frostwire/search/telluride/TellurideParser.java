@@ -46,6 +46,9 @@ public final class TellurideParser {
           + ETA_GROUP;
   static final Pattern downloadPattern = Pattern.compile(REGEX_PROGRESS);
 
+  private static final String DOWNLOAD_PREFIX = "[download] ";
+  private static final String ALREADY_DOWNLOADED_SUFFIX = " has already been downloaded";
+
   final TellurideListener processListener;
   final boolean metaOnly;
   final StringBuilder sb;
@@ -74,6 +77,15 @@ public final class TellurideParser {
       // reports on the file name we're about to download - onDestination
       if (line.startsWith("[download] Destination: ")) {
         processListener.onDestination(line.substring("[download] Destination: ".length()));
+        return;
+      }
+      // the file is there from an earlier download: it is this one's file, no progress follows
+      if (line.startsWith(DOWNLOAD_PREFIX)
+          && line.endsWith(ALREADY_DOWNLOADED_SUFFIX)
+          && line.length() > DOWNLOAD_PREFIX.length() + ALREADY_DOWNLOADED_SUFFIX.length()) {
+        processListener.onDestination(
+            line.substring(
+                DOWNLOAD_PREFIX.length(), line.length() - ALREADY_DOWNLOADED_SUFFIX.length()));
         return;
       }
       // with --audio-only the audio file (as it is, any format) is the final file

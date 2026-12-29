@@ -116,6 +116,15 @@ final class TellurideParserLauncherTest {
   }
 
   @Test
+  void aFileThatIsAlreadyThereIsReportedAsTheDestination() {
+    Recorder rec = new Recorder();
+    TellurideParser parser = new TellurideParser(rec, false);
+    parser.parse("[download] My video-[id 1].mp4 has already been downloaded");
+    parser.parse("[download] has already been downloaded");
+    assertEquals(List.of("destination My video-[id 1].mp4"), rec.events);
+  }
+
+  @Test
   void theExtractedAudioFileIsReportedAsTheDestination() {
     Recorder rec = new Recorder();
     TellurideParser parser = new TellurideParser(rec, false);
