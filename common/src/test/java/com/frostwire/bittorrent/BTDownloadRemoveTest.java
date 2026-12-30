@@ -153,6 +153,21 @@ class BTDownloadRemoveTest {
   }
 
   @Test
+  void theControlsOfATransferWhoseTorrentIsGoneDoNothing() throws Exception {
+    BTDownload dl = addAlbum(1);
+    dl.remove(true, false);
+    await(() -> !dl.getTorrentHandle().isValid(), "libtorrent let go of the torrent");
+
+    dl.setDownloadRateLimit(10_000);
+    dl.setUploadRateLimit(10_000);
+    dl.requestTrackerAnnounce();
+    dl.requestTrackerScrape();
+
+    assertEquals(0, dl.getDownloadRateLimit());
+    assertEquals(0, dl.getUploadRateLimit());
+  }
+
+  @Test
   void aResumeDataSaveUnderwayWhenTheTransferIsRemovedDoesNotBringItBack() throws Exception {
     BTDownload dl = seedingDownload("racing");
     Recorder recorder = new Recorder(dl);

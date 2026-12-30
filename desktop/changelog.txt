@@ -68,6 +68,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:The waiting window of an icebridge:// link that searches another computer or asks about it closes when the answer arrives. It stayed open until you closed FrostWire
    - fix:Distributed search shows results as soon as each computer answers. They all came together at the end, often after ten seconds
    - new:Browse Shared Torrents shows how many files a peer shares and their total size. The same list in Options > Distributed Search > Peers now also has all the torrents that the peer sends, not only the few it publishes on the DHT
+   - fix:Setting a speed limit or updating the trackers of a transfer whose torrent is already gone no longer causes an error
    - fix:When searches are idle, FrostWire waits for messages from IceBridge instead of asking three times a second
    - fix:One computer that floods an IceBridge relay with packets no longer cuts off everybody else who searches and shares through it: part of what the relay takes is kept for the others
    - fix:IceBridge relays that are gone leave the list that distributed search uses. FrostWire read that list every 30 seconds and marked the relays it read as just seen, so they stayed

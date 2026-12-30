@@ -1268,7 +1268,7 @@ public final class BTDownload implements BittorrentDownload {
    * Reads from libtorrent.
    */
   public int getDownloadRateLimit() {
-    return th.getDownloadLimit();
+    return th.isValid() ? th.getDownloadLimit() : 0;
   }
 
   /**
@@ -1277,7 +1277,9 @@ public final class BTDownload implements BittorrentDownload {
    * @param limit bytes per second; 0 means unlimited (as the UI uses it)
    */
   public void setDownloadRateLimit(int limit) {
-    th.setDownloadLimit(limit);
+    if (th.isValid()) {
+      th.setDownloadLimit(limit);
+    }
   }
 
   /**
@@ -1285,7 +1287,7 @@ public final class BTDownload implements BittorrentDownload {
    * from libtorrent.
    */
   public int getUploadRateLimit() {
-    return th.getUploadLimit();
+    return th.isValid() ? th.getUploadLimit() : 0;
   }
 
   /**
@@ -1294,17 +1296,23 @@ public final class BTDownload implements BittorrentDownload {
    * @param limit bytes per second; 0 means unlimited (as the UI uses it)
    */
   public void setUploadRateLimit(int limit) {
-    th.setUploadLimit(limit);
+    if (th.isValid()) {
+      th.setUploadLimit(limit);
+    }
   }
 
   /** Asks libtorrent to re-announce to all of the torrent's trackers right away. */
   public void requestTrackerAnnounce() {
-    th.forceReannounce();
+    if (th.isValid()) {
+      th.forceReannounce();
+    }
   }
 
   /** Asks libtorrent to scrape the torrent's tracker for the seed and peer counts. */
   public void requestTrackerScrape() {
-    th.scrapeTracker();
+    if (th.isValid()) {
+      th.scrapeTracker();
+    }
   }
 
   /**
