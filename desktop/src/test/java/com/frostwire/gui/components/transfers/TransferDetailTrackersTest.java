@@ -34,6 +34,7 @@ import com.frostwire.jlibtorrent.swig.torrent_status;
 import com.limegroup.gnutella.gui.I18n;
 import java.awt.Color;
 import java.util.List;
+import java.util.stream.IntStream;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,56 @@ class TransferDetailTrackersTest {
             }
           }
         });
+  }
+
+  /** The rows were made again every few seconds, which lost the selection. */
+  @Test
+  void theSelectedTrackerStaysSelectedWhileItsNumbersChange() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var mediator = new Mediator();
+          mediator.showTrackers(trackers(1, "udp://a", "udp://b", "DHT"));
+          assertEquals(List.of("DHT", "udp://b", "udp://a"), urls(mediator));
+          mediator.table().setRowSelectionInterval(1, 1);
+
+          mediator.showTrackers(trackers(2, "udp://a", "udp://b", "DHT"));
+
+          assertEquals(1, mediator.table().getSelectedRow());
+          assertEquals(List.of("DHT", "udp://b", "udp://a"), urls(mediator));
+          assertEquals(2, mediator.table().getValueAt(1, 2));
+
+          mediator.showTrackers(trackers(1, "udp://c", "udp://b", "DHT"));
+
+          assertEquals(-1, mediator.table().getSelectedRow(), "other trackers");
+          assertEquals(List.of("DHT", "udp://b", "udp://c"), urls(mediator));
+
+          mediator.showTrackers(trackers(1, "udp://c", "udp://b", "udp://b", "DHT"));
+
+          assertEquals(List.of("DHT", "udp://b", "udp://b", "udp://c"), urls(mediator));
+        });
+  }
+
+  private static final class Mediator extends TransferDetailTrackersTableMediator {
+    Mediator() {
+      super("TRANSFER_DETAIL_TRACKERS_TEST");
+    }
+
+    JTable table() {
+      return TABLE;
+    }
+  }
+
+  private static List<TrackerItemHolder> trackers(int seeds, String... urls) {
+    return IntStream.range(0, urls.length)
+        .mapToObj(i -> new TrackerItemHolder(i, true, seeds, 0, 0, urls[i]))
+        .toList();
+  }
+
+  private static List<Object> urls(Mediator mediator) {
+    JTable table = mediator.table();
+    return IntStream.range(0, table.getRowCount())
+        .mapToObj(row -> table.getValueAt(row, 0))
+        .toList();
   }
 
   private static final class ManagedStatus implements AutoCloseable {

@@ -122,14 +122,11 @@ public final class TransferDetailTrackers extends JPanel
       SwingUtilities.invokeLater(
           () -> {
             try {
-              tableMediator.clearTable();
-              for (TrackerItemHolder holder : announceEntries) {
-                tableMediator.add(holder);
-              }
-              // gotta add them last and in reverse order so they appear at the top by default
-              tableMediator.add(pexTrackerItemHolder);
-              tableMediator.add(lsdTrackerItemHolder);
-              tableMediator.add(dhtTrackerItemHolder);
+              // The rows on top come last.
+              announceEntries.add(pexTrackerItemHolder);
+              announceEntries.add(lsdTrackerItemHolder);
+              announceEntries.add(dhtTrackerItemHolder);
+              tableMediator.showTrackers(announceEntries);
             } catch (Throwable e) {
               LOG.error("Error updating trackers table UI: " + e.getMessage());
             }

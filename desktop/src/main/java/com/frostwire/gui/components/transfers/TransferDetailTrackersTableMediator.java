@@ -22,6 +22,7 @@ package com.frostwire.gui.components.transfers;
 import com.limegroup.gnutella.gui.PaddedPanel;
 import com.limegroup.gnutella.gui.tables.AbstractTableMediator;
 import com.limegroup.gnutella.gui.tables.LimeJTable;
+import java.util.List;
 import javax.swing.*;
 
 /**
@@ -33,8 +34,28 @@ public class TransferDetailTrackersTableMediator
         TransferDetailTrackersModel,
         TransferDetailTrackersDataLine,
         TransferDetailTrackers.TrackerItemHolder> {
+  private List<String> shown = List.of();
+
   TransferDetailTrackersTableMediator() {
-    super("TRANSFER_DETAIL_TRACKERS_TABLE_MEDIATOR");
+    this("TRANSFER_DETAIL_TRACKERS_TABLE_MEDIATOR");
+  }
+
+  /** The settings of a table can be made once per {@code id}, so a test needs its own. */
+  TransferDetailTrackersTableMediator(String id) {
+    super(id);
+  }
+
+  /**
+   * Shows exactly {@code trackers}, the last one on top. While they are the same trackers, each row
+   * stays in place and only its numbers change.
+   */
+  void showTrackers(List<TransferDetailTrackers.TrackerItemHolder> trackers) {
+    List<String> urls = trackers.stream().map(tracker -> tracker.url).toList();
+    if (!urls.equals(shown)) {
+      clearTable();
+      shown = urls;
+    }
+    KeyedRowSync.sync(DATA_MODEL, trackers, tracker -> tracker.trackerOffset);
   }
 
   @Override
