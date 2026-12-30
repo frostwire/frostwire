@@ -12,6 +12,7 @@ import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.util.PlaybackUtil;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.settings.LibrarySettings;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
@@ -20,7 +21,6 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -28,16 +28,6 @@ import java.util.Set;
  * extension.
  */
 public final class LibraryAdapter {
-
-  private static final Set<String> AUDIO_EXT =
-      Set.of("mp3", "ogg", "flac", "wav", "aac", "m4a", "wma", "opus");
-  private static final Set<String> VIDEO_EXT =
-      Set.of("mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "mpg", "mpeg", "3gp");
-  private static final Set<String> IMAGE_EXT =
-      Set.of("jpg", "jpeg", "png", "gif", "bmp", "svg", "webp");
-  private static final Set<String> DOC_EXT =
-      Set.of("pdf", "doc", "docx", "txt", "odt", "rtf", "epub");
-  private static final Set<String> TORRENT_EXT = Set.of("torrent");
 
   private LibraryAdapter() {}
 
@@ -265,16 +255,15 @@ public final class LibraryAdapter {
    *     torrents} or {@code other}
    */
   public static String getMediaType(String extension) {
-    if (extension == null || extension.isEmpty()) {
-      return "other";
-    }
-    String ext = extension.toLowerCase(Locale.ROOT);
-    if (AUDIO_EXT.contains(ext)) return "audio";
-    if (VIDEO_EXT.contains(ext)) return "video";
-    if (IMAGE_EXT.contains(ext)) return "images";
-    if (DOC_EXT.contains(ext)) return "documents";
-    if (TORRENT_EXT.contains(ext)) return "torrents";
-    return "other";
+    MediaType type = extension == null ? null : MediaType.getMediaTypeForExtension(extension);
+    return switch (type == null ? "" : type.getMimeType()) {
+      case MediaType.SCHEMA_AUDIO -> "audio";
+      case MediaType.SCHEMA_VIDEO -> "video";
+      case MediaType.SCHEMA_IMAGES -> "images";
+      case MediaType.SCHEMA_DOCUMENTS -> "documents";
+      case MediaType.SCHEMA_TORRENTS -> "torrents";
+      default -> "other";
+    };
   }
 
   /**

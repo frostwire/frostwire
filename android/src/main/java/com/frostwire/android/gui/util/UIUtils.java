@@ -659,37 +659,13 @@ public final class UIUtils {
 
   /**
    * Tells whether a path is audio that the in-app music player should handle: its MIME type starts
-   * with {@code audio/} or its extension is a known audio one. Containers that may also hold video,
-   * like webm, mp4 and 3gp, deliberately do not count.
+   * with {@code audio/}. Containers that may also hold video, like webm, mp4 and 3gp, deliberately
+   * do not count: opening a .webm movie must suggest a video player.
    *
    * @param filePath the file path; null returns false
    */
   public static boolean isAudioFile(String filePath) {
-    if (filePath == null) return false;
-    String mime = getMimeType(filePath);
-    if (mime != null && mime.startsWith("audio/")) {
-      return true;
-    }
-    // Only real audio extensions route to the in-app music player. Video
-    // containers that can also carry audio (webm, mp4, 3gp) must NOT: opening
-    // a .webm movie must suggest a video player, not Apollo.
-    String lowerPath = filePath.toLowerCase();
-    return lowerPath.endsWith(".mp3")
-        || lowerPath.endsWith(".m4a")
-        || lowerPath.endsWith(".aac")
-        || lowerPath.endsWith(".ogg")
-        || lowerPath.endsWith(".oga")
-        || lowerPath.endsWith(".opus")
-        || lowerPath.endsWith(".wav")
-        || lowerPath.endsWith(".wma")
-        || lowerPath.endsWith(".flac")
-        || lowerPath.endsWith(".mka")
-        || lowerPath.endsWith(".amr")
-        || lowerPath.endsWith(".m4b")
-        || lowerPath.endsWith(".aiff")
-        || lowerPath.endsWith(".aif")
-        || lowerPath.endsWith(".mid")
-        || lowerPath.endsWith(".midi");
+    return filePath != null && getMimeType(filePath).startsWith("audio/");
   }
 
   /**

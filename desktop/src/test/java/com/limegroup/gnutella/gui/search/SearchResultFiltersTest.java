@@ -84,6 +84,7 @@ class SearchResultFiltersTest {
   void mediaTypeFilterOnlyAllowsItsType() {
     MediaTypeFilter audio = new MediaTypeFilter(NamedMediaType.getFromExtension("mp3"));
     assertTrue(audio.allow(line("a.mp3", "mp3", 1, 1)));
+    assertTrue(audio.allow(line("a.opus", "opus", 1, 1)));
     assertFalse(audio.allow(line("a.avi", "avi", 1, 1)));
     assertFalse(audio.allow(null));
   }

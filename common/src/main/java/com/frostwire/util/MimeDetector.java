@@ -182,6 +182,7 @@ public final class MimeDetector {
     map.put("odl", "text/plain");
     map.put("odi", "application/vnd.oasis.opendocument.image");
     map.put("au", "audio/basic");
+    map.put("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
     map.put("odp", "application/vnd.oasis.opendocument.presentation");
     map.put("wax", "audio/x-ms-wax");
     map.put("odm", "application/vnd.oasis.opendocument.text-master");
@@ -802,6 +803,12 @@ public final class MimeDetector {
     map.put("ogv", "video/ogg");
     map.put("oga", "audio/ogg");
     map.put("ogg", "audio/ogg");
+    map.put("opus", "audio/ogg");
+    map.put("m4b", "audio/mp4");
+    map.put("amr", "audio/amr");
+    map.put("webp", "image/webp");
+    map.put("heic", "image/heic");
+    map.put("avif", "image/avif");
     map.put("spx", "audio/ogg");
     map.put("flac", "audio/flac");
     map.put("anx", "application/annodex");

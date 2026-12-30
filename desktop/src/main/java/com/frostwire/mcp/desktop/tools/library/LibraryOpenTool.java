@@ -14,14 +14,28 @@ import com.google.gson.JsonObject;
 import java.awt.Desktop;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Set;
 import org.apache.commons.io.FilenameUtils;
 
 /**
  * MCP tool {@code frostwire_library_open}: Open a library file with the system's default
- * application. Takes the absolute {@code path} of the file. Only audio, video, images, documents
- * and torrents inside the library are opened, never programs.
+ * application. Takes the absolute {@code path} of the file. Only common audio, video, images,
+ * documents and torrents inside the library are opened, never programs.
  */
 public final class LibraryOpenTool implements MCPTool {
+
+  /**
+   * What an agent may open. This is a list of its own, not the kinds of {@code FileKinds}: a Mac
+   * installer, a Windows help file and a web page count as documents there and can run code, and so
+   * can an SVG picture in the browser that opens it.
+   */
+  private static final Set<String> OPENABLE =
+      Set.of(
+          "mp3", "ogg", "oga", "opus", "flac", "wav", "aac", "m4a", "m4b", "wma", "amr", "mp4",
+          "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "mpg", "mpeg", "3gp", "jpg", "jpeg",
+          "png", "gif", "bmp", "webp", "heic", "avif", "pdf", "doc", "docx", "txt", "odt", "rtf",
+          "epub", "torrent");
 
   @Override
   public String name() {
@@ -30,8 +44,8 @@ public final class LibraryOpenTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Open a file of the library with the system's default application. Only audio, video,"
-        + " images except SVG, documents and torrents are opened, never programs.";
+    return "Open a file of the library with the system's default application. Only common"
+        + " audio, video, images except SVG, documents and torrents are opened, never programs.";
   }
 
   @Override
@@ -74,12 +88,9 @@ public final class LibraryOpenTool implements MCPTool {
       }
       file = real.toFile();
       String extension = FilenameUtils.getExtension(file.getName());
-      // An SVG picture can run scripts in the browser that opens it.
-      if (!file.isFile()
-          || "svg".equalsIgnoreCase(extension)
-          || "other".equals(LibraryAdapter.getMediaType(extension))) {
+      if (!file.isFile() || !OPENABLE.contains(extension.toLowerCase(Locale.ROOT))) {
         return errorResult(
-            "Only audio, video, images, documents and torrents can be opened: " + path);
+            "Only common audio, video, images, documents and torrents can be opened: " + path);
       }
       Desktop.getDesktop().open(file);
       JsonObject result = new JsonObject();

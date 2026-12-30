@@ -17,11 +17,13 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import com.frostwire.android.R;
+import com.frostwire.util.FileKinds;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.Set;
 import org.junit.Test;
 
 public class MediaTypeTest {
@@ -34,6 +36,30 @@ public class MediaTypeTest {
     assertSame(MediaType.getDocumentMediaType(), MediaType.getMediaTypeForExtension("pdf"));
     assertSame(MediaType.getTorrentMediaType(), MediaType.getMediaTypeForExtension("torrent"));
     assertSame(MediaType.getApplicationsMediaType(), MediaType.getMediaTypeForExtension("apk"));
+  }
+
+  private static void assertKind(MediaType kind, String... extensions) {
+    for (String extension : extensions) {
+      assertSame(extension, kind, MediaType.getMediaTypeForExtension(extension));
+    }
+  }
+
+  @Test
+  public void everyKindKnowsItsExtensions() {
+    assertKind(MediaType.getAudioMediaType(), "mp3", "flac", "opus", "oga", "m4b", "amr");
+    assertKind(MediaType.getVideoMediaType(), "mp4", "webm", "m4v", "srt");
+    assertKind(MediaType.getImageMediaType(), "jpg", "webp", "heic", "avif", "svg");
+    assertKind(MediaType.getDocumentMediaType(), "pdf", "xlsx", "pptx", "odt", "ods", "odp");
+    // there is no tab for programs: archives and sources are documents
+    assertKind(MediaType.getDocumentMediaType(), "zip", "7z", "rar", "dmg", "java");
+  }
+
+  @Test
+  public void theListsAreThoseOfBothApps() {
+    assertEquals(Set.copyOf(FileKinds.AUDIO), MediaType.getAudioMediaType().getExtensions());
+    assertEquals(Set.copyOf(FileKinds.VIDEO), MediaType.getVideoMediaType().getExtensions());
+    assertEquals(Set.copyOf(FileKinds.PICTURES), MediaType.getImageMediaType().getExtensions());
+    assertTrue(MediaType.getDocumentMediaType().getExtensions().containsAll(FileKinds.DOCUMENTS));
   }
 
   @Test
@@ -53,6 +79,7 @@ public class MediaTypeTest {
   public void sharedExtensionsGoToTheLastMatchingType() {
     // "rm" is listed for audio and video; "eps" for documents and pictures.
     assertSame(MediaType.getVideoMediaType(), MediaType.getMediaTypeForExtension("rm"));
+    assertKind(MediaType.getVideoMediaType(), "ram", "mp2");
     assertSame(MediaType.getImageMediaType(), MediaType.getMediaTypeForExtension("eps"));
   }
 

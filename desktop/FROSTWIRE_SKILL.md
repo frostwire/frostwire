@@ -74,7 +74,7 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_library_delete(paths: array)` — Delete one or more files from the library. Files outside the library's folders are never deleted; they are listed in notInLibrary.
 - `frostwire_library_file_detail(path: string)` — Get detailed information about a specific file in the library.
 - `frostwire_library_list(limit?: integer, mediaType?: string, offset?: integer, sortBy?: string)` — List files in the library, filtered by media type with sorting and pagination.
-- `frostwire_library_open(path: string)` — Open a file of the library with the system's default application. Only audio, video, images except SVG, documents and torrents are opened, never programs.
+- `frostwire_library_open(path: string)` — Open a file of the library with the system's default application. Only common audio, video, images except SVG, documents and torrents are opened, never programs.
 - `frostwire_library_scan(mediaType?: string, path?: string)` — Scan a directory for files, optionally filtering by media type. Returns the count of files found.
 - `frostwire_local_index_list(limit?: integer)` — List all torrents in this node's local distributed-search index (settings pane: local shared catalog), newest first.
 - `frostwire_local_index_search(limit?: integer, q: string)` — Search this node's local distributed-search index for torrents matching a query.

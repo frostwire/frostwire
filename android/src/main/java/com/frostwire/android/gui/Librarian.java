@@ -32,6 +32,7 @@ import android.provider.BaseColumns;
 import android.provider.MediaStore;
 import android.provider.MediaStore.MediaColumns;
 import android.system.Os;
+import android.webkit.MimeTypeMap;
 import androidx.annotation.RequiresApi;
 import com.frostwire.android.AndroidPaths;
 import com.frostwire.android.core.Constants;
@@ -50,6 +51,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 import okio.BufferedSink;
 import okio.Okio;
@@ -520,6 +522,16 @@ public final class Librarian {
     return fileFound;
   }
 
+  /**
+   * The type that the system itself gives to an extension. Android 10 adds another extension to the
+   * name of a file whose type is not that one, so book.m4b could end up as book.m4b.m4a.
+   */
+  private static String systemMimeType(String extension) {
+    String type =
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.toLowerCase(Locale.ROOT));
+    return type == null ? MimeDetector.UNKNOWN : type;
+  }
+
   @RequiresApi(api = Build.VERSION_CODES.Q)
   private static boolean mediaStoreInsert(
       Context context,
@@ -545,8 +557,7 @@ public final class Librarian {
 
     values.put(MediaColumns.DISPLAY_NAME, srcFile.getName());
     values.put(
-        MediaColumns.MIME_TYPE,
-        MimeDetector.getMimeType(FilenameUtils.getExtension(srcFile.getName())));
+        MediaColumns.MIME_TYPE, systemMimeType(FilenameUtils.getExtension(srcFile.getName())));
     values.put(MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000);
     values.put(MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000);
     values.put(MediaColumns.SIZE, srcFile.length());
@@ -583,10 +594,7 @@ public final class Librarian {
       } else if (illegalArgumentCaught && title == null) {
         // Something went wrong with mmr.setDataSource()
         // Happens in Android 10
-        String fileNameWithoutExtension =
-            srcFile.getName().replace(FilenameUtils.getExtension(srcFile.getName()), "");
-        values.put(MediaColumns.TITLE, fileNameWithoutExtension);
-        values.put(MediaColumns.DISPLAY_NAME, fileNameWithoutExtension);
+        values.put(MediaColumns.TITLE, FilenameUtils.getBaseName(srcFile.getName()));
       }
     } else {
       values.put(MediaColumns.TITLE, srcFile.getName());

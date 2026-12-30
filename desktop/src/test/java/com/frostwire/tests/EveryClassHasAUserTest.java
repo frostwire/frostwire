@@ -48,7 +48,6 @@ class EveryClassHasAUserTest {
           "BeveledCellPainter",
           "CMYKJPEGImageReader",
           "InternetArchiveCrawledStreamableSearchResult",
-          "KeywordMediaType",
           "LibraryIconList",
           "MediaButton",
           "ProgressMonitor",

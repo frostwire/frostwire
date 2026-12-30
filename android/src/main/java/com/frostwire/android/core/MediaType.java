@@ -20,6 +20,7 @@
 package com.frostwire.android.core;
 
 import com.frostwire.android.R;
+import com.frostwire.util.FileKinds;
 import java.io.ObjectStreamException;
 import java.io.Serializable;
 import java.util.Arrays;
@@ -27,6 +28,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 /**
  * A generic type of media, i.e., "video" or "audio". Many different file formats can be of the same
@@ -87,23 +89,18 @@ public class MediaType implements Serializable {
   /** String resource id of the localized name of the torrents media type (used by the GUI). */
   public static final int TORRENTS_STRING_RESOURCE_ID = R.string.media_type_torrents;
 
-  /** Type for 'documents' */
+  /** Type for 'documents'; there is no tab for programs, so archives and sources are here. */
   private static final MediaType TYPE_DOCUMENTS =
       new MediaType(
           Constants.FILE_TYPE_DOCUMENTS,
           SCHEMA_DOCUMENTS,
           DOCUMENTS_STRING_RESOURCE_ID,
-          new String[] {
-            "html", "htm", "xhtml", "mht", "mhtml", "xml", "txt", "ans", "asc", "diz", "eml", "pdf",
-            "ps", "eps", "epsf", "dvi", "rtf", "wri", "doc", "docx", "mcw", "wps", "xls", "wk1",
-            "dif", "csv", "ppt", "tsv", "hlp", "chm", "lit", "tex", "texi", "latex", "info", "man",
-            "wp", "wpd", "wp5", "wk3", "wk4", "shw", "sdd", "sdw", "sdp", "sdc", "sxd", "sxw",
-            "sxp", "sxc", "abw", "kwd", "mobi", "azw", "aeh", "lrf", "lrx", "cbr", "cbz", "cb7",
-            "chm", "dnl", "djvu", "epub", "pdb", "fb2", "xeb", "ceb", "prc", "pkg", "opf", "pdg",
-            "pdb", "tr2", "tr3", "cbr", "cbz", "cb7", "cbt", "cba", "zip", "7z", "rar", "gzip",
-            "tar", "gz", "cab", "msi", "ace", "sit", "dmg", "taz", "sh", "awk", "pl", "java", "py",
-            "rb", "c", "cpp", "h", "hpp"
-          });
+          Stream.concat(
+                  FileKinds.DOCUMENTS.stream(),
+                  Stream.of(
+                      "zip", "7z", "rar", "gzip", "tar", "gz", "cab", "msi", "ace", "sit", "dmg",
+                      "taz", "sh", "awk", "pl", "java", "py", "rb", "c", "cpp", "h", "hpp"))
+              .toArray(String[]::new));
 
   /** Type for applications. */
   private static final MediaType TYPE_APPLICATIONS =
@@ -119,11 +116,7 @@ public class MediaType implements Serializable {
           Constants.FILE_TYPE_AUDIO,
           SCHEMA_AUDIO,
           AUDIO_STRING_RESOURCE_ID,
-          new String[] {
-            "mp3", "mpa", "mp1", "mpga", "mp2", "ra", "rm", "ram", "rmj", "wma", "wav", "m4a",
-            "m4p", "lqt", "ogg", "med", "aif", "aiff", "aifc", "au", "snd", "s3m", "aud", "mid",
-            "midi", "rmi", "mod", "kar", "ac3", "shn", "fla", "flac", "cda", "mka", "aac"
-          });
+          FileKinds.AUDIO.toArray(new String[0]));
 
   /** Type for 'video' */
   private static final MediaType TYPE_VIDEO =
@@ -131,13 +124,7 @@ public class MediaType implements Serializable {
           Constants.FILE_TYPE_VIDEOS,
           SCHEMA_VIDEO,
           VIDEO_STRING_RESOURCE_ID,
-          new String[] {
-            "mpg", "mpeg", "mpe", "mng", "mpv", "m1v", "vob", "mp2", "mpv2", "mp2v", "m2p", "m2v",
-            "mpgv", "vcd", "mp4", "dv", "dvd", "div", "divx", "dvx", "smi", "smil", "rm", "ram",
-            "rv", "rmm", "rmvb", "avi", "asf", "asx", "wmv", "qt", "mov", "fli", "flc", "flx",
-            "flv", "wml", "vrml", "swf", "dcr", "jve", "nsv", "mkv", "ogm", "cdg", "srt", "sub",
-            "idx", "webm", "3gp"
-          });
+          FileKinds.VIDEO.toArray(new String[0]));
 
   /** Type for 'images' */
   private static final MediaType TYPE_PICTURES =
@@ -145,12 +132,7 @@ public class MediaType implements Serializable {
           Constants.FILE_TYPE_PICTURES,
           SCHEMA_IMAGES,
           IMAGES_STRING_RESOURCE_ID,
-          new String[] {
-            "gif", "png", "jpg", "jpeg", "jpe", "jif", "jiff", "jfif", "tif", "tiff", "iff", "lbm",
-            "ilbm", "eps", "mac", "drw", "pct", "img", "bmp", "dib", "rle", "ico", "ani", "icl",
-            "cur", "emf", "wmf", "pcx", "pcd", "tga", "pic", "fig", "psd", "wpg", "dcx", "cpt",
-            "mic", "pbm", "pnm", "ppm", "xbm", "xpm", "xwd", "sgi", "fax", "rgb", "ras"
-          });
+          FileKinds.PICTURES.toArray(new String[0]));
 
   /** Type for 'torrents' */
   public static final MediaType TYPE_TORRENTS =

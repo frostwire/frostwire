@@ -355,8 +355,8 @@ public class SearchResultListAdapterTest {
     List<FileSearchResult> all =
         Arrays.asList(
             file("a", "a.mp3"),
-            file("b", "b.mp3"),
-            file("c", "c.mp4"),
+            file("b", "b.opus"),
+            file("c", "c.m4v"),
             file("d", "d.jpg"),
             file("e", "e.apk"),
             file("f", "f.pdf"),

@@ -1,5 +1,6 @@
 package com.limegroup.gnutella;
 
+import com.frostwire.util.FileKinds;
 import com.limegroup.gnutella.gui.I18n;
 import java.io.Serializable;
 import java.util.*;
@@ -61,18 +62,7 @@ public class MediaType implements Serializable {
 
   /** Type for 'documents' */
   private static final MediaType TYPE_DOCUMENTS =
-      new MediaType(
-          SCHEMA_DOCUMENTS,
-          DOCUMENTS,
-          new String[] {
-            "html", "htm", "xhtml", "mht", "mhtml", "xml", "txt", "ans", "asc", "diz", "eml", "pdf",
-            "ps", "eps", "epsf", "dvi", "rtf", "wri", "doc", "mcw", "wps", "xls", "wk1", "dif",
-            "csv", "ppt", "tsv", "hlp", "chm", "lit", "tex", "texi", "latex", "info", "man", "wp",
-            "wpd", "wp5", "wk3", "wk4", "shw", "sdd", "sdw", "sdp", "sdc", "sxd", "sxw", "sxp",
-            "sxc", "abw", "kwd", "mobi", "azw", "aeh", "lrf", "lrx", "cbr", "cbz", "cb7", "chm",
-            "dnl", "djvu", "epub", "pdb", "fb2", "xeb", "ceb", "prc", "pkg", "opf", "pdg", "pdb",
-            "tr2", "tr3", "cbr", "cbz", "cb7", "cbt", "cba", "docx"
-          });
+      new MediaType(SCHEMA_DOCUMENTS, DOCUMENTS, FileKinds.DOCUMENTS.toArray(new String[0]));
 
   /** Type for linux/osx programs, used for Aggregator. */
   private static final MediaType TYPE_LINUX_OSX_PROGRAMS =
@@ -104,39 +94,15 @@ public class MediaType implements Serializable {
 
   /** Type for 'audio' */
   private static final MediaType TYPE_AUDIO =
-      new MediaType(
-          SCHEMA_AUDIO,
-          AUDIO,
-          new String[] {
-            "mp3", "mpa", "mp1", "mpga", "mp2", "ra", "rm", "ram", "rmj", "wma", "wav", "m4a",
-            "m4p", "lqt", "ogg", "med", "aif", "aiff", "aifc", "au", "snd", "s3m", "aud", "mid",
-            "midi", "rmi", "mod", "kar", "ac3", "shn", "fla", "flac", "cda", "mka", "aac"
-          });
+      new MediaType(SCHEMA_AUDIO, AUDIO, FileKinds.AUDIO.toArray(new String[0]));
 
   /** Type for 'video' */
   private static final MediaType TYPE_VIDEO =
-      new MediaType(
-          SCHEMA_VIDEO,
-          VIDEO,
-          new String[] {
-            "mpg", "mpeg", "mpe", "mng", "mpv", "m1v", "vob", "mp2", "mpv2", "mp2v", "m2p", "m2v",
-            "mpgv", "vcd", "mp4", "dv", "dvd", "div", "divx", "dvx", "smi", "smil", "rm", "ram",
-            "rv", "rmm", "rmvb", "avi", "asf", "asx", "wmv", "qt", "mov", "fli", "flc", "flx",
-            "flv", "wml", "vrml", "swf", "dcr", "jve", "nsv", "mkv", "ogm", "cdg", "srt", "sub",
-            "idx", "webm", "3gp", "m4v"
-          });
+      new MediaType(SCHEMA_VIDEO, VIDEO, FileKinds.VIDEO.toArray(new String[0]));
 
   /** Type for 'images' */
   private static final MediaType TYPE_IMAGES =
-      new MediaType(
-          SCHEMA_IMAGES,
-          IMAGES,
-          new String[] {
-            "gif", "png", "jpg", "jpeg", "jpe", "jif", "jiff", "jfif", "tif", "tiff", "iff", "lbm",
-            "ilbm", "eps", "mac", "drw", "pct", "img", "bmp", "dib", "rle", "ico", "ani", "icl",
-            "cur", "emf", "wmf", "pcx", "pcd", "tga", "pic", "fig", "psd", "wpg", "dcx", "cpt",
-            "mic", "pbm", "pnm", "ppm", "xbm", "xpm", "xwd", "sgi", "fax", "rgb", "ras", "webm"
-          });
+      new MediaType(SCHEMA_IMAGES, IMAGES, FileKinds.PICTURES.toArray(new String[0]));
 
   /** Type for 'torrents' */
   private static final MediaType TYPE_TORRENTS =

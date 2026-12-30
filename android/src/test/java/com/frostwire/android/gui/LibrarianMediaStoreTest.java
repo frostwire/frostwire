@@ -24,6 +24,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.webkit.MimeTypeMap;
 import com.frostwire.android.AndroidPaths;
 import com.frostwire.android.util.SystemUtils;
 import java.io.ByteArrayOutputStream;
@@ -52,6 +53,7 @@ public class LibrarianMediaStoreTest {
 
   private MockedStatic<SystemUtils> system;
   private MockedStatic<AndroidPaths> paths;
+  private MockedStatic<MimeTypeMap> systemTypes;
   private Context context;
   private ContentResolver resolver;
 
@@ -62,6 +64,9 @@ public class LibrarianMediaStoreTest {
     when(context.getContentResolver()).thenReturn(resolver);
     system = mockStatic(SystemUtils.class);
     system.when(SystemUtils::getApplicationContext).thenReturn(context);
+    MimeTypeMap types = mock(MimeTypeMap.class);
+    systemTypes = mockStatic(MimeTypeMap.class);
+    systemTypes.when(MimeTypeMap::getSingleton).thenReturn(types);
     paths = mockStatic(AndroidPaths.class);
     paths
         .when(() -> AndroidPaths.getRelativeFolderPathFromFileInDownloads(any(File.class)))
@@ -79,6 +84,7 @@ public class LibrarianMediaStoreTest {
 
   @After
   public void tearDown() {
+    systemTypes.close();
     paths.close();
     system.close();
   }
@@ -216,6 +222,8 @@ public class LibrarianMediaStoreTest {
 
   @Test
   public void audioAndVideoRowsCarryTheirNameAndMimeTypeWhateverTheMetadataSays() throws Exception {
+    systemKnows("mp3", "audio/mpeg");
+    systemKnows("mp4", "video/mp4");
     File song = File.createTempFile("librarian-song", ".mp3");
     File video = File.createTempFile("librarian-video", ".mp4");
     try {
@@ -235,6 +243,32 @@ public class LibrarianMediaStoreTest {
     } finally {
       song.delete();
       video.delete();
+    }
+  }
+
+  private void systemKnows(String extension, String mimeType) {
+    when(MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)).thenReturn(mimeType);
+  }
+
+  /** Android 10 adds an extension of its own to a name whose type is not the one it knows. */
+  @Test
+  public void theTypeOfARowIsTheOneTheSystemGivesToItsExtension() throws Exception {
+    systemKnows("opus", "audio/x-system");
+    File song = File.createTempFile("librarian-song", ".OPUS");
+    File book = File.createTempFile("librarian-book", ".m4b");
+    try {
+      mediaStoreEmpty();
+      insertReturns(Uri.parse("content://media/external/downloads/16"));
+      for (File file : new File[] {song, book}) {
+        assertTrue(
+            Librarian.mediaStoreSaveToDownloads(
+                file, new File(DESTINATION_DIR, file.getName()), false));
+      }
+      assertEquals("audio/x-system", inserted.get(0).getAsString("mime_type"));
+      assertEquals("application/octet-stream", inserted.get(1).getAsString("mime_type"));
+    } finally {
+      song.delete();
+      book.delete();
     }
   }
 
@@ -305,7 +339,8 @@ public class LibrarianMediaStoreTest {
       String title = inserted.get(0).getAsString("title");
       assertNotNull(title);
       assertTrue(title.startsWith("librarian-unreadable"));
-      assertFalse("the extension is not part of the title", title.endsWith("mp3"));
+      assertFalse("the extension is not part of the title", title.contains("."));
+      assertEquals(song.getName(), inserted.get(0).getAsString("_display_name"));
     } finally {
       song.delete();
     }

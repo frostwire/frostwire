@@ -275,9 +275,21 @@ class LibraryToolsTest {
     write("setup.EXE", 1, 1_000);
     write("run.command", 1, 1_000);
     write("page.SVG", 1, 1_000);
+    write("installer.pkg", 1, 1_000);
+    write("help.chm", 1, 1_000);
+    write("page.html", 1, 1_000);
     write("Player.app/Contents/Info", 1, 1_000);
     List<String> programs =
-        new ArrayList<>(List.of("setup.EXE", "run.command", "page.SVG", "Player.app", "album"));
+        new ArrayList<>(
+            List.of(
+                "setup.EXE",
+                "run.command",
+                "page.SVG",
+                "installer.pkg",
+                "help.chm",
+                "page.html",
+                "Player.app",
+                "album"));
     try {
       Files.createSymbolicLink(dataDir.resolve("fake.mp3"), dataDir.resolve("run.command"));
       programs.add("fake.mp3");
@@ -288,7 +300,7 @@ class LibraryToolsTest {
       String path = dataDir.resolve(program).toString();
       assertError(
           new LibraryOpenTool().execute(path(path)),
-          "Only audio, video, images, documents and torrents can be opened: " + path);
+          "Only common audio, video, images, documents and torrents can be opened: " + path);
     }
   }
 
@@ -435,6 +447,9 @@ class LibraryToolsTest {
     assertEquals("audio", LibraryAdapter.getMediaType("FLAC"));
     assertEquals("video", LibraryAdapter.getMediaType("webm"));
     assertEquals("video", LibraryAdapter.getMediaType("mpg"));
+    assertEquals("audio", LibraryAdapter.getMediaType("m4b"));
+    assertEquals("images", LibraryAdapter.getMediaType("heic"));
+    assertEquals("documents", LibraryAdapter.getMediaType("xlsx"));
     Locale original = Locale.getDefault();
     try {
       Locale.setDefault(Locale.forLanguageTag("tr"));

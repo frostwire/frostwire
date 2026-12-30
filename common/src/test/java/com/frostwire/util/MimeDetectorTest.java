@@ -34,6 +34,19 @@ final class MimeDetectorTest {
   }
 
   @Test
+  void newerSoundsPicturesAndDocumentsAreKnown() {
+    assertEquals("audio/ogg", MimeDetector.getMimeType("opus"));
+    assertEquals("audio/mp4", MimeDetector.getMimeType("m4b"));
+    assertEquals("audio/amr", MimeDetector.getMimeType("amr"));
+    assertEquals("image/webp", MimeDetector.getMimeType("webp"));
+    assertEquals("image/heic", MimeDetector.getMimeType("heic"));
+    assertEquals("image/avif", MimeDetector.getMimeType("avif"));
+    assertEquals(
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        MimeDetector.getMimeType("pptx"));
+  }
+
+  @Test
   void unknownExtensionsFallBackToOctetStream() {
     assertEquals(MimeDetector.UNKNOWN, MimeDetector.getMimeType("definitely-not-an-extension"));
     assertEquals(MimeDetector.UNKNOWN, MimeDetector.getMimeType(""));
