@@ -27,6 +27,7 @@ import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -1627,6 +1628,40 @@ class JdkWarmUpTest {
     assertEquals(List.of("no.such.DelegateUI", fixture), requested.subList(0, 2));
     // Static initializers may touch Swing state, so they must keep running on the EDT.
     assertFalse(FIXTURE_INITIALIZED.get());
+  }
+
+  /**
+   * The JVM checks a class's code on its first use, and that check loads classes the code names.
+   * The first disabled button of the Nimbus look read FlatLaf's gray filter from the jar on the EDT
+   * for five seconds, after the warm-up had finished (Icebase #def3d758ee0a, #298b89905d0f).
+   */
+  @Test
+  void preloadingAClassAlsoLoadsWhatTheCheckOfItsCodeNeeds() {
+    String preloaded = "com.frostwire.gui.theme.DisabledIcons";
+    Set<String> requested = new HashSet<>();
+    ClassLoader ownCopy =
+        new ClassLoader(JdkWarmUpTest.class.getClassLoader()) {
+          @Override
+          protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            requested.add(name);
+            return name.equals(preloaded) ? findClass(name) : super.loadClass(name, resolve);
+          }
+
+          @Override
+          protected Class<?> findClass(String name) throws ClassNotFoundException {
+            String file = name.replace('.', '/') + ".class";
+            try (InputStream in = getParent().getResourceAsStream(file)) {
+              byte[] code = in.readAllBytes();
+              return defineClass(name, code, 0, code.length);
+            } catch (IOException e) {
+              throw new ClassNotFoundException(name, e);
+            }
+          }
+        };
+
+    JdkWarmUp.loadWithoutInitializing(List.of(preloaded), ownCopy);
+
+    assertTrue(requested.contains("com.formdev.flatlaf.util.GrayFilter"), requested.toString());
   }
 
   @Test

@@ -2062,13 +2062,17 @@ public final class JdkWarmUp {
   }
 
   /**
-   * Loads each class (and so its superclasses and interfaces) without running static initializers,
-   * which stay on the thread that first uses the class. Missing classes are skipped.
+   * Loads and links each class (and so its superclasses and interfaces) without running static
+   * initializers, which stay on the thread that first uses the class. Missing classes are skipped.
+   *
+   * <p>Linking checks the class's code, which can load classes that no listed package has. Left to
+   * the first use, both happened on the EDT (Icebase #def3d758ee0a).
    */
   static void loadWithoutInitializing(Collection<String> classNames, ClassLoader loader) {
     for (String className : classNames) {
       try {
-        Class.forName(className, false, loader);
+        // Listing the constructors is what links a class without initializing it.
+        Class.forName(className, false, loader).getDeclaredConstructors();
       } catch (ClassNotFoundException | LinkageError e) {
         // Not on this look and feel or platform; the EDT loads (or fails) it as it would have.
       }
