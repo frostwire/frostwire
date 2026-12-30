@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import ssl
 import subprocess
 import tarfile
 import tempfile
@@ -480,7 +481,15 @@ def verify_install(version):
         require(build["release_build"], "The installed crate would not report its crashes")
 
 
+def trust_system_certificates():
+    """A python.org Python has no certificate authorities of its own: give it those of macOS."""
+    system = Path("/etc/ssl/cert.pem")
+    if system.exists() and not ssl.create_default_context().get_ca_certs():
+        os.environ.setdefault("SSL_CERT_FILE", str(system))
+
+
 def main():
+    trust_system_certificates()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=["release", "preview", "draft", "publish", "sync"])
     parser.add_argument("--version")

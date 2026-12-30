@@ -33,6 +33,15 @@ class ReleaseTest(unittest.TestCase):
                          "<ul><li>use <code>fw</code></li><li>a &lt; b</li></ul>")
         self.assertEqual(release.blog_block("- one\nnot a list"), "<p>- one\nnot a list</p>")
 
+    def test_python_without_certificates_gets_those_of_the_system(self):
+        with patch.object(release.ssl, "create_default_context") as context, \
+                patch.object(release.Path, "exists", return_value=True):
+            for own, expected in (([], "/etc/ssl/cert.pem"), ([{}], None)):
+                context.return_value.get_ca_certs.return_value = own
+                with patch.dict(release.os.environ, clear=True):
+                    release.trust_system_certificates()
+                    self.assertEqual(release.os.environ.get("SSL_CERT_FILE"), expected)
+
     def test_only_successful_tag_build_of_exact_commit(self):
         run = dict(path=".github/workflows/cli-release.yml", head_branch="fw-v1.2.0",
                    head_sha="abc", event="push", conclusion="success")
