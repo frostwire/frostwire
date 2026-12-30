@@ -28,6 +28,7 @@ import com.frostwire.gui.filters.TableLineFilter;
 import com.frostwire.search.engines.SearchEngine;
 import java.lang.reflect.Field;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import javax.swing.JCheckBox;
 import org.junit.jupiter.api.BeforeAll;
@@ -144,21 +145,50 @@ class SearchResultFiltersTest {
   }
 
   @Test
-  void keywordsMustAllBePresentInNameExtensionOrSource() throws Exception {
+  void keywordsMustAllBePresentInNameExtensionOrSource() {
     GeneralResultFilter f = general();
     SearchResultDataLine l = line("Free Song.mp3", "mp3", 100, 10);
-    set(f, "_keywords", "free");
+    f.setKeywords("free");
     assertTrue(f.allow(l));
-    set(f, "_keywords", "FREE song");
+    f.setKeywords("FREE song");
     assertTrue(f.allow(l));
-    set(f, "_keywords", "free video");
+    f.setKeywords("free video");
     assertFalse(f.allow(l));
-    set(f, "_keywords", "archive");
+    f.setKeywords("archive");
     assertTrue(f.allow(l), "the source name counts");
-    set(f, "_keywords", "   ");
+    f.setKeywords("   ");
     assertTrue(f.allow(l));
-    set(f, "_keywords", null);
+    f.setKeywords(null);
     assertTrue(f.allow(l));
+  }
+
+  /** The word after the space isn't typed yet. */
+  @Test
+  void aSpaceAfterAWordHidesNothing() {
+    GeneralResultFilter f = general();
+    f.setKeywords("ubuntu ");
+    assertTrue(f.allow(line("ubuntu-26.04.iso", "iso", 100, 10)));
+  }
+
+  @Test
+  void accentsDoNotMatter() {
+    GeneralResultFilter f = general();
+    f.setKeywords("cancion");
+    assertTrue(f.allow(line("Canción.mp3", "mp3", 100, 10)));
+  }
+
+  /** In Turkish, the lower case of I is a letter of its own: ı. */
+  @Test
+  void capitalsDoNotMatterOnATurkishComputer() {
+    Locale before = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    try {
+      GeneralResultFilter f = general();
+      f.setKeywords("titanic");
+      assertTrue(f.allow(line("TITANIC.mkv", "mkv", 100, 10)));
+    } finally {
+      Locale.setDefault(before);
+    }
   }
 
   @Test

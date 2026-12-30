@@ -25,6 +25,7 @@ import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
+import com.frostwire.util.SearchText;
 import com.limegroup.gnutella.gui.*;
 import com.limegroup.gnutella.gui.PlainText;
 import com.limegroup.gnutella.gui.search.NamedMediaType;
@@ -36,6 +37,7 @@ import java.awt.event.*;
 import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableRowSorter;
@@ -59,7 +61,6 @@ class PartialFilesDialog extends JDialog {
           DesktopParallelExecutor::execute,
           () -> SwingUtilities.invokeLater(this::repaintTable));
   private LabeledTextField filter;
-  private RowFilter<Object, Object> textBasedFilter;
   private JPanel panel;
   private JTable table;
   private JButton buttonOK;
@@ -511,7 +512,6 @@ class PartialFilesDialog extends JDialog {
     GridBagConstraints c;
     filter = new LabeledTextField("Filter files", 30);
     filter.setMinimumSize(filter.getPreferredSize()); // fix odd behavior
-    textBasedFilter = new RowFilterExtension(filter);
     filter.addKeyListener(
         new KeyAdapter() {
           @Override
@@ -522,7 +522,7 @@ class PartialFilesDialog extends JDialog {
             }
             checkBoxToggleAll.setSelected(false);
             TableRowSorter<TorrentTableModel> sorter = new TableRowSorter<>(model);
-            sorter.setRowFilter(textBasedFilter);
+            sorter.setRowFilter(filesNamed(filter::getText));
             table.setRowSorter(sorter);
           }
         });
@@ -671,27 +671,18 @@ class PartialFilesDialog extends JDialog {
     return filesSelection;
   }
 
-  static final class RowFilterExtension extends RowFilter<Object, Object> {
-    private final LabeledTextField labelFilter;
-    private final int columnIndex;
-
-    RowFilterExtension(LabeledTextField labelFilter) {
-      this.labelFilter = labelFilter;
-      this.columnIndex = 2;
-    }
-
-    @Override
-    public boolean include(RowFilter.Entry<?, ?> entry) {
-      Object value = entry.getValue(columnIndex);
-      String fileName = value instanceof String ? (String) value : "";
-      String[] tokens = labelFilter.getText().split(" ");
-      for (String t : tokens) {
-        if (!fileName.toLowerCase().contains(t.toLowerCase())) {
-          return false;
-        }
+  /**
+   * Accepts the files with every word of {@code query} in their name. It is asked again for each
+   * file: the table also refreshes after the text was changed without a key, as by a paste.
+   */
+  static RowFilter<Object, Object> filesNamed(Supplier<String> query) {
+    return new RowFilter<>() {
+      @Override
+      public boolean include(Entry<?, ?> entry) {
+        String name = entry.getValue(2) instanceof String text ? text : "";
+        return SearchText.everyWord(query.get()).test(name);
       }
-      return true;
-    }
+    };
   }
 
   private void repaintTable() {

@@ -46,6 +46,7 @@ import com.frostwire.util.Hex;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.PlaybackUtil;
+import com.frostwire.util.SearchText;
 import com.frostwire.util.http.HttpClient;
 import com.frostwire.util.http.PersistentSave;
 import com.limegroup.gnutella.gui.GUIMediator;
@@ -81,6 +82,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.*;
 import org.apache.commons.io.FilenameUtils;
@@ -1652,9 +1654,9 @@ public final class BTDownloadMediator
    *
    * @author gubatron
    */
-  private static class TransfersFilter implements TableLineFilter<BTDownloadDataLine> {
+  static class TransfersFilter implements TableLineFilter<BTDownloadDataLine> {
     private TransfersTab.FilterMode mode = TransfersTab.FilterMode.ALL;
-    private String searchKeywords;
+    private Predicate<String> keywords = SearchText.everyWord("");
 
     @Override
     public boolean allow(BTDownloadDataLine line) {
@@ -1671,37 +1673,18 @@ public final class BTDownloadMediator
       } else if (mode == TransfersTab.FilterMode.ALL) {
         result = true;
       }
-      return result && matchKeywords(line, searchKeywords);
-    }
-
-    private boolean matchKeywords(BTDownloadDataLine line, String searchKeywords) {
-      // "Steve Jobs" iTune's like search.
-      if (searchKeywords == null
-          || searchKeywords.isEmpty()
-          || searchKeywords.trim().equals(TransfersTab.FILTER_TEXT_HINT)) {
-        return true;
-      }
-      String hayStack = line.getDisplayName().toLowerCase();
-      final String[] tokens = searchKeywords.split("\\s");
-      if (tokens.length == 1) {
-        return hayStack.contains(tokens[0].toLowerCase());
-      } else {
-        for (String needle : tokens) {
-          if (!hayStack.contains(needle.toLowerCase())) {
-            return false;
-          }
-        }
-      }
-      return true;
+      return result && keywords.test(line.getDisplayName());
     }
 
     void update(TransfersTab.FilterMode mode, String searchKeywords) {
       this.mode = mode;
-      this.searchKeywords = searchKeywords;
+      update(searchKeywords);
     }
 
     void update(String searchKeywords) {
-      this.searchKeywords = searchKeywords;
+      boolean hint =
+          searchKeywords != null && searchKeywords.trim().equals(TransfersTab.FILTER_TEXT_HINT);
+      keywords = SearchText.everyWord(hint ? "" : searchKeywords);
     }
   }
 }

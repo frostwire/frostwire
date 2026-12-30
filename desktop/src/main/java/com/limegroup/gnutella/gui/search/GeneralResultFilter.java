@@ -19,7 +19,9 @@
 package com.limegroup.gnutella.gui.search;
 
 import com.frostwire.gui.filters.TableLineFilter;
+import com.frostwire.util.SearchText;
 import com.limegroup.gnutella.gui.GUIUtils;
+import java.util.function.Predicate;
 
 /**
  * Table filter of the results tab driven by the seeds slider, the size slider and the keywords box.
@@ -42,7 +44,7 @@ public final class GeneralResultFilter implements TableLineFilter<SearchResultDa
   private int _maxSeeds;
   private int _minSize;
   private int _maxSize;
-  private String _keywords;
+  private Predicate<String> _keywords = SearchText.everyWord("");
 
   GeneralResultFilter(
       SearchResultMediator rp,
@@ -63,9 +65,10 @@ public final class GeneralResultFilter implements TableLineFilter<SearchResultDa
 
   /**
    * Returns whether the row passes all three conditions: its seeds are inside the seeds slider
-   * range, its size is inside the size slider range, and every space separated keyword occurs
-   * (case-insensitively) in its display name, extension or source name. As a side effect it widens
-   * the seen minimum and maximum seeds and size and refreshes the slider labels when they change.
+   * range, its size is inside the size slider range, and every word of the keywords box occurs
+   * ({@link SearchText#everyWord}) in its display name, extension or source name. As a side effect
+   * it widens the seen minimum and maximum seeds and size and refreshes the slider labels when they
+   * change.
    */
   public boolean allow(SearchResultDataLine node) {
     boolean seedsNeedUpdate = false;
@@ -130,7 +133,7 @@ public final class GeneralResultFilter implements TableLineFilter<SearchResultDa
     }
     String sourceName = getSourceName(node);
     boolean hasKeywords =
-        hasKeywords(node.getDisplayName() + " " + node.getExtension() + " " + sourceName);
+        _keywords.test(node.getDisplayName() + " " + node.getExtension() + " " + sourceName);
     return inSeedRange && inSizeRange && hasKeywords;
   }
 
@@ -141,27 +144,6 @@ public final class GeneralResultFilter implements TableLineFilter<SearchResultDa
       sourceName = sourceHolder.getSourceName();
     }
     return sourceName;
-  }
-
-  private boolean hasKeywords(String filename) {
-    String keywordText = _keywords;
-    if (keywordText == null || keywordText.trim().length() == 0) {
-      return true;
-    }
-    // if it's just one keyword.
-    String[] keywords = keywordText.split(" ");
-    if (keywords.length == 1) {
-      return filename.toLowerCase().contains(keywordText.toLowerCase());
-    } else {
-      String fname = filename.toLowerCase();
-      // all keywords must be in the file name.
-      for (String k : keywords) {
-        if (!fname.contains(k.toLowerCase())) {
-          return false;
-        }
-      }
-    }
-    return true;
   }
 
   void setRangeSeeds(int min, int max) {
@@ -177,7 +159,11 @@ public final class GeneralResultFilter implements TableLineFilter<SearchResultDa
   }
 
   void updateKeywordFiltering(String text) {
-    _keywords = text;
+    setKeywords(text);
     _rp.filterChanged(this, 1);
+  }
+
+  void setKeywords(String text) {
+    _keywords = SearchText.everyWord(text);
   }
 }

@@ -41,8 +41,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.List;
+import java.util.function.Predicate;
 import javax.swing.*;
-import org.limewire.util.StringUtils;
 
 /**
  * The search bar above the Library's table: an instant search field and a status label with the
@@ -210,10 +210,10 @@ public class LibrarySearch extends JPanel {
   }
 
   private static final class SearchFileFilter implements FileFilter {
-    private final String[] _tokens;
+    private final Predicate<String> hasEveryWord;
 
     SearchFileFilter(String query) {
-      _tokens = StringUtils.removeDoubleSpaces(normalize(query)).split(" ");
+      hasEveryWord = SearchText.everyWord(query);
     }
 
     public boolean accept(File pathname) {
@@ -227,17 +227,7 @@ public class LibrarySearch extends JPanel {
       if (pathname.isDirectory() && includeAllDirectories) {
         return true;
       }
-      String name = normalize(pathname.getAbsolutePath());
-      for (String token : _tokens) {
-        if (!name.contains(token)) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    private String normalize(String token) {
-      return SearchText.normalize(token);
+      return hasEveryWord.test(pathname.getAbsolutePath());
     }
   }
 
