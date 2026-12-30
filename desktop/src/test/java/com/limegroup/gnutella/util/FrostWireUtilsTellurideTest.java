@@ -19,7 +19,9 @@
 package com.limegroup.gnutella.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.util.OSUtils;
 import java.io.File;
@@ -32,6 +34,14 @@ class FrostWireUtilsTellurideTest {
     assertEquals(
         OSUtils.isWindows() ? "telluride.exe" : "telluride",
         FrostWireUtils.getTellurideExecutableName());
+  }
+
+  @Test
+  void anInstalledProgramIsLookedUpBesideTheJarAndNotInTheCurrentFolder() {
+    File program = FrostWireUtils.besideTheJar("telluride");
+    assertTrue(program.isAbsolute());
+    assertEquals(new File(FrostWireUtils.getFrostWireJarPath()), program.getParentFile());
+    assertNotEquals(new File("telluride").getAbsoluteFile(), program);
   }
 
   @Test

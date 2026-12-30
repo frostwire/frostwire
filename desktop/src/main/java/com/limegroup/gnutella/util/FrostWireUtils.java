@@ -179,6 +179,14 @@ public final class FrostWireUtils {
   }
 
   /**
+   * A program that is installed in the folder of frostwire.jar. The current folder is no place to
+   * look: it is wherever FrostWire was started from, such as the folder of a torrent file.
+   */
+  static File besideTheJar(String executableName) {
+    return new File(getFrostWireJarPath(), executableName).getAbsoluteFile();
+  }
+
+  /**
    * Determines the path of the telluride launcher relative to FrostWire and returns the
    * corresponding File object. It should determine it regardless of running from source or from a
    * binary distribution.
@@ -190,8 +198,7 @@ public final class FrostWireUtils {
             .contains("frostwire" + File.separatorChar + "desktop");
     if (isRelease) {
       if (OSUtils.isWindows()) {
-        // Should be on the same folder as frostwire.exe
-        return new File(executableName);
+        return besideTheJar(executableName);
       } else if (OSUtils.isAnyMac()) {
         // java.home is /Path/To/FrostWire.app/Contents/PlugIns/jre/Contents/Home
         File f = new File(System.getProperty("java.home")).getAbsoluteFile();
@@ -206,7 +213,7 @@ public final class FrostWireUtils {
           return candidate1;
         }
         // maybe running from extracted .tar.gz installer
-        File candidate2 = new File(executableName);
+        File candidate2 = besideTheJar(executableName);
         if (candidate2.exists()) {
           return candidate2;
         }
