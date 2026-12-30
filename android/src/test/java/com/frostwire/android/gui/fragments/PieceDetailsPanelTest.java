@@ -183,13 +183,13 @@ public class PieceDetailsPanelTest {
         String.join(
             "\n",
             "State: Downloading, 3 of 16 blocks (2 requested)",
-            "Size: 256.00 KB (262,144 bytes)",
+            "Size: 256 KB (262,144 bytes)",
             "Byte range: 323,485,696 - 323,747,839",
             "Peers with it: 5",
             "SHA-1: 0123456789abcdef0123456789abcdef01234567",
             "Files:",
-            "a.mp4 (1.50 KB)",
-            "b.srt (2.00 KB)",
+            "a.mp4 (1.5 KB)",
+            "b.srt (2.0 KB)",
             "and 2 more"),
         text);
     TextView shown = root.findViewById(R.id.view_transfer_detail_piece_panel_details);
@@ -214,7 +214,7 @@ public class PieceDetailsPanelTest {
     String text =
         PieceDetailsPanel.describe(resources, details(1, PieceDetails.State.MISSING, Priority.FOUR))
             .toString();
-    assertTrue(text, text.contains("File:\nmovie.mkv (16.00 KB)"));
+    assertTrue(text, text.contains("File:\nmovie.mkv (16.0 KB)"));
     assertFalse(text, text.contains("SHA-1"));
     assertFalse(text, text.contains("Peers with it"));
   }

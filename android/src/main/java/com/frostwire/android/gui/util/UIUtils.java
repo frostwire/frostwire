@@ -60,6 +60,7 @@ import com.frostwire.android.gui.services.Engine;
 import com.frostwire.android.gui.views.ClearableEditTextView;
 import com.frostwire.android.gui.views.EditTextDialog;
 import com.frostwire.android.util.SystemUtils;
+import com.frostwire.transfers.speed.SpeedUnits;
 import com.frostwire.util.Logger;
 import com.frostwire.util.MimeDetector;
 import com.frostwire.util.Ref;
@@ -96,8 +97,6 @@ public final class UIUtils {
 
   /** Localizable Number Format constant for the current default locale. */
   private static final NumberFormat NUMBER_FORMAT0; // localized "#,##0"
-
-  private static final String[] BYTE_UNITS = new String[] {"b", "KB", "Mb", "Gb", "Tb"};
 
   private static final String GENERAL_UNIT_KBPSEC = "KB/s";
 
@@ -324,19 +323,13 @@ public final class UIUtils {
   }
 
   /**
-   * Formats a byte count with two decimals and a unit that is chosen by dividing by 1024 while the
-   * value is above 1024. The unit labels are {@code b}, {@code KB}, {@code Mb}, {@code Gb} and
-   * {@code Tb}, and the decimal separator is always a dot.
+   * Formats a byte count with a unit from B to TB, such as {@code 1.5 GB}. Any number will do: a
+   * negative one is shown as 0, and one that no file has in TB.
    *
    * @param size the size in bytes
    */
   public static String getBytesInHuman(double size) {
-    int i;
-    float sizeFloat = (float) size;
-    for (i = 0; sizeFloat > 1024; i++) {
-      sizeFloat /= 1024f;
-    }
-    return String.format(Locale.US, "%.2f %s", sizeFloat, BYTE_UNITS[i]);
+    return SpeedUnits.english().formatBytes(size);
   }
 
   /** Converts an rate into a human readable and localized KB/s speed. */

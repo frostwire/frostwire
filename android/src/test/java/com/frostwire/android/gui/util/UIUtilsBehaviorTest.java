@@ -96,14 +96,22 @@ public class UIUtilsBehaviorTest {
 
   @Test
   public void bytesAndSpeedsAreFormattedForHumans() {
-    assertEquals("0.00 b", UIUtils.getBytesInHuman(0));
-    assertEquals("1.00 b", UIUtils.getBytesInHuman(1));
-    assertEquals("2.00 KB", UIUtils.getBytesInHuman(2048));
-    assertEquals("3.00 Mb", UIUtils.getBytesInHuman(3 * 1024 * 1024));
-    assertEquals("1.50 Gb", UIUtils.getBytesInHuman(1.5 * 1024 * 1024 * 1024));
-    assertEquals("2.00 Tb", UIUtils.getBytesInHuman(2.0 * 1024 * 1024 * 1024 * 1024));
+    assertEquals("0 B", UIUtils.getBytesInHuman(0));
+    assertEquals("1 B", UIUtils.getBytesInHuman(1));
+    assertEquals("2.0 KB", UIUtils.getBytesInHuman(2048));
+    assertEquals("3.0 MB", UIUtils.getBytesInHuman(3 * 1024 * 1024));
+    assertEquals("1.5 GB", UIUtils.getBytesInHuman(1.5 * 1024 * 1024 * 1024));
+    assertEquals("2.0 TB", UIUtils.getBytesInHuman(2.0 * 1024 * 1024 * 1024 * 1024));
     assertTrue(UIUtils.rate2speed(1234.4).endsWith(" KB/s"));
     assertTrue(UIUtils.rate2speed(1234.4).startsWith("1"));
+  }
+
+  /** Another peer can send any number as the size of a file. */
+  @Test
+  public void sizesThatNoFileHasAreFormattedToo() {
+    assertEquals("2,048 TB", UIUtils.getBytesInHuman(2 * Math.pow(1024, 5)));
+    assertEquals("8,388,608 TB", UIUtils.getBytesInHuman(Long.MAX_VALUE));
+    assertEquals("0 B", UIUtils.getBytesInHuman(-1));
   }
 
   @Test

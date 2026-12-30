@@ -195,6 +195,25 @@ public class SearchResultListAdapterTest {
   }
 
   @Test
+  public void aReusedRowOfAResultWithAFalseHugeSizeKeepsNothingOfTheEarlierOne() {
+    ui.when(() -> UIUtils.getBytesInHuman(org.mockito.ArgumentMatchers.anyDouble()))
+        .thenCallRealMethod();
+    FileSearchResult earlier = file("earlier", "earlier.mp3");
+    when(earlier.getSize()).thenReturn(2048L);
+    FileSearchResult huge = file("huge", "huge.avi");
+    when(huge.getSize()).thenReturn(Long.MAX_VALUE);
+    when(huge.getSource()).thenReturn("another");
+    View row = row();
+    adapter.populateView(row, earlier);
+
+    adapter.populateView(row, huge);
+
+    assertEquals("8,388,608 TB", text(row, R.id.view_bittorrent_search_result_list_item_file_size));
+    assertEquals("avi", text(row, R.id.view_bittorrent_search_result_list_item_text_extra));
+    assertEquals("another", text(row, R.id.view_bittorrent_search_result_list_item_text_source));
+  }
+
+  @Test
   public void fileRowShowsNameSizeExtensionSourceAndLicense() {
     CompositeFileSearchResult r =
         CompositeFileSearchResult.builder()

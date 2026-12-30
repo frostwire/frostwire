@@ -161,6 +161,21 @@ public class PeerCatalogScreenTest {
   }
 
   @Test
+  public void aFalseHugeSizeFromThePeerDoesNotCrashTheList() {
+    ui.when(() -> UIUtils.getBytesInHuman(org.mockito.ArgumentMatchers.anyDouble()))
+        .thenCallRealMethod();
+    PeerCatalogActivity activity = open(pub);
+    ListView list =
+        listWith(activity, List.of(new RemoteTorrentEntry(HASH, "false", Long.MAX_VALUE, 1)));
+
+    View row = list.getAdapter().getView(0, null, list);
+
+    String details =
+        ((TextView) row.findViewById(R.id.peer_catalog_item_details)).getText().toString();
+    assertEquals("8,388,608 TB · 1 " + activity.getString(R.string.files), details);
+  }
+
+  @Test
   public void anEmptyCatalogOrNoRelayStackShowsTheEmptyState() {
     stacks.when(AndroidRelayStack::live).thenReturn(null);
     PeerCatalogActivity activity = open(pub);
