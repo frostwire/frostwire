@@ -59,6 +59,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:A broken or hostile website can no longer fill the memory of FrostWire with an endless or highly compressed reply to a search
    - fix:Options shows the DHT state and transfer limits you just chose, also when you change them while FrostWire is still starting. They could show the old values until the next restart
    - fix:The first-run setup and the window for choosing a torrent's files load more of their letters in the background, so slow font files are less likely to freeze them (#1733)
+   - fix:Showing a transfer's status after a long pause is less likely to freeze the window. FrostWire keeps the badge's bold letters loaded (#1733)
    - fix:Switching tabs on macOS is less likely to pause while measuring text. FrostWire prepares fallback fonts for regular and bold labels in the background (#1758)
    - fix:The Proxy page in Options now says that the proxy is used for torrents only: searches, video links and other downloads from the web connect without it (#1759)
    - fix:A speed limit that an AI agent sets for a torrent is now in KB/s, as FrostWire tells the agent. It was taken as bytes per second, about a thousand times too slow, which could all but stop the transfer. If an agent set one for you, check it in the transfer's details and set it again
