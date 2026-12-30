@@ -149,7 +149,7 @@ public class HandpickedTorrentDownloadDialogRealTorrentTest {
     TorrentHandle handle = torrent.local.engine.find(torrent.album);
     assertNotNull(handle);
     Priority[] priorities = handle.filePriorities();
-    assertEquals(Priority.NORMAL, priorities[torrent.fileIndex("one.mp3")]);
+    assertEquals(Priority.FOUR, priorities[torrent.fileIndex("one.mp3")]);
     assertEquals(Priority.IGNORE, priorities[torrent.fileIndex("two.txt")]);
     // the transfer list is refreshed with the new transfer
     ArgumentCaptor<TorrentHandle> refreshed = ArgumentCaptor.forClass(TorrentHandle.class);

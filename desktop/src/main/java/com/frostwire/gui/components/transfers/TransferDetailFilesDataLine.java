@@ -19,6 +19,7 @@
 
 package com.frostwire.gui.components.transfers;
 
+import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.transfers.TransferItem;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.tables.AbstractDataLine;
@@ -107,42 +108,12 @@ public final class TransferDetailFilesDataLine
       case TYPE:
         return holder.fileType;
       case PRIORITY:
-        return priorityToString(holder.priority);
+        return PiecePriorityMenu.describe(Priority.fromSwig(holder.priority));
       case ACTIONS:
         // See TransferDetailFilesActionsRenderer for action's code
         return holder;
     }
     return null;
-  }
-
-  /**
-   * Returns the translated name of a libtorrent file priority.
-   *
-   * @param priority 0 Don't Download, 1 Normal, 2 Low, 3 Low+, 4 Below Normal, 5 Above Normal, 6
-   *     High, 7 Maximum
-   * @return the label, or "Unknown" for any other value
-   */
-  public static String priorityToString(int priority) {
-    switch (priority) {
-      case 0:
-        return I18n.tr("Don't Download");
-      case 1:
-        return I18n.tr("Normal");
-      case 2:
-        return I18n.tr("Low");
-      case 3:
-        return I18n.tr("Low+");
-      case 4:
-        return I18n.tr("Below Normal");
-      case 5:
-        return I18n.tr("Above Normal");
-      case 6:
-        return I18n.tr("High");
-      case 7:
-        return I18n.tr("Maximum");
-      default:
-        return I18n.tr("Unknown");
-    }
   }
 
   /** Returns the file this row shows, or null when the row has no holder yet. */

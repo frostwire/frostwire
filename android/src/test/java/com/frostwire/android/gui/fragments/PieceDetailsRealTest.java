@@ -95,7 +95,7 @@ public class PieceDetailsRealTest {
     assertEquals(1, details.files.size());
     assertEquals("one.mp3", details.files.get(0).name);
     assertEquals(0, details.moreFiles);
-    assertEquals(Priority.NORMAL, details.priority);
+    assertEquals(Priority.FOUR, details.priority);
   }
 
   @Test

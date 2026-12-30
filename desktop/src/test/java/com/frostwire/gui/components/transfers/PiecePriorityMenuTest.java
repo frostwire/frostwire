@@ -104,4 +104,36 @@ class PiecePriorityMenuTest {
     assertFalse(title.isEnabled());
     return items;
   }
+
+  /**
+   * The Files tab called level 1, which libtorrent downloads last, Normal, and its default Below
+   * Normal.
+   */
+  @Test
+  void aFileCanGetEveryLevelAndNoNameSaysMoreThanItsLevel() throws Exception {
+    List<Priority> chosen = new ArrayList<>();
+    List<String> names = new ArrayList<>();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          for (JMenuItem item : PiecePriorityMenu.fileItems(4, chosen::add)) {
+            names.add(item.getText());
+            assertEquals(!"Normal".equals(item.getText()), item.isEnabled(), item.getText());
+            item.doClick(0);
+          }
+        });
+    assertEquals(
+        List.of(
+            "Don't Download",
+            "Low",
+            "Low (2)",
+            "Low (3)",
+            "Normal",
+            "High (5)",
+            "High (6)",
+            "High"),
+        names);
+    List<Priority> others = new ArrayList<>(List.of(Priority.values()));
+    others.remove(PiecePriorities.DEFAULT);
+    assertEquals(others, chosen);
+  }
 }

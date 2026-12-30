@@ -24,13 +24,15 @@ import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.gui.theme.SkinRadioButtonMenuItem;
 import com.frostwire.jlibtorrent.Priority;
 import com.limegroup.gnutella.gui.I18n;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 
 /**
- * The Pieces tab's priority menu and names of the priorities (frostwire/frostwire#1485), the logic
- * shared with Android is in {@link PiecePriorities}.
+ * The priority menus of the Pieces and Files tabs and the names of the priorities
+ * (frostwire/frostwire#1485), the logic shared with Android is in {@link PiecePriorities}.
  */
 final class PiecePriorityMenu {
   private PiecePriorityMenu() {}
@@ -57,6 +59,21 @@ final class PiecePriorityMenu {
       menu.add(item);
     }
     return menu;
+  }
+
+  /**
+   * One menu item per libtorrent level, from never to first, for the file at {@code level}, whose
+   * own item is disabled.
+   */
+  static List<JMenuItem> fileItems(int level, Consumer<Priority> onChoice) {
+    List<JMenuItem> items = new ArrayList<>();
+    for (Priority priority : Priority.values()) {
+      JMenuItem item = new SkinMenuItem(describe(priority));
+      item.setEnabled(priority.swig() != level);
+      item.addActionListener(e -> onChoice.accept(priority));
+      items.add(item);
+    }
+    return items;
   }
 
   /** Menu label of a priority, priorities between the offered ones go to the nearest level. */

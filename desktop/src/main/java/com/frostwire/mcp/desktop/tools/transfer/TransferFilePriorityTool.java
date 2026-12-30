@@ -8,6 +8,7 @@
 package com.frostwire.mcp.desktop.tools.transfer;
 
 import com.frostwire.bittorrent.BTDownload;
+import com.frostwire.bittorrent.PiecePriorities;
 import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.mcp.MCPTool;
@@ -53,7 +54,9 @@ public class TransferFilePriorityTool implements MCPTool {
     properties.add("fileIndices", fileIndices);
     JsonObject priority = new JsonObject();
     priority.addProperty("type", "string");
-    priority.addProperty("description", "Priority level: download, skip, normal, or high");
+    priority.addProperty(
+        "description",
+        "Priority level: skip, normal (the default of every file; download means the same), or high (before the normal ones)");
     properties.add("priority", priority);
     schema.add("properties", properties);
     JsonArray required = new JsonArray();
@@ -137,7 +140,7 @@ public class TransferFilePriorityTool implements MCPTool {
     switch (priority.toLowerCase(Locale.ROOT)) {
       case "download":
       case "normal":
-        return Priority.NORMAL;
+        return PiecePriorities.DEFAULT;
       case "skip":
         return Priority.IGNORE;
       case "high":

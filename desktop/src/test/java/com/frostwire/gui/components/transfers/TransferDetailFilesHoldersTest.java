@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.bittorrent.BTDownloadItem;
 import com.frostwire.mcp.desktop.adapters.TestTransfers;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,5 +41,23 @@ class TransferDetailFilesHoldersTest {
     assertTrue(rows.get(2).skipped);
     assertInstanceOf(
         BTDownloadItem.class, rows.get(1).transferItem, "the menu changes this file's priority");
+  }
+
+  @Test
+  void aFileNobodyTouchedReadsNormalAndTheLowestLevelLow() throws Exception {
+    TestTransfers.Download torrent =
+        TestTransfers.download(
+            TestTransfers.torrent(dir, "album", 1_000, 2_000, 3_000, 4_000), dir);
+    torrent.handle().priorities = new int[] {4, 1, 7, 0};
+
+    List<Object> names = new ArrayList<>();
+    for (TransferDetailFiles.TransferItemHolder row :
+        TransferDetailFiles.holders(torrent.download().getItems())) {
+      TransferDetailFilesDataLine line = new TransferDetailFilesDataLine();
+      line.initialize(row);
+      names.add(line.getValueAt(6));
+    }
+
+    assertEquals(List.of("Normal", "Low", "High", "Don't Download"), names);
   }
 }

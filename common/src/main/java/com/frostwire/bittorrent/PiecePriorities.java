@@ -34,11 +34,18 @@ public final class PiecePriorities {
   private static final Logger LOG = Logger.getLogger(PiecePriorities.class);
 
   /**
+   * The level of a piece or file that nobody gave another one, and of a file the user chose to
+   * download. jlibtorrent's {@code NORMAL} is not it: that is level 1, which libtorrent downloads
+   * last.
+   */
+  public static final Priority DEFAULT = Priority.FOUR;
+
+  /**
    * The priorities offered for a piece. libtorrent downloads 0 never, 1 (jlibtorrent's NORMAL) as
    * its lowest, 4 by default and 7 first.
    */
   private static final Priority[] CHOICES = {
-    Priority.IGNORE, Priority.NORMAL, Priority.FOUR, Priority.SEVEN
+    Priority.IGNORE, Priority.NORMAL, DEFAULT, Priority.SEVEN
   };
 
   /** How a piece that isn't downloaded yet is marked on the hive. */
@@ -236,9 +243,8 @@ public final class PiecePriorities {
 
   /**
    * How a piece of this libtorrent priority level is marked on the hive. Only Don't Download and
-   * High are marked. FrostWire gives the files it downloads level 1 (jlibtorrent's NORMAL) and
-   * libtorrent's default is 4, so every level from 1 to 4 is a normal download and keeps the empty
-   * cube's color.
+   * High are marked. Transfers added by older versions have their files at level 1, so every level
+   * from 1 to 4 is a normal download and keeps the empty cube's color.
    */
   public static int mark(int level) {
     if (level <= 0) {

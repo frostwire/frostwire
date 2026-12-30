@@ -297,7 +297,7 @@ class BTEngineDownloadTest {
     BTDownload dl = Events.next(local.events.added, "picked");
     TorrentHandle th = dl.getTorrentHandle();
     await(
-        () -> Arrays.equals(new Priority[] {Priority.IGNORE, Priority.NORMAL}, th.filePriorities()),
+        () -> Arrays.equals(new Priority[] {Priority.IGNORE, Priority.FOUR}, th.filePriorities()),
         "only the second file is wanted");
     assertTrue(dl.isPartial());
     assertEquals("two.flac", dl.getDisplayName());
@@ -368,7 +368,7 @@ class BTEngineDownloadTest {
     await(
         () ->
             Arrays.equals(
-                new Priority[] {Priority.NORMAL, Priority.IGNORE},
+                new Priority[] {Priority.FOUR, Priority.IGNORE},
                 dl.getTorrentHandle().filePriorities()),
         "only the first file is wanted");
     assertFalse(LocalEngine.isPaused(dl), "the transfer starts once its files are picked");
@@ -463,7 +463,7 @@ class BTEngineDownloadTest {
     await(
         () ->
             Arrays.equals(
-                new Priority[] {Priority.IGNORE, Priority.NORMAL},
+                new Priority[] {Priority.IGNORE, Priority.FOUR},
                 dl.getTorrentHandle().filePriorities()),
         "only the crawled file is wanted");
     assertTrue(new File(local.ctx.torrentsDir, "crawled.torrent").isFile());

@@ -872,7 +872,7 @@ class BTEngineNetworkPolicyTest {
       assertEquals(save.getAbsolutePath(), after.savePath());
       assertEquals(
           List.of(
-              com.frostwire.jlibtorrent.Priority.NORMAL, com.frostwire.jlibtorrent.Priority.IGNORE),
+              com.frostwire.jlibtorrent.Priority.FOUR, com.frostwire.jlibtorrent.Priority.IGNORE),
           List.of(after.filePriorities()),
           "the selection of files");
       // The pieces of the resume data are the torrent's before its state leaves

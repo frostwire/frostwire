@@ -261,9 +261,9 @@ class TransferToolsTest {
     new TransferFilePriorityTool().execute(priority(ubuntu, "SKIP", 1));
     assertEquals(Priority.IGNORE.swig(), ubuntu.handle().priorities[1]);
     new TransferFilePriorityTool().execute(priority(ubuntu, "download", 0));
-    assertEquals(Priority.NORMAL.swig(), ubuntu.handle().priorities[0]);
+    assertEquals(Priority.FOUR.swig(), ubuntu.handle().priorities[0]);
     new TransferFilePriorityTool().execute(priority(ubuntu, "normal", 1));
-    assertEquals(Priority.NORMAL.swig(), ubuntu.handle().priorities[1]);
+    assertEquals(Priority.FOUR.swig(), ubuntu.handle().priorities[1]);
 
     ubuntu.handle().calls.clear();
     JsonObject none = new TransferFilePriorityTool().execute(priority(ubuntu, "high", 9));

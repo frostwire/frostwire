@@ -109,7 +109,7 @@ public record TransferItemState(
     Priority[] listed = th.filePriorities();
     FileStorage files = th.torrentFile().files();
     int[] priorities = new int[files.numFiles()];
-    Arrays.fill(priorities, Priority.FOUR.swig()); // libtorrent's default
+    Arrays.fill(priorities, PiecePriorities.DEFAULT.swig());
     for (int i = 0; i < priorities.length; i++) {
       if (files.padFileAt(i)) {
         priorities[i] = Priority.IGNORE.swig();

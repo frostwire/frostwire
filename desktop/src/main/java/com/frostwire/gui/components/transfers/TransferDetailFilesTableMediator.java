@@ -22,7 +22,6 @@ package com.frostwire.gui.components.transfers;
 import com.frostwire.bittorrent.BTDownloadItem;
 import com.frostwire.gui.bittorrent.TransferDetailFilesActionsRenderer;
 import com.frostwire.gui.theme.SkinMenu;
-import com.frostwire.gui.theme.SkinMenuItem;
 import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.jlibtorrent.Priority;
 import com.limegroup.gnutella.gui.I18n;
@@ -40,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.swing.*;
 import javax.swing.table.DefaultTableCellRenderer;
 
@@ -195,38 +195,24 @@ public class TransferDetailFilesTableMediator
   private void showPriorityPopup(
       Component invoker, int x, int y, TransferDetailFiles.TransferItemHolder holder) {
     JPopupMenu menu = new SkinPopupMenu();
-    int[][] priorities = {
-      {0, Priority.IGNORE.swig()},
-      {1, Priority.NORMAL.swig()},
-      {2, Priority.TWO.swig()},
-      {3, Priority.THREE.swig()},
-      {4, Priority.FOUR.swig()},
-      {5, Priority.FIVE.swig()},
-      {6, Priority.SIX.swig()},
-      {7, Priority.SEVEN.swig()},
-    };
-    for (int[] pair : priorities) {
-      int p = pair[0];
-      String label = TransferDetailFilesDataLine.priorityToString(p);
-      JMenuItem item = new SkinMenuItem(label);
-      if (holder.priority == p) {
-        item.setEnabled(false);
-      }
-      final int targetPriority = pair[1];
-      item.addActionListener(e -> setFilePriority(holder, targetPriority));
-      menu.add(item);
-    }
+    addPriorities(menu::add, holder);
     menu.show(invoker, x, y);
   }
 
-  private void setFilePriority(TransferDetailFiles.TransferItemHolder holder, int priority) {
+  private void addPriorities(
+      Consumer<JMenuItem> menu, TransferDetailFiles.TransferItemHolder holder) {
+    PiecePriorityMenu.fileItems(holder.priority, priority -> setFilePriority(holder, priority))
+        .forEach(menu);
+  }
+
+  private void setFilePriority(TransferDetailFiles.TransferItemHolder holder, Priority priority) {
     if (!(holder.transferItem instanceof BTDownloadItem)) {
       return;
     }
     BTDownloadItem btItem = (BTDownloadItem) holder.transferItem;
     BackgroundQueuedExecutorService.schedule(
         () -> {
-          btItem.setPriority(Priority.fromSwig(priority));
+          btItem.setPriority(priority);
           if (onPriorityChangedCallback != null) {
             SwingUtilities.invokeLater(onPriorityChangedCallback);
           }
@@ -262,27 +248,7 @@ public class TransferDetailFilesTableMediator
     // Also add priority submenu
     menu.addSeparator();
     JMenu priorityMenu = new SkinMenu(I18n.tr("Set Priority"));
-    int[][] priorities = {
-      {0, Priority.IGNORE.swig()},
-      {1, Priority.NORMAL.swig()},
-      {2, Priority.TWO.swig()},
-      {3, Priority.THREE.swig()},
-      {4, Priority.FOUR.swig()},
-      {5, Priority.FIVE.swig()},
-      {6, Priority.SIX.swig()},
-      {7, Priority.SEVEN.swig()},
-    };
-    for (int[] pair : priorities) {
-      int p = pair[0];
-      String label = TransferDetailFilesDataLine.priorityToString(p);
-      JMenuItem item = new SkinMenuItem(label);
-      if (transferItemHolder.priority == p) {
-        item.setEnabled(false);
-      }
-      final int targetPriority = pair[1];
-      item.addActionListener(e -> setFilePriority(transferItemHolder, targetPriority));
-      priorityMenu.add(item);
-    }
+    addPriorities(priorityMenu::add, transferItemHolder);
     menu.add(priorityMenu);
     return menu;
   }

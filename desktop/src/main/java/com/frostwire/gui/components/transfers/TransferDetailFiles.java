@@ -276,8 +276,8 @@ public final class TransferDetailFiles extends JPanel
     public final boolean skipped;
 
     /**
-     * libtorrent file priority, 0 (don't download) to 7 (maximum); see {@link
-     * TransferDetailFilesDataLine#priorityToString(int)}.
+     * libtorrent file priority, 0 (don't download) to 7 (first); see {@link
+     * PiecePriorityMenu#describe}.
      */
     public final int priority;
 

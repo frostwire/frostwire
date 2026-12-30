@@ -20,9 +20,9 @@
 package com.frostwire.gui.bittorrent;
 
 import com.frostwire.bittorrent.BTDownloadItem;
+import com.frostwire.bittorrent.PiecePriorities;
 import com.frostwire.gui.AlphaIcon;
 import com.frostwire.gui.components.transfers.TransferDetailFiles;
-import com.frostwire.jlibtorrent.Priority;
 import com.frostwire.transfers.TransferItem;
 import com.frostwire.util.MediaSource;
 import com.frostwire.util.PlaybackUtil;
@@ -196,7 +196,7 @@ public class TransferDetailFilesActionsRenderer extends FWAbstractJPanelTableCel
     BTDownloadItem btItem = (BTDownloadItem) item;
     BackgroundQueuedExecutorService.schedule(
         () -> {
-          btItem.setPriority(Priority.NORMAL);
+          btItem.setPriority(PiecePriorities.DEFAULT);
           GUIMediator.safeInvokeLater(
               () -> {
                 if (onDownloadStartedCallback != null) {

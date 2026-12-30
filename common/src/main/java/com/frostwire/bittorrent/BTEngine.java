@@ -853,7 +853,7 @@ public final class BTEngine extends SessionManager {
 
     if (priorities != null) {
       for (int i = 0; i < selection.length; i++) {
-        priorities[i] = selection[i] ? Priority.NORMAL : Priority.IGNORE;
+        priorities[i] = selection[i] ? PiecePriorities.DEFAULT : Priority.IGNORE;
       }
     }
 
@@ -952,7 +952,7 @@ public final class BTEngine extends SessionManager {
     }
     // Update priorities based on selection
     for (int i = 0; i < selection.length && i < priorities.length; i++) {
-      priorities[i] = selection[i] ? Priority.NORMAL : Priority.IGNORE;
+      priorities[i] = selection[i] ? PiecePriorities.DEFAULT : Priority.IGNORE;
     }
     // An existing transfer predates this search result, so do not reattribute it to a new
     // search source. New and replaced handles consume the source on their add/update alert.
@@ -1182,12 +1182,12 @@ public final class BTEngine extends SessionManager {
     if (th != null) {
       Priority[] priorities = th.filePriorities();
       if (priorities[fileIndex] == Priority.IGNORE) {
-        priorities[fileIndex] = Priority.NORMAL;
+        priorities[fileIndex] = PiecePriorities.DEFAULT;
         download(ti, saveDir, priorities, null, null);
       }
     } else {
       Priority[] priorities = Priority.array(Priority.IGNORE, ti.numFiles());
-      priorities[fileIndex] = Priority.NORMAL;
+      priorities[fileIndex] = PiecePriorities.DEFAULT;
       download(ti, saveDir, priorities, null, null);
     }
     if (!exists) {
@@ -2881,7 +2881,8 @@ public final class BTEngine extends SessionManager {
         th.prioritizeFiles(priorities);
       } else {
         // did they just add the entire torrent (therefore not selecting any priorities)
-        final Priority[] wholeTorrentPriorities = Priority.array(Priority.NORMAL, ti.numFiles());
+        final Priority[] wholeTorrentPriorities =
+            Priority.array(PiecePriorities.DEFAULT, ti.numFiles());
         th.prioritizeFiles(wholeTorrentPriorities);
       }
       fireDownloadUpdate(th);
