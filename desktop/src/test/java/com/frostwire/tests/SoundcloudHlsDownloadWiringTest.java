@@ -31,7 +31,6 @@ class SoundcloudHlsDownloadWiringTest {
           assertTrue(shared.contains("super.save(client,url,temp,resume,httpHeaders)"));
           assertTrue(desktop.contains("if(sr.isHls())"));
           assertTrue(desktop.contains("HlsAudioDownloader.save(httpClient,downloadUrl,temp)"));
-          assertTrue(desktop.contains("httpClient.save(downloadUrl,temp,false)"));
         });
   }
 

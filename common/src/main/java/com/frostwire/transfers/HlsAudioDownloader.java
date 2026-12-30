@@ -5,6 +5,8 @@
 package com.frostwire.transfers;
 
 import com.frostwire.util.http.HttpClient;
+import com.frostwire.util.http.HttpClient.ConnectionLostException;
+import com.frostwire.util.http.PersistentSave;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -41,12 +43,18 @@ public final class HlsAudioDownloader {
   /**
    * Blocking I/O: callers must run off the UI thread and exclusively borrow the client. Restores
    * its listener; cancellation removes partial output and reports cancel once. IOException is
-   * propagated without error callbacks so the caller owns error reporting.
+   * propagated without error callbacks so the caller owns error reporting. A part whose connection
+   * is lost is fetched again, see {@link PersistentSave}.
    */
   public static void save(HttpClient client, String playlistUrl, File destination)
       throws IOException {
+    save(client, playlistUrl, destination, PersistentSave.FIRST_WAIT);
+  }
+
+  static void save(HttpClient client, String playlistUrl, File destination, long firstWait)
+      throws IOException {
     HttpClient.HttpClientListener original = client.getListener();
-    Guard guard = new Guard(client, original);
+    Guard guard = new Guard(client, original, firstWait);
     boolean outputStarted = false;
     boolean success = false;
     try {
@@ -131,7 +139,10 @@ public final class HlsAudioDownloader {
         }
       } finally {
         client.setListener(original);
-        if (guard.failure == null && (client.isCanceled() || guard.canceled) && original != null) {
+        if (!success // else the listener already had its last call
+            && guard.failure == null
+            && (client.isCanceled() || guard.canceled)
+            && original != null) {
           original.onCancel(client);
         }
       }
@@ -162,11 +173,17 @@ public final class HlsAudioDownloader {
   private static void fetch(
       HttpClient client, Guard guard, URI uri, File scratch, long limit, boolean media)
       throws IOException {
-    guard.limit = limit;
-    guard.bytes = 0;
-    guard.media = media;
+    guard.startPart(limit, media);
     try {
-      client.save(uri.toString(), scratch, false);
+      PersistentSave.run(
+          client,
+          scratch,
+          false,
+          guard.firstWait,
+          goOn -> { // always the whole part: they are small
+            guard.restartPart();
+            client.save(uri.toString(), scratch, false);
+          });
     } catch (LimitExceeded e) {
       throw guard.failure;
     } catch (IOException e) {
@@ -174,7 +191,8 @@ public final class HlsAudioDownloader {
         throw guard.failure;
       }
       if (!client.isCanceled()) {
-        throw e;
+        // Its cause: the caller must not take it for a loss that it can still retry.
+        throw e instanceof ConnectionLostException ? (IOException) e.getCause() : e;
       }
     }
     if (guard.failure != null) {
@@ -397,16 +415,36 @@ public final class HlsAudioDownloader {
   private static final class Guard extends HttpClient.HttpClientListenerAdapter {
     private final HttpClient client;
     private final HttpClient.HttpClientListener original;
+    private final long firstWait;
     private long limit;
     private long bytes;
+
+    /** How much of the part the listener was told about, also by a try that failed. */
+    private long reported;
+
     private long audioBytes;
     private boolean media;
     private boolean canceled;
     private IOException failure;
 
-    private Guard(HttpClient client, HttpClient.HttpClientListener original) {
+    private Guard(HttpClient client, HttpClient.HttpClientListener original, long firstWait) {
       this.client = client;
       this.original = original;
+      this.firstWait = firstWait;
+    }
+
+    private void startPart(long limit, boolean media) {
+      this.limit = limit;
+      this.media = media;
+      bytes = 0;
+      reported = 0;
+    }
+
+    private void restartPart() {
+      if (media) {
+        audioBytes -= bytes;
+      }
+      bytes = 0;
     }
 
     @Override
@@ -439,8 +477,10 @@ public final class HlsAudioDownloader {
         fail("Oversized HLS response");
         throw new LimitExceeded();
       }
-      if (media && original != null) {
-        original.onData(client, buffer, offset, length);
+      int fresh = (int) Math.min(length, bytes - reported);
+      if (media && original != null && fresh > 0) {
+        reported = bytes;
+        original.onData(client, buffer, offset + length - fresh, fresh);
       }
     }
 

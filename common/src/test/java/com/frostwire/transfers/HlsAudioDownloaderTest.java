@@ -217,6 +217,18 @@ class HlsAudioDownloaderTest {
     assertDirectoryEmpty();
   }
 
+  /** The listener deals with it itself; a second call could hit a download that was resumed. */
+  @Test
+  void cancelingInTheLastCallIsNotReportedAgain() throws IOException {
+    FakeClient fake = fixture(PLAYLIST);
+    fake.events.cancelOnComplete = true;
+
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, directory.resolve("audio.m4a").toFile());
+
+    assertEquals(1, fake.events.complete);
+    assertEquals(0, fake.events.cancel);
+  }
+
   @Test
   void honorsAlreadyCanceledClientWithoutFetching() {
     FakeClient fake = fixture(PLAYLIST);
@@ -256,6 +268,67 @@ class HlsAudioDownloaderTest {
         IOException.class, () -> HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination));
     assertFailure(fake, destination);
     assertEquals(4, fake.requests.size());
+  }
+
+  @Test
+  void aPartWhoseConnectionIsLostIsFetchedAgain() throws IOException {
+    FakeClient fake = fixture(PLAYLIST);
+    fake.losses.put(BASE + "seg2.m4s", 1);
+    fake.losses.put(PLAYLIST_URL, 1);
+    File destination = directory.resolve("audio.m4a").toFile();
+
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination, 1);
+
+    byte[] expected =
+        concat(
+            fake.responses.get(BASE + "init.mp4"),
+            fake.responses.get(BASE + "seg1.m4s"),
+            fake.responses.get(BASE + "seg2.m4s"));
+    assertArrayEquals(expected, Files.readAllBytes(destination.toPath()));
+    assertArrayEquals(expected, fake.events.data.toByteArray(), "progress is not counted twice");
+    assertEquals(
+        Arrays.asList(
+            PLAYLIST_URL,
+            PLAYLIST_URL,
+            BASE + "init.mp4",
+            BASE + "seg1.m4s",
+            BASE + "seg2.m4s",
+            BASE + "seg2.m4s"),
+        fake.requests);
+    assertEquals(1, fake.events.complete);
+    assertOnlyDestination(destination);
+  }
+
+  @Test
+  void aPartThatStaysLostIsGivenUp() {
+    FakeClient fake = fixture(PLAYLIST);
+    fake.losses.put(BASE + "seg2.m4s", Integer.MAX_VALUE);
+    File destination = directory.resolve("audio.m4a").toFile();
+
+    IOException e =
+        assertThrows(
+            IOException.class,
+            () -> HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination, 1));
+
+    assertEquals("Fixture loss", e.getMessage(), "the caller must not retry the whole track");
+    // The first try made progress, so it is three retries after that one.
+    assertEquals(4, Collections.frequency(fake.requests, BASE + "seg2.m4s"));
+    assertFailure(fake, destination);
+  }
+
+  @Test
+  void cancelingDuringTheWaitIsReportedOnce() throws IOException {
+    FakeClient fake = fixture(PLAYLIST);
+    fake.losses.put(BASE + "seg2.m4s", Integer.MAX_VALUE);
+    fake.cancelOnLoss = true;
+    File destination = directory.resolve("audio.m4a").toFile();
+
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination, 60_000);
+
+    assertEquals(1, fake.events.cancel);
+    assertEquals(0, fake.events.complete);
+    assertEquals(1, Collections.frequency(fake.requests, BASE + "seg2.m4s"));
+    assertDirectoryEmpty();
   }
 
   @Test
@@ -467,6 +540,7 @@ class HlsAudioDownloaderTest {
     private String contentLength;
     private boolean cancelAfterData;
     private boolean cancelOnHeaders;
+    private boolean cancelOnComplete;
     private File destination;
     private long lengthAtCompletion;
 
@@ -481,6 +555,9 @@ class HlsAudioDownloaderTest {
     @Override
     public void onComplete(HttpClient client) {
       complete++;
+      if (cancelOnComplete) {
+        client.cancel();
+      }
       if (destination != null) {
         lengthAtCompletion = destination.length();
       }
@@ -514,6 +591,11 @@ class HlsAudioDownloaderTest {
     private HttpClient.HttpClientListener listener = events;
     private boolean canceled;
     private String failUrl;
+
+    /** How many of the next requests for an address lose the connection halfway. */
+    private final Map<String, Integer> losses = new HashMap<>();
+
+    private boolean cancelOnLoss;
     private String cancelUrl;
     private long virtualMediaBytes;
     private final HttpClient client =
@@ -532,6 +614,9 @@ class HlsAudioDownloaderTest {
                       return canceled;
                     case "cancel":
                       canceled = true;
+                      return null;
+                    case "onCancel":
+                      listener.onCancel((HttpClient) proxy);
                       return null;
                     case "resetCancellation":
                       canceled = false;
@@ -560,6 +645,12 @@ class HlsAudioDownloaderTest {
               remaining -= buffer.length) {
             listener.onData(source, buffer, 0, (int) Math.min(buffer.length, remaining));
           }
+        }
+        if (losses.merge(url, -1, Integer::sum) >= 0) {
+          out.write(body, 0, body.length / 2);
+          listener.onData(source, body, 0, body.length / 2);
+          canceled |= cancelOnLoss;
+          throw new HttpClient.ConnectionLostException(new IOException("Fixture loss"));
         }
         int length = Math.min(32768, body.length);
         for (int offset = 0; offset < body.length && !canceled; offset += length) {

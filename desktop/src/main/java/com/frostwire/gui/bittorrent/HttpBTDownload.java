@@ -25,6 +25,7 @@ import com.frostwire.transfers.TransferState;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.http.HttpClient;
+import com.frostwire.util.http.PersistentSave;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.io.IOException;
@@ -34,6 +35,7 @@ import java.nio.file.InvalidPathException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import org.apache.commons.io.FileUtils;
 
 /**
@@ -64,6 +66,10 @@ abstract class HttpBTDownload implements BTDownload {
   volatile TransferState state;
   volatile long bytesReceived;
   private final HttpClient.HttpClientListener httpClientListener;
+
+  /** Held while the state changes: the user cancels while the download thread goes on. */
+  final Object completionLock = new Object();
+
   private long averageSpeed; // in bytes
   private boolean deleteDataWhenRemoved;
   private long speedMarkTimestamp;
@@ -122,6 +128,37 @@ abstract class HttpBTDownload implements BTDownload {
   }
 
   abstract HttpClient.HttpClientListener createHttpClientListener();
+
+  /** The wait before the first retry; a test makes it short. */
+  long firstWait() {
+    return PersistentSave.FIRST_WAIT;
+  }
+
+  /** Counts bytes that arrived, unless the user is stopping the download. */
+  final void countReceived(int length) {
+    synchronized (completionLock) {
+      if (state != TransferState.PAUSING && state != TransferState.CANCELING) {
+        bytesReceived += length;
+        updateAverageDownloadSpeed();
+        state = TransferState.DOWNLOADING;
+      }
+    }
+  }
+
+  /** Reads the size of the whole file, also from the reply that sends only the rest of it. */
+  final void readSize(Map<String, List<String>> headers) {
+    List<String> range = headers.get("Content-Range");
+    List<String> length = headers.get("Content-Length");
+    try {
+      if (range != null) { // "bytes 50-99/100"; split() so that a reply without the total fails
+        size = Long.parseLong(range.get(0).split("/", 2)[1]);
+      } else if (length != null) {
+        size = Long.parseLong(length.get(0));
+      }
+    } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+      LOG.warn("The server does not tell the size of the file: " + e.getMessage());
+    }
+  }
 
   /** Counts on from this number of bytes, when the download continues or starts again. */
   final void startFrom(long bytes) {
@@ -284,9 +321,15 @@ abstract class HttpBTDownload implements BTDownload {
     return false;
   }
 
+  /**
+   * Lock-free: the transfers table calls this while painting, and completionLock can be held across
+   * the incomplete-file move and cleanup. FINISHED is the last volatile write of completion, after
+   * onComplete() returns and bytesReceived is final, so a reader never sees it early.
+   */
   @Override
   public boolean isCompleted() {
-    return bytesReceived > 0 && (bytesReceived == size || state == TransferState.FINISHED);
+    // Receiving all HTTP bytes is not completion while a subclass is replacing the file.
+    return state == TransferState.FINISHED && bytesReceived > 0;
   }
 
   @Override
@@ -296,9 +339,11 @@ abstract class HttpBTDownload implements BTDownload {
 
   @Override
   public void remove() {
-    if (state != TransferState.FINISHED) {
-      state = TransferState.CANCELING;
-      httpClient.cancel();
+    synchronized (completionLock) {
+      if (state != TransferState.FINISHED) {
+        state = TransferState.CANCELING;
+        httpClient.cancel();
+      }
     }
     if (deleteDataWhenRemoved) {
       cleanup();
@@ -307,9 +352,12 @@ abstract class HttpBTDownload implements BTDownload {
 
   @Override
   public void pause() {
-    if (state != TransferState.FINISHED) {
-      state = TransferState.CANCELING;
-      httpClient.cancel();
+    synchronized (completionLock) {
+      // One that can start again has no task left that would end the pause.
+      if (state != TransferState.FINISHED && !canStartAgain()) {
+        state = TransferState.CANCELING;
+        httpClient.cancel();
+      }
     }
   }
 

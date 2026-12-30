@@ -30,7 +30,6 @@ import com.frostwire.util.http.PersistentSave;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.io.IOException;
-import java.net.HttpURLConnection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +65,6 @@ public class HttpDownload extends HttpBTDownload {
   private final String md5; // optional
   private final Executor executor;
   private final Consumer<HttpDownload> seedTransfer;
-  private final Object completionLock = new Object();
   private boolean completionStarted;
 
   /** If false it should delete any temporary data and start from the beginning. */
@@ -204,17 +202,6 @@ public class HttpDownload extends HttpBTDownload {
     }
   }
 
-  /**
-   * Lock-free: the transfers table calls this while painting, and completionLock can be held across
-   * the incomplete-file move and cleanup. FINISHED is the last volatile write of completion, after
-   * onComplete() returns and bytesReceived is final, so a reader never sees it early.
-   */
-  @Override
-  public boolean isCompleted() {
-    // Receiving all HTTP bytes is not completion while a subclass is replacing the file.
-    return state == TransferState.FINISHED && bytesReceived > 0;
-  }
-
   @Override
   public File getSaveLocation() {
     return saveFile;
@@ -305,11 +292,6 @@ public class HttpDownload extends HttpBTDownload {
             onDownloadError(e);
           }
         });
-  }
-
-  /** The wait before the first retry; a test makes it short. */
-  long firstWait() {
-    return PersistentSave.FIRST_WAIT;
   }
 
   private boolean checkMD5(File file) {
@@ -409,11 +391,7 @@ public class HttpDownload extends HttpBTDownload {
 
     @Override
     public void onData(HttpClient client, byte[] buffer, int offset, int length) {
-      if (!state.equals(TransferState.PAUSING) && !state.equals(TransferState.CANCELING)) {
-        bytesReceived += length;
-        updateAverageDownloadSpeed();
-        state = TransferState.DOWNLOADING;
-      }
+      countReceived(length);
     }
 
     @Override
@@ -484,33 +462,7 @@ public class HttpDownload extends HttpBTDownload {
       } else {
         isResumable = headerFields.containsKey("Content-Range");
       }
-      if (headerFields.containsKey("Content-Range")) {
-        try {
-          String contentRange = headerFields.get("Content-Range").get(0);
-          int slash = contentRange.lastIndexOf('/');
-          if (slash >= 0) {
-            size = Long.parseLong(contentRange.substring(slash + 1));
-          }
-        } catch (Throwable ignored) {
-        }
-      } else if (headerFields.containsKey("Content-Length")) {
-        try {
-          size = Long.parseLong(headerFields.get("Content-Length").get(0));
-        } catch (Throwable ignored) {
-        }
-      }
-      // try figuring out file size from HTTP headers depending on the response.
-      if (size < 0) {
-        String responseCodeStr = headerFields.get(null).get(0);
-        if (responseCodeStr.contains(String.valueOf(HttpURLConnection.HTTP_OK))) {
-          if (headerFields.containsKey("Content-Length")) {
-            try {
-              size = Long.parseLong(headerFields.get("Content-Length").get(0));
-            } catch (Exception ignored) {
-            }
-          }
-        }
-      }
+      readSize(headerFields);
     }
   }
 }

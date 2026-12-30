@@ -27,6 +27,7 @@ import com.frostwire.util.Logger;
 import com.frostwire.util.ThreadPool;
 import com.frostwire.util.http.HttpClient;
 import com.frostwire.util.http.HttpClient.HttpClientListener;
+import com.frostwire.util.http.PersistentSave;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.io.IOException;
@@ -80,11 +81,12 @@ public class SoundcloudDownload extends HttpBTDownload {
 
   @Override
   public void resume() {
-    if (!canStartAgain()) {
-      return;
+    synchronized (completionLock) {
+      if (canStartAgain()) {
+        httpClient.resetCancellation();
+        start();
+      }
     }
-    httpClient.resetCancellation();
-    start();
   }
 
   @Override
@@ -109,9 +111,19 @@ public class SoundcloudDownload extends HttpBTDownload {
               return;
             }
             if (sr.isHls()) {
+              startFrom(0);
               HlsAudioDownloader.save(httpClient, downloadUrl, temp);
             } else {
-              httpClient.save(downloadUrl, temp, false);
+              String url = downloadUrl;
+              PersistentSave.run(
+                  httpClient,
+                  temp,
+                  false,
+                  firstWait(),
+                  goOn -> {
+                    startFrom(goOn ? temp.length() : 0);
+                    httpClient.save(url, temp, goOn);
+                  });
             }
           } catch (Throwable e) {
             LOG.error("SoundCloud audio download failed", e);
@@ -206,18 +218,21 @@ public class SoundcloudDownload extends HttpBTDownload {
 
     @Override
     public void onError(HttpClient client, Throwable e) {
-      cleanup();
-      releaseFiles();
-      state = TransferState.ERROR; // last: from here on Resume takes new names
+      synchronized (completionLock) {
+        // Not whether the client is canceled: refusing a broken reply cancels it too.
+        if (state == TransferState.CANCELING) {
+          onCancel(client);
+          return;
+        }
+        cleanup();
+        releaseFiles();
+        state = TransferState.ERROR; // last: from here on Resume takes new names
+      }
     }
 
     @Override
     public void onData(HttpClient client, byte[] buffer, int offset, int length) {
-      if (!state.equals(TransferState.PAUSING) && !state.equals(TransferState.CANCELING)) {
-        bytesReceived += length;
-        updateAverageDownloadSpeed();
-        state = TransferState.DOWNLOADING;
-      }
+      countReceived(length);
     }
 
     @Override
@@ -229,19 +244,22 @@ public class SoundcloudDownload extends HttpBTDownload {
           onCancel(client);
           return;
         }
-        if (!moveIntoPlace(hasTags ? tagged : incompleteFile)) {
-          cleanup();
+        boolean moved = moveIntoPlace(hasTags ? tagged : incompleteFile);
+        synchronized (completionLock) {
+          if (client.isCanceled()) {
+            onCancel(client);
+            return;
+          }
+          if (!moved) {
+            cleanup();
+            releaseFiles();
+            state = TransferState.ERROR_MOVING_INCOMPLETE;
+            return;
+          }
+          cleanupIncomplete();
+          state = TransferState.FINISHED;
           releaseFiles();
-          state = TransferState.ERROR_MOVING_INCOMPLETE;
-          return;
         }
-        cleanupIncomplete();
-        if (client.isCanceled()) {
-          onCancel(client);
-          return;
-        }
-        state = TransferState.FINISHED;
-        releaseFiles();
         if (SharingSettings.SEED_FINISHED_TORRENTS.getValue()) {
           BittorrentDownload.RendererHelper.onSeedTransfer(dl, false);
         }
@@ -250,23 +268,19 @@ public class SoundcloudDownload extends HttpBTDownload {
 
     @Override
     public void onCancel(HttpClient client) {
-      if (state.equals(TransferState.CANCELING)) {
-        cleanup();
+      synchronized (completionLock) {
+        if (state == TransferState.CANCELING) {
+          cleanup();
+        }
         state = TransferState.CANCELED;
-      } else if (state.equals(TransferState.PAUSING)) {
-        state = TransferState.PAUSED;
-        return;
-      } else {
-        state = TransferState.CANCELED;
+        releaseFiles();
       }
-      releaseFiles();
     }
 
     @Override
     public void onHeaders(HttpClient httpClient, Map<String, List<String>> headerFields) {
-      if (headerFields != null && headerFields.containsKey("Content-Length")) {
-        String lengthStr = headerFields.get("Content-Length").get(0);
-        SoundcloudDownload.this.size = Long.parseLong(lengthStr);
+      if (headerFields != null) {
+        readSize(headerFields);
       }
     }
   }
