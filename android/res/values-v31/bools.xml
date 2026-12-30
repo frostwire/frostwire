@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From Android 12 Engine starts the transfer service only while the app is on the screen, so the app would run without it. -->
+    <bool name="start_at_boot">false</bool>
+</resources>

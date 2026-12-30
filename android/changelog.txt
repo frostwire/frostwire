@@ -13,6 +13,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Starting with many torrents writes much less to the phone's storage: the names of a torrent's files are saved for searches again only if they changed
   - fix:The Files tab of a transfer shows how its files advance while you watch. The percentages and the play buttons stayed as they were when you opened the tab. It also opens faster with a great many files, as it asks for the progress of all of them at once
   - fix:The Transfers screen does less work with many torrents: it no longer asks for the speed limits of every torrent every two seconds, which it doesn't show
+  - fix:On Android 12 and later, FrostWire no longer starts by itself after the phone restarts. Its torrent engine ran in the background, using battery and data, until Android stopped it
   - fix:Torrents that do nothing take less work: the app asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
   - fix:When searches are idle, FrostWire waits for messages from IceBridge instead of asking three times a second
   - fix:IceBridge relays that are gone leave the list that distributed search uses. FrostWire read that list every 30 seconds and marked the relays it read as just seen, so they stayed

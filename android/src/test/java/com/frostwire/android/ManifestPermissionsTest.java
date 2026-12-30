@@ -43,7 +43,7 @@ public final class ManifestPermissionsTest {
     USED_FOR.put(android + "FOREGROUND_SERVICE_SPECIAL_USE", "EngineForegroundService, Android 14");
     USED_FOR.put(android + "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "MusicPlaybackService");
     USED_FOR.put(android + "WAKE_LOCK", "MusicPlaybackService: ExoPlayer's wake mode");
-    USED_FOR.put(android + "RECEIVE_BOOT_COMPLETED", "the receiver of BOOT_COMPLETED");
+    USED_FOR.put(android + "RECEIVE_BOOT_COMPLETED", "starting with the phone, Android 8 to 11");
     USED_FOR.put(android + "VIBRATE", "the setting to vibrate when a download finishes");
   }
 

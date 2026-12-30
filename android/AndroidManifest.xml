@@ -339,6 +339,7 @@
 
         <receiver
                 android:name="com.frostwire.android.gui.services.EngineBroadcastReceiver"
+                android:enabled="@bool/start_at_boot"
                 android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
