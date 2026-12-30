@@ -916,13 +916,7 @@ public class FileUtils {
       fos = new FileOutputStream(destFile);
       input = fis.getChannel();
       output = fos.getChannel();
-      long size = input.size();
-      long pos = 0;
-      long count = 0;
-      while (pos < size) {
-        count = size - pos > FILE_COPY_BUFFER_SIZE ? FILE_COPY_BUFFER_SIZE : size - pos;
-        pos += output.transferFrom(input, pos, count);
-      }
+      transfer(input, output, input.size());
     } finally {
       IOUtils.closeQuietly(output);
       IOUtils.closeQuietly(fos);
@@ -935,6 +929,18 @@ public class FileUtils {
     }
     if (preserveFileDate) {
       destFile.setLastModified(srcFile.lastModified());
+    }
+  }
+
+  /** Copies {@code size} bytes, or fails if the input has fewer. */
+  static void transfer(FileChannel input, FileChannel output, long size) throws IOException {
+    long pos = 0;
+    while (pos < size) {
+      long count = output.transferFrom(input, pos, Math.min(size - pos, FILE_COPY_BUFFER_SIZE));
+      if (count == 0) {
+        throw new IOException("The file got shorter while it was copied: " + pos + " of " + size);
+      }
+      pos += count;
     }
   }
 

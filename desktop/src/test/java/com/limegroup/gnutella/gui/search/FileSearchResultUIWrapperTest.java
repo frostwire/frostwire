@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.engines.SearchEngineID;
+import com.limegroup.gnutella.gui.GUIUtils;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -69,6 +70,15 @@ class FileSearchResultUIWrapperTest {
     assertTrue(
         magnetField.display.length() <= DistributedSearchResultDetailsWindow.MAX_DISPLAY_CHARS);
     assertTrue(magnetField.display.endsWith("\u2026"));
+  }
+
+  @Test
+  void theDetailsShowTheSizeThatTheResultsShow() {
+    long size = 1_900_000_000L;
+    CompositeFileSearchResult result = directFile().size(size).build();
+    assertEquals(
+        GUIUtils.getBytesInHuman(size),
+        field(DistributedSearchResultDetailsWindow.describe(result, "song", null), "Size").value);
   }
 
   private static DistributedSearchResultDetailsWindow.Field field(

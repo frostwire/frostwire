@@ -90,6 +90,8 @@ FrostWire 7.2.4 UNRELEASED
    - fix:AI agents connected to FrostWire are no longer offered three settings that did nothing (sharing of partial files, looking up video links, and a search engine FrostWire no longer uses). Changing one of them was answered as if it had worked
    - fix:AI agents connected to FrostWire are no longer offered a video format, a file name or a search time limit to choose. FrostWire ignored all three and answered as if it had used them
    - fix:AI agents, the guide for IceBridge operators and the details of a search result no longer say that others see the list of what you seed only if you opted in. Sharing it is on by default; turn it off in Options > Distributed Search > IceBridge
+   - fix:The details of a distributed search result show the size of the file as the list does. A file of 1.9 GB had 1 GB
+   - fix:A file that gets shorter while FrostWire copies it, for example because another program writes to it, ends the copy with an error. The copy went on forever
    - update:The built-in I2P router: the part that connects torrents to it is now I2P 2.14.1, like the router itself. It was still 2.7.0. The addresses of other people on I2P are now looked up through your torrents' own private tunnels
    - update:SQLite 3.55, the database behind the search cache and the index of your shared torrents, with its latest fixes
    - update:Anonymous freeze reports tell a computer that is out of memory or busy with other programs from slow code in FrostWire, so the freezes we can fix stand out (#1692)

@@ -14,6 +14,7 @@ import com.frostwire.search.relay.PeerDirectory;
 import com.frostwire.util.Hex;
 import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
+import com.limegroup.gnutella.gui.GUIUtils;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.icebridge.PeerCatalogWindow;
 import java.awt.BorderLayout;
@@ -41,7 +42,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import org.apache.commons.io.FileUtils;
 
 /** Human-readable details and actions for an IceBridge distributed-search hit. */
 final class DistributedSearchResultDetailsWindow {
@@ -241,9 +241,7 @@ final class DistributedSearchResultDetailsWindow {
     add(
         fields,
         I18n.tr("Size"),
-        result.getSize() >= 0
-            ? FileUtils.byteCountToDisplaySize(result.getSize())
-            : I18n.tr("Unknown"),
+        result.getSize() >= 0 ? GUIUtils.getBytesInHuman(result.getSize()) : I18n.tr("Unknown"),
         false,
         false);
     add(fields, I18n.tr("Search"), query, false, false);
