@@ -7,7 +7,6 @@
 
 package com.limegroup.gnutella.gui.options.panes;
 
-import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.search.relay.DisplayKarma;
 import com.frostwire.search.relay.PeerDirectory;
 import com.frostwire.search.relay.RemoteIndexFetcher;
@@ -17,6 +16,7 @@ import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.PlainText;
+import com.limegroup.gnutella.gui.icebridge.PeerCatalog;
 import com.limegroup.gnutella.gui.search.DistributedSearchEngineWire;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.*;
@@ -253,35 +253,19 @@ public final class PeerDirectorySettingsPaneItem extends AbstractPaneItem {
     dialog.pack();
     dialog.setLocationRelativeTo(GUIMediator.getAppFrame());
 
-    SwingWorker<List<RemoteIndexFetcher.RemoteTorrentEntry>, Void> worker =
-        new SwingWorker<List<RemoteIndexFetcher.RemoteTorrentEntry>, Void>() {
+    SwingWorker<PeerCatalog, Void> worker =
+        new SwingWorker<PeerCatalog, Void>() {
           @Override
-          protected List<RemoteIndexFetcher.RemoteTorrentEntry> doInBackground() {
-            try {
-              BTEngine bt = BTEngine.getInstance();
-              if (bt == null) {
-                return null;
-              }
-              RemoteIndexFetcher.DhtIndexSource source = new RemoteIndexFetcher.DhtIndexSource(bt);
-              RemoteIndexFetcher fetcher = new RemoteIndexFetcher(source);
-              return fetcher.fetchCatalog(peerPub);
-            } catch (Throwable t) {
-              LOG.error("Failed to fetch peer catalog for " + peerHex, t);
-              return null;
-            }
+          protected PeerCatalog doInBackground() {
+            return PeerCatalog.fetch(peerPub);
           }
 
           @Override
           protected void done() {
             try {
-              List<RemoteIndexFetcher.RemoteTorrentEntry> entries = get();
-              if (entries == null) {
-                statusLabel.setText(I18n.tr("Could not fetch peer catalog (peer may be offline)"));
-                torrentModel.setEntries(Collections.emptyList());
-                return;
-              }
-              torrentModel.setEntries(entries);
-              statusLabel.setText(entries.size() + " " + I18n.tr("torrents"));
+              PeerCatalog catalog = get();
+              torrentModel.setEntries(catalog.entries());
+              statusLabel.setText(catalog.summary());
             } catch (Throwable t) {
               LOG.error("Browse catalog worker failed", t);
               statusLabel.setText(I18n.tr("Could not fetch peer catalog (peer may be offline)"));

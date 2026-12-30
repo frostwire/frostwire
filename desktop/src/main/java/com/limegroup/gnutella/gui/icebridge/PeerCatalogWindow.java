@@ -7,12 +7,8 @@
 
 package com.limegroup.gnutella.gui.icebridge;
 
-import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.bittorrent.DefaultTrackers;
 import com.frostwire.licenses.Licenses;
-import com.frostwire.search.relay.CatalogBrowser;
-import com.frostwire.search.relay.DistributedSearchTransport;
-import com.frostwire.search.relay.IdentityKeys;
 import com.frostwire.search.relay.PeerDirectory;
 import com.frostwire.search.relay.RemoteIndexFetcher;
 import com.frostwire.search.torrent.TorrentSearchResult;
@@ -71,7 +67,6 @@ import javax.swing.table.AbstractTableModel;
 public final class PeerCatalogWindow {
 
   private static final Logger LOG = Logger.getLogger(PeerCatalogWindow.class);
-  private static final int FETCH_TIMEOUT_MS = 8000;
   private static final int MAX_PEER_CHOICES = 50;
 
   private static PeerCatalogWindow instance;
@@ -310,55 +305,17 @@ public final class PeerCatalogWindow {
     status.setText(I18n.tr("Browsing peer catalog..."));
     fetcher.execute(
         () -> {
-          List<RemoteIndexFetcher.RemoteTorrentEntry> entries = fetch(pub);
+          PeerCatalog catalog = PeerCatalog.fetch(pub);
           SwingUtilities.invokeLater(
               () -> {
                 if (gen != generation.get()) {
                   return;
                 }
-                model.setEntries(entries);
-                status.setText(
-                    entries.isEmpty()
-                        ? I18n.tr("Could not fetch peer catalog (peer may be offline)")
-                        : I18n.tr("Shared Torrents") + ": " + entries.size());
+                model.setEntries(catalog.entries());
+                status.setText(catalog.summary());
                 updateActionState();
               });
         });
-  }
-
-  /** Mesh first (works for NAT'd peers on the mesh), then the peer's DHT-published index. */
-  private static List<RemoteIndexFetcher.RemoteTorrentEntry> fetch(byte[] pub) {
-    List<RemoteIndexFetcher.RemoteTorrentEntry> entries = fetchOverMesh(pub);
-    if (!entries.isEmpty()) {
-      return entries;
-    }
-    return fetchFromDht(pub);
-  }
-
-  private static List<RemoteIndexFetcher.RemoteTorrentEntry> fetchOverMesh(byte[] pub) {
-    try {
-      DistributedSearchTransport transport = DesktopSearchEngines.distributed().searchTransport();
-      IdentityKeys identity = DesktopSearchEngines.distributed().identity();
-      if (transport == null || identity == null) {
-        return Collections.emptyList();
-      }
-      return new CatalogBrowser(identity, transport).fetchCatalog(pub, FETCH_TIMEOUT_MS);
-    } catch (Throwable t) {
-      LOG.debug("peer catalog mesh fetch failed", t);
-      return Collections.emptyList();
-    }
-  }
-
-  private static List<RemoteIndexFetcher.RemoteTorrentEntry> fetchFromDht(byte[] pub) {
-    try {
-      RemoteIndexFetcher fetcher =
-          new RemoteIndexFetcher(new RemoteIndexFetcher.DhtIndexSource(BTEngine.getInstance()));
-      List<RemoteIndexFetcher.RemoteTorrentEntry> entries = fetcher.fetchCatalog(pub);
-      return entries == null ? Collections.emptyList() : entries;
-    } catch (Throwable t) {
-      LOG.debug("peer catalog DHT fetch failed", t);
-      return Collections.emptyList();
-    }
   }
 
   private RemoteIndexFetcher.RemoteTorrentEntry selectedEntry() {

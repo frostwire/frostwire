@@ -8,6 +8,7 @@
 package com.frostwire.search.relay;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -192,6 +193,43 @@ class CatalogBrowserTest {
   }
 
   @Test
+  void aCatalogIsCompleteUnlessThePeerStoppedAtItsLimitOrDidNotAnswer() throws Exception {
+    assertTrue(browse(bigCatalog(RemoteSearchRequest.MAX_LIMIT - 1)).complete());
+    assertFalse(browse(bigCatalog(RemoteSearchRequest.MAX_LIMIT)).complete());
+
+    List<RemoteIndexFetcher.RemoteTorrentEntry> longNames =
+        java.util.stream.IntStream.range(0, 80)
+            .mapToObj(
+                i ->
+                    new RemoteIndexFetcher.RemoteTorrentEntry(
+                        String.format("%040x", i + 1), "\u6f22".repeat(180), 1L, 1))
+            .collect(java.util.stream.Collectors.toList());
+    CatalogBrowser.Catalog cutAtTheLastPage = browse(longNames);
+    assertTrue(cutAtTheLastPage.entries().size() < longNames.size());
+    assertFalse(cutAtTheLastPage.complete());
+
+    CatalogBrowser.Catalog nothingShared = browse(List.of());
+    assertTrue(nothingShared.entries().isEmpty());
+    assertTrue(nothingShared.complete(), "the peer answered that it shares nothing");
+
+    byte[] silentPeer = new byte[32];
+    assertFalse(
+        new CatalogBrowser(
+                IdentityKeys.generate(0), new FakeTransport(silentPeer, (Supplier<byte[]>) null))
+            .browse(silentPeer, 200)
+            .complete());
+  }
+
+  private static CatalogBrowser.Catalog browse(List<RemoteIndexFetcher.RemoteTorrentEntry> shared)
+      throws Exception {
+    IdentityKeys holder = IdentityKeys.generate(0);
+    byte[] peerPub = holder.ed25519PubRaw();
+    FakeTransport transport =
+        new FakeTransport(peerPub, request -> signedPages(holder, shared, nonceOf(request)));
+    return new CatalogBrowser(IdentityKeys.generate(0), transport).browse(peerPub, 3000);
+  }
+
+  @Test
   void pagesSignedForAnotherRequestAreRejected() throws Exception {
     IdentityKeys holder = IdentityKeys.generate(0);
     byte[] peerPub = holder.ed25519PubRaw();
@@ -230,8 +268,11 @@ class CatalogBrowserTest {
               return pages;
             });
 
-    List<RemoteIndexFetcher.RemoteTorrentEntry> entries =
-        new CatalogBrowser(IdentityKeys.generate(0), transport).fetchCatalog(peerPub, 500);
+    CatalogBrowser.Catalog catalog =
+        new CatalogBrowser(IdentityKeys.generate(0), transport).browse(peerPub, 500);
+    List<RemoteIndexFetcher.RemoteTorrentEntry> entries = catalog.entries();
+
+    assertFalse(catalog.complete(), "pages are missing");
 
     assertTrue(total[0] > 2);
     assertTrue(
@@ -263,14 +304,16 @@ class CatalogBrowserTest {
             });
 
     long start = System.nanoTime();
-    List<RemoteIndexFetcher.RemoteTorrentEntry> entries =
-        new CatalogBrowser(IdentityKeys.generate(0), transport).fetchCatalog(peerPub, 10_000);
+    CatalogBrowser.Catalog catalog =
+        new CatalogBrowser(IdentityKeys.generate(0), transport).browse(peerPub, 10_000);
+    List<RemoteIndexFetcher.RemoteTorrentEntry> entries = catalog.entries();
     long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
 
     assertEquals(big.size(), entries.size(), "the lost page must be recovered");
     for (int i = 0; i < big.size(); i++) {
       assertEquals(big.get(i).infoHashHex(), entries.get(i).infoHashHex());
     }
+    assertFalse(catalog.complete(), "the peer may have changed its list between the two answers");
     assertTrue(elapsedMs < 5_000, "recovery took " + elapsedMs + "ms");
     assertEquals(2, transport.sent.size(), "one re-request recovers one lost page");
     assertTrue(transport.sent.stream().allMatch(op -> op.cancelled));

@@ -23,9 +23,11 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -130,15 +132,33 @@ public final class CatalogBrowser {
   }
 
   /**
+   * What a peer answered.
+   *
+   * @param entries the verified torrents
+   * @param complete true when these are all the torrents the peer shares; false when pages were
+   *     lost or came from different answers, when the peer stopped at the {@link
+   *     RemoteSearchRequest#MAX_LIMIT} torrents or {@link CatalogManifestPages#MAX_PAGES} pages it
+   *     may send, or when it did not answer
+   */
+  public record Catalog(List<RemoteIndexFetcher.RemoteTorrentEntry> entries, boolean complete) {
+    private static final Catalog NO_ANSWER = new Catalog(Collections.emptyList(), false);
+  }
+
+  /** As {@link #browse}, with only the rows: an empty list also when the peer did not answer. */
+  public List<RemoteIndexFetcher.RemoteTorrentEntry> fetchCatalog(byte[] peerPub, int timeoutMs) {
+    return browse(peerPub, timeoutMs).entries();
+  }
+
+  /**
    * Fetch {@code peerPub}'s shared-torrent catalog.
    *
    * @param peerPub raw 32-byte Ed25519 public key of the peer to browse
    * @param timeoutMs total wall-clock budget in milliseconds ({@code > 0})
-   * @return the verified catalog rows, or an empty list on any failure. Never throws.
+   * @return what the peer answered; without rows and not complete on any failure. Never throws.
    */
-  public List<RemoteIndexFetcher.RemoteTorrentEntry> fetchCatalog(byte[] peerPub, int timeoutMs) {
+  public Catalog browse(byte[] peerPub, int timeoutMs) {
     if (peerPub == null || peerPub.length != PUBLIC_KEY_LENGTH || timeoutMs <= 0) {
-      return Collections.emptyList();
+      return Catalog.NO_ANSWER;
     }
     final byte[] target = peerPub.clone();
     final long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
@@ -147,26 +167,27 @@ public final class CatalogBrowser {
       new SecureRandom().nextBytes(nonce);
     } catch (Throwable t) {
       LOG.warn("CatalogBrowser: no SecureRandom available for nonce", t);
-      return Collections.emptyList();
+      return Catalog.NO_ANSWER;
     }
     RemoteCatalogBrowseRequest request = buildSignedRequest(target, nonce);
     if (request == null) {
-      return Collections.emptyList();
+      return Catalog.NO_ANSWER;
     }
     final byte[] encoded;
     try {
       encoded = SearchPayloadCodec.encodeCatalogBrowseRequest(request);
     } catch (Throwable t) {
       LOG.debug("CatalogBrowser: could not encode catalog browse request", t);
-      return Collections.emptyList();
+      return Catalog.NO_ANSWER;
     }
     // Nonces of every request this fetch sent: a re-request's pages are as good as the first's.
     final List<byte[]> nonces = new CopyOnWriteArrayList<>();
     nonces.add(request.nonce());
     final CountDownLatch done = new CountDownLatch(1);
-    final AtomicReference<List<RemoteIndexFetcher.RemoteTorrentEntry>> result =
-        new AtomicReference<>();
+    final AtomicReference<Catalog> result = new AtomicReference<>();
     final Map<Integer, List<RemoteIndexFetcher.RemoteTorrentEntry>> pages = new HashMap<>();
+    // Nonces of the requests that the kept pages answer. Guarded by pages.
+    final Set<String> answered = new HashSet<>();
     final int[] expectedPages = {-1};
     // Last time a request went out or a new page arrived. Guarded by pages.
     final long[] lastActivityNanos = {System.nanoTime()};
@@ -196,7 +217,7 @@ public final class CatalogBrowser {
             synchronized (pages) {
               if (page.pages <= 1) {
                 // v1 single manifest, or a one-page v2 catalog.
-                result.compareAndSet(null, page.entries);
+                result.compareAndSet(null, catalogOf(page.entries, 1, true));
                 done.countDown();
                 return;
               }
@@ -207,9 +228,11 @@ public final class CatalogBrowser {
               }
               if (pages.putIfAbsent(page.page, page.entries) == null) {
                 lastActivityNanos[0] = System.nanoTime();
+                answered.add(page.nonceHex);
               }
               if (pages.size() == expectedPages[0]) {
-                result.compareAndSet(null, mergeDistinct(pages));
+                result.compareAndSet(
+                    null, catalogOf(mergeDistinct(pages), pages.size(), answered.size() == 1));
                 done.countDown();
               }
             }
@@ -223,7 +246,7 @@ public final class CatalogBrowser {
       DistributedSearchTransport.SendOperation operation =
           transport.createSend(target, MeshProtocolId.CATALOG, encoded, deadlineNanos);
       if (operation == null) {
-        return Collections.emptyList();
+        return Catalog.NO_ANSWER;
       }
       operations.add(operation);
       sendFutures.add(SENDERS.submit(operation::execute));
@@ -263,8 +286,8 @@ public final class CatalogBrowser {
           break;
         }
       }
-      List<RemoteIndexFetcher.RemoteTorrentEntry> entries = result.get();
-      if (entries == null) {
+      Catalog catalog = result.get();
+      if (catalog == null) {
         synchronized (pages) {
           if (!pages.isEmpty()) {
             // Some pages were lost in transit: show what verified rather than nothing.
@@ -275,17 +298,17 @@ public final class CatalogBrowser {
                     + expectedPages[0]
                     + " pages from "
                     + Hex.encode(target));
-            return mergeDistinct(pages);
+            return new Catalog(mergeDistinct(pages), false);
           }
         }
       }
-      return entries == null ? Collections.emptyList() : entries;
+      return catalog == null ? Catalog.NO_ANSWER : catalog;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      return Collections.emptyList();
+      return Catalog.NO_ANSWER;
     } catch (Throwable t) {
       LOG.debug("CatalogBrowser.fetchCatalog failed for peer " + Hex.encode(target), t);
-      return Collections.emptyList();
+      return Catalog.NO_ANSWER;
     } finally {
       for (Future<?> sendFuture : sendFutures) {
         sendFuture.cancel(true);
@@ -339,6 +362,19 @@ public final class CatalogBrowser {
   }
 
   /**
+   * A catalog whose pages all arrived. It is complete unless the peer reached one of its limits, or
+   * the pages come from different answers: the peer may have changed what it shares in between.
+   */
+  private static Catalog catalogOf(
+      List<RemoteIndexFetcher.RemoteTorrentEntry> entries, int pages, boolean oneAnswer) {
+    return new Catalog(
+        entries,
+        oneAnswer
+            && entries.size() < RemoteSearchRequest.MAX_LIMIT
+            && pages < CatalogManifestPages.MAX_PAGES);
+  }
+
+  /**
    * Concatenate pages in order, keeping the first row per info hash: after a re-request, pages may
    * come from two snapshots of the catalog taken seconds apart, so a row can appear on both.
    */
@@ -376,11 +412,14 @@ public final class CatalogBrowser {
   static final class Page {
     final int page;
     final int pages;
+    final String nonceHex;
     final List<RemoteIndexFetcher.RemoteTorrentEntry> entries;
 
-    Page(int page, int pages, List<RemoteIndexFetcher.RemoteTorrentEntry> entries) {
+    Page(
+        int page, int pages, String nonceHex, List<RemoteIndexFetcher.RemoteTorrentEntry> entries) {
       this.page = page;
       this.pages = pages;
+      this.nonceHex = nonceHex;
       this.entries = entries;
     }
   }
@@ -463,7 +502,7 @@ public final class CatalogBrowser {
         LOG.debug("CatalogBrowser: manifest signature verification failed");
         return null;
       }
-      return new Page(page, pages, entries);
+      return new Page(page, pages, manifestNonce == null ? "" : Hex.encode(manifestNonce), entries);
     } catch (Throwable t) {
       LOG.debug("CatalogBrowser: rejected malformed catalog manifest", t);
       return null;
