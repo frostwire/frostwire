@@ -31,8 +31,8 @@ import java.util.Set;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Static helpers shared by the search performers: magnet info hash extraction, HTML trimming,
- * keyword tokenizing and relevance text normalization.
+ * Static helpers shared by the search performers: magnet info hash extraction, keyword tokenizing
+ * and relevance text normalization.
  *
  * @author gubatron
  * @author aldenml
@@ -182,33 +182,6 @@ public final class PerformersHelper {
       LOG.error("Could not parse magnet out of " + url, t);
     }
     return result;
-  }
-
-  /**
-   * Cuts a page down to the region between two offsets.
-   *
-   * @param html the page
-   * @param prefixOffset start index (inclusive), or {@code -1} to discard the page
-   * @param suffixOffset end index (exclusive), or {@code -1} to discard the page
-   * @return the substring, the whole page when the offsets cover it, or null when either offset is
-   *     {@code -1} or the prefix is after the suffix
-   */
-  public static String reduceHtml(String html, int prefixOffset, int suffixOffset) {
-    if (prefixOffset == -1 || suffixOffset == -1) {
-      html = null;
-    } else if ((prefixOffset > 0 || suffixOffset < html.length())) {
-      if (prefixOffset > suffixOffset) {
-        LOG.warn(
-            "PerformersHelper.reduceHtml() Check your logic: prefixOffset:"
-                + prefixOffset
-                + " > suffixOffset:"
-                + suffixOffset);
-        LOG.info(html);
-        return null;
-      }
-      html = html.substring(prefixOffset, suffixOffset);
-    }
-    return html;
   }
 
   /**
@@ -453,10 +426,6 @@ public final class PerformersHelper {
     }
 
     return prevRow[n];
-  }
-
-  private static int costOfSubstitution(char a, char b) {
-    return a == b ? 0 : 1;
   }
 
   /**
