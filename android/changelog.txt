@@ -8,6 +8,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Removing a video from a video link also stops the download of its sound, which some sites keep in a separate file. It went on to the end, and a sound that could not be put into the video was downloaded up to three times. Such a video is now shown as finished after its sound was added, or could not be
   - fix:A video of more than 4 GB whose sound comes in a separate file plays with its sound. The finished file had broken sound, and a broken picture after 4 GB
   - fix:A WebM video of more than 2 GB whose sound comes in a separate file gets its sound. It stayed silent
+  - fix:Adding the sound to a WebM video needs much less memory. A video in high quality could run out of it and stay silent
   - fix:Two torrents with the same name each keep their own .torrent file. Adding one replaced the file of the other, and removing one could delete it
   - fix:A torrent says that there is no space left only when it really could not be saved. It stays in the Downloading tab: free some space, then resume it, or pause and resume it. When the storage filled up at the very end, the torrent was even shown as finished; now what is missing is downloaded. Torrents bigger than the free space said so even when they were finished, disappeared from the Seeding tab, and "Clear all finished transfers" took them off the list
   - fix:A web or video download whose last bytes don't fit on the disk is always reported as failed

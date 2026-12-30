@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.search.relay.ThreadAllocation;
+import com.frostwire.util.Hex;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.net.URL;
@@ -22,8 +24,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -152,6 +156,72 @@ class WebMMuxerTest {
     WebMMuxer.mux(small, audio, expected);
     WebMMuxer.mux(big, audio, merged);
     assertArrayEquals(Files.readAllBytes(expected.toPath()), Files.readAllBytes(merged.toPath()));
+  }
+
+  /** Players and older files agree on these bytes: how the file is written must not change them. */
+  @Test
+  void theMergedFileStaysTheSameByteForByte(@TempDir Path dir) throws Exception {
+    Path merged = dir.resolve("merged.webm");
+    WebMMuxer.mux(fixture("v-in.webm"), fixture("a-in.webm"), merged.toFile());
+    byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(merged));
+    assertEquals(
+        "8e36dd106f8dcc17b76d5e114a4eaa244e48fd7748d302efc45a773206ef8a40", Hex.encode(hash));
+  }
+
+  /** All the frames of a cluster, up to 30 seconds of video, were collected in memory. */
+  @Test
+  void mergingNeedsLittleMemoryForALotOfVideo(@TempDir Path dir) throws Exception {
+    int frames = 160;
+    int frameSize = 100_000;
+    File video = dir.resolve("video.webm").toFile();
+    writeOneCluster(video, frames, frameSize);
+    File audio = fixture("a-in.webm");
+    File merged = dir.resolve("merged.webm").toFile();
+
+    long allocated = ThreadAllocation.least(() -> WebMMuxer.mux(video, audio, merged));
+
+    assertTrue(allocated < 4_000_000, "allocated " + allocated);
+    try (RandomAccessFile raf = new RandomAccessFile(merged, "r")) {
+      List<byte[]> copied = payloads(raf, trackByType(WebMDemuxer.read(raf), 1));
+      assertEquals(frames, copied.size());
+      for (int i = 0; i < frames; i++) {
+        assertArrayEquals(frame(i, frameSize), copied.get(i));
+      }
+    }
+  }
+
+  /** The header of the fixture followed by one cluster with a frame every 40 ms. */
+  private static void writeOneCluster(File video, int frames, int frameSize) throws Exception {
+    byte[] header = Files.readAllBytes(fixture("v-in.webm").toPath());
+    int segment = 36;
+    int segmentBody = segment + 6;
+    int firstCluster = 100;
+    long clusterBody = 3 + (long) frames * (1 + 8 + 4 + frameSize);
+    try (FileChannel out =
+        FileChannel.open(video.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+      out.write(ByteBuffer.wrap(header, 0, segment + 4));
+      out.write(eightByteSize(firstCluster - segmentBody + 4 + 8 + clusterBody));
+      out.write(ByteBuffer.wrap(header, segmentBody, firstCluster + 4 - segmentBody));
+      out.write(eightByteSize(clusterBody));
+      out.write(ByteBuffer.wrap(new byte[] {(byte) 0xE7, (byte) 0x81, 0})); // Timecode 0
+      for (int i = 0; i < frames; i++) {
+        out.write(ByteBuffer.wrap(new byte[] {(byte) 0xA3})); // SimpleBlock
+        out.write(eightByteSize(4 + frameSize));
+        out.write(
+            ByteBuffer.allocate(4)
+                .put((byte) 0x81)
+                .putShort((short) (i * 40))
+                .put((byte) 0)
+                .flip());
+        out.write(ByteBuffer.wrap(frame(i, frameSize)));
+      }
+    }
+  }
+
+  private static byte[] frame(int index, int size) {
+    byte[] frame = new byte[size];
+    new Random(index).nextBytes(frame);
+    return frame;
   }
 
   private static ByteBuffer eightByteSize(long size) {

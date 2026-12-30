@@ -11,6 +11,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Opening a torrent file works while a web or video download is in the Transfers window. FrostWire said that the torrent file could be malformed
    - fix:A video of more than 4 GB whose sound comes in a separate file plays with its sound. The finished file had broken sound, and a broken picture after 4 GB
    - fix:A WebM video of more than 2 GB whose sound comes in a separate file gets its sound. It stayed silent
+   - fix:Adding the sound to a WebM video needs much less memory. A video in high quality could run out of it and stay silent
    - fix:Songs and videos that have the same file name are all kept when you download them at the same time: each gets its own file, like "song (1).mp3". They could be mixed up, and one that failed or was canceled could delete the finished one
    - fix:Songs, videos and files with a long title in Japanese, Chinese, Thai, Hindi and other scripts are saved on Linux. The download ended in an error, because the name was too long for the system
    - fix:A web, video or SoundCloud download goes on by itself after the connection was lost or the server stopped answering for a moment. One pause of 10 seconds near the end of a large file could throw away all of it. If the server stays away, what you have is kept, and Resume continues from there

@@ -7,8 +7,11 @@
 
 package com.frostwire.webm;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +37,7 @@ import java.util.List;
 public final class WebMMuxer {
 
   private static final long MAX_CLUSTER_SPAN = 30000;
+  private static final int COPY_BUFFER_SIZE = 64 * 1024;
 
   private WebMMuxer() {}
 
@@ -79,31 +83,20 @@ public final class WebMMuxer {
     }
     try (RandomAccessFile vRaf = new RandomAccessFile(videoInput, "r");
         RandomAccessFile aRaf = new RandomAccessFile(audioInput, "r");
-        RandomAccessFile out = new RandomAccessFile(output, "rw")) {
-      out.setLength(0);
+        OutputStream out =
+            new BufferedOutputStream(new FileOutputStream(output), COPY_BUFFER_SIZE)) {
+      byte[] buffer = new byte[COPY_BUFFER_SIZE];
       out.write(video.ebmlHeader);
       writeElement(out, Id.SEGMENT, segmentSize);
       out.write(info);
       out.write(tracks);
       for (OutCluster cluster : clusters) {
-        ByteWriter clusterBody = new ByteWriter();
-        clusterBody.writeElement(Id.TIMECODE, uintBytes(cluster.timecode));
+        writeElement(out, Id.CLUSTER, clusterBodySize(cluster));
+        writeElement(out, Id.TIMECODE, uintBytes(cluster.timecode));
         for (OutBlock block : cluster.blocks) {
-          RandomAccessFile src = block.video ? vRaf : aRaf;
-          byte[] payload = new byte[block.packet.size];
-          src.seek(block.packet.fileOffset);
-          src.readFully(payload);
-          clusterBody.writeElement(
-              Id.SIMPLE_BLOCK,
-              simpleBlockBytes(
-                  block.outTrack,
-                  block.packet.timestamp - cluster.timecode,
-                  block.packet.keyframe,
-                  payload));
+          out.write(simpleBlockHeader(block, cluster.timecode));
+          copyFrame(block.video ? vRaf : aRaf, block.packet, out, buffer);
         }
-        byte[] body = clusterBody.toByteArray();
-        writeElement(out, Id.CLUSTER, body.length);
-        out.write(body);
       }
     }
   }
@@ -338,13 +331,12 @@ public final class WebMMuxer {
     return out;
   }
 
-  private static void writeElement(RandomAccessFile out, byte[] id, long size) throws IOException {
+  private static void writeElement(OutputStream out, byte[] id, long size) throws IOException {
     out.write(id);
     out.write(Ebml.encodeSize(size));
   }
 
-  private static void writeElement(RandomAccessFile out, byte[] id, byte[] payload)
-      throws IOException {
+  private static void writeElement(OutputStream out, byte[] id, byte[] payload) throws IOException {
     writeElement(out, id, payload.length);
     out.write(payload);
   }
@@ -352,37 +344,51 @@ public final class WebMMuxer {
   private static long clustersSize(List<OutCluster> clusters) {
     long total = 0;
     for (OutCluster cluster : clusters) {
-      long body = 0;
-      body += elementSize(Id.TIMECODE.length, uintBytes(cluster.timecode).length);
-      for (OutBlock block : cluster.blocks) {
-        int trackLen = Ebml.vintLength(block.outTrack);
-        // track vint + int16 ts + flags + payload
-        long payload = (long) trackLen + 2 + 1 + block.packet.size;
-        body += elementSize(Id.SIMPLE_BLOCK.length, payload);
-      }
-      total += elementSize(Id.CLUSTER.length, body);
+      total += elementSize(Id.CLUSTER.length, clusterBodySize(cluster));
     }
     return total;
+  }
+
+  private static long clusterBodySize(OutCluster cluster) {
+    long body = elementSize(Id.TIMECODE.length, uintBytes(cluster.timecode).length);
+    for (OutBlock block : cluster.blocks) {
+      body += elementSize(Id.SIMPLE_BLOCK.length, simpleBlockSize(block));
+    }
+    return body;
+  }
+
+  /** Track vint, int16 timestamp, flags and the frame. */
+  private static long simpleBlockSize(OutBlock block) {
+    return (long) Ebml.vintLength(block.outTrack) + 2 + 1 + block.packet.size;
   }
 
   private static long elementSize(int idLen, long payloadSize) {
     return idLen + Ebml.encodeSize(payloadSize).length + payloadSize;
   }
 
-  /** Full SimpleBlock content (track vint + int16 ts + flags + payload); caller frames it. */
-  static byte[] simpleBlockBytes(
-      long trackNumber, long relativeTs, boolean keyframe, byte[] payload) {
+  /** Everything of a SimpleBlock element that comes before its frame. */
+  private static byte[] simpleBlockHeader(OutBlock block, long clusterTimecode) {
     // Track numbers in blocks coincide with size encoding for small values;
     // clusterize keeps ts in int16 range.
-    byte[] track = Ebml.encodeSize(trackNumber);
-    int ts = (int) relativeTs;
-    byte[] out = new byte[track.length + 2 + 1 + payload.length];
-    System.arraycopy(track, 0, out, 0, track.length);
-    out[track.length] = (byte) ((ts >> 8) & 0xFF);
-    out[track.length + 1] = (byte) (ts & 0xFF);
-    out[track.length + 2] = (byte) (keyframe ? 0x80 : 0x00);
-    System.arraycopy(payload, 0, out, track.length + 3, payload.length);
-    return out;
+    int ts = (int) (block.packet.timestamp - clusterTimecode);
+    byte flags = (byte) (block.packet.keyframe ? 0x80 : 0x00);
+    return concat(
+        Id.SIMPLE_BLOCK,
+        Ebml.encodeSize(simpleBlockSize(block)),
+        Ebml.encodeSize(block.outTrack),
+        new byte[] {(byte) (ts >> 8), (byte) ts, flags});
+  }
+
+  private static void copyFrame(
+      RandomAccessFile in, WebMDemuxer.Packet frame, OutputStream out, byte[] buffer)
+      throws IOException {
+    in.seek(frame.fileOffset);
+    for (int left = frame.size; left > 0; ) {
+      int count = Math.min(left, buffer.length);
+      in.readFully(buffer, 0, count);
+      out.write(buffer, 0, count);
+      left -= count;
+    }
   }
 
   /** Growing byte buffer with EBML element writers. */
@@ -394,10 +400,6 @@ public final class WebMMuxer {
       ensure(count + bytes.length);
       System.arraycopy(bytes, 0, buf, count, bytes.length);
       count += bytes.length;
-    }
-
-    void writeRaw(byte[] bytes) {
-      write(bytes);
     }
 
     void writeElement(byte[] id, byte[] payload) {

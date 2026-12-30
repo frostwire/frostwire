@@ -12,14 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.management.ManagementFactory;
 
 /** Bytes allocated by the current thread, for tests that put a limit on them. */
-final class ThreadAllocation {
+public final class ThreadAllocation {
   private ThreadAllocation() {}
 
   /**
    * Fails when the JVM does not count allocations. Two readings of -1 would otherwise look like no
    * allocation at all and pass any limit.
    */
-  static long bytes() {
+  public static long bytes() {
     com.sun.management.ThreadMXBean threads =
         (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     assertTrue(
@@ -31,7 +31,7 @@ final class ThreadAllocation {
   }
 
   /** A call to measure. */
-  interface Measured {
+  public interface Measured {
     void run() throws Exception;
   }
 
@@ -40,7 +40,7 @@ final class ThreadAllocation {
    * thread for much more than it asked for, which failed a test in CI with 328 KB for a call that
    * always takes 92 KB.
    */
-  static long least(Measured call) throws Exception {
+  public static long least(Measured call) throws Exception {
     long least = Long.MAX_VALUE;
     for (int i = 0; i < 5; i++) {
       long before = bytes();
