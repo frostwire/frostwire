@@ -29,8 +29,10 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.*;
+import java.util.concurrent.Executor;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
+import org.apache.commons.io.IOUtils;
 import org.limewire.util.StringUtils;
 
 /**
@@ -55,8 +57,10 @@ public class ExternalControl {
   private static ExternalControl INSTANCE;
   private final ActivityCallback activityCallback;
   private volatile String enqueuedRequest = null;
-  // seams for tests: the port, ask a running FrostWire, tell the user, end this process
+  // seams for tests: the port, the pause after a failure, ask a running FrostWire, tell the user,
+  // end this process
   int serverPort = SERVER_PORT;
+  long retryPauseMs = 1_000;
   Predicate<String> otherInstanceProbe = this::testForFrostWire;
   Runnable otherInstanceNotice = OtherInstanceNotice::show;
   IntConsumer exit = System::exit;
@@ -80,45 +84,93 @@ public class ExternalControl {
 
   /**
    * Starts a background thread that accepts connections on 127.0.0.1:45099 and serves each request
-   * on its own thread. Only loopback peers are answered. Errors are printed and end the accept
-   * loop.
+   * on its own thread. Only loopback peers are answered. If the port can't be had, that is logged
+   * and no requests are received.
    */
   public void startServer() {
     new Thread(
             () -> {
-              try {
-                ServerSocket serverSocket =
-                    new ServerSocket(serverPort, 50, InetAddress.getByName(LOCALHOST_IP));
-                while (true) {
-                  final Socket socket = serverSocket.accept();
-                  new Thread(
-                          () -> {
-                            boolean closeSocket = true;
-                            try {
-                              String address = socket.getInetAddress().getHostAddress();
-                              if (address.equals(LOCALHOST_NAME) || address.equals(LOCALHOST_IP)) {
-                                socket.setSoTimeout(READ_TIMEOUT_MS);
-                                closeSocket =
-                                    serve(socket.getInputStream(), socket.getOutputStream());
-                              }
-                            } catch (Exception e) {
-                              e.printStackTrace();
-                            } finally {
-                              if (closeSocket) {
-                                try {
-                                  socket.close();
-                                } catch (Exception ignored) {
-                                }
-                              }
-                            }
-                          })
-                      .start();
-                }
-              } catch (Exception e) {
-                e.printStackTrace();
+              try (ServerSocket server =
+                  new ServerSocket(serverPort, 50, InetAddress.getByName(LOCALHOST_IP))) {
+                acceptAll(server, connection -> new Thread(connection).start());
+              } catch (IOException e) {
+                LOG.error("Can't receive links from other programs on port " + serverPort, e);
               }
             })
         .start();
+  }
+
+  /**
+   * Hands every connection to {@code threads} until the server is closed. One that fails, also for
+   * lack of memory, doesn't end this: a FrostWire that no longer answers here gets no links, and
+   * the next one the user opens starts a second FrostWire.
+   */
+  void acceptAll(ServerSocket server, Executor threads) {
+    Class<?> lastFailure = null; // the first of a row of the same kind says it all
+    while (!server.isClosed()) {
+      try {
+        accept(server, threads);
+        lastFailure = null;
+      } catch (IOException | RuntimeException | OutOfMemoryError e) {
+        if (server.isClosed()) {
+          return;
+        }
+        if (e.getClass() != lastFailure) {
+          report(e);
+        }
+        lastFailure = e.getClass();
+        pause();
+      }
+    }
+  }
+
+  private void accept(ServerSocket server, Executor threads) throws IOException {
+    Socket socket = server.accept();
+    try {
+      threads.execute(() -> answer(socket));
+    } catch (RuntimeException | OutOfMemoryError e) {
+      socket.close();
+      throw e;
+    }
+  }
+
+  /** Reports a failure, and lets nothing out: without memory, this can fail too. */
+  private static void report(Throwable e) {
+    try {
+      LOG.error("A connection from another program failed", e);
+      if (e instanceof OutOfMemoryError) {
+        Thread thread = Thread.currentThread();
+        thread.getUncaughtExceptionHandler().uncaughtException(thread, e);
+      }
+    } catch (RuntimeException | OutOfMemoryError lost) {
+      // the report is lost, the links that come later are not
+    }
+  }
+
+  /** Keeps a lasting failure from taking a processor. */
+  private void pause() {
+    try {
+      Thread.sleep(retryPauseMs);
+    } catch (InterruptedException e) {
+      // only closing the server ends the loop
+    }
+  }
+
+  private void answer(Socket socket) {
+    boolean closeSocket = true;
+    try {
+      String address = socket.getInetAddress().getHostAddress();
+      if (address.equals(LOCALHOST_NAME) || address.equals(LOCALHOST_IP)) {
+        socket.setSoTimeout(READ_TIMEOUT_MS);
+        closeSocket = serve(socket.getInputStream(), socket.getOutputStream());
+      }
+    } catch (IOException | RuntimeException e) {
+      LOG.warn("A request from another program failed", e);
+    } finally {
+      if (closeSocket) {
+        IOUtils.closeQuietly(socket);
+      }
+    }
   }
 
   /**
