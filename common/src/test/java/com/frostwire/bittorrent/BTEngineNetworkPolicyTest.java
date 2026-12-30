@@ -1171,6 +1171,9 @@ class BTEngineNetworkPolicyTest {
     for (int i = 0; i < count; i++) {
       names[i] = "race" + i;
     }
+    await(() -> local.events.added.size() == count, "all torrents were added");
+    // A mode change under way has its torrent out of the session for a moment.
+    local.engine.networkPolicyQueue.submit(() -> {}).get(60, TimeUnit.SECONDS);
     Map<String, BTDownload> added = LocalEngine.Events.nextEach(local.events.added, names);
     for (int i = 0; i < count; i++) {
       boolean i2p = i % 2 == 0;

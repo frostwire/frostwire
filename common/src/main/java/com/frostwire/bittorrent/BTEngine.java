@@ -229,7 +229,7 @@ public final class BTEngine extends SessionManager {
   private java.util.concurrent.ScheduledFuture<?> i2pNextCheck;
 
   /** Runs everything about the network policy that touches the file or libtorrent. */
-  private final ExecutorService networkPolicyQueue =
+  final ExecutorService networkPolicyQueue =
       ExecutorsHelper.newProcessingQueue("BTEngine-NetworkPolicy");
 
   private final Queue<RestoreDownloadTask> restoreDownloadsQueue;
