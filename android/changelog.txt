@@ -1,4 +1,5 @@
 FrostWire 3.3.3 build 785 UNRELEASED
+  - update:Telluride 56, the engine that finds the videos behind links: slow downloads no longer fail every minute, media links without a file extension work, and web pages can't save files outside your folder
   - fix:Transfers are no longer stopped after about six hours in the background. That happened since 3.2.5 on Android 15 and later, and on some phones the app then closed with a crash (#1702)
   - fix:The app no longer closes by itself on devices without Google's services, such as Amazon Fire tablets (#1756)
   - fix:Songs and videos that have the same file name are all kept when you download them at the same time: each gets its own file, like "song (1).mp3". They could be mixed up or replace each other
