@@ -19,25 +19,19 @@
 package com.frostwire.gui.library;
 
 import com.frostwire.gui.bittorrent.TorrentUtil;
-import com.frostwire.gui.library.tags.TagsData;
-import com.frostwire.gui.library.tags.TagsReader;
-import com.frostwire.util.HistoHashMap;
 import com.frostwire.util.Logger;
 import com.frostwire.util.PlaybackUtil;
-import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.util.WarmExecutors;
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.io.File;
-import java.util.List;
-import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import org.limewire.util.FileUtils;
 
 /**
- * Helpers of the Library: a worker for reading files and tags off the EDT, folder scans for audio,
- * the time format of the table and parsing of lyrics.
+ * Helpers of the Library: a worker for reading files and tags off the EDT, folder scans for audio
+ * and the refresh keys.
  *
  * @author gubatron
  * @author aldenml
@@ -59,52 +53,6 @@ public class LibraryUtils {
    */
   public static ExecutorService getExecutor() {
     return executor;
-  }
-
-  /**
-   * Formats a duration as {@code MM:SS}, {@code HH:MM:SS} once it reaches an hour, or as a number
-   * of days ({@code "2 days"}) from 24 hours on. Negative values count as 0.
-   *
-   * @param s the duration in seconds
-   */
-  public static String getSecondsInDDHHMMSS(int s) {
-    if (s < 0) {
-      s = 0;
-    }
-    StringBuilder result = new StringBuilder();
-    String DD;
-    String HH;
-    String MM;
-    String SS;
-    // math
-    int days = s / 86400;
-    int r = s % 86400;
-    int hours = r / 3600;
-    r = s % 3600;
-    int minutes = r / 60;
-    int seconds = r % 60;
-    // padding
-    DD = String.valueOf(days);
-    HH = (hours < 10) ? "0" + hours : String.valueOf(hours);
-    MM = (minutes < 10) ? "0" + minutes : String.valueOf(minutes);
-    SS = (seconds < 10) ? "0" + seconds : String.valueOf(seconds);
-    // lazy formatting
-    if (days > 0) {
-      result.append(DD);
-      result.append(" day");
-      if (days > 1) {
-        result.append("s");
-      }
-      return result.toString();
-    }
-    if (hours > 0) {
-      result.append(HH);
-      result.append(":");
-    }
-    result.append(MM);
-    result.append(":");
-    result.append(SS);
-    return result.toString();
   }
 
   /**
@@ -165,96 +113,9 @@ public class LibraryUtils {
     return false;
   }
 
-  private static Entry<String, Integer> mostFrequent(HistoHashMap<String> map) {
-    List<Entry<String, Integer>> h = map.histogram();
-    return h.get(h.size() - 1);
-  }
-
-  private static String suggestPlaylistName(File[] mediaFiles) {
-    HistoHashMap<String> artistNames = new HistoHashMap<>();
-    HistoHashMap<String> artistsAlbums = new HistoHashMap<>();
-    HistoHashMap<String> albumNames = new HistoHashMap<>();
-    HistoHashMap<String> genres = new HistoHashMap<>();
-    for (File mf : mediaFiles) {
-      if (PlaybackUtil.isPlayableFile(mf)) {
-        TagsData mt = new TagsReader(mf).parse();
-        artistNames.update(mt.getArtist());
-        artistsAlbums.update(mt.getArtist() + " - " + mt.getAlbum());
-        albumNames.update(mt.getAlbum());
-        genres.update("(" + mt.getGenre() + ")");
-      }
-    }
-    Entry<String, Integer> topArtist = mostFrequent(artistNames);
-    Entry<String, Integer> topArtistAlbumEntry = mostFrequent(artistsAlbums);
-    Entry<String, Integer> topAlbum = mostFrequent(albumNames);
-    Entry<String, Integer> topGenreEntry = mostFrequent(genres);
-    String topArtistName = topArtist.getKey();
-    int topArtistNameCount = topArtist.getValue();
-    String topArtistAlbum = topArtistAlbumEntry.getKey();
-    int topArtistAlbumCount = topArtistAlbumEntry.getValue();
-    String topAlbumName = topAlbum.getKey();
-    int topAlbumNameCount = topAlbum.getValue();
-    String topGenre = topGenreEntry.getKey();
-    String suggestedPlaylistName = topArtistName;
-    if (topArtistAlbumCount >= topArtistNameCount) {
-      suggestedPlaylistName = topArtistAlbum;
-    } else if (topAlbumNameCount >= topArtistNameCount) {
-      suggestedPlaylistName = topAlbumName;
-      if (topArtistNameCount > 3) {
-        suggestedPlaylistName = topArtistName + " - " + suggestedPlaylistName;
-      }
-    }
-    if (!topGenre.equals("()")) {
-      suggestedPlaylistName = suggestedPlaylistName + " " + topGenre;
-    }
-    return suggestedPlaylistName;
-  }
-
   static boolean isRefreshKeyEvent(KeyEvent e) {
     int keyCode = e.getKeyCode();
     boolean ctrlCmdDown = e.isControlDown() || e.isAltGraphDown() || e.isMetaDown();
     return keyCode == KeyEvent.VK_F5 || (ctrlCmdDown && keyCode == KeyEvent.VK_R);
-  }
-
-  static void asyncParseLyrics(
-      final TagsReader tagsReader, final OnLyricsParsedUICallback uiCallback) {
-    File audioFile = tagsReader.getFile();
-    if (audioFile == null || !audioFile.isFile() || !audioFile.canRead() || uiCallback == null) {
-      if (uiCallback != null) {
-        uiCallback.setLyrics("");
-        GUIMediator.safeInvokeLater(uiCallback);
-      }
-      return;
-    }
-    executor.submit(
-        () -> {
-          TagsData tagsData = tagsReader.parse();
-          if (tagsData != null) {
-            uiCallback.setLyrics(tagsData.getLyrics()); // can't be null, only ""
-            GUIMediator.safeInvokeLater(uiCallback);
-          }
-        });
-  }
-
-  /**
-   * The callback of the lyrics lookup: its {@link #run()} is called on the EDT once the lyrics are
-   * known and the lyrics are available to the subclass through the package-private accessor.
-   */
-  public abstract static class OnLyricsParsedUICallback implements Runnable {
-    private String lyrics;
-
-    String getLyrics() {
-      return lyrics;
-    }
-
-    void setLyrics(String lyrics) {
-      this.lyrics = lyrics;
-    }
-
-    /**
-     * Called on the EDT when the lyrics of the file are ready; an empty string stands for no
-     * lyrics.
-     */
-    public abstract void run();
   }
 }

@@ -257,7 +257,6 @@
 0.04 com.limegroup.gnutella.gui.actions.GuiActionsTest
 0.04 com.frostwire.mcp.desktop.adapters.TransferAdapterIdentityTest
 0.04 com.frostwire.search.relay.PeerDiscoveryTest
-0.04 com.frostwire.gui.library.SortedListModelTest
 0.04 com.frostwire.mcp.desktop.tools.ipfilter.IPFilterImportParserTest
 0.04 com.frostwire.mp3.EncodedTextTest
 0.04 com.frostwire.search.relay.KarmaChainTableRejectedChainTest
@@ -315,7 +314,7 @@
 0.02 com.frostwire.mp4.Mp4MuxerTest
 0.02 com.frostwire.search.relay.icebridge.udp.RudpIdentityDifficultyTest
 0.02 com.frostwire.gui.bittorrent.ResumePersistenceTest
-0.02 com.frostwire.gui.library.LibraryUtilsPlaylistTest
+0.02 com.frostwire.gui.library.LibraryUtilsTest
 0.02 com.frostwire.gui.searchfield.MatchHighlightingLayoutKeyTest
 0.02 com.frostwire.gui.tabs.TransfersTabDividerTest
 0.02 com.frostwire.search.internetarchive.InternetArchiveSearchPatternTest
@@ -354,7 +353,6 @@
 0.02 com.frostwire.gui.bittorrent.OpenTorrentFileParseOnceTest
 0.02 com.frostwire.gui.components.slides.ImageCacheTest
 0.02 com.frostwire.search.soundcloud.SoundcloudTranscodingTest
-0.02 com.frostwire.util.ZipUtilsTest
 0.02 com.limegroup.gnutella.gui.GUIUtilsFormattingTest
 0.02 com.frostwire.concurrent.concurrent.ExecutorsHelperWarmPoolTest
 0.02 com.frostwire.gui.bittorrent.BTDownloadMediatorDecideLatestTest
@@ -404,7 +402,6 @@
 0.01 com.frostwire.tests.BasicDataLineModelSortRaceTest
 0.01 com.frostwire.tests.TPBSearchPatternTest
 0.01 com.frostwire.util.MediatorSingletonsTest
-0.01 com.frostwire.util.ZipUtilsUnzipTest
 0.01 com.limegroup.gnutella.gui.options.panes.SharedTorrentsDatabasePaneItemTest
 0.01 com.limegroup.gnutella.gui.search.SearchResultDataLineTest
 0.01 org.limewire.util.FileUtilsTest
@@ -630,7 +627,6 @@
 0.00 com.frostwire.util.AppVisibleDoesNotRevalidateTest
 0.00 com.frostwire.util.BaseHttpDownloadIsolationStructureTest
 0.00 com.frostwire.util.HexAsciiDigitsTest
-0.00 com.frostwire.util.HistoHashMapTest
 0.00 com.frostwire.util.OSUtilsAppStoreInstallTest
 0.00 com.frostwire.util.RefGetTest
 0.00 com.frostwire.util.SafeTextAsciiTest

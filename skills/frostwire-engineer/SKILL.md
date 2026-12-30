@@ -334,7 +334,7 @@ These are hard-won from multi-hop mesh E2E + adversarial review (MentisDB frostw
 
 ### Reuse Before You Build
 
-- Before writing a utility, grep the project for `com.frostwire.util.*` (Hex, Base64, UrlUtils, JsonUtils, HttpClientFactory, Ssl, StringUtils, ThreadPool, HistoHashMap, Ref, TaskThrottle, MimeDetector, …). There is almost certainly one already.
+- Before writing a utility, grep the project for `com.frostwire.util.*` (Hex, Base64, UrlUtils, JsonUtils, HttpClientFactory, Ssl, StringUtils, ThreadPool, Ref, TaskThrottle, MimeDetector, …). There is almost certainly one already.
 - Example: `com.frostwire.util.Hex.encode(byte[])` / `Hex.decode(String)` — don't write your own `toHex`/`fromHex`.
 
 ---
