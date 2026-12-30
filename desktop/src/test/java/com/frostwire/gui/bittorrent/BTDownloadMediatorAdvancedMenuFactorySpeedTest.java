@@ -23,11 +23,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.gui.theme.SkinMenu;
+import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.EventQueue;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,21 @@ import org.junit.jupiter.api.Test;
  * hidden class, which froze slow computers on the EDT (Icebase #bd07755e8c59, #60b2f574c3ee).
  */
 class BTDownloadMediatorAdvancedMenuFactorySpeedTest {
+
+  @Test
+  void speedWriteRunsOffTheEdtAheadOfTheQueuedRead() throws Exception {
+    List<String> calls = new ArrayList<>();
+    EventQueue.invokeAndWait(
+        () ->
+            BTDownloadMediatorAdvancedMenuFactory.changeSpeed(
+                () -> calls.add(EventQueue.isDispatchThread() ? "EDT write" : "worker write"),
+                () -> {
+                  assertTrue(EventQueue.isDispatchThread(), "prefetch reads the table selection");
+                  BackgroundQueuedExecutorService.schedule(() -> calls.add("read"));
+                }));
+    BackgroundQueuedExecutorService.submit(() -> null).get(10, TimeUnit.SECONDS);
+    assertEquals(List.of("worker write", "read"), calls);
+  }
 
   @Test
   void speedLabelsUseThePrefetchedFormatAndKeepTheirLimits() throws Exception {

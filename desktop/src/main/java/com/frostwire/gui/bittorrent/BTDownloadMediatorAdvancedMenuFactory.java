@@ -193,15 +193,23 @@ final class BTDownloadMediatorAdvancedMenuFactory {
   private static SpeedAdapter speedAdapter(com.frostwire.bittorrent.BTDownload dm) {
     return new SpeedAdapter() {
       public void setDownSpeed(final int speed) {
-        dm.setDownloadRateLimit(speed);
-        prefetchSpeedLimits();
+        changeSpeed(
+            () -> dm.setDownloadRateLimit(speed),
+            BTDownloadMediatorAdvancedMenuFactory::prefetchSpeedLimits);
       }
 
       public void setUpSpeed(final int speed) {
-        dm.setUploadRateLimit(speed);
-        prefetchSpeedLimits();
+        changeSpeed(
+            () -> dm.setUploadRateLimit(speed),
+            BTDownloadMediatorAdvancedMenuFactory::prefetchSpeedLimits);
       }
     };
+  }
+
+  /** Prefetch reads the selection on the EDT and queues its native read behind the write. */
+  static void changeSpeed(Runnable write, Runnable prefetch) {
+    BackgroundQueuedExecutorService.schedule(write);
+    prefetch.run();
   }
 
   static void addSpeedMenus(SkinMenu menuAdvanced, SpeedLimits limits, SpeedAdapter adapter) {
