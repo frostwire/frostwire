@@ -18,6 +18,7 @@ use crate::error::{ErrorCode, FwError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 /// The most files a scan looks at.
 pub const MAX_FILES: usize = 200_000;
@@ -281,20 +282,117 @@ pub fn inside(dir: &Path, path: &Path) -> Result<PathBuf> {
     Ok(real)
 }
 
-/// The program that opens files: `$FW_OPENER` when set, else the platform's own.
-#[must_use]
-pub fn opener() -> Vec<String> {
-    if let Ok(custom) = std::env::var("FW_OPENER")
-        && !custom.trim().is_empty()
-    {
-        return vec![custom];
+/// What [`open`] hands to another program. A list of its own, because a kind that is fine to list
+/// may not be safe to open: web pages and drawings with scripts, archives, help files, `PostScript`.
+const OPENABLE: &[&str] = &[
+    "3g2", "3gp", "aac", "ac3", "aif", "aifc", "aiff", "alac", "amr", "ape", "ass", "avi", "avif",
+    "azw", "azw3", "bmp", "caf", "cbr", "cbz", "csv", "divx", "djvu", "doc", "docx", "dts", "epub",
+    "f4v", "fb2", "flac", "flv", "gif", "heic", "heif", "jfif", "jp2", "jpe", "jpeg", "jpg", "jxl",
+    "key", "log", "m1v", "m2ts", "m2v", "m4a", "m4b", "m4v", "markdown", "md", "mid", "midi",
+    "mka", "mkv", "mobi", "mov", "mp2", "mp3", "mp4", "mpc", "mpe", "mpeg", "mpg", "mts",
+    "numbers", "odp", "ods", "odt", "oga", "ogg", "ogm", "ogv", "opus", "pages", "pdf", "png",
+    "ppt", "pptx", "psd", "qt", "rm", "rmvb", "rst", "rtf", "spx", "srt", "ssa", "sub", "tga",
+    "tif", "tiff", "torrent", "ts", "tsv", "tta", "txt", "vob", "vtt", "wav", "webm", "webp",
+    "wma", "wmv", "wv", "xls", "xlsx",
+];
+
+/// The real file behind `path`, if it is one that [`open`] may hand to another program.
+///
+/// # Errors
+/// Returns an [`FwError`] with [`ErrorCode::NotFound`] if there is no such file, and with
+/// [`ErrorCode::InvalidInput`] if it is a folder or could be a program, whatever a link to it is
+/// called.
+pub fn openable(path: &Path) -> Result<PathBuf> {
+    let real = path.canonicalize().map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => FwError::new(
+            ErrorCode::NotFound,
+            format!("{} does not exist", path.display()),
+        ),
+        _ => FwError::io(&format!("reading {}", path.display()), &e),
+    })?;
+    let known = real
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| OPENABLE.contains(&e.to_ascii_lowercase().as_str()));
+    if known && real.is_file() {
+        return Ok(real);
     }
-    if cfg!(target_os = "macos") {
-        vec!["open".into()]
-    } else if cfg!(windows) {
-        vec!["cmd".into(), "/C".into(), "start".into(), String::new()]
+    let folder = path.parent().unwrap_or(path);
+    Err(FwError::invalid(format!(
+        "{} is not music, a video, a picture, a document or a torrent",
+        path.display()
+    ))
+    .with_hint(format!(
+        "it could be a program; if you trust it, open it yourself from {}",
+        folder.display()
+    )))
+}
+
+/// Opens a file with its usual program, or with `$FW_OPENER` when it is set.
+///
+/// # Errors
+/// Returns the errors of [`openable`], and one with [`ErrorCode::Io`] if the file can't be opened.
+pub fn open(path: &Path) -> Result<Opened> {
+    let mut command = opener(&openable(path)?);
+    let program = command.get_program().to_string_lossy().into_owned();
+    let failed = |why: String| {
+        FwError::new(ErrorCode::Io, why)
+            .with_hint("set FW_OPENER to the program that should open files")
+    };
+    let status = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| failed(format!("running {program}: {e}")))?;
+    if !status.success() {
+        return Err(failed(format!(
+            "{program} could not open {}",
+            path.display()
+        )));
+    }
+    Ok(Opened {
+        path: path.to_path_buf(),
+        opener: program,
+    })
+}
+
+fn opener(file: &Path) -> Command {
+    let custom = std::env::var("FW_OPENER")
+        .ok()
+        .filter(|c| !c.trim().is_empty());
+    if custom.is_none() && cfg!(windows) {
+        return windows_opener(file);
+    }
+    let usual = if cfg!(target_os = "macos") {
+        "open"
     } else {
-        vec!["xdg-open".into()]
+        "xdg-open"
+    };
+    let mut command = Command::new(custom.as_deref().unwrap_or(usual));
+    command.arg(without_verbatim_prefix(file));
+    command
+}
+
+/// The file's name goes in a variable, not in the command, so nothing in it can be a command.
+fn windows_opener(file: &Path) -> Command {
+    let mut command = Command::new("powershell.exe");
+    command
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg("$ErrorActionPreference = 'Stop'; Invoke-Item -LiteralPath $env:FW_FILE_TO_OPEN")
+        .env("FW_FILE_TO_OPEN", without_verbatim_prefix(file));
+    command
+}
+
+/// Windows spells a real path `\\?\C:\x` or `\\?\UNC\server\x`, which few programs understand.
+fn without_verbatim_prefix(file: &Path) -> PathBuf {
+    let text = file.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => match rest.strip_prefix(r"UNC\") {
+            Some(share) => PathBuf::from(format!(r"\\{share}")),
+            None => PathBuf::from(rest),
+        },
+        None => file.to_path_buf(),
     }
 }
 

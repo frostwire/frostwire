@@ -668,7 +668,8 @@ pub enum LibraryCommand {
         #[command(flatten)]
         list: LibraryListArgs,
     },
-    /// Open a file with its usual program (`FW_OPENER` when set).
+    /// Open a song, video, picture, document or torrent with its usual program (`FW_OPENER` when
+    /// set). Programs, web pages, archives and files of unknown types are refused.
     #[command(after_help = "Example:\n  fw library open ~/Downloads/FrostWire/album/one.mp3")]
     Open {
         /// The file.

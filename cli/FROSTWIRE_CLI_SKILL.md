@@ -561,7 +561,7 @@ fw library search [OPTIONS] <WORDS>...
 
 ### `fw library open`
 
-Open a file with its usual program (`FW_OPENER` when set)
+Open a song, video, picture, document or torrent with its usual program (`FW_OPENER` when set). Programs, web pages, archives and files of unknown types are refused
 
 ```text
 fw library open <PATH>

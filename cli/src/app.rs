@@ -805,38 +805,11 @@ fn library(home: &Home, c: &LibraryCommand, style: Style) -> Result<Done> {
             library_listing(home, list, Some(&words.join(" ")))?,
         ),
         LibraryCommand::Open { path } => {
-            let path = crate::settings::absolute(path.clone());
-            if !path.exists() {
-                return Err(FwError::new(
-                    ErrorCode::NotFound,
-                    format!("{} does not exist", path.display()),
-                ));
-            }
-            let mut cmd = crate::library::opener();
-            let program = cmd.remove(0);
-            let status = std::process::Command::new(&program)
-                .args(&cmd)
-                .arg(&path)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .map_err(|e| FwError::io(&format!("running {program}"), &e))?;
-            if !status.success() {
-                return Err(FwError::new(
-                    ErrorCode::Io,
-                    format!("{program} could not open {}", path.display()),
-                )
-                .with_hint("set FW_OPENER to the program that should open files"));
-            }
-            let opened = crate::library::Opened {
-                path: path.clone(),
-                opener: program,
-            };
+            let opened = crate::library::open(&crate::settings::absolute(path.clone()))?;
             return done(
                 "library.open",
                 &opened,
-                format!("opened {}", path.display()),
+                format!("opened {}", opened.path.display()),
             );
         }
         LibraryCommand::Delete { paths, dir } => {
