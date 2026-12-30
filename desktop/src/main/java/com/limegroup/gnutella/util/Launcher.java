@@ -30,7 +30,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.lang3.StringUtils;
 
 /**
  * This class launches files in their associated applications and opens urls in the default browser
@@ -92,7 +91,7 @@ public final class Launcher {
    */
   public static boolean isForbidden(File file) {
     // Windows ignores dots and spaces at the end of a name
-    String name = StringUtils.stripEnd(file.getName(), ". ");
+    String name = file.getName().replaceFirst("[. ]+\\z", "");
     String extension = FilenameUtils.getExtension(name).toLowerCase(Locale.ROOT);
     if (file.isDirectory()) {
       return FORBIDDEN_FOLDER_EXTENSIONS.contains(extension);

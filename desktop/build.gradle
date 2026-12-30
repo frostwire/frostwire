@@ -105,7 +105,7 @@ jacoco {
 def minimumLineCoverage = 0.63
 def minimumBranchCoverage = 0.56
 
-// Third-party sources vendored into this source set (Apache commons-lang3 and commons-io, MigLayout,
+// Third-party sources vendored into this source set (Apache commons-io, MigLayout,
 // Apple's LAF stubs) aren't ours to test: they are left out of the report and the verification.
 def vendoredClassExcludes = ['org/apache/commons/**', 'net/miginfocom/**', 'com/apple/laf/**']
 

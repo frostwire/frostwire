@@ -83,7 +83,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.apache.commons.lang3.ArrayUtils;
 
 /**
  * A collection of helpers directly related to music or Apollo's service.
@@ -3210,11 +3209,7 @@ public final class MusicUtils {
       return sEmptyList;
     }
 
-    // until Java supports primitive types as generics, we'll live with this double copy. O(2n)
-    Long[] list = new Long[songList.size()];
-    long[] result = ArrayUtils.toPrimitive(songList.toArray(list));
-    songList.clear();
-    return result;
+    return songList.stream().mapToLong(Long::longValue).toArray();
   }
 
   /**

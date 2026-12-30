@@ -40,13 +40,14 @@ OpenSSL 3 (linked into jlibtorrent): Apache License 2.0.
 Boost (headers used to build libtorrent): Boost Software License 1.0.
 Bouncy Castle (bcpkix, bcprov): MIT.
 Netty, OkHttp and Okio (Square), Kotlin standard library, Gson (Google), sqlite-jdbc (Apache 2.0,
-with the public domain SQLite), FlatLaf, Apache Commons Lang and IO (vendored), JetBrains
+with the public domain SQLite), FlatLaf, Apache Commons IO (vendored), JetBrains
 annotations: Apache License 2.0.
 JNA (Java Native Access, Windows folder picker only): used under the Apache License 2.0 (also
 available under the LGPL 2.1).
 gettext-commons (translations) and jaudiotagger (audio tags): GNU LGPL version 2.1 or later.
 MigLayout (vendored): BSD 3-clause (MiG InfoCom AB).
 RE2/J (Google): BSD 3-clause (The Go Authors).
+mp3agic (tags of MP3 files, a changed copy, https://github.com/mpatric/mp3agic): MIT.
 Parts of FrostWire descend from LimeWire and are under the GPL.
 Telluride (FrostWire's media extractor) is part of FrostWire and is under the GPL v3.
 
@@ -1422,6 +1423,31 @@ include/libtorrent/_aux/route.h
 src/sha256.cpp
 
 SHA-256. Adapted from LibTomCrypt. This code is Public Domain
+
+==============================================================================
+mp3agic (MIT)
+==============================================================================
+
+Copyright (c) 2006-2017 Michael Patricios http://github.com/mpatric/mp3agic
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 jlibtorrent (MIT)

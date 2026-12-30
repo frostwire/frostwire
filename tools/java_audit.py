@@ -31,8 +31,8 @@ EXPECTED = ("io.netty:netty-codec-http", "net.i2p:router")
 # Has published vulnerabilities: if the database knows none, its answers mean nothing.
 CANARY = "io.netty:netty-codec-http:4.1.100.Final"
 # What ships without being a library that Gradle knows.
-NOT_LISTED = ("the native code in our own libraries; the sources of Apache Commons IO and Lang and of "
-              "MigLayout copied into common/ and desktop/; what the I2P router packs (json-simple, "
+NOT_LISTED = ("the native code in our own libraries; the sources of Apache Commons IO, "
+              "mp3agic and MigLayout copied into common/ and desktop/; what the I2P router packs (json-simple, "
               "minidns, MaxMind, cybergarage, part of BouncyCastle)")
 LIBRARY = re.compile(r"[\w.-]+:[\w.-]+:[\w.+-]+")
 IGNORE = re.compile(r"(\S+)\s+(\d{4}-\d\d-\d\d)\s+(\S.*)")
