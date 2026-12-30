@@ -90,16 +90,18 @@ jobs:
       - name: CLI gates with the new crate (the same as cli-ci.yml)
         working-directory: cli
         run: |
-          cargo update -p telluride-rs --precise "$BUILD.0.0"
+          for manifest in Cargo.toml fuzz/Cargo.toml; do
+            cargo update --manifest-path "$manifest" -p telluride-rs --precise "$BUILD.0.0"
+          done
           make notices
-          make fmt-check check clippy clippy-security test doc
+          make fmt-check fuzz-lock check clippy clippy-security test doc
 
       - name: Commit and push to master
         id: push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- telluride cli/Cargo.toml cli/Cargo.lock cli/THIRD_PARTY.txt cli/changelog.txt desktop/changelog.txt android/changelog.txt
+          git add -- telluride cli/Cargo.toml cli/Cargo.lock cli/fuzz/Cargo.lock cli/THIRD_PARTY.txt cli/changelog.txt desktop/changelog.txt android/changelog.txt
           if git diff --cached --quiet; then
             echo "FrostWire already uses Telluride build $BUILD: nothing to push"
             echo "pushed=false" >> "$GITHUB_OUTPUT"

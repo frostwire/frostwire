@@ -1,6 +1,6 @@
 # Makefile for fw (crate frostwire). One target per CI step: `make <target>` reproduces any red
 # job locally. docs/ENGINEERING.md explains every gate and threshold.
-.PHONY: build release clean fmt fmt-check check test doc help tasks clippy clippy-security gates ci msrv deny audit coverage coverage-branch coverage-open schemas bench fuzz-build fuzz-targets fuzz-replay fuzz fuzz-cmin package-check publish-dry-run install
+.PHONY: build release clean fmt fmt-check check test doc help tasks clippy clippy-security gates ci msrv deny audit coverage coverage-branch coverage-open schemas bench fuzz-lock fuzz-build fuzz-targets fuzz-replay fuzz fuzz-cmin package-check publish-dry-run install
 
 default: help
 CARGO_CMD=/usr/bin/env cargo
@@ -128,20 +128,24 @@ bench: ## Criterion benches of the parsers (BENCH_ARGS=--quick for a fast pass)
 	${CARGO_CMD} bench --benches --all-features --locked -- $(BENCH_ARGS)
 
 # Fuzzing needs nightly and cargo-fuzz 0.13.2 (cargo install cargo-fuzz); not part of `make ci`.
-fuzz-build: ## Build every fuzz target
+fuzz-lock: ## Check that the fuzz crate's lock file has the versions fw needs (builds nothing)
+	@${CARGO_CMD} metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null || \
+	  { echo "If cargo says that it cannot update the lock file, fuzz/Cargo.lock is behind fw: in fuzz/, run cargo update -p <crate> --precise <version in ../Cargo.lock> for each FrostWire crate"; exit 1; }
+
+fuzz-build: fuzz-lock ## Build every fuzz target
 	cd fuzz && ${CARGO_CMD} +nightly fuzz build $(FUZZ_FLAGS)
 
 fuzz-targets: ## List the fuzz targets as a JSON array (the CI matrix reads this)
 	@cd fuzz && ${CARGO_CMD} +nightly fuzz list | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))'
 
-fuzz-replay: ## Replay each committed fuzz corpus once (fast regression pass)
+fuzz-replay: fuzz-lock ## Replay each committed fuzz corpus once (fast regression pass)
 	cd fuzz && for t in $$(${CARGO_CMD} +nightly fuzz list); do ${CARGO_CMD} +nightly fuzz run $(FUZZ_FLAGS) $$t corpus/$$t -- -runs=0 || exit 1; done
 
-fuzz-cmin: ## Minimize one target's corpus before committing it: make fuzz-cmin TARGET=magnet
+fuzz-cmin: fuzz-lock ## Minimize one target's corpus before committing it: make fuzz-cmin TARGET=magnet
 	@test -n "$(TARGET)" || { echo "usage: make fuzz-cmin TARGET=<name>"; exit 1; }
 	cd fuzz && ${CARGO_CMD} +nightly fuzz cmin $(FUZZ_FLAGS) $(TARGET) corpus/$(TARGET)
 
-fuzz: ## Fuzz one target: make fuzz TARGET=magnet FUZZ_SECONDS=60
+fuzz: fuzz-lock ## Fuzz one target: make fuzz TARGET=magnet FUZZ_SECONDS=60
 	@test -n "$(TARGET)" || { echo "usage: make fuzz TARGET=<name> [FUZZ_SECONDS=60]"; exit 1; }
 	cd fuzz && ${CARGO_CMD} +nightly fuzz run $(FUZZ_FLAGS) $(TARGET) corpus/$(TARGET) -- -max_total_time=$(FUZZ_SECONDS)
 

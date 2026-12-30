@@ -19,6 +19,7 @@ warnings, tests on the platforms we ship, an independent review, coverage floors
 | [Release tooling](RELEASE.md) | `make release-test` | cli / verify (Linux) |
 | Packaging | `make package-check` | cli / package |
 | Search results accepted by Java, and Java's by fw | `make icebridge-interop` | cli interop (also runs for Java changes) |
+| Fuzzing uses the versions fw needs | `make fuzz-lock` | cli / fuzz-replay |
 | Fuzz corpus replay | `make fuzz-replay` | cli / fuzz-replay |
 | Time-boxed fuzzing (300 s per target) | `make fuzz TARGET=...` | cli fuzz (weekly) |
 | Dependency policy | `make deny` | cli audit (push + daily) |

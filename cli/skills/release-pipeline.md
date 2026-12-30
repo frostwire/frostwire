@@ -33,7 +33,8 @@ CI for the release commit must be green on every job (`gh run list --commit <sha
 
 ## Phase 2: version and changelog
 
-- Bump `version` in Cargo.toml; `cargo update -p frostwire --offline` refreshes Cargo.lock.
+- Bump `version` in Cargo.toml; `cargo update -p frostwire --offline` refreshes Cargo.lock, and with
+  `--manifest-path fuzz/Cargo.toml` also fuzz/Cargo.lock. `make fuzz-lock` checks the second one.
 - Replace `UNRELEASED` with the version and today's date.
 - `make publish-dry-run` must pass. Commit `[cli] fw <version>`; push to both remotes.
 
