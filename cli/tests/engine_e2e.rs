@@ -1729,6 +1729,10 @@ fn icebridge_forwarded_search_download_and_withdrawal() {
     relay.mesh_key(1);
     seed.home.mesh_key(2);
     asker.mesh_key(3);
+    // This is about what is shared by hand.
+    for home in [&seed.home, &relay, &asker] {
+        home.ok(&["settings", "set", "icebridge.share_seeding", "off"]);
+    }
     let reserve = || std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     let sockets = [reserve(), reserve(), reserve()];
     let [central, source, client] = sockets.each_ref().map(|s| s.local_addr().unwrap());

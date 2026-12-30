@@ -1835,6 +1835,21 @@ impl Engine {
         });
     }
 
+    /// The transfers being seeded to the open network, by id: running, complete and not I2P only.
+    pub(crate) fn open_seeds(&self) -> Vec<(String, TorrentHandle)> {
+        let seeding = |h: &TorrentHandle| {
+            let t = transfer_of(h).ok()?;
+            (t.state == crate::transfer::TransferState::Seeding
+                && t.network != crate::network::NetworkMode::I2pOnly)
+                .then_some(t.id)
+        };
+        self.handles()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|h| Some((seeding(&h)?, h)))
+            .collect()
+    }
+
     fn handles(&self) -> Result<Vec<TorrentHandle>> {
         self.with(|m| Ok(m.session().torrents()))
     }

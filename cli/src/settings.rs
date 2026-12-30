@@ -84,6 +84,7 @@ impl Default for I2pSettings {
 /// ```
 /// let s = frostwire::settings::IcebridgeSettings::default();
 /// assert_eq!(s.enabled, None); // never chosen: on
+/// assert_eq!(s.share_seeding, None); // never chosen: on, once the person was told
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -92,6 +93,10 @@ pub struct IcebridgeSettings {
     /// while the person never chose, which means on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
+    /// Whether the node lists the public torrents being seeded. Absent while the person never
+    /// chose, which means on once `fw` told them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub share_seeding: Option<bool>,
 }
 
 /// Search settings: which web search engines `fw search` asks. Separate from IceBridge's
@@ -286,7 +291,7 @@ pub struct Key {
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 27] = [
+pub const KEYS: [Key; 28] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -413,6 +418,11 @@ pub const KEYS: [Key; 27] = [
         description: "run the IceBridge node, FrostWire's peer-to-peer search (fw icebridge start/stop)",
     },
     Key {
+        name: "icebridge.share_seeding",
+        kind: "bool",
+        description: "let IceBridge peers find and browse the public torrents you seed (never private or I2P only ones)",
+    },
+    Key {
         name: "reports",
         kind: "bool",
         description: "send anonymous crash and freeze reports to FrostWire's developers",
@@ -537,6 +547,7 @@ impl Settings {
             "search.web" => json!(self.search.web),
             "search.engines" => json!(self.search.engines),
             "icebridge.enabled" => json!(self.icebridge.enabled.unwrap_or(true)),
+            "icebridge.share_seeding" => json!(self.icebridge.share_seeding.unwrap_or(true)),
             "reports" => json!(self.reports),
             "update_check" => json!(self.update_check),
             _ => return Err(unknown_key(key)),
@@ -600,6 +611,9 @@ impl Settings {
             "search.web" => self.search.web = parse_bool(value)?,
             "search.engines" => self.search.engines = parse_engines(value)?,
             "icebridge.enabled" => self.icebridge.enabled = Some(parse_bool(value)?),
+            "icebridge.share_seeding" => {
+                self.icebridge.share_seeding = Some(parse_bool(value)?);
+            }
             "reports" => self.reports = parse_bool(value)?,
             "update_check" => self.update_check = parse_bool(value)?,
             _ => return Err(unknown_key(key)),
@@ -631,6 +645,10 @@ impl Settings {
         }
         if key == "icebridge.enabled" {
             self.icebridge.enabled = None;
+            return Ok(());
+        }
+        if key == "icebridge.share_seeding" {
+            self.icebridge.share_seeding = None;
             return Ok(());
         }
         self.set(key, &text)

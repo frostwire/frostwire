@@ -48,7 +48,7 @@ By default payloads go to `~/Downloads/FrostWire` and torrent metadata to `~/Dow
 
 ## Publish and find a listing with IceBridge
 
-The node is on by default and starts with the engine: it discovers peers through the Mainline DHT and forwards queries. Peers can see queries, shared names and the person's IP address and UDP port. It is not covered by I2P; with VPN-Drop protection on it waits for the VPN. `fw icebridge stop` turns it off for good; do that, or turn it back on, only when the person asks. Share only with permission. `data.waiting` in the status says why a node is not running.
+The node is on by default and starts with the engine: it discovers peers through the Mainline DHT and forwards queries. Peers can see queries, shared names and the person's IP address and UDP port. It is not covered by I2P; with VPN-Drop protection on it waits for the VPN. `fw icebridge stop` turns it off for good; do that, or turn it back on, only when the person asks. Public torrents that are being seeded are listed for peers to find and browse (`data.seeding`); private, paused and I2P only ones never are. When the person wants to seed without that, run `fw settings set icebridge.share_seeding off`. Share only with permission. `data.waiting` in the status says why a node is not running.
 
 ```sh
 fw --json icebridge start
@@ -65,7 +65,7 @@ On another enabled node, search the mesh without querying web engines.
 fw --json search --engine icebridge stems
 ```
 
-Check the returned hash against the publisher's record. A signed answer identifies the responding peer. It cannot establish file safety. Sharing lists a public v1 or hybrid torrent. Seeding supplies its bytes. Withdraw a listing with `fw icebridge unshare` and its full v1 hash. Stopping IceBridge clears the local index.
+Check the returned hash against the publisher's record. A signed answer identifies the responding peer. It cannot establish file safety. `fw icebridge share` lists a public v1 or hybrid torrent by hand. Seeding supplies its bytes. Withdraw a listing with `fw icebridge unshare` and its full v1 hash. Stopping IceBridge clears the local index.
 
 ## Choose the transfer network
 

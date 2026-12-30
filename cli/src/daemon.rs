@@ -312,6 +312,9 @@ fn serve(engine: &Engine, mesh: &crate::mesh::Mesh, token: &str, stream: &TcpStr
 /// How often the engine looks after the IceBridge node.
 const NODE_CHECK_INTERVAL: Duration = Duration::from_millis(500);
 
+/// How often the IceBridge node is told what is being seeded.
+const SEEDS_CHECK_INTERVAL: Duration = Duration::from_secs(5);
+
 /// Keeps the IceBridge node as the settings and VPN-Drop protection want it, on a thread of its
 /// own: starting it can take a while, and must not delay the torrent engine.
 fn watch_node(
@@ -321,12 +324,17 @@ fn watch_node(
 ) -> std::thread::JoinHandle<()> {
     let (engine, mesh, stopping) = (Arc::clone(engine), Arc::clone(mesh), Arc::clone(stopping));
     std::thread::spawn(move || {
+        let mut seeds_at = Instant::now();
         while !stopping.load(Ordering::SeqCst) {
             // A panic here must not end the upkeep; the next round tries again.
             let _ = catch_unwind(AssertUnwindSafe(|| {
                 // The first start mines the identity, which can be slow.
                 let _busy = reports::busy("upkeep.icebridge", reports::STALL_AFTER * 10);
                 mesh.sync(engine.vpn_blocked());
+                if Instant::now() >= seeds_at {
+                    seeds_at = Instant::now() + SEEDS_CHECK_INTERVAL;
+                    mesh.list_seeds(|| engine.open_seeds());
+                }
             }));
             std::thread::sleep(NODE_CHECK_INTERVAL);
         }

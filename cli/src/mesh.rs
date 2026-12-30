@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The daemon's IceBridge node, on by default ([`crate::icebridge::Situation`] says when it
-//! runs). Only explicit public entries are indexed.
+//! runs). It lists the public torrents being seeded ([`crate::icebridge::shares_seeding`]) and
+//! those shared by hand.
 use crate::{
     error::{ErrorCode, FwError, Result},
     icebridge::{Situation, Waiting, config_file as config},
@@ -24,7 +25,7 @@ use icebridge::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     net::{Ipv4Addr, SocketAddr},
     path::PathBuf,
     sync::{Arc, Mutex, RwLock, Weak},
@@ -56,7 +57,11 @@ pub struct Report {
     pub local: bool,
     pub port: u16,
     pub peers: usize,
+    /// The info hashes it lists, for searches: shared by hand or being seeded.
     pub shared: Vec<String>,
+    /// Those it lists because they are being seeded. Peers can also browse these.
+    #[serde(default)]
+    pub seeding: Vec<String>,
     #[serde(default)]
     pub dht: Option<Discovery>,
     #[serde(default)]
@@ -71,6 +76,9 @@ pub struct Report {
     /// Why it does not run, while it does not.
     #[serde(default)]
     pub waiting: Option<Waiting>,
+    /// What the person must know about the node, said once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<String>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -83,7 +91,7 @@ pub struct Discovery {
     pub last_error: Option<String>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Entry {
     hash: [u8; 20],
     name: String,
@@ -101,38 +109,68 @@ struct Options {
     entries: Vec<Entry>,
 }
 
+/// The most torrents one list holds.
+const MAX_ENTRIES: usize = 1024;
+
 struct Index {
     key: [u8; 32],
+    /// Shared by hand.
     entries: RwLock<Vec<Entry>>,
+    /// Being seeded.
+    seeds: RwLock<Vec<Entry>>,
 }
+
+fn read(entries: &RwLock<Vec<Entry>>) -> std::sync::RwLockReadGuard<'_, Vec<Entry>> {
+    entries
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl Index {
+    fn seeds(&self) -> Vec<Entry> {
+        read(&self.seeds).clone()
+    }
+
+    /// Everything it lists, once each.
+    fn all(&self) -> Vec<Entry> {
+        let mut all = read(&self.entries).clone();
+        let by_hand: HashSet<[u8; 20]> = all.iter().map(|e| e.hash).collect();
+        let seeds = read(&self.seeds);
+        all.extend(seeds.iter().filter(|e| !by_hand.contains(&e.hash)).cloned());
+        all
+    }
+
+    fn row(&self, item: &Entry) -> LocalTorrent {
+        LocalTorrent {
+            info_hash: item.hash,
+            name: item.name.clone(),
+            size_bytes: item.size,
+            file_count: item.files,
+            publisher: self.key,
+            publisher_node_id: None,
+            matched_file: None,
+        }
+    }
+}
+
 impl LocalIndex for Index {
     fn search(&self, keywords: &str, limit: usize) -> Vec<LocalTorrent> {
         let query = keywords.to_lowercase();
         if query.trim().is_empty() {
             return vec![];
         }
-        self.entries
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.all()
             .iter()
             .filter(|item| {
                 let name = item.name.to_lowercase();
                 query.split_whitespace().all(|q| name.contains(q))
             })
             .take(limit)
-            .map(|item| LocalTorrent {
-                info_hash: item.hash,
-                name: item.name.clone(),
-                size_bytes: item.size,
-                file_count: item.files,
-                publisher: self.key,
-                publisher_node_id: None,
-                matched_file: None,
-            })
+            .map(|item| self.row(item))
             .collect()
     }
     fn list_all(&self) -> Vec<LocalTorrent> {
-        Vec::new()
+        read(&self.seeds).iter().map(|e| self.row(e)).collect()
     }
     // Never transmit raw metainfo, which may include passkeys or private tracker URLs.
     fn torrent_bytes(&self, _: &[u8; 20]) -> Option<Vec<u8>> {
@@ -170,6 +208,8 @@ pub(crate) struct Mesh {
     /// is when a failed start is tried again.
     lifecycle: Mutex<Option<Instant>>,
     waiting: Mutex<Option<Waiting>>,
+    /// What the seeded torrents look like in the index, by id; `None` for those it cannot list.
+    seeded: Mutex<HashMap<String, Option<Entry>>>,
 }
 
 /// How long after a failed start the node is tried again.
@@ -212,7 +252,10 @@ fn entry(path: &std::path::Path) -> Result<Entry> {
         return Err(FwError::invalid("expected a torrent file up to 16 MiB"));
     }
     let data = std::fs::read(path).map_err(|e| FwError::io("reading torrent", &e))?;
-    let info = rlibtorrent::TorrentInfo::from_bytes(&data)?;
+    entry_of(&rlibtorrent::TorrentInfo::from_bytes(&data)?)
+}
+
+fn entry_of(info: &rlibtorrent::TorrentInfo) -> Result<Entry> {
     if info.is_private() {
         return Err(FwError::invalid(
             "private torrents cannot be shared on IceBridge",
@@ -240,6 +283,7 @@ impl Mesh {
             node: Mutex::new(None),
             lifecycle: Mutex::new(None),
             waiting: Mutex::new(None),
+            seeded: Mutex::default(),
         };
         if enabled(home) {
             mesh.sync(vpn_blocked);
@@ -399,7 +443,7 @@ impl Mesh {
         let item = entry(path)?;
         self.publish(|entries| {
             entries.retain(|i| i.hash != item.hash);
-            if entries.len() >= 1024 {
+            if entries.len() >= MAX_ENTRIES {
                 return Err(FwError::invalid("IceBridge index is full"));
             }
             entries.push(item);
@@ -408,14 +452,59 @@ impl Mesh {
     }
 
     fn unshare(&self, hash: &str) -> Result<()> {
+        let is_seed = lock_of(&self.node).as_ref().is_some_and(|n| {
+            n.listed(Index::seeds)
+                .iter()
+                .any(|h| h.eq_ignore_ascii_case(hash))
+        });
         self.publish(|entries| {
             let before = entries.len();
             entries.retain(|i| !hex(&i.hash).eq_ignore_ascii_case(hash));
             if entries.len() == before {
+                if is_seed {
+                    return Err(FwError::invalid("it is listed because you seed it").with_hint(
+                        "pause it, or list no seeds: fw settings set icebridge.share_seeding off",
+                    ));
+                }
                 return Err(FwError::invalid("expected the full shared info hash"));
             }
             Ok(())
         })
+    }
+
+    /// Makes the running node list the public torrents among `seeding`, or none when the person
+    /// does not share what they seed.
+    pub(crate) fn list_seeds(
+        &self,
+        seeding: impl FnOnce() -> Vec<(String, rlibtorrent::TorrentHandle)>,
+    ) {
+        if lock_of(&self.node).is_none() {
+            return;
+        }
+        let seeds = if crate::icebridge::shares_seeding(&self.home) {
+            self.entries_of(&seeding())
+        } else {
+            vec![]
+        };
+        if let Some(node) = lock_of(&self.node).as_ref() {
+            node.set_seeds(seeds);
+        }
+    }
+
+    fn entries_of(&self, seeding: &[(String, rlibtorrent::TorrentHandle)]) -> Vec<Entry> {
+        let mut seeded = lock_of(&self.seeded);
+        seeded.retain(|id, _| seeding.iter().any(|(s, _)| s == id));
+        for (id, handle) in seeding {
+            if !seeded.contains_key(id)
+                && let Ok(Some(info)) = handle.torrent_info()
+            {
+                seeded.insert(id.clone(), entry_of(&info).ok());
+            }
+        }
+        let mut entries: Vec<Entry> = seeded.values().flatten().cloned().collect();
+        entries.sort_unstable_by_key(|e| e.hash);
+        entries.truncate(MAX_ENTRIES);
+        entries
     }
 
     /// Changes what the running node shares, and keeps it. Sharing from the default node
@@ -458,11 +547,9 @@ fn announce(handle: &Handle, client: &Client<Index>, known: &mut HashSet<[u8; 32
             let mut service = lock(client.shared());
             let names = service
                 .index()
-                .entries
-                .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .iter()
-                .map(|e| e.name.clone())
+                .all()
+                .into_iter()
+                .map(|e| e.name)
                 .collect::<Vec<_>>();
             service.announce(
                 &key,
@@ -621,12 +708,17 @@ impl Node {
         let index = Index {
             key: *id.identity().public(),
             entries: RwLock::new(options.entries.clone()),
+            seeds: RwLock::default(),
         };
         let seed = getrandom::u64().map_err(|_| FwError::internal("no randomness"))?;
         let (app, client) = ServiceApp::new(Service::new(
             id.identity(),
             index,
-            ServiceConfig::default(),
+            ServiceConfig {
+                // The index decides what may be browsed.
+                public_catalog: true,
+                ..ServiceConfig::default()
+            },
             seed,
         ));
         let bind = if options.local {
@@ -714,11 +806,36 @@ impl Node {
             running: true,
             enabled: true,
             waiting: None,
+            notice: None,
             local: self.options.local,
             port: self.handle.local_addr().port(),
             peers: status.registry_size,
-            shared: self.options.entries.iter().map(|e| hex(&e.hash)).collect(),
+            shared: self.listed(Index::all),
+            seeding: self.listed(Index::seeds),
         }
+    }
+
+    /// The info hashes of a list of the index.
+    fn listed(&self, list: impl Fn(&Index) -> Vec<Entry>) -> Vec<String> {
+        let entries = list(lock(self.client.shared()).index());
+        entries.iter().map(|e| hex(&e.hash)).collect()
+    }
+
+    /// Lists `seeds` as being seeded, and tells the peers when that is a change.
+    fn set_seeds(&self, seeds: Vec<Entry>) {
+        {
+            let service = lock(self.client.shared());
+            let mut listed = service
+                .index()
+                .seeds
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if *listed == seeds {
+                return;
+            }
+            *listed = seeds;
+        }
+        announce(&self.handle, &self.client, &mut HashSet::new());
     }
     fn search(&self, query: &str, limit: usize, seconds: u64) -> Result<Vec<SearchResult>> {
         let targets = self

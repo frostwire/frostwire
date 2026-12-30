@@ -170,8 +170,16 @@ fw --json icebridge status
 ```
 
 The node announces your IP address and UDP port, forwards other peers' searches, and your
-`fw search` goes to the peers too; they can see queries and shared names. Nothing is shared
-unless you run `fw icebridge share`. IceBridge uses its own sockets, separate from BitTorrent's,
+`fw search` goes to the peers too; they can see queries and shared names. Peers can also find
+and browse the public torrents you seed: name, size, file count and hash. Private, paused and
+I2P only transfers are never listed. `fw start` says so once, before anything is listed. To list
+nothing you seed:
+
+```sh
+fw settings set icebridge.share_seeding off
+```
+
+IceBridge uses its own sockets, separate from BitTorrent's,
 so I2P does not cover it:
 
 - with VPN-Drop protection on (`vpn_required`) a public node waits for the VPN and stops when it
@@ -190,8 +198,8 @@ addresses queued for a handshake. If packets go out but none come back, addresse
 may be stale or unreachable. Wait for peers before searching. A local node without
 a bootstrap address needs an explicit peer.
 
-To publish your own authorized material, create and seed the files, then explicitly
-list the resulting public torrent. Set the output path so it matches the share command.
+With `icebridge.share_seeding` on, creating and seeding a public torrent is enough to list it.
+With it off, list a torrent by hand. Set the output path so it matches the share command.
 
 ```sh
 fw create-torrent ./stems --output ./stems.torrent --seed

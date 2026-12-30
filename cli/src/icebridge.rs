@@ -131,7 +131,10 @@ pub fn create(path: &Path, bits: u32) -> Result<IdentitySummary> {
 }
 
 /// What a person is told once, before the default node sends its first packet.
-pub const NOTICE: &str = "fw now runs an IceBridge node, FrostWire's peer-to-peer search: other peers see this computer's IP address and UDP port, it forwards their searches, and your fw searches go to them too. Nothing is shared unless you run fw icebridge share. I2P does not cover it; with VPN-Drop protection on it waits for the VPN. To turn this off: fw icebridge stop";
+pub const NOTICE: &str = "fw now runs an IceBridge node, FrostWire's peer-to-peer search: other peers see this computer's IP address and UDP port, it forwards their searches, and your fw searches go to them too. I2P does not cover it; with VPN-Drop protection on it waits for the VPN. To turn this off: fw icebridge stop";
+
+/// What a person is told once, before the node lists what they seed.
+pub const SHARING_NOTICE: &str = "IceBridge lists the public torrents you seed, so that other people can find and browse them: their names, sizes and hashes. Private, paused and I2P only transfers are never listed. To turn this off: fw settings set icebridge.share_seeding off";
 
 /// The private loopback DHT (`127.0.0.1:port`) the default node joins instead of the public
 /// one. A build from source starts no default node without it, so that tests and development
@@ -265,6 +268,10 @@ fn told_file(home: &Home) -> PathBuf {
     home.root().join("icebridge.told")
 }
 
+fn told_sharing_file(home: &Home) -> PathBuf {
+    home.root().join("icebridge.told-sharing")
+}
+
 /// Says that the identity alone does not mean the node was stopped: it was made, or the node
 /// turned off, by a version that records the choice in the settings.
 pub(crate) fn recorded_file(home: &Home) -> PathBuf {
@@ -277,19 +284,42 @@ pub(crate) fn stopped_before(home: &Home) -> bool {
     home.identity_file().exists() && !config_file(home).exists() && !recorded_file(home).exists()
 }
 
-/// [`NOTICE`] when the default node is going to run and the person was not told; from then on
-/// it may start.
+/// What the person was not told yet about the node that is going to run: [`NOTICE`] for the
+/// default node, which may start from then on, and [`SHARING_NOTICE`] for any node, which may
+/// then list what they seed.
 #[must_use]
-pub fn tell(home: &Home) -> Option<&'static str> {
+pub fn tell(home: &Home) -> Option<String> {
     let s = Settings::load(home).ok()?;
     let by_default = s.icebridge.enabled.is_none() && !config_file(home).exists();
-    if !by_default || !may_default() || s.i2p.default_network == NetworkMode::I2pOnly || told(home)
+    if s.icebridge.enabled == Some(false)
+        || by_default && (!may_default() || s.i2p.default_network == NetworkMode::I2pOnly)
     {
         return None;
     }
-    write_atomic(&told_file(home), b"", true)
-        .ok()
-        .map(|()| NOTICE)
+    let once = |needed: bool, file: PathBuf, notice: &'static str| {
+        (needed && !file.exists() && write_atomic(&file, b"", true).is_ok()).then_some(notice)
+    };
+    let notices: Vec<&str> = [
+        once(by_default, told_file(home), NOTICE),
+        once(
+            s.icebridge.share_seeding.is_none(),
+            told_sharing_file(home),
+            SHARING_NOTICE,
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!notices.is_empty()).then(|| notices.join("\n"))
+}
+
+/// Whether the node may list what the person seeds: their choice, else once they were told.
+pub(crate) fn shares_seeding(home: &Home) -> bool {
+    Settings::load(home).is_ok_and(|s| {
+        s.icebridge
+            .share_seeding
+            .unwrap_or_else(|| told_sharing_file(home).exists())
+    })
 }
 
 /// Whether the person was told.
@@ -299,7 +329,7 @@ pub(crate) fn told(home: &Home) -> bool {
 
 /// Deletes what a node kept: its options and shared list, and that the person was told.
 pub(crate) fn forget(home: &Home) -> Result<()> {
-    for file in [config_file(home), told_file(home)] {
+    for file in [config_file(home), told_file(home), told_sharing_file(home)] {
         match std::fs::remove_file(file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
                 return Err(FwError::io("disabling IceBridge", &e));

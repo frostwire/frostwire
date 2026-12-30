@@ -51,10 +51,19 @@
           "minimum": 0
         },
         "shared": {
+          "description": "The info hashes it lists, for searches: shared by hand or being seeded.",
           "type": "array",
           "items": {
             "type": "string"
           }
+        },
+        "seeding": {
+          "description": "Those it lists because they are being seeded. Peers can also browse these.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
         },
         "dht": {
           "anyOf": [
@@ -101,6 +110,13 @@
             }
           ],
           "default": null
+        },
+        "notice": {
+          "description": "What the person must know about the node, said once.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

@@ -1242,10 +1242,13 @@ fn version() -> Result<Done> {
 
 /// What the person must be told before the engine sends anything, one line each.
 fn notices(home: &Home) -> Option<String> {
-    let notices: Vec<&str> = [crate::reports::tell(home), crate::icebridge::tell(home)]
-        .into_iter()
-        .flatten()
-        .collect();
+    let notices: Vec<String> = [
+        crate::reports::tell(home).map(Into::into),
+        crate::icebridge::tell(home),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     (!notices.is_empty()).then(|| notices.join("\n"))
 }
 
@@ -1261,7 +1264,7 @@ fn start(home: &Home, foreground: bool) -> Result<Done> {
             home: home.root().display().to_string(),
             log_file,
             // An engine can be running that never said it.
-            notice: crate::icebridge::tell(home).map(Into::into),
+            notice: crate::icebridge::tell(home),
         };
         let mut human = format!("the FrostWire engine is already running (pid {})", r.pid);
         if let Some(notice) = &r.notice {
@@ -1913,7 +1916,8 @@ fn mesh_command(home: &Home, cmd: &IcebridgeCommand) -> Result<Done> {
         IcebridgeCommand::Unshare { hash } => ("icebridge.unshare", Action::Unshare(hash.clone())),
         IcebridgeCommand::Identity { .. } => return Err(FwError::invalid("use identity")),
     };
-    let r: crate::mesh::Report = match client::request_as(home, &Request::Icebridge { action }) {
+    let mut r: crate::mesh::Report = match client::request_as(home, &Request::Icebridge { action })
+    {
         // Turning it off needs no engine.
         Err(e) if e.code == ErrorCode::DaemonNotRunning && name == "icebridge.stop" => {
             crate::icebridge::turn_off(home)?;
@@ -1921,7 +1925,13 @@ fn mesh_command(home: &Home, cmd: &IcebridgeCommand) -> Result<Done> {
         }
         r => r?,
     };
-    let human = mesh_status(&r);
+    let mut human = mesh_status(&r);
+    if name == "icebridge.start" {
+        r.notice = crate::icebridge::tell(home);
+        if let Some(notice) = &r.notice {
+            let _ = write!(human, "\n{notice}");
+        }
+    }
     done(name, &r, human)
 }
 
@@ -1933,11 +1943,12 @@ fn mesh_status(r: &crate::mesh::Report) -> String {
         };
     }
     let mut out = format!(
-        "IceBridge UDP {} · {} peer{} · {} shared",
+        "IceBridge UDP {} · {} peer{} · {} shared, {} of them seeding",
         r.port,
         r.peers,
         if r.peers == 1 { "" } else { "s" },
-        r.shared.len()
+        r.shared.len(),
+        r.seeding.len()
     );
     if let Some(d) = &r.dht {
         let nodes = d
