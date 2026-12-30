@@ -9,6 +9,7 @@ package com.frostwire.mp4;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -254,5 +255,70 @@ class Mp4MuxerTest {
     File out = File.createTempFile("muxer-test-err-", ".mp4");
     out.deleteOnExit();
     assertThrows(java.io.IOException.class, () -> Mp4Muxer.mux(audio, audio, out));
+  }
+
+  /** The offsets were cut to 32 bits: all sound, and the picture after 4 GB, was read elsewhere. */
+  @Test
+  void aFileOver4GbHas64BitOffsetsOfWhereItsChunksAre() throws Exception {
+    Mp4Muxer.Movie movie = layOut(1_500_000_000);
+
+    long data = headers(movie) + 16;
+    assertEquals(List.of(data, data + 3_000_000_000L), largeOffsets(movie, Box.vide));
+    assertEquals(data + 6_000_000_000L, largeOffsets(movie, Box.soun).get(0));
+    assertNull(sampleTable(movie, Box.vide).findFirst(Box.stco));
+    assertNull(sampleTable(movie, Box.soun).findFirst(Box.stco));
+  }
+
+  @Test
+  void aFileBetween2And4GbKeepsThe32BitTableWithUnsignedOffsets() throws Exception {
+    Mp4Muxer.Movie movie = layOut(750_000_000);
+
+    long data = headers(movie) + 8;
+    ChunkOffsetBox sound = sampleTable(movie, Box.soun).findFirst(Box.stco);
+    assertEquals(data + 3_000_000_000L, Integer.toUnsignedLong(sound.entries[0].chunk_offset));
+    assertNull(sampleTable(movie, Box.soun).findFirst(Box.co64));
+  }
+
+  /** With a clock of 90 kHz, 32 bits are 13 hours. */
+  @Test
+  void aVeryLongVideoKeepsItsDuration() throws Exception {
+    Mp4Muxer.FragmentedTrack video = track("v-in.mp4", true);
+    video.duration = 5_000_000_000L;
+    Mp4Muxer.Movie movie = Mp4Muxer.layOut(video, track("a-in.m4a", false));
+
+    MediaHeaderBox mdhd =
+        trakByHandler(movie.moov, Box.vide).<MediaBox>findFirst(Box.mdia).findFirst(Box.mdhd);
+    assertEquals(1, mdhd.version, "the version with a 64-bit duration");
+    assertEquals(4 + 28 + 4, mdhd.length());
+    assertEquals(5_000_000_000L, mdhd.duration);
+  }
+
+  /** The fixtures with video samples of this size, which are not read or written. */
+  private static Mp4Muxer.Movie layOut(int videoSampleSize) throws Exception {
+    Mp4Muxer.FragmentedTrack video = track("v-in.mp4", true);
+    video.samples.forEach(sample -> sample.size = videoSampleSize);
+    return Mp4Muxer.layOut(video, track("a-in.m4a", false));
+  }
+
+  private static Mp4Muxer.FragmentedTrack track(String name, boolean video) throws Exception {
+    try (RandomAccessFile in = new RandomAccessFile(fixture(name), "r")) {
+      return Mp4Muxer.FragmentedTrack.read(in, ByteBuffer.allocate(64 * 1024), video);
+    }
+  }
+
+  private static long headers(Mp4Muxer.Movie movie) {
+    return movie.ftyp.length() + 8 + movie.moov.length() + 8;
+  }
+
+  private static SampleTableBox sampleTable(Mp4Muxer.Movie movie, int handler) {
+    MediaBox mdia = trakByHandler(movie.moov, handler).findFirst(Box.mdia);
+    MediaInformationBox minf = mdia.findFirst(Box.minf);
+    return minf.findFirst(Box.stbl);
+  }
+
+  private static List<Long> largeOffsets(Mp4Muxer.Movie movie, int handler) {
+    ChunkLargeOffsetBox co64 = sampleTable(movie, handler).findFirst(Box.co64);
+    assertNotNull(co64, "expected 64-bit offsets");
+    return java.util.Arrays.stream(co64.entries).map(entry -> entry.chunk_offset).toList();
   }
 }

@@ -38,6 +38,9 @@ import java.util.List;
  */
 public final class Mp4Muxer {
 
+  /** The largest size or offset that a 32-bit field holds. */
+  private static final long MAX_UNSIGNED_INT = 0xFFFFFFFFL;
+
   private Mp4Muxer() {}
 
   /** Mux {@code videoInput} (fMP4, 1 video track) + {@code audioInput} (fMP4, 1 audio track). */
@@ -59,7 +62,7 @@ public final class Mp4Muxer {
     if (audio.samples.isEmpty()) {
       throw new IOException("no audio samples in " + audioInput);
     }
-    Movie movie = buildMovie(video, audio);
+    Movie movie = layOut(video, audio);
     writeMovie(movie, video, audio, videoInput, audioInput, output, buf);
   }
 
@@ -339,10 +342,14 @@ public final class Mp4Muxer {
 
   // ------------------------------------------------------------------ build
 
-  private static final class Movie {
+  static final class Movie {
     FileTypeBox ftyp;
     MovieBox moov;
     long totalSampleBytes;
+
+    boolean hasLargeMdat() {
+      return totalSampleBytes > MAX_UNSIGNED_INT - 16;
+    }
   }
 
   private static Movie buildMovie(FragmentedTrack video, FragmentedTrack audio) throws IOException {
@@ -363,13 +370,7 @@ public final class Mp4Muxer {
         }
       }
     }
-    movie.totalSampleBytes = 0;
-    for (FragSample s : video.samples) {
-      movie.totalSampleBytes += s.size;
-    }
-    for (FragSample s : audio.samples) {
-      movie.totalSampleBytes += s.size;
-    }
+    movie.totalSampleBytes = trackBytes(video) + trackBytes(audio);
     return movie;
   }
 
@@ -432,6 +433,11 @@ public final class Mp4Muxer {
       throw new IOException("trak has no mdhd");
     }
     mdhd.duration = track.duration;
+    if (mdhd.version == 0 && mdhd.duration > MAX_UNSIGNED_INT) {
+      mdhd.version = 1;
+      mdhd.creation_time &= MAX_UNSIGNED_INT; // read as signed
+      mdhd.modification_time &= MAX_UNSIGNED_INT;
+    }
     MediaInformationBox minf = mdia.findFirst(Box.minf);
     if (minf == null) {
       throw new IOException("trak has no minf");
@@ -602,6 +608,25 @@ public final class Mp4Muxer {
 
   // ------------------------------------------------------------------ write
 
+  /** The boxes of the merged file, with the offset of every chunk. Reads no samples. */
+  static Movie layOut(FragmentedTrack video, FragmentedTrack audio) throws IOException {
+    Movie movie = buildMovie(video, audio);
+    // The size of the headers depends on the kind of the tables, not on the offsets in them.
+    boolean large = false;
+    setChunkOffsets(movie, video, audio, 0, large);
+    if (samplesStart(movie) + movie.totalSampleBytes > MAX_UNSIGNED_INT) {
+      large = true;
+      setChunkOffsets(movie, video, audio, 0, large);
+    }
+    setChunkOffsets(movie, video, audio, samplesStart(movie), large);
+    return movie;
+  }
+
+  /** Where the first sample goes: after ftyp, moov and the header of mdat. */
+  private static long samplesStart(Movie movie) {
+    return movie.ftyp.length() + 8 + movie.moov.length() + 8 + (movie.hasLargeMdat() ? 16 : 8);
+  }
+
   private static void writeMovie(
       Movie movie,
       FragmentedTrack video,
@@ -611,18 +636,6 @@ public final class Mp4Muxer {
       File output,
       ByteBuffer buf)
       throws IOException {
-    movie.moov.update();
-    long moovSize = movie.moov.length() + 8;
-    long ftypSize = movie.ftyp.length() + 8;
-    boolean largeMdat = movie.totalSampleBytes > 0xFFFFFFFFL - 16;
-    // First pass with zero offsets to learn moov size (offsets don't change it).
-    fillChunkOffsets(movie, video, audio, ftypSize + moovSize + (largeMdat ? 16 : 8));
-    movie.moov.update();
-    moovSize = movie.moov.length() + 8;
-    fillChunkOffsets(movie, video, audio, ftypSize + moovSize + (largeMdat ? 16 : 8));
-    movie.moov.update();
-    swapChunkOffsetTables(movie, needsLargeOffsets(movie));
-    movie.moov.update();
     try (RandomAccessFile vRaf = new RandomAccessFile(videoInput, "r");
         RandomAccessFile aRaf = new RandomAccessFile(audioInput, "r");
         RandomAccessFile out = new RandomAccessFile(output, "rw")) {
@@ -630,7 +643,7 @@ public final class Mp4Muxer {
       OutputChannel ch = new OutputChannel(out.getChannel());
       IsoMedia.write(ch, singleList(movie.ftyp), buf, IsoMedia.OnBoxListener.ALL);
       IsoMedia.write(ch, singleList((Box) movie.moov), buf, IsoMedia.OnBoxListener.ALL);
-      writeMdatHeader(ch, buf, movie.totalSampleBytes, largeMdat);
+      writeMdatHeader(ch, buf, movie.totalSampleBytes, movie.hasLargeMdat());
       copySamples(vRaf, video, out);
       copySamples(aRaf, audio, out);
     }
@@ -640,20 +653,6 @@ public final class Mp4Muxer {
     LinkedList<Box> list = new LinkedList<>();
     list.add(b);
     return list;
-  }
-
-  private static boolean needsLargeOffsets(Movie movie) {
-    for (TrackBox trak : movie.moov.<TrackBox>find(Box.trak)) {
-      ChunkOffsetBox stco = outputStbl(trak).findFirst(Box.stco);
-      if (stco != null && stco.entries != null) {
-        for (ChunkOffsetBox.Entry e : stco.entries) {
-          if ((e.chunk_offset & 0xFFFFFFFFL) >= 0x100000000L) {
-            return true;
-          }
-        }
-      }
-    }
-    return false;
   }
 
   /** Chunk file offsets for one track in file order, given the mdat payload start. */
@@ -679,31 +678,44 @@ public final class Mp4Muxer {
     return total;
   }
 
-  /** Fill one track's stco from computed offsets; returns the next free file position. */
-  private static long fillOneTrack(
-      Movie movie, int handler, FragmentedTrack track, long dataStart) {
-    long[] offsets = chunkOffsetsFor(track, dataStart);
-    SampleTableBox stbl = outputStbl(movie, handler);
-    ChunkOffsetBox stco = stbl.findFirst(Box.stco);
-    if (stco == null) {
-      throw new IllegalStateException("fresh stbl lost its stco");
-    }
+  /** Puts the video at {@code dataStart} and the audio after it. */
+  private static void setChunkOffsets(
+      Movie movie, FragmentedTrack video, FragmentedTrack audio, long dataStart, boolean large) {
+    setChunkOffsets(movie, Box.vide, chunkOffsetsFor(video, dataStart), large);
+    long audioStart = dataStart + trackBytes(video);
+    setChunkOffsets(movie, Box.soun, chunkOffsetsFor(audio, audioStart), large);
+    movie.moov.update();
+  }
+
+  private static void setChunkOffsets(Movie movie, int handler, long[] offsets, boolean large) {
+    Box table = large ? largeOffsetTable(offsets) : offsetTable(offsets);
+    outputStbl(movie, handler)
+        .boxes
+        .replaceAll(box -> box.type == Box.stco || box.type == Box.co64 ? table : box);
+  }
+
+  private static ChunkOffsetBox offsetTable(long[] offsets) {
+    ChunkOffsetBox stco = new ChunkOffsetBox();
     stco.entry_count = offsets.length;
     stco.entries = new ChunkOffsetBox.Entry[offsets.length];
     for (int i = 0; i < offsets.length; i++) {
-      ChunkOffsetBox.Entry e = new ChunkOffsetBox.Entry();
-      // Truncated only when co64 replaces this table below (sizes unaffected).
-      e.chunk_offset = (int) offsets[i];
-      stco.entries[i] = e;
+      stco.entries[i] = new ChunkOffsetBox.Entry();
+      stco.entries[i].chunk_offset = (int) offsets[i]; // unsigned in the file
     }
     stco.update();
-    return dataStart + trackBytes(track);
+    return stco;
   }
 
-  private static void fillChunkOffsets(
-      Movie movie, FragmentedTrack video, FragmentedTrack audio, long dataStart) {
-    long cursor = fillOneTrack(movie, Box.vide, video, dataStart);
-    fillOneTrack(movie, Box.soun, audio, cursor);
+  private static ChunkLargeOffsetBox largeOffsetTable(long[] offsets) {
+    ChunkLargeOffsetBox co64 = new ChunkLargeOffsetBox();
+    co64.entry_count = offsets.length;
+    co64.entries = new ChunkLargeOffsetBox.Entry[offsets.length];
+    for (int i = 0; i < offsets.length; i++) {
+      co64.entries[i] = new ChunkLargeOffsetBox.Entry();
+      co64.entries[i].chunk_offset = offsets[i];
+    }
+    co64.update();
+    return co64;
   }
 
   /** The rebuilt stbl of an output trak, matched by media handler type. */
@@ -726,36 +738,6 @@ public final class Mp4Muxer {
       throw new IllegalStateException("output trak has no stbl");
     }
     return stbl;
-  }
-
-  private static void swapChunkOffsetTables(Movie movie, boolean large) {
-    if (!large) {
-      return;
-    }
-    for (TrackBox trak : movie.moov.<TrackBox>find(Box.trak)) {
-      MediaBox mdia = trak.findFirst(Box.mdia);
-      MediaInformationBox minf = mdia == null ? null : mdia.findFirst(Box.minf);
-      SampleTableBox stbl = minf == null ? null : minf.findFirst(Box.stbl);
-      if (stbl == null) {
-        continue;
-      }
-      ChunkOffsetBox stco = stbl.findFirst(Box.stco);
-      if (stco == null) {
-        continue;
-      }
-      ChunkLargeOffsetBox co64 = new ChunkLargeOffsetBox();
-      co64.entry_count = stco.entry_count;
-      co64.entries = new ChunkLargeOffsetBox.Entry[stco.entry_count];
-      for (int i = 0; i < stco.entry_count; i++) {
-        ChunkLargeOffsetBox.Entry e = new ChunkLargeOffsetBox.Entry();
-        e.chunk_offset = stco.entries[i].chunk_offset & 0xFFFFFFFFL;
-        co64.entries[i] = e;
-      }
-      co64.update();
-      stbl.boxes.remove(stco);
-      stbl.boxes.add(co64);
-      stbl.update();
-    }
   }
 
   private static void writeMdatHeader(
