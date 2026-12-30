@@ -31,8 +31,15 @@ import org.junit.jupiter.api.Test;
 class EveryClassHasAUserTest {
   private static final Pattern WORD = Pattern.compile("\\w+");
 
-  /** Copied from Apache projects and kept whole. */
-  private static final Path COPIED = Path.of("org", "apache");
+  private static final Pattern COMMENT = Pattern.compile("(?s)/\\*.*?\\*/|//[^\n]*");
+  private static final Pattern STATIC_METHOD =
+      Pattern.compile("(?m)^  [\\w ]*\\bstatic [^=;{(]* (\\w+)\\(");
+  private static final List<String> SOURCE_FOLDERS =
+      List.of(
+          "common/src/main/java",
+          "desktop/src/main/java",
+          "android/src/main",
+          "android/apollo/src");
 
   /** Found when this check was added and not decided yet. Only remove names from this list. */
   private static final Set<String> KNOWN =
@@ -61,17 +68,12 @@ class EveryClassHasAUserTest {
   void everyClassIsNamedOutsideItsOwnFile() throws IOException {
     Map<String, Integer> filesNaming = new HashMap<>();
     Set<String> classes = new HashSet<>();
-    for (String folder :
-        List.of(
-            "common/src/main/java",
-            "desktop/src/main/java",
-            "android/src/main",
-            "android/apollo/src")) {
+    for (String folder : SOURCE_FOLDERS) {
       Path sources = Path.of("..", folder);
       try (var files = Files.walk(sources)) {
         for (Path file : files.filter(EveryClassHasAUserTest::isSource).toList()) {
           countWords(file, filesNaming);
-          if (!folder.startsWith("android") && !sources.relativize(file).startsWith(COPIED)) {
+          if (!folder.startsWith("android")) {
             classes.add(file.getFileName().toString().replace(".java", ""));
           }
         }
@@ -82,6 +84,40 @@ class EveryClassHasAUserTest {
     assertTrue(classes.size() > 1000, () -> "Only " + classes.size() + " classes found");
     classes.removeIf(name -> filesNaming.get(name) > 1);
     assertEquals(new TreeSet<>(KNOWN), new TreeSet<>(classes), "Classes that nothing uses");
+  }
+
+  /**
+   * The copy of Commons IO had 7,000 lines for 17 methods, and nobody noticed a fault in one. Only
+   * names are compared, so this can miss an unused method too.
+   */
+  @Test
+  void everyMethodCopiedFromCommonsIoIsCalled() throws IOException {
+    StringBuilder all = new StringBuilder();
+    Map<String, Long> declared = new HashMap<>();
+    for (String folder : SOURCE_FOLDERS) {
+      try (var files = Files.walk(Path.of("..", folder))) {
+        for (Path file : files.filter(EveryClassHasAUserTest::isSource).toList()) {
+          String code = COMMENT.matcher(Files.readString(file)).replaceAll("");
+          all.append(code);
+          if (file.getParent().endsWith("org/apache/commons/io")) {
+            STATIC_METHOD
+                .matcher(code)
+                .results()
+                .forEach(method -> declared.merge(method.group(1), 1L, Long::sum));
+          }
+        }
+      }
+    }
+    assertTrue(declared.size() > 10, declared.toString());
+    Map<String, Long> named =
+        Pattern.compile("\\b\\w+(?=\\s*\\()|(?<=::)\\w+")
+            .matcher(all)
+            .results()
+            .map(call -> call.group())
+            .filter(declared::containsKey)
+            .collect(Collectors.groupingBy(name -> name, Collectors.counting()));
+    declared.keySet().removeIf(name -> named.get(name) > declared.get(name));
+    assertEquals(Set.of(), declared.keySet(), "Copied methods that nothing calls");
   }
 
   private static boolean isSource(Path file) {
