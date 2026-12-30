@@ -125,7 +125,8 @@ jobs:
             --tests '*ReservedFileTest' \
             --tests '*SavedIPFilterTest' \
             --tests '*SettingsFactoryTest' \
-            --tests '*WholeFilesTest'
+            --tests '*WholeFilesTest' \
+            --tests '*WindowsDocumentsFolderTest*'
 
       - name: Upload test results
         if: failure() && hashFiles('desktop/build/test-results/test/*.xml') != ''

@@ -539,7 +539,7 @@ dependencies {
     }
 
     implementation fileTree(dir: 'lib/jars', include: ['*.jar'], exclude: ['frostwire.jar'])
-    // JNA for the native Windows folder picker (WindowsFolderPicker). Only Windows runs it, so only a
+    // JNA for WindowsFolderPicker and WindowsDocumentsFolder. Only Windows runs them, so only a
     // Windows build packs it (with its jnidispatch.dll) into frostwire.jar; elsewhere it is only
     // compiled against.
     def jna = 'net.java.dev.jna:jna:5.19.1'
@@ -712,7 +712,7 @@ tasks.register('icebridgeJar', Jar) {
     exclude('com/limegroup/gnutella/gui/**')
     exclude('com/frostwire/gui/**')
     exclude('com/frostwire/desktop/**')
-    // JNA only serves the desktop GUI's Windows folder picker.
+    // JNA only serves the desktop app on Windows.
     exclude('com/sun/jna/**')
     // The application's libraries that the relay never reaches, half of what this JAR was.
     // DesktopPackagedRuntimeTest follows the relay's classes and fails when it needs one of them.
@@ -754,7 +754,7 @@ tasks.register('crawlerJar', Jar) {
     exclude('com/limegroup/gnutella/gui/**')
     exclude('com/frostwire/gui/**')
     exclude('com/frostwire/desktop/**')
-    // JNA only serves the desktop GUI's Windows folder picker.
+    // JNA only serves the desktop app on Windows.
     exclude('com/sun/jna/**')
 
     from sourceSets.main.output

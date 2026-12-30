@@ -23,6 +23,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:When FrostWire can't seed or share a file, for example because the disk is full or its drive is gone, it now says why, and a finished download stays in the Transfers list. It used to disappear from the list without a word
    - fix:Opening the window to share a torrent no longer sends its link to Google's link shortener. That link has the torrent's name, and your IP address when FrostWire knows it. The link is not shortened any more
    - fix:Selecting a song whose cover picture is cut short no longer keeps a processor busy until you close FrostWire. After it, the Library showed no covers of other songs either
+   - fix:On Windows, a new installation finds your Documents folder also when its path has Cyrillic, Japanese or other letters that the language of your Windows does not use. The folder for downloads was then set to one with question marks in its name, which can't exist
    - fix:On Windows and Linux, a torrent file whose name ends in capital letters, such as ALBUM.TORRENT, opens while FrostWire is running. You were only told that FrostWire is already running. A web link to a torrent given on the command line is downloaded; it was looked for on your disk
    - fix:The Library shows the cover of songs whose file name ends in capital letters, such as SONG.MP3
    - fix:Songs in .opus, .oga, .m4b and .amr files, pictures in .webp, .heic, .avif and .svg, and .xlsx, .pptx, .odt, .ods and .odp documents appear in their own tab of the search results and in the Library. They were in none of them

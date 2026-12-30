@@ -28,8 +28,6 @@ import org.apache.commons.io.IOUtils;
 import org.limewire.setting.SettingsFactory;
 import org.limewire.util.CodeLocation;
 import org.limewire.util.CommonUtils;
-import org.limewire.util.SystemUtils;
-import org.limewire.util.SystemUtils.SpecialLocations;
 
 /** This class handles common utility functions that many classes may want to access. */
 public final class FrostWireUtils {
@@ -86,12 +84,12 @@ public final class FrostWireUtils {
 
   /** Returns the root folder from which all Saved/Shared/etc.. folders should be placed. */
   public static File getFrostWireRootFolder() {
-    String root = null;
-    if (OSUtils.isWindows()) {
-      root = SystemUtils.getSpecialPath(SpecialLocations.DOCUMENTS);
-    }
-    if (root == null || "".equals(root)) root = CommonUtils.getUserHomeDir().getPath();
-    return new File(root, "FrostWire");
+    String documents = OSUtils.isWindows() ? WindowsDocumentsFolder.path() : null;
+    return new File(
+        documents == null || documents.isEmpty()
+            ? CommonUtils.getUserHomeDir().getPath()
+            : documents,
+        "FrostWire");
   }
 
   /**

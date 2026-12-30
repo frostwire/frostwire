@@ -70,42 +70,6 @@ public class SystemUtils {
   }
 
   /**
-   * Gets the complete path to a special folder in the platform operating system shell.
-   *
-   * <p>The returned path is specific to the current user, and current to how the user has
-   * customized it. Here are the given special folder names and example return paths this method
-   * currently supports on Windows:
-   *
-   * <pre>
-   * Documents         C:\Documents and Settings\UserName\My Documents
-   * ApplicationData   C:\Documents and Settings\UserName\Application Data
-   * Desktop           C:\Documents and Settings\UserName\Desktop
-   * StartMenu         C:\Documents and Settings\UserName\Start Menu
-   * StartMenuPrograms C:\Documents and Settings\UserName\Start Menu\Programs
-   * StartMenuStartup  C:\Documents and Settings\UserName\Start Menu\Programs\Startup
-   * </pre>
-   *
-   * @return The path to that folder, or null on error
-   */
-  public static String getSpecialPath(SpecialLocations location) {
-    if (OSUtils.isWindows() && isLoaded) {
-      try {
-        String path = getSpecialPathNative(location.getName());
-        if (!path.equals("")) {
-          return path;
-        }
-      } catch (UnsatisfiedLinkError error) {
-        // Must catch the error because earlier versions of the dll didn't
-        // include this method, and installs that happen to have not
-        // updated this dll for whatever reason will receive the error
-        // otherwise.
-        LOG.error("Unable to use getSpecialPath!", error);
-      }
-    }
-    return null;
-  }
-
-  /**
    * Changes the icon of a window. Puts the given icon in the title bar, task bar, and Alt+Tab box.
    * Replaces the Swing icon with a real Windows .ico icon that supports multiple sizes, full color,
    * and partially transparent pixels.
@@ -291,8 +255,6 @@ public class SystemUtils {
    * Call a method, and it will run platform-specific code to complete the task in the appropriate platform-specific way.
    */
 
-  private static native String getSpecialPathNative(String name);
-
   private static native String getShortFileNameNative(String fileName);
 
   private static native String setWindowIconNative(Component frame, String bin, String icon);
@@ -315,21 +277,4 @@ public class SystemUtils {
   private static native boolean firewallAddNative(String path, String name);
 
   private static native boolean firewallRemoveNative(String path);
-
-  /** A list of places that getSpecialPath uses. */
-  public enum SpecialLocations {
-    /** The user's Documents folder (on Windows, the shell's per-user documents location). */
-    DOCUMENTS("Documents"),
-    /** The user's Downloads folder. */
-    DOWNLOADS("Downloads");
-    private final String name;
-
-    SpecialLocations(String name) {
-      this.name = name;
-    }
-
-    String getName() {
-      return name;
-    }
-  }
 }
