@@ -183,10 +183,16 @@ public class LibraryMediator {
 
   /**
    * Drops the cached file lists of the folder tree's nodes, so the next selection reads the disk
-   * again.
+   * again. Does nothing before the Library was first shown, when nothing is cached. Any thread.
    */
   public void clearDirectoryHolderCaches() {
-    getLibraryExplorer().clearDirectoryHolderCaches();
+    GUIMediator.safeInvokeLater(
+        () -> {
+          LibraryExplorer explorer = libraryExplorerIfCreated();
+          if (explorer != null) {
+            explorer.clearDirectoryHolderCaches();
+          }
+        });
   }
 
   void clearLibraryTable() {

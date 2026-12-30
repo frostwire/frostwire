@@ -13,10 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.limegroup.gnutella.MediaType;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 import org.junit.jupiter.api.Test;
 
@@ -98,6 +101,45 @@ class LibraryScanBeforeExplorerTest {
     assertTrue(
         source.contains("privatevolatileLibraryExplorerlibraryExplorer;"),
         "the explorer is read from background threads");
+  }
+
+  /**
+   * The row of a torrent that is already complete is built on a background thread, and asked the
+   * Library to forget its cached file lists. That built the Library's Swing tree on that thread.
+   */
+  @Test
+  void forgettingTheCachedFilesDoesNotBuildTheLibraryExplorer() throws Exception {
+    LibraryMediator library = LibraryMediator.instance();
+    LibraryExplorer before = library.libraryExplorerIfCreated();
+
+    library.clearDirectoryHolderCaches();
+    SwingUtilities.invokeAndWait(() -> {});
+
+    assertSame(before, library.libraryExplorerIfCreated());
+  }
+
+  @Test
+  void anExplorerWithoutItsTreeHasNothingToForget() throws Exception {
+    ByteArrayOutputStream printed = new ByteArrayOutputStream();
+    PrintStream err = System.err;
+    SwingUtilities.invokeAndWait(
+        () -> {
+          LibraryExplorer explorer = new LibraryExplorer();
+          System.setErr(new PrintStream(printed, true, StandardCharsets.UTF_8));
+          try {
+            explorer.clearDirectoryHolderCaches();
+          } finally {
+            System.setErr(err);
+          }
+        });
+    assertFalse(printed.toString(StandardCharsets.UTF_8).contains("NullPointerException"));
+  }
+
+  @Test
+  void aFinishedRowAsksTheMediatorAndNotTheExplorer() throws Exception {
+    String row = source("../bittorrent/BTDownloadDataLine.java");
+    assertTrue(row.contains("LibraryMediator.instance().clearDirectoryHolderCaches();"));
+    assertFalse(row.contains("getLibraryExplorer()"), "a row is built off the EDT");
   }
 
   private static String source(String file) throws Exception {

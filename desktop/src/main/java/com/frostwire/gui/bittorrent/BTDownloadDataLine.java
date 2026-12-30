@@ -586,7 +586,7 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
       notificationShown = true;
       BTDownload theDownload = getInitializeObject();
       if (theDownload.isCompleted()) {
-        LibraryMediator.instance().getLibraryExplorer().clearDirectoryHolderCaches();
+        LibraryMediator.instance().clearDirectoryHolderCaches();
       }
     }
   }

@@ -451,6 +451,9 @@ public class LibraryExplorer extends AbstractLibraryListPanel {
 
   /** Cleans the caches of all directory holders and refreshes the current selection. */
   public void clearDirectoryHolderCaches() {
+    if (root == null) {
+      return; // the tree is built in a later event, and has nothing cached yet
+    }
     try {
       Enumeration<?> e = root.depthFirstEnumeration();
       while (e.hasMoreElements()) {
