@@ -263,6 +263,24 @@ public final class ResourceManager {
    */
   static final List<String> TRAY_THEME_IMAGES = List.of("frosticon", "frosticon_linux");
 
+  /** Transfers also installs the search action and payment renderers (Icebase #f97e89d7324f). */
+  static void preloadTransferRendererImages() {
+    preloadThemeImages(SEARCH_RESULT_ROW_THEME_IMAGES);
+    preloadThemeImages(LIBRARY_TABLE_THEME_IMAGES);
+    preloadThemeImages(ANIMATED_THEME_IMAGES);
+    preloadThemeImages(List.of("transfers_seeding_over"));
+  }
+
+  private static void preloadThemeImages(List<String> names) {
+    for (String name : names) {
+      try {
+        getThemeImage(name);
+      } catch (RuntimeException e) {
+        LOG.warn("Could not preload theme image " + name, e);
+      }
+    }
+  }
+
   /**
    * Loads {@link #TRAY_THEME_IMAGES}, {@link #ANIMATED_THEME_IMAGES}, {@link
    * #STATUS_BAR_THEME_IMAGES}, {@link #SEARCH_SOURCE_THEME_IMAGES}, {@link
@@ -274,25 +292,12 @@ public final class ResourceManager {
    * this synchronized cache is filled; the button icon cache stays EDT-only.
    */
   static void preloadStartupThemeImages() {
-    for (List<String> names :
-        List.of(
-            TRAY_THEME_IMAGES,
-            ANIMATED_THEME_IMAGES,
-            STATUS_BAR_THEME_IMAGES,
-            SEARCH_SOURCE_THEME_IMAGES,
-            SEARCH_RESULT_ROW_THEME_IMAGES,
-            SEARCH_TAB_THEME_IMAGES,
-            LIBRARY_TABLE_THEME_IMAGES,
-            LIBRARY_TREE_THEME_IMAGES,
-            List.of("transfers_seeding_over"))) {
-      for (String name : names) {
-        try {
-          getThemeImage(name);
-        } catch (RuntimeException e) {
-          LOG.warn("Could not preload theme image " + name, e);
-        }
-      }
-    }
+    preloadThemeImages(TRAY_THEME_IMAGES);
+    preloadTransferRendererImages();
+    preloadThemeImages(STATUS_BAR_THEME_IMAGES);
+    preloadThemeImages(SEARCH_SOURCE_THEME_IMAGES);
+    preloadThemeImages(SEARCH_TAB_THEME_IMAGES);
+    preloadThemeImages(LIBRARY_TREE_THEME_IMAGES);
     for (List<String> buttons :
         List.of(
             List.of("X", "FACEBOOK", "STATUS_LINE_SETTINGS_BUTTON", "SEEDING"),

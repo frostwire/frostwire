@@ -580,6 +580,43 @@ class ResourceManagerAnimatedImagePreloadTest {
   }
 
   @Test
+  void earlyTransferPreloadCoversSharedAndTransferRenderersFromAColdCache() throws IOException {
+    Path root = Path.of("src/main/java/com");
+    Set<String> icons = new TreeSet<>();
+    for (String renderer :
+        List.of(
+            "limegroup/gnutella/gui/search/SearchResultActionsRenderer",
+            "limegroup/gnutella/gui/tables/AbstractActionsRenderer",
+            "frostwire/gui/bittorrent/PaymentOptionsRenderer",
+            "frostwire/gui/bittorrent/TransferActionsRenderer",
+            "frostwire/gui/bittorrent/TransferDetailFilesActionsRenderer",
+            "frostwire/gui/bittorrent/TransferSeedingRenderer")) {
+      Matcher literal =
+          THEME_IMAGE_LITERAL.matcher(Files.readString(root.resolve(renderer + ".java")));
+      while (literal.find()) {
+        icons.add(literal.group(1));
+      }
+    }
+    assertTrue(icons.contains("search_result_play_over"));
+    icons.forEach(ResourceManager::forgetThemeImage);
+    assertFalse(javax.swing.SwingUtilities.isEventDispatchThread());
+    ResourceManager.preloadTransferRendererImages();
+    for (String icon : icons) {
+      assertTrue(ResourceManager.isThemeImageCached(icon), icon + " missing before showDownloads");
+    }
+  }
+
+  @Test
+  void transferRenderersHaveTheirImagesBeforeExternalRequestsCanShowDownloads() throws IOException {
+    String source = sourceWithoutWhitespace("Initializer.java");
+    int preload = source.indexOf("ResourceManager.preloadTransferRendererImages();");
+    int listen = source.indexOf("limeWireCore.getExternalControl().startServer();");
+    assertTrue(
+        preload >= 0 && preload < listen,
+        "An external request can load transfer images on the EDT");
+  }
+
+  @Test
   void toolbarGlyphsAreReadyBeforeExternalRequestsCanShowTransfers() throws IOException {
     String source =
         Files.readString(Path.of("src/main/java/com/limegroup/gnutella/gui/Initializer.java"))
