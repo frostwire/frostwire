@@ -44,7 +44,30 @@ class LanPeerBeaconTest {
 
   private static LanPeerBeacon listener(int udpPort, long entryTtlMs) {
     return new LanPeerBeacon(
-        7000, udpPort, Collections.emptyList(), address -> true, 100, entryTtlMs, false);
+        7000,
+        udpPort,
+        Collections.emptyList(),
+        address -> true,
+        100,
+        entryTtlMs,
+        false,
+        LoopbackSocket::new);
+  }
+
+  /**
+   * A socket bound to 127.0.0.1. One bound to every address, as the app has, can get from the
+   * system a port that another program has on 127.0.0.1, which then gets all that is sent there.
+   */
+  private static class LoopbackSocket extends MulticastSocket {
+    LoopbackSocket() throws IOException {
+      super((SocketAddress) null);
+    }
+
+    @Override
+    public void bind(SocketAddress every) throws SocketException {
+      int port = ((InetSocketAddress) every).getPort();
+      super.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
+    }
   }
 
   private static void send(int udpPort, String text) throws Exception {
@@ -128,7 +151,8 @@ class LanPeerBeaconTest {
             LanPeerBeacon::isPrivateLanAddress,
             100,
             LanPeerBeacon.ENTRY_TTL_MS,
-            false)) {
+            false,
+            LoopbackSocket::new)) {
       int udpPort = started(beacon);
       send(udpPort, "FWIB1 6888"); // from loopback, which is not a private LAN address
       Thread.sleep(500);
@@ -149,7 +173,8 @@ class LanPeerBeaconTest {
               address -> true,
               100,
               LanPeerBeacon.ENTRY_TTL_MS,
-              false)) {
+              false,
+              LoopbackSocket::new)) {
         started(announcer);
 
         assertTrue(
@@ -200,12 +225,11 @@ class LanPeerBeaconTest {
   }
 
   /** A socket the system broke, as when the phone leaves its Wi-Fi: every receive fails at once. */
-  private static final class BrokenSocket extends MulticastSocket {
+  private static final class BrokenSocket extends LoopbackSocket {
     private final AtomicInteger receives;
     private final AtomicReference<Thread> receiver;
 
     BrokenSocket(AtomicInteger receives, AtomicReference<Thread> receiver) throws IOException {
-      super((SocketAddress) null);
       this.receives = receives;
       this.receiver = receiver;
     }
@@ -257,7 +281,7 @@ class LanPeerBeaconTest {
             () ->
                 opened.incrementAndGet() == 1
                     ? new BrokenSocket(receives, receiver)
-                    : new MulticastSocket((SocketAddress) null))) {
+                    : new LoopbackSocket())) {
       started(beacon);
       assertTrue(await(() -> opened.get() == 2), "a broken socket must be opened again");
       assertTrue(await(() -> beacon.localPort() > 0), "the new socket must listen");
