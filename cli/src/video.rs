@@ -151,7 +151,8 @@ pub fn info(url: &str) -> Result<VideoInfo> {
 }
 
 /// Reads the saved file's name from Telluride's progress lines (the merged file wins over the
-/// halves; an already complete file counts too).
+/// halves and the extracted audio over its video, which is deleted; an already complete file
+/// counts too).
 ///
 /// ```
 /// use frostwire::video::saved_file_from_log;
@@ -166,7 +167,10 @@ pub fn saved_file_from_log(log: &str) -> Option<String> {
     for line in log.lines() {
         if let Some(rest) = line.strip_prefix("[Merger] Merging formats into \"") {
             found = rest.strip_suffix('"').map(str::to_string);
-        } else if let Some(rest) = line.strip_prefix("[download] Destination: ") {
+        } else if let Some(rest) = line
+            .strip_prefix("[download] Destination: ")
+            .or_else(|| line.strip_prefix("[ExtractAudio] Destination: "))
+        {
             found = Some(rest.trim().to_string());
         } else if let Some(rest) = line
             .strip_prefix("[download] ")

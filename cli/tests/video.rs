@@ -109,6 +109,12 @@ fn the_saved_file_is_read_from_the_log() {
         saved_file_from_log("[download] Destination: /x/a b.mp4\n[download] 100%\n").as_deref(),
         Some("/x/a b.mp4")
     );
+    // the video is deleted once its audio is out
+    assert_eq!(
+        saved_file_from_log("[download] Destination: a.mp4\n[ExtractAudio] Destination: a.m4a\n")
+            .as_deref(),
+        Some("a.m4a")
+    );
     assert_eq!(saved_file_from_log("nothing"), None);
 }
 
