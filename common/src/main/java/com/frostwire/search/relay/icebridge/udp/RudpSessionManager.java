@@ -66,6 +66,9 @@ public final class RudpSessionManager {
   private static final int MAX_GLOBAL_SESSIONS = 4096;
   private static final int FRAG_HEADER_SIZE = 12;
 
+  /** Of the packets a relay takes at once, those kept from an address over its own share. */
+  private static final int PACKETS_FOR_OTHERS = 1000;
+
   /** Unfinished handshakes kept for a peer that already has a session; a newer one evicts. */
   static final int MAX_REPLACEMENTS_PER_PEER = 4;
 
@@ -81,6 +84,7 @@ public final class RudpSessionManager {
   private final FragmentReassembler reassembler;
   private final RateLimiter helloPerIp;
   private final RateLimiter helloGlobal;
+  private final RateLimiter packetPerIp;
   private final RateLimiter packetGlobal;
   // A CID has exactly one owner and exactly one map entry, including simultaneous open.
   private final Map<Long, RudpSession> sessionsByRemoteId = new HashMap<>();
@@ -128,6 +132,8 @@ public final class RudpSessionManager {
     this.reassembler = new FragmentReassembler(nanoClock);
     this.helloPerIp = new RateLimiter(10, 2, 4096, 60_000, nanoClock);
     this.helloGlobal = new RateLimiter(200, 50, 2, 60_000, nanoClock);
+    // Room for every session, and for those that came and went within the idle time.
+    this.packetPerIp = new RateLimiter(1000, 500, 4 * MAX_GLOBAL_SESSIONS, 60_000, nanoClock);
     this.packetGlobal = new RateLimiter(2000, 2000, 1, 60_000, nanoClock);
     if (startScheduler) {
       scheduler =
@@ -639,7 +645,7 @@ public final class RudpSessionManager {
     if (session == null
         || session.transcript == null
         || !session.validAck(packet.ackThrough())
-        || !packetGlobal.tryAcquire("packets")) {
+        || !allowPacket(session)) {
       return;
     }
     packet =
@@ -1208,6 +1214,20 @@ public final class RudpSessionManager {
     }
   }
 
+  /**
+   * Whether the relay takes one more packet of this session. An address over its share may still
+   * use what nobody else needs, but not the last {@link #PACKETS_FOR_OTHERS}, so that a flood from
+   * one address doesn't cut off the rest. The address is that of the session: the sender of a
+   * packet can be forged. An unfinished handshake can come from a forged address, so those have a
+   * share of their own.
+   */
+  private boolean allowPacket(RudpSession session) {
+    String ip = session.remoteAddress().getAddress().getHostAddress();
+    return (packetPerIp.tryAcquire(session.isAuthenticated() ? ip : ip + " handshake")
+            || packetGlobal.available("packets") > PACKETS_FOR_OTHERS)
+        && packetGlobal.tryAcquire("packets");
+  }
+
   private boolean canCreate(InetSocketAddress address) {
     if (sessionsByRemoteId.size() >= Math.min(maxSessions, MAX_GLOBAL_SESSIONS)) {
       return false;
@@ -1329,6 +1349,7 @@ public final class RudpSessionManager {
     }
     helloPerIp.evictIdle(60_000);
     helloGlobal.evictIdle(60_000);
+    packetPerIp.evictIdle(60_000);
     packetGlobal.evictIdle(60_000);
   }
 

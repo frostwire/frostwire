@@ -65,6 +65,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Torrents that do nothing take less work: FrostWire asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
    - fix:The waiting window of an icebridge:// link that searches another computer or asks about it closes when the answer arrives. It stayed open until you closed FrostWire
    - fix:When searches are idle, FrostWire waits for messages from IceBridge instead of asking three times a second
+   - fix:One computer that floods an IceBridge relay with packets no longer cuts off everybody else who searches and shares through it: part of what the relay takes is kept for the others
    - fix:IceBridge relays that are gone leave the list that distributed search uses. FrostWire read that list every 30 seconds and marked the relays it read as just seen, so they stayed
    - fix:A shared torrent with an extremely long name no longer keeps your other torrents out of the answers to other people's searches
    - fix:On macOS, FrostWire's splash window no longer freezes while a library for its look loads. FrostWire unpacked new copies of that library and the database's at every start, which macOS is slow to load the first time. Now it keeps them, so later starts are quicker

@@ -363,7 +363,7 @@ Checks are ordered so that cheap checks come before signature verification:
 
 - `HELLO`/`HELLO_ACK`: a global token bucket (burst 200, 50/s) and then a per-source-IP bucket (burst 10, 2/s, at most 4096 IP buckets). Outbound dials use a second, separate bucket with the same parameters (burst 200, 50/s).
 
-- Other packets: a global bucket of 2000/s (burst 2000) before signature verification.
+- Other packets: before signature verification, a global bucket of 2000/s (burst 2000), and a bucket per IP address of the association (burst 1000, 500/s). An address whose own bucket is empty may still send while more than 1000 tokens are left in the global one, so a busy address keeps its speed while there is room, and a flood from one address leaves the rest to the others. The address is the one the association has, not the sender of the packet, which can be forged. Associations that have not finished the handshake use a separate bucket for their address.
 
 - Associations: at most $`\min(\text{maxSessions}, 4096)`$ in total, where `maxSessions` defaults to 1024. At most 256 per IPv4 /24 or IPv6 /64.
 
@@ -943,7 +943,7 @@ IceBridge shipped in FrostWire 7.1.0 for desktop, hardened through 7.1.6, and in
 | pending per node | 16,384 packets, 16 MiB |
 | associations: total / per /24 or /64 | min(1024, 4096) / 256 |
 | HELLO limits: global / per IP | 200 burst, 50/s / 10 burst, 2/s |
-| packet limit (global) | 2000/s |
+| packet limits: global / per IP | 2000/s / 1000 burst, 500/s |
 | ingest queue | 4096 datagrams (drop newest) |
 | path challenge validity | 5 s |
 | relay frame header / app payload | 65 / 959 bytes |

@@ -34,9 +34,9 @@ import org.junit.jupiter.api.Test;
  */
 class RudpLockContentionTest {
 
-  // Keep under packetGlobal's 2000-packet budget so the rate limiter, not the
-  // monitor, is never what limits the measurement.
-  private static final int PACKETS = 1500;
+  // Fewer than one address may send at once, so that the monitor and not a rate limiter is
+  // measured.
+  private static final int PACKETS = 900;
   private static final int CONTENDERS = 2;
   private static final byte[] PAYLOAD = new byte[64];
 

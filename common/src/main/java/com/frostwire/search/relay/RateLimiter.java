@@ -147,9 +147,17 @@ public final class RateLimiter {
    * caller can refuse a source that is over its own quota before charging a shared one. A key that
    * is not tracked is not exhausted.
    */
-  public synchronized boolean isExhausted(String key) {
+  public boolean isExhausted(String key) {
+    return available(key) < 1;
+  }
+
+  /**
+   * How many tokens {@code key} has left right now. Takes nothing and creates no bucket; a key that
+   * is not tracked has all of them.
+   */
+  public synchronized double available(String key) {
     Bucket bucket = buckets.get(key);
-    return bucket != null && bucket.available(nowMs(), capacity, refillPerSec) < 1;
+    return bucket == null ? capacity : bucket.available(nowMs(), capacity, refillPerSec);
   }
 
   /**

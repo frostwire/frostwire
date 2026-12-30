@@ -21,13 +21,12 @@ import java.util.function.LongSupplier;
 
 /** In-memory wire fixture. Never bypasses manager authentication or packet signing. */
 final class RudpFixture implements AutoCloseable {
-  final IdentityKeys local = PowTestIdentities.next();
+  final IdentityKeys local;
   final IdentityKeys peer;
-  final InetSocketAddress address = new InetSocketAddress("127.0.0.1", 62001);
-  final EmbeddedChannel channel = new EmbeddedChannel();
-  final PeerRegistry registry =
-      new PeerRegistry(IceBridgeConfig.newBuilder().controlHttpPort(8797).build());
-  final IceBridgeMetrics metrics = new IceBridgeMetrics();
+  final InetSocketAddress address;
+  final EmbeddedChannel channel;
+  final PeerRegistry registry;
+  final IceBridgeMetrics metrics;
   final RudpSessionManager manager;
   long cid = 424242;
   byte[] transcript;
@@ -38,22 +37,44 @@ final class RudpFixture implements AutoCloseable {
 
   /** With a chosen remote identity, e.g. one below the identity proof of work. */
   RudpFixture(RudpMessageListener listener, IdentityKeys peer) throws Exception {
-    this.peer = peer;
-    manager = new RudpSessionManager(local, registry, metrics, listener);
-    manager.setChannel(channel);
+    this(listener, peer, System::nanoTime, true);
   }
 
   /** On a test-owned clock, with no scheduler thread: time moves only through the clock. */
   RudpFixture(RudpMessageListener listener, LongSupplier nanoClock) throws Exception {
-    peer = PowTestIdentities.next();
-    manager = new RudpSessionManager(local, registry, metrics, listener, nanoClock, false);
+    this(listener, PowTestIdentities.next(), nanoClock, false);
+  }
+
+  private RudpFixture(
+      RudpMessageListener listener, IdentityKeys peer, LongSupplier nanoClock, boolean scheduler)
+      throws Exception {
+    this.peer = peer;
+    local = PowTestIdentities.next();
+    address = new InetSocketAddress("127.0.0.1", 62001);
+    channel = new EmbeddedChannel();
+    registry = new PeerRegistry(IceBridgeConfig.newBuilder().controlHttpPort(8797).build());
+    metrics = new IceBridgeMetrics();
+    manager = new RudpSessionManager(local, registry, metrics, listener, nanoClock, scheduler);
     manager.setChannel(channel);
   }
 
+  /** Another peer of the same manager, at another address. */
+  RudpFixture(RudpFixture other, String ip) throws Exception {
+    peer = PowTestIdentities.next();
+    local = other.local;
+    address = new InetSocketAddress(ip, 62001);
+    channel = other.channel;
+    registry = other.registry;
+    metrics = other.metrics;
+    manager = other.manager;
+    cid = other.cid + 1;
+  }
+
   void handshake() throws Exception {
+    int sessions = manager.sessionCount();
     byte[] hello = RudpAuth.createHelloPayload(peer, cid, local.ed25519PubRaw());
     receive(new RudpPacket(RudpPacket.Type.HELLO, cid, 0, 0, hello));
-    assertEquals(1, manager.sessionCount());
+    assertEquals(sessions + 1, manager.sessionCount());
     assertFalse(manager.hasRemotePubForTest(address));
     RudpPacket ack = take(RudpPacket.Type.HELLO_ACK);
     assertTrue(RudpAuth.verifyAck(cid, hello, ack.payload()));
