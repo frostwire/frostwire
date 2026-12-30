@@ -339,7 +339,7 @@ public final class FontWarmUps {
     if (table != null) {
       fonts.add(table);
     }
-    // A status badge has no font of its own: it paints with its panel's.
+    // Some badges inherit the panel font.
     Font panel = defaults.getFont("Panel.font");
     if (panel != null) {
       fonts.add(panel);
@@ -347,6 +347,8 @@ public final class FontWarmUps {
     Font label = defaults.getFont("Label.font");
     if (label != null) {
       fonts.add(label);
+      // StatusPill draws the transfer state with grayscale text even under ClearType.
+      fonts.add(label.deriveFont(Font.BOLD));
       fonts.add(label.deriveFont(Math.max(9f, label.getSize2D() - 2f)));
     }
     Font button = defaults.getFont("Button.font");

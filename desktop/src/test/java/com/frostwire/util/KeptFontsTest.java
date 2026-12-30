@@ -56,7 +56,7 @@ class KeptFontsTest {
   /** The I2P badge, status badges and speed graph force grayscale text (Icebase #6be0f5142bab). */
   @Test
   void keptUiFontsKeepTheMetricsGrayscaleTextIsPaintedWith() throws Exception {
-    assertEquals("kept 12 of 12", runFixture("painted"));
+    assertEquals("kept 15 of 15", runFixture("painted"));
   }
 
   @Test
@@ -183,6 +183,7 @@ class KeptFontsTest {
           List.of(
               defaults.getFont("Table.font"),
               label,
+              label.deriveFont(Font.BOLD), // StatusPill paints the transfer state in bold.
               label.deriveFont(10f),
               defaults.getFont("Button.font").deriveFont(Font.BOLD, 10f));
       List<WeakReference<FontMetrics>> before = new ArrayList<>();
