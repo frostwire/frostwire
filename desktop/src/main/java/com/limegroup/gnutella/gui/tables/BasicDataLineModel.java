@@ -26,6 +26,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import javax.swing.table.AbstractTableModel;
@@ -283,16 +284,9 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
     synchronized (_listLock) {
       _list.clear();
       _list.addAll(rows);
-      rowsReplaced();
     }
     fireTableDataChanged();
   }
-
-  /**
-   * Called by {@link #setRows} with {@link #_listLock} held, after the rows were replaced and
-   * before listeners hear of it, so subclasses can rebuild state derived from the row order.
-   */
-  protected void rowsReplaced() {}
 
   /** Stable sort of the lines by the column's sort key, each key read once. */
   private List<SortEntry<T>> sortByKey(List<T> lines, int column, Comparator<SortEntry<T>> byKey) {
@@ -763,6 +757,21 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
     synchronized (_listLock) {
       return _list.indexOf(dl);
     }
+  }
+
+  @Override
+  public int[] getRows(List<T> lines) {
+    if (lines.isEmpty()) {
+      return new int[0];
+    }
+    Map<T, Integer> rows = new IdentityHashMap<>();
+    lines.forEach(line -> rows.put(line, -1));
+    synchronized (_listLock) {
+      for (int i = 0; i < _list.size(); i++) {
+        rows.replace(_list.get(i), i);
+      }
+    }
+    return lines.stream().mapToInt(rows::get).toArray();
   }
 
   /**

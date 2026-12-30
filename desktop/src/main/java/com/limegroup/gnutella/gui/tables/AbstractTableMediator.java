@@ -31,8 +31,10 @@ import com.limegroup.gnutella.gui.search.SourceHolder;
 import com.limegroup.gnutella.gui.search.SourceRenderer;
 import java.awt.*;
 import java.awt.event.*;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
 import javax.swing.*;
@@ -777,24 +779,25 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
    * Sorts the DATA_MODEL and maintains selections in the TABLE. If columnToSort is -1, it will
    * resort the current column. Otherwise it will sort columnToSort.
    */
-  @SuppressWarnings("unchecked")
   protected void sortAndMaintainSelection(int columnToSort) {
     // store the currently selected rows
     int[] rows = TABLE.getSelectedRows();
-    DataLine<?>[] dls = new DataLine<?>[rows.length];
-    Object inView = null;
-    for (int i = 0; i < rows.length; i++) {
-      dls[i] = DATA_MODEL.get(rows[i]);
-      if (inView == null && TABLE.isRowVisible(rows[i])) inView = dls[i];
+    List<E> lines = new ArrayList<>(rows.length);
+    E inView = null;
+    for (int row : rows) {
+      E line = DATA_MODEL.get(row);
+      lines.add(line);
+      if (inView == null && TABLE.isRowVisible(row)) inView = line;
     }
     // do the sorting
     if (columnToSort == -1) DATA_MODEL.resort();
     else DATA_MODEL.sort(columnToSort);
     // reselect the rows.
-    for (int i = 0; i < rows.length; i++) {
-      int sel = DATA_MODEL.getRow((E) dls[i]);
+    int[] now = DATA_MODEL.getRows(lines);
+    for (int i = 0; i < now.length; i++) {
+      int sel = now[i];
       if (!selectRowIfPresent(sel)) continue;
-      if (inView == dls[i]) {
+      if (inView == lines.get(i)) {
         TABLE.ensureRowVisible(sel);
         inView = null;
       }

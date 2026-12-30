@@ -50,6 +50,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
@@ -406,21 +407,20 @@ public final class SearchResultMediator
   private void refilter() {
     // store the selection & visible rows
     int[] rows = TABLE.getSelectedRows();
-    SearchResultDataLine[] lines = new SearchResultDataLine[rows.length];
+    List<SearchResultDataLine> lines = new ArrayList<>(rows.length);
     List<SearchResultDataLine> inView = new LinkedList<>();
-    for (int i = 0; i < rows.length; i++) {
-      int row = rows[i];
+    for (int row : rows) {
       SearchResultDataLine line = DATA_MODEL.get(row);
-      lines[i] = line;
+      lines.add(line);
       if (TABLE.isRowVisible(row)) inView.add(line);
     }
     // change the table.
     DATA_MODEL.filtersChanged();
     // reselect & move the viewpoint to the first still visible row.
-    for (int i = 0; i < rows.length; i++) {
-      SearchResultDataLine line = lines[i];
-      int row = DATA_MODEL.getRow(line);
-      if (selectRowIfPresent(row) && inView != null && inView.contains(line)) {
+    int[] now = DATA_MODEL.getRows(lines);
+    for (int i = 0; i < now.length; i++) {
+      int row = now[i];
+      if (selectRowIfPresent(row) && inView != null && inView.contains(lines.get(i))) {
         TABLE.ensureRowVisible(row);
         inView = null;
       }

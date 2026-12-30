@@ -34,6 +34,7 @@ final class StubUISearchResult implements UISearchResult {
   final String query;
   final long creationTime;
   int queryReads;
+  int hashReads;
   boolean preliminary;
   SearchEngine engine;
   int downloads;
@@ -153,6 +154,7 @@ final class StubUISearchResult implements UISearchResult {
 
   @Override
   public String getHash() {
+    hashReads++;
     return filename;
   }
 

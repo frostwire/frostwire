@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Changing the search filters rebuilds the result table in one step (GitHub #1344): one table
- * event, sorted by the current column, every shown line findable by its hash.
+ * event, sorted by the current column, every shown line found at its row.
  */
 class TableRowFilteredModelRebuildTest {
 

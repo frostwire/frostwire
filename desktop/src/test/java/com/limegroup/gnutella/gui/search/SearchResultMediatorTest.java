@@ -18,6 +18,7 @@
 
 package com.limegroup.gnutella.gui.search;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -489,6 +490,25 @@ class SearchResultMediatorTest {
           SearchResultDataLine[] selected = m.getAllSelectedLines();
           assertEquals(1, selected.length);
           assertSame(m.getDataModel().get(0), selected[0]);
+        });
+  }
+
+  @Test
+  void aFilterKeepsTheSelectedRowIfItStillShowsIt() throws Exception {
+    SearchResultMediator m = mediator(4L, "song");
+    onEdt(
+        () -> {
+          m.add(result("one.mp3", "Archive"));
+          m.add(result("two.mp3", "Archive"));
+          m.add(result("three.mp3", "Archive"));
+          openAllFilters(m);
+          SearchResultDataLine above = m.getDataModel().get(0);
+          SearchResultDataLine chosen = m.getDataModel().get(1);
+          m.setSelectedRow(1);
+          m.filterChanged(line -> line != above, 0);
+          assertArrayEquals(new Object[] {chosen}, m.getAllSelectedLines());
+          m.filterChanged(line -> line != chosen, 0);
+          assertEquals(0, m.getAllSelectedLines().length, "it is hidden now");
         });
   }
 

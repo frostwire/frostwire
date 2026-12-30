@@ -19,6 +19,7 @@
 package com.limegroup.gnutella.gui.tables;
 
 import java.util.Comparator;
+import java.util.List;
 import javax.swing.table.TableModel;
 
 /**
@@ -125,6 +126,14 @@ public interface DataLineModel<T extends DataLine<E>, E> extends Comparator<T>, 
 
   /** Get the index of this DataLine. */
   int getRow(T dl);
+
+  /**
+   * Finds these very lines in one pass over the table, for example to select them again.
+   *
+   * @param lines lines that were in the table
+   * @return the row of each, in the same order, -1 for one that is not in the table
+   */
+  int[] getRows(List<T> lines);
 
   /** Gets the tooltip for a specific row. */
   String[] getToolTipArray(int row, int col);

@@ -41,7 +41,8 @@ public class TableRowFilteredModel extends ResultPanelModel {
   /** The Junk Filter */
   private TableLineFilter<SearchResultDataLine> junkFilter = AllowFilter.instance();
 
-  private int _numResults;
+  /** How many results aren't shown, with the junk that was dropped. */
+  private int hiddenResults;
 
   /** Constructs a TableRowFilter with the specified TableLineFilter. */
   public TableRowFilteredModel(TableLineFilter<SearchResultDataLine> f) {
@@ -51,7 +52,7 @@ public class TableRowFilteredModel extends ResultPanelModel {
     }
     FILTER = f;
     HIDDEN = new ArrayList<>();
-    _numResults = 0;
+    hiddenResults = 0;
   }
 
   /**
@@ -84,19 +85,12 @@ public class TableRowFilteredModel extends ResultPanelModel {
     if (junkFilter.allow(line) || !SearchSettings.hideJunk()) {
       HIDDEN.add(line);
     }
-    _numResults += 1;
-  }
-
-  /** Intercepts to clear the hidden map. */
-  protected void simpleClear() {
-    _numResults = 0;
-    HIDDEN.clear();
-    super.simpleClear();
+    hiddenResults += 1;
   }
 
   @Override
   public void clear() {
-    _numResults = 0;
+    hiddenResults = 0;
     HIDDEN.clear();
     super.clear();
   }
@@ -173,8 +167,8 @@ public class TableRowFilteredModel extends ResultPanelModel {
 
   /**
    * Re-applies the filters to every line, shown or hidden. The shown lines replace the rows in one
-   * step, sorted once and indexed once, instead of being re-added one by one: that sorted insert
-   * and re-index per line was O(N²) on the EDT, plus one table event per line.
+   * step, sorted once, instead of being re-added one by one, which took a sorted insert and a table
+   * event per line on the EDT.
    */
   private void rebuild() {
     List<SearchResultDataLine> lines;
@@ -184,7 +178,7 @@ public class TableRowFilteredModel extends ResultPanelModel {
     }
     lines.addAll(HIDDEN);
     HIDDEN.clear();
-    _numResults = 0;
+    hiddenResults = 0;
     List<SearchResultDataLine> shown = new ArrayList<>(lines.size());
     for (SearchResultDataLine line : lines) {
       if (isShown(line)) {
@@ -196,15 +190,11 @@ public class TableRowFilteredModel extends ResultPanelModel {
     setRows(shown);
   }
 
-  private int getFilteredResults() {
-    return super.getTotalResults();
-  }
-
   /**
    * Returns the number of results received by this tab, counting both the rows shown and the ones
    * currently hidden by filters.
    */
   public int getTotalResults() {
-    return getFilteredResults() + _numResults;
+    return super.getTotalResults() + hiddenResults;
   }
 }
