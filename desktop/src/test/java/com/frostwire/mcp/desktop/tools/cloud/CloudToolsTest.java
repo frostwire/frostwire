@@ -23,6 +23,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -104,7 +105,7 @@ class CloudToolsTest {
   void downloadCompletesIntoTheGivenFolder() throws IOException {
     telluride.answer =
         listener -> {
-          listener.onDestination("/videos/A video.mp4");
+          listener.onDestination("A video.mp4");
           listener.onFinished(0);
         };
     JsonObject args = url(PAGE);
@@ -118,7 +119,8 @@ class CloudToolsTest {
     }
 
     assertEquals("completed", out.get("state").getAsString());
-    assertEquals("/videos/A video.mp4", out.get("destination").getAsString());
+    assertEquals(
+        new File(telluride.saveDir, "A video.mp4").getPath(), out.get("destination").getAsString());
     assertTrue(out.get("downloadId").getAsString().matches("[0-9a-f-]{36}"));
     assertEquals(dir.toRealPath().toFile(), telluride.saveDir);
     assertTrue(telluride.audioOnly);
@@ -175,10 +177,57 @@ class CloudToolsTest {
     assertEquals("failed", exit.get("state").getAsString());
     assertEquals(2, exit.get("exitCode").getAsInt());
 
-    telluride.answer = listener -> listener.onError("HTTP Error 403");
+    telluride.answer = CloudToolsTest::forbidden;
     JsonObject error = new CloudDownloadTool(telluride).execute(url(PAGE));
     assertEquals("failed", error.get("state").getAsString());
     assertEquals("HTTP Error 403", error.get("error").getAsString());
+  }
+
+  /** It always answered that the file was downloading, with an id that no other tool knew. */
+  @Test
+  void theHttpToolWaitsAndTellsHowTheDownloadEnded() {
+    String song = dir.resolve("A song.m4a").toString();
+    JsonObject args = url(PAGE);
+    args.addProperty("extractAudio", true);
+    telluride.answer =
+        listener ->
+            new Thread(
+                    () -> {
+                      listener.onError("ERROR: one try failed"); // not the end
+                      LockSupport.parkNanos(200_000_000);
+                      listener.onDestination(song);
+                      listener.onFinished(0);
+                    })
+                .start();
+    JsonObject done = new DownloadHttpTool(telluride).execute(args);
+    assertEquals("completed", done.get("state").getAsString());
+    assertEquals(song, done.get("destination").getAsString());
+    assertTrue(telluride.audioOnly);
+
+    telluride.answer = listener -> listener.onFinished(2);
+    JsonObject exit = new DownloadHttpTool(telluride).execute(url(PAGE));
+    assertEquals("failed", exit.get("state").getAsString());
+    assertEquals(2, exit.get("exitCode").getAsInt());
+    assertFalse(telluride.audioOnly);
+
+    telluride.answer = CloudToolsTest::forbidden;
+    JsonObject error = new DownloadHttpTool(telluride).execute(url(PAGE));
+    assertEquals("failed", error.get("state").getAsString());
+    assertEquals("HTTP Error 403", error.get("error").getAsString());
+
+    telluride.answer =
+        listener -> {
+          throw new IllegalArgumentException("telluride is not executable");
+        };
+    assertEquals(
+        "Could not start the download: telluride is not executable",
+        new DownloadHttpTool(telluride).execute(url(PAGE)).get("error").getAsString());
+  }
+
+  /** The real one always tells its exit code after an error. */
+  private static void forbidden(TellurideListener listener) {
+    listener.onError("HTTP Error 403");
+    listener.onFinished(1);
   }
 
   @Test

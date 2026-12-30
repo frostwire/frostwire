@@ -19,6 +19,7 @@ import com.frostwire.mcp.desktop.adapters.TestLibrary;
 import com.frostwire.mcp.desktop.adapters.TestTransfers;
 import com.frostwire.mcp.desktop.tools.cloud.CloudDownloadTool;
 import com.frostwire.mcp.desktop.tools.cloud.CloudSearchTool;
+import com.frostwire.mcp.desktop.tools.cloud.DownloadHttpTool;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.settings.LibrarySettings;
 import com.limegroup.gnutella.util.FrostWireUtils;
