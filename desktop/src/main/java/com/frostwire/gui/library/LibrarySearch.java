@@ -422,12 +422,7 @@ public class LibrarySearch extends JPanel {
                   LibraryFilesTableDataLine.resolveAll(results);
               results = new ArrayList<>();
               GUIMediator.safeInvokeLater(
-                  () -> {
-                    LibraryMediator.instance().addFilesToLibraryTable(batch);
-                    if (directoryHolder instanceof SavedFilesDirectoryHolder) {
-                      LibraryFilesTableMediator.instance().resetAudioPlayerFileView();
-                    }
-                  });
+                  () -> LibraryMediator.instance().addFilesToLibraryTable(batch));
             }
           });
     }

@@ -31,10 +31,8 @@ import com.limegroup.gnutella.gui.search.SourceHolder;
 import com.limegroup.gnutella.gui.search.SourceRenderer;
 import java.awt.*;
 import java.awt.event.*;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
-import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
 import javax.swing.*;
@@ -138,12 +136,6 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
 
   /** The `JScrollPane` instance for scrolling through the table. */
   protected JScrollPane SCROLL_PANE;
-
-  /**
-   * Is true when the table is currently resorted. Should only be used by package internal event
-   * listeners, which want to suppress events during resorting.
-   */
-  boolean isResorting = false;
 
   /**
    * Basic constructor that uses a Template Pattern to delegate the setup functions to individual
@@ -471,7 +463,7 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
       addedAt = append.getAsInt();
     }
     // if it was added...
-    fixSelection(addedAt, inView);
+    if (inView && addedAt >= 0) TABLE.ensureSelectionVisible();
     return addedAt;
   }
 
@@ -489,12 +481,7 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
    */
   protected final void resortNow() {
     if (SETTINGS.REAL_TIME_SORT.getValue() && DATA_MODEL.isSorted() && !TABLE.isEditing()) {
-      isResorting = true;
-      try {
-        sortAndMaintainSelection(-1);
-      } finally {
-        isResorting = false;
-      }
+      DATA_MODEL.resort();
     }
   }
 
@@ -506,27 +493,7 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     }
     boolean inView = TABLE.isSelectionVisible();
     int addedAt = DATA_MODEL.add(o);
-    fixSelection(addedAt, inView);
-  }
-
-  /**
-   * Removes the selection from where the row was added, and puts the focus on a previously selected
-   * row.
-   */
-  private void fixSelection(int addedAt, boolean inView) {
-    if (addedAt >= 0 && addedAt < DATA_MODEL.getRowCount()) {
-      // unselect the row to address a Java bug
-      // (if the previous row was selected,
-      //  then the newly added one will be selected also)
-      TABLE.removeRowSelectionInterval(addedAt, addedAt);
-      // (and must reselect an older row, 'cause un-selecting moves
-      //  the traversing focus)
-      int selected = TABLE.getSelectedRow();
-      if (selected >= 0 && selected < DATA_MODEL.getRowCount()) {
-        TABLE.addRowSelectionInterval(selected, selected);
-        if (inView) TABLE.ensureRowVisible(selected);
-      }
-    }
+    if (inView && addedAt >= 0) TABLE.ensureSelectionVisible();
   }
 
   /**
@@ -716,7 +683,7 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
     int c = TABLE.convertColumnIndexToModel(col);
     int oldC = DATA_MODEL.getSortColumn();
     if (c != -1) {
-      sortAndMaintainSelection(c);
+      DATA_MODEL.sort(c);
       // force the headers to repaint with new icons.
       th.repaint(th.getHeaderRect(col));
       if (oldC != -1 && oldC != c) {
@@ -773,35 +740,6 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
   public void clearSelection() {
     TABLE.clearSelection();
     handleNoSelection();
-  }
-
-  /**
-   * Sorts the DATA_MODEL and maintains selections in the TABLE. If columnToSort is -1, it will
-   * resort the current column. Otherwise it will sort columnToSort.
-   */
-  protected void sortAndMaintainSelection(int columnToSort) {
-    // store the currently selected rows
-    int[] rows = TABLE.getSelectedRows();
-    List<E> lines = new ArrayList<>(rows.length);
-    E inView = null;
-    for (int row : rows) {
-      E line = DATA_MODEL.get(row);
-      lines.add(line);
-      if (inView == null && TABLE.isRowVisible(row)) inView = line;
-    }
-    // do the sorting
-    if (columnToSort == -1) DATA_MODEL.resort();
-    else DATA_MODEL.sort(columnToSort);
-    // reselect the rows.
-    int[] now = DATA_MODEL.getRows(lines);
-    for (int i = 0; i < now.length; i++) {
-      int sel = now[i];
-      if (!selectRowIfPresent(sel)) continue;
-      if (inView == lines.get(i)) {
-        TABLE.ensureRowVisible(sel);
-        inView = null;
-      }
-    }
   }
 
   /**
@@ -970,17 +908,14 @@ public abstract class AbstractTableMediator<T extends DataLineModel<E, I>, E ext
 
     /**
      * Iff the data model needs resorting (meaning the selected column is a 'dynamic' column), then
-     * do the resort. We need to remember what was selected because resorting will invalidate the
-     * selections. We cannot do it while the table is editing because editing overrides what is
+     * do the resort. We cannot do it while the table is editing because editing overrides what is
      * displaying in that cell, making the user think they are still editing the correct line, when
      * infact it has moved.
      */
     public void run() {
       try {
         if (!TABLE.isEditing() && (force || DATA_MODEL.needsResort())) {
-          isResorting = true;
-          sortAndMaintainSelection(-1);
-          isResorting = false;
+          DATA_MODEL.resort();
         }
       } catch (Exception ignored) {
       }

@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.table.AbstractTableModel;
 
 /**
@@ -78,6 +79,9 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
 
   /** Variable for whether or not this list has been sorted at least once. */
   private boolean _isSorted = false;
+
+  /** How often a sort starts over for lines that came while it ran. */
+  private static final int CATCH_UP_TRIES = 5;
 
   private boolean _resortRunning = false;
   private boolean _resortPending = false;
@@ -180,9 +184,10 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
 
   // Re-sort the list to provide real-time sorting
   /**
-   * Re-sorts the rows by the current column and direction on a background thread, then fires a
-   * table-data-changed event on the EDT. Does nothing when not sorted. Calls made while a sort is
-   * running are coalesced into one more pass.
+   * Works out the order of the rows by the current column and direction on a background thread,
+   * then puts them in that order on the EDT and fires a {@link RowsReorderedEvent}, so that a table
+   * keeps its selection. Does nothing when not sorted. Calls made while a sort is running are
+   * coalesced into one more pass.
    */
   public void resort() {
     if (!_isSorted) {
@@ -197,23 +202,73 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
       _resortRunning = true;
     }
 
-    ThreadExecutor.startThread(
-        () -> {
-          while (true) {
-            doResort();
-            GUIMediator.safeInvokeLater(this::fireTableDataChanged);
+    ThreadExecutor.startThread(this::resortUntilDone, "BasicDataLineModel:resort");
+  }
 
-            synchronized (_listLock) {
-              if (_resortPending) {
-                _resortPending = false;
-              } else {
-                _resortRunning = false;
-                break;
-              }
-            }
-          }
-        },
-        "BasicDataLineModel:resort");
+  /** Sorts until nobody asked for another pass. A failed pass does not keep later ones out. */
+  private void resortUntilDone() {
+    boolean done = false;
+    try {
+      while (!done) {
+        sortAndShow();
+        synchronized (_listLock) {
+          done = !_resortPending;
+          _resortPending = false;
+          _resortRunning = !done;
+        }
+      }
+    } finally {
+      if (!done) {
+        boolean again;
+        synchronized (_listLock) {
+          again = _resortPending;
+          _resortPending = false;
+          _resortRunning = false;
+        }
+        if (again) {
+          resort();
+        }
+      }
+    }
+  }
+
+  /**
+   * Sorts on this thread and shows the result on the EDT, before a next sort starts from it. Lines
+   * that came meanwhile are sorted in here too, because reading their keys could freeze the window;
+   * only if they keep coming does the EDT place the last ones.
+   */
+  private void sortAndShow() {
+    SortedLines<T> sorted = sortLines();
+    if (sorted == null) {
+      return;
+    }
+    AtomicBoolean shown = new AtomicBoolean();
+    for (int triesLeft = CATCH_UP_TRIES; !shown.get() && triesLeft >= 0; triesLeft--) {
+      SortedLines<T> current = caughtUp(sorted, lines());
+      boolean lastTry = triesLeft == 0;
+      GUIMediator.safeInvokeAndWait(() -> shown.set(show(current, lastTry)));
+      sorted = current;
+    }
+  }
+
+  /**
+   * Puts the rows in the given order and tells the table where each one went. EDT only.
+   *
+   * @return false, with nothing done, if the lines changed since they were sorted and {@code
+   *     anyway} is false
+   */
+  private boolean show(SortedLines<T> sorted, boolean anyway) {
+    RowsReorderedEvent moved;
+    synchronized (_listLock) {
+      if (!anyway && !sameLines(sorted.snapshot, _list)) {
+        return false;
+      }
+      List<T> before = lines();
+      reorder(sorted);
+      moved = new RowsReorderedEvent(this, before, lines());
+    }
+    fireTableChanged(moved);
+    return true;
   }
 
   /** Stops sorting. */
@@ -222,47 +277,72 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
     _activeColumn = -1;
   }
 
-  /**
-   * Implementation of resorting. Sorts a snapshot outside {@link #_listLock}: each line's sort key
-   * is read once (a key can be costly, such as an icon lookup), the keys are compared without the
-   * lock, and only the reorder is done under it, so the EDT never waits on a running sort. Lines
-   * added while sorting are placed by key, and lines removed while sorting stay removed.
-   */
+  private List<T> lines() {
+    synchronized (_listLock) {
+      return new ArrayList<>(_list);
+    }
+  }
+
+  /** Sorts the rows on the calling thread, without telling the table. */
   protected void doResort() {
+    SortedLines<T> sorted = sortLines();
+    if (sorted != null) {
+      reorder(sorted);
+    }
+  }
+
+  /**
+   * Sorts a snapshot of the lines, or returns null when no column is active. Each line's sort key
+   * is read once (a key can be costly, such as an icon lookup), and neither reading nor comparing
+   * the keys holds {@link #_listLock}, so the EDT never waits on a running sort.
+   */
+  private SortedLines<T> sortLines() {
     final int column = _activeColumn;
     final int ascending = _ascending;
     if (column < 0) {
-      return;
+      return null;
     }
-    List<T> snapshot;
-    synchronized (_listLock) {
-      snapshot = new ArrayList<>(_list);
-    }
+    List<T> snapshot = lines();
     Comparator<SortEntry<T>> byKey = (a, b) -> compareSortKeys(a.key, b.key, ascending);
-    List<SortEntry<T>> sorted = sortByKey(snapshot, column, byKey);
+    return new SortedLines<>(snapshot, sortByKey(snapshot, column, byKey), column, byKey);
+  }
+
+  /**
+   * Puts the rows in the given order. Lines added since the snapshot was taken are placed by key,
+   * and lines removed since then stay removed.
+   */
+  void reorder(SortedLines<T> order) {
     synchronized (_listLock) {
-      if (sameLines(snapshot, _list)) {
-        for (int i = 0; i < sorted.size(); i++) {
-          _list.set(i, sorted.get(i).line);
-        }
-        return;
-      }
-      Set<T> current = Collections.newSetFromMap(new IdentityHashMap<>());
-      current.addAll(_list);
-      Set<T> before = Collections.newSetFromMap(new IdentityHashMap<>());
-      before.addAll(snapshot);
-      sorted.removeIf(entry -> !current.contains(entry.line));
-      for (T line : _list) {
-        if (!before.contains(line)) {
-          sorted.add(new SortEntry<>(line, sortKey(line, column)));
-        }
-      }
-      sorted.sort(byKey); // at once, because inserting many lines one by one takes seconds
+      List<SortEntry<T>> sorted = caughtUp(order, _list).sorted;
       _list.clear();
       for (SortEntry<T> entry : sorted) {
         _list.add(entry.line);
       }
     }
+  }
+
+  /** The same order for the lines there are now. Reads the keys of the new ones only. */
+  private SortedLines<T> caughtUp(SortedLines<T> order, List<T> now) {
+    if (sameLines(order.snapshot, now)) {
+      return order;
+    }
+    Set<T> current = Collections.newSetFromMap(new IdentityHashMap<>());
+    current.addAll(now);
+    Set<T> before = Collections.newSetFromMap(new IdentityHashMap<>());
+    before.addAll(order.snapshot);
+    List<SortEntry<T>> sorted = new ArrayList<>(now.size());
+    for (SortEntry<T> entry : order.sorted) {
+      if (current.contains(entry.line)) {
+        sorted.add(entry);
+      }
+    }
+    for (T line : now) {
+      if (!before.contains(line)) {
+        sorted.add(new SortEntry<>(line, sortKey(line, order.column)));
+      }
+    }
+    sorted.sort(order.byKey); // at once, because inserting many lines one by one takes seconds
+    return new SortedLines<>(new ArrayList<>(now), sorted, order.column, order.byKey);
   }
 
   /**
@@ -312,6 +392,10 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
 
   /** A line and its sort key, read once per sort. */
   private record SortEntry<T>(T line, Object key) {}
+
+  /** The lines at one moment and the order a sort gives them. */
+  record SortedLines<T>(
+      List<T> snapshot, List<SortEntry<T>> sorted, int column, Comparator<SortEntry<T>> byKey) {}
 
   /**
    * Returns whether the rows are sorted by a column whose values change over time (a dynamic

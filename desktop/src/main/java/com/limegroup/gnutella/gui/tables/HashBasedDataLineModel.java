@@ -171,12 +171,10 @@ public class HashBasedDataLineModel<T extends DataLine<E>, E> extends BasicDataL
     }
   }
 
-  /**
-   * Overrides the default sort to maintain the indexes HashMap, according to the current sort
-   * column and order.
-   */
-  public void doResort() {
-    super.doResort();
+  /** Overrides the default reordering to maintain the indexes HashMap. */
+  @Override
+  void reorder(SortedLines<T> order) {
+    super.reorder(order);
     synchronized (getListLock()) {
       _indexes.clear(); // it's easier & quicker to just clear & re-input
       remapIndexes(0);

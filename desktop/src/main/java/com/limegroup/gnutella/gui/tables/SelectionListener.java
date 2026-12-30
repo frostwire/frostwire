@@ -26,7 +26,7 @@ final class SelectionListener implements ListSelectionListener {
     if (e.getValueIsAdjusting()) { // IMPORTANT!! change that might break a lot of things
       return;
     }
-    if (atm.isResorting) return;
+    if (atm.TABLE.isReordering()) return; // the same lines are selected, elsewhere
     ListSelectionModel lsm = (ListSelectionModel) e.getSource();
     // send the message to the component mediator
     // this listener is associated with

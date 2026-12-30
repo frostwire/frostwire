@@ -25,16 +25,23 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.gui.components.transfers.TransferDetailFiles;
+import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.PaddedPanel;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
@@ -127,20 +134,29 @@ class TableMediatorBehaviourTest {
   }
 
   static final class FruitModel extends HashBasedDataLineModel<FruitLine, String> {
-    boolean removeFirstOnResort;
+    private final AtomicReference<Runnable> whileSorting = new AtomicReference<>();
 
     FruitModel() {
       super(FruitLine.class);
     }
 
+    /** Runs a task on the EDT in the middle of the next background sort. */
+    void onceWhileSorting(Runnable task) {
+      whileSorting.set(task);
+    }
+
+    final Set<String> keysReadOnEdt = ConcurrentHashMap.newKeySet();
+
     @Override
-    public void resort() {
-      if (removeFirstOnResort) {
-        remove(0);
-        fireTableDataChanged();
-      } else {
-        super.resort();
+    protected Object sortKey(FruitLine line, int column) {
+      if (SwingUtilities.isEventDispatchThread()) {
+        keysReadOnEdt.add(line.getInitializeObject());
       }
+      Runnable task = SwingUtilities.isEventDispatchThread() ? null : whileSorting.getAndSet(null);
+      if (task != null) {
+        GUIMediator.safeInvokeAndWait(task);
+      }
+      return super.sortKey(line, column);
     }
   }
 
@@ -315,19 +331,200 @@ class TableMediatorBehaviourTest {
         });
   }
 
-  @Test
-  void resortSkipsDisappearedSelectionsAndRestoresSurvivors() throws Exception {
-    FruitMediator m = mediator("MEDIATOR_TEST_DISAPPEARED", "a", "bb", "ccc");
+  /** Sorts by a column in the background, as a click on its header does, and waits for the end. */
+  private static void sortAndWait(FruitMediator m, int column) throws Exception {
+    CountDownLatch sorted = new CountDownLatch(1);
     onEdt(
         () -> {
-          FruitLine survivor = m.model().get(2);
-          m.table().setSelectedRow(0);
-          m.table().addRowSelectionInterval(2, 2);
-          m.model().removeFirstOnResort = true;
-          m.sortAndMaintainSelection(-1);
-          assertEquals(1, m.table().getSelectedRowCount());
-          assertSame(survivor, m.model().get(m.table().getSelectedRow()));
+          m.model()
+              .addTableModelListener(
+                  e -> {
+                    if (e instanceof RowsReorderedEvent) sorted.countDown();
+                  });
+          m.model().sort(column);
         });
+    assertTrue(sorted.await(10, TimeUnit.SECONDS), "the sort never ended");
+    onEdt(() -> {});
+  }
+
+  private static List<String> selected(FruitMediator m) {
+    List<String> names = new ArrayList<>();
+    for (int row : m.table().getSelectedRows()) {
+      names.add(m.model().get(row).getInitializeObject());
+    }
+    return names;
+  }
+
+  @Test
+  void aSortKeepsTheSelectedLinesSelectedWithoutTellingAnyone() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_SELECTION", "pear", "apple", "fig", "kiwi");
+    onEdt(
+        () -> {
+          m.table().setSelectedRow(m.model().getRow("pear"));
+          int kiwi = m.model().getRow("kiwi");
+          m.table().addRowSelectionInterval(kiwi, kiwi);
+          m.events.clear();
+        });
+    sortAndWait(m, 0);
+    onEdt(
+        () -> {
+          assertEquals("apple", m.model().get(0).getInitializeObject());
+          assertEquals(List.of("kiwi", "pear"), selected(m));
+          assertEquals(
+              m.model().getRow("kiwi"),
+              m.table().getSelectionModel().getLeadSelectionIndex(),
+              "the arrow keys go on from the line selected last");
+          assertEquals(List.of(), m.events, "the selected lines are the same");
+        });
+  }
+
+  @Test
+  void aSortWithNothingSelectedSelectsNothing() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_NOTHING", "pear", "apple");
+    sortAndWait(m, 0);
+    onEdt(() -> assertEquals(List.of(), selected(m)));
+  }
+
+  @Test
+  void aLineSelectedWhileTheSortRunsStaysSelectedAndARemovedOneIsGone() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_MEANWHILE", "pear", "apple", "fig");
+    onEdt(() -> m.table().setSelectedRow(m.model().getRow("pear")));
+    m.model()
+        .onceWhileSorting(
+            () -> {
+              m.remove("pear");
+              m.table().setSelectedRow(m.model().getRow("fig"));
+            });
+    sortAndWait(m, 0);
+    onEdt(
+        () -> {
+          assertEquals(2, m.getSize());
+          assertEquals(List.of("fig"), selected(m));
+        });
+  }
+
+  @Test
+  void linesAddedWhileTheSortRunsAreSortedOffTheEdt() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_ADDED", "pear", "apple");
+    m.model().keysReadOnEdt.clear();
+    m.model().onceWhileSorting(() -> m.addUnsorted("lime"));
+    sortAndWait(m, 0);
+    onEdt(
+        () -> {
+          assertEquals("apple", m.model().get(0).getInitializeObject());
+          assertEquals("lime", m.model().get(1).getInitializeObject());
+          assertEquals("pear", m.model().get(2).getInitializeObject());
+        });
+    assertEquals(Set.of(), m.model().keysReadOnEdt);
+  }
+
+  @Test
+  void aSortAskedForDuringAnotherStartsFromItsResult() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_TWICE", "kiwi", "pear", "lime");
+    CountDownLatch sorted = new CountDownLatch(2);
+    onEdt(() -> m.model().addTableModelListener(e -> sorted.countDown()));
+    m.model().onceWhileSorting(() -> m.model().sort(1));
+    onEdt(() -> m.model().sort(0));
+    assertTrue(sorted.await(10, TimeUnit.SECONDS));
+    onEdt(
+        () -> {
+          m.table().selectAll();
+          assertEquals(List.of("kiwi", "lime", "pear"), selected(m), "all have four letters");
+        });
+  }
+
+  @Test
+  void aSortThatPutsAnotherSelectedLineFirstTellsTheMediator() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_FIRST", "apple", "fig", "pear");
+    onEdt(
+        () -> {
+          m.table().selectAll();
+          assertEquals(List.of("pear", "fig", "apple"), selected(m));
+          m.events.clear();
+        });
+    sortAndWait(m, 0);
+    onEdt(() -> assertEquals(List.of("selected 0"), m.events));
+  }
+
+  @Test
+  void aSortKeepsWhereARangeSelectionStarted() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_RANGE", "apple", "banana", "fig", "kiwi");
+    onEdt(() -> m.table().changeSelection(1, 0, false, false));
+    onEdt(() -> m.table().changeSelection(2, 0, false, true));
+    sortAndWait(m, 0);
+    onEdt(
+        () -> {
+          assertEquals(List.of("banana", "fig"), selected(m));
+          assertEquals(2, m.table().getSelectionModel().getAnchorSelectionIndex());
+          assertEquals(1, m.table().getSelectionModel().getLeadSelectionIndex());
+          m.table().changeSelection(0, 0, false, true); // Shift+Up
+          assertEquals(List.of("apple", "banana", "fig"), selected(m));
+        });
+  }
+
+  @Test
+  void aSortWhileTheMouseIsDownLeavesTheClickToItsRelease() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_MOUSE", "pear", "apple");
+    onEdt(
+        () -> {
+          m.table().setSelectedRow(0);
+          m.events.clear();
+          m.table().getSelectionModel().setValueIsAdjusting(true);
+          m.table().changeSelection(m.model().getRow("pear"), 0, false, false);
+        });
+    sortAndWait(m, 0);
+    onEdt(
+        () -> {
+          assertEquals(List.of(), m.events);
+          m.table().getSelectionModel().setValueIsAdjusting(false);
+          assertEquals(List.of("selected 1"), m.events);
+          assertEquals(List.of("pear"), selected(m));
+        });
+  }
+
+  @Test
+  void aLineAddedAtTheSelectedRowIsNotSelected() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_INSERTED", "pear", "apple");
+    onEdt(
+        () -> {
+          m.table().setSelectedRow(0);
+          m.model().add("fig", 0);
+          assertEquals(List.of("apple"), selected(m));
+          assertEquals(1, m.table().getSelectionModel().getLeadSelectionIndex());
+        });
+  }
+
+  @Test
+  void aSortThatMovesNothingDoesNotScroll() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_SCROLL", "pear", "lime", "kiwi", "fig");
+    JViewport view = new JViewport();
+    Point halfARowDown = new Point(0, m.table().getRowHeight() / 2);
+    onEdt(
+        () -> {
+          view.setView(m.table());
+          view.setSize(100, m.table().getRowHeight() * 2);
+          m.table().setSize(m.table().getPreferredSize());
+          m.table().setSelectedRow(0);
+          view.setViewPosition(halfARowDown);
+        });
+    sortAndWait(m, 0);
+    onEdt(() -> assertEquals(halfARowDown, view.getViewPosition()));
+  }
+
+  @Test
+  void aSortAskedForDuringAFailedOneStillRuns() throws Exception {
+    FruitMediator m = mediator("MEDIATOR_TEST_SORT_FAILED", "apple", "fig", "banana");
+    CountDownLatch sorted = new CountDownLatch(1);
+    onEdt(() -> m.model().addTableModelListener(e -> sorted.countDown()));
+    m.model()
+        .onceWhileSorting(
+            () -> {
+              m.model().sort(1);
+              throw new IllegalStateException("a key that cannot be read");
+            });
+    onEdt(() -> m.model().sort(0));
+    assertTrue(sorted.await(10, TimeUnit.SECONDS));
+    onEdt(() -> assertEquals("fig", m.model().get(0).getInitializeObject()));
   }
 
   @Test

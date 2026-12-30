@@ -25,6 +25,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:On Windows and Linux, a torrent file whose name ends in capital letters, such as ALBUM.TORRENT, opens while FrostWire is running. You were only told that FrostWire is already running. A web link to a torrent given on the command line is downloaded; it was looked for on your disk
    - fix:The Library shows the cover of songs whose file name ends in capital letters, such as SONG.MP3
    - fix:Songs in .opus, .oga, .m4b and .amr files, pictures in .webp, .heic, .avif and .svg, and .xlsx, .pptx, .odt, .ods and .odp documents appear in their own tab of the search results and in the Library. They were in none of them
+   - fix:The files, transfers and search results you selected stay selected when the list is sorted. Clicking a column header, or the list sorting itself while you worked, cleared the selection
    - fix:The filter boxes of the search results, the transfers and the files of a torrent find names whatever the accents and capitals: "cancion" finds "Canción", also when the computer is set to Turkish. A space after a word no longer hides search results until you type the next letter
    - fix:"Extract audio" no longer replaces an audio file with the same name that you already had
    - fix:The files of a promoted album or video no longer replace files with the same names in your save folder when they are unpacked

@@ -709,14 +709,6 @@ public final class LibraryFilesTableMediator
   }
 
   @Override
-  protected void sortAndMaintainSelection(int columnToSort) {
-    super.sortAndMaintainSelection(columnToSort);
-    resetAudioPlayerFileView();
-  }
-
-  void resetAudioPlayerFileView() {}
-
-  @Override
   protected MediaSource createMediaSource(LibraryFilesTableDataLine line) {
     if (PlaybackUtil.isPlayableFile(line.getInitializeObject())) {
       return new MediaSource(line.getInitializeObject());

@@ -32,6 +32,7 @@ import java.awt.event.MouseEvent;
 import java.util.*;
 import javax.swing.*;
 import javax.swing.border.Border;
+import javax.swing.event.TableModelEvent;
 import javax.swing.plaf.FontUIResource;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
@@ -73,6 +74,9 @@ public class LimeJTable extends JTable implements JSortTable {
 
   /** The settings for this table. */
   private TableSettings tableSettings;
+
+  /** Whether the selection is following rows that a sort moved. */
+  private boolean reordering;
 
   /** Same as JTable(TableModel) */
   public LimeJTable(DataLineModel<?, ?> dm) {
@@ -124,6 +128,78 @@ public class LimeJTable extends JTable implements JSortTable {
     }
     // Nothing was outside of the selection range.
     return selected;
+  }
+
+  /**
+   * After a sort, selects the same lines at their new places, and scrolls to the first one that
+   * could be seen before it if it moved. {@link JTable} alone would clear the selection. {@link
+   * #isReordering()} tells listeners which events to skip: all but the last one, and that one too
+   * if the first selected line is still the same.
+   */
+  @Override
+  public void tableChanged(TableModelEvent e) {
+    if (!(e instanceof RowsReorderedEvent moved)) {
+      super.tableChanged(e);
+      if (e.getType() == TableModelEvent.INSERT) deselect(e.getFirstRow(), e.getLastRow());
+      return;
+    }
+    int[] selected = getSelectedRows();
+    int[] now = moved.rowsNow(selected);
+    int anchor = moved.rowNow(selectionModel.getAnchorSelectionIndex());
+    int lead = moved.rowNow(selectionModel.getLeadSelectionIndex());
+    ListSelectionModel columns = columnModel.getSelectionModel();
+    int columnAnchor = columns.getAnchorSelectionIndex();
+    int columnLead = columns.getLeadSelectionIndex();
+    int follow = -1;
+    for (int i = 0; i < selected.length; i++) {
+      if (isRowVisible(selected[i])) {
+        if (now[i] != selected[i]) follow = now[i];
+        break;
+      }
+    }
+    boolean mouseDown = selectionModel.getValueIsAdjusting();
+    reordering = true;
+    try {
+      super.tableChanged(e);
+      selectionModel.setValueIsAdjusting(true);
+      for (int row : now) {
+        if (row >= 0) selectionModel.addSelectionInterval(row, row);
+      }
+      moveFocus(selectionModel, anchor, lead);
+      moveFocus(columns, columnAnchor, columnLead);
+      reordering = now.length == 0 || selectionModel.getMinSelectionIndex() == now[0];
+      // while the user is selecting, letting go of the mouse sends the last event
+      if (!mouseDown) selectionModel.setValueIsAdjusting(false);
+    } finally {
+      reordering = false;
+    }
+    ensureRowVisible(follow);
+  }
+
+  /** Swing selects a new row when it takes the place of a selected one. */
+  private void deselect(int first, int last) {
+    int anchor = selectionModel.getAnchorSelectionIndex();
+    int lead = selectionModel.getLeadSelectionIndex();
+    for (int row = first; row <= last; row++) {
+      if (selectionModel.isSelectedIndex(row)) {
+        selectionModel.removeSelectionInterval(first, last);
+        moveFocus(selectionModel, anchor, lead);
+        return;
+      }
+    }
+  }
+
+  /** Sets where the keyboard and Shift go on from, without selecting anything. */
+  private static void moveFocus(ListSelectionModel model, int anchor, int lead) {
+    if (lead >= 0 && model instanceof DefaultListSelectionModel focus) {
+      focus.setAnchorSelectionIndex(anchor);
+      focus.moveLeadSelectionIndex(lead);
+    }
+  }
+
+  /** Whether a selection event only comes from a sort that moved the selected rows. EDT only. */
+  boolean isReordering() {
+    return reordering;
   }
 
   /** Ensures the selected row is visible. */
