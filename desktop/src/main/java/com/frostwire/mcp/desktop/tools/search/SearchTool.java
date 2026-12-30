@@ -8,6 +8,7 @@
 package com.frostwire.mcp.desktop.tools.search;
 
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.state.EngineChoice;
 import com.frostwire.mcp.desktop.state.SearchSession;
 import com.frostwire.mcp.desktop.state.SearchSessionManager;
 import com.google.gson.JsonArray;
@@ -32,7 +33,10 @@ public class SearchTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Search for torrents and cloud content on FrostWire. Returns a search token for polling results.";
+    return "Search for torrents and cloud content on FrostWire. Returns a search token for polling"
+        + " results, the engines being searched, and in notSearched those left out with the reason:"
+        + " unknown (no such id), off (the user switched it off) or not_ready (try again later)."
+        + " An error means that no engine is searched.";
   }
 
   @Override
@@ -51,7 +55,7 @@ public class SearchTool implements MCPTool {
     enginesProp.addProperty("type", "array");
     enginesProp.addProperty(
         "description",
-        "Optional list of engine IDs to search (e.g. TPB_ID, SOUNDCLOUD_ID). Searches all enabled engines if omitted.");
+        "Optional list of engine IDs to search (e.g. TPB_ID, SOUNDCLOUD_ID). Searches all enabled engines if omitted. A named engine must be enabled.");
     JsonObject enginesItems = new JsonObject();
     enginesItems.addProperty("type", "string");
     enginesProp.add("items", enginesItems);
@@ -87,6 +91,25 @@ public class SearchTool implements MCPTool {
     result.addProperty("token", String.valueOf(session.getToken()));
     result.addProperty("status", "started");
     result.addProperty("keywords", keywords);
+    EngineChoice choice = session.getChoice();
+    JsonArray searched = new JsonArray();
+    choice.engines().forEach(searched::add);
+    result.add("engines", searched);
+    result.add("notSearched", notSearched(choice));
+    if (choice.error() != null) {
+      result.addProperty("error", choice.error());
+    }
     return result;
+  }
+
+  private static JsonArray notSearched(EngineChoice choice) {
+    JsonArray array = new JsonArray();
+    for (EngineChoice.NotSearched engine : choice.notSearched()) {
+      JsonObject json = new JsonObject();
+      json.addProperty("id", engine.id());
+      json.addProperty("reason", engine.reason().id());
+      array.add(json);
+    }
+    return array;
   }
 }

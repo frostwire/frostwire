@@ -12,9 +12,7 @@ import com.frostwire.search.SearchError;
 import com.frostwire.search.SearchListener;
 import com.frostwire.search.SearchManager;
 import com.frostwire.search.SearchResult;
-import com.frostwire.search.engines.SearchEngine;
 import com.limegroup.gnutella.gui.search.DesktopSearchEngines;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,34 +43,21 @@ public class SearchSessionManager implements SearchListener {
   }
 
   /**
-   * Starts a search on the enabled engines, assigning the next token, and returns its session.
-   * Engines that are disabled or not ready produce no performer.
+   * Starts a search, assigning the next token, and returns its session, which says which engines
+   * are searched and which were left out ({@link SearchSession#getChoice}).
    *
    * @param keywords the text to search
    * @param engineIds names of the engine ids to use, or null or empty for every enabled engine
    * @return the new session
    */
   public SearchSession createSearch(String keywords, List<String> engineIds) {
-    boolean filterEngines = engineIds != null && !engineIds.isEmpty();
-    return startSearch(
+    return start(
         keywords,
-        token -> {
-          List<ISearchPerformer> performers = new ArrayList<>();
-          for (SearchEngine engine : DesktopSearchEngines.all()) {
-            if (filterEngines && !engineIds.contains(engine.getId().name())) {
-              continue;
-            }
-            if (!engine.isEnabled()) {
-              continue;
-            }
-            // Null when the engine isn't ready (no TPB mirror yet, relay not wired).
-            ISearchPerformer performer = engine.getPerformer(token, keywords);
-            if (performer != null) {
-              performers.add(performer);
-            }
-          }
-          return performers;
-        });
+        token ->
+            EngineChoice.choose(
+                DesktopSearchEngines.all(),
+                engineIds,
+                engine -> engine.getPerformer(token, keywords)));
   }
 
   /**
@@ -80,13 +65,17 @@ public class SearchSessionManager implements SearchListener {
    * Package-private so tests can run a search on performers of their own.
    */
   SearchSession startSearch(String keywords, LongFunction<List<ISearchPerformer>> performersFor) {
+    return start(keywords, token -> EngineChoice.of(performersFor.apply(token)));
+  }
+
+  private SearchSession start(String keywords, LongFunction<EngineChoice> choiceFor) {
     cleanup();
     long token = tokenCounter.getAndIncrement();
-    List<ISearchPerformer> performers = performersFor.apply(token);
-    SearchSession session = new SearchSession(token, keywords, performers, () -> clock.getAsLong());
+    EngineChoice choice = choiceFor.apply(token);
+    SearchSession session = new SearchSession(token, keywords, choice, () -> clock.getAsLong());
     sessions.put(token, session);
     SearchManager searchManager = SearchManager.getInstance();
-    for (ISearchPerformer performer : performers) {
+    for (ISearchPerformer performer : choice.performers()) {
       searchManager.perform(performer);
     }
     // The SearchManager reports a search stopped whenever none of its tasks is left, which can

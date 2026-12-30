@@ -22,7 +22,7 @@ import java.util.function.LongSupplier;
 public class SearchSession {
   private final long token;
   private final String keywords;
-  private final List<ISearchPerformer> performers;
+  private final EngineChoice choice;
   private final List<SearchResult> results = Collections.synchronizedList(new ArrayList<>());
   private volatile boolean complete;
   private volatile boolean submitted;
@@ -39,14 +39,14 @@ public class SearchSession {
    * @param performers the engine searches already created for this session
    */
   public SearchSession(long token, String keywords, List<ISearchPerformer> performers) {
-    this(token, keywords, performers, System::currentTimeMillis);
+    this(token, keywords, EngineChoice.of(performers), System::currentTimeMillis);
   }
 
-  SearchSession(
-      long token, String keywords, List<ISearchPerformer> performers, LongSupplier clock) {
+  SearchSession(long token, String keywords, EngineChoice choice, LongSupplier clock) {
     this.token = token;
     this.keywords = keywords;
-    this.performers = performers;
+    this.choice = choice;
+    this.error = choice.error();
     this.clock = clock;
     this.createdAt = clock.getAsLong();
   }
@@ -91,6 +91,11 @@ public class SearchSession {
     return token;
   }
 
+  /** Returns which engines this session searches, and which it left out. */
+  public EngineChoice getChoice() {
+    return choice;
+  }
+
   /** Returns the searched text. */
   public String getKeywords() {
     return keywords;
@@ -108,7 +113,10 @@ public class SearchSession {
     return complete;
   }
 
-  /** Returns the last error message reported by a search, or null when there was none. */
+  /**
+   * Returns the last error message reported by a search, or why no engine ran, or null when there
+   * was none.
+   */
   public String getError() {
     return error;
   }
@@ -125,7 +133,7 @@ public class SearchSession {
 
   /** Returns true when every performer reports itself stopped. */
   public boolean allPerformersStopped() {
-    for (ISearchPerformer p : performers) {
+    for (ISearchPerformer p : choice.performers()) {
       if (!p.isStopped()) {
         return false;
       }
@@ -135,7 +143,7 @@ public class SearchSession {
 
   /** Stops every performer and marks the session complete. */
   public void cancel() {
-    for (ISearchPerformer p : performers) {
+    for (ISearchPerformer p : choice.performers()) {
       p.stop();
     }
     setComplete();

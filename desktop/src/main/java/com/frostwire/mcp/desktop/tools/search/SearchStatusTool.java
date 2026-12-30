@@ -26,7 +26,8 @@ public class SearchStatusTool implements MCPTool {
   @Override
   public String description() {
     return "Check a search: running, complete (finished or cancelled) or not_found. An error next to"
-        + " running or complete means that an engine failed; the others go on. A finished search is"
+        + " running or complete means that an engine failed (the others go on), or that no engine"
+        + " was searched. A finished search is"
         + " forgotten when a new one starts 10 minutes or more after it ended.";
   }
 

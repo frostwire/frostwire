@@ -26,7 +26,7 @@ public class SearchEnginesTool implements MCPTool {
 
   @Override
   public String description() {
-    return "List all available search engines and their current status.";
+    return "List all available search engines: whether each is enabled, and ready to search now.";
   }
 
   @Override
@@ -47,6 +47,7 @@ public class SearchEnginesTool implements MCPTool {
       engineObj.addProperty("id", engine.getId().name());
       engineObj.addProperty("name", engine.getName());
       engineObj.addProperty("enabled", engine.isEnabled());
+      engineObj.addProperty("ready", engine.isReady());
       engineObj.addProperty("type", getEngineType(engine));
       enginesArray.add(engineObj);
     }

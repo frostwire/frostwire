@@ -67,6 +67,32 @@ class SearchToolsTest {
   }
 
   @Test
+  void aSearchSaysWhichNamedEnginesItLeftOutAndWhy() {
+    SearchEngine off = DesktopSearchEngines.all().get(0);
+    boolean original = DesktopSearchEngineAdapter.settingFor(off.getId()).getValue();
+    try {
+      DesktopSearchEngineAdapter.settingFor(off.getId()).setValue(false);
+      String offId = off.getId().name();
+
+      JsonObject started = new SearchTool().execute(search("ubuntu", NO_ENGINE, offId));
+
+      assertEquals("started", started.get("status").getAsString());
+      assertTrue(started.getAsJsonArray("engines").isEmpty());
+      assertEquals(
+          "[{\"id\":\"%s\",\"reason\":\"unknown\"},{\"id\":\"%s\",\"reason\":\"off\"}]"
+              .formatted(NO_ENGINE, offId),
+          started.getAsJsonArray("notSearched").toString());
+      String error = "No search engine ran: %s (unknown), %s (off)".formatted(NO_ENGINE, offId);
+      assertEquals(error, started.get("error").getAsString());
+      JsonObject status = new SearchStatusTool().execute(token(started.get("token").getAsString()));
+      assertEquals("complete", status.get("status").getAsString());
+      assertEquals(error, status.get("error").getAsString());
+    } finally {
+      DesktopSearchEngineAdapter.settingFor(off.getId()).setValue(original);
+    }
+  }
+
+  @Test
   void statusReportsCompleteAndErrorStates() {
     // The running state, while performers work, is covered by
     // SearchSessionThroughTheSearchManagerTest.
@@ -351,6 +377,8 @@ class SearchToolsTest {
 
   @Test
   void enginesAreListedWithTheirTypeAndState() {
+    List<Boolean> readyBefore =
+        DesktopSearchEngines.all().stream().map(SearchEngine::isReady).toList();
     JsonArray engines = new SearchEnginesTool().execute(new JsonObject()).getAsJsonArray("engines");
     assertEquals(DesktopSearchEngines.all().size(), engines.size());
 
@@ -363,6 +391,9 @@ class SearchToolsTest {
       assertEquals(real.getId().name(), id);
       assertEquals(real.getName(), engine.get("name").getAsString());
       assertEquals(real.isEnabled(), engine.get("enabled").getAsBoolean());
+      assertTrue(
+          List.of(readyBefore.get(i) + "", real.isReady() + "").contains(engine.get("ready") + ""),
+          "a mirror can be found while the test runs");
       String expectedType =
           switch (id) {
             case "SOUNDCLOUD_ID", "INTERNET_ARCHIVE_ID", "YT_ID", "TELLURIDE_ID" -> "cloud";
@@ -478,10 +509,14 @@ class SearchToolsTest {
   }
 
   private static JsonObject search(String keywords) {
+    return search(keywords, NO_ENGINE);
+  }
+
+  private static JsonObject search(String keywords, String... engineIds) {
     JsonObject args = new JsonObject();
     args.addProperty("keywords", keywords);
     JsonArray engines = new JsonArray();
-    engines.add(NO_ENGINE);
+    List.of(engineIds).forEach(engines::add);
     args.add("engines", engines);
     return args;
   }
