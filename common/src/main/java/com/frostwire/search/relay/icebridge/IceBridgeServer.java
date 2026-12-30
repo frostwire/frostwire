@@ -555,10 +555,14 @@ public final class IceBridgeServer implements AutoCloseable {
     return dhtAdvertiser != null && dhtAdvertiser.isRunning();
   }
 
-  private void runJanitor() {
+  /**
+   * Drops the peers nobody heard from for too long. One with a session stays: it was heard from
+   * when that session was last used, and without its entry it could not be addressed.
+   */
+  void runJanitor() {
     try {
       long ttlMs = Math.multiplyExact(config.peerTtlSec(), 1000L);
-      int removed = registry.evictStale(ttlMs);
+      int removed = registry.evictStale(ttlMs, rudpSessionManager::hasLiveSession);
       if (removed > 0) {
         LOG.info(
             "IceBridge janitor evicted "

@@ -46,6 +46,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:FrostWire writes much less to the disk after it starts with many torrents: the names of a torrent's files are saved for searches again only if they changed. Adding a torrent no longer takes longer the more files you share
    - fix:Torrents that do nothing take less work: FrostWire asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
    - fix:When searches are idle, FrostWire waits for messages from IceBridge instead of asking three times a second
+   - fix:IceBridge relays that are gone leave the list that distributed search uses. FrostWire read that list every 30 seconds and marked the relays it read as just seen, so they stayed
    - fix:On macOS, FrostWire's splash window no longer freezes while a library for its look loads. FrostWire unpacked new copies of that library and the database's at every start, which macOS is slow to load the first time. Now it keeps them, so later starts are quicker
    - update:Smart Search is gone from Options: no search used it any more, so turning it on or off changed nothing. FrostWire deletes its old database, which could take up more than 100 MB
    - update:Jaudiotagger 3.0.1, which reads the titles and covers of your music, replaces a copy from 2020. A damaged music file that would take far too much memory now simply counts as unreadable

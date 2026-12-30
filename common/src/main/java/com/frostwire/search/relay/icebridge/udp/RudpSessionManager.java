@@ -1353,6 +1353,12 @@ public final class RudpSessionManager {
     }
   }
 
+  /** Tells whether an authenticated session with this peer is open. */
+  public synchronized boolean hasLiveSession(byte[] peerPub) {
+    RudpSession session = findSessionByPub(peerPub);
+    return session != null && session.isAuthenticated();
+  }
+
   /** Returns the number of rUDP sessions currently held, authenticated or still handshaking. */
   public synchronized int sessionCount() {
     return sessionsByRemoteId.size();

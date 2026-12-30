@@ -19,7 +19,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
 
 /**
  * In-memory registry of authenticated IceBridge peers.
@@ -299,21 +301,41 @@ public final class PeerRegistry {
    * @return number of records removed
    */
   public int evictStale(long ttlMs) {
+    return evictStale(ttlMs, pub -> false);
+  }
+
+  /**
+   * Remove stale peers as {@link #evictStale(long)} does, except those that something else knows to
+   * be alive.
+   *
+   * @param alive asked with the public key of each stale peer, without a lock of this registry held
+   * @return number of records removed
+   */
+  public int evictStale(long ttlMs, Predicate<byte[]> alive) {
     if (ttlMs <= 0) {
       return 0;
     }
     long cutoff = System.currentTimeMillis() - ttlMs;
-    int removed = 0;
+    AtomicInteger removed = new AtomicInteger();
     for (Map.Entry<String, PeerRecord> e : byPubHex.entrySet()) {
-      if (e.getValue().lastSeenMs() < cutoff) {
-        if (byPubHex.remove(e.getKey(), e.getValue())) {
-          removed++;
-        }
+      PeerRecord seen = e.getValue();
+      if (seen.lastSeenMs() >= cutoff || alive.test(seen.ed25519Pub())) {
+        continue;
       }
+      // Whoever is heard from in the meantime stays.
+      byPubHex.computeIfPresent(
+          e.getKey(),
+          (k, r) -> {
+            if (r.lastSeenMs() >= cutoff) {
+              return r;
+            }
+            removed.incrementAndGet();
+            return null;
+          });
     }
-    evicted.addAndGet(removed);
+    evicted.addAndGet(removed.get());
     rateLimiter.evictIdle(Math.max(ttlMs, 60_000));
-    return removed;
+    return removed.get();
   }
 
   /** Returns the number of peers currently registered. */

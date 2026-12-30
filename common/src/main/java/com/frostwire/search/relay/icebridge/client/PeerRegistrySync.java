@@ -43,7 +43,8 @@ import java.util.function.BooleanSupplier;
  * imported peer is not queryable until it proves its key: forwarders are seeded into the {@link
  * com.frostwire.search.relay.icebridge.IceBridgeHostCache} that {@code PeerDiscovery} probes with
  * the rUDP handshake, and any peer is verified by its first authenticated frame (IceBridge white
- * paper §11.3).
+ * paper §11.3). An imported peer is never sent back: the registry takes a {@code /route} as a sign
+ * of life, so a peer that is gone would stay in it forever.
  */
 public final class PeerRegistrySync implements AutoCloseable {
 
@@ -575,7 +576,6 @@ public final class PeerRegistrySync implements AutoCloseable {
       // one. The peer becomes queryable only once it proves its key (rUDP handshake through the
       // host cache below, or an authenticated INDEX_DIGEST / NODE_META / CLUSTER_DIGEST frame).
       directory.upsert(pub, info.host, info.rudpPort, info.rudpPort, caps, info.icebridgeVersion);
-      client.route(pub, info.host, info.rudpPort, role);
       // Seed host cache: PeerDiscovery probes it with the rUDP identity handshake, which is what
       // verifies an imported forwarder (and Settings → Refresh/Ping uses it too).
       // Skip loopback USE_REMOTE self-registrations; only public/remote hosts.

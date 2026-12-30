@@ -12,6 +12,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:The Transfers screen does less work with many torrents: it no longer asks for the speed limits of every torrent every two seconds, which it doesn't show
   - fix:Torrents that do nothing take less work: the app asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
   - fix:When searches are idle, FrostWire waits for messages from IceBridge instead of asking three times a second
+  - fix:IceBridge relays that are gone leave the list that distributed search uses. FrostWire read that list every 30 seconds and marked the relays it read as just seen, so they stayed
   - fix:On Android 8 to 13 the status notification no longer takes more memory and processor time the longer the app downloads or seeds
   - fix:Search results that arrive while the list is being sorted are no longer lost, and those of the last search no longer come back in a new one. Long searches also use less processor and battery
   - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites

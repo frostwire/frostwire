@@ -25,6 +25,7 @@ import com.frostwire.search.relay.icebridge.IceBridgeMetrics;
 import com.frostwire.search.relay.icebridge.IceBridgeTokens;
 import com.frostwire.search.relay.icebridge.control.ControlServer;
 import com.frostwire.search.relay.icebridge.control.InboundMessageQueue;
+import com.frostwire.search.relay.icebridge.peer.PeerRecord;
 import com.frostwire.search.relay.icebridge.peer.PeerRegistry;
 import com.frostwire.search.relay.icebridge.udp.RudpSessionManager;
 import java.io.File;
@@ -363,6 +364,40 @@ class PeerRegistrySyncTest {
         "an imported forwarder must be a PeerDiscovery handshake candidate");
   }
 
+  /** The import used to send every peer back as just seen, so a relay that was gone never left. */
+  @Test
+  void aPeerNobodyHearsFromLeavesTheRegistryAlthoughItIsImported() throws Exception {
+    byte[] gone = PowTestIdentities.next().ed25519PubRaw();
+    long lastSeen = seenNinetySecondsAgo(gone);
+    sync = new PeerRegistrySync(client, directory, "127.0.0.1");
+
+    withTempHostCache(sync::sync);
+
+    assertTrue(directory.get(gone).isPresent(), "imported");
+    assertEquals(lastSeen, registry.lookup(gone).lastSeenMs(), "importing is no sign of life");
+    assertEquals(1, registry.evictStale(60_000));
+  }
+
+  @Test
+  void aVerifiedLivePeerStaysInTheRegistry() throws Exception {
+    byte[] alive = PowTestIdentities.next().ed25519PubRaw();
+    seenNinetySecondsAgo(alive);
+    directory.upsertVerified(alive, "198.51.100.7", 6888, 6889);
+    sync = new PeerRegistrySync(client, directory, "127.0.0.1");
+
+    withTempHostCache(sync::sync);
+
+    assertEquals(0, registry.evictStale(60_000));
+  }
+
+  private long seenNinetySecondsAgo(byte[] pub) {
+    long lastSeen = System.currentTimeMillis() - 90_000;
+    assertTrue(
+        registry.register(
+            new PeerRecord(pub, "198.51.100.7", 6889, IceBridgeConfig.Role.FORWARDER, lastSeen)));
+    return lastSeen;
+  }
+
   /** Point the shared host cache at a scratch file so the test leaves ~/.frostwire alone. */
   private static void withTempHostCache(Runnable body) throws Exception {
     File original = IceBridgeHostCache.getInstance().cacheFile();
@@ -400,11 +435,11 @@ class PeerRegistrySyncTest {
     directory.upsertVerified(other.ed25519PubRaw(), "10.0.0.5", 6888, 6889);
     sync = new PeerRegistrySync(client, directory, "127.0.0.1");
     sync.sync();
-    // push: /route + warm /send; pull: /lookup; import of that same peer: /route (no per-import
-    // warm — uplinks are a separate RELAY-only sample, and this peer has no RELAY cap);
-    // and one NODE_META capability announcement.
+    // push: /route + warm /send; pull: /lookup (an imported peer is neither routed nor warmed —
+    // uplinks are a separate RELAY-only sample, and this peer has no RELAY cap); and one NODE_META
+    // capability announcement.
     assertEquals(
-        5,
+        4,
         metrics.controlRequests(),
         "routing a verified peer must warm its rUDP session with a TELEMETRY ping");
   }
