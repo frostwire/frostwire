@@ -339,7 +339,7 @@ class HttpDownloadCompletionTest {
               entered.countDown();
               try {
                 assertTrue(release.await(5, TimeUnit.SECONDS), "Postprocessing was not released");
-                // Same replacement/fallback contract as muxDashAudio; no native muxer or UI.
+                // Same replacement/fallback contract as DashSound; no native muxer or UI.
                 if (muxFails) {
                   throw new IOException("Audio fetch/mux failed");
                 }

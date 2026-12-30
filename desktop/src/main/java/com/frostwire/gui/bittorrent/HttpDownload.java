@@ -20,6 +20,7 @@ package com.frostwire.gui.bittorrent;
 
 import com.frostwire.gui.DigestUtils;
 import com.frostwire.gui.DigestUtils.DigestProgressListener;
+import com.frostwire.search.telluride.DashSound;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Logger;
 import com.frostwire.util.ThreadPool;
@@ -140,6 +141,23 @@ public class HttpDownload extends HttpBTDownload {
     isResumable = shouldResume;
     saveFile = completeFile;
     start(shouldResume);
+  }
+
+  /** Downloads a video whose sound is a file of its own, and puts the sound into it at the end. */
+  static HttpDownload withSound(
+      String url,
+      String title,
+      String saveFileAs,
+      long size,
+      Map<String, String> headers,
+      DashSound sound) {
+    // No class with a field for the sound: the constructor starts the download before it is set.
+    return new HttpDownload(url, title, saveFileAs, size, null, false, true, headers) {
+      @Override
+      void onComplete() {
+        sound.addTo(getSaveLocation(), httpClient::isCanceled);
+      }
+    };
   }
 
   @Override

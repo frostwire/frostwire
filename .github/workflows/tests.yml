@@ -110,6 +110,7 @@ jobs:
             --tests 'com.limegroup.gnutella.ExternalControl*' \
             --tests '*BaseHttpDownloadOwnFilesTest' \
             --tests '*CrashReportSpoolerTest' \
+            --tests '*DashSoundTest' \
             --tests '*DownloadedSearchResultsTest' \
             --tests '*EmbeddedI2pRunnerTest' \
             --tests '*FileSystemWalkTest' \

@@ -72,18 +72,23 @@ class BTDownloadMediatorBuildOffEdtTest {
             Path.of("src/main/java/com/frostwire/gui/bittorrent/BTDownloadMediator.java"),
             StandardCharsets.UTF_8);
     int sites = 0;
-    for (String type : List.of("HttpDownload", "SoundcloudDownload", "SlideDownload")) {
-      int at = source.indexOf("new " + type + "(");
+    for (String built :
+        List.of(
+            "new HttpDownload(",
+            "HttpDownload.withSound(",
+            "new SoundcloudDownload(",
+            "new SlideDownload(")) {
+      int at = source.indexOf(built);
       while (at >= 0) {
         sites++;
         int offEdt = source.lastIndexOf("addBuiltOffEdt(", at);
         int onEdt =
             Math.max(
                 source.lastIndexOf("invokeLater(", at), source.lastIndexOf("invokeAndWait(", at));
-        assertTrue(offEdt > onEdt, "new " + type + " is not built through addBuiltOffEdt");
-        at = source.indexOf("new " + type + "(", at + 1);
+        assertTrue(offEdt > onEdt, built + " is not called through addBuiltOffEdt");
+        at = source.indexOf(built, at + 1);
       }
     }
-    assertEquals(4, sites, "HTTP, HTTP with muxed audio, SoundCloud and slide downloads");
+    assertEquals(4, sites, "HTTP, HTTP with a separate sound, SoundCloud and slide downloads");
   }
 }

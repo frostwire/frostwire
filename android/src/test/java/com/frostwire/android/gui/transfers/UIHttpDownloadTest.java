@@ -8,6 +8,7 @@ package com.frostwire.android.gui.transfers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyByte;
@@ -34,6 +35,7 @@ import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.http.HttpClient;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -45,6 +47,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -272,6 +279,14 @@ public class UIHttpDownloadTest {
 
   /** A server that gives this answer to every request, then closes the connection. */
   private static ServerSocket serve(String head, String body) throws IOException {
+    return serve(out -> out.write((head + body).getBytes(StandardCharsets.UTF_8)));
+  }
+
+  private interface Answer {
+    void write(OutputStream out) throws IOException;
+  }
+
+  private static ServerSocket serve(Answer answer) throws IOException {
     ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
     Thread thread =
         new Thread(
@@ -279,7 +294,7 @@ public class UIHttpDownloadTest {
               while (!server.isClosed()) {
                 try (Socket socket = server.accept()) {
                   if (socket.getInputStream().read(new byte[4096]) > 0) {
-                    socket.getOutputStream().write((head + body).getBytes(StandardCharsets.UTF_8));
+                    answer.write(socket.getOutputStream());
                   }
                 } catch (IOException closed) {
                   // by the test, or by the client
@@ -295,9 +310,7 @@ public class UIHttpDownloadTest {
   public void aSilentDashVideoGetsItsAudioMuxedIn() throws Exception {
     TellurideSearchResult sr = telluride("v.mp4");
     UIHttpDownload d = new UIHttpDownload(manager, sr);
-    File video = d.getSavePath();
-    video.getParentFile().mkdirs();
-    Files.write(video.toPath(), new byte[] {1});
+    File video = downloadedVideo(d);
     HttpClient client = mock(HttpClient.class);
     try (MockedStatic<HttpClientFactory> http = mockStatic(HttpClientFactory.class);
         MockedStatic<DashMux> mux = mockStatic(DashMux.class)) {
@@ -309,26 +322,24 @@ public class UIHttpDownloadTest {
                 Files.write(((File) call.getArgument(4)).toPath(), new byte[] {9, 9});
                 return true;
               });
-      d.moveAndComplete(new File(dir, "temp/v.mp4"), video);
+      d.onFinishing();
     }
     verify(client).save(eq("https://example.invalid/audio"), any(File.class), eq(false), any());
     assertEquals("merged file replaced the video", 2, video.length());
     assertEquals(TransferState.COMPLETE, d.getState());
-    verify(engine).notifyDownloadFinished(any(), eq(video));
+    verify(engine).notifyDownloadFinished(any(), eq(d.getSavePath()));
   }
 
   @Test
   public void anUnsupportedMuxKeepsTheSilentVideo() throws Exception {
     UIHttpDownload d = new UIHttpDownload(manager, telluride("w.mp4"));
-    File video = d.getSavePath();
-    video.getParentFile().mkdirs();
-    Files.write(video.toPath(), new byte[] {1});
+    File video = downloadedVideo(d);
     try (MockedStatic<HttpClientFactory> http = mockStatic(HttpClientFactory.class);
         MockedStatic<DashMux> mux = mockStatic(DashMux.class)) {
       http.when(() -> HttpClientFactory.newInstance(HttpClientFactory.HttpContext.DOWNLOAD))
           .thenReturn(mock(HttpClient.class));
       mux.when(() -> DashMux.muxIfSupported(any(), any(), any(), any(), any())).thenReturn(false);
-      d.moveAndComplete(new File(dir, "temp/w.mp4"), video);
+      d.onFinishing();
     }
     assertEquals(1, video.length());
     assertEquals(TransferState.COMPLETE, d.getState());
@@ -337,9 +348,7 @@ public class UIHttpDownloadTest {
   @Test
   public void aFailingAudioFetchIsRetriedThreeTimesThenGivenUp() throws Exception {
     UIHttpDownload d = new UIHttpDownload(manager, telluride("x.mp4"));
-    File video = d.getSavePath();
-    video.getParentFile().mkdirs();
-    Files.write(video.toPath(), new byte[] {1});
+    File video = downloadedVideo(d);
     HttpClient client = mock(HttpClient.class);
     org.mockito.Mockito.doThrow(new IOException("throttled"))
         .when(client)
@@ -347,7 +356,7 @@ public class UIHttpDownloadTest {
     try (MockedStatic<HttpClientFactory> http = mockStatic(HttpClientFactory.class)) {
       http.when(() -> HttpClientFactory.newInstance(HttpClientFactory.HttpContext.DOWNLOAD))
           .thenReturn(client);
-      d.moveAndComplete(new File(dir, "temp/x.mp4"), video);
+      d.onFinishing();
     }
     verify(client, org.mockito.Mockito.times(3))
         .save(any(), any(File.class), org.mockito.ArgumentMatchers.anyBoolean(), any());
@@ -357,11 +366,101 @@ public class UIHttpDownloadTest {
   }
 
   @Test
+  public void aSoundThatCannotBeMergedIsFetchedOnce() throws Exception {
+    AtomicInteger requests = new AtomicInteger();
+    try (ServerSocket server =
+        serve(
+            out -> {
+              requests.incrementAndGet();
+              out.write((ok(5) + "noise").getBytes(StandardCharsets.UTF_8));
+            })) {
+      UIHttpDownload d = withSoundFrom(server);
+      d.onFinishing();
+      assertEquals(TransferState.COMPLETE, d.getState());
+      assertEquals(1, downloaded(d).length());
+    }
+    assertEquals(1, requests.get());
+  }
+
+  @Test
+  public void removingTheDownloadEndsTheFetchOfItsSound() throws Exception {
+    byte[] block = new byte[1000];
+    int blocks = 300;
+    AtomicInteger sent = new AtomicInteger();
+    CompletableFuture<Void> fetching = new CompletableFuture<>();
+    CompletableFuture<Void> removed = new CompletableFuture<>();
+    try (ServerSocket server =
+        serve(
+            out -> {
+              out.write(ok(blocks * block.length).getBytes(StandardCharsets.UTF_8));
+              out.write(block);
+              fetching.complete(null);
+              removed.join();
+              while (sent.incrementAndGet() < blocks) {
+                // a stopped client reads on for 100 ms before it hangs up
+                LockSupport.parkNanos(10_000_000);
+                out.write(block);
+              }
+            })) {
+      UIHttpDownload d = withSoundFrom(server);
+      CompletableFuture<Void> finishing = CompletableFuture.runAsync(d::onFinishing);
+      fetching.get(20, TimeUnit.SECONDS);
+      d.remove(false); // here, because Platforms is replaced only for this thread
+      removed.complete(null);
+      finishing.get(20, TimeUnit.SECONDS);
+      assertEquals(TransferState.CANCELED, d.getState());
+      assertEquals(1, downloaded(d).getParentFile().list().length);
+    }
+    assertTrue("the server went on", sent.get() > 0);
+    assertTrue("all of the sound was fetched", sent.get() < blocks);
+    verify(engine, never()).notifyDownloadFinished(any(), any());
+  }
+
+  private UIHttpDownload withSoundFrom(ServerSocket server) throws IOException {
+    TellurideSearchResult sr = telluride("s.mp4");
+    when(sr.getMuxAudioUrl()).thenReturn("http://127.0.0.1:" + server.getLocalPort() + "/sound");
+    UIHttpDownload d = new UIHttpDownload(manager, sr);
+    downloadedVideo(d);
+    return d;
+  }
+
+  private File downloaded(UIHttpDownload d) {
+    return new File(dir, "temp/" + d.getSavePath().getName());
+  }
+
+  /** Writes the file that is there when a download finishes. */
+  private File downloadedVideo(UIHttpDownload d) throws IOException {
+    File video = downloaded(d);
+    video.getParentFile().mkdirs();
+    Files.write(video.toPath(), new byte[] {1});
+    return video;
+  }
+
+  /** "Clear all finished" removes those that are complete, which left this one silent. */
+  @Test
+  public void aVideoIsNotCompleteBeforeItHasItsSound() throws Exception {
+    AtomicReference<TransferState> during = new AtomicReference<>();
+    CompletableFuture<UIHttpDownload> download = new CompletableFuture<>();
+    try (ServerSocket server =
+        serve(
+            out -> {
+              during.set(download.join().getState());
+              out.write((ok(5) + "noise").getBytes(StandardCharsets.UTF_8));
+            })) {
+      UIHttpDownload d = withSoundFrom(server);
+      download.complete(d);
+      d.onFinishing();
+      assertEquals(TransferState.COMPLETE, d.getState());
+    }
+    assertNotEquals(TransferState.COMPLETE, during.get());
+  }
+
+  @Test
   public void noMuxHappensWithoutAnAudioSiblingOrWithoutTheVideoFile() throws Exception {
     // video-only result but the downloaded file is missing
     UIHttpDownload missing = new UIHttpDownload(manager, telluride("y.mp4"));
     try (MockedStatic<HttpClientFactory> http = mockStatic(HttpClientFactory.class)) {
-      missing.moveAndComplete(new File(dir, "temp/y.mp4"), missing.getSavePath());
+      missing.onFinishing();
       http.verifyNoInteractions();
     }
     // Telluride result that does not need muxing
@@ -371,11 +470,9 @@ public class UIHttpDownloadTest {
     when(plain.getDisplayName()).thenReturn("z");
     when(plain.getHttpHeaders()).thenReturn(Collections.singletonMap("k", "v"));
     UIHttpDownload d = new UIHttpDownload(manager, plain);
-    File video = d.getSavePath();
-    video.getParentFile().mkdirs();
-    Files.write(video.toPath(), new byte[] {1});
+    File video = downloadedVideo(d);
     try (MockedStatic<HttpClientFactory> http = mockStatic(HttpClientFactory.class)) {
-      d.moveAndComplete(new File(dir, "temp/z.mp4"), video);
+      d.onFinishing();
       http.verifyNoInteractions();
     }
   }

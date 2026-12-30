@@ -38,6 +38,7 @@ import com.frostwire.mp4.Mp4Info;
 import com.frostwire.search.relay.KarmaChainWriter;
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
 import com.frostwire.search.soundcloud.SoundcloudUtils;
+import com.frostwire.search.telluride.DashSound;
 import com.frostwire.search.torrent.TorrentItemSearchResult;
 import com.frostwire.search.torrent.TorrentSearchResult;
 import com.frostwire.transfers.ReservedFile;
@@ -48,7 +49,6 @@ import com.frostwire.util.Logger;
 import com.frostwire.util.PlaybackUtil;
 import com.frostwire.util.SearchText;
 import com.frostwire.util.http.HttpClient;
-import com.frostwire.util.http.PersistentSave;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.MultiLineLabel;
@@ -1522,97 +1522,16 @@ public final class BTDownloadMediator
             });
   }
 
-  /**
-   * Download a DASH video-only file, then fetch its hidden m4a sibling and mux both into the saved
-   * file so it plays with sound. Runs on the HTTP thread before library scan. On any failure the
-   * silent video is kept and the temp audio removed (status quo, never worse).
-   */
-  public void openHttpWithMuxAudio(
+  /** Downloads a video whose sound is a file of its own, and puts the sound into it. */
+  public void openHttpWithSound(
       final String httpUrl,
       final String title,
       final String saveFileAs,
       final long fileSize,
       final Map<String, String> httpHeaders,
-      final String muxAudioUrl,
-      final String muxAudioExt,
-      final long muxAudioFilesize,
-      final Map<String, String> muxAudioHeaders) {
+      final DashSound sound) {
     addBuiltOffEdt(
-        () ->
-            new HttpDownload(httpUrl, title, saveFileAs, fileSize, null, false, true, httpHeaders) {
-              @Override
-              protected void onComplete() {
-                final File savedFile = getSaveLocation();
-                if (savedFile.exists() && muxAudioUrl != null && !muxAudioUrl.isEmpty()) {
-                  muxDashAudio(savedFile, muxAudioUrl, muxAudioExt, muxAudioHeaders);
-                }
-              }
-            });
-  }
-
-  private void muxDashAudio(
-      File videoMp4, String audioUrl, String audioExt, Map<String, String> audioHeaders) {
-    File mp4 = videoMp4.getAbsoluteFile();
-    String suffix = (audioExt != null && !audioExt.isEmpty()) ? audioExt : "m4a";
-    File audioTmp =
-        new File(mp4.getParentFile(), ".mux-" + mp4.getName() + "." + suffix).getAbsoluteFile();
-    File mergedTmp =
-        new File(mp4.getParentFile(), ".mux-" + mp4.getName() + ".merged.mp4").getAbsoluteFile();
-    // googlevideo throttles long responses shut; resume across attempts.
-    HttpClient client = HttpClientFactory.newInstance(HttpClientFactory.HttpContext.DOWNLOAD);
-    boolean done = false;
-    for (int attempt = 1; attempt <= 3 && !done; attempt++) {
-      try {
-        PersistentSave.run(
-            client,
-            audioTmp,
-            attempt > 1,
-            PersistentSave.FIRST_WAIT,
-            goOn -> client.save(audioUrl, audioTmp, goOn, audioHeaders));
-        String videoExt = FilenameUtils.getExtension(mp4.getName());
-        if (!com.frostwire.search.telluride.DashMux.muxIfSupported(
-            mp4, audioTmp, videoExt, suffix, mergedTmp)) {
-          LOG.warn(
-              "No muxer for video ."
-                  + videoExt
-                  + " + audio ."
-                  + suffix
-                  + "; keeping silent video "
-                  + mp4.getAbsolutePath());
-          break;
-        }
-        java.nio.file.Files.move(
-            mergedTmp.toPath(), mp4.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        LOG.info("Muxed DASH audio into " + mp4.getAbsolutePath());
-        done = true;
-      } catch (Throwable t) {
-        LOG.warn(
-            "DASH audio fetch/mux attempt "
-                + attempt
-                + "/3 for "
-                + mp4.getName()
-                + " failed: "
-                + t.getMessage());
-      }
-    }
-    try {
-      deleteQuietly(audioTmp);
-      deleteQuietly(mergedTmp);
-    } catch (Throwable ignored) {
-    }
-    if (!done) {
-      LOG.error(
-          "Could not mux DASH audio into " + mp4.getAbsolutePath() + " (keeping silent video)");
-    }
-  }
-
-  private static void deleteQuietly(File f) {
-    try {
-      if (f != null && f.exists() && !f.delete()) {
-        f.deleteOnExit();
-      }
-    } catch (Throwable ignored) {
-    }
+        () -> HttpDownload.withSound(httpUrl, title, saveFileAs, fileSize, httpHeaders, sound));
   }
 
   private File extractAudio(File videoMp4) {

@@ -204,6 +204,19 @@ class BaseHttpDownloadOwnFilesTest {
     assertEquals(UnsteadyServer.FILE.length(), download.getBytesReceived());
   }
 
+  /** It went on showing the last speed while something else was done to the file. */
+  @Test
+  void onlyADownloadThatReceivesDataHasASpeed() {
+    Download download = new Download("song.mp3");
+    download.state = TransferState.DOWNLOADING;
+    download.stat.update(Long.MAX_VALUE / 2000);
+    assertTrue(download.getDownloadSpeed() > 0);
+
+    download.state = TransferState.FINISHING;
+
+    assertEquals(0, download.getDownloadSpeed());
+  }
+
   private static void assertContent(String expected, Download download) throws IOException {
     assertEquals(TransferState.COMPLETE, download.getState());
     assertArrayEquals(expected.getBytes(), Files.readAllBytes(download.getSavePath().toPath()));

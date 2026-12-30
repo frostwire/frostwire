@@ -92,7 +92,7 @@ public abstract class BaseHttpDownload implements Transfer {
   protected SpeedStat stat;
 
   /** True once the transfer reached a terminal state (done, canceled or failed). */
-  protected boolean complete;
+  protected volatile boolean complete;
 
   private volatile HttpClient httpClient;
 
@@ -249,7 +249,7 @@ public abstract class BaseHttpDownload implements Transfer {
 
   @Override
   public long getDownloadSpeed() {
-    return complete ? 0 : stat.averageSpeed();
+    return isDownloading() ? stat.averageSpeed() : 0;
   }
 
   @Override

@@ -27,25 +27,25 @@ import com.frostwire.android.util.TorrentUtils;
 import com.frostwire.frostclick.Slide;
 import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.HttpSearchResult;
+import com.frostwire.search.telluride.DashSound;
 import com.frostwire.search.telluride.TellurideSearchResult;
 import com.frostwire.transfers.HttpDownload;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.MimeDetector;
-import com.frostwire.util.http.PersistentSave;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Map;
 import org.apache.commons.io.FilenameUtils;
 
 /**
- * HTTP download wired to the Android UI. When it completes it increments the downloads-to-review
- * counter, notifies the user, muxes a separate DASH audio track into video-only Telluride results
- * (up to 3 attempts; the silent video is kept on failure), seeds the file if seeding is enabled,
- * and asks the media scanner to index the final file on Android 11 and newer. Removing it also
- * removes it from the {@code TransferManager}. The thumbnail of the result, if it has one, is saved
- * next to the file as a hidden {@code .art} sidecar.
+ * HTTP download wired to the Android UI. A video whose sound is a file of its own gets it before
+ * the download is complete. When it completes it increments the downloads-to-review counter,
+ * notifies the user, seeds the file if seeding is enabled, and asks the media scanner to index the
+ * final file on Android 11 and newer. Removing it also removes it from the {@code TransferManager}.
+ * The thumbnail of the result, if it has one, is saved next to the file as a hidden {@code .art}
+ * sidecar.
  *
  * @author aldenml
  * @author gubatron
@@ -57,11 +57,8 @@ public class UIHttpDownload extends HttpDownload {
   private final TransferManager manager;
   private final Logger LOG = Logger.getLogger(UIHttpDownload.class);
 
-  /** Hidden DASH mux sibling (m4a/AAC) for video-only Telluride rows; null otherwise. */
-  private String muxAudioUrl;
-
-  private String muxAudioExt;
-  private java.util.Map<String, String> muxAudioHeaders;
+  /** What a video of a Telluride result lacks; null for everything else. */
+  private final DashSound sound;
 
   /**
    * Creates a download for an HTTP search result. If the result is a Telluride result that needs
@@ -74,13 +71,8 @@ public class UIHttpDownload extends HttpDownload {
   public UIHttpDownload(TransferManager manager, HttpSearchResult sr) {
     super(convert(sr));
     this.manager = manager;
-    TellurideSearchResult telluride =
-        (sr instanceof TellurideSearchResult) && ((TellurideSearchResult) sr).needsAudioMux()
-            ? (TellurideSearchResult) sr
-            : null;
-    this.muxAudioUrl = telluride != null ? telluride.getMuxAudioUrl() : null;
-    this.muxAudioExt = telluride != null ? telluride.getMuxAudioExt() : null;
-    this.muxAudioHeaders = telluride != null ? telluride.getMuxAudioHeaders() : null;
+    this.sound =
+        sr instanceof TellurideSearchResult ? DashSound.of((TellurideSearchResult) sr) : null;
   }
 
   /**
@@ -93,6 +85,7 @@ public class UIHttpDownload extends HttpDownload {
   public UIHttpDownload(TransferManager manager, CompositeFileSearchResult sr) {
     super(convert(sr));
     this.manager = manager;
+    this.sound = null;
   }
 
   /**
@@ -105,6 +98,7 @@ public class UIHttpDownload extends HttpDownload {
   public UIHttpDownload(TransferManager manager, Slide slide) {
     super(convert(slide));
     this.manager = manager;
+    this.sound = null;
   }
 
   @Override
@@ -115,8 +109,16 @@ public class UIHttpDownload extends HttpDownload {
   }
 
   @Override
+  protected void onFinishing() {
+    // Before it counts as complete: clearing the finished downloads must not cost it the sound.
+    if (sound != null) {
+      sound.addTo(tempPath, this::isComplete); // which is also true once it is removed
+    }
+    super.onFinishing();
+  }
+
+  @Override
   protected void onComplete() {
-    muxDashAudioIfNeeded();
     manager.incrementDownloadsToReview();
     Engine.instance().notifyDownloadFinished(getDisplayName(), savePath);
 
@@ -125,95 +127,12 @@ public class UIHttpDownload extends HttpDownload {
         savePath, getDisplayName(), Constants.FILE_TYPE_DOCUMENTS, manager, this);
   }
 
-  /**
-   * DASH video-only results play silent unless the hidden m4a sibling is fetched and muxed in. Runs
-   * on the transfer thread before notify/seed; the media scan below re-runs so the gallery sees
-   * final metadata. On any failure the silent video is kept (status quo, never worse).
-   */
-  private void muxDashAudioIfNeeded() {
-    if (muxAudioUrl == null || muxAudioUrl.isEmpty() || savePath == null) {
-      return;
-    }
-    File video = savePath.getAbsoluteFile();
-    if (!video.exists()) {
-      return;
-    }
-    String suffix = (muxAudioExt != null && !muxAudioExt.isEmpty()) ? muxAudioExt : "m4a";
-    File audioTmp = new File(video.getParentFile(), ".mux-" + video.getName() + "." + suffix);
-    File mergedTmp = new File(video.getParentFile(), ".mux-" + video.getName() + ".merged.mp4");
-    // googlevideo throttles long responses shut; resume across attempts.
-    com.frostwire.util.http.HttpClient client =
-        com.frostwire.util.HttpClientFactory.newInstance(
-            com.frostwire.util.HttpClientFactory.HttpContext.DOWNLOAD);
-    boolean done = false;
-    for (int attempt = 1; attempt <= 3 && !done; attempt++) {
-      try {
-        PersistentSave.run(
-            client,
-            audioTmp,
-            attempt > 1,
-            PersistentSave.FIRST_WAIT,
-            goOn -> client.save(muxAudioUrl, audioTmp, goOn, muxAudioHeaders));
-        String videoExt = FilenameUtils.getExtension(video.getName());
-        if (!com.frostwire.search.telluride.DashMux.muxIfSupported(
-            video, audioTmp, videoExt, suffix, mergedTmp)) {
-          LOG.warn(
-              "No muxer for video ."
-                  + videoExt
-                  + " + audio ."
-                  + suffix
-                  + "; keeping silent video "
-                  + video.getName());
-          break;
-        }
-        java.nio.file.Files.move(
-            mergedTmp.toPath(), video.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        LOG.info("Muxed DASH audio into " + video.getAbsolutePath());
-        rescanMedia(video);
-        done = true;
-      } catch (Throwable t) {
-        LOG.warn(
-            "DASH audio fetch/mux attempt "
-                + attempt
-                + "/3 for "
-                + video.getName()
-                + " failed: "
-                + t.getMessage());
-      }
-    }
-    deleteQuietly(audioTmp);
-    deleteQuietly(mergedTmp);
-    if (!done) {
-      LOG.warn("Could not mux DASH audio into " + video.getName() + " (keeping silent video)");
-    }
-  }
-
   private static void deleteQuietly(File f) {
     try {
       if (f != null && f.exists() && !f.delete()) {
         f.deleteOnExit();
       }
     } catch (Throwable ignored) {
-    }
-  }
-
-  private void rescanMedia(File dst) {
-    try {
-      if (!SystemUtils.hasAndroid11OrNewer()) {
-        return;
-      }
-      Context context = SystemUtils.getApplicationContext();
-      if (context == null) {
-        return;
-      }
-      MediaScannerConnection.scanFile(
-          context,
-          new String[] {dst.getAbsolutePath()},
-          new String[] {MimeDetector.getMimeType(FilenameUtils.getExtension(dst.getName()))},
-          (path, uri) ->
-              LOG.info("UIHttpDownload::muxDashAudioIfNeeded() -> mediaScan refreshed " + dst));
-    } catch (Throwable t) {
-      LOG.warn("rescanMedia after mux failed: " + t.getMessage());
     }
   }
 

@@ -27,6 +27,7 @@ import com.frostwire.gui.library.LibraryMediator;
 import com.frostwire.gui.tabs.Tab;
 import com.frostwire.gui.tabs.TransfersTab;
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
+import com.frostwire.search.telluride.DashSound;
 import com.frostwire.search.torrent.TorrentSearchResult;
 import com.frostwire.service.ErrorService;
 import com.frostwire.service.Switch;
@@ -1561,32 +1562,17 @@ public final class GUIMediator {
     getBTDownloadMediator().openTelluride(pageUrl, title, saveFileAs, audioOnly);
   }
 
-  /**
-   * Download a DASH video-only result and automatically fetch its hidden m4a sibling, muxing both
-   * into the saved file so it plays with sound.
-   */
-  public void openHttpWithMuxAudio(
+  /** Downloads a video whose sound is a file of its own, and puts the sound into it. */
+  public void openHttpWithSound(
       final String httpUrl,
       final String title,
       final String saveFileAs,
       final long fileSize,
       final Map<String, String> httpHeaders,
-      final String muxAudioUrl,
-      final String muxAudioExt,
-      final long muxAudioFilesize,
-      final Map<String, String> muxAudioHeaders) {
+      final DashSound sound) {
     showTransfers(TransfersTab.FilterMode.ALL);
     getBTDownloadMediator()
-        .openHttpWithMuxAudio(
-            httpUrl,
-            title,
-            saveFileAs,
-            fileSize,
-            httpHeaders,
-            muxAudioUrl,
-            muxAudioExt,
-            muxAudioFilesize,
-            muxAudioHeaders);
+        .openHttpWithSound(httpUrl, title, saveFileAs, fileSize, httpHeaders, sound);
   }
 
   /**

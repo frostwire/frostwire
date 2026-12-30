@@ -20,6 +20,7 @@ package com.limegroup.gnutella.gui.search;
 
 import com.frostwire.gui.tabs.TransfersTab;
 import com.frostwire.search.engines.SearchEngine;
+import com.frostwire.search.telluride.DashSound;
 import com.frostwire.search.telluride.TellurideSearchResult;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
@@ -63,16 +64,13 @@ public class TellurideUISearchResult extends AbstractUISearchResult {
               sr.isTellurideAudioOnly());
     } else if (sr.needsAudioMux()) {
       GUIMediator.instance()
-          .openHttpWithMuxAudio(
+          .openHttpWithSound(
               sr.getDownloadUrl(),
               sr.getDisplayName(),
               sr.getFilename(),
               sr.getSize(),
               sr.getHttpHeaders(),
-              sr.getMuxAudioUrl(),
-              sr.getMuxAudioExt(),
-              sr.getMuxAudioFilesize(),
-              sr.getMuxAudioHeaders());
+              DashSound.of(sr));
     } else {
       GUIMediator.instance()
           .openHttp(
