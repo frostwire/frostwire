@@ -16,6 +16,12 @@ on:
       - 'Makefile'
       - '.github/workflows/**'
       - '.github/actions/**'
+      # output of a build, which git must not hold
+      - '**/bin/**'
+      - '**/build/**'
+      - '**/out/**'
+      - '**/target/**'
+      - '**/*.class'
   pull_request:
     paths: *paths
   workflow_dispatch:

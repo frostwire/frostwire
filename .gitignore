@@ -55,6 +55,7 @@ local.properties
 .idea
 android/captures/
 /desktop/out
+/desktop/bin/
 *.vs/
 android/.externalNativeBuild/
 android/gradlew.bat
