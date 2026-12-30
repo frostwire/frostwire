@@ -209,6 +209,58 @@ fn resumed_transfers_recheck_after_a_crash() {
     assert!(!snapshot.exists());
 }
 
+/// A service manager stops a program with SIGTERM. The engine died there and then, without its
+/// resume data, and left daemon.json behind.
+#[cfg(unix)]
+#[test]
+fn a_signal_to_stop_saves_what_stop_saves() {
+    let seed = seeder(600_000);
+    seed.home.ok(&["stop"]);
+    let me = TestHome::new();
+    let snapshot = me.path().join(format!("transfers/{}.fastresume", seed.id));
+    for signal in ["-TERM", "-INT"] {
+        // Under nohup, a closed terminal must not end it.
+        let mut child = std::process::Command::new("nohup")
+            .arg(assert_cmd::cargo::cargo_bin("fw"))
+            .arg("--home")
+            .arg(me.path())
+            .args(["start", "--foreground"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let signal_it = |signal: &str| {
+            let pid = child.id().to_string();
+            let sent = std::process::Command::new("kill")
+                .args([signal, &pid])
+                .status();
+            assert!(sent.unwrap().success());
+        };
+        assert!(wait_until(Duration::from_secs(30), || me
+            .json(&["status"])
+            .0["data"]["running"]
+            == true));
+        signal_it("-HUP");
+        if signal == "-TERM" {
+            me.ok(&["download", seed.torrent.to_str().unwrap()]);
+        }
+        assert!(wait_until(Duration::from_secs(10), || me
+            .ok(&["show", &seed.id])["state"]
+            == "downloading"));
+        assert!(!snapshot.exists());
+        signal_it(signal);
+        let mut ended = None;
+        wait_until(Duration::from_secs(30), || {
+            ended = child.try_wait().unwrap();
+            ended.is_some()
+        });
+        let _ = child.kill();
+        assert_eq!(ended.and_then(|e| e.code()), Some(0), "{signal}");
+        assert!(snapshot.exists(), "{signal}");
+        assert!(!me.path().join("daemon.json").exists(), "{signal}");
+    }
+}
+
 #[test]
 fn removing_a_just_finished_transfer_cancels_pending_saves() {
     let seed = seeder(100_000);

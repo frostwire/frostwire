@@ -7,7 +7,8 @@
 //! It owns the [`crate::engine::Engine`], listens on a random loopback TCP port and writes
 //! `daemon.json` (port, secret token, pid; private to the user) so commands can find it. One
 //! thread answers each connection; a watcher checks the VPN every few seconds when VPN-Drop
-//! protection is on, and looks after the built-in I2P router. On `Shutdown` it stops the session, removes `daemon.json` and exits.
+//! protection is on, and looks after the built-in I2P router. On `Shutdown`, or when the system
+//! asks the process to stop, it stops the session, removes `daemon.json` and exits.
 //!
 //! ```
 //! let token = frostwire::daemon::new_token().unwrap();
@@ -310,8 +311,62 @@ fn watch_node(
     })
 }
 
-/// Runs the engine in this process until a `Shutdown` request (what the background process
-/// started by `fw start` does; `fw start --foreground` calls it directly).
+/// Looks after the VPN, the I2P router, the listen port and the seeding limits.
+fn watch_engine(engine: &Arc<Engine>, stopping: &Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
+    let (engine, stopping) = (Arc::clone(engine), Arc::clone(stopping));
+    std::thread::spawn(move || {
+        let mut last = Instant::now()
+            .checked_sub(VPN_CHECK_INTERVAL)
+            .unwrap_or_else(Instant::now);
+        let mut router = Instant::now();
+        while !stopping.load(Ordering::SeqCst) {
+            if last.elapsed() >= VPN_CHECK_INTERVAL {
+                if !upkeep("upkeep.vpn", || engine.vpn_check(None)) {
+                    // Unable to tell whether there is a VPN: with protection on, hold back.
+                    upkeep("upkeep.vpn-hold", || engine.vpn_check(Some(false)));
+                }
+                last = Instant::now();
+            }
+            if router.elapsed() >= ROUTER_CHECK_INTERVAL {
+                upkeep("upkeep.router", || engine.router_tick());
+                upkeep("upkeep.listen", || engine.listen_tick());
+                upkeep("upkeep.seeding", || engine.seed_tick(Instant::now()));
+                router = Instant::now();
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    })
+}
+
+/// Calls `stop` when the system asks this process to end (a service manager, a restart of the
+/// computer) or on Ctrl-C. Ctrl-C while it is `stopping` ends it at once, in case it hangs.
+#[cfg(unix)]
+fn stop_on_signals(stopping: &Arc<AtomicBool>, stop: impl Fn() + Send + 'static) {
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    let mut wanted = vec![SIGTERM, SIGINT];
+    // The terminal was closed. Without one it is left alone: `nohup` has it ignored.
+    if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+        wanted.push(SIGHUP);
+    }
+    let signals =
+        signal_hook::flag::register_conditional_shutdown(SIGINT, 130, Arc::clone(stopping))
+            .and_then(|_| signal_hook::iterator::Signals::new(wanted));
+    match signals {
+        Ok(mut signals) => {
+            std::thread::spawn(move || {
+                for signal in signals.forever() {
+                    crate::daemon_log!("stopping on signal {signal}");
+                    stop();
+                }
+            });
+        }
+        Err(e) => crate::daemon_log!("signals will not stop the engine in order: {e}"),
+    }
+}
+
+/// Runs the engine in this process until a `Shutdown` request or, on Unix, a signal to stop
+/// (what the background process started by `fw start` does; `fw start --foreground` calls it
+/// directly).
 ///
 /// # Errors
 /// [`ErrorCode::Conflict`] when an engine already runs for this home, [`ErrorCode::Engine`]
@@ -337,6 +392,17 @@ pub fn run(home: &Home) -> Result<()> {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs()),
     };
+    let stopping = Arc::new(AtomicBool::new(false));
+    let stop = {
+        let stopping = Arc::clone(&stopping);
+        move || {
+            stopping.store(true, Ordering::SeqCst);
+            // Wake the accept loop so it sees the flag.
+            let _ = TcpStream::connect(("127.0.0.1", port));
+        }
+    };
+    #[cfg(unix)]
+    stop_on_signals(&stopping, stop.clone());
     // Claim the home before starting libtorrent, so two engines never share it.
     claim(home, &info)?;
     let engine = match Engine::start(home.clone()) {
@@ -355,42 +421,15 @@ pub fn run(home: &Home) -> Result<()> {
 
     reports::watch_engine();
     crate::update::check_in_background(home, true);
-    let stopping = Arc::new(AtomicBool::new(false));
-    let watcher = {
-        let engine = Arc::clone(&engine);
-        let stopping = Arc::clone(&stopping);
-        std::thread::spawn(move || {
-            let mut last = Instant::now()
-                .checked_sub(VPN_CHECK_INTERVAL)
-                .unwrap_or_else(Instant::now);
-            let mut router = Instant::now();
-            while !stopping.load(Ordering::SeqCst) {
-                if last.elapsed() >= VPN_CHECK_INTERVAL {
-                    if !upkeep("upkeep.vpn", || engine.vpn_check(None)) {
-                        // Unable to tell whether there is a VPN: with protection on, hold back.
-                        upkeep("upkeep.vpn-hold", || engine.vpn_check(Some(false)));
-                    }
-                    last = Instant::now();
-                }
-                if router.elapsed() >= ROUTER_CHECK_INTERVAL {
-                    upkeep("upkeep.router", || engine.router_tick());
-                    upkeep("upkeep.listen", || engine.listen_tick());
-                    upkeep("upkeep.seeding", || engine.seed_tick(Instant::now()));
-                    router = Instant::now();
-                }
-                std::thread::sleep(Duration::from_millis(200));
-            }
-        })
-    };
-
+    let watcher = watch_engine(&engine, &stopping);
     let mesh = Arc::new(crate::mesh::Mesh::new(home, engine.vpn_blocked()));
     let node_watcher = watch_node(&engine, &mesh, &stopping);
     let active = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
-        let Ok(stream) = stream else { continue };
         if stopping.load(Ordering::SeqCst) {
             break;
         }
+        let Ok(stream) = stream else { continue };
         let slot = Slot(Arc::clone(&active));
         if active.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
             continue;
@@ -398,16 +437,14 @@ pub fn run(home: &Home) -> Result<()> {
         let engine = Arc::clone(&engine);
         let mesh = Arc::clone(&mesh);
         let token = token.clone();
-        let stopping = Arc::clone(&stopping);
+        let stop = stop.clone();
         // When the thread cannot start, the closure is dropped and the slot with it.
         let _ = std::thread::Builder::new()
             .name("fw-request".into())
             .spawn(move || {
                 let _slot = slot;
                 if serve(&engine, &mesh, &token, &stream) {
-                    stopping.store(true, Ordering::SeqCst);
-                    // Wake the accept loop so it sees the flag.
-                    let _ = TcpStream::connect(("127.0.0.1", port));
+                    stop();
                 }
             });
     }

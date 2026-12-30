@@ -31,6 +31,10 @@
   the engine until it answers (30 s timeout, with the log path in the hint).
   `fw start --foreground` runs the engine in the current process instead, for service managers and
   containers.
+- On Unix, SIGTERM and SIGINT (Ctrl-C) stop the engine as `fw stop` does: resume data and seeding
+  counters are saved and `daemon.json` is removed. A second Ctrl-C ends it at once. SIGHUP also
+  stops it when stderr is a terminal; otherwise it is left alone, because `nohup` relies on it
+  being ignored. SIGKILL, a power cut and the end of the process on Windows save nothing.
 - The engine binds 127.0.0.1 on a random port and then claims the home. It writes `daemon.json`
   (`pid`, `port`, a 128-bit random `token`, `version`, `started_at`, mode 0600) in full under a
   temporary name and hard-links it into place, which fails if the file already exists. Only after

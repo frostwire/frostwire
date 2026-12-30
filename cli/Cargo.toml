@@ -40,6 +40,9 @@ serde_json = { version = "1", features = ["preserve_order"] }
 telluride = { package = "telluride-rs", version = "55.0.0" }
 ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip"] }
 
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.4"
+
 [target.'cfg(windows)'.dependencies]
 windows-spawn = "0.1.0"
 
