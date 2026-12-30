@@ -20,7 +20,6 @@ package com.limegroup.gnutella.gui;
 
 import com.frostwire.concurrent.concurrent.ThreadExecutor;
 import com.frostwire.gui.HideExitDialog;
-import com.frostwire.gui.bittorrent.BTDownload;
 import com.frostwire.gui.bittorrent.BTDownloadMediator;
 import com.frostwire.gui.components.slides.Slide;
 import com.frostwire.gui.library.LibraryMediator;
@@ -1296,16 +1295,11 @@ public final class GUIMediator {
 
   private void openAllowedTorrentFile(File torrentFile, boolean partialSelection) {
     BTDownloadMediator btDownloadMediator = getBTDownloadMediator();
-    List<BTDownload> downloads = getBTDownloadMediator().getDownloads();
     // The mediator parses the file off the EDT and hands over its info-hash (#1468).
     Consumer<String> onOpened =
         torrentHash -> {
           showTransfers(TransfersTab.FilterMode.ALL);
-          for (BTDownload btDownload : downloads) {
-            if (torrentHash != null && btDownload.getHash().equals(torrentHash)) {
-              btDownloadMediator.selectBTDownload(btDownload);
-            }
-          }
+          btDownloadMediator.selectByHash(torrentHash);
         };
     btDownloadMediator.openTorrentFile(torrentFile, partialSelection, onOpened);
   }

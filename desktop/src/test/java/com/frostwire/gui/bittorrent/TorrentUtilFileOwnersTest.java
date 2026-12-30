@@ -8,7 +8,6 @@
 package com.frostwire.gui.bittorrent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -44,20 +43,19 @@ class TorrentUtilFileOwnersTest {
   }
 
   @Test
-  void aFileThatNoTransferHasGetsNoOwner() {
-    Map<File, List<String>> owners =
-        TorrentUtil.ownersOfFiles(List.of(A, C), List.of("first"), filesOf::get);
-    assertEquals(List.of("first"), owners.get(A));
-    assertEquals(List.of(), owners.get(C));
-    assertFalse(owners.containsKey(B), "only the selected files are looked up");
+  void onlyTheTransfersThatHaveASelectedFileAreReturned() {
+    assertEquals(List.of("other"), owners(List.of(C), "first", "other"));
+    assertEquals(List.of(), owners(List.of(C), "first"));
   }
 
+  /** Each one has to let go of the file, not only the first. */
   @Test
-  void transfersSharingAFileAreAllReturnedOnceInTableOrder() {
-    Map<File, List<String>> owners =
-        TorrentUtil.ownersOfFiles(List.of(A, B), List.of("second", "first"), filesOf::get);
-    assertEquals(List.of("second", "first"), owners.get(A));
-    assertEquals(List.of("second", "first"), owners.get(B));
+  void transfersSharingFilesAreAllReturnedOnceInTableOrder() {
+    assertEquals(List.of("second", "first"), owners(List.of(A, B), "second", "other", "first"));
+  }
+
+  private List<String> owners(List<File> files, String... transfers) {
+    return TorrentUtil.ownersOfFiles(files, List.of(transfers), filesOf::get);
   }
 
   @Test

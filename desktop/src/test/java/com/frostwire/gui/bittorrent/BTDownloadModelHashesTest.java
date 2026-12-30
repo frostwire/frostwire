@@ -91,6 +91,17 @@ class BTDownloadModelHashesTest {
     assertTrue(model.isDownloading("bbb"));
   }
 
+  /**
+   * A web download in the list does not mark the search results that have no hash as downloading.
+   */
+  @Test
+  void anEmptyHashIsNeverBeingDownloaded() {
+    BTDownloadModel model = new BTDownloadModel();
+    model.add(download(""));
+    assertFalse(model.isDownloading(""));
+    assertFalse(model.isDownloading(null));
+  }
+
   @Test
   void hashesCanBeAddedAndForgottenWithoutRows() {
     BTDownloadModel model = new BTDownloadModel();

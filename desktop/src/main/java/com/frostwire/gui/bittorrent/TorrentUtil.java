@@ -43,10 +43,8 @@ import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -65,14 +63,13 @@ public final class TorrentUtil {
   private static final Logger LOG = Logger.getLogger(TorrentUtil.class);
 
   /**
-   * Finds the BitTorrent transfers that contain each of the given files among their items. It lists
-   * every transfer of the table once, however many files are given; do not call it on the EDT.
+   * Finds the BitTorrent transfers that have any of the given files among their items. It lists the
+   * files of every transfer once, however many files are given; do not call it on the EDT.
    *
    * @param files the files to look for, compared with {@code equals} against each item's file
-   * @return for each given file its owning transfers in table order, an empty list when no transfer
-   *     has it
+   * @return each owning transfer once, in the order of {@link BTDownloadMediator#getDownloads()}
    */
-  public static Map<File, List<BittorrentDownload>> getOwners(Collection<File> files) {
+  public static List<BittorrentDownload> getOwners(Collection<File> files) {
     List<BittorrentDownload> transfers = new ArrayList<>();
     for (BTDownload d : BTDownloadMediator.instance().getDownloads()) {
       if (d instanceof BittorrentDownload) {
@@ -83,21 +80,12 @@ public final class TorrentUtil {
         files, transfers, bt -> bt.getDl().getItems().stream().map(TransferItem::getFile).toList());
   }
 
-  static <T> Map<File, List<T>> ownersOfFiles(
+  static <T> List<T> ownersOfFiles(
       Collection<File> files, List<T> transfers, Function<T, List<File>> filesOf) {
-    Map<File, List<T>> owners = new HashMap<>();
-    for (File file : files) {
-      owners.put(file, new ArrayList<>());
-    }
-    for (T transfer : transfers) {
-      for (File file : new HashSet<>(filesOf.apply(transfer))) {
-        List<T> fileOwners = owners.get(file);
-        if (fileOwners != null) {
-          fileOwners.add(transfer);
-        }
-      }
-    }
-    return owners;
+    Set<File> wanted = new HashSet<>(files);
+    return transfers.stream()
+        .filter(transfer -> filesOf.apply(transfer).stream().anyMatch(wanted::contains))
+        .toList();
   }
 
   private static Set<File> getIncompleteFiles() {

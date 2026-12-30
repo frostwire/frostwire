@@ -9,6 +9,7 @@ package com.frostwire.gui.bittorrent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.transfers.TransferState;
@@ -65,6 +66,17 @@ class HttpDownloadLostConnectionTest {
     assertEquals(TransferState.FINISHED, download.getState());
     assertEquals(UnsteadyServer.FILE, Files.readString(download.getSaveLocation().toPath()));
     assertEquals(UnsteadyServer.FILE.length(), download.getBytesReceived());
+  }
+
+  /** Opening a torrent compares hashes with every transfer: null made that fail. */
+  @Test
+  void aWebDownloadHasAnEmptyHashThatMatchesNoTorrent() {
+    HttpDownload download = download();
+
+    assertEquals("", download.getHash());
+    assertNull(BTDownloadMediator.findByHash(List.of(download), "aa"));
+    assertNull(BTDownloadMediator.findByHash(List.of(download), ""));
+    assertNull(BTDownloadMediator.findByHash(List.of(download), null));
   }
 
   /** The reply that ends early is no SocketException, which was all it tried again after. */

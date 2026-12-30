@@ -382,7 +382,7 @@ public class TellurideDownload implements BTDownload {
 
   @Override
   public String getHash() {
-    return null;
+    return "";
   }
 
   @Override

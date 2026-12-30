@@ -7,7 +7,6 @@
 package com.frostwire.gui.bittorrent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
@@ -42,7 +41,7 @@ class BTDownloadRowFilteredModelSnapshotTest {
     assertEquals(
         List.of("visible", "hidden"),
         result.get().stream().map(BTDownload::getDisplayName).toList());
-    assertThrows(IllegalStateException.class, () -> modelRef.get().snapshotAllDownloads());
+    assertEquals(result.get(), modelRef.get().snapshotAllDownloads(), "the same off the EDT");
   }
 
   private static BTDownload download(String name) {

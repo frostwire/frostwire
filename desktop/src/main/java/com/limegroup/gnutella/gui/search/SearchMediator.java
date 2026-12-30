@@ -18,8 +18,6 @@
 
 package com.limegroup.gnutella.gui.search;
 
-import com.frostwire.gui.bittorrent.BTDownload;
-import com.frostwire.gui.bittorrent.BTDownloadMediator;
 import com.frostwire.gui.filters.SearchFilter;
 import com.frostwire.gui.filters.SearchFilterFactory;
 import com.frostwire.gui.filters.SearchFilterFactoryImpl;
@@ -340,17 +338,7 @@ public final class SearchMediator {
       }
     }
     if (lines.length == 1) {
-      SearchResultDataLine srDataline = lines[0];
-      String hash = srDataline.getHash();
-      BTDownloadMediator btDownloadMediator = GUIMediator.instance().getBTDownloadMediator();
-      List<BTDownload> downloads = btDownloadMediator.getDownloads();
-      for (BTDownload d : downloads) {
-        if (d.getHash() != null && d.getHash().equals(hash)) {
-          btDownloadMediator.selectBTDownload(d);
-          btDownloadMediator.ensureDownloadVisible(d);
-          return;
-        }
-      }
+      GUIMediator.instance().getBTDownloadMediator().selectByHash(lines[0].getHash());
     }
   }
 

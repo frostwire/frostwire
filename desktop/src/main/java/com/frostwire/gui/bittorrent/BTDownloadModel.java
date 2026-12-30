@@ -21,7 +21,9 @@ package com.frostwire.gui.bittorrent;
 import com.frostwire.transfers.TransferState;
 import com.limegroup.gnutella.gui.tables.BasicDataLineModel;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -36,9 +38,8 @@ public class BTDownloadModel extends BasicDataLineModel<BTDownloadDataLine, BTDo
    * Cache active downloads/uploads counts to avoid iterating through all downloads on every status
    * line refresh. Updates are done in background thread.
    */
-  private volatile int cachedActiveDownloads = 0;
+  private volatile ActiveCounts activeCounts = new ActiveCounts(0, 0);
 
-  private volatile int cachedActiveUploads = 0;
   private volatile long lastCountUpdateTime = 0;
   private static final long COUNT_CACHE_INTERVAL_MS = 500; // Update count cache every 500ms
   private final AtomicBoolean isUpdatingCounts = new AtomicBoolean(false);
@@ -63,7 +64,7 @@ public class BTDownloadModel extends BasicDataLineModel<BTDownloadDataLine, BTDo
     if (now - lastCountUpdateTime >= COUNT_CACHE_INTERVAL_MS) {
       scheduleCountCacheUpdate();
     }
-    return cachedActiveDownloads;
+    return activeCounts.downloads();
   }
 
   /**
@@ -75,7 +76,7 @@ public class BTDownloadModel extends BasicDataLineModel<BTDownloadDataLine, BTDo
     if (now - lastCountUpdateTime >= COUNT_CACHE_INTERVAL_MS) {
       scheduleCountCacheUpdate();
     }
-    return cachedActiveUploads;
+    return activeCounts.uploads();
   }
 
   /**
@@ -91,35 +92,44 @@ public class BTDownloadModel extends BasicDataLineModel<BTDownloadDataLine, BTDo
     BackgroundQueuedExecutorService.schedule(
         () -> {
           try {
-            int size = getRowCount();
-            int downloads = 0;
-            int uploads = 0;
-
             try {
-              for (int i = 0; i < size; i++) {
-                BTDownload downloader = get(i).getInitializeObject();
-                if (downloader != null) {
-                  boolean completed = downloader.isCompleted();
-                  TransferState state = downloader.getState();
-
-                  if (!completed && state == TransferState.DOWNLOADING) {
-                    downloads++;
-                  } else if (completed && state == TransferState.SEEDING) {
-                    uploads++;
-                  }
-                }
-              }
+              activeCounts = ActiveCounts.of(snapshotAllDownloads());
             } catch (Exception e) {
               System.err.println("Error updating active counts cache: " + e.getMessage());
             }
 
-            cachedActiveDownloads = downloads;
-            cachedActiveUploads = uploads;
             lastCountUpdateTime = System.currentTimeMillis();
           } finally {
             isUpdatingCounts.set(false);
           }
         });
+  }
+
+  /** How many transfers are downloading, and how many finished ones are seeding. */
+  record ActiveCounts(int downloads, int uploads) {
+
+    /** Reads the state of each transfer, which can be slow: not on the EDT. */
+    static ActiveCounts of(List<BTDownload> transfers) {
+      int downloads = 0;
+      int uploads = 0;
+      for (BTDownload transfer : transfers) {
+        boolean completed = transfer.isCompleted();
+        TransferState state = transfer.getState();
+        if (!completed && state == TransferState.DOWNLOADING) {
+          downloads++;
+        } else if (completed && state == TransferState.SEEDING) {
+          uploads++;
+        }
+      }
+      return new ActiveCounts(downloads, uploads);
+    }
+  }
+
+  /** Returns every transfer of the model, in table order. Safe on any thread. */
+  public List<BTDownload> snapshotAllDownloads() {
+    synchronized (getListLock()) {
+      return new ArrayList<>(_list.stream().map(BTDownloadDataLine::getInitializeObject).toList());
+    }
   }
 
   /** Returns the number of rows in the model. */
@@ -246,12 +256,13 @@ public class BTDownloadModel extends BasicDataLineModel<BTDownloadDataLine, BTDo
   //    }
 
   /**
-   * Returns true when the hash was registered for a row and not removed since.
+   * Returns true when the hash was registered for a row and not removed since. Never for an empty
+   * one, which every web download has.
    *
    * @param hash an info-hash or URL
    */
   public boolean isDownloading(String hash) {
-    return _hashDownloads.contains(hash);
+    return hash != null && !hash.isEmpty() && _hashDownloads.contains(hash);
   }
 
   @Override

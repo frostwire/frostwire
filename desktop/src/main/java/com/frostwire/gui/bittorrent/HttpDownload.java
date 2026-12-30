@@ -271,7 +271,7 @@ public class HttpDownload extends HttpBTDownload {
 
   @Override
   public String getHash() {
-    return md5;
+    return "";
   }
 
   private void start(final boolean resume) {

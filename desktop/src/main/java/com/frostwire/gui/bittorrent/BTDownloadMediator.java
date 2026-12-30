@@ -183,6 +183,26 @@ public final class BTDownloadMediator
   }
 
   /**
+   * Selects the row of the transfer with the given hash and scrolls it into view. Does nothing when
+   * there is none or the filter hides it. EDT only.
+   *
+   * @param hash an info-hash; null or empty finds nothing
+   */
+  public void selectByHash(String hash) {
+    BTDownload download = findByHash(getDownloads(), hash);
+    selectBTDownload(download);
+    ensureDownloadVisible(download);
+  }
+
+  /** The first transfer with the given hash, or null. Web downloads have an empty hash. */
+  static BTDownload findByHash(List<BTDownload> downloads, String hash) {
+    if (hash == null || hash.isEmpty()) {
+      return null;
+    }
+    return downloads.stream().filter(d -> hash.equals(d.getHash())).findFirst().orElse(null);
+  }
+
+  /**
    * Scrolls the table so the given transfer's row is visible, without changing the selection. Does
    * nothing when the transfer is null or has no row. Touches the table directly, so call it on the
    * EDT.
@@ -1179,26 +1199,11 @@ public final class BTDownloadMediator
   }
 
   /**
-   * Returns a snapshot of all the transfers in the table. Rows removed while it iterates are
-   * skipped instead of raising an error.
+   * Returns a snapshot of all the transfers, also those that the filter of the Transfers tab hides.
+   * Safe on any thread.
    */
   public List<BTDownload> getDownloads() {
-    int count = TABLE.getRowCount();
-    List<BTDownload> downloads = new ArrayList<>(count);
-    for (int i = 0; i < count; i++) {
-      try {
-        if (i < DATA_MODEL.getRowCount()) {
-          BTDownloadDataLine line = DATA_MODEL.get(i);
-          BTDownload downloader = line.getInitializeObject();
-          downloads.add(downloader);
-        }
-      } catch (Throwable t) {
-        // saw user with 771 downloads
-        // perhaps deleted one, and by the time this finished
-        // iterating this threw an IndexOutOfBounds exception
-      }
-    }
-    return downloads;
+    return DATA_MODEL.snapshotAllDownloads();
   }
 
   /** Returns the bytes downloaded by the libtorrent session in total, as the engine counts them. */
@@ -1232,14 +1237,15 @@ public final class BTDownloadMediator
     updateTableFilters();
   }
 
-  /** Pauses every transfer that has completed, which stops it from seeding. */
+  /** Pauses every transfer that has completed, shown or hidden, which stops it from seeding. */
   public void stopCompleted() {
-    int n = DATA_MODEL.getRowCount();
-    for (int i = n - 1; i >= 0; i--) {
-      BTDownloadDataLine btDownloadDataLine = DATA_MODEL.get(i);
-      BTDownload initializeObject = btDownloadDataLine.getInitializeObject();
-      if (initializeObject.isCompleted()) {
-        initializeObject.pause();
+    stopCompleted(DATA_MODEL);
+  }
+
+  static void stopCompleted(BTDownloadModel model) {
+    for (BTDownload download : model.snapshotAllDownloads()) {
+      if (download.isCompleted()) {
+        download.pause();
       }
     }
   }
@@ -1306,25 +1312,19 @@ public final class BTDownloadMediator
   }
 
   /**
-   * Refreshes the display name, partial flag, size and file list of the row that shows the given
+   * Refreshes the display name, partial flag, size and file list of the transfer of the given
    * torrent, matched by info-hash, for example after its metadata arrived. Does nothing when there
-   * is no such row.
+   * is no such transfer.
    *
-   * @param dl the libtorrent download whose row to refresh
+   * @param dl the libtorrent download whose transfer to refresh
    */
   public void updateDownload(com.frostwire.bittorrent.BTDownload dl) {
     try {
-      int count = TABLE.getRowCount();
-      for (int i = 0; i < count; i++) {
-        if (i < DATA_MODEL.getRowCount()) {
-          BTDownloadDataLine line = DATA_MODEL.get(i);
-          BTDownload downloader = line.getInitializeObject();
-          if (downloader instanceof BittorrentDownload bt) {
-            if (bt.getHash().equals(dl.getInfoHash())) {
-              bt.updateUI(dl);
-              break;
-            }
-          }
+      // The fetcher of the same magnet can still be in the table, with the same hash.
+      for (BTDownload downloader : getDownloads()) {
+        if (downloader instanceof BittorrentDownload bt && bt.getHash().equals(dl.getInfoHash())) {
+          bt.updateUI(dl);
+          break;
         }
       }
     } catch (Throwable e) {

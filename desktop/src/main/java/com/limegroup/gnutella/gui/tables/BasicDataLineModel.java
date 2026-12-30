@@ -350,6 +350,14 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
    * sorted, and fires a single table-changed event. Reads each line's sort key once.
    */
   protected void setRows(List<T> lines) {
+    setRows(lines, () -> {});
+  }
+
+  /**
+   * Like {@link #setRows(List)}, and runs {@code alongside} under the list lock in the same step as
+   * the replacement, for a list kept next to the rows that must change together with them.
+   */
+  protected void setRows(List<T> lines, Runnable alongside) {
     final int column = _activeColumn;
     final int ascending = _ascending;
     List<T> rows = new ArrayList<>(lines.size());
@@ -364,6 +372,7 @@ public class BasicDataLineModel<T extends DataLine<E>, E> extends AbstractTableM
     synchronized (_listLock) {
       _list.clear();
       _list.addAll(rows);
+      alongside.run();
     }
     fireTableDataChanged();
   }

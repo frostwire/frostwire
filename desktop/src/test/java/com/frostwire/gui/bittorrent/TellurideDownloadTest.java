@@ -107,6 +107,7 @@ class TellurideDownloadTest {
     assertEquals(new File(tmp, "video.mp4"), download.getSaveLocation());
     assertEquals(100, download.getProgress());
     assertEquals("A title", download.getDisplayName());
+    assertEquals("", download.getHash(), "not a torrent");
     assertEquals(download.getSaveLocation().length(), download.getSize());
     assertTrue(errors.isEmpty());
   }
