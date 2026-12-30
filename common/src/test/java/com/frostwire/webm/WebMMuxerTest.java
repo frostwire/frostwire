@@ -16,11 +16,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * WebM merge tests on tiny synthetic fixtures ({@code v-in.webm}: VP9, 2 clusters x 2 blocks;
@@ -112,6 +117,45 @@ class WebMMuxerTest {
       // Duration covers the longest track end (~35084ms).
       assertTrue(media.segmentDuration > 35000.0 && media.segmentDuration < 35100.0);
     }
+  }
+
+  /**
+   * The same video with an empty stretch of 2 GB before its last cluster merges to the same file.
+   */
+  @Test
+  void mergesAVideoLargerThanTwoGigabytes(@TempDir Path dir) throws Exception {
+    File small = fixture("v-in.webm");
+    File big = dir.resolve("big.webm").toFile();
+    long padding = 1L << 31;
+    byte[] bytes = Files.readAllBytes(small.toPath());
+    int segment = 36;
+    int segmentBody = segment + 6;
+    int lastCluster = 503;
+    try (FileChannel out =
+        FileChannel.open(
+            big.toPath(),
+            StandardOpenOption.CREATE_NEW,
+            StandardOpenOption.WRITE,
+            StandardOpenOption.SPARSE)) {
+      out.write(ByteBuffer.wrap(bytes, 0, segment + 4));
+      out.write(eightByteSize(bytes.length - segmentBody + 9 + padding));
+      out.write(ByteBuffer.wrap(bytes, segmentBody, lastCluster - segmentBody));
+      out.write(ByteBuffer.wrap(new byte[] {(byte) 0xEC})); // Void: skipped by every reader
+      out.write(eightByteSize(padding));
+      out.position(out.position() + padding);
+      out.write(ByteBuffer.wrap(bytes, lastCluster, bytes.length - lastCluster));
+    }
+
+    File audio = fixture("a-in.webm");
+    File expected = dir.resolve("expected.webm").toFile();
+    File merged = dir.resolve("merged.webm").toFile();
+    WebMMuxer.mux(small, audio, expected);
+    WebMMuxer.mux(big, audio, merged);
+    assertArrayEquals(Files.readAllBytes(expected.toPath()), Files.readAllBytes(merged.toPath()));
+  }
+
+  private static ByteBuffer eightByteSize(long size) {
+    return ByteBuffer.allocate(8).putLong(0, 1L << 56 | size);
   }
 
   @Test

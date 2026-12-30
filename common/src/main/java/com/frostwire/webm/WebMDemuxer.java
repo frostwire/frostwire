@@ -234,7 +234,7 @@ public final class WebMDemuxer {
       throw new IOException("truncated block timestamp");
     }
     int relative = (short) ((tsHi << 8) | tsLo);
-    int flagsPos = (int) (tsPos + 2);
+    long flagsPos = tsPos + 2;
     raf.seek(flagsPos);
     int flags = raf.read();
     if (flags < 0) {
