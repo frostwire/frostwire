@@ -30,20 +30,15 @@ import com.frostwire.util.Logger;
  */
 public final class TellurideParser {
   static final Logger LOG = Logger.getLogger(TellurideParser.class);
-  static final String DECIMAL_GROUP_FORMAT = "(?<%s>\\d{1,3}\\.\\d{1,3})";
-  // sizes and rates have no upper bound on their integer part (1234.56MiB, 1234.50KiB/s)
-  static final String UNBOUNDED_DECIMAL_GROUP_FORMAT = "(?<%s>\\d+\\.\\d{1,3})";
-  static final String ETA_GROUP = "(?<eta>\\d{1,3}\\:\\d{1,3})";
   // [download]  30.5% of 277.93MiB at 507.50KiB/s ETA 06:29
+  // [download]   1.5% of ~ 2.75GiB at Unknown B/s ETA Unknown (frag 1/20)
+  // [download]  12.30MiB at 1.20MiB/s (00:00:10), which has what arrived instead of the total
   static final String REGEX_PROGRESS =
-      "(?is)"
-          + String.format(DECIMAL_GROUP_FORMAT, "percentage")
-          + "\\% of .*?"
-          + String.format(UNBOUNDED_DECIMAL_GROUP_FORMAT, "size")
-          + "(?<unitSize>[KMGTP]iB) at.*?"
-          + String.format(UNBOUNDED_DECIMAL_GROUP_FORMAT, "rate")
-          + "(?<unitRate>[KMGTP]iB/s) ETA "
-          + ETA_GROUP;
+      "(?is)^\\[download\\]\\s+"
+          + "(?:(?<percentage>\\d+\\.\\d{1,3})% of\\s+~?\\s*)?"
+          + "(?<size>\\d+\\.\\d{1,3})(?<unitSize>(?:[KMGTP]i)?B) at\\s+"
+          + "(?:(?<rate>\\d+\\.\\d{1,3})|Unknown )(?<unitRate>(?:[KMGTP]i)?B/s)"
+          + "(?: ETA (?<eta>\\d{1,3}(?::\\d{1,3}){1,2}|--:--:--|Unknown))?";
   static final Pattern downloadPattern = Pattern.compile(REGEX_PROGRESS);
 
   private static final String DOWNLOAD_PREFIX = "[download] ";
@@ -108,27 +103,22 @@ public final class TellurideParser {
       // reports on progress
       Matcher progressMatcher = downloadPattern.matcher(line);
       if (progressMatcher.find()) {
-        String percentage = progressMatcher.group("percentage");
-        String size = progressMatcher.group("size");
-        String unitSize = progressMatcher.group("unitSize");
-        String rate = progressMatcher.group("rate");
-        String unitRate = progressMatcher.group("unitRate");
-        String eta = progressMatcher.group("eta");
-
         processListener.onProgress(
-            Float.parseFloat(percentage),
-            Float.parseFloat(size),
-            unitSize,
-            Float.parseFloat(rate),
-            // hardcoded for now, we should parse this, we'll see how it integrates with
-            // SearchResults
-            unitRate,
-            eta);
+            number(progressMatcher.group("percentage"), -1),
+            number(progressMatcher.group("size"), -1),
+            progressMatcher.group("unitSize"),
+            number(progressMatcher.group("rate"), 0),
+            progressMatcher.group("unitRate"),
+            progressMatcher.group("eta"));
         return;
       }
 
       // reports on errors
     }
+  }
+
+  private static float number(String text, float unknown) {
+    return text == null ? unknown : Float.parseFloat(text);
   }
 
   /**

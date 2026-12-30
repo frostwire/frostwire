@@ -93,4 +93,65 @@ class TellurideParserProgressTest {
         "12.5|1500.25MiB|2.5MiB/s|01:02",
         parse("[download]  12.5% of ~1500.25MiB at 2.50MiB/s ETA 01:02"));
   }
+
+  @Test
+  void aTimeOfOneHourOrMoreKeepsItsSeconds() {
+    assertEquals(
+        "1.5|2.75GiB|800.0KiB/s|01:02:05",
+        parse("[download]   1.5% of    2.75GiB at  800.00KiB/s ETA 01:02:05"));
+  }
+
+  @Test
+  void aLineWithoutAnEstimateOfTheTimeStillParses() {
+    assertEquals(
+        "1.5|2.75GiB|800.0KiB/s|Unknown",
+        parse("[download]   1.5% of    2.75GiB at  800.00KiB/s ETA Unknown"));
+    assertEquals(
+        "0.1|2.75GiB|1.5KiB/s|--:--:--",
+        parse("[download]   0.1% of    2.75GiB at    1.50KiB/s ETA --:--:--"));
+  }
+
+  @Test
+  void anUnknownSpeedIsZero() {
+    assertEquals(
+        "0.0|10.0MiB|0.0B/s|Unknown",
+        parse("[download]   0.0% of   10.00MiB at  Unknown B/s ETA Unknown"));
+  }
+
+  @Test
+  void sizesAndSpeedsInBytesParse() {
+    assertEquals(
+        "50.0|900.0B|512.0B/s|00:01",
+        parse("[download]  50.0% of    900.00B at    512.00B/s ETA 00:01"));
+  }
+
+  @Test
+  void thePositionInTheFragmentsChangesNothing() {
+    assertEquals(
+        "12.5|1500.25MiB|2.5MiB/s|01:02",
+        parse("[download]  12.5% of ~ 1500.25MiB at    2.50MiB/s ETA 01:02 (frag 5/20)"));
+  }
+
+  @Test
+  void moreThanTheEstimateArrives() {
+    assertEquals(
+        "1000.0|2.0MiB|2.5MiB/s|00:00",
+        parse("[download] 1000.0% of ~    2.00MiB at    2.50MiB/s ETA 00:00 (frag 1/2)"));
+  }
+
+  @Test
+  void withoutATotalTheSizeIsWhatArrived() {
+    assertEquals(
+        "-1.0|12.3MiB|1.2MiB/s|null", parse("[download]   12.30MiB at    1.20MiB/s (00:00:10)"));
+    assertEquals(
+        "-1.0|12.3MiB|0.0B/s|null", parse("[download]   12.30MiB at  Unknown B/s (frag 3)"));
+  }
+
+  @Test
+  void theClosingLineIsNotProgress() {
+    Recorder recorder = new Recorder();
+    new TellurideParser(recorder, false)
+        .parse("[download] 100% of   10.00MiB in 00:00:10 at 1.00MiB/s");
+    assertEquals(List.of(), recorder.progress);
+  }
 }

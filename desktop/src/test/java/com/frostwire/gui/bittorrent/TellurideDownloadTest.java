@@ -34,6 +34,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,6 +109,44 @@ class TellurideDownloadTest {
     assertEquals("A title", download.getDisplayName());
     assertEquals(download.getSaveLocation().length(), download.getSize());
     assertTrue(errors.isEmpty());
+  }
+
+  /** The sound that follows the video is counted anew: its size may be unknown. */
+  @Test
+  void aLongDownloadShowsItsHoursAndOneWithoutATotalWhatArrived(@TempDir File tmp)
+      throws Exception {
+    File telluride =
+        script(
+            tmp,
+            "echo '[download] Destination: video.mp4'\n"
+                + "echo '[download]  50.0% of 10.00MiB at 1.00KiB/s ETA 01:02:05'\n"
+                + "until [ -f next ]; do sleep 0.05; done\n"
+                + "echo '[download]    3.00MiB at    1.00MiB/s (00:00:03)'\n"
+                + "exec sleep 60\n");
+    TellurideDownload download =
+        new TellurideDownload(telluride, PAGE, false, "A title", "expected.mp4", tmp, m -> {});
+    try {
+      await(() -> download.getProgress() == 50 && download.getETA() == 3725);
+      assertEquals(TransferState.DOWNLOADING, download.getState());
+      assertEquals(5L << 20, download.getBytesReceived());
+
+      Files.createFile(new File(tmp, "next").toPath());
+      await(() -> download.getBytesReceived() == 3L << 20 && download.getETA() == -1);
+      assertEquals(TransferState.DOWNLOADING, download.getState());
+      assertEquals(-1, download.getProgress());
+      assertEquals(-1, download.getSize());
+    } finally {
+      download.remove();
+      awaitState(download, TransferState.CANCELED);
+    }
+  }
+
+  private static void await(BooleanSupplier condition) throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+    while (!condition.getAsBoolean()) {
+      assertTrue(System.nanoTime() < deadline, "not in 30 seconds");
+      Thread.sleep(20);
+    }
   }
 
   /** The audio is saved as it is: the reported m4a, not the mp3 name the row expected, is kept. */
@@ -426,6 +465,8 @@ class TellurideDownloadTest {
     assertEquals(1024d, TellurideDownload.unitBytes("KiB"));
     assertEquals(1024d * 1024, TellurideDownload.unitBytes("MiB"));
     assertEquals(1024d * 1024 * 1024, TellurideDownload.unitBytes("GiB"));
+    assertEquals(Math.pow(1024, 5), TellurideDownload.unitBytes("PiB"));
+    assertEquals(1d, TellurideDownload.unitBytes("B"));
     assertEquals(389, TellurideDownload.parseEta("06:29"));
     assertEquals(3629, TellurideDownload.parseEta("1:00:29"));
     assertEquals(-1, TellurideDownload.parseEta("Unknown"));

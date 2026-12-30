@@ -380,6 +380,9 @@ class LimeJTableBehaviourTest {
           r.getTableCellRendererComponent(t, 250, false, false, 0, 0);
           assertEquals(100, r.getValue());
           assertEquals("250 %", r.getString());
+          r.getTableCellRendererComponent(t, -1, false, false, 0, 0);
+          assertEquals(0, r.getValue());
+          assertEquals("--", r.getString(), "unknown, as in the Size column");
           r.getTableCellRendererComponent(t, null, false, false, 0, 0);
           assertEquals(0, r.getValue());
           assertEquals("0 %", r.getString());

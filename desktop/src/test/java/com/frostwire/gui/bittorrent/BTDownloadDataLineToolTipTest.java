@@ -25,10 +25,10 @@ class BTDownloadDataLineToolTipTest {
   private static final Set<String> ALLOWED = Set.of("getDisplayName", "isCompleted");
 
   private static BTDownload recording(List<String> calls) {
-    return recording(calls, "3 (7)");
+    return recording(calls, "3 (7)", 42);
   }
 
-  private static BTDownload recording(List<String> calls, String seedsAndPeers) {
+  private static BTDownload recording(List<String> calls, String seedsAndPeers, int progress) {
     return (BTDownload)
         Proxy.newProxyInstance(
             BTDownload.class.getClassLoader(),
@@ -38,7 +38,7 @@ class BTDownloadDataLineToolTipTest {
               return switch (method.getName()) {
                 case "getDisplayName" -> "ubuntu.iso";
                 case "getState" -> TransferState.DOWNLOADING;
-                case "getProgress" -> 42;
+                case "getProgress" -> progress;
                 case "getDownloadSpeed" -> 2048.0;
                 case "getETA" -> 90L;
                 case "getSize" -> 4096L;
@@ -80,6 +80,14 @@ class BTDownloadDataLineToolTipTest {
     assertTrue(tip[7].endsWith("3 (7)"), tip[7]);
   }
 
+  @Test
+  void anUnknownProgressIsNotANegativeNumber() {
+    BTDownloadDataLine line = new BTDownloadDataLine();
+    line.setInitializeObject(recording(new CopyOnWriteArrayList<>(), "", -1));
+    line.update();
+    assertTrue(line.getToolTipArray(0)[2].endsWith(": --"), line.getToolTipArray(0)[2]);
+  }
+
   /**
    * getValueAt() runs for every row on each paint, on the EDT. The Seeds cell was a new SeedsHolder
    * per call, parsed from "" for HTTP and metadata-fetching downloads with a caught
@@ -88,7 +96,7 @@ class BTDownloadDataLineToolTipTest {
   @Test
   void seedsCellIsBuiltByUpdateNotPerPaint() {
     BTDownloadDataLine line = new BTDownloadDataLine();
-    line.setInitializeObject(recording(new CopyOnWriteArrayList<>(), ""));
+    line.setInitializeObject(recording(new CopyOnWriteArrayList<>(), "", 42));
     line.update();
     int seedsColumn = -1;
     for (int i = 0; i < line.getColumnCount(); i++) {

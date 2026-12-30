@@ -155,8 +155,10 @@ public class TellurideDownload implements BTDownload {
       }
       state = TransferState.DOWNLOADING;
       percentage = completionPercentage;
-      size = (long) (fileSize * unitBytes(fileSizeUnits));
-      bytesReceived = (long) (size * (completionPercentage / 100f));
+      long bytes = (long) (fileSize * unitBytes(fileSizeUnits));
+      boolean totalKnown = completionPercentage >= 0;
+      size = totalKnown ? bytes : -1;
+      bytesReceived = totalKnown ? (long) (bytes * (completionPercentage / 100f)) : bytes;
       speedKBps = downloadSpeed * unitBytes(downloadSpeedUnits.replace("/s", "")) / 1000d;
       etaSeconds = parseEta(eta);
     }
@@ -221,6 +223,8 @@ public class TellurideDownload implements BTDownload {
         return 1024d * 1024 * 1024;
       case 'T':
         return 1024d * 1024 * 1024 * 1024;
+      case 'P':
+        return 1024d * 1024 * 1024 * 1024 * 1024;
       default:
         return 1d;
     }

@@ -52,7 +52,7 @@ class ProgressBarRenderer extends JProgressBar implements TableCellRenderer {
     // progress value & text -------------------------------------------------
     int pct = value == null ? 0 : (Integer) value;
     setValue(Math.min(100, pct));
-    setString(pct >= 0 && pct <= 100 ? PERCENTAGES[pct] : pct + " %");
+    setString(pct < 0 ? "--" : pct <= 100 ? PERCENTAGES[pct] : pct + " %");
 
     // font sync -------------------------------------------------------------
     setFont(table.getFont());

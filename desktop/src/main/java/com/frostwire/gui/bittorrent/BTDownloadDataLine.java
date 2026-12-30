@@ -430,7 +430,7 @@ public final class BTDownloadDataLine extends AbstractDataLine<BTDownload> {
     String name = getInitializeObject().getDisplayName();
     String status =
         I18n.tr("Status") + ": " + (transferState == null ? "" : I18n.tr(transferState.name()));
-    String progress = I18n.tr("Progress") + ": " + this.progress + "%";
+    String progress = I18n.tr("Progress") + ": " + (this.progress < 0 ? "--" : this.progress + "%");
     String downSpeed = I18n.tr("Down Speed") + ": " + GUIUtils.rate2speed(downloadSpeed);
     String upSpeed = I18n.tr("Up Speed") + ": " + GUIUtils.rate2speed(uploadSpeed);
     String downloaded = I18n.tr("Downloaded") + ": " + orZero(cachedBytesDownloadedHolder);

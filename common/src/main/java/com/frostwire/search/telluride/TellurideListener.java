@@ -24,17 +24,19 @@ package com.frostwire.search.telluride;
  * TellurideAbstractListener} is an empty implementation to subclass.
  */
 public interface TellurideListener {
-  // [download]  30.5% of 277.93MiB at 507.50KiB/s ETA 06:29
   /**
    * Called for each progress line of the download, such as {@code [download] 30.5% of 277.93MiB at
    * 507.50KiB/s ETA 06:29}.
    *
-   * @param completionPercentage percent done, 0 to 100
-   * @param fileSize total size, in {@code fileSizeUnits}
-   * @param fileSizeUnits unit of the size: KiB, MiB, GiB, TiB or PiB
-   * @param downloadSpeed current speed, in {@code downloadSpeedUnits}
+   * @param completionPercentage percent done, more than 100 when the size was estimated too low, or
+   *     negative when the total size is unknown
+   * @param fileSize total size, or what has arrived so far when {@code completionPercentage} is
+   *     negative, in {@code fileSizeUnits}
+   * @param fileSizeUnits unit of the size: B, KiB, MiB, GiB, TiB or PiB
+   * @param downloadSpeed current speed, in {@code downloadSpeedUnits}; 0 when it is unknown
    * @param downloadSpeedUnits unit of the speed, for example {@code MiB/s}
-   * @param ETA estimated time left as printed by the process, {@code mm:ss}
+   * @param ETA estimated time left as printed by the process: {@code mm:ss} or {@code hh:mm:ss},
+   *     another text such as {@code Unknown} without an estimate, or null when the line has none
    */
   void onProgress(
       float completionPercentage,
