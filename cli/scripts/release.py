@@ -66,10 +66,13 @@ def blog_block(block):
     """Render the small Markdown subset used in release stories, escaping all author text."""
     if block.startswith("```sh\n") and block.endswith("\n```"):
         return f"<pre><code>{html.escape(block[6:-4])}</code></pre>"
+    def inline(text):
+        return re.sub(r"`([^`\n]+)`", r"<code>\1</code>", html.escape(text))
+    lines = block.split("\n")
+    if all(line.startswith("- ") for line in lines):
+        return "<ul>" + "".join(f"<li>{inline(line[2:])}</li>" for line in lines) + "</ul>"
     tag = "h2" if block.startswith("## ") else "p"
-    text = html.escape(block.removeprefix("## "))
-    text = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", text)
-    return f"<{tag}>{text}</{tag}>"
+    return f"<{tag}>{inline(block.removeprefix('## '))}</{tag}>"
 
 
 def notes(version, changelog, article, preview=False):

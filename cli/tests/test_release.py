@@ -28,6 +28,11 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.notes("1.2.0", header + "\n - feature: current", article)
 
+    def test_a_list_in_the_story_stays_a_list(self):
+        self.assertEqual(release.blog_block("- use `fw`\n- a < b"),
+                         "<ul><li>use <code>fw</code></li><li>a &lt; b</li></ul>")
+        self.assertEqual(release.blog_block("- one\nnot a list"), "<p>- one\nnot a list</p>")
+
     def test_only_successful_tag_build_of_exact_commit(self):
         run = dict(path=".github/workflows/cli-release.yml", head_branch="fw-v1.2.0",
                    head_sha="abc", event="push", conclusion="success")
