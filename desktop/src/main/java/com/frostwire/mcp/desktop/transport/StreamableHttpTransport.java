@@ -39,6 +39,8 @@ import javax.net.ssl.SSLContext;
 public class StreamableHttpTransport implements MCPTransport {
   private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
 
+  private static final Pattern PORT = Pattern.compile(":\\d*$");
+
   private static final Pattern REJECTED_MEDIA_RANGE =
       Pattern.compile("(?i);\\s*q\\s*=\\s*0(?:\\.0{0,3})?\\s*(?:;|$)");
 
@@ -236,7 +238,8 @@ public class StreamableHttpTransport implements MCPTransport {
       // Browsers name the page's origin; MCP clients send none. Leaving out the CORS headers only
       // hides the answer from the page, so a foreign request must be refused before it runs.
       List<String> origins = exchange.getRequestHeaders().getOrDefault("Origin", List.of());
-      if (!origins.stream().allMatch(McpHttpHandler::isLoopbackOrigin)) {
+      if (!origins.stream().allMatch(McpHttpHandler::isLoopbackOrigin)
+          || isForForeignHost(exchange)) {
         sendResponse(exchange, 403, "Forbidden");
         return;
       }
@@ -260,6 +263,23 @@ public class StreamableHttpTransport implements MCPTransport {
       }
     }
 
+    /**
+     * Whether the request is for a name that isn't this computer's. A page whose own domain name
+     * points at 127.0.0.1 is of the same origin for the browser, which then names no origin in a
+     * GET; the page can't change Host. A server bound to another address goes by names we can't
+     * know.
+     */
+    private boolean isForForeignHost(HttpExchange exchange) {
+      return httpServer.getAddress().getAddress().isLoopbackAddress()
+          && !exchange.getRequestHeaders().getOrDefault("Host", List.of()).stream()
+              .map(name -> PORT.matcher(name).replaceFirst(""))
+              .allMatch(name -> isLoopbackHost(name) || name.equalsIgnoreCase(host));
+    }
+
+    private static boolean isLoopbackHost(String name) {
+      return LOOPBACK_HOSTS.contains(name.toLowerCase(Locale.ROOT));
+    }
+
     private static boolean isLoopbackOrigin(String origin) {
       try {
         URI uri = new URI(origin);
@@ -267,7 +287,7 @@ public class StreamableHttpTransport implements MCPTransport {
                 || "https".equalsIgnoreCase(uri.getScheme()))
             && uri.getRawUserInfo() == null
             && uri.getHost() != null
-            && LOOPBACK_HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT));
+            && isLoopbackHost(uri.getHost());
       } catch (URISyntaxException e) {
         return false;
       }

@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.frostwire.mcp.MCPServer;
 import com.frostwire.mcp.transport.MCPTransportHandler;
@@ -24,6 +25,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
@@ -555,9 +558,63 @@ class StreamableHttpTransportProtocolTest {
     assertEquals("TLS", named.getProtocol());
   }
 
+  /**
+   * A page whose own domain name points at 127.0.0.1 is of the same origin for the browser, so its
+   * GET has no Origin. It could listen to the searches and transfers in the notifications.
+   */
+  @Test
+  void aServerOnThisComputerRefusesOtherHostNames() throws Exception {
+    start();
+    for (String name :
+        new String[] {
+          "rebind.example", "localhost.evil.example", "127.0.0.1.evil.example", "evil.example:1", ""
+        }) {
+      for (String method : new String[] {"GET", "POST", "DELETE", "OPTIONS"}) {
+        assertEquals(403, statusFor(method, name), method + " " + name);
+      }
+    }
+    for (String name :
+        new String[] {"127.0.0.1", "localhost:" + port, "LOCALHOST", "[::1]:" + port}) {
+      assertEquals(200, statusFor("GET", name), name);
+    }
+  }
+
+  @Test
+  void anIpv6LoopbackServerIsProtectedToo() throws Exception {
+    assumeTrue(NetworkInterface.getByInetAddress(InetAddress.getByName("::1")) != null, "no IPv6");
+    start("::1");
+    assertEquals(200, statusFor("GET", "[::1]:" + port));
+    assertEquals(403, statusFor("GET", "rebind.example"));
+  }
+
+  @Test
+  void aServerOpenToTheNetworkAcceptsAnyHostName() throws Exception {
+    start("0.0.0.0");
+    assertEquals(200, statusFor("GET", "my-computer.lan:" + port));
+  }
+
+  /** The status of a request with this Host, which Java's HTTP client doesn't let us set. */
+  private int statusFor(String method, String hostName) throws IOException {
+    String address = transport.getHost().equals("0.0.0.0") ? "127.0.0.1" : transport.getHost();
+    try (Socket socket = new Socket(address, port)) {
+      socket.setSoTimeout((int) TIMEOUT.toMillis());
+      String head =
+          method + " /mcp HTTP/1.1\r\nHost: " + hostName + "\r\nContent-Length: 0\r\n\r\n";
+      socket.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
+      BufferedReader answer =
+          new BufferedReader(
+              new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+      return Integer.parseInt(answer.readLine().split(" ")[1]);
+    }
+  }
+
   /** Starts on a port the system picks, so parallel test JVMs can't take it in between. */
   private void start() throws IOException {
-    transport = new StreamableHttpTransport("127.0.0.1", 0, new TlsConfig());
+    start("127.0.0.1");
+  }
+
+  private void start(String host) throws IOException {
+    transport = new StreamableHttpTransport(host, 0, new TlsConfig());
     transport.start(echoHandler);
     port = transport.getPort();
   }
