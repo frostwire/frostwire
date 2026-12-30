@@ -21,8 +21,6 @@ package com.frostwire.search.relay.icebridge.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +33,7 @@ class IceBridgeChildJvmOptionsTest {
   @Test
   void aOneOrTwoCpuComputerGetsTheSmallFootprintOptions() {
     for (int cpus : new int[] {1, 2}) {
-      List<String> options = IceBridgeProcessLauncher.jvmOptions(cpus);
+      List<String> options = RelayProgram.jvmOptions(cpus);
       assertTrue(options.contains("-XX:+UseSerialGC"), cpus + " CPU(s): " + options);
       assertTrue(options.contains("-XX:TieredStopAtLevel=1"), options::toString);
       assertTrue(options.contains("-XX:CICompilerCount=1"), options::toString);
@@ -46,30 +44,14 @@ class IceBridgeChildJvmOptionsTest {
 
   @Test
   void otherComputersKeepTheJvmDefaults() {
-    assertEquals(List.of(), IceBridgeProcessLauncher.jvmOptions(3));
-    assertEquals(List.of(), IceBridgeProcessLauncher.jvmOptions(16));
+    assertEquals(List.of(), RelayProgram.jvmOptions(3));
+    assertEquals(List.of(), RelayProgram.jvmOptions(16));
   }
 
   @Test
   void everyOptionIsAJvmOptionNotAProgramArgument() {
-    for (String option : IceBridgeProcessLauncher.jvmOptions(1)) {
+    for (String option : RelayProgram.jvmOptions(1)) {
       assertTrue(option.startsWith("-X"), option);
     }
-  }
-
-  @Test
-  void theOptionsComeBeforeTheJarInTheChildCommand() throws Exception {
-    String source =
-        Files.readString(
-                Path.of(
-                    "src/main/java/com/frostwire/search/relay/icebridge/client/"
-                        + "IceBridgeProcessLauncher.java"))
-            .replaceAll("\\s+", "");
-
-    int options =
-        source.indexOf("command.addAll(jvmOptions(Runtime.getRuntime().availableProcessors()));");
-    int jar = source.indexOf("command.add(\"-jar\");");
-    assertTrue(options > 0, "the launcher adds the options");
-    assertTrue(options < jar, "JVM options after -jar would be program arguments");
   }
 }

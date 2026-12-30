@@ -158,6 +158,13 @@ public class SearchEnginesSettings extends LimeProps {
       FACTORY.createBooleanSetting("ICEBRIDGE_PUBLIC_CATALOG", true);
 
   /**
+   * Whether the local relay is the Rust program {@code icebridge-relay} instead of {@code
+   * icebridge.jar}. The jar still runs when the program is missing or does not work.
+   */
+  public static final BooleanSetting ICEBRIDGE_USE_RUST_RELAY =
+      FACTORY.createBooleanSetting("ICEBRIDGE_USE_RUST_RELAY", false);
+
+  /**
    * Whether to use the remote IceBridge relay at {@link #ICEBRIDGE_REMOTE_URL} instead of a daemon
    * started locally.
    */

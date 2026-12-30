@@ -24,19 +24,26 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /**
  * Starts and stops the IceBridge daemon as an external process for the FrostWire desktop client.
  *
- * <p>The launcher lets the child's own binds pick the ports that are not supplied, builds the
- * command line for {@code icebridge.jar}, and exposes a ready-to-use {@link IceBridgeClient}
- * pointing at the control port.
+ * <p>The launcher lets the child's own binds pick the ports that are not supplied, runs the first
+ * {@link RelayProgram} that works, and exposes a ready-to-use {@link IceBridgeClient} pointing at
+ * the control port.
  */
 public final class IceBridgeProcessLauncher implements AutoCloseable {
 
   private static final Logger LOG = Logger.getLogger(IceBridgeProcessLauncher.class);
 
-  private final File jarPath;
+  private final RelayPrograms programs;
+  private volatile RelayProgram program;
+  private volatile boolean closed;
+
+  /** Held through a whole start with its fallbacks; {@link #close} never waits for it. */
+  private final Object oneStartAtATime = new Object();
+
   private final File identityFile;
 
   /** The caller's control port, or 0 for the port the child's bind picks on each start. */
@@ -76,21 +83,7 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     this(jarPath, identityFile, controlHttpPort, rudpPort, 6888, role, host);
   }
 
-  /**
-   * Constructs a launcher with every option explicit. Nothing is started until {@link #start()}. A
-   * fresh random 256-bit control token is generated for each launcher.
-   *
-   * @param jarPath the {@code icebridge.jar} to run; must not be null
-   * @param identityFile the node identity file passed to the child; must not be null
-   * @param controlHttpPort the control HTTP port (bound on 127.0.0.1), or 0 to let the child choose
-   *     and announce it
-   * @param rudpPort the rUDP port from 0 to 65535, where 0 lets the child choose
-   * @param relayPort the relay port; 0 selects embedder mode, where the parent owns search and the
-   *     child only transports
-   * @param role the daemon role; null or empty means {@code BOTH}
-   * @param host the rUDP bind host; null or empty means {@code 127.0.0.1}
-   * @throws IllegalArgumentException if a file is null or a port is out of range
-   */
+  /** Constructs a launcher that runs {@code icebridge.jar} and has nothing to fall back to. */
   public IceBridgeProcessLauncher(
       File jarPath,
       File identityFile,
@@ -99,13 +92,49 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
       int relayPort,
       String role,
       String host) {
-    if (jarPath == null) {
-      throw new IllegalArgumentException("jarPath is null");
+    this(
+        RelayPrograms.inOrder(RelayProgram.jar(jarPath)),
+        identityFile,
+        controlHttpPort,
+        rudpPort,
+        relayPort,
+        role,
+        host);
+  }
+
+  /**
+   * Constructs a launcher with every option explicit. Nothing is started until {@link #start()}. A
+   * fresh random 256-bit control token is generated for each launcher.
+   *
+   * @param programs the relay programs: {@link #startAndAwaitHealthy} goes on to the next one when
+   *     a program does not work; at least one must be there to run
+   * @param identityFile the node identity file passed to the child; must not be null
+   * @param controlHttpPort the control HTTP port (bound on 127.0.0.1), or 0 to let the child choose
+   *     and announce it
+   * @param rudpPort the rUDP port from 0 to 65535, where 0 lets the child choose
+   * @param relayPort the relay port; 0 selects embedder mode, where the parent owns search and the
+   *     child only transports
+   * @param role the daemon role; null or empty means {@code BOTH}
+   * @param host the rUDP bind host; null or empty means {@code 127.0.0.1}
+   * @throws IllegalArgumentException if there is no program to run, the identity file is null or a
+   *     port is out of range
+   */
+  public IceBridgeProcessLauncher(
+      RelayPrograms programs,
+      File identityFile,
+      int controlHttpPort,
+      int rudpPort,
+      int relayPort,
+      String role,
+      String host) {
+    if (programs.toRun().isEmpty()) {
+      throw new IllegalArgumentException("no program to run");
     }
     if (identityFile == null) {
       throw new IllegalArgumentException("identityFile is null");
     }
-    this.jarPath = jarPath;
+    this.programs = programs;
+    this.program = programs.toRun().getFirst();
     this.identityFile = identityFile;
     if (controlHttpPort > 65535) {
       throw new IllegalArgumentException("controlHttpPort must be at most 65535");
@@ -180,28 +209,27 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
   }
 
   /**
-   * Start the IceBridge process. Daemon stdout/stderr are redirected to files under a temporary
-   * directory so the subprocess cannot block on a shared Gradle worker pipe.
+   * Start the IceBridge process, without a fallback when it fails. Daemon stdout/stderr are
+   * redirected to files under a temporary directory so the subprocess cannot block on a shared
+   * Gradle worker pipe.
    *
    * <p>First kills any stale child left over by a previous crashed/killed FrostWire session
    * (pidfile next to the identity file) so it cannot steal the rUDP port — the recurring orphan
    * failure where a fresh Main gets EADDRINUSE and silently loses its answerer.
    *
-   * @throws IOException if the jar is missing or the process cannot start
+   * @throws IOException if the program is missing or cannot start, or this launcher is closed
    */
   public synchronized void start() throws IOException {
     startUntil(System.nanoTime() + TimeUnit.SECONDS.toNanos(15));
   }
 
   private synchronized void startUntil(long deadline) throws IOException {
-    if (Thread.currentThread().isInterrupted() || deadline - System.nanoTime() <= 0) {
-      throw new java.io.InterruptedIOException("IceBridge startup cancelled or timed out");
-    }
+    checkMayStart(deadline);
     if (process != null && process.isAlive()) {
       return;
     }
-    if (!jarPath.isFile()) {
-      throw new IOException("IceBridge jar not found: " + jarPath.getAbsolutePath());
+    if (!program.file().isFile()) {
+      throw new IOException("IceBridge program not found: " + program);
     }
     if (process != null || logDir != null) {
       stopProcess();
@@ -209,16 +237,9 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
 
     killStaleIceBridgeChild(deadline);
     waitForRudpPortFree(deadline);
-    if (Thread.currentThread().isInterrupted() || deadline - System.nanoTime() <= 0) {
-      throw new java.io.InterruptedIOException("IceBridge startup cancelled or timed out");
-    }
+    checkMayStart(deadline);
 
-    String java = resolveJavaBinary();
-    List<String> command = new ArrayList<>();
-    command.add(java);
-    command.addAll(jvmOptions(Runtime.getRuntime().availableProcessors()));
-    command.add("-jar");
-    command.add(jarPath.getAbsolutePath());
+    List<String> command = new ArrayList<>(program.command());
     command.add("--rudp-port");
     command.add(String.valueOf(rudpPort));
     command.add("--relay-port");
@@ -244,9 +265,7 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     logDir = Files.createTempDirectory("icebridge-launcher-").toFile();
     try {
       tokenFile = createTokenFile(logDir.toPath());
-      if (Thread.currentThread().isInterrupted() || deadline - System.nanoTime() <= 0) {
-        throw new java.io.InterruptedIOException("IceBridge startup cancelled or timed out");
-      }
+      checkMayStart(deadline);
       command.add("--auth-tokens-file");
       command.add(tokenFile.toString());
       File stdout = new File(logDir, "stdout.log");
@@ -281,6 +300,15 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     } catch (IOException | RuntimeException e) {
       stopProcess();
       throw e;
+    }
+  }
+
+  private void checkMayStart(long deadline) throws IOException {
+    if (closed) {
+      throw new IOException("IceBridge launcher is closed");
+    }
+    if (Thread.currentThread().isInterrupted() || deadline - System.nanoTime() <= 0) {
+      throw new java.io.InterruptedIOException("IceBridge startup cancelled or timed out");
     }
   }
 
@@ -332,72 +360,6 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
   private static String tail(String log) {
     String trimmed = log.trim();
     return trimmed.length() <= 2000 ? trimmed : "..." + trimmed.substring(trimmed.length() - 2000);
-  }
-
-  /**
-   * JVM options for the child on a computer with one or two CPUs, which is also the computer with
-   * little memory to spare. The child is a second JVM next to FrostWire's own, and idles at a small
-   * fraction of one CPU, so what it should be is small: one serial collector thread instead of
-   * G1's, only the quick compiler, one compiler thread, a heap capped well above what its bounded
-   * queues can hold (16 MiB of retained packets, 32 MiB of fragments), small thread stacks.
-   * Measured idle on macOS: 95 MB to 72 MB resident and 0.55 s to 0.30 s of CPU in the first 40 s.
-   * Other computers keep the JVM defaults. Part of #1512, whose reports come from 1-CPU Windows
-   * machines with 50 to 160 MB of free memory.
-   *
-   * @param cpus the computer's processor count
-   */
-  static List<String> jvmOptions(int cpus) {
-    if (cpus > 2) {
-      return List.of();
-    }
-    return List.of(
-        "-XX:+UseSerialGC",
-        "-XX:TieredStopAtLevel=1",
-        "-XX:CICompilerCount=1",
-        "-Xmx256m",
-        "-Xss512k",
-        "-XX:-UsePerfData");
-  }
-
-  /**
-   * Resolve the {@code java} binary used to spawn the IceBridge child.
-   *
-   * <p>Never trusts {@code ProcessHandle.current().info().command()}: native launchers (macOS .app,
-   * Windows .exe) boot the JVM in-process via JNI, so the current process image is the application
-   * binary itself. Spawning it with {@code -jar} would boot a second full FrostWire instead of the
-   * relay daemon — and each copy spawns its own child (fork bomb). Prefer {@code
-   * <java.home>/bin/java}; fail closed otherwise.
-   */
-  static String resolveJavaBinary() throws IOException {
-    String javaHome = System.getProperty("java.home", "");
-    if (!javaHome.isEmpty()) {
-      String exe = com.frostwire.util.OSUtils.isWindows() ? "java.exe" : "java";
-      File candidate = new File(javaHome + File.separator + "bin" + File.separator + exe);
-      if (isJavaBinary(candidate)) {
-        return candidate.getAbsolutePath();
-      }
-    }
-    String current = ProcessHandle.current().info().command().orElse("");
-    if (!current.isEmpty() && isJavaBinary(new File(current))) {
-      return current;
-    }
-    throw new IOException(
-        "Cannot launch IceBridge child: no java binary found (java.home="
-            + javaHome
-            + ", current process image="
-            + current
-            + "). The current image is a native launcher, not java.");
-  }
-
-  static boolean isJavaBinary(File f) {
-    if (f == null || !f.isFile() || !f.canExecute()) {
-      return false;
-    }
-    String name = f.getName().toLowerCase(java.util.Locale.ROOT);
-    return name.equals("java")
-        || name.equals("java.exe")
-        || name.equals("javaw")
-        || name.equals("javaw.exe");
   }
 
   private Path createTokenFile(Path directory) throws IOException {
@@ -457,14 +419,73 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     return awaitHealthyUntil(System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs));
   }
 
-  /** Start the child and await readiness using one budget, in milliseconds. */
+  /**
+   * Start the child and await readiness. When a program is missing, does not start or does not
+   * become healthy, the next one gets its turn, and later starts stay with it.
+   *
+   * @param timeoutMs the time each program gets, in milliseconds
+   * @return whether a program is healthy
+   * @throws IOException if the last program cannot start, or this launcher is closed
+   */
   public boolean startAndAwaitHealthy(long timeoutMs) throws IOException, InterruptedException {
+    return startAndAwaitHealthy(timeoutMs, () -> true);
+  }
+
+  /**
+   * Like {@link #startAndAwaitHealthy(long)}, for an owner that can stop wanting a relay before it
+   * can close this launcher.
+   *
+   * @param wanted asked before a fallback; when false, no other program is started
+   */
+  public boolean startAndAwaitHealthy(long timeoutMs, BooleanSupplier wanted)
+      throws IOException, InterruptedException {
     if (timeoutMs <= 0) {
       throw new IllegalArgumentException("timeoutMs must be > 0");
     }
+    synchronized (oneStartAtATime) {
+      while (program != programs.toRun().getLast()) {
+        if (startsHealthy(timeoutMs)) {
+          return true;
+        }
+        fallBack();
+        if (!wanted.getAsBoolean()) {
+          return false;
+        }
+      }
+      return startProgram(timeoutMs);
+    }
+  }
+
+  private boolean startProgram(long timeoutMs) throws IOException, InterruptedException {
     long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
     startUntil(deadline);
     return awaitHealthyUntil(deadline);
+  }
+
+  /** Like {@link #startProgram}, but a program that fails is only logged. */
+  private boolean startsHealthy(long timeoutMs) throws IOException, InterruptedException {
+    try {
+      if (startProgram(timeoutMs)) {
+        return true;
+      }
+      LOG.warn("IceBridge program " + program + " did not become healthy; stderr: " + stderr());
+    } catch (IOException | IllegalArgumentException e) { // the latter for an impossible port
+      if (closed || Thread.currentThread().isInterrupted()) {
+        throw e;
+      }
+      LOG.warn("IceBridge program " + program + " did not start", e);
+    }
+    return false;
+  }
+
+  private synchronized void fallBack() {
+    stopProcess();
+    program = programs.toRun().get(programs.toRun().indexOf(program) + 1);
+    LOG.warn("Falling back to IceBridge program " + program);
+  }
+
+  private synchronized String stderr() throws IOException {
+    return logDir == null ? "" : tail(readLog(logDir.toPath().resolve("stderr.log")));
   }
 
   private boolean awaitHealthyUntil(long deadline) throws InterruptedException {
@@ -499,7 +520,7 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
       if (remainingNanos <= 0) {
         return false;
       }
-      // Back off while the child JVM boots: connection refused is expected,
+      // Back off while the child boots: connection refused is expected,
       // so poll less often the longer startup takes (100ms -> 250ms -> 500ms).
       attempts++;
       long sleepMs = attempts < 4 ? 100 : attempts < 10 ? 250 : 500;
@@ -508,15 +529,18 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
     return false;
   }
 
-  /** Gracefully stop the IceBridge process and its supervision. */
+  /** Gracefully stop the IceBridge process and its supervision, for good. */
   @Override
-  public synchronized void close() {
-    stopSupervision();
-    if (client != null) {
-      client.close();
-      client = null;
+  public void close() {
+    closed = true; // before the lock, which a start holds while it waits for the child
+    synchronized (this) {
+      stopSupervision();
+      if (client != null) {
+        client.close();
+        client = null;
+      }
+      stopProcess();
     }
-    stopProcess();
   }
 
   /** Kill the child process and clean up its pidfile/log dir (keeps supervision). */
@@ -576,8 +600,8 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
 
   /**
    * Kill a stale child left by a previous FrostWire session: the pidfile next to the identity file
-   * names our JAR and identity; never terminate a child whose recorded parent is still alive.
-   * Fail-safe: unknown/dead/foreign pids are ignored.
+   * names one of our programs with our identity; never terminate a child whose recorded parent is
+   * still alive. Fail-safe: unknown/dead/foreign pids are ignored.
    */
   private void killStaleIceBridgeChild(long deadline) {
     File f = pidFile();
@@ -594,15 +618,10 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
         return;
       }
       List<String> arguments = List.of(stale.info().arguments().orElse(new String[0]));
-      int jarArgument = arguments.indexOf("-jar");
       int identityArgument = arguments.indexOf("--identity-file");
-      if (jarArgument < 0
-          || jarArgument + 1 >= arguments.size()
+      if (!programs.include(stale.info().command().orElse(""), arguments)
           || identityArgument < 0
           || identityArgument + 1 >= arguments.size()
-          || !new File(arguments.get(jarArgument + 1))
-              .getCanonicalFile()
-              .equals(jarPath.getCanonicalFile())
           || !new File(arguments.get(identityArgument + 1))
               .getCanonicalFile()
               .equals(identityFile.getCanonicalFile())) {
@@ -733,12 +752,12 @@ public final class IceBridgeProcessLauncher implements AutoCloseable {
                             + isAlive()
                             + ") - respawning under supervision");
                     stopProcess();
-                    start();
                   }
-                  // A fresh JVM needs a readiness budget before the next short-period
+                  // A fresh child needs a readiness budget before the next short-period
                   // health check; otherwise supervision can kill every replacement
                   // before it has finished binding. Do not hold the launch lock here.
-                  awaitHealthy(15_000);
+                  // That is 15 seconds for the start and 15 to become healthy.
+                  startAndAwaitHealthy(30_000, () -> supervising);
                 } catch (Throwable t) {
                   LOG.warn("IceBridge supervision respawn failed (will retry)", t);
                 }

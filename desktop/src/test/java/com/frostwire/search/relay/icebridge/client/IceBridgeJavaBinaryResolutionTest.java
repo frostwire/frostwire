@@ -27,7 +27,7 @@ class IceBridgeJavaBinaryResolutionTest {
 
   @Test
   void resolveJavaBinaryUsesJavaHome() throws Exception {
-    String resolved = IceBridgeProcessLauncher.resolveJavaBinary();
+    String resolved = RelayProgram.resolveJavaBinary();
     File expected =
         new File(
             System.getProperty("java.home") + File.separator + "bin" + File.separator + "java");
@@ -48,9 +48,9 @@ class IceBridgeJavaBinaryResolutionTest {
       // (If the worker happens to be a real java binary the fallback still
       // returns java — either way it must never return a non-java binary.)
       try {
-        String resolved = IceBridgeProcessLauncher.resolveJavaBinary();
+        String resolved = RelayProgram.resolveJavaBinary();
         assertTrue(
-            IceBridgeProcessLauncher.isJavaBinary(new File(resolved)),
+            RelayProgram.isJavaBinary(new File(resolved)),
             "fallback must still be a java binary, got: " + resolved);
       } catch (java.io.IOException expected) {
         // fail-closed: acceptable when the current image is not java either
@@ -72,15 +72,15 @@ class IceBridgeJavaBinaryResolutionTest {
     javaBinary.toFile().setExecutable(true);
 
     assertFalse(
-        IceBridgeProcessLauncher.isJavaBinary(appLauncher.toFile()),
+        RelayProgram.isJavaBinary(appLauncher.toFile()),
         "macOS .app launcher image must not be used as the child JVM");
     assertFalse(
-        IceBridgeProcessLauncher.isJavaBinary(exeLauncher.toFile()),
+        RelayProgram.isJavaBinary(exeLauncher.toFile()),
         "Windows .exe launcher image must not be used as the child JVM");
-    assertTrue(IceBridgeProcessLauncher.isJavaBinary(javaBinary.toFile()));
+    assertTrue(RelayProgram.isJavaBinary(javaBinary.toFile()));
 
-    assertFalse(IceBridgeProcessLauncher.isJavaBinary(new File(dir.toFile(), "missing")));
-    assertFalse(IceBridgeProcessLauncher.isJavaBinary(dir.toFile()));
-    assertFalse(IceBridgeProcessLauncher.isJavaBinary(null));
+    assertFalse(RelayProgram.isJavaBinary(new File(dir.toFile(), "missing")));
+    assertFalse(RelayProgram.isJavaBinary(dir.toFile()));
+    assertFalse(RelayProgram.isJavaBinary(null));
   }
 }

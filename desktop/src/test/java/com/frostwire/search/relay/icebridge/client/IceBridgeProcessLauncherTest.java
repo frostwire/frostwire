@@ -259,7 +259,7 @@ class IceBridgeProcessLauncherTest {
 
     ProcessBuilder builder =
         new ProcessBuilder(
-                IceBridgeProcessLauncher.resolveJavaBinary(),
+                RelayProgram.resolveJavaBinary(),
                 "-jar",
                 jar.getAbsolutePath(),
                 "--rudp-port",

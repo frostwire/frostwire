@@ -64,6 +64,7 @@ import com.frostwire.search.relay.icebridge.client.IceBridgeProcessLauncher;
 import com.frostwire.search.relay.icebridge.client.IceBridgeSearchTransport;
 import com.frostwire.search.relay.icebridge.client.IncomingSearchRequestHandler;
 import com.frostwire.search.relay.icebridge.client.PeerRegistrySync;
+import com.frostwire.search.relay.icebridge.client.RelayPrograms;
 import com.frostwire.service.ErrorService;
 import com.frostwire.util.JdkWarmUp;
 import com.frostwire.util.MacNativeLibraries;
@@ -786,6 +787,9 @@ final class Initializer {
     log.info(
         "  ICEBRIDGE_ENABLED             = " + SearchEnginesSettings.ICEBRIDGE_ENABLED.getValue());
     log.info(
+        "  ICEBRIDGE_USE_RUST_RELAY      = "
+            + SearchEnginesSettings.ICEBRIDGE_USE_RUST_RELAY.getValue());
+    log.info(
         "  ICEBRIDGE_USE_REMOTE          = "
             + SearchEnginesSettings.ICEBRIDGE_USE_REMOTE.getValue());
     log.info(
@@ -815,8 +819,8 @@ final class Initializer {
    * API to the search engine, register an incoming-request handler so remote peers can search our
    * index, and wire everything into the DISTRIBUTED search engine.
    *
-   * <p>If the IceBridge jar is not found or the daemon fails to start, the DISTRIBUTED engine is
-   * left un-wired (not ready). Local search remains available; public services are rolled back.
+   * <p>If no relay program is found or none of them works, the DISTRIBUTED engine is left un-wired
+   * (not ready). Local search remains available; public services are rolled back.
    */
   private void startIceBridgeSearch(
       LocalIndex localIndex,
@@ -866,8 +870,8 @@ final class Initializer {
                 + ")");
         // Assume user ensures the remote is healthy.
       } else {
-        File jarPath = resolveIceBridgeJar();
-        if (jarPath == null) {
+        RelayPrograms programs = resolveRelayPrograms(relayLog);
+        if (programs.toRun().isEmpty()) {
           relayLog.warn(
               "IceBridge jar not found; distributed search disabled. "
                   + "Run ./gradlew icebridgeJar to build it.");
@@ -890,11 +894,13 @@ final class Initializer {
         IceBridgeProcessLauncher launcher =
             new IceBridgeProcessLauncher(
                 // relayPort=0: peers are verified over rUDP, the daemon opens no TCP port.
-                jarPath, identityFile, 0, effectiveRudpPort, 0, role, bindHost);
+                programs, identityFile, 0, effectiveRudpPort, 0, role, bindHost);
         relayResources.add(launcher);
         effectiveRudpPort =
             IceBridgeStartup.startLocal(
-                () -> launcher.startAndAwaitHealthy(15_000), launcher::rudpPort, relayLifecycle);
+                () -> launcher.startAndAwaitHealthy(15_000, relayLifecycle),
+                launcher::rudpPort,
+                relayLifecycle);
         if (effectiveRudpPort == 0) {
           relayLog.warn(
               "IceBridge daemon did not become healthy in time; distributed search disabled");
@@ -1105,6 +1111,24 @@ final class Initializer {
       // no route / offline: caller falls back to enumeration
     }
     return java.util.Optional.empty();
+  }
+
+  /**
+   * The relay programs of this FrostWire. A build from source names its Rust relay in the {@code
+   * frostwire.icebridge.relay} system property or the {@code FROSTWIRE_ICEBRIDGE_RELAY} environment
+   * variable.
+   */
+  private static RelayPrograms resolveRelayPrograms(com.frostwire.util.Logger relayLog) {
+    boolean useRust = SearchEnginesSettings.ICEBRIDGE_USE_RUST_RELAY.getValue();
+    File rust =
+        RelayPrograms.rustFile(
+            System.getProperty(
+                "frostwire.icebridge.relay", System.getenv("FROSTWIRE_ICEBRIDGE_RELAY")),
+            FrostWireUtils.getTellurideLauncherFile());
+    if (useRust && rust == null) {
+      relayLog.warn("No telluride program found, so no Rust relay beside it; using the jar");
+    }
+    return RelayPrograms.of(useRust, rust, resolveIceBridgeJar());
   }
 
   /**
