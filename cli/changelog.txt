@@ -1,3 +1,6 @@
+UNRELEASED
+ - update: frostwire-rlibtorrent 0.3.1, with newer libtorrent code: the list of a transfer's trackers is always complete, also while the engine is changing it.
+
 0.1.4 2026-12-30
  - feature: IceBridge, FrostWire's peer-to-peer search, is now on by default: fw start runs a node and fw search asks the peers too. Other peers see your IP address and UDP port and it forwards their searches. fw start tells you once, before anything is sent, and fw icebridge stop turns it off for good (also: fw settings set icebridge.enabled off). If you had stopped it before, it stays off. With VPN-Drop protection on it waits for the VPN, and it does not start by default if your transfers are I2P only.
  - feature: IceBridge lists the public torrents you seed, like FrostWire Desktop, so other people can find and browse them. Only names, sizes, file counts and hashes are sent; private, paused and I2P only transfers are never listed. fw start tells you once, before anything is listed. To turn it off: fw settings set icebridge.share_seeding off.
