@@ -350,6 +350,79 @@ fn seeding_time_counts_only_while_seeding_and_survives_a_restart() {
     engine.shutdown();
 }
 
+/// Seeding read and rewrote each transfer's record all the time: 100 of them kept a disk busy.
+#[test]
+fn seeding_leaves_the_record_file_alone_for_ten_minutes() {
+    let (engine, home, _dir, id) = engine_with_content();
+    engine.set_seeding(&id, &seed_time(700)).unwrap();
+    let file = home.transfers_dir().join(format!("{id}.json"));
+    let saved = || std::fs::read_to_string(&file).unwrap();
+    let mut clock = Instant::now();
+    engine.seed_tick(clock);
+    let before = saved();
+    pass(&engine, &mut clock, 540);
+    assert_eq!(saved(), before);
+    pass(&engine, &mut clock, 120);
+    assert_ne!(saved(), before);
+    // The limit is known without reading the file.
+    std::fs::write(&file, "unreadable").unwrap();
+    pass(&engine, &mut clock, 100);
+    let t = engine.get(&id).unwrap();
+    assert_eq!(t.stop_reason, Some(StopReason::Time), "{t:?}");
+    assert!(saved().contains("seeded_ms"), "{}", saved());
+    engine.shutdown();
+}
+
+/// Counters that could not be saved, for example on a full disk, are saved when the engine stops.
+#[cfg(unix)]
+#[test]
+fn counters_that_could_not_be_saved_are_saved_at_shutdown() {
+    use std::os::unix::fs::PermissionsExt;
+    let (engine, home, _dir, id) = engine_with_content();
+    let folder = home.transfers_dir();
+    let allow = |mode| {
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let seeded = || {
+        let bytes = std::fs::read(folder.join(format!("{id}.json"))).unwrap();
+        let record: Value = serde_json::from_slice(&bytes).unwrap();
+        record["seeded_ms"].as_u64().unwrap_or(0)
+    };
+    engine.set_seeding(&id, &seed_time(5000)).unwrap();
+    let mut clock = Instant::now();
+    engine.seed_tick(clock);
+    allow(0o500);
+    if std::fs::write(folder.join("probe"), "").is_ok() {
+        allow(0o700);
+        return; // root may write anywhere
+    }
+    pass(&engine, &mut clock, 610);
+    assert!(seeded() < 600_000);
+    engine.pause(&id).unwrap();
+    allow(0o700);
+    engine.shutdown();
+    assert!(seeded() >= 600_000, "{}", seeded());
+}
+
+#[test]
+fn a_transfer_added_again_starts_counting_from_zero() {
+    let (engine, _home, dir, id) = engine_with_content();
+    let mut clock = Instant::now();
+    pass(&engine, &mut clock, 50);
+    assert!(engine.get(&id).unwrap().sharing.seeding_seconds >= 50);
+    engine.remove(&id, false, false).unwrap();
+    let torrent = frostwire::protocol::AddSource::TorrentFile(dir.path().join("data.torrent"));
+    let selection = frostwire::files::Selection::default();
+    let own = SeedOptions::default();
+    engine
+        .add_seeding(&torrent, None, &[], false, &selection, &own, false)
+        .unwrap();
+    let t = engine.get(&id).unwrap();
+    assert!(t.sharing.seeding_seconds < 10, "{t:?}");
+    assert_eq!(t.sharing.time_limit_seconds, None);
+    engine.shutdown();
+}
+
 #[test]
 fn a_transfer_paused_past_a_lowered_limit_is_not_stopped_when_resumed_by_hand() {
     let (engine, _home, _dir, id) = engine_with_content();

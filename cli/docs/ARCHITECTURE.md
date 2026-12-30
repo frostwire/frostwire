@@ -106,10 +106,10 @@ is checked. Every operation is a short libtorrent call.
   transfer on `torrent_finished`, so `--no-seed` stops within the alert dispatch (milliseconds),
   and the watcher thread calls `seed_tick` every second for the ratio, the time and anything the
   alert missed. Stopping is a pause as by hand (auto-management off) plus `stop_reason` in the
-  record. The bytes uploaded and the time seeded are kept in the record (written every 15 s
-  while they grow, and on pause, stop and shutdown), because libtorrent's own counters live in
-  fast resume, which a crash loses; the larger of the two is used. A crash can lose up to 15 s
-  of them.
+  record. The bytes uploaded and the time seeded are kept in the record (written every 10
+  minutes while they grow, and on pause, stop and shutdown), because libtorrent's own counters live in
+  fast resume, which a crash loses; the larger of the two is used. A crash or a kill can lose up to 10
+  minutes of them. Records are read from the disk once and then kept in memory.
 
 ## Crash and freeze reports
 

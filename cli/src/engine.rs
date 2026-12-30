@@ -36,10 +36,11 @@ use rlibtorrent::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, RwLock};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 mod sharing;
@@ -377,43 +378,86 @@ fn is_mixed(mode: &crate::network::NetworkMode) -> bool {
     *mode == crate::network::NetworkMode::Mixed
 }
 
-/// Reads and writes `transfers/<id>.json`. Changes go through [`Records::update`], which holds
-/// a lock across read and write so the alert thread and requests never lose each other's edits.
+/// The records of the transfers, `transfers/<id>.json`. Nothing else reads or writes those files,
+/// so each is read once and then kept in memory: the seeding limits look at every record each
+/// second. Changes go through [`Records::update`], so the alert thread and requests never lose
+/// each other's edits.
 struct Records {
     dir: PathBuf,
-    lock: Mutex<()>,
+    /// What the files hold. Never locked while a file is read or written.
+    kept: Mutex<HashMap<String, Arc<Record>>>,
+    /// Held while a file is read, written or deleted.
+    file: Mutex<()>,
 }
 
 impl Records {
+    fn new(dir: PathBuf) -> Self {
+        Records {
+            dir,
+            kept: Mutex::default(),
+            file: Mutex::default(),
+        }
+    }
+
     fn path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.json"))
     }
 
-    fn read(&self, id: &str) -> Option<Record> {
-        let bytes = std::fs::read(self.path(id)).ok()?;
-        serde_json::from_slice(&bytes).ok()
+    fn kept(&self) -> MutexGuard<'_, HashMap<String, Arc<Record>>> {
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn write(&self, id: &str, record: &Record) -> Result<()> {
+    fn file(&self) -> MutexGuard<'_, ()> {
+        self.file.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn read(&self, id: &str) -> Option<Arc<Record>> {
+        let kept = self.kept().get(id).cloned();
+        kept.or_else(|| self.load(id, &self.file()))
+    }
+
+    fn load(&self, id: &str, _file: &MutexGuard<'_, ()>) -> Option<Arc<Record>> {
+        if let Some(record) = self.kept().get(id) {
+            return Some(Arc::clone(record));
+        }
+        let bytes = std::fs::read(self.path(id)).ok()?;
+        let record: Arc<Record> = Arc::new(serde_json::from_slice(&bytes).ok()?);
+        self.kept().insert(id.to_string(), Arc::clone(&record));
+        Some(record)
+    }
+
+    fn write(&self, id: &str, record: Record) -> Result<()> {
+        self.save(id, record, &self.file())
+    }
+
+    fn save(&self, id: &str, record: Record, _file: &MutexGuard<'_, ()>) -> Result<()> {
         std::fs::create_dir_all(&self.dir)
             .map_err(|e| FwError::io("creating the transfers folder", &e))?;
-        let bytes = serde_json::to_vec_pretty(record)
+        let bytes = serde_json::to_vec_pretty(&record)
             .map_err(|e| FwError::internal(format!("encoding a transfer record: {e}")))?;
-        write_atomic(&self.path(id), &bytes, true)
+        write_atomic(&self.path(id), &bytes, true)?;
+        self.kept().insert(id.to_string(), Arc::new(record));
+        Ok(())
     }
 
-    /// Applies `change` to the record of `id`, when there is one, and saves it.
-    fn update(&self, id: &str, change: impl FnOnce(&mut Record)) {
-        let _guard = self
-            .lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(mut record) = self.read(id) {
-            change(&mut record);
-            if let Err(e) = self.write(id, &record) {
-                crate::daemon_log!("saving the record of {id}: {e}");
-            }
-        }
+    /// Applies `change` to the record of `id`, when there is one, and saves it. Returns whether
+    /// it was saved.
+    fn update(&self, id: &str, change: impl FnOnce(&mut Record)) -> bool {
+        let file = self.file();
+        let Some(record) = self.load(id, &file) else {
+            return false;
+        };
+        let mut record = Record::clone(&record);
+        change(&mut record);
+        self.save(id, record, &file)
+            .inspect_err(|e| crate::daemon_log!("saving the record of {id}: {e}"))
+            .is_ok()
+    }
+
+    fn remove(&self, id: &str) {
+        let _file = self.file();
+        let _ = std::fs::remove_file(self.path(id));
+        self.kept().remove(id);
     }
 }
 
@@ -1347,10 +1391,7 @@ impl Engine {
             changed: Condvar::new(),
         });
         manager.add_listener(snapshots.clone());
-        let records = Arc::new(Records {
-            dir: home.transfers_dir(),
-            lock: Mutex::new(()),
-        });
+        let records = Arc::new(Records::new(home.transfers_dir()));
         manager.add_listener(Arc::new(MetadataWatch {
             records: Arc::clone(&records),
             snapshots: Arc::clone(&snapshots),
@@ -1425,20 +1466,12 @@ impl Engine {
             .clone()
     }
 
-    fn record_path(&self, id: &str) -> PathBuf {
-        self.records.path(id)
-    }
-
     fn torrent_path(&self, id: &str) -> PathBuf {
         self.home.transfers_dir().join(format!("{id}.torrent"))
     }
 
-    fn read_record(&self, id: &str) -> Option<Record> {
+    fn read_record(&self, id: &str) -> Option<Arc<Record>> {
         self.records.read(id)
-    }
-
-    fn write_record(&self, id: &str, record: &Record) -> Result<()> {
-        self.records.write(id, record)
     }
 
     /// Adds a saved transfer back with its record's folder, pause, order, file choices and
@@ -1668,9 +1701,9 @@ impl Engine {
                 .map_err(|e| FwError::io("creating the transfers folder", &e))?;
             write_atomic(&self.torrent_path(&id), bytes, true)?;
         }
-        self.write_record(
+        self.records.write(
             &id,
-            &Record {
+            Record {
                 magnet,
                 save_dir: dir,
                 paused,
@@ -1695,7 +1728,7 @@ impl Engine {
             Ok(h) => h,
             Err(e) => {
                 // Nothing to restore at the next start for a transfer that was never added.
-                let _ = std::fs::remove_file(self.record_path(&id));
+                self.records.remove(&id);
                 let _ = std::fs::remove_file(self.torrent_path(&id));
                 return Err(e);
             }
@@ -1840,7 +1873,7 @@ impl Engine {
     /// Saves the `.torrent` of a magnet transfer once its metadata arrived.
     fn remember_metadata(&self, handle: &TorrentHandle, id: &str) {
         let path = self.torrent_path(id);
-        if path.exists() || !self.record_path(id).exists() {
+        if path.exists() || self.read_record(id).is_none() {
             return;
         }
         if let Some(bytes) = self.snapshots.torrent_file(handle) {
@@ -2006,7 +2039,7 @@ impl Engine {
         let record = self.read_record(&t.id);
         let pending_only = record
             .filter(|r| r.file_priorities.is_none())
-            .map_or_else(Vec::new, |r| r.only);
+            .map_or_else(Vec::new, |r| r.only.clone());
         let sequential = h.flags()?.contains(TorrentFlags::SEQUENTIAL_DOWNLOAD);
         let Some(info) = h.torrent_info()? else {
             return Ok(FilesReport {
@@ -2196,11 +2229,12 @@ impl Engine {
         // a fetched .torrent is gone from incoming/ after the add: the saved copy stands for it
         let torrent = self.read_record(&t.id).map(|r| {
             r.source
+                .clone()
                 .filter(|p| !p.starts_with(self.home.incoming_dir()))
                 .unwrap_or_else(|| exported_torrent(&t.id))
         });
         self.with(|m| self.snapshots.remove(m, &h, &t.id, flags))?;
-        let _ = std::fs::remove_file(self.record_path(&t.id));
+        self.records.remove(&t.id);
         self.seeds.forget(&t.id);
         self.file_errors.forget(&t.id);
         let _ = std::fs::remove_file(self.torrent_path(&t.id));

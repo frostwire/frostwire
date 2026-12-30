@@ -19,8 +19,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-/// How often the counters of a transfer are written to its record while they grow.
-const SAVE_EVERY: Duration = Duration::from_secs(15);
+/// How often the counters of a transfer are written to its record while they grow. Each time syncs
+/// the disk, and a crash or a kill loses at most this much of them.
+const SAVE_EVERY: Duration = Duration::from_mins(10);
 
 struct Metered {
     meter: Meter,
@@ -143,11 +144,12 @@ impl Seeds {
         let current = (m.meter.uploaded(), millis(m.meter.seeded()));
         let due = now.saturating_duration_since(m.saved_at) >= SAVE_EVERY;
         if current != m.saved && (save || due) {
-            m.saved = current;
             m.saved_at = now;
-            self.records.update(id, |r| {
+            if self.records.update(id, |r| {
                 (r.uploaded, r.seeded_ms) = current;
-            });
+            }) {
+                m.saved = current;
+            }
         }
         Some((current.0, m.meter.seeded()))
     }
