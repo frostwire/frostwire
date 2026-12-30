@@ -129,8 +129,7 @@ class MultiRelayMeshSearchTest {
     performer.setListener(listener);
     performer.perform();
 
-    assertEquals(1, listener.results.size(), "one result batch");
-    List<SearchResult> results = listener.results.get(0);
+    List<SearchResult> results = listener.results;
     assertEquals(1, results.size(), "exactly one remote hit from seeder");
     assertEquals("mesh-only-torrent", results.get(0).getDisplayName());
     assertEquals(
@@ -359,11 +358,11 @@ class MultiRelayMeshSearchTest {
   }
 
   private static final class RecordingListener implements SearchListener {
-    final List<List<SearchResult>> results = new CopyOnWriteArrayList<>();
+    final List<SearchResult> results = new CopyOnWriteArrayList<>();
 
     @Override
     public void onResults(long token, List<? extends SearchResult> list) {
-      results.add(new ArrayList<>(list));
+      results.addAll(list);
     }
 
     @Override

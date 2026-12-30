@@ -114,8 +114,7 @@ class MultiInstanceDistributedSearchTest {
 
     // --- 6. Verify results ---
 
-    assertEquals(1, listener.results.size(), "performer should deliver one result batch");
-    List<SearchResult> results = listener.results.get(0);
+    List<SearchResult> results = listener.results;
     assertEquals(2, results.size(), "should have local + remote results");
 
     List<String> names = results.stream().map(SearchResult::getDisplayName).sorted().toList();
@@ -145,9 +144,8 @@ class MultiInstanceDistributedSearchTest {
     performer.setListener(listener);
     performer.perform();
 
-    assertEquals(1, listener.results.size());
-    assertEquals(1, listener.results.get(0).size(), "only local results");
-    assertEquals("ubuntu server", listener.results.get(0).get(0).getDisplayName());
+    assertEquals(1, listener.results.size(), "only local results");
+    assertEquals("ubuntu server", listener.results.get(0).getDisplayName());
   }
 
   /**
@@ -227,8 +225,7 @@ class MultiInstanceDistributedSearchTest {
     performer.perform();
 
     // Verify we got results.
-    assertEquals(1, listener.results.size(), "performer should deliver one result batch");
-    List<SearchResult> results = listener.results.get(0);
+    List<SearchResult> results = listener.results;
     assertEquals(2, results.size(), "should have local (A) + remote (B) file-level matches");
 
     // Both results should have the matched file as the filename
@@ -307,8 +304,7 @@ class MultiInstanceDistributedSearchTest {
     performer.setListener(listener);
     performer.perform();
 
-    assertEquals(1, listener.results.size());
-    List<SearchResult> results = listener.results.get(0);
+    List<SearchResult> results = listener.results;
     assertEquals(2, results.size());
 
     CompositeFileSearchResult localResult =
@@ -466,11 +462,11 @@ class MultiInstanceDistributedSearchTest {
   }
 
   private static final class RecordingListener implements SearchListener {
-    final List<List<SearchResult>> results = new CopyOnWriteArrayList<>();
+    final List<SearchResult> results = new CopyOnWriteArrayList<>();
 
     @Override
     public void onResults(long token, List<? extends SearchResult> rs) {
-      results.add(new ArrayList<>(rs));
+      results.addAll(rs);
     }
 
     @Override

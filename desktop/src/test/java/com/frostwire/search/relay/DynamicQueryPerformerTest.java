@@ -61,8 +61,7 @@ class DynamicQueryPerformerTest {
     for (RemoteSearchRequest sent : transport.sentRequests) {
       assertEquals(1, sent.ttl(), "probe phase uses TTL=1");
     }
-    assertEquals(1, listener.results.size());
-    assertEquals(4, listener.results.get(0).size());
+    assertEquals(4, listener.all().size());
   }
 
   @Test
@@ -95,8 +94,7 @@ class DynamicQueryPerformerTest {
     for (int i = 4; i < 10; i++) {
       assertEquals(2, transport.sentRequests.get(i).ttl(), "expansion uses TTL=2");
     }
-    assertEquals(1, listener.results.size());
-    assertEquals(10, listener.results.get(0).size());
+    assertEquals(10, listener.all().size());
   }
 
   @Test
@@ -131,8 +129,7 @@ class DynamicQueryPerformerTest {
     assertTrue(
         transport.sentTtls().contains(IceBridgeTopology.get().searchTtl()),
         "final phase uses the full topology TTL");
-    assertEquals(1, listener.results.size());
-    assertTrue(listener.results.get(0).isEmpty());
+    assertTrue(listener.all().isEmpty());
   }
 
   @Test
@@ -160,8 +157,7 @@ class DynamicQueryPerformerTest {
     p.perform();
 
     assertEquals(12, transport.sentRequests.size(), "all phases ran to exhaustion");
-    assertEquals(1, listener.results.size(), "exactly one onResults even when exhausted");
-    assertEquals(2, listener.results.get(0).size(), "partial hits are still returned");
+    assertEquals(2, listener.all().size(), "partial hits are still returned");
   }
 
   // --- helpers ---
@@ -193,6 +189,13 @@ class DynamicQueryPerformerTest {
 
   private static final class RecordingListener implements SearchListener {
     final List<List<SearchResult>> results = new CopyOnWriteArrayList<>();
+
+    /** Everything delivered so far, in the order it came. */
+    List<SearchResult> all() {
+      List<SearchResult> all = new ArrayList<>();
+      results.forEach(all::addAll);
+      return all;
+    }
 
     @Override
     public void onResults(long token, List<? extends SearchResult> rs) {
@@ -380,8 +383,7 @@ class DynamicQueryPerformerTest {
 
     assertEquals(10, transport.sentRequests.size(), "legacy path contacts all peers at once");
     assertNull(p.dynamicQueryConfig());
-    assertEquals(1, listener.results.size());
-    assertEquals(10, listener.results.get(0).size());
+    assertEquals(10, listener.all().size());
   }
 
   @Test

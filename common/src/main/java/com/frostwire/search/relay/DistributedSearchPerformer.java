@@ -24,15 +24,18 @@ import com.frostwire.util.UrlUtils;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.security.Signature;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -50,8 +53,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * expected responder's Ed25519 public key.
  *
  * <p>Fail-closed: unreachable peers, invalid signatures, stale responses, wrong nonces, and
- * rate-limited peers simply contribute no results. The listener always receives a single {@code
- * onResults} callback with the merged local + peer result set, even if every peer fails.
+ * rate-limited peers simply contribute no results. The listener gets an {@code onResults} callback
+ * for the local results and one for each answer that adds a torrent, as they come; none when
+ * nothing was found.
  *
  * <p>Source label for all results: {@link #SOURCE_NAME}.
  */
@@ -114,7 +118,7 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
 
   private volatile boolean stopped;
   private volatile SearchListener listener;
-  private volatile CountDownLatch activeWait;
+  private volatile Answers activeAnswers;
   private volatile long deadlineNanos;
   private final AtomicInteger peersContacted = new AtomicInteger();
   private final List<DistributedSearchTransport.SendOperation> activeSends =
@@ -316,27 +320,18 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
     }
     try {
       deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(peerTimeoutSec);
-      List<FileSearchResult> merged = new ArrayList<>(queryLocal());
-      if (stopped) {
-        return;
-      }
+      Delivery delivery = new Delivery(l);
+      delivery.deliver(queryLocal());
 
       List<PeerDirectory.PeerInfo> peers = selectPeers();
       IceBridgeEvents.search("", "query \"" + keywords + "\" peers=" + peers.size());
       if (!peers.isEmpty()) {
         if (dynamicQuery != null) {
-          merged.addAll(queryPeersPhased(peers, merged));
+          queryPeersPhased(peers, delivery);
         } else {
-          merged.addAll(queryPeers(peers));
+          queryPeers(peers, delivery);
         }
       }
-      if (stopped) {
-        return;
-      }
-      List<FileSearchResult> deduped = dedupeByInfoHash(merged);
-      List<SearchResult> widened = new ArrayList<>(deduped.size());
-      widened.addAll(deduped);
-      l.onResults(token, widened);
     } catch (Throwable t) {
       LOG.warn("DistributedSearchPerformer failed for token " + token, t);
       if (listener != null && !stopped) {
@@ -356,11 +351,9 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
     for (DistributedSearchTransport.SendOperation send : activeSends) {
       send.cancel();
     }
-    CountDownLatch wait = activeWait;
-    if (wait != null) {
-      while (wait.getCount() != 0) {
-        wait.countDown();
-      }
+    Answers answers = activeAnswers;
+    if (answers != null) {
+      answers.close();
     }
     try {
       if (listener != null) {
@@ -474,17 +467,14 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
    * equals the legacy single-shot search.
    *
    * @param ranked pre-ranked peers, already capped to {@code maxPeers}
-   * @param local local results collected before any peer query
+   * @param delivery what the search found so far, starting with the local results
    */
-  private List<FileSearchResult> queryPeersPhased(
-      List<PeerDirectory.PeerInfo> ranked, List<FileSearchResult> local) {
-    List<FileSearchResult> peerResults = new ArrayList<>();
-    List<FileSearchResult> merged = new ArrayList<>(local);
+  private void queryPeersPhased(List<PeerDirectory.PeerInfo> ranked, Delivery delivery) {
     int searchTtl = IceBridgeTopology.get().searchTtl();
     int phases = Math.min(dynamicQuery.maxPhases(), DynamicQueryConfig.MAX_PHASES);
     int offset = 0;
     for (int phase = 0; phase < phases && !stopped && System.nanoTime() < deadlineNanos; phase++) {
-      if (dedupeByInfoHash(merged).size() >= dynamicQuery.desiredResults()) {
+      if (delivery.count() >= dynamicQuery.desiredResults()) {
         break;
       }
       int cap = dynamicQuery.cumulativePeerCap(phase, maxPeers);
@@ -506,43 +496,39 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
               + slice.size()
               + " ttl="
               + ttl);
-      List<FileSearchResult> sliceResults = queryPeers(slice, ttl, timeoutSec);
-      peerResults.addAll(sliceResults);
-      merged.addAll(sliceResults);
+      queryPeers(slice, ttl, timeoutSec, delivery);
     }
-    return peerResults;
   }
 
   /**
-   * Send signed requests to all peers in parallel, then wait for responses to arrive on the
-   * transport within the timeout window.
+   * Send signed requests to all peers in parallel, then deliver the answer of each holder as soon
+   * as all of it arrived on the transport, within the timeout window.
    *
    * <p>A temporary {@link DistributedSearchTransport.PayloadListener} is registered for the
    * duration of the search. It decodes each inbound payload as a {@link RemoteSearchResponse},
    * matches the nonce to a pending request, verifies the signature against the expected peer's
    * public key, and collects verified rows.
    */
-  private List<FileSearchResult> queryPeers(List<PeerDirectory.PeerInfo> peers) {
+  private void queryPeers(List<PeerDirectory.PeerInfo> peers, Delivery delivery) {
     int searchTtl =
         IceBridgeTopology.get().clampRemainingTtl(0, IceBridgeTopology.get().searchTtl());
-    return queryPeers(peers, searchTtl, peerTimeoutSec);
+    queryPeers(peers, searchTtl, peerTimeoutSec, delivery);
   }
 
   /**
-   * Phased/single-shot worker: same fan-out as {@link #queryPeers(List)} but with an explicit hop
-   * TTL and wait budget per dynamic query phase.
+   * Phased/single-shot worker: same fan-out as {@link #queryPeers(List, Delivery)} but with an
+   * explicit hop TTL and wait budget per dynamic query phase.
    */
-  private List<FileSearchResult> queryPeers(
-      List<PeerDirectory.PeerInfo> peers, int ttl, int timeoutSec) {
+  private void queryPeers(
+      List<PeerDirectory.PeerInfo> peers, int ttl, int timeoutSec, Delivery delivery) {
     long phaseDeadline =
         Math.min(deadlineNanos, System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSec));
     Map<String, PendingRequest> pending = new ConcurrentHashMap<>();
-    List<FileSearchResult> results = new ArrayList<>();
-    CountDownLatch latch = new CountDownLatch(peers.size());
-    activeWait = latch;
     Object lock = new Object();
-    int[] totals = new int[3]; // holder count, retained bytes, completed rows
+    int[] totals = new int[3]; // holder count, retained bytes, answered rows
     int rowBudget = Math.min(1000, maxPeers * peerLimit);
+    Answers answers = new Answers(peers.size(), rowBudget);
+    activeAnswers = answers;
     List<Future<?>> sends = new ArrayList<>();
     boolean[] accepting = {true};
 
@@ -648,6 +634,7 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
               totals[1] += collector.byteCount() - oldBytes;
               if (!wasComplete && collector.isComplete()) {
                 totals[2] += collector.rowCount();
+                answers.add(collector);
               } else if (wasComplete && !collector.isComplete()) {
                 totals[2] -= oldRows;
               }
@@ -656,12 +643,10 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
               if (ttl <= 1
                   && Arrays.equals(holderPub, req.peer.peerPub())
                   && collector.isComplete()) {
-                req.complete(latch);
+                req.complete(answers);
               }
               if (totals[2] >= rowBudget) {
-                while (latch.getCount() != 0) {
-                  latch.countDown();
-                }
+                answers.close();
               }
             }
           }
@@ -671,7 +656,7 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
     try {
       for (PeerDirectory.PeerInfo peer : peers) {
         if (stopped || System.nanoTime() >= phaseDeadline) {
-          latch.countDown();
+          answers.requestEnded();
           continue;
         }
         try {
@@ -689,7 +674,7 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
           activeSends.add(operation);
           if (stopped) {
             operation.cancel();
-            pendingRequest.complete(latch);
+            pendingRequest.complete(answers);
             continue;
           }
           peersContacted.incrementAndGet();
@@ -700,12 +685,12 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
                       ensureRoute(peer);
                       if (!operation.execute()) {
                         pending.remove(nonce);
-                        pendingRequest.complete(latch);
+                        pendingRequest.complete(answers);
                         peerDirectory.markFailure(peer.peerPub());
                       }
                     } catch (Exception e) {
                       pending.remove(nonce);
-                      pendingRequest.complete(latch);
+                      pendingRequest.complete(answers);
                       peerDirectory.markFailure(peer.peerPub());
                     } finally {
                       operation.cancel();
@@ -721,16 +706,15 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
                   + " token="
                   + token,
               t);
-          latch.countDown();
+          answers.requestEnded();
         }
       }
-      latch.await(Math.max(0, phaseDeadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
+      deliver(answers, phaseDeadline, delivery);
     } finally {
       synchronized (lock) {
         accepting[0] = false;
       }
+      answers.close();
       transport.removeListener(responseListener);
       for (DistributedSearchTransport.SendOperation send : activeSends) {
         send.cancel();
@@ -740,23 +724,26 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
         send.cancel(true);
       }
       SENDERS.purge();
-      activeWait = null;
-      synchronized (lock) {
-        for (PendingRequest request : pending.values()) {
-          for (RemoteSearchResponse.Collector collector : request.holders.values()) {
-            for (RemoteSearchResponse response : collector.responses()) {
-              for (FileSearchResult result : toResults(response)) {
-                if (results.size() < rowBudget) {
-                  results.add(result);
-                }
-              }
-            }
-          }
-        }
-        pending.clear();
-      }
+      activeAnswers = null;
+      pending.clear();
     }
-    return results;
+    // An answer can be accepted in the last moment, after the loop above looked for the last time.
+    deliver(answers, phaseDeadline, delivery);
+  }
+
+  private void deliver(Answers answers, long deadline, Delivery delivery) {
+    try {
+      RemoteSearchResponse.Collector answer;
+      while ((answer = answers.next(deadline)) != null) {
+        List<FileSearchResult> rows = new ArrayList<>();
+        answer.responses().forEach(response -> rows.addAll(toResults(response)));
+        int fitting = Math.min(answers.room, rows.size());
+        answers.room -= fitting;
+        delivery.deliver(rows.subList(0, fitting));
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private RemoteSearchRequest buildSignedRequest(String keywords, int limit)
@@ -890,26 +877,76 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
         .build();
   }
 
-  /**
-   * Deduplicate by infohash, preserving order. The first occurrence (local results are queried
-   * first) wins.
-   */
-  private static List<FileSearchResult> dedupeByInfoHash(List<FileSearchResult> results) {
-    Map<String, FileSearchResult> seen = new LinkedHashMap<>();
-    for (FileSearchResult r : results) {
-      if (!(r instanceof CompositeFileSearchResult)) {
-        continue;
+  /** Tells the listener about each torrent once, as soon as it is found. The first one wins. */
+  private final class Delivery {
+    private final SearchListener listener;
+    private final Set<String> delivered = new HashSet<>();
+
+    Delivery(SearchListener listener) {
+      this.listener = listener;
+    }
+
+    void deliver(List<FileSearchResult> found) {
+      List<SearchResult> news = new ArrayList<>();
+      for (FileSearchResult result : found) {
+        if (result instanceof CompositeFileSearchResult
+            && ((CompositeFileSearchResult) result)
+                .getTorrentHash()
+                .filter(delivered::add)
+                .isPresent()) {
+          news.add(result);
+        }
       }
-      CompositeFileSearchResult c = (CompositeFileSearchResult) r;
-      if (c.getTorrentHash().isEmpty()) {
-        continue;
-      }
-      String hash = c.getTorrentHash().get();
-      if (!seen.containsKey(hash)) {
-        seen.put(hash, r);
+      if (!news.isEmpty() && !stopped) {
+        listener.onResults(token, news);
       }
     }
-    return new ArrayList<>(seen.values());
+
+    /** How many different torrents were found so far. */
+    int count() {
+      return delivered.size();
+    }
+  }
+
+  /** Carries complete answers from the transport's threads to the thread of the search. */
+  private static final class Answers {
+    private final Queue<RemoteSearchResponse.Collector> ready = new ArrayDeque<>();
+    private int openRequests;
+
+    /** How many more rows the search takes; only its own thread uses this. */
+    private int room;
+
+    Answers(int requests, int rowBudget) {
+      this.openRequests = requests;
+      this.room = rowBudget;
+    }
+
+    synchronized void add(RemoteSearchResponse.Collector answer) {
+      ready.add(answer);
+      notifyAll();
+    }
+
+    synchronized void requestEnded() {
+      openRequests--;
+      notifyAll();
+    }
+
+    /** Nothing more is awaited; what arrived already can still be taken. */
+    synchronized void close() {
+      openRequests = 0;
+      notifyAll();
+    }
+
+    /** Waits for the next answer; null when every request ended or the deadline passed. */
+    synchronized RemoteSearchResponse.Collector next(long deadlineNanos)
+        throws InterruptedException {
+      long left = deadlineNanos - System.nanoTime();
+      while (ready.isEmpty() && openRequests > 0 && left > 0) {
+        TimeUnit.NANOSECONDS.timedWait(this, left);
+        left = deadlineNanos - System.nanoTime();
+      }
+      return ready.poll();
+    }
   }
 
   /** Associates a sent request with the peer it was sent to. */
@@ -924,9 +961,9 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
       this.request = request;
     }
 
-    void complete(CountDownLatch latch) {
+    void complete(Answers answers) {
       if (complete.compareAndSet(false, true)) {
-        latch.countDown();
+        answers.requestEnded();
       }
     }
   }

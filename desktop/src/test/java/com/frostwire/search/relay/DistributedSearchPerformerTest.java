@@ -150,8 +150,7 @@ class DistributedSearchPerformerTest {
 
     p.perform();
 
-    assertEquals(1, listener.results.size());
-    List<SearchResult> out = listener.results.get(0);
+    List<SearchResult> out = listener.all();
     assertEquals(1, out.size());
     assertEquals("ubuntu desktop", out.get(0).getDisplayName());
     assertEquals(
@@ -179,8 +178,7 @@ class DistributedSearchPerformerTest {
 
     p.perform();
 
-    assertEquals(1, listener.results.size());
-    List<SearchResult> out = listener.results.get(0);
+    List<SearchResult> out = listener.all();
     assertEquals(2, out.size(), "local + peer results merged");
     assertEquals("local ubuntu", out.get(0).getDisplayName());
     assertEquals("peer ubuntu", out.get(1).getDisplayName());
@@ -217,7 +215,7 @@ class DistributedSearchPerformerTest {
     p.setListener(listener);
     p.perform();
     String infoHash =
-        ((CompositeFileSearchResult) listener.results.get(0).get(0)).getTorrentHash().orElseThrow();
+        ((CompositeFileSearchResult) listener.all().get(0)).getTorrentHash().orElseThrow();
 
     // This node endorses the peer for that torrent: it counts, since the peer announced it.
     karma.received().setSelf(requesterKeys.ed25519PubRaw(), ih -> false);
@@ -271,9 +269,8 @@ class DistributedSearchPerformerTest {
     performer.perform();
 
     assertEquals(2, performer.getPeersContacted());
-    assertEquals(
-        1, listener.results.get(0).size(), "the relay must be queried within the fanout cap");
-    assertEquals("shielded bitcoin", listener.results.get(0).get(0).getDisplayName());
+    assertEquals(1, listener.all().size(), "the relay must be queried within the fanout cap");
+    assertEquals("shielded bitcoin", listener.all().get(0).getDisplayName());
   }
 
   @Test
@@ -306,7 +303,7 @@ class DistributedSearchPerformerTest {
 
     String hex = Hex.encode(relay.ed25519PubRaw());
     assertEquals(List.of("route:" + hex + "@203.0.113.7:6889", "send:" + hex), transport.events);
-    assertEquals(1, listener.results.get(0).size());
+    assertEquals(1, listener.all().size());
   }
 
   @Test
@@ -334,8 +331,8 @@ class DistributedSearchPerformerTest {
 
     performer.perform();
 
-    assertEquals(1, listener.results.get(0).size());
-    assertEquals("peer ubuntu", listener.results.get(0).get(0).getDisplayName());
+    assertEquals(1, listener.all().size());
+    assertEquals("peer ubuntu", listener.all().get(0).getDisplayName());
   }
 
   @Test
@@ -360,7 +357,7 @@ class DistributedSearchPerformerTest {
 
     p.perform();
 
-    List<SearchResult> out = listener.results.get(0);
+    List<SearchResult> out = listener.all();
     assertEquals(1, out.size(), "duplicate infohash collapsed; local result wins");
     assertEquals("local ubuntu", out.get(0).getDisplayName());
   }
@@ -383,8 +380,7 @@ class DistributedSearchPerformerTest {
 
     p.perform();
 
-    assertEquals(1, listener.results.size());
-    assertTrue(listener.results.get(0).isEmpty(), "unverified peer contributes nothing");
+    assertTrue(listener.all().isEmpty(), "unverified peer contributes nothing");
   }
 
   @Test
@@ -402,8 +398,7 @@ class DistributedSearchPerformerTest {
 
     p.perform();
 
-    assertEquals(1, listener.results.size());
-    assertTrue(listener.results.get(0).isEmpty(), "peer failure returns empty, not error");
+    assertTrue(listener.all().isEmpty(), "peer failure returns empty, not error");
   }
 
   @Test
@@ -452,8 +447,7 @@ class DistributedSearchPerformerTest {
 
     p.perform();
 
-    assertEquals(1, listener.results.size());
-    List<SearchResult> out = listener.results.get(0);
+    List<SearchResult> out = listener.all();
     assertEquals(1, out.size());
     assertEquals("ubuntu server", out.get(0).getDisplayName());
     assertEquals(
@@ -493,8 +487,7 @@ class DistributedSearchPerformerTest {
 
     p.perform();
 
-    assertEquals(1, listener.results.size());
-    List<SearchResult> out = listener.results.get(0);
+    List<SearchResult> out = listener.all();
     assertEquals(1, out.size());
     CompositeFileSearchResult cfsr = (CompositeFileSearchResult) out.get(0);
     assertEquals("Peer Project", cfsr.getDisplayName());
@@ -524,7 +517,7 @@ class DistributedSearchPerformerTest {
 
     p.perform();
 
-    List<SearchResult> out = listener.results.get(0);
+    List<SearchResult> out = listener.all();
     assertEquals(1, out.size());
     CompositeFileSearchResult cfsr = (CompositeFileSearchResult) out.get(0);
     assertEquals(
@@ -624,7 +617,57 @@ class DistributedSearchPerformerTest {
             1);
     performer.setListener(listener);
     performer.perform();
-    assertEquals(3, listener.results.get(0).size());
+    assertEquals(3, listener.all().size());
+    assertTrue(transport.listeners.isEmpty());
+  }
+
+  @Test
+  void eachAnswerIsDeliveredAtOnceWhileTheSearchWaitsForMore() throws Exception {
+    IdentityKeys hub = PowTestIdentities.next();
+    IdentityKeys holder = PowTestIdentities.next();
+    InMemoryLocalIndex index = new InMemoryLocalIndex();
+    index.upsert(torrent("local answer", 100L, 1));
+    FakeTransport transport = new FakeTransport();
+    transport.stream =
+        request ->
+            List.of(
+                signedChunk(request, hub, 0, true, "direct answer"),
+                signedChunk(request, holder, 0, true, "forwarded answer"));
+    java.util.concurrent.CountDownLatch delivered = new java.util.concurrent.CountDownLatch(3);
+    RecordingListener listener =
+        new RecordingListener() {
+          @Override
+          public void onResults(long token, List<? extends SearchResult> rs) {
+            super.onResults(token, rs);
+            rs.forEach(r -> delivered.countDown());
+          }
+        };
+    DistributedSearchPerformer performer =
+        new DistributedSearchPerformer(
+            24,
+            "answer",
+            index,
+            directoryWithVerifiedPeer(hub, "127.0.0.1", 6888),
+            PowTestIdentities.next(),
+            transport,
+            1,
+            10,
+            10,
+            30);
+    performer.setListener(listener);
+    Thread search = new Thread(performer::perform);
+    search.start();
+    try {
+      assertTrue(
+          delivered.await(5, java.util.concurrent.TimeUnit.SECONDS),
+          "results wait for the end of the search: " + listener.all());
+      assertTrue(search.isAlive(), "other holders may still answer");
+      assertEquals("local answer", listener.all().get(0).getDisplayName());
+    } finally {
+      performer.stop();
+      search.join(5_000);
+    }
+    assertFalse(search.isAlive());
     assertTrue(transport.listeners.isEmpty());
   }
 
@@ -649,7 +692,7 @@ class DistributedSearchPerformerTest {
     RecordingListener listener = new RecordingListener();
     performer.setListener(listener);
     assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), performer::perform);
-    assertEquals(1, listener.results.get(0).size());
+    assertEquals(1, listener.all().size());
     assertEquals(1, transport.sentRequests.get(0).ttl());
   }
 
@@ -678,7 +721,48 @@ class DistributedSearchPerformerTest {
     RecordingListener listener = new RecordingListener();
     performer.setListener(listener);
     performer.perform();
-    assertTrue(listener.results.get(0).isEmpty());
+    assertTrue(listener.all().isEmpty());
+  }
+
+  @Test
+  void anAnswerContradictedBeforeItsTurnIsNotDelivered() throws Exception {
+    IdentityKeys hub = PowTestIdentities.next();
+    IdentityKeys liar = PowTestIdentities.next();
+    FakeTransport transport = new FakeTransport();
+    transport.stream =
+        request ->
+            List.of(
+                signedChunk(request, hub, 0, true, "honest row"),
+                signedChunk(request, liar, 0, true, "one row"),
+                signedChunk(request, liar, 0, true, "another row"));
+    RecordingListener listener =
+        new RecordingListener() {
+          @Override
+          public void onResults(long token, List<? extends SearchResult> rs) {
+            super.onResults(token, rs);
+            try { // the other answers arrive while the first one is shown
+              transport.streamSent.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+          }
+        };
+    DistributedSearchPerformer performer =
+        new DistributedSearchPerformer(
+            25,
+            "row",
+            new InMemoryLocalIndex(),
+            directoryWithVerifiedPeer(hub, "127.0.0.1", 6888),
+            PowTestIdentities.next(),
+            transport,
+            1,
+            10,
+            10,
+            1);
+    performer.setListener(listener);
+    performer.perform();
+    assertEquals(
+        List.of("honest row"), listener.all().stream().map(SearchResult::getDisplayName).toList());
   }
 
   @Test
@@ -809,11 +893,18 @@ class DistributedSearchPerformerTest {
         .build();
   }
 
-  private static final class RecordingListener implements SearchListener {
+  private static class RecordingListener implements SearchListener {
     final List<List<SearchResult>> results = new CopyOnWriteArrayList<>();
     final List<Long> stoppedTokens = new CopyOnWriteArrayList<>();
     final List<SearchError> errors = new CopyOnWriteArrayList<>();
     final List<Long> errorTokens = new CopyOnWriteArrayList<>();
+
+    /** Everything delivered so far, in the order it came. */
+    List<SearchResult> all() {
+      List<SearchResult> all = new ArrayList<>();
+      results.forEach(all::addAll);
+      return all;
+    }
 
     @Override
     public void onResults(long token, List<? extends SearchResult> rs) {
@@ -924,6 +1015,8 @@ class DistributedSearchPerformerTest {
     final List<String> events = new CopyOnWriteArrayList<>();
     private boolean deliverResponsesSynchronously;
     private StreamResponses stream;
+    final java.util.concurrent.CountDownLatch streamSent =
+        new java.util.concurrent.CountDownLatch(1);
 
     void deliverResponsesSynchronously() {
       deliverResponsesSynchronously = true;
@@ -982,6 +1075,7 @@ class DistributedSearchPerformerTest {
                   System.currentTimeMillis());
             }
           }
+          streamSent.countDown();
           return true;
         } catch (Exception e) {
           throw new RuntimeException(e);
