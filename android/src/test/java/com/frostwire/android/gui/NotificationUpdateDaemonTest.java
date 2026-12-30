@@ -20,6 +20,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.app.Notification;
@@ -27,6 +28,7 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.os.Parcel;
+import android.os.PowerManager;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.RemoteViews;
@@ -36,6 +38,7 @@ import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
 import com.frostwire.android.gui.transfers.TransferManager;
+import java.time.Duration;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -44,6 +47,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowSystemClock;
 
 /** The permanent status notification with custom RemoteViews (before Android 14). */
 @RunWith(RobolectricTestRunner.class)
@@ -131,8 +135,10 @@ public class NotificationUpdateDaemonTest {
     int first = parcelSize(lastPostedViews());
     long since = lastPosted().when;
     for (int i = 0; i < 100; i++) {
+      when(transfers.getActiveDownloads()).thenReturn(1 + i % 9);
       daemon.updateNotification();
     }
+    verifyPosts(101);
     assertEquals(first, parcelSize(lastPostedViews()));
     assertEquals("a new time would move it among the others", since, lastPosted().when);
   }
@@ -175,6 +181,90 @@ public class NotificationUpdateDaemonTest {
     } finally {
       parcel.recycle();
     }
+  }
+
+  @Test
+  public void theSameNumbersArePostedAgainOnlyAfterFifteenSeconds() {
+    NotificationUpdateDaemon daemon = seedingDaemon();
+    everySecond(daemon, 15);
+    verifyPosts(1);
+    everySecond(daemon, 1);
+    verifyPosts(2); // another notification with this id may have replaced it
+  }
+
+  @Test
+  public void newNumbersWaitWhileTheScreenIsOff() {
+    NotificationUpdateDaemon daemon = seedingDaemon();
+    everySecond(daemon, 1);
+    screen(false);
+    when(transfers.getActiveUploads()).thenReturn(2);
+    everySecond(daemon, 10);
+    verifyPosts(1);
+    screen(true);
+    everySecond(daemon, 1);
+    verifyPosts(2);
+    screen(false);
+    when(transfers.getActiveUploads()).thenReturn(3);
+    everySecond(daemon, 16);
+    verifyPosts(3);
+  }
+
+  @Test
+  public void aFailedPostIsTriedAgainAtTheNextUpdate() {
+    NotificationUpdateDaemon daemon = seedingDaemon();
+    doThrow(new IllegalStateException("boom"))
+        .doNothing()
+        .when(manager)
+        .notify(anyInt(), any(Notification.class));
+    everySecond(daemon, 1);
+    verifyPosts(1);
+    everySecond(daemon, 3);
+    verifyPosts(2);
+  }
+
+  /** The next look is 15 seconds away then, so the numbers would be old for longer. */
+  @Test
+  public void theEndOfTheLastTransferIsPostedAlsoWithTheScreenOff() {
+    NotificationUpdateDaemon daemon = seedingDaemon();
+    screen(false);
+    everySecond(daemon, 14);
+    when(transfers.getActiveUploads()).thenReturn(0);
+    assertEquals(15000, daemon.updateNotification());
+    verifyPosts(2);
+  }
+
+  /** The service has just put its own notification in the place of ours. */
+  @Test
+  public void startingAgainPostsTheSameNumbersAgain() {
+    NotificationUpdateDaemon daemon = seedingDaemon();
+    daemon.start();
+    everySecond(daemon, 2);
+    verifyPosts(1);
+    daemon.start();
+    everySecond(daemon, 2);
+    verifyPosts(2);
+    daemon.stop();
+  }
+
+  private NotificationUpdateDaemon seedingDaemon() {
+    when(transfers.getActiveUploads()).thenReturn(1);
+    return new NotificationUpdateDaemon(context);
+  }
+
+  private static void everySecond(NotificationUpdateDaemon daemon, int times) {
+    for (int i = 0; i < times; i++) {
+      daemon.updateNotification();
+      ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
+    }
+  }
+
+  private void screen(boolean on) {
+    shadowOf(context.getSystemService(PowerManager.class)).turnScreenOn(on);
+  }
+
+  private void verifyPosts(int count) {
+    verify(manager, times(count))
+        .notify(eq(Constants.NOTIFICATION_FROSTWIRE_STATUS), any(Notification.class));
   }
 
   @Test

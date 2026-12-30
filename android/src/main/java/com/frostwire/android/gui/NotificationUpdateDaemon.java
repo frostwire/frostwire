@@ -27,6 +27,8 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import com.andrew.apollo.MusicPlaybackService;
@@ -65,6 +67,12 @@ public final class NotificationUpdateDaemon {
       EngineStatusNotificationStylePolicy.resolve(Build.VERSION.SDK_INT)
           == EngineStatusNotificationStylePolicy.Style.SIMPLE_NOTIFICATION;
 
+  /** The numbers of the last post that worked, or null when there is none since the start. */
+  private volatile String postedStatus;
+
+  /** When that was, in {@link SystemClock#elapsedRealtime()}. */
+  private volatile long postedAt;
+
   private final Object lock = new Object();
   private HandlerThread handlerThread;
   private Handler handler;
@@ -83,9 +91,9 @@ public final class NotificationUpdateDaemon {
 
   /**
    * Starts refreshing the notification on a dedicated {@code NotificationUpdateDaemon} handler
-   * thread: every second while there are active transfers, every 15 seconds otherwise. Does nothing
-   * if the permanent status notification preference is off or the daemon is already running.
-   * Thread-safe (guarded by an internal lock).
+   * thread: it looks every second while there are active transfers, every 15 seconds otherwise, and
+   * posts what {@link #isWorthPosting} says. Does nothing if the permanent status notification
+   * preference is off or the daemon is already running. Thread-safe (guarded by an internal lock).
    */
   public void start() {
     if (!isNotificationEnabled()) {
@@ -93,6 +101,8 @@ public final class NotificationUpdateDaemon {
       return;
     }
 
+    // The service that calls this has just posted its own notification under the same id.
+    postedStatus = null;
     synchronized (lock) {
       if (running) {
         LOG.debug("NotificationUpdateDaemon is already running");
@@ -230,6 +240,22 @@ public final class NotificationUpdateDaemon {
         .setOngoing(true); // Makes the notification persistent; FLAG_NO_CLEAR is implied
   }
 
+  /**
+   * Whether to post while there are transfers: when somebody can see new numbers, and in any case
+   * every 15 seconds, because the user can allow notifications at any time.
+   */
+  private static boolean isWorthPosting(
+      String posted, String status, boolean screenOn, long sincePostedMs) {
+    return posted == null
+        || sincePostedMs >= IDLE_UPDATE_INTERVAL_MS
+        || (screenOn && !status.equals(posted));
+  }
+
+  private boolean isScreenOn() {
+    PowerManager power = (PowerManager) mParentContext.getSystemService(Context.POWER_SERVICE);
+    return power == null || power.isInteractive();
+  }
+
   private static boolean isNotificationEnabled() {
     return ConfigurationManager.instance()
         .getBoolean(Constants.PREF_KEY_GUI_ENABLE_PERMANENT_STATUS_NOTIFICATION);
@@ -277,28 +303,43 @@ public final class NotificationUpdateDaemon {
     int downloads = transferManager.getActiveDownloads();
     int uploads = transferManager.getActiveUploads();
 
+    boolean active = downloads > 0 || uploads > 0;
+
     double downloadRate = transferManager.getDownloadsBandwidth() / 1024d;
     double uploadRate = transferManager.getUploadsBandwidth() / 1024d;
 
-    String sDown = UIUtils.rate2speed(downloadRate);
-    String sUp = UIUtils.rate2speed(uploadRate);
+    post(
+        downloads + " @ " + UIUtils.rate2speed(downloadRate),
+        uploads + " @ " + UIUtils.rate2speed(uploadRate),
+        active);
 
+    return active ? ACTIVE_UPDATE_INTERVAL_MS : IDLE_UPDATE_INTERVAL_MS;
+  }
+
+  /**
+   * Posts the status if it is worth it, always when idle: the next update is 15 seconds away then.
+   * One that fails is tried again at the next update.
+   */
+  private void post(String downloads, String uploads, boolean active) {
+    String status = downloads + ", " + uploads;
+    long now = SystemClock.elapsedRealtime();
+    if (active && !isWorthPosting(postedStatus, status, isScreenOn(), now - postedAt)) {
+      return;
+    }
     NotificationManager manager =
         (NotificationManager) mParentContext.getSystemService(Context.NOTIFICATION_SERVICE);
-    if (manager != null) {
-      try {
-        manager.notify(
-            Constants.NOTIFICATION_FROSTWIRE_STATUS,
-            build(downloads + " @ " + sDown, uploads + " @ " + sUp));
-      } catch (SecurityException e) {
-        LOG.warn("SecurityException posting notification: " + e.getMessage(), e);
-      } catch (Throwable e) {
-        LOG.error("Failed to post notification: " + e.getMessage(), e);
-      }
-    } else {
+    if (manager == null) {
       LOG.warn("NotificationManager is null. Cannot update notification.");
+      return;
     }
-
-    return (downloads > 0 || uploads > 0) ? ACTIVE_UPDATE_INTERVAL_MS : IDLE_UPDATE_INTERVAL_MS;
+    try {
+      manager.notify(Constants.NOTIFICATION_FROSTWIRE_STATUS, build(downloads, uploads));
+      postedAt = now;
+      postedStatus = status;
+    } catch (SecurityException e) {
+      LOG.warn("SecurityException posting notification: " + e.getMessage(), e);
+    } catch (Throwable e) {
+      LOG.error("Failed to post notification: " + e.getMessage(), e);
+    }
   }
 }
