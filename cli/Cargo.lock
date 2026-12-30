@@ -818,9 +818,9 @@ dependencies = [
 
 [[package]]
 name = "frostwire-i2p"
-version = "0.1.8"
+version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a422067faa0b5ccae39acddfd6fdb4ad2c4a3896b8bc3933ccf5bb0ee130261"
+checksum = "78a7fa3eed80eeccdeac56f6eb0754384075790bdccf6b830ea42be16a29cf87"
 dependencies = [
  "aes",
  "chacha20",
@@ -838,7 +838,6 @@ dependencies = [
  "sha2",
  "siphasher",
  "socket2",
- "subtle",
  "tokio",
  "ureq",
  "x25519-dalek",
