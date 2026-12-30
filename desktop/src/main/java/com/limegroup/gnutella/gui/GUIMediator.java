@@ -93,8 +93,8 @@ public final class GUIMediator {
       I18n.tr(
           "Your machine does not appear to have an active Internet connection or a firewall is blocking FrostWire from accessing the internet. FrostWire will automatically keep trying to connect you to the network unless you select \"Disconnect\" from the File menu.");
 
-  /** `List` of `RefreshListener` classes to notify of UI refresh events. */
-  private static final List<RefreshListener> REFRESH_LIST = new ArrayList<>();
+  /** `List` of `RefreshListener` classes to notify of UI refresh events. Tests set it aside. */
+  static final List<RefreshListener> REFRESH_LIST = new ArrayList<>();
 
   /** String to be displayed in title bar of LW client. */
   private static final String APP_TITLE = I18n.tr("FrostWire: Share Big Files");

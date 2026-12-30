@@ -14,6 +14,8 @@ import com.frostwire.mcp.desktop.EngineContext;
 import com.limegroup.gnutella.settings.ConnectionSettings;
 import com.limegroup.gnutella.settings.StatusBarSettings;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
@@ -38,18 +40,33 @@ class VPNDropGuardStartTest {
           checks.incrementAndGet();
         }
       };
+
+  /** Panels that other tests of this process left listening; they need the real window. */
+  private final List<RefreshListener> others = new ArrayList<>();
+
   private EngineContext context;
   private BTEngine engine; // has no session, so nothing reaches the network
 
   @BeforeEach
-  void setUpTheEngine(@TempDir File home) {
+  void setUpTheEngine(@TempDir File home) throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          others.addAll(GUIMediator.REFRESH_LIST);
+          GUIMediator.REFRESH_LIST.clear();
+        });
     context = EngineContext.install(home);
     engine = BTEngine.getInstance();
     engine.resume();
   }
 
   @AfterEach
-  void restore() {
+  void restore() throws Exception {
+    // after the listener that the guard adds on the EDT
+    SwingUtilities.invokeAndWait(
+        () -> {
+          GUIMediator.REFRESH_LIST.clear();
+          GUIMediator.REFRESH_LIST.addAll(others);
+        });
     engine.resume();
     context.close();
     StatusBarSettings.VPN_DISPLAY_ENABLED.setValue(iconShown);
