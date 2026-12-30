@@ -18,6 +18,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:On Android 12 and later, FrostWire no longer starts by itself after the phone restarts. Its torrent engine ran in the background, using battery and data, until Android stopped it
   - fix:Torrents that do nothing take less work: the app asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
   - fix:The status notification uses less battery while you download or share: Android no longer gets it again every second when its numbers are the same or the screen is off
+  - fix:Turning the status notification on in the settings shows the numbers of your transfers within 15 seconds. When it was off as FrostWire started, they never appeared until the next start
   - fix:When searches are idle, FrostWire waits for messages from IceBridge instead of asking three times a second
   - fix:One computer that floods an IceBridge relay with packets no longer cuts off everybody else who searches and shares through it: part of what the relay takes is kept for the others
   - fix:IceBridge relays that are gone leave the list that distributed search uses. FrostWire read that list every 30 seconds and marked the relays it read as just seen, so they stayed

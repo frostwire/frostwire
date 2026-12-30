@@ -92,15 +92,11 @@ public final class NotificationUpdateDaemon {
   /**
    * Starts refreshing the notification on a dedicated {@code NotificationUpdateDaemon} handler
    * thread: it looks every second while there are active transfers, every 15 seconds otherwise, and
-   * posts what {@link #isWorthPosting} says. Does nothing if the permanent status notification
-   * preference is off or the daemon is already running. Thread-safe (guarded by an internal lock).
+   * posts what {@link #isWorthPosting} says. While the permanent status notification preference is
+   * off it posts nothing, and begins within 15 seconds after the user turns it on. Does nothing if
+   * the daemon is already running. Thread-safe (guarded by an internal lock).
    */
   public void start() {
-    if (!isNotificationEnabled()) {
-      LOG.info("NotificationUpdateDaemon start aborted - permanent notification disabled");
-      return;
-    }
-
     // The service that calls this has just posted its own notification under the same id.
     postedStatus = null;
     synchronized (lock) {
@@ -188,6 +184,12 @@ public final class NotificationUpdateDaemon {
       LOG.error("showTempNotification() failed to start foreground service: " + e.getMessage(), e);
       // If we can't start as foreground, the service will likely be killed by the system
       // but we should not crash the app. The service will retry when conditions are better.
+    }
+  }
+
+  boolean isRunning() {
+    synchronized (lock) {
+      return running;
     }
   }
 

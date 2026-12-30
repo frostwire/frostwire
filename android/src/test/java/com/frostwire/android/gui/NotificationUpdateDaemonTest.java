@@ -7,6 +7,7 @@
 package com.frostwire.android.gui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -99,7 +100,6 @@ public class NotificationUpdateDaemonTest {
     when(config.getBoolean(Constants.PREF_KEY_GUI_ENABLE_PERMANENT_STATUS_NOTIFICATION))
         .thenReturn(false);
     NotificationUpdateDaemon daemon = new NotificationUpdateDaemon(context);
-    daemon.start();
     assertEquals(15000, daemon.updateNotification());
     verify(manager, never()).notify(anyInt(), any(Notification.class));
     // stop() on a never-started daemon does nothing
@@ -308,6 +308,19 @@ public class NotificationUpdateDaemonTest {
         .thenReturn(true);
     daemon.updateNotification();
     assertNotNull(lastPosted());
+  }
+
+  /** The service starts the updates only once, so they have to wait for the setting. */
+  @Test
+  public void startingWithTheSettingOffStillStartsTheUpdates() {
+    when(config.getBoolean(Constants.PREF_KEY_GUI_ENABLE_PERMANENT_STATUS_NOTIFICATION))
+        .thenReturn(false);
+    NotificationUpdateDaemon daemon = new NotificationUpdateDaemon(context);
+    daemon.start();
+    assertTrue(daemon.isRunning());
+    verify(manager, never()).notify(anyInt(), any(Notification.class));
+    daemon.stop();
+    assertFalse(daemon.isRunning());
   }
 
   @Test
