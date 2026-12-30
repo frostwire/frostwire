@@ -15,6 +15,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Torrents that do nothing take less work: the app asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
   - fix:When searches are idle, FrostWire waits for messages from IceBridge instead of asking three times a second
   - fix:IceBridge relays that are gone leave the list that distributed search uses. FrostWire read that list every 30 seconds and marked the relays it read as just seen, so they stayed
+  - fix:A shared torrent with an extremely long name no longer keeps your other torrents out of the answers to other people's searches
   - fix:Opening the shared torrents of another user no longer crashes the app when that list has a false, enormous file size. Sizes also read "1.5 GB" now, not "1.50 Gb"
   - fix:Songs in .opus, .oga, .m4b and .amr files, .m4v videos, pictures in .webp, .heic, .avif and .svg, and .xlsx, .pptx, .odt, .ods and .odp documents appear in their own tab of the search results. They were in none of them
   - fix:On Android 10, downloads keep their file name in the Download folder. Some got a second extension, and a song or video that Android could not read lost its own

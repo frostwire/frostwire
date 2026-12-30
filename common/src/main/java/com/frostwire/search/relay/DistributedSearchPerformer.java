@@ -845,7 +845,7 @@ public final class DistributedSearchPerformer implements ISearchPerformer {
   }
 
   private static CompositeFileSearchResult toResult(RemoteSearchResponse.Row row) {
-    if (row.name == null || row.name.isEmpty() || row.name.length() > 2048) {
+    if (row.name.isEmpty()) {
       return null;
     }
     if (row.infoHash == null || row.infoHash.length != 20) {

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * In-process handler for incoming {@link RemoteSearchRequest}s. Performs the steps needed to turn a
@@ -288,8 +289,12 @@ public final class RelaySearchService {
         rows = new ArrayList<>();
       }
       rows = ShareVisibility.filter(rows, this::isPubliclyShared);
+      rows =
+          rows.stream()
+              .filter(t -> RemoteSearchResponse.Row.fits(t.name(), t.matchedFile()))
+              .collect(Collectors.toList());
       if (rows.size() > limit) {
-        rows = new ArrayList<>(rows.subList(0, limit));
+        rows = rows.subList(0, limit);
       }
       LOG.info(
           "RelaySearchService: answered keywords=\""

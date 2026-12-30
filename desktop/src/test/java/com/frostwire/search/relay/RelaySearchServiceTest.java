@@ -196,6 +196,22 @@ class RelaySearchServiceTest {
     assertTrue(r.get().rows().size() <= RemoteSearchRequest.MAX_LIMIT);
   }
 
+  /** One torrent whose name does not fit in an answer took the whole answer with it. */
+  @Test
+  void aTorrentWithAnOverlongNameOrFileIsLeftOutOfTheAnswer() throws Exception {
+    String longest = "x".repeat(RemoteSearchResponse.Row.MAX_NAME_LENGTH);
+    index.torrents.add(torrent(longest + "x", 100, 1));
+    index.torrents.add(
+        torrent("x file", 200, 1).toBuilder()
+            .matchedFile("x".repeat(RemoteSearchResponse.Row.MAX_FILE_LENGTH + 1))
+            .build());
+    index.torrents.add(torrent(longest, 300, 1));
+
+    Optional<RemoteSearchResponse> r = service.handle(signedRequest("x", 10));
+
+    assertEquals(List.of(longest), r.orElseThrow().rows().stream().map(row -> row.name).toList());
+  }
+
   @Test
   void handleReturnsEmptyForEmptyIndex() throws Exception {
     RemoteSearchRequest req = signedRequest("nothing", 10);

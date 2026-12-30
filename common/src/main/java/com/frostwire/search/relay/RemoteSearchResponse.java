@@ -430,6 +430,12 @@ public final class RemoteSearchResponse {
     /** Max seeder endpoints carried per row (anti-bloat on untrusted wire data). */
     public static final int MAX_SEEDER_ENDPOINTS = 8;
 
+    /** The longest torrent name a row carries, in characters. */
+    public static final int MAX_NAME_LENGTH = 2048;
+
+    /** The longest path of a matched file a row carries, in characters. */
+    public static final int MAX_FILE_LENGTH = 8192;
+
     /** The 20-byte v1 info hash of the torrent. */
     public final byte[] infoHash;
 
@@ -456,6 +462,13 @@ public final class RemoteSearchResponse {
 
     /** Whether the responder shares its catalog (v4+): may it be crawled? */
     public final boolean publicCatalog;
+
+    /** Whether a row can carry this name and this matched file, which may be null. */
+    static boolean fits(String name, String matchedFile) {
+      return name != null
+          && name.length() <= MAX_NAME_LENGTH
+          && (matchedFile == null || matchedFile.length() <= MAX_FILE_LENGTH);
+    }
 
     /**
      * Creates a row without a matched file, seeder endpoints or catalog flag.
@@ -575,9 +588,7 @@ public final class RemoteSearchResponse {
       if (infoHash == null || infoHash.length != 20) {
         throw new IllegalArgumentException("infoHash must be 20 bytes");
       }
-      if (name == null
-          || name.length() > 2048
-          || matchedFile != null && matchedFile.length() > 8192) {
+      if (!fits(name, matchedFile)) {
         throw new IllegalArgumentException("row text exceeds bounds");
       }
       if (publisherEd25519Pub == null || publisherEd25519Pub.length != 32) {
