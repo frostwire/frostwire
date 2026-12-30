@@ -62,7 +62,6 @@ public class HttpDownload extends HttpBTDownload {
   private static final Logger LOG = Logger.getLogger(HttpDownload.class);
   private final String url;
   private final String title;
-  private final String saveAs;
   private final String md5; // optional
   private final Executor executor;
   private final Consumer<HttpDownload> seedTransfer;
@@ -134,7 +133,6 @@ public class HttpDownload extends HttpBTDownload {
     this.seedTransfer = seedTransfer;
     url = theURL;
     title = theTitle;
-    saveAs = saveFileAs;
     md5 = md5hash;
     deleteDataWhenCancelled = deleteFileWhenTransferCancelled;
     this.httpHeaders = httpHeaders == null ? null : new HashMap<>(httpHeaders);
@@ -284,9 +282,7 @@ public class HttpDownload extends HttpBTDownload {
           try {
             holdFiles();
             saveFile = completeFile;
-            File expectedFile =
-                org.apache.commons.io.FileUtils.validFilepathLengthFile(
-                    new File(SharingSettings.TORRENT_DATA_DIR_SETTING.getValue(), saveAs));
+            File expectedFile = completeFile(0);
             if (md5 != null && expectedFile.length() == size && checkMD5(expectedFile)) {
               saveFile = expectedFile;
               bytesReceived = expectedFile.length();

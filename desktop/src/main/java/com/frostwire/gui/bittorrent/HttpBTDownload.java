@@ -193,29 +193,25 @@ abstract class HttpBTDownload implements BTDownload {
     fileIsOurs = false;
     holdCompleteName();
     String name = completeFile.getName();
-    int dot = name.lastIndexOf('.');
-    String incompleteName =
-        dot < 0
-            ? name + incompleteMark
-            : name.substring(0, dot) + incompleteMark + name.substring(dot);
     File folder = getIncompleteFolder();
     // A file with this name is a partial download that can be resumed, so it may exist.
     heldIncomplete =
         ReservedFile.reserve(
-            n -> ReservedFile.numbered(folder, incompleteName, Integer.MAX_VALUE, n), f -> false);
+            n -> ReservedFile.unfinished(folder, name, incompleteMark, n), f -> false);
     incompleteFile = heldIncomplete.file();
   }
 
   private void holdCompleteName() {
+    heldComplete = ReservedFile.reserve(this::completeFile, File::exists);
+    completeFile = heldComplete.file();
+  }
+
+  /** The finished file, or the one with a number after its name. */
+  final File completeFile(int number) {
     // The name can have a folder in it.
     File wanted = new File(SharingSettings.TORRENT_DATA_DIR_SETTING.getValue(), filename);
-    heldComplete =
-        ReservedFile.reserve(
-            n ->
-                ReservedFile.numbered(
-                    wanted.getParentFile(), wanted.getName(), Integer.MAX_VALUE, n),
-            File::exists);
-    completeFile = heldComplete.file();
+    return ReservedFile.numbered(
+        wanted.getParentFile(), wanted.getName(), Integer.MAX_VALUE, number);
   }
 
   final boolean incompleteIsHeld() {

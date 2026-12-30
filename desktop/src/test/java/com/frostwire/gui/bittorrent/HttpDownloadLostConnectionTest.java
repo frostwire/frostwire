@@ -18,6 +18,7 @@ import com.frostwire.util.http.UnsteadyServer;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -77,6 +78,24 @@ class HttpDownloadLostConnectionTest {
     assertNull(BTDownloadMediator.findByHash(List.of(download), "aa"));
     assertNull(BTDownloadMediator.findByHash(List.of(download), ""));
     assertNull(BTDownloadMediator.findByHash(List.of(download), null));
+  }
+
+  /**
+   * The end that tells two long titles apart was cut off, and one went on with the other's part.
+   */
+  @Test
+  void twoLongTitlesNeverShareAPartialFile() {
+    String title = "動".repeat(78);
+    List<String> names = new ArrayList<>();
+    for (String end : List.of("A.mp4", "B.mp4")) {
+      HttpDownload download =
+          new HttpDownload(
+              server.url(), end, title + end, -1, null, false, true, null, tasks::add, dl -> {});
+      download.holdFiles();
+      names.add(download.incompleteFile.getName());
+      assertTrue(names.get(names.size() - 1).getBytes(StandardCharsets.UTF_8).length <= 255);
+    }
+    assertEquals(List.of(title + "A.incomplete.mp4", title + "B.incomplete.mp4"), names);
   }
 
   /** The reply that ends early is no SocketException, which was all it tried again after. */

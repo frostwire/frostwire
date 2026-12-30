@@ -25,6 +25,7 @@ import com.frostwire.bittorrent.PaymentOptions;
 import com.frostwire.gui.theme.ThemeMediator;
 import com.frostwire.jlibtorrent.Entry;
 import com.frostwire.jlibtorrent.swig.*;
+import com.frostwire.transfers.ReservedFile;
 import com.frostwire.util.BoundedFileWalker;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
@@ -736,7 +737,11 @@ public class CreateTorrentDialog extends JDialog {
         };
     File torrContents = (create_from_dir) ? new File(directoryPath) : new File(singlePath);
     File suggestedFile =
-        new File(SharingSettings.DEFAULT_TORRENTS_DIR, torrContents.getName() + ".torrent");
+        ReservedFile.numbered(
+            SharingSettings.DEFAULT_TORRENTS_DIR,
+            torrContents.getName() + ".torrent",
+            Integer.MAX_VALUE,
+            0);
     File chosenFile =
         FileChooserHandler.getSaveAsFile(I18n.tr("Save .torrent"), suggestedFile, saveAsFilter);
     if (chosenFile == null) {

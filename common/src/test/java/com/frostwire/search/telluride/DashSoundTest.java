@@ -156,7 +156,7 @@ class DashSoundTest {
 
   @Test
   void aVideoThatIsCanceledDuringTheMergeIsNotReplaced() throws IOException {
-    File merged = new File(folder, ".mux-video.mp4.merged.mp4");
+    File merged = new File(folder, ".mux-video.mp4.merged");
 
     assertFalse(addSound("m4a", merged::exists));
 

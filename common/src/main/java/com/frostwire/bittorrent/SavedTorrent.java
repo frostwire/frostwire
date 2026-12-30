@@ -21,9 +21,6 @@ import java.util.function.BiPredicate;
  * reads or writes the disk: keep it off the UI thread.
  */
 public record SavedTorrent(File file, TorrentInfo info) {
-  // 255 UTF-8 bytes less " (2147483647).torrent" on byte-limited file systems.
-  private static final int MAX_BASE_BYTES = 234;
-
   /**
    * Saves a torrent under the wanted name, or the next numbered one if another torrent, a folder or
    * a file that can't be read has it. A file that already holds this torrent gets the new content,
@@ -42,12 +39,11 @@ public record SavedTorrent(File file, TorrentInfo info) {
       throw new IOException("Cannot save torrent in " + folder);
     }
     String wanted = safeName(filename);
-    int limit = baseLength(wanted);
     int number = 0;
-    File file = ReservedFile.numbered(folder, wanted, limit, number);
+    File file = ReservedFile.numbered(folder, wanted, Integer.MAX_VALUE, number);
     // the platform also sees the files of a memory card that Java can't
     while (Platforms.fileSystem().exists(file) && read(file, hash) == null) {
-      file = ReservedFile.numbered(folder, wanted, limit, ++number);
+      file = ReservedFile.numbered(folder, wanted, Integer.MAX_VALUE, ++number);
     }
     write(file, bytes, Platforms.fileSystem()::write);
     return new SavedTorrent(file, info);
@@ -80,21 +76,6 @@ public record SavedTorrent(File file, TorrentInfo info) {
       return "_" + name;
     }
     return name;
-  }
-
-  // ReservedFile limits path characters. Also leave room for the suffix on byte-limited volumes.
-  private static int baseLength(String name) {
-    int bytes = 0;
-    int i = 0;
-    while (i < name.length()) {
-      int cp = name.codePointAt(i);
-      bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
-      if (bytes > MAX_BASE_BYTES) {
-        break;
-      }
-      i += Character.charCount(cp);
-    }
-    return i;
   }
 
   /** Whether {@code file} is directly in {@code folder}; false if one of them is null. */

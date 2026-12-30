@@ -50,7 +50,7 @@ public record DashSound(String url, String extension, Map<String, String> header
       return false;
     }
     File sound = beside(video, extension);
-    File merged = beside(video, "merged.mp4");
+    File merged = beside(video, "merged");
     try {
       fetch(sound, canceled);
       if (canceled.getAsBoolean()) {

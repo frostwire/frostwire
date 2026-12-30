@@ -13,8 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -89,5 +91,44 @@ class ReservedFileTest {
     File deep = Path.of(folder.getPath(), "d".repeat(200), "e".repeat(100)).toFile();
     assertEquals(".mp3", ReservedFile.numbered(deep, "song.mp3", 127, 0).getName());
     assertEquals(" (1).mp3", ReservedFile.numbered(deep, "song.mp3", 127, 1).getName());
+  }
+
+  /** Linux and Android count bytes: a long title of three-byte letters could not be saved. */
+  @Test
+  void aLongNameInAnyScriptCanBeWritten() throws Exception {
+    for (String letter : List.of("動", "ก", "é", "🎵")) {
+      for (int number : new int[] {0, 12}) {
+        File file = ReservedFile.numbered(folder, letter.repeat(250) + ".mp4", 250, number);
+        String name = file.getName();
+        int bytes = name.getBytes(StandardCharsets.UTF_8).length;
+
+        assertTrue(bytes + ".mux-.merged".length() <= 255, bytes + " bytes: " + name);
+        assertTrue(name.startsWith(letter), name);
+        String end = number == 0 ? ".mp4" : " (12).mp4";
+        assertEquals("", name.replace(letter, "").replace(end, ""), "no half letters");
+        assertTrue(name.endsWith(end), name);
+        Files.createFile(file.toPath());
+      }
+    }
+  }
+
+  @Test
+  void aDotInsideATitleStartsNoExtension() {
+    String title = "Vol. " + "動".repeat(100);
+    String name = ReservedFile.numbered(folder, title, 250, 1).getName();
+    assertTrue(name.startsWith("Vol. 動動") && name.endsWith("動 (1)"), name);
+    assertTrue(name.getBytes(StandardCharsets.UTF_8).length <= 242, name);
+  }
+
+  @Test
+  void theLongestPathIsTheSameWithoutAnExtension() {
+    File file = ReservedFile.numbered(folder, "x".repeat(300), Integer.MAX_VALUE, 0);
+    assertEquals(255, file.getAbsolutePath().length());
+  }
+
+  @Test
+  void aNameThatFitsStaysWhole() {
+    String name = "動".repeat(60) + " [1080p].mp4";
+    assertEquals(name, ReservedFile.numbered(new File("/v"), name, Integer.MAX_VALUE, 0).getName());
   }
 }
