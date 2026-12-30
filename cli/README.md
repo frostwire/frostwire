@@ -72,7 +72,7 @@ $ fw i2p start                        # fw's own I2P router (--external: one you
 $ fw i2p status                       # ready once it has tunnels, usually within a minute
 $ fw download <magnet> --network i2p  # I2P peers only; also clearnet or mixed (default)
 $ fw network dd82 clearnet            # change it later; I2P only waits while I2P is off
-$ fw get https://example.com/files/ubuntu.iso     # a plain HTTP(S) file; resumes a .part
+$ fw get https://example.com/files/ubuntu.iso     # a plain HTTP(S) file; run it again to resume
 $ fw peers dd82 && fw trackers dd82 --add udp://tracker.example:1337/announce
 $ fw library list --type video --sort size   # your files by type; also search, open, delete
 $ fw library search big buck bunny

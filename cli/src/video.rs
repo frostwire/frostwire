@@ -18,7 +18,6 @@ use crate::error::{ErrorCode, FwError, Result};
 use crate::output::{Terminal, single_line};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use telluride::extractor::Context;
@@ -215,7 +214,7 @@ fn with_own_name(info: &telluride::model::Info, url: &str) -> telluride::model::
     let mut named = info.clone();
     if named.extractor == "generic" {
         named.title = named.title.chars().take(120).collect();
-        named.id = crate::magnet::hex(&Sha256::digest(url.trim().as_bytes())[..4]);
+        named.id = crate::fetch::code(url.trim());
     }
     named
 }

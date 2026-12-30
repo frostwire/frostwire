@@ -181,6 +181,8 @@ pub struct Page {
     pub status: u16,
     pub content_type: String,
     pub body: Vec<u8>,
+    /// Hang up after this many bytes of the body.
+    pub cut: Option<usize>,
 }
 
 impl Page {
@@ -189,6 +191,7 @@ impl Page {
             status: 200,
             content_type: content_type.into(),
             body: body.into(),
+            cut: None,
         }
     }
 }
@@ -278,6 +281,7 @@ fn serve(
         status: 404,
         content_type: "text/plain".into(),
         body: b"not found".to_vec(),
+        cut: None,
     });
     let total = page.body.len() as u64;
     let (status, body, extra) = match range {
@@ -291,6 +295,11 @@ fn serve(
                 format!("Content-Range: bytes {a}-{end}/{total}\r\n"),
             )
         }
+        Some(_) if page.status == 200 => (
+            416,
+            Vec::new(),
+            format!("Content-Range: bytes */{total}\r\n"),
+        ),
         _ => (page.status, page.body.clone(), String::new()),
     };
     let reason = match status {
@@ -307,7 +316,7 @@ fn serve(
         body.len()
     );
     if method != "HEAD" {
-        let _ = w.write_all(&body);
+        let _ = w.write_all(&body[..page.cut.unwrap_or(body.len()).min(body.len())]);
     }
     let _ = w.flush();
     let mut rest = Vec::new();

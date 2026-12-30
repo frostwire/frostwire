@@ -283,7 +283,7 @@ pub enum Command {
     /// Download one file over HTTP(S), resuming an interrupted one (not BitTorrent).
     #[command(
         visible_alias = "fetch",
-        after_help = "Examples:\n  fw get https://example.com/files/ubuntu.iso\n  fw get https://example.com/dl?id=7 --name report.pdf --dir ~/Documents\n\nThe file goes to <name>.part first; run the same fw get again to resume it.\nFor .torrent URLs and magnets use fw download."
+        after_help = "Examples:\n  fw get https://example.com/files/ubuntu.iso\n  fw get https://example.com/dl?id=7 --name report.pdf --dir ~/Documents\n\nThe file goes to <name>.<code>.part first; run the same fw get again to resume it. If the link\nor the file on the server is another one, it starts over.\nFor .torrent URLs and magnets use fw download."
     )]
     Get {
         /// The http:// or https:// URL.

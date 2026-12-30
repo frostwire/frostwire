@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 //! Plain HTTP(S) downloads of one file, `fw get` (desktop's HTTP downloads): streamed to
-//! `<name>.part` beside the final file, resumed with a byte range when that is there, then
-//! renamed. The name comes from `--name`, the server's `Content-Disposition`, or the URL.
+//! `<name>.<code>.part` beside the final file, then renamed. The code stands for the link and
+//! the version of the file on the server, so an interrupted download is only ever resumed, with
+//! a byte range, by the same file. The name comes from `--name`, the server's `Content-Disposition`, or the URL.
 //!
 //! ```
 //! use frostwire::fetch::{file_name, safe_file_name};
@@ -17,8 +18,9 @@
 use crate::error::{ErrorCode, FwError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// The longest file name `fw get` writes, in characters.
@@ -94,6 +96,29 @@ pub fn file_name(url: &str, disposition: Option<&str>) -> String {
     safe_file_name(&crate::magnet::percent_decode(last))
 }
 
+/// A short code that stands for `text` in a file name.
+pub(crate) fn code(text: &str) -> String {
+    crate::magnet::hex(&Sha256::digest(text)[..4])
+}
+
+type Response = ureq::http::Response<ureq::Body>;
+
+fn header(response: &Response, name: &str) -> Option<String> {
+    let value = response.headers().get(name)?;
+    value.to_str().ok().map(str::to_string)
+}
+
+/// Whether `rest` holds the file that `first` announced, of `total` bytes, from byte `have` on.
+fn continues(rest: &Response, first: &Response, have: u64, total: u64) -> bool {
+    rest.status().as_u16() == 206
+        && header(rest, "content-range").is_some_and(|range| {
+            range.starts_with(&format!("bytes {have}-")) && range.ends_with(&format!("/{total}"))
+        })
+        && ["etag", "last-modified"]
+            .iter()
+            .all(|name| header(rest, name).is_none_or(|v| header(first, name) == Some(v)))
+}
+
 /// What `fw get` reports.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct FetchReport {
@@ -152,17 +177,10 @@ pub fn get(
         if let Some(from) = range {
             request = request.header("Range", format!("bytes={from}-"));
         }
-        request
-            .call()
-            .map_err(|e| FwError::new(ErrorCode::Network, format!("fetching {url}: {e}")))
+        request.call()
     };
-    let header = |r: &ureq::http::Response<ureq::Body>, name: &str| {
-        r.headers()
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_string)
-    };
-    let mut response = call(None)?;
+    let failed = |e| FwError::new(ErrorCode::Network, format!("fetching {url}: {e}"));
+    let mut response = call(None).map_err(failed)?;
     let name = options.name.as_deref().map_or_else(
         || {
             let final_url = ureq::ResponseExt::get_uri(&response).to_string();
@@ -181,53 +199,45 @@ pub fn get(
     std::fs::create_dir_all(&dir)
         .map_err(|e| FwError::io(&format!("creating {}", dir.display()), &e))?;
     let target = dir.join(&name);
-    if target.exists() && !options.overwrite {
+    let taken = target
+        .try_exists()
+        .map_err(|e| FwError::io(&format!("saving {}", target.display()), &e))?;
+    if taken && !options.overwrite {
         return Err(FwError::new(
             ErrorCode::Conflict,
             format!("{} is already there", target.display()),
         )
         .with_hint("pass --overwrite to replace it, or --name to save it as another file"));
     }
-    let part = dir.join(format!("{name}.part"));
+    let [etag, modified, length] = ["etag", "last-modified", "content-length"]
+        .map(|name| header(&response, name).unwrap_or_default());
+    let version = code(&[url, &etag, &modified, &length].join("\n"));
+    // File systems allow names of 255 bytes; the code and `.part` need 14 of them.
+    let stem = &name[..name.floor_char_boundary(240)];
+    let part = dir.join(format!("{stem}.{version}.part"));
+    let total: Option<u64> = length.trim().parse().ok();
     let have = std::fs::metadata(&part).map_or(0, |m| m.len());
+    let complete = have > 0 && total == Some(have);
     let ranges =
         header(&response, "accept-ranges").is_some_and(|v| v.eq_ignore_ascii_case("bytes"));
-    if have > 0 && ranges {
-        let rest = call(Some(have))?;
-        if rest.status().as_u16() == 206 {
-            response = rest;
+    let mut start = if complete { have } else { 0 };
+    if let Some(total) = total.filter(|t| ranges && (1..*t).contains(&have)) {
+        match call(Some(have)) {
+            Ok(rest) if continues(&rest, &response, have, total) => {
+                response = rest;
+                start = have;
+            }
+            Ok(_) | Err(ureq::Error::StatusCode(416)) => {}
+            Err(e) => return Err(failed(e)),
         }
     }
-    let resumed = response.status().as_u16() == 206;
-    let start = if resumed { have } else { 0 };
-    let total = header(&response, "content-length")
-        .and_then(|l| l.trim().parse::<u64>().ok())
-        .map(|l| l + start);
-    let mut file = std::fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .append(resumed)
-        .truncate(!resumed)
-        .open(&part)
-        .map_err(|e| FwError::io(&format!("writing {}", part.display()), &e))?;
-    let mut reader = response.body_mut().as_reader();
-    let got = copy_body(&mut reader, &mut file, start, total, progress).map_err(|e| match e {
-        Copy::Read(e) => FwError::new(ErrorCode::Network, format!("reading {url}: {e}"))
-            .with_hint("run the same fw get again to resume it"),
-        Copy::Write(e) => FwError::io(&format!("writing {}", part.display()), &e),
-    })?;
-    file.sync_all()
-        .map_err(|e| FwError::io(&format!("writing {}", part.display()), &e))?;
-    drop(file);
-    if let Some(t) = total
-        && got != t
-    {
-        return Err(FwError::new(
-            ErrorCode::Network,
-            format!("{url} ended after {got} of {t} bytes"),
-        )
-        .with_hint("run the same fw get again to resume it"));
-    }
+    let mut rest = response.body_mut().as_reader();
+    let reader: &mut dyn Read = if complete {
+        &mut std::io::empty()
+    } else {
+        &mut rest
+    };
+    let got = save(url, reader, &part, start, total, progress)?;
     std::fs::rename(&part, &target)
         .map_err(|e| FwError::io(&format!("saving {}", target.display()), &e))?;
     Ok(FetchReport {
@@ -237,6 +247,38 @@ pub fn get(
         resumed_bytes: start,
         seconds: started.elapsed().as_secs_f64(),
     })
+}
+
+/// Writes `reader` to `part` after its first `start` bytes and returns its size, which must be
+/// `total` when that is known.
+fn save(
+    url: &str,
+    reader: &mut dyn Read,
+    part: &Path,
+    start: u64,
+    total: Option<u64>,
+    progress: &mut dyn FnMut(u64, Option<u64>),
+) -> Result<u64> {
+    let writing = |e: std::io::Error| FwError::io(&format!("writing {}", part.display()), &e);
+    let cut = |what: String| {
+        FwError::new(ErrorCode::Network, what).with_hint("run the same fw get again to resume it")
+    };
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(start > 0)
+        .truncate(start == 0)
+        .open(part)
+        .map_err(writing)?;
+    let got = copy_body(reader, &mut file, start, total, progress).map_err(|e| match e {
+        Copy::Read(e) => cut(format!("reading {url}: {e}")),
+        Copy::Write(e) => writing(e),
+    })?;
+    file.sync_all().map_err(writing)?;
+    match total {
+        Some(t) if got != t => Err(cut(format!("{url} ended after {got} of {t} bytes"))),
+        _ => Ok(got),
+    }
 }
 
 enum Copy {
