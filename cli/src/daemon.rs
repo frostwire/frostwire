@@ -19,6 +19,7 @@
 use crate::client;
 use crate::engine::Engine;
 use crate::error::{ErrorCode, FwError, Result};
+use crate::home_lock::{self, Lock};
 use crate::paths::{Home, write_atomic};
 use crate::protocol::{DaemonInfo, Envelope, Reply, Request};
 use crate::reports;
@@ -157,6 +158,27 @@ fn already_running(pid: u32) -> FwError {
         ErrorCode::Conflict,
         format!("an engine already runs for this home (pid {pid})"),
     )
+}
+
+/// Takes the lock on the home, which is `None` when the file system has no locks.
+fn lock_home(home: &Home) -> Result<Option<std::fs::File>> {
+    match home_lock::take(home)? {
+        Lock::Mine(file) => {
+            // Its engine is dead, even when another program now listens on its port. One without
+            // a lock may live: `claim` looks at its port.
+            if client::daemon_info(home).is_ok_and(|old| old.locked) {
+                let _ = std::fs::remove_file(home.daemon_file());
+            }
+            Ok(Some(file))
+        }
+        Lock::Taken => Err(already_running(
+            client::daemon_info(home).map_or(0, |i| i.pid),
+        )),
+        Lock::Unsupported(e) => {
+            crate::daemon_log!("no lock on this home, going by daemon.json alone: {e}");
+            Ok(None)
+        }
+    }
 }
 
 /// Creates `daemon.json` only if no other engine holds it: the file is written in full under
@@ -383,6 +405,8 @@ pub fn run(home: &Home) -> Result<()> {
         .map_err(|e| FwError::io("reading the command port", &e))?
         .port();
     let token = new_token()?;
+    // Held until this function returns: the transfers are saved and daemon.json removed by then.
+    let lock = lock_home(home)?;
     let info = DaemonInfo {
         pid: std::process::id(),
         port,
@@ -391,6 +415,7 @@ pub fn run(home: &Home) -> Result<()> {
         started_at: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs()),
+        locked: lock.is_some(),
     };
     let stopping = Arc::new(AtomicBool::new(false));
     let stop = {

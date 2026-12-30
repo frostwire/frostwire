@@ -27,7 +27,7 @@ pub const MAX_LINE: u64 = 8 * 1024 * 1024;
 /// What `daemon.json` holds: how to reach the running engine.
 ///
 /// ```
-/// let d = frostwire::protocol::DaemonInfo { pid: 1, port: 2, token: "x".into(), version: "0".into(), started_at: 0 };
+/// let d = frostwire::protocol::DaemonInfo { pid: 1, port: 2, token: "x".into(), version: "0".into(), started_at: 0, locked: true };
 /// assert_eq!(d.port, 2);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -42,6 +42,9 @@ pub struct DaemonInfo {
     pub version: String,
     /// When it started, Unix seconds.
     pub started_at: u64,
+    /// Whether it holds the lock on `engine.lock` while it lives. Up to 0.1.3 none did.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 /// Where the engine finds the torrent of a new transfer.

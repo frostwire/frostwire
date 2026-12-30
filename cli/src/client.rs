@@ -12,6 +12,7 @@
 //! ```
 
 use crate::error::{ErrorCode, FwError, Result};
+use crate::home_lock;
 use crate::paths::Home;
 use crate::protocol::{DaemonInfo, Envelope, MAX_LINE, Reply, Request};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -107,17 +108,57 @@ pub fn ping(home: &Home) -> Result<DaemonInfo> {
     Ok(info)
 }
 
+/// The running engine, once it answers, or `None` when there is none. One that lives but is busy,
+/// still starting or saving its transfers gets `patience` to answer or to end.
+///
+/// # Errors
+/// [`ErrorCode::Timeout`] when it lives and does neither.
+///
+/// ```
+/// let home = frostwire::paths::Home::at("/nonexistent/fw");
+/// let engine = frostwire::client::running(&home, std::time::Duration::ZERO).unwrap();
+/// assert!(engine.is_none());
+/// ```
+pub fn running(home: &Home, patience: Duration) -> Result<Option<DaemonInfo>> {
+    let deadline = Instant::now() + patience;
+    loop {
+        let lives = home_lock::is_held(home);
+        if let Ok(info) = ping(home) {
+            return Ok(Some(info));
+        }
+        if !lives {
+            return Ok(None);
+        }
+        if Instant::now() >= deadline {
+            return Err(silent(home));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// The error for an engine that lives but does not answer.
+fn silent(home: &Home) -> FwError {
+    let which = daemon_info(home).map_or_else(|_| String::new(), |i| format!(" (pid {})", i.pid));
+    FwError::new(
+        ErrorCode::Timeout,
+        format!("the engine{which} runs but does not answer"),
+    )
+    .with_hint(format!(
+        "try again in a moment, or end that process; see {}",
+        home.log_file().display()
+    ))
+}
+
 /// Starts the engine as a background process running `exe daemon` with this home, and waits
-/// until it answers.
+/// until it answers. When one already runs, that is the one returned.
 ///
 /// # Errors
 /// [`ErrorCode::Io`] when the process cannot start, [`ErrorCode::Timeout`] when it does not
 /// answer in [`START_TIMEOUT`] (its log is in `daemon.log`).
 pub fn spawn(home: &Home, exe: &Path) -> Result<DaemonInfo> {
     home.ensure()?;
-    // A stale daemon.json from a crash would make us wait for a dead engine.
-    if ping(home).is_err() {
-        let _ = std::fs::remove_file(home.daemon_file());
+    if let Some(info) = running(home, START_TIMEOUT)? {
+        return Ok(info);
     }
     crate::logs::rotate(&home.log_file());
     let log = std::fs::OpenOptions::new()
@@ -175,7 +216,7 @@ pub fn spawn(home: &Home, exe: &Path) -> Result<DaemonInfo> {
         }
         if let Some(status) = exited() {
             // It may have lost a race with an engine started at the same moment.
-            if let Ok(info) = ping(home) {
+            if let Some(info) = running(home, START_TIMEOUT)? {
                 return Ok(info);
             }
             return Err(FwError::new(
@@ -194,20 +235,24 @@ pub fn spawn(home: &Home, exe: &Path) -> Result<DaemonInfo> {
     }
 }
 
-/// Asks the engine to stop and waits until it no longer answers.
+/// Asks the engine to stop and waits until it has ended. It gets [`STOP_TIMEOUT`] to answer, and
+/// then as long to end.
 ///
 /// # Errors
 /// [`ErrorCode::DaemonNotRunning`] when it was not running, [`ErrorCode::Timeout`] when it
-/// does not stop in [`STOP_TIMEOUT`].
+/// does not answer or does not end in time.
 pub fn stop(home: &Home) -> Result<DaemonInfo> {
-    let info = ping(home)?;
-    send(&info, &Request::Shutdown, Duration::from_secs(10))?;
+    // One that is already stopping no longer answers, but it was running.
+    let stopping = daemon_info(home).ok().filter(|_| home_lock::is_held(home));
+    let Some(info) = running(home, STOP_TIMEOUT)? else {
+        return stopping.ok_or_else(FwError::daemon_not_running);
+    };
     let deadline = Instant::now() + STOP_TIMEOUT;
-    while home.daemon_file().exists() || ping(home).is_ok() {
+    let mut asked = false;
+    while !has_ended(home, &info) {
         if Instant::now() > deadline {
-            if ping(home).is_err() {
-                // It no longer answers but left daemon.json behind: it is gone.
-                let _ = std::fs::remove_file(home.daemon_file());
+            // One without a lock that no longer answers but left daemon.json behind is gone.
+            if !info.locked && ping(home).is_err() {
                 break;
             }
             return Err(FwError::new(
@@ -215,7 +260,20 @@ pub fn stop(home: &Home) -> Result<DaemonInfo> {
                 "the engine did not stop in time",
             ));
         }
+        // Again when it was too busy to take the request.
+        asked = asked || send(&info, &Request::Shutdown, Duration::from_secs(10)).is_ok();
         std::thread::sleep(Duration::from_millis(100));
     }
     Ok(info)
+}
+
+/// Whether the engine `info` is gone; another one may have started since.
+fn has_ended(home: &Home, info: &DaemonInfo) -> bool {
+    let replaced = daemon_info(home).is_ok_and(|now| now.token != info.token);
+    replaced
+        || if info.locked {
+            !home_lock::is_held(home)
+        } else {
+            !home.daemon_file().exists()
+        }
 }

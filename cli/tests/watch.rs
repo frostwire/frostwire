@@ -123,6 +123,7 @@ fn engine_with(home: &std::path::Path, t: &Transfer, lost: bool) -> Arc<Mutex<Ve
         token: "local".into(),
         version: "test".into(),
         started_at: 0,
+        locked: true,
     };
     let file = Home::at(home).daemon_file();
     std::fs::write(file, serde_json::to_vec(&info).unwrap()).unwrap();

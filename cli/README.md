@@ -253,6 +253,7 @@ settings run in the `fw` process itself. Details are in [docs/ARCHITECTURE.md](d
 |---|---|
 | `settings.json` | settings (`fw settings path`) |
 | `daemon.json` | the engine's pid, port and token (0600), present while it runs |
+| `engine.lock` | locked by the engine while it runs, so that there is only one |
 | `daemon.log` | the engine's log |
 | `reports/` | crash and freeze reports not sent yet |
 | `transfers/<id>.json`, `<id>.torrent` | transfers, restored at `fw start` |

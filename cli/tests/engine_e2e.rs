@@ -1043,7 +1043,108 @@ fn a_wrong_token_or_a_stale_daemon_file_is_handled() {
     me.ok(&["stop"]);
     std::fs::write(&file, info.to_string()).unwrap();
     assert_eq!(me.ok(&["stop"])["was_running"], false);
-    assert!(!file.exists(), "stop removes a stale daemon.json");
+    assert!(file.exists(), "only an engine deletes daemon.json");
+    me.start();
+}
+
+#[cfg(unix)]
+fn send_signal(pid: u64, signal: &str) {
+    let sent = std::process::Command::new("kill")
+        .args([signal, &pid.to_string()])
+        .status();
+    assert!(sent.unwrap().success());
+}
+
+/// Holds a process still until dropped, also when a check fails: a frozen engine can't be stopped.
+#[cfg(unix)]
+struct Frozen(u64);
+
+#[cfg(unix)]
+impl Frozen {
+    fn new(pid: u64) -> Self {
+        send_signal(pid, "-STOP");
+        Frozen(pid)
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Frozen {
+    fn drop(&mut self) {
+        send_signal(self.0, "-CONT");
+    }
+}
+
+#[cfg(unix)]
+fn engine_pid(me: &TestHome) -> u64 {
+    me.ok(&["status"])["engine"]["pid"].as_u64().unwrap()
+}
+
+/// It took "did not answer" for "is gone", deleted daemon.json and started a second engine.
+#[cfg(unix)]
+#[test]
+fn an_engine_that_does_not_answer_is_not_replaced() {
+    let me = TestHome::new();
+    me.start();
+    let file = me.path().join("daemon.json");
+    let before = std::fs::read_to_string(&file).unwrap();
+    let pid = engine_pid(&me);
+
+    let frozen = Frozen::new(pid);
+    let replies = std::thread::scope(|s| {
+        let start = s.spawn(|| me.json(&["start"]).0);
+        let stop = s.spawn(|| me.json(&["stop"]).0);
+        [start.join().unwrap(), stop.join().unwrap()]
+    });
+    for reply in replies {
+        assert_eq!(reply["error"]["code"], "timeout", "{reply}");
+        let message = reply["error"]["message"].as_str().unwrap();
+        assert!(message.contains(&format!("pid {pid}")), "{message}");
+    }
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+
+    drop(frozen);
+    assert_eq!(engine_pid(&me), pid);
+}
+
+/// The port of a crashed engine can belong to another program by now, one that never answers.
+#[test]
+fn another_program_on_the_old_port_does_not_keep_the_engine_from_starting() {
+    let me = TestHome::new();
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let stale = serde_json::json!({
+        "pid": 1, "port": other.local_addr().unwrap().port(), "token": "0".repeat(32),
+        "version": "0.1.4", "started_at": 0, "locked": true
+    });
+    std::fs::write(me.path().join("daemon.json"), stale.to_string()).unwrap();
+
+    me.start();
+
+    assert_eq!(me.ok(&["status"])["running"], true);
+}
+
+/// A stopping engine takes no requests while it saves, and deletes daemon.json at its end.
+#[cfg(unix)]
+#[test]
+fn start_waits_for_an_engine_that_is_stopping() {
+    let me = TestHome::new();
+    me.start();
+    for _ in 0..3 {
+        let old = engine_pid(&me);
+        send_signal(old, "-TERM");
+        if me.ok(&["start"])["already_running"] == true {
+            // It answered before it saw the signal.
+            let home = frostwire::paths::Home::at(me.path());
+            assert!(wait_until(Duration::from_secs(30), || {
+                frostwire::client::ping(&home).is_err()
+            }));
+            me.ok(&["start"]);
+        }
+        assert_ne!(
+            engine_pid(&me),
+            old,
+            "daemon.json is that of the new engine"
+        );
+    }
 }
 
 #[test]

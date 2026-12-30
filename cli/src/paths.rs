@@ -136,6 +136,17 @@ impl Home {
         self.root.join("daemon.json")
     }
 
+    /// `engine.lock`: locked by the running engine. It stays when the engine ends; only the lock
+    /// on it counts.
+    ///
+    /// ```
+    /// assert!(frostwire::paths::Home::at("/a").lock_file().ends_with("engine.lock"));
+    /// ```
+    #[must_use]
+    pub fn lock_file(&self) -> PathBuf {
+        self.root.join("engine.lock")
+    }
+
     /// `daemon.log`: what the background engine prints.
     ///
     /// ```

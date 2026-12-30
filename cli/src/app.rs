@@ -1278,7 +1278,7 @@ fn notices(home: &Home) -> Option<String> {
 
 fn start(home: &Home, foreground: bool) -> Result<Done> {
     let log_file = home.log_file().display().to_string();
-    if let Ok(info) = client::ping(home) {
+    if let Some(info) = client::running(home, client::START_TIMEOUT)? {
         let r = StartReport {
             already_running: true,
             foreground: false,
@@ -1347,18 +1347,14 @@ fn stop(home: &Home) -> Result<Done> {
             },
             "the FrostWire engine stopped; transfers resume at the next `fw start`".into(),
         ),
-        Err(e) if e.code == ErrorCode::DaemonNotRunning => {
-            // A daemon.json nobody answers for was left by a crash: clean it up.
-            let _ = std::fs::remove_file(home.daemon_file());
-            done(
-                "stop",
-                &StopReport {
-                    was_running: false,
-                    pid: None,
-                },
-                "the FrostWire engine was not running".into(),
-            )
-        }
+        Err(e) if e.code == ErrorCode::DaemonNotRunning => done(
+            "stop",
+            &StopReport {
+                was_running: false,
+                pid: None,
+            },
+            "the FrostWire engine was not running".into(),
+        ),
         Err(e) => Err(e),
     }
 }

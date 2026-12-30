@@ -35,8 +35,15 @@
   counters are saved and `daemon.json` is removed. A second Ctrl-C ends it at once. SIGHUP also
   stops it when stderr is a terminal; otherwise it is left alone, because `nohup` relies on it
   being ignored. SIGKILL, a power cut and the end of the process on Windows save nothing.
-- The engine binds 127.0.0.1 on a random port and then claims the home. It writes `daemon.json`
-  (`pid`, `port`, a 128-bit random `token`, `version`, `started_at`, mode 0600) in full under a
+- The engine binds 127.0.0.1 on a random port and then claims the home. It takes the system's
+  lock on `engine.lock` and holds it until it ends; the system frees it after a crash. So an engine
+  that is busy, starting or saving is never taken for a dead one: `fw start` and `fw stop` wait up
+  to 30 s for it to answer or to end, then fail with `timeout`. `locked` in `daemon.json` says that
+  its engine holds the lock: such a file without the lock is left over from a crash. Without
+  `locked` (engines up to 0.1.3, file systems that have no locks) `daemon.json` alone decides, as
+  described next.
+- It writes `daemon.json`
+  (`pid`, `port`, a 128-bit random `token`, `version`, `started_at`, `locked`, mode 0600) in full under a
   temporary name and hard-links it into place, which fails if the file already exists. Only after
   that does it start the session and restore transfers. A second engine on the same home, even
   one started at the same instant, fails with `conflict`. A `daemon.json` whose port nobody
@@ -51,8 +58,7 @@
     it is private).
 - **Shutdown:** the `shutdown` request answers first, then the accept loop is woken by a
   self-connection. The session stops, and `daemon.json` is removed. `fw stop` waits until the
-  engine no longer answers. A `daemon.json` left behind by a crash is detected (nothing answers)
-  and cleaned up by `fw start` or `fw stop`.
+  engine has freed its lock. A `daemon.json` left behind by a crash is replaced by the next engine.
 
 ## The engine
 

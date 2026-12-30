@@ -53,6 +53,7 @@ pub mod engine;
 pub mod error;
 pub mod fetch;
 pub mod files;
+mod home_lock;
 pub mod i2p;
 pub mod i2p_tracker;
 pub mod icebridge;

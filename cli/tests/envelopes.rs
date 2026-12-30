@@ -151,6 +151,7 @@ fn the_protocol_round_trips() {
         token: "t".into(),
         version: "v".into(),
         started_at: 3,
+        locked: true,
     };
     assert_eq!(
         serde_json::from_value::<DaemonInfo>(serde_json::to_value(&d).unwrap()).unwrap(),
@@ -286,7 +287,7 @@ fn private_home_with_stale_daemon_state() {
     );
     let error = frostwire::client::spawn(&home, &dir.path().join("missing-fw")).unwrap_err();
     assert_eq!(error.code, ErrorCode::NotFound);
-    assert!(!home.daemon_file().exists());
+    assert!(home.daemon_file().exists(), "only an engine deletes it");
 }
 
 #[test]
@@ -307,6 +308,7 @@ fn engine_reply_errors_distinguish_closed_invalid_and_timed_out_connections() {
             token: "local".into(),
             version: "test".into(),
             started_at: 0,
+            locked: true,
         };
         let (done, wait) = std::sync::mpsc::channel();
         let server = std::thread::spawn(move || {
