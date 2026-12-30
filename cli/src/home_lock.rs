@@ -74,7 +74,8 @@ mod tests {
         assert!(is_held(&home));
         assert!(matches!(take(&home), Ok(Lock::Taken)));
 
-        drop(owner);
+        // Not only dropped: a program that another test is starting has a copy of the file.
+        owner.unlock().unwrap();
         assert!(!is_held(&home));
         assert!(matches!(take(&home), Ok(Lock::Mine(_))));
     }
