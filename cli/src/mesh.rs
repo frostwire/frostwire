@@ -325,11 +325,8 @@ impl Mesh {
             ));
         }
         if vpn_blocked && !options.local {
-            return Err(FwError::new(
-                ErrorCode::VpnRequired,
-                "VPN-Drop protection is on and no VPN is connected",
-            )
-            .with_hint("connect your VPN; IceBridge would show your own address"));
+            return Err(FwError::vpn_required()
+                .with_hint("connect your VPN; IceBridge would show your own address"));
         }
         let default = lock_of(&self.node).take();
         drop(default);

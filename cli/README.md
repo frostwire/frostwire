@@ -95,6 +95,14 @@ $ fw settings set search.web off      # no web search engines (IceBridge search 
 $ fw stop
 ```
 
+## VPN-Drop protection
+
+`fw settings set vpn_required on` holds BitTorrent back while no VPN is connected, and pauses it
+when the VPN drops. It also covers the fetching of a .torrent link by `fw download`, fw's own I2P
+router, a public IceBridge node, error reports and the daily update check. It does **not** cover
+`fw search`, `fw video`, `fw get`, `fw ipfilter import` and `fw update`: they connect without a VPN
+too.
+
 ## Seeding limits
 
 A finished download seeds until you pause or remove it, unless a limit says otherwise. All are

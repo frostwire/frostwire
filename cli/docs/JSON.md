@@ -85,6 +85,10 @@ Failure:
 | 12 | `engine` | libtorrent refused the request |
 | 13 | `unsupported` | reserved: understood but not supported yet (no command returns it today) |
 
+VPN-Drop protection covers BitTorrent (also fetching the .torrent of a link given to `download`),
+fw's own I2P router, a public IceBridge node, error reports and the daily update check. `search`,
+`video`, `get`, `ipfilter import` and `update` connect without a VPN.
+
 `fw status` is not an error when the engine is stopped: it returns `ok: true` with
 `"running": false` and exit status 0. `fw stop` likewise reports `"was_running": false`.
 

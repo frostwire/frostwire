@@ -1449,6 +1449,26 @@ fn add_source(home: &Home, source: &DownloadSource) -> Result<AddSource> {
     })
 }
 
+/// Refuses a link to a .torrent before it is fetched, which shows the website this computer's
+/// address: for an I2P-only download, and while VPN-Drop protection has no VPN.
+fn may_fetch_torrent(home: &Home, network: Option<crate::network::NetworkMode>) -> Result<()> {
+    let network = match network {
+        Some(mode) => mode,
+        None => Settings::load(home)?.i2p.default_network,
+    };
+    if network == crate::network::NetworkMode::I2pOnly {
+        return Err(
+            FwError::invalid("I2P-only downloads cannot fetch a .torrent URL over HTTP")
+                .with_hint("use a local .torrent file or a magnet with an I2P tracker"),
+        );
+    }
+    let engine: EngineStatus = client::request_as(home, &Request::Status)?;
+    if engine.vpn_blocked {
+        return Err(FwError::vpn_required());
+    }
+    Ok(())
+}
+
 fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Result<Done> {
     let source = classify(&a.source)?;
     for p in &a.peers {
@@ -1456,19 +1476,10 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
     }
     client::daemon_info(home)?;
     if matches!(source, DownloadSource::Url(_)) {
-        let network = match a.network {
-            Some(mode) => mode,
-            None => Settings::load(home)?.i2p.default_network,
-        };
-        if network == crate::network::NetworkMode::I2pOnly {
-            return Err(FwError::invalid(
-                "I2P-only downloads cannot fetch a .torrent URL over HTTP",
-            )
-            .with_hint("use a local .torrent file or a magnet with an I2P tracker"));
-        }
+        may_fetch_torrent(home, a.network)?;
     }
     let add = add_source(home, &source)?;
-    let result: AddResult = client::request_as(
+    let result: Result<AddResult> = client::request_as(
         home,
         &Request::Add {
             source: add.clone(),
@@ -1486,12 +1497,15 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
             },
             published: false,
         },
-    )?;
-    if let AddSource::TorrentFile(p) = &add
-        && p.starts_with(home.incoming_dir())
+    );
+    // An engine that did not answer in time may still read the fetched file.
+    let answered = !matches!(&result, Err(e) if e.code == ErrorCode::Timeout);
+    if let (DownloadSource::Url(_), AddSource::TorrentFile(fetched)) = (&source, &add)
+        && answered
     {
-        let _ = std::fs::remove_file(p);
+        let _ = std::fs::remove_file(fetched);
     }
+    let result = result?;
     let mut transfer = result.transfer;
     if a.wait {
         transfer = wait_for(

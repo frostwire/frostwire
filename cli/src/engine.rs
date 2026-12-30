@@ -2714,13 +2714,7 @@ impl Engine {
     /// Refuses to start BitTorrent traffic while VPN-Drop protection holds it back.
     fn vpn_guard(&self) -> Result<()> {
         if self.vpn_blocked.load(Ordering::SeqCst) {
-            return Err(FwError::new(
-                ErrorCode::VpnRequired,
-                "VPN-Drop protection is on and no VPN is connected",
-            )
-            .with_hint(
-                "connect your VPN, or turn protection off with `fw settings set vpn_required off`",
-            ));
+            return Err(FwError::vpn_required());
         }
         Ok(())
     }

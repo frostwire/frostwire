@@ -1147,6 +1147,58 @@ fn upper_case_magnets_are_accepted_and_vpn_drop_refuses_new_transfers() {
     me.ok(&["resume", "c12f"]);
 }
 
+/// A torrent of one file.
+const ALBUM: &str =
+    "d4:infod6:lengthi1e4:name5:a.bin12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaaee";
+
+/// A website with [`ALBUM`] at `/album.torrent`.
+fn album_server() -> HttpServer {
+    let server = HttpServer::start();
+    server.add(
+        "/album.torrent",
+        Page::new("application/x-bittorrent", ALBUM),
+    );
+    server
+}
+
+/// The website would have seen the person's own address before the engine refused.
+#[test]
+fn a_torrent_link_is_not_fetched_while_vpn_drop_has_no_vpn() {
+    if frostwire::vpn::detect().active {
+        return;
+    }
+    let me = TestHome::new();
+    let server = album_server();
+    me.start();
+    me.ok(&["settings", "set", "vpn_required", "on"]);
+    let url = server.url("/album.torrent");
+    let (e, code) = me.err(&["download", &url]);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("vpn_required", 10));
+    assert!(server.hits.lock().unwrap().is_empty(), "asked the website");
+    me.ok(&["settings", "set", "vpn_required", "off"]);
+    me.ok(&["download", &url, "--paused"]);
+}
+
+#[test]
+fn a_refused_torrent_link_leaves_no_file_behind() {
+    let me = TestHome::new();
+    let server = album_server();
+    me.start();
+    let url = server.url("/album.torrent");
+    let (e, _) = me.err(&["download", &url, "--only", "*.nothing"]);
+    assert_eq!(e["code"], "invalid_input", "{e}");
+    let incoming = me.path().join("incoming");
+    assert_eq!(std::fs::read_dir(&incoming).unwrap().count(), 0);
+
+    // A file that fw did not fetch is not its own to delete.
+    let mine = incoming.join("mine.torrent");
+    std::fs::write(&mine, ALBUM).unwrap();
+    let path = mine.to_str().unwrap();
+    me.err(&["download", path, "--only", "*.nothing"]);
+    me.ok(&["download", path, "--paused"]);
+    assert!(mine.is_file());
+}
+
 /// `fw start` with its output captured returns as soon as the engine answers. On Windows the
 /// engine used to inherit the capturing pipes and keep them open, so the reader never saw
 /// end-of-file until the engine exited.

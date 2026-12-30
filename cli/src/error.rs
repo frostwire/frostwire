@@ -237,6 +237,25 @@ impl FwError {
         )
         .with_hint("start it with `fw start` (it keeps transfers going in the background)")
     }
+
+    /// The error for what VPN-Drop protection holds back while there is no VPN.
+    ///
+    /// ```
+    /// use frostwire::error::{ErrorCode, FwError};
+    /// let e = FwError::vpn_required();
+    /// assert_eq!(e.code, ErrorCode::VpnRequired);
+    /// assert!(e.hint.unwrap().contains("vpn_required off"));
+    /// ```
+    #[must_use]
+    pub fn vpn_required() -> Self {
+        FwError::new(
+            ErrorCode::VpnRequired,
+            "VPN-Drop protection is on and no VPN is connected",
+        )
+        .with_hint(
+            "connect your VPN, or turn protection off with `fw settings set vpn_required off`",
+        )
+    }
 }
 
 impl fmt::Display for FwError {
