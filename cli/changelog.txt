@@ -24,6 +24,7 @@ UNRELEASED
  - fix: fw rmtransfer --delete-torrent also deletes the .torrent copy that fw saves in Downloads/Torrents for a magnet link, a hash or a URL. It said it left nothing behind, but the copy stayed.
  - fix: fw watch no longer reports a paused transfer as running just before it is removed, and listing transfers no longer fails while one is being removed.
  - update: the built-in I2P router uses frostwire-i2p 0.1.9: connections with Java I2P routers no longer get stuck or cut off, data arrives faster on slow paths, far less processor time with many links, and on Windows an I2P program that went away no longer stops datagrams for the others.
+ - update: IceBridge uses icebridge-rs 0.0.5 and frostwire-dht 0.3.0: searches travel up to seven hops, as in FrostWire Desktop, a repeated handshake packet can no longer end or take over a connection, and hostile DHT nodes can no longer crowd out honest ones.
  - feature: fw licenses prints the licenses of the software inside fw, such as libtorrent, OpenSSL and the Rust libraries. It works offline.
  - update: fw --help, fw version and fw start say how to support development: https://www.frostwire.com/give. JSON output does not.
 
