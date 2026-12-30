@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
@@ -682,6 +683,36 @@ class BTDownloadStatusTest {
     refreshesDone();
 
     assertEquals(reads + 1, handle.statusReads.get());
+  }
+
+  /**
+   * Another refresh can end while a caller still looks at the old age of the status. That caller
+   * read it a second time (frostwire/frostwire#1763).
+   */
+  @Test
+  void aStatusReadWhileACallerLooksAtItsAgeIsNotReadAgain() throws Exception {
+    FakeTorrentHandle handle = handle("looking", s -> {});
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    int reads = handle.statusReads.get();
+    long later = System.currentTimeMillis() + 1500;
+    AtomicBoolean refreshed = new AtomicBoolean();
+    dl.clock =
+        () -> {
+          if (refreshed.compareAndSet(false, true)) {
+            dl.refreshStatusCache();
+          }
+          return later;
+        };
+
+    dl.getConnectedPeers();
+    refreshesDone();
+    assertEquals(reads + 1, handle.statusReads.get());
+
+    changed(handle);
+    dl.clock = () -> later + 1500;
+    dl.getConnectedPeers();
+    refreshesDone();
+    assertEquals(reads + 2, handle.statusReads.get(), "the next change is still read");
   }
 
   @Test

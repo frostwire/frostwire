@@ -650,21 +650,20 @@ public final class BTDownload implements BittorrentDownload {
     if (!th.isValid()) {
       return null;
     }
-    long age = clock.getAsLong() - lastStatusUpdateTime;
-
-    // If cache is still valid, return it immediately (fast path)
-    TorrentStatus status = cachedStatus;
-    if (status != null && age <= (statusChanged ? STATUS_CACHE_MILLIS : unchangedMillis)) {
-      return status;
+    if (!isStatusFresh(unchangedMillis) && statusRefreshScheduled.compareAndSet(false, true)) {
+      if (isStatusFresh(unchangedMillis)) {
+        statusRefreshScheduled.set(false); // another refresh ended since the first look
+      } else {
+        scheduleStatusRefresh();
+      }
     }
+    return cachedStatus; // possibly stale, null if there is none yet
+  }
 
-    // Cache is stale or null, return what we have and schedule async refresh
-    // This prevents EDT blocking during rendering
-    if (statusRefreshScheduled.compareAndSet(false, true)) {
-      scheduleStatusRefresh();
-    }
-
-    return cachedStatus; // Return stale data (null if no cache yet)
+  private boolean isStatusFresh(long unchangedMillis) {
+    long maxAge = statusChanged ? STATUS_CACHE_MILLIS : unchangedMillis;
+    long updated = lastStatusUpdateTime;
+    return clock.getAsLong() - updated <= maxAge && cachedStatus != null;
   }
 
   /** Schedules asynchronous refresh of status cache to avoid blocking operations on EDT. */
