@@ -22,13 +22,14 @@ import com.frostwire.platform.VPNMonitor;
 import com.frostwire.regex.Pattern;
 import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.NetworkInterface;
+import java.time.Duration;
 import java.util.Enumeration;
-import org.apache.commons.io.IOUtils;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 /**
  * @author gubatron
@@ -42,6 +43,10 @@ final class DesktopVPNMonitor implements VPNMonitor {
   private static final Pattern PIA_KILL_SWITCH_ROUTE_PATTERN =
       Pattern.compile(
           ".*?(0\\.0\\.0\\.0).*?(0\\.0\\.0\\.0).*?(10\\.\\d*\\.\\d*\\.\\d*).*(10\\.\\d*\\.\\d*\\.\\d*).*?(\\d\\d)");
+
+  /** How long netstat or ip may take. They normally end in a few milliseconds. */
+  private static final Duration COMMAND_LIMIT = Duration.ofSeconds(10);
+
   private volatile boolean active;
 
   DesktopVPNMonitor() {
@@ -261,46 +266,45 @@ final class DesktopVPNMonitor implements VPNMonitor {
 
   private static boolean isWindowsVPNActive() {
     try {
-      return isWindowsVPNActive(readProcessOutput("netstat", "-nr"), currentAdapters());
+      return isWindowsVPNActive(readProcessOutput("netstat", "-nr", true), currentAdapters());
     } catch (Throwable e) {
       LOG.error("Error detecting VPN", e);
     }
     return false;
   }
 
-  private static String readProcessOutput(String command, String arguments) {
-    return readProcessOutput(command, arguments, true);
+  private static String readProcessOutput(String command, String arguments, boolean logErrors) {
+    return readProcessOutput(command, arguments, logErrors, COMMAND_LIMIT);
   }
 
-  private static String readProcessOutput(String command, String arguments, boolean logErrors) {
-    String result = "";
-    ProcessBuilder pb = new ProcessBuilder(command, arguments);
-    pb.redirectErrorStream(true);
+  /**
+   * The lines a command prints, separated by "\r\n". A command that has not ended after the limit
+   * is killed and counts as one that printed nothing: a VPN check that never ends would leave
+   * VPN-Drop protection with the last answer, that the VPN is on.
+   */
+  static String readProcessOutput(
+      String command, String arguments, boolean logErrors, Duration limit) {
     try {
-      Process process = pb.start();
-      InputStream stdout = process.getInputStream();
-      final BufferedReader brstdout = new BufferedReader(new InputStreamReader(stdout));
-      String line;
+      Process process = new ProcessBuilder(command, arguments).redirectErrorStream(true).start();
+      // Not the shared background queue: this check runs on its only thread.
+      CompletableFuture<String> output =
+          CompletableFuture.supplyAsync(
+              () -> process.inputReader().lines().collect(Collectors.joining("\r\n")),
+              task -> Thread.ofPlatform().daemon().name("VPN-check-output").start(task));
       try {
-        StringBuilder sb = new StringBuilder();
-        while ((line = brstdout.readLine()) != null) {
-          sb.append(line).append("\r\n");
-        }
-        result = sb.toString();
-      } catch (Throwable e) {
-        if (logErrors) {
-          LOG.error("Error reading routing table command output", e);
-        }
+        return output.get(limit.toMillis(), TimeUnit.MILLISECONDS);
+      } catch (TimeoutException e) {
+        LOG.warn(
+            command + " did not end in " + limit.toSeconds() + " s, no VPN route read from it");
       } finally {
-        IOUtils.closeQuietly(brstdout);
-        IOUtils.closeQuietly(stdout);
+        process.destroyForcibly();
       }
     } catch (Throwable e) {
       if (logErrors) {
-        LOG.error("Error executing routing table command", e);
+        LOG.error("Error reading the routing table with " + command, e);
       }
     }
-    return result;
+    return "";
   }
 
   private static boolean piaVPNWithKillSwitchOn(String line) {
