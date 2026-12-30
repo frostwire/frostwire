@@ -16,6 +16,7 @@ import com.frostwire.search.relay.PeerDirectory;
 import com.frostwire.search.relay.PeerKarmaCache;
 import com.frostwire.search.relay.RelayConstants;
 import com.frostwire.search.relay.RelaySearchWiring;
+import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.DropTargets;
@@ -159,7 +160,7 @@ public final class IdentitySettingsPaneItem extends AbstractPaneItem {
     c.gridy = row;
     c.weightx = 0;
     JLabel l = new JLabel(label);
-    l.setFont(l.getFont().deriveFont(Font.BOLD));
+    l.setFont(FontWarmUps.boldLabelFont(l.getFont()));
     panel.add(l, c);
     c.gridx = 1;
     c.weightx = 1;

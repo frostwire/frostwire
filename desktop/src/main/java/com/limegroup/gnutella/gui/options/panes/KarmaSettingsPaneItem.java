@@ -13,6 +13,7 @@ import com.frostwire.search.relay.KarmaChainEntry;
 import com.frostwire.search.relay.KarmaChainTable;
 import com.frostwire.search.relay.PeerKarmaCache;
 import com.frostwire.search.relay.RelaySearchWiring;
+import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.GUIMediator;
@@ -129,7 +130,7 @@ public final class KarmaSettingsPaneItem extends AbstractPaneItem {
     c.gridy = row;
     c.weightx = 0;
     JLabel l = new JLabel(label);
-    l.setFont(l.getFont().deriveFont(Font.BOLD));
+    l.setFont(FontWarmUps.boldLabelFont(l.getFont()));
     panel.add(l, c);
     c.gridx = 1;
     c.weightx = 1;
@@ -141,7 +142,7 @@ public final class KarmaSettingsPaneItem extends AbstractPaneItem {
   private JPanel buildLeaderboardPanel() {
     JPanel panel = new JPanel(new BorderLayout(0, 4));
     JLabel title = new JLabel(I18n.tr("Top Peers by Karma"));
-    title.setFont(title.getFont().deriveFont(Font.BOLD));
+    title.setFont(FontWarmUps.boldLabelFont(title.getFont()));
     panel.add(title, BorderLayout.NORTH);
     JScrollPane scroll = new JScrollPane(PEERS_TABLE);
     scroll.setPreferredSize(new Dimension(600, 220));

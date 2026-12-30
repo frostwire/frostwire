@@ -30,13 +30,13 @@ import com.frostwire.jlibtorrent.Sha1Hash;
 import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.TorrentStatus;
+import com.frostwire.util.FontWarmUps;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.GUIUtils;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.SizeStableLabel;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.event.MouseEvent;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -178,7 +178,7 @@ public final class TransferDetailPieces extends JPanel
 
   private static JLabel boldCaption(String text) {
     JLabel caption = new JLabel(text);
-    caption.setFont(caption.getFont().deriveFont(Font.BOLD));
+    caption.setFont(FontWarmUps.boldLabelFont(caption.getFont()));
     return caption;
   }
 

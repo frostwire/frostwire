@@ -65,6 +65,19 @@ public final class FontWarmUps {
   private record CachedFont(Font base, Font derived) {}
 
   private static volatile CachedFont optionsHeading;
+  private static volatile CachedFont boldLabel;
+
+  // Prepare on the startup thread before the splash, even if background warm-up is still busy.
+  // Changing style can rebuild a CompositeFont under the font manager lock on Windows.
+  static void prepareBoldLabel(Font base) {
+    boldLabel = base == null ? null : new CachedFont(base, boldLabelFont(base));
+  }
+
+  /** Reuse only the exact UI font. Equal-looking fonts can have different fallback faces. */
+  public static Font boldLabelFont(Font base) {
+    CachedFont cached = boldLabel;
+    return cached != null && cached.base() == base ? cached.derived() : base.deriveFont(Font.BOLD);
+  }
 
   /** See {@link #keepUiFonts()}. Replaced as a whole, so the previous theme's fonts can go. */
   private static volatile List<FontMetrics> keptMetrics = List.of();
@@ -195,6 +208,7 @@ public final class FontWarmUps {
   }
 
   static void keepUiFonts(UIDefaults defaults, List<AffineTransform> transforms) {
+    prepareBoldLabel(defaults.getFont("Label.font"));
     // What JComponent.getFontMetrics uses: the look and feel's hint, or none.
     Object componentHint = componentHint(defaults);
     List<FontMetrics> metrics = new ArrayList<>();
@@ -348,7 +362,7 @@ public final class FontWarmUps {
     if (label != null) {
       fonts.add(label);
       // StatusPill draws the transfer state with grayscale text even under ClearType.
-      fonts.add(label.deriveFont(Font.BOLD));
+      fonts.add(boldLabelFont(label));
       fonts.add(label.deriveFont(Math.max(9f, label.getSize2D() - 2f)));
     }
     Font button = defaults.getFont("Button.font");

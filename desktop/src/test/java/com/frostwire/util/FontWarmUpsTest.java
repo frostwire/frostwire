@@ -29,10 +29,64 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.SwingUtilities;
 import javax.swing.UIDefaults;
+import javax.swing.UIManager;
 import org.junit.jupiter.api.Test;
 
 class FontWarmUpsTest {
+  @Test
+  void splashAndSearchReuseThePreparedBoldLabelOnTheEdt() throws Exception {
+    AtomicInteger edtCalls = new AtomicInteger();
+    Font recording =
+        new Font(Font.DIALOG, Font.PLAIN, 17) {
+          @Override
+          public Font deriveFont(int style) {
+            if (style == Font.BOLD && SwingUtilities.isEventDispatchThread()) {
+              edtCalls.incrementAndGet();
+            }
+            return super.deriveFont(style);
+          }
+        };
+    Object previous = UIManager.put("Label.font", recording);
+    try {
+      JdkWarmUp.initializeSplashClasses();
+      String gui = "com.limegroup.gnutella.gui.";
+      var splash = Class.forName(gui + "StatusComponent").getDeclaredConstructor(int.class);
+      var search =
+          Class.forName(gui + "search.SearchOptionsPanel")
+              .getDeclaredConstructor(Class.forName(gui + "search.SearchResultMediator"));
+      splash.setAccessible(true);
+      search.setAccessible(true);
+      SwingUtilities.invokeAndWait(
+          () -> {
+            assertDoesNotThrow(
+                () -> {
+                  assertBoldLabel(splash.newInstance(10), 9);
+                  assertBoldLabel(search.newInstance((Object) null), 17);
+                });
+          });
+      assertEquals(0, edtCalls.get());
+      Font prepared = FontWarmUps.boldLabelFont(recording);
+      Font other = new Font(Font.DIALOG, Font.PLAIN, 17);
+      assertNotSame(prepared, FontWarmUps.boldLabelFont(other));
+      assertSame(prepared, FontWarmUps.boldLabelFont(recording));
+    } finally {
+      UIManager.put("Label.font", previous);
+      FontWarmUps.prepareBoldLabel(UIManager.getFont("Label.font"));
+    }
+  }
+
+  private static void assertBoldLabel(Object panel, int size) {
+    for (var child : ((java.awt.Container) panel).getComponents()) {
+      if (child instanceof javax.swing.JLabel label) {
+        assertTrue(label.getFont().isBold());
+        assertEquals(size, label.getFont().getSize());
+        return;
+      }
+    }
+    throw new AssertionError("Missing label");
+  }
 
   private static UIDefaults defaults() {
     UIDefaults defaults = new UIDefaults();

@@ -21,6 +21,7 @@ package com.frostwire.gui.components.transfers;
 
 import com.frostwire.gui.bittorrent.BittorrentDownload;
 import com.frostwire.gui.theme.PlatformFonts;
+import com.frostwire.util.FontWarmUps;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.LinkLabel;
@@ -98,7 +99,7 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
   static JPanel header(JLabel title, JLabel hideLink) {
     JPanel labelAndLink = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 5));
     hideLink.setBorder(BorderFactory.createEmptyBorder(2, 8, 0, 0));
-    title.setFont(title.getFont().deriveFont(Font.BOLD));
+    title.setFont(FontWarmUps.boldLabelFont(title.getFont()));
     labelAndLink.add(title);
     labelAndLink.add(hideLink);
     return labelAndLink;

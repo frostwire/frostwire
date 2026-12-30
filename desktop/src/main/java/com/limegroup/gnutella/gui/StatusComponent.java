@@ -18,6 +18,7 @@
 
 package com.limegroup.gnutella.gui;
 
+import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.OSUtils;
 import java.awt.*;
 import java.text.NumberFormat;
@@ -61,7 +62,7 @@ final class StatusComponent extends JPanel {
   public StatusComponent(int steps) {
     STEPPING = true;
     LABEL = new JLabel();
-    LABEL.setFont(LABEL.getFont().deriveFont(Font.BOLD));
+    LABEL.setFont(FontWarmUps.boldLabelFont(LABEL.getFont()));
     BAR = new JProgressBar();
     NF = NumberFormat.getInstance(GUIMediator.getLocale());
     NF.setMaximumIntegerDigits(3);

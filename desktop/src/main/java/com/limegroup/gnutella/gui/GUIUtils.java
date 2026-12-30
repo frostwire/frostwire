@@ -19,6 +19,7 @@
 package com.limegroup.gnutella.gui;
 
 import com.frostwire.gui.theme.ThemeMediator;
+import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.Logger;
 import com.frostwire.util.MediaSource;
 import com.frostwire.util.OSUtils;
@@ -192,7 +193,7 @@ public final class GUIUtils {
    * configuration changes, e.g. each time it is added to a container (frostwire/frostwire#1502).
    */
   public static void setBoldText(JLabel label, String text) {
-    label.setFont(label.getFont().deriveFont(Font.BOLD));
+    label.setFont(FontWarmUps.boldLabelFont(label.getFont()));
     label.setText(text);
   }
 

@@ -26,6 +26,7 @@ import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.jlibtorrent.TorrentStatus;
 import com.frostwire.transfers.TransferState;
+import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.SafeText;
 import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.GUIMediator;
@@ -126,7 +127,8 @@ public final class TransferDetailGeneral extends JPanel
     completionPercentageLabel = new SizeStableLabel();
     // Bold through the font, not HTML: the text changes every second, and every new HTML text is
     // parsed and laid out on the EDT (frostwire/frostwire#1362).
-    completionPercentageLabel.setFont(completionPercentageLabel.getFont().deriveFont(Font.BOLD));
+    completionPercentageLabel.setFont(
+        FontWarmUps.boldLabelFont(completionPercentageLabel.getFont()));
     completionPercentageLabel.setText("0%");
     upperPanel.add(statusPill = new StatusPill());
     upperPanel.add(completionPercentageLabel);

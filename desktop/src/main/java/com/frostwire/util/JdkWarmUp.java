@@ -556,6 +556,7 @@ public final class JdkWarmUp {
   /** Initializes the splash's classes in order; call off the EDT before the splash. */
   public static void initializeSplashClasses() {
     initializeClasses(splashClassesToInitialize(OSUtils.isWindows()));
+    FontWarmUps.prepareBoldLabel(UIManager.getFont("Label.font"));
     if (OSUtils.isWindows()) {
       warmFlatLafNativeWindowBorder(UIManager.getLookAndFeel());
     }
@@ -1087,7 +1088,7 @@ public final class JdkWarmUp {
       Font label = UIManager.getFont("Label.font");
       if (label != null) {
         Map<?, ?> desktopHints = desktopFontHints();
-        Font bold = label.deriveFont(Font.BOLD);
+        Font bold = FontWarmUps.boldLabelFont(label);
         rasterizeGlyphs(label, desktopHints);
         rasterizeGlyphs(bold, desktopHints);
         if (OSUtils.isMacOSX()) {

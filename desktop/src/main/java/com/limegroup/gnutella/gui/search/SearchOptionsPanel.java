@@ -19,6 +19,7 @@
 package com.limegroup.gnutella.gui.search;
 
 import com.frostwire.search.engines.SearchEngine;
+import com.frostwire.util.FontWarmUps;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.LabeledTextField;
 import java.awt.*;
@@ -53,7 +54,7 @@ final class SearchOptionsPanel extends JPanel {
     add(textFieldKeywords);
     add(new JSeparator());
     JLabel engines = new JLabel(I18n.tr("Search Engines"));
-    engines.setFont(engines.getFont().deriveFont(java.awt.Font.BOLD));
+    engines.setFont(FontWarmUps.boldLabelFont(engines.getFont()));
     add(engines);
     add(createSearchEnginesFilter());
     add(new JSeparator());

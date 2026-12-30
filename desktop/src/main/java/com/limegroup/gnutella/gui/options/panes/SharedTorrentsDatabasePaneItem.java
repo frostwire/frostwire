@@ -11,6 +11,7 @@ import com.frostwire.search.relay.LocalIndex;
 import com.frostwire.search.relay.LocalIndexTable;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.search.relay.RelaySearchWiring;
+import com.frostwire.util.FontWarmUps;
 import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import com.limegroup.gnutella.gui.GUIMediator;
@@ -105,7 +106,7 @@ public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
     c.insets = new Insets(2, 4, 2, 4);
 
     JLabel totalCaption = new JLabel(I18n.tr("Total shared torrents:"));
-    totalCaption.setFont(totalCaption.getFont().deriveFont(Font.BOLD));
+    totalCaption.setFont(FontWarmUps.boldLabelFont(totalCaption.getFont()));
     c.gridx = 0;
     c.gridy = 0;
     c.weightx = 0;
@@ -117,7 +118,7 @@ public final class SharedTorrentsDatabasePaneItem extends AbstractPaneItem {
     c.fill = GridBagConstraints.NONE;
 
     JLabel sizeCaption = new JLabel(I18n.tr("Database file size:"));
-    sizeCaption.setFont(sizeCaption.getFont().deriveFont(Font.BOLD));
+    sizeCaption.setFont(FontWarmUps.boldLabelFont(sizeCaption.getFont()));
     c.gridx = 0;
     c.gridy = 1;
     c.weightx = 0;

@@ -10,6 +10,7 @@ package com.frostwire.gui.components.transfers;
 import com.frostwire.gui.bittorrent.BTDownloadDataLine;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.transfers.speed.TransferStatusCategory;
+import com.frostwire.util.FontWarmUps;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -36,7 +37,7 @@ final class StatusPill extends JComponent {
     setOpaque(false);
     Font font = UIManager.getFont("Label.font");
     if (font != null) {
-      setFont(font.deriveFont(Font.BOLD));
+      setFont(FontWarmUps.boldLabelFont(font));
     }
   }
 
