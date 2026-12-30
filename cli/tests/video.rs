@@ -61,6 +61,29 @@ fn video_download_saves_the_bytes() {
     .stdout(predicate::str::contains("saved:"));
 }
 
+/// The second link was reported as saved, with the first link's file.
+#[test]
+fn links_with_the_same_file_name_are_separate_files() {
+    let name = format!("{}.mp4", "video".repeat(45)); // Telluride cuts names at 200
+    let (a, b) = (format!("/a/{name}"), format!("/b/{name}"));
+    let server = HttpServer::start();
+    server.add(&a, Page::new("video/mp4", vec![1; 5_000]));
+    server.add(&b, Page::new("video/mp4", vec![2; 7_000]));
+    let dir = tempfile::tempdir().unwrap();
+    let save = |path: &str| {
+        frostwire::video::download(&server.url(path), dir.path(), false, None)
+            .unwrap()
+            .file
+    };
+    let first = save(&a);
+    let second = save(&b);
+    assert_eq!(std::fs::read(&second).unwrap(), [2; 7_000]);
+    assert_ne!(first, second);
+    assert_eq!(save(&a), first);
+    assert_eq!(std::fs::read(&first).unwrap(), [1; 5_000]);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+}
+
 #[test]
 fn video_errors() {
     let (server, _) = server_with_clip();

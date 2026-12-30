@@ -18,6 +18,7 @@ use crate::error::{ErrorCode, FwError, Result};
 use crate::output::{Terminal, single_line};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use telluride::extractor::Context;
@@ -201,6 +202,20 @@ impl Write for Tee<'_> {
     }
 }
 
+/// `info` with a title and an id that name a file of its own. Telluride names what it finds
+/// without knowing the site after the link's last part alone, so `/1/video.mp4` and
+/// `/2/video.mp4` would be one file: the id becomes a mark of the whole link, and the title is
+/// kept short because Telluride cuts long names at the end, where the id is. The sites that it
+/// knows have ids of their own.
+fn with_own_name(info: &telluride::model::Info, url: &str) -> telluride::model::Info {
+    let mut named = info.clone();
+    if named.extractor == "generic" {
+        named.title = named.title.chars().take(120).collect();
+        named.id = crate::magnet::hex(&Sha256::digest(url.trim().as_bytes())[..4]);
+    }
+    named
+}
+
 /// Downloads the best video (or, with `audio_only`, the best audio) of a page into `dir`,
 /// copying progress lines to `progress` when given.
 ///
@@ -228,7 +243,13 @@ pub fn download(
         kept: Vec::new(),
         progress: progress.map(Terminal::new),
     };
-    let result = telluride::download::download_with(&ctx, &i, audio_only, &mut tee, &cfg);
+    let result = telluride::download::download_with(
+        &ctx,
+        &with_own_name(&i, url),
+        audio_only,
+        &mut tee,
+        &cfg,
+    );
     let _ = tee.flush();
     result.map_err(|e| FwError::new(ErrorCode::Network, format!("the download failed: {e}")))?;
     let log = String::from_utf8_lossy(&tee.kept).into_owned();
@@ -248,4 +269,25 @@ pub fn download(
         bytes,
         audio_only,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_generic_links_are_marked() {
+        let mut info = telluride::model::Info {
+            id: "video".into(),
+            extractor: "generic".into(),
+            ..Default::default()
+        };
+        let id = |info: &telluride::model::Info, url: &str| with_own_name(info, url).id;
+        let first = id(&info, "https://a.example/1/video.mp4");
+        assert_eq!(first.len(), 8);
+        assert_eq!(first, id(&info, " https://a.example/1/video.mp4\n"));
+        assert_ne!(first, id(&info, "https://b.example/2/video.mp4"));
+        info.extractor = "youtube".into();
+        assert_eq!(id(&info, "https://a.example/watch"), "video");
+    }
 }
