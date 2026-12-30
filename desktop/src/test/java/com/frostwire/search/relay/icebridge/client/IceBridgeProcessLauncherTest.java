@@ -133,7 +133,6 @@ class IceBridgeProcessLauncherTest {
     IdentityKeys.save(keys, identityFile);
 
     int orphanRudp = freePort();
-    int orphanControl = freePort();
 
     // Simulate the orphan: a child whose FrostWire parent died, holding the port.
     Process orphan =
@@ -144,7 +143,7 @@ class IceBridgeProcessLauncherTest {
                 "--rudp-port",
                 String.valueOf(orphanRudp),
                 "--control-http-port",
-                String.valueOf(orphanControl),
+                "0", // it picks one: another test can take a port that was free a moment ago
                 "--role",
                 "BOTH",
                 "--host",
