@@ -278,6 +278,8 @@ public interface HttpClient {
    * @throws RangeNotSupportedException if resuming and the server ignored the range request
    * @throws HttpRangeOutOfBoundsException if the server's range start differs from the file's
    *     length
+   * @throws ConnectionLostException if the server can't be reached or stops sending; what arrived
+   *     is in the file
    * @throws IOException if the request or the file write fails
    */
   void save(
@@ -430,8 +432,21 @@ public interface HttpClient {
   }
 
   /**
+   * The server could not be reached, or stopped sending before the reply was whole; the cause says
+   * how. Asking again can help, unlike after a refused request, a certificate that isn't trusted or
+   * a file that can't be written, which fail with other exceptions.
+   */
+  final class ConnectionLostException extends IOException {
+
+    /** Creates the exception for the failure that the connection had. */
+    public ConnectionLostException(IOException cause) {
+      super(cause);
+    }
+  }
+
+  /**
    * The server ignored the {@code Range} request of a resumed download (it did not answer {@code
-   * 206 Partial Content}).
+   * 206 Partial Content}), or has another file by now.
    */
   final class RangeNotSupportedException extends HttpRangeException {
 

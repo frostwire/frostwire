@@ -24,13 +24,13 @@ import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Logger;
 import com.frostwire.util.ThreadPool;
 import com.frostwire.util.http.HttpClient;
+import com.frostwire.util.http.HttpClient.ConnectionLostException;
 import com.frostwire.util.http.HttpClient.HttpClientListener;
-import com.frostwire.util.http.HttpClient.RangeNotSupportedException;
+import com.frostwire.util.http.PersistentSave;
 import com.limegroup.gnutella.settings.SharingSettings;
 import java.io.File;
 import java.io.IOException;
 import java.net.HttpURLConnection;
-import java.net.SocketException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +41,9 @@ import java.util.function.Consumer;
 /**
  * A plain HTTP(S) download in the Transfers table. It downloads on a small shared daemon thread
  * pool into an incomplete file next to the final one, can resume with HTTP range requests when the
- * server supports them, optionally checks an MD5 digest, and starts seeding the result when it
- * completes. Subclasses can post-process the finished file in {@code onComplete()}.
+ * server supports them, goes on when the connection is lost, optionally checks an MD5 digest, and
+ * starts seeding the result when it completes. Subclasses can post-process the finished file in
+ * {@code onComplete()}.
  *
  * @author gubatron
  * @author aldenml
@@ -59,7 +60,6 @@ public class HttpDownload extends HttpBTDownload {
           new LinkedBlockingQueue<>(),
           true); // daemon=true, doesn't hold VM from shutting down.
   private static final Logger LOG = Logger.getLogger(HttpDownload.class);
-  private static final int MAX_TRANSIENT_RETRIES = 3;
   private final String url;
   private final String title;
   private final String saveAs;
@@ -161,7 +161,12 @@ public class HttpDownload extends HttpBTDownload {
 
   @Override
   public boolean isResumable() {
-    return isResumable && state == TransferState.PAUSED && size > 0;
+    return state == TransferState.PAUSED ? isResumable && size > 0 : keptAfterError();
+  }
+
+  /** Whether the connection was lost for good, and the partial file is kept for Resume. */
+  private boolean keptAfterError() {
+    return state == TransferState.ERROR && incompleteIsHeld();
   }
 
   @Override
@@ -172,7 +177,8 @@ public class HttpDownload extends HttpBTDownload {
   @Override
   public void pause() {
     synchronized (completionLock) {
-      if (state != TransferState.FINISHED) {
+      // One that can start again has no task left that would end the pause.
+      if (state != TransferState.FINISHED && !canStartAgain()) {
         if (isPausable()) {
           state = TransferState.PAUSING;
         } else {
@@ -187,9 +193,10 @@ public class HttpDownload extends HttpBTDownload {
   public void remove() {
     synchronized (completionLock) {
       TransferState before = state;
+      boolean waitsForResume = before == TransferState.PAUSED || keptAfterError();
       super.remove();
       // No task is running that would do this.
-      if (before == TransferState.PAUSED) {
+      if (waitsForResume) {
         httpClient.getListener().onCancel(httpClient);
       } else if (before == TransferState.ERROR_MOVING_INCOMPLETE) {
         releaseFiles();
@@ -284,37 +291,25 @@ public class HttpDownload extends HttpBTDownload {
               }
               return;
             }
-            if (resume) {
-              if (incompleteFile.exists()) {
-                bytesReceived = incompleteFile.length();
-              }
-            }
-            int attempts = 0;
-            while (true) {
-              try {
-                if (httpClient.isCanceled()) {
-                  httpClient.getListener().onCancel(httpClient);
-                  return;
-                }
-                httpClient.save(url, incompleteFile, resume || attempts > 0, httpHeaders);
-                break;
-              } catch (SocketException e) {
-                if (httpClient.isCanceled()
-                    || attempts >= MAX_TRANSIENT_RETRIES
-                    || incompleteFile.length() == 0) {
-                  throw e;
-                }
-                attempts++;
-                bytesReceived = incompleteFile.length();
-                LOG.info(
-                    "Retrying partial HTTP download after connection reset, attempt " + attempts);
-              }
-            }
+            PersistentSave.run(
+                httpClient,
+                incompleteFile,
+                resume,
+                firstWait(),
+                goOn -> {
+                  startFrom(goOn ? incompleteFile.length() : 0);
+                  httpClient.save(url, incompleteFile, goOn, httpHeaders);
+                });
           } catch (IOException | StackOverflowError e) {
             LOG.error(url, e);
             onDownloadError(e);
           }
         });
+  }
+
+  /** The wait before the first retry; a test makes it short. */
+  long firstWait() {
+    return PersistentSave.FIRST_WAIT;
   }
 
   private boolean checkMD5(File file) {
@@ -399,13 +394,16 @@ public class HttpDownload extends HttpBTDownload {
   private final class HttpDownloadListenerImpl implements HttpClientListener {
     @Override
     public void onError(HttpClient client, Throwable e) {
-      if (e instanceof RangeNotSupportedException) {
-        isResumable = false;
-        start(false);
-      } else {
-        cleanup();
-        releaseFiles();
-        state = TransferState.ERROR; // last: from here on Resume takes new names
+      synchronized (completionLock) {
+        if (httpClient.isCanceled()) { // removed or paused just before it failed
+          onCancel(client);
+          return;
+        }
+        if (!(e instanceof ConnectionLostException) || incompleteFile.length() == 0) {
+          cleanup();
+          releaseFiles();
+        }
+        state = TransferState.ERROR; // last: from here on Resume can start
       }
     }
 

@@ -33,6 +33,7 @@ import com.frostwire.transfers.TransferState;
 import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.MimeDetector;
+import com.frostwire.util.http.PersistentSave;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Map;
@@ -141,13 +142,18 @@ public class UIHttpDownload extends HttpDownload {
     File audioTmp = new File(video.getParentFile(), ".mux-" + video.getName() + "." + suffix);
     File mergedTmp = new File(video.getParentFile(), ".mux-" + video.getName() + ".merged.mp4");
     // googlevideo throttles long responses shut; resume across attempts.
+    com.frostwire.util.http.HttpClient client =
+        com.frostwire.util.HttpClientFactory.newInstance(
+            com.frostwire.util.HttpClientFactory.HttpContext.DOWNLOAD);
     boolean done = false;
     for (int attempt = 1; attempt <= 3 && !done; attempt++) {
       try {
-        com.frostwire.util.http.HttpClient client =
-            com.frostwire.util.HttpClientFactory.newInstance(
-                com.frostwire.util.HttpClientFactory.HttpContext.DOWNLOAD);
-        client.save(muxAudioUrl, audioTmp, attempt > 1, muxAudioHeaders);
+        PersistentSave.run(
+            client,
+            audioTmp,
+            attempt > 1,
+            PersistentSave.FIRST_WAIT,
+            goOn -> client.save(muxAudioUrl, audioTmp, goOn, muxAudioHeaders));
         String videoExt = FilenameUtils.getExtension(video.getName());
         if (!com.frostwire.search.telluride.DashMux.muxIfSupported(
             video, audioTmp, videoExt, suffix, mergedTmp)) {

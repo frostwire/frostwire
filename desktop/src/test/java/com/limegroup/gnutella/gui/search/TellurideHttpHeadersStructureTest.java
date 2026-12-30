@@ -30,8 +30,6 @@ class TellurideHttpHeadersStructureTest {
     assertTrue(mediator.contains("httpHeaders"));
     assertTrue(download.contains("httpClient.save(url, incompleteFile"));
     assertTrue(download.contains("httpHeaders"));
-    assertTrue(download.contains("MAX_TRANSIENT_RETRIES = 3"));
-    assertTrue(download.contains("resume || attempts > 0"));
     assertTrue(download.contains("httpClient.isCanceled()"));
 
     String factory = read("../common/src/main/java/com/frostwire/util/HttpClientFactory.java");

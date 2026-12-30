@@ -54,6 +54,13 @@ final class SpeedStat {
     return averageSpeed;
   }
 
+  /** Counts on from this number of bytes, when a download continues or starts again. */
+  void startFrom(long bytes) {
+    totalBytes = bytes;
+    lastTotalBytes = bytes;
+    speedMarkTimestamp = System.currentTimeMillis();
+  }
+
   public void update(long numBytes) {
     long now = System.currentTimeMillis();
     totalBytes += numBytes;

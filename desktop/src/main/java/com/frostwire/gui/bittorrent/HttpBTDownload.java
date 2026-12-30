@@ -123,6 +123,13 @@ abstract class HttpBTDownload implements BTDownload {
 
   abstract HttpClient.HttpClientListener createHttpClientListener();
 
+  /** Counts on from this number of bytes, when the download continues or starts again. */
+  final void startFrom(long bytes) {
+    bytesReceived = bytes;
+    totalReceivedSinceLastSpeedStamp = bytes;
+    speedMarkTimestamp = System.currentTimeMillis();
+  }
+
   void updateAverageDownloadSpeed() {
     long now = System.currentTimeMillis();
     if (isCompleted()) {

@@ -25,7 +25,7 @@ class SoundcloudHlsDownloadWiringTest {
           String base =
               source("../common/src/main/java/com/frostwire/transfers/BaseHttpDownload.java");
 
-          assertTrue(base.contains("save(client,url,temp,resumeAttempt,httpHeaders)"));
+          assertTrue(base.contains("save(client,url,temp,goOn,httpHeaders)"));
           assertTrue(shared.contains("if(sr.isHls())"));
           assertTrue(shared.contains("HlsAudioDownloader.save(client,url,temp)"));
           assertTrue(shared.contains("super.save(client,url,temp,resume,httpHeaders)"));

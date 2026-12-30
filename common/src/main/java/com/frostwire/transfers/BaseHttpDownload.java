@@ -25,9 +25,12 @@ import com.frostwire.util.Logger;
 import com.frostwire.util.ThreadPool;
 import com.frostwire.util.UrlUtils;
 import com.frostwire.util.http.HttpClient;
+import com.frostwire.util.http.HttpClient.ConnectionLostException;
+import com.frostwire.util.http.PersistentSave;
 import java.io.File;
 import java.io.IOException;
-import java.net.*;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -37,9 +40,9 @@ import javax.net.ssl.SSLException;
 
 /**
  * Base class of the plain HTTP downloads. It downloads a URL to a temporary file on a worker thread
- * of a shared pool (at most 20 concurrent downloads), tracks speed and progress, retries connection
- * resets, and on success moves the file to the data directory under a unique, sanitized name.
- * Subclasses decide what to do while finishing ({@link #onFinishing()}) and after completing
+ * of a shared pool (at most 20 concurrent downloads), tracks speed and progress, goes on when the
+ * connection is lost, and on success moves the file to the data directory under a unique, sanitized
+ * name. Subclasses decide what to do while finishing ({@link #onFinishing()}) and after completing
  * ({@link #onComplete()}). State changes are reported to the registered {@link
  * TransferStateListener}s.
  *
@@ -298,8 +301,6 @@ public abstract class BaseHttpDownload implements Transfer {
     }
   }
 
-  private static final int MAX_RETRIES_ON_CONNECTION_RESET = 3;
-
   /**
    * Starts the download without extra request headers; see {@link #start(String, File, boolean,
    * Map)}.
@@ -314,10 +315,9 @@ public abstract class BaseHttpDownload implements Transfer {
 
   /**
    * Starts the download asynchronously on the shared download pool and returns at once. The state
-   * becomes {@code DOWNLOADING}. When the connection is reset the download is retried up to 3 times
-   * with growing delays (2, 4 and 8 seconds), resuming from the partial file; any other failure
-   * ends the transfer through {@link #error(Throwable)}. Does nothing if the transfer is already
-   * complete.
+   * becomes {@code DOWNLOADING}. When the connection is lost it goes on with the partial file, see
+   * {@link PersistentSave}; any other failure ends the transfer through {@link #error(Throwable)}.
+   * Does nothing if the transfer is already complete.
    *
    * @param url the URL to download
    * @param temp the temporary file to write
@@ -344,60 +344,36 @@ public abstract class BaseHttpDownload implements Transfer {
           }
 
           private void download() {
-            int attempt = 0;
-            boolean resumeAttempt = resume;
             HttpClient client =
                 HttpClientFactory.newInstance(HttpClientFactory.HttpContext.DOWNLOAD);
             httpClient = client;
             client.setListener(new DownloadListener());
-            while (attempt <= MAX_RETRIES_ON_CONNECTION_RESET) {
-              try {
-                if (complete || client.isCanceled()) {
-                  return;
-                }
-                TransferState oldState = state;
-                state = TransferState.DOWNLOADING;
-                notifyStateChanged(oldState, TransferState.DOWNLOADING);
-                save(client, url, temp, resumeAttempt, httpHeaders);
-                return; // success
-              } catch (SocketException e) {
-                if (complete || client.isCanceled()) {
-                  return;
-                }
-                boolean isConnectionReset =
-                    e.getMessage() != null && e.getMessage().contains("Connection reset");
-                if (isConnectionReset && attempt < MAX_RETRIES_ON_CONNECTION_RESET) {
-                  attempt++;
-                  long delayMs = (1L << attempt) * 1000; // 2s, 4s, 8s
-                  LOG.warn(
-                      "Connection reset on download attempt "
-                          + attempt
-                          + "/"
-                          + MAX_RETRIES_ON_CONNECTION_RESET
-                          + ", resuming in "
-                          + (delayMs / 1000)
-                          + "s — "
-                          + UrlUtils.logAddress(url));
-                  try {
-                    Thread.sleep(delayMs);
-                  } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    error(e);
-                    return;
-                  }
-                  resumeAttempt =
-                      temp.exists() && temp.length() > 0; // resume from partial data if available
-                } else {
-                  error(e);
-                  return;
-                }
-              } catch (Throwable e) {
-                error(e);
-                return;
-              }
+            if (complete || client.isCanceled()) {
+              return;
+            }
+            TransferState oldState = state;
+            state = TransferState.DOWNLOADING;
+            notifyStateChanged(oldState, TransferState.DOWNLOADING);
+            try {
+              PersistentSave.run(
+                  client,
+                  temp,
+                  resume,
+                  firstWait(),
+                  goOn -> {
+                    stat.startFrom(goOn ? temp.length() : 0);
+                    save(client, url, temp, goOn, httpHeaders);
+                  });
+            } catch (Throwable e) {
+              error(e);
             }
           }
         });
+  }
+
+  /** The wait before the first retry; a test makes it short. */
+  long firstWait() {
+    return PersistentSave.FIRST_WAIT;
   }
 
   /** Performs the download on the worker, preserving the client's transfer listener. */
@@ -491,6 +467,9 @@ public abstract class BaseHttpDownload implements Transfer {
   static TransferState downloadErrorState(Throwable e) {
     if (isNoSpaceLeft(e)) {
       return TransferState.ERROR_DISK_FULL;
+    }
+    if (e instanceof ConnectionLostException) {
+      e = e.getCause();
     }
     if (e instanceof SSLException || e instanceof SocketTimeoutException) {
       return TransferState.ERROR_CONNECTION_TIMED_OUT;

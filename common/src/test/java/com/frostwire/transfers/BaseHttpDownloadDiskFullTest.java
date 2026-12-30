@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.frostwire.platform.DefaultFileSystem;
+import com.frostwire.util.http.HttpClient;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -62,6 +63,10 @@ public class BaseHttpDownloadDiskFullTest {
     assertEquals(
         TransferState.ERROR_NO_INTERNET,
         BaseHttpDownload.downloadErrorState(new UnknownHostException("example.invalid")));
+    assertEquals(
+        TransferState.ERROR_NO_INTERNET,
+        BaseHttpDownload.downloadErrorState(
+            new HttpClient.ConnectionLostException(new UnknownHostException("example.invalid"))));
   }
 
   @Test

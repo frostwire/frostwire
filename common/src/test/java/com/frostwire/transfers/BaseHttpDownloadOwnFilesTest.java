@@ -17,12 +17,14 @@ import com.frostwire.platform.DefaultFileSystem;
 import com.frostwire.platform.Platform;
 import com.frostwire.platform.Platforms;
 import com.frostwire.platform.SystemPaths;
+import com.frostwire.util.http.UnsteadyServer;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -159,6 +161,47 @@ class BaseHttpDownloadOwnFilesTest {
     failed.error(new IOException("broken"));
 
     assertEquals("song.mp3", new Download("song.mp3").getSavePath().getName());
+  }
+
+  @Test
+  void aDownloadGoesOnAfterTheConnectionIsLost() throws Exception {
+    try (UnsteadyServer server = new UnsteadyServer()) {
+      server.drops.addAll(List.of(5, 2));
+      assertDownloads(server);
+      assertEquals(List.of("null", "5", "7"), server.requested);
+
+      server.ranges = false; // it can't continue, so it has to send the file again
+      server.drops.add(5);
+      assertDownloads(server);
+    }
+  }
+
+  private static void assertDownloads(UnsteadyServer server) throws Exception {
+    CountDownLatch ended = new CountDownLatch(1);
+    HttpDownload download =
+        new HttpDownload(new BaseHttpDownload.Info(server.url(), "clip.mp4", "clip", 10)) {
+          @Override
+          long firstWait() {
+            return 1;
+          }
+        };
+    download.addListener(
+        new TransferStateListener() {
+          @Override
+          public void onTransferStateChanged(Transfer t, TransferState from, TransferState to) {
+            if (download.isComplete()) {
+              ended.countDown();
+            }
+          }
+
+          @Override
+          public void onTransferProgressChanged(Transfer t, int progress) {}
+        });
+    download.start();
+    assertTrue(ended.await(10, TimeUnit.SECONDS));
+    assertEquals(TransferState.COMPLETE, download.getState());
+    assertEquals(UnsteadyServer.FILE, Files.readString(download.getSavePath().toPath()));
+    assertEquals(UnsteadyServer.FILE.length(), download.getBytesReceived());
   }
 
   private static void assertContent(String expected, Download download) throws IOException {

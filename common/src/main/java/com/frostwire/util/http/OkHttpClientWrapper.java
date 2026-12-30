@@ -20,12 +20,14 @@ package com.frostwire.util.http;
 
 import com.frostwire.util.*;
 import java.io.BufferedOutputStream;
+import java.io.EOFException;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
+import java.security.cert.CertificateException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -33,6 +35,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.net.ssl.SSLPeerUnverifiedException;
 import okhttp3.*;
 import okio.Buffer;
 import okio.BufferedSink;
@@ -84,6 +87,12 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
 
   private final ThreadPool pool;
   private final OkHttpClient sharedClient;
+
+  /** The file saved last, its whole size and its ETag; -1 and null when the server gave none. */
+  private File knownFile;
+
+  private long knownSize;
+  private String knownTag;
 
   /**
    * Creates a client whose requests are dispatched on the given pool, with HTTP/2 allowed.
@@ -314,7 +323,8 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       throws IOException {
     final boolean append = resume && file.exists();
     final long rangeStart = append ? file.length() : -1;
-    final FileOutputStream fos = openFile(file, append);
+    // It is emptied when the reply arrives, not before: without one, it can still be continued.
+    final FileOutputStream fos = openFile(file, true);
     final BufferedOutputStream bos = new BufferedOutputStream(fos, 32768); // 32 KiB buffer
     OkHttpClient client =
         sharedClient
@@ -330,8 +340,8 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       long rangeBytes = hasRange(extraHeaders) ? 0 : rangeBytes(url);
       totalBytesWritten =
           rangeBytes > 0
-              ? saveInRanges(client, builder, url, file, resume, rangeStart, rangeBytes, bos, fos)
-              : saveAtOnce(client, builder, url, file, resume, rangeStart, bos, fos);
+              ? saveInRanges(client, builder, url, file, rangeStart, rangeBytes, bos, fos)
+              : saveAtOnce(client, builder, url, file, rangeStart, bos, fos);
       writeLastBytes(bos);
     } finally {
       closeQuietly(bos);
@@ -402,20 +412,29 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       Request.Builder builder,
       String url,
       File file,
-      boolean resume,
       long rangeStart,
       BufferedOutputStream bos,
       FileOutputStream fos)
       throws IOException {
     addRangeHeader(rangeStart, -1, builder);
-    try (Response response = getSyncResponse(client, builder)) {
+    try (Response response = requestFile(client, builder)) {
       logSave(response, url);
-      requireSuccess(response, url, file, resume, bos, fos);
+      if (rangeStart >= 0) {
+        requireMore(response, url);
+      }
+      requireSuccess(response, url, file, bos, fos);
       if (rangeStart >= 0) {
         requireRange(response, url, rangeStart);
+        requireSameFile(file, response, url);
+      } else {
+        startFile(file, fos, response);
       }
       onHeaders(response.headers());
-      return writeBody(response, url, bos);
+      long written = writeBody(response, url, bos);
+      if (!canceled && rangeStart >= 0 && rangeStart + written < wholeSize(response)) {
+        throw new ConnectionLostException(new EOFException("The server sent only a part"));
+      }
+      return written;
     }
   }
 
@@ -430,7 +449,6 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       Request.Builder builder,
       String url,
       File file,
-      boolean resume,
       long rangeStart,
       long rangeBytes,
       BufferedOutputStream bos,
@@ -442,27 +460,34 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
     while (!canceled) {
       final boolean first = offset == start;
       addRangeHeader(offset, offset + rangeBytes - 1, builder);
-      try (Response response = getSyncResponse(client, builder)) {
+      try (Response response = requestFile(client, builder)) {
         if (first) {
           logSave(response, url);
         }
         if (response.code() == HTTP_RANGE_NOT_SATISFIABLE) {
           if (first && rangeStart < 0) {
             builder.removeHeader("Range");
-            return saveAtOnce(client, builder, url, file, resume, rangeStart, bos, fos);
+            return saveAtOnce(client, builder, url, file, rangeStart, bos, fos);
           }
           if (!first && size < 0) {
             break; // the server never said the size, and the file ended with the last range
           }
+          requireMore(response, url);
         }
-        requireSuccess(response, url, file, resume || !first, bos, fos);
+        requireSuccess(response, url, file, bos, fos);
         if (first && rangeStart < 0 && response.code() != HttpURLConnection.HTTP_PARTIAL) {
+          startFile(file, fos, response);
           onHeaders(response.headers()); // it ignored the range: this is the whole file
           return writeBody(response, url, bos);
         }
         requireRange(response, url, offset);
         long total = contentRangeTotal(response.header("Content-Range"));
         if (first) {
+          if (rangeStart < 0) {
+            startFile(file, fos, response);
+          } else {
+            requireSameFile(file, response, url);
+          }
           size = total;
           onHeaders(response.headers());
         } else if (size >= 0 && total >= 0 && total != size) {
@@ -498,23 +523,52 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
   }
 
   private static void requireSuccess(
-      Response response,
-      String url,
-      File file,
-      boolean keepFile,
-      BufferedOutputStream bos,
-      FileOutputStream fos)
+      Response response, String url, File file, BufferedOutputStream bos, FileOutputStream fos)
       throws IOException {
     if (response.isSuccessful()) {
       return;
     }
-    if (!keepFile) {
-      closeQuietly(bos);
-      closeQuietly(fos);
-      file.delete(); // remove the 0-byte file created by FileOutputStream before the request
+    closeQuietly(bos);
+    closeQuietly(fos);
+    if (file.length() == 0) { // opening it made it
+      file.delete();
     }
     throw new IOException(
         "HTTP " + response.code() + " " + response.message() + " url=" + UrlUtils.logAddress(url));
+  }
+
+  private void startFile(File file, FileOutputStream fos, Response response) throws IOException {
+    fos.getChannel().truncate(0);
+    knownFile = file;
+    knownSize = wholeSize(response);
+    knownTag = response.header("ETag");
+  }
+
+  /** Bytes of a file that was replaced on the server must not be added to those of the old one. */
+  private void requireSameFile(File file, Response response, String url) throws IOException {
+    if (!file.equals(knownFile)) {
+      return; // saved by another client: nothing to compare with
+    }
+    long size = wholeSize(response);
+    String tag = response.header("ETag");
+    if ((size >= 0 && knownSize >= 0 && size != knownSize)
+        || (tag != null && knownTag != null && !tag.equals(knownTag))) {
+      throw new RangeNotSupportedException("The file has changed: " + UrlUtils.logAddress(url));
+    }
+  }
+
+  /** The size of the whole file, or -1 when the server does not say it. */
+  private static long wholeSize(Response response) {
+    return response.code() == HttpURLConnection.HTTP_PARTIAL
+        ? contentRangeTotal(response.header("Content-Range"))
+        : response.body().contentLength();
+  }
+
+  /** The file on the server ends before ours does, so it is not the one that ours began with. */
+  private static void requireMore(Response response, String url) throws IOException {
+    if (response.code() == HTTP_RANGE_NOT_SATISFIABLE) {
+      throw new RangeNotSupportedException("Nothing to continue: " + UrlUtils.logAddress(url));
+    }
   }
 
   private void requireRange(Response response, String url, long rangeStart) throws IOException {
@@ -539,7 +593,7 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
     long written = 0;
     byte[] b = new byte[32768]; // 32 KiB buffer
     int n;
-    while (!canceled && (n = in.read(b, 0, b.length)) != -1) {
+    while (!canceled && (n = readBody(in, b)) != -1) {
       if (!canceled) {
         out.write(b, 0, n);
         written += n;
@@ -547,6 +601,32 @@ public class OkHttpClientWrapper extends AbstractHttpClient {
       }
     }
     return written;
+  }
+
+  private Response requestFile(OkHttpClient client, Request.Builder builder) throws IOException {
+    try {
+      return getSyncResponse(client, builder);
+    } catch (IOException e) {
+      throw isUntrusted(e) ? e : new ConnectionLostException(e);
+    }
+  }
+
+  private static int readBody(InputStream in, byte[] buffer) throws IOException {
+    try {
+      return in.read(buffer);
+    } catch (IOException e) {
+      throw new ConnectionLostException(e);
+    }
+  }
+
+  /** Whether the server's certificate was refused. */
+  private static boolean isUntrusted(Throwable e) {
+    for (; e != null; e = e.getCause()) {
+      if (e instanceof SSLPeerUnverifiedException || e instanceof CertificateException) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void onHeaders(Headers headers) {

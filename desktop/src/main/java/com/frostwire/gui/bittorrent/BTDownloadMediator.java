@@ -47,6 +47,7 @@ import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.PlaybackUtil;
 import com.frostwire.util.http.HttpClient;
+import com.frostwire.util.http.PersistentSave;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
 import com.limegroup.gnutella.gui.MultiLineLabel;
@@ -1556,11 +1557,16 @@ public final class BTDownloadMediator
     File mergedTmp =
         new File(mp4.getParentFile(), ".mux-" + mp4.getName() + ".merged.mp4").getAbsoluteFile();
     // googlevideo throttles long responses shut; resume across attempts.
+    HttpClient client = HttpClientFactory.newInstance(HttpClientFactory.HttpContext.DOWNLOAD);
     boolean done = false;
     for (int attempt = 1; attempt <= 3 && !done; attempt++) {
       try {
-        HttpClient client = HttpClientFactory.newInstance(HttpClientFactory.HttpContext.DOWNLOAD);
-        client.save(audioUrl, audioTmp, attempt > 1, audioHeaders);
+        PersistentSave.run(
+            client,
+            audioTmp,
+            attempt > 1,
+            PersistentSave.FIRST_WAIT,
+            goOn -> client.save(audioUrl, audioTmp, goOn, audioHeaders));
         String videoExt = FilenameUtils.getExtension(mp4.getName());
         if (!com.frostwire.search.telluride.DashMux.muxIfSupported(
             mp4, audioTmp, videoExt, suffix, mergedTmp)) {
