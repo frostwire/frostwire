@@ -18,6 +18,7 @@ warnings, tests on the platforms we ship, an independent review, coverage floors
 | Coverage floor | `make coverage` | cli / coverage |
 | [Release tooling](RELEASE.md) | `make release-test` | cli / verify (Linux) |
 | Packaging | `make package-check` | cli / package |
+| The five programs that people download build and start | only in CI: `gh workflow run cli-release.yml` | cli release (weekly, on dependency or build changes, and for the release tag) |
 | Search results accepted by Java, and Java's by fw | `make icebridge-interop` | cli interop (also runs for Java changes) |
 | Fuzzing uses the versions fw needs | `make fuzz-lock` | cli / fuzz-replay |
 | Fuzz corpus replay | `make fuzz-replay` | cli / fuzz-replay |

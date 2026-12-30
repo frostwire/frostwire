@@ -1,10 +1,23 @@
 # Created by Angel Leon (@gubatron)
 # Copyright FrostWire, LLC. SPDX-License-Identifier: MIT
 name: cli release
+
+# Builds the five programs that people download. Only a run for a tag can become a release
+# (verify_run in cli/scripts/release.py). The others find out before the tag is public, when a
+# failure still needs no new version, that one of them no longer builds.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "13 3 * * 3" # Wednesday, the day before the usual release
   push:
     tags: ['fw-v*']
+    branches: [master]
+    paths: # GitHub ignores these for tags
+      - cli/Cargo.toml
+      - cli/Cargo.lock
+      - cli/build.rs
+      - cli/Makefile
+      - .github/workflows/cli-release.yml
 
 permissions:
   contents: read

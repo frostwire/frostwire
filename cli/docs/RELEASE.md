@@ -95,9 +95,11 @@ python3 -B -c 'from scripts import release as r; r.verify_files(r.release_dir("0
 ## Rehearse without publishing
 
 Run `make release-test release-preview` from cli with Python 3.11 or newer. Review
-`~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/release.md` and `blog.html` with its local cover image. For all five builds run
-`gh workflow run cli-release.yml --ref master` and inspect the artifacts. Manual builds
-cannot be promoted by the draft command.
+`~/Downloads/FrostWire-CLI-Releases/fw-vX.Y.Z/release.md` and `blog.html` with its local cover image. All five
+builds run on master every Wednesday and when the dependencies or the build change. Before
+tagging, look for a green `cli release` run of the release commit, or start one with
+`gh workflow run cli-release.yml --ref master`, and inspect the artifacts. The draft command
+only accepts a run for the tag.
 
 ## Individual steps and recovery
 

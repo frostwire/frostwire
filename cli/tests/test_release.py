@@ -36,6 +36,16 @@ class ReleaseTest(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(SystemExit):
                 release.verify_run({**run, key: "other"}, "fw-v1.2.0", "abc")
 
+    def test_the_builds_are_tried_before_the_tag(self):
+        workflow = Path(__file__).parents[2] / ".github/workflows/cli-release.yml"
+        triggers = workflow.read_text().split("\npermissions:")[0]
+        for trigger in ("  schedule:\n", "    branches: [master]\n", "    tags: ['fw-v*']\n",
+                        "    paths:"):
+            self.assertIn(trigger, triggers)
+        for file in ("cli/Cargo.toml", "cli/Cargo.lock", "cli/build.rs", "cli/Makefile",
+                     ".github/workflows/cli-release.yml"):
+            self.assertIn(f"- {file}\n", triggers)
+
     def test_site_change_is_scoped_and_repeatable(self):
         config = "$FW_CLI_VERSION = '';\n$TELLURIDE_BUILD = '52';\n"
         new = release.update_config(config, "1.10.0")
