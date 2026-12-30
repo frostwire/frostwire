@@ -317,9 +317,8 @@ public final class SharedTorrentIndexer implements BTEngineListener {
    * Build a JSON array of real file paths extracted from the torrent's {@link TorrentInfo}. Each
    * entry is {@code {"path":"...","size":N}}.
    *
-   * <p>Skips pad files and hidden files (same filters as {@link
-   * com.frostwire.search.PerformersHelper#crawlTorrentInfo}). Falls back to {@link
-   * FilesJson#minimal} if extraction fails.
+   * <p>Skips pad files and hidden files. Falls back to {@link FilesJson#minimal} if extraction
+   * fails.
    */
   private static String buildFilesJson(TorrentInfo ti, int fileCount, long totalSize) {
     try {

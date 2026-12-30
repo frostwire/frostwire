@@ -18,26 +18,21 @@
 
 package com.frostwire.search;
 
-import com.frostwire.jlibtorrent.FileStorage;
-import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.regex.Pattern;
-import com.frostwire.search.torrent.TorrentCrawlableSearchResult;
-import com.frostwire.search.torrent.TorrentCrawledSearchResult;
 import com.frostwire.util.Logger;
 import com.frostwire.util.StringUtils;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Static helpers shared by the search performers: torrent crawling into file results, magnet info
- * hash extraction, HTML trimming, keyword tokenizing and relevance text normalization.
+ * Static helpers shared by the search performers: magnet info hash extraction, HTML trimming,
+ * keyword tokenizing and relevance text normalization.
  *
  * @author gubatron
  * @author aldenml
@@ -168,56 +163,6 @@ public final class PerformersHelper {
           "solche");
 
   private PerformersHelper() {}
-
-  /** This method is only public allow reuse inside the package search, consider it a private API */
-  public static List<? extends SearchResult> crawlTorrentInfo(
-      ISearchPerformer performer,
-      TorrentCrawlableSearchResult sr,
-      byte[] data,
-      boolean detectAlbums) {
-    List<TorrentCrawledSearchResult> list = new LinkedList<>();
-    if (data == null) {
-      return list;
-    }
-    TorrentInfo ti;
-    try {
-      ti = TorrentInfo.bdecode(data);
-    } catch (Throwable t) {
-      LOG.error("Can't bdecode:\n" + new String(data) + "\n\n");
-      throw t;
-    }
-    int numFiles = ti.numFiles();
-    FileStorage fs = ti.files();
-    for (int i = 0; !performer.isStopped() && i < numFiles; i++) {
-      if (fs.padFileAt(i) || fs.fileFlags(i).and_(FileStorage.FLAG_HIDDEN).nonZero()) {
-        continue;
-      }
-      list.add(new TorrentCrawledSearchResult(sr, ti, i, fs.filePath(i), fs.fileSize(i)));
-    }
-    if (detectAlbums) {
-      List<SearchResult> temp = new LinkedList<>();
-      temp.addAll(list);
-      temp.addAll(new AlbumCluster().detect(sr, list));
-      return temp;
-    } else {
-      return list;
-    }
-  }
-
-  /**
-   * Parses a .torrent file and returns one crawled result per real file in it, skipping padding and
-   * hidden files.
-   *
-   * @param performer used to stop early when it is stopped
-   * @param sr the torrent result being crawled
-   * @param data the bencoded torrent metadata; null yields an empty list
-   * @return the file results of the torrent
-   * @throws RuntimeException if {@code data} cannot be bdecoded
-   */
-  public static List<? extends SearchResult> crawlTorrentInfo(
-      ISearchPerformer performer, TorrentCrawlableSearchResult sr, byte[] data) {
-    return crawlTorrentInfo(performer, sr, data, false);
-  }
 
   /**
    * Extracts the info hash from a magnet link of the form {@code magnet:?xt=urn:btih:} followed by
