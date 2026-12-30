@@ -106,7 +106,7 @@ only accepts a run for the tag.
 1. Follow [the release skill](../skills/release-pipeline.md) for gates and maintainer
    approval. Match Cargo.toml and Cargo.lock. Start changelog.txt with `X.Y.Z YYYY-MM-DD`.
    Write `releases/X.Y.Z.txt` with a title containing the version and paragraphs separated by blank lines.
-   The story supports `##` headings, inline code in backticks and fenced shell examples
+   The story supports `##` headings, `- ` lists, inline code in backticks and fenced shell examples
    starting with three backticks followed by `sh`. Separate each block with a blank line. Run the preview. Commit and push to both remotes.
 2. Verify green `cli` and `cli audit` runs on the release commit. If a path filter skipped
    one, dispatch that workflow on master. Only with explicit approval push the release tag

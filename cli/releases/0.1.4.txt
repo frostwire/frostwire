@@ -1,0 +1,62 @@
+FrostWire CLI 0.1.4: search that asks people, not only websites
+
+Until now `fw search` asked websites. Now it also asks other people running FrostWire, directly, with no website in between. That network is called IceBridge, and `fw` takes part in it from the first start.
+
+## What changes when I update?
+
+`fw start` now runs an IceBridge node next to your downloads. Your searches go to other people's nodes as well as to the search engines, and your node passes other people's searches along.
+
+Your node also lists the public torrents you seed, as FrostWire Desktop does, so that other people can find and browse them. It sends names, sizes, file counts and hashes. It never lists private torrents, paused ones or those that use only I2P.
+
+Other nodes can see your IP address, as they can with any torrent. `fw start` explains all of this once, before anything is sent. If you had turned IceBridge off before, it stays off.
+
+## How do I turn it off?
+
+To keep the search but list nothing you seed:
+
+```sh
+fw settings set icebridge.share_seeding off
+```
+
+To leave IceBridge completely:
+
+```sh
+fw icebridge stop
+```
+
+If you use VPN-Drop protection, IceBridge waits until your VPN is up. I2P does not cover it, so it does not start by default when your transfers are I2P only.
+
+## Can I stop seeding at some point?
+
+Yes. Choose a share ratio, a time, or both. Whichever comes first ends the seeding:
+
+```sh
+fw settings set seed_ratio_limit 2
+fw settings set seed_time_limit 7d
+```
+
+To stop as soon as a download is complete, use `fw download --no-seed`.
+
+## What is safer now?
+
+- The BitTorrent engine, frostwire-rlibtorrent 0.3.0, has 38 security fixes against harmful peers and torrents.
+- `fw library open` opens songs, videos, pictures, documents and torrents. It no longer starts programs or scripts.
+- A crafted name in a torrent or a magnet link can no longer change your terminal or fake lines of `fw`'s output.
+- With VPN-Drop protection on and no VPN, `fw download` no longer fetches a torrent link before it refuses. The website saw your real IP address.
+- A web page can no longer make `fw video` save files outside your download folder.
+
+## What else works better?
+
+- Large or slow video downloads no longer fail or start over every minute.
+- Magnets that use only I2P and name no tracker now find people to download from.
+- Connections with Java I2P routers no longer get stuck or cut off.
+- When a download can't be saved, for example because the disk is full, `fw` says so and names the file. It used to wait forever.
+- `fw` saves your transfers when the computer restarts or you press Ctrl-C.
+- `fw status` tells you when a newer version is out. It never installs anything by itself.
+- `fw licenses` shows the licenses of the software inside `fw`.
+
+## Get 0.1.4
+
+Choose your build on the FrostWire downloads page. On macOS and Linux, extract the ZIP and run `./fw --help`. On Windows, run `fw.exe --help` in Command Prompt. If you use Cargo, run `cargo install frostwire --locked`.
+
+Already have `fw`? Run `fw update` to download the new build, verify its size and SHA-256 digest, and replace the executable. Then restart the engine with `fw stop` and `fw start` when it suits you.
