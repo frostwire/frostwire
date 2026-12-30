@@ -42,6 +42,8 @@ import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -62,6 +64,15 @@ import org.junit.jupiter.api.Test;
 
 /** One search's results table: the rows it collects, its identity, and when it stops. */
 class SearchResultMediatorTest {
+  /** Icebase #79d3723dcf4c sampled URL concatenation on the EDT during the first search. */
+  @Test
+  void firstSearchDoesNotBuildTheUnusedFeaturedDownloadsUrl() throws IOException {
+    try (var bytes = SearchResultMediator.class.getResourceAsStream("SearchResultMediator.class")) {
+      assertNotNull(bytes);
+      String constants = new String(bytes.readAllBytes(), StandardCharsets.ISO_8859_1);
+      assertFalse(constants.contains("featured-downloads/?from=desktop-"));
+    }
+  }
 
   private static LookAndFeel previous;
 

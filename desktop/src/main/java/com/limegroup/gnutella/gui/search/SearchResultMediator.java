@@ -29,8 +29,6 @@ import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.gui.theme.ThemeMediator;
 import com.frostwire.search.SearchResult;
 import com.frostwire.search.torrent.TorrentSearchResult;
-import com.frostwire.util.OSUtils;
-import com.frostwire.util.UrlUtils;
 import com.limegroup.gnutella.MediaType;
 import com.limegroup.gnutella.gui.GUIConstants;
 import com.limegroup.gnutella.gui.GUIMediator;
@@ -43,7 +41,6 @@ import com.limegroup.gnutella.gui.dnd.MulticastTransferHandler;
 import com.limegroup.gnutella.gui.tables.*;
 import com.limegroup.gnutella.gui.util.PopupUtils;
 import com.limegroup.gnutella.settings.SearchSettings;
-import com.limegroup.gnutella.util.FrostWireUtils;
 import com.limegroup.gnutella.util.QueryUtils;
 import java.awt.*;
 import java.awt.event.ActionEvent;
@@ -72,15 +69,6 @@ public final class SearchResultMediator
 
   /** The TableSettings that all ResultPanels will use. */
   private static final TableSettings SEARCH_SETTINGS = new TableSettings("SEARCH_TABLE");
-
-  private static final String FROSTWIRE_FEATURED_DOWNLOADS_URL =
-      "https://www.frostwire.com/featured-downloads/?from=desktop-"
-          + UrlUtils.encode(
-              OSUtils.getFullOS()
-                  + "-"
-                  + FrostWireUtils.getFrostWireVersion()
-                  + "b"
-                  + FrostWireUtils.getBuildNumber());
 
   /** The search info of this class. */
   private final SearchInformation SEARCH_INFO;
