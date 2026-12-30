@@ -78,7 +78,8 @@ jobs:
           retention-days: 2
 
   # Windows has its own rules for open files, paths and flushing to disk, so the engine and the code
-  # that replaces, moves or walks files also run there. Add a test here when its code does that.
+  # that replaces, moves or walks files also run there. Add a test here when its code does that;
+  # OneSystemTestsRunInCiTest fails when the test of a class that replaces files is missing.
   windows:
     name: engine and files on Windows
     if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == ''
@@ -107,10 +108,23 @@ jobs:
             --tests 'com.frostwire.mcp.*' \
             --tests 'org.limewire.util.*' \
             --tests 'com.limegroup.gnutella.ExternalControl*' \
-            --tests '*IceBridgeHostCacheTest' \
-            --tests '*HttpDownloadCompletionTest' \
+            --tests '*BaseHttpDownloadOwnFilesTest' \
+            --tests '*CrashReportSpoolerTest' \
+            --tests '*DownloadedSearchResultsTest' \
+            --tests '*EmbeddedI2pRunnerTest' \
             --tests '*FileSystemWalkTest' \
-            --tests '*JdkWarmUpTest'
+            --tests '*HttpDownloadCompletionTest' \
+            --tests '*HttpDownloadOwnFilesTest' \
+            --tests '*IceBridgeHostCacheTest' \
+            --tests '*IdentityKeysTest' \
+            --tests '*IdentityLifecycleTest' \
+            --tests '*ImageCacheTest' \
+            --tests '*JdkWarmUpTest' \
+            --tests '*ReceivedKarmaTest' \
+            --tests '*ReservedFileTest' \
+            --tests '*SavedIPFilterTest' \
+            --tests '*SettingsFactoryTest' \
+            --tests '*WholeFilesTest'
 
       - name: Upload test results
         if: failure() && hashFiles('desktop/build/test-results/test/*.xml') != ''
