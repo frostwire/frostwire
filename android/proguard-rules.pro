@@ -1,67 +1,21 @@
-# okhttp3
--dontwarn okhttp3.**
--dontwarn okio.**
-#D8: Type `org.conscrypt.Conscrypt` was not found
--dontwarn okhttp3.internal.platform.ConscryptPlatform
--dontwarn javax.annotation.**
+# R8 fails when shipped code refers to a class that is neither in the app nor in Android. To
+# silence one, name that class and say why it is never needed: a wildcard also hides the next one.
+# Libraries bring a few such rules of their own (OkHttp for its optional TLS providers).
 -keep class androidx.lifecycle.** { *; }
 -keep class okhttp3.Headers { *; }
--keep class org.apache.http.client.utils.URLEncodedUtils { *; }
--keep class org.conscrypt.Conscrypt { *; }
--keep class org.conscrypt.org.Conscrypt$ProviderBuilder { *; }
 #-keep class androidx.core.view.accessibility.AccessibilityManagerCompat$TouchExplorationStateChangeListenerWrapper { *; }
--keep class android.net.http.AndroidHttpClient { *; }
 -keep class androidx.core.app.CoreComponentFactory { *; }
--keep class org.conscrypt.ConscryptHostnameVerifier { *; }
--keep class com.crashlytics.** { *; }
--dontwarn com.crashlytics.**
 -keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase {
     void <init>();
 }
 # AppCompat instantiates the theme's viewInflaterClass by name (frostwire/frostwire#1708)
 -keep class com.frostwire.android.gui.views.FrostWireViewInflater { public <init>(); }
 
-
-#  VUNGLE
--dontwarn com.vungle.**
--dontnote com.vungle.**
--keep class com.vungle.** { *; }
 -keep class javax.inject.* {
     void <init>();
 }
--dontwarn de.greenrobot.event.util.**
--dontwarn rx.internal.util.unsafe.**
--keepclassmembers class rx.internal.util.unsafe.*ArrayQueue*Field* {
-    long producerIndex;
-    long consumerIndex;
-}
--keepclassmembers class rx.internal.util.unsafe.BaseLinkedQueueProducerNodeRef {
-    rx.internal.util.atomic.LinkedQueueNode producerNode;
-}
--keepclassmembers class rx.internal.util.unsafe.BaseLinkedQueueConsumerNodeRef {
-    rx.internal.util.atomic.LinkedQueueNode consumerNode;
-}
--keep class rx.schedulers.Schedulers { public static <methods>; }
--keep class rx.schedulers.ImmediateScheduler { public <methods>; }
--keep class rx.schedulers.TestScheduler { public <methods>; }
--keep class rx.schedulers.Schedulers { public static ** test(); }
-# EOVUNGLE
-
-# MoPub
--keep class com.mopub.mobileads.WebViewCacheService { *; }
--dontwarn com.mopub.common.MoPubReward
--dontwarn com.mopub.nativeads.*
--dontwarn com.mopub.mobileads.MoPubRewardedVideoManager
--dontwarn com.mopub.mobileads.CustomEventRewardedVideo
-
--dontwarn javax.annotation.Nullable
--dontwarn javax.annotation.ParametersAreNonnullByDefault
--dontwarn org.conscrypt.Conscrypt
--dontwarn org.conscrypt.OpenSSLProvider
 
 # jlibtorrent: its keep rules ship in the jlibtorrent-android AAR (proguard.txt)
-
--keep class libcore.io.Memory { *; }
 
 # Telluride: libtelluride_jni.so binds to these native method names
 -keep class com.frostwire.android.core.TellurideNative { *; }
@@ -194,7 +148,6 @@
 -dontwarn jdk.jfr.Label
 -dontwarn jdk.jfr.MemoryAddress
 -dontwarn jdk.jfr.Name
-
 
 # Netty 4.2.21 adds a Java 24+ cleaner (java.lang.foreign), a ProcessHandle pid lookup and
 # JFR allocator events. Netty selects them only on JDKs that have them (PlatformDependent
