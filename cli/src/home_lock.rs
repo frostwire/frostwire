@@ -41,6 +41,8 @@ pub(crate) fn take(home: &Home) -> Result<Lock> {
     for _ in 0..TRIES {
         match file.try_lock() {
             Ok(()) => return Ok(Lock::Mine(file)),
+            // Waiting for an engine to end would start a second one right after `fw stop`.
+            Err(TryLockError::WouldBlock) if is_held(home) => return Ok(Lock::Taken),
             Err(TryLockError::WouldBlock) => std::thread::sleep(PAUSE),
             Err(TryLockError::Error(e)) => return Ok(Lock::Unsupported(e)),
         }
@@ -91,6 +93,21 @@ mod tests {
             std::thread::sleep(PAUSE * 2);
             drop(looking);
             assert!(engine.join().unwrap());
+        });
+    }
+
+    #[test]
+    fn an_engine_does_not_wait_for_another_to_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = Home::at(dir.path());
+        let Ok(Lock::Mine(owner)) = take(&home) else {
+            panic!("the home is free")
+        };
+        std::thread::scope(|s| {
+            let second = s.spawn(|| matches!(take(&home), Ok(Lock::Taken)));
+            std::thread::sleep(PAUSE * 4);
+            drop(owner);
+            assert!(second.join().unwrap(), "it took the home after a stop");
         });
     }
 
