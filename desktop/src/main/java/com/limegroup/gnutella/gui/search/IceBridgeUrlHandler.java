@@ -215,255 +215,248 @@ public final class IceBridgeUrlHandler {
       showError(I18n.tr("Distributed search transport or identity is not available."));
       return;
     }
-    JDialog loading =
-        showLoading(I18n.tr("Searching peer {0}...", pubHex.substring(0, 12) + "..."));
-    final byte[] pubFinal = peerPub;
     final String kwFinal = keywords.trim();
-    SwingWorker<List<RemoteSearchResponse.Row>, Void> worker =
-        new SwingWorker<>() {
-          @Override
-          protected List<RemoteSearchResponse.Row> doInBackground() {
-            try {
-              RemoteSearchRequest request = buildSignedRequest(kwFinal, identity);
-              byte[] payload = SearchPayloadCodec.encodeRequest(request);
-              AtomicReference<List<RemoteSearchResponse.Row>> resultRef = new AtomicReference<>();
-              CountDownLatch latch = new CountDownLatch(1);
-              final byte[] nonceHex = request.nonce();
-              DistributedSearchTransport.PayloadListener listener =
-                  (sourcePub, responsePayload, receivedMs) -> {
-                    try {
-                      if (!java.util.Arrays.equals(sourcePub, pubFinal)) {
-                        return;
-                      }
-                      RemoteSearchResponse response =
-                          SearchPayloadCodec.decodeResponse(responsePayload);
-                      if (response == null) {
-                        return;
-                      }
-                      if (!java.util.Arrays.equals(response.nonce(), nonceHex)) {
-                        return;
-                      }
-                      if (SearchResponseVerifier.verify(response, request, pubFinal)) {
-                        resultRef.set(response.rows());
-                      }
-                      latch.countDown();
-                    } catch (Throwable t) {
-                      LOG.debug("IceBridge search response listener error", t);
-                    }
-                  };
-              transport.addListener(listener);
-              try {
-                boolean sent = transport.send(pubFinal, payload);
-                if (!sent) {
-                  return null;
-                }
-                latch.await(SEARCH_RESPONSE_TIMEOUT_SEC, TimeUnit.SECONDS);
-              } finally {
-                transport.removeListener(listener);
-              }
-              return resultRef.get();
-            } catch (Throwable t) {
-              LOG.warn("IceBridge search failed for peer " + pubHex, t);
-              return null;
-            }
-          }
+    WaitingWindow.during(
+        () -> showLoading(I18n.tr("Searching peer {0}...", pubHex.substring(0, 12) + "...")),
+        IceBridgeUrlHandler::disposeLoading,
+        () -> search(peerPub, pubHex, kwFinal, transport, identity),
+        rows -> showSearchResults(rows, pubHex, kwFinal));
+  }
 
-          @Override
-          protected void done() {
-            disposeLoading(loading);
+  private static List<RemoteSearchResponse.Row> search(
+      byte[] pubFinal,
+      String pubHex,
+      String kwFinal,
+      DistributedSearchTransport transport,
+      IdentityKeys identity) {
+    try {
+      RemoteSearchRequest request = buildSignedRequest(kwFinal, identity);
+      byte[] payload = SearchPayloadCodec.encodeRequest(request);
+      AtomicReference<List<RemoteSearchResponse.Row>> resultRef = new AtomicReference<>();
+      CountDownLatch latch = new CountDownLatch(1);
+      final byte[] nonceHex = request.nonce();
+      DistributedSearchTransport.PayloadListener listener =
+          (sourcePub, responsePayload, receivedMs) -> {
             try {
-              List<RemoteSearchResponse.Row> rows = get();
-              if (rows == null) {
-                showError(
-                    I18n.tr(
-                        "Failed to send search request to peer {0}. The peer may be offline.",
-                        pubHex.substring(0, 12) + "..."));
+              if (!java.util.Arrays.equals(sourcePub, pubFinal)) {
                 return;
               }
-              if (rows.isEmpty()) {
-                JOptionPane.showMessageDialog(
-                    GUIMediator.getAppFrame(),
-                    // Not a String: a line of the link's text could start with <html>.
-                    new MultiLineLabel(
-                        I18n.tr(
-                            "No results from peer {0} for \"{1}\".",
-                            pubHex.substring(0, 12) + "...", kwFinal),
-                        400),
-                    I18n.tr("IceBridge Search"),
-                    JOptionPane.INFORMATION_MESSAGE);
+              RemoteSearchResponse response = SearchPayloadCodec.decodeResponse(responsePayload);
+              if (response == null) {
                 return;
               }
-              StringBuilder sb = new StringBuilder();
-              sb.append("<html><table width='100%'>");
-              sb.append("<tr><td><b>")
-                  .append(I18n.tr("Name"))
-                  .append("</b></td><td><b>")
-                  .append(I18n.tr("Size"))
-                  .append("</b></td><td><b>")
-                  .append(I18n.tr("Files"))
-                  .append("</b></td></tr>");
-              for (RemoteSearchResponse.Row row : rows) {
-                sb.append("<tr><td>")
-                    .append(escapeHtml(row.name))
-                    .append("</td><td>")
-                    .append(humanSize(row.sizeBytes))
-                    .append("</td><td>")
-                    .append(row.fileCount)
-                    .append("</td></tr>");
+              if (!java.util.Arrays.equals(response.nonce(), nonceHex)) {
+                return;
               }
-              sb.append("</table></html>");
-              JOptionPane.showMessageDialog(
-                  GUIMediator.getAppFrame(),
-                  sb.toString(),
-                  I18n.tr("IceBridge Search - {0} results", rows.size()),
-                  JOptionPane.INFORMATION_MESSAGE);
-            } catch (Exception e) {
-              LOG.warn("IceBridge search result processing failed", e);
-              showError(I18n.tr("Error processing search results: {0}", e.getMessage()));
+              if (SearchResponseVerifier.verify(response, request, pubFinal)) {
+                resultRef.set(response.rows());
+              }
+              latch.countDown();
+            } catch (Throwable t) {
+              LOG.debug("IceBridge search response listener error", t);
             }
-          }
-        };
-    worker.execute();
+          };
+      transport.addListener(listener);
+      try {
+        boolean sent = transport.send(pubFinal, payload);
+        if (!sent) {
+          return null;
+        }
+        latch.await(SEARCH_RESPONSE_TIMEOUT_SEC, TimeUnit.SECONDS);
+      } finally {
+        transport.removeListener(listener);
+      }
+      return resultRef.get();
+    } catch (Throwable t) {
+      LOG.warn("IceBridge search failed for peer " + pubHex, t);
+      return null;
+    }
+  }
+
+  private static void showSearchResults(
+      List<RemoteSearchResponse.Row> rows, String pubHex, String kwFinal) {
+    try {
+      if (rows == null) {
+        showError(
+            I18n.tr(
+                "Failed to send search request to peer {0}. The peer may be offline.",
+                pubHex.substring(0, 12) + "..."));
+        return;
+      }
+      if (rows.isEmpty()) {
+        JOptionPane.showMessageDialog(
+            GUIMediator.getAppFrame(),
+            // Not a String: a line of the link's text could start with <html>.
+            new MultiLineLabel(
+                I18n.tr(
+                    "No results from peer {0} for \"{1}\".",
+                    pubHex.substring(0, 12) + "...", kwFinal),
+                400),
+            I18n.tr("IceBridge Search"),
+            JOptionPane.INFORMATION_MESSAGE);
+        return;
+      }
+      StringBuilder sb = new StringBuilder();
+      sb.append("<html><table width='100%'>");
+      sb.append("<tr><td><b>")
+          .append(I18n.tr("Name"))
+          .append("</b></td><td><b>")
+          .append(I18n.tr("Size"))
+          .append("</b></td><td><b>")
+          .append(I18n.tr("Files"))
+          .append("</b></td></tr>");
+      for (RemoteSearchResponse.Row row : rows) {
+        sb.append("<tr><td>")
+            .append(escapeHtml(row.name))
+            .append("</td><td>")
+            .append(humanSize(row.sizeBytes))
+            .append("</td><td>")
+            .append(row.fileCount)
+            .append("</td></tr>");
+      }
+      sb.append("</table></html>");
+      JOptionPane.showMessageDialog(
+          GUIMediator.getAppFrame(),
+          sb.toString(),
+          I18n.tr("IceBridge Search - {0} results", rows.size()),
+          JOptionPane.INFORMATION_MESSAGE);
+    } catch (Exception e) {
+      LOG.warn("IceBridge search result processing failed", e);
+      showError(I18n.tr("Error processing search results: {0}", e.getMessage()));
+    }
   }
 
   private static void handleInfo(byte[] peerPub, String pubHex) {
-    JDialog loading = showLoading(I18n.tr("Fetching peer info..."));
-    SwingWorker<String, Void> worker =
-        new SwingWorker<>() {
-          @Override
-          protected String doInBackground() {
-            try {
-              PeerDirectory directory = DistributedSearchEngineWire.getPeerDirectory();
-              if (directory != null) {
-                java.util.Optional<PeerDirectory.PeerInfo> info = directory.get(peerPub);
-                if (info.isPresent()) {
-                  PeerDirectory.PeerInfo p = info.get();
-                  StringBuilder sb = new StringBuilder();
-                  sb.append("<html>");
-                  sb.append("<b>")
-                      .append(I18n.tr("Public Key"))
-                      .append(":</b> ")
-                      .append(pubHex)
-                      .append("<br>");
-                  sb.append("<b>")
-                      .append(I18n.tr("Hostname"))
-                      .append(":</b> ")
-                      .append(escapeHtml(p.hostname()))
-                      .append("<br>");
-                  sb.append("<b>")
-                      .append(I18n.tr("Port"))
-                      .append(":</b> ")
-                      .append(p.utpPort())
-                      .append("<br>");
-                  sb.append("<b>")
-                      .append(I18n.tr("Verified"))
-                      .append(":</b> ")
-                      .append(p.isVerified() ? I18n.tr("Yes") : I18n.tr("No"))
-                      .append("<br>");
-                  sb.append("<b>")
-                      .append(I18n.tr("Endorsers"))
-                      .append(":</b> ")
-                      .append(p.endorserCount())
-                      .append("<br>");
-                  sb.append("<b>")
-                      .append(I18n.tr("Spam"))
-                      .append(":</b> ")
-                      .append(p.isSpam() ? I18n.tr("Yes") : I18n.tr("No"))
-                      .append("<br>");
-                  sb.append("<b>")
-                      .append(I18n.tr("Last Updated"))
-                      .append(":</b> ")
-                      .append(new java.util.Date(p.lastUpdatedMs()))
-                      .append("<br>");
-                  sb.append("<b>")
-                      .append(I18n.tr("Trust Score"))
-                      .append(":</b> ")
-                      .append(String.format("%.2f", directory.trustScore(peerPub)));
-                  sb.append("</html>");
-                  return sb.toString();
-                }
-              }
-              BTEngine btEngine = BTEngine.getInstance();
-              DhtPeerDiscoverySource source = new DhtPeerDiscoverySource(btEngine);
-              PeerDirectory tempDir =
-                  new PeerDirectory(
-                      new com.frostwire.search.relay.PeerKarmaCache(
-                          new com.frostwire.search.relay.RemoteKarmaChainFetcher(
-                              new com.frostwire.search.relay.DhtKarmaChainSource(btEngine))));
-              PeerDiscovery discovery = new PeerDiscovery(source, tempDir);
-              IdentityRecord record = discovery.fetchIdentityRecord(peerPub);
-              if (record == null) {
-                return null;
-              }
-              StringBuilder sb = new StringBuilder();
-              sb.append("<html>");
-              sb.append("<b>")
-                  .append(I18n.tr("Public Key"))
-                  .append(":</b> ")
-                  .append(pubHex)
-                  .append("<br>");
-              sb.append("<b>")
-                  .append(I18n.tr("Node ID"))
-                  .append(":</b> ")
-                  .append(Hex.encode(record.nodeId()))
-                  .append("<br>");
-              sb.append("<b>")
-                  .append(I18n.tr("uTP Port"))
-                  .append(":</b> ")
-                  .append(record.utpPort())
-                  .append("<br>");
-              sb.append("<b>")
-                  .append(I18n.tr("First Seen"))
-                  .append(":</b> ")
-                  .append(new java.util.Date(record.firstSeen() * 1000L))
-                  .append("<br>");
-              sb.append("<b>")
-                  .append(I18n.tr("Last Seen"))
-                  .append(":</b> ")
-                  .append(new java.util.Date(record.lastSeen() * 1000L))
-                  .append("<br>");
-              sb.append("<b>")
-                  .append(I18n.tr("Signature Valid"))
-                  .append(":</b> ")
-                  .append(record.verifySignature() ? I18n.tr("Yes") : I18n.tr("No"));
-              sb.append("<br><i>")
-                  .append(I18n.tr("(Fetched from DHT; peer not in local directory)"))
-                  .append("</i>");
-              sb.append("</html>");
-              return sb.toString();
-            } catch (Throwable t) {
-              LOG.warn("IceBridge info failed for peer " + pubHex, t);
-              return null;
-            }
-          }
+    WaitingWindow.during(
+        () -> showLoading(I18n.tr("Fetching peer info...")),
+        IceBridgeUrlHandler::disposeLoading,
+        () -> peerInfo(peerPub, pubHex),
+        info -> showPeerInfo(info, pubHex));
+  }
 
-          @Override
-          protected void done() {
-            disposeLoading(loading);
-            try {
-              String info = get();
-              if (info == null) {
-                JOptionPane.showMessageDialog(
-                    GUIMediator.getAppFrame(),
-                    I18n.tr(
-                        "Peer {0} is not known and no identity record was found in the DHT.",
-                        pubHex.substring(0, 12) + "..."),
-                    I18n.tr("IceBridge Peer Info"),
-                    JOptionPane.INFORMATION_MESSAGE);
-                return;
-              }
-              JOptionPane.showMessageDialog(
-                  GUIMediator.getAppFrame(),
-                  info,
-                  I18n.tr("IceBridge Peer Info"),
-                  JOptionPane.INFORMATION_MESSAGE);
-            } catch (Exception e) {
-              LOG.warn("IceBridge info result processing failed", e);
-              showError(I18n.tr("Error fetching peer info: {0}", e.getMessage()));
-            }
-          }
-        };
-    worker.execute();
+  private static String peerInfo(byte[] peerPub, String pubHex) {
+    try {
+      PeerDirectory directory = DistributedSearchEngineWire.getPeerDirectory();
+      if (directory != null) {
+        java.util.Optional<PeerDirectory.PeerInfo> info = directory.get(peerPub);
+        if (info.isPresent()) {
+          PeerDirectory.PeerInfo p = info.get();
+          StringBuilder sb = new StringBuilder();
+          sb.append("<html>");
+          sb.append("<b>")
+              .append(I18n.tr("Public Key"))
+              .append(":</b> ")
+              .append(pubHex)
+              .append("<br>");
+          sb.append("<b>")
+              .append(I18n.tr("Hostname"))
+              .append(":</b> ")
+              .append(escapeHtml(p.hostname()))
+              .append("<br>");
+          sb.append("<b>")
+              .append(I18n.tr("Port"))
+              .append(":</b> ")
+              .append(p.utpPort())
+              .append("<br>");
+          sb.append("<b>")
+              .append(I18n.tr("Verified"))
+              .append(":</b> ")
+              .append(p.isVerified() ? I18n.tr("Yes") : I18n.tr("No"))
+              .append("<br>");
+          sb.append("<b>")
+              .append(I18n.tr("Endorsers"))
+              .append(":</b> ")
+              .append(p.endorserCount())
+              .append("<br>");
+          sb.append("<b>")
+              .append(I18n.tr("Spam"))
+              .append(":</b> ")
+              .append(p.isSpam() ? I18n.tr("Yes") : I18n.tr("No"))
+              .append("<br>");
+          sb.append("<b>")
+              .append(I18n.tr("Last Updated"))
+              .append(":</b> ")
+              .append(new java.util.Date(p.lastUpdatedMs()))
+              .append("<br>");
+          sb.append("<b>")
+              .append(I18n.tr("Trust Score"))
+              .append(":</b> ")
+              .append(String.format("%.2f", directory.trustScore(peerPub)));
+          sb.append("</html>");
+          return sb.toString();
+        }
+      }
+      BTEngine btEngine = BTEngine.getInstance();
+      DhtPeerDiscoverySource source = new DhtPeerDiscoverySource(btEngine);
+      PeerDirectory tempDir =
+          new PeerDirectory(
+              new com.frostwire.search.relay.PeerKarmaCache(
+                  new com.frostwire.search.relay.RemoteKarmaChainFetcher(
+                      new com.frostwire.search.relay.DhtKarmaChainSource(btEngine))));
+      PeerDiscovery discovery = new PeerDiscovery(source, tempDir);
+      IdentityRecord record = discovery.fetchIdentityRecord(peerPub);
+      if (record == null) {
+        return null;
+      }
+      StringBuilder sb = new StringBuilder();
+      sb.append("<html>");
+      sb.append("<b>").append(I18n.tr("Public Key")).append(":</b> ").append(pubHex).append("<br>");
+      sb.append("<b>")
+          .append(I18n.tr("Node ID"))
+          .append(":</b> ")
+          .append(Hex.encode(record.nodeId()))
+          .append("<br>");
+      sb.append("<b>")
+          .append(I18n.tr("uTP Port"))
+          .append(":</b> ")
+          .append(record.utpPort())
+          .append("<br>");
+      sb.append("<b>")
+          .append(I18n.tr("First Seen"))
+          .append(":</b> ")
+          .append(new java.util.Date(record.firstSeen() * 1000L))
+          .append("<br>");
+      sb.append("<b>")
+          .append(I18n.tr("Last Seen"))
+          .append(":</b> ")
+          .append(new java.util.Date(record.lastSeen() * 1000L))
+          .append("<br>");
+      sb.append("<b>")
+          .append(I18n.tr("Signature Valid"))
+          .append(":</b> ")
+          .append(record.verifySignature() ? I18n.tr("Yes") : I18n.tr("No"));
+      sb.append("<br><i>")
+          .append(I18n.tr("(Fetched from DHT; peer not in local directory)"))
+          .append("</i>");
+      sb.append("</html>");
+      return sb.toString();
+    } catch (Throwable t) {
+      LOG.warn("IceBridge info failed for peer " + pubHex, t);
+      return null;
+    }
+  }
+
+  private static void showPeerInfo(String info, String pubHex) {
+    try {
+      if (info == null) {
+        JOptionPane.showMessageDialog(
+            GUIMediator.getAppFrame(),
+            I18n.tr(
+                "Peer {0} is not known and no identity record was found in the DHT.",
+                pubHex.substring(0, 12) + "..."),
+            I18n.tr("IceBridge Peer Info"),
+            JOptionPane.INFORMATION_MESSAGE);
+        return;
+      }
+      JOptionPane.showMessageDialog(
+          GUIMediator.getAppFrame(),
+          info,
+          I18n.tr("IceBridge Peer Info"),
+          JOptionPane.INFORMATION_MESSAGE);
+    } catch (Exception e) {
+      LOG.warn("IceBridge info result processing failed", e);
+      showError(I18n.tr("Error fetching peer info: {0}", e.getMessage()));
+    }
   }
 
   private static RemoteSearchRequest buildSignedRequest(String keywords, IdentityKeys identity)
@@ -500,44 +493,32 @@ public final class IceBridgeUrlHandler {
   }
 
   private static JDialog showLoading(String message) {
-    final JDialog[] dialogHolder = new JDialog[1];
-    javax.swing.SwingUtilities.invokeLater(
-        () -> {
-          try {
-            JDialog dialog = new JDialog(GUIMediator.getAppFrame(), I18n.tr("IceBridge"), false);
-            JPanel panel = new JPanel(new BorderLayout(10, 10));
-            panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(20, 20, 20, 20));
-            JProgressBar bar = new JProgressBar();
-            bar.setIndeterminate(true);
-            panel.add(new JLabel(message), BorderLayout.NORTH);
-            panel.add(bar, BorderLayout.CENTER);
-            dialog.setContentPane(panel);
-            // Takes no drops: no drag-and-drop registration with the OS when realized (#1471).
-            DropTargets.removeAll(dialog);
-            dialog.pack();
-            dialog.setLocationRelativeTo(GUIMediator.getAppFrame());
-            dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-            dialogHolder[0] = dialog;
-            dialog.setVisible(true);
-          } catch (Throwable t) {
-            LOG.warn("Failed to show loading dialog", t);
-          }
-        });
-    return dialogHolder[0];
+    try {
+      JDialog dialog = new JDialog(GUIMediator.getAppFrame(), I18n.tr("IceBridge"), false);
+      JPanel panel = new JPanel(new BorderLayout(10, 10));
+      panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(20, 20, 20, 20));
+      JProgressBar bar = new JProgressBar();
+      bar.setIndeterminate(true);
+      panel.add(new JLabel(message), BorderLayout.NORTH);
+      panel.add(bar, BorderLayout.CENTER);
+      dialog.setContentPane(panel);
+      // Takes no drops: no drag-and-drop registration with the OS when realized (#1471).
+      DropTargets.removeAll(dialog);
+      dialog.pack();
+      dialog.setLocationRelativeTo(GUIMediator.getAppFrame());
+      dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+      dialog.setVisible(true);
+      return dialog;
+    } catch (Throwable t) {
+      LOG.warn("Failed to show loading dialog", t);
+      return null;
+    }
   }
 
   private static void disposeLoading(JDialog dialog) {
-    if (dialog == null) {
-      return;
+    if (dialog != null) {
+      dialog.dispose();
     }
-    javax.swing.SwingUtilities.invokeLater(
-        () -> {
-          try {
-            dialog.setVisible(false);
-            dialog.dispose();
-          } catch (Throwable ignored) {
-          }
-        });
   }
 
   private static void showError(String message) {
