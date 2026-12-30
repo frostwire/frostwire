@@ -1,8 +1,8 @@
 name: tools tests
 
 # The scripts that release FrostWire for Android, bump Telluride and decide the coverage and lint
-# checks, and what the workflows and the Gradle wrappers may run (make tools-test). The tests also
-# read the release texts and the Android manifest.
+# checks, what the workflows and the Gradle wrappers may run, and how library updates are
+# grouped (make tools-test). The tests also read the release texts and the Android manifest.
 
 on:
   push:
@@ -14,6 +14,7 @@ on:
       - 'android/AndroidManifest.xml'
       - '*/gradle/wrapper/**'
       - 'Makefile'
+      - '.github/dependabot.yml'
       - '.github/workflows/**'
       - '.github/actions/**'
       # output of a build, which git must not hold

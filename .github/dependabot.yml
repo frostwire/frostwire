@@ -18,6 +18,12 @@ updates:
       # run 1.37.0): it is bumped by hand, together with spotless, never by Dependabot.
       - dependency-name: "com.google.googlejavaformat:google-java-format"
     groups:
+      # Before the other group: a library goes to the first one that it matches. An I2P release needs
+      # work by hand (the patched router, the SAM jar, the notices), so its pull request stays red
+      # until that is done, see tools/i2p-router-patch/README.md and
+      # docs/I2P_EMBEDDED_ROUTER_LICENSING.md.
+      i2p:
+        patterns: ["net.i2p*"]
       desktop-minor-patch:
         update-types: ["minor", "patch"]
   - package-ecosystem: "gradle"
@@ -27,6 +33,9 @@ updates:
     schedule:
       interval: "weekly"
     groups:
+      # As for /desktop.
+      i2p:
+        patterns: ["net.i2p*"]
       android-minor-patch:
         update-types: ["minor", "patch"]
   - package-ecosystem: "cargo"
