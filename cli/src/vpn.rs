@@ -28,7 +28,11 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::io::Read;
 use std::net::IpAddr;
+use std::process::{Command, Stdio};
+use std::sync::mpsc::channel;
+use std::time::Duration;
 
 /// Substrings (lower case) of the adapter names Windows gives the virtual network cards of VPN
 /// software (the same list as FrostWire for Desktop). Virtual machine, container, Wi-Fi Direct
@@ -362,13 +366,41 @@ pub struct VpnReport {
     pub interfaces: Vec<String>,
 }
 
-fn run(cmd: &str, arg: &str) -> String {
-    std::process::Command::new(cmd)
+/// How long `netstat` or `ip` may take. They normally end in a few milliseconds.
+const COMMAND_LIMIT: Duration = Duration::from_secs(10);
+
+/// What a command prints. One that has not ended after `limit` is killed and counts as one that
+/// printed nothing: a check that never ends would leave VPN-Drop protection with the last answer.
+fn run(cmd: &str, arg: &str, limit: Duration) -> String {
+    let Ok(mut child) = Command::new(cmd)
         .arg(arg)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return String::new();
+    };
+    let (tx, rx) = channel();
+    if let Some(mut stdout) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut text = Vec::new();
+            if stdout.read_to_end(&mut text).is_ok() {
+                let _ = tx.send(text);
+            }
+        });
+    }
+    let text = rx.recv_timeout(limit);
+    let _ = child.kill();
+    // One stuck in the kernel doesn't end when killed, so don't wait for it here.
+    std::thread::spawn(move || child.wait());
+    text.map_or_else(
+        |e| {
+            crate::daemon_log!("no VPN route read from {cmd} in {limit:?}: {e}");
+            String::new()
+        },
+        |text| String::from_utf8_lossy(&text).into_owned(),
+    )
 }
 
 fn is_real_v4(ip: IpAddr) -> bool {
@@ -385,7 +417,7 @@ fn is_real_v4(ip: IpAddr) -> bool {
 pub fn detect() -> VpnReport {
     let interfaces = if_addrs::get_if_addrs().unwrap_or_default();
     if cfg!(windows) {
-        let netstat = run("netstat", "-nr");
+        let netstat = run("netstat", "-nr", COMMAND_LIMIT);
         let mut adapters: Vec<WindowsAdapter> = Vec::new();
         for i in &interfaces {
             let real = !i.is_loopback() && !i.is_link_local();
@@ -456,7 +488,7 @@ pub fn detect() -> VpnReport {
             interfaces: tunnels,
         };
     }
-    if cfg!(target_os = "linux") && ip_route_has_vpn(&run("ip", "route")) {
+    if cfg!(target_os = "linux") && ip_route_has_vpn(&run("ip", "route", COMMAND_LIMIT)) {
         return VpnReport {
             active: true,
             method: "ip_route".into(),
@@ -468,7 +500,7 @@ pub fn detect() -> VpnReport {
     } else {
         "netstat"
     };
-    if posix_netstat_has_vpn(&run(netstat, "-nr")) {
+    if posix_netstat_has_vpn(&run(netstat, "-nr", COMMAND_LIMIT)) {
         return VpnReport {
             active: true,
             method: "netstat".into(),
@@ -479,5 +511,54 @@ pub fn detect() -> VpnReport {
         active: false,
         method: "none".into(),
         interfaces: vec![],
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    fn script(dir: &tempfile::TempDir, body: &str) -> String {
+        let path = dir.path().join("command.sh");
+        std::fs::write(&path, body).unwrap();
+        path.display().to_string()
+    }
+
+    /// A `netstat` that never ended kept the VPN check, and with it VPN-Drop protection, waiting.
+    #[test]
+    fn a_command_that_never_ends_is_killed_and_counts_as_no_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let pid = dir.path().join("pid");
+        let hangs = script(
+            &dir,
+            &format!(
+                "echo '0/1 utun1'; echo $$ > '{}'; exec sleep 60",
+                pid.display()
+            ),
+        );
+        let start = Instant::now();
+        assert_eq!(run("sh", &hangs, Duration::from_secs(2)), "");
+        assert!(start.elapsed() < Duration::from_secs(20));
+        let pid = std::fs::read_to_string(pid).unwrap();
+        let alive = || {
+            Command::new("kill")
+                .args(["-0", pid.trim()])
+                .stderr(Stdio::null())
+                .status()
+                .unwrap()
+                .success()
+        };
+        while alive() {
+            assert!(start.elapsed() < Duration::from_secs(20), "it still runs");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    #[test]
+    fn a_command_that_ends_gives_its_whole_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let prints = script(&dir, "echo one; echo two");
+        assert_eq!(run("sh", &prints, Duration::from_secs(20)), "one\ntwo\n");
     }
 }
