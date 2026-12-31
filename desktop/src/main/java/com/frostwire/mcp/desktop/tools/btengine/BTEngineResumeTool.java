@@ -9,6 +9,7 @@ package com.frostwire.mcp.desktop.tools.btengine;
 
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.mcp.MCPTool;
+import com.frostwire.mcp.desktop.adapters.TransferAdapter;
 import com.google.gson.JsonObject;
 import com.limegroup.gnutella.gui.VPNDropGuard;
 import java.util.function.BooleanSupplier;
@@ -26,7 +27,8 @@ public final class BTEngineResumeTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Resume the BitTorrent engine, and with it all its torrents. Refused while VPN-Drop protection is on and no VPN is active.";
+    return "Resume the BitTorrent engine, and with it all its torrents."
+        + TransferAdapter.VPN_NOTICE;
   }
 
   @Override
@@ -48,7 +50,7 @@ public final class BTEngineResumeTool implements MCPTool {
     if (allowed.getAsBoolean()) {
       engine.resume();
     } else {
-      result.addProperty("error", "VPN-Drop protection is on and no VPN is active");
+      result.addProperty("error", TransferAdapter.VPN_REFUSED);
     }
     result.addProperty("paused", engine.isPausedCached());
     return result;

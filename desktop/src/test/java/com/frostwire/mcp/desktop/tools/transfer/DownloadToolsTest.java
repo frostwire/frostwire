@@ -17,6 +17,7 @@ import com.frostwire.mcp.desktop.EngineContext;
 import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.mcp.desktop.adapters.TestLibrary;
 import com.frostwire.mcp.desktop.adapters.TestTransfers;
+import com.frostwire.mcp.desktop.adapters.TransferAdapter;
 import com.frostwire.mcp.desktop.tools.cloud.CloudDownloadTool;
 import com.frostwire.mcp.desktop.tools.cloud.CloudSearchTool;
 import com.frostwire.mcp.desktop.tools.cloud.DownloadHttpTool;
@@ -33,6 +34,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -51,6 +53,7 @@ class DownloadToolsTest {
 
   private EngineContext context;
   private TestLibrary library;
+  private final AtomicInteger requests = new AtomicInteger();
   private HttpServer http;
   private TorrentInfo torrent;
   private byte[] torrentBytes;
@@ -65,6 +68,7 @@ class DownloadToolsTest {
     http.createContext(
         "/ubuntu.torrent",
         exchange -> {
+          requests.incrementAndGet();
           exchange.sendResponseHeaders(200, torrentBytes.length);
           try (OutputStream out = exchange.getResponseBody()) {
             out.write(torrentBytes);
@@ -102,6 +106,33 @@ class DownloadToolsTest {
 
     assertEquals(expectedId(), out.get("downloadId").getAsString(), out.toString());
     assertEquals("iso", out.get("name").getAsString());
+  }
+
+  @Test
+  void vpnDropRefusesEveryTorrentSourceBeforeFetchingAnything() {
+    DownloadTorrentTool tool = new DownloadTorrentTool();
+    for (JsonObject args :
+        List.of(
+            source("url", torrentUrl()),
+            source("magnet", "magnet:?xt=urn:btih:" + expectedId()),
+            source("file", dir.resolve("missing.torrent").toString()))) {
+      JsonObject out = tool.execute(args, () -> false);
+      assertEquals(TransferAdapter.VPN_REFUSED, out.get("error").getAsString(), args.toString());
+    }
+    assertEquals(0, requests.get());
+  }
+
+  @Test
+  void anAllowedTorrentUrlIsFetchedAndIdentified() {
+    JsonObject out = new DownloadTorrentTool().execute(source("url", torrentUrl()), () -> true);
+
+    assertEquals(1, requests.get());
+    assertEquals(expectedId(), out.get("downloadId").getAsString(), out.toString());
+    assertEquals("downloading", out.get("state").getAsString());
+  }
+
+  private String torrentUrl() {
+    return "http://127.0.0.1:" + http.getAddress().getPort() + "/ubuntu.torrent";
   }
 
   /** A stranger's torrent must not reach the folders the system starts programs from. */

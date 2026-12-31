@@ -8,6 +8,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:FrostWire uses much less processor time and memory when you share many torrents. Every 30 seconds it used to look through all of them repeatedly to announce just a few (#1726)
    - fix:VPN-Drop protection works when the VPN icon of the status bar is hidden. Torrents kept running after the VPN dropped, and could show your real address. When FrostWire starts, your torrents wait until it has seen the VPN; they could run for a moment without it
    - fix:VPN-Drop protection keeps working when the system command that reads the network routes hangs. FrostWire went on believing that the VPN was connected; now it stops waiting for that command after 10 seconds, and your torrents are held back unless something else shows the VPN
+   - fix:When no VPN is active, VPN-Drop protection now blocks torrent downloads requested by AI agents before FrostWire fetches the .torrent file
    - fix:AI agents can no longer resume BitTorrent while VPN-Drop protection holds it because no VPN is active
    - fix:Searches and torrents no longer stall when a connected AI agent stops reading notifications
    - fix:If FrostWire crashes or the disk is full while it saves your settings, the last saved ones are kept. All of them could go back to their defaults, VPN-Drop protection, I2P and the proxy included

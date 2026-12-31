@@ -17,11 +17,14 @@ import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.limegroup.gnutella.gui.VPNDropGuard;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 
 /**
  * MCP tool {@code frostwire_download_torrent}: Start a torrent download from a magnet link, URL, or
@@ -39,7 +42,8 @@ public class DownloadTorrentTool implements MCPTool {
 
   @Override
   public String description() {
-    return "Start a torrent download from a magnet link, URL, or local .torrent file";
+    return "Start a torrent download from a magnet link, URL, or local .torrent file."
+        + TransferAdapter.VPN_NOTICE;
   }
 
   @Override
@@ -70,36 +74,38 @@ public class DownloadTorrentTool implements MCPTool {
 
   @Override
   public JsonObject execute(JsonObject arguments) {
+    return execute(arguments, VPNDropGuard::isBitTorrentAllowed);
+  }
+
+  JsonObject execute(JsonObject arguments, BooleanSupplier allowed) {
     String source = arguments.has("source") ? arguments.get("source").getAsString() : "";
     String value = arguments.has("value") ? arguments.get("value").getAsString() : "";
-    File saveDir = LibraryAdapter.saveFolder(arguments);
 
     if (source.isEmpty() || value.isEmpty()) {
       return TransferAdapter.errorJson("source and value are required");
     }
-    if (saveDir == null) {
-      return TransferAdapter.errorJson(LibraryAdapter.SAVE_FOLDER_REFUSED);
+    BiFunction<String, File, JsonObject> download;
+    switch (source.toLowerCase(Locale.ROOT)) {
+      case "magnet" -> download = this::downloadMagnet;
+      case "url" -> download = this::downloadUrl;
+      case "file" -> download = this::downloadFile;
+      default -> {
+        return TransferAdapter.errorJson(
+            "Invalid source type: " + source + ". Use magnet, url, or file.");
+      }
     }
 
     try {
       return CompletableFuture.supplyAsync(
               () -> {
-                try {
-                  switch (source.toLowerCase(Locale.ROOT)) {
-                    case "magnet":
-                      return downloadMagnet(value, saveDir);
-                    case "url":
-                      return downloadUrl(value, saveDir);
-                    case "file":
-                      return downloadFile(value, saveDir);
-                    default:
-                      return TransferAdapter.errorJson(
-                          "Invalid source type: " + source + ". Use magnet, url, or file.");
-                  }
-                } catch (Exception e) {
-                  LOG.error("Error starting torrent download", e);
-                  return TransferAdapter.errorJson("Download failed: " + e.getMessage());
+                if (!allowed.getAsBoolean()) {
+                  return TransferAdapter.errorJson(TransferAdapter.VPN_REFUSED);
                 }
+                File saveDir = LibraryAdapter.saveFolder(arguments);
+                if (saveDir == null) {
+                  return TransferAdapter.errorJson(LibraryAdapter.SAVE_FOLDER_REFUSED);
+                }
+                return download.apply(value, saveDir);
               })
           .join();
     } catch (Exception e) {

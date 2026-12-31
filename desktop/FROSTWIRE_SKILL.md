@@ -58,7 +58,7 @@ A question mark marks an optional argument. Check `tools/list` for full constrai
 - `frostwire_digest_status()` — Summarize the distributed peer directory and local index: peer counts, how many peers announced an index digest, and local index size.
 - `frostwire_discovered_peers()` — Returns top verified peers/relayers from the PeerDirectory (discovered via DHT peers + relays topics). Includes hostname, ports, verified status. Use to test DHT discovery of IceBridge nodes and relayers.
 - `frostwire_download_http(extractAudio?: boolean, saveDir?: string, url: string)` — Download audio or video from a link to a media file or to a page that Telluride supports (YouTube, SoundCloud, etc.), not any other kind of file. Waits up to 5 minutes and answers with the state completed (with the destination when known), failed (with the error or exitCode) or in_progress.
-- `frostwire_download_torrent(saveDir?: string, source: string, value: string)` — Start a torrent download from a magnet link, URL, or local .torrent file
+- `frostwire_download_torrent(saveDir?: string, source: string, value: string)` — Start a torrent download from a magnet link, URL, or local .torrent file. Refused while VPN-Drop protection is on and no VPN is active.
 - `frostwire_hostcache_add(host: string, port: integer, role?: string)` — Add or update a known IceBridge relay host in the local host cache.
 - `frostwire_hostcache_list(limit?: integer)` — List known IceBridge relay hosts from the local host cache, including port, role, last successful ping and consecutive failure count.
 - `frostwire_hostcache_ping()` — Start a background rUDP identity ping of all known IceBridge relay hosts. Returns started=true immediately; re-list the host cache to observe results.

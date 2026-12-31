@@ -29,6 +29,12 @@ import javax.swing.SwingUtilities;
  */
 public final class TransferAdapter {
 
+  /** Error returned when VPN-Drop protection blocks BitTorrent. */
+  public static final String VPN_REFUSED = "VPN-Drop protection is on and no VPN is active";
+
+  /** Describes the refusal in tools that start BitTorrent activity. */
+  public static final String VPN_NOTICE = " Refused while " + VPN_REFUSED + ".";
+
   private TransferAdapter() {}
 
   /**
