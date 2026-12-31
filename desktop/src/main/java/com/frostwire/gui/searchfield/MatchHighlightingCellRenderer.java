@@ -84,6 +84,21 @@ final class MatchHighlightingCellRenderer extends JComponent implements ListCell
     }
   }
 
+  static void installOn(JList<String> list, Supplier<String> query) {
+    list.setCellRenderer(new MatchHighlightingCellRenderer(list.getCellRenderer(), query));
+    // The viewport supplies the width and every suggestion is one line. Without both fixed
+    // dimensions, even getCellBounds(0, 0) makes BasicListUI measure the entire history on the EDT.
+    String prototype = "Ag";
+    list.setPrototypeCellValue(prototype);
+    list.addPropertyChangeListener(
+        "font",
+        event -> {
+          // JList recomputes the prototype size on renderer changes, but not on font changes.
+          list.setPrototypeCellValue(null);
+          list.setPrototypeCellValue(prototype);
+        });
+  }
+
   MatchHighlightingCellRenderer(ListCellRenderer<? super String> delegate, Supplier<String> query) {
     this.delegate = delegate;
     this.query = query;

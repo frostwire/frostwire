@@ -26,13 +26,53 @@ import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
 import java.text.AttributedString;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.limewire.util.LCS;
 
 class MatchHighlightingCellRendererTest {
+
+  @Test
+  void popupLayoutDoesNotMeasureEverySuggestion() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          JList<String> list = new JList<>();
+          AtomicInteger measured = new AtomicInteger();
+          DefaultListCellRenderer delegate = new DefaultListCellRenderer();
+          list.setCellRenderer(
+              (owner, value, index, selected, focus) -> {
+                if (value.startsWith("result ")) {
+                  measured.incrementAndGet();
+                }
+                return delegate.getListCellRendererComponent(owner, value, index, selected, focus);
+              });
+          MatchHighlightingCellRenderer.installOn(list, () -> "result");
+          String[] suggestions = new String[200];
+          for (int i = 0; i < suggestions.length; i++) {
+            suggestions[i] = "result " + i;
+          }
+          list.setListData(suggestions);
+          JScrollPane pane = new JScrollPane(list);
+          pane.setSize(320, 160);
+          pane.doLayout();
+          pane.getViewport().doLayout();
+          int height = list.getCellBounds(0, 0).height;
+          assertEquals(0, measured.get());
+          assertTrue(height > 0);
+          assertEquals(pane.getViewport().getWidth(), list.getCellBounds(0, 0).width);
+          assertEquals(199 * height, list.getCellBounds(199, 199).y);
+
+          // GoogleSearchField sets its font after constructing the list.
+          list.setFont(list.getFont().deriveFont(32f));
+          assertTrue(list.getCellBounds(0, 0).height > height);
+          assertEquals(0, measured.get());
+        });
+  }
 
   @Test
   void matchMaskFlagsTheTypedRunIgnoringCase() {

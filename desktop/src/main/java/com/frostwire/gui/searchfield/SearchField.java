@@ -497,7 +497,7 @@ public class SearchField extends JXSearchField {
       if (OSUtils.isWindows()) {
         setFont(ThemeMediator.DIALOG_FONT);
       }
-      setCellRenderer(new MatchHighlightingCellRenderer(getCellRenderer(), () -> currentText));
+      MatchHighlightingCellRenderer.installOn(this, () -> currentText);
     }
 
     /** Sets the text field's selection with the clicked item. */
