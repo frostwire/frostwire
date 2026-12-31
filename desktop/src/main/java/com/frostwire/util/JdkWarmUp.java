@@ -529,6 +529,18 @@ public final class JdkWarmUp {
             "sun.swing.MenuItemLayoutHelper", // SynthMenuUI.updateStyle (#60f603280009)
             "javax.swing.plaf.basic.BasicPopupMenuUI$MenuKeyboardHelper$1", // #22ef0212c651
             "javax.swing.plaf.basic.BasicGraphicsUtils")); // Indeterminate progress (#ef8db5c0d57c)
+    // The first focused tab in ApplicationHeader linked Java2D's native DrawRect on the EDT
+    // (Icebase #de5a19e8b069). Initializing the loop class alone does not resolve the method.
+    try {
+      Graphics2D g = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB).createGraphics();
+      try {
+        g.drawRect(0, 0, 3, 3);
+      } finally {
+        g.dispose();
+      }
+    } catch (RuntimeException | LinkageError e) {
+      LOG.warn("Focus outline warm-up failed", e);
+    }
   }
 
   /** The classes {@link #initializeSplashClasses} initializes: Windows-only ones too if asked. */

@@ -1454,8 +1454,9 @@ class JdkWarmUpTest {
     int helpers = source.indexOf("JdkWarmUp.initializeMainWindowHelpers();", load);
     int build = source.indexOf("GUIMediator.safeInvokeAndWait(GUIMediator::instance);", load);
     assertTrue(load >= 0 && helpers > load && helpers < build);
+    List<String> log = initializationLog(dir, WindowProbe.class);
     assertInitializedOnStartupThread(
-        initializationLog(dir, WindowProbe.class),
+        log,
         List.of(
             "javax/swing/LayoutComparator",
             "javax/swing/plaf/basic/LazyActionMap",
@@ -1466,6 +1467,11 @@ class JdkWarmUpTest {
             "sun/swing/MenuItemLayoutHelper",
             "javax/swing/plaf/basic/BasicPopupMenuUI$MenuKeyboardHelper$1",
             "javax/swing/plaf/basic/BasicGraphicsUtils"));
+    // Loading the Java class alone leaves the first tab focus outline to link the native loop.
+    assertEquals(
+        initializingThread(log, "com/frostwire/util/JdkWarmUp"),
+        loggingThread(log, "sun.java2d.loops.DrawRect.DrawRect"),
+        "The first header paint should not have to link the native DrawRect method");
   }
 
   static final class WindowProbe {
@@ -1507,7 +1513,7 @@ class JdkWarmUpTest {
         new ProcessBuilder(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-Djava.awt.headless=true",
-                "-Xlog:class+init=info:stdout:tid",
+                "-Xlog:class+init=info,jni+resolve=debug:stdout:tid",
                 "-cp",
                 System.getProperty("java.class.path"),
                 probeClass.getName())
@@ -1524,11 +1530,15 @@ class JdkWarmUpTest {
   }
 
   private static String initializingThread(List<String> lines, String name) {
+    return loggingThread(lines, "Initializing '" + name + "'");
+  }
+
+  private static String loggingThread(List<String> lines, String marker) {
     String line =
         lines.stream()
-            .filter(s -> s.contains("Initializing '" + name + "'"))
+            .filter(s -> s.contains(marker))
             .findFirst()
-            .orElseThrow(() -> new AssertionError("Missing initialization of " + name));
+            .orElseThrow(() -> new AssertionError("Missing JVM log entry for " + marker));
     // Unified logging pads the thread ID when a wider ID appears during startup.
     return line.substring(1, line.indexOf(']')).trim();
   }
