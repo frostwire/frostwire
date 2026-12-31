@@ -1,5 +1,4 @@
-# This workflow will build a package using Gradle and then publish it to GitHub packages when a release is created
-# For more information see: https://github.com/actions/setup-java/blob/main/docs/advanced-usage.md#Publishing-using-gradle
+# Builds the desktop app and runs its tests on Windows, macOS and Linux. It publishes nothing.
 
 name: Build
 
@@ -11,6 +10,9 @@ on:
     branches:
       - master
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -25,9 +27,6 @@ jobs:
             os: macos-latest
           - name: Ubuntu
             os: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: write
 
     steps:
     - name: Git defaults
@@ -39,8 +38,6 @@ jobs:
       with:
         java-version: '27'
         distribution: 'temurin'
-        server-id: github # Value of the distributionManagement/repository/id field of the pom.xml
-        settings-path: ${{ github.workspace }} # location for the settings.xml file
 
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -51,13 +48,3 @@ jobs:
     - name: "[Linux] Build JAR"
       if: runner.os != 'Windows' && runner.os != 'macOS'
       run: cd desktop && ./gradlew jar
-
-    # Uncomment the following step to enable publishing builds when a release is made.
-    #
-    # The USERNAME and TOKEN need to correspond to the credentials environment variables used in
-    # the publishing section of your build.gradle
-    #- name: Publish to GitHub Packages
-    #  run: ./gradlew publish
-    #  env:
-    #    USERNAME: ${{ github.actor }}
-    #    TOKEN: ${{ secrets.GITHUB_TOKEN }}

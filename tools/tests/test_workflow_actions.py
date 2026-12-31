@@ -7,6 +7,7 @@ from pathlib import Path
 GITHUB = Path(__file__).resolve().parents[2] / ".github"
 USES = re.compile(r"""^\s*(?:-\s+)?["']?uses["']?\s*:\s*(.+?)\s*$""")
 ANY_USES = re.compile(r"""^[^#]*\buses["']?\s*:""")
+WRITES = re.compile(r"""([\w-]+)["']?\s*:\s*["']?write\b""")
 PINNED = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}\s+# v\d+\.\d+\.\d+")
 
 
@@ -41,6 +42,11 @@ def without_permissions(text):
             if not re.search(rf"^{first.group(1)} +permissions:", body, re.MULTILINE)]
 
 
+def write_rights(text):
+    """The rights to change something that the workflow gives to its token, at any level."""
+    return [right for line in text.splitlines() for right in WRITES.findall(line.split("#")[0])]
+
+
 class WorkflowActionsTest(unittest.TestCase):
     def test_outside_actions_are_pinned_to_a_commit(self):
         files = yaml_files(GITHUB / "workflows") + yaml_files(GITHUB / "actions")
@@ -55,6 +61,12 @@ class WorkflowActionsTest(unittest.TestCase):
         found = [f"{file.name}: {job}" for file in files
                  for job in without_permissions(file.read_text(encoding="utf-8"))]
         self.assertEqual([], found, "add permissions: contents: read, or what the job needs")
+
+    def test_only_the_telluride_bump_may_write(self):
+        found = [f"{file.name}: {right}" for file in yaml_files(GITHUB / "workflows")
+                 for right in write_rights(file.read_text(encoding="utf-8"))]
+        # It pushes a commit and starts CI on it. Outside code in any other job could misuse such a right.
+        self.assertEqual(["telluride-bump.yml: contents", "telluride-bump.yml: actions"], found)
 
     def test_what_counts_as_pinned(self):
         sha = "0123456789abcdef0123456789abcdef01234567"
@@ -76,6 +88,14 @@ class WorkflowActionsTest(unittest.TestCase):
         self.assertEqual(["no jobs found"], without_permissions("jobs: {a: {steps: []}}\n"))
         self.assertEqual(["write-all"], without_permissions("permissions: write-all\njobs:\n  a:\n"))
         self.assertEqual(["write-all"], without_permissions("jobs:\n  a:\n    permissions: write-all\n"))
+
+    def test_what_counts_as_a_write_right(self):
+        for text in ("permissions:\n  packages: write\n", "jobs:\n  a:\n    permissions:\n      packages: write\n",
+                     "  packages: write # to publish\n", "permissions: {contents: read, packages: write}\n",
+                     "  'packages': \"write\"\n"):
+            self.assertEqual(["packages"], write_rights(text), text)
+        self.assertEqual(["permissions"], write_rights("    \"permissions\": write-all\n"))
+        self.assertEqual([], write_rights("  contents: read\n  # packages: write\n  id-token: none\n"))
 
 
 if __name__ == "__main__":
