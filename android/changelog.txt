@@ -18,6 +18,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Disc images and other files of a torrent whose name ends in .bin keep it when the download finishes. FrostWire took it off, and could replace another file of the torrent
   - fix:Two torrents with the same name each keep their own .torrent file. Adding one replaced the file of the other, and removing one could delete it
   - fix:A torrent says that there is no space left only when it really could not be saved. It stays in the Downloading tab: free some space, then resume it, or pause and resume it. When the storage filled up at the very end, the torrent was even shown as finished; now what is missing is downloaded. Torrents bigger than the free space said so even when they were finished, disappeared from the Seeding tab, and "Clear all finished transfers" took them off the list
+  - fix:On Android 10, a finished download that can't be saved to Downloads, for example because the storage is full, no longer leaves a partial copy there, and FrostWire always keeps its own copy
   - fix:A web or video download whose last bytes don't fit on the disk is always reported as failed
   - fix:Nyaa shows all of its search results. Most were missing: only those with comments appeared. Downloads use the trackers the site lists
   - fix:Starting with many torrents takes less work: the app no longer writes an error to its log each time it looks at an ordinary torrent, and asks about the files of a torrent all at once

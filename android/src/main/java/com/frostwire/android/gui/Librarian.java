@@ -49,12 +49,11 @@ import com.frostwire.util.StringUtils;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
-import okio.BufferedSink;
-import okio.Okio;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 
@@ -626,26 +625,28 @@ public final class Librarian {
       Uri insertedUri,
       AtomicReference<Throwable> error) {
     try {
-      OutputStream outputStream = contentResolver.openOutputStream(insertedUri);
-      if (outputStream == null) {
-        LOG.error(
-            "Librarian::copyFileBytesToMediaStore failed, could not get an output stream from insertedUri="
-                + insertedUri);
-        return false;
+      try (OutputStream output = contentResolver.openOutputStream(insertedUri)) {
+        if (output == null) {
+          throw new IOException("MediaStore returned no output stream for " + insertedUri);
+        }
+        Files.copy(srcFile.toPath(), output);
       }
-      BufferedSink sink = Okio.buffer(Okio.sink(outputStream));
-      sink.writeAll(Okio.source(srcFile));
-      sink.flush();
-      sink.close();
-    } catch (Throwable t) {
-      LOG.error("Librarian::copyFileBytesToMediaStore error: " + t.getMessage(), t);
-      setCopyError(error, t);
+      values.clear();
+      values.put(MediaColumns.IS_PENDING, 0);
+      if (contentResolver.update(insertedUri, values, null, null) != 1) {
+        throw new IOException("Could not publish MediaStore entry " + insertedUri);
+      }
+      return true;
+    } catch (Throwable failure) {
+      setCopyError(error, failure);
+      try {
+        contentResolver.delete(insertedUri, null, null);
+      } catch (Throwable cleanupFailure) {
+        LOG.error("Could not remove incomplete MediaStore entry " + insertedUri, cleanupFailure);
+      }
+      LOG.error("Could not copy file to " + insertedUri, failure);
       return false;
     }
-    values.clear();
-    values.put(MediaColumns.IS_PENDING, 0);
-    contentResolver.update(insertedUri, values, null, null);
-    return true;
   }
 
   /**

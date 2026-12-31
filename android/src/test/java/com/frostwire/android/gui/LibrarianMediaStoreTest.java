@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,6 +31,8 @@ import com.frostwire.android.util.SystemUtils;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.After;
@@ -152,11 +155,14 @@ public class LibrarianMediaStoreTest {
       mediaStoreEmpty();
       Uri uri = Uri.parse("content://media/external/downloads/9");
       insertReturns(uri);
-      ByteArrayOutputStream sink = new ByteArrayOutputStream();
+      FullDisk sink = new FullDisk(3);
       when(resolver.openOutputStream(uri)).thenReturn(sink);
+      when(resolver.update(eq(uri), any(ContentValues.class), any(), any())).thenReturn(1);
       assertTrue(
           Librarian.mediaStoreSaveToDownloads(src, new File(DESTINATION_DIR, src.getName()), true));
       assertEquals(3, sink.size());
+      assertTrue(sink.closed);
+      verify(resolver, never()).delete(any(Uri.class), any(), any());
       assertEquals(1, inserted.size());
       assertEquals(src.getName(), inserted.get(0).getAsString("_display_name"));
       assertEquals("Download/FrostWire", inserted.get(0).getAsString("relative_path"));
@@ -167,6 +173,77 @@ public class LibrarianMediaStoreTest {
     } finally {
       src.delete();
     }
+  }
+
+  /** A file on a disk with room for a few bytes, which knows whether it was closed. */
+  private static final class FullDisk extends ByteArrayOutputStream {
+    private final int room;
+    private boolean closed;
+
+    FullDisk(int room) {
+      this.room = room;
+    }
+
+    @Override
+    public void write(byte[] bytes, int offset, int length) {
+      int left = room - count;
+      super.write(bytes, offset, Math.min(length, left));
+      if (length > left) {
+        throw new UncheckedIOException(new IOException("No space left on device"));
+      }
+    }
+
+    @Override
+    public void close() {
+      closed = true;
+    }
+  }
+
+  /** Copies three bytes, which must fail: the row goes away once and the downloaded file stays. */
+  private String failedCopy(OutputStream output) throws IOException {
+    File src = File.createTempFile("librarian-src", ".txt");
+    Files.write(src.toPath(), new byte[] {1, 2, 3});
+    try {
+      mediaStoreEmpty();
+      Uri uri = Uri.parse("content://media/external/downloads/13");
+      insertReturns(uri);
+      when(resolver.openOutputStream(uri)).thenReturn(output);
+      AtomicReference<Throwable> error = new AtomicReference<>();
+      assertFalse(
+          Librarian.mediaStoreSaveToDownloads(
+              src, new File(DESTINATION_DIR, src.getName()), true, error));
+      verify(resolver).delete(eq(uri), any(), any());
+      assertEquals(3, src.length());
+      return error.get().getMessage();
+    } finally {
+      src.delete();
+    }
+  }
+
+  @Test
+  public void aCopyThatFillsTheDiskLeavesNothingBehind() throws IOException {
+    FullDisk disk = new FullDisk(2);
+    assertTrue(failedCopy(disk).contains("No space left on device"));
+    assertEquals(2, disk.size());
+    assertTrue(disk.closed);
+    verify(resolver, never()).update(any(Uri.class), any(ContentValues.class), any(), any());
+  }
+
+  @Test
+  public void aFailedRemovalDoesNotHideWhyTheCopyFailed() throws IOException {
+    when(resolver.delete(any(Uri.class), any(), any())).thenThrow(new SecurityException("mine"));
+    assertTrue(failedCopy(new FullDisk(2)).contains("No space left on device"));
+  }
+
+  @Test
+  public void aCopyWithoutAnOutputStreamSaysSo() throws IOException {
+    assertTrue(failedCopy(null).contains("no output stream"));
+  }
+
+  @Test
+  public void aCopyThatCannotBePublishedIsNotSaved() throws IOException {
+    when(resolver.update(any(Uri.class), any(ContentValues.class), any(), any())).thenReturn(0);
+    assertTrue(failedCopy(new FullDisk(3)).contains("Could not publish"));
   }
 
   @Test
@@ -214,6 +291,8 @@ public class LibrarianMediaStoreTest {
       when(resolver.openOutputStream(uri)).thenThrow(new java.io.FileNotFoundException("disk"));
       assertFalse(Librarian.mediaStoreSaveToDownloads(src, destination, true, error));
       assertEquals("disk", error.get().getMessage());
+      // Once without a stream, once for the one that could not be opened.
+      verify(resolver, times(2)).delete(eq(uri), any(), any());
     } finally {
       src.delete();
       dir.delete();
