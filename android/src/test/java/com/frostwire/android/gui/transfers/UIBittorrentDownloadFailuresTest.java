@@ -123,7 +123,10 @@ public class UIBittorrentDownloadFailuresTest {
 
   @Test
   public void aFullDiskShowsWhileTheEngineSaysSo() throws Exception {
-    BTDownload dl = realDownload();
+    // Not a spy of a real download: its background status refresh calls the spy while it is
+    // stubbed.
+    BTDownload dl = mock(BTDownload.class);
+    doReturn(TransferState.DOWNLOADING).when(dl).getState();
     UIBittorrentDownload ui = new UIBittorrentDownload(manager, dl);
     assertFalse(ui.isStoppedByError());
 
