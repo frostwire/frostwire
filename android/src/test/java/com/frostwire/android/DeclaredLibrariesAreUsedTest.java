@@ -92,6 +92,23 @@ public class DeclaredLibrariesAreUsedTest {
     assertEquals("no longer declared: remove them here", new TreeSet<String>(), gone);
   }
 
+  /** The Kotlin plugin pins the compiler to a version that can read kotlin-stdlib metadata. */
+  @Test
+  public void onlyKotlinPluginIsOnBuildscriptClasspath() throws IOException {
+    List<String> declared = new ArrayList<>();
+    boolean inBuildscript = false;
+    for (String line : Files.readAllLines(Path.of("build.gradle"))) {
+      if (line.startsWith("buildscript {")) {
+        inBuildscript = true;
+      } else if (inBuildscript && line.startsWith("}")) {
+        break;
+      } else if (inBuildscript && line.trim().startsWith("classpath")) {
+        declared.add(line.trim().replaceFirst("^classpath[ (]+['\"]([^:]+:[^:'\"]+).*", "$1"));
+      }
+    }
+    assertEquals(List.of("org.jetbrains.kotlin:kotlin-gradle-plugin"), declared);
+  }
+
   /** Google and Maven Central have names of their own in Gradle. */
   @Test
   public void librariesComeOnlyFromRepositoriesOfReleases() throws IOException {
